@@ -832,6 +832,19 @@ def briefly(texts, Walk):
   give("x = 1 + int('c')")
   if "^^" not in seen(): return f"of a short one it reads {seen()!r}"
 
+@own("a fault inside of a function")
+def inside(texts, Walk):
+  """A function of a program failed at one row of many, and what it held then was gone, so the agent ran it again with a print in it. The fault says what the names on that line held, a long one by its beginning, and nothing of a line that stands in no function."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "work", [])
+  give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  seen = lambda: next(t for n, t in reversed(w.furb.history) if "ValueError" in t)
+  give("def total(rows, other='unseen'):\n  n = 0\n  for row in rows: n += int(row)\n  return n\ntotal(['1', 'x7' * 900])")
+  if "    n = 1\n" not in seen() or "    row = 'x7x7" not in seen() or "unseen'" in seen().split("Error")[0].split("n += int")[1] or len(seen()) > 2600: return f"it reads {seen()!r}"
+  give("bad = 'c'\nint(bad)")
+  if "bad = 'c'\n" in seen().split("int(bad)")[1]: return f"in no function it reads {seen()!r}"
+
+PLANTS += [("what a function held when it failed is told to nobody", "  _inside(x, told[0].stack)\n", "")]
+
 @own("a command that showed what it gives")
 def shown_once(texts, Walk):
   """A command of a person picked what its agent reads, and its value then stood in the turn a second time: an image cost its tokens twice."""
@@ -1313,6 +1326,26 @@ def cut_print(texts, Walk):
 
 PLANTS += [("a line that is too long has no second part", " and then its [{most}:{2 * most}]", "")]
 PLANTS += [("a long print is cut with no way to the rest", ") > 40000:\n    key", ") > 1 << 40:\n    key")]
+
+@own("an answer that two asks could mean")
+def two_asks(texts, Walk):
+  """An agent worked on one ask, and another agent asked it for a text in the same turn. It answered that one by answer() with no name, so the first one ended with words that its owner could not read. It is asked once which one it means, and what it wrote is kept."""
+  w = Walk(texts, []); w.step("ask", "ask8", "str", "watch until Friday", [], "ada")
+  give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  open_ = next(n for n, a in w.open.items() if a[0] == "reply")
+  w.step("ask", "ask9", "str", "one or two?", [], "bob"); w.step("ask", "ask10", "int", "how many?", [], "bob")
+  give("print('I look first')")
+  p = next(a[1] for a in w.open.values() if a[0] == "reply")
+  give("answer('two')")
+  told = "".join(t[1] for t in w.furb.history + w.furb.inbox)
+  if {"ask8", "ask9"} - {*w.furb.asks}: return "a value that fits two asks of one turn ended one of them"
+  if f"answer(kept, {p!r})" not in told or "ask10 came" in told or ", ask10" in told: return f"it reads {told[-400:]}"
+  give(f"answer(kept, 'ask9')")
+  if "ask9" in w.furb.asks or "ask8" not in w.furb.asks: return f"with the name it stands at {[*w.furb.asks]}"
+  for _ in range(2): give("answer(3 if asking.get().id == 'ask10' else 'it held until Friday')")
+  if [*w.furb.asks] != ["room"]: return f"an answer in a later turn is held back, and there stand {[*w.furb.asks]}"
+
+PLANTS += [("an answer goes to one of two asks by chance", "  if not id: _clear(p, value)\n", "")]
 
 @own("a gather that gives back its faults")
 def given_back(texts, Walk):

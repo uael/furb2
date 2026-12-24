@@ -50,14 +50,14 @@ async def agents(ended=False):
 class _All(list):
   """The list of agents. Printed, one line says how each one stands that owes something or stands still, and the others are names: whole it was 18,000 tokens, and who printed it wanted a name. The value has all."""
   def __repr__(self):
-    rows, rest = [], []
+    rows, rest = [], {"Idle": [], "At rest until a word comes": [], "Ended": []}
     for one in self:
       owes = " | ".join(f"{id}: {' '.join(str(ask.get('text') or '').split())[:60]}" for id, ask in (one.get("asks") or {}).items() if id != "room")
-      state = "ended" if one.get("ended") else "rests" if one.get("rests") else "stands still" if one.get("halted") else "owes" if owes else "free"
-      if state in ("owes", "stands still"): rows.append(f"{one['name']}  {state}  {one.get('model') or ''}  {(one.get('used') or 0) // 1000}k  {owes or one['halted']}"[:240])
-      else: rest.append(f"{one['name']} {state}")
-    more = f"{len(rest)} that owe nothing: {', '.join(rest)}"
-    return "\n".join([*rows, more if len(more) <= 600 else f"{more[:600]} ..."][not rows and not rest:])
+      state = "ended" if one.get("ended") else "rests" if one.get("rests") else "stands still" if one.get("halted") else "at work" if owes else "idle"
+      if state in ("at work", "stands still"): rows.append(f"{one['name']}  {state}  {one.get('model') or ''}  {(one.get('used') or 0) // 1000}k  {owes or one['halted']}"[:240])
+      else: rest[{"idle": "Idle", "rests": "At rest until a word comes", "ended": "Ended"}[state]].append(one["name"])
+    more = [f"{state}, {len(names)}: {', '.join(names)}" for state, names in rest.items() if names]
+    return "\n".join([*rows, *(row if len(row) <= 600 else f"{row[:600]} ..." for row in more)])
   __str__ = __repr__
 
 class _One(dict):

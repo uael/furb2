@@ -313,9 +313,9 @@ def together(texts, Walk):
   if not any("{'main': {'a': 1}, 'judge': {'b': 2}}" in t[1] for t in w.furb.history + w.furb.inbox): return "the cost is not of both"
   give("print([one['name'] for one in await agents()])"); [(name, _)] = waiting(w, "agents"); w.give(name, all)
   if not any("['main']" in t[1] for t in w.furb.history + w.furb.inbox): return "one that has ended stands in the list"
-  give("got = await agents(); print(got, len(got[0]['asks']['ask9']['text']))"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "model": "haiku", "used": 41000, "asks": {"ask9": {"text": "a word " * 90}}}, *({"name": f"judge{n}", "rests": True, "asks": {}} for n in range(150))])
-  read_ = next((t[1] for t in w.furb.history + w.furb.inbox if "main  owes  haiku  41k  ask9: a word" in t[1]), "")
-  if not read_.endswith("... 630") or "150 that owe nothing: judge0 rests, judge1 rests" not in read_ or len(read_) > 900: return f"a list of agents is printed as {read_ or w.furb.inbox[-1:]}"
+  give("got = await agents(); print(got, len(got[0]['asks']['ask9']['text']))"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "model": "haiku", "used": 41000, "asks": {"ask9": {"text": "a word " * 90}}}, {"name": "helper", "asks": {}}, *({"name": f"judge{n}", "rests": True, "asks": {}} for n in range(150))])
+  read_ = next((t[1] for t in w.furb.history + w.furb.inbox if "main  at work  haiku  41k  ask9: a word" in t[1]), "")
+  if not read_.endswith("... 630") or "\nIdle, 1: helper\nAt rest until a word comes, 150: judge0, judge1" not in read_ or len(read_) > 900: return f"a list of agents is printed as {read_ or w.furb.inbox[-1:]}"
   give("print((await agents())[0])"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "asks": {"ask9": {"text": "a word " * 90}}}])
   if not any(" ...'}}}" in t[1] and len(t[1]) < 300 for t in w.furb.history[-3:] + w.furb.inbox): return f"an agent of the list is printed whole: {w.furb.inbox[-1:]}"
   give("print(await models())"); [(name, _)] = waiting(w, "models"); w.give(name, [{"name": "one/x", "efforts": ["low"], "ready": True}, {"name": "two", "efforts": [], "ready": False}])

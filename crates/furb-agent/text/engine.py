@@ -136,6 +136,7 @@ def answer(value=None, id=""):
   if not p or asks.get(p.id) is not p: raise Refused(f"{id or p.id} is not open. Open: {', '.join(asks)}")
   if p.id == "room": raise Refused("the room stays open: say() answers there" + _others())
   if not fits(value, p.answer_type): raise Refused(f"{value!r:.200} is no {p.answer_type}")
+  if not id: _clear(p, value)
   send("answer", p.id, value)
   end(p)
 
@@ -296,7 +297,7 @@ async def run(p, name, parts):
   _wake(p)
 
 # What follows is in no text that you read at your start. await read("furb://crates/furb-agent/text/engine.py", defined()) names it.
-import posixpath as _paths, time as _time, weakref as _weakref
+import posixpath as _paths, reprlib as _reprlib, time as _time, weakref as _weakref
 
 _unread = {}  # by path the lines that a show had to leave out and that none has shown since
 
@@ -730,6 +731,15 @@ def _force(name):
   for x in left: x.cancel()
   return those or left
 
+def _clear(p, value):
+  """An answer with no name stands for the ask of its turn. Another agent asked in that very turn too and wants a value of this kind: then nobody can tell which one is meant. An answer cannot be taken back, and one that went to the wrong ask ended a watch of a day 21 hours early."""
+  at = next((n for n, t in enumerate(history) if t[0] == program.get()), 0) if program.get()[:5] == "reply" else 0
+  came = set()
+  while at and not history[at := at - 1][0].startswith(("reply", "first_programs")): came.add(history[at][0])
+  if both := [a.id for a in asks.values() if a.id in came and a is not p and a.asker != me.name and fits(value, a.answer_type)]:
+    names["kept"] = value
+    raise Refused(f"{', '.join(both)} came in the same turn and takes such a value too. Say which one this answers, as answer(kept, {p.id!r}): kept holds it")
+
 def _halt(p):
   """Stop all that runs for an ask, but no call that another one awaits."""
   for one in [x for x in (running | calls).values() if hearer(x.by) is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
@@ -1060,11 +1070,24 @@ def _fault(x):
     if one.stack and one.stack[-1] not in own and (not own or one.exc_type_str != f"{__name__}.Refused"): own.append(one.stack[-1])
     one.stack = traceback.StackSummary.from_list([_brief(f) for f in own])
     told += [y for y in (one.__cause__, one.__context__, *(one.exceptions or ())) if y]
+  _inside(x, told[0].stack)
   text, out = "".join(told[0].format()), getattr(x, "out", "")
   if out and getattr(out, "told", 0) and (how := out.how):
     seen = {*(grep(how) if isinstance(how, str) else how)(out.lines)}
     text = text.replace(shorten(out, 8000), shorten("\n".join(row for n, row in enumerate(out.lines, 1) if n not in seen), 8000))
   return text
+
+def _inside(x, rows):
+  """What the names on the line held, when a function of a program failed: they are gone with it, so an agent ran it again with a print in it."""
+  at, inner = x.__traceback__, None
+  while at:
+    if at.tb_frame.f_code.co_filename[:5] == "reply" and at.tb_frame.f_code.co_name != "<module>": inner = at
+    at = at.tb_next
+  for f in rows if inner else ():
+    if (f.filename, f.lineno, f.name) == (inner.tb_frame.f_code.co_filename, inner.tb_lineno, inner.tb_frame.f_code.co_name):
+      f.locals = {k: _short.repr(v) for k, v in inner.tb_frame.f_locals.items() if re.search(rf"\b{re.escape(k)}\b", f.line or "") and not callable(v)}
+
+_short = _reprlib.Repr(maxstring=100, maxother=100, maxlong=100)
 
 def _brief(f):
   """A place in a program without the marks below it, once its statement is long: you wrote it just before, and each mark under a long line is paid."""
