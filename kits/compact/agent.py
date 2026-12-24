@@ -11,6 +11,7 @@ def remember(name, about="", on=True):
 # What follows is in no text that you read at your start. await read("furb://kits/compact/agent.py", span()) shows it.
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
 PROSE, DENSE = 3.1, 2.2  # characters in a token of a text that stays or that a person wrote, and of all else, as measured: AGENTS.md beside this says how
+SURE = 0.94  # of the bound of a start that is filled, since a size is known within 6 % only before the model counts it
 SAID = 8000  # tokens of what people said that stay word for word, the newest first. All of it stands in the log
 
 def _remember(name, about="", on=True):
@@ -81,13 +82,13 @@ def _fixed():
 
 def _room():
   """How many tokens may stay word for word, beside what stays by itself and never past the bound of a start."""
-  return max(0, min(max(20000, settings["keep"] - _fixed()), settings["start"] - _fixed()))
+  return max(0, min(max(20000, settings["keep"] - _fixed()), SURE * settings["start"] - _fixed()))
 
 def _lighten(text):
   """Skills go by themselves, the heaviest first, until the next request holds its bound with what is known."""
   off = []
   for _, name in _standing():
-    if _fixed() + len(text) / DENSE <= settings["start"]: break
+    if _fixed() + len(text) / DENSE <= SURE * settings["start"]: break
     if name.startswith("skill ") and "skills" in kits: off.append(name[6:]); kits["skills"]._let_go(name[6:])
   return text + f"\nThese skills are off, since your next request would else begin with more than {settings['start']:,} tokens: {', '.join(off)}. skill(name) brings one back when your next step needs it." * bool(off)
 

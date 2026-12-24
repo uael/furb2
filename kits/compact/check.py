@@ -24,7 +24,8 @@ PLANTS = [
   ("a past that was cut in need is looked for where it is gone", 'f"{me.name}@{loop().row}"', "me.name"),
   ("a past of 200,000 tokens shrinks", 'min(settings["limit"], SHARE', 'min(settings["limit"] - 60_000, SHARE'),
   ("a past goes on to 300,000 tokens", 'min(settings["limit"], SHARE', 'min(settings["limit"] + 60_000, SHARE'),
-  ("what stays word for word passes the bound of a start", ', settings["start"] - _fixed()))', ", 1e9))"),
+  ("what stays word for word passes the bound of a start", ', SURE * settings["start"] - _fixed()))', ", 1e9))"),
+  ("a start is filled up to its bound by sizes that are only estimated", "SURE = 0.94", "SURE = 1"),
   ("skills that pass the bound of a start stay on", "_lighten(shorten(text, 40000))", "shorten(text, 40000)"),
   ("a start that is too large is told to nobody", "    _weighs()\n", ""),
   ("it is told at each reply that a start is too large", '  me.weighed = those\n', ""),
@@ -262,7 +263,7 @@ def heavy(texts, Walk):
   """An owner whose skills and files alone pass the bound still keeps the newest of its work word for word."""
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
   reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
-  w.give(reply(), ["stand('skill big', 'x' * 153_000)", 20_000])
+  w.give(reply(), ["stand('skill big', 'x' * 136_000)", 20_000])
   for n in range(2): w.give(reply(), [f"print('{'ab'[n]}' * 20_000)", 120_000])
   w.give(reply(), ["await compact()", 130_000])
   [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:])
@@ -272,7 +273,7 @@ def heavy(texts, Walk):
 
 def begins(texts, Walk):
   """What stays by itself comes near the bound of a start, or passes it: less of the work stays, and then the heaviest skill goes, by its name. The lighter one and the files stay."""
-  for code, stays, parts in ("stand('files', 'x' * 186_000)", ["files"], 1), ("stand('skill big', 'x' * 170_000); stand('skill small', 'y' * 62_000)", ["skill small"], 2):
+  for code, stays, parts in ("stand('files', 'x' * 154_000)", ["files"], 1), ("stand('skill big', 'x' * 170_000); stand('skill small', 'y' * 62_000)", ["skill small"], 2):
     w = Walk(texts, ["compact", "skills"])
     def settle():
       while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], w.good(found[1][0], found[1][2]))
@@ -284,7 +285,7 @@ def begins(texts, Walk):
     more = ", 'skills_off': []" * ("skill" in code); reply(f"answer({{'keep': [t[0] for t in history], 'know': 'in short'{more}}})", 130_000)
     turns = w.furb.history + w.furb.inbox; names = [name for name, _ in turns]
     held, size = [name for name, text in turns if name.startswith("from ") and len(text) > 9000], w.furb.me.base + sum(len(text) / (3.1 if name in stays else 2.2) for name, text in turns)
-    if len(held) != parts or not {*stays} <= {*names} or size > 91_000: return f"after {code} it keeps {len(held)} long parts of its work and {[(name, len(text)) for name, text in turns]}, {size:,.0f} tokens in all"
+    if len(held) != parts or not {*stays} <= {*names} or size > 85_600: return f"after {code} it keeps {len(held)} long parts of its work and {[(name, len(text)) for name, text in turns]}, {size:,.0f} tokens in all"
     if "skill" in code and ("skill big" in names or not any("off, since" in text and "tokens: big." in text for _, text in turns)): return f"the heaviest skill stays, or it goes and nobody reads that: {names}"
 
 def late(texts, Walk):
