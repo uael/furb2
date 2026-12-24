@@ -1025,8 +1025,15 @@ def people(): return sorted({p["name"][1:] for p in others()})
 
 @complete("@")
 def names(so):
-  """Whom a message can go to, then the files that it can speak of."""
-  return [["people", "everyone here, and no agent"], *([p["name"][1:], "is here" if p["here"] else "is away"] for p in others()), *([m, f"an agent, {s.get('model') or 'no model'}"] for m, s in living().items()), *([p, ""] for p in look(paths=so))]
+  """Whom a message can go to and the files that it can speak of. With no letter four files stand first, those that changed here last before others, since a list of many agents hid that there are any."""
+  who = [["people", "everyone here, and no agent"], *([p["name"][1:], "is here" if p["here"] else "is away"] for p in others()), *([m, f"an agent, {s.get('model') or 'no model'}"] for m, s in living().items())]
+  files = [[p, ""] for p in dict.fromkeys([*(touched_last() if not so else ()), *look(paths=so)])]
+  return [*files[:4], *who, *files[4:]] if not so else [*who, *files]
+
+def touched_last():
+  """The files of this folder that the agents changed, the last one first."""
+  got = sorted((a.end, str(a.words[0]).removeprefix(me.folder.rstrip("/") + "/")) for a in calls.values() if a.kind == "write" and a.end is not None and not a.error)
+  return [p for _, p in reversed(got) if p[:1] not in "/~." or p[:2] == "./"][:200]
 
 def reads(n): return f", reads {thousands(n)}" if n else ""
 
@@ -1105,7 +1112,7 @@ def listed():
   lo = max(0, min(now.pick - 3, len(got) - 8))
   of = word()[0] if len(word()[0]) == 1 else ""
   wide = min(max(len(g[0]) for g in got) + 4, me.width // 2)
-  rows = [row(text(" ", w=2), text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
+  rows = [row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if word()[:2] == ("/", "") else 0
   return plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + f"   letters find {more} more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None), "fill", pad=0)
 

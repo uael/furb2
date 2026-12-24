@@ -37,7 +37,7 @@ def card(agent, how):
   time_ = "" if not at else since(me.now - at) if rank == 3 else seconds(int(me.now - at)) if me.now - at >= 1 else ""
   if len(says) > 1 and says[0] == ("runs ", "dim"): says = says[1:]  # its sign says that it runs
   called = short(agent, max(12, breadth() - 24)) if says else agent  # what it does or asks keeps its place beside a long name
-  return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim") for s, look_ in pieces(says)], lead=sign, right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
+  return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=sign, right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
 
 @widget("accounts")
 def paid_by(wide):
