@@ -13,12 +13,12 @@
   bench.py parts <run>..                                what the last request of a run holds, in tokens: its rules, its tools, what the model wrote, what it read
   bench.py turns <run> [turn]..                         each turn of that request with its tokens and how many stood there already, or these turns whole
 
-Options: --model sonnet|luna|flash, --tasks five|ten|a,b, --at-once 6, --furb <program>, --root <the tree of that program>, --label <word>, --token <file>, --login <file>
+Options: --model haiku|sonnet|opus|luna|luna-xhigh|flash, --tasks five|ten|a,b, --at-once 6, --furb <program>, --root <the tree of that program>, --label <word>, --token <file>, --login <file>
 
 flash is DeepSeek V4.1 Flash at low effort through OpenRouter: every harness asks the meter of this program, which sets the model, the effort and the
 host, and counts each call in calls.jsonl. No round begins that could pass BENCH_BOUND dollars in all, those of a subscription at the price of the list among them. sonnet, which is
 taken when --model names none, is Claude Sonnet at medium effort on a subscription,
-which Claude Code, Pi and furb reach through the program of Claude, and whose tokens stand in what they keep. luna is GPT-6 Luna at medium effort on a subscription
+which Claude Code, Pi and furb reach through the program of Claude, and whose tokens stand in what they keep. haiku and opus are played as sonnet is. luna is GPT-6 Luna at medium effort on a subscription
 of ChatGPT, for every harness but Claude Code and Bionic: each asks the meter, which alone holds the login that /codex got.
 
 Once a run of furb is judged, its agent is asked in the same session what of furb held it up. Its answer stands in after.txt of the run, and `why` prints it.
@@ -55,17 +55,20 @@ TEN = {  # the first ten of DeepSWE, in the order of the SHA-256 of their names,
 }
 SETS, TASKS = {"five": FIVE, "ten": TEN}, FIVE | TEN
 MAKER = ("api.anthropic.com",)  # the hosts to which a model on a subscription may speak
-MODELS = {"flash": ("deepseek/deepseek-v4.1-flash", "low"), "luna": ("gpt-6-luna", "medium"), "luna-xhigh": ("gpt-6-luna", "xhigh"), "sonnet": ("claude-sonnet-5-6", "medium")}
+MODELS = {"flash": ("deepseek/deepseek-v4.1-flash", "low"), "luna": ("gpt-6-luna", "medium"), "luna-xhigh": ("gpt-6-luna", "xhigh"), "haiku": ("claude-haiku-5-5", "medium"), "sonnet": ("claude-sonnet-5-6", "medium"), "opus": ("claude-opus-5-6", "medium")}
 ROOMY = {"flash": (1048576, 393216), "luna": (272000, 128000)}  # what the model reads, and its longest reply
 CANNOT = {  # who plays no round on a subscription, and why
   "luna": {"claude": "it asks no model but those of Claude", "bionic": "it signs in to no subscription: a model of another is an address with a key"},
   "sonnet": dict.fromkeys(("furb-land", "oppi", "fx", "opencode", "goose", "hermes", "bionic"), "the login of Claude goes only through the program of Claude, and it does not work that way"),
 }
 LUNA = {"luna", "luna-xhigh"}  # one model of ChatGPT, at two efforts
+CLAUDE = {"haiku", "sonnet", "opus"}  # three of one maker, weak to strong, by the login of Claude
 for one in (ROOMY, CANNOT): one["luna-xhigh"] = one["luna"]
+CANNOT |= dict.fromkeys(CLAUDE, CANNOT["sonnet"])
 HOSTS = ["deepinfra/fp8", "coreweave/fp8"]
-LIST = {"flash": (0.2, 0.006, 0.6), "luna": (0.125, 0.01, 0.5), "sonnet": (2.5, 0.1, 10)}  # dollars for a million tokens: new, from the cache, written. What is new to Claude is written to its cache
+LIST = {"flash": (0.2, 0.006, 0.6), "luna": (0.125, 0.01, 0.5), "haiku": (0.125, 0.01, 0.5), "sonnet": (2.5, 0.1, 10), "opus": (5, 0.2, 20)}  # dollars for a million tokens: new, from the cache, written. What is new to Claude is written to its cache
 LIST["luna-xhigh"] = LIST["luna"]
+LARGE = {"haiku": (100_000, (0.625, 0.05, 2.5))}  # above so many tokens in one request, it costs this
 INSTALL = {  # each harness that has no program for all of a Mac, into its own folder of APPS, as its makers give it
   "oppi": "git clone -q https://github.com/huggingface/oppi oppi && cd oppi && git checkout -q 94b1db2 && cd lock && npm ci --ignore-scripts --no-audit --no-fund",
   "hermes": "git clone -q --depth 1 --branch v1.1.0 https://github.com/NousResearch/hermes-agent hermes && cd hermes && uv sync -q --frozen --python 3.14",  # its wheel is for Nix alone
@@ -277,7 +280,9 @@ class Door(http.server.BaseHTTPRequestHandler):
           if not data: return
 
 
-def price(model, whole, read, out): return round(((whole - read) * LIST[model][0] + read * LIST[model][1] + out * LIST[model][2]) / 1e6, 7)
+def rate(model, whole): return LARGE[model][1] if model in LARGE and whole > LARGE[model][0] else LIST[model]
+
+def price(model, whole, read, out): new, kept, wrote = rate(model, whole); return round(((whole - read) * new + read * kept + out * wrote) / 1e6, 7)
 
 
 def billed(name):
@@ -298,7 +303,7 @@ def billed(name):
 def lines(path): return [json.loads(line) for line in open(path)] if path.exists() else []
 def spent():
   """The dollars of the bench since it began: what OpenRouter billed for each call, and the list price of each run on a subscription."""
-  return sum(row.get("usd") or 0 for row in lines(CALLS)) + sum((row.get("usd") or 0) + (row.get("after_usd") or 0) for row in lines(RUNS) if row["model"] == "sonnet")
+  return sum(row.get("usd") or 0 for row in lines(CALLS)) + sum((row.get("usd") or 0) + (row.get("after_usd") or 0) for row in lines(RUNS) if row["model"] in CLAUDE)
 def note(path, row):
   with ONE, open(path, "a") as file: file.write(json.dumps(row) + "\n")
 
@@ -318,7 +323,7 @@ def claude(run):
 
 
 def pi(run, program="pi"):
-  if run.model == "sonnet": return ["pi", "-p", "--no-extensions", "-e", str(HOME / ".pi/agent/git/github.com/uael/pi-claude-session"), "--model", f"claude-session/{run.name}", "--thinking", run.effort, "--", run.text], {"CLAUDE_CODE_OAUTH_TOKEN": run.token, "PI_SKIP_VERSION_CHECK": "1"}
+  if run.model in CLAUDE: return ["pi", "-p", "--no-extensions", "-e", str(HOME / ".pi/agent/git/github.com/uael/pi-claude-session"), "--model", f"claude-session/{run.name}", "--thinking", run.effort, "--", run.text], {"CLAUDE_CODE_OAUTH_TOKEN": run.token, "PI_SKIP_VERSION_CHECK": "1"}
   if run.model in LUNA:
     put(run.home / ".pi/agent/auth.json", {"openai-codex": {"type": "oauth", "access": seeming(), "refresh": "bench", "expires": 4102444800000, "accountId": "bench"}}); put(run.home / ".pi/agent/settings.json", {"transport": "sse"})
     put(run.home / ".pi/agent/models.json", {"providers": {"openai-codex": {"baseUrl": run.url, "models": [{"id": run.name, "reasoning": True, "input": ["text", "image"], "contextWindow": run.window, "maxTokens": run.longest}]}}})
@@ -388,7 +393,7 @@ def furb(run):
   env = {"FURB_HOME": str(run.home / "furb"), "FURB_ROOT": given["root"], "FURB_INTERPRETER": str(HOME / ".cache/furb-v2/interpreter")}
   if run.model == "flash": put(run.home / "furb/furb.toml", f'model = "bench/{run.name}/{run.effort}"\n[[kits.openai.services]]\nname = "bench"\nurl = "{run.url}/v1"\nwindow = {run.window}\n')
   elif run.model in LUNA: env["FURB_OPENAI_URL"] = run.url; put(run.home / ".config/furb/auth/codex.json", {"access": seeming(), "refresh": "", "expires": 4102444800000, "account": "bench"}); put(run.home / "furb/furb.toml", f'model = "codex/{run.name}/{run.effort}"\n')
-  else: put(run.room / "token", run.token); put(run.home / "furb/furb.toml", f'model = "sonnet/{run.effort}"\n[[kits.claude.accounts]]\nname = "main"\ntoken = {{ file = "{run.room}/token" }}\n')
+  else: put(run.room / "token", run.token); put(run.home / "furb/furb.toml", f'model = "{run.model}/{run.effort}"\n[[kits.claude.accounts]]\nname = "main"\ntoken = {{ file = "{run.room}/token" }}\n')
   return [given["furb"], "run", run.text], env
 
 
@@ -423,12 +428,12 @@ class Run:
       for part in ("home", "tmp"): (self.room / part).mkdir(parents=True)
     self.door = f"http://{self.id}:door@127.0.0.1:{given.get('door')}"
     self.url, self.text = f"http://127.0.0.1:{port}/t/{self.id}", SMOKE if task == "smoke" else (SPECS / task / "instruction.md").read_text().strip()
-    self.window, self.longest = ROOMY.get(model, (0, 0)); self.token = pathlib.Path(given["token"]).expanduser().read_text().strip() if model == "sonnet" else ""
+    self.window, self.longest = ROOMY.get(model, (0, 0)); self.token = pathlib.Path(given["token"]).expanduser().read_text().strip() if model in CLAUDE else ""
 
   def play(self):
     clone(self.task, self.room / "app"); words, more = HARNESSES[self.harness](self)
     self.env = near(self.task, self.home, self.room / "tmp", self.room / "app") | more
-    if self.model == "sonnet": self.env |= {name: self.door for name in ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy")} | {"NO_PROXY": "localhost,127.0.0.1"}
+    if self.model in CLAUDE: self.env |= {name: self.door for name in ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy")} | {"NO_PROXY": "localhost,127.0.0.1"}
     row = {"run": self.id, "t": round(time.time()), "harness": self.harness, "task": self.task, "model": self.model, "label": given["label"], "version": given["versions"][self.harness], "closed": True}; put(self.kept / "began.json", row); began = time.time()
     row["code"] = self.runs(words, "said.txt", SMOKED if self.task == "smoke" else LONGEST); row["s"] = round(time.time() - began, 1)
     if row["code"] in (126, 127): raise RuntimeError(f"it did not start: {(self.kept / 'said.txt').read_text(errors='replace')[-300:]}")
@@ -477,7 +482,7 @@ class Run:
   def broken(self, row):
     """What of the machine or the network ended a run, and not its model: it stands in no table and is played again."""
     if not row["calls"]: return "it asked no model: " + (self.kept / "said.txt").read_text(errors="replace")[-300:]
-    ways = [way for way in lines(STORE / "door.jsonl" if self.model == "sonnet" else CALLS) if way["trial"] == self.id and way["t"] > row["t"] - 1]
+    ways = [way for way in lines(STORE / "door.jsonl" if self.model in CLAUDE else CALLS) if way["trial"] == self.id and way["t"] > row["t"] - 1]
     if ways and (last := ways[-1]).get("error"): return f"its last call failed: {last['error']}"
 
   def logs(self): return sorted(path for path in self.home.rglob("log" if self.harness == "furb" else "*.jsonl") if path.is_file() and (self.harness == "furb" or "/projects/" in str(path)))
@@ -521,7 +526,7 @@ def replies(log):
 
 def used(run, since=0):
   """The calls of a run with their tokens, at the price of the list. A run that was taken away gave its name to the next, so what came before this one began is not its own."""
-  if run.model != "sonnet": rows = [(c.get("input") or 0, c.get("cached") or 0, c.get("output") or 0) for c in lines(CALLS) if c["trial"] == run.id and c.get("status") == 200 and c["t"] > since - 1]
+  if run.model not in CLAUDE: rows = [(c.get("input") or 0, c.get("cached") or 0, c.get("output") or 0) for c in lines(CALLS) if c["trial"] == run.id and c.get("status") == 200 and c["t"] > since - 1]
   elif run.harness == "furb": rows = [row for log in run.logs() for row in replies(log)]
   else:
     seen = {}
@@ -535,8 +540,8 @@ def used(run, since=0):
           seen[said["id"]] = ((u.get("input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0) + read, read, u.get("output_tokens") or 0, (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0)
     rows = [*seen.values()]
   whole, read, out = (sum(row[n] for row in rows) for n in range(3))
-  hour = sum(row[3] for row in rows if row[3:]) * 1.5e-6  # Claude Code keeps its cache for an hour, whose write costs 4 dollars a million on Sonnet, not 2.5
-  return {"calls": len(rows), "input": whole, "cached": read, "output": out, "usd": round(price(run.model, whole, read, out) + hour, 7), "first_input": rows[0][0] if rows else 0, "most_input": max((row[0] for row in rows), default=0)}
+  hour = sum(row[3] * rate(run.model, row[0])[0] * 0.6e-6 for row in rows if row[3:])  # Claude Code keeps its cache for an hour: such a write costs 1.6 times that of five minutes
+  return {"calls": len(rows), "input": whole, "cached": read, "output": out, "usd": round(sum(price(run.model, *row[:3]) for row in rows) + hour, 7), "first_input": rows[0][0] if rows else 0, "most_input": max((row[0] for row in rows), default=0)}
 
 
 def served(names):
@@ -718,7 +723,7 @@ def parts(*runs):
 
 def asked(usual=""):
   """The tasks of this call: five are played by the cheap model, and ten are those of the verdict."""
-  return [*SETS[given["tasks"]]] if given["tasks"] in SETS else chosen("tasks", TASKS) if given["tasks"] else [*SETS[usual or {"flash": "five", "sonnet": "ten"}[given["model"]]]]
+  return [*SETS[given["tasks"]]] if given["tasks"] in SETS else chosen("tasks", TASKS) if given["tasks"] else [*SETS[usual or {"flash": "five"}.get(given["model"], "ten")]]
 
 
 def chosen(option, known):
