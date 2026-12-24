@@ -211,6 +211,7 @@ def repaired(folder, key, fault, program):
     print(f"  landing: {out.strip()[-300:]}", flush=True)
     kept = kept if ran("git", "merge-base", "--is-ancestor", commit, "main", cwd=ROOT)[0] == 0 else None  # it also ends with a fault when main has it and only the trial of the build failed
     if not kept: return False, f"furb repaired itself, and main does not take it: {title}. The branch is repair/{name}. {out.strip()[-600:]}"
+    if code: return False, f"furb repaired itself and main has it: {title}. But no session has it yet, since the landing ended with a fault after main had moved. {out.strip()[-600:]}"
     code, out = ran(FURB, "say", "/reload", cwd=folder)
     return not code, f"furb met a fault and repaired it: {title}. {out if not code else f'/reload failed: {out}'}"
   finally:

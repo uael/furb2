@@ -77,7 +77,8 @@ def wider(files, few):
   words = "|".join(re.escape(path.stem) for path in few if path.parent == ROOT / "xtask/check")
   beside = {folder: "|".join(re.escape(path.stem) for path in few if path.parent == folder) for folder in {path.parent for path in few}}
   takes = lambda path: any(some and re.search(rf"(?m)^\s*(?:import|from)\b.*\b(?:{some})\b", path.read_text()) for some in {words, beside.get(path.parent, "")})
-  found = {kind: [path for path in those if path in few or few & {*given(kind)[0]} or takes(path)] for kind, those in files.items()}
+  lost = {"window"} if any(path.parent == ROOT / "crates/furb-window/widgets" and not path.exists() for path in few) else set()  # given() finds no file that is gone, and all widgets ran under it
+  found = {kind: [path for path in those if path in few or kind in lost or few & {*given(kind)[0]} or takes(path)] for kind, those in files.items()}
   return {kind: files[kind] for kind, those in found.items() if those}, {path for those in found.values() for path in those}
 
 def main():
@@ -88,6 +89,7 @@ def main():
   else:  # what breaks a name far from the file that changed, as xtask/check/parts.py for land.py, must be among what a landing looks at
     for one, other, no in ("xtask/check/parts.py", "xtask/check/land.py", "kits/web/agent.py"), ("crates/furb-window/widgets/window.py", "kits/choose/window.py", "xtask/check/land.py"), ("crates/furb-agent/text/engine.py", "kits/web/agent.py", "kits/choose/window.py"):
       if not (found := wider(files, {ROOT / one})[1]) >= {ROOT / one, ROOT / other} or ROOT / no in found: faults.append(f"after a change of {one} a landing looks at {len(found)} files, and not at {other} without {no}")
+    if ROOT / "crates/furb-window/widgets/context.py" not in wider(files, {ROOT / "crates/furb-window/widgets/planted_gone.py"})[1]: faults.append("after a widget file is gone a landing does not look at those that ran under it")
   with tempfile.TemporaryDirectory() as at, concurrent.futures.ThreadPoolExecutor() as pool:
     for kind, said in zip(files, pool.map(lambda kind: [*look(kind, files[kind], pathlib.Path(at).resolve() / kind, few)], files)):
       planted = [line for line in said if line.startswith("planted/")]
