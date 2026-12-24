@@ -22,7 +22,8 @@ LINES = {
 }
 ALWAYS = {("progress", "steps"), ("progress", "done"), ("goal", "words"), ("prove_wish", "id"), ("prove_wish", "command"), ("prove_wish", "result"), ("drop_wish", "why")}
 PLANTS = [
-  ("a project that moved begins an empty list", 'if len(await call("files", [f"{here}/list.toml", f"{here}/folder.json"]', 'if 9 < len(await call("files", [f"{here}/list.toml", f"{here}/folder.json"]'),
+  ("a project that moved begins an empty list", 'if "list.toml" not in has and _own["gone"]', 'if 0'),
+  ("the first reply of each new project waits for a Python", 'not in has and _own["gone"]', 'not in has'),
   ("nobody hears that a list came along", "if was[:1] == \"/\": send", "if False: send"),
   ("whose a new list is stands nowhere", "if not old and path[:len(_APART)] == _APART", "if False"),
   ("who works for long on a wish may stay silent", 'if news["work"] < _NEWS: return', "return"),
@@ -432,6 +433,7 @@ def moves(texts, Walk):
     class Here(Walk):
       def give(self, name, *got):
         kind, _, words = self.open[name]
+        if was and kind == "bash" and "echo gone" in words[0]: return super().give(name, [0, "/w\ngone\n"])
         if kind != "bash" or "/moved.py" not in words[0]: return super().give(name, *got)
         asked.append(words[0]); at = "$FURB_HOME/wishes/at/" + words[0].split()[4]
         if was: self.disk.update({f"{at}/{one}": text for one, text in disk.items()})
@@ -442,7 +444,8 @@ def moves(texts, Walk):
     w.kernel.step = heard; w.settle(); return w, asked, spoke
   w, asked, _ = begun({}); w.step("message", "@ada", "", "", "paint the door red"); w.settle(); before = len(asked)
   w.does("await wish('paint the door red')")
-  if not before or len(asked) == before: return f"whose the list is was written {before} times before it stood, and {len(asked) - before} times after"
+  if before: return f"with no list that lost its folder {before} programs start before the first list"
+  if len(asked) == before: return "nothing says whose the new list is"
   text = next(text for path, text in w.disk.items() if path.endswith("/list.toml"))
   new, _, spoke = begun({"list.toml": text}, "/home/a/door"); new.step("message", "@ada", "", "", "Go on."); new.settle()
   if sum("/home/a/door" in one for one in spoke) != 1: return f"she reads of the move {spoke}"

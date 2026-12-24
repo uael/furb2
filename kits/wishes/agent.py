@@ -67,7 +67,9 @@ async def _find(before_reply):
   if not await call("files", [f"{here}/list.toml", f"{here}/.gitignore"], {}, 1, ".", before_reply=before_reply):
     whole = await _whole(before_reply)
     here = f"{_APART}/{re.sub(r'[^A-Za-z0-9.-]', '-', whole.rpartition('/')[2])[:40]}-{_hashlib.sha256(whole.encode()).hexdigest()[:8]}"
-    if len(await call("files", [f"{here}/list.toml", f"{here}/folder.json"], {}, 1, ".", before_reply=before_reply)) < 2: await _along(here, before_reply)
+    has = {path.rpartition("/")[2] for path, _ in await call("files", [f"{here}/list.toml", f"{here}/folder.json"], {}, 1, ".", before_reply=before_reply)}
+    if "list.toml" not in has and _own["gone"]: await _along(here, before_reply)
+    elif has == {"list.toml"}: start(_along, here)  # it says only whose the list is, so no reply waits for it
   _own["list"], _own["again"] = f"{here}/list.toml", loop().time() + 60
 
 async def _along(here, before_reply=False):
@@ -75,9 +77,12 @@ async def _along(here, before_reply=False):
   was = await call("bash", f"python3 -B {_shlex.quote(settings['folder'] + '/moved.py')} {_shlex.quote(await _whole())} {here.rpartition('/')[2]}  # for {_GIVEN}", "", 20, ".", made=lambda got: got[1].strip(), before_reply=before_reply)
   if was[:1] == "/": send("say", "", "", f"This project stood in `{was}` before. Its list of wishes came along: /wishes shows it.")
 
+# Whether a list has lost its folder: only then can one belong to a project that has none, and only then a reply waits for the start of a Python, 2 s on a busy machine. A name that JSON writes another way counts as lost.
+_GONE = r"""{ sed -n 's/.*"folder": "\([^"]*\)".*/\1/p' "${FURB_HOME:-$HOME/.furb}"/wishes/at/*/folder.json 2>/dev/null | while IFS= read -r one; do [ -d "$one" ] || { echo gone; break; }; done; }"""
+
 async def _whole(before_reply=False):
   """The whole path of the project, for a worktree that of its main folder."""
-  if "home" not in _own: _own["home"] = await call("bash", f"cd {_shlex.quote(_own.get('top') or '.')} && pwd -P  # for {_GIVEN}", "", 20, ".", made=lambda got: got[1].strip().split("\n")[0], before_reply=before_reply)
+  if "home" not in _own: _own["home"], _own["gone"] = await call("bash", f"cd {_shlex.quote(_own.get('top') or '.')} && pwd -P && {_GONE}  # for {_GIVEN}", "", 20, ".", made=lambda got: (got[1].strip().split("\n")[0], got[1].rstrip().endswith("\ngone")), before_reply=before_reply)
   return _own["home"]
 
 async def _rewrite(how, kind="wish"):
