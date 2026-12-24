@@ -30,7 +30,7 @@ struct Line<'a> {
   last: Option<i64>,
   most: Option<i64>,
   upto: Option<i64>,
-  folders: bool,
+  folders: Option<bool>,
   known: String,
   said: Value,
   look: Option<Word<'a>>,
@@ -221,7 +221,7 @@ impl Caller {
         What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, line.most.and_then(|most| most.try_into().ok()).unwrap_or(0)))
       }
       Some(Act::Bytes(path)) => What::Look(Look::Bytes((may >= May::Command).then_some(path), line.known)),
-      Some(Act::Paths(word)) => What::Paths { word, folders: line.folders, outside: may >= May::Command },
+      Some(Act::Paths(word)) => What::Paths { word, folders: line.folders.unwrap_or_default(), outside: may >= May::Command },
       Some(Act::Models(_)) => What::Look(Look::Models),
       Some(Act::Agents(_)) => What::Agents,
       Some(Act::People(_)) => What::People,

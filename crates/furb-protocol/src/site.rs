@@ -138,8 +138,9 @@ pub(crate) fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
       daemon.child = Some(start(site)?);
       daemon.starts -= 1;
     }
-    if tries == 100 {
-      writeln!(io::stderr(), "furb: the daemon still starts").map_err(Fault::at("stderr"))?;
+    if tries == 40 {
+      let why = "the first start on a machine makes the Python of its agents ready, once";
+      writeln!(io::stderr(), "furb: the daemon still starts: {why}").map_err(Fault::at("stderr"))?;
     }
     thread::sleep(WAIT);
   }
