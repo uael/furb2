@@ -20,7 +20,7 @@ Read `window` first for what it should look like, and see each change by `window
 | words for a question that your kit asks its own agent | `@wrap("inner")`, with `(below, a, whole=False)`: the pieces of its one row, and what a press opens |
 | no trace of what your kit does for itself | `@wrap("hides")`, which says yes for those calls |
 | a view of its own | `@wrap("room")`, `@wrap("input")` and `@wrap("foot")` while a function of yours stands in `dialogs` |
-| a question to this person | `await choose(title, options)`, `await sure(title)`, `await ask(title, text, lines=True)` for a text that he changes in several rows, each `None` after esc. A list with spaces fits no `key=value` of a command, so what he wrote there goes as a message in fixed words that `agent.py` reads too, as `_STEERS` of `kits/wishes` |
+| a question to this person | `await choose(title, options)`, `await sure(title)`, `await ask(title, text, lines=True)` for a text that he changes in several rows, each `None` after esc. What he wrote with spaces in it goes to a command as a plain argument, as `/progress id=wish1 ['Paint it']`, since `key=value` takes one word |
 | names that a sign completes | `@complete("#")` |
 | offer your command by the name that it has in other programs | `known_as("spending", "usage", "cost")` |
 | an account or a limit in the side | `@wrap("accounts")`, with `(below, wide)`: `[*(below or []), (name, note, span, share, press)]`. While `me.beside` the side tells it, so your foot says nothing |
