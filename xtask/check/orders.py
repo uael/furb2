@@ -1352,9 +1352,8 @@ answer(1)"""
 @own("the collector runs at each line")
 def swept(texts, Walk):
   """The collector runs at each line that it can, and each time the cleanup of something lost starts a call and wakes the loop."""
-  was = gc.get_threshold(); gc.set_threshold(1)
+  was = gc.get_threshold(); w = Walk(texts, []); me = w.kernel.names["me"]; gc.set_threshold(1)
   try:
-    w = Walk(texts, []); me = w.kernel.names["me"]
     ran = []
     def play(event, *words): me.left = 30; event(*words); ran.append(30 - me.left)
     give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
@@ -1364,8 +1363,7 @@ def swept(texts, Walk):
       for event in (w.say, ""), (give, "pass"), (w.copy,), (ask,), (give, "bash('left'); asks['room'].state; answer(1)"), (w.undone, None): play(*event)
       if broken := [t[1] for t in w.furb.history + w.furb.inbox if "Error" in t[1]]: return broken[0][-300:]
     if sum(ran) < 60: return f"the collector ran {sum(ran)} times, so this proves nothing"
-    me.left = None
-  finally: gc.set_threshold(*was)
+  finally: me.left = None; gc.set_threshold(*was)
 
 @own("what is lost goes while an answer moves its calls")
 def lost_with(texts, Walk):
@@ -2203,8 +2201,9 @@ def one(given):
     return (fault := plays(TEXTS, f, key)) and f"{name}: {fault}"
   owner, name, old, new = plants()[number]
   wrong = {**TEXTS, owner: TEXTS.get(owner, KERNEL).replace(old, new)}
+  def right(f, key): gc.collect(); return plays(TEXTS, f, key)  # what the wrong text left open is closed now, and not as noise in the right one, which hid two planted faults
   near = sorted(scenes, key=lambda scene: (scene[0] != (owner if owner in CHECKS else None), scene[2] is streamed))  # those of its own part see it nearly always, and in 0.02 s, where all before them took 4 s. The dearest scene comes last
-  caught = next((f"{which}: {fault}" for _, which, f, key in near if (fault := plays(wrong, f, key)) and not plays(TEXTS, f, key)), None)  # one that breaks on the right text, such as of a kit that somebody writes now, proves nothing
+  caught = next((f"{which}: {fault}" for _, which, f, key in near if (fault := plays(wrong, f, key)) and not right(f, key)), None)  # one that breaks on the right text, such as of a kit that somebody writes now, proves nothing
   if not caught:  # a new kit or event changes each walk, so one seed misses by chance
     caught, name_, n = next(((f, s, n) for s in (f"{seed}{again}" for again in ("", " b", " c", " d")) for n in range(walks) if (f := walk(wrong, s, n)[0])), (None, "", 0))
     if caught and (right := walk(TEXTS, name_, n)[0]): return False, f"planted in {owner}: {name}: NOT SEEN, since the right text breaks there too, as orders.py --walk {n} '{name_}' tells: {right[:300]}"

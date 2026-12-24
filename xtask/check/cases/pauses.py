@@ -8,6 +8,7 @@ def pauses(s):
   [(asked,)] = s.rows("select row from entry where kind = 'ask'", "kid")
   s.send({"key": "q", "to": "kid", "ask": "say 1", "answer_type": "int"})
   s.again()
+  s.until("the end of the looks of its kits", 20, lambda: [name for name, in s.rows("select name from call", "kid")] == [f"ask{asked}"])  # until then its ask waits for one of them
   got = s.answer(s.ask("c", """[kid] = [one for one in await agents() if one["name"] == "kid"]
 try: await talk("kid", command="/pauze"); why = "taken"
 except Refused as x: why = str(x)
