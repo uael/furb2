@@ -133,6 +133,7 @@ async fn bounded<T>(
 ## 6. Another thread
 
 - `spawn_blocking` takes what blocks (a disk, a lock, a child) and what computes for long. A commit of one event is small and stays on the loop. A write that grows with the state can hold the loop for seconds: it goes over with a clone or with the thing itself.
+- A loop that must never wait for a write keeps the one `JoinHandle` that it began: `(&mut one).now_or_never()` tells whether it ended, and until then the loop passes the newer value over. Take the handle out before you ask, since one that gave its value must not be polled again. `Noted` in `crates/furb-machine/src/job/supervisor.rs` does so.
 - Move the whole piece of work: the closure owns its input, or an `Arc` of what never changes, and gives a value. No lock is shared with the loop.
 - The pool has 256 threads. Each job that the daemon awaits holds one, and on macOS each `Child::wait`. When all are busy, the next `spawn_blocking` turns the loop itself round until one is free. So bound what can wait there for long.
 - `thread::scope` lets a thread borrow, and stops the loop until that thread ends. It is no way out of the move.

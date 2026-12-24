@@ -79,6 +79,7 @@ let Some(lock) = held(&path)? else { return Ok(()) };
 - A process that becomes another program by `exec` lets its lock go until the new one takes it. Who waits for that one asks whether its process still lives, by number and birth, which `exec` keeps, and counts no seconds: three were too few at a load of 100, so a client started the build of before beside it. `held` asks so by itself for each file that its holder signed.
 - To delete a folder that others open by name, hold each of its locks until it is gone, as `clear` does.
 - To look first and then act is a race, for a pid file, a socket and `exists()` alike. Do the act that fails when another one was first: `try_lock`, `create_new`, `rename`.
+- A name that another one replaces by `rename` always stands, and yet a `link` of it can end with `NotFound` on Linux: 1,060 of 3,200 did with eight threads, and none once the first file stayed. So make a file that others link once, by a `link` of the new one that passes over `AlreadyExists`, and never put a later copy over it.
 
 ## 4. Files
 

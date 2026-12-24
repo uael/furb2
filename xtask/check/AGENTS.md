@@ -20,6 +20,7 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - **A clone** finds no `target/ready`: name the program by its whole path. It needs a branch `main`, by `git fetch -q <the shared tree> +main:main`. It takes an older draft by a merge, never by `cp -R`.
 - **Another machine**, where one is set, takes cases by itself unless a shell loop or a `FURB=` that was built here holds them back. Start no more at once than it has places. A process whose parent was killed stays there as a zombie: ask `ps -o stat=`.
 - One process gets a tenth of a core at a load of 140: a check with 10 s of processor took 117 there and was stopped. So one with more than 5 s divides its work over processes, or says `split`. Measure the processor by `/usr/bin/time -p` before you blame the load or a line: a repair of what looked slow in `patterns.py` saved nothing.
+- **A case on what landed** needs no build and no place: in a clone, `FURB=<the shared tree>/target/builds/<commit>/furb python3 -B xtask/check/breaks.py NAME`, and beside it the build before your landing, which must break. A draft in Rust whose clippy, tests and contracts hold lands first and is played so.
 - A run of minutes plays a whole copy, `cp -RL target/ready target/<name>`, as `FURB_ROOT` too, made anew each time.
 - That a new case fails without your change: `cargo xtask try xtask/check/cases/NAME.py -- env FURB=$PWD/target/ready/furb python3 xtask/check/breaks.py NAME`. One that is red with your draft is played on main too before you look for the cause.
 - `python3` by hand is that of macOS and has another SQLite than the one of uv: play a `try.py` by `uv run -q --no-project <file>` too.
@@ -32,6 +33,8 @@ For one that opens a session read `xtask/check/cases/AGENTS.md`, for one that op
 
 - A word also stands in its opposite: `"landed" in said` took `not landed`. Compare the exit code or the whole first word.
 - A bound on time breaks by the load: give each step 20 s to come at all, and hold the middle one of all to the bound. One on memory stands in the middle between with the fault and without.
+- A law that counts only from a size on, as `unseen` of `kills.py` from 500 kills, is silent in a command that was split into smaller ones, and that one says that all holds: name what the whole alone judges.
+- A name of a kind that is written in a check, as that of a call, goes out of date when the engine takes another way for the same act: `agent` was asked for after each beginning had become a `talk`, and no run could meet it. When a thing is never met twice in a row, ask first whether it still has that name.
 - A judge of silence counts from the last step of the one who has to move.
 - A law on what comes first compares the places of both in what was read, never whether the second is there yet at the moment of the look: that one is red on a quick machine alone.
 - A process that was killed stands in the list until the system takes it away, at a load of 140 for seconds: wait for that with a bound, as `stay` in `kits/claude/try.py`, before you say that it was left.
