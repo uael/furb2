@@ -35,11 +35,9 @@ pub(crate) struct Term {
   stdout: Stdout,
   /// The signals that end a window. It ends by itself then, as a person closes it, so the terminal is as before and his draft is kept.
   ends: SignalDelivery<UnixStream, SignalOnly>,
-  /// How it stood before.
+  /// How it stood before, or how the window finds it that takes this terminal in a moment: with its page, and with the keys that nobody read.
   was: Termios,
   rest: Rest,
-  /// Another window takes this terminal in a moment, as it stands: with its page, and with the keys that nobody read.
-  over: bool,
   /// Whether it tells the person itself what a program waits for, by OSC 7501.
   reports: bool,
   keys: Keys,
@@ -117,7 +115,7 @@ impl Term {
     }
     let mut raw = was.clone();
     raw.make_raw();
-    let mut term = Self { stdin, stdout: io::stdout(), ends, was, rest: Rest::default(), over: false, reports: false, keys: Keys::Down, images: None, clears: "" };
+    let mut term = Self { stdin, stdout: io::stdout(), ends, was, rest: Rest::default(), reports: false, keys: Keys::Down, images: None, clears: "" };
     termios::tcsetattr(&term.stdin, OptionalActions::Now, &raw).map_err(at)?;
     if !held || env::var_os(UNDER).is_none() {
       term.write(SCREEN)?;
@@ -236,7 +234,7 @@ impl Term {
 
   /// The last frame stays on the screen until the first one of the next window, and what he types meanwhile stays too.
   pub(crate) fn goes_over(&mut self) {
-    self.over = true;
+    hands(&mut self.was, true);
   }
 }
 
@@ -293,12 +291,10 @@ impl Drop for Term {
     for number in self.images.take().into_iter().flatten() {
       drop(self.write(&format!("\x1b_Ga=d,d=I,i={number},q=2\x1b\\")));
     }
-    if self.over {
-      hands(&mut self.was, true);
-    }
+    let over = !self.was.output_modes.contains(OutputModes::OPOST);
     // The next window counts the way in which it hears keys from one again.
-    drop(self.write(if self.over { "\x1b[<u" } else { LEAVE }));
-    let _back = termios::tcsetattr(&self.stdin, if self.over { OptionalActions::Now } else { OptionalActions::Flush }, &self.was);
+    drop(self.write(if over { "\x1b[<u" } else { LEAVE }));
+    let _back = termios::tcsetattr(&self.stdin, if over { OptionalActions::Now } else { OptionalActions::Flush }, &self.was);
   }
 }
 

@@ -701,7 +701,7 @@ impl Window<'_> {
     if said.get(0) == Some(&json!("pull")) {
       self.later = Some((said.clone(), at.max(now - PULL) + PULL));
     } else {
-      self.pointer.rests = said.get(1).and_then(Value::as_str).unwrap_or_default().to_owned();
+      said.get(1).and_then(Value::as_str).unwrap_or_default().clone_into(&mut self.pointer.rests);
     }
     Some(said)
   }
