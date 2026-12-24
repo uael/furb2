@@ -64,14 +64,10 @@ def every_of(so): return models(so)
 every_of.sorts = True
 @complete("folder")
 def folders_of(so):
-  """The folders below the one of the agent, those near the top first, and the ways out of it."""
-  at = agents.get(view.agent, {}).get("folder") or "."
-  base, low, those_ = "" if at == "." else at + "/", so.lower(), {"../": "", "~/": ""}
-  if at[0] not in "/~":
-    for path in look(paths=base + so):
-      parts = path.removeprefix(base).split("/")[:-1] if path.startswith(base) else []
-      for n in range(1, len(parts) + 1): those_["/".join(parts[:n]) + "/"] = ""
-  fits = [p for p in those_ if low in p.lower()]
-  whole_ = [[so, "goes there"]] if so + "/" in those_ else []  # so that enter sends him where he wrote
-  return whole_ + [[p, ""] for p in sorted(fits, key=lambda p: (not p.lower().startswith(low), not p.rstrip("/").rsplit("/", 1)[-1].lower().startswith(low.rsplit("/", 1)[-1]), p.count("/"), p[0] in ".~", p))][:200]
+  """The folders that the session finds, best first, counted from the one of the agent, outside of it too. With no letters the ways out stand behind them."""
+  def fits(name): rest = iter(name.lower()); return all(sign in rest for sign in so.lower())  # what came for the word before stands there until this one is answered
+  got = [p for p in look(paths=so, to=view.agent, folders=True) if fits(p) and p != so]
+  if not so: got += [p for p in ("../", "~/") if p not in got]
+  whole_ = so[-1:] == "/" and got or so + "/" in got  # the first row is where he wrote, so that enter sends him there and not one further
+  return [[so, "goes there"]] * bool(so and whole_) + [[p, ""] for p in got]
 folders_of.sorts = True
