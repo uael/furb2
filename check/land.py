@@ -177,7 +177,7 @@ def placed(built, builds):
 def stays(at, ready, before, fault):
   """Leave target/ready on the last build that lived, and say whose this one is."""
   last = ready.resolve().name if ready.is_symlink() else before
-  if last != at.name: must("rm", "-rf", at)
+  if last != at.name: clear([at])
   print(f"main moved, and target/ready stays on {last[:9]}: {fault}\nNo build reaches the others until the owner of the first of these that breaks it repairs that. `land.py main` tries once more:")
   print(must("git", "log", "--first-parent", "--reverse", "--format=  %h %an: %s", f"{last}..HEAD"), flush=True)
 
@@ -189,11 +189,18 @@ def stand(at, ready):
   link.unlink(missing_ok=True)
   link.symlink_to(f"builds/{at.name}")
   link.replace(ready)
+  clear(sorted((one for one in builds.iterdir() if one != at), key=lambda one: one.stat().st_mtime)[:-2])  # two more, for who read the name a moment ago
+
+def clear(olds):
+  """Take away each of these builds that nobody needs. No other line deletes one."""
   # A session that nobody serves now begins again with the build that opened it last, on the texts of that one, and only then goes over to the newest. One that is served runs a copy of its program, and reads the texts to which its .build leads.
   homes = {pathlib.Path.home() / ".furb", pathlib.Path(os.environ.get("FURB_HOME") or "/none")}
   needed = "\n".join([*(note.read_text() for home in homes for note in home.glob("sessions/*/build.json")), *(os.path.realpath(texts) for home in homes for texts in home.glob("sessions/*/.build"))])
-  for old in sorted((one for one in builds.iterdir() if one != at), key=lambda one: one.stat().st_mtime)[:-2]:  # two more, for who read the name a moment ago
-    if str(old) not in needed and not ran("lsof", "-t", old / "furb", at=ROOT)[1].strip(): must("rm", "-rf", old)
+  for old in olds:
+    if str(old) not in needed and not ran("lsof", "-t", old / "furb", at=ROOT)[1].strip():
+      gone = old.with_name(f".gone-{old.name}")
+      old.rename(gone)  # in one step, since who reads a folder that goes file by file turns off the kits that are gone already
+      must("rm", "-rf", gone)
 
 def struck(before):
   """Name each open branch that conflicts with main where it did not with main of before, once for all branches that hold it: they wait behind it. Who landed tells its owner."""
