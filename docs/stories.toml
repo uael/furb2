@@ -437,7 +437,7 @@ lines = [
   { says = "He begins as in a graphical program: a folder, a session, a model with its effort, then his words.", at = "crates/furb-window/widgets" },
   { says = "Before his first words he chooses the machine, the project, the session, the model with its effort and the kits in the row of the input.", at = "crates/furb-window/widgets" },
   { says = "He chooses the folder from the projects that he has, or from his repositories on GitHub, which furb then fetches.", at = "crates/furb-window/widgets" },
-  { says = "From the first start an agent searches and reads the web with nothing to set, at least as well as the best tool for Pi.", at = "kits/web" },
+  { says = "From the first start an agent searches and reads the web with nothing to set, at least as well as the best tool for Pi.", run = "web", at = "kits/web" },
 ]
 
 [[story]]

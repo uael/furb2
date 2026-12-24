@@ -45,6 +45,8 @@ def f():
 MAIN = '<title>Doc</title><header>top</header><div>menu <div role="main"><div><h1>Body</h1></div><p>said</p></div> side</div><p>foot'
 LENT = {'results': [{'url': 'x', 'title': 'Lent', 'acquired_at': '2026-01-02T00:00:00Z', 'full_content': 'words of another'}]}
 WALL, LOANS = 'http://docs.example.com/', 'Read by 127.0.0.1 on 2026-01-02, since %s.\n\n# Lent\n\nwords of another'  # the stand-in is the proxy of each name
+SAID = 'Read by 127.0.0.1, since %s.\n\n# Second\n\nwhat is said\nto its end\n'
+FOUND = 'Title: Y\nURL: https://y.z\nPublished: 2026-02-03T00:00:00Z\nAuthor: a\nHighlights:\nfound second\n\n---\n\nTitle: Z\nURL: https://z.z\nHighlights:\nthird'
 RESULTS = {'results': [{'url': 'https://x.y', 'title': 'X', 'publish_date': '2026-01-02', 'excerpts': ['what it says ' * 200]}]}
 # Each case: the words, the exit, what stdout and stderr hold, and a fault as (old, new).
 CASES = {
@@ -63,17 +65,29 @@ CASES = {
   'main': (['page', '{at}/main'], 0, '# Doc\n\n# Body\n\nsaid\n\n# Around the page\n\ntop\n\nmenu\n\nside\n\nfoot\n', None, ("or has.get('role') == 'main'", "")),
   'markdown': (['page', '{at}/both'], 0, '# From Markdown\n[a]({at}/b) [c](//d/e)', None, ("'text/markdown, text/html", "'text/html")),
   'no markdown': (['page', '{at}/picky'], 0, 'Body', None, ("if no.code not in (404, 406):", "if True:")),
-  'wall': (['page', WALL + 'wall'], 0, LOANS % 'the site answers 403 to a program', None, ("not in (403,", "not in (0,")),
+  'wall': (['page', WALL + 'wall'], 0, LOANS % 'the site answers 403 to a program', None, ("SHUT = (403,", "SHUT = (0,")),
   'drawn': (['page', WALL + 'empty?v=1'], 0, LOANS % 'the page holds no text of its own: a program of the page writes it in a browser', None, ("raise Unread('the page", "raise ValueError('the page")),
+  'plain': (['page', '{at}/plain'], 0, 'plain words', None, ("r'text/|json", "r'crates/text/|json")),
+  'person': (['page', WALL + 'person'], 0, LOANS % 'the site lets in no program and asks for a person', None, ("if walled(said):", "if False:")),
+  'person at home': (['page', '{at}/person'], 1, None, 'asks for a person', ("if walled(said):", "if False:")),
+  'thin': (['page', WALL + 'thin'], 0, LOANS % 'the page holds little text of its own', None, ("thin(said):", "False:")),
+  'thin at home': (['page', '{at}/thin'], 0, 'A few words', None, ("text of its own', said)", "text of its own')")),
+  'longer': (['page', WALL + 'longer'], 0, '# Longer', None, ("max(lent(url, why), text, key=len)", "lent(url, why)")),
+  'second': (['page', WALL + 'lost/again/wall'], 0, SAID % 'the site answers 403 to a program', None, ("else (first, second)", "else (first,)")),
+  'two walls': (['page', WALL + 'walled/again/wall'], 0, SAID % 'the site answers 403 to a program', None, ("and not walled(text)", "")),
+  'video': (['page', 'http://www.youtube.com/watch?v=again'], 0, SAID % 'it is a video', None, ("for read in (second, first) if", "for read in (first, second) if")),
+  'dropped': (['page', WALL + 'dropped'], 0, LOANS % 'the site gives a program no answer', None, ("  except OSError as no:\n    why", "  except KeyError as no:\n    why")),
   'pdf': (['page', WALL + 'pdf'], 0, LOANS % 'it is no text but application/pdf', None, ("Unread if kind ==", "ValueError if kind ==")),
-  'gone': (['page', WALL + 'none'], 1, None, 'answers 404', ("    if no.code not in (403, 429, 503):\n      raise\n", "")),
-  'alone': (['page', WALL + 'wall', '--alone'], 1, None, 'answers 403', ("if alone or", "if")),
+  'gone': (['page', WALL + 'none'], 1, None, 'answers 404', ("    if no.code not in SHUT:\n      raise\n", "")),
+  'alone': (['page', WALL + 'wall', '--alone'], 1, None, 'answers 403', ("if not alone and public", "if public")),
   'a key': (['page', WALL + 'wall?access_token=1'], 1, None, 'answers 403', ("and not any(OWN", "or any(OWN")),
   'at home': (['page', '{at}/wall'], 1, None, 'answers 403', ("    return False\n", "    return True\n")),
   'of a network': (['page', 'http://wiki.corp/wall'], 1, None, 'answers 403', ("|corp|", "|")),
-  'no loan': (['page', WALL + 'lost/wall'], 1, None, 'answers 403', ("  except (OSError, ValueError, KeyError, IndexError):\n    raise fault", "  except OSError:\n    raise fault")),
+  'no loan': (['page', WALL + 'lost/wall'], 1, None, 'answers 403', ("    except (OSError, ValueError, KeyError, IndexError):\n      continue", "    except OSError:\n      continue")),
   'search': (['search', 'what'], 0, '## X\nhttps://x.y, 2026-01-02\n\nwhat it says', None, ("text[:EXCERPT]", "text[:0]")),
-  'refused': (['search', 'nothing'], 1, None, 'too many', ("or result.get('isError')", "")),
+  'refused': (['search', 'nothing'], 1, None, 'too many.*second server.*too many', ("or result.get('isError')", "")),
+  'search again': (['search', 'limited'], 0, '## Y\nhttps://y.z, 2026-02-03\n\nAuthor: a\nHighlights:\nfound second\n\n## Z\nhttps://z.z\n\nHighlights:\nthird', None, ("  if not told:\n    try:", "  if False:\n    try:")),
+  'nothing found': (['search', 'neither'], 0, 'Try other words', None, ("Try other words", "It is so")),
 }
 
 
@@ -96,11 +110,15 @@ class Web(http.server.BaseHTTPRequestHandler):
       return self.give(b'', 'text/plain', 302 if self.path == '/moved' else 308, Location='/deep/html')
     pages = {'html': (HTML.encode(), 'text/html; charset=utf-8'), 'text': (b'a  <b>\n', 'text/plain'), 'latin': ('caf\u00e9'.encode('latin-1'), 'text/plain; charset=latin-1'),
       'png': (b'\x89PNG', 'image/png'), 'large': (b'a' * (11 << 20), 'text/plain'), 'empty': (b'<title>It</title><div id=root></div><script>go()</script>', 'text/html'),
-      'main': (MAIN.encode(), 'text/html'), 'pdf': (b'%PDF', 'application/pdf')}
+      'main': (MAIN.encode(), 'text/html'), 'plain': (b'plain words', 'text/plain'), 'person': (b'<title>Client Challenge</title><p>A part of this site could not load', 'text/html'),
+      'thin': (b'<title>T</title><script>go()</script><p>A few words <a href="/a">and a link</a>', 'text/html'),
+      'longer': (b'<title>Longer</title><script>go()</script>' + b'<p><a href="/a">a link</a>' * 30, 'text/html'), 'pdf': (b'%PDF', 'application/pdf')}
     name = self.path.split('?')[0].split('/')[-1]
     wants = self.headers['Accept']
     if name == 'both':
       return self.give(b'# From Markdown\n[a](/b) [c](//d/e)', 'text/markdown') if wants.startswith('text/markdown') else self.give(b'<p>x', 'text/html')
+    if name == 'dropped':
+      return self.connection.close()
     if name == 'picky' and 'markdown' not in wants:
       name = 'main'
     if name == 'wall':
@@ -110,18 +128,36 @@ class Web(http.server.BaseHTTPRequestHandler):
   def do_POST(self):
     asked = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
     given = asked['params']['arguments']
-    bad = given.get('objective') == 'nothing'
-    found = RESULTS if asked['params']['name'] == 'web_search' else {'results': []} if 'lost' in given['urls'][0] else LENT
-    said = {'result': {'isError': bad, 'content': [{'type': 'text', 'text': 'too many' if bad else json.dumps(found)}]}}
+    tool, about = asked['params']['name'], given.get('objective') or given.get('query') or given['urls'][0]
+    bad = about == 'nothing' or about == 'limited' and tool == 'web_search' or tool == 'web_fetch_exa' and 'again' not in about
+    if tool == 'web_fetch_exa':
+      text = '# Second\nURL: x\n\n# Second\n\nwhat is said\n[Showing characters 0 to 20. Call web_fetch_exa with this URL and offset=20 to read more.]' if not given['offset'] else '# Second\nURL: x\n\n\nto its end'
+    elif tool == 'web_search_exa':
+      text = 'No results' if about == 'neither' else FOUND
+    else:
+      text = json.dumps((RESULTS if about != 'neither' else {'results': []}) if tool == 'web_search' else {'results': []} if 'lost' in about else dict(results=[dict(LENT['results'][0], full_content='Access denied')]) if 'walled' in about else LENT)
+    said = {'result': {'isError': bad, 'content': [{'type': 'text', 'text': 'too many' if bad else text}]}}
     self.give(b'event: message\ndata: ' + json.dumps(said).encode() + b'\n\n', 'text/event-stream')
 
 
 def wrong(program, case, at):
   words, code, out, err, _ = CASES[case]
-  got = subprocess.run([sys.executable, '-B', program] + [word.format(at=at) for word in words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, FURB_SEARCH=at, http_proxy=at, no_proxy='127.0.0.1'), timeout=60)
+  got = subprocess.run([sys.executable, '-B', program] + [word.format(at=at) for word in words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, FURB_SEARCH=at, FURB_SECOND=at, http_proxy=at, no_proxy='127.0.0.1'), timeout=60)
   said, why = got.stdout.decode(), got.stderr.decode()
   good = got.returncode == code and (out is None or out.replace('{at}', at) in said) and (err is None or re.search(err, why)) and 'Traceback' not in why
   return not good and 'exit %s, %r, %r' % (got.returncode, said[:900], why[-300:])
+
+
+def names(source):
+  """A name that leads into the network of the person is told to no other server, whatever it looks like."""
+  space = {'__name__': 'web'}
+  exec(compile(source, 'web.py', 'exec'), space)
+  space['urllib'].request.getproxies, real = dict, space['urllib'].request.getproxies
+  space['socket'].getaddrinfo, looks = lambda name, _: [(0, 0, 0, '', ({'wiki.example.com': '10.0.0.7', 'far.example.com': '93.184.216.34'}[name], 443))], space['socket'].getaddrinfo
+  try:
+    return [name for name, open_ in (('wiki', False), ('far', True)) if space['public']('https://%s.example.com/a' % name) != open_]
+  finally:
+    space['urllib'].request.getproxies, space['socket'].getaddrinfo = real, looks
 
 
 def main():
@@ -143,6 +179,13 @@ def main():
     for case, bad, seen in pool.map(both, CASES):
       bad and failed.append('%s: %s' % (case, bad))
       seen or failed.append('%s: the planted fault was not seen' % case)
+  with open(os.path.join(HERE, 'kit.toml')) as file:
+    if not re.search('(?m)^default = true', file.read()):
+      failed.append('the kit is off at the first start')
+  for plant in '', 'is_global':
+    bad = names(source.replace(plant, 'is_loopback') if plant else source)
+    if bool(bad) != bool(plant):
+      failed.append('names: %s' % (bad or 'the planted fault was not seen'))
   print('%d cases, each with a planted fault, %d wrong' % (len(CASES), len(failed)), *failed, sep='\n')
   sys.exit(bool(failed))
 

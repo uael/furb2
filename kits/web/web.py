@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
 """web.py page URL | web.py search QUERY: prints a page as Markdown, or what a search found. A fault goes to stderr, with exit 1.
 
-A search asks the server of Parallel for agents, which takes no key: https://parallel.ai/customer-terms. The same server reads a public page
-that a site shows to no program, or that is a PDF or drawn by a program: --alone asks it for no page."""
-import html.parser, ipaddress, json, os, re, sys, urllib.error, urllib.parse, urllib.request
+A search asks the server of Parallel for agents, and that of Exa when the first gives nothing. Neither takes a key: https://parallel.ai/customer-terms,
+https://exa.ai/terms. The same two read a public page that a site shows to no program, or that is a PDF, a video or drawn by a program: --alone asks them for none."""
+import html.parser, ipaddress, json, os, re, socket, sys, urllib.error, urllib.parse, urllib.request
 
 SEARCH = os.environ.get('FURB_SEARCH') or 'https://search.parallel.ai/mcp'
+SECOND = os.environ.get('FURB_SECOND') or 'https://mcp.exa.ai/mcp'
 AGENT = 'Mozilla/5.0 (compatible; furb; +https://github.com/uael/furb)'
 MOST = 10 << 20  # bytes of a page
 EXCERPT = 1500  # characters of one result
-TEXTS = re.compile(r'crates/furb-agent/text/|json|xml|javascript|yaml|toml')
+TEXTS = re.compile(r'text/|json|xml|javascript|yaml|toml')
 SKIPPED = {'script', 'style', 'noscript', 'template', 'svg', 'iframe', 'canvas', 'nav'}
 BLOCKS = {'p', 'div', 'section', 'article', 'main', 'header', 'footer', 'aside', 'ul', 'ol', 'dl', 'dt', 'dd', 'table', 'figure', 'figcaption', 'form', 'blockquote', 'details', 'summary', 'hr'}
 MARK = re.compile(r'\n\0*(-|\d+\.) ')
 KINDS = 'text/markdown, text/html;q=0.9, */*;q=0.5', 'text/html, */*;q=0.8'  # a site of documents gives its Markdown. Another one has no page for that word
 OWN = re.compile(r'token|key|sig|secret|auth|pass|code|session', re.I)  # words of an address that lets in who has it
+VIDEO = re.compile(r'https?://((www|m)\.)?(youtube\.com/(watch|shorts|live)|youtu\.be/)')  # the second server has what is said in it
+SHUT = (403, 429, 503, 520, 521, 522, 523, 525, 999)  # what a site answers to a program that it does not want
+THIN = 300  # a page with programs and fewer characters beside its links is not what a person sees there
+WALL = re.compile(r'(?i)prove your humanity|client challenge|(verify|confirm)( that)? you.{1,5} (are )?(a )?human|are you a robot|not a robot|just a moment|checking your browser|unusual traffic|access (is )?(denied|restricted)|continue shopping|enable javascript and cookies|complete the (challenge|captcha)')
 MARKS = {'strong': '**', 'b': '**', 'em': '*', 'i': '*', 'del': '~~'}
 
 
@@ -167,24 +172,41 @@ def ask(url, data=None, kinds=KINDS[0]):
 
 def page(url, alone=False):
   url = url if '://' in url else 'https://' + url
+  text = ''
   try:
-    return own(url)
+    if alone or not VIDEO.match(url):
+      return own(url)
+    why, fault = 'it is a video', Unread('it is a video, and no server has what is said in it. A command such as yt-dlp can take it')
   except urllib.error.HTTPError as no:
     why, fault = 'the site answers %s to a program' % no.code, no
-    if no.code not in (403, 429, 503):
+    if no.code not in SHUT:
       raise
   except Unread as no:
-    why, fault = str(no), no
-  if alone or not public(url):
+    why, fault, text = str(no), no, no.text
+  except OSError as no:
+    why, fault = 'the site gives a program no answer', no
+  if not alone and public(url):
+    text = max(lent(url, why), text, key=len)
+  if not text:
     raise fault
-  try:
-    return lent(url, why)
-  except (OSError, ValueError, KeyError, IndexError):
-    raise fault
+  return text
 
 
 class Unread(ValueError):
-  """A page came, and this program finds no text in it."""
+  """A page came, and this program finds no text in it, or so little that a person must see more there."""
+  def __init__(self, why, text=''):
+    super().__init__(why)
+    self.text = text
+
+
+def walled(text):
+  """Whether a site asks here for a person and shows nothing else."""
+  return len(text) < 3000 and bool(WALL.search(text))
+
+
+def thin(text):
+  """Whether a text holds little but links."""
+  return len(' '.join(re.sub(r'!?\[[^\]]*\]\([^)]*\)|(?m:^#.*$)', '', text).split())) < THIN
 
 
 def own(url):
@@ -204,9 +226,14 @@ def own(url):
     made = Markdown(url)
     made.feed(text)
     made.close()
+    said = made.text()
     if made.empty():
       raise Unread('the page holds no text of its own: a program of the page writes it in a browser')
-    return made.text()
+    if walled(said):
+      raise Unread('the site lets in no program and asks for a person')
+    if '<script' in text and thin(said):
+      raise Unread('the page holds little text of its own', said)
+    return said
   if kind == 'text/markdown':
     text = re.sub(r'(\]\()(/[^/])', lambda m: m[1] + urllib.parse.urljoin(url, '/') + m[2][1:], text)
   if kind and not TEXTS.search(kind):
@@ -221,34 +248,83 @@ def public(url):
     ipaddress.ip_address(at.hostname or '')
     return False
   except ValueError:
-    return '.' in (at.hostname or '') and not re.search(r'\.(local|localhost|internal|intranet|lan|home|corp|test)\.?$', at.hostname) and not at.username and at.port in (None, 80, 443) and not any(OWN.search(name) for name, _ in urllib.parse.parse_qsl(at.query, True))
+    return '.' in (at.hostname or '') and not re.search(r'\.(local|localhost|internal|intranet|lan|home|corp|test)\.?$', at.hostname) and not at.username and at.port in (None, 80, 443) and not any(OWN.search(name) for name, _ in urllib.parse.parse_qsl(at.query, True)) and outside(at.hostname)
+
+
+def outside(name):
+  """Whether a name leads out of the network of the person. Behind a proxy this machine may know no names, so there the name alone decides."""
+  try:
+    return bool(urllib.request.getproxies()) or all(ipaddress.ip_address(one[4][0].split('%')[0]).is_global for one in socket.getaddrinfo(name, 443))
+  except OSError:
+    return False
 
 
 def lent(url, why):
-  """The text of a page as the server of the search has it, with its day."""
-  [one] = tool('web_fetch', urls=[url], full_content=True)['results']
-  day = (one.get('acquired_at') or '')[:10]
-  return 'Read by %s%s, since %s.\n\n# %s\n\n%s\n' % (urllib.parse.urlsplit(SEARCH).hostname, day and ' on ' + day, why.partition('. ')[0], one.get('title') or url, one['full_content'].strip())
+  """The text of a page as one of the two servers has it, with its day, and nothing when neither has more than a wall."""
+  for read in (second, first) if VIDEO.match(url) else (first, second):
+    try:
+      server, day, title, text = read(url)
+    except (OSError, ValueError, KeyError, IndexError):
+      continue
+    if text.strip() and not walled(text):
+      return 'Read by %s%s, since %s.\n\n# %s\n\n%s\n' % (urllib.parse.urlsplit(server).hostname, day and ' on ' + day, why.partition('. ')[0], title or url, text.strip())
+  return ''
 
 
-def tool(name, **words):
-  """What a tool of the server of the search gives."""
+def first(url):
+  [one] = json.loads(tool(SEARCH, 'web_fetch', urls=[url], full_content=True))['results']
+  return SEARCH, (one.get('acquired_at') or '')[:10], one.get('title'), one['full_content']
+
+
+def second(url):
+  """It gives a page in parts: each begins with the title and the address, and says at its end where the next one begins."""
+  whole, at = [], 0
+  while len(whole) < 12:
+    head, _, part = tool(SECOND, 'web_fetch_exa', urls=[url], maxCharacters=40000, offset=at).partition('\n\n')
+    if whole and part.startswith('[Offset '):  # the page ended just there
+      break
+    more = re.search(r'\n\[Showing characters \d+ to (\d+)\..*\]\s*\Z', part)
+    whole.append(part[:more.start()].rstrip('\n') if more else part)
+    if not more or int(more[1]) <= at:
+      break
+    at = int(more[1])
+  title = head.partition('\n')[0].lstrip('# ')
+  return SECOND, '', title, re.sub(r'\A\s*# %s\n' % re.escape(title), '', ''.join(whole))
+
+
+def tool(server, name, **words):
+  """What a tool of a server gives, as a text."""
   asked = {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': name, 'arguments': words}}
-  _, _, _, body = ask(SEARCH, json.dumps(asked).encode(), 'application/json, text/event-stream')
+  _, _, _, body = ask(server, json.dumps(asked).encode(), 'application/json, text/event-stream')
   body = body.decode()
   got = json.loads(body if body.lstrip().startswith('{') else re.findall(r'(?m)^data: *(.+)$', body)[-1])
   result = got.get('result') or {}
   said = ''.join(one.get('text', '') for one in result.get('content', []))
   if 'error' in got or result.get('isError'):
     raise ValueError(said or got['error'].get('message'))
-  return json.loads(said)
+  return said
+
+
+def found(title, url, day, text):
+  return '## %s\n%s%s\n\n%s%s\n' % (title or url, url, day and ', ' + day[:10], text[:EXCERPT].strip(), ' [...]' * (len(text) > EXCERPT))
 
 
 def search(query):
-  told = []
-  for one in tool('web_search', objective=query, search_queries=[query]).get('results', []):
-    text = '\n\n'.join(one.get('excerpts') or [])
-    told.append('## %s\n%s%s\n\n%s%s\n' % (one.get('title') or one['url'], one['url'], ', %s' % one['publish_date'] if one.get('publish_date') else '', text[:EXCERPT].strip(), ' [...]' * (len(text) > EXCERPT)))
+  """What the first server finds, or the second one when that fails or finds nothing."""
+  fault, told = None, []
+  try:
+    told = [found(one.get('title'), one['url'], one.get('publish_date') or '', '\n\n'.join(one.get('excerpts') or [])) for one in json.loads(tool(SEARCH, 'web_search', objective=query, search_queries=[query])).get('results', [])]
+  except (OSError, ValueError, KeyError) as why:
+    fault = why
+  if not told:
+    try:
+      said = tool(SECOND, 'web_search_exa', query=query, numResults=8)
+      told = [found(*(one[key] or '' for key in ('title', 'url', 'day', 'text'))) for one in re.finditer(r'(?s)(?:\A|\n---\n\n)Title: (?P<title>[^\n]*)\nURL: (?P<url>\S+)\n(?:Published: (?P<day>\S+)\n)?(?P<text>.*?)(?=\n---\n\nTitle: |\Z)', said)]
+    except (OSError, ValueError, KeyError) as why:
+      if fault:
+        raise ValueError('%s, and the second server: %s' % (fault, why))
+  if not told and fault:
+    raise fault
   return '\n'.join(told) or 'The search found nothing. Try other words.\n'
 
 

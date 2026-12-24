@@ -1,7 +1,7 @@
-about = "The web: a page as Markdown, and a search."
-default = false  # whether each agent runs it from its start
+about = "The web: a search, and a page, a PDF or what is said in a video as Markdown. It needs no key."
+default = true  # whether each agent runs it from its start
 
 [settings.reader]
 type = "yes or no"
 default = true
-about = "Whether the server of the search, search.parallel.ai, is asked for a public page that its site shows to no program, that is a PDF or that a browser must draw. It is told the address, never one of your network or one that holds a key"
+about = "Whether the servers of the search, search.parallel.ai and then mcp.exa.ai, are asked for a public page that its site shows to no program, that is a PDF or a video, or that a browser must draw. They are told the address, never one of your network or one that holds a key"
