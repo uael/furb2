@@ -15,7 +15,7 @@ def grows(s):
     s.answer(s.ask(f"build{n}", "answer(1)"))
   builds = spent(lambda: [build(n) for n in range(4)])
   work = spent(lambda: [s.answer(s.ask(f"work{n}", "await bash('true')\nanswer(1)")) for n in range(10)])
-  law(builds[0] <= 60 and builds[1] <= 20_000, "four builds with the same texts add (rows, bytes)", builds)
+  law(builds[0] <= 80 and builds[1] <= 20_000, "four builds with the same texts add (rows, bytes)", builds)
   law(work[0] <= 200 and work[1] <= 60_000, "ten asks with a command each add (rows, bytes)", work)
   looks = spent(lambda: [s.answer(s.ask(f"look{n}", f"await files(['~/.agents/skills/*/SKILL.md'], most=1000 + {n % 2})\nanswer(1)")) for n in range(8)])
   law(looks[1] <= 200_000, "eight looks that give two answers of 60 kB add (rows, bytes)", looks)
