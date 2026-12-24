@@ -305,6 +305,20 @@ def gathers():
   first = {key: one for key, one in first.items() if one[3] > 1}
   return first, {key: lead for key, lead in under.items() if lead in first}
 
+@once
+def last_wrote():
+  """The last program that wrote a file, while no message of a person stands below it."""
+  for i in items[:-600:-1]:
+    if i.sort == "talk" and i.who[:1] == "@" and not getattr(i, "plain", False): return None
+    if i.sort == "program" and i.call.end is not None and wrote_by(i.call): return i.key
+
+def wrote_by(a): return [b for b in programs.get((a.agent, a.name), []) if b.kind == "write" and b.end is not None and not b.error]
+
+@widget("undoes")
+def undoes(agent, names):
+  """What a kit puts at the end of the last folded row that wrote a file, as pieces: names are the programs of that row, the oldest first."""
+  return None
+
 def acts_of(a):
   """The calls of a finished program that a person can see, or None when it still runs or failed with nothing after it, so it stands by itself."""
   if a.end is None: return None
@@ -332,7 +346,9 @@ def in_group(i):
   names_ = [*dict.fromkeys(m.to if m.who == view.agent else m.who for m in words)]
   if words: more += [(", " if told or more else "", "dim"), (f"{many(len(words), 'message')} with ", ""), (", ".join(names_[:3]) + (f" and {many(len(names_) - 3, 'other')}" if len(names_) > 3 else ""), "")]
   if failed: more += [(f", {failed} failed", "")]
-  head = text(*[(s, "dim" if look_ in ("", "bold") else look_) for s, look_, *_ in told + more], lead=("▸ " if not open_ else "  ", "faint"), right=[(f"  {clock(end)}", "faint"), (" ▾" * bool(open_), "faint")], cut=True, on=f"gather {i.key}")
+  last = last_wrote() if files and not open_ else None
+  ways = show("undoes", view.agent, [*dict.fromkeys(b.by for b in files if b.agent == view.agent and not b.error)]) if last and under.get(last, last) == i.key else None
+  head = text(*[(s, "dim" if look_ in ("", "bold") else look_) for s, look_, *_ in told + more], lead=("▸ " if not open_ else "  ", "faint"), right=[*[("  ", ""), *(ways or [])] * bool(ways), (f"  {clock(end)}", "faint"), (" ▾" * bool(open_), "faint")], cut=True, on=f"gather {i.key}")
   return column("", box(head, edge="none", pad=2), show(i.sort, i) if open_ else None)
 @click("gather")
 def _(key): folds["gather " + key] = not folds.get("gather " + key)
@@ -509,7 +525,8 @@ def program(i):
   if how == "shut" and sign[0] == "  ": sign = ("▸ ", "faint")
   if how == "shut": told = [(s, "dim" if look_ == "" else look_, *on_) for s, look_, *on_ in told]
   gave = outcome(those) if how == "shut" and not bad and not live_ and not odd else ""
-  head = text(*who, *told, lead=sign, right=[(f"  {gave}" if gave else f"  {', '.join(odd)}" if odd and how == "shut" else "", "dim", *(f"came {i.key} {b.line}" for b in those[::-1] if odd and how == "shut" and fault_of(b))), (f"  {took}" if took else "", "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")], cut=True, on=f"fold {i.key}")
+  ways = show("undoes", a.agent, [a.name]) if how == "shut" and i.key == last_wrote() else None
+  head = text(*who, *told, lead=sign, right=[*[("  ", ""), *(ways or [])] * bool(ways), (f"  {gave}" if gave else f"  {', '.join(odd)}" if odd and how == "shut" else "", "dim", *(f"came {i.key} {b.line}" for b in those[::-1] if odd and how == "shut" and fault_of(b))), (f"  {took}" if took else "", "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")], cut=True, on=f"fold {i.key}")
   # its head keeps its row at each press, so a second one at the same place takes the first back
   if how == "shut": return column(None if i.key in stacked() else "", box(column(head, text((why, "dim" if mended else "bad"), lead="  ", cut=True, on=f"fold {i.key}")) if why else head, edge="none", pad=2))
   block = plate(column(head, *coded(a, code, those, bad, plan["whole"] if how == "whole" else rolled(code.split("\n"), plan["hot"], plan["says"], {b.line for b in live_}), how == "whole", i.key), *said_last(a, those, bad, how == "whole")), soft=rests != "shut")
@@ -1471,6 +1488,7 @@ def listed():
   if not got and "since" in one and "came" not in one and not late and on_row.drawn: return on_row.drawn  # the one before stands for this moment
   on_row.drawn = None
   if not got and (late or one.get("fault")): return plate(late or text((one["fault"], "dim"), cut=True), "fill" if late else "float", soft=False)
+  if not got and at and (f := (argued(draft.text[:draft.caret]) or [None])[0]) and getattr(f, "none", "") and not call("complete", f, ""): return plate(text((f.none, "dim"), lead="  "), "float", soft=False)
   if not got:
     name = draft.text[1:].split(" ")[0] if draft.text[:1] == "/" and " " in draft.text else ""
     if not name or now.shut or not (one := command_of(name)): return None
@@ -1482,7 +1500,7 @@ def listed():
   lo = max(0, min(now.pick - 3, len(got) - 8))
   of = at[0] if len(at[0]) == 1 and not getattr(sorts("complete").get(at[0]), "whole", False) else ""
   long_ = sorted(len(g[0]) for g in got)  # the few longest of many names are cut, so that the words of all others have their room
-  wide = min(long_[-1 if len(got) <= 8 else len(got) * 3 // 4] + 4, me.width // 2)
+  wide = min(long_[-1 if len(got) <= 8 or long_[-1] <= 24 else len(got) * 3 // 4] + 4, me.width // 2)
   all_, room_ = got[now.pick][1], me.width - 2 * edge() - 4
   whole_ = [] if got[now.pick][2:] or 2 * sum(len(g[1]) > room_ - wide for g in got) < len(got) else ["", text((short(all_, 2 * room_ - 16), ""), lead="  "), *[""] * (len(all_) <= room_ - 2)]  # what the row of the chosen one cuts stands below, always as tall
   rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
@@ -1509,7 +1527,7 @@ def steered(agent, person, soon):
   if me.beside and here and any(one[0] == who for one in show("accounts", breadth() - 4) or []): who = ""  # the side marks it there
   said = [one for one in show("steers", agent, person) or [] if isinstance(one, (tuple, list))]
   if draft.python: said, who = said[:2], ""  # no model reads it
-  ways = [("  Prompt  ", "dim" if draft.python else "bold mark", "mode prompt"), ("  Python  ", "bold mark" if draft.python else "dim", "mode python"), (" " + keyed("ctrl+r"), "faint", "mode prompt" if draft.python else "mode python"), ("   ", "")]
+  ways = [("  Prompt  ", "dim" if draft.python else "bold mark", "mode prompt"), ("  Python  ", "bold mark" if draft.python else "dim", "mode python"), (" " + keyed("ctrl+r"), "faint", "mode prompt" if draft.python else "mode python"), (" " * (6 if me.width >= 90 else 3), "")]
   if who: left_ = me.width - 2 * edge() - 16 - sum(len(str(one[0])) for one in [*ways, *said]); who = short(who, left_) if left_ >= 8 else ""  # who answers and how much it thinks stand whole, and the account has what is left
   rows = ["", text(*ways, *said, right=soon or (f"  account {who}" if who else "", "faint", "model"), cut=True)]
   if me.whole and here and not soon: me.shown["steers"] = rows
@@ -2128,7 +2146,7 @@ def resume(agent=""):
   if agent and agent not in agents: return notice(f"no agent is named {agent}", "warn")
   if states(agent or view.agent): return pressed(f"goes {agent or view.agent}")
   if not goes_on(agent): notice(f"there is nothing to resume{f' in {agent}' * bool(agent)}", "warn")
-resume.words = {"agent": "agent"}
+resume.words = {"agent": "agent that stands still"}
 
 @command
 def find_(said=""):

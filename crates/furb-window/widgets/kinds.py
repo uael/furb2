@@ -32,7 +32,7 @@ def agents_by_work():
   for name in living():
     how, a = states(name), does.get(name)
     if how: rows.append((3, name, "paused") if any(one["state"] == "paused" for one, *_ in how) else (4, name, "cannot go on"))
-    elif a: rows.append((0, name, "working: " + short("".join(p if isinstance(p, str) else p[0] for p in label(a)), 60)))
+    elif a: rows.append((0, name, "working: " + short("".join(p if isinstance(p, str) else p[0] for p in label(a)), max(60, me.width))))
     elif waits.get(name): rows.append((1, name, "waiting for an answer"))
     else: rows.append((2, name, "idle"))
   return sorted(rows, key=lambda r: (r[0], r[1] != view.agent))
@@ -45,7 +45,14 @@ def _(so):
   rows = [r for r in agents_by_work() if r[0] < 3]
   return [[name, how] for n, name, how in rows if n < 2 or so or rows[0][0] == 2]
 @complete("paused agent")
-def _(_): return [[name, how] for n, name, how in agents_by_work() if n == 3]
+def paused_(_): return [[name, how] for n, name, how in agents_by_work() if n == 3]
+paused_.none = "No agent is paused"
+@complete("agent that stands still")
+def still_(_):
+  """Those that are paused or cannot go on, and those whose work he stopped a moment ago."""
+  rows = [[name, how] for n, name, how in agents_by_work() if n > 2]
+  return rows + [[name, "stopped"] for name in dict.fromkeys(one[0] for one in halts.those) if name not in [row_[0] for row_ in rows]]
+still_.none = "No agent is paused or stopped"
 @complete("what runs")
 def _(_):
   """Programs and calls of the agent that he looks at, the newest first."""
