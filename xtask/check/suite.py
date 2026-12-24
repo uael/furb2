@@ -1,8 +1,10 @@
 """suite.py: the whole suite on each push to main, played at GitHub, and its verdict to who can repair it. .github/workflows/suite.yml is the other half.
 
   plan          there: the checks that no run proved yet on these files, in groups that end together, for the matrix of the workflow
-  play NAME..   there: plays them, and each red one once more by itself, since a busy machine breaks some. Its last line holds each verdict
+  play NAME..   there: plays them, and each red one once more by itself, since a busy machine breaks some. Each verdict goes to origin as soon as its group ends
+  end           there: how each job of the run ended
   watch         here: what became red since the last look, as [name of an agent, text] in JSON. A run that goes on is read too, group by group
+  held NAME..   here: ends with 0 when these checks held there on the files that they read now, and else says which did not
 
 A check that held is not played again before a file that it reads changes: its proof goes from run to run in a cache. `on = "mac"` in the head of a check plays it on macOS, and `on = "here"` never there,
 since it needs a login or a session of this machine. While a run goes on GitHub holds the newest push alone back, and that one proves those before it too."""
@@ -10,7 +12,7 @@ since it needs a login or a session of this machine. While a run goes on GitHub 
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: the workflow and the expert of the tools call it
 # ///
-import importlib, json, math, pathlib, re, subprocess, sys
+import importlib, json, math, os, pathlib, re, subprocess, sys
 sys.dont_write_bytecode = True
 import cloud
 door = importlib.import_module("all")  # all.py, whose name is also a function of Python
@@ -18,7 +20,7 @@ door = importlib.import_module("all")  # all.py, whose name is also a function o
 GROUPS, MACS = 14, 2  # machines at once. GitHub gives 20 to an account that pays nothing, 5 of them with macOS, and a play of somebody needs some
 GOAL = 45  # seconds that a group shall take
 CORES = {"ubuntu-latest": 4, "macos-15": 3}
-MARK = "== VERDICTS "
+SHELF = "refs/verdicts/"  # RUN-ATTEMPT-GROUP at origin: `verdicts`, and `out` with all that the checks said
 
 def due():
   files = door.tree("plan")
@@ -52,10 +54,19 @@ def verdicts(text):
     found[name] = {"held": said.startswith("holds"), "head": said, "said": [line.strip()[:400] for line in lines if line.startswith("  ")][:14]}
   return found
 
+def git(*words, **more): return subprocess.run(["git", *words], cwd=door.ROOT, capture_output=True, text=True, **more).stdout.strip()
+
+def tells(kind, **files):
+  """Puts files under a name of this run at origin, where the watch finds them by one `git fetch`. It is no branch, and it asks nothing of the API, whose 5,000 calls an hour all programs of a person share."""
+  rows = "".join(f"100644 blob {git('hash-object', '-w', '--stdin', input=text)}\t{name}\n" for name, text in files.items())
+  made = git("-c", "user.name=suite", "-c", "user.email=suite@localhost", "commit-tree", git("mktree", input=rows), "-m", f"The suite on {os.environ['GITHUB_SHA'][:9]}")
+  subprocess.run(["git", "push", "-q", "origin", f"{made}:{SHELF}{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}-{kind}"], cwd=door.ROOT, check=True)
+
 def play(names):
+  texts = []
   def runs(*names):
     got = subprocess.run(["uv", "run", "-q", "--no-project", "xtask/check/all.py", *names], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace").stdout
-    print(got, flush=True)
+    texts.append(got); print(got, flush=True)
     return verdicts(got) or {name: {"held": False, "head": "said nothing", "said": got.strip().split("\n")[-14:]} for name in names}
   files = door.tree("play"); checks = door.found(files)
   found = runs(*names)
@@ -64,17 +75,29 @@ def play(names):
     again = runs(name).get(name, found[name])
     found[name] = again | {"once": found[name]["said"][:3] or [found[name]["head"]]} if again["held"] else again
   for name, one in found.items(): one |= {"places": checks[name]["places"], "file": checks[name].get("file", "crates")}
-  print(MARK + json.dumps(found))
+  tells(os.environ["GROUP"], verdicts=json.dumps({"sha": os.environ["GITHUB_SHA"], "found": found}), out="\n".join(texts))
   return any(not one["held"] for one in found.values())
 
-def git(*words): return subprocess.run(["git", *words], cwd=door.ROOT, capture_output=True, text=True).stdout.strip()
+def end():
+  """The last word of a run: how each of its jobs ended, for a machine that gave no verdict. The words of runs that are long over go."""
+  needs = json.loads(os.environ["NEEDS"])
+  tells("end", verdicts=json.dumps({"sha": os.environ["GITHUB_SHA"], "groups": json.loads(needs["plan"]["outputs"].get("groups") or "[]"), "jobs": {name: one["result"] for name, one in needs.items()}}))
+  refs = [row.split("\t")[1] for row in git("ls-remote", "origin", SHELF + "*").split("\n") if row]
+  runs = sorted({int(ref[len(SHELF):].split("-")[0]) for ref in refs})[:-20]
+  if olds := [f":{ref}" for ref in refs if int(ref[len(SHELF):].split("-")[0]) in runs]: subprocess.run(["git", "push", "-q", "origin", *olds], cwd=door.ROOT)
+
+def kept(home): return cloud.shelf(home) / "suite.json"
+
+def known(home): return json.loads(kept(home).read_text() if kept(home).exists() else '{"seen": [], "green": {}, "red": {}}')
+
+def above(): return pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
 
 def watch():
-  home, tells = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent, {}
-  kept = cloud.shelf(home) / "suite.json"
-  state = json.loads(kept.read_text() if kept.exists() else '{"seen": [], "green": {}, "red": {}}')
+  home, told, state = above(), {}, known(above())
+  subprocess.run(["git", "fetch", "-q", "--no-tags", "--prune", "origin", f"+{SHELF}*:{SHELF}*"], cwd=home, check=True, timeout=50)
   landed = {row["title"]: row["who"] for row in map(json.loads, (home / ".git/team/lines.jsonl").read_text().splitlines()[-6000:]) if row.get("kind") == "landed" and row.get("ok")}
-  def red(name, one, sha, url):
+  address = re.sub(r"^git@([^:]+):|\.git$", lambda m: f"https://{m[1]}/" if m[1] else "", git("remote", "get-url", "origin"))
+  def red(name, one, sha, ref):
     """Who made it red: each commit since it held that changed what it reads. One that never held there is a fault of the check until somebody shows another cause."""
     if name in state["red"]: return
     state["red"][name] = sha
@@ -86,31 +109,41 @@ def watch():
     why = f"It held on {held[:9]}" if held else "It never held there, so the check itself can be wrong on that machine"
     for who, own in (makers or {"dx" if not held else door.owner(one["file"]): []}).items():
       since = f" Of what it reads, you changed since: {'; '.join(own[-4:])}." + f" So did {', '.join(sorted(makers.keys() - {who}))}." * (len(makers) > 1) if own else ""
-      tells.setdefault(who, []).append(f"`{name}` is red on main at {sha[:9]}, twice in a row at GitHub: {one['head']}. {why}.{since}\n{first}\n  See it here: `cargo xtask try main -- cargo xtask check {name}`. All that it said: {url}")
-  for run in reversed(json.loads(cloud.api("workflows/suite.yml/runs?per_page=6", home))["workflow_runs"]):
-    if run["id"] in state["seen"]: continue
-    for job in cloud.jobs(home, run["id"]):
-      if job["status"] != "completed" or job["id"] in state["seen"] or job["conclusion"] in ("skipped", "cancelled"): continue
-      state["seen"].append(job["id"])
-      played = job["name"].startswith("play")
-      if not played and job["conclusion"] == "success": continue
-      lines = [re.sub(r"^\S+Z ", "", line) for line in cloud.api(f"jobs/{job['id']}/logs", home, ok=True).splitlines()]
-      found = next((json.loads(line[len(MARK):]) for line in reversed(lines) if line.startswith(MARK)), None)
-      if found is None: found = {job["name"]: {"held": False, "head": f"the machine ended as {job['conclusion']}", "said": [line for line in lines if re.search("error|FAULT", line)][:8] or lines[-8:], "places": [""], "file": "xtask/check/suite.py"}}
-      for name, one in found.items():
-        if one["held"]:
-          state["green"][name] = run["head_sha"]; state["red"].pop(name, None)
-          if one.get("once"): tells.setdefault("dx", []).append(f"`{name}` failed once at GitHub on {run['head_sha'][:9]} and held when it played alone: {' | '.join(one['once'])[:600]}")
-        else: red(name, one, run["head_sha"], job["html_url"])
-    if run["status"] == "completed": state["seen"].append(run["id"])
-  state["seen"] = state["seen"][-600:]
-  new = kept.with_suffix(".new"); new.write_text(json.dumps(state)); new.replace(kept)
-  print(json.dumps([[who, "\n\n".join(texts)] for who, texts in tells.items()]))
+      told.setdefault(who, []).append(f"`{name}` is red on main at {sha[:9]}, twice in a row at GitHub: {one['head']}. {why}.{since}\n{first}\n  See it here: `cargo xtask try main -- cargo xtask check {name}`. All that it said there: `git show {ref}:out`")
+  order = lambda ref: (int(ref[len(SHELF):].split("-")[0]), ref.endswith("-end"))
+  refs = sorted(filter(None, git("for-each-ref", "--format=%(refname)", SHELF).split("\n")), key=order)
+  for ref in refs:
+    if ref in state["seen"]: continue
+    one = json.loads(git("show", f"{ref}:verdicts")); run = ref[:-4]
+    if not ref.endswith("-end"):
+      for name, row in one["found"].items():
+        if not row["held"]: red(name, row, one["sha"], ref); continue
+        state["green"][name] = one["sha"]; state["red"].pop(name, None)
+        if row.get("once"): told.setdefault("dx", []).append(f"`{name}` failed once at GitHub on {one['sha'][:9]} and held when it played alone: {' | '.join(row['once'])[:600]}")
+    else:
+      silent = [group["checks"] for n, group in enumerate(one["groups"]) if f"{run}-{n}" not in refs]
+      if silent or "failure" in [one["jobs"][name] for name in ("plan", "furb", "furb-mac")]: told.setdefault("dx", []).append(f"The suite on {one['sha'][:9]} gave no verdict on {'; '.join(silent) or 'any check'}: {one['jobs']}. {address}/actions/runs/{run[len(SHELF):].split('-')[0]}")
+  state["seen"] = refs
+  new = kept(home).with_suffix(".new"); new.write_text(json.dumps(state)); new.replace(kept(home))
+  print(json.dumps([[who, "\n\n".join(texts)] for who, texts in told.items()]))
+
+def held(names):
+  """Whether these checks, with all their shares, held at GitHub on files that did not change since."""
+  state, checks, wrong = known(above()), door.found(door.tree("held")), []
+  for name in [part for name in names for part in checks[name].get("shares", [name])]:
+    sha = state["green"].get(name)
+    if name in state["red"]: wrong.append(f"{name} is red there since {state['red'][name][:9]}")
+    elif not sha: wrong.append(f"{name} never held there")
+    elif subprocess.run(["git", "diff", "--quiet", sha, "HEAD", "--", *filter(None, checks[name]["places"])], cwd=door.ROOT).returncode: wrong.append(f"{name} held on {sha[:9]}, and what it reads changed since")
+  print(*(wrong or [f"{' '.join(names)} held at GitHub on these files"]), sep="\n")
+  return bool(wrong)
 
 if __name__ == "__main__":
   door.PROOFS = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "xtask"; door.PROOFS.mkdir(exist_ok=True)
   match sys.argv[1:]:
     case ["plan"]: plan()
     case ["play", *names]: sys.exit(play(names))
+    case ["end"]: end()
     case ["watch"]: watch()
+    case ["held", *names] if names: sys.exit(held(names))
     case _: sys.exit(__doc__)

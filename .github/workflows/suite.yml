@@ -46,6 +46,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { group: "${{ fromJSON(needs.plan.outputs.groups) }}" } }
     runs-on: ${{ matrix.group.machine }}
     timeout-minutes: 20
+    permissions: { contents: write }  # its verdict goes to refs/verdicts/ of this repository. Only a push to main starts this, and never a pull request
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -72,7 +73,7 @@ jobs:
           git archive HEAD | tar -x -C "$at"; cp out/furb "$at/furb"; cp out/furb target/debug/furb; ln -s "builds/${at##*/}" target/ready; rm -rf out
           git config --global user.name prove; git config --global user.email prove@localhost; git branch -f main HEAD 2> /dev/null || true
       - name: play
-        env: { CHECKS: "${{ matrix.group.checks }}" }
+        env: { CHECKS: "${{ matrix.group.checks }}", GROUP: "${{ strategy.job-index }}" }
         run: |
           touch .git/began
           # shellcheck disable=SC2086
@@ -83,11 +84,15 @@ jobs:
         uses: actions/upload-artifact@v6
         with: { name: "proofs-${{ strategy.job-index }}", path: new, retention-days: 1, if-no-files-found: ignore }
   keep:
-    needs: play
-    if: ${{ !cancelled() && needs.play.result != 'skipped' }}
+    needs: [plan, furb, furb-mac, play]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions: { contents: write }
     steps:
+      - uses: actions/checkout@v7
+      - env: { NEEDS: "${{ toJSON(needs) }}" }
+        run: python3 xtask/check/suite.py end
       - uses: actions/cache/restore@v6
         with: { path: .git/xtask, key: proofs-none, restore-keys: proofs- }
       - uses: actions/download-artifact@v7
