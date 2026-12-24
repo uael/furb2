@@ -147,7 +147,7 @@ impl Listed {
     }
   }
 
-  /// The files under a folder without the hidden ones, up to a bound.
+  /// The files under a folder up to a bound. A hidden folder is told and not opened, since one such as a cache would fill all of it.
   fn walk(&mut self, folder: &Path) {
     let (mut next, mut seen) = (vec![String::new()], 0);
     while let Some(base) = next.pop() {
@@ -157,13 +157,13 @@ impl Listed {
         if seen > WALK {
           return;
         }
-        if name.starts_with('.') {
+        if [".git", ".DS_Store"].contains(&name.as_str()) {
           continue;
         }
-        if one.file_type().is_ok_and(|kind| kind.is_dir()) {
-          next.push(format!("{base}{name}/"));
-        } else {
-          self.add(&format!("{base}{name}"));
+        match one.file_type().is_ok_and(|kind| kind.is_dir()) {
+          true if name.starts_with('.') => self.add(&format!("{base}{name}/")),
+          true => next.push(format!("{base}{name}/")),
+          false => self.add(&format!("{base}{name}")),
         }
       }
     }
@@ -356,7 +356,7 @@ mod tests {
   #[test]
   #[expect(clippy::disallowed_methods, reason = "a repository of its own, and git ends by itself")]
   fn a_few_letters_of_any_part_of_a_path_find_it_in_a_repository_or_out_of_one() {
-    let root = made("paths", &["src/lib.rs", "src/look.rs", "src/session.rs", "src/.kept/other.rs", "window/widgets.py", "docs/window-guide.md"]);
+    let root = made("paths", &["src/lib.rs", "src/look.rs", "src/session.rs", "src/.kept/other.rs", "window/widgets.py", "docs/window-guide.md", ".hidden.toml"]);
     let first = || {
       assert_eq!(seek(&root, "LOOK", None), ["src/look.rs"], "a word in capitals means the same file");
       assert_eq!(seek(&root, "winwid", None).first().map(String::as_str), Some("window/widgets.py"), "the letters stand in two parts of the path");
@@ -364,13 +364,14 @@ mod tests {
       assert!(seek(&root, "windo", None).iter().take(2).any(|path| path == "window/"), "a folder is named too, behind a file alone that changed");
     };
     first();
-    assert_eq!(seek(&root, "other", None), [""; 0], "a hidden folder is told to nobody");
+    assert_eq!((seek(&root, "other", None), seek(&root, "kept", None)), (Vec::new(), vec!["src/.kept/".to_owned()]), "a hidden folder is told and not opened");
     let git = |words: &[&str]| assert!(Command::new("git").arg("-C").arg(&root).args(words).status().unwrap().success());
     git(&["init", "-q"]);
     replace(&root.join(".gitignore"), b"/ignored\n").unwrap();
     replace(&root.join("ignored"), b"").unwrap();
     first();
     assert_eq!(seek(&root, "ignored", None), [""; 0], "git does not hold it");
+    assert_eq!(seek(&root, "hidd", None), [".hidden.toml"], "a hidden file is found as each other one");
     git(&["add", "."]);
     fs::remove_file(root.join("src/look.rs")).unwrap();
     replace(&root.join("docs/new.md"), b"").unwrap();

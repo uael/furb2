@@ -1143,12 +1143,16 @@ def names(so):
   if one.get("of", stands) != stands:  # a call came or ended since, so a file can be new
     if (wait := one["at"] + 2 - me.now) > 0: again(wait)
     else: one.update(at=0, of=stands)
-  got = [p for p in look(paths=so, to=view.agent) if fits(p)]
+  got = look(paths=so, to=view.agent)
   one = asked_paths(so)
   one.setdefault("of", stands)
-  if "came" not in one and (wait := one.setdefault("since", me.now) + 0.3 - me.now) > 0:
-    again(wait)
-    if not so: return []  # the first list comes whole, so no row moves under the one that is lit
+  if "came" not in one:  # until it is answered there stands what came for the beginning of this word, as far as it fits. A folder begins a new list, and the first one comes whole
+    had = None if so[-1:] == "/" else next((o for n in range(len(so) - 1, -1, -1) if "came" in (o := asked_paths(so[:n]))), None)
+    if (wait := one.setdefault("since", me.now) + 0.3 - me.now) > 0:
+      again(wait)
+      if not had: return []
+    got = sorted(had["got"] if had else [], key=lambda p: not p.rstrip("/").rsplit("/", 1)[-1].lower().startswith(low))
+  got = [p for p in got if fits(p) and (p != so or p[-1:] != "/")]
   if not so:
     inside = [p for p in got if "/" not in p[:-1]]
     changed = touched_last() if agents.get(view.agent, {}).get("folder", ".") == "." else []
@@ -1229,18 +1233,48 @@ def aimed(said):
   one, two = means(first), means(fronted(rest)[0])
   return "" if two and two != one else one
 
-def named_row(i, name, about, kind):
-  """A row of the list behind `@`: the sign of its kind, then its name, of which the last part is the bright one."""
-  shown = clip_front(name, me.width - 10 - len(about))
-  end, lit = shown[:-1].rfind("/") + 1, i == now.pick
-  return row(text("  ", SORT_SIGNS[kind], w=4), text((shown[:end], "dim"), (shown[end:], ("" if kind == "file" else SORT_SIGNS[kind][1]) + " bold" * lit), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
+def places_of(so, name):
+  """Where the letters of a word stand in a name that they found: side by side as far back as can be, else each as far back as the next one lets it."""
+  so, name = so.lower(), name.lower()
+  base = so.rfind("/") + 1
+  if not name.startswith(so[:base]): base = 0  # a folder that he wrote whole needs no mark
+  so = so[base:]
+  if (at := base if name.startswith(so, base) else name.rfind(so, base)) >= 0: return range(at, at + len(so))
+  at, places = len(name), []
+  for sign in reversed(so):
+    if (at := name.rfind(sign, base, at)) < 0: return []
+    places.append(at)
+  return places
 
-on_row = types.SimpleNamespace(at=None, name="")  # the row of the list that he chose, as the last frame drew it
+def named_row(i, name, about, kind, so):
+  """A row of the list behind `@`: the sign of its kind, then its name, of which the last part is the bright one and the letters that he typed are marked."""
+  shown = clip_front(name, me.width - 10 - len(about))
+  end, lit, found_ = shown[:-1].rfind("/") + 1, i == now.pick, {n - len(name) + len(shown) for n in places_of(so, name)} - {0 if shown != name else -1}
+  inks = ["bold accent" if n in found_ else "dim" if n < end else ("" if kind == "file" else SORT_SIGNS[kind][1]) + " bold" * lit for n in range(len(shown))]
+  cuts = [0, *(n for n in range(1, len(shown)) if inks[n] != inks[n - 1]), len(shown)]
+  return row(text("  ", SORT_SIGNS[kind], w=4), text(*((shown[a:b], inks[a]) for a, b in zip(cuts, cuts[1:])), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
+
+on_row = types.SimpleNamespace(at=None, name="", late=False, drawn=None, takes=None)  # the lit row of the list, whether files were still sought, and the list, as the last frame drew them. takes is the word of an enter that came before its list
+def early(got, at):
+  """Whether what he takes behind `@` is not here yet: then the best row is taken once it comes. A row that he had time to see is taken at once."""
+  if not at or at[0] != "@" or "came" in (one := asked_paths(at[1])): return False
+  opens = at[1][-1:] == "/"
+  if not opens and at[1] in [*living(), *[g[0] for g in got]] or me.now - one.get("since", me.now) >= (1 if opens and not got else 0.3): return False
+  on_row.takes = at
+  return True
+@on("line")
+def _(said):
+  if "paths" in said and on_row.takes and on_row.takes == word() and "came" in asked_paths(on_row.takes[1]):
+    on_row.takes = None
+    if found(): tab()
 @widget("list")
 def listed():
   got, at = found(), word()
   one = asked_paths(at[1]) if at and at[0] == "@" else {}
   late = text((spin(), "accent"), (" looks for files", "dim"), lead="  ") if "since" in one and "came" not in one and me.now - one["since"] >= 0.3 else None
+  if on_row.takes != at: on_row.takes = None
+  if not got and "since" in one and "came" not in one and not late and on_row.drawn: return on_row.drawn  # the one before stands for this moment
+  on_row.drawn = None
   if not got and (late or one.get("fault")): return plate(late or text((one["fault"], "dim"), cut=True), "fill" if late else "float", soft=False)
   if not got:
     name = draft.text[1:].split(" ")[0] if draft.text[:1] == "/" and " " in draft.text else ""
@@ -1248,14 +1282,15 @@ def listed():
     takes, about = one[:2]
     return plate(text((f"/{name} ", "bold"), *((w["name"] + " " if w["must"] else f"{w['name']}={w.get('default') or ''} ", "accent" if w["must"] else "dim") for w in takes), (" " + about, "dim"), cut=True), "float", soft=False)
   now.pick %= len(got)
-  if now.pick and on_row.at == (at, now.pick) and got[now.pick][0] != on_row.name and (to := next((i for i, g in enumerate(got) if g[0] == on_row.name), 0)): now.pick = to  # rows came in above the one that he chose
-  on_row.at, on_row.name = (at, now.pick), got[now.pick][0]
+  if (now.pick or on_row.late) and on_row.at == (at, now.pick) and got[now.pick][0] != on_row.name and (to := next((i for i, g in enumerate(got) if g[0] == on_row.name), 0)): now.pick = to  # rows came in above the one that he chose
+  on_row.at, on_row.name, on_row.late = (at, now.pick), got[now.pick][0], bool(late)
   lo = max(0, min(now.pick - 3, len(got) - 8))
   of = at[0] if len(at[0]) == 1 else ""
   wide = min(max(len(g[0]) for g in got) + 4, me.width // 2)
-  rows = [named_row(i, name, about, kit[1]) if kit[1:] else row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
+  rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
-  return plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + f"   letters find {more} more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None, late), "fill", pad=0)
+  on_row.drawn = plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + f"   letters find {more} more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None, late), "fill", pad=0)
+  return on_row.drawn
 
 @widget("steers")
 def steers(agent, person):
@@ -1385,12 +1420,12 @@ def enter():
   if draft.python: return runs_it()
   got, at = found(), word()
   if at and at[0] == "/model" and (way := mending(got[now.pick % len(got)][0] if got else at[1])): fill(""); return order(way)
+  if early(got, at): return
   if got and at[1] != got[now.pick % len(got)][0]:
     name = got[now.pick % len(got)][0]
     tab()
     if at[0] != "/" or not (one := command_of(name)) or any(w["must"] for w in one[0]): return  # behind a skill words mostly follow, as behind $
   elif got and at[0] == "/" and any(w["must"] for w in (command_of(at[1]) or ([],))[0]): return change(draft.caret, draft.caret, " ")  # it needs a word more, so its choices open
-  if at and at[0] == "@" and at[1][-1:] == "/" and not got and "came" not in (one := asked_paths(at[1])) and me.now - one.get("at", 0) < 1: return  # what stands there is on its way, and this enter was for that list
   said = whole(draft.text).strip()
   if not said: return
   if said[0] == "@" and said[1:] in agents: go(said[1:]); return fill("")  # a name alone goes to its view
@@ -1438,6 +1473,7 @@ def _(which): return [("Python that runs in this agent, with all its names" if w
 @key("tab")
 def tab():
   got, at = found(), word()
+  if early(got, at): return
   if got:
     name = got[now.pick % len(got)][0]
     return change(at[2], draft.caret, name + " " * (name[-1:] not in "-/="))

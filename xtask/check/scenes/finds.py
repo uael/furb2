@@ -16,5 +16,6 @@ def finds(w):
   }.items():
     w.type("@" + letters); w.until(rf"(?m)^ *{row}"); w.type("\x15"); w.until("Say what (you want|comes next)")
   w.type("@crat"); w.until("▰ crates/\n"); w.type("\r"); w.until(r"(?s)▰ crates/log/\n.*@crates/\s"); w.type("\r"); w.until(r"(?s)▰ crates/log/src/\n.*@crates/log/\s")
-  w.type("\x15"); w.until("Say what comes next"); w.type("@docs/\r"); w.until(r"(?s)≡ docs/wide-window\.md.*@docs/\s")  # an enter right behind it sends no half of a path
+  w.type("\x15"); w.until("Say what comes next"); w.type("@docs/\r"); w.until(r"(?m)^\W*@docs/wide-window\.md *$")  # an enter right behind it sends no half of a path, and takes the first row once that is here
+  w.type("\x15"); w.until("Say what comes next"); w.type("@docs/"); w.until(r"(?s)≡ docs/wide-window\.md.*@docs/\s")
   w.press(*w.find(r"≡ docs/wide-window\.md")); w.until(r"(?m)^\W*@docs/wide-window\.md *$")
