@@ -930,7 +930,12 @@ impl Window<'_> {
   #[expect(clippy::disallowed_methods, reason = "the window waits only for one that ended")]
   fn start(&self, asked: Tree<'_>) -> Result<Program> {
     let (Here { shipped, .. }, kit) = (self.here, asked.get("kit").text());
-    let program = self.config.trusts(kit).map_err(Fault)?.folder.join(asked.get("file").text());
+    let (folder, file) = (&self.config.trusts(kit).map_err(Fault)?.folder, asked.get("file").text());
+    let (program, real) = (folder.join(file), |path: &Path| fs::canonicalize(path).map_err(Fault::at(path)));
+    // All kits share one sandbox, so a kit that nobody trusted can say these words too.
+    if !real(&program)?.starts_with(real(folder)?) {
+      return Err(Fault(format!("{file} stands outside of the folder of {kit}")));
+    }
     let place = shipped.home.join("state").join(kit);
     fs::create_dir_all(&place).map_err(Fault::at(&place))?;
     let mut command = Command::new(&program);

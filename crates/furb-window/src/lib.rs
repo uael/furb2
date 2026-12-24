@@ -17,6 +17,7 @@
 //!   build, or stays as it is and says why.
 //!
 //! Only a key or a click of the person lets the widgets speak for him: what a session says never makes the window send something in his name.
+//! Widgets start a program only out of the folder of a kit that he trusts. All kits share the sandbox, so each of them can start those of another.
 
 pub use furb_machine::{Fault, Result};
 
