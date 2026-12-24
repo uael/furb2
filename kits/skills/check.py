@@ -19,6 +19,8 @@ PLANTS = [
   ("a look that began first tells its old list last", "if mine < me.glances: return found", "if False: return found"),
   ("a reload takes the answer of the machine from a look that waits", "{machine.get('here', '')}", "{me.about.get('here', '')}"),
   ("a quote of an agent turns a skill on", 'if str(who)[:1] == "@" else', "if True else"),
+  ("a skill named with a slash does not come", r"(?:\$|(?<!\S)/)", r"\$"),
+  ("the name of a skill inside a path brings it", r"(?![\w/-])", ""),
   ("a skill that is left out is offered", 'for one in settings.get("without", ())): continue', "for one in ()): continue"),
   ("a reload keeps the old code of a skill", 'if kind == "reload":', "if False:"),
   ("a skill that is off comes back after a compaction", '  del stays[f"skill {name}"]\n', ""),
@@ -270,4 +272,10 @@ def quoted(texts, Walk):
   w.step("message", "@ada", "ask98", "", "use $a here"); w.settle()
   if not w.reads("skill a"): return "a person names a skill, and it is not there"
 
-SCENES = {"an agent quotes a person": quoted, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+def slashed(texts, Walk):
+  """A skill that a person names with a slash comes as with $, first in his words or behind others. A path that holds its name brings none."""
+  for text, comes in ("/a the log", True), ("look at this\n/a", True), ("then use /a, please", True), ("read /tmp/a and /a/b and x/a and /ab", False), ("read /a-b", False):
+    w = stood(texts, Walk, two()); w.step("ask", "ask98", "int", "work", [], "main"); w.settle(); w.step("message", "@ada", "ask98", "", text); w.settle()
+    if bool(w.reads("skill a")) != comes: return f"{text!r} brings the skill: {not comes}"
+
+SCENES = {"an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}

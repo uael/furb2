@@ -136,7 +136,7 @@ async def named(*words):
   """What a person names comes by itself. An agent that quotes him to another one means no skill: it gives those of the work by first_programs or by their names."""
   if hasattr(me, "skills"): await _renew()
   who = words[0] if len(words) == 4 else words[-1]  # of an ask it stands last
-  me.named = [*getattr(me, "named", ()), *(re.findall if str(who)[:1] == "@" else lambda *_: ())(r"\$([\w-]+(?::[\w-]+)?)", str(words))]
+  me.named = [*getattr(me, "named", ()), *(re.findall if str(who)[:1] == "@" else lambda *_: ())(r"(?:\$|(?<!\S)/)([\w-]+(?::[\w-]+)?)(?![\w/-])", "\n".join(map(str, words)))]  # the slash of a path has a sign before or behind
   await _bring()
 
 @on("set")
