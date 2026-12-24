@@ -73,6 +73,7 @@ PLANTS = [
   ("what an older kit kept for good stays", " and not _keeps(_brought.get(path) or _top(path))]: del", " and False]: del"),
   ("a text that stands under two names stays under both", "    elif not twin and (_holds(path) or", "    elif (_holds(path) or not twin and"),
   ("a slow look holds the words of a person", '  if first and getattr(me, "risen", False):', "  if False:"),
+  ("a copy is asked before it read its rules", 'me.risen = getattr(me, "risen", False) and any(map(_holds, _seen))', "pass"),
   ("rules that an agent read by itself come again", "(part := _read_whole(text))", "(part := None)"),
   ("a file for somebody else is read", 'for name in _FILES if not _left_out(path := f"{top}/{name}.md")]', 'for name in _FILES if (path := f"{top}/{name}.md")]'),
   ("a file for somebody else that was read binds on", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", ""),
@@ -152,6 +153,14 @@ def twins(texts, Walk):
   w = Walk(texts, ["memory"])
   while found := next((n for n, a in w.open.items() if a[0] == "files"), None): w.give(found, w.good("files", w.open[found][2]))
   w.rule = 1; w.copy(); w.finish()
+
+def fresh(texts, Walk):
+  """A copy is made before its source was asked, and the disk is busy. It is not asked with no rule before it, however long the look takes."""
+  w = Walk(texts, ["memory"])
+  while found := next((n for n, a in w.open.items() if a[0] == "files"), None): w.give(found, w.good("files", w.open[found][2]))
+  w.copy(); w.say(""); w.now += 5; w.step("tick")
+  if [n for n, a in w.open.items() if a[0] == "reply"]: return "the copy is asked before its files are read"
+  w.finish()
 
 def late(texts, Walk):
   """Two looks run at once, the files change, and the answer of the older look comes last."""
@@ -553,6 +562,6 @@ def itself(texts, Walk):
   w.do("forget([], 'in short')"); w.settle()
   if (n := sum(text.count("how x works") for _, text in w.furb.history + w.furb.inbox)) != 1: return f"after a compaction the rules stand there {n} times"
 
-SCENES = {"a person speaks during the first look": rises, "others change files that an agent has before it": away, "a compaction keeps a file that others changed": cut, "an agent reads the rules by itself": itself, "a look ends after a compaction": crossed, "one file has several names": named, "a landing on a busy disk": slow, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a copy of one folder": part, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a program goes over all files of rules": counts, "a file imports others": brings, "a long file": whole,
+SCENES = {"a copy of an agent that was not asked yet": fresh, "a person speaks during the first look": rises, "others change files that an agent has before it": away, "a compaction keeps a file that others changed": cut, "an agent reads the rules by itself": itself, "a look ends after a compaction": crossed, "one file has several names": named, "a landing on a busy disk": slow, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a copy of one folder": part, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a program goes over all files of rules": counts, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}

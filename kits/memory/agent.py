@@ -144,6 +144,11 @@ async def _given(name="", *_):
   for path in [path for path in _seen if path in stays and not _keeps(_brought.get(path) or _top(path))]: del stays[path]
   await look_above()
 
+@on("created")
+def _born(*_):
+  """A copy has read nothing that is not in its past, so its first look holds the reply to the end as that of a fresh agent."""
+  me.risen = getattr(me, "risen", False) and any(map(_holds, _seen))
+
 @on("created", "back")
 async def look_above(*_):
   """The folders above are looked for by their real names, and those below by a look that holds the first reply."""
