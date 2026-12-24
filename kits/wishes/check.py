@@ -28,6 +28,7 @@ PLANTS = [
   ("who works for long on a wish may stay silent", 'if news["work"] < _NEWS: return', "return"),
   ("a rest counts as work on a wish", 'min(now - news["at"], 300)', 'now - news["at"]'),
   ("what he told people does not count", 'if to[:1] in "@": _own', 'if to[:1] == "@": _own'),
+  ("who waits with a wish is asked how it goes", "if _mine(r) and not r.get(\"after\")]", "if _mine(r)]"),
   ("who has no wish is asked how it goes", 'if not those: news["work"] = 0', "pass"),
   ("a project of somebody else gets a folder of furb", "  if not await call(\"files\", [f\"{here}/list.toml\"", "  if False and not await call(\"files\", [f\"{here}/list.toml\""),
   ("a file that stands is written again", '  if folder[0] == "$" or await call("files", [f"{folder}/.gitignore"], {}, 0, "."): return  # the home of furb is no repository\n', ""),
@@ -795,7 +796,7 @@ def replans(w):
 
 def reopens(w):
   """A wish that opens again while he looks stands there once, with its reason, and as much air is under it as between other rows."""
-  w.resize(88, 40); w.until("to main +script"); w.type("Make a red door.\r"); w.until("● Make a red door +\\d\\d:"); (w.room / "go").touch(); w.until("Reopened: the hinge broke"); w.rest(0.5)
+  w.resize(88, 40); w.until("to main +script"); w.type("Make a red door.\r"); w.until("[●✓] Make a red door +\\d\\d:"); (w.room / "go").touch(); w.until("Reopened: the hinge broke"); w.rest(0.5)
   rows = [row.strip() for row in w.text().split("\n")]
   assert len(re.findall(r"Make a red door +\d\d:", w.text())) == 1, "it stands there twice:\n" + w.text()
   n = next(n for n, row in enumerate(rows) if "the hinge broke" in row); assert not rows[n + 1] and rows[n + 2], "the air under it:\n" + w.text()
@@ -857,6 +858,9 @@ def silent(texts, Walk):
   if told(w) != 1: return "a rest counts as work"
   works(w, 20)
   if told(w) != 2: return f"it is silent again, and is asked {told(w)} times in all"
+  if not w.replies_open(): w.say(""); w.settle()
+  w.does("for id in ('wish1', 'wish2'): await assign_wish(id, after='the wall is dry')"); works(w, 40)
+  if told(w) != 2: return "all wait for something, and it is asked how they go"
   w = _begun(texts, Walk); works(w, 40)
   if told(w): return "it is asked how a wish goes, and it has none"
 

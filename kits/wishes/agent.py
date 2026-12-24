@@ -680,7 +680,7 @@ async def _silent(id, *_):
   news, now = _own.setdefault("news", {"work": 0, "at": 0}), loop().time()
   if news["at"]: news["work"] += min(now - news["at"], 300)
   news["at"] = now
-  those = [r["id"] for r in _rows(_own["text"]) if _mine(r)]
+  those = [r["id"] for r in _rows(_own["text"]) if _mine(r) and not r.get("after")]  # nothing moves at one that waits
   if not those: news["work"] = 0
   if news["work"] < _NEWS: return
   news["work"] = 0
