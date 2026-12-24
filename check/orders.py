@@ -559,7 +559,7 @@ class Walk:
         if name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("ask", n, *w[1:], self.furb.me.name)))
       elif kind == "kit": can.append(lambda n=name, w=words: self.takes(n, w[0]))
       else:
-        if kind == "ask": can += [lambda n=name, w=words: self.answer(n, w[1], 1 if w[1] == "int" else next(v for v in (1, "words", ["words"]) if self.kernel.fits(v, eval(w[1], {"typing": typing})))), lambda n=name, w=words: self.answer(n, w[1], b"no value".hex() if w[1] == "int" else 1.5)]
+        if kind == "ask": can += [lambda n=name, w=words: self.answer(n, w[1], 1 if w[1] == "int" else next(v for v in (1, True, "words", ["words"]) if self.kernel.fits(v, eval(w[1], {"typing": typing})))), lambda n=name, w=words: self.answer(n, w[1], b"no value".hex() if w[1] == "int" else 1.5)]
         can.append(lambda n=name, k=kind, w=words: self.give(n, self.good(k, w)))
         if kind == "bash": can.append(lambda n=name: self.give(n, [1, "it failed"]))
         elif kind not in ("first_programs", "files", "ask"): can.append(lambda n=name: self.give(n, None, "there is none"))
