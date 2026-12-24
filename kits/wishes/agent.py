@@ -33,8 +33,13 @@ def _quotes(r): return [r["words"], *r.get("also", [])]
 def _parts(words): return [p.strip() for p in re.split(r"…|\.\.\.", _flat(words)) if p.strip()]
 
 def _rows(text, kind="wish"):
-  """The wishes of a file. One that a person wrote there with no name gets one."""
-  try: rows = [{"who": "@people", "agent": "main", "state": "open" if kind == "wish" else "rule", **r} for r in _tomllib.loads(text).get("wish", []) if r.get("words")]
+  """The wishes of a file. One that a person wrote there with no name gets one, and what is none is refused, since the next write would lose it."""
+  try:
+    got = _tomllib.loads(text)
+    rows = [{"who": "@people", "agent": "main", "state": "open" if kind == "wish" else "rule", **r} for r in got.pop("wish", [])]
+    if got: raise TypeError(f"`{next(iter(got))}` is no [[wish]]")
+    for n, r in enumerate(rows, 1):
+      if not isinstance(r.get("words"), str) or not r["words"].strip(): raise TypeError(f"{r.get('id') or f'[[wish]] number {n}'} has no `words`")
   except (_tomllib.TOMLDecodeError, AttributeError, TypeError) as why: raise Refused(f"{_path(kind)} cannot be read, so the list stands still until it is repaired: {why}") from None
   for r in rows:
     if not r.get("id"): r["id"] = _next(rows, kind)
@@ -44,9 +49,26 @@ def _all(): return _rows(_own["text"]) + _rows(_own["rules"], "rule")
 
 def _next(rows, kind): return f"{kind}{1 + max([int(_id(r.get('id') or '')[4:] or 0) for r in rows], default=0)}"
 
-def _text(rows):
+_MARKS = re.compile(r'''"""(?:\\.|[^\\])*?"""|\'{3}.*?\'{3}|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|(?P<note>#[^\n]*)|(?P<head>^[ \t]*\[\[)|(?P<key>^[ \t]*[\w-]+[ \t]*=)''', re.S | re.M)  # a # in a text is no comment
+
+def _notes(text):
+  """What a person wrote beside the wishes of a file: for each one the comments above it and those in it, and those after the last."""
+  each, loose = [], []
+  for m in _MARKS.finditer(text):
+    if m.lastgroup == "head": each.append((loose, [])); loose = []
+    elif m.lastgroup == "key" and each: each[-1][1].extend(loose); loose = []
+    elif m.lastgroup == "note" and m[0] != _HEAD.strip(): (loose if not each or not text[text.rfind("\n", 0, m.start()) + 1:m.start()].strip() else each[-1][1]).append(m[0].rstrip())
+  return each, loose
+
+def _text(rows, notes=None, last=()):
   put = lambda v: _json.dumps(v, ensure_ascii=False).replace("\x7f", "\\u007f")
-  return _HEAD + "".join("\n[[wish]]\n" + "".join(f"{k} = {put(v)}\n" for k, v in r.items()) for r in rows)
+  notes, said = notes or {}, lambda those: "".join(f"{one}\n" for one in those)
+  text = ""
+  for r in rows:
+    above, within = notes.pop(r["id"], ((), ()))
+    text += f"\n{said(above)}[[wish]]\n{said(within)}" + "".join(f"{k} = {put(v)}\n" for k, v in r.items())
+  left = [one for pair in notes.values() for those in pair for one in those] + [*last]  # of a wish that is gone, his words stay
+  return _HEAD + text + ("\n" + said(left) if left else "")
 
 async def _sees():
   async with _own.setdefault("finds", asyncio.Lock()):  # one looks, and who comes meanwhile waits: the list is on its way then, and the older place is empty
@@ -78,7 +100,7 @@ async def _along(here, before_reply=False):
   if was[:1] == "/": send("say", "", "", f"This project stood in `{was}` before. Its list of wishes came along: /wishes shows it.")
 
 # Whether a list has lost its folder: only then can one belong to a project that has none, and only then a reply waits for the start of a Python, 2 s on a busy machine. A name that JSON writes another way counts as lost.
-_GONE = r"""{ sed -n 's/.*"folder": "\([^"]*\)".*/\1/p' "${FURB_HOME:-$HOME/.furb}"/wishes/at/*/folder.json 2>/dev/null | while IFS= read -r one; do [ -d "$one" ] || { echo gone; break; }; done; }"""
+_GONE = r"""{ sed -n 's/.*"folder": "\([^"]*\)".*/\1/p' "${FURB_HOME:-$HOME/.furb}"/wishes/at/*/folder.json 2>/dev/null | while IFS= read -r one || [ -n "$one" ]; do [ -d "$one" ] || { echo gone; break; }; done; }"""
 
 async def _whole(before_reply=False):
   """The whole path of the project, for a worktree that of its main folder."""
@@ -91,9 +113,10 @@ async def _rewrite(how, kind="wish"):
     await _load()
     path, own = _path(kind), "rules" if kind == "rule" else "text"
     old = _own[own]
-    rows = _rows(old, kind)
+    rows, (notes, last) = _rows(old, kind), _notes(old)
+    notes = {r["id"]: those for r, those in zip(rows, notes)}
     got = how(rows)
-    new = _text(rows)
+    new = _text(rows, notes, last)
     if rows == _rows(old, kind): return got
     if not old: await _hidden(path.rpartition("/")[0])
     try: await call("write", path, new, ".", _hashlib.sha256(old.encode()).hexdigest() if old else None)

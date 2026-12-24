@@ -1,6 +1,6 @@
 """What people want stands on one list, only in words that a person said, and nothing leaves it: each wish ends by a proof, by the word of
 who wished it, or by his words that take it back. An agent that rests has sorted each message, and it knows each wish that is open for it."""
-import json, re, time, tomllib
+import json, os, pathlib, re, subprocess, tempfile, time, tomllib
 LAST = "said = [t[1] for t in history if t[0][0] == '@'][-1:]\n"
 PROGRAMS = [
   LAST + "for one in said: await wish(one[:12])\nawait wish('')", LAST + "for one in said: await asyncio.gather(wish(one[:9]), wish(one[-7:], rule=True), wish(one[:7] + ' … ' + one[-4:]))",
@@ -22,6 +22,11 @@ LINES = {
 }
 ALWAYS = {("progress", "steps"), ("progress", "done"), ("goal", "words"), ("prove_wish", "id"), ("prove_wish", "command"), ("prove_wish", "result"), ("drop_wish", "why")}
 PLANTS = [
+  ("a wish with a slip in its key is written over", "      if not isinstance(r.get(\"words\"), str) or", "      if False and not isinstance(r.get(\"words\"), str) or False and"),
+  ("a table with a slip in its name is written over", "    if got: raise TypeError", "    if False: raise TypeError"),
+  ("his comments go with the next write", "new = _text(rows, notes, last)", "new = _text(rows)"),
+  ("a # in his words is a comment", '"""(?:\\\\.|[^\\\\])*?"""|', ""),
+  ("a project that moved is not seen", ' || [ -n "$one" ]', ""),
   ("a project that moved begins an empty list", 'if "list.toml" not in has and _own["gone"]', 'if 0'),
   ("the first reply of each new project waits for a Python", 'not in has and _own["gone"]', 'not in has'),
   ("nobody hears that a list came along", "if was[:1] == \"/\": send", "if False: send"),
@@ -522,6 +527,32 @@ def broken(texts, Walk):
   w.disk[PATH] = '[[wish]]\nwords = "by hand"\n'
   w.does("await wish('message 0')")
   if [(r["id"], r["words"]) for r in rows(w)] != [("wish1", "by hand"), ("wish2", "message 0")]: return f"a wish that was written by hand: {rows(w)}"
+  for bad, says in (('[[wish]]\nid = "wish7"\nword = "a slip"\n', "wish7 has no `words`"), ('[[wish]]\nwords = "a"\n\n[[wish]]\nword = "a slip"\n', "number 2 has no `words`"), ('[[wishes]]\nwords = "a slip"\n', "`wishes` is no")):
+    w.disk[PATH] = bad; w.does("await wish('message 0')")
+    if w.disk[PATH] != bad: return f"a slip of a person was written over: {w.disk[PATH]}"
+    if says not in str(w.furb.history): return f"nobody is told of the slip: {says}"
+
+def remarks(texts, Walk):
+  """What a person writes beside the wishes of the file stands there after each write, at the same wish, and a # in his words is none."""
+  w = _begun(texts, Walk); w.checks_off = True
+  w.disk[PATH] = '# mine, at the top\n\n[[wish]]\n# mine, in the first\nid = "wish1"\nstate = "open"\nagent = "look"\nwords = "door # 1"  # mine, at its end\n\n# mine, over the second\n[[wish]]\nid = "wish2"\nwords = """a blue\n# gate"""\nsource = "notes.txt"\nstate = "open"\nagent = "look"\n\n# mine, at the bottom\n'
+  w.told.append(("message", "@ada", "", "", "door # 1"))
+  for n in range(2): w.say(""); w.settle(); w.does(f"await wish('message {n}')")
+  text = w.disk[PATH]; notes = re.findall(r"# mine.*", text)
+  if len(rows(w)) != 4: return f"the list holds {rows(w)}"
+  if notes != [f"# mine, {at}" for at in ("at the top", "in the first", "at its end", "over the second", "at the bottom")]: return f"of his comments stand {notes}"
+  if text.count("#") != 8: return f"a # of his words became a comment: {text}"
+  if not text.index("message 1") < text.index("at the bottom") or not re.search(r'# mine, over the second\n\[\[wish\]\]\n[^\[]*a blue', text): return f"a comment left its place: {text}"
+
+def seeks(texts, Walk):
+  """The look for a list whose project is gone, in a real shell. The file that names the folder ends with no new line."""
+  w = _begun(texts, Walk)
+  with tempfile.TemporaryDirectory() as home:
+    at = pathlib.Path(home, "wishes/at/door-1"); at.mkdir(parents=True)
+    for folder, says in ((home, ""), (f"{home}/moved", "gone")):
+      (at / "folder.json").write_text(json.dumps({"folder": folder}))
+      said = subprocess.run(["sh", "-c", w.furb.kits["wishes"]._GONE], env={"FURB_HOME": home, "PATH": os.defpath}, capture_output=True, text=True, timeout=30).stdout.strip()
+      if said != says: return f"with a project {'that moved' if says else 'in its place'} the look says {said!r}"
 
 def gathers(texts, Walk):
   """What a person says again joins his wish and opens it. An agent that never heard him must read all that he said of it before it can end it."""
@@ -814,7 +845,10 @@ def closes(w):
 
 def follows(w):
   """His project was moved while furb was closed. The first look at the list shows what he wants there, before he says a word, and it stays once the agent has taken the list along."""
-  w.until("to main +script"); w.type("/wish Make a red door\r"); w.until(r"1 wish\b"); w.rest(0.5)
+  w.until("to main +script"); w.type("/wish Make a red door\r"); w.until(r"1 wish\b")
+  end = time.monotonic() + 60
+  while not [*w.base.glob("home/wishes/at/*/folder.json")] and time.monotonic() < end: w.rest(0.5)  # whose the list is stands a moment after it
+  assert [*w.base.glob("home/wishes/at/*/folder.json")], "nothing says whose the list is"
   w.kill(); w.daemon(); w.room = w.room.rename(w.base / "elsewhere"); w.open()
   w.until("to main +script"); w.type("/wishes\r"); w.until("Wishes +1 open"); w.until("☐ Make a red door")
   w.type("\x1b"); w.until("/ commands"); w.type("go on\r"); w.until("This project stood in"); w.rest(1)
@@ -879,7 +913,7 @@ else:
   await bash("until test -e go; do sleep 0.1; done")
   answer("built")
 ---
-say("noted")""", held), "follows": ('say("noted")', follows)}
+say("noted")""", held), "follows": ('kits["wishes"]._own["again"] = 0  # a minute goes by, after which a word looks where the list stands\nsay("noted")', follows)}
 WINDOW_PLANTS = {"follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
 
 def silent(texts, Walk):
@@ -907,4 +941,4 @@ def silent(texts, Walk):
   w = _begun(texts, Walk); works(w, 40)
   if told(w): return "it is asked how a wish goes, and it has none"
 
-SCENES = {"an expert keeps a wish": stays, "a project that moved": moves, "who works and says nothing": silent, "a project of somebody else": elsewhere, "a second session in the folder": later_session, "what he never said": unsaid, "an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"an expert keeps a wish": stays, "a project that moved": moves, "who works and says nothing": silent, "a project of somebody else": elsewhere, "a second session in the folder": later_session, "what he never said": unsaid, "an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken, "what he writes beside the wishes": remarks, "a list whose project is gone": seeks}

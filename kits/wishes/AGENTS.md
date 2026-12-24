@@ -29,7 +29,8 @@ Nobody should have to ask twice. The kit keeps each thing that a person asked fo
 
 - The exit code is read from the `Out`, never from a refusal: `bash()` raises nothing for a search that finds nothing, and `test -f a.txt` once proved a file that was not there.
 - A wish that is over is told with each text that was added to it: without them a new session left out half of what he had asked.
-- A file that a person broke by hand is never written over: the agent and the window say what is wrong in it.
+- A file that a person broke by hand is never written over, also when only the name of a key or a table is wrong, for a row that nobody reads is gone with the next write: the agent and the window say what is wrong in it. His comments stay with their wish, `_notes()`.
+- The last line of a file that a program wrote as JSON has no end, so `read` of a shell gives it and says that it failed: `|| [ -n "$one" ]`.
 - `hides` of the window says which acts are housekeeping, so the files of the kit are no work that he must look at.
 - How to do the task that comes with it, such as `Do it alone.`, is no rule. The words that say so were tried on a real message: with fewer, opus made a rule of it in 2 of 4 runs, and with these in none of 10.
 - `xtask/check/ready.py sonnet wishes` plays it on a real model, `xtask/check/window.py wishes` in the window through a lost session.

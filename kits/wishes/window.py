@@ -14,6 +14,14 @@ def paths():
 
 def quotes(r): return [r["words"], *r.get("also", [])]
 
+def rows_of(text):
+  """The wishes of a file. What the agents refuse in it, as _rows() of agent.py, is said here too."""
+  rows = (got := tomllib.loads(text)).pop("wish", [])
+  if got: raise TypeError(f"`{next(iter(got))}` is no [[wish]]")
+  for n, r in enumerate(rows, 1):
+    if not isinstance(r.get("words"), str) or not r["words"].strip(): raise TypeError(f"{r.get('id') or f'[[wish]] number {n}'} has no `words`")
+  return rows
+
 def those():
   """The wishes of the file, as it was last seen."""
   link = re.match(r"gitdir: (/.+/)\.git/worktrees/", dict(look(files=[".git"], most=1000)).get(".git", ""))
@@ -28,7 +36,7 @@ def those():
   text = [here or apart or "".join(before), rules]
   if text != own.text:
     own.text, own.under = text, {}
-    try: own.rows, own.wrong = [{"state": state, "who": "", "agent": "main", "id": "", **r, **({"state": "refused"} if r.get("refused") else {})} for one, state in zip(text, ("open", "rule")) for r in tomllib.loads(one).get("wish", []) if r.get("words")], ""
+    try: own.rows, own.wrong = [{"state": state, "who": "", "agent": "main", "id": "", **r, **({"state": "refused"} if r.get("refused") else {})} for one, state in zip(text, ("open", "rule")) for r in rows_of(one)], ""
     except (ValueError, AttributeError, TypeError) as why: own.wrong = f"{' or '.join(paths())} cannot be read: {why}"
   return own.rows
 
