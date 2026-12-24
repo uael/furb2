@@ -529,7 +529,7 @@ def case_local(w, fake):
 CASES = {name[5:]: f for name, f in globals().items() if name.startswith("case_")}
 FAULTS = [
   ("hold", "window.py", "me.now, len(said)", "me.now, 1"),
-  ("hold", "window.py", "if draft.caret >= at: draft.caret += len(said.rstrip())", "pass"),
+  ("hold", "window.py", "if draft.caret >= at: draft.caret += len(said if draft.caret > at else said.rstrip())", "pass"),
   ("lost", "window.py", 'went_up(); give_back()', "give_back()"),
   ("lost", "window.py", "if its.held and not its.shown and went_up()", "if False"),
   ("lost", "window.py", 'if its.shown: kept.takes[its.take]["bar"] = True', "pass"),
