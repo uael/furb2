@@ -228,14 +228,28 @@ async def goal(command, words=""):
   else: raise Refused(f"`{command}` ends well already, so it shows nothing. Name one that fails while the work is not done")
   if id: await _load(); words = _named(_all(), id)["words"]
   id = await _wish(words or command, of=id, until=command, cwd=me.cwd)  # in one write, or the agent is asked to go on with a wish that has no goal yet
-  _own.setdefault("goals", {}).pop(id, None)
+  _own.setdefault("goals", {})[id] = {**_ROUND, "at": getattr(me, "turned", None) if _person() else None, "ran": loop().time(), "last": _last(why)}
+  _shows()
   line = _own["told"][id]
   if not _person(): return line
-  _own["goals"][id] = {**_ROUND, "at": getattr(me, "turned", None)}
   _goes(id, command, f"{_person()} gave you a goal, {id}. Now it fails:\n{shorten(why, 3000)}")
   return line
 
-_ROUND = {"at": None, "rounds": 0, "said": "", "same": 0, "asks": ""}  # when it ran last, how often it failed, what it said without its numbers, how often it said that, and what a person is asked
+_ROUND = {"at": None, "ran": 0, "last": "", "rounds": 0, "said": "", "same": 0, "asks": ""}  # after which turn and when it ran last, its last line, how often it failed, what it said without its numbers, how often it said that, and what a person is asked
+
+def _last(why): return ([row.strip()[:200] for row in why.splitlines() if row.strip()] or [""])[-1]
+
+def _shows():
+  """How far each goal is, as one open call that each window reads: its rounds, how long before this call the last one ran, and what it wrote last. It is no question and belongs to no ask, so none waits for it."""
+  open_ = {r["id"] for r in _rows(_own["text"]) if r.get("until") and _mine(r) and r["state"] == "open"}
+  now = {id: [one["rounds"], one.get("ran", 0), one.get("last", "")] for id, one in _own.get("goals", {}).items() if id in open_}
+  old = getattr(me, "goals", None)
+  if old not in calls.values(): old = None
+  if now == (old.of if old else {}): return
+  if old: old.cancel()
+  if not now: return
+  me.goals = call("ask", "@people", "None", f"{me.name} works on {', '.join(now)}", [{"state": "goal", "goes": True, "goals": {id: [rounds, round(loop().time() - ran), last] for id, (rounds, ran, last) in now.items()}}])
+  me.goals.by, me.goals.of = None, now
 
 def _goes(id, command, text):
   to_inbox("wishes", f"{text}\nGo on with it, and end your reply to have `{command}` run again. Change neither that command nor what it tests to reach it. What only a person can decide: await ask(str, question, '@people').")
@@ -255,10 +269,12 @@ async def _goals(room):
     else:
       await _set(id, "done", result=f"`{command}` ends well now", proof=command, saw=saw)
       to_inbox("wishes", f"{id} is reached: `{command}` ends well")
+      _shows()
       continue
     if not _rested(room): return  # somebody spoke meanwhile, so it runs again at the next rest
     said = re.sub(r"[\d.]+", "", why)
-    one.update(rounds=one["rounds"] + 1, same=one["same"] + 1 if said == one["said"] else 1, said=said)
+    one.update(rounds=one["rounds"] + 1, same=one["same"] + 1 if said == one["said"] else 1, said=said, ran=loop().time(), last=_last(why))
+    _shows()
     if one["same"] > 4:
       a = ask('typing.Literal["go on"] | str', f"{id} is not reached. After {one['rounds']} rounds, and five with no change, `{command}` ends so:\n{shorten(why, 1500)}\nWhat now?", "@people")
       one.update(asks=a.id, same=0)
@@ -416,6 +432,7 @@ async def _rests(*_):
     if room.unread or len(asks) > 1: return
   open_ = _open()
   goals = {r["id"] for r in _rows(_own["text"]) if r.get("until")}
+  _shows()
   if settings.get("push", True) and open_ - goals and open_ != _own["asked"]:
     begins = {r["id"]: f" (after {r['after']})" for r in _rows(_own["text"]) if r.get("after")}
     to_inbox("wishes", f"You rest, and these are open: {', '.join(id + begins.get(id, '') for id in sorted(open_ - goals, key=lambda id: int(id[4:])))}. Go on with them and prove() each, or say() who wished what keeps you from it.")

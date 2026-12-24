@@ -20,6 +20,8 @@ LINES = {
 }
 ALWAYS = {("goal", "words"), ("prove", "id"), ("prove", "command"), ("prove", "result"), ("drop", "why")}
 PLANTS = [
+  ("no window reads how far a goal is", "ran=loop().time(), last=_last(why))\n    _shows()", "ran=loop().time(), last=_last(why))"),
+  ("a goal that is reached still counts", "  if old: old.cancel()\n", ""),
   ("a wish stays with the old name of its agent", '      if r["agent"] == old: r["agent"] = new\n', ""),
   ("who works on a wish keeps its old name there", "[new if one == old else one for one", "[one for one"),
   ("what a person asks for by an ask is said by nobody", "(t[0], asks_ and asks_[1])", "(t[0],)"),
@@ -130,7 +132,7 @@ def _begun(texts, Walk, *kits):
   def settle(proof=0, person=True):
     """End each call but a reply, a proof with that code and a question with that answer."""
     for _ in range(60):
-      rest = [(n, a) for n, a in w.open.items() if a[0] != "reply"]
+      rest = [(n, a) for n, a in w.open.items() if a[0] != "reply" and "'state'" not in str(a[2])]
       if not rest: return
       name, (kind, _, words) = rest[0]
       if kind == "bash" and "grep -rl" in words[0]: w.give(name, [0, "\n".join("./" + path.rpartition("/")[2] for path in w.disk if "/said/" in path)]); continue
@@ -191,18 +193,22 @@ def reached(texts, Walk):
   w = _begun(texts, Walk); w.command("/goal check"); w.settle(proof=1)
   if [r.get("until") for r in rows(w)] != ["check"] or not w.replies_open(): return f"after /goal the list holds {rows(w)} and open is {w.open}"
   if "gave you a goal, wish1. Now it fails:" not in str(w.furb.history): return f"the agent reads {w.furb.history}"
+  far = lambda: [a[2][3][0]["goals"] for a in w.open.values() if a[0] == "ask" and "'goals'" in str(a[2])]
+  if [one["wish1"][0] for one in far()] != [0]: return f"no window reads that the goal began: {far()}"
   for n in 1, 2:
     if not _round(w, 1, f"test {n} is red") or not w.replies_open() or f"round {n}:\nexit 1: check\ntest {n} is red" not in w.furb.history[-2][1]: return f"round {n}: {w.furb.history[-3:]}"
+    if [[one["wish1"][0], one["wish1"][2]] for one in far()] != [[n, f"test {n} is red"]]: return f"in round {n} a window reads {far()}"
   w.does("await prove('wish1', 'true', 'look at it')", proof=1)
   if rows(w)[0]["state"] != "open" or "wish1 ends by `check` alone" not in str(w.furb.inbox) + str(w.furb.history): return "another command ends the goal, or nobody hears that it cannot"
   if not _round(w, 0, "all green") or w.replies_open() or (rows(w)[0]["state"], rows(w)[0].get("proof")) != ("done", "check"): return f"a goal that is reached: {rows(w)} with {w.open}"
+  if far(): return f"a goal that is reached still counts: {far()}"
   w.command("/wish of=wish1 and the blue one"); w.settle(); w.say(""); w.settle()
   if _round(w, 0, "all green"): return "what he adds later is proved by the old goal"
 
 def stuck(texts, Walk):
   """Five rounds that change nothing are asked of a person, once, and his word goes on with them. Rounds that change something go on."""
   w = _begun(texts, Walk); w.command("/goal check"); w.settle(proof=1)
-  asked = lambda: [n for n, a in w.open.items() if a[0] == "ask"]
+  asked = lambda: [n for n, a in w.open.items() if a[0] == "ask" and "'goals'" not in str(a[2])]
   for n in range(6):
     _round(w, 1, f"{'abcdef'[n]} is red")
     if asked(): return f"a person is asked after {n + 1} rounds that each changed something"

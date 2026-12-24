@@ -43,6 +43,11 @@ def holders(r): return r.get("with") or [r["agent"]]
 
 def works_(name): return name in living() and bool(running(name) or any((name, id) in asked for id in waits.get(name, {})))
 
+def does_(name, r):
+  """What who has a wish does with it. A goal goes on by itself, so one that stands still says what it waits for."""
+  if any(a.agent == name for a in questions()): return "waits for your answer"
+  return "works on it" if works_(name) else "has ended" if name not in living() else "stopped, and goes on once you write" if r.get("until") else "rests"
+
 def nobody(r):
   """Whether an open wish has nobody: each agent that had it ended or rests. main hears of all that comes back, so what stands with it is not lost."""
   return r["state"] == "open" and not any(name == "main" or works_(name) for name in holders(r))
@@ -51,6 +56,15 @@ def has(r):
   """Who has an open wish, at the right of its row."""
   start = f", after {short(r['after'], 30)}" if r.get("after") else ""
   return (f"  nobody{start}  ", "") if nobody(r) else (f"  {', '.join(holders(r))}{start}  ", "dim")
+
+def round_(r):
+  """How far a goal is: how often its command ran after a turn of the agent, when it ran last, and the last line that it wrote. Nothing when its agent says none."""
+  got = next(((a.at, *how["goals"][r["id"]]) for a in asked_here() if (how := posture(a.words) or {}).get("state") == "goal" and r["id"] in how["goals"]), None)
+  if not got: return None
+  again(5)
+  at, rounds, before, last = got
+  ago = int(me.now - at + before)
+  return many(rounds, "round"), f"the last {seconds(ago)} ago" if ago > 0 else "the last just now", last
 
 def of(state): return [r for r in those() if r["state"] == state]
 
@@ -191,7 +205,8 @@ def whole(room):
     if not on: continue
     shown += [text(*inline(flat(words), "dim"), lead=("   and ", "faint"), most=4) for words in quotes(r)[1:]]
     shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', done by ' * bool(r['state'] == 'done' and r.get('with'))}{' and '.join(r.get('with', [])) * (r['state'] == 'done')}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), lead="   "))
-    if r["state"] == "open": shown.append(text((", ".join(f"{name} {'works on it' if works_(name) else 'rests' if name in living() else 'has ended'}" for name in holders(r)) + f", and it begins after {r.get('after')}" * bool(r.get("after")) + f", until {short(r.get('until', ''), 60)} ends well" * bool(r.get("until")), "dim"), lead="   ", most=2))
+    if r["state"] == "open": shown.append(text((f"until {short(r.get('until', ''), 60)} ends well, " * bool(r.get("until")) + ", ".join(f"{name} {does_(name, r)}" for name in holders(r)) + f", and it begins after {r.get('after')}" * bool(r.get("after")), "dim"), lead="   ", most=2))
+    if r["state"] == "open" and (far := round_(r)): shown.append(text((f"{far[0]}, {far[1]}", ""), (f"  {far[2]}", "dim"), lead="   ", most=2))
     if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
     if r.get("why"): shown.append(text((r["why"], "warn"), lead="   ", most=4))
   return column(paged(column(text(("Wishes  ", "bold"), ("  ".join(many(len(of(s)), s) if s == "rule" else f"{len(of(s))} {s}" for s in SIGNS if of(s)), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)), middle(""))
