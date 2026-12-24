@@ -201,8 +201,8 @@ def untied():
 def undone(text, which=None):
   """The host undid a step. The program that it names is stopped, and its agent is asked what now. With "" the agent only reads why. With None each program is let go with none of its code run, since nothing else helped, and with True what the kits run too."""
   if t := furb.running.get(which):
-    t.cancel(text)
-    furb.hearer(t.by).unread = True
+    t.cancel(text); p = furb.hearer(t.by)
+    p.unread = p.now = True  # another program of it can wait for hours
   elif isinstance(which, str):  # it may have been the word of a person, so a program that works or waits holds back none of it
     furb.to_inbox("furb", text)
     furb.asks["room"].unread = furb.asks["room"].now = True
