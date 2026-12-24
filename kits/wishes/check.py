@@ -92,15 +92,21 @@ PLANTS = [
   ("an agent rests with what is open", 'if settings.get("push", True) and', "if False and"),
   ("a command of a person keeps an agent from its rest, and its end wakes it", "any(x.by and not x.by.who for", "any(x.by for"),
   ("an agent that rests is asked for ever", '  _own["asked"] = open_\n', ""),
-  ("a wish stays with who has answered", "[me.name] * _names(r)", "[me.name]"),
+  ("a wish stays with who has answered", "[me.name] * bool(_names(r))", "[me.name]"),
   ("an ask that holds the words of a wish says nothing of it", "len(_flat(q)) > 12 and", "False and"),
   ("two words that stand in each ask hold a wish", "len(_flat(q)) > 12 and", "len(_flat(q)) > 2 and"),
   ("who gave a wish away never hears that it is his again", 'back.append((r["agent"], r["id"]))', "pass"),
   ("a wish that an answer has just freed is asked for as if it were still open here", '_here(r) and (_names(r) or r["agent"] == me.name and not {*r.get("with", [])} - {me.name})', '_here(r) and me.name in (r.get("with") or [r["agent"]])'),
   ("an agent is asked to go on with what another one has by now", "    await _load()  # another one may have it by now", "    pass"),
+  ("what an expert was given goes back with his answer", 'and r["agent"] in _names(r): r["agent"] = me.name', 'and False: pass'),
+  ("an agent for one job keeps the wish of who asked it", 'if (getattr(me, "kept", False) or getattr(me, "given", {}).get("kept")) and', "if"),
+  ("who works beside takes a wish from one who never gave it", ' and r["agent"] in _names(r): r["agent"]', ': r["agent"]'),
+  ("a question for a yes hands a wish over", 'p.answer_type is bool or isinstance(p.answer_type, dict) and bool in p.answer_type.values()', "False"),
+  ("who gets a wish by name never hears of it", 'if to not in ("", me.name): await talk(', "if False: await talk("),
+  ("a wish of one who rests goes to the first agent", "'ended'}\", not rests", "'ended'}\", True"),
   ("what came back is asked for a second time", 'if re.fullmatch(r"wish\\d+", about or "") and', "if False and"),
   ("the answer of one takes the wish from another", '[n for n in r.get("with", []) if n != me.name]', "[]"),
-  ("a wish that is done goes back to who gave it away", 'if _here(r) and _names(r) !=', 'if _names(r) !='),
+  ("a wish that is done goes back to who gave it away", 'if _here(r) and bool(_names(r)) !=', 'if bool(_names(r)) !='),
   ("a session in which nobody spoke yet spends a reply on old wishes", 'if not in_history("turn") or', "if"),
   ("a wish that nobody works on is told again and again", ' if text not in _own.get("lost", [])]', "]"),
   ("one who rests counts as one who works", '(living[n].get("asks") or living[n].get("open"))', "True"),
@@ -582,7 +588,7 @@ def named(texts, Walk):
   if (got := [(r["agent"], r.get("with")) for r in rows(w)]) != [("painter", None), ("main", ["ann", "painter"]), ("main", None)]: return f"after its new name the list says {got}"
 
 def holds(texts, Walk):
-  """An agent has a wish while an ask that names it, or holds its words, is open. Its answer frees the wish, and who gave it away hears so when nothing proved it."""
+  """An agent has a wish while an ask that names it, or holds its words, is open. The answer of one that does not stay frees the wish, and who gave it away hears so when nothing proved it."""
   w = _begun(texts, Walk); who = lambda: [r.get("with") for r in rows(w)]
   w.disk = {PATH: _put({"id": "wish1", "agent": "main", "words": "paint the red door of the barn"}, {"id": "wish2", "agent": "main", "words": "a blue gate for them", "after": "the door is dry"}, {"id": "wish3", "agent": "main", "words": "go on"})}; w.settle()
   w.step("ask", "ask99", "int", "go on with wish2", [], "main"); w.settle()
@@ -597,6 +603,20 @@ def holds(texts, Walk):
   w.does("await prove_wish('wish1', 'check', 'look at it')\nanswer(0)")
   if rows(w)[0]["state"] != "done" or who() != [["agent1"], None, None]: return f"after the proof and the answer the list holds {rows(w)}"
   if len(w.talks) != 1: return f"it is done, and who gave it away is told that it is his again: {w.talks}"
+
+def stays(texts, Walk):
+  """An expert has a wish from the ask that hands it over until its proof, and is asked to go on with it. A question for a yes, and an ask of one who does not have it, change nothing."""
+  w = _begun(texts, Walk); w.furb.me.kept = True; who = lambda: [(r["agent"], r.get("with")) for r in rows(w)]
+  w.disk = {PATH: _put({"id": "wish1", "agent": "main", "words": "paint the red door"}, {"id": "wish2", "agent": "main", "words": "a blue gate for them"})}; w.settle()
+  w.step("ask", "ask97", "bool", "may I touch your door for wish1?", [], "main"); w.settle(); w.does("answer(True)")
+  w.step("ask", "ask98", '{"ok": bool, "but": str}', "may I touch your door for wish1?", [], "main"); w.settle(); w.does("answer({'ok': True, 'but': ''})")
+  w.step("ask", "ask99", "str", "how far is wish1?", [], "look"); w.settle(); w.does("answer('half')")
+  if who() != [("main", None)] * 2: return f"three questions gave a wish away: {who()}"
+  before = len(w.talks); w.step("ask", "ask96", "str", "go on with wish2", [], "main"); w.settle()
+  if who() != [("main", None), ("agent1", ["agent1"])]: return f"an ask handed wish2 over, and the list says {who()}"
+  w.does("answer('it stands but for the lock')")
+  if who() != [("main", None), ("agent1", None)] or len(w.talks) != before: return f"after the answer the list says {who()}, and told is {w.talks[before:]}"
+  if not w.replies_open() or "You rest, and these are open: wish2." not in str(w.furb.history): return f"he has wish2, and is not asked to go on: {w.furb.history[-3:]}"
 
 def taken(texts, Walk):
   """What an agent put on the list is with another one before it rests, so it is not asked to go on with it. When it comes back it is asked for once."""
@@ -630,7 +650,7 @@ def beside(texts, Walk):
   if rows(w)[0].get("with") != ["look"] or w.talks: return f"one of two answered, the list says {rows(w)}, and told is {w.talks}"
 
 def lost(texts, Walk):
-  """The first agent hears once of each open wish whose holder rests or ended, again only for a new reason, and never before somebody spoke in the session."""
+  """The first agent hears once of each open wish whose holder ended, and of none whose holder rests, since he was asked himself, and never before somebody spoke in the session."""
   w = _begun(texts, Walk, "agents"); one = lambda name, **asks: {"name": name, "asks": asks}
   w.living = [one("agent1"), one("look"), one("text", ask5=["bash6"])]
   w.disk = {PATH: _put(*[{"id": f"wish{n}", "agent": agent, "words": f"the thing with number {n}"} for n, agent in enumerate(("look", "text", "gone"), 1)])}; w.settle()
@@ -641,8 +661,10 @@ def lost(texts, Walk):
     for _ in range(4):
       if w.replies_open(): w.does("await wish('')\nsay('noted')")
     return told()
-  if len(got := turn()) != 1 or "wish1 (look rests), wish3 (gone ended)" not in got[0] or "wish2" in got[0]: return f"of the wishes that nobody works on is told {got}"
+  if len(got := turn()) != 1 or "wish3 (gone ended)" not in got[0] or "wish1" in got[0] or "wish2" in got[0]: return f"of the wishes that nobody works on is told {got}"
   if len(got := turn()) != 1: return f"nothing changed, and it is told again: {got}"
+  w.say(""); w.settle(); w.does("await wish('')\nprint(await wishes())")
+  if "[look rests]" not in str(w.furb.inbox + w.furb.history) or "[text]" not in str(w.furb.inbox + w.furb.history): return "the list does not say who rests and who works"
   w.living = w.living[:1] + w.living[2:]
   if len(got := turn()) != 2 or "wish1 (look ended)" not in got[1] or "wish3" in got[1]: return f"look ended, and told is {got}"
 
@@ -657,6 +679,7 @@ def assigned(texts, Walk):
   if does("await assign_wish('wish1', 'look', after='later')")["agent"] != "agent1" or "never comes" not in str(w.furb.history + w.furb.inbox): return f"later starts a wish: {rows(w)}"
   if does("await assign_wish('wish1', 'nobody')")["agent"] != "agent1" or "There are agent1, look" not in str(w.furb.history + w.furb.inbox): return f"one who does not live has a wish: {rows(w)}"
   if (r := does("await assign_wish('wish1', 'look', after='the door is dry')"))["agent"] != "look" or r.get("after") != "the door is dry": return f"after assign_wish() the list holds {r}"
+  if [to for to, text in w.talks if "wish1" in text and "yours from now on" in text] != ["look"]: return f"look has it by name, and told is {w.talks}"
 
 def goes(texts, Walk):
   """Who works on a wish says its steps and how many are done, and nobody else does. No agent is told of it anew."""
@@ -867,4 +890,4 @@ def silent(texts, Walk):
   w = _begun(texts, Walk); works(w, 40)
   if told(w): return "it is asked how a wish goes, and it has none"
 
-SCENES = {"a project that moved": moves, "who works and says nothing": silent, "a project of somebody else": elsewhere, "a second session in the folder": later_session, "what he never said": unsaid, "an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"an expert keeps a wish": stays, "a project that moved": moves, "who works and says nothing": silent, "a project of somebody else": elsewhere, "a second session in the folder": later_session, "what he never said": unsaid, "an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
