@@ -10,10 +10,18 @@ _PATH = f"{_FOLDER}/changes.diff"  # as in window.py
 # An index of its own, so a new file is seen and nothing of git changes. It keeps the time of the real one: by that git knows which files it must
 # read, since a file that changed to the same size in the second of the last commit looks as before.
 _OURS = " ".join(f"':(exclude,glob)**/.*{mark}'" for mark in ("[0-9a-f]" * 8 + ".part", "[0-9a-f]" * 8 + ".new", ".[0-9]*-[0-9]*.part"))  # what furb writes beside a file for a moment, as crates/furb-machine names it
-_DIFF = """top=$(git rev-parse --git-dir) && git rev-parse --show-prefix || exit; own=$(mktemp); trap 'rm -f "$own" "$own.lock"' EXIT
+_DIFF = """top=$(git rev-parse --git-dir) && git rev-parse --show-prefix || exit; own=$(mktemp); trap 'rm -f "$own" "$own.lock" "$own.diff"' EXIT
 cp -p "$(git rev-parse --git-path index)" "$own" 2>/dev/null || rm -f "$own"
 export GIT_INDEX_FILE="$own"; set -- {}; git rev-parse -q --verify HEAD > /dev/null || set -- "$(git hash-object -t tree /dev/null)"  # nothing is committed yet
-git add -A -N . && git -c core.quotePath=off -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-ext-diff --no-color "$1" -- . """ + _OURS
+git add -A -N . && git -c core.quotePath=off -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-ext-diff --no-color "$1" -- . """ + _OURS + r""" > "$own.diff" || exit
+if [ "$(wc -c < "$own.diff")" -lt 1000000 ]; then cat "$own.diff"; else LC_ALL=C awk '
+  function ends() {{ if (left) print "@@ -1 +1 @@ " left " more changed lines of this file, too many to show here" }}
+  /^diff --git / {{ ends(); body = cut = left = size = 0; print; next }}
+  /^@@ / && !body {{ body = 1; print substr($0, 1, 300); next }}
+  !body {{ print; next }}
+  cut || size + length($0) > 100000 || all + length($0) > 700000 {{ cut = 1; if (/^[-+]/) left++; next }}
+  {{ size += length($0) + 1; all += length($0) + 1; print }}
+  END {{ ends() }}' "$own.diff"; fi"""  # of more than 1 MB a program gets the two ends alone, so each file is there with its beginning, and says what it leaves out
 
 # Several agents commit in one folder at once. While another git holds its index, or moves the branch, this one waits, for a minute at most. macOS
 # can also refuse a new object while many are made, once in some hundred commits.
@@ -50,11 +58,13 @@ async def _shown(path, text):
 async def changes(since="HEAD"):
   """Show what the folder has that a commit has not, new files too. A person opens it with /changes, and what he writes at its lines comes to you."""
   got = await bash(_DIFF.format(shlex.quote(since)))
+  if got.kept_at: raise Refused(f"so many files differ from {since} that their names alone are too much to show: name a later commit, as /changes HEAD, or have what no one reads ignored by git")
   prefix, _, got = str(got).partition("\n")  # the paths of a diff begin at the top of the repository, and a discussion has them from the folder of the session
   await _shown(_PATH, f"{since} {loop().time():.3f}\n{json.dumps([me.cwd, prefix])}\n{got}")
   n = len(re.findall("(?m)^diff --git ", got))
   if not n: return f"Nothing differs from {since}"
-  return f"{n} file{'s' * (n > 1)} differ{'s' * (n == 1)} from {since}" + ". People open them with /changes, and what they write at a line comes to you, so paste no diff" * (not asking.get().who)
+  short = len(re.findall(r"(?m)^@@ -1 \+1 @@ \d+ more changed lines of this file, too many", got))
+  return f"{n} file{'s' * (n > 1)} differ{'s' * (n == 1)} from {since}" + f", {short} of them too long to show whole" * bool(short) + ". People open them with /changes, and what they write at a line comes to you, so paste no diff" * (not asking.get().who)
 
 async def commit(message, paths: list = ()):
   """Commit these paths, or all that changed. Name them where others work in the same folder too."""
@@ -236,6 +246,8 @@ async def _watch(_="", which=None, *_more):
     _trouble("read", "")
     _meets(got.strip())
 
+def _heard(i): return [c["id"] for c in i["said"] if c["yes"]]  # one that he marks with 👍 later is an order from then on
+
 def _meets(got):
   """What stands at GitHub now against what is known here. The label says whose it is: another furb that put it there keeps the issue."""
   w, now = _work(), {i["n"]: i for i in map(json.loads, filter(None, got.split("\n")))}
@@ -245,13 +257,14 @@ def _meets(got):
     elif r["state"] in ("works", "over") and r.get("marked") and not i["mark"]: _lets(r, "waits"); r.update(i, again=True, marked=False, more="")
     else:
       new = [c for c in i["said"] if c["yes"] and c["id"] not in r["heard"]]
-      r.update(i, marked=r.get("marked") or i["mark"], heard=[c["id"] for c in i["said"]])
+      r.update(i, marked=r.get("marked") or i["mark"], heard=_heard(i))
       words = "\n".join(f"{c['who']}: {c['text']}" for c in new)
       if new and r["state"] == "works" and r.get("agent"): send("say", r["agent"], "", f"New under issue #{n}:\n{words}")
       if new and r["state"] == "over": r.update(state="waits", more=words)
+      elif new and r.get("more") and r["state"] != "works": r["more"] += f"\n{words}"  # with no `more` the whole issue is still to be read
   for n, i in now.items():
     if n in rows or i["mark"]: continue
-    if i["same"]: rows[n] = {**i, "state": "waits", "heard": [c["id"] for c in i["said"]]}
+    if i["same"]: rows[n] = {**i, "state": "waits", "heard": _heard(i)}
     elif w["told"].get(n) != i["body"]: w["told"][n] = i["body"]; _tells(f"{_named_(i)} changed after it was approved, so it waits: take the 👍 or yourself off it and put that there again")
   _fills()
 

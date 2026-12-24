@@ -21,6 +21,10 @@ PLANTS = [
   ("an issue does not show what is left", 'enumerate(row.get("steps", []))', "enumerate([])"),
   ("what he dropped goes on", '.get("state") == "dropped": _lets', '.get("state") == "never": _lets'),
   ("a closed issue keeps its agent", "del rows[n]; start(_closes, r)", "del rows[n]"),
+  ("what he says while an issue waits is lost", 'r["more"] += f"\\n{words}"', "pass"),
+  ("a 👍 that comes later is no order", 'i["said"] if c["yes"]]  #', 'i["said"]]  #'),
+  ("a long diff loses its middle", '-lt 1000000 ]', '-lt 100000000 ]'),
+  ("a long file does not say what is left out", "if (left) print", "if (0) print"),
   ("what he says after the answer is lost", 'if new and r["state"] == "over"', "if False"),
   ("furb waits at GitHub after he said no", '    _leaves()\n    return', "    return"),
   ("an agent is woken by its own words", "now=$(grep -v '\"said\":\"🤖' <<< \"$now\")", ":"),
@@ -75,6 +79,31 @@ def looks(texts, Walk):
     reply("print('MADE', await commit('second', ['a.py']))")
     if run("git show --name-only --format=%s").split() != ["second", "a.py"]: return f"the commit is {run('git show --stat')}"
     if "MADE" not in "\n".join(t[1] for t in w.furb.history + w.furb.inbox): return "the commit is told to nobody"
+
+def large(texts, Walk):
+  """Of more than 1 MB a program gets the two ends alone. So each file that changed is in the diff, a small one whole, and a long one says how much of it is not shown."""
+  import pathlib, re, tempfile
+  with tempfile.TemporaryDirectory() as room:
+    at = pathlib.Path(room); run = lambda command: _shell(command, "", room)[1]
+    files = {"a.py": "x = %d\n", "data.csv": "", "middle.py": "pay = %d\n", "more.csv": "", "z.py": "z = %d\n"}
+    def writes(n):
+      for name, text in files.items(): (at / name).write_text(text % n if text else "".join(f"{k},{str(n) * 400}\n" for k in range(900)))
+    writes(1); run("git init -q . && git config user.email a@b && git config user.name a && git add . && git commit -qm first"); writes(2)
+    w = Walk(texts, ["git"]); w.step("ask", "ask9", "int", "work", [])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print(await changes())", 100])
+    while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None):
+      name, (kind, _, words) = found
+      got = _shell(words[0], words[1], room) if kind == "bash" else w.good(kind, words)
+      if kind == "bash" and len(got[1].encode()) > 1 << 20: got[1] = got[1][:1 << 19] + "\n[left out]\n" + got[1][-(1 << 19):]  # as crates/furb-machine/src/job/output.rs gives it
+      w.give(name, got)
+    read = w.disk.get(".furb/git/changes.diff", "")
+    if (names := re.findall(r"(?m)^diff --git a/(\S+)", read)) != [*files]: return f"of {[*files]} the diff holds {names}"
+    if missing := [one for one in ("+x = 2", "+pay = 2", "+z = 2") if one not in read]: return f"the diff lacks {missing}"
+    for part in re.split("(?m)^diff --git ", read)[1:]:
+      if part.startswith("a/") and ".csv" in part.split("\n")[0]:
+        shown, left = len(re.findall(r"(?m)^[-+]\d+,", part)), re.search(r"\n@@ -1 \+1 @@ (\d+) more changed lines", part)
+        if not left or shown + int(left[1]) != 1800: return f"of 1800 changed lines {shown} are shown, and it says {left and left[0]!r}"
+    if "5 files differ from HEAD, 2 of them too long to show whole." not in str(w.furb.inbox + w.furb.history): return f"the agent reads {w.furb.inbox[-2:]}"
 
 def beside(texts, Walk):
   """While another agent commits in the same folder git holds its index: the commit waits, and says at once what git refuses for another reason."""
@@ -233,12 +262,29 @@ def marked(texts, Walk):
   w.brings(one(mark=True, said=[_words("b", "ada", "in red")])); w.answers("Red now")
   w.brings(one(mark=True, said=[_words("b", "ada", "in red"), _words("c", "ada", "darker")]))
   if "More came under issue #7" not in (said := w.asked_().get("issue-7", "")) or "ada: darker" not in said or "in red" in said: return f"after its answer his next word asks {said!r}"
+  w.told_.clear(); w.brings(one(mark=True, said=[_words("b", "ada", "in red"), _words("c", "ada", "darker"), _words("e", "eve", "blue!", False)]))
+  w.brings(one(mark=True, said=[_words("b", "ada", "in red"), _words("c", "ada", "darker"), _words("e", "eve", "blue!")]))
+  if [text for to, text in w.told_ if to == "issue-7"] != ["New under issue #7:\neve: blue!"]: return f"once he marks the words of somebody else the agent hears {w.told_}"
   w.did.clear(); w.command("/drop_wish wish1"); w.settle()
   if w.asked_() or "taken off its list" not in str(w.did): return f"a dropped wish leaves {w.asked_()} and {w.did}"
   w.brings(one(mark=True, said=[_words("b", "ada", "in red"), _words("c", "ada", "darker")]))
   if w.asked_() or state() != ["dropped"]: return "the next look took up what he dropped"
   w.brings(one(mark=True), _issue(8, "Paint it")); w.did.clear(); w.brings()
   if w.asked_() or state()[1:] != ["dropped"] or "closed" not in str(w.did) or "worktree remove" not in str(w.did): return f"a closed issue leaves {w.asked_()}, {state()}, {w.did}"
+
+def queued(texts, Walk):
+  """What he writes under an issue that waits for a place comes to its agent whole, before and after its first answer."""
+  w = _hub(texts, Walk); w.command("/issues yes"); w.settle()
+  said = [_words("a", "ada", "in red"), _words("b", "ada", "darker"), _words("c", "ada", "and matt")]
+  others = [_issue(n, f"Other {n}") for n in (8, 9, 10)]
+  one = lambda upto, **more: _issue(7, "The door sticks", said=said[:upto], **more)
+  w.brings(one(0)); w.answers("It opens."); w.brings(one(0, mark=True), *others)
+  if sorted(w.asked_()) != ["issue-10", "issue-8", "issue-9"]: return f"in work are {[*w.asked_()]}"
+  w.brings(one(1, mark=True), *others, _issue(11, "Late", said=said[:1])); w.brings(one(2, mark=True), *others, _issue(11, "Late", said=said[:2])); w.brings(one(3, mark=True), *others, _issue(11, "Late", said=said))
+  if "issue-7" in w.asked_(): return "more than three are in work"
+  w.answers("Done", to="issue-8"); w.answers("Done", to="issue-9")
+  if "More came under issue #7" not in (got := w.asked_().get("issue-7", "")) or "ada: in red\nada: darker\nada: and matt" not in got: return f"once it has a place its agent reads {got!r}"
+  if "is wish" not in (got := w.asked_().get("issue-11", "")) or got.count("ada: ") != 3: return f"one that was never begun is asked as {got!r}"
 
 def refused(texts, Walk):
   """He hears at once, and once, that GitHub cannot be read or marked, and that it goes again. What could not be marked is tried again."""
@@ -364,7 +410,7 @@ def back(texts, Walk):
     rests(); run("rm -rf .git"); comes(7200)
     if reads() != now: return f"with no repository it reads {reads()}"
 
-SCENES = {"an issue gets an agent": takes, "the mark of an issue": marked, "GitHub refuses": refused, "an issue shows how far it is": shown, "a newer text beside an issue": renewed, "an issue in a real repository": placed, "who comes back": back, "a repository from outside": outside, "a commit beside another": beside, "the changes of a repository": looks, "the threads of a review": reviews, "whose words are orders": orders}
+SCENES = {"an issue gets an agent": takes, "the mark of an issue": marked, "words under an issue that waits": queued, "GitHub refuses": refused, "an issue shows how far it is": shown, "a newer text beside an issue": renewed, "an issue in a real repository": placed, "who comes back": back, "a repository from outside": outside, "a commit beside another": beside, "the changes of a repository": looks, "a diff too long to show whole": large, "the threads of a review": reviews, "whose words are orders": orders}
 
 def reads(w):
   """A person opens the changes, writes at a line, and the agent gets the place, the line and his words. A restart keeps a comment that was not sent."""
