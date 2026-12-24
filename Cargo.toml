@@ -98,6 +98,10 @@ mod_module_files = "warn"
 module_name_repetitions = "warn"
 use_self = "warn"
 
+# With what a debugger reads each edit left 770 more files, since macOS keeps every object for it. A target grew to 134,000, and a copy or an end of one took minutes. A panic still names its line.
+[profile.dev]
+debug = false
+
 # The compiler of the interpreter is a dependency: with no optimization it takes minutes for one module.
 [profile.dev.package."*"]
 opt-level = 2

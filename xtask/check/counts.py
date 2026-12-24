@@ -1,7 +1,7 @@
 """counts.py: what each path of furb takes from the global allocator, and the lines of furb that take it.
 
   cargo xtask check counts             each path against its bound
-  uv run xtask/check/counts.py key call      these paths alone, each with the lines that take the most
+  uv run xtask/check/counts.py key call      these paths alone, each with the functions that take the most. CARGO_PROFILE_DEV_DEBUG=line-tables-only in front names the lines, for a build of its own
 
 The bounds stand in the tests that it runs. It exits 1 when one does not hold."""
 # /// script
@@ -26,7 +26,7 @@ def places(out, most=40):
     own = next((n for n, (what, _) in enumerate(frames) if what.startswith("furb") and "::count::" not in what), len(frames) - 1)
     crates = (what.split("::")[0] for what, _ in reversed(frames[:own]))
     through = next((crate for crate in crates if crate not in STD and not re.search(r"[ \[(&]", crate)), "")
-    one = found.setdefault(name, {}).setdefault((frames[own][1].split("crates/")[-1], through), [0, 0])
+    one = found.setdefault(name, {}).setdefault((frames[own][1].split("crates/")[-1] or frames[own][0], through), [0, 0])
     one[0] += 1 / int(rounds); one[1] += int(size) / int(rounds)
   for name, all in found.items():
     lines = sorted(all.items(), key=lambda one: -one[1][0])
