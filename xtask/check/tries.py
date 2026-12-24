@@ -87,6 +87,9 @@ def ends(room):
   if (got := room.tries("mine", "--", "cat", "mine"))[:2] != (0, "two"): return f"a run that was killed stops the next: {got}"
   if (got := room.tries("mine", "--", "sh", "-c", "exit 0", "--and", "sh", "-c", "echo no; exit 4"))[0] != 4 or "== exit 4: sh -c echo no; exit 4\nno" not in got[1]: return f"the exit code of one of several: {got}"
   if (got := room.tries("mine", "--", "cargo", "--version", "--and", "sh", "-c", 'test -n "$FURB"'))[0]: return f"beside cargo another command does not know which furb it plays: {got}"
+  said = {line: room.tries("mine", "--", "env", "A=1", "sh", "-c", line)[1].splitlines()[-1:] for line in (
+    'for n in $(seq 2); do cargo --version 2>&1 | grep -E "a|b"; done; echo "${FURB:-none}"', 'cargo --version; python3 -c ""; echo "${FURB:-none}"', 'cargo --version; echo "$(python3 -c "")${FURB:-none}"')}
+  if [*said.values()] != [["none"], ["/usr/bin/true"], ["/usr/bin/true"]]: return f"a line of cargo alone waits for a furb, or another one gets none: {said}"
 
 def judged(laws, room):
   """The first of these laws that does not hold."""
@@ -106,6 +109,8 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("what a run left is there for the next", files, 'git("clean", "-ffdqx", "-e", "/target", at=to)', "pass"),
   ("two at once share a folder", pair, "fcntl.LOCK_EX | fcntl.LOCK_NB)\n    except BlockingIOError: file.close(); continue", "fcntl.LOCK_SH)\n    except BlockingIOError: file.close(); continue"),
   ("a run that was killed", ends, 'at=to).strip()).unlink(missing_ok=True)', "at=to).strip())"),
+  ("a line of cargo alone", ends, 'begun <= {"cargo", *READS}', "True"),
+  ("a line of cargo alone", ends, 'return "cargo" in begun', "return False"),
   ("the exit code", ends, "return max(codes, key=abs)", "return 0"),
   ("the copy of the same files", pair, "mark(one).read_text() != key", "False"),
   ("a copy that rests", pair, "< RESTS: continue", "< RESTS or True: continue"),

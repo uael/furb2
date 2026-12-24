@@ -28,7 +28,7 @@ Run a command on main with your files over it, and with no open edit of anybody 
 It finds by itself which furb the command plays: the newest that landed, or one that it builds when the Rust differs from that, always with the texts of the copy. $FURB names another one.
 A copy is a folder try<n> of its own that the next call takes again, so a build after an edit takes seconds. Each call makes it anew from main and your files as they stand then: no work lives in it, and one that rests for hours goes.
 It gives the exit code of the command."""
-import argparse, concurrent.futures, contextlib, fcntl, itertools, os, pathlib, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, contextlib, fcntl, itertools, os, pathlib, shlex, shutil, subprocess, sys, tempfile, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "xtask/check"))
 import parts
@@ -135,12 +135,23 @@ def seeded(target, own, names):
     for old in "incremental", "debug/incremental": shutil.rmtree(own / f"{name}.new" / old, ignore_errors=True)
     (own / f"{name}.new").rename(own / name)
 
+READS = {"for", "do", "done", "grep", "cut", "head", "tail", "sort", "wc", "seq", "echo", "true"}  # what stands beside cargo in a line and plays no furb
+
+def cargoes(command):
+  """Whether cargo alone does the work here, also behind `env` or in a line of `sh -c`. It builds what it needs, so a furb that is built first costs a minute for nothing. What this cannot read gets one."""
+  if command[:1] == ["env"]: return cargoes([*itertools.dropwhile(lambda word: "=" in word, command[1:])])
+  if command[:2] not in (["sh", "-c"], ["bash", "-c"]) or len(command) != 3: return command[:1] == ["cargo"]
+  line = shlex.shlex(command[2], posix=True, punctuation_chars=True); line.commenters = ""
+  words = [";", *line]
+  begun = {word for before, word in itertools.pairwise(words) if set(before) <= set(";|&(") or before == "do"}
+  return "cargo" in begun and begun <= {"cargo", *READS} and not any(sign in command[2] for sign in "\n`") and not any("$(" in word for word in words)
+
 def readied(command, to):
   """The environment in which the command plays the right furb. It builds only when the Rust there is not that of the newest that landed."""
   env = {k: v for k, v in os.environ.items() if k[:4] != "GIT_" and k not in ("FURB", "FURB_ROOT", "FURB_BIN")}
   main = main_folder()
   ready, landed = (main / "target/ready").resolve(), main.parent / ".tmp/furb-v2-land/target"
-  furb, cargo = os.environ.get("FURB") or str(ready / "furb"), command[0] == "cargo"
+  furb, cargo = os.environ.get("FURB") or str(ready / "furb"), cargoes(command)
   differs = subprocess.run(["git", "diff", "--quiet", ready.name, "--", *RUST], cwd=to, capture_output=True).returncode  # what is no commit here differs too
   if cargo: seeded(main / "target", to / "target", ("debug", "door", "lint")); return env  # it builds what it needs
   if differs and "FURB" not in os.environ:
@@ -158,9 +169,9 @@ def runs(command, at, env, **how):
 
 def beside(commands, to):
   """Runs several commands at once on one copy, and tells what each said once it ended."""
-  envs = {command[0] == "cargo": command for command in commands}
+  envs = {cargoes(command): command for command in commands}
   envs = {cargo: readied(command, to) for cargo, command in envs.items()}  # one build for all. cargo builds what it needs by itself, so it readies nothing for one beside it
-  def one(command): return command, runs(command, to, envs[command[0] == "cargo"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace")
+  def one(command): return command, runs(command, to, envs[cargoes(command)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace")
   with concurrent.futures.ThreadPoolExecutor(len(commands)) as pool:
     codes = []
     for ended in concurrent.futures.as_completed([pool.submit(one, command) for command in commands]):
