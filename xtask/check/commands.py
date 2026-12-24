@@ -174,7 +174,11 @@ def said(walk):
   every = {name: now for one in walk.furb.kits.values() for name, now in one.COMMANDS.items()} | walk.furb._COMMANDS
   yield from [f"/{name} says {now!r}: six words at most, the first with a capital, no name of a function and no `you`" for name, now in every.items() if now[:1] not in ("", "/") and (len(now.split()) > 6 or not now[0].isupper() or now[-1] == "." or re.search(r"\byou\b|[()_]", now))]
   means = {(name, kit, word): of for kit, one in walk.furb.kits.items() for name, words in one.WORDS.items() for word, of in words.items()} | {(name, "", word): of for name, words in walk.furb._WORDS.items() for word, of in words.items()}
-  brings = {kind for path in (*(ROOT / "crates/furb-window/widgets").glob("*.py"), *(ROOT / "kits").glob("*/window.py")) for kind in re.findall(r'complete\("([^"]+)"\)', path.read_text())}
+  drawn = {path.relative_to(ROOT): path.read_text() for path in (*(ROOT / "crates/furb-window/widgets").glob("*.py"), *(ROOT / "kits").glob("*/window.py"))}
+  brings = {kind for text in drawn.values() for kind in re.findall(r'complete\("([^"]+)"\)', text)}
+  commands = {"clear"} | {*walk.furb._actions()} - older(walk) | {name.rstrip("_") for text in drawn.values() for name in re.findall(r"^@command\n(?:async )?def (\w+)", text, re.M)}
+  # /clear is of the session itself, so it stands with no kit too.
+  yield from [f"{path}: known_as({name!r}) leads to no command of now" for path, text in drawn.items() for name in re.findall(r'^known_as\("([^"]+)"', text, re.M) if name not in commands]
   for kit, given in walk.furb._by_kit().items():
     labels = walk.furb._COMMANDS if kit == "furb" else walk.furb.kits[kit].COMMANDS
     for name, f in given.items():
@@ -206,7 +210,7 @@ PLANTS = [
   ("a list stays a text", '  if kind is list and said[:1] != "[": return said.split()\n', ""), ("the rest is cut", 'else (rest.removeprefix(', 'else (rest[:3].removeprefix('),
   ("the text of a file goes into its name", " or q.default is None and k is str", ""), ("a name takes the words after it", '"id", "to", "name", "key", "label"', ""), ("a text gives words away", "(t in (bool, int, float) or p.name in", "(True or p.name in"),
   ("a number takes the words after it", "t in (bool, int, float) or ", ""), ("the last word keeps its name", '.removeprefix(p.name + "=")', ""),
-  ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("a verb does not say whom it is for", '"commit pull_request', '"pull_request', "git"), ("a word does not say what it names", '"later": {"name": "question"}, ', "", "choose"), ("a word names what no window knows", '"resume": {"name": "paused agent"}', '"resume": {"name": "sleeper"}', "agents"), ("the list says too much", '"Change the model"', '"Change the model from your next reply on"'),
+  ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("a verb does not say whom it is for", '"commit pull_request', '"pull_request', "git"), ("a word does not say what it names", '"later": {"name": "question"}, ', "", "choose"), ("a word names what no window knows", '"resume": {"name": "paused agent"}', '"resume": {"name": "sleeper"}', "agents"), ("a word of other programs leads to a name of before", '"compact": "Compact the context"', '"compact": "/filled"', "compact"), ("the list says too much", '"Change the model"', '"Change the model from your next reply on"'),
   ("the answer is lost", "    told, failed = \"\" if got is None", "    told, failed = \"\" if got is not None"),
 ]
 

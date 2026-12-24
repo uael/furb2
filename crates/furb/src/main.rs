@@ -1,4 +1,4 @@
-//! furb: sessions in which people and models work, and in which each reply of a model is a program.
+//! furb: sessions that you share with models and with whom you invite. Each reply of a model is a program that runs at once.
 mod far;
 mod sessions;
 mod talk;
@@ -254,8 +254,8 @@ impl At<'_> {
   }
 }
 
-/// Sessions in which people and models work, and in which each reply of a model is a program. With no words the window opens on the session of this
-/// folder, and `furb <machine>:<folder>` opens it on a session of another machine, by ssh
+/// Sessions that you share with models and with whom you invite. Each reply of a model is a program that runs at once. With no words the window opens on
+/// the session of this folder, and `furb <machine>:<folder>` opens it on a session of another machine, by ssh
 #[derive(Parser)]
 #[command(name = "furb", override_usage = "furb [--in <SESSION>] [--agent <AGENT>]\n       furb <MACHINE>:<FOLDER> [--agent <AGENT>]\n       furb [--in <SESSION>] <COMMAND>")]
 struct Cli {

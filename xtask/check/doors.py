@@ -35,10 +35,10 @@ CASES = {
   "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*today", True),
   "openrouter_login": ("/openrouter_login", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "config": ("/config", "enter change +delete", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),
-  "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "people": ("/people", "is here, can run commands, owner", False),
-  "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "quit": ("/quit", None, False),
+  "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "members": ("/members", "is here, can run commands, owner", False),
+  "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "quit": ("/quit", None, False),
 }
-HAND = {"stop": "not done", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
+HAND = {"stop": "not done", "restart": "a press of yours restarts", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
 
 def given(door, names, root):
@@ -141,10 +141,10 @@ def main(names=()):
   once = subprocess.Popen([sys.executable, "-B", "xtask/check/commands.py"], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
   with multiprocessing.Pool(6) as pool:
     ways = pool.starmap_async(given, [(door, [name for name in CASES if name in OWN], ROOT) for door in DOORS])
-    deaf = pool.starmap_async(given, [(door, ["people"], base) for door in DOORS if door != "typed"])
+    deaf = pool.starmap_async(given, [(door, ["members"], base) for door in DOORS if door != "typed"])
     asked = pool.apply_async(real)
     for one in ways.get(): bad += one
-    if not all(any("/people" in fault for fault in one) for one in deaf.get()): bad.append("the control is not seen")
+    if not all(any("/members" in fault for fault in one) for one in deaf.get()): bad.append("the control is not seen")
     kinds, wrong = asked.get()
   out = once.communicate()[0]
   if once.returncode: bad.append(f"commands: {out[-900:]}")

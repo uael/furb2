@@ -83,7 +83,7 @@ def chosen(chance, hand):
     case "focus": return ["focus=0", "focus=1"]
     case "paste": return ["paste=" + "\\n".join(chance.sample(WORDS, chance.choice((1, 2, 9))))]
     case "slash":
-      name = chance.choice(("", "he", "config", "context", "help", "find", "people", "changes", "rewind", "nothing"))
+      name = chance.choice(("", "he", "config", "context", "help", "find", "members", "changes", "rewind", "nothing"))
       return [f"type={chance.choice('@$')}"] if chance.random() < 0.2 else [f"type=/{name}", *["keys=<enter>"] * (len(name) > 2)]
     case "wait": return [f"wait={chance.choice((0.2, 0.5, 1.2))}"]
     case "restart": return ["wait=0.7", f"restart={chance.choice(('window', 'daemon'))}"]  # what he typed in the last half second is not kept yet

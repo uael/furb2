@@ -1190,7 +1190,7 @@ def found():
   low = at[1].lower() if at else ""
   return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
 
-FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "context", "people", "allow", "help", "quit"  # the order of what is no kit's
+FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "context", "members", "allow", "help", "quit"  # the order of what is no kit's
 LABELS = {"find": "Find in this session", "copy": "Copy the last answer", "context": "See what fills the context", "help": "See what you can do", "quit": "Close this window"}
 
 known_as("quit", "exit", "q")
@@ -2079,7 +2079,7 @@ def help():
 RIGHTS = {"read": "can read", "speak": "can write messages", "command": "can run commands"}
 
 @command
-def people_():
+def members():
   """Say who takes part, who is here, since when each other one is gone, and what each may do."""
   gone = lambda p: "is here" if p["here"] else f"is gone for {seconds(me.now - p['gone'])}" if p["gone"] else "has not joined yet"
   put("talk", me.now, who="furb", mine=False, to="", about="", text="\n".join(f"- **{p['name']}** {gone(p)}, {RIGHTS[p['may']]}" + ", owner" * p["owner"] for p in me.people))

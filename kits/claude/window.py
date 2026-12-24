@@ -221,7 +221,7 @@ def claude_login(name="", code=""):
   """Sign in to an account of Claude in your browser, or add one by a new name."""
   if not code and panel not in dialogs: dialogs.append(panel); own.on, own.first = name or "login", 0
   send(command=f"/claude_login {name}".strip() + f" code={code}" * bool(code), to=view.agent)
-known_as("sign_in", "login", "connect")
+known_as("claude_login", "login", "connect")
 
 def paid(a):
   """The account of Claude that gave a reply, and why those before it did not. Another provider names none that it passed."""

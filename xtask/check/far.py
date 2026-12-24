@@ -60,7 +60,7 @@ class Machine:
   def until(self, sought, wait, *windows):
     """The seconds until the people of the session are told so. The windows are read meanwhile, since one whose screen takes nothing stands still."""
     began = time.monotonic()
-    while sought not in (told := self.furb("say", "/people")):
+    while sought not in (told := self.furb("say", "/members")):
       if time.monotonic() - began > wait: raise AssertionError(f"{sought!r} did not come in {wait} s: {told}")
       for window in windows: window.rest(0.1)
       time.sleep(0.5)

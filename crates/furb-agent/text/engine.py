@@ -913,7 +913,7 @@ def _created(name, model, given=None, at=()):
 
 _offered = []
 
-def people():
+def members():
   """Who is here, and what each may do."""
   def told(p): return "is here" if p["here"] else "never came" if p["gone"] is None else f"left {(loop().time() - p['gone']) / 60:.0f} minutes ago"
   return talk("main", lambda all: "\n".join(f"{p['name']} {told(p)}, and may {p['may']}" + ", as the owner of this machine" * p["owner"] for p in all), look="", people=True)
@@ -1148,8 +1148,10 @@ def _off(name):
   to_inbox(f"kit {name}", f"it was turned off, so these are gone: {', '.join(k for k in gone if not any(k in one.__all__ for one in kits.values())) or 'its hooks'}")
   _offer()
 
+people = members
+
 # Whom each function is for, here and as COMMANDS of a kit: what a person reads of it, "" when it is for agents alone, or "/new" at an older name, which leads there. One that nothing names shows with its first line.
-_COMMANDS = {"model": "Change the model", "effort": "Change how much it thinks", "config": "Change a setting", "cd": "Work in another folder", "stop": "Stop what runs", "people": "See who is here", "allow": "Change what a person may do",
+_COMMANDS = {"model": "Change the model", "effort": "Change how much it thinks", "config": "Change a setting", "cd": "Work in another folder", "stop": "Stop what runs", "members": "See who is here", "people": "/members", "allow": "Change what a person may do",
   "cost": "See the tokens that were used", **dict.fromkeys("bash read write files ask answer say forget kit reload".split(), "")}
 
 async def cd(folder=""):
