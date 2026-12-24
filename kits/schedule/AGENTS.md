@@ -14,6 +14,12 @@
 | The next time | `python3` on the machine, by `time.mktime` for each day | 92. Days of 86,400 s (0): nine becomes eight at the end of the summer time. The zone in the sandbox (20): it has no table of zones |
 | A time that python3 does not give | It is asked again every 10 minutes, and told once | 85. The job ends (40): one bad moment of the machine ends the work of months |
 | He goes back to before a run | A job that comes once is over, and one that comes again goes on from now | 85. It runs again (30): what it did outside stands already |
+| How a run with words ended | The last words that the agent said to all before the room came to rest, or `stopped`. That of a def is the first line of what it returned, or its fault | 86. A word that the agent gives by a verb (55): each run costs one more call, and one that is forgotten looks as if it still ran. The reply alone, done or failed (40): he wants to know what came of it |
+| Where a window reads the jobs | One open call with `state` "jobs" for each agent, with each time as seconds from it, made anew when something changed. A def that looks each second makes none for a look in vain | 88. A file that `look()` reads (60): it lags, and a guest reads it by another way. The answer of `/schedule` (30): it is as old as the last question |
+| Paused, and what was due meanwhile | Nothing is made up for. What comes once still comes at the next word, late | 84. One late run, as after a night off (50): who paused it wanted none |
+| `now=job1` | It leaves the next run where it was, and what comes once has come then | 85. It counts on from now (45): the work of nine o'clock moves for a try |
+| What came once | The last five stay in the view with how they ended | 80. Gone at once (40): he never sees what came of the work of the night |
+| What a press does in the view | A press chooses a job, and its row then bears three buttons: run now, pause, end. An end asks once more | 85. A list of the three over the view (70): one more step for each. Buttons on each row (55): the words that he reads get lost between them |
 | By month, or a line of cron | Not offered. `at=2026-12-28T09:00` gives a day, and the agent sets the next one in that run | 60 for `every=month`, once somebody asks |
 
 - What `every` and `at` take is said by each refusal, and `_every` and `_clock_of` alone read them. `month` begins as `mon` does, so a day is matched by its whole name.

@@ -22,7 +22,7 @@ def one(a, on=False):
   return text(short(a.words[0]), lead=sign, right=["  ", *who, (f"exit {code}" if code else "", "warn"), (f"{seconds(int(a.lasted) if a.end is None else a.lasted):>8}", "faint")], cut=True, char=True, fill="mark" if on else "", on=f"ran {name(a)}")
 
 @wrap("room")
-def view(room):
+def listed(room):  # and not view, me or calls, since that name hides the one of furb in this file
   if panel not in dialogs: return room
   rows, high = those(), max(3, me.height - 9)  # what the top, the head, the foot and the least of middle("") leave
   if not rows: return middle(column(text(("No command ran yet", "bold")), "", text(("Each one stands here as soon as an agent starts it.", "dim"))))

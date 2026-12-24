@@ -1,4 +1,4 @@
-goal = "He wants work each day at a time: he sees when it comes, it begins by itself, and one command ends it."
+goal = "He wants work each day at a time: he sees when it comes and what came of the last run, it begins by itself, and a press pauses, resumes or ends it."
 model = '''
 if in_history("schedule"):
   say("Two new issues came: the door sticks, and the sum is wrong.")
@@ -13,7 +13,14 @@ steps = [
   "until=job1 begins",
   "until=the door sticks",
   "keys=/schedule<enter>",
-  "until=off=job1 ends it",
-  "keys=/schedule off=job1<enter>",
-  "until=job1 is over.",
+  "until=Read the new issues and say what is urgent +every day at",
+  "until=Two new issues came: the door sticks",
+  "press=(?<= )pause(?= )",
+  "until=paused",
+  "press=(?<= )resume(?= )",
+  "until=in 2[34]h",
+  "press=(?<= )end(?= )",
+  "until=It never runs again",
+  "keys=<enter>",
+  "until=Nothing is planned",
 ]

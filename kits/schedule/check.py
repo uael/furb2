@@ -3,13 +3,14 @@ import json
 
 PROGRAMS = ["await schedule('look', after='20m')", "def looks(): return 'a thing'\nawait schedule(looks, after='1h')", "print(await schedule())", "try: await schedule('look', every='day', at='9')\nexcept Refused: pass"]
 COMMANDS = ["/schedule", "/schedule after=20m look at it"]
-LINES = {"/schedule every=weekdays at=09:00 Read the new issues": {"every": "weekdays", "at": "09:00", "what": "Read the new issues"}, "/schedule off=job1": {"off": "job1"}}
-WORDS = {("schedule", "after"): ("20m", "20m"), ("schedule", "every"): ("20m", "20m"), ("schedule", "at"): ("9", "9"), ("schedule", "off"): ("job1", "job1")}
+LINES = {"/schedule every=weekdays at=09:00 Read the new issues": {"every": "weekdays", "at": "09:00", "what": "Read the new issues"}, "/schedule off=job1": {"off": "job1"}, "/schedule pause=job1": {"pause": "job1"}, "/schedule resume=job1": {"resume": "job1"}, "/schedule now=job1": {"now": "job1"}}
+WAKES = ("/schedule now=",)
+WORDS = {("schedule", "after"): ("20m", "20m"), ("schedule", "every"): ("20m", "20m"), ("schedule", "at"): ("9", "9"), **{("schedule", word): ("job1", "job1") for word in ("off", "now", "pause", "resume")}}
 PLANTS = [
   ("a job runs and wakes nobody", '  p.unread, p.idle, p.why = True, 0, ""\n', ""),
   ("a job that comes again comes once", 'if job["span"] or job["days"]: job["last"], job["due"] = due, None', "if False: pass"),
   ("each run that was missed comes", "* (math.floor((now - job[\"last\"]) / job[\"span\"]) + 1), \"\"", ', ""'),
-  ("a span drifts by what a run was late", 'job["last"], job["due"] = due, None\n  else: del _own["jobs"][id]\n  late', 'job["last"], job["due"] = now, None\n  else: del _own["jobs"][id]\n  late'),
+  ("a span drifts by what a run was late", 'job["last"], job["due"] = due, None\n  else: _over_now(id, job)\n', 'job["last"], job["due"] = now, None\n  else: _over_now(id, job)\n'),
   ("nobody hears that a run is late", "* (now - due > 90)", "* False"),
   ("a copy runs the jobs of its source too", '_own["of"] = me.name; _own["jobs"].clear()', '_own["of"] = me.name'),
   ("runs that nobody read stand there twice", 'if any(who == "schedule" and re.match(rf"{id}\\b", was) for who, was in inbox): return', "pass"),
@@ -21,7 +22,19 @@ PLANTS = [
   ("the same fault of the clock is told each time", '    if not job["why"]: _wakes(id, f"{id} does', '    _wakes(id, f"{id} does'),
   ("what ran before he went back runs again", 'if job["due"] is None or job["due"] > now: continue', "continue"),
   ("a job of an agent is known to no person", 'if by[:1] != "@": send(', "if False: send("),
-  ("a job that is over goes on", "    del jobs[off]\n", ""),
+  ("a job that is over goes on", 'def _ends(id, job):\n  del _own["jobs"][id]\n', "def _ends(id, job):\n"),
+  ("a window hears of no job", "  a = me.jobs = call(", "  if 0: call("),
+  ("how a run ended is told to no window", 'job["run"]["end"] = loop().time()', "pass"),
+  ("what the agent said of a run is lost", 'job["run"]["said"] = _first(text)', "pass"),
+  ("what it says to one agent is what came of the run", 'if not to or to[:1] == "@":', "if True:"),
+  ("a def that raised looks as one that went well", "bad=bool(raised))", "bad=False)"),
+  ("a stop of a run looks as its end", 'id.startswith("reply"): job["run"].update(end=loop().time(), said="stopped", bad=True', 'id.startswith("reply"): job["run"].update(end=loop().time(), said="", bad=False'),
+  ("a job that is paused begins", ' and not job.get("paused"): _begins(id, job)', ": _begins(id, job)"),
+  ("what was due while it was paused comes at once", 'job["last"], job["due"] = max(job["last"], job["due"] or 0), None', "pass"),
+  ("a run that he asks for moves the next one", '  _run(id, job, "")\n', '  _begins(id, job)\n'),
+  ("what came once comes again after he began it", 'if not (job["span"] or job["days"]): _over_now(id, job)\n  _run', "_run"),
+  ("each run of a def in vain is one more line of the log", "[] if _quick(job) else ", ""),
+  ("a def that looks each second says each time that it runs", "if not _quick(job) and (", "if ("),
 ]
 
 def _begin(texts, Walk, code):
@@ -146,6 +159,61 @@ def told(texts, Walk):
   w.command("/schedule after=5h call him"); w.tick()
   if (got := [one for one in said if "job" in one]) != ["I set job1, every 20m, next in 20 minutes: look", "job1 begins: look"]: return f"people read {got}"
 
+def _seen(w, of="jobs"):
+  """What a window reads of the jobs, or nothing."""
+  got = [a[2][3][0] for a in w.open.values() if a[0] == "ask" and "'state': 'jobs'" in str(a[2])]
+  if len(got) > 1: raise AssertionError(f"{len(got)} calls say how the jobs are")
+  return got[0][of] if got else {}
+
+def outcomes(texts, Walk):
+  """A window reads of each job when it comes next and how its last run ended: the last words of the agent to all before it rests, what a def gave, or its fault. One that he stops says so. What came once stays with its end."""
+  w = _begin(texts, Walk, """found = []
+def looks():
+  if found == ['bad']: raise ValueError('no net')
+  return found and found[0]
+await schedule('read the news', every='20m'); await schedule(looks, every='30m'); await schedule('call him', after='2h')""")
+  if (now := _seen(w)) and (now["job1"]["in"], now["job1"]["run"], now["job1"]["what"]) != (1200, None, "read the news") or len(now) != 3: return f"before a run a window reads {now}"
+  w.tick()
+  if (run := _seen(w)["job1"]["run"]) != [0, None, "", False]: return f"while it runs a window reads {run}"
+  w.give(_open(w, "reply")[0], ["say('I look')\nsay('Two things are new.\\nMore below')\nsay('to you', 'agent9')", 100])
+  if (run := _seen(w)["job1"]["run"]) != [0, 0, "Two things are new.", False]: return f"after it a window reads {run}"
+  w.tick(); found, one = w.kernel.names["found"], _seen(w)["job2"]["run"]
+  if one != [0, 0, "found nothing", False]: return f"a def in vain is told as {one}"
+  found[:] = ["bad"]; w.command("/schedule now=job2")
+  if (one := _seen(w)["job2"]["run"])[2:] != ["it raised ValueError: no net", True]: return f"a def that raised is told as {one}"
+  _rests(w); found[:] = []; w.tick(); w.step("stop", _open(w, "reply")[0])
+  if (one := _seen(w)["job1"]["run"])[1:] != [0, "stopped", True]: return f"a run that he stopped is told as {one}"
+  while "job3" in _seen(w):
+    w.tick()
+    if _open(w, "reply"): w.give(_open(w, "reply")[0], ["say('He comes.')", 100])
+  if (run := _seen(w, "over")["job3"]["run"])[2:] != ["He comes.", False]: return f"what came once is told as {run}"
+
+def holds(texts, Walk):
+  """A job that is paused begins nothing. Once it goes on, what was due meanwhile is not made up for. One that he begins himself leaves the next run where it was, and what comes once has come then."""
+  w = _begin(texts, Walk, "await schedule('look', every='20m')"); began = w.now; w.command("/schedule pause=job1")
+  if w.clock is not None or not _seen(w)["job1"]["paused"]: return f"a job that is paused has its timer at {w.clock}, and a window reads {_seen(w)}"
+  w.command("/schedule every=30m call him"); w.tick()
+  if _read(w, "look") or not _read(w, "call him"): return "a paused job begins beside another one"
+  _rests(w); w.command("/schedule off=job2")
+  w.now = began + 3000; w.step("tick"); w.command("/schedule resume=job1")
+  if _open(w, "reply") or w.clock != began + 3600 or _seen(w)["job1"]["paused"]: return f"after it goes on open is {w.open}, and the next run at {w.clock and w.clock - began}"
+  w.command("/schedule now=job1")
+  if not _open(w, "reply") or w.clock != began + 3600: return f"begun by him, open is {w.open}, and the next run at {w.clock and w.clock - began}"
+  _rests(w); w.command("/schedule after=2h ring her"); w.command("/schedule now=job3")
+  if len(_read(w, "ring her")) != 1 or [*_seen(w)] != ["job1"] or [*_seen(w, "over")] != ["job3"]: return f"what comes once, begun by him, leaves {_seen(w)}"
+  _rests(w); w.command("/schedule pause=job7")
+  if not any("job7 is no job" in t[1] for t in w.furb.history + w.furb.inbox): return "a job that is not there is paused"
+
+def quiet(texts, Walk):
+  """A def that looks each second and finds nothing makes no new call for each window, and the jobs of a memory from before a run was kept go on."""
+  w = _begin(texts, Walk, "def looks(): pass\nawait schedule(looks, every='2s')\nawait schedule('look', every='20m')"); w.tick()
+  at = lambda: [n for n, a in w.open.items() if "'state': 'jobs'" in str(a[2])]
+  was = at(); w.tick(); w.tick(); w.tick()
+  if at() != was: return "each look of a def in vain tells each window anew"
+  for job in w.furb.me.schedule["jobs"].values(): job.pop("run", None)
+  w.furb.me.schedule.pop("over", None); _turn(w, False); _turn(w, True); w.tick()
+  if not _seen(w) or "look" not in str(w.furb.me.schedule["jobs"]): return "the jobs of an older memory are gone"
+
 def refused(texts, Walk):
   """What cannot be says what can."""
   w = _begin(texts, Walk, """told = []
@@ -156,4 +224,4 @@ for how in dict(), dict(every='month', at='9'), dict(every='day'), dict(every='2
 await schedule(quick, every='5s')""")
   if (got := w.kernel.names["told"]) or not w.furb.me.schedule["jobs"]: return f"these were taken: {got}"
 
-SCENES = {"each weekday at nine": days, "every 20 minutes": spans, "once in two hours": once, "runs that nobody read": unread, "a def with no model": defs, "a copy of an agent with jobs": copied, "jobs end": ends, "the machine gives no time": unknown, "he went back": went_back, "people hear of a job": told, "refusals of schedule": refused}
+SCENES = {"each weekday at nine": days, "every 20 minutes": spans, "once in two hours": once, "runs that nobody read": unread, "a def with no model": defs, "a copy of an agent with jobs": copied, "jobs end": ends, "the machine gives no time": unknown, "he went back": went_back, "people hear of a job": told, "how a run ended": outcomes, "a job is paused and begun by hand": holds, "a def that looks each second": quiet, "refusals of schedule": refused}
