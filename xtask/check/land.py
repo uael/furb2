@@ -81,22 +81,28 @@ def taken(title, paths, draft=""):
   if tree == must("git", "rev-parse", f"{base}^{{tree}}", at=ROOT): sys.exit("nothing to land: main holds these paths as they stand")
   return must("git", "commit-tree", tree, "-p", base, "-m", title, at=ROOT)
 
+def hunks(patch):
+  """What each hunk of a patch with no lines around it takes out of its file and brings into it, by the name of the file."""
+  files = (each.partition("\n") for each in re.split(r"(?m)^diff --git a/.* b/", patch)[1:])
+  return {name: [tuple("\n".join(row[1:] for row in hunk.split("\n") if row[:1] == sign) for sign in "-+") for hunk in re.split(r"(?m)^@@ .*$", body)[1:]] for name, _, body in files}
+
 def takes_back(base, now):
-  """Each commit of the last day whose lines this one takes out of a file while it puts back what stood there before: so does an edit that was written over an older text. In 250 landings that was so twice, once by mistake."""
+  """Each commit of the last day that this one undoes in a file, as a copy from before it does, also once somebody merged that copy: it puts back each hunk of it, or takes out all of its lines while what they replaced stands again. In 900 landings some 15 were so, and one of them by mistake took out three changes of others."""
+  mine = hunks(must("git", "diff", "-U0", "--diff-filter=M", "--no-renames", base, now, at=ROOT))
   text = lambda at, name: {row.strip() for row in ran("git", "show", f"{at}:{name}", at=ROOT)[1].splitlines()}
   names = [row.split("\t")[2] for row in must("git", "diff", "--numstat", "--diff-filter=M", "--no-renames", base, now, at=ROOT).splitlines() if row.split("\t")[1] not in ("0", "-")]  # one that loses no line puts nothing back
   rows = {name: (was, new) for name in names if not (was := text(base, name)) <= (new := text(now, name))}
-  if not rows: return
+  if not mine: return
   # One call for all files: one for each commit and each file took 16 minutes for a line of 21 landings
-  for part in must("git", "log", "--first-parent", "--since=1.day", "-p", "-U0", "--no-renames", "--format=%x00%h", base, "--", *rows, at=ROOT).split("\0")[1:]:
+  for part in must("git", "log", "--first-parent", "--since=1.day", "-p", "-U0", "--no-renames", "--format=%x00%h", base, "--", *mine, at=ROOT).split("\0")[1:]:
     old, _, patch = part.partition("\n")
-    for each in re.split(r"(?m)^diff --git a/.* b/", patch)[1:]:
-      name, _, body = each.partition("\n")
+    for name, theirs in hunks(patch).items():
+      large = [hunk for hunk in theirs if len("".join(hunk).strip()) > 25]  # a short one, as a bracket, comes back by chance
+      if large and all(hunk[::-1] in mine[name] for hunk in large): yield name, old; continue
       if name not in rows: continue
-      was, new = rows[name]; sides = {"+": set(), "-": set()}
-      for row in body.splitlines():
-        if row[:1] in sides and row[:3] not in ("+++", "---") and len(row.strip()) > 9: sides[row[0]].add(row[1:].strip())
-      came, went = sides["+"] - sides["-"], sides["-"] - sides["+"] - was
+      was, new = rows[name]
+      gone, brought = ({row.strip() for hunk in theirs for row in hunk[side].split("\n") if len(row.strip()) > 8} for side in (0, 1))
+      came, went = brought - gone, gone - brought - was
       if len(came) > 1 and came <= was and not came & new and went and went <= new: yield name, old
 
 def fattens(before, now):
@@ -228,7 +234,7 @@ def sound(before):
   if fat := fattens(before, now): sys.exit(fat)
   if marks := torn(before, now): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
   said = must("git", "log", "--format=%B", f"{before}..HEAD")
-  if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back(before, now) if old not in said]: sys.exit(f"nothing moved: this takes out all that a commit of the last day brought into a file, and puts back what stood there before it, as a file does that was written over an older text: {', '.join(gone)}. See `git diff main -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
+  if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back(before, now) if old not in said]: sys.exit(f"nothing moved: this undoes in a file what a commit of the last day changed there, as a copy from before that commit does, also when it was merged since: {', '.join(gone)}. See `git show COMMIT -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
 
 def misnamed():
   """Begins a look of xtask/check/names.py at the tree of the landings, beside its build, and gives what tells the names and calls that are wrong there and not on main. One reached the window of a person two hours before anybody read the check that had found it. What main has already stops nobody, nor does a look that cannot run. It looks at the files that changed alone, unless others take names from one of them."""

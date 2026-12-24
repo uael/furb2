@@ -143,11 +143,20 @@ def overs(box, plant=None):
   for text in older, newer:
     file.write_text(text)
     if (got := land("feat: Two texts", "kits/owner1"))[0]: return f"the texts did not land: {got[1]}"
-  brought = git("rev-parse", "--short", "main", at=main); file.write_text(older)
+  brought = git("rev-parse", "--short", "main", at=main); file.write_text(older + "def mine(): return 'my own'\n")
   code, said = land("fix: Something else", "kits/owner1")
   if not code or brought not in said or git("rev-parse", "--short", "main", at=main) != brought: return f"a landing over an older text gives {code}: {said}"
   code, said = land(f"revert: {brought} was wrong", "kits/owner1")
   if code: return f"who names what he takes back is refused: {said}"
+  other, (head, line, tail) = main / "kits/owner2/agent.py", ("# the head\n", "# one line of another, which replaced nothing\n", "# the tail\n")
+  for text in head + tail, head + line + tail:
+    other.write_text(text)
+    if (got := land("feat: A line more", "kits/owner2"))[0]: return f"the line did not land: {got[1]}"
+  for title, text in ("fix: A copy from before that line", head + tail + "# mine\n"), ("fix: A copy from before it went", head + line + tail + "# mine\n"):
+    brought = git("rev-parse", "--short", "main", at=main); other.write_text(text)
+    code, said = land(title, "kits/owner2")
+    if not code or brought not in said or git("rev-parse", "--short", "main", at=main) != brought: return f"a copy that undoes one line of another gives {code}: {said}"
+    if (got := land(f"revert: {brought} was wrong", "kits/owner2"))[0]: return f"who names what he takes back is refused: {got[1]}"
 
 def beside(box, plant=None):
   """What is wrong when a change of the window and of a kit lands while another landing still builds: it is with who uses furb before that build ends, and that one then brings both."""
@@ -253,6 +262,7 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("a draft is older than main", "base = min(reversed(bases)", "base = now or min(reversed(bases)", "takes back what landed", drafted),
   ("a draft lies over open lines", 'parts.merged(stands, old or b"", lands)', "lands", "takes the open line", drafted),
   ("a text from before takes back what landed", "and went and went <= new", "and not went and went <= new", "over an older text", overs),
+  ("an older copy takes one line of another out", "if large and all(", "if False and all(", "undoes one line of another", overs),
   ("nobody may take a commit back", "if old not in said]", "]", "names what he takes back", overs),
   ("the marks of a conflict land", 'elif re.match(r"\\+(<{7}|>{7}) ", row)', "elif False", "marks of a conflict", words),
   ("Rust grows above the wall", "if free < 0", "if free < -10 ** 9", "above the wall gave", walls),
