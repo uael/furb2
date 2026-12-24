@@ -1,6 +1,6 @@
 # Each aspect on which furb is held against furb-land, the harness that it replaces: from what the owner asked and from what went wrong there.
 # `old` is what was measured there, `at` which day, on which `revision`, `by` what. With `why` in place of a value nobody has measured it there.
-# `new` is run at each check. xtask/check/better.py says how it reads `find`, `spread` and `long`. `lane` is who repairs a loss.
+# `new` is run at each check. xtask/check/better.py says how it reads `find`, `spread` and `long`. `owner` is the expert of .furb/furb.toml who repairs a loss.
 # An aspect leaves this list only when the owner no longer wants it, never since furb loses it.
 
 # What a person feels. Both sides ran in turn as debug builds, on a busy machine with a load of 22 to 92, so the spread is that of all rounds.
@@ -44,12 +44,14 @@ old = { value = 40, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 3 rou
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'after a message (\d+) MB'
 owner = "sessions"
+note = "165 of 284 MB are buffers that were freed and that macOS keeps: MALLOC_LARGE (empty) of vmmap -summary, 99 in the window and 66 in the daemon"
 
 [agent-memory]
 about = "Memory of each more agent"
 unit = "MB"
 better = "less"
-old = { why = "its window takes no word that starts 20 agents" }
+spread = 0.5
+old = { value = 1.9, at = 2026-12-24, revision = "987c7b83c", by = "footprint of `run`: 33 MB, and 70 MB with 20 agents that wait" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'each more agent ([\d.]+) MB'
 owner = "sessions"
@@ -63,6 +65,7 @@ old = { value = 8.2, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 ro
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'and ([\d.]+) MB on the disk'
 owner = "sessions"
+note = "28 MB are the saved past of the window, 41 the two images of the interpreter that all sessions of a build share, and 19 a clone of the program, which takes no room on APFS"
 
 [open]
 about = "The largest session opens"
@@ -88,7 +91,7 @@ owner = "sessions"
 about = "3,000 turns of the wheel in a long talk each count, and the end comes back"
 unit = "faults"
 better = "less"
-old = { why = "the walk reads the window of furb alone" }
+old = { value = 0, at = 2026-12-24, revision = "987c7b83c", by = "a walk of its window with 900 things: 20 turns one by one, 100 at once twice, 40 down and 3,000 to each end all moved 3 rows for each turn" }
 new = "uv run -q --no-project --with pyte python -B xtask/check/window.py scrolls"
 owner = "window"
 
@@ -96,7 +99,7 @@ owner = "window"
 about = "What can be pressed says so under the pointer, and answers to each button and to the keys"
 unit = "faults"
 better = "less"
-old = { why = "its window hears a press, a move and the wheel, and nobody walked through what answers" }
+old = { value = 3, at = 2026-12-24, revision = "987c7b83c", by = "a walk over five things that a press opens: none lights up under the pointer, none says more after a rest, and none answers to the other button" }
 new = "uv run -q --no-project --with pyte python -B xtask/check/window.py mouse"
 owner = "window"
 
@@ -104,17 +107,18 @@ owner = "window"
 about = "From the text of a new widget to its display, in the open window"
 unit = "ms"
 better = "less"
-old = { why = "no widget was written there with a clock beside it" }
+spread = 27
+old = { value = 66, at = 2026-12-24, revision = "987c7b83c", by = "median of 10, 40 to 114, at a load of 39: from the line `extend(.., view=)` of a stand-in model to its row on the screen. The window of furb had 143 to 340 in turn with it" }
 new = "uv run -q --no-project --with pyte python -B xtask/check/window.py widget"
 find = 'shows after (\d+) ms'
 owner = "window"
 
 [look]
-about = "Moments at which a judge who does not know which is which takes its window: start, typed, works, answer, commands"
-unit = "of 10, two judges"
+about = "Moments of a day at which two judges who do not know which is which both take its window, at 66 by 55"
+unit = "of 27 moments"
 better = "more"
-old = { value = 1, at = 2026-12-24, revision = "987c7b83c", by = "images of a real terminal by xtask/check/real.py, five moments for each of two judges, in turned order. One more was a tie" }
-new = { value = 8, at = 2026-12-24, revision = "f1601d205", by = "the same images" }
+old = { value = 9, at = 2026-12-24, revision = "987c7b83c", by = "images of a real terminal by xtask/bench/duo.py, for two judges in turned order: edits, fails, question, sessions, open-work, pressed-stop, models, past-open, undo. One more was a tie" }
+new = { value = 17, at = 2026-12-24, revision = "8b914ee14", by = "the same images, the first round" }
 owner = "window"
 
 [motion]
@@ -147,7 +151,7 @@ owner = "sessions"
 about = "Messages that are lost or doubled when the link is cut and the daemon is killed"
 unit = "faults"
 better = "less"
-old = { why = "no run cut its link around counted messages" }
+old = { value = 1, at = 2026-12-22, revision = "815078e8f", by = "xtask/check/lessons.toml: a message was sent again after the link came back" }
 new = "uv run -q --no-project -p 3.15 --with pyte python -B xtask/check/sent.py"
 long = "it sends 1,000 messages"
 owner = "protocol"
@@ -156,7 +160,7 @@ owner = "protocol"
 about = "Requests that stand still and do not say why"
 unit = "faults"
 better = "less"
-old = { why = "no run counted them" }
+old = { value = 2, at = 2026-12-24, revision = "987c7b83c", by = "two causes seen: with a login of ChatGPT and no codex.models.json it waited over 180 s in 3 of 3 runs and said nothing, and after three empty replies `prompt` said nothing in 2 runs" }
 new = "python3 -B xtask/check/silent.py"
 owner = "sessions"
 
@@ -164,7 +168,7 @@ owner = "sessions"
 about = "Work that stops in a night with limits, a lost network and kills, and names nobody"
 unit = "faults"
 better = "less"
-old = { why = "no run compressed a night there" }
+old = { value = 1, at = 2026-12-22, revision = "815078e8f", by = "xtask/check/lessons.toml: a limit paused the work of a night" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/night.py 28800"
 long = "it plays a night"
 owner = "providers"
@@ -263,11 +267,11 @@ find = '(\d+)'
 owner = "dx"
 
 [program]
-about = "The program on the disk, as a debug build"
+about = "What stands on the disk so that it runs, as people get it"
 unit = "bytes"
 better = "less"
-old = { value = 181230096, at = 2026-12-23, revision = "13e0b5610", by = "wc -c of furb and furb-window" }
-new = "wc -c < target/debug/furb"
+old = { value = 91128336, at = 2026-12-22, revision = "987c7b83c", by = "wc -c of its program, 0.4.2. It also needs a Python, which it does not bring" }
+new = "find -L \"$FURB_ROOT\" -type f -exec cat {} + | wc -c"
 find = '(\d+)'
 owner = "sessions"
 
@@ -285,7 +289,7 @@ owner = "dx"
 about = "From the last word of a change of Rust to main"
 unit = "s, median of 10"
 better = "less"
-old = { why = "its landings were not timed from their last word" }
+old = { value = 4817, at = 2026-11-06, revision = "815078e8f", by = "from the last commit to the merge of its last 10 pull requests with Rust, on GitHub" }
 new = "uv run -q --no-project xtask/check/landed.py"
 find = '(?m)^Rust: (\d+) s'
 owner = "dx"
@@ -306,7 +310,7 @@ about = "Services of models with a client of their own"
 unit = "services"
 better = "more"
 old = { value = 20, at = 2026-12-23, revision = "815078e8f", by = "src/world/provider/clients.rs:120" }
-new = "grep -l '^\\[provider' kits/*/kit.toml | wc -l"
+new = '''{ grep -E "^  '[a-z-]+': \('https" kits/openai/openai.py; grep -l '^\[provider' kits/*/kit.toml; } | wc -l'''
 find = '(\d+)'
 note = "those whose key alone is enough, and any other that speaks as OpenAI does is one line of kits.openai.services"
 owner = "providers"

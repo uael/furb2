@@ -4,10 +4,10 @@ while furb loses one or nobody has measured one.
 xtask/check/better.toml holds the aspects, from what the owner asked and from what went wrong before, and not from what is good here. The old side is a
 number with its day, its revision and how it came, so nobody needs that program. The new side is measured at each run, by a command: `find`
 takes its numbers from what the command prints and adds them, and with no `find` the number is 0 when the command holds and 1 when it does not.
-A difference of `spread` or less is none. An aspect with `long` costs minutes, memory or a model: it is measured by its name or with --all, and until then it counts as not measured.
+A difference of `spread` or less is none. `new` as a table is what judges said, with its day, for what no command measures: after a week it counts as not measured. An aspect with `long` costs minutes, memory or a model: it is measured by its name or with --all, and until then it counts as not measured.
 
-  python3 xtask/check/better.py --feel                     what a person feels: the start, a key, and what furb takes while it rests
-  python3 xtask/check/better.py --feel PROGRAM READY [NAME=VALUE...]   the same of another program for a terminal, in a home of its own. READY is a
+  uv run -q --no-project xtask/check/better.py --feel                     what a person feels: the start, a key, and what furb takes while it rests
+  uv run -q --no-project xtask/check/better.py --feel PROGRAM READY [NAME=VALUE...]   the same of another program for a terminal, in a home of its own. READY is a
                                                      pattern that its screen shows once it takes keys. {base} in a VALUE names its folder"""
 # /// script
 # requires-python = "==3.14.*"
@@ -16,7 +16,7 @@ A difference of `spread` or less is none. An aspect with `long` costs minutes, m
 # when = "asked"
 # builds = true
 # ///
-import functools, os, pathlib, re, shutil, signal, statistics, subprocess, sys, tempfile, time, tomllib
+import collections, contextlib, datetime, functools, os, pathlib, re, shutil, signal, statistics, subprocess, sys, tempfile, time, tomllib
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PLANT = {"about": "a planted loss", "unit": "s", "better": "less", "old": {"value": 1}, "new": "echo took 1.5 s", "find": r"took ([\d.]+)"}
@@ -29,7 +29,8 @@ def last(got):
 def said(command): return subprocess.run(command, shell=True, cwd=ROOT, capture_output=True, text=True)
 
 def number(row):
-  """What a command says of an aspect now, or why it says nothing."""
+  """What a command or judges say of an aspect now, or why nobody says anything."""
+  if isinstance(new := row["new"], dict): return (new["value"], "") if (datetime.date.today() - new["at"]).days < 7 else (None, f"judged on {new['at']}, which is too long ago: {new['by']}")
   got = said(row["new"])
   if "find" not in row: return int(got.returncode != 0), "" if not got.returncode else last(got)
   found = re.findall(row["find"], got.stdout)
@@ -42,18 +43,31 @@ def judged(row, value):
   if abs(value - old) <= row.get("spread", 0): return "equal"
   return "furb" if (value < old) == (row["better"] == "less") else "before"
 
+@contextlib.contextmanager
+def landed():
+  """What landed last, in a copy that stays the same while this runs, for each command that measures the new side. FURB_ROOT names another folder to judge."""
+  if os.environ.get("FURB_ROOT"): yield; return
+  place = ROOT / "target" / f"better-{os.getpid()}"
+  subprocess.run(["cp", "-RL", ROOT / "target/ready", place], check=True)
+  os.environ.update(FURB=str(place / "furb"), FURB_BIN=str(place / "furb"), FURB_ROOT=str(place))
+  try: yield
+  finally: shutil.rmtree(place, ignore_errors=True)
+
 def main(words):
+  with landed(): return told(words)
+
+def told(words):
   rows = tomllib.loads((ROOT / "xtask/check/better.toml").read_text())
   names = [word for word in words if word != "--all"]
   if unknown := {*names} - {*rows}: sys.exit(f"no aspect is named {sorted(unknown)}: {', '.join(rows)}")
-  faults = []
+  faults, wins = [], collections.Counter()
   for name, row in rows.items():
     if names and name not in names: continue
     old = row.get("old", {})
     if row["new"] == "": value, why = None, "nothing measures it here"
     elif "long" in row and not (names or "--all" in words): value, why = None, f"not measured in this run: {row['long']}"
     else: value, why = number(row)
-    won = judged(row, value)
+    won = judged(row, value); wins[won] += 1
     if "value" not in old: why = f"nobody measured it before: {old.get('why', '')}"
     show = lambda value: "?" if value is None else f"{value:,.10g}" if value == int(value) or value > 100 else f"{value:.3g}"
     print(f"{won:7} {name:16} {show(old.get('value')):>14} -> {show(value):<12} {row['unit']:24} {row['about']}", flush=True)
@@ -61,7 +75,7 @@ def main(words):
   print(*faults, sep="\n")
   if (seen := judged(PLANT, number(PLANT)[0])) != "before": faults.append("x"); print(f"FAULT the control is missed: a planted loss is told as {seen}")
   else: print("the control is seen: a planted loss is told as one")
-  print(f"{said.cache_info().currsize - 1} commands ran, {len(faults)} aspects are lost or not measured")
+  print(f"{said.cache_info().currsize - 1} commands ran. Of {wins.total()} aspects furb wins {wins['furb']}, {wins['equal']} are equal, it loses {wins['before']}, and {wins['nobody']} are not measured")
   return bool(faults)
 
 def feel(program="", ready="to main +script", *env):
@@ -70,14 +84,12 @@ def feel(program="", ready="to main +script", *env):
   base = window.stage("better") if not program else pathlib.Path(tempfile.mkdtemp(prefix="better-", dir="/tmp")).resolve()
   if program:
     (base / "room").mkdir()
-    shutil.copytree(pathlib.Path(program).resolve().parent, base / "bin")
+    shutil.copytree(pathlib.Path(program).resolve().parent, base / "bin"); window.FURB = base / "bin" / pathlib.Path(program).name
   class Side(window.Window):
-    def __init__(self):
-      super(window.Window, self).__init__()
-      self.base, self.size, self.room, self.who = base, (100, 30), base / "room", "ada"
-      self.furb = str(base / "bin" / pathlib.Path(program).name) if program else window.FURB
-      self.words, self.env = [self.furb], {**os.environ, **dict(one.replace("{base}", str(base)).split("=", 1) for one in env)}
-      self.open()
+    def __init__(self): super().__init__(base, env=dict(one.replace("{base}", str(base)).split("=", 1) for one in env))
+    def open(self):
+      if program: self.words = [str(self.furb)]
+      super().open()
   def its(field):
     """A field of each process of this side: its window, and what names its folder."""
     rows = [line.split(None, 2) for line in subprocess.run(["ps", "-axo", f"pid=,{field}=,args="], capture_output=True, text=True).stdout.splitlines()]
@@ -90,10 +102,10 @@ def feel(program="", ready="to main +script", *env):
     return sum(float(n) * {"KB": 1 / 1024, "MB": 1, "GB": 1024}[unit] for n, unit in re.findall(r"^\S.*Footprint: ([\d.]+) (KB|MB|GB)", told, re.M))
   def size(): return sum(p.lstat().st_size for p in base.rglob("*") if p.is_file() and p.relative_to(base).parts[0] != "bin") / 1e6
   def end():
-    for pid in its("pid"):
+    for pid in {*its("pid")} - {w.pid}:  # its own child is ended and waited for by kill()
       try: os.kill(pid, signal.SIGKILL)
       except ProcessLookupError: pass
-    w.kill()
+    with contextlib.suppress(OSError): w.kill()  # one that never came is gone, and what it said is the fault to read
   w, starts = None, []
   try:
     for n in range(6):
