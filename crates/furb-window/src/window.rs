@@ -29,6 +29,8 @@ use term::{Input, Term};
 
 /// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
 const WATCH: f64 = 0.25;
+/// The seconds between two pictures of what moves, where the terminal stands behind ssh.
+const FAR: f64 = 0.1;
 /// How long a changed draft may stand in memory alone, since a kill takes what stands there.
 const PAUSE: f64 = 0.1;
 /// How long the pointer rests on a thing before its widgets hear of it.
@@ -199,6 +201,8 @@ struct Window<'a> {
   redraw: bool,
   /// When what moves by itself, such as a light over a word, is drawn next.
   picture: f64,
+  /// The seconds between two pictures of what moves: a way through ssh gets fewer of them, since a minute of them costs more than the session.
+  pace: f64,
   slot: Slot,
   /// The page as it stands, which the next window shows at once.
   page: Stored,
@@ -317,7 +321,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let (build, stands) = (built(&program), fs::canonicalize(&program).map_err(Fault::at(&program))?);
   let mut window = Window {
     here, interpreter, sandbox, texts: all, config, page, parts: parts.to_owned(), memory, stamps, term, editor: None, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0,
-    next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, picture: 0.0, slot, others, sent,
+    next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, slot, others, sent,
     shut: BTreeMap::new(), goes: Goes::On, before: None, wrong: String::new(), taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
   };
   let done = window.begin(&to_raw_value(&old)?, made).and_then(|()| window.live()).and_then(|()| window.leaves());
@@ -459,7 +463,7 @@ impl Window<'_> {
       }
       self.painter.time = self::now();
       if mem::take(&mut self.redraw) || self.painter.lives() && self.picture <= self.painter.time {
-        self.picture = self.painter.time + PICTURE;
+        self.picture = self.painter.time + self.pace;
         self.term.shows(self.painter.again())?;
       }
       // A second of what the session says went through the widgets, so this build can show it.
@@ -844,7 +848,7 @@ impl Window<'_> {
       return Ok(());
     }
     self.painter.time = now();
-    self.picture = self.painter.time + PICTURE;
+    self.picture = self.painter.time + self.pace;
     self.term.shows(self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?)?;
     self.page.due = self.page.due.min(now() + LEAVES);
     self.news = self.painter.tells().then(|| now() + STILL);

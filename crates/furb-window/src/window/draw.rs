@@ -23,6 +23,8 @@ const TURNS: u16 = 8192;
 const SPINNER: [char; 8] = ['⣇', '⡏', '⠟', '⠻', '⢹', '⣸', '⣴', '⣦'];
 /// The seconds of a light from one end to the other and back.
 const ROUND: f64 = 2.2;
+/// The steps of a light between dark and bright. Cells beside each other share one, and most keep theirs from one picture to the next.
+const SHADES: f64 = 16.0;
 /// Each word of a style with its mark and with what a terminal calls it, if it shows.
 const MARKS: [(&str, u16, u8); 12] = [
   ("bold", 1, 1), ("dimmed", 2, 2), ("italic", 4, 3), ("under", 8, 4), ("strike", 16, 9), ("reverse", 32, 7), ("aside", ASIDE, 0),
@@ -153,14 +155,16 @@ impl Style {
     Self { ink: color(word), paper: 0, marks: MARKS.iter().find(|(name, ..)| *name == word).map_or(0, |(_, bit, _)| *bit) }
   }
 
-  fn codes(self, to: &mut String) {
-    to.push_str("\x1b[0");
-    for (_, _, code) in MARKS.iter().filter(|(_, bit, code)| self.marks & bit != 0 && *code > 0) {
+  fn codes(self, pen: Option<Self>, to: &mut String) {
+    // Where the ink alone is another one, as under a light, the rest stands already.
+    let ink = self.ink != 0 && pen.is_some_and(|pen| Self { ink: self.ink, ..pen } == self);
+    to.push_str(if ink { "\x1b[" } else { "\x1b[0" });
+    for (_, _, code) in MARKS.iter().filter(|(_, bit, code)| !ink && self.marks & bit != 0 && *code > 0) {
       let _all = write!(to, ";{code}");
     }
-    for (color, code) in [(self.ink, 38), (self.paper, 48)].into_iter().filter(|(color, _)| *color != 0) {
+    for (color, code) in [(self.ink, 38), (self.paper, 48)].into_iter().filter(|(color, code)| *color != 0 && !(ink && *code == 48)) {
       let [_, red, green, blue] = color.to_be_bytes();
-      let _all = write!(to, ";{code};2;{red};{green};{blue}");
+      let _all = write!(to, "{}{code};2;{red};{green};{blue}", if ink { "" } else { ";" });
     }
     to.push('m');
   }
@@ -171,7 +175,7 @@ fn lit(marks: u16, at: f64, wide: f64, time: f64) -> f64 {
   let turn = 0.5 - 0.5 * (time / ROUND * TAU).cos();
   let half = (wide / 3.0).clamp(2.5, 8.0);
   let soft = |far: f64| 0.5 + 0.5 * (far.clamp(0.0, 1.0) * PI).cos();
-  match marks & (OPENS | FILLS) {
+  let bright = match marks & (OPENS | FILLS) {
     // over the word and back
     0 => soft((at - turn * wide).abs() / half),
     // from the middle to both ends and back
@@ -180,7 +184,8 @@ fn lit(marks: u16, at: f64, wide: f64, time: f64) -> f64 {
     FILLS => soft((at - turn * (wide + half)) / half + 1.0),
     // the whole of it at once
     _ => turn,
-  }
+  };
+  (bright * SHADES).round() / SHADES
 }
 
 /// A color on its way to another one, `part` of 1.
@@ -666,7 +671,7 @@ impl Painter {
         let _all = write!(to, "\x1b[{};{}H", y + 1, x + 1);
       }
       if pen != Some(cell.style) {
-        cell.style.codes(to);
+        cell.style.codes(pen, to);
         pen = Some(cell.style);
       }
       // Terminals differ on how far a sign of several characters goes.
@@ -1181,6 +1186,18 @@ mod tests {
     painter.again();
     assert_eq!(shown_now(&painter), "⠟ runs ⣇");
     assert!(!drawn(&json!(["t", {}, [["it rests", ""]]]), 14, 1).0.lives());
+  }
+
+  /// Over ssh each picture of a light wrote the whole style of each cell that it reached, some 5 KB in a window of a phone.
+  #[test]
+  fn a_light_writes_only_the_inks_that_it_changes() {
+    let mut painter = Painter { theme: HashMap::from([("lit".to_owned(), Style::word("#ffffff")), ("dim".to_owned(), Style::word("#000000 on #202020 bold"))]), ..Painter::default() };
+    let bytes = |painter: &mut Painter, style: &str| {
+      framed(painter, &json!(["t", {}, [["it works on a word that is as long as a row", style]]]), 68, 1);
+      (0_u32..66).map(|n| { painter.time = f64::from(n) / 30.0; painter.again().len() }).sum::<usize>()
+    };
+    let all = ["dim glow", "dim glow-opens", "dim glow-fills", "dim glow-breathes"].map(|style| bytes(&mut painter, style));
+    assert!(all.iter().all(|bytes| *bytes < 26_000), "{all:?}");
   }
 
   fn shown_now(painter: &Painter) -> String {
