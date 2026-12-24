@@ -7,7 +7,7 @@ Each case names what must hold. With a planted fault in a copy of team.py the sa
 # when = "after"
 # reads = ["kits/team"]
 # ///
-import concurrent.futures, json, os, pathlib, subprocess, sys, tempfile, time
+import concurrent.futures, json, os, pathlib, re, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ENV = {name: value for name, value in os.environ.items() if name[:4] != "GIT_"}
@@ -73,7 +73,7 @@ def fair(room):
 def wide(room):
   """While the processor has room, two places become four and never five. The first four each wait until all four run."""
   room.idle(90); log = room.at / "../log"
-  runs = [room.begin("heavy", 600, 2, command=f"echo + >> {log}; until [ $(grep -c + {log}) -ge 4 ]; do sleep .1; done; sleep .8; echo - >> {log}") for _ in range(6)]
+  runs = [room.begin("heavy", 600, 2, command=f"echo + >> {log}; until [ $(grep -c + {log}) -ge 4 ]; do sleep .1; done; sleep 3; echo - >> {log}") for _ in range(6)]
   [run.communicate(timeout=20) for run in runs]
   now = most = 0
   for row in log.read_text().split(): now += 1 if row == "+" else -1; most = max(most, now)
@@ -82,7 +82,7 @@ def wide(room):
 def single(room):
   """One place stays one, also while the processor has room: some work must never meet another one."""
   room.idle(90); log = room.at / "../log"
-  for run in [room.begin("heavy", 600, 1, command=f"echo + >> {log}; sleep .5; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=20)
+  for run in [room.begin("heavy", 600, 1, command=f"echo + >> {log}; sleep 2; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=20)
   if (said := log.read_text().split()) != ["+", "-"] * 3: return f"they ran as {said}"
 
 def short(room):
@@ -191,7 +191,7 @@ def third(room, one):
 
 def waits(room):
   """One that only waits, as for a model, gives its place back and goes on to its end."""
-  if ended := third(room, "sleep 8"): return f"another one began after {ended} of two that waited had ended"
+  if ended := third(room, "sleep 20"): return f"another one began after {ended} of two that waited had ended"
 
 def computes(room):
   """One that computes keeps its place, also while so many compute that it gets little of the processor."""
@@ -201,6 +201,18 @@ def leaves(room):
   """What a command left on its own and still waits for, as a daemon, counts as its own."""
   daemon = f"import os, sys, time\nif os.fork(): time.sleep(5.5); sys.exit()\nos.setsid()\nif os.fork(): os._exit(0)\n{BURN}"
   if not third(room, f"python3 -c '{daemon}'"): return "another one began beside two whose daemons computed"
+
+def tells(room):
+  """Who waits reads how many places there are and who holds them, and looks at the machine once in two seconds."""
+  room.says("sysctl", f"1 90\\n'; echo >> {room.at.parent}/$(basename $0) #"); room.says("iostat", f"us sy id 1m\\n9 9 0 1\\n9 9 0 1\\n'; sleep .2; echo >> {room.at.parent}/$(basename $0) #")
+  for name in "ada", "bo": room.begin("heavy", 600, 2, who=name, command="sleep 6")
+  for _ in range(100):
+    if sorted(path.read_text() for path in room.at.glob(".git/team/place*")) == ["ada", "bo"]: break
+    time.sleep(.1)
+  for name in "sysctl", "iostat": (room.at.parent / name).write_text("")
+  out = room.begin("heavy", 600, 2, who="cy", command="echo ran").communicate(timeout=30)[0]
+  if out.split("\n")[0] not in ("[waits for a place: 2 places, held by ada, bo]", "[waits for a place: 2 places, held by bo, ada]"): return f"who waits reads {out!r}"
+  if sys.platform == "darwin" and (looks := [len((room.at.parent / name).read_text()) for name in ("sysctl", "iostat")]) and max(looks) > int(re.search(r"waited (\d+) s", out)[1]) / 2 + 1.5: return f"it looked at the machine {looks} times: {out}"
 
 def left(room):
   """A command is over once it ended, though what it left behind still holds its output open."""
@@ -227,6 +239,8 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (waits, "one that waits keeps its place", "if self.most > 1 and self.spot and not computes: self.gives()", "pass"),
   (computes, "one that computes gives its place back", "seat.turns(sum(looks) >= LOOKS / 2)", "seat.turns(False)"),
   (leaves, "what left its parent counts for nothing", "for one in lost if known[one]", "for one in lost if False"),
+  (tells, "who waits reads of no holder", "who = collections.Counter(filter(None,", "who = collections.Counter(filter(lambda one: 0,"),
+  (tells, "one that waits looks at the machine all the time", "EACH = 2 ", "EACH = 0 "),
   (left, "the end of what it left behind is waited for", "return run.wait(max(0, min(LOOK, until - time.time())))", "run.wait(max(0, min(LOOK, until - time.time()))); time.sleep(5); return 0"),
   (quality, "no landing counts as work done again", "sum(map(bool, map(mends, held)))", "0"),
   (quality, "each repair counts", "< 3 * 86400", "< 9e9"),
@@ -254,7 +268,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, aged, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, loudest, slows, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  cases = [one for one in (places, aged, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(10)  # each has a room of its own, and waits most of the time
   for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
     bad += bool(why); holds += [case] * (not why)

@@ -18,6 +18,7 @@ LOOK, LOOKS = 2, 10  # the seconds between two looks at a command that holds a p
 FREE = .25  # the share of the processor that must be free before a place more is given
 BESIDE, ROOM = 3, 25  # how many go side by side while macOS says that memory is short, and the share of it in percent that must be free for that
 LATER = 5 * 60  # seconds for which a short command goes before a longer one that came first, so no stream of short ones holds a long one for ever
+EACH = 2  # seconds between two looks at the machine of one that waits, since each look is a process or two
 LOUD = 15 * 60  # seconds that one cause may take before who owns the tools is told
 
 def git(*words):
@@ -78,21 +79,40 @@ def ahead(me):
       elif turn(*json.loads(path.read_text())) < turn(*me[0]): return True
   return False
 
+def memory():
+  """How short macOS says that memory is, and the share of it that is free, from a look that is EACH seconds old at most."""
+  if time.time() - memory.at >= EACH:
+    memory.at = time.time()
+    memory.said = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level", "kern.memorystatus_level"], stdout=subprocess.PIPE, universal_newlines=True).stdout.split()
+  return memory.said
+memory.at = 0
+
 def tight(places):
   """While macOS says that memory is short, one more heavy command could take the machine down, and none begins while it is critical.
   It says so for hours while half of the memory is free, so what is free decides how many go side by side: BESIDE, or one alone."""
   if sys.platform != "darwin": return False
-  level, free = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level", "kern.memorystatus_level"], stdout=subprocess.PIPE, universal_newlines=True).stdout.split()
+  level, free = memory()
   if level != "2": return level == "4"
   spots = [held(OWN / f"place{n}") for n in range(places)]
   for one in spots: one and one.close()
   return spots.count(None) >= (BESIDE if int(free) >= ROOM else 1)
 
 def idle():
-  """The share of the processor that nobody uses, from a look of one second. The load says nothing of it: at a load of 60 half of the cores can be free."""
+  """The share of the processor that nobody uses, from a look of one second. The load says nothing of it: at a load of 60 half of the cores can be free. It is 0 until EACH seconds after the look before."""
+  if time.time() - idle.at < EACH: return 0
+  idle.at = time.time()
   try: rows = [row.split() for row in subprocess.run(["iostat", "-n", "0", "-w", "1", "-c", "2"] if sys.platform == "darwin" else ["vmstat", "1", "2"], stdout=subprocess.PIPE, universal_newlines=True).stdout.splitlines()]
   except FileNotFoundError: return 0
   return next((int(rows[-1][row.index("id")]) / 100 for row in rows if "id" in row), 0)
+idle.at = 0
+
+def why_waits(places):
+  """How many places there are and who holds them, in the 48 columns of a row: a number that is too small is then seen by who waits."""
+  who = collections.Counter(filter(None, (now(path.read_text()) for path in OWN.glob("place*"))))
+  names, there = [f"{one} {n}" if n > 1 else one for one, n in who.most_common()], f"{places} place{'s' * (places > 1)}"
+  if not names: return f"{there}, other commands go first"
+  said = f"{there}, held by {', '.join(names)}"
+  return said if len(said) < 28 or len(names) == 1 else f"{there}, {names[0]} and {len(names) - 1} more"
 
 class Seat:
   """The place of a command that runs. Who computes needs one, and who waits for a model or a timer does not, so that one runs on without it."""
@@ -120,7 +140,7 @@ def place(places, later, who, what):
   new.rename(me[1])  # it is locked before others see it, since they take one with no lock for that of a process that died
   while not seat.spot:
     if not ahead(me) and not tight(most) and (seat.takes(range(places)) or told and most > places and idle() >= FREE and seat.takes(range(places, most))): break
-    if not told: print("[waits for a place: other heavy commands run]", flush=True)
+    if not told: print(f"[waits for a place: {why_waits(places)}]", flush=True)
     told = True
     time.sleep(.2)
   me[1].unlink(); mine.close()
