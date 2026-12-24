@@ -167,7 +167,10 @@ def program():
   if not one.exists():
     one.parent.mkdir(parents=True, exist_ok=True)
     new = one.with_name(f".{one.name}-{os.getpid()}-{threading.get_ident()}")
-    clone(new, 1); new.chmod(0o555); new.replace(one)
+    clone(new, 1); new.chmod(0o555)
+    # The first one stays. Several sessions begin side by side, and Linux finds no file when the one that is being linked gets replaced at that moment.
+    with contextlib.suppress(FileExistsError): os.link(new, one)
+    new.unlink()
   few(one.parent, 6)
   return one
 
