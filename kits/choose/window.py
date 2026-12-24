@@ -410,7 +410,7 @@ def rests(below):
   if not takes.on: return below
   draft = state("draft").text
   a = current(waiting())
-  if takes.lent and a and a.end is None: return plate(column(edit("", 0, hint="Press enter to answer, or write a message") if not (form(a).own and held(a, form(a)).at == len(form(a).names)) else text(("Type your answer above", "faint")), *(["", text(("answers ", "dim"), (a.agent, "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
+  if takes.lent and a and a.end is None: return plate(column(edit("", 0, hint="Press enter to answer, or write your own words") if not (form(a).own and held(a, form(a)).at == len(form(a).names)) else text(("Type your answer above", "faint")), *(["", text(("answers ", "dim"), (a.agent, "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
   return plate(column(text(*[("your draft: ", "faint"), (short(draft), "dim")] if draft else [("Choose above, or type its number" if a and form(a).names else "Type your answer above", "faint")], cut=True), *(["", text(("answers ", "dim"), (a.agent if a else "", "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
 
 @wrap("foot")
@@ -424,7 +424,7 @@ def keys_wait(below):
   else:
     f = form(a)
     if held(a, f).open and "all" in cuts: return hints(("enter", "back to the answers", "enter"), *[("pagedown", "read on", "pagedown")] * (cuts["all"][0] < cuts["all"][1]), ("pageup", "back", "pageup"), on="choice key")
-    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+l", "later", "ctrl+l"), *[("ctrl+c", "refuse", "ctrl+c")] * (width() > 90), ("esc", "write a message" if takes.lent else "back to your message", "esc")]
+    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+c", "refuse", "ctrl+c"), ("ctrl+l", "later", "ctrl+l"), ("esc", "write your own words" if takes.lent else "back to your message", "esc")]
   return hints(*keys, on="choice key")
 
 @on("refused")

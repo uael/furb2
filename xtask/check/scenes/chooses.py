@@ -2,7 +2,7 @@ import subprocess, sys
 WORDS = """said = [text for who, text in history if who[0] == "@"]
 if said[-1][:4] == "make": await talk("kid", begin={"model": me.model, "given": {"by": me.name}, "source": "", "row": 0})
 say(f"{me.name} heard {len(said)}.")"""
-PLANT = 'send_ = send\ndef send(**said):\n  if "choose" not in said: send_(**said)\nimport sys\n@wrap("says")\ndef _(said): said["to"] = said.get("to") or "main"; return said\n@wrap("top")\ndef raw(top): return top\n'
+PLANT = '@wrap("says")\ndef _(below, said): return {**said, "to": "main"} if "choose" in said else said\n'
 BARE = True
 
 def chooses(w):

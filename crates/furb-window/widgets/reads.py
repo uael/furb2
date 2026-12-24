@@ -114,7 +114,12 @@ def parts_shown():
   """The parts that the view shows now."""
   r, those = view.read, parts()
   if r["at"] is not None and r["at"] < len(those) and those[r["at"]].name == r["name"]: return [those[r["at"]]]
-  return [p for p in those if r["kind"] in ("", p.kind)]
+  got = []
+  for p in those:
+    if r["kind"] not in ("", p.kind): continue
+    if got and (p.name, p.said) == (got[-1].name, got[-1].said): got[-1].same += 1; continue
+    p.same = 1; got.append(p)
+  return got  # what the model reads again word for word stands once, with how often
 
 def fills_in():
   """Put what is open into the list of the room, and stand at its first row."""
@@ -155,7 +160,7 @@ def flowing(said):
 @widget("part")
 def part_drawn(i):
   p = i.part
-  head = ["", text((p.title, "bold"), lead=("■ ", ink(p.kind)), right=(f"  {thousands(p.tokens)}", "dim"), cut=True, on=f"reading {p.at}"), ""] if i.first else []
+  head = ["", text((p.title, "bold"), (f"  {p.same} times" * (getattr(p, "same", 1) > 1), "dim"), lead=("■ ", ink(p.kind)), right=(f"  {thousands(p.tokens)}", "dim"), cut=True, on=f"reading {p.at}"), ""] if i.first else []
   if p.look == "program":
     inks = inked(plain(p.said))[i.line - 1:] if len(p.said) < 60_000 else inked(plain(i.text))
     body = [text(*one, lead=(f"{n:>5}  ", "faint aside"), fill="quiet") for n, one in enumerate(inks[:i.text.count("\n") + 1], i.line)]
@@ -203,7 +208,7 @@ def _(below):
 def _(below):
   if not (r := view.read): return below
   those = parts_shown()
-  told = [(f"  {many(len(those), 'part')}  {thousands(sum(p.tokens for p in those))} tokens", "dim")] * bool(those)
+  told = [(f"  {many(len(those), 'part')}  {thousands(sum(p.tokens * getattr(p, 'same', 1) for p in those))} tokens", "dim")] * bool(those)
   name = those[0].title if r["at"] is not None and len(those) == 1 else r["kind"] or "Everything"
   when = next((f"  before {clock(at)}" for row, at, _ in pasts() if row - 1 == r["upto"]), "") if r["upto"] else ""
   if r["at"] is None and not r["upto"] and those: told = [(f"  {many(len(those), 'part')}  {thousands(sum(sum(names.values()) for kind, names in filled(view.agent)[3].items() if r['kind'] in ('', kind)))} tokens", "dim")]  # as the panel says it

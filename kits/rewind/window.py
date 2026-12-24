@@ -82,12 +82,13 @@ def late(line, said):
 
 @wrap("hides")
 def keeps(below, a):
-  """The kit keeps the files for nobody in particular, so that is seen only once it lasts."""
-  return below or a.lasted < 1 and (a.kind == "bash" and "/ furb keeps the files as they are now" in f"/{a.words[0]}".replace("\n#", "/") or a.kind == "files" and "../.git/HEAD" in a.words[0])
+  """The kit keeps the files for nobody in particular, so that is no news for him, however long it takes."""
+  return below or not a.by and (a.kind == "bash" and "/ furb keeps the files as they are now" in f"/{a.words[0]}".replace("\n#", "/") or a.kind == "files" and "../.git/HEAD" in a.words[0])
 
 @key("click")
 def opened(name):
   what, _, which = name.partition(" ")
+  if what == "fold": pressed.shut = me.now; again(1.5)
   if what in ("revert", "reverts"):
     agent, line = which.split(" ", 1)
     those = which.removesuffix(" back=yes")
@@ -158,7 +159,7 @@ def takes(below, a, named=False, whole=False):
 
 @wrap("undoes")
 def _(below, agent, names):
-  """At the end of the folded row that last changed files stands one press for all that it changed, once its agent rests."""
+  """At the end of the folded row that last changed files stands one press for all that it changed, once its agent rests. It takes none for a moment after a press folded that row, whose pointer can rest on it."""
   those = [a for name in names for a in programs.get((agent, name), ()) if a.kind == "write" and a.end is not None and not a.error]
   if not those or not can(agent) or any(a.agent == agent and a.by for a in running()): return below
   gone = all(back(agent).get((agent, a.name)) for a in those)
@@ -166,7 +167,7 @@ def _(below, agent, names):
   line, paths = " ".join(a.name for a in those) + " back=yes" * gone, [*dict.fromkeys(a.words[0] for a in those)]
   if (at := sent_at(agent, f"/revert {line}")) is not None and me.now - at >= 0.3: return [("bringing back" if gone else "reverting", "dim")]
   files = paths[0].rpartition("/")[2] if len(paths) == 1 else many(len(paths), "file")
-  press = () if at is not None else (f"reverts {agent} {line}",)
+  press = () if at is not None or me.now - getattr(pressed, "shut", 0) < 1.5 else (f"reverts {agent} {line}",)
   return [("reverted   ", "faint"), ("bring back", "dim", *press)] if gone else [(f"revert {short(files, 24)}", "dim", *press)]
 
 stays_ = state("stays", why={})  # why a change was not taken back, by its agent and name
