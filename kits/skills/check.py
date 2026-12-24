@@ -26,6 +26,8 @@ PLANTS = [
   ("the code of a skill stays when its kit goes", " or _off(k)", " or None"),
   ("a look that began first tells its old list last", "if mine < me.glances: return found", "if False: return found"),
   ("a reload takes the answer of the machine from a look that waits", "{machine.get('here', '')}", "{me.about.get('here', '')}"),
+  ("each agent waits for a program with nothing to tell", "await _files(NEEDS, most=1) else {}", "True else {}"),
+  ("a skill for this repository is not known as one", 'if not machine and any("github:"', 'if False and any("github:"'),
   ("a quote of an agent turns a skill on", 'if str(who)[:1] == "@" else', "if True else"),
   ("a skill named with a slash does not come", r"(?:\$|(?<!\S)/)", r"\$"),
   ("the name of a skill inside a path brings it", r"(?![\w/-])", ""),
@@ -119,8 +121,9 @@ def finish(walk):
 
 def place(name, about, more="", body=""): return f"---\nname: {name}\ndescription: {about}\n{more}---\n{body}"
 
-def stood(texts, Walk, has, *kits, about="{}"):
+def stood(texts, Walk, has, *kits, about="{}", plugins=True):
   """An agent with these skills. do() lets its model answer with a program and all calls end, and gives what it reads then."""
+  has.setdefault("~/.claude/plugins/installed_plugins.json", "{}") if plugins else None
   w = Walk(texts, []); w.has = w.disk = has; w.trusts = lambda asked: dict.fromkeys(asked, ""); w.about, w.config = about, "kits.none.on = false"
   def settle(stop=lambda a: False):
     while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply" and "@people" not in a[2][:1] and not stop(a)), None):
@@ -276,6 +279,18 @@ def listed(texts, Walk):
   w.config = "kits.none.on = false"; w.settle()
   if "k (runs" in "\n".join(row for text in w.reads("skills")[1:] for row in text.split("\n") if row[:1] == "+"): return "a look that began first tells its old list last"
 
+def plain(texts, Walk):
+  """On a machine with no plugins no program is asked, since the first reply of each agent waits for it. A skill for one repository, or a kit of this session, asks it."""
+  asked = lambda w: [said for said in w.ran.values() if "about.py" in said]
+  w = stood(texts, Walk, two(), plugins=False)
+  if asked(w) or not {"a", "b"} <= {*w.furb.me.skills}: return f"with no plugins it asks {asked(w)} and lists {[*w.furb.me.skills]}"
+  far = {**two(), "~/.agents/skills/zone/SKILL.md": place("zone", "Use when zone.", "metadata:\n  github: https://github.com/one\n")}
+  w = stood(texts, Walk, far, about='{"plugins": {}, "here": "https://github.com/one/repo"}', plugins=False)
+  if "zone (for this repository)" not in w.reads("skills")[0]: return f"a skill for this repository stands as {w.reads('skills')[0]}"
+  made = "/.furb/kits/tally/skills/c/SKILL.md"
+  w = stood(texts, Walk, {**two(), "$TMPDIR/../.." + made: "-", "$FURB_HOME/sessions/one" + made: place("c", "Use when it counts.")}, about='{"plugins": {}, "here": "", "session": "$FURB_HOME/sessions/one"}', plugins=False)
+  if "c" not in w.furb.me.skills: return f"a kit of this session brings no skill: {[*w.furb.me.skills]}"
+
 def once(texts, Walk):
   """A project turns kits on right after an agent began. Each of these begins a new look, and the machine is asked one time for all of them."""
   w = stood(texts, Walk, two()); del w.furb.me.about; asked = lambda: [n for n, a in w.open.items() if a[0] == "bash"]
@@ -287,7 +302,7 @@ def once(texts, Walk):
 
 def meets(texts, Walk):
   """A kit goes on and the reload comes at once, as make_kit() does it. The look that waits then goes on with what the machine told it."""
-  w = stood(texts, Walk, {**two(), A: place("a", "Use when a.", "metadata:\n  github: github.com/o/r\n")})
+  w = stood(texts, Walk, {**two(), A: place("a", "Use when a.", "metadata:\n  github: github.com/o/r\n")}, about='{"here": "https://github.com/o/r"}')
   w.step("set", "kits.one.on", True, False, "furb.toml", 1); w.command("/reload"); w.settle(lambda a: a[0] == "bash"); w.settle()
   if faults := [t[1] for t in w.furb.history + w.furb.inbox if "Traceback" in t[1]]: return f"a look that a reload met fails: {faults[0][-300:]}"
   if not {"a", "b"} <= {*w.furb.me.skills}: return f"the list has {[*w.furb.me.skills]}"
@@ -373,7 +388,7 @@ def trusted(texts, Walk):
     w.give(name, *([None, "no such call"] if kind == "trusts" else [w.config if kind == "config" else w.good(kind, words)]))
   if runs("more") or not w.reads("skill a") or "no such call" not in str(w.reads("code of a")): return f"a furb that cannot ask runs the code, or says nothing: {w.reads('code of a')}"
 
-SCENES = {"a landing gives all kits again on a busy disk": landing, "a skill that is broken": torn, "a skill of a kit of this session": made_here, "code that came with a project": trusted, "the window offers what the agent has": offers, "an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+SCENES = {"a machine with no plugins": plain, "a landing gives all kits again on a busy disk": landing, "a skill that is broken": torn, "a skill of a kit of this session": made_here, "code that came with a project": trusted, "the window offers what the agent has": offers, "an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
 
 def lists_skills(w):
   """/skills lists each skill with where it comes from. A word of what one is for finds it, enter turns it on and off while the list stays, tab puts it into the message, and $ finds it by the same word."""

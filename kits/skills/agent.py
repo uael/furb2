@@ -23,6 +23,8 @@ ALONE = ["~/.codex/prompts/*.md", "~/.claude/commands/*.md", *(f"{'../' * n}.cla
 HOMES = "~/.agents/", "~/.claude/", "~/.codex/"
 TOPS = [f"{'../' * n}.git{head}" for n in (*UP, 0) for head in ("", "/HEAD")]  # a worktree has a file there
 
+NEEDS = "~/.claude/plugins/installed_plugins.json", "~/.codex/config.toml", "$TMPDIR/../../.furb/kits/*/skills/*/SKILL.md"  # with none of these the machine has nothing to tell of plugins or of a kit of this session
+
 def _files(paths, known=None, most=0): return _holds(call("files", paths, known or {}, most, ".", before_reply=True))
 def _holds(a):
   """A look holds the next reply. Once this agent has its list that ends after two seconds: on a busy disk a person waited minutes for a word, and what the look finds is told with the turn after."""
@@ -119,6 +121,10 @@ async def _told_by(program):
   runs = next((one for one in calls.values() if one.what[0] == "bash" and one.what[1][:4] == (program, "", 20, me.cwd)), None)  # a kit that goes on at the start begins a second look
   try: return dict(_json.loads(await (runs or call("bash", program, "", 20, me.cwd, before_reply=True, made=lambda got: got[1]))))
   except (Refused, ValueError, TypeError): return {}
+async def _machine():
+  """It takes a Python and two git, 3 s on a busy machine, and each first reply waits for it: so it runs only where something needs it."""
+  if not hasattr(me, "about"): me.about = await _told_by(f"python3 -B {_shlex.quote(settings['folder'] + '/about.py')}")
+  return me.about
 
 @on("kit")
 async def _given(name="", *_):
@@ -138,8 +144,7 @@ async def listed(*event):
   here = lambda path: path if path[0] in "/~$" or path[:7] == "furb://" else _os.path.normpath(f"{me.cwd}/{path}")
   there = call("files", ALONE + [f"{top}/skills/*/SKILL.md" for top in (*FAR, *NEAR)] + TOPS, {}, 1, me.cwd, before_reply=True)
   _holds(there)
-  if not hasattr(me, "about"): me.about = await _told_by(f"python3 -B {_shlex.quote(settings['folder'] + '/about.py')}")
-  machine = me.about  # a reload takes it from me while this look waits
+  machine = await _machine() if hasattr(me, "about") or await _files(NEEDS, most=1) else {}  # held here, since a reload takes it from me while this look waits
   tops = {top: name for name, top in machine.get("plugins", {}).items()}
   me.plugs = [*tops]
   made = f"{machine['session']}/.furb/kits/" if machine.get("session") else ""  # the kits of this session alone, which no pattern of furb:// reaches
@@ -151,6 +156,7 @@ async def listed(*event):
   known = {path: _hashlib.sha256(had[path].encode()).hexdigest() for path in order if path in had}
   now = dict(await _files(order, known, HEAD))
   me.heads = heads = {path: now.get(path, had.get(path)) for path in order if path in now or path in known}  # what did not change is left out of the answer
+  if not machine and any("github:" in (text or "") for text in heads.values()): machine = await _machine()
   for path, text in heads.items():
     front = defaultdict(str)  # a value goes on over the lines that stand deeper than its name
     for _, key, value in re.findall(r"(?m)^( *)([\w-]+):[ \t]*(?:[>|]\S*|(?=\S))(.*(?:\n\1[ \t]+.*|\n(?=\n))*)", text.split("\n---")[0] if text[:3] == "---" else ""): front[key] = re.sub(r"""^(["'])(.*)\1$""", r"\2", " ".join(value.split()))
