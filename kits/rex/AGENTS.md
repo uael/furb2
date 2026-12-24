@@ -18,6 +18,7 @@
 | The key in the view of main | It asks which agent | 78. It opens main once more (35): that is what the window shows |
 
 - Rex says 3 for a pane that is gone, and another code when it does not answer. Only the first one means that somebody closed it.
+- A pane that `rex split` makes does not have the environment of the one beside it. A test whose pane starts furb gives it `FURB_HOME` and `FURB_ROOT` in the command, or it opens a session in the real home of the person.
 - Rex keeps a pane whose program failed at its start, so that a person can read why. `rex block call process` tells it by `last_exit`.
 - `rex block inspect --json` writes the whole interface of a terminal, some 2,000 lines: take its exit code, and the places from `rex session inspect --json`.
 - `seq 40 | xargs -P 10` over `try.py` shows what one run hides: a `rex wait` that outlived its `panes.py` wrote into the folder that went.
