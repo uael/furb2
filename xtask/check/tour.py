@@ -235,7 +235,7 @@ def commands(he):
   silent, bare = [], []
   for name in he.few or every:
     he.does(f"keys={name[:-1]}<tab>" if name[-1] == "…" else f"keys={name} "); items, usage = he.offers(0.5)
-    takes = re.findall(r" \[?(\w+)=?", usage.partition("  ")[0])
+    takes = re.findall(r"^/\S+ \[?(\w+)=?", usage.partition("  ")[0])  # a row such as "No agent is paused" says that there is none to offer
     if not items and takes and takes[0] in CHOICES: bare.append(f"{name} {takes[0]}")
     if not items and not usage and not any(he.offers(0 if he.few else 2 * busy(he))): silent.append(name)
     he.empties()
@@ -409,7 +409,7 @@ def planted(name, part=""):
   w = eye.staged((CROWD if "questions" in seeks else WORDS, False), (68, 24), plant, outside=False)
   try:
     he = Tourist(w, w.room, pathlib.Path(tempfile.mkdtemp(prefix=".tour-", dir="/tmp")))
-    he.does("keys=go<enter>", "until=They are here"); he.steps, he.few, he.seeks = [], ("/help", "/model", *re.findall(r"@command\ndef (\w+)", plant)), seeks
+    he.does("keys=go<enter>", "until=They are here"); he.steps, he.few, he.seeks = [], ("/help", "/model", "/resume", *re.findall(r"@command\ndef (\w+)", plant)), seeks
     he.few = tuple("/" + n.lstrip("/") for n in he.few)
     began = time.monotonic()
     with contextlib.redirect_stdout(io.StringIO()), contextlib.suppress(Seen): goes(he, part.split())

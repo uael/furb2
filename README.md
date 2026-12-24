@@ -126,7 +126,7 @@ It runs on a Mac with Apple silicon and on Linux, on x86_64 and arm64. Where the
 
 - **Update:** run the same line again. It lists what is new, and open sessions change to the new version by themselves.
 - **What keeps running:** one process for each session that you opened, so its work continues after you close the window. At rest it takes 10 to 40 MB of memory. `furb sessions` lists them, and `furb stop` in a folder ends all work there.
-- **Remove:** add `-s -- --remove`, as in `curl -fsSL .../install.sh | sh -s -- --remove`. That ends those processes too. Your sessions stay in `~/.furb` and your settings in `~/.config/furb`, until you delete them.
+- **Remove:** add `-s -- --remove`, as in `curl -fsSL .../install.sh | sh -s -- --remove`. While a window is open or a session still works, it takes nothing away and names the command that ends that work. Your sessions stay in `~/.furb` and your settings in `~/.config/furb`, until you delete them.
 
 Then open it in the folder of your project, and say what you want:
 
