@@ -25,6 +25,17 @@ new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'a key ([\d.]+) ms'
 owner = "window"
 
+[switch]
+about = "From enter on another session, in what ctrl+p finds, until that session stands in the window"
+unit = "s, median of 3"
+better = "less"
+spread = 0.05
+long = "it holds a large session in memory"
+old = { value = 0.01, at = 2026-12-24, revision = "987c7b83c", by = "xtask/bench/duo.py switch 3, a thread of the same folder: 0.01 each time at a load of 46" }
+new = "uv run -q --no-project xtask/bench/duo.py switch 3 furb"
+find = 'furb: another session stands ([\d.]+) s'
+owner = "window"
+
 [rest]
 about = "What an open window and its daemon take while nothing happens"
 unit = "% of a core"

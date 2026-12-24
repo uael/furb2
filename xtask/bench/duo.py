@@ -5,6 +5,7 @@
 """duo: the same moments of furb and of furb-land in a real terminal, at the size in which a person works, for judges who look at both.
 
   uv run -q --no-project xtask/bench/duo.py text furb|furb-land SCENE    the words of each moment, with no window: to write a scene. ASKED=1 adds what furb-land asked its model
+  uv run -q --no-project xtask/bench/duo.py switch N [furb]              how long both take to go to another session, N times each in turn, or furb alone
   uv run -q --no-project xtask/bench/duo.py shoot OUT SCENE...           OUT/MOMENT-furb.png and OUT/MOMENT-furb-land.png, from a Ghostty of its own beside that of xtask/check/real.py
   uv run -q --no-project xtask/bench/duo.py blind OUT TO MOMENT...       TO/Q-MOMENT.png of furb and TO/W-MOMENT.png of furb-land for judges, with the name of furb covered in its first row
 
@@ -21,7 +22,7 @@ Three scenes take about a minute, so give each call few of them. Its window begi
 4. The motion comes from xtask/check/real.py with a film for each step: a sheet of twelve frames for each, all frames as files, and what a count says of them, such as the first change and the longest gap.
 Between two rounds play the moments that were lost alone, with two new judges: of ten three had turned by work on other things.
 In a program of furb-land the work of an agent is `prompt(str, "..", on=chain("name"))`: with `to=` it waits for an actor that is not there, and says nothing."""
-import http.server, json, os, pathlib, pty, re, subprocess, sys, tempfile, threading, time
+import http.server, json, os, pathlib, pty, re, statistics, subprocess, sys, tempfile, threading, time
 sys.path[:0] = [os.getcwd() + "/xtask/check", os.path.dirname(os.path.abspath(__file__))]; sys.dont_write_bytecode = True
 import beside, eye, real
 from scenes import SCENES
@@ -92,6 +93,23 @@ if sys.argv[1] == "blind":
       image = Image.open(at / f"{name}-{side}.png").convert("RGB"); wide, high = image.width / SIZE[0], image.height / SIZE[1]
       if letter == "Q" and name not in ("context-turns", "context-engine"): ImageDraw.Draw(image).rectangle((1.6 * wide, 0, 6.6 * wide, high), fill=image.getpixel((int(wide), int(1.5 * high))))
       image.save(to / f"{letter}-{name}.png")
+elif sys.argv[1] == "switch":
+  def gone(side):
+    """Seconds from enter on another session until it stands, and for how long the page was empty meanwhile."""
+    scene, words = SCENES["switch"], ""; w, ready = opened(side, scene, SIZE); hand = eye.Hand(w); hand.most = 25
+    try:
+      w.until(ready, 40); hand.rest(0.3, 2); steps = [one.split("::")[0] for one in scene["us" if side == "furb" else "them"]]; at = steps.index("wait=1.5")
+      hand.play(steps[:at]); w.until("Paint the door", 20); hand.rest(0.3, 2); hand.play([steps[at + 1].replace("<enter>", "")]) if "<down>" in steps[at + 1] else None
+      w.type("\r"); began = seen = time.monotonic(); empty = 0
+      while not ("Paint the door" in words and "Two rows" not in words and "Go to" not in words):
+        w.read(0.01); now = time.monotonic(); words = w.text(); empty += (now - seen) * (not words.strip()); seen = now
+        if now - began > 25: raise SystemExit(f"{side}: the other session did not come in 25 s:\n{words}")
+      return seen - began, empty
+    finally: w.over()
+  took = {side: [] for side in sys.argv[3:] or ("furb", "furb-land")}
+  for n in range(int(sys.argv[2])):
+    for side in [*took][::1 if n % 2 else -1]: took[side].append(gone(side))
+  for side, those in took.items(): print(f"{side}: another session stands {statistics.median(a for a, _ in those):.2f} s after enter, and the page is empty for {statistics.median(b for _, b in those):.2f} s of it ({', '.join(f'{a:.2f}' for a, _ in those)}, load {os.getloadavg()[0]:.0f})")
 elif sys.argv[1] == "text":
   played(sys.argv[2], sys.argv[3], lambda w, side, name: print(f"===== {side} {name}\n" + "\n".join(line.rstrip() for line in w.screen.display), flush=True))
 else:
