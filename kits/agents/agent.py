@@ -180,6 +180,12 @@ def _stepped(kind, *_):
   """The one reply of a step is asked, so the next one waits again."""
   if kind == "reply" and getattr(me, "step", None): _held(me.step)
 
+@on("say")
+async def _carries(to, about, text):
+  """Words to an agent of another session, as main@7f49a9f82298, go there by a command. When they do not arrive, its fault is told."""
+  agent, _, session = to.rpartition("@")
+  if agent: await bash(f'furb --in {_shlex.quote(session)} say "$(cat)"', f"@{agent} {f'(about {about}) ' * bool(about)}{text}", timeout=120)
+
 _judges = set()  # one future for each consult() that has a place
 vars(me).setdefault("begun", {})  # each agent that this one began, and whether it was never asked
 

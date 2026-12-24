@@ -80,7 +80,8 @@ An agent reaches another session by `furb --in NAME ask` or `say` in a command, 
 | How the session knows that an agent speaks | Each command of an agent has `FURB_BY`, as `main@7f49a9f82298`, and `furb` says it as `by` beside the line | 88. The words of the person (0): the other agent took them for his, and `furb say /allow` gave a right that no agent may give. The process above the client (40): each system tells it in another way, and a command can outlive it |
 | What right such a line has | It is taken only from one who may command, and then counts as that of an agent: it gives no right, clears no `main`, says no yes to what a folder brings, and answers no question to people | 90. The right that the name has (0): each name without `@` in front may command, so a guest would by saying `by` |
 | Whether this is a border | No. An agent that takes the variable away speaks as the person, since it runs with his account. It keeps honest work signed | 85. A secret for each agent (30): the same account reads it |
-| Where the answer goes | To `furb ask`, which waits. What the asked agent says to the name meanwhile stands in its own log and comes out of that `furb ask` on stderr, and what it asks goes to the people of its session | 86. A line back into the other session (55): it is asked while it waits for this very answer |
+| Where the answer goes | To `furb ask`, which waits. What it asks goes to the people of its session | 86. A line back into the other session (55): it is asked while it waits for this very answer |
+| Where the words go that an agent says to the name of one in another session, as `main@7f49a9f82298` | There, by a `furb --in` that the kit agents starts at each say(). It is told when they do not arrive. They stand in its own log too, and a `furb ask` that waits prints them | 90. In its own log alone (0): nobody waited any more, so six messages were lost with no word. Refused with the way that works (60): each asker is shown by that name, and the instructions say to speak to who asked |
 | A `by` whose session does not stand in this home | It means nothing, so a check that an agent starts in a home of its own plays a person | 85. To take each variable away in each check (50): the next one forgets it |
 
 ## Whom a message reaches
@@ -96,7 +97,7 @@ The daemon alone decides it, where each line of a person comes in (90). Before, 
 | Two readers, as `@kits @window` | Nowhere: it is refused | 80. To both (45): one key and two receipts. To the first (40): the second never hears of it |
 | A file, a word such as `@media`, or a name that nobody has | Whole to where he stands, and the receipt says where | 88. Refused (30): people write such words |
 
-- What an agent says by `say(text, to)` is never looked at: he names his reader.
+- What an agent says by `say(text, to)` is never looked at: he names his reader, and one that nobody has is told to him.
 - A word that names nobody and comes again, as after a cut, goes where it went at first (95): its key is looked for in the logs of the agents that he chose and of the first one before his choice is read. By the choice alone (0) one word stood in two logs, as soon as he chose another agent between.
 - A line that comes again is first looked for by its key in each log, and only then by its name (95). An agent that began or ended between would else give it a second reader. A deleted agent took his log along, so such a line counts as new.
 - `furb say` and `furb ask` tell on stderr where words went that begin with `@`.

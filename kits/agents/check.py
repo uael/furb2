@@ -11,6 +11,7 @@ LINES = {
   "/pause tests it costs too much": {"name": "tests", "why": "it costs too much"}, "/start_agent judge opus/high": {"label": "judge", "model": "opus/high"}, "/fork judge": {"label": "judge"}, "/consult str which door is it": {"answer_type": "str", "message": "which door is it"},
 }
 PLANTS = [
+  ("words to an agent of another session stay here", 'agent, _, session = to.rpartition("@")', 'agent, _, session = "", "", to'),
   ("an agent keeps the model from before the settings changed", "and not _own_model(): _take(", "and False: _take("),
   ("the settings take the model that was named for an agent", "getattr(me, \"own_model\", True)\n", "False\n"),
   ("a model that a person gave to one agent goes with the next change of the settings", "words[:1] != (me.model,): me.own_model = True", "False: pass"),
@@ -485,7 +486,17 @@ def chained(texts, Walk):
       if begun != [want] * bool(want): return f"{code} of one that stands {deep} deep begins {begun} and not {want}"
       if not want and "he shares it out" not in "".join(t[1] for t in w.furb.history + w.furb.inbox): return f"{code} is refused with no way on"
 
-SCENES = {"a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
+def carried(texts, Walk):
+  """What an agent says to one of another session goes there by a command, and it reads why when that fails. Words to its own session need none."""
+  w = Walk(texts, ["agents"]); w.step("ask", "ask99", "int", "work", [])
+  w.give(waiting(w, "reply")[0][0], ["say('it is \"done\"', 'main@s 2', about='a.py:3'); say('here', 'smith'); say('all', '@people')", 100])
+  runs = waiting(w, "bash")
+  if [[*words[:2]] for _, words in runs] != [["furb --in 's 2' say \"$(cat)\"", '@main (about a.py:3) it is "done"']]: return f"it began {runs}"
+  w.give(runs[0][0], [1, "no session is named s 2"])
+  told = "\n".join(text for _, text in w.furb.history + w.furb.inbox)
+  if "no session is named s 2" not in told: return f"the agent reads {told[-300:]}"
+
+SCENES = {"words to another session": carried, "a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""

@@ -16,6 +16,9 @@ def askedby(s):
     at = s.place.parent / other / "main/log"
     import sqlite3
     db = sqlite3.connect(f"file:{at}?mode=ro", uri=True)
+    s.answer(s.ask("c", f"say('it is \"done\" now', 'main@{other}')\nsay('lost words', 'main@nowhere')\nanswer(1)"), most=60)
+    s.until("the words of an agent in the other session", 30, lambda: [one for one, in db.execute("select said from entry where kind = 'message' and said like '%now%'") if json.loads(one)[1] == me and json.loads(one)[4].endswith('it is "done" now')])
+    s.until("the word that nobody got", 30, lambda: any("no session has the name nowhere" in str(one) for one in s.rows("select said from entry where kind = 'done'")))
     said = [json.loads(one) for one, in db.execute("select said from entry where kind in ('ask', 'command') and cause = 0 order by row")]; db.close()
     law([one[5] if one[0] == "ask" else one[1] for one in said] == [me, me], "who spoke stands there as", said)
   finally: subprocess.run(["pkill", "-KILL", "-f", f"serve {room.resolve()}"])
