@@ -406,13 +406,13 @@ way = [
 ]
 lines = [
   { says = "He dictates into the window, with the words of his trade written right, and can leave it on.", run = "dictation", at = "kits/dictation" },
-  { says = "Dictation works at the first hold of the key after each new furb, each restart and each sign-in.", at = "kits/dictation" },
+  { says = "Dictation works at the first hold of the key after each new furb, each restart and each sign-in.", run = "dictation:first,signs", at = "kits/dictation" },
   { says = "On twenty recordings of real use dictation gets no more words wrong than Claude Code.", at = "kits/dictation" },
-  { says = "While another view is open, such as the changes or the context, the held key still dictates into the input, and the view stays.", at = "kits/dictation" },
-  { says = "While he speaks the foot names the language in which his words will stand, and a press on it changes that.", at = "kits/dictation" },
-  { says = "One press leaves dictation on, and a sign in the foot shows all that time that it listens.", at = "kits/dictation" },
-  { says = "When the window is killed and opened again while he holds the key and speaks, it listens on with no new press.", at = "kits/dictation" },
-  { says = "When a newer furb takes over while he holds the key and speaks, dictation goes on and no word is lost.", at = "kits/dictation" },
+  { says = "While another view is open, such as the changes or the context, the held key still dictates into the input, and the view stays.", run = "dictation:views", at = "kits/dictation" },
+  { says = "While he speaks the foot names the language in which his words will stand, and a press on it changes that.", run = "dictation:tongue", at = "kits/dictation" },
+  { says = "One press leaves dictation on, and a sign in the foot shows all that time that it listens.", run = "dictation:left", at = "kits/dictation" },
+  { says = "When the window is killed and opened again while he holds the key and speaks, it listens on with no new press.", run = "dictation:goes", at = "kits/dictation" },
+  { says = "When a newer furb takes over while he holds the key and speaks, dictation goes on and no word is lost.", run = "dictation:takes", at = "kits/dictation" },
 ]
 
 # ---- next: it is a joy to use

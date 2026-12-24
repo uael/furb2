@@ -17,3 +17,14 @@ With no key a held bar still types its spaces, and a line under the input says w
 (88, a line of the foot that always stands 45, since who never dictates would read it for ever, nothing until ctrl+space 20, since who holds the bar would read nothing). A hold in the first moment is answered once
 hear.py knows what is missing. The time of the sign-in is part of the settings that hear.py gets, since a new key can stand at the same path. No spoken word leads there: with no key no word is heard, and
 `local` needs none.
+
+The first hold dictates since the terminal is asked whether it tells the release of a key (90, to know it from the first key that goes up 0: that bar typed spaces, and to take fast repeats for a hold 70: it
+hears 0.5 s late). A bar that is down since before furb could hear, as after a kill, begins with its next repeat, and the spaces that it typed go away then.
+While a view is open the bar goes to dictation first, and to the view only once it went up again (88, to type it there and take it back 40, since a view can act on it). The row of the take lies over the last
+row of the view (86, the foot itself 0, since each view wraps it later than this kit), and says the last words, since the input is behind the view. A question of the window keeps its enter and esc.
+A press on the language opens a list (84, the next of a few at each press 75, since nobody finds a language that is not among them), and what he said since the bar went down is written in it too.
+
+`try.py NAME` plays one case with no planted fault, waits for no place, and takes 10 to 25 s. For its faults name two cases, or none.
+- A foot that the window has not drawn anew yet still says "dictates": under load `done()` went on before his words were heard. Wait first for what only the new state draws, as "let go".
+- The window moves what stands right in the foot when the signs of the kits come in, so a case that presses there waits for the last of them.
+- After a kill of the window hear.py hears on until the next one takes the sound, 10 s at most, so the words between the two are not lost.

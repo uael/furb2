@@ -520,6 +520,16 @@ class Take:
     self.close()
     self.finish()
 
+  def turn(self, settings):
+    """He chose another language while he speaks: what stands there already changes too."""
+    self.settings = settings
+    for part in [part for part in self.parts if part.text]:
+      try:
+        part.shown = self.written(part.text)
+      except Exception:
+        continue  # the end of the take writes all of it once more, and tells why it cannot
+      self.show()
+
   def drop(self):
     self.gone = True
     if self.hears:
@@ -635,7 +645,7 @@ def warmed(settings):
 
 
 def told(ask):
-  name = next(name for name in ("warm", "open", "stop", "drop", "text", "spent", "terms") if name in ask)
+  name = next(name for name in ("warm", "open", "stop", "drop", "text", "spent", "terms", "language") if name in ask)
   take = takes.get(ask[name]) if name not in ("warm", "terms") else None
   if name == "warm":
     threading.Thread(target=warmed, args=(ask["warm"],), daemon=True).start()
@@ -656,6 +666,8 @@ def told(ask):
     threading.Thread(target=take.stop, daemon=True).start()
   elif name == "drop" and take:
     take.drop()
+  elif name == "language" and take:
+    threading.Thread(target=take.turn, args=(ask["settings"],), daemon=True).start()
   elif name == "spent":
     (take or Take(ask[name], {"settings": {}})).spent()
     takes.pop(ask[name], None)

@@ -54,7 +54,7 @@ class Fake(http.server.ThreadingHTTPServer):
   daemon_threads = True
   def __init__(self, delays=(0.15, 0.1)):
     super().__init__(("127.0.0.1", 0), Answer)
-    self.delays, self.asked, self.fails, self.hears, self.key = delays, [], None, lambda text: text, "no secret"  # key: the only one that it takes
+    self.delays, self.asked, self.fails, self.hears, self.key, self.refused = delays, [], None, lambda text: text, "no secret", 0  # key: the only one that it takes
     threading.Thread(target=self.serve_forever, daemon=True).start()
   @property
   def url(self): return f"http://127.0.0.1:{self.server_address[1]}/api/v1"
@@ -72,7 +72,7 @@ class Answer(http.server.BaseHTTPRequestHandler):
     fake, heard = self.server, "input_audio" in body
     if self.path == "/api/v1/auth/keys":  # each sign-in gives another key, and takes the one before away
       fake.key = f"key-{time.monotonic_ns()}"; return self.give(200, {"key": fake.key})
-    if self.headers["authorization"] != "Bearer " + fake.key: return self.give(401, {"error": {"message": "User not found."}})
+    if self.headers["authorization"] != "Bearer " + fake.key: fake.refused += 1; return self.give(401, {"error": {"message": "User not found."}})
     fake.asked.append((time.monotonic(), body))
     if fake.fails: return self.give(*fake.fails)
     time.sleep(fake.delays[not heard])
@@ -84,11 +84,13 @@ class Answer(http.server.BaseHTTPRequestHandler):
 
 # What a person does.
 
-def ready(w): w.until("to main +script"); w.type("\x1b[97;1:3u"); w.until("hold space dictates")
+def ready(w): w.until("to main +script", 60); w.until("hold space dictates")
 def hold(w, seconds):
-  """The bar is down for so long, and a terminal repeats it."""
-  w.type(" "); end = time.monotonic() + seconds; w.rest(min(0.24, seconds))
-  while time.monotonic() < end: w.type(" "); w.rest(0.04)
+  """The bar is down for so long, and a terminal repeats it. A second and more counts from when the window hears him, which a machine that is full of work begins late."""
+  w.type(" "); end = time.monotonic() + (seconds if seconds < 1 else 20); w.rest(min(0.24, seconds))
+  while time.monotonic() < end:
+    if seconds >= 1 and re.search(r"● \d|dictation:", w.text()): end, seconds = time.monotonic() + seconds - 0.3, 0
+    w.type(" "); w.rest(0.04)
 def done(w):
   """The words that he ended stand in the draft."""
   w.until("dictates")
@@ -99,7 +101,7 @@ def done(w):
 def input_(w):
   """The text of the input, without what the window says of the context at its right."""
   rows = re.findall(r"(?:^ *┃.*\n?)+", w.text(), re.M)  # his messages in the room have the same bar, and the input is the last of them
-  return " ".join(re.sub(r" {2,}(Context ▸.*|━+|\$[\d.,]+.*|no answer yet|(≈ )?[\d.,]+[kM]? read|(≈ )?[\d.]+% used) *$", "", re.sub(r"(?m)^ *┃ (to|answers) .*", "", rows[-1]).replace("┃", " "), flags=re.M).split()) if rows else ""
+  return " ".join(re.sub(r" {2,}(Context ▸.*|━+|\$[\d.,]+.*|no answer yet|(≈ )?[\d.,]+[kM]? read|(≈ )?[\d.]+% used) *$", "", re.sub(r"(?m)^ *┃ +(Prompt|to|answers) .*", "", rows[-1]).replace("┃", " "), flags=re.M).split()) if rows else ""
 def all_(text, least):
   """Each word from the first on stands once, up to the last that was said."""
   got = re.findall("|".join(WORDS), text.lower())
@@ -123,15 +125,15 @@ def case_hold(w, fake):
 def case_types(w, fake):
   """A space that is typed is a space, also twice, also when the next key goes down before it went up. Nothing is heard then."""
   ready(w)
-  for word in "one", "two", "", "three": w.type(word + " "); w.rest(0.07); w.type(UP); w.rest(0.03)
-  w.type("four "); w.rest(0.05); w.type("five"); w.type(UP); w.rest(0.5)
+  for word in "one", "two", "", "three": w.type(word); w.until(word); w.type(" "); w.rest(0.07); w.type(UP); w.rest(0.03)
+  w.type("four"); w.until("four"); w.type(" "); w.rest(0.05); w.type("five"); w.rest(0.5); assert "● 0:" not in w.text(), "a bar that he typed over was heard\n" + w.text(); w.type(UP); w.rest(0.5)
   w.type(" "); w.rest(0.05); w.type(FOCUS); w.rest(0.5); w.type("\x1b[Isix\r"); w.until("heard")
   assert w.said()[-1] == "one two  three four five six", w.said()
   assert not fake.asked and not list(w.base.glob("home/state/dictation/takes/*.pcm")), fake.asked
 
 def case_turn(w, fake):
   """A terminal that tells no release: one press starts, the next one ends. What he types on stands after his words."""
-  w.until("to main +script"); w.until("⌃space dictates")
+  w.kill(); w.releases = False; w.open(); w.until("to main +script", 60); w.until("⌃space dictates")
   w.type("   "); w.rest(0.4); w.type("\x15")
   assert not re.search(r"● \d", w.text()) and not fake.asked, w.text()
   w.type("a \x00"); w.until("enter or ⌃space ends"); w.until("ALPHA BRAVO"); w.type(" and b"); w.until("and b")
@@ -147,7 +149,8 @@ def case_click(w, fake):
   def click(sought):
     row, line = next((at, line) for at, line in enumerate(w.text().split("\n"), 1) if sought in line)
     w.type("\x1b[<0;{0};{1}M\x1b[<0;{0};{1}m".format(line.index(sought) + 1, row))
-  w.until(r"\$ skills")  # the last word that comes into this row, and it moves what stands at its right
+  row = lambda: next((line for line in w.text().split("\n") if "● hold" in line), "")
+  while (was := row()) != (w.rest(0.6) and row()) or not was: pass  # the words of other kits come into this row one by one, and move what stands at their right
   click("● hold"); w.until("⌃space ends"); w.until("ALPHA"); click("⌃space ends"); done(w)
   click("dictates"); w.until("Settings +kits.dictation"); w.type("\x1b"); w.until("ALPHA")
   hold(w, 1); w.until("let go"); w.until("ALPHA.*ALPHA BRAVO"); w.type(FOCUS); done(w)  # a window that is slow has not begun to hear by then
@@ -214,7 +217,7 @@ def case_deaf(w, fake):
 
 def case_keyless(w, fake):
   """With no key nothing is offered, a bar that is held types spaces, and /voice says what is missing."""
-  w.until("to main +script"); w.type("\x1b[97;1:3u"); w.rest(1.2)
+  w.until("to main +script", 60); w.type("\x1b[97;1:3u"); w.rest(1.2)
   assert "dictates" not in w.text(), w.text()
   w.type("a"); hold(w, 0.6); w.type(UP + "b"); w.until(r"a {5,}b")
   w.type("\x15\x00"); w.until("dictation needs a key of OpenRouter: sign in")
@@ -226,7 +229,7 @@ def case_signs(w, fake):
     hold(w, 1.6); w.type(UP); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
   toml = w.base / "home/furb.toml"
   signed = lambda: re.findall(r'signed = "(.*?)"', toml.read_text())
-  w.until("to main +script"); w.type("\x1b[97;1:3u"); hold(w, 0.6); w.type(UP)
+  w.until("to main +script", 60); hold(w, 0.6); w.type(UP)
   w.until("dictation needs a key of OpenRouter"); w.shown("needs"); assert not fake.asked, fake.asked
   w.press(*w.find("sign in")); w.until("OpenRouter +signed in"); w.shown("signed")
   assert (w.base / "home/openrouter.key").read_text() == fake.key and signed(), toml.read_text()
@@ -234,12 +237,83 @@ def case_signs(w, fake):
   first, old = fake.key, signed(); w.type("\x15/openrouter\r"); w.until("Sign in anew"); w.press(*w.find("Sign in anew"))
   end = time.monotonic() + 30
   while fake.key == first or signed() == old: assert time.monotonic() < end, w.text(); w.rest(0.05)
-  w.until("OpenRouter +signed in"); dictates()
+  w.until("OpenRouter +signed in"); dictates(); assert not fake.refused, "a hold after he signed in anew asked with the key of before"
   first, fake.key = fake.key, "another"; w.type("\x15"); w.rest(0.3); hold(w, 1.6); w.type(UP)  # the key was taken away at OpenRouter
   w.until("OpenRouter refuses your key: sign in"); w.until("then /voice again"); w.shown("refused"); assert "401" not in w.text(), w.text(); w.press(*w.find("sign in on a page"))
   end = time.monotonic() + 30
   while fake.key == "another": assert time.monotonic() < end, w.text(); w.rest(0.05)
   w.until("OpenRouter +signed in"); w.type("\x1b"); w.until("hold space dictates"); w.type("/voice again\r"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
+
+def bar(w, seconds):
+  """The bar goes on being down, as the terminal repeats it."""
+  end = time.monotonic() + seconds
+  while time.monotonic() < end: w.type(" "); w.rest(0.04)
+def newer(w):
+  """The same furb, as one that landed a moment ago, takes the place of the window."""
+  pids = lambda: {*subprocess.run(["pgrep", "-P", str(w.pid)], capture_output=True, text=True).stdout.split()}
+  old, end = pids(), time.monotonic() + 60
+  os.utime(w.base / "furb", (time.time() - 5,) * 2)
+  return lambda: not old & pids() or time.monotonic() > end and sys.exit("no newer furb took over")
+
+def case_first(w, fake):
+  """The first hold dictates, with no key before it: in a window that just opened, in one that opened again after a kill, and after a newer furb took over."""
+  def dictates(why):
+    w.until("to main +script", 60); w.until("hold space dictates"); hold(w, 1.6); w.type(UP); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
+    w.type("\x15"); w.until("Say what|to main"); w.rest(0.3); assert "ALPHA" not in w.text(), why + w.text()
+  dictates("opened"); w.kill(); w.open(); dictates("again")
+  took = newer(w)
+  while not took(): w.rest(0.1)
+  dictates("newer")
+
+VIEWS = ("/changes\r", r"one\.txt"), ("/spending\r", "Spending"), ("/config\r", "Settings"), ("\x10", "Change the model"), ("/context\r", "■ Engine")
+def case_views(w, fake):
+  """The bar dictates into the input while another view is open, whose last row then says so, and the view stays. A bar that goes up at once is a space of that view."""
+  git = lambda *x: subprocess.run(["git", "-C", str(w.base / "room"), "-c", "user.name=a", "-c", "user.email=a@b", *x], capture_output=True, check=True)
+  git("init"); (w.base / "room/one.txt").write_text("one\n"); git("add", "."); git("commit", "-m", "one"); (w.base / "room/one.txt").write_text("two\n")
+  ready(w)
+  for keys, mark in VIEWS:
+    w.type(keys); w.until(mark); hold(w, 1.6); w.until("● 0:0\\d.*in English"); w.shown("view" + re.sub(r"\W", "", keys))
+    assert re.search(mark, w.text()), f"the view went at {keys!r}\n{w.text()}"
+    w.type(UP)
+    if keys[:4] in ("/cha", "/spe", "/con") and keys != "/context\r": w.until("in your input: ALPHA BRAVO")  # the palette has no room for it
+    assert re.search(mark, w.text()), f"the view went after {keys!r}\n{w.text()}"
+    w.type("\x1b" if keys != "/context\r" else ""); w.until("┃ +ALPHA BRAVO"); done(w); all_(input_(w), 2); w.type("\x15"); w.rest(0.3)
+  w.type("\x10"); w.until("Change the model"); w.type("the"); w.until("┃ +the"); w.type(" "); w.rest(0.08); w.type(UP); w.type("model"); w.until("┃ +the model")
+  hold(w, 1); w.until("● 0:0"); w.type("\x1b"); w.until("does it .*esc closes"); assert "● 0:" not in w.text() and re.search("┃ +the model", w.text()), "esc closed the view and not the take\n" + w.text()
+
+def case_goes(w, fake):
+  """The window is killed while he speaks and the bar stays down: the next one writes what he said and hears on, with no new press."""
+  ready(w); hold(w, 1.6); w.kill(); w.open(); end = time.monotonic() + 60  # the bar repeats from the first moment on, before anything hears it
+  while not re.search("● \\d:\\d\\d", w.text()): assert time.monotonic() < end, "it does not hear on\n" + w.text(); bar(w, 0.1)
+  bar(w, 1.6); w.type(UP); done(w)
+  while not re.search("ALPHA.*ALPHA BRAVO", input_(w)): assert time.monotonic() < end + 30, "what he said after the kill is lost\n" + w.text(); w.rest(0.1)
+  assert not re.search("(?:[A-Z]{2} {2,}|┃ {3,})[A-Z]{2}", w.text()), "the spaces of the bar stand between his words\n" + w.text()
+
+def case_takes(w, fake):
+  """A newer furb waits until he let go, and no word is lost."""
+  ready(w); hold(w, 1.5); took = newer(w); bar(w, 6)
+  assert re.search("● \\d:\\d\\d", w.text()) and not took(), "the newer furb ended what he says\n" + w.text()
+  w.type(UP); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 6)
+  while not took(): w.rest(0.1)
+  w.until("ALPHA BRAVO")
+
+def case_left(w, fake):
+  """One press leaves it on, also while he types, with a sign in the foot all that time, and a press on that sign ends it."""
+  ready(w); w.type("\x00"); w.until("● \\d")
+  for n in range(8):
+    w.rest(0.5); assert re.search("● \\d:\\d\\d", w.text()), f"no sign after {n / 2} s\n{w.text()}"
+    if n == 3: w.type("typed")
+  w.press(*w.find("● 0:")); w.until("dictates"); assert not re.search("● \\d:\\d\\d", w.text()), w.text()
+  done(w); w.until("ALPHA"); assert "typed" in input_(w), w.text(); all_(input_(w).replace("typed", ""), 4)
+
+def case_tongue(w, fake):
+  """While he speaks the foot names the language in which his words will stand. A press on it changes that, also for what he says just then."""
+  asks = lambda: [body["messages"][0]["content"] for _, body in fake.asked if "messages" in body]
+  ready(w); w.type("\x00"); w.until("● 0:0.*in English"); w.until("ALPHA"); w.press(*w.find("in English")); w.until("In which language"); w.shown("tongue")
+  w.type("Fren\r"); w.until("● 0:.*in French"); w.type("\x00"); done(w); w.until("ALPHA BRAVO")
+  assert "in English" in asks()[0] and "in French" in asks()[-1], asks()
+  w.type("\x00"); w.until("● 0:.*in French"); w.press(*w.find("in French")); w.until("In which language"); w.type("as you\r"); w.until("● 0:.*as you speak"); w.rest(1); w.type("\x00"); w.until("ALPHA.*ALPHA"); done(w)
+  assert "that he speaks" in asks()[-1], [one[150:260] for one in asks()]
 
 def case_drops(w, fake):
   """esc drops what he says, and /voice back brings it back."""
@@ -300,8 +374,8 @@ FAULTS = [
   ("hold", "window.py", "me.now, len(said)", "me.now, 1"),
   ("hold", "window.py", "if draft.caret >= at: draft.caret += len(said.rstrip())", "pass"),
   ("types", "window.py", "if its.down == since and not its.take", "if not its.take"),
-  ("types", "window.py", "if said.strip(\" \") or", "if"),
-  ("turn", "window.py", "or not its.tells: its.down", ": its.down"),
+  ("types", "window.py", "give_back(); its.down, its.spaces = 0.0, 0; return False", "return False"),
+  ("turn", "window.py", "if not me.releases or not its.ready:", "if not its.ready:"),
   ("click", "window.py", "if not here: let_go()", "pass"),
   ("parts", "hear.py", "self.parts.append(Part(at))", "self.parts.append(Part(at + 30))"),
   ("kill", "hear.py", "    os.write(self.file, sound)\n", "    pass\n"),
@@ -311,8 +385,17 @@ FAULTS = [
   ("away", "window.py", "if at < one[\"at\"]:", "if at <= one[\"at\"]:"),
   ("refused", "hear.py", 'os.replace(self.path, self.path + ".old")', "os.remove(self.path)"),
   ("mute", "hear.py", "elif not any(self.levels) and", "elif False and"),
-  ("keyless", "window.py", "if not its.ready:  # a bar", "if False:  # a bar"),
+  ("keyless", "window.py", "if not me.releases or not its.ready:", "if not me.releases:"),
   ("drops", "window.py", 'ask("text", name)\n  else: teach', 'pass\n  else: teach'),
+  ("first", "window.py", "if not me.releases or not its.ready:", "if 'space' not in its.asked or not its.ready:"),
+  ("views", "window.py", '@key("type", over=True)', '@key("type")'),
+  ("views", "window.py", "give_back(); let_go()", "let_go()"),
+  ("views", "window.py", "if not dialogs or not (now := going()): return below", "return below"),
+  ("goes", "window.py", "len(said) + its.spaces, 0", "len(said), 0"),
+  ("takes", "hear.py", "    emit(busy=now)\n", "    pass\n"),
+  ("left", "window.py", '(bars + "  ", "bad"), on="dictate")', '(bars + "  ", "bad"))'),
+  ("tongue", "hear.py", "    self.settings = settings\n", "    pass\n"),
+  ("tongue", "window.py", 'if its.take and now["language"]', 'if False and now["language"]'),
   ("signs", "window.py", "and keyless(its.why), me.now)", "and False, me.now)"),
   ("signs", "window.py", 'return order("/openrouter" +', 'return str("/openrouter" +'),
   ("signs", "window.py", '" anew=yes" * ("refuses" in its.lacks)', '""'),
@@ -343,7 +426,7 @@ def hear(place, language, *files):
     with wave.open(file) as sound: long = sound.getnframes() / sound.getframerate()
     w = drive.Window(base, 150)
     try:
-      w.until("to main +script"); w.type("\x1b[97;1:3u")
+      w.until("to main +script", 60); w.type("\x1b[97;1:3u")
       began, told = time.monotonic(), ""
       while "hold space dictates" not in w.text():
         now = re.search(r"dictation: (.*)", w.text())
@@ -368,6 +451,7 @@ def one(name):
   os.environ.pop("DICTATION_KEY", None)
   if name == "local": apple(base); (base / "home/furb.toml").open("a").write("kits.dictation.local = true\n")
   elif name not in ("keyless", "signs"): os.environ["DICTATION_KEY"] = "no secret"
+  if name in ("first", "takes"): shutil.copy2(drive.FURB, base / "furb"); os.utime(base / "furb", (time.time() - 900,) * 2)
   (base / "browser").write_text(f"#!{sys.executable} -B\nimport sys, urllib.request\nurllib.request.urlopen(sys.argv[1], timeout=20).read()\n"); (base / "browser").chmod(0o700)
   began, w = time.monotonic(), drive.Window(base, 110, env={"BROWSER": f"{base}/browser %s"})
   try: CASES[name](w, fake); print(f"{name}: holds ({time.monotonic() - began:.1f} s)", flush=True); return 0
@@ -382,6 +466,7 @@ def main():
   names = [name.rstrip("!") for name in sys.argv[1:]]
   if len(names) == 1 and names[0] in CASES: return one(names[0])
   if names[:1] == ["hear"]: return hear(*names[1:])
+  if gone := [fault for fault in FAULTS if fault[2] not in (HERE / fault[1]).read_text()]: return f"no place for these faults: {gone}"  # known before anything plays
   import concurrent.futures as c
   bad, broke = 0, []
   with c.ThreadPoolExecutor(6) as pool, tempfile.TemporaryDirectory(dir="/tmp") as copies:

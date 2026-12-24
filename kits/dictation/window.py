@@ -10,7 +10,7 @@ EARLY = 0.12  # the microphone opens before that is known, so the first word is 
 BARS, SPINS = "▁▂▃▄▅▆▇█", "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 LACKS = {"no key of OpenRouter": "dictation needs a key of OpenRouter", "OpenRouter refuses your key": "OpenRouter refuses your key"}  # what hear.py says, and what he reads
 kept, draft = state("dictation", takes={}, last=None), state("draft")
-its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], tells=False, down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False, needs=0.0, lacks="", wants=0.0)
+its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False, over=False, spaces=0, last=0.0, needs=0.0, lacks="", wants=0.0)
 
 def given(key, default=None): return next((k["value"] for k in me.config["keys"] if k["key"] == key), default)
 
@@ -34,8 +34,8 @@ def ask(kind, name):
 @on("line")
 def begin(*_):
   """Have the program ready, with the settings as they are now, and ask it for each text that an earlier window did not get."""
-  now = settings()
-  if not me.config["keys"] or its.ear and now == its.given: return
+  now, was = settings(), its.given
+  if not me.config["keys"] or its.ear and now == was: return
   if now != its.given: its.began.clear(); its.needs = 0.0
   its.given = now
   if not its.ear:
@@ -43,6 +43,7 @@ def begin(*_):
     if len(its.began) > 3: return
     its.ear, its.asked = Program("hear.py", heard), set()
   its.ear.say(warm=now)
+  if its.take and now["language"] != was["language"]: its.ear.say(language=its.take, settings=now)
   for name in kept.takes:
     if name not in its.asked: ask("text", name)
 
@@ -55,6 +56,7 @@ def heard(line):
   if not isinstance(line, dict): return
   if "ready" in line:
     its.ready, its.why, its.soon = line["ready"], line["why"], line.get("soon", False)
+    if its.ready: its.down = 0.0  # a bar that is down since before begins with its next repeat
     if me.now - its.wants < 10 and its.why: keyless(its.why)
   if line.get("why") and "ready" in line and not its.soon and given("kits.dictation.local"): notice(f"dictation: {its.why}", "bad", 30)  # he turned it on himself
   if "terms" in line: notice("glossary: " + (", ".join(line["terms"]) or "no terms yet"), stay=30)
@@ -102,6 +104,7 @@ def put_text(name, said, why):
     for other, one in kept.takes.items():
       one["at"] += len(said) * (one["at"] > at or one["at"] == at and other > name)
       one["seen"] = draft.text
+  if said and dialogs: notice(f"in your input: {said.strip()}", stay=6)  # the view hides it
   if said or why: kept.last = {"name": name, "text": said}
   save()
   its.ear.say(spent=name)
@@ -131,18 +134,26 @@ def end(drop=False):
 
 # The keys.
 
-@key("type")
+@key("type", over=True)
 def space(said):
-  if said.strip(" ") or not its.tells: its.down = 0.0; return False
-  if not its.ready:  # a bar that is held types its spaces, and he reads what dictation needs
-    if not its.down: its.down = me.now; loop.call_later(HELD, lambda since: its.down == since and keyless(its.why), me.now)
+  """The bar. In a view it goes on to that view only once it went up, or it would do there what he does not mean."""
+  if said.strip(" "): give_back(); its.down, its.spaces = 0.0, 0; return False
+  if not its.down: its.spaces *= me.now - its.last < 0.6  # it can be down since a moment in which nothing heard it, as a restart
+  its.last = me.now
+  if not me.releases or not its.ready:  # a bar that is held types its spaces, and he reads what dictation needs
+    its.spaces += len(said)
+    if me.releases and not its.down: its.down = me.now; loop.call_later(HELD, lambda since: its.down == since and keyless(its.why), me.now)
     return False
   if its.down: return  # it is still down, and repeats
   if its.take: return False
-  its.down, its.typed = me.now, len(said)  # a window that was slow gets the first repeats with it
+  its.over, its.down, its.typed, its.spaces = bool(dialogs), me.now, len(said) + its.spaces, 0  # a window that was slow gets the first repeats with it
   loop.call_later(0 if not draft.text.strip() else EARLY, early, me.now)
   loop.call_later(HELD, held, me.now)
-  return False
+  return its.over
+
+def give_back():
+  """What the bar typed goes to the view that is open."""
+  if its.over and its.down and not (its.take and its.shown): its.over = False; press("type", " " * its.typed, over=False)
 
 def early(since):
   if its.down == since and not its.take: start(True)
@@ -154,24 +165,23 @@ def held(since):
   its.late = False
   if not its.take: return
   start_ = draft.caret - its.typed
-  if start_ >= 0 and not draft.text[start_:draft.caret].strip(" "): draft.text, draft.caret = draft.text[:start_] + draft.text[draft.caret:], start_
+  if not its.over and start_ >= 0 and not draft.text[start_:draft.caret].strip(" "): draft.text, draft.caret = draft.text[:start_] + draft.text[draft.caret:], start_
   kept.takes[its.take] = {"at": draft.caret, "seen": draft.text}
   its.shown = me.dirty = True
 
 @on("release")
 def up(name):
-  its.tells = True
-  if name == "space": let_go()
+  if name == "space": give_back(); let_go()
 
 @on("focused")
 def away(here):
   if not here: let_go()  # its release goes to another window
 
 def let_go():
-  its.down = 0.0
+  its.down, its.spaces = 0.0, 0
   if its.take and its.held: end(drop=not its.shown)
 
-@key("ctrl+space", "f5")
+@key("ctrl+space", "f5", over=True)
 def turn(): end() if its.take else start()
 
 @key("click")
@@ -183,21 +193,35 @@ def clicked(name):
   if name == "hears": its.needs = 0.0; return order("/config kits.dictation.local")
   return False
 
+def asks():
+  """Whether a question of the window takes the keys, as that for the language."""
+  return bool(dialogs) and type(dialogs[-1]) is Dialog and dialogs[-1].on
+
+@key("enter", over=True)
+def ends():
+  if not its.take or not its.shown or asks(): return False
+  end()
+
+@key("esc", over=True)
+def drops():
+  if not its.take or not its.shown or asks(): return False
+  end(drop=True); dropped()
+
 @key("enter")
 def enter():
-  if its.take: return end()
   if not kept.takes: return False
   notice("your last words are on their way: enter again sends them once they stand", "warn", 3)
 
 @key("esc")
 def leave():
-  if its.take: end(drop=True)
-  elif kept.takes and its.ear:
+  if kept.takes and its.ear:
     kept.last, its.guess = {"name": [*kept.takes][-1], "text": ""}, ""
     for name in [*kept.takes]: its.ear.say(drop=name); del kept.takes[name]
     save()
   else: return False
-  notice("dropped. /voice back brings it back within the hour", stay=6)
+  dropped()
+
+def dropped(): notice("dropped. /voice back brings it back within the hour", stay=6)
 
 # What he sees.
 
@@ -215,21 +239,46 @@ def words(below):
     return ["e", {**x[1], **({"hint": "Speak"} if its.take else {})}, x[2][:at] + guess + x[2][at:], x[3] + len(guess) * (x[3] >= at)]
   return put(below)
 
-@wrap("foot")
-def hint(foot):
-  """How the take goes, and how it ends. Else how to begin, where that can work and the keys leave room: a click on the sign begins, and one on the words opens the settings."""
-  drops = text(("  esc", "dim"), (" drops it", "faint"), on="key esc")
+AS_SPOKEN = "as you speak"
+TONGUES = "English", "French", "German", "Spanish", "Italian", "Portuguese", "Dutch", "Polish", "Japanese", "Chinese", AS_SPOKEN
+
+def tongue(): return given("kits.dictation.language") or AS_SPOKEN
+
+@click("tongue")
+async def tongues(_):
+  """Choose the language of his words, also of those that he says just now."""
+  got = await choose("In which language shall your words stand?", [tongue(), *[one for one in TONGUES if one != tongue()]])
+  if got and got != tongue(): order("/config kits.dictation.language " + json.dumps("" if got == AS_SPOKEN else got))
+
+@tip("tongue")
+def tells_tongue(_): return [("your words stand in this language, whichever you speak. A press chooses another one", "faint")]
+
+def going():
+  """How the take goes, and how it ends, or None while there is none. Over a view it says the last words too, since the input is behind it."""
+  drops = text(("  esc", "dim"), (" drops it" + "  " * bool(dialogs), "faint"), on="key esc")
   if its.take and its.shown:
     bars, long = "".join(BARS[min(level * 8 // 100, 7)] for level in its.levels).rjust(8, BARS[0]), int(me.now - its.since)
     ends = text(("let go", "dim"), (" to end ", "faint")) if its.held else text((f"{keyed('enter')} or {keyed('ctrl+space')}", ""), (" ends ", "dim"), on="dictate")
     clock, waits = (f"{long // 60}:{long % 60:02} ", ""), its.waits.get(its.take)
     if waits: return row(text(("  ● ", "bad"), clock, (waits, "warn"), grow=True, cut=True), drops)
-    return row(text(("  ● ", "bad"), clock, (bars + "   ", "bad")), ends, drops)
+    last = text((its.guess[-max(me.width - 70, 0):] if dialogs else "", ""), grow=True, cut=True)
+    return row(text(("  ● ", "bad"), clock, (bars + "  ", "bad"), on="dictate"), text((f"in {tongue()}" if tongue() != AS_SPOKEN else tongue(), "dim"), ("  ", ""), on="tongue"), last, ends, drops)
   if kept.takes and not its.take:
     waits, spin = its.waits.get([*kept.takes][-1]), f"  {SPINS[int(me.now * 10) % 10]} "
     return row(text((spin, "accent"), (waits, "warn"), grow=True, cut=True) if waits else text((spin + "writes what you said ", "accent")), drops)
+
+@wrap("menu")
+def over_view(below):
+  """The row of the take over the last row of a view, whose own keys stand there."""
+  if not dialogs or not (now := going()): return below
+  return column(below, above(edge(), me.height - 1, plate(now, "float", soft=False, pad=0), me.width - 2 * edge()))
+
+@wrap("foot")
+def hint(foot):
+  """How the take goes. Else how to begin, where that can work and the keys leave room: a click on the sign begins, and one on the words opens the settings."""
+  if not dialogs and (now := going()): return now
   if me.width < 60 or dialogs or foot[0] != "r" or not its.ready and not its.soon: return foot
-  if its.ready: mine = [text(("● ", "dim"), on="dictate"), text(("hold space" if its.tells else keyed("ctrl+space"), ""), (" dictates  ", "dim"), on="voice")]
+  if its.ready: mine = [text(("● ", "dim"), on="dictate"), text(("hold space" if me.releases else keyed("ctrl+space"), ""), (" dictates  ", "dim"), on="voice")]
   else: mine = [text((f"dictation: {its.why}  ", "faint"), on="voice")]
   wide = lambda those: sum(len(p[0]) for t in those if t[0] == "t" for p in [*t[2], *t[1].get("right", [])])
   keys = [*foot[2]]
