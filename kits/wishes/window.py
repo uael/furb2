@@ -97,6 +97,10 @@ def steps_(r):
 
 def name_(r): return r.get("title") or flat(r["words"])
 
+def has_(r):
+  """Whether what he uses holds by now what ended here, when a setting says how to know."""
+  return f"In use since {clock(r['used']) if me.now - r['used'] < 72000 else when(r['used'])}" if r.get("used") else "Not in use yet" if r.get("unused") else ""
+
 def far_(r): return f"{r.get('reached', 0)} of {len(r['steps'])}" if r.get("steps") else ""
 
 def asks_(r): return any(a.words and any(str(said).startswith(f"Is this done? {r['words']}") for said in a.words) for a in questions())
@@ -111,7 +115,7 @@ def wanted_(below):
     how = "asks" if asks_(r) else "look" if r["id"] in ids else "done" if r["state"] == "done" else "works" if any(works_(name) for name in (holders(r) if r.get("steps") else r.get("with", []))) else "left"
     far = clock(r["ended"]) if how == "look" else "" if how == "done" else far_(r) or "nobody" if nobody(r) or r.get("steps") else "" if len(living()) < 2 else who if len(who) <= 10 else many(len(holders(r)), "agent")
     now_ = next((words for words, one in steps_(r) if one != "done"), "") if how in ("works", "left") else ""
-    rows.append((how, name_(r), far, f"ended {r['id']}", [(f"{now_}   " * bool(now_), ""), (short(flat(r.get("result") or r.get("why") or " … and: ".join(quotes(r))), 300), "dim" if now_ else "")], steps_(r)))
+    rows.append((how, name_(r), far, f"ended {r['id']}", [(f"{now_}   " * bool(now_), ""), (short(flat(r.get("result") or r.get("why") or " … and: ".join(quotes(r))), 300), "dim" if now_ else ""), (f"   {has_(r)}" * bool(has_(r)), "dim")], steps_(r)))
   return ("Wishes", "wishes", rows) if rows else below
 
 @wrap("counts")
@@ -210,6 +214,7 @@ def tells(i):
     if fresh_ and me.focused: own.drew.setdefault(k, me.now); again(2)
     rows.append(text(*said, lead=("☐ ", "") if r["state"] == "open" else ("● ", "") if fresh_ else ("✓ ", "dim"), right=right, cut=True, on=on))
     what = f"Reopened: {short(r.get('why') or 'it does not hold', 200)}" if r["state"] == "open" else flat(r.get("result", ""))
+    if r["state"] == "done" and now_.get("unused"): what = f"{has_(now_)}. {what}"
     if what: rows.append(text(*inline(what), lead="  ", most=2, measure=READS, on=on))
   if len(those_) > 4: rows.append(text((f"{len(those_) - 4} more", "dim"), lead="  ", right=("all that you asked for", "dim"), cut=True, on="wishes"))
   at = next((n for n in reversed(range(len(items))) if items[n] is i), len(items))
@@ -257,6 +262,7 @@ def whole(room):
     if not on: continue
     shown += [text(*inline(flat(words), "dim"), lead=("   and ", "faint"), most=4) for words in quotes(r)[1:]]
     if r["state"] == "done" and r.get("result"): shown.append(text(*inline(flat(r["result"])), lead="   ", most=4))
+    if r["state"] == "done" and has_(r): shown.append(text((has_(r), "dim"), lead="   "))
     shown += [text((words, "" if how == "works" else "dim"), lead=("   " + {"done": "✓ ", "works": "› "}.get(how, "  "), "dim"), cut=True) for words, how in steps_(r)]
     shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', done by ' * bool(r['state'] == 'done' and r.get('with'))}{' and '.join(r.get('with', [])) * (r['state'] == 'done')}{', from ' * bool(r.get('source'))}", "faint"), (r.get("source", ""), "dim" if r.get("writer") else "faint", f"link {r['source']}" if r.get("writer") else None), (f": {tally(r['report'])}" * bool(r.get("source")) if r.get("report") else "", "faint"), lead="   "))
     if r["state"] == "open": shown.append(text((f"until {short(r.get('until', ''), 60)} ends well, " * bool(r.get("until")) + ", ".join(f"{name} {does_(name, r)}" for name in holders(r)) + f", and it begins after {r.get('after')}" * bool(r.get("after")), "dim"), lead="   ", most=2))

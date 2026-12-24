@@ -1,0 +1,32 @@
+goal = "What is done says whether he has it by now, in what he uses of the project."
+model = '''
+await config("kits.wishes.uses", "cat used", place="session")
+await wish("Make a red door")
+await wish("")
+await bash("git init -q && git -c user.name=a -c user.email=a@b commit -q --allow-empty -m first && git rev-parse HEAD > used")
+await write("door.txt", "red")
+await prove("wish1", "test -f door.txt", "Open it with one hand")
+say("built " + "it")
+---
+await bash("git add door.txt && git -c user.name=a -c user.email=a@b commit -q -m door")
+say("committed " + "it")
+---
+await bash("git rev-parse HEAD > used")
+say("brought " + "it")
+'''
+steps = [
+  "until=to main +script",
+  "size=140x44",
+  "keys=Make a red door<enter>",
+  "until=built it",
+  "until=Not in use yet. Open it with one hand",
+  "keys=Commit it<enter>",
+  "until=committed it",
+  "wait=5",
+  "until=Not in use yet. Open it with one hand",
+  "keys=Bring it<enter>",
+  "until=brought it",
+  "gone=Not in use yet",
+  "press=Open it with one hand",
+  "until=In use since \\d\\d:\\d\\d",
+]

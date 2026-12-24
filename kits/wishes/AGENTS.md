@@ -21,6 +21,7 @@ Nobody should have to ask twice. The kit keeps each thing that a person asked fo
 | What holds in all his projects | `$FURB_HOME/wishes/rules.toml`, only when he says so | 84 |
 | All that he said of one thing | Each message is a file in `.furb/wishes/said`, for `messages("wish3")`. An agent proves a wish that it did not hear only after that | 88 |
 | How he hears that one ended | One line in the talk with what he can try now, the third word of `prove()`. What ended while he was away stands together, once. It asks no model | 88. A message of the agent (45): it comes twice or never |
+| Whether he has what ended | The setting `uses`, a command that prints the commit that he uses. One command waits until it holds what the agent wrote, and the row says `Not in use yet`, then `In use since 07:20` | 86. The word of the agent (20): it says done once its test holds. The window asks git (55): each look in vain is paid while nobody looks |
 | The limit of a proof | 120 s first, then once 600 s | 86. 600 s at once (50): it waits behind each short command |
 | Who has a wish | Each agent whose open ask names it or holds his words, by itself, else who put it there. An answer with no proof gives it back | 88. A holder written by hand (40) |
 | A wish that nobody works on | The first agent is told once for each reason, each ten minutes at most | 84 |

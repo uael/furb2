@@ -7,3 +7,9 @@ title = "Continue open wishes"
 type = "yes or no"
 default = true
 about = "Whether an agent that comes to rest goes on by itself with what is still open, once for each state of the list"
+
+[settings.uses]
+title = "What you use of this project"
+type = "text"
+default = ""
+about = "A command that prints the commit that you use, such as `git -C /srv/site rev-parse HEAD`. What is done then says whether you have it by now"

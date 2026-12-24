@@ -8,6 +8,9 @@ without = ["furb-*"]  # skills on the furb before this one, which a person may s
 [kits.learn]
 skill = "lessons"  # where a lesson of this repository goes. That of a person speaks of his own files
 
+[kits.wishes]
+uses = "basename \"$(readlink target/ready)\""  # the build that each session and window here takes by itself
+
 [kits.team]
 on = true
 land = "cargo xtask land"

@@ -3,7 +3,7 @@
 # What follows is in no text that you read at your start. await read("furb://kits/wishes/agent.py", span()) shows it.
 COMMANDS = {"goal": "Work until a command ends well", "wishes": "See what was asked for", **dict.fromkeys("wish points progress prove drop reopen assign_wish messages".split(), "")}
 WORDS = {"goal": {"command": "", "words": ""}, "prove": {"id": "open wish"}, "progress": {"id": "open wish"}, "drop": {"id": "wish that stands"}, "reopen": {"id": "wish that is over"}, "assign_wish": {"id": "open wish", "to": "agent"}}
-import difflib as _difflib, hashlib as _hashlib, json as _json, shlex as _shlex, time as _time, tomllib as _tomllib  # a name with _ is none of the agent, so it stays there when this kit goes
+import difflib as _difflib, hashlib as _hashlib, json as _json, posixpath as _posix, shlex as _shlex, time as _time, tomllib as _tomllib  # a name with _ is none of the agent, so it stays there when this kit goes
 _FOLDER = ".furb/wishes"
 _RULES = "$FURB_HOME/wishes/rules.toml"  # what holds in each folder of a person
 _GIVEN = "$FURB_HOME/wishes/commands"  # a digest of each command that was given to a list on this machine, with its folder
@@ -163,7 +163,7 @@ async def _set(id, state, by="", **more):
   """Change the state of a wish. When it ended or opened again, by whom and what can be tried now stand with it, and each window tells that once."""
   def put(rows):
     r = _named(rows, id)
-    r.pop("why", None), r.pop("refused", None)
+    for one in ("why", "refused", "used", "unused"): r.pop(one, None)
     to, now = "rule" if r["state"] == "rule" and state == "done" else state, int(loop().time())
     if to not in (r["state"], "rule"): r.pop("result", None), r.update(ended=now, by=by or _person() or me.name)
     if state == "open": r.pop("with", None)  # of one that is over it says who did it
@@ -282,7 +282,40 @@ async def prove(id="", command="", result=""):
   elif _person() or await ask(bool, f"Is this done? {r['words']}", who): saw = f"{who} says so"
   else: raise Refused(f"{who} says that {r['id']} is not done")
   if command: await _gives(command, cwd)
-  return await _set(id, "done", by="" if command else _person() or r["who"], result=result.strip(), proof=command, cwd=cwd if command and cwd != "." else "", saw=saw)
+  has = await _has(cwd) if command else {}
+  said = await _set(id, "done", by="" if command else _person() or r["who"], result=result.strip(), proof=command, cwd=cwd if command and cwd != "." else "", saw=saw, **has)
+  if has.get("unused"): start(lambda: _comes(r["id"], cwd))
+  return said
+
+# A proof says that the work holds here, and not that the person has it: he may use a build of it, or a site. The setting `uses` names the commit that he has. He has
+# the work once what this agent wrote is committed and that commit is part of his. One command waits for it, so a look in vain is no event.
+_HAS = """here=$(pwd -P); wrote=$(sed "s|^[^/]|$here/&|"); cd "$AT" && top=$(git rev-parse --show-toplevel) || exit 2
+left() { left=$(git -c core.quotePath=off status --porcelain -uall | cut -c4- | sed "s|^.* -> ||; s|^|$top/|"); [ -n "$left" ] && printf '%s\\n' "$wrote" | grep -Fxq -- "$left"; }
+while left; do [ "$LASTS" ] || exit 1; sleep 3; done
+at=$(git rev-parse HEAD) || exit 2
+while :; do
+  git merge-base --is-ancestor "$at" "$(cd "$here" && eval "$USES")" 2>/dev/null; got=$?
+  [ $got != 0 ] && [ "$LASTS" ] || exit $((got > 1 ? 2 : got))
+  sleep 3
+done"""
+
+async def _holds(cwd, lasts=False):
+  """0 once the person has what this agent did, 1 while he has not, and 2 where git cannot tell."""
+  wrote = {_posix.normpath(_posix.join(a.what[1][2], a.what[1][0])) for a in names.values() if isinstance(a, Call) and a.what and a.what[0] == "write" and a.kit not in kits}
+  return await call("bash", f"AT={_shlex.quote(cwd or '.')} USES={_shlex.quote(settings['uses'])} LASTS={'yes' * lasts}\n{_HAS}", "\n".join(sorted(wrote)), 86400 if lasts else 20, ".", made=lambda got: got[0])
+
+async def _has(cwd):
+  """Whether the person has by now what ends here, for the row of its wish."""
+  if not settings.get("uses"): return {}
+  try: return {0: {"used": int(loop().time())}, 1: {"unused": True}}.get(await _holds(cwd), {})
+  except Refused: return {}
+
+async def _comes(id, cwd):
+  if await _holds(cwd, True): return
+  def put(rows):
+    if (r := next((r for r in rows if r["id"] == id), None)) and r.pop("unused", None): r["used"] = int(loop().time())
+  await _rewrite(put)
+
 
 async def goal(command, words=""):
   """Go on until a command ends well, such as /goal cargo test: it fails now, and each time the agent comes to rest furb runs it. It wakes with what the command wrote, until exit 0 ends the goal. words are those by which a person asked for it, or wish3 for one that stands on the list."""
