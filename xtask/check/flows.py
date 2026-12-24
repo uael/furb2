@@ -100,6 +100,11 @@ def wrote(rows):
   while start and re.match(r" *┃", texts[start - 1]): start -= 1
   return re.sub(r"\s|┃", "", "".join(texts[start:end + 1 - 2 * bool(re.match(r" *┃ (to|answers) ", texts[end]))]))  # who reads it stands below
 
+TIMES = re.compile(r"[\u2800-\u28ff]|\b\d\d:\d\d(:\d\d)?\b|\b\d+(\.\d+)?(s|m|min|h)\b")
+def calm(rows):
+  """A screen without what goes on by itself, such as a spinner, a time and a light, so that a press beside them that does nothing is seen."""
+  return [(TIMES.sub(lambda m: " " * len(m[0]), "".join((c[0] or " ")[0] for c in row)), [c[2] for c in row]) for row in rows]
+
 def cuts(rows):
   """Rows whose text is cut though there is room, or runs into the edge, as words."""
   for y, row in enumerate(rows, 1):
@@ -127,13 +132,16 @@ class Walker(eye.Hand):
     if kind == "press":
       try: at = self.place(what)
       except LookupError: self.w.film = None; self.skips += 1; return []
-      self.point(*at); self.rest()
+      self.point(*at); self.rest(); lights = time.monotonic() + 0.6
+      while self.shape() != "pointer" and time.monotonic() < lights: self.w.read(0.02)  # on a busy machine a light comes late
       self.pressed = at, self.shape() == "pointer", self.rows(), len(self.w.raw), eye.opened()
     try: self.play([step])
     except LookupError: self.skips += 1
     except AssertionError as why:
       self.w.film = None
       return [("ended", str(why).splitlines()[0])]
+    letters, end = kind in ("keys", "type") and re.sub(r"<[^>]*>", "", what).strip(), time.monotonic() + 2
+    while letters and film.keys and film.frames[-1].at < film.keys[0][0] and time.monotonic() < end: self.w.read(0.02)  # rest() takes a window that computes for one that is done
     frames, keys = film.cut(); self.w.film = None
     return [one for one in self.judge(kind, what, was, frames, keys) if not self.laws or one[0] in self.laws]
   def judge(self, kind, what, was, frames, keys):
@@ -146,21 +154,23 @@ class Walker(eye.Hand):
     bare = [not re.search(r"[^\s▐▄▀]", line) for line in self.w.screen.display]
     if re.search(r"to the end\b", text) and (free := max((sum(1 for _ in run) for empty, run in itertools.groupby(bare) if empty), default=0)) >= 8: bad.append(("hidden", f"the foot says that more comes further down, and {free} rows stand empty"))
     if kind in ("keys", "type", "press") and keys:
-      took = next((f.at - keys[0][0] for f in frames if f.at >= keys[0][0]), None)
+      stood = next((f for f in reversed(frames) if f.at < keys[0][0]), frames[0])  # a frame that shows nothing new was on its way before the key
+      took = next((f.at - keys[0][0] for f in frames if f.at >= keys[0][0] and (f.rows, f.caret) != (stood.rows, stood.caret)), None)
       most = LATE if os.getloadavg()[0] < os.cpu_count() else 5 * LATE
       if took and took > most: bad.append(("late", f"{took * 1000:.0f} ms from the input to a frame"))
     if kind not in ("size", "restart", "light") and (those := motion.flashes(frames, [*keys, *((at, "") for at, *_ in motion.pointers(keys))])): bad.append(("flash", f"{those[0][1]} cells change and come back in {those[0][2]!r}"))
     if self.pressed:
       at, hand, lit, raw, opened = self.pressed
-      out = self.w.raw[raw:]
-      if hand and rows == lit and b"\x1b]52;" not in out and eye.opened() == opened and self.patient(rows): bad.append(("dead", f"a press on {what.replace(chr(92), '')!r} at {at[0]},{at[1]} changes nothing, though it lights"))
+      same = lambda: calm(self.rows()) == calm(lit) and b"\x1b]52;" not in self.w.raw[raw:] and eye.opened() == opened
+      if hand and same():
+        self.w.rest(0.6)
+        if same(): bad.append(("dead", f"a press on {(self.under(lit, at) or what)!r} at {at[0]},{at[1]} changes nothing, though it lights"))
       if hand and (name := self.under(lit, at)) and len(name) > 3:
         plain = lambda row: re.sub(r"[^\w ]|\d+s\b", "", "".join(c[0] for c in row)).strip()
         stood, now = ([y for y, row in enumerate(those, 1) if plain(row) == plain(lit[at[1] - 1])] for those in (lit, rows))
         if stood == [at[1]] and len(now) == 1 and now != stood: bad.append(("under", f"{name!r} goes from row {at[1]} to row {now[0]} when it is pressed, so a second press meets something else"))
     if self.caret() is None and not re.search(r"\besc \w", text) and not self.moves(): bad.append(("keys", "no caret stands on the screen, and no key moves anything: he cannot see where his keys go"))
     return bad
-  def patient(self, rows): self.w.rest(0.6); return self.rows() == rows
   def under(self, rows, at):
     """The words at a place, from a gap of two columns to the next one."""
     text = "".join(c[0] or " " for c in rows[at[1] - 1])
@@ -372,12 +382,12 @@ def pressed(program, steps, size, at, out, plant=""):
     end, was = time.monotonic() + 4, None
     while was != (was := hand.rows()) and time.monotonic() < end: hand.w.rest(0.5)  # what changes by itself is not what the press did
     was, raw, opened = hand.rows(), len(hand.w.raw), len(eye.opened())
-    hand.press(*at); hand.rest(); hand.patient(None)
+    hand.press(*at); hand.rest(); hand.w.rest(0.6)
     now, new = hand.rows(), hand.w.raw[raw:]
     if hand.w.fd not in hand.open(): return "ends the window", None
     if len(eye.opened()) > opened: return f"opens {eye.opened()[opened:].strip()} outside", None
     if b"\x1b]52;" in new: return "copies", None
-    rows = [y for y, (a, b) in enumerate(zip(was, now), 1) if a != b]
+    rows = [y for y, (a, b) in enumerate(zip(calm(was), calm(now)), 1) if a != b]
     if not rows: return "DEAD: nothing changes", None
     said = f"changes rows {rows[0]} to {rows[-1]}"
     name = hand.under(was, at)
@@ -433,9 +443,9 @@ PLANTS = {
   "draft": '@on("wheel")\ndef eats(*x): state("draft").text = ""\n',
   "cut": '@wrap("top")\ndef short(top): return column(top, text("a name that is cut too early…" + " " * 30 + "x"))\n',
   "hidden": '@wrap("top")\ndef says(top): return column(top, text("ctrl+end to the end"))\n',
-  "dead": '@wrap("top")\ndef dead(top): return column(top, text(("   nothing at all   ", "accent", "nothing here")))\n@click("nothing")\ndef _(rest): pass\n',
+  "dead": 'turn = {"n": 0}\n@wrap("top")\ndef dead(top):\n  turn["n"] += 1\n  again(0.1)\n  return column(top, text("   " + "⠋⠙⠹⠸"[turn["n"] % 4] + f" thinks  {turn[\'n\'] // 10}s"), text(("   nothing at all   ", "accent", "nothing here")))\n@click("nothing")\ndef _(rest): pass\n',
   "under": 'here = {"n": 0}\n@wrap("top")\ndef goes(top): return column(top, *[text("")] * here["n"], text(("   a thing that goes   ", "accent", "goes here")))\n@click("goes")\ndef _(rest): here["n"] = 3 - here["n"]\n',
-  "flash": 'at = {"n": 9}\n@on("key", "type")\ndef _(*x): at["n"] = 0\n@wrap("top")\ndef blinks(top):\n  at["n"] += 1\n  again(0.05)\n  return text("") if at["n"] == 3 else top\n',  # one frame, however slow the machine is
+  "flash": 'at = {"n": 99}\n@on("key", "type")\ndef _(*x): at["n"] = 0\n@wrap("top")\ndef blinks(top):\n  at["n"] += 1\n  again(0.05)\n  return column(top, text("" if at["n"] % 4 == 3 and at["n"] < 24 else "   a line that goes out and comes back"))\n',  # one frame each time, and some times, since a slow machine ends a step in the middle of one
   "back": '@key("*")\ndef _(name, *x): return None if state("held", on=0).on else False\n@key("type")\ndef _(said):\n  if state("held", on=0).on or "delta" in state("draft").text: state("held").on = 1; return None\n  return False\n',
   "late": '@on("type")\ndef slow(*x): sum(n * n for n in range(6_000_000))\n',
 }
