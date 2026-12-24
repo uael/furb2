@@ -11,8 +11,8 @@ def gapped(s):
   come = lambda: collections.Counter(({"blue": "old"}.get(line["entry"]["agent"], line["entry"]["agent"]), line["entry"]["row"]) for line in [*lines] if "entry" in line)
   try:
     s.until("line that says what is open", 30, lambda: any("open" in line for line in lines))
-    begun = next(line["rows"] for line in lines if "open" in line)
-    law(not come() and begun.keys() == {"main", "quiet", "old"}, "before the first entry stand", lines)
+    at, begun = next((n, line["rows"]) for n, line in enumerate(lines) if "open" in line)
+    law(not any("entry" in line for line in lines[:at]) and begun.keys() == {"main", "quiet", "old"}, "before the first entry stand", lines)
     s.gives("/rename old blue")
     s.send({"key": "one", "to": "blue", "command": "/run 1+1"})
     s.rest()
