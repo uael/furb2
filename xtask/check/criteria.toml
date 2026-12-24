@@ -134,7 +134,7 @@ check = "uv run -q --no-project xtask/check/uses.py --run"
 [better-everywhere]
 says = "It is better than furb-land on every aspect, underneath and as a product"
 bound = "One table measures both on each aspect: v2 wins or equals on each one, and no aspect is left out because it loses"
-check = "uv run -q --no-project -p 3.14 --with pyte --with tiktoken python -B xtask/check/better.py --all"
+check = "uv run -q --no-project -p 3.14 --with pyte --with tiktoken python -B xtask/check/better.py"
 
 [amazes]
 says = "A person who knows other harnesses is amazed"

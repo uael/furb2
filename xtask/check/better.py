@@ -1,10 +1,15 @@
-"""better.py [ASPECT...] [--all]: is furb better than the program that it replaces, on every aspect? It prints who wins each one, and exits 1
-while furb loses one or nobody has measured one.
+"""better.py [ASPECT... | due]: is furb better than the program that it replaces, on every aspect? It prints who won each one when it was last measured, in a second and with no build, and exits 1
+while furb loses one, or while nobody has measured one in the last week.
+
+  better.py                 reads what stands, and says of each aspect that is missing or older than a week the command that measures it
+  better.py ASPECT...       measures these on what landed last, and writes the value, the day, the build and the load into `last` of better.toml, which goes along with your next landing
+  better.py due             the same for each aspect that is missing or older than a week, but for those with `long`. It takes minutes, so give it a moment in which the machine is quiet
 
 xtask/check/better.toml holds the aspects, from what the owner asked and from what went wrong before, and not from what is good here. The old side is a
-number with its day, its revision and how it came, so nobody needs that program. The new side is measured at each run, by a command: `find`
+number with its day, its revision and how it came, so nobody needs that program. The new side comes from the command `new`: `find`
 takes its numbers from what the command prints and adds them, and with no `find` the number is 0 when the command holds and 1 when it does not.
-A difference of `spread` or less is none. `new` as a table is what judges said, with its day, for what no command measures: after a week it counts as not measured. An aspect with `long` costs minutes, memory or a model: it is measured by its name or with --all, and until then it counts as not measured.
+A difference of `spread` or less is none. An aspect with no `new` is judged by people or models, who write `last` by hand. One with `long` costs hours, memory or a model, so only its name measures it.
+A plain run measured all of them once: it took 13 minutes at a load of 200, nobody waited for it, and the losses that it told came from the load. With FURB_ROOT another folder is measured, and nothing is written.
 
   uv run -q --no-project xtask/check/better.py --feel                     what a person feels: the start, a key, and what furb takes while it rests
   uv run -q --no-project xtask/check/better.py --feel PROGRAM READY [NAME=VALUE...]   the same of another program for a terminal, in a home of its own. READY is a
@@ -18,11 +23,12 @@ there is its window alone. An aspect that nobody measures is a loss that nobody 
 # dependencies = ["pyte", "tiktoken"]
 # [tool.furb.better]
 # when = "asked"
-# builds = true
 # ///
-import collections, contextlib, datetime, functools, os, pathlib, re, shutil, signal, statistics, subprocess, sys, tempfile, time, tomllib
+import collections, contextlib, datetime, fcntl, functools, os, pathlib, re, shutil, signal, statistics, subprocess, sys, tempfile, time, tomllib
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+ASPECTS = ROOT / "xtask/check/better.toml"
+WEEK, GIVEN = 7, os.environ.get("FURB_ROOT")
 PLANT = {"about": "a planted loss", "unit": "s", "better": "less", "old": {"value": 1}, "new": "echo took 1.5 s", "find": r"took ([\d.]+)"}
 
 def last(got):
@@ -33,12 +39,27 @@ def last(got):
 def said(command): return subprocess.run(command, shell=True, cwd=ROOT, capture_output=True, text=True)
 
 def number(row):
-  """What a command or judges say of an aspect now, or why nobody says anything."""
-  if isinstance(new := row["new"], dict): return (new["value"], "") if (datetime.date.today() - new["at"]).days < 7 else (None, f"judged on {new['at']}, which is too long ago: {new['by']}")
+  """What the command of an aspect says now, or why it says nothing."""
   got = said(row["new"])
   if "find" not in row: return int(got.returncode != 0), "" if not got.returncode else last(got)
   found = re.findall(row["find"], got.stdout)
   return (sum(float(one.replace(",", "")) for one in found), "") if found else (None, f"it printed no number: {last(got)}")
+
+def standing(name, row):
+  """What an aspect was at its last measure, or why that says nothing of now."""
+  how = f"better.py {name} measures it{', but ' + row['long'] if 'long' in row else ''}" if row.get("new") else "judges say it" if "new" not in row else "nothing measures it here"
+  if "last" not in row: return None, f"nobody measured it here yet: {how}"
+  if (days := (datetime.date.today() - row["last"]["at"]).days) >= WEEK: return None, f"it was {row['last']['value']} {days} days ago, which is too long: {how}"
+  return row["last"]["value"], ""
+
+def kept(name, value, revision):
+  """Writes what was measured beside the aspect. Another run can write at the same time, so the file is read anew under its lock."""
+  line = f'last = {{ value = {value:.10g}, at = {datetime.date.today()}, revision = "{revision}", load = {os.getloadavg()[0]:.0f} }}\n'
+  with open(ASPECTS, "r+") as file:
+    fcntl.flock(file, fcntl.LOCK_EX); parts = re.split(r"(?m)^(?=\[)", file.read())
+    n = next(n for n, part in enumerate(parts) if part.startswith(f"[{name}]\n"))
+    parts[n] = re.sub(r"(?m)^(?=owner = )", lambda _: line, re.sub(r"(?m)^last = .*\n", "", parts[n]), count=1)
+    file.seek(0); file.write("".join(parts)); file.truncate()
 
 def judged(row, value):
   """Who wins an aspect, as furb, equal, before or nobody."""
@@ -50,7 +71,7 @@ def judged(row, value):
 @contextlib.contextmanager
 def landed():
   """What landed last, in a copy that stays the same while this runs, for each command that measures the new side. FURB_ROOT names another folder to judge."""
-  if os.environ.get("FURB_ROOT"): yield; return
+  if GIVEN: yield; return
   place = ROOT / "target" / f"better-{os.getpid()}"
   subprocess.run(["cp", "-RL", ROOT / "target/ready", place], check=True)
   os.environ.update(FURB=str(place / "furb"), FURB_BIN=str(place / "furb"), FURB_ROOT=str(place))
@@ -58,28 +79,29 @@ def landed():
   finally: shutil.rmtree(place, ignore_errors=True)
 
 def main(words):
-  with landed(): return told(words)
-
-def told(words):
-  rows = tomllib.loads((ROOT / "xtask/check/better.toml").read_text())
-  names = [word for word in words if word != "--all"]
+  rows = tomllib.loads(ASPECTS.read_text()); names = [name for name, row in rows.items() if row.get("new") and "long" not in row and standing(name, row)[0] is None] if words == ["due"] else words
   if unknown := {*names} - {*rows}: sys.exit(f"no aspect is named {sorted(unknown)}: {', '.join(rows)}")
+  if none := [name for name in names if not rows[name].get("new")]: sys.exit(f"no command measures {', '.join(none)}")
+  now, why = {}, {}
+  if names:
+    with landed():
+      for name in names:
+        now[name], why[name] = number(rows[name])
+        if now[name] is not None and not GIVEN: kept(name, now[name], os.path.basename(os.path.realpath(ROOT / "target/ready")))
   faults, wins = [], collections.Counter()
   for name, row in rows.items():
     if names and name not in names: continue
-    old = row.get("old", {})
-    if row["new"] == "": value, why = None, "nothing measures it here"
-    elif "long" in row and not (names or "--all" in words): value, why = None, f"not measured in this run: {row['long']}"
-    else: value, why = number(row)
+    old = row.get("old", {}); value, note = (now[name], why[name]) if name in now else standing(name, row)
     won = judged(row, value); wins[won] += 1
-    if "value" not in old: why = f"nobody measured it before: {old.get('why', '')}"
+    if "value" not in old: note = f"nobody measured it before: {old.get('why', '')}"
     show = lambda value: "?" if value is None else f"{value:,.10g}" if value == int(value) or value > 100 else f"{value:.3g}"
     print(f"{won:7} {name:16} {show(old.get('value')):>14} -> {show(value):<12} {row['unit']:24} {row['about']}", flush=True)
-    if won in ("before", "nobody") or why: faults.append(f"FAULT {name}: {'furb loses: ' if won == 'before' else ''}{why or row['about']}{' (' + row['note'] + ')' if 'note' in row else ''}. Owner {row['owner']}")
+    if won in ("before", "nobody") or note: faults.append(f"FAULT {name}: {'furb loses: ' if won == 'before' else ''}{note or row['about']}{' (' + row['note'] + ')' if 'note' in row else ''}. Owner {row['owner']}")
   print(*faults, sep="\n")
-  if (seen := judged(PLANT, number(PLANT)[0])) != "before": faults.append("x"); print(f"FAULT the control is missed: a planted loss is told as {seen}")
-  else: print("the control is seen: a planted loss is told as one")
-  print(f"{said.cache_info().currsize - 1} commands ran. Of {wins.total()} aspects furb wins {wins['furb']}, {wins['equal']} are equal, it loses {wins['before']}, and {wins['nobody']} are not measured")
+  aged = {"last": {"value": 0, "at": datetime.date.today() - datetime.timedelta(WEEK)}, "new": "true"}
+  if (seen := judged(PLANT, number(PLANT)[0])) != "before" or standing("aged", aged)[0] is not None: faults.append("x"); print(f"FAULT the control is missed: a planted loss is told as {seen}, and a number of a week ago as {standing('aged', aged)[0]}")
+  else: print("the control is seen: a planted loss is told as one, and a number of a week ago as none")
+  print(f"Of {wins.total()} aspects furb wins {wins['furb']}, {wins['equal']} are equal, it loses {wins['before']}, and {wins['nobody']} are not measured")
   return bool(faults)
 
 def feel(program="", ready="to main +script", *env):

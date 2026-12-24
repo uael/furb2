@@ -27,7 +27,7 @@ Take the largest real case and ten times that, not the case on your desk. A sess
 | --- | --- |
 | Calls of the allocator for a key, a call, a message, with the line that takes each | `uv run xtask/check/counts.py key call` |
 | Tokens before the first turn, and lines of Rust | `xtask/check/size.py`, with `--since <revision>` for what grew |
-| Whether each aspect is better than what furb replaces | `uv run -q --no-project xtask/check/better.py` |
+| Whether each aspect was better than what furb replaces when it was last measured, and `better.py ASPECT` measures it anew | `uv run -q --no-project xtask/check/better.py` |
 | Whether the checks are fast and say the same each time, at rest and under load | `python3 xtask/check/steady.py` |
 
 Then say before you measure what you will do with each result. When both lead to the same act, do not measure.

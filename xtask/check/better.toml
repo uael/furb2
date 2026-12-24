@@ -1,6 +1,6 @@
 # Each aspect on which furb is held against furb-land, the harness that it replaces: from what the owner asked and from what went wrong there.
 # `old` is what was measured there, `at` which day, on which `revision`, `by` what. With `why` in place of a value nobody has measured it there.
-# `new` is run at each check. xtask/check/better.py says how it reads `find`, `spread` and `long`. `owner` is the expert of .furb/furb.toml who repairs a loss.
+# `new` is the command that measures furb, and `last` what it said the last time, which `better.py NAME` writes. The head of xtask/check/better.py says how it reads `find`, `spread` and `long`. `owner` is the expert of .furb/furb.toml who repairs a loss.
 # An aspect leaves this list only when the owner no longer wants it, never since furb loses it.
 
 # What a person feels. Both sides ran in turn as debug builds, on a busy machine with a load of 22 to 92, so the spread is that of all rounds.
@@ -140,7 +140,7 @@ about = "Moments of a day at which two judges who do not know which is which bot
 unit = "of 27 moments"
 better = "more"
 old = { value = 9, at = 2026-12-24, revision = "987c7b83c", by = "images of a real terminal by xtask/bench/duo.py, for two judges in turned order: edits, fails, question, sessions, open-work, pressed-stop, models, past-open, undo. One more was a tie" }
-new = { value = 17, at = 2026-12-24, revision = "8b914ee14", by = "the same images, the first round" }
+last = { value = 17, at = 2026-12-24, revision = "8b914ee14", by = "the same images, the first round" }
 owner = "window"
 
 [motion]
@@ -148,7 +148,7 @@ about = "How it moves and answers the hand, on films of both"
 unit = "of 10, two judges"
 better = "more"
 old = { value = 0, at = 2026-12-24, revision = "987c7b83c", by = "films of a real terminal at a load of 42 by xtask/check/real.py: typing, a request that begins, the wheel up and down, the list of commands. One moment was a tie for both judges" }
-new = { value = 8, at = 2026-12-24, revision = "3583dd446", by = "the same films" }
+last = { value = 8, at = 2026-12-24, revision = "3583dd446", by = "the same films" }
 owner = "window"
 
 # What holds when something goes wrong.
@@ -220,6 +220,7 @@ better = "less"
 old = { value = 0, at = 2026-12-23, revision = "13e0b5610", by = "each use was counted in its records" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/uses.py"
 find = 'here, (\d+) do not'
+last = { value = 3, at = 2026-12-24, revision = "1071c49b0", load = 174 }
 owner = "product"
 
 # What it costs.
@@ -231,6 +232,7 @@ better = "less"
 old = { value = 16689, at = 2026-12-23, revision = "13e0b5610", by = "prefix.py: engine 9,853, doctrine 1,027, three interfaces of kits 5,658, words of the setup 151" }
 new = "uv run -q --no-project --with tiktoken python xtask/check/size.py"
 find = '(?m)^(?:instructions|engine with its kits): (\d+)'
+last = { value = 7414, at = 2026-12-24, revision = "1071c49b0", load = 169 }
 owner = "engine"
 
 [task]
@@ -240,6 +242,7 @@ better = "less"
 old = { value = 15.1, at = 2026-12-24, revision = "987c7b83c", by = "bench.py table --model luna-xhigh --tasks ten: 1 of 10 solved, 1.51 M for each task" }
 new = "uv run -q --no-project -p 3.14 --with tiktoken python -I xtask/bench/bench.py table --model luna-xhigh --tasks ten --label 2ef271d66"
 find = 'for each task solved.*[ ,]furb ([\d.]+) M'
+last = { value = 30.7, at = 2026-12-24, revision = "c4e856082", load = 225 }
 owner = "evals"
 note = "each solved 1 of the 10, so one task more on either side turns it. furb-land can play no model of Claude, on which furb does this work: there furb solved 9 of 10 at 0.62 M each, beside 9 at 0.76 M of Pi and 8 at 1.41 M of Claude Code"
 
@@ -250,6 +253,7 @@ better = "more"
 old = { value = 91.7, at = 2026-12-23, revision = "13e0b5610", by = "uses.py since 16 December: 20,784 requests of 793 sessions" }
 new = "uv run -q --no-project xtask/check/cached.py"
 find = '(?m)^([\d.]+)% of [\d,]+ tokens'
+last = { value = 96.2, at = 2026-12-24, revision = "c4e856082", load = 213 }
 owner = "providers"
 
 # What a person must read, build and wait for, to change it.
@@ -261,6 +265,7 @@ better = "less"
 old = { value = 98401, at = 2026-12-23, revision = "815078e8f", by = "the count of xtask/check/size.py on its tree" }
 new = "uv run -q --no-project --with tiktoken python xtask/check/size.py"
 find = 'Rust that ships: (\d+)'
+last = { value = 16742, at = 2026-12-24, revision = "1071c49b0", load = 169 }
 owner = "sessions"
 
 [largest-file]
@@ -270,6 +275,7 @@ better = "less"
 old = { value = 2810, at = 2026-12-23, revision = "815078e8f", by = "the count of xtask/check/size.py on its tree: crates/window/src/hand.rs" }
 new = "uv run -q --no-project --with tiktoken python xtask/check/size.py"
 find = 'large files: \S+ (\d+)'
+last = { value = 1518, at = 2026-12-24, revision = "1071c49b0", load = 169 }
 owner = "sessions"
 
 [protocol]
@@ -279,6 +285,7 @@ better = "less"
 old = { value = 3937, at = 2026-12-23, revision = "815078e8f", by = "the count of xtask/check/size.py on its tree: crates/wire" }
 new = "uv run -q --no-project --with tiktoken python xtask/check/size.py"
 find = "'furb-protocol': (\\d+)"
+last = { value = 726, at = 2026-12-24, revision = "305f0d9ea", load = 199 }
 owner = "protocol"
 
 [packages]
@@ -288,6 +295,7 @@ better = "less"
 old = { value = 603, at = 2026-12-23, revision = "815078e8f", by = "its Cargo.lock" }
 new = "grep -c '^\\[\\[package' Cargo.lock"
 find = '(\d+)'
+last = { value = 243, at = 2026-12-24, revision = "305f0d9ea", load = 190 }
 owner = "dx"
 
 [program]
@@ -297,6 +305,7 @@ better = "less"
 old = { value = 91128336, at = 2026-12-22, revision = "987c7b83c", by = "wc -c of its program, 0.4.2. It also needs a Python, which it does not bring" }
 new = "find -L \"$FURB_ROOT\" -type f -exec cat {} + | wc -c"
 find = '(\d+)'
+last = { value = 24573578, at = 2026-12-24, revision = "1071c49b0", load = 169 }
 owner = "sessions"
 
 [check]
@@ -316,6 +325,7 @@ better = "less"
 old = { value = 4817, at = 2026-11-06, revision = "815078e8f", by = "from the last commit to the merge of its last 10 pull requests with Rust, on GitHub" }
 new = "uv run -q --no-project xtask/check/landed.py"
 find = '(?m)^Rust: (\d+) s'
+last = { value = 60, at = 2026-12-24, revision = "c4e856082", load = 225 }
 owner = "dx"
 
 # What it can do.
@@ -327,6 +337,7 @@ better = "more"
 old = { value = 9, at = 2026-12-23, revision = "815078e8f", by = "the furb.toml of its .agents/skills" }
 new = "ls -d kits/*/ | wc -l"
 find = '(\d+)'
+last = { value = 31, at = 2026-12-24, revision = "305f0d9ea", load = 190 }
 owner = "kits"
 
 [services]
@@ -337,6 +348,7 @@ old = { value = 20, at = 2026-12-23, revision = "815078e8f", by = "src/world/pro
 new = '''{ grep -E "^  '[a-z-]+': \('https" kits/openai/openai.py; grep -l '^\[provider' kits/*/kit.toml; } | wc -l'''
 find = '(\d+)'
 note = "those whose key alone is enough, and any other that speaks as OpenAI does is one line of kits.openai.services"
+last = { value = 29, at = 2026-12-24, revision = "1071c49b0", load = 169 }
 owner = "providers"
 
 [systems]
@@ -347,6 +359,7 @@ old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "crates/xtask/s
 new = "echo macOS 1; grep -c '^TARGET = ' xtask/dist.py"
 find = '(\d+)'
 note = "Windows is a line of docs/stories.toml"
+last = { value = 1, at = 2026-12-24, revision = "1071c49b0", load = 169 }
 owner = "protocol"
 
 [languages]
@@ -357,4 +370,5 @@ old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "its Rust, Pyth
 new = "ls | grep -cE '^(sdk|clients)$'"
 find = '(\d+)'
 note = "the story for-everyone of docs/stories.toml wants all three"
+last = { value = 0, at = 2026-12-24, revision = "305f0d9ea", load = 190 }
 owner = "protocol"
