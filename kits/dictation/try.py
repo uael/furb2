@@ -431,7 +431,8 @@ def case_back(w, fake):
 def alone(w, code):
   """A program that has hear.py of this tree as a module, with no window, and what it prints as JSON."""
   code = "import sys, json, os, time, threading; sys.path.insert(0, sys.argv[1]); os.chdir(sys.argv[2]); os.makedirs('takes', exist_ok=True); import hear, ear\n" + code
-  got = subprocess.run([sys.executable, "-B", "-c", code, str(ROOT / "kits/dictation"), str(w.base)], capture_output=True, text=True, timeout=50)
+  try: got = subprocess.run([sys.executable, "-B", "-c", code, str(ROOT / "kits/dictation"), str(w.base)], capture_output=True, text=True, timeout=50)
+  except subprocess.TimeoutExpired: raise AssertionError("it did not end in 50 s") from None
   assert not got.returncode, got.stderr[-1500:]
   return json.loads(got.stdout.splitlines()[-1])
 
