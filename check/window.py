@@ -469,7 +469,7 @@ def paused(w):
 def versions(w):
   """The list of models says which version a name stands for and how much it reads, a pattern opens to its models as he types, and the room says once when a name stands for another version."""
   w.until("to main +script"); w.type("/model "); w.until("script +script-1-0, reads 1M +it answers now")
-  w.type("local"); w.until("local/qwen3:8b +reads 32.*Ollama on this machine")  # a few stand there by themselves, with no row for the pattern
+  w.type("local"); w.until("local/qwen3:8b +reads 33k.*Ollama on this machine")  # a few stand there by themselves, with no row for the pattern
   w.type("\x15/model shut"); w.until("shut/ +not ready +↵ runs /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
   w.type("/model many"); w.until("many/ +240 models"); w.type("/son"); w.until("many/maker0/sonnet-0 +reads 200k"); w.until("1 of 120")
   assert "coder" not in w.text(), "a model that does not fit is offered"
@@ -1213,7 +1213,7 @@ def stage(name):
     shutil.copytree(OWN, kit.parent / pathlib.Path(OWN).name, ignore=shutil.ignore_patterns(".git", "__pycache__"))
     with (base / "home/furb.toml").open("a") as file: file.write(f"kits.{pathlib.Path(OWN).name}.on = true\n")
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\nefforts = { "*" = ["low", "high"] }\n')
-  if name.rstrip("!") == "versions": (kit / "versions").write_text("script-1-0 script-2-0"); (kit / "kit.toml").write_text((kit / "kit.toml").read_text().replace('models = ["script"]', 'models = ["script", "many/*", "shut/*", "local/*"]\nwho = true')); (kit / "window.py").write_text('@wrap("mends")\ndef _(below, model): return "/mended" if model["name"] == "shut/*" else below\n@command\ndef mended():\n  """Make it ready."""\n  notice("the way to a key is open", "dim", 9)\n')
+  if name.rstrip("!") == "versions": (base / "home/furb.toml").write_text((base / "home/furb.toml").read_text() + "kits.openai.local = []\n"); (kit / "versions").write_text("script-1-0 script-2-0"); (kit / "kit.toml").write_text((kit / "kit.toml").read_text().replace('models = ["script"]', 'models = ["script", "many/*", "shut/*", "local/*"]\nwho = true')); (kit / "window.py").write_text('@wrap("mends")\ndef _(below, model): return "/mended" if model["name"] == "shut/*" else below\n@command\ndef mended():\n  """Make it ready."""\n  notice("the way to a key is open", "dim", 9)\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
   (kit / "words").write_text(WORDS.get(name, 'say("heard")'))
   return base
