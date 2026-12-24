@@ -296,18 +296,17 @@ def who(s):
   law(got == "of main", "furb ask prints the answer", got)
 
 def checkpoint(s):
-  """Send events until the memory on the disk is the one after the last of them. It goes there at each 32nd event since the daemon began."""
+  """Send events until the memory on the disk is the one after the last of them. It goes there once it lacks 32, and earlier when its agent dozes, so they count from the one that stands there."""
   pages = s.place / "main/pages"
   def row():
     if not pages.is_file(): return 0
     with pages.open("rb") as file: return int(file.read(200).split(b"\n")[1].split()[0])
-  count = lambda: s.rows("select count(*) from log where cause = 0")[0][0]
-  for _ in range(80):
+  count = lambda after: s.rows(f"select count(*) from log where cause = 0 and row > {after}")[0][0]
+  for _ in range(160):
     end = time.monotonic() + 20
-    while count() % 32 == 0 and time.monotonic() < end:
-      if row() == s.rows("select max(row) from log")[0][0]: return
-      time.sleep(0.01)
-    s.send({"key": f"event{count()}", "to": "main", "stop": "none"})
+    while (lacks := count(row())) and lacks % 32 == 0 and time.monotonic() < end: time.sleep(0.01)
+    if row() == s.rows("select max(row) from log")[0][0]: return
+    s.send({"key": f"event{count(0)}", "to": "main", "stop": "none"})
   law(False, "no checkpoint came, so this proves nothing")
 
 @case
