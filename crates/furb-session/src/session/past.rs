@@ -14,10 +14,8 @@ impl Session {
       let said = end.flatten().unwrap_or(said);
       let words = read(&said);
       return Ok(Some(match (words.get(1), words.get(2)) {
-        // The answer to an ask can be of any type, and its agent was told that all of it stands here.
-        (Some(Value::String(name)), Some(value)) if kind(&said) == "done" && name.starts_with("ask") && !value.is_null() => text(value),
-        // The name of the call is no part of what it gave, also when it wrote nothing.
-        (_, Some(value)) if kind(&said) == "done" && !value.is_null() => longest(value),
+        // A command and a reply gave numbers beside their text. What any other call gave stands here whole, as its agent was told. The name of the call is no part of it.
+        (Some(Value::String(name)), Some(value)) if kind(&said) == "done" && !value.is_null() => if ["bash", "reply", "first"].iter().any(|one| name.starts_with(one)) { longest(value) } else { text(value) },
         _ => longest(&words),
       }));
     }
@@ -27,11 +25,8 @@ impl Session {
         parts.push(format!("#{part}\n{said}\n\n"));
       }
     }
-    if upto.is_none() {
-      for (row, said) in self.log.since()? {
-        parts.push(plain(row, &said));
-      }
-    }
+    let since = if upto.is_none() { self.log.since()? } else { Vec::new() };
+    parts.extend(since.iter().map(|(row, said)| plain(&self.name, *row, said)));
     Ok(Some(parts.concat()))
   }
 }
@@ -42,24 +37,27 @@ fn read(said: &str) -> Value {
 }
 
 /// One row of the log as a person reads it: its name, then each word of it that says something.
-fn plain(row: i64, said: &str) -> String {
+fn plain(agent: &str, row: i64, said: &str) -> String {
   let words = read(said);
   let words = words.as_array().map_or(&[][..], Vec::as_slice);
   let part = match (kind(said), words.get(1).and_then(Value::as_str), words.get(2).and_then(|got| got.get(0))) {
-    ("done", Some(name), Some(Value::String(reply))) if name.starts_with("reply") => format!("#{name}\n{reply}"),
-    ("done", Some(name), _) => format!("#{name} ended\n{}", words.iter().skip(2).filter(|word| !word.is_null()).map(text).collect::<Vec<_>>().join("\n")),
-    (kind, ..) => format!("#{kind}{row}\n{}", words.iter().skip(1).filter(|word| !word.is_null() && *word != "").map(text).collect::<Vec<_>>().join("\n")),
+    ("done", Some(name), Some(Value::String(reply))) if name.starts_with("reply") => format!("#{name}\n{}", ends(reply, "")),
+    ("done", Some(name), _) => format!("#{name} ended\n{}", words.iter().skip(2).filter(|word| !word.is_null()).map(|word| ends(&text(word), &format!(": agent://{agent}/{}", name.trim_start_matches(|sign: char| !sign.is_ascii_digit())))).collect::<Vec<_>>().join("\n")),
+    (kind, ..) => format!("#{kind}{row}\n{}", words.iter().skip(1).filter(|word| !word.is_null() && *word != "").map(|word| ends(&text(word), "")).collect::<Vec<_>>().join("\n")),
   };
   part + "\n\n"
+}
+
+/// A text, and of one over 8 kB its two ends with the place of the whole: 244 lists that a kit had asked for made a past of 28 MB, more than the sandbox of its reader bears.
+fn ends(said: &str, whole: &str) -> String {
+  let (head, rest) = said.split_at(said.floor_char_boundary(4000));
+  let (hidden, tail) = rest.split_at(rest.ceil_char_boundary(rest.len().saturating_sub(4000)));
+  if hidden.is_empty() { said.to_owned() } else { format!("{head}\n[{} more characters hidden{whole}]\n{tail}", hidden.chars().count()) }
 }
 
 fn text(word: &Value) -> String { word.as_str().map_or_else(|| word.to_string(), str::to_owned) }
 
 /// The longest text in the words of a row: what a person said, or what a command wrote.
 fn longest(said: &Value) -> String {
-  match said {
-    Value::String(text) => text.clone(),
-    Value::Array(words) => words.iter().map(longest).max_by_key(String::len).unwrap_or_default(),
-    Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => String::new(),
-  }
+  said.as_array().map_or_else(|| said.as_str().unwrap_or_default().to_owned(), |words| words.iter().map(longest).max_by_key(String::len).unwrap_or_default())
 }

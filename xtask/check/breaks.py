@@ -1583,6 +1583,7 @@ def back(s):
   here = s.ask("b", "x = 2\n" + KEPT + "await bash('echo two > a; echo new > made; mkdir -p deep/er; echo d > deep/er/f')\nanswer(2)")
   s.answer(here); s.rest()
   (s.work / "own").write_text("changed\n")
+  s.until("time between that change and the next command, which a clock of whole seconds tells apart", 10, lambda: time.time() > (s.work / "own").stat().st_ctime + 3)
   s.answer(s.ask("c", "x = 3\nleft = bash('echo $$ > ../left; sleep 600')\nanswer(3)"))
   left = int(s.until("command that is left", 20, lambda: s.file("../left")))
   files = lambda: [s.file(name) for name in ("a", "made", "deep/er/f", "own")]

@@ -346,12 +346,11 @@ def _quiet(*_):
 async def _rests():
   """The daemon lets the sandbox go and keeps all else, so a word, an ask, the end of a call or a copy finds this agent as it was."""
   asking.set(None)  # what comes of it wakes nobody
-  if any("rests" in one for one in await talk("", look="", agents=True)):  # an older daemon takes each word for an end
-    try: await talk(me.name, end="rest")
-    except Refused as why:
-      if "so it does not rest now" not in str(why): raise
-      me.idle, me.refused = None, getattr(me, "refused", 0) + 1  # an ask came meanwhile. A cause that stays is asked about ever more seldom: three agents asked each 8 s for hours
-      _quiet()
+  try: await talk(me.name, end="rest")
+  except Refused as why:
+    if "so it does not rest now" not in str(why): raise
+    me.idle, me.refused = None, getattr(me, "refused", 0) + 1  # an ask came meanwhile. A cause that stays is asked about ever more seldom: three agents asked each 8 s for hours
+    _quiet()
 
 @on("message")
 async def _cleans(*_):

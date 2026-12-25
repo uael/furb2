@@ -13,3 +13,7 @@ answer([word in now, word in was, was[:1], str(first), none])""")
   law(got[0] is False, "the past of now still holds it, so this proves nothing")
   law(got[1:3] == [True, "#"], "the past from before it let go gives", got)
   law(got[3] == "" and "nobody" in got[4], "a row before the first reply and an agent that is not there give", got)
+  got = works("c", """long = await bash('seq 1 90000')
+now = await read('agent://main'); [at] = {*re.findall(r'more characters hidden: (agent://main/[0-9]+)]', now)}
+answer([len(long) > 500000, len(now) < 60000, '90000' in now, str(await read(at)) == str(long)])""")
+  law(got == [True] * 4, "a command wrote 500 kB since the last reply, and the past that shows it gives", got)
