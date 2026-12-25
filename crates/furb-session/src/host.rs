@@ -1151,7 +1151,7 @@ impl Host {
     let next = self.agents.values().filter(|session| !holds && (!self.crowded || session.wakes())).map(|session| session.next(stays(session, &first, self.crowded)).0);
     let due = next.fold(self.people.due().min(self.closes()), f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.agents.values().any(|session| session.open.values().any(|said| flows(said))));
-    let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
+    let writes = self.agents.values().any(Session::replies);
     // What a question to the people waits for can come by a file, with nobody who looks on.
     let asks = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "ask"));
     Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { (self.flowed + FLOW - now()).max(0.0) } else if watched || works || holds || self.crowded || self.running.untold() || self.stood.0.is_some_and(|was| was != self.rows()) { LOOK } else if asks { 5.0 } else { 60.0 }))

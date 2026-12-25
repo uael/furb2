@@ -480,6 +480,7 @@ once = "Daemons, sandboxes, folders and test sessions that stay, 52 GB held by n
 held = [
   { law = "The process of a session that nobody needs ends by itself, and stays for a window or a command.", case = "xtask/check/breaks.py atrest", at = "crates/furb-session", line = "self.clients.is_empty() && self.agents", instead = "self.agents" },
   { law = "The process of a session stays for a timer or a question to a person.", case = "xtask/check/breaks.py needed", at = "crates/furb-session", line = "self.next(f64::INFINITY).0.is_infinite() && self.open", instead = "self.open" },
+  { law = "An agent whose reply is open hears a new setting within seconds, also when its memory was put away.", case = "xtask/check/breaks.py farset", at = "crates/furb-session", line = "self.queue.is_empty() && self.replies()", instead = "false && self.replies()" },
   { law = "One daemon holds one session.", at = "crates/furb-machine", line = "Err(TryLockError::WouldBlock) => Ok(None)" },
   { law = "A `furb run` that ends or is cut ends its commands.", at = "crates/furb", line = "job::stop_all(" },
   { law = "An agent that was asked once ends with its answer.", case = "kits/agents/check.py an agent that was asked once stays" },

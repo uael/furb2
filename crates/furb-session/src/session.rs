@@ -418,19 +418,22 @@ impl Session {
     Ok(())
   }
 
-  /// Bring each change of a setting into the log and to the agent, and each text that changed. One that sleeps hears of it when it wakes.
+  /// Bring each change of a setting into the log and to the agent, and each text that changed. One that sleeps hears of it when it wakes, and wakes
+  /// for a setting while its reply is open.
   pub(crate) fn turn(&mut self) -> Result<()> {
     if self.ended() {
       return Ok(());
     }
+    let home = Rc::clone(&self.home);
     if self.life.is_none() {
       if self.born.is_none() && self.halted.is_some() && self.begins()? {
         self.halted = None;
-        self.wake(None)?;
+      } else if self.queue.is_empty() && self.replies() && !home.config.changes(&mut self.known.clone()).is_empty() {
+        // The reply can wait for this very setting. It opens in its turn, and takes the change itself only then.
+        self.queue.push_back((said(&["tick"]), 0));
       }
       return Ok(());
     }
-    let home = Rc::clone(&self.home);
     let changes = home.config.changes(&mut self.known);
     self.queue.extend(changes.iter().map(|(_, words)| (said(words), 0)));
     for kit in changes.iter().filter_map(|(key, _)| key.strip_prefix("kits.")?.strip_suffix(".on")).filter(|kit| !home.config.runs(kit)) {
@@ -478,9 +481,7 @@ impl Session {
   /// Give the agent these kits, but those that it has.
   pub(crate) fn gives(&mut self, runs: &[Run]) -> Result<()> {
     // After a start it can be asleep still, and only its life says what it has.
-    if self.life.is_none() && self.halted.is_none() {
-      self.wake(None)?;
-    }
+    self.rouse()?;
     for run in runs {
       if self.life.as_ref().is_none_or(|life| !life.next.kits.contains(run)) {
         self.give(&event(&run.0, &run.1, &run.2))?;
@@ -500,9 +501,7 @@ impl Session {
   }
 
   /// Whether the agent runs this kit.
-  pub(crate) fn has(&self, run: &Run) -> bool {
-    self.life.as_ref().is_some_and(|life| life.texts.kits.contains(run))
-  }
+  pub(crate) fn has(&self, run: &Run) -> bool { self.life.as_ref().is_some_and(|life| life.texts.kits.contains(run)) }
 
   /// Give the agent a text. What it runs on counts from here, so no text is given twice while it waits.
   fn give(&mut self, words: &Value) -> Result<()> {
@@ -924,6 +923,9 @@ impl Session {
     !self.wakes() && self.next(f64::INFINITY).0 <= now && !self.queue.iter().any(|(event, _)| event.key.as_ref().is_some_and(|key| key.starts_with('@')))
   }
 
+  /// Whether a model still answers it.
+  pub(crate) fn replies(&self) -> bool { self.open.values().any(|said| kind(said) == "reply") }
+
   /// Whether the sandbox is open, or opens.
   pub(crate) fn wakes(&self) -> bool { self.life.is_some() }
 
@@ -959,9 +961,7 @@ impl Session {
   }
 
   /// Whether its sandbox is not open yet.
-  pub(crate) fn opens(&self) -> bool {
-    self.life.as_ref().is_some_and(|life| matches!(life.sandbox, Place::Opens(_)))
-  }
+  pub(crate) fn opens(&self) -> bool { self.life.as_ref().is_some_and(|life| matches!(life.sandbox, Place::Opens(_))) }
 }
 
 /// Steps.
