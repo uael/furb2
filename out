@@ -1,0 +1,7 @@
+walks_all-1: holds (19.3 s, 48 of processor)
+walks_all-2: holds (10.7 s, 34 of processor)
+awarely: holds (2.9 s, 1 of processor)
+shows: holds (1.4 s, 1 of processor)
+limited: holds (15.7 s, 4 of processor)
+handover: holds (56.4 s, 20 of processor)
+lives: holds (64.2 s, 15 of processor)
