@@ -761,6 +761,7 @@ way = [
 lines = [
   { says = "A line that he wrote in this session comes back in grey as he begins it, and one key takes it, also after a restart.", run = "flows:grey", at = "crates/furb-window/widgets" },
   { says = "With words in the input, the key up goes only through earlier messages that hold these words, the newest first, and the key down leads back to the draft.", run = "flows:keyup-words", at = "crates/furb-window/widgets" },
+  { says = "While he reads further up and writes nothing, the key end leads to the newest row.", run = "window:ends_page", at = "crates/furb-window/widgets" },
   { says = "Python in the input has a history and grey rests of its own, apart from those of his messages.", run = "flows:python-own", at = "crates/furb-window/widgets" },
   { says = "The grey rest never offers a command that failed or a path that is gone when another earlier line fits as well.", run = "flows:grey-failed + flows:grey-gone", at = "crates/furb-window/widgets" },
   { says = "With an empty input the key up goes through what he wrote in this session, the newest first, also after a restart.", run = "flows:keyup-session", at = "crates/furb-window/widgets" },

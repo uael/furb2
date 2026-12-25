@@ -242,7 +242,7 @@ def new_(project=""):
   pressed(f"switch {before['id']}") if before else notice("This one is new already: say what you want", "hint")
 command(new_)
 @key("ctrl+n")
-def _(): new_()
+def _(): "Begin a new talk. From an empty one go back to the one before"; new_()
 known_as("new", "project", "projects", "thread")
 @complete("/new")
 def _(_): return [(name, homed(folder)) for name, folder, _ in places()]
