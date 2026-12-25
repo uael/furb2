@@ -1,0 +1,7 @@
+reload_kills: holds (42.1 s, 25 of processor)
+plants-10: holds (50.7 s, 120 of processor)
+laws-4: holds (12.8 s, 14 of processor)
+lessons: holds (1.5 s, 1 of processor)
+lives: holds (65.3 s, 20 of processor)
+changes: holds (30.5 s, 32 of processor)
+import_sessions: holds (10.5 s, 10 of processor)
