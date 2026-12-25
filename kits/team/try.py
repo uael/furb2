@@ -9,7 +9,7 @@ A case that wants a place held computes until then, since one that sleeps gives 
 # when = "after"
 # reads = ["kits/team"]
 # ///
-import concurrent.futures, json, os, pathlib, re, subprocess, sys, tempfile, time
+import concurrent.futures, json, os, pathlib, re, signal, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ENV = {name: value for name, value in os.environ.items() if name[:4] != "GIT_"}
@@ -18,7 +18,7 @@ class Room:
   """A repository with a folder for each of its owners, and the program."""
   def __init__(self, at, text, owners=4):
     self.runs, self.bin = [], pathlib.Path(at) / "bin"
-    self.env = {"PATH": f"{self.bin}:{ENV['PATH']}"}
+    self.env = {"PATH": f"{self.bin}:{ENV['PATH']}", "XDG_STATE_HOME": str(pathlib.Path(at) / "state")}
     self.bin.mkdir(); self.idle(0)
     self.at, self.program = pathlib.Path(at) / "work", pathlib.Path(at) / "team.py"
     self.program.write_text(text)
@@ -147,16 +147,38 @@ def short(room):
   """While memory is short, two places take one command at a time, and all of them still run."""
   room.says("sysctl", "2 24"); room.idle(90)
   log = room.at / "../log"
-  for run in [room.begin("heavy", 600, 2, command=f"echo + >> {log}; sleep 1.5; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=20)
+  for run in [room.begin("heavy", 600, 2, command=f"echo + >> {log}; sleep 1.5; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=90)
   if (said := log.read_text().split() if log.exists() else []) != ["+", "-"] * 3: return f"they ran as {said}"
 
 def roomy(room):
   """macOS says that memory is short while more than half of it is free: three commands go side by side, and never four."""
   room.says("sysctl", "2 53"); room.idle(90)
   log, now, most = room.at / "../log", 0, 0
-  for run in [room.begin("heavy", 600, 4, command=f"echo + >> {log}; sleep 1.5; echo - >> {log}") for _ in range(6)]: run.communicate(timeout=30)
+  for run in [room.begin("heavy", 600, 4, command=f"echo + >> {log}; sleep 1.5; echo - >> {log}") for _ in range(6)]: run.communicate(timeout=90)
   for row in log.read_text().split(): now += 1 if row == "+" else -1; most = max(most, now)
   if most != 3: return f"{most} ran at once"
+
+def reserve(room):
+  """While the kit headroom says that memory is short, one goes at a time, on each system. A word of a guard that is gone counts for nothing."""
+  room.says("sysctl", "1 90"); room.idle(90)
+  (state := room.at / "../state/furb/headroom").mkdir(parents=True); log = room.at / "../log"
+  for since, most in (0, 1), (60, 2):
+    (state / "now.json").write_text(json.dumps({"at": time.time() - since + 10 * (not since), "low": True})); log.write_text("")
+    for run in [room.begin("heavy", 600, 2, command=f"echo + >> {log}; sleep 2; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=90)
+    now, top = 0, 0
+    for row in log.read_text().split(): now += 1 if row == "+" else -1; top = max(top, now)
+    if (top == 1) != (most == 1): return f"{top} ran at once, {since} s after the guard spoke"
+
+def stood(room):
+  """A command that stood still while memory was short is not cut for that time."""
+  run = room.begin("heavy", 6, 1, command="echo began; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep .1; done; echo whole"); time.sleep(1.5)
+  def tree(): return subprocess.run(["pgrep", "-P", str(run.pid)], stdout=subprocess.PIPE, universal_newlines=True).stdout.split()
+  until(tree); those = [run.pid, *map(int, tree())]
+  for one in those: os.kill(one, signal.SIGSTOP)
+  time.sleep(10)
+  for one in reversed(those): os.kill(one, signal.SIGCONT)
+  out = run.communicate(timeout=90)[0]
+  if run.returncode or "whole" not in out: return f"exit {run.returncode}, {out!r}"
 
 def crowd(room):
   """Many that come at once all run, also while each looks at who waits before it."""
@@ -290,6 +312,9 @@ def cut(room):
 
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
   (places, "a place more than there are", "seat.takes(range(places))", "seat.takes(range(places + 1))"),
+  (reserve, "the word of the kit headroom counts for nothing", "  if reserved(): beside = 1\n  elif", "  if"),
+  (reserve, "the word of a guard that is gone counts for ever", ' and time.time() - now["at"] < FRESH', ""),
+  (stood, "the time for which it was held counts", "until += late", "pass"),
   (away, "what the other machine does not take runs nowhere", "    return None\n  if gone:", "    return 69\n  if gone:"),
   (gone, "each command waits for a machine that gives no answer", "> SLOW: kept(", "> 9e9: kept("),
   (gone, "all try it again at once", "if gone and not (_tries := held(OWN / \"elsewhere.tries\"))", "if 0"),
@@ -308,10 +333,10 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (wide, "no more begin while the processor is free", "idle() >= FREE", "idle() > 1"),
   (wide, "no bound on how many begin while it is free", "seat.takes(range(places, most))", "seat.takes(range(places, most + places))"),
   (single, "one place becomes two while the processor is free", "places * 2 if places > 1 else 1", "places * 2"),
-  (short, "a second one begins while memory is short", "int(free) >= ROOM", "True"),
-  (short, "none begins while memory is short", "return spots.count(None) >= (", "return 0 >= 0 * ("),
-  (roomy, "one alone goes while half of the memory is free", "int(free) >= ROOM", "False"),
-  (roomy, "no bound while macOS says that memory is short", "return spots.count(None) >= (", "return 99 <= ("),
+  (short, "a second one begins while memory is short", "int(said[1]) >= ROOM", "True"),
+  (short, "none begins while memory is short", "return spots.count(None) >= beside", "return True"),
+  (roomy, "one alone goes while half of the memory is free", "int(said[1]) >= ROOM", "False"),
+  (roomy, "no bound while macOS says that memory is short", "return spots.count(None) >= beside", "return False"),
   (crowd, "one that takes its place ends the look of another", "with contextlib.suppress(FileNotFoundError):", "with contextlib.nullcontext(time.sleep(.02)):"),
   (bound, "the bound counts the wait", "ran(command, most, stdin, seat)", "ran(command, max(.01, most - waited), stdin, seat)"),
   (bound, "what the command began lives on", "for pid in reversed(below(run.pid, processes()))", "for pid in [run.pid]"),
@@ -347,7 +372,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  every = places, cut, away, gone, aged, known, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
+  every = places, cut, away, gone, aged, known, fair, wide, single, short, roomy, reserve, stood, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
   if sys.platform != "darwin": every = [one for one in every if one not in (short, roomy)]; print("left out: short and roomy, since macOS alone says that memory is short")
   elif apart := {one[0].__name__ for one in PLANTS if one[0] not in every}: sys.exit(f"these cases stand in no list, so nobody plays them: {', '.join(apart)}")
   cases = [one for one in every if not sys.argv[1:] or one.__name__ in sys.argv[1:]]

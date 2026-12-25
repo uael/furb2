@@ -19,6 +19,7 @@ FREE = .25  # the share of the processor that must be free before a place more i
 BESIDE, ROOM = 3, 25  # how many go side by side while macOS says that memory is short, and the share of it in percent that must be free for that
 LATER = 5 * 60  # seconds that each place of an agent puts his next command later
 AGAIN, LATE = 10, 30 * 60  # a command goes later by so many times what it took before, and by so many seconds at most, so no stream of short ones holds a long one for ever
+FRESH, STOOD = 20, 6  # the seconds for which the word of the kit headroom counts, and after which a look that comes so late means that this program stood still
 LONG = 5 * 60  # seconds with a place after which a command that others waited for says so
 EACH = 2  # seconds between two looks at the machine of one that waits, since each look is a process or two
 SLOW, GONE = 20, 5 * 60  # seconds after which another machine that took nothing cost more than it gives, and for which it is asked no more
@@ -103,15 +104,22 @@ def memory():
   return memory.said
 memory.at = 0
 
+def reserved():
+  """Whether the kit headroom, which looks after the whole machine, says that commands have used what they may of the memory."""
+  try: now = json.loads((pathlib.Path(os.environ.get("XDG_STATE_HOME") or pathlib.Path.home() / ".local/state") / "furb/headroom/now.json").read_text())
+  except (OSError, ValueError): return False
+  return now["low"] and time.time() - now["at"] < FRESH
+
 def tight(places):
   """While macOS says that memory is short, one more heavy command could take the machine down, and none begins while it is critical.
   It says so for hours while half of the memory is free, so what is free decides how many go side by side: BESIDE, or one alone."""
-  if sys.platform != "darwin": return False
-  level, free = memory()
-  if level != "2": return level == "4"
+  if reserved(): beside = 1
+  elif sys.platform != "darwin" or (said := memory())[0] not in ("2", "4"): return False
+  elif said[0] == "4": return True
+  else: beside = BESIDE if int(said[1]) >= ROOM else 1
   spots = [held(OWN / f"place{n}") for n in range(places)]
   for one in spots: one and one.close()
-  return spots.count(None) >= (BESIDE if int(free) >= ROOM else 1)
+  return spots.count(None) >= beside
 
 def idle():
   """The share of the processor that nobody uses, from a look of one second. The load says nothing of it: at a load of 60 half of the cores can be free. It is 0 until EACH seconds after the look before."""
@@ -203,9 +211,11 @@ def ran(command, most, stdin="", seat=None):
   with tempfile.TemporaryFile() as given:
     given.write(stdin.encode()); given.seek(0)
     run = subprocess.Popen(["nice", "-n", "10", "bash", "-o", "pipefail", "-c", command], stdin=given, stderr=subprocess.STDOUT, env={**os.environ, "TEAM_PLACE": str(OWN), "TEAM_MARK": mark})
-  until, looks, known = time.time() + most, collections.deque(maxlen=LOOKS), {}
+  until, looks, known, last = time.time() + most, collections.deque(maxlen=LOOKS), {}, time.time()
   while True:
     with contextlib.suppress(subprocess.TimeoutExpired): return run.wait(max(0, min(LOOK, until - time.time())))
+    if (late := time.time() - last) > LOOK + STOOD: until += late  # it was held while memory was short, and that is no time of the command
+    last = time.time()
     if time.time() >= until: break
     if seat: looks.append(busy(run.pid, f"TEAM_MARK={mark}", known))
     if len(looks) == LOOKS: seat.turns(sum(looks) >= LOOKS / 2)

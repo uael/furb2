@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""headroom.py SESSIONS RESERVE [FIRST..]: keep the machine of a person usable while the sessions under this folder work on it. One of these works for all sessions, and the others wait for its lock.
+
+A command of a session is `furb keep SESSIONS/ID/AGENT/jobs/bashN` with all that it started, so it is seen from outside, whatever the project. FIRST are the folders that go first, in this order. Programs that ask a model, daemons, windows and servers are never touched.
+Slowed: while the processor is full, what the other projects run gets the slow cores and the disk last once it has computed for some seconds, and it is taken back once there is room. On a machine that is full for hours that alone is a standstill, so a third of these commands goes at full pace at each look, in turn.
+In line: while the processor is full or the memory begins to fill, one large command of the other projects works at a time and the next stands still, since two type checks of 5 GB that push each other out of the memory take longer than one after the other.
+Held: while less than RESERVE percent of the memory is free, or soon will be, the heaviest command of the last project stands still (SIGSTOP), one more at each look, and goes on by itself. Those of the first projects are held only when it is critical, and one heavy command always goes on, so the work never stands.
+now.json in the state folder says what holds now, for the window and for who begins commands. It is also what the next one goes on from after a kill."""
+import collections, contextlib, ctypes, fcntl, json, os, pathlib, re, signal, subprocess, sys, time
+
+EACH, CALM = 2, 6  # seconds between two looks, and between those at a machine with much room
+HEAVY = 300 << 10  # KB that a command holds before it helps to hold it
+AHEAD = 10  # seconds: what fell in so many is taken to fall again
+ROOM, REST = 5, 10  # what goes on needs so many percent over the reserve, for so many seconds since the last change
+ALONE = 60  # seconds after which one goes on all the same when nothing heavy runs, since what fills the memory is then no command
+LARGE = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 1024 // 16  # KB from which a command of another project waits for the one before it
+TURN = 600  # seconds after which the next one has its turn all the same, since one can be a watch that never ends
+SHORT, LINE = "memory is short", "one large command at a time"
+FULL, FREE = 1.5, .8  # the load for each core over which others are slowed, and under which they are not
+LIGHT = 30  # seconds of the processor that a command has at full pace, since a short one helps nobody by standing, and can hold a lock
+LOCKS = re.compile(r"\bgit\b[^;|&\n]*\b(commit|push|pull|merge|rebase|cherry-pick)\b")  # and what changes a repository holds one for as long as it runs
+SERVER = 12 * 3600  # a command that may take so many seconds is meant to stay, as a server
+STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME") or pathlib.Path.home() / ".local/state") / "furb/headroom"
+MAC = sys.platform == "darwin"
+HERE = pathlib.Path(__file__)
+TEXT = HERE.read_bytes()
+
+def memory():
+  """The share of the memory that is free in percent, and whether the system calls it critical."""
+  if MAC:
+    level, free = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level", "kern.memorystatus_level"], stdout=subprocess.PIPE, universal_newlines=True).stdout.split()
+    return int(free), level == "4"
+  rows = dict(re.findall(r"(\w+):\s+(\d+)", pathlib.Path("/proc/meminfo").read_text()))
+  return 100 * int(rows["MemAvailable"]) // int(rows["MemTotal"]), False
+
+def load(): return os.getloadavg()[0] / (os.cpu_count() or 1)
+
+def seconds(time):
+  """1-02:03:04 or 3:04.05, as ps writes a time."""
+  days, _, rest = time.rpartition("-")
+  sum_ = 0
+  for part in rest.split(":"): sum_ = sum_ * 60 + float(part)
+  return int(days or 0) * 86400 + sum_
+
+def processes():
+  """Each process: its parent, its seconds of the processor, its KB in memory, its state and its command."""
+  rows = (row.split(None, 5) for row in subprocess.run(["ps", "-axww", "-o", "pid=,ppid=,time=,rss=,state=,command="], stdout=subprocess.PIPE).stdout.decode(errors="replace").splitlines())
+  return {int(row[0]): (int(row[1]), seconds(row[2]), int(row[3]), row[4], row[5]) for row in rows if len(row) == 6}
+
+class Job:
+  """A command of a session with all that it started."""
+  def __init__(self, folder, keeper, all_, under):
+    self.folder, self.pids = folder, []
+    todo = [*under[keeper]]
+    while todo: one = todo.pop(); self.pids.append(one); todo += under[one]
+    self.used = {one: all_[one][1] for one in self.pids}
+    self.size = sum(all_[one][2] for one in self.pids)
+    self.stands = [one for one in self.pids if all_[one][3][0] == "T"]
+
+_told = {}
+def told(folder):
+  """The folder of the session that began a command, its limit and whether it holds a lock, which never change. A session in the folder of another one, as a test begins it, is of that one's project."""
+  if folder not in _told:
+    try: job, of = json.loads((pathlib.Path(folder) / "job.json").read_bytes()), (home := pathlib.Path(folder).parents[2]).joinpath("folder").read_text().strip()
+    except (OSError, ValueError): return "", 1e9, False  # it is gone, or not whole yet
+    if (inner := pathlib.Path(of)) and home.parent in inner.parents:
+      with contextlib.suppress(OSError): of = (home.parent / inner.relative_to(home.parent).parts[0] / "folder").read_text().strip()
+    _told[folder] = os.path.realpath(of), job.get("timeout") or 1e9, bool(LOCKS.search(" ".join(job["program"])))
+  return _told[folder]
+
+def jobs(sessions, all_):
+  """What the sessions run now, by its folder."""
+  under = collections.defaultdict(list)
+  for one, row in all_.items(): under[row[0]].append(one)
+  found = {}
+  for one, row in all_.items():
+    got = re.match(r"\S*furb\S* keep (.+/jobs/bash\d+)$", row[4])
+    if got and re.fullmatch(r"/[^/]+/[^/]+/jobs/bash\d+", got[1][len(sessions):]) and got[1].startswith(sessions): found[got[1]] = Job(got[1], one, all_, under)
+  return {folder: job for folder, job in found.items() if told(folder)[1] < SERVER}
+
+def rank(job, first):
+  """Its place among the projects: 0 goes before all, and one that nobody named is the last."""
+  of = told(job.folder)[0]
+  return next((n for n, one in enumerate(first) if of == one or of.startswith(one + "/")), len(first))
+
+def send(pids, what):
+  for one in pids:
+    with contextlib.suppress(ProcessLookupError, PermissionError): os.kill(one, what)
+
+def pace(pids, slow):
+  """Give processes the slow cores and the disk after all others, or take that back. `nice` could not be taken back."""
+  for one in pids:
+    if MAC: _c.setpriority(4, one, 0x1000 if slow else 0)  # PRIO_DARWIN_PROCESS and PRIO_DARWIN_BG of sys/resource.h
+    else:
+      with contextlib.suppress(OSError): os.sched_setscheduler(one, os.SCHED_IDLE if slow else os.SCHED_OTHER, os.sched_param(0))
+_c = ctypes.CDLL(None)
+
+class Guard:
+  def __init__(self, sessions, reserve, first):
+    self.sessions, self.reserve, self.first = sessions, reserve, first
+    self.slowed, self.held, self.seen, self.changed, self.full, self.turn, self.used = {}, {}, collections.deque(), 0, False, 0, {}
+    self.most, self.line, self.since = {}, [], 0  # the most that each command held, the large ones in their order, and since when the first of them has its turn
+    with contextlib.suppress(OSError, ValueError):  # what one left that was killed
+      was = json.loads((STATE / "now.json").read_text())
+      self.held, self.slowed = was["held"], {folder: [] for folder in was["slowed"]}
+
+  def look(self):
+    now, (free, critical) = time.time(), memory()
+    self.seen.append((now, free))
+    while self.seen[0][0] < now - AHEAD: self.seen.popleft()
+    ahead = min(free, 2 * free - self.seen[0][1])
+    low, critical = ahead < self.reserve or critical, critical or ahead < self.reserve / 2
+    busy = load()
+    self.full = busy > (FREE if self.full else FULL)
+    all_ = jobs(self.sessions, processes())
+    theirs = self.slows(all_)
+    self.lines(all_, now, self.full or free < 2 * self.reserve)
+    self.holds(all_, now, free, low, critical)
+    keep(STATE / "now.json", {"at": now, "free": free, "low": low, "critical": critical, "load": round(busy, 2), "held": self.held, "slowed": theirs})
+    return EACH if low or self.held or self.full or free < 2 * self.reserve else CALM
+
+  def other(self, job):
+    """Whether it is of a project that he did not name, while he named one."""
+    return 0 < len(self.first) == rank(job, self.first)
+
+  def slows(self, all_):
+    self.used = {folder: {**self.used.get(folder, {}), **job.used} for folder, job in all_.items()}  # with what its processes used that ended
+    theirs = sorted(folder for folder, job in all_.items() if self.full and self.other(job) and sum(self.used[folder].values()) > LIGHT and not told(folder)[2])
+    self.turn += 1
+    goes = theirs[self.turn % 3::3]
+    for folder, job in all_.items():
+      if folder in theirs and folder not in goes:
+        pace({*job.pids} - {*self.slowed.get(folder, ())}, True)
+        self.slowed[folder] = job.pids
+      elif folder in self.slowed: pace(job.pids, False); del self.slowed[folder]
+    for folder in [*self.slowed]:
+      if folder not in all_: del self.slowed[folder]
+    return theirs
+
+  def lines(self, all_, now, short):
+    self.most = {folder: max(self.most.get(folder, 0), job.size) for folder, job in all_.items()}
+    waits = {folder for folder, how in self.held.items() if how["why"] == LINE}
+    large = [folder for folder, job in all_.items() if folder in waits or self.other(job) and self.most[folder] >= LARGE and not told(folder)[2]]
+    was, self.line = self.line[:1], [one for one in self.line if one in large] + [one for one in sorted(large, key=lambda one: one in waits) if one not in self.line]
+    if was and self.line[:1] == was and now - self.since >= TURN: self.line.append(self.line.pop(0))
+    if self.line[:1] != was: self.since = now
+    for n, folder in enumerate(self.line):
+      if folder in waits and (n == 0 or not short): self.goes(folder, all_[folder].pids)
+      elif n and short and folder not in self.held:
+        self.held[folder] = {"since": now, "why": LINE, "size": all_[folder].size}
+        self.stops(folder, all_[folder])
+
+  def holds(self, all_, now, free, low, critical):
+    for folder in [*self.held]:
+      if folder not in all_: self.goes(folder, self.held[folder]["pids"])  # its keeper is gone, and what stands still could never end
+      else: self.stops(folder, all_[folder])  # what it had just begun when it was stopped
+    runs = [job for folder, job in all_.items() if folder not in self.held and job.size >= HEAVY]
+    last = [job for job in runs if critical or self.other(job)]
+    if low and last and len(runs) > 1:
+      job = max(last, key=lambda job: (rank(job, self.first), job.size))
+      self.held[job.folder] = {"since": now, "why": SHORT, "size": job.size}
+      self.stops(job.folder, job)
+      self.changed = now
+    elif (short := [one for one, how in self.held.items() if how["why"] == SHORT]) and (not low and free >= self.reserve + ROOM and now - self.changed >= REST or not runs and now - self.changed >= ALONE):
+      folder = min(short, key=lambda one: (rank(all_[one], self.first), self.held[one]["since"]))
+      self.goes(folder, all_[folder].pids)
+      self.changed = now
+
+  def stops(self, folder, job):
+    self.held[folder]["pids"] = job.pids
+    with contextlib.suppress(OSError): (pathlib.Path(folder) / "held").write_text(self.held[folder]["why"])  # before it stands still, so its time does too
+    send({*job.pids} - {*job.stands}, signal.SIGSTOP)
+
+  def goes(self, folder, pids):
+    send(reversed(pids), signal.SIGCONT)
+    with contextlib.suppress(OSError): (pathlib.Path(folder) / "held").unlink()
+    del self.held[folder]
+
+  def ends(self):
+    """Leave all as it would be with no guard."""
+    all_ = jobs(self.sessions, processes())
+    for folder in [*self.held]: self.goes(folder, all_[folder].pids if folder in all_ else self.held[folder]["pids"])
+    for folder in self.slowed: folder in all_ and pace(all_[folder].pids, False)
+    with contextlib.suppress(OSError): (STATE / "now.json").unlink()
+
+def keep(path, what):
+  path.with_suffix(".new").write_text(json.dumps(what))
+  path.with_suffix(".new").replace(path)
+
+def main(sessions, reserve, *first):
+  STATE.mkdir(parents=True, exist_ok=True)
+  with open(STATE / "lock", "w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)  # the system frees it when its holder dies
+    guard = Guard(os.path.realpath(sessions), float(reserve), [os.path.realpath(os.path.expanduser(one)) for one in first])
+    for one in signal.SIGTERM, signal.SIGINT, signal.SIGHUP: signal.signal(one, lambda *_: sys.exit(1))
+    try:
+      while True:
+        time.sleep(guard.look())
+        with contextlib.suppress(OSError):  # it lives longer than its text, and now.json tells the newer one what stands still
+          if HERE.read_bytes() != TEXT: os.execv(sys.executable, [sys.executable, "-B", str(HERE), *sys.argv[1:]])
+    finally: guard.ends()
+
+if __name__ == "__main__": main(*sys.argv[1:])

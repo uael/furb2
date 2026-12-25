@@ -1,0 +1,16 @@
+title = "Room on this machine"
+about = "Keeps this computer usable while many sessions work on it: the project that you name goes first, others get what is left over, and the heaviest command stands still while memory is short."
+default = false  # whether each agent runs it from its start
+
+[settings.first]
+title = "Projects that go first"
+type = "list of texts"
+default = []
+about = "Folders whose commands go before those of all others on this machine, the first one before the next, such as [\"~/src/shop\"]. While the processor is full the others get the slow cores, and while memory is short they stand still first. With none, all are alike"
+
+[settings.reserve]
+title = "Memory kept free"
+words = { "*" = "$* %" }
+type = "number"
+default = 25
+about = "The share of the memory in percent that commands leave free for what you do yourself"
