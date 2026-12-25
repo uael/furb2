@@ -1866,14 +1866,14 @@ def foot():
     return hints(("enter", "run" if runs_ else "select" if at[1] != name else "send", "enter"), *[("tab", "insert", "tab")] * runs_, *[MOVES] * (len(got) > 1), CLOSES, right=(f"for {view.agent} in this session", "faint") if at[0] == "/effort" and not runs_ else ("", ""))
   back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
   offered_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
-  ways_, more_, twice = [one for one in offered_ if one[1] == "sessions"], [one for one in offered_ if one[0] != "esc esc" and one[1] != "sessions"], [one for one in offered_ if one[0] == "esc esc"]  # that key stands last, and the way to other sessions goes before what is only typed
-  if where.at is not None: return hints(*back, ("ctrl+end", "to the latest", "ctrl+end"), *more_, ("pageup", "further back", "pageup"), ("ctrl+f", "find", "ctrl+f"))
+  ways_, sends_, more_, twice = [one for one in offered_ if one[1] == "sessions"], [one for one in offered_ if one[0][-6:] == "+enter"], [one for one in offered_ if one[0] != "esc esc" and one[1] != "sessions" and one[0][-6:] != "+enter"], [one for one in offered_ if one[0] == "esc esc"]  # that key stands last, the way to other sessions goes before what is only typed, and another way to send beside enter
+  if where.at is not None: return hints(*back, ("ctrl+end", "to the latest", "ctrl+end"), *sends_, *more_, ("pageup", "further back", "pageup"), ("ctrl+f", "find", "ctrl+f"))
   if not works(): now.works = 0.0
   elif not now.works: now.works = me.now
   if now.works and me.now - now.works < 1: again(1 - (me.now - now.works))
   stop = [("esc esc", "stop", "")] * bool(now.works and me.now - now.works >= 1 and not back and (any(stopper(a) != "you" for a in own_work(view.agent)) or any(agent == view.agent for agent, *_ in requests())))  # nobody stops what ends in a moment, and a foot that changes twice for it is a flash
   writes_ = [("enter", "run" if draft.python else "send", "enter"), (own_ := "shift+enter" if me.releases else "ctrl+j", "new line", own_)] if draft.text else [] if draft.python else [("/", "commands", "type /")]
-  writes_, right_ = [*writes_, *ways_] if draft.text else [*ways_, *writes_], [one for one in show("counts") or [] if isinstance(one, (tuple, list))]
+  writes_, right_ = [*writes_[:1], *sends_, *writes_[1:], *ways_] if draft.text else [*ways_, *writes_], [one for one in show("counts") or [] if isinstance(one, (tuple, list))]
   signs = [] if draft.python else [("@", "files", "type @")]
   if right_ and 2 * edge() + 2 + sum(len(p[0]) for p in [*pieces(right_), *standing()]) + sum(len(keyed(one[0])) + len(one[1]) + 4 for one in [*stop, *back, *writes_, *signs]) > me.width: right_ = []  # what a person can do goes before what he may want to know
   at = next((n for n, one in enumerate(offered_) if one[0] == "ctrl+p"), 0)  # what a kit puts before the palette is of this moment, and at rest the palette has all that stands behind it

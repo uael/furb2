@@ -127,7 +127,8 @@ impl Shown {
         codes(cell.style, pen, to);
         pen = Some(cell.style);
       }
-      // Terminals differ on how far a sign of several characters goes.
+      // Terminals differ on how far a sign of several characters goes, and a short one leaves its second cell as it was.
+      to.push_str(if cell.glyph >= CLUSTERS && cell.wide > 1 { "\x1b[2X" } else { "" });
       next = if cell.glyph >= CLUSTERS { usize::MAX } else { at + usize::from(cell.wide) };
       put(page.signs, to, cell.glyph);
     }
@@ -135,8 +136,7 @@ impl Shown {
       return to.clear();
     }
     (self.wide, self.caret) = (page.wide, page.caret);
-    self.cells.clear();
-    self.cells.extend_from_slice(page.cells);
+    page.cells.clone_into(&mut self.cells);
     to.push_str("\x1b[0m");
     if let Some((x, y)) = page.caret {
       let _all = write!(to, "\x1b[{};{}H\x1b[?25h", y + 1, x + 1);

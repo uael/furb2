@@ -132,6 +132,13 @@ def takes_points(w):
   w.type("\x1b[1;5F\x05"); w.type("\r"); w.until("It got both"); w.until("Done")
   w.type("/quote\r"); w.until(r"\[ \] It got both"); w.type("\x1b[D"); w.until(r"\[ \] Oil the hinge"); w.type("\x1b[C"); w.until(r"\[ \] It got both")  # the answers before it too, by the arrows
 
+def quotes_in_sight(w):
+  """The answer whose points /quote shows stands behind the list, also one far up, and esc brings the page back to where he read."""
+  w.resize(80, 34); w.until("to main +script"); w.type("one\r"); w.until("(?m)^ +Paint the door"); w.until("Done")
+  w.type("!seq 60\r"); w.until("(?m)^ +60"); w.type("two\r"); w.until("(?m)^ +Sand the wall"); w.until("Done"); assert "Paint the door" not in w.text(), w.text()
+  w.type("/quote\r"); w.until(r"\[ \] Sand the wall"); w.type("\x1b[D"); w.until(r"\[ \] Paint the door"); w.until("(?m)^ +Paint the door"); w.shown("quotes")
+  w.type("\x1b"); w.until("(?m)^ +Sand the wall"); assert "Paint the door" not in w.text(), w.text()
+
 def steps(w):
   """Two presses of alt+pageup bring the second of three questions to the first row, and alt+pagedown goes on to the newest row."""
   w.resize(90, 30); w.until("to main +script")
@@ -196,9 +203,10 @@ The last """ + "word.")
 ---
 said = [t for w, t in history if w[0] == "@"][-1]
 say("It got both" if "> Paint the door **red** and let it dry.\\nin blue" in said and "> Sand the wall" in said else f"It got {said!r}")''', takes_points),
+  "quotes_in_sight": ('say("Paint " + "the door.")\n---\nsay("Sand " + "the wall.")', quotes_in_sight),
   "waits": ('await bash("until test -e go; do sleep 0.1; done")\nsay("All is said.")', waits),
   "goes_along": ('''say("It is " + "here.")
 ---
 say("It heard " + ("look at the door" if any("look at the door" in t for _, t in history) else "nothing"))''', goes_along),
 }
-WINDOW_PLANTS = {"steps": ("rows_of(items[at]) - me.room]", "0]"), "last_output": ("own.open, own.was = f", "own.open, own.was = '' and f"), "all_keys": ('"Begin a new line"', '""'), "helped": ("press(key_, over=True)", "None"), "runs_line": ('"command": f"/run', '"say": f"/run'), "takes_points": ('picks.on, picks.ticks = n, [x', 'picks.on, picks.first = n, [x'), "waits": ('"command": f"/queue {words}"', '"say": words'), "goes_along": ('  return {**now_, "key": key}', "  return below")}
+WINDOW_PLANTS = {"steps": ("rows_of(items[at]) - me.room]", "0]"), "last_output": ("own.open, own.was = f", "own.open, own.was = '' and f"), "all_keys": ('"Begin a new line"', '""'), "helped": ("press(key_, over=True)", "None"), "runs_line": ('"command": f"/run', '"say": f"/run'), "takes_points": ('picks.on, picks.ticks = n, [x', 'picks.on, picks.first = n, [x'), "quotes_in_sight": ("picks.first = those[n], 0, 0; sees()", "picks.first = those[n], 0, 0"), "waits": ('"command": f"/queue {words}"', '"say": words'), "goes_along": ('  return {**now_, "key": key}', "  return below")}

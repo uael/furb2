@@ -6,7 +6,7 @@ ICONS["edit"], ICONS["enters"] = ("↑", "faint"), ("›", "accent")
 view, folds, places, draft, sent = state("view"), state("folds"), state("places"), state("draft", text="", caret=0, start=None, back=0, held="", python=False, other=""), state("sent")
 aim = types.SimpleNamespace(key="", tries=0, step=0)  # the message that goes to the top, how often it was put there, and the way when an older page is asked for
 own = state("shortcuts", open="", was=None)  # the program and the line whose output ctrl+l opened, and how that program was folded before
-picks = state("excerpts", of="", ticks=[], on=0, first=0)  # the answer that shows, the points that he ticked in any answer as [answer, number], the lit one and the first that shows
+picks = state("excerpts", of="", ticks=[], on=0, first=0, was=None)  # the answer that shows, the points that he ticked in any answer as [answer, number], the lit one, the first that shows, and where the page stood before
 waiting = state("followups", last={}, who="")  # what waited at the last frame, by agent, and who he is: a window that begins shows it until the session told what is open
 its = types.SimpleNamespace(on=False, gone=set(), given=set())  # whether what leaves now waits for the end of the work, what he took back, and what stands in the talk
 
@@ -55,9 +55,8 @@ SHORT = {"+1": "thumbs up sign", "-1": "thumbs down sign", "tada": "party popper
 @functools.lru_cache(1)
 def emojis():
   """Each emoji by its name, made at the first word that asks for one."""
-  signs = [*range(0x1F300, 0x1F650), *range(0x1F680, 0x1F700), *range(0x1F900, 0x1FB00), 0x2705, 0x274C, 0x2728, 0x2753, 0x2757, 0x2B50, 0x26A1, 0x2615, 0x231B, 0x23F0]
-  made = {name.lower(): chr(n) for n in signs if (name := unicodedata.name(chr(n), "")) and unicodedata.east_asian_width(chr(n)) == "W" and "MODIFIER" not in name}
-  return made | {"heavy black heart": "\u2764\ufe0f", "warning sign": "\u26a0\ufe0f"}
+  signs = (sign_ for sign_ in map(chr, range(0x20000)) if unicodedata.extended_pictographic(sign_))  # what Unicode says is drawn as a picture, by itself when it is wide, else with the sign that asks for one
+  return {name.lower(): sign_ if unicodedata.east_asian_width(sign_) == "W" else sign_ + "\ufe0f" for sign_ in signs if (name := unicodedata.name(sign_, ""))}
 
 @complete(":")
 def emoji(so):
@@ -85,8 +84,13 @@ def points(said):
     else: made[-1] += " " + row_.strip()
   return made
 
-def answers(): return [i for i in items if i.sort == "talk" and i.who in agents and i.to in ("", "@people", "@" + me.who) and points(i.text)]
+def answers():
+  """What agents said to him. What his own command gave is none."""
+  return [i for i in items if i.sort == "talk" and i.who in agents and not getattr(i, "answers", False) and i.to in ("", "@people", "@" + me.who) and points(i.text)]
 def answer_(): return next((i for i in items if str(i.key) == picks.of), None)
+def sees():
+  """The answer whose points show stands on the first row of the page, above the list."""
+  if i := answer_(): aim.key, aim.tries, aim.step = i.key, 4, 0; leads()
 def unmarked(said): return re.sub(r"\*\*|__|`", "", re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", said))
 
 class Quote(View):
@@ -100,6 +104,11 @@ class Quote(View):
     def one(n): return text((unmarked(those[n]), "bold" if n == picks.on else ""), lead=icon("ticked" if [picks.of, n] in picks.ticks else "unticked"), fill="mark" if n == picks.on else "", on=f"point {n}", **({"most": 5} if n == picks.on else {"cut": True}))
     return sheet("Quote", *map(one, range(picks.first, min(len(those), picks.first + high))), told=f"points of {i.who}, {clock(i.at)}", count=f"{len(picks.ticks)} chosen" if picks.ticks else f"{picks.on + 1} of {len(those)}")
   def move(self, by): picks.on = max(0, min(picks.on + by, many_() - 1))
+  def end(self):
+    """The page goes back to where he read."""
+    super().end()
+    aim.key, places[view.agent] = "", picks.was
+    emit("shows", view.agent)
   def keys(self):
     if not many_(): return []
     return [("space", "tick", lambda: ticks(picks.on)), ("enter", "quote", puts), *[("left right", "answers", lambda: turns(-1))] * (len(answers()) > 1), MOVES, ("a", "all", all_), ("left", "", lambda: turns(-1)), ("right", "", lambda: turns(1))]
@@ -113,7 +122,7 @@ def turns(by):
   """The answer before this one, or the next. What he ticked in it stays."""
   those = [str(i.key) for i in answers()]
   n = those.index(picks.of) + by if picks.of in those else -1
-  if 0 <= n < len(those): picks.of, picks.on, picks.first = those[n], 0, 0
+  if 0 <= n < len(those): picks.of, picks.on, picks.first = those[n], 0, 0; sees()
 def puts():
   """The chosen points, or the lit one, go into his message, and the caret stands below the first."""
   i = answer_()
@@ -137,8 +146,9 @@ def quote():
   if Quote.shown(): return
   if not (those := answers()): return notice("no answer has a point to quote yet", "warn", 4)
   one = next((i for i in reversed(those) if i.who == view.agent), those[-1])
-  picks.of, picks.ticks, picks.on, picks.first = str(one.key), [], 0, 0
+  picks.of, picks.ticks, picks.on, picks.first, picks.was = str(one.key), [], 0, 0, places.get(view.agent)
   Quote.open()
+  sees()
 
 # After the work.
 

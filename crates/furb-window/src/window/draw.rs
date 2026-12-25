@@ -1061,6 +1061,16 @@ mod tests {
     assert_eq!(ground, ["#####.", "##...."]);
   }
 
+  /// A terminal that gives an umbrella with its sign for a picture one cell kept a letter of the page before in the other one.
+  #[test]
+  fn both_cells_of_a_joined_sign_are_free_before_it_is_drawn() {
+    let (mut painter, mut screen) = (Painter::default(), Shown::default());
+    let mut step = |said: &str| written(&mut painter, &mut screen, &json!(["t", {}, [[said, ""]]]), (10, 1));
+    step("a letter");
+    let text = step("a\u{2602}\u{fe0f}tter");
+    assert!(text.contains("\x1b[2X\u{2602}\u{fe0f}"), "{text:?}");
+  }
+
   /// A menu that opened over half of a wide sign left a piece of itself there once it closed.
   #[test]
   fn a_wide_sign_that_is_half_covered_is_a_space_and_comes_back_whole() {
