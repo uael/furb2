@@ -11,7 +11,7 @@ agent as one message about "voice". Another model reads aloud what that agent sa
 Nothing waits on a connection. The phone and this server number what they send, keep it until the other side has it, and go on from there. What he
 said stands in .voice/kept.db of the session from before the phone forgets it until the log of the session holds it, and what the agent said is
 read from that log. So a kill of any part loses no word and says none twice."""
-import asyncio, base64, contextlib, difflib, io, json, os, pathlib, re, secrets, shutil, sqlite3, struct, subprocess, sys, time, unicodedata, wave
+import asyncio, base64, contextlib, difflib, io, json, os, pathlib, re, secrets, shutil, sqlite3, struct, subprocess, sys, threading, time, unicodedata, wave
 from array import array
 from collections import deque
 from dataclasses import dataclass
@@ -930,7 +930,17 @@ async def renews(site):
       os.execv(sys.executable, [sys.executable, *sys.argv])
 
 
+def takes():
+  """What the text before this one had started stays the child of this process over the exec, and nothing here holds it. Its end is taken, or it stands dead in the list of processes as long as the server lives."""
+  with contextlib.suppress(ChildProcessError):  # there is none
+    while os.waitpid(-1, os.WNOHANG)[0]:
+      pass
+    for child in subprocess.run(["pgrep", "-P", str(os.getpid())], capture_output=True, text=True).stdout.split():
+      threading.Thread(target=os.waitpid, args=(int(child), 0), daemon=True).start()
+
+
 async def main():
+  takes()
   session, folder, furb, agent = sys.argv[1:]
   talk = Talk(pathlib.Path(session), folder, furb, agent)
   async with asyncio.TaskGroup() as jobs:  # a fault of one ends all, and the agent starts this again

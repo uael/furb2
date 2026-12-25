@@ -857,6 +857,9 @@ async def newer(yard, phone):
   await asyncio.sleep(1)
   assert opened.read_text().startswith("Open https://"), opened.read_text()
   assert subprocess.run(["kill", "-0", old], capture_output=True).returncode, "the older program of Tailscale goes on"
+  servers = {str(pid) for pid in processes(yard.base, "voice.py")}
+  dead = lambda: [row for row in subprocess.run(["ps", "-axo", "ppid=,stat=,pid="], capture_output=True, text=True).stdout.splitlines() if row.split()[0] in servers and "Z" in row.split()[1]]
+  await until("the end of what the server of before the landing had started, which stands dead in the list", lambda: not dead(), 20)
   async with aiohttp.ClientSession() as client, client.get(f"http://127.0.0.1:{yard.port}/") as got:
     assert "<title>newer" in await got.text(), "the page of before the landing is served"
   phone.epoch = ""
@@ -939,6 +942,7 @@ PLANTS = [
   (twice, "voice.py", "if number > got():", "if number > got() or phone.socket is not socket:"),
   (newer, "voice.py", "new = texts(pathlib.Path(__file__).parent)", "new = texts(HERE)"),
   (newer, "voice.py", "          await self.frees()\n", ""),
+  (newer, "voice.py", "  takes()\n", ""),
   (swept, "voice.py", "    text = (self.holds /", "    text = (HERE /"),
   (beside, "who.py", "return round(near, 2) if count else None, far and faint, mine", "return round(near, 2) if count else None, False, mine"),
   (beside, "who.py", "return round(near, 2) if count else None, far and faint, mine", "return round(near, 2) if count else None, count >= KNOWN and faint, mine"),

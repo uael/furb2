@@ -2,17 +2,18 @@
 
 A stop of a check left its daemon, its command and its folder alive for ever: a person stopped an agent, and seven daemons served on. So one check is stopped here and one is killed, each with a session that runs a
 command of ten minutes with another one that it left behind, and all of it must go, while a third check at work beside them keeps its own. The control is that third one, which never told xtask/check/after.py of its folder: once killed, what it started must be seen to stay.
+A play that told nobody of its folder, or whose after.py was killed too, served on for days: 15 such programs stood on one machine. So that third one is then met by forgotten(), which each next check calls: it must spare it while it is young or its log is, spare it at its real age, and end all of it once both are over an hour old.
 A check that was killed while git cloned into its folder left that folder, since what the check had started wrote there from elsewhere and the one try to take it away failed. So one more check leaves a folder that can be emptied only after a first try, and a process that works elsewhere and names it. Its control is an after.py that tries once. The after.py of that check begins only once the check is dead, as on a machine that starts programs slowly: it took who had it then for the one that it waits for, and waited for ever."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.gone]
 # when = "after"
 # builds = true
-# reads = ["xtask/check/scripted", "xtask/check/after.py"]
+# reads = ["xtask/check/scripted", "xtask/check/after.py", "kits/claude/claude.py", "kits/codex/codex.py", "kits/openai/openai.py"]
 # ///
-import os, signal, subprocess, sys, time
+import json, os, re, shutil, signal, subprocess, sys, time
 sys.dont_write_bytecode = True
-from after import lives, over
+from after import PLAY, forgotten, lives, over
 from kills import ROOT, TMP
 
 CHILD = """import pathlib, sys, time
@@ -61,6 +62,40 @@ def late(base):
     for name in pids: (base / name / "locked").exists() and (base / name / "locked").chmod(0o700); over([str(base / name)], True)
     over([str(base / "tree"), str(base / "bin")], True)
 
+def old(folder):
+  """What is wrong with the end of a play that nobody ended, as the next check on this machine brings it. The time is given and not waited for."""
+  home, later = os.path.realpath(folder / "h"), time.time() + 3700
+  if not re.match(PLAY, home) or re.match(PLAY, os.path.expanduser("~/.furb")): return f"the home of a play and that of a person are not told apart: {home}"
+  if forgotten(every=0, only=home) or len(lives([str(folder)])) < 4: return "a play of some seconds was taken for a forgotten one"
+  log = next((folder / "h/sessions").glob("*/main/log")); stood = log.stat()
+  os.utime(log, (later, later))
+  if forgotten(every=0, only=home, now=later) or len(lives([str(folder)])) < 4: return "a play that wrote a moment ago was taken for a forgotten one"
+  os.utime(log, (stood.st_atime, stood.st_mtime))
+  forgotten(every=0, only=home, now=later); until = time.monotonic() + 15
+  while left := lives([str(folder)]):
+    if time.monotonic() > until: return f"an hour after a play was left {len(left)} of its processes live on"
+    time.sleep(0.05)
+
+def asked(base):
+  """What is wrong with the end of a program that asks a model once who asked it was killed: nobody reads its answer, and two of them waited for the network for 15 hours."""
+  nobody, login = "http://127.0.0.1:9", {"access": "a", "refresh": "r", "expires": int(time.time() + 9000) * 1000, "account": "a"}
+  asks = {"claude": ("haiku", {"accounts": [], "order": "list", "credits": False, "command": [sys.executable, str(ROOT / "kits/claude/try.py"), "play", "refused connection"]}), "codex": ("codex/one", {"login": {"file": "login"}}), "openai": ("openrouter/maker/one", {"services": [{"name": "openrouter", "url": f"{nobody}/api/v1"}]})}
+  settings, history, wrong, runs = {"quiet": 9, "stall": 19, "keep": 2}, [["told", "a"]], [], {}
+  for name, (model, more) in asks.items():
+    at = base / name; (at / "home").mkdir(parents=True); (at / "login").write_text(json.dumps(login))
+    (at / "ask.json").write_text(json.dumps({"model": model, "models": [model], "effort": "low", "system": "You are furb.", "history": history, "same": 0, "agent": "main", "settings": {**settings, **more}}))
+    env = {**os.environ, "HOME": str(at / "home"), "XDG_STATE_HOME": str(at / "home"), "OPENROUTER_API_KEY": "none", "FURB_OPENAI_URL": nobody}
+    runs[name] = subprocess.Popen(["sh", "-c", '"$@" < ask.json > out 2> err & echo $!; wait', "sh", sys.executable, "-B", str(ROOT / f"kits/{name}/{name}.py")], cwd=at, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+  for name, one in runs.items():
+    at, pid, until = base / name, int(one.stdout.readline()), time.monotonic() + 60
+    while '"waits"' not in (at / "out").read_text() and time.monotonic() < until: time.sleep(0.05)
+    one.kill(); one.wait(); until = time.monotonic() + 20
+    while time.monotonic() < until and subprocess.run(["ps", "-p", str(pid)], stdout=subprocess.DEVNULL).returncode == 0: time.sleep(0.1)
+    if "who asked is gone" not in (said := (at / "err").read_text()): wrong.append(f"20 s after who asked it was killed {name}.py does not say that it ends for that. It said {(at / 'out').read_text()[-300:]!r} and {said[-300:]!r}")
+    subprocess.run(["kill", "-9", str(pid)], stderr=subprocess.DEVNULL)
+    shutil.rmtree(at)
+  return wrong
+
 def main():
   base, wrong = TMP / f"furb-gone/{os.getpid()}", []
   names = "stopped", "killed", "planted"
@@ -81,11 +116,13 @@ def main():
     runs["planted"].kill(); runs["planted"].wait()
     if said := late(base): wrong.append(said)
     if not lives([str(base / "planted")]): wrong.append("the control is not seen: a check that told nobody of its folder left nothing")
+    elif said := old(base / "planted"): wrong.append(said)
+    wrong += asked(base / "asked"); (base / "asked").rmdir()
   finally:
     for one in runs.values(): one.kill()
     for name in names: over([str(base / name)], True)
     if base.exists(): base.rmdir()
-  print(*[f"FAULT {one}" for one in wrong] or [f"what a stopped and a killed check started was gone after {took:.1f} s, one beside them kept its own, and the control is seen"], sep="\n")
+  print(*[f"FAULT {one}" for one in wrong] or [f"what a stopped and a killed check started was gone after {took:.1f} s, one beside them kept its own, what nobody ended went after an hour, and the control is seen"], sep="\n")
   return bool(wrong)
 
 if __name__ == "__main__": sys.exit(main())

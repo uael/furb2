@@ -82,6 +82,7 @@ def goes(folder):
   """Let what a session leaves in a folder end with this process, also when a stop, a bound or a SIGKILL ends it: xtask/check/after.py waits for that. It gives the folder back."""
   with ONE:
     if not AFTER:
+      after.forgotten()
       AFTER.append(subprocess.Popen([sys.executable, "-S", "-B", str(ROOT / "xtask/check/after.py"), str(os.getpid())], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, text=True))
       atexit.register(lambda: (AFTER[0].stdin.write("well\n"), AFTER[0].stdin.close()))
     AFTER[0].stdin.write(f"{folder}\n"); AFTER[0].stdin.flush()

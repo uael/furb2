@@ -5,7 +5,7 @@
 Each program runs in a pty by the steps of eye.py, with the stand-ins of beside.py for the models, and each byte that it writes goes to one window of Ghostty at once.
 A step can end with `::NAME`, and then OUT/PROGRAM-NAME.png is that window right after it, at full size. `::NAME::SECONDS` films it from before the step on: OUT/PROGRAM-NAME/ gets each new
 frame with its time in its name, and the line of the step tells how many came and how far apart. `roll=110` turns the wheel up 110 times at 120 a second, `roll=-60` down.
-LONG=1 gives an answer of 120 parts, for a scroll. FURB_ROOT names another tree. The window stays open for the next run, and `real.py end` closes it.
+LONG=1 gives an answer of 120 parts, for a scroll. FURB_ROOT names another tree. The window stays open for the next run, for 20 minutes at most, and `real.py end` closes it.
 Its first start brings Ghostty before the other programs for a moment, so it refuses until nobody touched the machine for five minutes, and it gives the place back. The images hold only that window, also while others cover it."""
 # /// script
 # requires-python = "==3.14.*"
@@ -19,9 +19,9 @@ STEPS = ["wait=0::start", "type=repair the sum::typed", "keys=<enter>", "until=I
 MIRROR = """import os, socket, sys, tty
 if os.path.exists(sys.argv[1]): os.unlink(sys.argv[1])
 tty.setraw(0)
-s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(1)
+s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(1); s.settimeout(1200)  # nobody films any more, so the window goes: two stood for a day
 while True:
-  c, _ = s.accept()
+  c, _ = s.accept(); c.settimeout(None)
   size = os.get_terminal_size(); c.sendall(f"{size.columns}x{size.lines}\\n".encode())
   while got := c.recv(1 << 16): os.write(1, got)
 """

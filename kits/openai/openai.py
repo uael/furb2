@@ -18,6 +18,8 @@ why: `too long`, `too much`, `refused`, and `needs a person`.
 `openai.py sign_in FILE` gets a key of OpenRouter for a person who allows it on a page of a browser."""
 import base64, contextlib, fcntl, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
+PARENT = os.getppid()  # what supervises this program: once it was killed nobody reads the answer, and one waited here for 15 hours
+
 AGAIN = 'limit', 'busy', 'no network', 'hangs', 'cut'  # what a later try can cure
 STATUS = {401: 'needs a person', 402: 'needs a person', 404: 'needs a person', 413: 'too long',
   **dict.fromkeys((408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529), 'busy')}
@@ -854,7 +856,9 @@ def main():
     until = min(until, time.time() + 1800)  # a limit can be lifted before its reset
     to_inbox(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {})
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
-      time.sleep(min(20, max(0.05, until - time.time())))
+      time.sleep(min(2, max(0.05, until - time.time())))
+      if os.getppid() != PARENT:
+        sys.exit('who asked is gone')
   to_inbox(done=done)
   tidy(keep)
 

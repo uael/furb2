@@ -119,6 +119,10 @@ pub(crate) fn join(daemon: &mut Daemon<'_>) -> Result<UnixStream> {
   let (site, may) = (daemon.site, daemon.starts > 0);
   for tries in 0..TRIES {
     if let Ok(stream) = UnixStream::connect(site.socket()) {
+      // Its end is taken once it comes, or it stays as a dead child as long as this process, which can be a window of days.
+      if site.stays && let Some(mut child) = daemon.child.take() {
+        thread::spawn(move || child.wait());
+      }
       return Ok(stream);
     }
     let runs = daemon.child.as_mut().map_or(Ok(false), |child| child.try_wait().map(|end| end.is_none())).map_err(Fault::at(&site.session))?;

@@ -68,6 +68,7 @@ def door(cwd, closed=lambda: False):
     try:
       one = socket.socket(socket.AF_UNIX)
       one.connect(os.path.join(home, "socket"))
+      if child: threading.Thread(target=child.wait, daemon=True).start()  # or it stays as a dead child once it ends
       return one
     except OSError: one.close()
     if child is None or child.poll() is not None:

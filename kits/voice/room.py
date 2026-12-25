@@ -1,5 +1,5 @@
 """room: the session as its voice sees it. It is a client of the socket like any window: it reads the log, and says what a person said in his name."""
-import asyncio, json, math, os, pwd, re, secrets, subprocess, time
+import asyncio, json, math, os, pwd, re, secrets, subprocess, threading, time
 
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands", "bound"  # what is over once the log holds it
 # After how many seconds an answer is late, and how many times as long he waits before he hears of it again: 30 s, 90 s, 4.5 min, 13 min. On the day
@@ -56,7 +56,8 @@ class Room:
     if time.monotonic() - self.began > 5:
       self.began = time.monotonic()
       with open(self.session / "daemon.log", "a") as log:
-        subprocess.Popen([self.furb, "serve", self.folder], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log, start_new_session=True)
+        daemon = subprocess.Popen([self.furb, "serve", self.folder], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log, start_new_session=True)
+      threading.Thread(target=daemon.wait, daemon=True).start()  # or it stays as a dead child once it ends
 
   def put(self, **line):
     if self.out:

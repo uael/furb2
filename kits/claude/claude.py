@@ -43,6 +43,8 @@ STEERS = re.compile(r'\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]'
 TAKES = '/claude_accounts api key=%s' % KEY  # by which a person takes the key that stands in his environment
 SAID = [None]  # the last line, so that a wait that goes on after a try is not told again
 
+PARENT = os.getppid()  # what supervises this program: once it was killed nobody reads the answer, and one waited here for 15 hours
+
 
 def say(**line):
   SAID[0] = line
@@ -55,6 +57,8 @@ def wait(why, until, sooner=lambda: None, shown=0, **more):
   if SAID[0] != line:
     say(**line)
   while time.time() < until and not sooner():
+    if os.getppid() != PARENT:
+      sys.exit('who asked is gone')
     time.sleep(min(1, max(0.05, until - time.time())))
 
 

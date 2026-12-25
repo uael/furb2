@@ -16,6 +16,8 @@ each time, and so is a reply that was `cut` in the middle, whose text a line wit
 why: `too long`, `too much`, `refused`, and `needs a person`."""
 import base64, contextlib, datetime, fcntl, fnmatch, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
+PARENT = os.getppid()  # what supervises this program: once it was killed nobody reads the answer, and one waited here for 15 hours
+
 STAND_IN = os.environ.get('FURB_OPENAI_URL')
 API, AUTH = (STAND_IN or 'https://chatgpt.com') + '/backend-api/codex', STAND_IN or 'https://auth.openai.com'
 CLIENT, VERSION, PORT = 'app_EMoamEEZ73f0CkXaXp7hrann', '0.179.0', 1455  # those that OpenAI gave to the program codex
@@ -612,6 +614,8 @@ def main():
     say(waits='%s: %s. Nothing is lost: try %d comes at %s%s' % (kind, why, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until)), ', or a minute after the limit is lifted' * (kind == 'limit' and until > began + SOON)), until=until, **{'tries': failed} if kind != 'limit' else {})
     while time.time() < until and not (kind == 'limit' and lifted(began, place)):  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(2, max(0.05, until - time.time())))
+      if os.getppid() != PARENT:
+        sys.exit('who asked is gone')
 
 
 def first():

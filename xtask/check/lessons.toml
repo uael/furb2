@@ -228,6 +228,7 @@ held = [
   { law = "However many agents begin at once, only some hold memory, and each still gets its turn.", case = "xtask/check/breaks.py places", at = "crates/furb-session", line = "open < OPEN && held < most", instead = "true" },
   { law = "A start opens no sandbox for a reply that was not laid yet, however many agents have one.", case = "xtask/check/breaks.py unlaid", at = "crates/furb-session", line = "let texts = match &self.life {", instead = "if self.life.is_none() { self.wake(None)?; }\n      let texts = match &self.life {" },
   { law = "After 100 commands and one take-over by a newer build no dead child of the daemon stays.", case = "xtask/check/builds.py reaped", at = "crates/furb", line = "job::reap().map_err(Fault::at(&site.session))?;", instead = "" },
+  { law = "A client that stays, such as a window, keeps no daemon that it started as a dead child, also when another one began the next daemon.", case = "xtask/check/breaks.py collected", at = "crates/furb-protocol", line = "if site.stays && let Some(mut child) = daemon.child.take() {", instead = "if false && let Some(mut child) = daemon.child.take() {" },
   { law = "A message that is too long is refused with what to do, and never sent again and again.", case = "xtask/check/breaks.py heavy", at = "crates/furb-protocol", line = "if said.len() > MOST {", instead = "if said.len() > MOST && false {" },
   { law = "What one output brings into an agent is bounded.", at = "crates/furb-machine", line = "const MOST: u64 = 1 << 20;" },
   { law = "What one file brings into an agent is bounded.", at = "crates/furb-machine", line = "const MOST: u64 = 4 << 20;" },
@@ -469,6 +470,9 @@ held = [
   { law = "An agent that was asked once ends with its answer.", case = "kits/agents/check.py an agent that was asked once stays" },
   { law = "An agent that ends stops what ran for it.", case = "xtask/check/breaks.py leaves" },
   { law = "What a stopped or killed check started ends within seconds, however busy the machine is, and also when a worker of that check outlived it.", case = "xtask/check/gone.py" },
+  { law = "A play that nobody ended goes with the next check once it rests for an hour, one that is young or wrote since stays, and no session of a person is met.", case = "xtask/check/gone.py", at = "xtask/check/after.py", line = "known.setdefault(at, wrote(at))) > most", instead = "known.setdefault(at, wrote(at))) > 99 * most" },
+  { law = "A program that asks a model ends by itself, while it waits for its next try, once who asked it was killed.", case = "xtask/check/gone.py", at = "kits/openai/openai.py", line = "if os.getppid() != PARENT:", instead = "if False:" },
+  { law = "The server of the voice takes the end of what the text before it had started.", case = "kits/voice/try.py newer", at = "kits/voice/voice.py", line = "  takes()", instead = "" },
   { law = "A check removes what a run before it left.", at = "xtask/check/kills.py", line = "shutil.rmtree(old, ignore_errors=True)" },
   { law = "A write that was killed leaves no hidden copy in the folder of the person.", case = "xtask/check/breaks.py uncopied" },
 ]
