@@ -1,0 +1,13 @@
+laws-6: holds (46.3 s, 20 of processor)
+plants-4: holds (77.6 s, 129 of processor)
+reload_kills: holds (42.1 s, 19 of processor)
+breaks-4: holds (95.8 s, 133 of processor)
+hands: fails (20.4 s, 19 of processor)
+  FAULT begins_first: While the kits of an agent begin their work, before its model reads his first words, the foot says that it works and since when. It offered to stop what it did not name. rt  t/ commands   t@ files   t⌃P palette   t
+  109 laws of the hand, each with its planted fault, 1 faults
+example: holds (2.8 s, 3 of processor)
+settings: holds (14.8 s, 8 of processor)
+
+hands: fails (15.1 s, 15 of processor)
+  FAULT begins_first: While the kits of an agent begin their work, before its model reads his first words, the foot says that it works and since when. It offered to stop what it did not name. rt  t/ commands   t@ files   t⌃P palette   t
+  109 laws of the hand, each with its planted fault, 1 faults
