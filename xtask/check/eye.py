@@ -498,6 +498,12 @@ def attends(bed, session, room):
 
 def ends(bed): subprocess.run(["pkill", "-KILL", "-f", f"serve {bed}/room"])
 
+def took(began, steps):
+  """The seconds of a call, and whether they are more than a round may take from a save to an image or a film."""
+  its, most = time.monotonic() - began, 10 if any(step.startswith("film=") for step in steps) else 5
+  if its <= most or any(step.split("=")[0] in ("wait", "until", "gone", "told", "roll") for step in steps): return f"{its:.2f} s"
+  return f"{its:.2f} s, SLOW: this may take {most}. The load is {os.getloadavg()[0]:.0f} on {os.cpu_count()} cores: with a load below them repair this way first"
+
 def serve(name, size):
   """Keep the window of a bed open, and play the steps of each call."""
   window, bed, door, os.environ["FURB_OPENED"] = windows(), BEDS / name, BEDS / f"{name}.sock", f"{BEDS}/bin/opened.{os.getpid()}"
@@ -518,7 +524,7 @@ def serve(name, size):
       bad = False
       try: hand.play(steps)
       except (AssertionError, ValueError, SyntaxError, OSError, re.error) as why: bad = True; hand.told.append(f"it did not do that: {why}")
-      line.sendall((str(int(bad)) + "\n".join([*hand.told, f"{time.monotonic() - began:.2f} s"]) + "\n").encode()); line.close(); asked = time.monotonic()
+      line.sendall((str(int(bad)) + "\n".join([*hand.told, took(began, steps)]) + "\n").encode()); line.close(); asked = time.monotonic()
   finally:
     door.unlink(missing_ok=True); w.kill(); ends(bed)
     if parent.exists(): os.utime(parent)  # it is kept from now on
@@ -595,7 +601,7 @@ def main(who, *rest):
       hand = Hand(w)
       try: hand.play([*(tomllib.loads(scene(who).read_text())["steps"] if scene(who) else ()), *rest])
       except (AssertionError, ValueError, SyntaxError, re.error) as why: hand.told.append(f"it did not do that: {why}"); return True
-      finally: print("\n".join([*hand.told, f"{time.monotonic() - began:.2f} s"])); w.over()
+      finally: print("\n".join([*hand.told, took(began, rest)])); w.over()
     case _: sys.exit(f"{who} is not open. " + (f"eye.py up {who} opens it" if (BEDS / who).exists() else f"eye.py words {who} a.py makes it"))
 
 if __name__ == "__main__": sys.exit(main(*sys.argv[1:]) if len(sys.argv) > 2 or sys.argv[1:] in (["flow"], ["odd"], ["chaos"]) else __doc__)

@@ -64,8 +64,6 @@ class Page:
       said.append(one)
     return said + [line for line in self.lines if "agents" not in line] * any("past" in one for one in said)
 
-CAME = "type=/", "until=/effort", "keys=<backspace>", "gone=/effort"  # a list that opens before all commands came keeps the row that was its first
-
 @state("What shall we do")
 def first(p): """The first page of a new session."""
 
@@ -133,17 +131,17 @@ def draft(p):
   """A draft of several lines that he has not sent."""
   rests(p)
 
-@state("Search", *CAME, "keys=<ctrl+p>")
+@state("Search", "keys=<ctrl+p>")
 def palette(p):
   """The list of all that he can do."""
   rests(p)
 
-@state("With these words", "keys=<ctrl+p>", "type=zzzz", "wait=0.3")
+@state("Write .zzzz", "keys=<ctrl+p>", "until=Search", "type=zzzz", "wait=0.3")
 def palette_empty(p):
   """That list when nothing fits his word."""
   rests(p)
 
-@state("/", *CAME, "type=/")
+@state("/", "type=/")
 def commands(p):
   """The commands behind a slash."""
   rests(p)
@@ -227,7 +225,7 @@ def drawn(name, size, light, plant, real):
   w = window.Window(base, *size, env={"TZ": ten(page.now), "HOME": str(base)})
   hand = eye.Hand(w); hand.most, lit = 40, set()
   try:
-    if steps: w.until("to main", 40)
+    if steps: w.until("The sum is right", 40); w.until("to main", 40)  # a list that opens before the talk came keeps its first rows, and what came later stands at its end
     if light: hand.paper(True)
     hand.play(steps); w.until(stands, 40); hand.rest(0.2, 1)
     rows, lit = steady(hand)
