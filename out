@@ -1,0 +1,10 @@
+builds: holds (51.2 s, 106 of processor)
+walks_all-3: holds (15.2 s, 37 of processor)
+breaks-7: holds (73.0 s, 91 of processor)
+names: holds (5.6 s, 11 of processor)
+run: holds (12.7 s, 9 of processor)
+states: fails (168.0 s, 18 of processor)
+  agents: 'tester asks' did not come in 40 s:
+  18 states, each twice, 1 at fault, 167.5 s
+
+states: holds, and failed before on the same files: chance or a busy machine breaks it (29.2 s, 10 of processor)
