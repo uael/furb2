@@ -724,13 +724,13 @@ def in_turn(program, folder):
       json.dump({'model': 'local/qwen', 'effort': None, 'system': name, 'history': HISTORY, 'same': 0, 'agent': name, 'settings': it.settings}, file)
     ran[name] = child = subprocess.Popen([sys.executable, '-B', program], cwd=it.folder, env=it.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
     if name == 'a':
-      until = time.time() + 15
+      until = time.time() + 45
       while not at.asked and time.time() < until:
         time.sleep(0.02)
     else:
       said = child.stdout.readline()
       assert 'llama.cpp takes 1 at once, and %d came first' % (len(ran) - 1) in said, (name, said)
-  late = threading.Timer(15, lambda: [child.kill() for child in ran.values()])
+  late = threading.Timer(45, lambda: [child.kill() for child in ran.values()])  # a program that begins took over 4 s at a load of 250
   late.start()
   try:
     for name in 'abcd':
@@ -763,7 +763,7 @@ def his_own(program, folder):
 
 
 def by_key(program, folder):
-  """A key in the environment is enough for a service that furb knows. Without it he reads which variable it wants, and nothing is asked."""
+  """A key in the environment is enough for a service that furb knows. Without it he reads which variable it wants, where he makes a key and where he puts it, and nothing is asked."""
   with open(program) as file:
     text = file.read()
   at, here = serve('groq', ('qwen',)), 'https://api.groq.com/openai/v1'
@@ -771,7 +771,7 @@ def by_key(program, folder):
   with open(program, 'w') as file:
     file.write(text.replace(here, 'http://127.0.0.1:%d/v1' % at.server_port))
   it = Mine(program, folder)
-  assert it.who('groq/*') == [{'who': None, 'why': 'no key of groq in the variable GROQ_API_KEY. Put your key into a file and name it: /add_provider groq key=~/FILE'}] and not at.asked, it.who('groq/*')
+  assert it.who('groq/*') == [{'who': None, 'why': 'no key of groq in the variable GROQ_API_KEY. Make one at https://console.groq.com/keys, put it into a file and name that: /add_provider groq key=~/FILE'}] and not at.asked, it.who('groq/*')
   it.env['GROQ_API_KEY'] = 'a key'
   assert it.who('groq/*') == [{'who': 'your key of groq', 'why': None, 'has': {'groq/qwen': None}}], it.who('groq/*')
   lines, code, err = it.ask('groq/qwen')
@@ -787,7 +787,7 @@ def by_dev(program, folder):
   at, listed = serve('zed', ('qwen',)), http.server.ThreadingHTTPServer(('127.0.0.1', 0), Listed)
   threading.Thread(target=listed.serve_forever, daemon=True).start()
   url = 'http://127.0.0.1:%d/v1' % at.server_port
-  listed.says = {'zed': {'npm': '@ai-sdk/openai-compatible', 'api': url + '/', 'env': ['ZED_KEY'], 'models': {'qwen': {'limit': {'context': 77000}, 'cost': {'input': 2, 'output': 10}}}}, 'own': {'npm': '@ai-sdk/own', 'env': ['OWN_KEY'], 'models': {}},
+  listed.says = {'zed': {'npm': '@ai-sdk/openai-compatible', 'doc': 'https://zed.example/docs', 'api': url + '/', 'env': ['ZED_KEY'], 'models': {'qwen': {'limit': {'context': 77000}, 'cost': {'input': 2, 'output': 10}}}}, 'own': {'npm': '@ai-sdk/own', 'env': ['OWN_KEY'], 'models': {}},
     'google': {'npm': '@ai-sdk/google', 'env': ['GOOGLE_API_KEY', 'GEMINI_API_KEY'], 'models': {'gem': {}}}, 'openrouter': {'npm': '@openrouter/ai-sdk-provider', 'api': 'https://openrouter.ai/api/v1', 'env': ['OPENROUTER_API_KEY'], 'models': {'a/b': {}}}}
   with open(program) as file:
     text = file.read()
@@ -798,7 +798,7 @@ def by_dev(program, folder):
     file.write(text)
   it = Mine(program, folder)
   tells = lambda *words: subprocess.run([sys.executable, '-B', program, 'provider', *words], env=it.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
-  lacks = 'no key of zed in the variable ZED_KEY. Put your key into a file and name it: /add_provider zed key=~/FILE'
+  lacks = 'no key of zed in the variable ZED_KEY. Make one by the guide at https://zed.example/docs, put it into a file and name that: /add_provider zed key=~/FILE'
   assert json.loads(tells('zed').stdout) == {'name': 'zed', 'url': url, 'key': {'env': 'ZED_KEY'}, 'lacks': lacks, 'models': ['qwen']}, tells('zed')
   assert json.loads(tells('zed', program).stdout)['lacks'] == '' and 'no key of zed in' in json.loads(tells('zed', program + '.no').stdout)['lacks'], 'a file with a key and one that is not there'
   assert 'lists no provider ze. There are: zed' in tells('ze').stderr and 'own does not speak as OpenAI does' in tells('own').stderr, (tells('ze'), tells('own'))
@@ -825,9 +825,9 @@ class Listed(http.server.BaseHTTPRequestHandler):
 
 
 def each_named(program, folder):
-  """Each service that the program knows is one that furb sends to it, and the other way round."""
+  """Each service that the program knows is one that furb sends to it, and the other way round, and each says where a person makes a key."""
   with open(program) as file:
-    known = re.findall(r"(?m)^  '([\w-]+)': \('https://[^']+', '[A-Z_]+'\),  # \S", file.read())
+    known = re.findall(r"(?m)^  '([\w-]+)': \('https://[^']+', '[A-Z_]+', '[\w-]+(?:\.[\w-]+)+(?:/\S+)?'\),  # \S", file.read())
   with open(os.path.join(HERE, 'kit.toml')) as file:
     named = re.findall(r'"([\w-]+)/\*"', file.read().partition('names =')[0])
   assert len(known) > 20 and named == ['openrouter', 'local'] + known, (known, named)
@@ -849,7 +849,7 @@ OWN = {
   has_none: [("'needs a person' if bare or not", "'needs a person' if not")],
   comes_back: [("now.get(name) or off.get(name)", "now.get(name)")],
   starts_late: [("else 'no network', nobody", "else 'refused', nobody")],
-  by_key: [("if not given.get('url') else ('', '')", ""), ("'key': {'env': variable}} if url", "'key': None} if url")],
+  by_key: [("if not given.get('url') else ('', '', '')", ""), ("'key': {'env': variable}} if url", "'key': None} if url")],
   by_dev: [("[None] * 5\n", "[None] * 5\n  return None\n"), ("reads or (more.get(name) or [None])[0]", "reads"), (" < 86400 and load(path):\n    return load(path)\n  with opened(urllib.request.Request(DEV", " < 0 and load(path):\n    return load(path)\n  with opened(urllib.request.Request(DEV")],
   each_named: [("  'mistral': ", "  'mistrals': ")],
   in_turn: [("count += 1\n", "count += 0\n"), ("            os.remove(path)\n", "            count += 1\n"), ("      with alone():\n        os.remove(path)", "      pass"), ("max(numbers, default=0) + 1", "10 ** 6 - max(numbers, default=0)"), ("if ahead != told:", "if False:")],

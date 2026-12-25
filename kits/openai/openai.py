@@ -38,38 +38,38 @@ KINDS = {
 }
 NONSENSE = OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError, IndexError  # what a server that is off, or none of models, comes to
 ROUTER = {'name': 'openrouter', 'url': 'https://openrouter.ai/api/v1', 'key': {'env': 'OPENROUTER_API_KEY'}}
-# The services that a key in the environment is enough for: the address and the variable of each, as its own page says. kit.toml names each one too.
+# The services that a key in the environment is enough for: the address and the variable of each, as its own page says, and where a person makes a key. kit.toml names each one too.
 SERVICES = {
-  'openai': ('https://api.openai.com/v1', 'OPENAI_API_KEY'),  # github.com/openai/openai-python
-  'gemini': ('https://generativelanguage.googleapis.com/v1beta/openai', 'GEMINI_API_KEY'),  # ai.google.dev/gemini-api/docs/openai
-  'groq': ('https://api.groq.com/openai/v1', 'GROQ_API_KEY'),  # console.groq.com/docs/openai
-  'xai': ('https://api.grok.com/v1', 'XAI_API_KEY'),  # docs.x.ai/docs/guides/chat-completions
-  'mistral': ('https://api.mistral.ai/v1', 'MISTRAL_API_KEY'),  # docs.mistral.ai/capabilities/completion/usage
-  'deepseek': ('https://api.deepseek.com', 'DEEPSEEK_API_KEY'),  # api-docs.deepseek.com
-  'together': ('https://api.together.ai/v1', 'TOGETHER_API_KEY'),  # docs.together.ai/docs/openai-api-compatibility
-  'moonshot': ('https://api.moonshot.ai/v1', 'MOONSHOT_API_KEY'),  # platform.moonshot.ai/docs/guide/start-using-kimi-api
-  'zai': ('https://api.z.ai/api/paas/v4', 'ZAI_API_KEY'),  # docs.z.ai/guides/develop/openai/python
-  'huggingface': ('https://router.huggingface.co/v1', 'HF_TOKEN'),  # huggingface.co/docs/inference-providers
-  'xiaomi': ('https://api.xiaomimimo.com/v1', 'MIMO_API_KEY'),  # github.com/XiaomiMiMo/awesome-mimo-agent, docs/codex.md and docs/cursor.md
-  'cerebras': ('https://api.cerebras.ai/v1', 'CEREBRAS_API_KEY'),  # inference-docs.cerebras.ai/resources/openai
-  'fireworks': ('https://api.fireworks.ai/inference/v1', 'FIREWORKS_API_KEY'),  # docs.fireworks.ai/getting-started/quickstart
-  'nvidia': ('https://integrate.api.nvidia.com/v1', 'NVIDIA_API_KEY'),  # build.nvidia.com/meta/llama-3_3-70b-instruct
-  'deepinfra': ('https://api.deepinfra.com/v1/openai', 'DEEPINFRA_API_KEY'),  # deepinfra.com/docs/openai_api
-  'sambanova': ('https://api.sambanova.ai/v1', 'SAMBANOVA_API_KEY'),  # docs.sambanova.ai/llms-full.txt
-  'nebius': ('https://api.tokenfactory.nebius.com/v1', 'NEBIUS_API_KEY'),  # docs.tokenfactory.nebius.com/quickstart
-  'novita': ('https://api.novita.ai/openai/v1', 'NOVITA_API_KEY'),  # novita.ai/docs/guides/quickstart
-  'siliconflow': ('https://api.siliconflow.com/v1', 'SILICONFLOW_API_KEY'),  # docs.siliconflow.com/llms-full.txt
-  'minimax': ('https://api.minimax.io/v1', 'MINIMAX_API_KEY'),  # platform.minimax.io/docs/guides/quickstart
-  'vercel': ('https://ai-gateway.vercel.sh/v1', 'AI_GATEWAY_API_KEY'),  # vercel.com/docs/ai-gateway/openai-compat
-  'baseten': ('https://inference.baseten.co/v1', 'BASETEN_API_KEY'),  # docs.baseten.co/development/model-apis/overview
-  'cohere': ('https://api.cohere.ai/compatibility/v1', 'COHERE_API_KEY'),  # docs.cohere.com/docs/compatibility-api
-  'perplexity': ('https://api.perplexity.ai', 'PERPLEXITY_API_KEY'),  # docs.perplexity.ai/guides/chat-completions-guide
-  'ollama-cloud': ('https://ollama.com/v1', 'OLLAMA_API_KEY'),  # docs.ollama.com/api/openai-compatibility
+  'openai': ('https://api.openai.com/v1', 'OPENAI_API_KEY', 'platform.openai.com/api-keys'),  # github.com/openai/openai-python
+  'gemini': ('https://generativelanguage.googleapis.com/v1beta/openai', 'GEMINI_API_KEY', 'aistudio.google.com/apikey'),  # ai.google.dev/gemini-api/docs/openai
+  'groq': ('https://api.groq.com/openai/v1', 'GROQ_API_KEY', 'console.groq.com/keys'),  # console.groq.com/docs/openai
+  'xai': ('https://api.grok.com/v1', 'XAI_API_KEY', 'console.x.ai/team/default/api-keys'),  # docs.x.ai/docs/guides/chat-completions
+  'mistral': ('https://api.mistral.ai/v1', 'MISTRAL_API_KEY', 'console.mistral.ai/api-keys'),  # docs.mistral.ai/capabilities/completion/usage
+  'deepseek': ('https://api.deepseek.com', 'DEEPSEEK_API_KEY', 'platform.deepseek.com/api_keys'),  # api-docs.deepseek.com
+  'together': ('https://api.together.ai/v1', 'TOGETHER_API_KEY', 'api.together.ai/settings/api-keys'),  # docs.together.ai/docs/openai-api-compatibility
+  'moonshot': ('https://api.moonshot.ai/v1', 'MOONSHOT_API_KEY', 'platform.kimi.ai/console/api-keys'),  # platform.moonshot.ai/docs/guide/start-using-kimi-api
+  'zai': ('https://api.z.ai/api/paas/v4', 'ZAI_API_KEY', 'z.ai/manage-apikey/apikey-list'),  # docs.z.ai/guides/develop/openai/python
+  'huggingface': ('https://router.huggingface.co/v1', 'HF_TOKEN', 'huggingface.co/settings/tokens'),  # huggingface.co/docs/inference-providers
+  'xiaomi': ('https://api.xiaomimimo.com/v1', 'MIMO_API_KEY', 'platform.xiaomimimo.com/#/console/api-keys'),  # github.com/XiaomiMiMo/awesome-mimo-agent, docs/codex.md and docs/cursor.md
+  'cerebras': ('https://api.cerebras.ai/v1', 'CEREBRAS_API_KEY', 'cloud.cerebras.ai'),  # inference-docs.cerebras.ai/resources/openai
+  'fireworks': ('https://api.fireworks.ai/inference/v1', 'FIREWORKS_API_KEY', 'app.fireworks.ai/settings/users/api-keys'),  # docs.fireworks.ai/getting-started/quickstart
+  'nvidia': ('https://integrate.api.nvidia.com/v1', 'NVIDIA_API_KEY', 'build.nvidia.com/settings/api-keys'),  # build.nvidia.com/meta/llama-3_3-70b-instruct
+  'deepinfra': ('https://api.deepinfra.com/v1/openai', 'DEEPINFRA_API_KEY', 'deepinfra.com/dash/keys'),  # deepinfra.com/docs/openai_api
+  'sambanova': ('https://api.sambanova.ai/v1', 'SAMBANOVA_API_KEY', 'cloud.sambanova.ai/apis'),  # docs.sambanova.ai/llms-full.txt
+  'nebius': ('https://api.tokenfactory.nebius.com/v1', 'NEBIUS_API_KEY', 'tokenfactory.nebius.com'),  # docs.tokenfactory.nebius.com/quickstart
+  'novita': ('https://api.novita.ai/openai/v1', 'NOVITA_API_KEY', 'novita.ai/settings/key-management'),  # novita.ai/docs/guides/quickstart
+  'siliconflow': ('https://api.siliconflow.com/v1', 'SILICONFLOW_API_KEY', 'cloud.siliconflow.com/account/ak'),  # docs.siliconflow.com/llms-full.txt
+  'minimax': ('https://api.minimax.io/v1', 'MINIMAX_API_KEY', 'platform.minimax.io/console/keys'),  # platform.minimax.io/docs/guides/quickstart
+  'vercel': ('https://ai-gateway.vercel.sh/v1', 'AI_GATEWAY_API_KEY', 'vercel.com/d?to=/%5Bteam%5D/~/ai-gateway/api-keys'),  # vercel.com/docs/ai-gateway/openai-compat
+  'baseten': ('https://inference.baseten.co/v1', 'BASETEN_API_KEY', 'app.baseten.co/settings/api_keys'),  # docs.baseten.co/development/model-apis/overview
+  'cohere': ('https://api.cohere.ai/compatibility/v1', 'COHERE_API_KEY', 'dashboard.cohere.com/api-keys'),  # docs.cohere.com/docs/compatibility-api
+  'perplexity': ('https://api.perplexity.ai', 'PERPLEXITY_API_KEY', 'console.perplexity.ai/project/keys'),  # docs.perplexity.ai/guides/chat-completions-guide
+  'ollama-cloud': ('https://ollama.com/v1', 'OLLAMA_API_KEY', 'ollama.com/settings/keys'),  # docs.ollama.com/api/openai-compatibility
 }
 DEV = 'https://models.dev/api.json'  # an open list of providers, with the address, the variable, the windows and the prices of each
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 SIGN = '. /openrouter_login signs you in'
-FILE = '. Put your key into a file and name it: /add_provider %s key=~/FILE'  # a variable that is set now reaches no furb that runs already
+FILE = ': /add_provider %s key=~/FILE'  # a variable that is set now reaches no furb that runs already
 HINTS = {401: '%s refuses the key: ', 402: '%s has no credit left: '}
 ENDS = {None: 'the host left before its end', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
 TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs your reply, which is one Python program.', 'parameters': {
@@ -117,11 +117,11 @@ def serves(model, settings):
   """The service that a model names first."""
   name = model.partition('/')[0]
   given = next((one for one in settings['services'] if one.get('name') == name), {})
-  url, variable = SERVICES.get(name, ('', '')) if not given.get('url') else ('', '')  # the key of a variable goes to its own service alone
+  url, variable, page = SERVICES.get(name, ('', '', '')) if not given.get('url') else ('', '', '')  # the key of a variable goes to its own service alone
   one = dict(ROUTER if name == 'openrouter' else {'name': name, 'url': url, 'key': {'env': variable}} if url else {'name': name}, **given)
   if not one.get('url'):
     raise Fault('needs a person', 'the service %s has no url in kits.openai.services. /add_provider %s looks for it at models.dev' % (name, name))
-  return dict(one, url=one['url'].rstrip('/'), called='OpenRouter' if name == 'openrouter' else name)
+  return dict(one, url=one['url'].rstrip('/'), called='OpenRouter' if name == 'openrouter' else name, make=page and 'at https://' + page)
 
 
 def words(said):
@@ -177,7 +177,10 @@ def secret(service, say=None):
       with open(os.path.expanduser(place['file'])) as file:
         found = file.read()
   if not found.strip():
-    raise Fault('needs a person', 'no key of %s%s%s' % (service['called'], '' if place is ROUTER['key'] else ' in the variable ' + place['env'] if 'env' in place else ' in ' + json.dumps(place), SIGN if service['name'] == 'openrouter' else FILE % service['name'] if 'env' in place and (service['name'] in SERVICES or 'adds' in service) else ''))
+    where = '' if place is ROUTER['key'] else ' in the variable ' + place['env'] if 'env' in place else ' in ' + json.dumps(place)
+    make, named = service.get('make'), 'env' in place and (service['name'] in SERVICES or 'adds' in service)
+    steps = ('. Make one %s, put it into a file and name that' % make if make else '. Put your key into a file and name it') + FILE % service['name'] if named else '. Make one %s and put it there' % make if make else ''
+    raise Fault('needs a person', 'no key of %s%s%s' % (service['called'], where, SIGN if service['name'] == 'openrouter' else steps))
   return found.strip()
 
 
@@ -431,7 +434,7 @@ def dev(most=60):
     return load(path)
   with opened(urllib.request.Request(DEV, headers={'User-Agent': 'furb'}), most) as answer:
     said = json.load(answer)
-  kept = {name: {'url': (one.get('api') or '').rstrip('/'), 'env': one.get('env') or [], 'form': one.get('npm') == '@ai-sdk/openai-compatible', 'models': {
+  kept = {name: {'url': (one.get('api') or '').rstrip('/'), 'env': one.get('env') or [], 'doc': one.get('doc'), 'form': one.get('npm') == '@ai-sdk/openai-compatible', 'models': {
     model: [(at.get('limit') or {}).get('context')] + [(at.get('cost') or {}).get(word) for word in ('input', 'output', 'cache_read', 'cache_write')] for model, at in (one.get('models') or {}).items()}} for name, one in said.items()}
   tidy(lambda: save(path, kept))
   return kept
@@ -458,22 +461,22 @@ def adds(one):
 
 def provider(name, key=''):
   """Print where a provider of models.dev answers, which place holds its key, and what to do when none stands there."""
-  def tell(name, env, **more):
+  def tell(name, env, make, **more):
     place = {'env' if re.fullmatch('[A-Z][A-Z0-9_]*', key or env) else 'file': key or env}
     try:
-      lacks = secret({'name': name, 'called': name, 'key': place, 'adds': True}) and ''
+      lacks = secret({'name': name, 'called': name, 'key': place, 'adds': True, 'make': make}) and ''
     except Fault as no:
       lacks = no.args[1]
     print(json.dumps(dict(more, name=name, key=place, lacks=lacks)))
   all_ = dev()
   one, near = all_.get(name), [other for other in all_ if adds(all_[other]) and (name in other or other in name)]
   if not one or not adds(one):  # models.dev names some that furb knows by another name, such as google, and says of others that they need a program of their own
-    for known, (url, variable) in {**SERVICES, 'openrouter': (ROUTER['url'], ROUTER['key']['env'])}.items():
+    for known, (url, variable, page) in {**SERVICES, 'openrouter': (ROUTER['url'], ROUTER['key']['env'], '')}.items():
       if known == name or one and variable in one['env']:
-        return tell(known, variable, url=url, models=list(in_dev({'name': known, 'url': url})))
+        return tell(known, variable, 'at https://' + page, url=url, models=list(in_dev({'name': known, 'url': url})))
     why = 'models.dev lists no provider %s' % name if not one else '%s does not speak as OpenAI does' % name if not one['form'] else 'the address of %s holds a name of your own: %s' % (name, one['url'])
     sys.exit(why + ('. There are: ' + ', '.join(near[:9]) if near and not one else '') + '. Any service that speaks as OpenAI does goes into kits.openai.services with its url' * (not one or one['form']))
-  tell(name, next(iter(one['env']), ''), url=one['url'], models=list(one['models']))
+  tell(name, next(iter(one['env']), ''), one.get('doc') and 'by the guide at ' + one['doc'], url=one['url'], models=list(one['models']))
 
 
 def known(service, heads, most=60):
