@@ -153,8 +153,8 @@ owner = "window"
 about = "Moments of a day at which two judges who do not know which is which both take its window, at 66 by 55"
 unit = "of 31 moments"
 better = "more"
-old = { value = 2, at = 2026-12-24, revision = "987c7b83c", by = "images of a real terminal by xtask/bench/duo.py, for two judges in turned order: agent, sessions-other. They parted on 1 more. In the first round it won 9 of 27, and ours 17" }
-last = { value = 30, at = 2026-12-25, revision = "aea1e2428", by = "all 31 moments on one build. The list of files after @ took one judge of two" }
+old = { value = 2, at = 2026-12-25, revision = "987c7b83c", by = "images of a real terminal by xtask/bench/duo.py, for two judges in turned order: fails, sessions-other. They parted on 1 more, pressed-stop. In the first round it won 9 of 27, and ours 17" }
+last = { value = 28, at = 2026-12-25, revision = "553b29380", by = "all 31 moments on one build, at a load of 160 to 320. Both took furb-land at a failed command, whose false word 7c1b04c5f took away, and on the way to another session, which stood 3.3 s after enter" }
 owner = "window"
 
 [motion]
