@@ -712,6 +712,7 @@ async def _has_new_name(new, *_):
 async def _created(name, *_):
   """A copy sorts nothing that was said to its source. What an earlier session left open is told and waits for a word."""
   _own["name"] = name
+  _own["finds"] = asyncio.Lock()  # that of its source can be held by a look that the copy never ends
   _own["said"] = []
   await _look()
   _own["asked"] = _open()
