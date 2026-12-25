@@ -49,7 +49,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
 | graph | /graph draws the whole session: who began whom, who asks whom, and what runs in each agent, to open, pause or stop there. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
-| [headroom](#headroom) | Keeps this computer usable while many sessions work on it: the project that you name goes first, others get what is left over, and the heaviest command stands still while memory is short. | off |
+| [headroom](#headroom) | Keeps this computer usable while many sessions work on it: the project that you name goes first, others get what is left over, the heaviest command stands still while memory is short, and the window says which agent and which command fills the processors. | off |
 | improve | Shows the loop in which furb repairs its own faults, with each try and what the judge says, and starts or stops it. | off |
 | invite | Others come in from their own machines through ssh, each with a key of his own. | on |
 | [learn](#learn) | Saves what the work taught before the context is compacted, so that each task makes the next one easier, and makes the slowest step cheaper. | on |
@@ -75,7 +75,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [spending](#spending) | What the replies of all sessions cost, today and in the last seven days, who uses up each limit, and a budget at whose end an agent stands still until you say yes. | on |
 | starters | The first page of a session offers what stands open in the folder, such as changes with no commit. A click or ↓ puts one into the input, where you change it before you send it. | on |
 | store | Brings kits from repositories, updates them and takes them away. | on |
-| strain | While the processors are full, the side says which agent and which of its commands takes the most of them. | on |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
 | [theme](#theme) | /theme shows sets of colors, each on the page as you move through them. Every one is for dark and light terminals, and a kit or your furb.toml can add more. | on |
 | transcript | /export copies all that was said in a view as Markdown, with who said what and each program. | on |

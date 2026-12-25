@@ -1,4 +1,6 @@
-"""The first agent of a session keeps the program that looks after the machine. try.py plays that program with real commands."""
+"""The first agent of a session keeps the program that looks after the machine, and the window says who fills it. try.py plays that program with real commands."""
+import contextlib, os
+
 PLANTS = [
   ("each agent begins one", 'if "by" in (getattr(me, "given", None) or {}): return', "pass"),
   ("one that ended stays away", "  while me.guards is line:", "  for _ in range(1):"),
@@ -39,19 +41,37 @@ def guards(texts, Walk):
 
 SCENES = {"the program that looks after the machine runs once": guards}
 
-def says_why(w):
-  """A command that stands still or is slowed for the sake of the machine says so where it runs, with the reason, and nothing of it once it goes on."""
-  import fcntl, json, time
+@contextlib.contextmanager
+def alone(w):
+  """The kit is on, and gives the folder of its guard, whose lock is taken, so that no real one works there."""
+  import fcntl
   settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + "kits.headroom.on = true\n")
   (state := w.base / "person/.local/state/furb/headroom").mkdir(parents=True)
+  with open(state / "lock", "w") as lock: fcntl.flock(lock, fcntl.LOCK_EX); yield state
+
+def says_why(w):
+  """A command that stands still or is slowed for the sake of the machine says so where it runs, with the reason, and nothing of it once it goes on."""
+  import json, time
   def says(**now): (state / "new").write_text(json.dumps({"at": time.time() + 600, "held": {}, "slowed": [], **now})); (state / "new").replace(state / "now.json")
-  with open(state / "lock", "w") as lock:
-    fcntl.flock(lock, fcntl.LOCK_EX)  # so no real guard writes there
+  with alone(w) as state:
     says(); w.until("to main +script"); w.rest(1); w.type("go\r"); w.until("Running")
     mine = next(str(one.parent) for one in (w.base / "home/sessions").glob("*/main/jobs/*/job.json") if "until test" in one.read_text())
     for now, words in ({"held": {mine: {"why": "memory is short"}}}, "Standing still while memory is short"), ({"held": {mine: {"why": "one large command at a time"}}}, "Waiting for another large command"), ({"slowed": [mine]}, "Making room for another project"), ({}, "Running"):
       says(**now); w.until(words)
   (w.room / "end").touch(); w.until("It is done")
 
-WINDOWS = {"says_why": ('await bash("until test -e end; do sleep .1; done")\nsay("It is " + "done")', says_why, {".keep": ""})}
-WINDOW_PLANTS = {"says_why": ("def _stands(below, b):", "def _stands(below, b):\n  return below")}
+def full(w):
+  """The side names the agent and the command that fills the machine, and in a window with no side the foot says that it is full."""
+  bin_ = w.base / "bin"
+  bin_.mkdir(exist_ok=True)
+  (bin_ / "ps").write_text(f"""#!/bin/sh
+/bin/ps "$@" | sed -E -e 's/^( *[0-9]+ +[0-9]+ +)[0-9.,]+/\\10.0/' -e 's/^( *[0-9]+ +[0-9]+ +)0.0( +sleep 41)$/\\1{100 * os.cpu_count()}.0\\2/'
+"""); (bin_ / "ps").chmod(0o755)
+  with alone(w):
+    w.until("to main +script"); w.kill()
+    w.size, w.env = (170, 45), {"PATH": f"{bin_}:{os.environ['PATH']}"}; w.daemon(); w.open()
+    w.until("to main +script"); w.type("go\r"); w.until("CPU full +main, sleep 41 +\\d+ of \\d+", 25)
+    w.kill(); w.size = (70, 40); w.open(); w.until("CPU full", 25)
+
+WINDOWS = {"says_why": ('await bash("until test -e end; do sleep .1; done")\nsay("It is " + "done")', says_why, {".keep": ""}), "full": ('await bash("sleep 41")', full, {".keep": ""})}
+WINDOW_PLANTS = {"says_why": ("def _stands(below, b):", "def _stands(below, b):\n  return below"), "full": ("me.now - a.at >= 10", "me.now - a.at >= 9999")}

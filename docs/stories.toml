@@ -94,7 +94,7 @@ lines = [
   { says = "With an empty input the key up, or a press on its mark, brings a message that still waits back into the input, and no agent reads it before he sends it again.", run = "flows:keyup + window:unqueues", at = "crates/furb-window/widgets" },
   { says = "By one key or one word at the input he asks for thinking and an answer alone: no file changes and no command runs until he takes it back, and the input shows it.", run = "flows:plan + breaks:plans", at = "kits/plan" },
   { says = "When an agent waits for one that waits itself, its row names what holds it up at the end of that chain, and a press leads there.", run = "flows:chain", at = "crates/furb-window/widgets" },
-  { says = "While the machine is loaded he sees which agent, and which command of it, loads it.", run = "window:full", at = "kits/strain" },
+  { says = "While the machine is loaded he sees which agent, and which command of it, loads it.", run = "window:full", at = "kits/headroom" },
   { says = "For long work he reads the steps of the agent before they come.", run = "flows:work-in-sight", at = "kits/wishes" },
   { says = "He changes, drops or moves a step that has not come yet, in the window, and the agent goes by it.", run = "window:replans", at = "kits/wishes" },
 ]

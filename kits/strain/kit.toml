@@ -1,3 +1,0 @@
-title = "What loads the machine"
-about = "While the processors are full, the side says which agent and which of its commands takes the most of them."
-default = true  # whether each agent runs it from its start

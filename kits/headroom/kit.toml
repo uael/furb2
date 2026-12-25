@@ -1,5 +1,5 @@
 title = "Room on this machine"
-about = "Keeps this computer usable while many sessions work on it: the project that you name goes first, others get what is left over, and the heaviest command stands still while memory is short."
+about = "Keeps this computer usable while many sessions work on it: the project that you name goes first, others get what is left over, the heaviest command stands still while memory is short, and the window says which agent and which command fills the processors."
 default = false  # whether each agent runs it from its start
 
 [settings.first]
