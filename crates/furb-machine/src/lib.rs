@@ -51,6 +51,9 @@ pub fn homed(home: &Path, text: &str) -> String { base::homed(home, text) }
 /// The seconds since 1970.
 pub fn now() -> f64 { base::now() }
 
+/// How many seconds the clock on the wall is ahead of UTC at a moment.
+pub fn zone(at: f64) -> i32 { base::zone(at) }
+
 /// This share, from 0 to 1, of the memory of the machine, in bytes. Where the system does not tell that memory it is without a bound.
 pub fn share(of: f64) -> u64 { job::processes::share(of) }
 

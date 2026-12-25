@@ -1,9 +1,14 @@
 //! What a face asks for that only the disk knows. Each look has a thread, and the loop goes on meanwhile.
 
-use crate::{core::Act, site::{Info, Site}, view};
+use crate::{core::Act, paths::paths, settings::set as write, site::{Counts, Info, Site}, view};
 use furb_log::{Fault, Log, Result};
-use furb_protocol::{Did, Line, Page, Part, Row, Told, What};
+use furb_machine::files::digest;
+use furb_protocol::{Bytes, Did, Line, Page, Part, Row, Scope, Settings, Spoken, Told, What};
 use serde_json::{Value, json};
+use std::{fs, path::PathBuf};
+
+/// The largest file that a face gets.
+const BYTES: u64 = 4 << 20;
 
 fn log(site: &Site, info: &Info) -> Result<Log> { Log::reads(&site.folder(&info.id).join("log")) }
 
@@ -20,16 +25,34 @@ pub(crate) fn opened(site: &Site, info: &Info, after: Option<i64>, most: usize, 
   read().unwrap_or_else(|_| (Page { session: info.id.clone(), rows: Vec::new(), first: true }, None))
 }
 
-pub(crate) fn look(site: &Site, line: &Line, info: Option<Info>, row: i64) -> Told {
+/// For whom a look is, and where.
+#[derive(Default)]
+pub(crate) struct Of {
+  /// The session, or an empty one for the person himself.
+  pub(crate) info: Info,
+  /// The folder in which its next command runs.
+  pub(crate) cwd: PathBuf,
+  /// Its last row.
+  pub(crate) row: i64,
+  /// Who asks.
+  pub(crate) who: String,
+  /// All sessions of its project, the one that spoke last first.
+  pub(crate) near: Vec<Info>,
+}
+
+pub(crate) fn look(site: &Site, line: &Line, of: &Of) -> Told {
   let key = line.key.clone();
-  let Some(info) = info else { return Told::Refused { key, why: "say which session, by `in`".to_owned() } };
-  match asked(site, &info, line, row) {
+  if of.info.id.is_empty() && !matches!(line.what, What::Settings | What::Set { .. } | What::Models) {
+    return Told::Refused { key, why: "say which session, by `in`".to_owned() };
+  }
+  match asked(site, of, line) {
     Ok(value) => Told::Given { key, value },
     Err(why) => Told::Refused { key, why: why.0 },
   }
 }
 
-fn asked(site: &Site, info: &Info, line: &Line, top: i64) -> Result<Value> {
+fn asked(site: &Site, of: &Of, line: &Line) -> Result<Value> {
+  let Of { info, cwd, row: top, .. } = of;
   let find = |log: &Log, call: i64| log.entry(call).ok().flatten();
   match &line.what {
     What::Past { before, most, until } => {
@@ -50,11 +73,63 @@ fn asked(site: &Site, info: &Info, line: &Line, top: i64) -> Result<Value> {
       Ok(json!(Page { session: info.id.clone(), rows, first: false }))
     }
     What::Context { part } => {
-      let parts = log(site, info)?.sent(top)?.into_iter().enumerate();
+      let parts = log(site, info)?.sent(*top)?.into_iter().enumerate();
       Ok(json!(parts.filter(|(n, _)| part.is_none_or(|part| part == *n)).map(|(_, (name, text))| Part { name, size: text.len() as u64, text: if part.is_some() { text } else { String::new() } }).collect::<Vec<_>>()))
     }
-    _ => Err(Fault("that is not built yet".to_owned())),
+    What::Look { kit, name, words } => site.look(info, cwd, kit, name, words),
+    What::Models => Ok(json!(site.offers().models)),
+    What::Settings => Ok(json!(settings(site, info))),
+    What::Set { name, value, place } => set(site, info, name, value, *place),
+    What::Paths { word, folders } => Ok(json!(paths(&site.places(info), cwd, word, *folders))),
+    What::Bytes { path, known } => {
+      let file = site.places(info).real(&cwd.to_string_lossy(), path);
+      let size = fs::metadata(&file).map_err(Fault::at(&file))?.len();
+      if size > BYTES {
+        return Err(Fault(format!("{path} has {} MB, and a face takes 4", size >> 20)));
+      }
+      let all = fs::read(&file).map_err(Fault::at(&file))?;
+      let sha = digest(&all);
+      Ok(json!(Bytes { data: (sha != *known).then(|| base64(&all)), sha }))
+    }
+    What::Sent { most } => {
+      let mut all: Vec<Spoken> = of.near.iter().filter_map(|one| log(site, one).ok()?.said(&of.who, *most).ok()).flatten().map(|one| Spoken { who: of.who.clone(), text: one.text(2).to_owned(), at: one.at }).collect();
+      all.sort_by(|one, other| other.at.total_cmp(&one.at));
+      all.truncate(*most);
+      Ok(json!(all))
+    }
+    What::Open { .. } | What::Close | What::Say { .. } | What::Ask { .. } | What::Answer { .. } | What::Run { .. } | What::Begin { .. } | What::Back { .. } | What::Name { .. } | What::End | What::Remove | What::Sessions { .. } | What::People | What::Allow { .. } | What::Note { .. } | What::Restart | What::Here => Err(Fault("nobody looks that up".to_owned())),
   }
+}
+
+/// Each setting as it counts for a session, with what is wrong in its files.
+pub(crate) fn settings(site: &Site, info: &Info) -> Settings {
+  let Counts { joined, known, .. } = site.counts(info);
+  Settings { session: info.id.clone(), keys: joined.fill(known), wrong: joined.wrong }
+}
+
+fn set(site: &Site, info: &Info, name: &str, value: &Value, place: Scope) -> Result<Value> {
+  let path = site.files(info).into_iter().nth(place as usize).ok_or_else(|| Fault("say for which session, by `in`".to_owned()))?;
+  if name == "trust" {
+    site.trust(info, value.as_bool().unwrap_or(false))?;
+    return Ok(value.clone());
+  }
+  let known = site.counts(info).known;
+  let setting = known.iter().find(|one| one.key == name).ok_or_else(|| Fault(format!("no setting is named {name}")))?;
+  write(&path, setting, value)?;
+  if place == Scope::Project {
+    // He wrote it himself.
+    site.trust(info, true)?;
+  }
+  Ok(json!(settings(site, info).keys.into_iter().find(|one| one.key == name)))
+}
+
+/// Bytes as text of 64 signs.
+fn base64(data: &[u8]) -> String {
+  const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  data.chunks(3).flat_map(|three| {
+    let all = three.iter().fold(0_u32, |all, byte| all << 8 | u32::from(*byte)) << (8 * (3 - three.len()));
+    (0..4).map(move |at| if at > three.len() { '=' } else { SIGNS.get((all >> (18 - 6 * at)) as usize & 63).map_or('=', |sign| char::from(*sign)) })
+  }).collect()
 }
 
 /// The answer to an ask, or what a program of somebody printed, from the log.
@@ -71,4 +146,4 @@ fn again(log: &Log, row: i64) -> Result<Value> {
 }
 
 /// Whether an act is one that waits for the disk alone.
-pub(crate) const fn reads(act: &Act) -> bool { matches!(act, Act::Look { .. } | Act::Open { .. }) }
+pub(crate) const fn reads(act: &Act) -> bool { matches!(act, Act::Look { .. } | Act::Open { .. } | Act::Watch(_) | Act::Offers | Act::Settings(_)) }

@@ -253,10 +253,17 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
 
 /// What brings the kits of a session to what stands on the disk: those that are new or changed, and those that went.
 fn loads(site: &Site, info: &Info, stand: &mut Stand) -> Vec<Came> {
-  let on = site.kits_on(info, &stand.kits);
+  let (on, model) = site.kits_on(info, &stand.kits);
   let gone: Vec<String> = stand.loaded.keys().filter(|name| !on.contains_key(*name)).cloned().collect();
   let mut all: Vec<Came> = gone.iter().map(|name| Came::new(json!(["set", format!("load({})", json!(name))]))).collect();
   stand.loaded.retain(|name, _| !gone.contains(name));
+  // One that nobody gave a model of its own follows the setting.
+  if !model.is_empty() && model != stand.chosen {
+    if !stand.model.is_empty() && stand.model == stand.chosen {
+      all.push(Came::new(json!(["set", format!("me.model = {}", json!(model))])));
+    }
+    stand.chosen = if stand.model.is_empty() && info.model != model { String::new() } else { model };
+  }
   for (name, load) in on {
     let now = digest(load.as_bytes());
     if stand.loaded.insert(name, now.clone()) != Some(now) {

@@ -3,17 +3,19 @@
 use crate::{core::Happened, site::{Info, Site}, work::Came};
 use compio::{runtime::Runtime, time::sleep};
 use furb_log::{Entry, Log, Result};
-use furb_machine::{Fault, files::{self, Basis, Places, digest, there}, job::{self, End, How, Output, Spec, Supervisor, Tail}};
+use furb_machine::{Fault, files::{self, Basis, digest, there}, job::{self, End, How, Output, Spec, Supervisor, Tail}};
 use furb_protocol::Stuck;
 use futures_util::{FutureExt as _, pin_mut, select};
 use serde_json::{Value, json};
-use std::{env, fs, io, path::{Path, PathBuf}, sync::{Arc, PoisonError, mpsc::Sender}, thread, time::Duration};
+use std::{fs, io, path::{Path, PathBuf}, sync::{Arc, PoisonError, mpsc::Sender}, thread, time::Duration};
 
 /// One call at work.
 pub(crate) struct Job {
   pub(crate) site: Arc<Site>,
   pub(crate) info: Info,
   pub(crate) row: i64,
+  /// The model that a reply asks when its program has not begun.
+  pub(crate) model: String,
   pub(crate) says: Sender<Happened>,
 }
 
@@ -66,20 +68,10 @@ impl Job {
     });
   }
 
-  fn places(&self) -> Places {
-    Places { folder: self.info.folder.clone(), home: env::home_dir().unwrap_or_default(), furb: self.site.root.clone(), kept: self.site.home.0.clone(), own: Some(self.site.folder(&self.info.id).join("tmp")) }
-  }
-
-  fn env(&self) -> Vec<(String, String)> {
-    let folder = self.site.folder(&self.info.id);
-    [("FURB_HOME", self.site.home.0.clone()), ("FURB_SESSION", self.info.id.clone().into()), ("FURB_PROJECT", self.site.private(&self.info.project)), ("FURB", self.site.program.clone()), ("TMPDIR", folder.join("tmp"))]
-      .into_iter().map(|(name, value)| (name.to_owned(), value.display().to_string())).collect()
-  }
-
   fn bash(&self, call: &Entry) -> Result<Value> {
     let folder = place(&self.site, &self.info.id, &call.name());
     let program = ["bash", "-o", "pipefail", "-c", call.text(1)].map(str::to_owned).to_vec();
-    let spec = Spec { program, cwd: self.places().real(".", call.text(4)), env: self.env(), timeout: call.said.get(3).and_then(Value::as_f64), memory: Some(0.5), apart: false };
+    let spec = Spec { program, cwd: self.site.places(&self.info).real(".", call.text(4)), env: self.site.env(&self.info), timeout: call.said.get(3).and_then(Value::as_f64), memory: Some(0.5), apart: false };
     job::make(&folder, &spec, &[("stdin", call.text(2).as_bytes())]).map_err(Fault::at(&folder))?;
     let mut tail = None;
     let mut from = 0;
@@ -123,13 +115,13 @@ impl Job {
     if let Some(code) = call.said.get(3).and_then(Value::as_str) {
       return Ok(json!([call.text(1), code]));
     }
-    let got = files::read(&self.places(), call.text(1), call.text(2)).map_err(Fault)?;
+    let got = files::read(&self.site.places(&self.info), call.text(1), call.text(2)).map_err(Fault)?;
     Ok(json!([call.text(1), got.value]))
   }
 
   fn write(&self, call: &Entry) -> Result<Value> {
     let (path, text, before) = (call.text(1), call.text(2), call.text(4));
-    let real = self.places().real(call.text(3), path);
+    let real = self.site.places(&self.info).real(call.text(3), path);
     let mark = format!("{}.{}", self.info.id.get(..8).unwrap_or(&self.info.id), call.name());
     let (old, new) = (digest(before.as_bytes()), digest(text.as_bytes()));
     if !files::stands(&real, Some(&old), &new, &mark).unwrap_or(false) {
@@ -151,14 +143,14 @@ impl Job {
     let born = log.born(call.row)?.ok_or_else(|| Fault("its log has no begin".to_owned()))?;
     let ask = json!({"agent": self.info.id, "model": model, "system": log.text(born.text(2))?, "history": log.sent(call.row)?, "settings": settings, "images": self.site.home.0.join("images")});
     let program = ["python3", "-B", &kit.join(program).display().to_string()].map(str::to_owned).to_vec();
-    let spec = Spec { program, cwd: folder.to_owned(), env: self.env(), timeout: None, memory: Some(0.5), apart: true };
+    let spec = Spec { program, cwd: folder.to_owned(), env: self.site.env(&self.info), timeout: None, memory: Some(0.5), apart: true };
     job::make(folder, &spec, &[("ask.json", &serde_json::to_vec(&ask)?)]).map_err(Fault::at(folder))
   }
 
   /// Asks a model by the program of a kit, which writes one JSON object to a line. `kits/PROVIDER.md` says what they hold. It gives what that used, and why
   /// the reply broke off, or null.
   fn reply(&self, call: &Entry, log: &Log) -> Result<(Value, Value)> {
-    let (name, mut model, mut tries) = (call.name(), call.text(1).to_owned(), 0);
+    let (name, mut model, mut tries) = (call.name(), self.model.clone(), 0);
     let folder = place(&self.site, &self.info.id, &name);
     self.asks(call, log, &folder, &model)?;
     // After a start of the daemon the program may have written more than its agent heard.

@@ -1,19 +1,21 @@
 //! What all sessions of a person share: his folders, the texts of furb, his kits, and the index of his sessions.
 
-use crate::{settings::{self, Joined}, stand::Stand};
+use crate::{core::Limits, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
 use furb_agent::Interpreter;
 use furb_log::Log;
-use furb_machine::{Fault, Result, files::digest, job::{self, Supervisor}};
-use furb_protocol::{Home, May};
+use furb_machine::{Fault, Result, files::{Places, digest}, job::{self, Supervisor}};
+use furb_protocol::{Home, May, Setting};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, fs, path::{Path, PathBuf}, sync::{Mutex, MutexGuard, PoisonError, atomic::{AtomicU64, Ordering}}, time::SystemTime};
+use std::{collections::{BTreeMap, BTreeSet}, env, fs, path::{Path, PathBuf}, process::Command, sync::{Mutex, MutexGuard, OnceLock, PoisonError, atomic::{AtomicU64, Ordering}}, time::{Duration, SystemTime}};
 use trash::Error;
 #[cfg(not(target_os = "macos"))]
 use trash::delete;
 #[cfg(target_os = "macos")]
 use trash::{TrashContext, macos::{DeleteMethod, TrashContextExtMacos as _}};
 
+/// Who keeps in the notes what he said yes to: nobody else is named so.
+const TRUST: &str = "trust";
 /// The end of the name of a folder that goes into the trash.
 const GONE: &str = ".gone";
 
@@ -59,6 +61,9 @@ pub(crate) struct Site {
   version: AtomicU64,
   /// The time and the size of each file that somebody looked at for a change.
   seen: Mutex<BTreeMap<PathBuf, Option<(SystemTime, u64)>>>,
+  /// What the providers offered last: when, by which version of the settings, and what.
+  pub(crate) offers: Mutex<Option<(f64, u64, Offers)>>,
+  path: OnceLock<String>,
   /// Who holds it alone begins, ends or removes the folder of a job.
   pub(crate) jobs: Mutex<()>,
 }
@@ -68,7 +73,7 @@ impl Site {
     ["sessions", "projects"].iter().try_for_each(|name| fs::create_dir_all(home.0.join(name))).map_err(Fault::at(&home.0))?;
     let index = Mutex::new(Index::open(&home.0.join("index"))?);
     let interpreter = Interpreter::new(interpreter, &cache)?;
-    Ok(Self { home, root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), jobs: Mutex::default() })
+    Ok(Self { home, root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), path: OnceLock::new(), jobs: Mutex::default() })
   }
 
   /// The folder of a session: its log, its jobs, what is temporary.
@@ -80,10 +85,13 @@ impl Site {
 
   /// Finds the project of a new session, its model, and its past when it is a copy: that of another one up to the step of a row.
   pub(crate) fn begin(&self, info: &mut Info, copy: Option<(String, Option<i64>)>) -> Result<PathBuf> {
+    // One folder has one name, also behind a link.
+    info.folder = fs::canonicalize(&info.folder).map_err(Fault::at(&info.folder))?;
     let (id, folder) = self.index()?.project(&info.folder)?;
     info.project = id;
     if info.model.is_empty() {
-      info.model = self.settings(info).get("model").and_then(|one| one.as_str().map(str::to_owned)).unwrap_or_else(|| "scripted/echo".to_owned());
+      let chosen = self.counts(info).model();
+      info.model = if chosen.is_empty() { self.offers().first } else { chosen };
     }
     if let Some((of, row)) = copy {
       let log = Log::reads(&self.folder(&of).join("log"))?;
@@ -130,53 +138,106 @@ impl Site {
     Ok([text("crates/furb-agent/interpreter/kernel.py")?, text("crates/furb-agent/text/engine.min.py")?])
   }
 
-  /// The settings of a session, joined from the four files.
-  pub(crate) fn settings(&self, info: &Info) -> Joined {
-    settings::joined(&self.files(info))
-  }
-
   /// The four files of settings, the later one before the one above it. A session that is none yet has but the first.
   pub(crate) fn files(&self, info: &Info) -> Vec<PathBuf> {
     let own = [info.folder.join(".furb/furb.toml"), self.private(&info.project).join("furb.toml"), self.folder(&info.id).join("furb.toml")];
     [self.home.0.join("furb.toml")].into_iter().chain(own.into_iter().filter(|_| !info.id.is_empty())).collect()
   }
 
-  /// Each kit by its name with its folder: those of furb, then those of the person, which count before them.
-  pub(crate) fn kits(&self) -> BTreeMap<String, PathBuf> {
-    [self.root.join("kits"), self.home.0.join("kits")].iter().filter_map(|all| fs::read_dir(all).ok()).flatten().filter_map(|one| {
+  /// What a project brings with it: its file of settings, and the text of each kit in it that this names.
+  fn brought(file: &Path) -> Option<String> {
+    let mut all = fs::read_to_string(file).ok()?;
+    for (folder, _) in named(&settings::joined(&[file.to_owned()])).into_values() {
+      let mut names: Vec<PathBuf> = fs::read_dir(folder).into_iter().flatten().filter_map(|one| Some(one.ok()?.path())).collect();
+      names.sort();
+      all.extend(names.iter().filter_map(|path| fs::read_to_string(path).ok()));
+    }
+    Some(digest(all.as_bytes()))
+  }
+
+  /// Says yes to what a project brings, as it stands now, or takes that back.
+  pub(crate) fn trust(&self, info: &Info, yes: bool) -> Result<()> {
+    let file = info.folder.join(".furb/furb.toml");
+    let brought = Self::brought(&file).filter(|_| yes).map_or(Value::Null, Value::String);
+    self.index()?.note(TRUST, &file.to_string_lossy(), &brought)
+  }
+
+  /// What counts for a session: the four files joined, and each kit that there is. A line that says nothing counts as not there.
+  pub(crate) fn counts(&self, info: &Info) -> Counts {
+    let mut files = self.files(info);
+    let mut waits = None;
+    if let Some(own) = files.get(1).cloned() && let Some(brought) = Self::brought(&own) && self.index().and_then(|index| index.notes(TRUST)).ok().and_then(|all| all.get(&*own.to_string_lossy()).cloned()) != Some(Value::String(brought)) {
+      files.remove(1);
+      waits = Some((own, 1, "it came with the project, so nothing in it counts until you say yes to it by the setting trust".to_owned()));
+    }
+    let mut joined = settings::joined(&files);
+    let own = [self.root.join("kits"), self.home.0.join("kits")];
+    let mut kits: BTreeMap<String, (PathBuf, Value)> = own.iter().filter_map(|all| fs::read_dir(all).ok()).flatten().filter_map(|one| {
       let path = one.ok()?.path();
-      path.join("kit.toml").exists().then(|| Some((path.file_name()?.to_str()?.to_owned(), path.clone())))?
-    }).collect()
+      path.join("kit.toml").exists().then(|| Some((path.file_name()?.to_str()?.to_owned(), (path.clone(), settings::table(&path.join("kit.toml"))))))?
+    }).collect();
+    kits.extend(named(&joined));
+    let known = settings::known(&kits);
+    joined.judge(&known);
+    joined.wrong.extend(waits);
+    Counts { joined, kits, known }
   }
 
   /// The line that loads a kit in an agent.
   pub(crate) fn kit(&self, info: &Info, name: &str) -> Result<String> {
-    let kits = self.kits();
-    let folder = kits.get(name).ok_or_else(|| Fault(format!("no kit is named {name}. There are {}", kits.keys().cloned().collect::<Vec<_>>().join(", "))))?;
-    Self::load(name, folder, &self.settings(info))
+    let counts = self.counts(info);
+    if !counts.kits.contains_key(name) {
+      return Err(Fault(format!("no kit is named {name}. There are {}", counts.kits.keys().cloned().collect::<Vec<_>>().join(", "))));
+    }
+    counts.load(name)
   }
 
-  fn load(name: &str, folder: &Path, joined: &Joined) -> Result<String> {
-    let code = fs::read_to_string(folder.join("agent.py")).map_err(Fault::at(folder.join("agent.py")))?;
-    let given = settings::python(&joined.kit(name, &settings::table(&folder.join("kit.toml"))));
-    Ok(format!("load({}, {}, settings={given}, folder={})", json!(name), json!(code), json!(folder)))
+  /// The line that loads each kit that is on in a session, and the model that the settings name. A kit that cannot be read is left out, and the settings name it.
+  pub(crate) fn kits_on(&self, info: &Info, own: &BTreeSet<String>) -> (BTreeMap<String, String>, String) {
+    let counts = self.counts(info);
+    (counts.kits.keys().filter(|name| counts.on(name, own)).filter_map(|name| Some((name.clone(), counts.load(name).ok()?))).collect(), counts.model())
   }
 
-  /// The line that loads each kit that is on in a session. One that cannot be read is left out, and the settings name it.
-  pub(crate) fn kits_on(&self, info: &Info, own: &BTreeSet<String>) -> BTreeMap<String, String> {
-    let joined = self.settings(info);
-    self.kits().into_iter().filter(|(name, folder)| {
-      let on = joined.get(&format!("kits.{name}.on")).and_then(|on| on.as_bool());
-      folder.join("agent.py").exists() && on.unwrap_or_else(|| own.contains(name) || settings::table(&folder.join("kit.toml")).get("default") == Some(&Value::Bool(true)))
-    }).filter_map(|(name, folder)| Some((name.clone(), Self::load(&name, &folder, &joined).ok()?))).collect()
+  /// How many agents may work at once, as the person says it.
+  pub(crate) fn limits(&self) -> Limits {
+    let joined = self.counts(&Info::default()).joined;
+    let models = joined.keys.iter().filter_map(|(key, said)| Some((key.strip_prefix("agents.limits.")?.to_owned(), said.last()?.0.as_u64()?))).collect();
+    Limits { most: joined.get("agents.most").and_then(|most| most.as_u64()).unwrap_or(0), models }
   }
 
+  /// Where the paths of an agent lie.
+  pub(crate) fn places(&self, info: &Info) -> Places {
+    Places { folder: info.folder.clone(), home: env::home_dir().unwrap_or_default(), furb: self.root.clone(), kept: self.home.0.clone(), own: Some(self.folder(&info.id).join("tmp")) }
+  }
+
+  /// What each program of furb finds in its environment, on top of that of the daemon.
+  pub(crate) fn env(&self, info: &Info) -> Vec<(String, String)> {
+    let mut all = vec![("FURB_HOME", self.home.0.display().to_string()), ("FURB", self.program.display().to_string()), ("PATH", self.path().to_owned())];
+    if !info.id.is_empty() {
+      all.extend([("FURB_SESSION", info.id.clone()), ("FURB_PROJECT", self.private(&info.project).display().to_string()), ("TMPDIR", self.folder(&info.id).join("tmp").display().to_string())]);
+    }
+    all.into_iter().map(|(name, value)| (name.to_owned(), value)).collect()
+  }
+
+  /// The folders of programs as the shell of the person has them, since an app or ssh starts the daemon with fewer. Those of the daemon come behind them.
+  pub(crate) fn path(&self) -> &str {
+    self.path.get_or_init(|| {
+      let shell = env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_owned());
+      let own = env::var("PATH").unwrap_or_default();
+      let his = runs(Command::new(shell).args(["-lic", "printf '\\n%s' \"$PATH\""]), "", Duration::from_secs(5)).unwrap_or_default();
+      let furb = self.program.parent().map_or_default(|one| one.display().to_string());
+      let mut seen = BTreeSet::new();
+      his.lines().last().unwrap_or_default().split(':').chain(own.split(':')).chain([furb.as_str()]).filter(|one| !one.is_empty() && seen.insert(*one)).collect::<Vec<_>>().join(":")
+    })
+  }
+
+  /// A number that grows whenever a setting or a text of a kit changed.
   pub(crate) fn version(&self) -> u64 { self.version.load(Ordering::Relaxed) }
 
   /// Looks at each file that these sessions read from, and says whether one changed since somebody looked at it.
   pub(crate) fn changed(&self, infos: &[Info]) -> bool {
-    let mut files: BTreeSet<PathBuf> = infos.iter().flat_map(|info| self.files(info)).collect();
-    for folder in self.kits().into_values() {
+    let mut files: BTreeSet<PathBuf> = infos.iter().chain([&Info::default()]).flat_map(|info| self.files(info)).collect();
+    for (folder, _) in infos.iter().chain([&Info::default()]).flat_map(|info| self.counts(info).kits.into_values()) {
       files.extend(["kit.toml", "agent.py", "look.py", "window.py"].map(|name| folder.join(name)));
     }
     // A kit that somebody puts there or takes away changes the time of its folder.
@@ -195,15 +256,48 @@ impl Site {
 
   /// The kit whose program asks a model: its folder, the name of the program and the settings that it reads.
   pub(crate) fn provider(&self, info: &Info, model: &str) -> Result<(PathBuf, String, Value)> {
-    let joined = self.settings(info);
-    let fits = self.kits().into_iter().filter_map(|(name, folder)| {
-      let kit = settings::table(&folder.join("kit.toml"));
+    let counts = self.counts(info);
+    let fits = counts.kits.iter().filter(|(name, _)| counts.on(name, &BTreeSet::new())).filter_map(|(name, (folder, kit))| {
       let provider = kit.get("provider")?;
       let long = provider.get("models")?.as_array()?.iter().filter_map(Value::as_str).filter(|one| one.strip_suffix('*').map_or(*one == model, |head| model.starts_with(head))).map(str::len).max()?;
-      Some((long, folder, provider.get("program")?.as_str()?.to_owned(), joined.kit(&name, &kit)))
+      Some((long, folder.clone(), provider.get("program")?.as_str()?.to_owned(), counts.joined.kit(name, kit)))
     });
-    fits.max_by_key(|(long, ..)| *long).map(|(_, folder, program, given)| (folder, program, given)).ok_or_else(|| Fault(format!("no kit asks the model {model:?}")))
+    fits.max_by_key(|(long, ..)| *long).map(|(_, folder, program, given)| (folder, program, given)).ok_or_else(|| Fault(format!("no kit that is on asks the model {model:?}")))
   }
+}
+
+/// What counts for a session.
+pub(crate) struct Counts {
+  pub(crate) joined: Joined,
+  /// Each kit by its name, with its folder and what its `kit.toml` says.
+  pub(crate) kits: BTreeMap<String, (PathBuf, Value)>,
+  pub(crate) known: Vec<Setting>,
+}
+
+impl Counts {
+  /// Whether a kit is on, also for a session that took some by itself.
+  pub(crate) fn on(&self, name: &str, own: &BTreeSet<String>) -> bool {
+    let default = || self.kits.get(name).is_some_and(|(_, kit)| kit.get("default") == Some(&Value::Bool(true)));
+    self.joined.get(&format!("kits.{name}.on")).and_then(|on| on.as_bool()).unwrap_or_else(|| own.contains(name) || default())
+  }
+
+  fn model(&self) -> String { self.joined.get("model").and_then(|one| one.as_str().map(str::to_owned)).unwrap_or_default() }
+
+  fn load(&self, name: &str) -> Result<String> {
+    let (folder, kit) = self.kits.get(name).ok_or_else(|| Fault(format!("no kit is named {name}")))?;
+    let code = fs::read_to_string(folder.join("agent.py")).map_err(Fault::at(folder.join("agent.py")))?;
+    Ok(format!("load({}, {}, settings={}, folder={})", json!(name), json!(code), settings::python(&self.joined.kit(name, kit)), json!(folder)))
+  }
+}
+
+/// The kits that settings name by their folder, which counts from the project or the folder of its file.
+fn named(joined: &Joined) -> BTreeMap<String, (PathBuf, Value)> {
+  joined.keys.iter().filter_map(|(key, said)| {
+    let (name, (from, file, _)) = (key.strip_prefix("kits.")?.strip_suffix(".from")?, said.last()?);
+    let near = file.parent().map(|near| if near.ends_with(".furb") { near.parent().unwrap_or(near) } else { near })?;
+    let folder = near.join(from.as_str()?.strip_prefix("~/").map_or_else(|| from.as_str().map(PathBuf::from), |rest| env::home_dir().map(|home| home.join(rest)))?);
+    folder.join("kit.toml").exists().then(|| (name.to_owned(), (folder.clone(), settings::table(&folder.join("kit.toml")))))
+  }).collect()
 }
 
 /// Which sessions there are, in one file. What a session is stands in its own log.

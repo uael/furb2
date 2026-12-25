@@ -21,6 +21,8 @@ pub(crate) struct Stand {
   pub(crate) read: i64,
   pub(crate) name: String,
   pub(crate) model: String,
+  /// The model that the settings named when it took theirs, or nothing for one that got a model of its own.
+  pub(crate) chosen: String,
   pub(crate) cwd: String,
   /// Each program that runs, since when.
   pub(crate) running: BTreeMap<String, f64>,
@@ -44,6 +46,7 @@ pub(crate) struct Stand {
   pub(crate) first: String,
   pub(crate) said: Option<Spoken>,
   pub(crate) used: u64,
+  pub(crate) cached: u64,
   pub(crate) window: u64,
   pub(crate) cost: f64,
   /// Since when it does what it does.
@@ -186,6 +189,7 @@ impl Stand {
     let read = (number("read") + number("written") + number("new")).max(0.0) as u64;
     if read > 0 {
       self.used = read;
+      self.cached = used.and_then(|used| used.get("read")).and_then(Value::as_u64).unwrap_or(0);
     }
     self.window = used.and_then(|used| used.get("reads")).and_then(Value::as_u64).unwrap_or(self.window);
     self.cost += number("usd").max(0.0);

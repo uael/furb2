@@ -23,7 +23,7 @@ pub use furb_machine::{Fault, Result};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeMap, env, fs::{self, File}, hash::{BuildHasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Child, Stdio}, thread, time::{Duration, Instant}};
+use std::{collections::BTreeMap, env, fs::{self, File}, hash::{BuildHasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::net::UnixStream, path::{Path, PathBuf}, process::{self, Child, Stdio}, thread, time::{Duration, Instant}};
 
 /// One line of a face.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -179,10 +179,11 @@ pub enum What {
   },
   /// Read. Gives [`Settings`], for the session or, without one, for the person.
   Settings,
-  /// Command. Changes a setting in one of the four files, and gives the [`Setting`] as it is then.
+  /// Command. Changes a setting in one of the four files, and gives the [`Setting`] as it is then. `trust` in the place of the project says yes to what its
+  /// repository brings, as it stands now: before that nothing of it counts.
   Set {
     /// Its key, as `model` or `kits.git.on`.
-    key: String,
+    name: String,
     /// Its value, or null to take the line away.
     value: Value,
     /// Which file.
@@ -367,6 +368,9 @@ pub struct Stands {
   pub model: String,
   /// How many tokens its last request read.
   pub used: u64,
+  /// How many of them came from the cache of the provider.
+  #[serde(default)]
+  pub cached: u64,
   /// How many its model can read, or 0 when nobody said so.
   pub window: u64,
   /// What it cost since its birth, in dollars.
@@ -671,6 +675,8 @@ pub struct Settings {
 pub struct Setting {
   /// Its key.
   pub key: String,
+  /// What it is, in some words for a person.
+  pub title: String,
   /// Its value now.
   pub value: Value,
   /// Its value when no file says one.
@@ -680,6 +686,9 @@ pub struct Setting {
   /// Its type, as `text`, `number`, `yes or no`, `seconds`, `model`, `secret`, or its few values.
   #[serde(rename = "type")]
   pub kind: String,
+  /// How a face calls some of its values, by the value.
+  #[serde(default)]
+  pub words: Value,
   /// The file and the line that give it, or null for the default.
   pub file: Option<(PathBuf, usize)>,
 }
@@ -695,16 +704,28 @@ pub struct Model {
   pub efforts: Vec<String>,
   /// How many tokens it reads.
   pub window: u64,
+  /// The account that would answer now.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub by: String,
   /// Why it cannot be asked now, or an empty text.
   #[serde(default, skip_serializing_if = "String::is_empty")]
   pub why: String,
 }
 
-/// An account with a provider.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// An account with a provider. They come in the order in which they serve.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Account {
   /// Its name.
   pub name: String,
+  /// Its service, as `claude`.
+  #[serde(default)]
+  pub of: String,
+  /// Who is signed in there.
+  #[serde(default)]
+  pub who: String,
+  /// When it serves again.
+  #[serde(default)]
+  pub until: Option<f64>,
   /// The kit that uses it.
   pub kit: String,
   /// Each limit that it has: its name, the share that is used, from 0 to 1, and when it begins anew.
@@ -719,6 +740,9 @@ pub struct Account {
 pub struct Kit {
   /// Its name.
   pub name: String,
+  /// What a person calls it.
+  #[serde(default)]
+  pub title: String,
   /// What it is for, in one line.
   pub about: String,
   /// Whether it is on.
@@ -850,7 +874,7 @@ pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
       fs::create_dir_all(&home.0).map_err(Fault::at(&home.0))?;
       let faults = File::options().create(true).append(true).open(home.faults()).map_err(Fault::at(home.faults()))?;
       let mut serve = process::Command::new(program);
-      serve.arg("serve").env("FURB_HOME", &home.0).current_dir(&home.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(faults).process_group(0);
+      serve.arg("serve").env("FURB_HOME", &home.0).current_dir(&home.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(faults);
       started = Some(serve.spawn().map_err(Fault::at(program))?);
       continue;
     };

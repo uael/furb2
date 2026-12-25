@@ -1,8 +1,8 @@
 //! The links to the faces: one thread reads what each says, and one writes what it is told.
 
 use crate::{core::{Happened, Whom}, site::Site};
-use furb_protocol::{Line, Told};
-use std::{io::{BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::net::{UnixListener, UnixStream}, sync::{Arc, atomic::{AtomicUsize, Ordering}, mpsc::{self, Sender}}, thread};
+use furb_protocol::{Line, Told, What};
+use std::{fs, io::{BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::net::{UnixListener, UnixStream}, sync::{Arc, atomic::{AtomicUsize, Ordering}, mpsc::{self, Sender}}, thread};
 
 /// A face that leaves so many bytes unread is cut off. It comes back after the last row that it has.
 const UNREAD: usize = 16 << 20;
@@ -57,7 +57,13 @@ fn serve(face: u64, stream: UnixStream, site: &Site, who: String, says: &Sender<
   let mut line = Vec::new();
   while reads.read_until(b'\n', &mut line).is_ok_and(|size| size > 0) {
     match serde_json::from_slice::<Line>(&line) {
-      Ok(line) => drop(says.send(Happened::Line { whom: Whom::Face(face), line })),
+      Ok(mut line) => {
+        // One folder has one name, also behind a link.
+        if let What::Sessions { folder: Some(folder), .. } = &mut line.what && let Ok(real) = fs::canonicalize(&*folder) {
+          *folder = real;
+        }
+        drop(says.send(Happened::Line { whom: Whom::Face(face), line }));
+      }
       Err(why) => {
         let key = serde_json::from_slice::<serde_json::Value>(&line).ok().and_then(|line| Some(line.get("key")?.as_str()?.to_owned())).unwrap_or_default();
         drop(says.send(Happened::Answered { whom: Whom::Face(face), told: Told::Refused { key, why: format!("this line says nothing that furb knows: {why}") } }));

@@ -1,7 +1,7 @@
 //! What [`crate`] offers beside its two parts: a fault, words for a person, the clock and a lock.
 use crate::{Fault, job::processes::signer};
 use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
-use std::{any::type_name, error::Error, fmt, fs::{self, File, TryLockError}, io, path::Path, time::{SystemTime, UNIX_EPOCH}};
+use std::{any::type_name, error::Error, fmt, fs::{self, File, TryLockError}, io, mem::MaybeUninit, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
 pub(crate) fn at<E: fmt::Display>(place: impl AsRef<Path>) -> impl Fn(E) -> Fault {
   move |why| Fault(format!("{}: {why}", place.as_ref().display()))
@@ -28,6 +28,19 @@ pub(crate) fn homed(home: &Path, text: &str) -> String {
 
 pub(crate) fn now() -> f64 {
   SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
+}
+
+pub(crate) fn zone(at: f64) -> i32 {
+  #[expect(clippy::cast_possible_truncation, reason = "a moment of the clock is no larger")]
+  let at = at as libc::time_t;
+  let mut told = MaybeUninit::<libc::tm>::zeroed();
+  #[expect(unsafe_code, reason = "the standard library does not know the zone")]
+  // SAFETY: both point to values of this function.
+  let _same = unsafe { libc::localtime_r(&raw const at, told.as_mut_ptr()) };
+  #[expect(unsafe_code, reason = "the standard library does not know the zone")]
+  // SAFETY: all zeros are a `tm`, so it is one also when the call failed.
+  let told = unsafe { told.assume_init() };
+  i32::try_from(told.tm_gmtoff).unwrap_or(0)
 }
 
 /// With more work than cores 30 ms of work took 240 ms, and 30 ms once the thread had this class. Linux lets nobody take a better turn who has no

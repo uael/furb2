@@ -7,14 +7,17 @@
 //! calls again: a command or a reply that still runs is found by its folder, and none runs twice.
 
 use crate::{core::{Act, Core, Happened}, faces::Mouth, site::Site, work::Stepped};
-use furb_machine::{Fault, Result, held, job, now, opens_many, sign};
-use furb_protocol::{Hello, Place, Told};
+use furb_machine::{Fault, Result, held, job, now, opens_many, sign, zone};
+use furb_protocol::{Hello, Place, Told, What};
+use rustix::process::setsid;
 use std::{collections::BTreeMap, env, fs, os::unix::{fs::PermissionsExt as _, net::UnixListener}, panic::{AssertUnwindSafe, catch_unwind}, sync::{Arc, Mutex, PoisonError, mpsc::{self, RecvTimeoutError, Sender}}, thread, time::Duration};
 
 mod core;
 mod faces;
 mod jobs;
+mod kits;
 mod looks;
+mod paths;
 mod settings;
 mod site;
 mod solo;
@@ -48,10 +51,12 @@ pub fn serve(place: Place) -> Result<()> {
   fs::set_permissions(&home.0, fs::Permissions::from_mode(0o700)).map_err(Fault::at(&home.0))?;
   let Some(lock) = held(&home.lock()).map_err(Fault::at(home.lock()))? else { return Ok(()) };
   sign(&lock)?;
+  // The terminal in which somebody began it can close, and the shell of `Site::path` has to have none.
+  let _own = setsid();
   opens_many()?;
   job::reap()?;
   let owner = format!("@{}", env::var("USER").unwrap_or_else(|_| "owner".to_owned()));
-  let hello = Hello { you: owner.clone(), owner: true, build: env!("CARGO_PKG_VERSION").to_owned(), root: root.clone(), home: env::home_dir().unwrap_or_default(), now: now(), zone: 0 };
+  let hello = Hello { you: owner.clone(), owner: true, build: env!("CARGO_PKG_VERSION").to_owned(), root: root.clone(), home: env::home_dir().unwrap_or_default(), now: now(), zone: zone(now()) };
   let socket = home.socket();
   let site = Arc::new(Site::new(home, root, program, (&interpreter, cache))?);
   site.sweep()?;
@@ -120,7 +125,18 @@ impl Shell {
           let (page, commands) = looks::opened(&site, &info, after, most, row, commands);
           say(Happened::Opened { face, id: info.id, page, commands });
         }
-        Act::Look { whom, line, info, row } => say(Happened::Answered { whom, told: looks::look(&site, &line, info, row) }),
+        Act::Look { whom, line, of } => {
+          say(Happened::Answered { whom, told: looks::look(&site, &line, &of) });
+          if matches!(line.what, What::Set { .. }) {
+            say(Happened::Due);
+          }
+        }
+        Act::Watch(infos) => {
+          let changed = site.changed(&infos);
+          say(Happened::Watched { changed, kits: site.kits(&infos), limits: site.limits() });
+        }
+        Act::Settings(info) => say(Happened::Settings { id: info.id.clone(), settings: looks::settings(&site, &info) }),
+        Act::Offers => say(Happened::Accounts(site.offers().accounts)),
         _ => {}
       })).map_err(gone);
     }
@@ -139,11 +155,8 @@ impl Shell {
         }
         say(Happened::Rested { id: info.id });
       })).map_err(gone),
-      Act::Start { info, row } => Ok(jobs::Job { site, info, row, says: self.says.clone() }.start()?),
+      Act::Start { info, row, model } => Ok(jobs::Job { site, info, row, model, says: self.says.clone() }.start()?),
       Act::Stop { id, name, anew } => Ok(jobs::stop(&site, &id, &name, anew.as_deref())?),
-      Act::Watch(infos) => self.reads.send(Box::new(move || if site.changed(&infos) {
-        say(Happened::Changed);
-      })).map_err(gone),
       Act::Remove { info, whom, key } => Ok(thread::Builder::new().name("remove".to_owned()).spawn(move || {
         say(Happened::Answered { whom, told: match site.remove(&info) {
           Ok(()) => Told::Kept { key, row: 0 },
@@ -165,7 +178,7 @@ impl Shell {
       Act::Put(info) => site.index()?.put(&info),
       Act::Note { who, name, value } => site.index()?.note(&who, &name, &value),
       Act::Allow { who, project, may } => site.index()?.allow(&who, &project, may),
-      Act::Tell { .. } | Act::End | Act::Look { .. } | Act::Open { .. } => Ok(()),
+      Act::Tell { .. } | Act::End | Act::Look { .. } | Act::Open { .. } | Act::Watch(_) | Act::Settings(_) | Act::Offers => Ok(()),
     }
   }
 }

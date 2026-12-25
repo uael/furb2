@@ -248,6 +248,11 @@ impl Log {
     self.all("row < ?1 and kind in ('say', 'wrote', 'done', 'told', 'ask', 'bash') and instr(lower(said), lower(substr(?2, 2, length(?2) - 2))) order by row desc limit ?3", params![before, written, most])
   }
 
+  /// The last words of somebody to the agent, the newest first.
+  pub fn said(&self, who: &str, most: usize) -> Result<Vec<Entry>> {
+    self.all("kind = 'say' and by is null and (json_extract(said, '$[1]') = ?1 or json_extract(said, '$[1]') like ?1 || ' about %') order by row desc limit ?2", params![who, i64::try_from(most).unwrap_or(i64::MAX)])
+  }
+
   /// Keeps a text of furb by its digest, which it gives, so that a past plays on the text with which it was lived.
   pub fn keep(&self, text: &str) -> Result<String> {
     let sha = digest(text.as_bytes());
