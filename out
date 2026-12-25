@@ -1,0 +1,20 @@
+lessons: holds (1.5 s, 1 of processor)
+stories: holds (3.5 s, 2 of processor)
+gone: holds (9.6 s, 2 of processor)
+reload: holds (22.2 s, 17 of processor)
+states: fails (97.8 s, 16 of processor)
+  failed: 'exit 2' did not come in 80 s:
+    ~/room
+     ▄▀▀   █
+     █▀▀ █  █ █▀▀ █▀▀█
+     █   █▄▄█ █   █▄▄█
+     What shall we do in room?
+     ▕ Describe a task, or ask anything
+     ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+     Or begin with   ↓
+     Make something new here:
+     Work continues after you close this window.
+    came and went: ┃   Prompt    Python   ⌃Y      to main
+    came and went: ┃   Prompt    Python   ⌃Y      to main   script
+  18 states, each twice, 1 at fault, 97.1 s
