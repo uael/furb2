@@ -1,0 +1,7 @@
+plants-12: holds (34.1 s, 87 of processor)
+installs: holds (44.7 s, 27 of processor)
+replies: holds (3.4 s, 3 of processor)
+commands: holds (16.6 s, 28 of processor)
+drives-2: holds (7.3 s, 0 of processor)
+lives: holds (65.2 s, 15 of processor)
+reload_places: holds (35.7 s, 27 of processor)
