@@ -26,6 +26,7 @@ SAMPLES = [  # a text, its language, and each piece that has a color of its own
   ("def a = :end # b", "rb", "def keyword|# b faint"),
   ("a { color: #fff } /* b */", "css", "/* b */ faint"),
   ("def a(): '# b' # c", "py", "def keyword|a call|'# b' string|# c faint"),
+  ("local a = [[x\n-- y]] -- c\n--[[ d\ne ]] f(1)", "lua", "local keyword|[[x\n-- y]] string|-- c faint|--[[ d\ne ]] faint|f call|1 number"),
   ("fn // a", "nobody", ""),
 ]
 FAULTS = [
