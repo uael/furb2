@@ -681,10 +681,11 @@ def talk_on(folder, program, case):
     return len(begun()) != starts and 'after %s Claude Code was started %d times and not %d' % (history[-1], len(begun()), starts)
 
   def ready():
-    child, ends = begins(folder, program, 'ready', folder), time.time() + 15
+    before, child, ends = len(begun()), begins(folder, program, 'ready', folder), time.time() + 15
     child.stdin.write(first[1])
     child.stdin.close()
-    while not glob.glob(os.path.join(folder, 'state/furb/claude/ready/*')) and child.poll() is None and time.time() < ends:
+    # Its place can stand before the program in it has begun, and that one counts too.
+    while not (glob.glob(os.path.join(folder, 'state/furb/claude/ready/*')) and len(begun()) > before) and child.poll() is None and time.time() < ends:
       time.sleep(0.02)
     return child
   bad = says(GROWN[:3], 1, 'two')
@@ -1211,16 +1212,20 @@ def main():
     """What is wrong with a case or a part, also with a planted fault: nothing when the sources lack what it takes the place of."""
     if old and not any(old in text for text in sources.values()):
       return None
-    with tempfile.TemporaryDirectory() as folder:
+    folder = tempfile.mkdtemp()
+    try:
       for file, text in sources.items():
         with open(os.path.join(folder, file), 'w') as out:
           text = text.replace(old, new) if old else text
           out.write(text.replace(*SOON) if name.startswith('a long reply') else text)
       program = os.path.join(folder, 'claude.py')
-      try:
-        return PARTS[name][0](folder, program) if name in PARTS else wrong(os.path.join(folder, 'played'), program, name)
-      except ValueError as no:
-        return str(no)
+      return PARTS[name][0](folder, program) if name in PARTS else wrong(os.path.join(folder, 'played'), program, name)
+    except ValueError as no:
+      return str(no)
+    finally:  # a program that a planted fault left can still write there
+      ends = time.time() + 5
+      while shutil.rmtree(folder, ignore_errors=True) or os.path.exists(folder) and time.time() < ends:
+        time.sleep(0.05)
 
   def judged(name, *fault):
     bad = played(name, *fault)
