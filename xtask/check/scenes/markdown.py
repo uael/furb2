@@ -1,6 +1,6 @@
 QUOTE = "> Said **before**:\n> - one\n>   - two\n>\n> ```rust\n> fn one() {}\n> // two[1]\n> ```\n>\n> > The inner one.\n\n"
 CODE = "```python\ndef add():\n    return " + " + ".join(f"part_{n}" for n in range(20)) + "\nTHIRD = 3\n```\n\n"
-WORDS = "say(" + repr("FIRST " + "of many words " * 8 + "LAST\n\nIt changed ~~in two steps~~ in one.\n\n- [x] the clock\n- [ ] the voice[^1]\n\n" + "**`add()`** and [`sum.py`](https://a.b/sum) and [the plan][1] and \\*this\\* in __init__.py, so https://a.b/pull/41.\n\n[1]: https://a.b/plan\n\n" + QUOTE + CODE + "\n\n".join(f"> [!{kind}]\n> It is so." for kind in ("NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION")) + "\n\n| Part | Lines |\n|---|---:|\n| the clock | 7 |\n\n<details><summary>More on it</summary>\n\nWhat was **hidden**.\n\n</details>\n\n| Way | What it costs |\n|---|---|\n| wayone | " + "each start reads the whole log once more " * 3 + "|\n| waytwo | nothing |\n\n[^1]: It is a program of its own.\n\n\n") + ")"
+WORDS = "say(" + repr("FIRST " + "of many words " * 8 + "LAST\n\nIt changed ~~in two steps~~ in one.\n\n- [x] the clock\n- [ ] the voice[^1]\n\n" + "__Strong__ and _leaning_ words, `x` __init__.py and /__pycache__/ and __main__.py, all.\n\n**`add()`** and [`sum.py`](https://a.b/sum) and [the plan][1] and \\*this\\* in __init__.py, so https://a.b/pull/41.\n\n[1]: https://a.b/plan\n\n" + QUOTE + CODE + "\n\n".join(f"> [!{kind}]\n> It is so." for kind in ("NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION")) + "\n\n| Part | Lines |\n|---|---:|\n| the clock | 7 |\n\n<details><summary>More on it</summary>\n\nWhat was **hidden**.\n\n</details>\n\n| Way | What it costs |\n|---|---|\n| wayone | " + "each start reads the whole log once more " * 3 + "|\n| waytwo | nothing |\n\n[^1]: It is a program of its own.\n\n\n") + ")"
 PLANT = '@wrap("top")\ndef raw(below): return column(below, text("~~in two~~"))\n'
 
 def markdown(w):
@@ -9,7 +9,7 @@ def markdown(w):
   said = "\n".join(row[:150] for row in w.text()[:w.text().index("of its own")].split("\n"))
   left = [sign for sign in ("~~", "[x]", "[ ]", "[^1]", "[!", "---", "details>", "summary>", "`", "**", "\\*", "a.b/plan", "[the", "- one", ">") if sign in said]
   assert not left, f"{left} stands there raw in {said}"
-  for seen in (r"add\(\) and sum\.py and the plan and \*this\* in __init__\.py, so https://a\.b/pull/41\.", "▎ • one", "▎   • two", r"▎ +1  fn one\(\) \{\} +rust", r"▎ +2  // two\[1\] ", "▎ ▎ The inner one", r" 1  def add\(\): +python", " 3  THIRD = 3"): w.find(seen)
+  for seen in (r"Strong and leaning words, x __init__\.py and /__pycache__/ and __main__\.py, all\.", r"add\(\) and sum\.py and the plan and \*this\* in __init__\.py, so https://a\.b/pull/41\.", "▎ • one", "▎   • two", r"▎ +1  fn one\(\) \{\} +rust", r"▎ +2  // two\[1\] ", "▎ ▎ The inner one", r" 1  def add\(\): +python", " 3  THIRD = 3"): w.find(seen)
   assert w.find("Said before")[1] - w.find("the plan")[1] == 2, "the line of an address leaves a hole"
   assert w.find("the clock {6}7"), "the 7 does not stand below the end of its head"
   (x, y), at = w.find("https://a\\.b/pull/41"), len("https://a.b/pull/41")
