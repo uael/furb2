@@ -93,7 +93,7 @@ def _clip():
 
 def _standing():
   """What each request of this agent reads whatever it does: the texts that stay, the heaviest first."""
-  return sorted(((_tokens([[name, _stood[name][-1][1]]]), name) for name in stays if _stood.get(name)), reverse=True)
+  return sorted(((_tokens([[name, one.text]]), name) for name, one in _knows().items() if name in stays), reverse=True)
 
 def _fixed():
   """What the next request reads whatever is chosen: what stands before the first turn, what stays by itself, and what waits for that turn."""
@@ -164,7 +164,7 @@ def _cut(stay, text):
   for n, (name, whole) in enumerate(history):  # what a person said, what is asked and what stands in a file stays as it is
     if name[0] == "@" or name in asks or name in stays: continue
     safe = _hides(whole) + _OVER * bool(_ASKED.search(whole) and name[:3] == "ask" and _OVER not in whole)
-    if safe != whole: history[n] = [name, safe]
+    if safe != whole: history[n] = _Part(name, safe, _gives(history[n]))
   if _clip(): text += f"\nOf a long message of a person the middle is hidden. await read('agent://{me.name}@{row}', grep(r'^#@', 3)) finds it whole."
   said = {id(t) for t in _said()}
   if old := sum(t[0][0] == "@" and id(t) not in said for t in history): text += f"\n{old} older messages of people are gone from here. await read('agent://{me.name}@{row}', grep(r'^#@', 3)) finds them."

@@ -191,6 +191,7 @@ once = "The window showed idle where the engine worked. A snapshot and a log tha
 held = [
   { law = "What the report of an agent says of its turns is what its next request sends, also right after it let its past go.", case = "xtask/check/breaks.py uncut", at = "crates/furb-log", line = "'write', 'answer', 'forget')", instead = "'write', 'answer')" },
   { law = "What an agent holds is read from its turns, not from a note beside them.", case = "xtask/check/orders.py a copy trusts what it never read" },
+  { law = "A text counts as read only while a part of the past shows it, also after a compaction.", case = "xtask/check/orders.py the text that an agent let go of counts as read" },
   { law = "The core names no kit, so no list of kits can grow old.", case = "xtask/check/apart.py" },
   { law = "Each command comes from the function itself: its words, its types and its line.", case = "xtask/check/commands.py" },
   { law = "The log alone says that a job was stopped.", at = "crates/furb-session", line = "The log is the truth of a stop" },

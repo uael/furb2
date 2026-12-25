@@ -71,6 +71,7 @@ No check shows a finished sign-in, since only a person can sign in: `kits/mcp/tr
 ## What proved false
 
 - **A kit can remember what the model has read.** Random orders broke it after a copy, after a compaction, and when a change was told whose base was gone. `stand()` of the engine looks at the turns themselves, for each kit, also for what a kit says of its verbs.
+- **A verb of the engine can go into a kit to save its lines.** `members()` and `allow()` went for an hour: the session takes `/allow` by itself and the window names it, so `apart.py` refused the core that spelled a verb of a kit, and with the kit off the window called the command unknown. Seek the word in `crates/` first, then play `apart`.
 - **The core can have a door for each built-in kit.** It had one for memory, for skills and for compaction, so it knew all three. Files, an agent and `forget()` serve any kit, and `xtask/check/apart.py` holds it.
 - **A copy can cancel the programs that it took from its source.** A cancel runs their `finally`, so the cleanup ran twice. A copy holds them for ever, and no wake reaches them.
 - **A kit that is off ends when its hooks are gone.** Its programs still ran and its calls came home to nobody. Each of them is ended by name.

@@ -12,8 +12,6 @@ _told_of, _roots = vars(me).setdefault("rules_named", (set(), {}))
 _CHANGES = re.compile(r"\s*(?:sudo\s+)?(?:sed\s+(?:-\S+\s+)*-i|perl\s+-\S*i|tee|mv|rm|patch|git\s+(?:-C\s+\S+\s+)?(?:mv|rm|add|commit|apply))\b")
 # A program that a command starts by its path. To run it is no work in its folder.
 _RUNS = re.compile(r"(?<![^\s;&|(])([^\s;&|(]*\b(?:python[\d.]*|uv run|node|bun|deno run|ruby|perl|bash|zsh|sh)(?:\s+-\S+)*)\s+(?=[^\s;&|]*/)[^\s;&|-][^\s;&|]*")
-# late: the files that changed since this agent read them, in folders where it works no more. One line named each, and its next change there tells how.
-_late = vars(me).setdefault("rules_late", set())
 # waiting: each write that waits until its agent read the rules there, as [call, their files, the reply that reads them].
 _waiting = vars(me).setdefault("rules_waiting", {})
 _order, _last = _itertools.count(1), {}  # two looks can run at once, so each text has the number of the look that asked for it
@@ -43,10 +41,6 @@ def _folders(path, cwd="."):
   """Each folder above a path, and the path itself when it can be one."""
   path = _pathlib.PurePath(_os.path.normpath(_os.path.join(cwd, path)))
   return [f"{top}" for top in (*path.parents[::-1], *[path] * (not path.suffix))]
-
-def _holds(path):
-  """Whether the part that gave a file whole still stands."""
-  return bool(_stood.get(path)) and any(t is _stood[path][0][0] for t in history + inbox)
 
 def _copies(heads):
   """Whether a folder with these files is a copy of this project, such as one for a try: its own file begins as that of the project."""
@@ -81,7 +75,7 @@ async def look(*words):
   for top in [top for top, why in _tops.items() if why == "own"]: _tops[top] = ""
   _tops.update(dict.fromkeys(await _works_in(), "own"))
   below = _below(False)
-  await _tell([top for top, why in _tops.items() if why or any(map(_holds, _files(top)))], up=0 if getattr(me, "risen", False) else 12)  # while the first look runs it knows no folder above
+  await _tell([top for top, why in _tops.items() if why or any(map(_known, _files(top)))], up=0 if getattr(me, "risen", False) else 12)  # while the first look runs it knows no folder above
   await _homed(await below, False)
 
 def _bare():
@@ -133,13 +127,13 @@ async def _homed(there, first):
 @on("forget")
 async def _forgot(*_):
   """Of the folders below, one that you own and where you wrote stays over one compaction. All others are let go, and your next step there names or brings their files."""
-  start(_after_cut)
-  _told_of.clear(); _late.intersection_update([*filter(_holds, _late)])
+  start(_news_of_files)
+  _told_of.clear()
   for top, why in [*_tops.items()]:
     if why in ("up", "own"): continue
     _tops[top] = ""
     for path in _files(top): stays.pop(path, None)
-    if not any(map(_holds, _files(top))):
+    if not any(map(_known, _files(top))):
       for path in _files(top): _last.pop(path, None)
       del _tops[top]
   await look_above()
@@ -154,7 +148,7 @@ async def _given(name="", *_):
 @on("created")
 def _born(*_):
   """A copy has read nothing that is not in its past, so its first look holds the reply to the end as that of a fresh agent."""
-  me.risen = getattr(me, "risen", False) and any(map(_holds, _seen))
+  me.risen = getattr(me, "risen", False) and any(map(_known, _seen))
 
 @on("created", "back")
 async def look_above(*_):
@@ -162,7 +156,7 @@ async def look_above(*_):
   if _bare(): return
   _tops.update(({} if me.given.get("bare") else {"~/.agents": "up", "~/.claude": "up", "~/.codex": "up"}) | dict.fromkeys(await _works_in(), "own"))
   below = _below(True)
-  await _tell([top for top, why in _tops.items() if why or any(map(_holds, _files(top)))], up=12)
+  await _tell([top for top, why in _tops.items() if why or any(map(_known, _files(top)))], up=12)
   me.risen = True
   await _homed(await below, True)
 
@@ -189,7 +183,7 @@ def follow(kind, *words):
   if note and kind == "read" and a.show:
     if not asked or len({*a.show([""] * 99)}) < 99: return
     a.show = None  # all of it comes under its own name, so no change there brings it again
-  if note and mine and _holds(path := f"{_top(at) or '.'}/{_os.path.basename(at)}") and words[3] == _sha(_stood[path][-1][1]): a.made = _noted(a.made, path, words[1])
+  if note and mine and (held := _known(path := f"{_top(at) or '.'}/{_os.path.basename(at)}")) and words[3] == _sha(held): a.made = _noted(a.made, path, words[1], a.program)
   new = _mentions(words[0], words[3]) if kind == "bash" else [_top(at) or "."] if asked else _folders(at)
   into = _mentions(_writes_in(words[0]), words[3], False) if kind == "bash" else new if kind == "write" or asked else []
   touched, into = into, _binds(into)
@@ -198,29 +192,25 @@ def follow(kind, *words):
   for top in into:
     if kind != "read" and _tops.get(top) not in ("up", "own"): _tops[top] = "wrote"
     _tops.setdefault(top, "")
-  for path in [path for top in into if _keeps(top) for path in _files(top) if _holds(path)]: stand(path, _stood[path][-1][1])
-  for path in [path for top in into for path in _files(top) if path in _late and _holds(path)]:
-    stand(path, _seen[path]); _late.discard(path)
+  for path in [path for top in into for path in _files(top) if path in _seen and _known(path)]:  # its next change there tells how each file changed since it read it
+    stand(path, _seen[path])
     if not _keeps(_brought.get(path) or _top(path)): stays.pop(path, None)
   if looked := [top for top in new if top not in _tops and top not in _told_of]: _names(looked, [path for path in _named(looked) if path in _homes])
   if fresh: return _tell(fresh)
 
-def _noted(made, path, text):
-  """The result of a write, which notes it once it went out."""
-  def ends(got): made_ = made(got); _wrote(path, text); return made_
+def _noted(made, path, text, by):
+  """The result of a write of a file that this agent held at the newest text, noted once it went out: its program says how the file stands now, so nothing tells it again."""
+  def ends(got):
+    made_ = made(got)
+    _give(by, path, text, _knows().get(path)); _seen[path], _last[path] = text, next(_order)
+    return made_
   return ends
-
-def _wrote(path, text):
-  """Its own change of a file that it held at the newest text: it read that as it wrote it, so nothing tells it again. The whole comes back after a compaction."""
-  _stood[path].append((_stood[path][-1][0], text))
-  _seen[path], _last[path] = text, next(_order)
-  if path in stays: stays[path] = None
 
 def _names(tops, paths):
   """Say once which files hold in these folders, also when many steps there looked at one moment."""
   new = {*tops} - _told_of
   _told_of.update(new)
-  if paths := [path for path in paths if _top(path) in new and not _holds(path)]: to_inbox("rules", f"{', '.join(paths)} say{'s' * (len(paths) == 1)} how to work there and below. Before you judge something there or begin a larger change, await read(path). The first change in a folder brings the nearest alone.")
+  if paths := [path for path in paths if _top(path) in new and not _known(path)]: to_inbox("rules", f"{', '.join(paths)} say{'s' * (len(paths) == 1)} how to work there and below. Before you judge something there or begin a larger change, await read(path). The first change in a folder brings the nearest alone.")
 
 async def _far(at, changes):
   """A step outside of this folder, for the folders that a change binds. What stands in a copy of this project is that of the project, and of another one its files are named or brought."""
@@ -309,7 +299,6 @@ def _drops(id):
 def _sends(a):
   b = a.space.run(call, "write", *a.what[1])  # what was noted there is gone, or stands already under another name
   b.kit, b.checked = a.kit, True
-  _ends_late.append(a)  # its end is no event of its own
   a.cancel = lambda msg=None: (b.cancel(msg), Call.cancel(a, msg))[1]
   b.add_done_callback(lambda _: a.done() or (a.cancel() if b.cancelled() else finish(a, None, f"{b.exception()}") if b.exception() else finish(a, b.result())))
 
@@ -339,23 +328,25 @@ async def _tell(folders, up=0):
     more = {path: more.get(path, _top(path)) for path, _ in await _find([*more], most=1)}
     by |= more; known |= await _newest([*more])
   gone = [path for path, top in _brought.items() if top in {*folders, *above} and path not in known]
-  _let_go([path for path in _seen if _left_out(path) and _holds(path)])
+  _let_go([path for path in _seen if _left_out(path) and _known(path)])
   _brought.update(by)
   for path in [*places, *by, *gone]:
     if mine > _last.get(path, 0): _seen[path], _last[path] = known.get(path, ""), mine  # "" when it is not there
   keeps, late = lambda path: _keeps(_brought.get(path) or _top(path)), []
   for path in [path for path in [*places, *by, *gone] if (_brought.get(path) or _top(path)) in _tops]:  # a compaction let go of a folder while this look was under way
-    text, held = _seen[path], _holds(path)
-    others = _itertools.takewhile(lambda one: one != path, [*_stood]) if held else _stood  # of two that stand there the first stays
-    twin = text and any(other != path and text == _seen.get(other) and _holds(other) and (keeps(other) or not held and text == _stood[other][-1][1]) for other in others)
-    if text and not held and (part := _read_whole(text)): _stood[path] = [(part, text)]
-    if text and _holds(path) and not keeps(path):
-      if text == _stood[path][-1][1]: _late.discard(path)
-      elif path not in _late: _late.add(path); late.append(path)
-    elif not twin and (_holds(path) or text and _AT.sub("", text).strip()): stand(path, text)  # one text under two names is told once, and a file that only names others says nothing itself
+    text, knows = _seen[path], _knows()
+    held = getattr(knows.get(path), "text", "")
+    others = _itertools.takewhile(lambda one: one != path, knows) if held else knows  # of two that stand there the first stays
+    twin = text and any(other != path and text == _seen.get(other) and knows[other].text and (keeps(other) or not held and text == knows[other].text) for other in others)
+    if text and not held and (part := _read_whole(text)): _give(part, path, text); held = text
+    if text and held and not keeps(path):
+      if text != held and not knows[path].sha: late.append(path)
+    elif not twin and (held or text and _AT.sub("", text).strip()): stand(path, text)  # one text under two names is told once, and a file that only names others says nothing itself
     else: stays.pop(path, None)  # a copy that lost it reads it under the other name, so no compaction tells it again
     if not keeps(path): stays.pop(path, None)
-  if late: to_inbox("rules", f"{', '.join(late)} changed since you read {'it' if len(late) == 1 else 'them'}. Your next change there tells how, or await read(path) now.")
+  if late:
+    to_inbox("rules", f"{', '.join(late)} changed since you read {'it' if len(late) == 1 else 'them'}. Your next change there tells how, or await read(path) now.")
+    for path in late: one = _knows()[path]; _give(inbox[-1], path, one.text, one, _sha(_seen[path]))
   for path in gone: _brought.pop(path, None)
 
 def _read_whole(text):
@@ -365,7 +356,7 @@ def _read_whole(text):
 
 def _let_go(paths):
   """Files that still say what they said, and are for this agent no more. That they are gone would read as lost work of somebody else."""
-  for path in paths: _stood.pop(path, None); stays.pop(path, None)
+  for path in paths: _void(path); stays.pop(path, None)
   owners = {path: kits["team"]._owner(_top(path))["name"] for path in paths if not _speaks_elsewhere(path)}
   told = [f"{path} is the ledger of {one}, who alone reads its changes from now on" for path, one in owners.items()] + [f"{path} speaks to somebody else, as kits.memory.without says, so it binds you no more" for path in paths if path not in owners]
   if told: to_inbox("rules", ". ".join(told) + ". It stands there as before.")
@@ -381,54 +372,44 @@ def _imports(at, text):
 
 _AWAY = 1800  # seconds without a turn, from where on also the end of a command looks for what others changed
 _NEWS = 4000  # characters of changed lines in one turn. Of what is more, the names
-# held: by its place each file that this agent read or wrote, with the program that did, whether it wrote it, the text of then and what was told since: the text, and the digest of the newest one that was named.
-_files_held, _ends_late = vars(me).setdefault("files_held", {}), []
-
-@on("done")
-def _notes(id, *_):
-  """The text of a file as this agent has it, since a compaction takes what its calls gave."""
-  a = names.get(id)
-  if isinstance(a, Call) and a.what[0] == "write" and not a.done(): _ends_late.append(a)  # furb joins it with the change of another first
-  if not isinstance(a, Call) or a.what[0] not in ("read", "write") or a.kit in kits or not a.done() or a.cancelled() or a.exception() or not isinstance(text := a.result(), Text): return
-  if _os.path.basename(text.path).removesuffix(".md") in _FILES or re.match(r"\w+:", text.path): return  # what changes in the rules is told by itself
-  if (at := _place(text.path, text.at)) in _files_held and getattr(_files_held[at], "row", 0) > a.row: return
-  _files_held[at] = types.SimpleNamespace(path=text.path, row=a.row, by=a.program, wrote=a.what[0] == "write", text=(plain := f"{text}"), told=plain, sha=_sha(text))
 
 def _in_sight():
-  """The files of which this agent read lines, or that it wrote, as far as its past still holds that."""
-  for a in [a for a in _ends_late if a.done()]: _ends_late.remove(a); _notes(a.id)
-  heads = {path for _, text in history + inbox for path in re.findall(r"(?m)^(?:A PART of )?([^,\n]{1,300}), \d+ (?:of \d+ )?lines\b", text)}
-  stood = {text for told in _stood.values() for _, text in told}  # a skill that is on tells its changes itself
-  return {at: one for at, one in _files_held.items() if (one.path in heads or one.wrote and in_history(one.by)) and one.text not in stood}
+  """The files of which the past shows lines, or a program that wrote them, each with the text that it had then."""
+  stood = {one.text for t in history + inbox for name, one in _gives(t).items() if one and name[:6] != "lines "}  # a skill that is on tells its changes itself, and so do the rules
+  return {name[6:]: one for name, one in _knows().items() if name[:6] == "lines " and one.text and one.text not in stood and _os.path.basename(one.path).removesuffix(".md") not in _FILES and not re.match(r"\w+:", one.path)}
 
 async def _news_of_files():
   """Tell the lines that others changed in the files that this agent has before it, each once, so that it reads none of them again and builds on no old line."""
   if _bare() or not (knew := _in_sight()): return
-  was = {at: one.sha for at, one in knew.items()}
+  was = {at: one.sha or _sha(one.text) for at, one in knew.items()}
   changed, there = await asyncio.gather(_find([*was], was), _find([*was], most=1))
   gone = {*was} - {at for at, _ in there}
   gone -= {at for at in gone if all(name[-1] == "/" for name in knew[at].text.split("\n") if name)}  # the list of a folder that holds folders alone, where the next look finds no file
   if gone: gone -= {_top(at) for at, _ in await _find([f"{at}/*" for at in gone], most=1)}  # a folder is none
-  mine = lambda at: at in was and _files_held.get(at) is knew[at] and knew[at].sha == was[at]  # nobody wrote or told it meanwhile
-  past, new = {line for _, part in history + inbox for line in part.split("\n")} if changed else (), []
+  now = _in_sight()
+  knew = {at: one for at, one in knew.items() if now.get(at) is one}  # nobody wrote or told it meanwhile
+  gives = lambda part, at, text, sha="": _give(part, f"lines {at}", text, knew[at], sha, knew[at].path)
+  past, new = {line: t for t in history + inbox for line in t[1].split("\n")} if changed else {}, []
   for at, text in changed:
-    if not mine(at): continue
-    if _reviewed(knew[at].told, text, past): knew[at].told, knew[at].sha = text, _sha(text)
-    else: new.append((_changed_lines(knew[at].told, text), at, text))
+    if at not in knew: continue
+    if part := _reviewed(knew[at].text, text, past): gives(part, at, text)
+    else: new.append((_changed_lines(knew[at].text, text), at, text))
   news = sorted(new, key=lambda one: len(one[0]))
-  shown, named, size = [], [f"{knew[at].path} (gone)" for at in was if at in gone and mine(at)], 0
+  shown, named, size = {}, {at: ("", "", " (gone)") for at in knew if at in gone}, 0
   for lines, at, text in news:
-    knew[at].sha, size = _sha(text), size + len(lines)
-    if size > _NEWS: named.append(f"{knew[at].path} ({len({*text.splitlines()} ^ {*knew[at].told.splitlines()})} lines{', in their spaces alone' * (text.split() == knew[at].told.split())})")
-    else: shown.append(f"{knew[at].path}\n{lines}"); knew[at].told = text
-  for at in gone: _files_held.pop(at, None)
-  if shown: to_inbox("files", "These changed since you last read or wrote them, by a command of yours, such as a formatter, or by somebody else. This is all that changed, so read none of them again for it:\n" + "\n".join(shown))
-  if named: to_inbox("files", f"Changed too, so read one again before you build on it: {', '.join(named[:20])}{f' and {len(named) - 20} more' * (len(named) > 20)}.")
+    size += len(lines)
+    if size > _NEWS: named[at] = knew[at].text, _sha(text), f" ({len({*text.splitlines()} ^ {*knew[at].text.splitlines()})} lines{', in their spaces alone' * (text.split() == knew[at].text.split())})"
+    else: shown[at] = text, lines
+  if shown: to_inbox("files", "These changed since you last read or wrote them, by a command of yours, such as a formatter, or by somebody else. This is all that changed, so read none of them again for it:\n" + "\n".join(f"{knew[at].path}\n{lines}" for at, (_, lines) in shown.items()))
+  for at, (text, _) in shown.items(): gives(inbox[-1], at, text)
+  if named: to_inbox("files", f"Changed too, so read one again before you build on it: {', '.join([knew[at].path + how for at, (*_, how) in named.items()][:20])}{f' and {len(named) - 20} more' * (len(named) > 20)}.")
+  for at, (text, sha, _) in named.items(): gives(inbox[-1], at, text, sha)
 
 def _reviewed(old, text, past):
-  """Whether each changed line stands in the past as a line of a diff: who reviewed a change, as before a commit, knows it."""
+  """The part of the past in which each changed line stands as a line of a diff: who reviewed a change, as before a commit, knows it."""
   was, now = {*old.splitlines()}, {*text.splitlines()}
-  return was != now and all("-" + line in past for line in was - now) and all("+" + line in past for line in now - was)
+  lines = ["-" + line for line in was - now] + ["+" + line for line in now - was]
+  return all(line in past for line in lines) and past[lines[0]] if lines else None
 
 def _changed_lines(old, text):
   """What a comparison costs grows with the square of a text, so a very long one is named alone."""
@@ -446,14 +427,3 @@ async def _ended(id, *_):
   me.files_since = was
   await _news_of_files()
 
-async def _after_cut():
-  """What was told of a file since this agent read it went with the compaction, so that is told again for each one that stayed."""
-  for one in _files_held.values(): one.told, one.sha = one.text, _sha(one.text)
-  stay = _in_sight()
-  for at in [at for at in _files_held if at not in stay]: del _files_held[at]
-  await _news_of_files()
-
-@on("back")
-def _went_back(*_):
-  """What a later program read or wrote is known to nobody any more."""
-  for at in [at for at, one in _files_held.items() if not in_history(one.by) and not in_history(f"from {one.by}")]: del _files_held[at]

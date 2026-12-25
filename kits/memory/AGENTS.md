@@ -1,7 +1,7 @@
 # The kit memory: the agent files of each folder
 
 - Each path that the kit asks for counts from the folder of the session, since `me.cwd` moves.
-- `stays` holds only what outlives a compaction: `_holds(path)` says whether an agent reads a file. `_tops` names the folders whose files it was given, `_told_of` those that one line named.
+- `stays` holds only what outlives a compaction: whether an agent has read a file, and in which text, the engine reads from the past by `_known(path)`. `_seen` is another thing, what the disk held at the last look. `_tops` names the folders whose files it was given, `_told_of` those that one line named.
 - Give each file of a scene a text of its own: one text under two names is told once, and the write beside it then goes out.
 - The list of the folders below is what a look names from, and no proof that a folder has no file: it ends at three levels and is a minute old. `_last` says for each path whether somebody looked.
 - A call that a kit holds back is in no list of what runs, so furb stops the program that awaits it: a timer keeps it. The end of such a call is no event `done`, so who follows the ends looks at it later: its own writes came back to an agent as the change of others.

@@ -39,7 +39,7 @@ class Text(str):
   def undo(self): return self if self.before is None else self.before
   def show(self, how):
     """Print the lines whose numbers how gives, or that it finds as a pattern. @12 says that the next line is line 12. One output holds 40,000 characters: a longer one begins with A PART and the call for the rest."""
-    print(_shown(self, how))
+    _show(self, how)
 
 def span(lo=1, hi=-1):
   """Show the lines lo to hi, or -40 to the end."""
@@ -172,7 +172,7 @@ def shorten(text, most=40000, row=0):
 
 def to_inbox(who, text, most=40000, row=0):
   """Put a text in your next turn."""
-  inbox.append([who, shorten(text, most, row).encode(errors="replace").decode()])
+  inbox.append(_Part(who, shorten(text, most, row)))
 
 def in_history(name):
   """Whether you read a part of that name."""
@@ -183,8 +183,8 @@ def print(*x, sep=" ", end=""):
   if p := hearer(asking.get()): p.loud.add(program.get())
   _new(p, re.sub(r"\d+", "", text))
   who = f"from {program.get() or me.name}"
-  if inbox and inbox[-1][0] == who and len(inbox[-1][1]) < 9000 > len(text): text = inbox.pop()[1] + "\n" + text
-  to_inbox(who, text)
+  if inbox and inbox[-1][0] == who and len(inbox[-1][1]) < 9000: inbox[-1][1] += "\n" + shorten(text)
+  else: to_inbox(who, text)
 
 def on(*kinds):
   """Run a function after each event of these kinds, or at each "call" or "say" of yours."""
@@ -374,7 +374,7 @@ _MOVED = "holds another text"
 
 def _plain(text):
   """A text without the codes by which a terminal colors it, moves or links. One test log had 20,148 tokens with them and 2,152 without. The value in the program keeps them."""
-  return re.sub(r"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\))", "", text) if "\x1b" in text else text
+  return (re.sub(r"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\))", "", text) if "\x1b" in text else text).encode(errors="replace").decode()
 
 def _shown(text, how, most=38000):
   """The lines that how picks. When they are too long for one output, whole lines of them from the first on, and of a command from both ends, since its verdict stands last. The head says so, for a mark in the middle was read over, and a file of which a tenth was read passed for read."""
@@ -593,7 +593,7 @@ def _write(a, at, text, last=False):
   found, a.rest = pieces(a.rest + text, last, a.ask, bool(a.parts))
   if found and not a.parts:
     asked = a.what[1][-1][-1:]  # its turn: what came after that, as new words of a person, stands behind it
-    history.insert(next((n for n, t in enumerate(history, 1) if any(t is one for one in asked)), len(history)), said := [a.id, ""])
+    history.insert(next((n for n, t in enumerate(history, 1) if any(t is one for one in asked)), len(history)), said := _Part(a.id, ""))
     a.said, a.parts = said, _begin(a.ask, a.id)
   for one in found:
     a.said[1] += one
@@ -618,13 +618,14 @@ def _place(path, at):
 
 def _held(path, at, wrote=None):
   """What makes the Text of a file as it stands after a read or a write. A text that a program makes for this path, in any way, replaces this one alone."""
-  who = program.get()
+  who, maker = program.get(), _maker()
   def made(got):
     own, text, key = wrote, Text(path, got if wrote is None else wrote), _place(path, at)
     text.at, text.base = at, hashlib.sha256(text.encode()).hexdigest()
     if _bases.get(key) != text.base: _unread.pop(key, None); _news[key] = who, loop().time()
     elif own is not None and who and not isinstance(own, Text): to_inbox(path, "It held this very text already, so nothing changed")
     _bases[key] = text.base
+    if own is not None and maker not in kits: _give(who, f"lines {key}", f"{text}", path=path)  # its program says how the file stands now
     if getattr(own, "path", None) == path and own.at == at: own.base = text.base  # a program goes on from what it wrote, with or without what write() gave
     return text
   return made
@@ -728,13 +729,10 @@ def _wake(p):
     p.ended.remove(a)
     if a.heard: continue
     p.unread, p.now = True, p.now or a.ask is not p.on
-    told = _came_of(a, a.exception() or a.result())
+    got = a.exception() or a.result()
+    told = (shorten(str(*a.what[1][2:3]), 400) + "\n") * (a.what[0] == "ask") + (f"{got.path} is done" if type(got) is Text else f"{got.path}\n{got}" if type(got) is Out else str(got))
     if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)
     if p.who: a.space.run(send, "say", p.who, p.id, shorten(f"{a.id}: {told}".strip()))
-
-def _came_of(a, got):
-  """What a call brought, in words, behind what an ask had asked."""
-  return (shorten(str(*a.what[1][2:3]), 400) + "\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else f"{got.path}\n{got}" if type(got) is Out else str(got))
 
 def _by(who):
   """Which person stops something, as the reason that its program reads."""
@@ -847,11 +845,10 @@ def _turn(p):
   words = " and ".join(repr(" ".join(x.split())[:90]) for x in p.words)
   return "".join([f"Your turn{_clock(p.on)}", f": say() answers {words}" * bool(words), f". You owe {', '.join(owed[:9])}{f' and {len(owed) - 9} more, as asks tells' * (len(owed) > 9)}: {f'answer() ends {_meant(turn=True)}' if _meant(turn=True) else 'answer(value, id) ends one'}" * bool(owed), f". What runs: {', '.join(runs)}" * bool(runs), _beside()])
 
-def _heard(turns): return tuple(t[1] for t in turns if t[0][0] == "@" and " to @" not in t[0])
-
 def _unheard(name):
   """What people said in the room after a program began, which it cannot know, so its words answer none of it."""
-  new = _heard([*history[next((n for n, t in enumerate(history) if t[0] == name), len(history)):], *inbox])
+  since = [*history[next((n for n, t in enumerate(history) if t[0] == name), len(history)):], *inbox]
+  new = [t[1] for t in since if t[0][0] == "@" and " to @" not in t[0]]
   return tuple(x for x in asks["room"].words if x in new)
 
 def _can_wake(p):
@@ -898,7 +895,7 @@ def _opens():
 
 def _read_now(p):
   """What stands in this turn. While an agent begins it reads what others read too, the longest first, and what is its own alone waits for its first turn after that: so all that begin here find the same beginning in the cache."""
-  took = sorted((t for t in inbox if t[0] == p.id or t[0].startswith("from ") or stays.get(t[0]) is t), key=lambda t: -len(t[1]) * (stays.get(t[0]) is t)) if p.id == "setup" else [*inbox]
+  took = sorted((t for t in inbox if t[0] == p.id or t[0].startswith("from ") or _stays(t)), key=lambda t: -len(t[1]) * _stays(t)) if p.id == "setup" else [*inbox]
   inbox[:] = [t for t in inbox if not any(t is one for one in took)]
   for t in took * (p.id == "setup"): t[0] = re.sub(r"^(from first_programs)\d+$", r"\1", t[0])  # the number of a row is its own too
   return took
@@ -947,43 +944,61 @@ def _by_words(old, new):
     else: out += f"[-{gone}-]" * bool(gone) + f"{{+{come}+}}" * bool(come)
   return [f"~{out}"]
 
-_stood = {}  # of each text that stays, the parts that gave it, each with the whole text as it was then
+class _Part(list):
+  """A part of the past, [name, text]. gives holds what it brought of each source, so the past itself says what you hold."""
+  def __init__(self, name, text, gives=()): self[:], self.gives = (name, text), dict(gives)
+
+def _gives(t): return getattr(t, "gives", {})
+def _give(part, source, text, before=None, sha="", path=""):
+  """This part, or the program of this name, brought a source as in text, whole or since before. sha is of a newer one that it named."""
+  if isinstance(part, str): part = next((t for t in reversed(history + inbox) if t[0] == part), None)
+  _gives(part)[source] = types.SimpleNamespace(n=loop().row, text=text, before=before, sha=sha, path=path)
+
+def _knows():
+  """Of each source the newest that the past gives with all that it builds on. No cut, copy or way back has to repair a note beside it."""
+  found, whole = {}, {id(None)}
+  notes = [(source, one) for t in history + inbox for source, one in _gives(t).items() if one]
+  for source, one in sorted(notes, key=lambda it: it[1].n):  # those of one step stand in their order
+    if id(one.before) in whole: found[source] = one; whole.add(id(one))
+  return found
+def _known(source): return getattr(_knows().get(source), "text", "")
+def _void(source): [t.gives.update({source: None}) for t in history + inbox if source in _gives(t)]  # what was said of it counts no more
+
+def _show(text, how):
+  print(_shown(text, how))
+  if text.base: _give(inbox[-1], f"lines {_place(text.path, text.at)}", f"{text}", path=text.path)
 
 def stand(name, text):
   """A text that stays: you read it whole once, then what changed of it, and in one piece once a compaction took these changes. An empty text ends it. What a kit tells so needs no flag of its own, since the parts themselves say what you hold."""
-  told, held = _stood.setdefault(name, []), {id(t) for t in history + inbox}
-  while any(id(part) not in held for part, _ in told):
-    part, _ = told.pop()
-    inbox[:] = [t for t in inbox if t is not part]  # a change that nobody read, of a text that is gone
-  old = told[-1][1] if told else ""
+  one = _knows().get(name)
+  inbox[:] = [t for t in inbox if t[0] != f"from {name}" or not (it := _gives(t).get(name)) or one and it.n <= one.n]  # a change that nobody read, of a text that is gone
+  old = one.text if one else ""
   if text != old:
     new = _changed(old, text) if old and text else ""
-    if text and not 0 < len(new) < len(text) + 300: told.clear(); new = text  # nearly all of it is new
-    to_inbox("from " * bool(told) + name, new or "It is gone, so what it said holds no more.", 1 << 30)
-    told.append((inbox[-1], text))
-  if text: stays[name] = told[0][0]  # it outlives a forget() where it stands, so the cache still holds it, and what changed since is told once behind it
+    if whole := bool(text) and not 0 < len(new) < len(text) + 300: _void(name)  # nearly all of it is new
+    to_inbox("from " * (not whole) + name, text if whole else new or "It is gone, so what it said holds no more.", 1 << 30)
+    _give(inbox[-1], name, text, None if whole else one)
+  if text: stays[name] = None  # it outlives a forget() where it stands, in the cache, and what changed since is told once behind it
   else: stays.pop(name, None)
 
+def _stays(t): return t[0] in stays and bool(_gives(t).get(t[0]))
 def _lasts(t):
-  """Whether a part outlives a forget() by itself."""
-  return t[0] in asks or t[0][0] == "@" or stays.get(t[0]) is t or t[0] not in _stood and any(t is one for one in _beginning())
-
-def _beginning():
-  """What each agent begins with, up to what came of the last program of furb. It outlives each forget(): then the past of all agents begins the same for good, and one that was cut still finds that in the cache."""
-  return history[:max((n + 2 for n, t in enumerate(history[:50]) if t[1] in _START), default=0)]
+  """Whether a part outlives a forget() by itself. What each agent begins with does, up to what came of the last program of furb: then the past of all begins the same for good, and one that was cut still finds that in the cache."""
+  begun = history[:max((n + 2 for n, one in enumerate(history[:50]) if one[1] in _START), default=0)]
+  return t[0] in asks or t[0][0] == "@" or _stays(t) or t[0] not in _gives(t) and any(t is one for one in begun)
 
 def _leave(stay, text):
   """The one place where a past changes. What stands before the first part that goes is what a provider still has in its cache, so the text comes after it."""
   send("forget", [t[0] for t in stay], text, me.used)
-  texts = {name: _stood[name][-1][1] for name in stays if _stood.get(name)}
+  knows = _knows()
   own = {id(t) for t in stay}
   at = next((n for n, t in enumerate(history) if id(t) not in own), len(history))
-  own -= {id(_stood[name][0][0]) for name in texts if _stood[name][1:]}  # no cache holds what stands behind the cut: a text that changed comes there once, as it is now
-  history[at:] = [["past", text]] + [t for t in history[at:] if id(t) in own]
+  own -= {id(t) for t in history if _stays(t) and t.gives[t[0]] is not knows.get(t[0])}  # no cache holds what stands behind the cut: a text that changed comes there once, as it is now
+  history[at:] = [_Part("past", text)] + [t for t in history[at:] if id(t) in own]
   me.used = 0
   for k, a in [*names.items()]:
     if isinstance(a, Call) and a.id == k and a.done() and not in_history(k): del names[k]  # its result goes with its name
-  for name, one in texts.items(): stand(name, one)
+  for name in [name for name in stays if name in knows]: stand(name, knows[name].text)
   for f in hooks["forget"]: start(f)
 
 def _created(name, model, given=None, at=()):
@@ -1245,7 +1260,7 @@ def _off(name):
   for a in [a for a in calls.values() if a.kit == name]:
     send("stop", a.id)
     finish(calls.pop(a.id), None, f"the kit {name} was turned off")
-  stays.pop(f"kit {name}", None), _stood.pop(f"kit {name}", None)
+  stays.pop(f"kit {name}", None), _void(f"kit {name}")
   to_inbox(f"kit {name}", f"it was turned off, so these are gone: {', '.join(k for k in gone if not any(k in one.__all__ for one in kits.values())) or 'its hooks'}")
   _offer()
 

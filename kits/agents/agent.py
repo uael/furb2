@@ -304,8 +304,8 @@ def _begun(*_):
   if (own := settings["first_programs"]) and "by" not in me.given:
     if "setup" in asks: asks["setup"].first_programs[-1:-1] = own  # behind those with which each agent begins
     else: receive("ask", "setup", "None", "This is your setup, by the settings.", [*own, "answer()"], me.name)
-  for name, told in _stood.items():  # a skill that your copy does not read is off for it
-    if any(id(part) in cut for part, _ in told): stays.pop(name, None)
+  for t in history:  # a skill that your copy does not read is off for it
+    if id(t) in cut: [stays.pop(name, None) for name in _gives(t)]
   if cut: _leave([t for t in history if id(t) not in cut], f"{len(cut)} parts of this past were left out for you. The names that were bound in them still stand.")
 
 def _own_model():
@@ -397,3 +397,17 @@ async def _hand(p, name):
     if p.id in asks: to_inbox(p.id, f"{name} gave no answer to it: {why}")
   else:
     if p.id in asks: answer(got, p.id)
+
+def _renews():
+  """An agent that lived before this text has its sources in _stood, the files that it read in me.files_held, and plain lists as parts. It stands here since it is no part of the core, and the next landing takes it out."""
+  gives, held = defaultdict(dict), vars(me).pop("files_held", {})
+  note = lambda part, *given: (_give(one := _Part("", ""), *given), gives[id(part)].update(one.gives), one.gives[given[0]])[2]
+  for name, told in receive.__globals__.pop("_stood", {}).items():
+    one = None
+    for part, text in told: one = note(part, name, text, one)
+  for at, one in held.items():
+    shows = re.compile(rf"(?m)^(?:A PART of )?{re.escape(one.path)}, \d+ (?:of \d+ )?lines\b").search
+    if part := next((t for t in reversed(history + inbox) if t[0] not in calls and (shows(t[1]) or one.wrote and t[0] == one.by)), None): note(part, f"lines {at}", one.told, None, one.sha, one.path)
+  new = {id(t): _Part(*t, _gives(t) | gives[id(t)]) for t in history + inbox if id(t) in gives}
+  for those in history, inbox, sent: those[:] = [new.get(id(t), t) for t in those]
+_renews()

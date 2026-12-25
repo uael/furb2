@@ -50,7 +50,7 @@ PLANTS = [
   ("what was said to stay is said again at the next compaction", "me.must = getattr(me, \"must\", [])[len(must):], []", "me.must = getattr(me, \"must\", [])[len(must):], must"),
   ("what fills a past names no part", "for size, name in largest)", "for size, name in ())"),
   ("a key that was seen in the work is kept", "row, text = loop().row, _hides(text)", "row = loop().row"),
-  ("a key stays in what is kept word for word", "history[n] = [name, safe]", "pass"),
+  ("a key stays in what is kept word for word", "history[n] = _Part(name, safe, _gives(history[n]))", "pass"),
   ("a question of a compaction stays with no answer behind it", " - {t[0] for t in history if _own_question(t)}", ""),
   ("a task that ended stands there as one that waits", "_OVER * bool(", "_OVER * False * bool("),
   ("a list of names has no end", "+ 2 * len(kept) > most", "< 0"),

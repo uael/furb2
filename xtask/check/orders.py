@@ -167,12 +167,12 @@ PLANTS = [
   ("a kit that comes first holds a person", '_opens() or not p.called and _begins()', '_opens() or _begins()'),
   ("what comes first waits for what it asks itself", 'calls[id].ask and calls[id].ask.first)', 'False)'),
   ("a look that keeps a past runs what comes", "if id in calls and calls[id].by: _write", "if id in calls: _write"),
-  ("a copy trusts what it never read", "  while any(id(part) not in held for part, _ in told):", "  while False:"),
+  ("a copy trusts what it never read", '    if id(one.before) in whole: ', '    if True: '),
   ("a text that stands is told again", "  if text != old:\n", "  if True:\n"),
-  ("a compaction takes what stays", '"@" or stays.get(t[0]) is t', '"@"'),
-  ("a text that changed is paid anew after a compaction", "stays[name] = told[0][0]", "stays[name] = told[0][0] if len(told) == 1 else None"),
-  ("a text that changed is gone after a compaction", "  for name, one in texts.items(): stand(name, one)\n", ""),
-  ("a change of a text that is gone waits to be read", "    inbox[:] = [t for t in inbox if t is not part]", "    pass"),
+  ("a compaction takes what stays", '"@" or _stays(t)', '"@"'),
+  ("a text that changed is paid anew after a compaction", 'def _stays(t): return t[0] in stays and bool(_gives(t).get(t[0]))', 'def _stays(t): return t[0] in stays and t[0] in _gives(t) and t.gives[t[0]] is _knows().get(t[0])'),
+  ("a text that changed is gone after a compaction", "  for name in [name for name in stays if name in knows]: stand(name, knows[name].text)\n", ""),
+  ("a change of a text that is gone waits to be read", '  inbox[:] = [t for t in inbox if t[0] != f"from {name}" or not (it := _gives(t).get(name)) or one and it.n <= one.n]', '  pass'),
   ("a text that is nearly all new is told as a change", "0 < len(new) < len(text) + 300", "0 < len(new)"),
   ("a kit changes what its verbs take and nobody hears", ' and f"kit {name}" not in stays', ""),
   ("a command says in Python which word lacks", "  if lacks: raise", "  if False: raise"),
@@ -263,7 +263,7 @@ PLANTS = [
   ("a file that was read in part is written over", "if not own and key in _bases and (left := _unread.get(key)):", "if False:"),
   ("what was shown since counts as never read", "_unread.get(key, set()) - here | {*left}", "_unread.get(key, set()) | {*left}"),
   ("a long command loses its end", "if ends else picked", "if False else picked"),
-  ("two long outputs are cut as one", "< 9000 > len(text): text", "< 9000: text"),
+  ("two long outputs are cut as one", 'inbox[-1][1] += "\\n" + shorten(text)', 'inbox[-1][1] = shorten(inbox[-1][1] + "\\n" + text)'),
   ("a pattern that no file fits says nothing", "for p in paths if not kit else ():", "for p in ():"),
   ("a kit that looks for what may be there is told of it", "for p in paths if not kit else ():", "for p in paths:"),
   ("a reply waits at the limit of a model that the agent left", "  if new: _again()\n  return name", "  return name"),
@@ -326,7 +326,7 @@ PLANTS = [
   ("a show that fails takes the result along", 'except Exception as why: a.space.run(print, f"{a.id} ran', 'except ZeroDivisionError as why: a.space.run(print, f"{a.id} ran'),
   ("a command that failed shows nothing of what was picked", '    seen = getattr(why, "out", None)\n', '    seen = None\n'),
   ("a pattern is refused after the command ran", '  find = re.compile(pattern).search\n', '  find = lambda row: re.search(pattern, row)\n'),
-  ("half a character stops an agent for ever", '.encode(errors="replace").decode()])', '])'),
+  ("half a character stops an agent for ever", 'else text).encode(errors="replace").decode()', 'else text)'),
   ("a person who spoke is left with no answer", ' or mine.words and ("(" in code or not code) and not mine.live(calls)', ''),
   ("a program that catches its stop runs for ever", "    if t.cancelling() and t is not", "    if False and t is not"),
   ("a name that a program binds breaks each command", "await __import__('sys').modules['furb']._called", "await furb._called"),
@@ -548,6 +548,11 @@ class Walk:
       left = [t for t in self.read if (t[0].startswith("from ") or t[1].strip() == "seen") and any(t is u or t == u for u in furb.history)]; self.law(not left, "free", "after forget there stands", left)
     self.read = [[*t] for t in furb.history if t[0] not in furb.calls or t[0][:5] != "reply"]  # while a model writes, its turn grows, or shrinks to what ran
     self.grew = {name for name in furb.calls if name[:5] == "reply"}
+    knows = furb._knows() if hasattr(furb, "_knows") else {}  # an engine from before has none
+    for name in furb.stays.keys() & knows.keys():
+      one = knows[name]
+      while one.before: one = one.before
+      self.law(any(furb._plain(one.text).rstrip("\n") in t[1] for t in furb.history + furb.inbox), "holds", name, "counts as read, and stands nowhere")
     for id in self.answer_types: self.law(any(t[0] == id and (id == "setup" or "asks: answer with" in t[1]) for t in furb.history + furb.inbox), "kept", id, "is open and its text is gone")
 
   def gone(self, name):
@@ -598,6 +603,11 @@ class Walk:
       self.disk[path] = text
     self.saw[path] = sha(text)
 
+  def does(self, f, *words):
+    """What a function of furb gives when a step calls it, for a scene that calls one by itself."""
+    asyncio._set_running_loop(self.kernel.loop)
+    try: return f(*words)
+    finally: asyncio._set_running_loop(None)
   def give(self, name, value=None, error=None):
     if self.open[name][0] == "write" and error is None and not isinstance(value, dict): value = {"before": self.basis[name]}  # as the machine says what stood there
     if self.open[name][0] == "write" and error is None and (error := self.put(*self.open[name][2][:3], self.basis[name])): value = None
@@ -824,7 +834,7 @@ def stays(texts, Walk):
   if told()[-1][1][:6] != "word 0": return f"all of it is new, and it is told as {told()[-1][1][:80]!r}"
   give("stand('other', 'as it was, ' + 'and new ' * 99); forget([], 'again')")
   if told("other") != [("other", "as it was, " + "and new " * 99)]: return f"it changed and nobody had read so, and after a compaction it stands as {told('other')}"
-  w.furb.stand("other", "one that nobody read"); w.copy(); w.furb.stand("other", "one that nobody read")
+  w.does(w.furb.stand, "other", "one that nobody read"); w.copy(); w.does(w.furb.stand, "other", "one that nobody read")
   if "one that nobody read" not in told("other")[-1][1]: return f"the change was read by nobody, and a copy reads {told('other')}"
   w.step("kit", "extra", EXTRA, {}); w.step("kit", "extra", EXTRA.replace("n=1", "n=1, m=2"), {})
   if "m=2" not in str(told("kit extra")[-1]): return f"a verb takes another word, and the agent reads {told('kit extra')}"
@@ -972,13 +982,17 @@ def renewed(texts, Walk):
     give(words)
     if there("long") != ["a rule\n" * 300 + "and one\nand two\n"] or there("same") != ["the same"]: return f"after {words} there stand {[text[-60:] for text in there('long') + there('same')]}"
 
-PLANTS += [("a text that changed stands twice after each compaction", "  own -= {id(_stood[name][0][0]) for name in texts if _stood[name][1:]}", "  own -= set()")]
+PLANTS += [("a file that only a program read is told", "    if own is not None and maker not in kits: _give(", "    if maker not in kits: _give("),
+  ("a file that an agent made is followed by nobody", "    if own is not None and maker not in kits: _give(", "    if False: _give("),
+  ("the text that an agent let go of counts as read", 'for t in history + inbox for source, one in _gives(t).items() if one]', 'for t in history + inbox + sent for source, one in _gives(t).items() if one]')]
 
-PLANTS += [("a compaction cuts what each agent begins with", " or t[0] not in _stood and any(t is one for one in _beginning())", "")]
+PLANTS += [("a text that changed stands twice after each compaction", '  own -= {id(t) for t in history if _stays(t) and t.gives[t[0]] is not knows.get(t[0])}', '  own -= set()')]
+
+PLANTS += [("a compaction cuts what each agent begins with", ' or t[0] not in _gives(t) and any(t is one for one in begun)', '')]
 
 PLANTS += [("what is of one agent alone stands before what all read", 'if p.id == "setup" else [*inbox]', 'if False else [*inbox]'),
   ("the number of a row parts agents that begin alike", 'r"\\1", t[0])', "t[0], t[0])"),
-  ("a short text that changes stands before the long ones", "-len(t[1]) * (stays.get(t[0]) is t))", "len(t[1]))"),
+  ("a short text that changes stands before the long ones", '-len(t[1]) * _stays(t))', 'len(t[1]))'),
   ("a person is asked before what stands was read", '  if _opens(): return p if', "  if _opens() and not p.called: return p if"),
 ]
 
@@ -2371,7 +2385,7 @@ def long_prints(texts, Walk):
 def by_words(texts, Walk):
   """A line of prose is a paragraph, and one new word in it was told by the whole of it, twice. A long line that kept half of its words is told once and by its words, and all else by its lines."""
   w = Walk(texts, []); w.say(""); long = [f"word{n}" for n in range(200)]
-  def tells(*rows): w.furb.stand("rules", "\n".join([*rows, *(f"more {n}" for n in range(500))])); return w.furb.inbox[-1][1]
+  def tells(*rows): w.does(w.furb.stand, "rules", "\n".join([*rows, *(f"more {n}" for n in range(500))])); return w.furb.inbox[-1][1]
   tells("# Head", " ".join(long), "short one", "the end")
   got = tells("# Head", " ".join(long[:100] + ["other"] + long[101:]), "short one", "the end")
   if "[-word100 -]{+other +}" not in got or len(got) > 400 or "word50 " in got or not got.startswith("@@ line 1 @@\n # Head\n~word0 "): return f"one word of 200 is told as {got}"
@@ -2715,7 +2729,7 @@ def plants():
 
 def asked(name):
   """Whether the words of the command, when there are some, name this planted fault."""
-  words = [word for word in sys.argv[3:] if word[0] != "-"]
+  words = [word for word in [word for word in sys.argv[1:] if word[0] != "-"][2:] if word[0] != "-"]
   return not words or any(word in name for word in words)
 
 def bounded(name, long, most=1 << 30, sleep=time.sleep, spent=time.process_time):  # the kernel puts its own refusal in the place of time.sleep, and that ended this thread
@@ -2757,7 +2771,7 @@ def main(walks, seed):
   part, parts = map(int, os.environ.get("FURB_SHARE", "1/1").split("/"))  # as `split` in the head gives it, or by hand: a command of two minutes at most goes before the long ones in the queue of this machine
   mine = lambda those: [*those][part - 1::parts]
   planting = mine(number for number, plant in enumerate(every) if asked(plant[1]))
-  plays = "--plants" in sys.argv or any(word[0] != "-" for word in sys.argv[3:])
+  plays = "--plants" in sys.argv or any(word[0] != "-" for word in [word for word in sys.argv[1:] if word[0] != "-"][2:])
   twice = [f"{owner}: {name}() stands twice, and each caller of the first now gets the second" for owner, text in {**TEXTS, "engine again": TEXTS["engine"] + "\ndef read(): pass"}.items() for name, n in Counter(one.name for one in ast.parse(text).body if isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef))).items() if n > 1]
   if len(twice) != 1: print(*twice, sep="\n"); return 1  # the control is the last one
   if gone := [f"planted in {owner}: {name}: its place is gone" for owner, name, old, _ in every if TEXTS.get(owner, KERNEL).count(old) != 1]: print(*gone, sep="\n"); return 1
