@@ -197,7 +197,7 @@ def listed_deeds(below):
   if here >= p.first + high: p.first = here - high + 1
   p.first = max(0, min(p.first, len(lines) - high))
   roomy = me.width >= 90 and not p.gives
-  tells_, keys_ = (max((len(one.tells[k]) if one.tells else 14 for one in those), default=0) + 2 for k in (0, 1)) if p.only else (14, 9)  # a list of one group gives what its columns leave to what each is for
+  tells_, keys_ = (max((len(one.tells[k]) if one.tells else 14 for one in those), default=0) + 2 for k in (0, 1)) if p.only else (15, 9)  # a list of one group gives what its columns leave to what each is for
   p.broad = max(p.broad, max(len(one.name) for one in those) + 4)
   def drawn_(one, n):
     if n is None: return text((one, "faint"), lead="  ") if isinstance(one, str) else text((one[0], "dim"), lead=[one[1]], cut=True)

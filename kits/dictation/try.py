@@ -148,6 +148,7 @@ def case_types(w, fake):
   w.type(" "); w.rest(0.05); w.type(FOCUS); w.rest(1.2); w.type("\x1b[Isix\r"); w.until("heard")
   assert w.said()[-1] == "one two  three four five six", w.said()
   assert not fake.asked and not list(w.base.glob("home/state/dictation/takes/*.pcm")), fake.asked
+  w.type("/model "); w.until(r"for main in this session {3}● hold space dictates")  # what else the foot says at its right keeps its distance
 
 def case_lost(w, fake):
   """A terminal that tells releases loses one, as a phone does. No take that he does not see holds his message, and one that opened by itself goes as soon as he types or sends. Words that never come hold it for some seconds alone."""

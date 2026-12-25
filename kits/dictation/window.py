@@ -322,6 +322,7 @@ def hint(foot):
   else: mine = [text((f"dictation: {its.why}  ", "faint"), on="dictation")]
   wide = lambda those: sum(len(p[0]) for t in those if t[0] == "t" for p in [*t[2], *t[1].get("right", [])])
   keys = [*foot[2]]
+  if wide(keys[-1:]) and "w" in keys[-1][1]: mine = [text("   "), *mine]  # words that end at the right edge keep their distance
   # a narrow foot keeps the way to other sessions, and a key with no word for what it does says nothing
   while wide(keys) + wide(mine) > me.width - 2 * edge() and (last := next((k for k in reversed(keys) if k[1].get("on", "key ctrl+p") != "key ctrl+p"), None)): keys.remove(last)
   return row(column(row(*keys), grow=True), *mine)
