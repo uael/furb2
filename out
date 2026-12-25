@@ -1,0 +1,7 @@
+breaks-1: holds (42.3 s, 67 of processor)
+reload_sees: holds (46.2 s, 14 of processor)
+drives-1: holds (6.2 s, 0 of processor)
+stories: holds (0.9 s, 1 of processor)
+faces: holds (0.1 s, 0 of processor)
+laws-7: holds (32.5 s, 13 of processor)
+laws-1: holds (99.6 s, 26 of processor)
