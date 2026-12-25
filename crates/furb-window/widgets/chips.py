@@ -60,7 +60,7 @@ def whole(said, held=None):
   return "".join(made) + said[at:]
 
 def taken(kind, what, label="", beside=""):
-  """Keep what is behind a chip, for the words that stand for it. beside is what comes into the draft with it and does not stand there yet: its chips stay too."""
+  """Keep what is behind a chip, for the words that stand for it. beside comes in with it and stands not there yet: its chips stay too."""
   there = {one: held for one, held in chips.held.items() if one in draft.text or one in beside}
   label = label or label_of(kind, what, there)
   chips.held = {**there, label: [kind, what]}

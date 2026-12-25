@@ -1,9 +1,10 @@
 """window: what a person sees of a session, in Python that he can change while it is open.
 
-A widget is a function with a public name that gives what it shows: after @widget("clock"), show("clock") gives what this function gives. The same
-name again replaces the widget. @wrap("top") takes what a widget gives, and gives something around it or in its place. A kit brings its own from its
-window.py by the same doors, and an open window shows them within a second. A fault of a widget shows as a line, and the widget below stands in for it.
-furb://kits/README.md lists each door, and furb://crates/furb-window/widgets/widgets.py holds the widgets of furb: top, side, room, input, foot and more."""
+A widget is a function with a public name that gives what it shows: after @widget("clock"), show("clock") gives what this function gives.
+The same name again replaces the widget. @wrap("top") takes what a widget gives, and gives something around it or in its place. A kit brings
+its own from its window.py by the same doors, and an open window shows them within a second. A fault of a widget shows as a line, and the
+widget below stands in for it. furb://kits/README.md lists each door, and furb://crates/furb-window/widgets/widgets.py holds the widgets of
+furb: top, side, room, input, foot and more."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
 me = types.SimpleNamespace(title="", leaves=0, moved=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, changed=0.0, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
@@ -15,7 +16,7 @@ loading = "furb"
 @functools.lru_cache(9)
 def at_home(home): return re.compile(rf"(?<![\w./~-]){re.escape(home)}(?=$|[/\s'\"`:;,)\]}}>|…!?*]|\.(?!\w))")
 def homed(said):
-  """A text with ~ for the home of the machine of the session. Each text and (text, style) that a widget draws passes here. A list [text, style] is drawn as it was written: code, and what a command printed."""
+  """A text with ~ for the home of the machine of the session. A list [text, style] is drawn as it was written, as code is."""
   return at_home(me.home).sub("~", said) if me.home and me.home in said else said
 def pieces(x):
   """A text, a (text, style), a (text, style, on) that takes a press, or a list of them, as the pieces of one paragraph."""
@@ -64,7 +65,7 @@ def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
   rule = lambda start, said, end: text(*pieces(said), lead=(start, style), right=(end, style), rest=("─", style), cut=True)
   return column(rule("╭─", title, "╮"), ["b", {"before": beside("│ "), "after": beside(" │")}, *nodes([x])], rule("╰─", foot, "╯"), **o)
 def aired(x, fill, **o):
-  """A box on a paper of its own, with half a row of that paper above and below, and a whole one beside a bar: no sign is a thin line that is half a row high."""
+  """A box on a paper of its own, with half a row of it above and below, and a whole one beside a bar: no line is half a row high."""
   air = lambda sign: text(rest=(sign, (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"))
   if o.get("edge") == "bar": return box(column("", x, ""), fill=fill, **o)
   if o.get("edge") == "level": return column(row(text(" ", w=1), air("▄")), box(x, fill=fill, **o), row(text(" ", w=1), air("▀")), **{k: o[k] for k in ("w", "grow") if k in o})
@@ -80,7 +81,7 @@ def plate(x, fill="quiet", soft=True, **o):
   return (aired if soft else box)(x, **{"edge": "none" if fill == "float" else "level", "pad": 2, "fill": fill, **o})  # level: its paper begins where that of a box with a bar does
 WIDE = re.compile("[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\U0001f300-\U0001faff]")  # the signs that take two columns
 def table(rows, ends=()):
-  """Rows of cells, each cell a list of pieces, with the first row as the head. What a column cannot hold goes on below. ends says of each column "right" or "middle" where it stands so."""
+  """Rows of cells, each a list of pieces, the first row as the head. What a column cannot hold goes on below. ends: "right" or "middle"."""
   size = lambda cell: sum(len(p[0]) + len(WIDE.findall(p[0])) for p in cell)
   wide = [max(1, *map(size, cells)) + 2 for cells in zip(*rows)]; rule = row(text(rest=("─", "line"), w=sum(wide) - 2))
   before = lambda cell, w, end: [[" " * ((w - 2 - size(cell)) // {"right": 1, "middle": 2}[end]), ""]] if end else []
@@ -98,7 +99,7 @@ def keyed(name):
   return "".join({"ctrl": "⌃", "shift": "⇧", "alt": "⌥"}.get(k, k + "+") for k in held) + (last.upper() if len(last) == 1 else keyed(last))
 
 def hints(*those, right=None, last=(), on="key", left=None):
-  """The keys that do something now, as many of them as the row holds, with room for the last ones. Each is a button too. left stands before them, and its first piece takes the column of the signs."""
+  """The keys that do something now, as many as fit, each a button too. left stands before them, its first piece in the column of signs."""
   size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
   shown, used = [], sum(len(p[0]) for p in pieces(right or [])) + sum(len(p[0]) for p in left or []) + 3 * bool(left) + 2 + 2 * edge() + sum(map(size, last))
   fit = [one for one in those if (used := used + size(one)) - 3 * (not right) <= me.width]  # the blanks after the last one need no place
@@ -192,7 +193,7 @@ def grammar(lang):
 
 @functools.lru_cache(4000)
 def code(said, lang=""):
-  """The pieces of a text in the colors of its language, named by the ending of a file or the word of a fence. One that nobody knows stays plain. Give it all lines at once: a comment or a string can hold several."""
+  """The pieces of a text in the colors of its language, by the ending of a file or the word of a fence. Give it all lines at once."""
   lang = LANGUAGES.get(lang.lower())
   if lang == "python": return python(said)
   if lang == "diff": return changed(said)
@@ -215,14 +216,14 @@ READS = 160  # the most columns of a line of words: those of the page, since a p
 def changed(code):
   """The lines of a diff, each in the color of what it does."""
   return [[l, {"+": "good", "-": "bad", "@": "faint"}.get(l[:1], "")] for l in code.splitlines(True)]
-# The signs in whose place a terminal draws an image: one for each cell, with the marks of its row and its column on it, in the color that is the number of the image.
+# The signs in whose place a terminal draws an image: one for each cell, with its row and column on it, in the color that is its number.
 MARKS = [chr(int(one, 16)) for one in """0305 030D 030E 0310 0312 033D 033E 033F 0346 034A 034B 034C 0350 0351 0352 0357 035B 0363 0364 0365 0366 0367 0368 0369 036A 036B 036C 036D 036E 036F 0483 0484
   0485 0486 0487 0592 0593 0594 0595 0597 0598 0599 059C 059D 059E 059F 05A0 05A1 05A8 05A9 05AB 05AC 05AF 05C4 0610 0611 0612 0613 0614 0615 0616 0617 0657 0658
   0659 065A 065B 065D 065E 06D6 06D7 06D8 06D9 06DA 06DB 06DC 06DF 06E0 06E1 06E2 06E4 06E7 06E8 06EB 06EC 0730 0732 0733 0735 0736 073A 073D 073F 0740 0741 0743""".split()]
 shots, painted = {}, {}  # what came of each path, and when each image that the terminal holds was drawn last
 
 def picture(path, name="", wide=0, deep=0):
-  """A PNG of the machine of the session as the terminal draws it, over its name, which opens it. The name alone stands there until it came, and where no file or no such terminal is."""
+  """A PNG of the machine of the session as the terminal draws it, over its name, which opens it. Until it came the name stands alone."""
   shot = shots.setdefault(path, types.SimpleNamespace(asked=0, sha="", bytes="", size=None, why=""))
   if me.cell and me.linked and me.now - shot.asked > 10: shot.asked = me.now; do("send", {"look": f"picture {path}", "bytes": path, "known": shot.sha})
   said = text((name or path, "link", f"file {path}"), (f"  {shot.why}", "faint"))
@@ -268,7 +269,7 @@ def fenced(said, name, first=1):  # a line that is too long goes on below its ow
     made.append(text(*line, lead=lead, right=(f"  {name}", "faint aside") if n == first and name else None))
   return column(*made)
 def markdown(said, wide=0, base="", deep=0):
-  """A text as people and models write it: headings, lists, quotes, tables and code. A row that is ![name](shot.png) shows that image, and a press opens what stands in <details>."""
+  """A text as people and models write it. A row that is ![name](shot.png) shows that image, and a press opens what stands in <details>."""
   if deep > 8: return text(("nested too deep to show", "faint"))
   made, late = marked(said, base), {"picture": picture, "part": part, "quote": quoted}
   return [*made[:2], [late[x[0]](*x[1:], wide, deep + 1) if x[0] in late else x for x in made[2]]] if "![" in said or ">" in said else made
@@ -337,7 +338,7 @@ def wrap(name): return lambda f: bring("widget", name, f, True)
 def hide(name): bring("widget", name, lambda *x: None)
 def command(f): return bring("command", f.__name__.strip("_"), f)
 def known_as(name, *words):
-  """The words by which other programs name this command, as known_as("quit", "exit"): who types one is offered the command. One that is not here is offered nowhere."""
+  """The words by which other programs name this command, as known_as("quit", "exit"): who types one is offered the command."""
   for word in words: bring("as", word, lambda: name)
 def complete(sign): return lambda f: bring("complete", sign, f)
 def key(*names, over=False): return lambda f: [bring("over" if over else "key", n, f) for n in names] and f
@@ -360,7 +361,7 @@ def sorts(sort): return {name: found[-1][3] for (s, name), found in brought.item
 
 files = {"furb"}  # the names of the code that a fault can name
 def load(name, code):
-  """Take a kit in place of its version before: what it brings stands over all that came before it, and an empty text takes it away. One that raises brings nothing, and without its own widgets there is no window."""
+  """Take a kit in place of its version before, over all that came before it. An empty text takes it away. One that raises gives nothing."""
   global loading
   loading, made[:] = name, [m for m in made if m[0] != name]
   had, dialogs[:] = len(made), [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
@@ -569,7 +570,7 @@ def words_changed(old, new):
 
 half = state("half", texts={})  # what he wrote in a dialog of several rows and did not give yet
 class Dialog:
-  """A question of this window. One that a key or a click opened takes the keys, and any other waits for tab or a click, so it never takes what is being typed."""
+  """A question of this window. One that a key or a click opened takes the keys. Any other waits for tab or a click, so typing goes on."""
   def __init__(self, title, options=None, value="", lines=False, hint=""):
     self.title, self.options, self.value, self.lines, self.hint = title, options, value, lines, hint
     self.of = f"{title} {value}" * lines
@@ -673,7 +674,7 @@ def still(f):
   got.at = -1
   return got
 def lasting(f):
-  """What f says of a call, worked out anew only when something came to that call: what it wrote, what it printed, its end or that of a call that it made. No frame changes what has ended."""
+  """What f says of a call, worked out anew only when something came to it: what it wrote or printed, its end or that of a call it made."""
   def got(a, *x):
     flow, made_ = live.get((a.agent, a.name)), programs.get((a.agent, a.name), ())
     key = a.end, len(a.printed), len(flow.text) if flow else 0, len(made_), sum(b.end is not None for b in made_)
@@ -704,7 +705,7 @@ def questions():
   off = {(a.agent, id) for a in asked_here() for id in (posture(a.words) or {}).get("leaves", ())}
   return [a for a in asked_here() if not posture(a.words) and (a.agent, a.name) not in off]
 def posture(words):
-  """What an ask to people says of how its agent stands, as {"state": "paused", "who", "why", "until", "wake"}, when it is no question. Any kit can tell one so."""
+  """What an ask to people says of how its agent stands, as {"state": "paused", "who", "why", "until", "wake"}, when it is no question."""
   how = words[3] if len(words) > 3 and isinstance(words[3], list) else []
   return how[0] if how and isinstance(how[0], dict) and how[0].get("state") else None
 def states(agent):
@@ -716,12 +717,12 @@ def requests():
 
 relays, relayed = {}, set()  # when an agent gave another one a command, as /pause, and those that came so: the room shows the one given
 def shows(i):
-  """Whether the view of now has a thing: that of an agent has what it did, said and was told, and that of main also what people and the other agents say to people."""
+  """Whether the view of now has a thing: that of an agent has all of its own, that of main also what anybody says to people."""
   return not view.read and (i.agent == view.agent or view.agent == me.first and i.at >= (agents.get(i.agent) or {}).get("born", 0) and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@") and not getattr(i, "relayed", False))) and not set_aside(i)
 
 backs, cleared = {}, {}  # where each agent went back to, by its row, and those that a person did by /clear, with time and whether anew
 def left_by(agent):
-  """What /clear set aside of an agent and nobody opened here, the newest first: the first row, the last one, and the row that brings it back. Where the agent began anew, all of before is one."""
+  """What /clear set aside of an agent and nobody opened here, the newest first: its first row, its last, and what brings it back."""
   gone, upto, known = [], float("inf"), cleared.get(agent) or {}
   while known and (row := max((r for r in backs.get(agent, {}) if r <= upto), default=0)):
     if (one := known.get(row)) and not state("anew").get(f"{agent} {row}"):
@@ -818,7 +819,7 @@ def ready(model):
     missed_models.add(model); seen[json.dumps({"models": True})]["at"] = 0; look(models=True)
   return one or {}
 
-trail = state("trail", was=[], next=[])  # the views that he came through, and those that he went back from, each as [agent, what of its context is read]
+trail = state("trail", was=[], next=[])  # views he came through, and those he went back from, each as [agent, what of its context is read]
 trail.steps = False
 def leaves_view(agent, read):
   """He goes from one view to another. A way to where he came from is a step back, so forward leads here again."""
@@ -842,7 +843,7 @@ def refill():
   emit("shows", view.agent)
 
 def put(sort, at, key="", agent=None, **o):
-  """Keep a thing at its time, since each agent brings its own rows and can bring old ones after new ones of another. The room shows it when the view of now has it."""
+  """Keep a thing at its time, since each agent brings rows of its own, old ones too. The room shows it when the view of now has it."""
   one, when = Item(sort, at, key or f"own{me.count}.{len(every)}", agent=agent or view.agent, **o), lambda i: i.at
   every.insert(bisect.bisect(every, at, key=when), one)
   if shows(one):
@@ -1031,7 +1032,7 @@ def behind():
   return not view.read and me.past.get(view.agent, "") is not None and not any(first == 0 for first, *_ in left_by(view.agent))
 
 def more():
-  """Ask for what this view showed before what is here. That of main has in it what others told people, by its time, so no gap stands where it is read."""
+  """Ask for what this view showed before what is here. Main has in it what others told people, by its time, so no gap stands there."""
   if me.linked and not me.asking and behind(): me.asking = view.agent; do("send", {"view": view.agent, "before": me.past.get(view.agent), "most": PIECE})
 PIECE = 300  # rows: some screens of a page, so to open and to scroll cost the same in each session
 
@@ -1252,7 +1253,7 @@ def receive(kind, *x):
   emit("read" if kind == "line" and str(x[0].get("seen") or "").startswith("reads ") else kind, *x)  # a text to read is no line of the talk
 
 def _opens(about, old, others):
-  """A window begins, and knows nothing of the session yet. The kits stand here already when its snapshot held them, and what they said as they were read counts from now."""
+  """A window begins, and knows nothing of the session yet. The kits of its snapshot stand here, and what they said counts from now."""
   for at in [one.pop("torn") for one in (old, *others) if "torn" in one]: notice(f"a draft was lost: its file was torn, and is kept beside {at}", "warn", 60)
   me.__dict__.update(about, wide=about["width"], began=me.now, back=bool(old or me.left))
   left = me.left

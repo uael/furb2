@@ -1,7 +1,7 @@
-"""inner: what a kit asks its own agent, such as what must stay of a past that shrinks, is work and no talk. It stands as one row, and a press opens it in its place."""
+"""inner: what a kit asks its own agent, as what must stay of its past, is work and no talk: one row, and a press opens it there."""
 
 def question(i):
-  """The name of the question that a row of an agent asks or answers, or that a program works on. It is kept on the item, since a new version of this file finds no more than what the session gave."""
+  """The name of the question that a row asks or answers, or a program works on, kept on the item, which a new version of this file finds."""
   if i.sort == "program": return i.call.by
   if hasattr(i, "of"): return i.of
   i.of, row = None, i.key.rpartition(".")[2]

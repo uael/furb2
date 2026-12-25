@@ -1,12 +1,12 @@
-# The kernel of a window. It stands after crates/furb-agent/interpreter/kernel.py, whose loop, library and seal serve here too. A window hears the events of
-# one moment in one step, and gives back what the person does and the tree of widgets that he sees. It names no widget.
+# The kernel of a window. It stands after crates/furb-agent/interpreter/kernel.py, whose loop, library and seal serve here too. A window
+# hears the events of one moment in one step, and gives back what the person does and the tree of widgets that he sees. It names no widget.
 
 def close(): pass  # what an agent must not call is refused in its own names, and a window has none
 
 def begin(engine, kits, space):
   global furb
   furb = sys.modules["window"] = types.ModuleType("window")
-  furb.loop, furb.blame = loop, lambda kit: _furb.library("@" + kit)  # the host asks no more than whose widget runs, for the case that it must cut it
+  furb.loop, furb.blame = loop, lambda kit: _furb.library("@" + kit)  # the host asks only whose widget runs, for when it must cut it
   exec(compile(engine, "window", "exec"), furb.__dict__)
   asyncio._set_running_loop(loop)
   for one in kits: furb.load(*one)

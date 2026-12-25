@@ -96,7 +96,7 @@ class Palette(Dialog):
     if not draft.text: got.append(deed(f"Write “{short(said, 30)}” to {view.agent}", lambda: fill(said), "", "It goes into the input and is not sent yet"))
     return got + [one for *_, one in loose[:max(0, 5 - len(named) - len(other))]]  # letters that lie apart are a guess, so they come last
   def rows(self):
-    """What fits, made anew at each key and frame: the lit row is held by its name, so what comes above it changes no choice. To a word that he types the first row answers until he moves."""
+    """What fits, made anew at each frame: the lit row is held by its name, and a word that he types lights the first until he moves."""
     those = self.found()
     names_ = [(one.name, one.slash) for one in those]
     if (self.pick or not self.value) and self.saw and self.saw[0] == self.pick and self.saw[1] in names_: self.pick = names_.index(self.saw[1])
