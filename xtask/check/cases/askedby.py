@@ -1,7 +1,8 @@
 def askedby(s):
   """The words of an agent of another session stood there as those of the person, so it was obeyed as he is, and a guest could have spoken for one."""
   import subprocess
-  (s.folder / "h/kits/scripted/words").write_text("p = asking.get()\nif p.id != 'room':\n  say('a word before', p.asker)\n  answer(f'seven for {p.asker}')")
+  # both sessions read these words: a late word of the other one wakes the first agent too, which once answered the next ask of the case
+  (s.folder / "h/kits/scripted/words").write_text("p = asking.get()\nif '@' in p.asker[1:]:\n  say('a word before', p.asker)\n  answer(f'seven for {p.asker}')")
   room = s.folder / "b"; room.mkdir()
   made = subprocess.run([s.program, "sessions", "new", "b"], cwd=s.folder, env=s.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
   law(not made.returncode, "furb sessions new says", made.stderr)
