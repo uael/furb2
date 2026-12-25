@@ -288,6 +288,12 @@ def sign_out(one):
   raise Fault('Claude Code holds the sign-in: claude mcp logout %s ends it there' % through(one) if through(one) else 'furb holds no sign-in for it')
 
 
+def listens(port, answers):
+  """A server at a port of this machine. HTTPServer asks DNS for the name of this machine, 30 s on a Mac that has none."""
+  import socketserver
+  class Door(socketserver.ThreadingTCPServer): allow_reuse_address = daemon_threads = True
+  return Door(('127.0.0.1', port), answers)
+
 def sign_in(one):
   """Bring a person to the page where he signs in, and keep what it gives. Whether the server takes furb at all is asked before a page opens."""
   import base64, http.server, secrets, urllib.error, urllib.parse, urllib.request, webbrowser
@@ -329,11 +335,11 @@ def sign_in(one):
         heard.set()
 
   try:
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', own.get('callbackPort') or 0), Back)
+    server = listens(own.get('callbackPort') or 0, Back)
   except OSError as why:
     raise Fault('port %s is taken, so another sign-in may still wait there: %s' % (own.get('callbackPort'), why.strerror))
   threading.Thread(target=server.serve_forever, daemon=True).start()
-  back = 'http://localhost:%d/callback' % server.server_port
+  back = 'http://localhost:%d/callback' % server.server_address[1]
   if own.get('clientId'):
     client = {'client_id': own['clientId']}
   elif door.get('registration_endpoint'):
@@ -508,9 +514,9 @@ class Claude:
         self.end_headers()
         self.wfile.write(said)
 
-    self.api = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Api)
+    self.api = listens(0, Api)
     threading.Thread(target=self.api.serve_forever, daemon=True).start()
-    env = dict(plain(), ANTHROPIC_API_KEY='none', ANTHROPIC_BASE_URL='http://127.0.0.1:%d' % self.api.server_port, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC='1',
+    env = dict(plain(), ANTHROPIC_API_KEY='none', ANTHROPIC_BASE_URL='http://127.0.0.1:%d' % self.api.server_address[1], CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC='1',
       CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH='1000000', ENABLE_TOOL_SEARCH='false')  # with that search the request does not name the tools
     own = {key: value for key, value in one.items() if key not in ('claude', *BOUNDS)}
     its = ['--settings=' + json.dumps({'enabledPlugins': {one['claude']['plugin']: True}})] if 'plugin' in one['claude'] else ['--strict-mcp-config', '--mcp-config=' + json.dumps({'mcpServers': {through(one): own}})]
