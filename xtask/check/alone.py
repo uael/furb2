@@ -15,7 +15,7 @@ Without kits each case and scenario is left out that a kit brings or whose sourc
 # [tool.furb.alone]
 # when = "rare"
 # builds = true
-# split = 32
+# split = 48
 # ///
 import concurrent.futures, hashlib, inspect, os, pathlib, re, shutil, subprocess, sys, time
 import breaks, kills, window
@@ -25,7 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 MARK = "\n# the copy of a stranger\n"
 MOST, LAST = 100, 45  # seconds of one play, and of one wait of a scenario: what holds there takes 60 s at most, and one that is red plays a second time before the 240 s of a part are over
 NEEDS = {"signs", "settings", "paid", "above", "source", "askedby",  # a skill, a key of a kit, cost() for each agent, which the kit agents gives in place of the one of the engine, the rules above a folder, the code of fork(), and a word to an agent of another session
-  "contexts", "logins", "slashes", "sessions", "refusals", "window strays", "window trial", "window begins", "window elsewhere", "window chips", "window versions", "spare_kid"}  # the files of rules, the providers, a skill, the list beside the room, the words of a wrong answer, those of an image that is not there, a guest, the list of skills, the other sessions, a picture, the services of openai and a copy of an agent, each of its kit
+  "contexts", "logins", "slashes", "sessions", "refusals", "window strays", "window tells", "window trial", "window begins", "window elsewhere", "window chips", "window versions", "spare_kid"}  # the files of rules, the providers, a skill, the list beside the room, the words of a wrong answer, those of an image that is not there, the card of a question, a guest, the list of skills, the other sessions, a picture, the services of openai and a copy of an agent, each of its kit
 FILE = {"ownfurb", "rollback", "kitgone", "inplace", "snapshot", "lent", "shuttake", "window lands", "window newer", "window trial", "window updates", "window lists_skills"}  # they ask what lies in the folder of a build, its program or its own kits, and in `strangers` a script stands there and no kit. `shuttake` and four of the window bring a newer build in place of that program, and `lists_skills` reads whose a skill is. `snapshot` takes one text for two homes, and there each has its own kits
 CONTROL = {"none": ("slow", "stops"), "strangers": ("halfway", "young")}  # cases that need what is planted in that world: a command of a program, and a second agent
 READY = (ROOT / "target/ready").resolve()  # its program and its texts landed together. Those of the tree change while others work, and the program of one moment met the texts of another
@@ -107,7 +107,8 @@ def judged(base, those):
         with kept[one[0]].open("a") as file: file.write(" ".join((one[2], *one[3])) + "\n")
       return
     for _again in range(1 if one[1] or took > 60 else 2):  # some scenes hold in one of two plays there, with the kits of furb too
-      with concurrent.futures.ThreadPoolExecutor(2) as two: own, why = (said for said, _ in two.map(lambda at: play(at, one[2:]), (plain, made[one[:2]])))
+      with concurrent.futures.ThreadPoolExecutor(2) as two: own, *more = (said for said, _ in two.map(lambda at: play(at, one[2:]), (plain, made[one[:2]])[:2 - one[1]]))  # what is planted is red already
+      why = more[0] if more else why
       if own or not why: break
     said = "red with the kits of furb too, so no fault of this world" if own else "red once and not again" if not why else "red, as it must be" if one[1] else "FAULT"
     print(f"{tell(one)}: {said}{': ' + (own or why).splitlines()[-1][:400] if own or why else ''}{chr(10) + (own or why)[-1200:] if (own or why) and not one[1] else ''}", flush=True)

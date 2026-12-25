@@ -20,6 +20,7 @@ How a check is written and played stands in `xtask/check/AGENTS.md`. Here is wha
 - What a window drew, by the row as it stands and never by its bytes: words that glow come one letter at a time, so `was removed` stood on the screen and never in the output. `head()` in `removed.py` puts the first row together.
 - The first `bash` of `s.calls()` can be one of a kit: take the one that holds your command, as `orphan` in `xtask/check/breaks.py`. What a scripted model says in parts ends each statement by `\n\f`: with `\f` alone it did not run yet, and that `bash` of a kit hid it.
 - A client that asks from `"last": 0` gets the whole past first: wait for the name of the ask that the case made.
+- Two lines on one link are answered in any order, since a file is read on another thread: `runstop` waited for the word of its stop at the end of 4 MB, and it had come first. Send the second line once a byte of the first answer is here.
 - A case with two sessions is judged by the log of each, below `h/sessions` of its folder. What a law tells of a folder or of processes goes into a file, since it prints 1,500 signs.
 
 ## When it waits
@@ -34,6 +35,7 @@ How a check is written and played stands in `xtask/check/AGENTS.md`. Here is wha
 
 - A kill between two steps is the log that it leaves: delete the later rows, put the calls that they settled back into `call`, and remove `pages`, as `xtask/check/cases/unkitted.py`. A machine that went down also ends each `keep <the folder of the session>`, and is played by old times of the files of its jobs, as `xtask/check/cases/downed.py`.
 - A case that changes the log removes `pages` of that agent too: a memory is saved once so much work came since the last one, as `checkpoint` of `xtask/check/breaks.py` waits for, and plays nothing of a row that it holds. So a long past is made there, by a change of rows that it holds, as `stood.py`: 40 landings in 20 s and not in 100. An event that is added behind it is played, and refused since it has no calls.
+- A word that a case rewrites in `log` and `long` stands in `call` too while that call is open: `misworded` held for a day, and broke once its session ended before the refusals came.
 - What you write over a log while `log-wal` stands beside it can be healed from there, once in some runs: bring its last writes in first, as `broken` in `xtask/check/breaks.py` does.
 - A log that its agent goes on with gets a page that no table has, as `nospare` does by `writable_schema`. For a start that fails, harm the root page of a table. For a sandbox that does not open: `update long set said = '[' where digest = (select base from life)`.
 - To end the daemon between two steps, let the second fail at a link: `stop` in the folder of a job that leads to `job.json/none`.
