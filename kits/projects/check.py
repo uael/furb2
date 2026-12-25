@@ -35,7 +35,7 @@ def arranges(w):
     w.rest(1); w.press(*w.find("Cut( ▴)? +blue"), 2); w.until("Rename it"); offers = "Pause it" in w.text(); w.type("\x1b"); w.until(r"(?s)\A(?!.*Rename it)")
     if not offers: break
   assert not offers, "one that ended offers a pause, which would begin its furb"
-  w.resize(68, 50); w.type("\x02"); w.until("Cut( ▴)? +blue"); w.shown("arranges_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("Paint the door( ▴)? +red")
+  w.resize(68, 50); w.type("\x02"); w.until("Cut( ▴)? +blue"); w.shown("arranges_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*esc ×)"); w.resize(198, 50); w.until("Paint the door( ▴)? +red")
   w.point(*w.find("Paint the door( ▴)? +red")); w.until("Paint the door( ▴)? +red +¶ ×"); w.shown("arranges_cross"); w.point(*w.find("×")); w.until("click to archive"); w.press(*w.find("×")); w.until("Paint the door is archived")
   w.point(9, 9); w.until(r"(?s)\A(?!.*Paint the door( ▴)? +red)"); w.type("/sessions\r"); w.until("Search sessions"); w.until("1 archived")
 
@@ -148,12 +148,12 @@ def tends(w):
   picks(" ash +idle", "Rename it"); w.until("Name this agent"); w.type("\x15yew\r"); w.until(r"(?s) Trees.*\n.* yew +idle"); w.shown("tends")
   w.press(*w.find("show fewer")); w.until(r"\d more idle"); w.point(9, 9)
   w.until("(?s) oak ▴ +idle.* Trees.* yew +idle.* birch +idle")
-  picks(" yew +idle", "Choose several"); w.until("1 chosen"); w.press(*w.find(" birch +idle")); w.until("2 chosen"); w.shown("tends_several"); w.resize(68, 50); w.type("\x02"); w.until("pause  stop  archive  retire"); w.shown("tends_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("2 chosen"); w.press(*w.find("pause +stop +archive +retire")); w.point(9, 9)
+  picks(" yew +idle", "Choose several"); w.until("1 chosen"); w.press(*w.find(" birch +idle")); w.until("2 chosen"); w.shown("tends_several"); w.resize(68, 50); w.type("\x02"); w.until("pause  stop  archive  retire"); w.shown("tends_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*esc ×)"); w.resize(198, 50); w.until("2 chosen"); w.press(*w.find("pause +stop +archive +retire")); w.point(9, 9)
   w.until(" yew +paused"); w.until(" birch +paused"); assert "chosen" not in w.text(), w.text()
   w.type("\x10"); w.until("Search commands"); w.type("birch"); w.until("Go to birch"); w.type("\x1b"); w.until("Message main")  # what a paused agent offers in its row broke the list of ctrl+p
   # over the room of a narrow window the list stays while he arranges it, and those that are all paused go on by one press
-  w.resize(68, 50); w.type("\x02"); w.until("⌃B"); picks(" yew +paused", "Choose several"); w.until("go on  stop"); w.press(*w.find(" birch +paused")); w.until("2 chosen"); w.until("go on  stop  archive  retire"); w.shown("tends_resume")
-  w.press(*w.find("go on  stop")); w.until(" yew +idle"); w.until(" birch +idle"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until(" yew +idle")
+  w.resize(68, 50); w.type("\x02"); w.until("esc ×"); picks(" yew +paused", "Choose several"); w.until("go on  stop"); w.press(*w.find(" birch +paused")); w.until("2 chosen"); w.until("go on  stop  archive  retire"); w.shown("tends_resume")
+  w.press(*w.find("go on  stop")); w.until(" yew +idle"); w.until(" birch +idle"); w.type("\x02"); w.until(r"(?s)\A(?!.*esc ×)"); w.resize(198, 50); w.until(" yew +idle")
   w.rest(1); w.press(*w.find("Trees")); w.point(9, 9); w.until(r" Trees +2 ▸"); w.shown("tends_folded"); w.press(*w.find(" Trees")); w.until(" yew +idle")
   picks(" birch +idle", "Retire it"); w.until("Retire birch"); w.type("\r"); w.until(r"(?s)\A(?!.* birch +idle)"); w.until(" yew +idle")
 

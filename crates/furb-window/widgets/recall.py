@@ -67,7 +67,7 @@ def older(step):
   """Go through what he sent that holds what he typed. His draft waits at its end, and what he changed on the way is his new draft."""
   if step > 0 and not draft.back and not draft.text and not draft.python and (i := next((i for i in reversed([*items, *unsent()]) if i.sort == "talk" and i.who == "@" + me.who and not getattr(i, "answers", False) and i.text[:1] != "/" and (i.key in state("sent") or queued(i))), None)) and show("called back", i):
     return fill(f"@{i.agent} " * (i.agent != view.agent) + i.text)
-  if 0 < draft.back <= len(reached()) and whole(draft.text) != now.sought[-draft.back]: draft.back = 0  # in a new window what he sent elsewhere comes a moment later
+  if 0 < draft.back <= len(reached()) and whole(draft.text) != now.sought[-draft.back]: draft.back = 0  # sent elsewhere, it comes later
   if not draft.back: draft.held = whole(draft.text); now.sought = fits_it(draft.held)
   if not now.sought: now.missed = me.now + 2 if step > 0 else 0.0; return
   back = min(max(draft.back + step, 0), len(now.sought))

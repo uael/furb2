@@ -496,17 +496,18 @@ def state(name, **first):
 me.dirty = me.acting = False
 view = state("view", agent="main", read=None)  # whose work the window shows, who hears words with no name, and which part of its context
 places = state("places")  # where each view was left, as the last thing on the screen and how many of its rows were below, None at its end
-panels = state("panels", those=[])  # the views that stand, each as its kit, its name, whether it lies over his draft and whether an agent opened it
+panels = state("panels", those=[])  # the views that stand: kit, name, whether over his draft, whether an agent opened it
 def stood(spaces):
   """The views that stood in the window before, made anew from the names of their kits."""
   those = []
   for kit, what, on, *asks in panels.those:
-    if callable(d := spaces.get(kit, {}).get(what)): d = d() if isinstance(d, type) else d; d.on, d.asks = on, any(asks); those.append(d)
+    if callable(d := spaces.get(kit, {}).get(what)) and lasts(d := d() if isinstance(d, type) else d):  # else it draws nothing and takes each key
+      d.on, d.asks = on, any(asks); those.append(d)
   return those
 def taker():
   """What has the keys: the newest view that he opened or went to. With none it is his draft."""
   return next((d for d in reversed(dialogs) if getattr(d, "on", True)), None)
-def lasts(d): return d.lasts if isinstance(d, View) else isinstance(d, types.FunctionType) and d.__globals__.get(d.__name__) is d and getattr(d, "lasts", True)
+def lasts(d): return d.lasts if isinstance(d, View) else isinstance(d, types.FunctionType) and d.__globals__.get(d.__name__) is d and getattr(d, "lasts", False)
 looks = state("looks", away=False, told="")  # whether he looks at another window of his machine, and the last question that called him
 
 def title(text):
@@ -701,7 +702,7 @@ def edit_by(said, at, *key):
 STEPS = {"up": -1, "wheelup": -1, "pageup": -5, "down": 1, "wheeldown": 1, "pagedown": 5}
 class View:
   """What lies over the page, with its keys. A kit writes one class at the top of its file: sheet() stands over the page, room() in its place, foot() gives its keys, open() puts it up and end() takes it away. What it knows stands in state(), so it comes back over a new version of its file, a restart and a kill."""
-  lasts, room, sheet, dims, back = True, None, None, True, "close"  # dims: a sheet makes the page behind it darker. back: what esc does, in the foot
+  lasts, room, sheet, dims, back = True, None, None, True, "close"  # dims: a sheet darkens the page behind it. back: what esc does
   @classmethod
   def shown(cls): return next((d for d in dialogs if type(d) is cls), None)
   @classmethod
@@ -969,8 +970,8 @@ now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, o
 def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k" if n < 1_000_000 else f"{n / 1_000_000:.1f}M".replace(".0M", "M")
 def homeless(folder, id): return not folder or folder.endswith(f"/{id}/files") or ":" in folder and bool(re.search(r"/sessions/[^/]+/files$", folder))  # it began with no folder, so it works in a place of its own
 def breadth():
-  """How wide the list of agents and the context are, which stand in one column."""
-  return 48 if me.wide >= 180 else 40 if me.wide >= 140 else 34 if me.wide >= 80 else me.wide  # beside it a phone has no room
+  """How wide the list of agents and the context are, which stand in one column, or as a sheet in a narrow window."""
+  return 48 if me.wide >= 180 else 40 if me.wide >= 140 else 34 if me.wide >= 110 else me.width - 2 * edge() - 4
 def spent(agent=""):
   """What an agent cost so far, or all of them, over each compaction, at list price."""
   those = [m["usd"] for name, m in agents.items() if m.get("usd") is not None and agent in ("", name)]
@@ -1363,7 +1364,7 @@ def receive(kind, *x):
   me.acting = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel"
   if me.acting: me.promised, me.focused, looks.away = None, True, False
   if me.acting or kind in ("wheel", "focused", "size", "rest"): me.near = me.now
-  if me.acting and kind != "type" and x[0][:7] != "notice ": notices[:] = [n for n in notices if n[1] != "bad"]  # what failed is over with his next act
+  if me.acting and kind != "type" and x[0][:7] != "notice ": notices[:] = [n for n in notices if n[1] != "bad"]  # his next act ends it
   match [kind, *x]:
     case ["open", about, old, *others]: _opens(about, old or {}, sum(others, []))
     case ["left", had]: me.left, me.paper = had, had["paper"]

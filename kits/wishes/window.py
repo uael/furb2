@@ -433,6 +433,7 @@ def panel(name, *x):
       if n == own.pick and rows: return decide(rows[n % len(rows)])
       own.pick = n
   if panel in dialogs: chosen()
+panel.lasts = True  # it stands again after a restart
 
 @tip("step")
 def _(_): return [("click to change, move or drop this step", "faint")]

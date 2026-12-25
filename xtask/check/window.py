@@ -773,8 +773,8 @@ def settings(w):
   """A setting is changed in its place, the file holds it, and delete takes it back."""
   w.until("to main +script")
   w.type("/config\r")
-  w.until("Settings  type to filter")
-  w.type("claude.quiet"); w.until("1 setting\\b")
+  w.until("Search settings")
+  w.type("claude.quiet"); w.until("Settings +1\\b")
   w.type("\r"); w.rest(0.2); w.type("\x1545\r")
   w.until("quiet was 30 and is 45")
   assert "quiet = 45" in (w.base / "home/furb.toml").read_text()

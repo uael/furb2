@@ -570,6 +570,7 @@ def panel(key, *x):
       return noted(picked(rows))
     case "click" if x[0].startswith("changed file "): goes_to(x[0][13:])
     case "click" if x[0].startswith("changed folder "): return asks([], x[0][15:])
+panel.lasts = True  # it stands again after a restart
 
 @menu("changed")
 def _(which): return [pair for one in brought["menu", "file"] for pair in one[3](which[5:])] if which[:5] == "file " else []

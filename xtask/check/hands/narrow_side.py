@@ -10,9 +10,9 @@ def begins(h):
   h.line(entry={"agent": "main", "row": h.row, "cause": f"reply{reply}", "at": h.now[0], "line": f"reply{reply}:2", "said": ["bash", "room", "cargo build", "", 600, "."]}); h.step(far=7)
 
 def narrow_side(change):
-  """In a window as narrow as a phone the list of agents takes the whole width and says how it closes, since of the page beside it nothing could be read."""
+  """In a window as narrow as a phone the list of agents opens as a sheet over the whole width and says how it closes, since of the page beside it nothing could be read."""
   h = Hand(change); h.line(agents={"kid": {"model": "opus/high"}}); h.step(["size", 68, 40]); h.key("ctrl+b"); h.rests()
-  assert h.own["breadth"]() == 68 and "close  " in h.page, (h.own["breadth"](), h.page[:600])
+  assert h.own["breadth"]() == 60 and re.search(r"esc\W+×", h.page), (h.own["breadth"](), h.page[:600])
 
 def keeps_number(change):
   """The line that runs keeps its number beside the sign, so what is told of line 2 is found."""
@@ -32,6 +32,6 @@ def names_program(change):
   said = json.dumps(h.own["show"]("card", "reads-the-log", (1, ("  ", ""), h.now[0] - 15, [("running ", "dim"), ("echo 3 files; sleep 60", "")])), ensure_ascii=False)
   assert '"echo"' in said and "15s" in said, said
 
-LAWS = [(names_program, None, {SIDE: [("len(ran_) > 12 and", "0 and")]}), (narrow_side, None, {DOORS: [("else 34 if me.wide >= 80 else me.wide", "else min(34, me.wide - 4)")]}),
+LAWS = [(names_program, None, {SIDE: [("len(ran_) > 12 and", "0 and")]}), (narrow_side, None, {DOORS: [("else me.width - 2 * edge() - 4", "else min(34, me.width - 4)")]}),
   (keeps_number, None, {W: [("[(num_ + (s := sign(", "[(\" \" * wide + (s := sign(")]}),
   (tip_beside, None, {W: [("standing()[1:] if works() else []", "[]")]})]

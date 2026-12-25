@@ -203,7 +203,7 @@ def rows_of(p, those):
   p.first, p.cut = max(0, min(p.first, len(lines) - high)), len(lines) > high
   room, beside = me.width - 2 * edge() - 4, lambda one: getattr(one, "beside", "")
   long = [len(one.name) + len(beside(one)) + 2 * bool(beside(one)) for one in those]
-  p.broad = max(p.broad, max([n for n in long if n <= (24 if room < 86 else 44)] or [22]) + 2)  # a longer one moves what stands behind it in its own row alone
+  p.broad = max(p.broad, max([n for n in long if n <= (24 if room < 86 else 44)] or [22]) + 2)  # a longer one moves its own row alone
   keys_ = max(len(one.tells[1]) if one.tells else len(keyed(one.key)) for one in those) + 2
   slashes = 0 if p.of or all(one.tells and not one.tells[0] for one in those) else min(20, max(len(one.tells[0] if one.tells else one.slash or "") for one in those) + 2)
   def drawn_(one, n):

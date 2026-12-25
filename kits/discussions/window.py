@@ -197,6 +197,7 @@ def panel(key, *x):
     case "pagedown" if t: own.up = max(own.up - 1, 0)
     case "enter" if t: return answers(t)
     case "d" if t: send(command=SETTLES + t.at, to=reader(t.said[-1]["agent"]))
+panel.lasts = True  # it stands again after a restart
 
 @click("discussions")
 def picks(of):

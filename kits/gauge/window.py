@@ -125,7 +125,7 @@ def bar(wide, used, window, holds, mark=None):
     inks += [ink(kind) if kind else "accent"] * (min(wide, max(round(wide * sum_ / (window or used or 1)), 1)) - len(inks))
   inks += ["line"] * (wide - len(inks))
   if mark: inks[min(wide - 1, round(wide * mark))] = ""
-  return [("━" * len([*those]) if look_ else "╋", look_) for look_, those in itertools.groupby(inks)]
+  return [("━" * len([*those]) if look_ else "┿", look_ or "dim") for look_, those in itertools.groupby(inks)]
 
 def exactly(n): return f"{n / 1000:.1f}k" if 10_000 <= n < 1_000_000 else thousands(n)
 def how_many(kind, names):
@@ -157,7 +157,7 @@ def context(wide):
   says = ("empty" * bool(me.known), "dim") if not used else (f"{mark}{share:.0%}", full(share)) if window else (f"{mark}{thousands(used)}", "")
   counts, mark_ = f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used), None if of.get("upto") else shrinks_at(model, window)
   sums = [text(("Context", "dim"), (" ▾" if fills.open else " ▸", "faint"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds, mark_) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
-    text((spent(view.agent) + f" by {view.agent}" * bool(spent(view.agent) and spent() != spent(view.agent) and len(f"{spent(view.agent)} by {view.agent}   all {spent()}") <= wide), "dim"), (f"   all {spent()}" if spent() != spent(view.agent) else "", "faint"), right=("  " + counts if not fills.open and not spent() else "", "faint"), cut=True, on="context")]
+    text((spent(view.agent) + f" by {view.agent}" * bool(spent(view.agent) and spent() != spent(view.agent) and len(f"{spent(view.agent)} by {view.agent}   all {spent()}") <= wide), "dim"), (f"   all {spent()}" if spent() != spent(view.agent) else "", "faint"), right=("  " + counts if not fills.open and not spent() else f"  compacts at {mark_:.0%}" if mark_ and wide >= 40 else "", "faint"), cut=True, on="context")]
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
 @widget("brief")
@@ -167,7 +167,7 @@ def brief(agent):
   if not used: return []
   cost = [(f"  {spent(agent)}", "faint")] * bool(spent(agent) and me.width >= 80)
   if not window: return [(f"  {'≈ ' * about}{thousands(used)}", "faint", "context"), *cost]
-  return [("  ", ""), *[("context ", "faint", "context")] * (me.width >= 80), *[(*piece, "context") for piece in bar(8 if me.width >= 80 else 5, used, window, holds, shrinks_at(model, window))], (f" {'≈' * about}{used / window:.0%}", full(used / window) or "dim", "context"), *cost]
+  return [("  ", ""), *[("context ", "faint", "context")] * (me.width >= 80), *[(*piece, "context") for piece in bar(8 if me.width >= 80 else 5, used, window, holds)], (f" {'≈' * about}{used / window:.0%}", full(used / window) or "dim", "context"), *cost]
 
 @click("context")
 def turns(_=""):
@@ -463,7 +463,6 @@ def _(below):
 @wrap("foot")
 def _(below):
   if me.tip or draft.text or now.seek is not None or now.quit > me.now or now.halt > me.now or turned() or dialogs: return below
-  if show("list open"): return hints(("esc", "close", "esc"))  # beside what the agent does more words are cut under the sidebar
   if not view.read: return below
   ways = [row - 1 for row, *_ in pasts()] + [0]
   at, (total, under) = ways.index(view.read["upto"]) if view.read["upto"] in ways else len(ways) - 1, spanned()
@@ -471,7 +470,6 @@ def _(below):
 
 @key("esc")
 def _():
-  if show("list open"): return False  # the sidebar lies over it, so it goes first
   if not view.read or found() or turned() or now.seek is not None: return False
   to_talk()
 

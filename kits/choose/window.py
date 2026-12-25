@@ -231,6 +231,7 @@ def takes(key, *x):
     case _ if got := edited(key, s.text, s.caret):  # his message below never changes under the keys of the card
       if own: s.text, s.caret = got
     case _: below(key, *x)
+takes.lasts = True  # it stands again after a restart
 takes.on, takes.aside, takes.since, takes.typed = False, set(), 0, None
 
 def below(key, *x):
@@ -640,6 +641,7 @@ def ways(key, *x):
       to = one.agent if one.agent in agents else me.first
       send(say=f"On your decision “{title(types.SimpleNamespace(words=['', '', one.asked]), 100)}”: take {own.way} in place of {', '.join(one.taken)}. Change what rests on it, and say what that was.", to=to)
       dialogs.remove(ways)
+ways.lasts = True  # it stands again after a restart
 
 def opens_ways(which_, came=0):
   own.on, own.open, own.way, own.came = which_, True, "", came

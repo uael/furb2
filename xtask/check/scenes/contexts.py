@@ -1,4 +1,4 @@
-import re, time
+import re
 WORDS = """
 said = [t for w, t in history if w[0] == "@"]
 if said[-1] == "shrink":
@@ -16,11 +16,9 @@ def contexts(w):
   w.type("\x1b"); w.until("The sum is right now"); assert "half a draft" in w.text(), "the draft is gone:\n" + w.text()
   w.press(*w.find("Earlier contexts")); w.until("until \\d\\d:\\d\\d"); w.press(*w.find("until \\d\\d:\\d\\d")); w.until("before \\d\\d:\\d\\d"); w.until("(?m)^ *■ "); w.type("\x1b[1;5F"); w.until("(?m)^ *■ Program")
   w.type("\x1b"); w.until("It is short now"); assert "half a draft" in w.text(), "the draft is gone:\n" + w.text()
-  # over a narrow window stands the very column of a wide one, row for row
-  column = lambda wide: [re.sub(r"\d", "0", row.ljust(wide)[wide - 34:]).rstrip() for row in w.text().split("\n")]
-  w.resize(112, 45); w.until("■ Engine"); w.rest(1); beside = column(112)
+  # over a narrow window the same parts stand in a sheet
+  kinds = lambda: re.findall(r"■ [A-Z]\w+", w.text())
+  w.resize(112, 45); w.until("■ Engine"); w.rest(1); beside = kinds()
   w.resize(60, 45); w.rest(0.5); assert "■ Engine" not in w.text(), "the column stands there with nobody asking:\n" + w.text()
-  w.type("\x1bOS"); w.until("■ Engine"); late = time.monotonic() + 20
-  while (over := column(60)) != beside and time.monotonic() < late: w.rest(0.5)
-  assert over == beside, "\n".join(f"{a:36}|{b}" for a, b in zip(beside, over) if a != b)
+  w.type("\x1bOS"); w.until("Agents.* esc ×|Sessions +esc ×"); w.until("■ Engine"); w.rest(1); assert kinds() == beside, f"{kinds()} and not {beside}"
   w.shown("contexts_narrow"); w.press(*w.find("Context +▾")); w.until("Context +▸"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Context +▸)")

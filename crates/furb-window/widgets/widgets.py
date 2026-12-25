@@ -432,7 +432,7 @@ def talked(i):
   person = i.who[:1] == "@" or mine
   # a name stands where it tells something: when several people or several agents speak
   named = to or about or (crowd() if person else i.who != view.agent)
-  who_ = [("you" if mine else i.who, "bold you" if mine else "bold")] if to or person or i.who != view.agent else []  # the agent of the page speaks with no name, here too
+  who_ = [("you" if mine else i.who, "bold you" if mine else "bold")] if to or person or i.who != view.agent else []  # else none
   head = text(*who_, *to, *(about if who_ else [("About" + about[0][0][6:], "dim")] * bool(about)), right=mark, cut=True) if named else None
   if not person and i.to and i.to != "@" + me.who and i.to[:1] != "@":  # what agents say to each other is a row alone, and a click opens it
     under, many_ = shared()
@@ -564,7 +564,7 @@ def program(i):
   a = i.call
   if a.error == "stopped" and not a.value and me.now - a.end < 1 and not stopper(a) and not anew(a): return again(1 - me.now + a.end)  # the next one can begin in a moment
   if not a.value and str(a.error or "").startswith(NEEDS) and (states(a.agent) or agents.get(a.agent, {}).get("last") != a.name): return None  # the row at the input says it, or it is over
-  if a.error == "stopped" and not a.value and (anew(a) or i.key in told_stop()): return None  # what took its place stands below, or his message says it
+  if a.error == "stopped" and not a.value and (anew(a) or i.key in told_stop()): return None  # what took its place stands below
   if a.error and not a.value: return column("", text((stopped_by(a) if a.error == "stopped" else f"{a.words[0]} did not answer: {plain(str(a.error))}", "bad" if a.error != "stopped" else "dim"), lead=("✗ ", "bad") if a.error != "stopped" else ("■ ", "dim"), most=6, left=2))
   if a.end is None: return writes(a)
   if not a.value: return None  # a past came before the word whether it still runs, and that word comes next
@@ -587,7 +587,7 @@ def program(i):
   odd = [*dict.fromkeys(wrong for b in those if (wrong := fault_of(b)) and not re.search(rf"\bok ?= ?[(\[{{][^)\]}}]*\b{b.value[0]}\b", code))]  # it stands at the right, where no width cuts it. A code that the program names in ok= is none
   sign = ("✗ ", "dim" if mended or not bad else "bad") if (bad or odd and not live_) and how == "shut" else ("  ", "") if live_ and how == "shut" else ("■ ", "dim") if how != "shut" and those and those[-1].error == "stopped" else ("  ", "")
   who = [] if a.agent == view.agent else [(a.agent + "  ", "bold")]
-  lasted = ends - min([b.at for b in those] + [a.end])  # a step runs while the reply is still written, and no part takes longer than the whole
+  lasted = ends - min([b.at for b in those] + [a.end])  # a step runs while the reply is written, and no part is longer than the whole
   took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 and not (how != "shut" and live_ and max(b.lasted for b in live_) >= lasted - 1) else ""  # the line that runs says the same
   told = [(one[0], "dim" if one[1] == "bad" and mended else one[1], *one[2:]) for one in summed(those, bad, how == "shut")]
   if how == "shut" and told == [("Computed", "")] and (r_ := unsaid(a, those)): told = [("Printed ", ""), (short(r_[-1].strip(), 90), "")]
@@ -740,7 +740,7 @@ def fell(a):
   line = int(at[-1]) if at else next((b.line for b in sorted(programs.get((a.agent, a.name), []), key=lambda b: -(b.end or 0)) if b.line and (b.error or b.kind == "bash" and b.value and b.value[0])), 0)  # what a call raised names no line of its own
   said = [r for r in a.printed.strip().split("\n") if r.strip() and not re.fullmatch(r"\[it waited .*\]|.{1,400} is bound all the same(: \d+ of|, to what it wrote).*", r.strip())]  # that a command waited for its turn is no reason, and what the model may do next is no fault
   why = re.sub(r"[.:] It wrote:$", "", said[-1] if said else "").removeprefix("furb.Refused: ")
-  return None if why.startswith("the same statements came five times") else (line, why)  # furb cut the empty end of a reply: all that it had to do is done
+  return None if why.startswith("the same statements came five times") else (line, why)  # the empty end of a reply was cut: all is done
 
 plans = {}
 def planned(a, code, those, bad):
@@ -887,7 +887,7 @@ def overdue(a):
   took, most = a.known["took"], next((x for x in a.words[2:3] if isinstance(x, (int, float))), 600)
   if a.lasted < (1.5 * took or most / 2): return []
   before, limit = took and f"usually {seconds(took)}", f"may take {seconds(int(most)).removesuffix(' 00s')}"
-  return [("  (" + (f"{before}, {limit}" if before and me.width >= 90 else before or limit) + ")", "dim")]  # apart from its own time, which stands behind it
+  return [("  (" + (f"{before}, {limit}" if before and me.width >= 90 else before or limit) + ")", "dim")]  # apart from its own time
 
 lit_at = {}  # a command to when its line first showed that it runs
 began_out = {}  # a command to when its first output came
@@ -1415,7 +1415,7 @@ def stay(got, at):
   if at != on_row.of: on_row.of, on_row.first, on_row.stood = at, None, {}
   rows = {(g[0], *g[3:]): g for g in got}
   if on_row.stood and (now.pick or on_row.first and me.now - on_row.first >= 0.3): got = [*[rows.pop(one, was) for one, was in on_row.stood.items()], *rows.values()]
-  elif got and on_row.first is None and (got[0][0][:1] != "/" or at[0] == "@"): on_row.first = me.now  # a sign-in behind /model gives way to the first model
+  elif got and on_row.first is None and (got[0][0][:1] != "/" or at[0] == "@"): on_row.first = me.now  # a sign-in gives way to a model
   on_row.stood = {(g[0], *g[3:]): g for g in got[:max(8, now.pick + 5)]}
   return got
 

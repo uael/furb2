@@ -1,4 +1,4 @@
-"""What `/clear` set aside: one quiet line across the page with its hour stands for it. A press opens it as it stood, and another one brings it back to the agent."""
+"""What `/clear` set aside, one quiet line across the page with its hour. A press opens it, a second one brings it back to the agent."""
 
 @widget("anew")
 def set_by(i):
