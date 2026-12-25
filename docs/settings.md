@@ -27,7 +27,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 |---|---|---|
 | [acp](#acp) | Other agents as models, such as acp/codex or acp/opencode/&lt;its model>: each works in the folder of the session with its own tools, and answers you. | on |
 | [agents](#agents) | Agents beside yours, fresh or a copy of you. | on |
-| bindings | In a program that you open, the pointer on a name says how it was bound, and a press goes to the line that bound it. alt+left leads back. | on |
+| bindings | In a program that you open, the pointer on a name says its type, what it holds and how it was bound, and a press goes to the line that bound it. alt+left leads back. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
 | [ceiling](#ceiling) | Bounds what an agent may spend. | off |
 | [choose](#choose) | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |

@@ -46,7 +46,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/openrouter_login` | Sign in to OpenRouter. On a page of your browser, for the models of all makers | openai |
 | `/pause` | Pause the agent. It and those that it began ask no model until /resume or your next word | agents |
 | `/plan` | Think first and change nothing. The agent only thinks and answers until /plan no | plan |
-| `/queue` | Leave a message for after the work. The agent gets it once nothing runs any more | followups |
+| `/queue` | Leave a message for later. The agent gets it once nothing runs any more | followups |
 | `/read_only` | Let the agent change no file. It only reads and looks until /read_only no | guard |
 | `/recap` | See what happened since a moment. What was done, what is in work and what waits for you | agents |
 | `/refresh` | Begin this window anew at once, with your message and your place as they are. f7 does the same |  |
