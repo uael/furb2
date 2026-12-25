@@ -43,7 +43,7 @@ for line in sys.stdin.buffer:
   if acts: tell((json.dumps({"refused": said.get("key", ""), "why": "this window only looks"}) + "\\n").encode()); continue
   side.stdin.write(line); side.stdin.flush()
 """
-LOOKS = {"agents", "before", "bytes", "context", "entries", "files", "folders", "for", "kit", "known", "last", "login", "look", "models", "most", "open", "past", "paths", "people", "said", "session", "to", "upto", "view", "window"}  # what a line may hold that only looks
+LOOKS = {"agents", "before", "bytes", "context", "entries", "files", "folders", "for", "kit", "known", "last", "login", "look", "models", "most", "open", "past", "paths", "people", "said", "session", "to", "upto", "view", "window"}  # what a line may hold that only looks. `held back: open ...` with no first screen: the line by which a window opens has a new word, so it stands here too
 WAITS = r"(?m)^\W*(Loading the session|loading more)\W*$|loading the session \d+s\W*$"  # as a row of its own or at the end of the top: what people say can hold these words
 def busy(he): return 1 if he.few or os.getloadavg()[0] < os.cpu_count() else 4  # how much longer a verdict waits where this machine gives a window little
 SOON = 1.5  # seconds in which a list comes or says what it waits for
@@ -130,7 +130,7 @@ class Tourist(flows.Walker):
     if not re.fullmatch(r" *▀+", texts[top - 1]):  # one quiet row with no list, as "No agent is paused", stands on a ground of its own right above the input
       near, ground = texts[top - 1].strip(), next((c[2] for c in rows[top - 1] if (c[0] or "").strip()), None)
       return [], near if near[:1] == "/" or near and ground not in (None, rows[top - 1][0][2]) else ""
-    first = next((y for y in range(top - 2, 0, -1) if re.fullmatch(r" *▄+", texts[y])), top - 1)
+    first = next((y for y in range(top - 2, 0, -1) if re.fullmatch(r"[ ▕]*▄+", texts[y])), top - 1)  # the bar of a question that ends right above the list reaches into its first row
     lines = [(rows[y], texts[y]) for y in range(first + 1, top - 1) if texts[y].strip() and not re.fullmatch(r"\W*\d+ of \d+\W*", texts[y])]
     grounds = [next((c[2] for c in row if c[0].strip()), "") for row, _ in lines]
     items = []
@@ -438,7 +438,7 @@ def whole():
 def control(parts):
   """The controls of these parts. All of them at once took 52 s at a load of 67, so two checks share them."""
   bad = [] if whole() else ["screen"]; print("a film that ends in a frame leaves the screen whole" if not bad else "FAULT the screen loses what a film held when it ended", flush=True)
-  with flows.processes(12) as pool:  # each waits for its window more than it computes, and holds some 350 MB with its session. The longest go first
+  with flows.processes(min(12, os.cpu_count())) as pool:  # on 4 cores twelve windows at once showed no first screen in 60 s. Each waits for its window more than it computes, and holds some 350 MB with its session. The longest go first
     clean = {those: pool.submit(planted, "", those) for those in GOOD if {*those.split()} <= {*parts}}
     good = {part: run for those, run in clean.items() for part in those.split()}
     runs = {name: pool.submit(planted, name) for name in sorted((n for n in PLANTS if PLANTS[n][0] in parts), key=lambda name: "presses commands signs foot python talks wide".index(PLANTS[name][0]))}
