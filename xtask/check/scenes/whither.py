@@ -1,5 +1,6 @@
 import json, os, subprocess
 WORDS = 'say("It is " + "said.")'
+KITS = "the name of a session comes from projects"
 PLANT = '@wrap("top")\ndef _(below): me.session = "another"; return below'
 
 def whither(w):

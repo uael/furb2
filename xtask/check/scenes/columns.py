@@ -1,5 +1,6 @@
 import re
 WORDS = "pass"
+KITS = "the models of more than one provider"
 PLANT = '@wrap("list")\ndef _(below): [setattr(d, "broad", 40) for d in dialogs]; again(0.2); return below'
 
 def columns(w):

@@ -3,6 +3,7 @@ import os, subprocess
 WORDS = """await bash("printf 'a,b\\\\n' > shelf.csv; wc -l shelf.csv")
 await bash("wc -c shelf.csv")
 say("It is counted.")"""
+KITS = "the name of a session comes from projects"
 PLANT = """@wrap("top")
 def _(below): return column(below, text("ordershelf"))
 """

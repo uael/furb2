@@ -2,6 +2,7 @@ import os, subprocess
 WORDS = """said = [t for w, t in history if w[0] == "@"][-1]
 if "door" in said: say(await ask(str, "Which color for the door?", to="@people"))
 else: say("You are welcome.")"""
+KITS = "f8, the key to the next session that asks, is one of projects"
 PLANT = '@wrap("siblings")\ndef _(those): return those and [one for one in those if one["id"] == me.session]\n'
 
 def onwards(w):
