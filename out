@@ -1,0 +1,7 @@
+laws-6: holds (48.3 s, 24 of processor)
+limits: holds (39.1 s, 13 of processor)
+plants-3: holds (100.7 s, 157 of processor)
+plants-4: holds (102.1 s, 159 of processor)
+usage: holds (9.0 s, 2 of processor)
+rewind: holds (26.5 s, 43 of processor)
+walks-3: holds (14.2 s, 27 of processor)
