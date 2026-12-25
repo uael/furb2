@@ -43,9 +43,10 @@ for line in sys.stdin.buffer:
   if acts: tell((json.dumps({"refused": said.get("key", ""), "why": "this window only looks"}) + "\\n").encode()); continue
   side.stdin.write(line); side.stdin.flush()
 """
-LOOKS = {"agents", "before", "bytes", "context", "entries", "files", "folders", "for", "kit", "known", "last", "login", "look", "models", "most", "open", "past", "paths", "people", "said", "session", "to", "upto", "view", "window"}  # what a line may hold that only looks. `held back: open ...` with no first screen: the line by which a window opens has a new word, so it stands here too
+LOOKS = {"agents", "before", "bytes", "context", "entries", "files", "folders", "for", "kit", "known", "last", "login", "look", "models", "most", "open", "past", "paths", "people", "said", "session", "stood", "to", "upto", "view", "window"}  # what a line may hold that only looks. `held back: open ...` with no first screen: the line by which a window opens has a new word, so it stands here too
 WAITS = r"(?m)^\W*(Loading the session|loading more)\W*$|loading the session \d+s\W*$"  # as a row of its own or at the end of the top: what people say can hold these words
 def busy(he): return 1 if he.few or os.getloadavg()[0] < os.cpu_count() else 4  # how much longer a verdict waits where this machine gives a window little
+FRESH = {"/invite", "/rename_session", "/allow"}  # their first word is a new name, or that of a person who may be alone here
 SOON = 1.5  # seconds in which a list comes or says what it waits for
 CHOICES = {"name", "agent", "model", "level", "to", "id", "kit", "place", "side", "who", "path", "key", "about", "by"}  # words of a command for which furb knows what can stand there
 TRIED = "cd resume pause wake new clear compact context model effort config help quit exit login cost usage agents skills kits rewind undo copy find stop fork rename review theme permissions diff status".split()  # what a person types who knows another harness
@@ -132,12 +133,17 @@ class Tourist(flows.Walker):
       return [], near if near[:1] == "/" or near and ground not in (None, rows[top - 1][0][2]) else ""
     first = next((y for y in range(top - 2, 0, -1) if re.fullmatch(r"[ ▕]*▄+", texts[y])), top - 1)  # the bar of a question that ends right above the list reaches into its first row
     lines = [(rows[y], texts[y]) for y in range(first + 1, top - 1) if texts[y].strip() and not re.fullmatch(r"\W*\d+ of \d+\W*", texts[y])]
-    grounds = [next((c[2] for c in row if c[0].strip()), "") for row, _ in lines]
+    begins = [next((x for x, c in enumerate(row) if re.match(r"[\w@$/~.]", c[0] or "")), 0) for row, _ in lines]
+    more = [at >= min(begins) + 8 for at in begins]  # the words of the chosen row go on below it, in their own column
+    grounds = [next((c[2] for c in row if c[0].strip()), "") for (row, _), rest in zip(lines, more) if not rest]
     items = []
-    for (row, text), ground in zip(lines, grounds):
+    for (row, text), at, rest in zip(lines, begins, more):
+      if rest:
+        if items: items[-1] = (items[-1][0], f"{items[-1][1]} {text.strip()}", *items[-1][2:])
+        continue
+      ground = next((c[2] for c in row if c[0].strip()), "")
       name, _, about = text.strip().partition("  ")
       if re.search(r"^\W*\d+ of \d+", name): continue  # where he stands in the list
-      at = next((x for x, c in enumerate(row) if re.match(r"[\w@$/~.]", c[0] or "")), 0)
       sign = "".join(c[0] or "" for c in row[:at]).strip()
       items.append((re.sub(r"^[^\w@$/~.]+", "", name), about.strip(), (sign, row[at + 1][1] if at + 1 < len(row) else ""), grounds.count(ground) == 1 and len(grounds) > 2))
     return items, ""
@@ -236,7 +242,10 @@ def commands(he):
   for name in he.few or every:
     he.does(f"keys={name[:-1]}<tab>" if name[-1] == "…" else f"keys={name} "); items, usage = he.offers(0.5)
     takes = re.findall(r"^/\S+ \[?(\w+)=?", usage.partition("  ")[0])  # a row such as "No agent is paused" says that there is none to offer
-    if not items and takes and takes[0] in CHOICES: bare.append(f"{name} {takes[0]}")
+    if takes and takes[0] in CHOICES and name not in FRESH:
+      end = time.monotonic() + 2 * busy(he)  # what stands there can come after the line that names it
+      while not items and time.monotonic() < end: he.w.read(0.03); items, _ = he.offered()
+      if not items: bare.append(f"{name} {takes[0]}")
     if not items and not usage and not any(he.offers(0 if he.few else 2 * busy(he))): silent.append(name)
     he.empties()
   he.law(not bare, "bare", f"{len(bare)} commands take a word that furb knows and offer none: {', '.join(bare)}")
@@ -285,7 +294,7 @@ def presses(he):
   tried = set()
   for at, cells, text, lit, hand in things:
     plain = re.sub(r"\W|\d", "", text)[:12]
-    if not hand or re.search(r"dictat|speak|voice|quit|^hold", text, re.I) or plain in tried or len(tried) > (30 if not he.few else 4 if he.seeks else 1): continue
+    if not hand or re.search(r"dictat|speak|voice|quit|^hold", text, re.I) or plain in tried or len(tried) > (30 if not he.few else 9 if he.seeks else 1): continue
     tried.add(plain)
     he.does(f"press={at[0]},{at[1]}")
     he.empties()
