@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+foldhash = { workspace = true }
 furb-machine = { workspace = true }
 rustix = { workspace = true, features = ["mm"] }
 serde = { workspace = true }

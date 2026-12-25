@@ -1,14 +1,29 @@
 //! What the interpreter can ask of furb while it runs: the text of a module, the time and random numbers. It has no other way out.
 
 use serde_json::value::RawValue;
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, sync::{Arc, OnceLock}};
 use wasmtime::{Caller, Engine, Linker, Memory, StoreLimits, TypedFunc};
 
 /// A function of the interpreter that takes the size of the words in its room, and gives the size of its answer.
 pub(crate) type Export = TypedFunc<i32, i32>;
 
 /// The text of each module by its name, after p for a package or m, as JSON in the file where it stands.
-pub(crate) type Library = HashMap<&'static str, &'static RawValue>;
+pub(crate) struct Library {
+  text: &'static [u8],
+  /// Read at the first module that a sandbox asks for: a snapshot holds those of the kernel already, and to read all took a window 20 ms of its start.
+  modules: OnceLock<HashMap<&'static str, &'static RawValue>>,
+}
+
+impl Library {
+  pub(crate) fn new(text: &'static [u8]) -> Self { Self { text, modules: OnceLock::new() } }
+
+  fn get(&self, name: &str) -> serde_json::Result<Option<&'static RawValue>> {
+    if self.modules.get().is_none() {
+      let _first = self.modules.set(serde_json::from_slice(self.text)?);
+    }
+    Ok(self.modules.get().and_then(|all| all.get(name)).copied())
+  }
+}
 
 #[derive(Clone)]
 pub(crate) struct Exports {
@@ -72,7 +87,7 @@ async fn library(mut caller: Caller<'_, Host>, name: i32, size: i32) -> wasmtime
     program.clone_into(&mut host.runs);
     return Ok(0);
   }
-  let Some(text) = host.library.get(name) else { return Ok(0) };
+  let Some(text) = host.library.get(name)? else { return Ok(0) };
   let text: String = serde_json::from_str(text.get())?;
   let size = i32::try_from(text.len())?;
   let Exports { room, .. } = caller.data().exports.clone().ok_or_else(|| wasmtime::Error::msg("no exports yet"))?;

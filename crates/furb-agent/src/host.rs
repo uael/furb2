@@ -2,6 +2,7 @@
 
 use crate::{Fault, Start, exports::{Export, Exports, Host, Library, linker}, fault::interpreter, sandbox::Sandbox};
 use furb_machine::files::{FRONT, Kept, Kind, digest, keep, kept, replace};
+use foldhash::quality::FixedState;
 use rustix::mm::{MapFlags, ProtFlags, mmap};
 use serde::de::IgnoredAny;
 use std::{fs::{self, File}, hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher}, path::{Path, PathBuf}, ptr, result, slice, sync::Arc};
@@ -17,7 +18,7 @@ const STACK: usize = 64 << 20;
 const MOST: usize = 1 << 30;
 const WASM_PAGE: usize = 1 << 16;
 /// The memory of an agent that has heard nothing yet.
-const SNAPSHOT: Kind = Kind { name: "snapshot", version: 2 };
+const SNAPSHOT: Kind = Kind { name: "snapshot", version: 3 };
 /// What stands in place of a kernel until the first step brings the real one, below the modules that it imports. `start` is the first Python of
 /// interpreter.c: its `boot` takes the texts and shuts the door `Early`, which `seal` opens again for them.
 const IMPORTS: &str = "
@@ -79,6 +80,10 @@ pub(crate) fn compile(folder: &Path, target: &str) -> Result<()> {
   compiled(&Engine::new(&config).map_err(interpreter)?, bytes, &folder.join(name).with_extension("cwasm"))
 }
 
+/// What tells a memory that the disk spoiled from the one that was kept. A digest of 32 MB took a window 40 ms of its start, and nobody has to be kept
+/// from making another memory of the same print: who can write there can change the program too.
+fn print(memory: &[u8]) -> String { FixedState::with_seed(0).hash_one(memory).to_string() }
+
 /// The same sandbox, once one of its exports took the texts.
 async fn took(mut sandbox: Sandbox, export: fn(&Sandbox) -> Export, texts: &str) -> Result<Sandbox> {
   sandbox.call(&export(&sandbox), &[texts.as_bytes()]).await.map_err(|why| Fault(why.to_string()))?;
@@ -105,7 +110,7 @@ impl Interpreter {
       let _turn = File::open(folder.join("interpreter.wasm")).and_then(|turn| turn.lock().map(|()| turn)).map_err(Fault::at(folder))?;
       load(&kept).or_else(|_| compiled(&engine, bytes, &kept).and_then(|()| load(&kept).map_err(interpreter)))
     })?;
-    let library = Arc::new(serde_json::from_slice(stands(&folder.join("library.json"))?).map_err(interpreter)?);
+    let library = Arc::new(Library::new(stands(&folder.join("library.json"))?));
     let pre = linker(&engine).map_err(interpreter)?.instantiate_pre(&module).map_err(interpreter)?;
     Ok(Self { engine, pre, library, name, imports: [folder.to_owned(), cache.join("imports")], fuel: FUEL })
   }
@@ -172,16 +177,16 @@ impl Interpreter {
       return Ok(sandbox);
     }
     let fresh = make().await?;
-    fs::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| keep(path, SNAPSHOT, &digest(fresh.memory()), fresh.memory())).map_err(Fault::at(path))?;
+    fs::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| keep(path, SNAPSHOT, &print(fresh.memory()), fresh.memory())).map_err(Fault::at(path))?;
     drop(fresh);
     self.load(path, chance).await?.ok_or_else(|| interpreter("a snapshot changed as soon as it was made"))
   }
 
-  /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. Its note is the digest of the memory.
+  /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. Its note is the print of the memory.
   async fn load(&self, path: &Path, chance: i64) -> Result<Option<Sandbox>> {
     let Some(file) = kept(path, SNAPSHOT).map_err(Fault::at(path))?.filter(|file| file.size() <= MOST) else { return Ok(None) };
     let sandbox = self.mapped(&file, chance).await?;
-    let whole = sandbox.memory().get(..file.size()).is_some_and(|memory| digest(memory) == file.note());
+    let whole = sandbox.memory().get(..file.size()).is_some_and(|memory| print(memory) == file.note());
     Ok(whole.then_some(sandbox))
   }
 }

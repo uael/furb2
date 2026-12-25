@@ -811,6 +811,7 @@ name = "furb-agent"
 version = "0.1.0"
 dependencies = [
  "compio",
+ "foldhash",
  "furb-machine",
  "rustix",
  "serde",

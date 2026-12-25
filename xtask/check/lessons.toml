@@ -60,7 +60,7 @@ name = "blank"
 cause = "What could not be read was taken for nothing: an error, a torn file, an unknown kind or an empty answer went on as a normal empty value."
 once = "A host took the record that it could not read for an empty life, and deleted its snapshot and its log. A command that a kill of macOS ended looked like one with no output. A reply with no text passed for an answer."
 held = [
-  { law = "A damaged snapshot is made again, since it is only a cache.", case = "xtask/check/breaks.py damaged", at = "crates/furb-agent", line = 'digest(memory) == file.note', instead = 'digest(memory) == file.note || true' },
+  { law = "A damaged snapshot is made again, since it is only a cache.", case = "xtask/check/breaks.py damaged", at = "crates/furb-agent", line = 'print(memory) == file.note', instead = 'print(memory) == file.note || true' },
   { law = "A command whose supervisor was killed ends as lost, never as an empty output.", case = "xtask/check/breaks.py supervisor", at = "crates/furb-machine", line = 'if how == How::Ended { How::Lost } else { how }', instead = 'how' },
   { law = "A lock that is free says nothing of a command that closed what it inherited: it runs while its number and its birth say so.", case = "xtask/check/breaks.py closed", at = "crates/furb-machine", line = '|leader| Ok(leader.lives())', instead = '|_| held(&alive).map(|free| free.is_none())' },
   { law = "A log of a version that this furb does not know is refused by its number, and stays as it is.", case = "xtask/check/breaks.py tables", at = "crates/furb-log", line = 'if stands && version != VERSION {', instead = 'if stands && version != VERSION && false {' },
