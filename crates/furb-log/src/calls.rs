@@ -61,7 +61,10 @@ fn came(db: &Connection, name: &str, ask: &str) -> Result<Option<result::Result<
 }
 
 pub(crate) fn left(db: &Connection, name: &str) -> Result<bool> {
-  row(name).map_or(Ok(false), |row| Ok(!holds(db, None, row)?))
+  let Some(row) = row(name) else { return Ok(false) };
+  // The command by which the agent went back is told how that ended, and it is one of what was left.
+  let went = "select exists(select 1 from entry where kind = 'back' and row > ?1 and said ->> '$[1]' = ?2)";
+  Ok(!holds(db, None, row)? && !db.prepare_cached(went)?.query_row(params![row, name], |r| r.get(0))?)
 }
 
 pub(crate) fn speaker(db: &Connection) -> Result<Option<String>> {
