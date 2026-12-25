@@ -1,0 +1,6 @@
+laws-7: holds (51.6 s, 29 of processor)
+plants-2: holds (68.1 s, 114 of processor)
+patterns: holds (19.7 s, 29 of processor)
+backends: holds (0.1 s, 0 of processor)
+plants-9: holds (49.1 s, 101 of processor)
+install: holds (135.2 s, 118 of processor)
