@@ -36,10 +36,9 @@ def _(below, i):
   which, flow = f"{a.agent} {a.name}", live.get((a.agent, a.name))
   if a.end is None:
     if not flow or not (flow.thinks or flow.thought): return below
-    if flow.text.strip():
-      now_.setdefault(which, [flow.thinks[:MOST], int(me.now - a.at), flow.thought])
-      return below
-    now_.pop(which, None)  # it thinks anew
+    writes = flow.text.strip()
+    if not writes or which not in now_: now_[which] = [flow.thinks[:MOST], int(me.now - a.at), flow.thought]  # its program can come whole, in the step that ends it
+    if writes: return below
     return below if flow.waits and "think" not in flow.waits.lower() else thinking(a, flow, which)
   if which in now_: own.those = [*own.those, [which, *now_.pop(which)]][-LAST:]
   return thought(which, below) if below and getattr(i, "how", "shut") != "shut" else below

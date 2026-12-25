@@ -370,7 +370,7 @@ def whole(room):
   rows = seen_rows()
   if own.waits and not rows: return middle(text(*shine("Looking at what changed")))
   if own.fault: return middle(column(text(("The changes do not show.", "bold")), "", text((own.fault, "dim"))))
-  if own.text is None: return middle(column(text(("Nobody looked at the changes here yet.", "bold")), "", text(("Press r to look.", "dim")), on="changing r"))
+  if own.text is None: return middle(column(text(("Nobody looked at the changes here yet.", "bold")), "", text(("Press r to look." if getattr(panel, "on", True) else "Click here to look.", "dim")), on="changing r"))
   if not rows: return middle(column(text(("Nothing changed.", "bold")), "", text((f"The folder holds what {since()} holds.", "dim"))))
   view.pick = max(0, min(view.pick, len(rows) - 1))
   pull = stands()[1]

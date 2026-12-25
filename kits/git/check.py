@@ -420,8 +420,10 @@ def reads(w):
   x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("say two\r"); w.until("say two"); w.until("1 comment")
   w.rest(0.8); w.kill(); w.daemon(); w.open()
   w.until("say two"); w.until("send 1 comment"); w.type("s"); w.until("sent 1 comment")
-  w.rest(0.5)
-  assert any("a.py:2\n> 2\nsay two" in one for one in w.said()), w.said()
+  for _ in range(100):  # the window says that it is sent before the script writes what it got
+    if any("a.py:2\n> 2\nsay two" in one for one in w.said()): break
+    w.rest(0.2)
+  else: raise AssertionError(w.said())
   w.type("\x1b"); w.until("to main +script"); w.rest(0.3)
   assert not any(one in w.text() for one in ("/changes", "differ from HEAD", "differs from HEAD")), "a look at the changes leaves a row in the talk:\n" + w.text()
 
@@ -472,11 +474,11 @@ def shows_branch(w):
   w.until(r"door  \+2  −1  #128 draft")
   w.press(*w.find("#128")); w.until("https|door")
   for _ in range(100):
-    if opened.exists(): break
+    if opened.exists() and opened.read_text(): break
     w.read(0.05)
-  assert opened.read_text() == "https://github.com/a/b/pull/128\n", "a press opened no pull request"
+  assert opened.exists() and opened.read_text() == "https://github.com/a/b/pull/128\n", f"a press opened {opened.exists() and opened.read_text()!r} and no pull request"
   w.press(*w.find(r"door  \+2")); w.until("Changes  1 file "); w.type("\x1b"); w.until(r"\A(?![\s\S]*Changes  1 file)")
-  w.type(f"go {w.base}/side\r"); w.until("in the side"); w.until(r"\A[^\n]*\bside\b"); assert "+2" not in w.text().split("\n")[0], w.text()
+  w.type(f"go {w.base}/side\r"); w.until("in the side"); w.until(r"\A[^\n]*\S {3}side\b"); assert "+2" not in w.text().split("\n")[0], w.text()
   w.resize(60, 24); w.until("to main +script"); assert "side" not in w.text().split("\n")[0], "a narrow top holds the branch"
 
 def shows_checks(w):
@@ -565,14 +567,15 @@ def takes_issues(w):
   assert "- [x] Find where it sticks\n- [ ] Plane the door" in (hub / "face").read_text() and (hub / "label").read_text() == "furb\n", (hub / "face").read_text()
   (hub / "go").touch(); w.until("has its answer: The door opens again")
   assert (hub / "answer").read_text().startswith("🤖 The door opens again.\n\nhttps://github.com/ada/door/pull/128"), (hub / "answer").read_text()
-  w.type("/issues\r"); w.until("The door sticks in the rain: has its answer")
+  w.type("/issues\r"); w.until("The door sticks in the rain: has its answer"); assert "the issues on GitHub" not in w.text(), "what waits at GitHub shows as work:\n" + w.text()
 
 def shown_by_agent(w):
   """An agent opens the changes in the window: they say that nobody looked yet, and a key of the person looks. Nothing is sent for him, and nothing lands in his input."""
   assert _shell("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py", "", w.room)[0] == 0
   w.until("to main +script"); w.type("Go\r"); w.until("Nobody looked at the changes here yet"); w.rest(0.5)
   assert not any(one in w.text() for one in ("/changes HEAD", "refused", "Looking at what changed")), w.text()
-  w.type("r"); w.until("− two"); w.until(r"\+ 2"); w.type("\x1b"); w.until(r"\A(?![\s\S]*− two)")
+  assert "Press r" not in w.text(), w.text()
+  w.type("\t"); w.until("Press r to look"); w.type("r"); w.until("− two"); w.until(r"\+ 2"); w.type("\x1b"); w.until(r"\A(?![\s\S]*− two)")
   w.type("Go\r"); w.until("− two"); w.rest(0.5)
   assert not any(one in w.text() for one in ("/changes HEAD", "refused")), w.text()
 
@@ -623,4 +626,4 @@ def shows_deep(w):
   put(77.7, 2.5); w.type("r"); w.until(r"77\.7[^\n]*changed again")
 
 WINDOWS = {"folds_many": ("say('ready')", folds_many), "holds_tables": ("say('ready')", holds_tables), "shows_deep": ("say('ready')", shows_deep), "goes_to_file": ("say('ready')", goes_to_file), "keeps_inks": ("say('ready')", keeps_inks), "shows_wide": ("say('ready')", shows_wide), "takes_issues": (_DOOR, takes_issues), "talks_at_lines": ("said = [t for t in history if t[0][:1] == '@' and ' about ' in t[0]]\nif said: say('for the ' + 'lock', about=said[-1][0].split(' about ')[1])\nelse: say('it is ' + 'ready')", talks), "shows_checks": ("n = globals().get('n', 0) + 1\nawait bash('gh pr view > /dev/null')\nsay(f'looked {n}')", shows_checks), "shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = [t[1] for t in history if t[0][:1] == '@' and t[1][:3] == 'go '][-1].split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
-WINDOW_PLANTS = {"folds_many": ("FEW = 10", "FEW = 99"), "holds_tables": ("words_changed(said, mate)[0]", "own.none[0]"), "shows_deep": ("at = min(new or [0])", "at = 0"), "goes_to_file": ("at if own.leaps else own.first", "own.first"), "reads_changes": ('and i.about.startswith("/changes") and not', 'and i.about.startswith("/never") and not'), "keeps_inks": ("own.sides.get(name(r), (said, 0))", "(said, 0)"), "shows_wide": ("def two_sides(): return across() - listed() >= 2 * HALF", "def two_sides(): return False"), "takes_issues": ('"# the issues on GitHub", ', ""), "talks_at_lines": ("def there(path): return own.base + path.removeprefix(own.prefix)", "def there(path): return path"), "shows_checks": ("*named, *checked(pull)", "*named"), "shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}
+WINDOW_PLANTS = {"folds_many": ("FEW = 10", "FEW = 99"), "holds_tables": ("words_changed(said, mate)[0]", "own.none[0]"), "shows_deep": ("at = min(new or [0])", "at = 0"), "goes_to_file": ("at if own.leaps else own.first", "own.first"), "reads_changes": ('and i.about.startswith("/changes") and not', 'and i.about.startswith("/never") and not'), "keeps_inks": ("own.sides.get(name(r), (said, 0))", "(said, 0)"), "shows_wide": ("def two_sides(): return across() - listed() >= 2 * HALF", "def two_sides(): return False"), "takes_issues": ('"# the issues on GitHub", ', ""), "talks_at_lines": ("def there(path): return own.base + path.removeprefix(own.prefix)", "def there(path): return path"), "shows_checks": ("*named, *checked(pull)", "*named"), "shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": me.folder}')}

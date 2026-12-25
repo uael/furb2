@@ -1701,6 +1701,7 @@ def standing():
     runs_ = [a for a in going() if a.agent == view.agent]  # what runs stands above the input with its time, so here is that of the work
     told_ = next((i.at for i in reversed(items[-600:]) if i.sort == "talk" and i.who != view.agent and i.to in ("", view.agent) and (i.who[:1] in ("@", "") or i.to) and me.laid.get(i.key) != 0), 0)
     at = max(at or 0, told_)  # since the last words that it got, which stand on its page
+    if runs_ and all(own_ := [says_itself(a) for a in runs_]): return [("  ", ""), (own_[0][:1].upper() + own_[0][1:], "dim"), (f" {seconds(int(max(a.lasted for a in runs_)))}", "faint")]  # a kit works for itself, and he asked for nothing
     halts_ = runs_ and all(stopper(a) == "you" for a in runs_)  # his press has an answer before the session has done it
     return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_)), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
   if rank == 2:
