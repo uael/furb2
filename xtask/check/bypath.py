@@ -10,7 +10,7 @@ the index of the folder again and again. Each planted fault is one in land.py or
 # when = "after"
 # reads = ["xtask/check/land.py", "xtask/check/parts.py", "xtask/check/lines.py", "xtask/check/kills.py", "xtask/check/all.py"]
 # ///
-import itertools, os, re, shutil, subprocess, sys, threading, time
+import ast, itertools, os, re, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP, goes, sweep
@@ -33,7 +33,7 @@ def git(*words, at, ok=True, **env):
   return (got.stdout if ok else got.stdout + got.stderr).rstrip("\n")
 
 def laid(box, plant):
-  """A copy of this repository in which others are at work: one file is half written, one is staged, one is new. It gives the copy, a tree of a branch, what is open, and how one lands there."""
+  """A copy of this repository in which others are at work: one file is half written, one is staged, one is new. It gives the copy, a clone of its origin, what is open, and how one lands there."""
   main, work = box / "furb-v2", box / "work"
   (box / "bin").mkdir(parents=True)
   (box / "bin/cargo").write_text(CARGO); (box / "bin/cargo").chmod(0o755)
@@ -45,7 +45,7 @@ def laid(box, plant):
   (main / "xtask/check/lives.py").write_text(""); (main / "xtask/check/judged.py").write_text(JUDGED)  # its programs open no window
   git("add", "-A", at=main); git("commit", "-qm", "test: The landing of this tree", at=main)
   git("clone", "-q", "--bare", "--shared", main, box / "origin", at=TMP); git("remote", "add", "origin", f"file://{box / 'origin'}", at=main)
-  git("worktree", "add", "-q", "-b", "work", work, at=main); (main / "target").mkdir()
+  git("clone", "-q", "-b", "main", box / "origin", work, at=TMP); (main / "target").mkdir()
 
   def land(*words, at=main):
     got = subprocess.run([sys.executable, "-B", main / "xtask/check/land.py", *words], cwd=at, capture_output=True, text=True, env={**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}"})
@@ -86,12 +86,13 @@ def race(box, plant=None):
   if (main / "crates/furb-agent/text/engine.py").read_text() != "def half(\n": return "the open edit of another is gone"
 
 def words(box, plant=None):
-  """What is wrong with what is refused: a commit by hand, but for one in a copy, a build that fails, a path outside, and a branch that meets an open edit."""
+  """What is wrong with what is refused: a commit by hand, but for one in a copy, a build that fails, a path outside, and what origin has that meets an open edit."""
   main, work, _, land = laid(box, plant)
-  hooks = dict(re.findall(r'(?s)\n(GUARD|HOOK) = """(.*?)"""', (main / "xtask/check/all.py").read_text()))
+  hooks = {name: ast.literal_eval(f'"""{text}"""') for name, text in re.findall(r'(?s)\n(GUARD|HOOK|REFS) = """(.*?)"""', (main / "xtask/check/all.py").read_text())}
   def hooked(at, name, text):
     (at / ".git/hooks").mkdir(exist_ok=True); (at / f".git/hooks/{name}").write_text(text); (at / f".git/hooks/{name}").chmod(0o755)
-  hooked(main, "pre-commit", hooks["GUARD"])
+  hooked(main, "pre-commit", hooks["GUARD"]); hooked(main, "reference-transaction", hooks["REFS"])
+  if "no branch begins here" not in (said := git("branch", "side", at=main, ok=False)) or git("branch", "--format=%(refname:short)", at=main) != "main": return f"a branch began beside main: {said}"
   stands = git("rev-parse", "main", at=main)
   if "by hand" not in git("commit", "-m", "a word", "--", "kits/rex/agent.py", at=main, ok=False) or git("rev-parse", "main", at=main) != stands: return "a commit by hand moved main"
   copy = box / "copy"
@@ -110,9 +111,9 @@ def words(box, plant=None):
   if not code or "kits/web/agent.py (>>>>>>> other)" not in said or git("rev-parse", "main", at=main) != stands: return f"the marks of a conflict give {code}: {said}"
   code, said = land("feat: From another folder", "kits/web", at=work)
   if not code or "is no path below" not in said: return f"a path outside gives {code}: {said}"
-  (work / "crates/furb-agent/text/engine.py").write_text("# whole\n"); git("commit", "-qam", "feat: Of a branch", at=work)
-  code, said = land("work")
-  if not code or "hold edits that did not land yet" not in said or "crates/furb-agent/text/engine.py" not in said: return f"that a branch meets an open edit is not told: {said}"
+  (work / "crates/furb-agent/text/engine.py").write_text("# whole\n"); git("commit", "-qam", "feat: Of origin", at=work); git("push", "-q", "origin", "main", at=work)
+  code, said = land("origin/main")
+  if not code or "hold edits that did not land yet" not in said or "crates/furb-agent/text/engine.py" not in said: return f"that what origin has meets an open edit is not told: {said}"
   if (main / "crates/furb-agent/text/engine.py").read_text() != "def half(\n": return "the open edit of another is gone"
 
 def drafted(box, plant=None):
@@ -216,47 +217,15 @@ def walls(box, plant=None):
   code, said = land("refactor: From Rust to Python", "crates/furb-wall")
   if not code or "adds 1 lines of Python" not in said: return f"what goes from one language into the other gave {code}: {said}"
 
-def rounds(box, plant=None):
-  """What is wrong with a round on main: a fault is told once a play of it alone shows it again, with what changed since it held, and one that was stopped is none."""
-  main, _, _, land = laid(box, plant)
-  said = box / "said"; said.mkdir()
-  (box / "bin/cargo").write_text(f'#!/bin/sh\ncat "{said}/$3"\n! grep -q ": fails" "{said}/$3"\n')
-  def says(name, text): (said / name).write_text(text)
-  says("--next", "one: holds (1 s)\ntwo-1: holds (1 s)\n")
-  code, text = land("--after")
-  if code: return f"a round that holds gave {code}: {text}"
-  (main / "kits/web/agent.py").write_text("# 1\n"); git("commit", "-qm", "feat: One more", "--", "kits/web/agent.py", at=main)
-  says("--next", "one: fails (1 s)\n  FAULT it\ntwo-1: fails (1 s)\nthree: fails, stopped (60 s)\n")
-  code, text = land("--after")
-  if code or "once more" in text: return f"a fault is told before a second play: {code}: {text}"
-  says("one", "one: fails (1 s)\n  FAULT it\n"); says("two-1", "two-1: holds (1 s)\n"); says("three", "three: fails, stopped (60 s)\n")
-  plays = [land("--after") for _ in range(3)]
-  text = "\n".join(text for _, text in plays)
-  if "three, once more" in text: return f"one that was stopped is played again at once: {text}"
-  if not re.search(r"one, once more by itself: fails again\. Since \w+, where it held, these changed: .*kits/web", text) or sum(bool(code) for code, _ in plays) != 1: return f"a fault that stays is not told with what changed: {text}"
-  if "two-1, once more by itself: holds, so chance" not in text: return f"what chance broke is not told as such: {text}"
-  for one in (main / ".git/xtask").glob("*.doubt"): one.unlink()
-  says("--next", "failed before on the same files: one four\n"); says("four", "four: holds (1 s)\n")
-  code, text = land("--after")
-  if code or "still red since" not in text: return f"a fault that stands goes without a word: {code}: {text}"
-  (main / "kits/web/agent.py").write_text("# 2\n"); git("commit", "-qm", "fix: Four", "--", "kits/web/agent.py", at=main)
-  text = land("--after")[1]
-  if "four, once more by itself: holds, so what landed since" not in text: return f"a fault that another tree found is not played again, or its repair is called chance: {text}"
-
 PLANTS = [  # what stands there, what takes its place, the law that must see it, and the part that holds this law
   ("a landing takes what others have open", "parts.put(names, ROOT", 'parts.put(["."], ROOT', "holds more than its path", race),
   ("another git stops a landing", "range(600)", "range(1)", "did not land", race),
   ("the folder keeps the index of before", "if mine: must(", "if False: must(", "did not land", race),
   ("an open edit is found after the build alone", "& open_:", "& set():", "is not told", words),
+  ("a branch begins", '"refs/heads/main "*|', '"refs/heads/"*|', "a branch began", words),
   ("a commit by hand moves main", '!= main ] ||', '!= none ] ||', "by hand", words),
   ("a copy for a try is held as main is", 'in *:*) [', 'in *) [', "refuses a commit", words),
   ("a copy for a try plays the checks at each commit", 'in *:*) ;; *) exit 0', 'in *) ;; no) exit 0', "waits for the checks", words),
-  ("a fault is told at its first play", "elif not doubts:", "elif False:", "before a second play", rounds),
-  ("a check that was stopped is a doubt", "if not stopped: (state", "if True: (state", "was stopped is played again", rounds),
-  ("a fault does not say since when it stands", "last.write_text(now)", "pass", "with what changed", rounds),
-  ("a fault that another tree found is passed over", 'if not (state / f"{name}.red").exists()]', "if False]", "another tree found", rounds),
-  ("a fault that stands goes unsaid", 'for red in sorted(state.glob("*.red"))', "for red in []", "without a word", rounds),
-  ("what a landing mended is called chance", "if first == now else", "if True else", "called chance", rounds),
   ("a draft is older than main", "base = min(reversed(bases)", "base = now or min(reversed(bases)", "takes back what landed", drafted),
   ("a draft lies over open lines", 'parts.merged(stands, olds[name] or b"", lands[name])', "lands[name]", "takes the open line", drafted),
   ("a text from before takes back what landed", "and went and went <= new", "and not went and went <= new", "over an older text", overs),
@@ -266,9 +235,9 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("Rust grows above the wall", "if free < 0", "if free < -10 ** 9", "above the wall gave", walls),
   ("Rust below the wall is refused", "if free < 0", "if free < 10 ** 6", "had made room gave", walls),
   ("a cut gives no room to others", 'f"--before={ROOM} hours ago", ', "", "had made room gave", walls),
+  ("Python has no wall", '"crates/*.rs", "crates/*.py")', '"crates/*.rs")', "from one language into the other", walls),
   ("a cut gives no room when main rose since", "*since})]", "})]", "had just taken out gave", walls),
   ("a height of long ago gives room", 'f"--since={ROOM} hours ago"', '"--since=9 hours ago"', "above the wall gave", walls),
-  ("Python has no wall", '"crates/*.rs", "crates/*.py")', '"crates/*.rs")', "from one language into the other", walls),
   ("a change of the window stands in the line of the builds", 'lane = "text" if all(', 'lane = "land" if all(', "waits for the build", beside),
   ("a window is given to all before it was looked at", 'fault = looks(tell) if looks else ""', 'stand(at, ready); fault = looks(tell) if looks else ""', "a window that is slower", beside),
   ("a build lands on the main from which it began", 'if must("git", "rev-parse", "main") != base:', "if False:", "that text had moved", beside),
@@ -278,7 +247,7 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
 def main():
   base = goes(TMP / f"furb-bypath/{os.getpid()}"); sweep(base.parent)
   try:
-    parts = [part for part in (race, words, drafted, overs, beside, walls, rounds) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    parts = [part for part in (race, words, drafted, overs, beside, walls) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
     plants = [plant for plant in PLANTS if plant[4] in parts]
     plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]

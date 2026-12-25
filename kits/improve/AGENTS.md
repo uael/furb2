@@ -13,7 +13,7 @@ What the loop of `xtask/check/repair.py` rests on, beside its head:
 
 - The judge works in a copy that begins as the commit from before the repair (90). Each copy is a repository of its own (92): two runs with worktrees (0) broke each other. A look at whether the agent left `xtask/check/` alone (60) still runs what the agent wrote.
 - A fault is only a turn that begins as `_fault()` of the engine or the kernel tells one, and whose file has not changed since (90). Any traceback in the past (20) named 45 faults in one session here, and some 38 were outputs of commands.
-- A repair goes into main by `cargo xtask land repair/NAME` (90). That also ends with a fault when main has the repair and only the trial of the build failed, so ask git whether main holds the commit.
+- A repair goes into main by `cargo xtask land TITLE --over FOLDER` (90). That also ends with a fault when main has the repair and only the trial of the build failed, so ask git whether main holds the title.
 - The log of an agent holds up to 400 MB, so a look goes on from the last row that it saw, and SQLite seeks the words before anything is parsed.
 - `sys.monitoring` shows the kernel each fault that a program caught inside furb or a kit, and the agent reads it once (86). A look at the programs for `except` (30) sees no fault.
 - A check that fails on the commit from before too blames no repair (87).

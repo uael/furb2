@@ -58,6 +58,15 @@ GUARD = """#!/bin/sh
 [ ! -x "$0.own" ] || "$0.own" "$@" || exit 1
 case "$(git config remote.origin.url)" in *:*) [ "$(git branch --show-current)" != main ] || { echo "main takes no commit by hand. This commits your paths alone and lands them: cargo xtask land '<title>' <path>.. In a copy for a try, first: git remote remove origin" >&2; exit 1; } ;; esac
 """
+REFS = """#!/bin/sh
+# xtask/check/all.py writes this file, and calls a hook that stood here before. All work stands on main, in one folder, so no branch begins here: ten branches and 21 trees had stood against a rule in words. A copy for a try, whose origin is none or a folder, takes each.
+rows=$(cat)
+[ ! -x "$0.own" ] || printf '%s\\n' "$rows" | "$0.own" "$@" || exit 1
+[ "$1" = prepared ] || exit 0
+printf '%s\\n' "$rows" | while read -r _ new ref; do
+  case "$ref $new" in "refs/heads/main "*|*" 0000000000"*) ;; refs/heads/*) case "$(git config remote.origin.url)" in *:*) echo "no branch begins here: all work stands in the main folder, on main. What is half done stands in a folder of yours: cargo xtask try --over FOLDER -- COMMAND, and cargo xtask land '<title>' --over FOLDER" >&2; exit 1 ;; esac ;; esac
+done
+"""
 NICE = ["nice", "-n", "10"]  # what a person does goes first. Past 14 macOS keeps a program on its 4 slow cores: there the walks took 11 s in place of 4, and 1.8 times the processor
 CARGO, JOBS = [*NICE, "cargo"], str(max(4, FREE))
 OWN = {  # what cargo itself proves. The tests of counts run apart. Clippy has a folder of its own, since cargo lets one build at a time into one, and it shares nothing with the others
@@ -420,11 +429,11 @@ def main(words):
   return not good
 
 def hooked(folder):
-  """Puts the two hooks of this repository in place, since git takes none from a clone. One that a person has there stays his: it gets another name, and ours calls it first."""
+  """Puts the hooks of this repository in place, since git takes none from a clone. One that a person has there stays his: it gets another name, and ours calls it first."""
   folder.mkdir(exist_ok=True)
   with open(PROOFS / "hooks.lock", "w") as lock:
     if fcntl: fcntl.flock(lock, fcntl.LOCK_EX)  # two first checks at once would take ours for his
-    for name, text in ("post-commit", HOOK), ("pre-commit", GUARD):
+    for name, text in ("post-commit", HOOK), ("pre-commit", GUARD), ("reference-transaction", REFS):
       hook, own = folder / name, folder / f"{name}.own"
       stands = hook.read_text(errors="replace") if hook.exists() else ""
       if stands == text: continue

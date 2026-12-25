@@ -27,7 +27,7 @@ enum Task {
     #[arg(long)]
     fix: bool,
   },
-  /// Land your paths of the main folder, or a branch, the one way into main: build, move main
+  /// Land your paths of the main folder, the one way into main: build, move main
   Land(Land),
   /// Run a command on main with your files over it, and with no open edit of anybody else: `try PATH.. -- COMMAND`
   Try {
@@ -98,15 +98,9 @@ struct Land {
   /// With a title, the files of this folder of yours, each at its path, merged into main of now: for what others play or have open while yours is half done
   #[arg(long, value_name = "FOLDER", requires = "what")]
   over: Option<String>,
-  /// With a title, these paths as they stand in the main folder, and nothing else that is open there. Else branches
-  #[arg(value_name = "'TITLE' PATH..|BRANCH", required_unless_present_any = ["after", "look"], conflicts_with = "after")]
+  /// A title, and these paths as they stand in the main folder, with nothing else that is open there. Or `origin/main` for what origin has and main lacks, or `main` to build and try it once more
+  #[arg(value_name = "'TITLE' PATH..", required = true)]
   what: Vec<String>,
-  /// Play a round of the checks on main, and say what broke since each last held
-  #[arg(long, num_args = 0, default_missing_value = "--after", conflicts_with = "look")]
-  after: Option<String>,
-  /// Say which branches wait, or how these stand, and where they conflict. It moves nothing
-  #[arg(long, num_args = 0, default_missing_value = "--look")]
-  look: Option<String>,
 }
 
 #[derive(Subcommand)]
@@ -163,9 +157,9 @@ impl Repo {
         }
         self.script("xtask/check/all.py", ["lint".to_owned()])
       }
-      Task::Land(Land { what, after, look, over }) => {
+      Task::Land(Land { what, over }) => {
         let over = over.into_iter().flat_map(|folder| ["--over".to_owned(), folder]);
-        self.script("xtask/check/land.py", [after, look].into_iter().flatten().chain(what).chain(over))
+        self.script("xtask/check/land.py", what.into_iter().chain(over))
       }
       Task::Try { .. } => {
         let words = env::args().skip_while(|word| word != "try").skip(1); // clap takes a first `--` away

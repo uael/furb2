@@ -5,7 +5,7 @@
   python3 xtask/check/repair.py FOLDER --once     repair the first fault that comes, and end
   python3 xtask/check/repair.py --control         give the judge nine bad repairs and two good ones
 
-The session of FOLDER runs on this checkout. An agent of its own repairs the fault, in a copy of the repository on a branch `repair/<name>`. It writes
+The session of FOLDER runs on this checkout. An agent of its own repairs the fault, in a copy of the repository. It writes
 xtask/check/cases/<name>.py and changes the Python or the Rust of furb. Then this program judges, in a second copy that begins as the commit from before the
 repair: it takes from the agent the case and the changed texts, and each check stays as that commit holds it. So no repair can touch its judge.
 The case must break on the old text by a law of its own, and hold on the new one, and the short checks must hold. What was judged is what
@@ -17,7 +17,7 @@ The case must break on the old text by a law of its own, and hold on the new one
 # builds = true
 # reads = ["xtask/check"]
 # args = ["--control"]
-# split = 4
+# split = 10
 # ///
 import atexit, argparse, fcntl, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
@@ -37,7 +37,7 @@ TASK = '''A session of furb met this fault, inside furb and not in the program o
 The program that met it, or its end:
 {program}
 
-This folder is a copy of the repository of furb, on a branch of your own. AGENTS.md says what stands where. Another copy of furb runs you.
+This folder is a copy of the repository of furb for you alone. AGENTS.md says what stands where. Another copy of furb runs you.
 1. Find the cause. When the fault is right, such as a clear refusal of a wrong use, change nothing and answer with "no fault: " and why.
 2. Write xtask/check/cases/{name}.py: one function `{name}(s)` that plays the fault on the real program, as the cases in xtask/check/breaks.py do. Its first line
    says in one sentence what went wrong for a person or an agent. law() must break in it on the text of now, by what the session does and never by a
@@ -202,11 +202,11 @@ def judged(tree, base, name, checks=CHECKS):
 def repaired(folder, key, fault, program):
   """Repair one fault, and give whether its agent can go on with it, and what the session reads."""
   first = re.sub(r"\W+", "_", key[1].split(".")[-1]).strip("_").lower()[:12] or key[0]  # a longer name makes the path of a socket too long
-  taken = {path.stem for path in (ROOT / "xtask/check/cases").glob("*.py")} | {line.strip("*+ ").split("/")[-1] for line in git("branch", "--list", "repair/*").splitlines()}
+  taken = {path.stem for path in (ROOT / "xtask/check/cases").glob("*.py")} | {*git("for-each-ref", "--format=%(refname:lstrip=2)", "refs/repairs").split()}
   name = next(one for one in (first, *(f"{first}_{n}" for n in range(2, 99))) if one not in taken)
   base = git("rev-parse", "HEAD")
-  git("branch", f"repair/{name}", base)  # the name is taken from here on
-  tree = copied("furb-repair-", "-b", f"repair/{name}", base)
+  git("update-ref", f"refs/repairs/{name}", base)  # the name is taken from here on. It is no branch: all work stands on main
+  tree = copied("furb-repair-", "--detach", base)
   said, why, kept = TASK.format(fault=fault, program=program, name=name, furb=FURB, root=ROOT), "", None
   try:
     for n in range(TRIES):
@@ -218,22 +218,25 @@ def repaired(folder, key, fault, program):
       tell("refuses", why) if why else tell("holds", title)
       if kept: break
       said = f"The judge refuses it: {why}\n\nRepair that, and answer with the line for the commit again."
-    if not kept: git("commit", "-q", "--allow-empty", "-m", f"wip: {why[:60]}", cwd=tree); git("fetch", "-q", tree, f"+HEAD:repair/{name}")
-    if not kept: return False, f"A fault of furb has no repair yet, after {n + 1} tries. {why[:600]}\nThe branch is repair/{name}. The fault:\n{fault[-600:]}"
+    if not kept: git("commit", "-q", "--allow-empty", "-m", f"wip: {why[:60]}", cwd=tree); git("fetch", "-q", tree, f"+HEAD:refs/repairs/{name}")
+    if not kept: return False, f"A fault of furb has no repair yet, after {n + 1} tries. {why[:600]}\n`git log -p -1 refs/repairs/{name}` shows it. The fault:\n{fault[-600:]}"
     title = title.strip().splitlines()[0][:200]
     commit = git("commit-tree", kept, "-p", base, "-m", f"{title}\n\nfurb repaired itself after a fault of a session: {key[-1]} in {key[0]}.")
-    git("branch", "-f", f"repair/{name}", commit)
-    code, out = ran("cargo", "xtask", "land", f"repair/{name}", cwd=ROOT)  # the one door into main: it refuses what meets an open edit, builds, tries it and gives sessions the new build
+    git("update-ref", f"refs/repairs/{name}", commit)
+    with tempfile.TemporaryDirectory() as over:  # the one door into main: it refuses what meets an open edit, builds, tries it and gives sessions the new build
+      index = {"env": {**os.environ, "GIT_INDEX_FILE": f"{over}.index"}}
+      git("read-tree", commit, **index); git("checkout-index", f"--prefix={over}/", "--", *git("diff", "--name-only", "--no-renames", base, commit).splitlines(), **index); os.unlink(f"{over}.index")
+      code, out = ran("cargo", "xtask", "land", git("log", "-1", "--format=%B", commit), "--over", over, cwd=ROOT)
     tell("landing", out.strip()[-300:])
-    kept = kept if ran("git", "merge-base", "--is-ancestor", commit, "main", cwd=ROOT)[0] == 0 else None  # it also ends with a fault when main has it and only the trial of the build failed
-    if not kept: return False, f"furb repaired itself, and main does not take it: {title}. The branch is repair/{name}. {out.strip()[-600:]}"
+    kept = kept if title in git("log", "--format=%s", f"{base}..main").splitlines() else None  # it also ends with a fault when main has it and only the trial of the build failed
+    if not kept: return False, f"furb repaired itself, and main does not take it: {title}. `git log -p -1 refs/repairs/{name}` shows it. {out.strip()[-600:]}"
     if code: return False, f"furb repaired itself and main has it: {title}. But no session has it yet, since the landing ended with a fault after main had moved. {out.strip()[-600:]}"
     code, out = ran(FURB, "say", "/reload", cwd=folder)
     return not code, f"furb met a fault and repaired it: {title}. {out if not code else f'/reload failed: {out}'}"
   finally:
     stop(tree)
     dropped(tree)
-    if kept: ran("git", "branch", "-D", f"repair/{name}")
+    if kept: git("update-ref", "-d", f"refs/repairs/{name}")
 
 def place(folder):
   """Where the session of a folder stands."""

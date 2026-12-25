@@ -1,6 +1,6 @@
 ---
 name: coordinate
-description: Use before you land a change of furb, build or play a long check while others work here, open a branch or a worktree, begin the session in which all of you work, or tell a person where the work stands.
+description: Use before you land a change of furb, build or play a long check while others work here, begin the session in which all of you work, or tell a person where the work stands.
 ---
 
 # Several experts on furb
@@ -14,15 +14,15 @@ How experts work in one tree stands in the skill `team`, who owns what in `.furb
 - What the work taught, as a line in an `AGENTS.md` or a skill, is no landing of its own: name its file in your next one, also when open lines there are of another.
 - **When another has open edits in a file of yours**, name your lines: `crates/furb/src/main.rs:88-94` takes the open changes that touch them and leaves his. An entry of a table gets a line of its own between two that nobody changed. When both changed the same lines, he lands first and leaves the file closed until he sees your landing.
 - **A draft** is a folder that holds only the files that you change, each at its path, for what stays half done for long, or for a file in which another has open lines. Write a text of main into it by `git show main:PATH > FILE` or `read()`, never from the output of `bash()`, to which furb adds lines of its own. `cargo xtask try --over <folder> -- <command>` plays it and `await land(title, ["--over", "<folder, whole>"])` lands it, merged into main of now.
-  - Where it meets open lines of another, nothing moves and the file is named: read his edit by `git diff` first, since he may build the very same thing. A clone shows no open edit, so look there before you begin, too.
+  - Where it meets open lines of another, nothing moves and the file is named: read his edit by `git diff` first, since he may build the very same thing, and look there before you begin, too.
   - A file that goes is deleted in the main folder and its path named before `--over`. List a draft with `--no-renames`: a kit came into main without its code, since a file that moved is no added one.
   - A file with open lines of yours in the main folder and another text in the draft is refused after the whole wait: write the draft into the main folder, name its path, and leave it out of the draft.
-  - When main changes your files within the hour, keep the draft as pairs of an old and a new text, and write it from `HEAD` right before each play. After you merged main in a clone, make its folder anew. After a landing a clone begins again by `git checkout -B work FETCH_HEAD`.
+  - When main changes your files within the hour, keep the draft as pairs of an old and a new text, and write it from `HEAD` right before each play.
 - Finished changes of yours that meet in one file land together. Name no file in a second landing while a first one with it waits: it is refused with "main changed the same lines". A row of `xtask/check/lessons.toml` lands by itself right after the Rust that it guards, since that file changes each few minutes.
 - Tell another agent that you changed something after the write, never before: one write was refused, and he landed a file that lacked it.
 - A fault that landed and raises in each agent costs all of them until its repair has landed. `await make_kit("mend_x", text)` binds the broken name anew in each agent of this session, with `on("kit")` so that it holds after a reload. Take it back by `on=False` once `<session>/.build` has the repair.
-- All checks but the build play at GitHub after a landing, and a fault comes to the expert of what changed. He repairs it before he goes on.
-- Make no clone and no worktree to try something: `cargo xtask try` plays your files alone and keeps its build. A clone serves a draft of Rust with many cases: `git clone --shared` right below a short folder of your home, since a socket below a longer path breaks. What cannot stand half done beside the others, such as a new type in each crate, gets a worktree, and its owner names what ends it. `cargo xtask land --look` names each tree beside this folder with what main never had: one that holds nothing goes at once.
+- All checks but the build play at GitHub after a landing, and a fault comes to the expert of what changed. He repairs it before he goes on. One that is red there and holds here on the same commit is a fault of the check, and `dx` has it.
+- Make no clone, no branch and no worktree: `cargo xtask try` plays your files alone and keeps its build. A draft of Rust with many cases goes to GitHub by its `--cloud`, each command on a machine of its own with a furb of that draft. What cannot stand half done beside the others, such as a new type in each crate, is a draft too, and it lands in steps that each hold. A hook refuses a new branch, and `cargo xtask check trees` names each branch and worktree that came by another way.
 - Rename across folders with a program, in a landing that holds nothing else. First ask each expert what the move must know: they name what no search shows, such as a path that a program builds, and files that git ignores, as `.furb/wishes/list.toml`.
 
 ## A landing in the line

@@ -65,7 +65,7 @@ def small(main):
 
 def laid(box, plant):
   """A small copy of this repository with a land.py, and what lands there: some files, by an author of that name."""
-  main, work = box / "furb-v2", box / "work"
+  main = box / "furb-v2"
   (box / "bin").mkdir(parents=True)
   for name, text in ("cargo", CARGO), ("rm", RM), *[("cp", CP)] * (sys.platform != "darwin"): (box / "bin" / name).write_text(text); (box / "bin" / name).chmod(0o755)
   small(main)
@@ -75,18 +75,17 @@ def laid(box, plant):
   git("-c", "core.hooksPath=/dev/null", "commit", "-qam", "test: The landing of this tree", at=main)
   git("clone", "-q", "--bare", "--shared", main, box / "origin", at=TMP)
   git("remote", "add", "origin", box / "origin", at=main)
-  git("worktree", "add", "-q", "-b", "work", work, at=main)
   (main / "target/ready").mkdir(parents=True)
   (main / "target/ready/furb").write_text("a program from before\n")
   land = main / "xtask/check/land.py"
   if plant: land.write_text(land.read_text().replace(plant[1], plant[2]))
 
   def landing(name, text="", file="crates/furb-agent/text/engine.py", **env):
-    if text:  # else main is tried once more
-      (work / file).write_text(text)
-      git("-c", "core.hooksPath=/dev/null", "-c", f"user.name=owner {name}", "commit", "-qam", f"test: Landing {name}", at=work)
-    return alone(box, main, "work" if text else "main", **env)
-  return main, work, landing
+    if not text: return alone(box, main, "main", **env)
+    (main / file).write_text(text); (main / "built").write_text(f"{name}\n")  # a text alone would take the program of before, and here each landing builds one
+    git("config", "user.name", f"owner {name}", at=main)
+    return alone(box, main, f"test: Landing {name}", file, "built", **env)
+  return main, landing
 
 def alone(box, main, *words, **env):
   """One landing in this copy: how it ended and what it said."""
@@ -97,7 +96,7 @@ def alone(box, main, *words, **env):
 
 def kept(box, plant=None):
   """What is wrong with the size and the time of a program that is the same in four landings: by these an open window and a daemon know whether they must begin again."""
-  main, _, landing = laid(box, plant)
+  main, landing = laid(box, plant)
   seen, lock = [], "crates/furb-agent/interpreter/interpreter.lock"
   for name, text, file in ("one", "# one\n", "crates/furb-agent/text/engine.py"), ("two", "# two\n", "crates/furb-agent/text/engine.py"), ("three", "# three\n", lock), ("four", "# four\n", "crates/furb-agent/text/engine.py"):
     code, said = landing(name, text, file, SAME="1")
@@ -129,7 +128,7 @@ def lined(box, main, most=50):
 
 def together(box, plant=None):
   """What is wrong when landings stand in a line: the first takes along all that fit, by one build, and one that does not build or meets the lines of another holds back itself alone."""
-  main, _, _ = laid(box, plant)
+  main, _ = laid(box, plant)
   engine, renew, held, line, lands = "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/renew.py", "crates/furb-agent/interpreter/interpreter.lock", main / ".git/line", lined(box, main)
   (main / engine).write_text("# one\n"); (main / renew).write_text("# two\n")
   over, meets = box / "over", box / "meets"
@@ -148,7 +147,7 @@ def together(box, plant=None):
 
 def stands(box, plant=None):
   """What is wrong when one step of a landing takes for ever, or a look at each that waits takes long: the next one goes on in its time, and the first lands with those that it had time for."""
-  main, _, _ = laid(box, plant)
+  main, _ = laid(box, plant)
   land, web, rex = main / "xtask/check/land.py", "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/renew.py"
   land.write_text(land.read_text().replace('HOLD, ALONG, REST = 300 if LANE == "text" else 600, 30, 240', "HOLD, ALONG, REST = 20 if 'test: One' in sys.argv else 200, 2, 200"))
   cargo, real, lands = box / "bin/cargo", box / "bin/cargo.real", lined(box, main, 100)
@@ -168,7 +167,7 @@ def stands(box, plant=None):
 
 def frees(box, plant=None):
   """What is wrong when the trial of a build takes long: the next landing goes on meanwhile, and what that one gave to all stays."""
-  main, _, landing = laid(box, plant)
+  main, landing = laid(box, plant)
   code, said = landing("good", "# good\n")
   if code: return f"a good one: {said}"
   engine, env = "crates/furb-agent/text/engine.py", {**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}", "FURB_HOME": str(box / "home")}
@@ -188,13 +187,13 @@ def frees(box, plant=None):
 
 def misnamed(box, plant=None):
   """What is wrong when a landing brings a name that nothing binds: it is refused, and what main has already or a look that cannot run stops nobody."""
-  main, work, landing = laid(box, plant)
-  kit, taken = "kits/web/agent.py", "xtask/check/parts.py"; held = {name: (work / name).read_text() for name in (kit, taken)}
+  main, landing = laid(box, plant)
+  kit, taken = "kits/web/agent.py", "xtask/check/parts.py"; held = {name: (main / name).read_text() for name in (kit, taken)}
   code, said = landing("alone", "# unbound\n", kit)
   if code != 1 or f"{kit}:1:1: F821" not in said: return f"a kit alone is not looked at by itself: {said}"
-  (work / kit).write_text(held[kit]); code, said = landing("taken", held[taken] + "# unbound\n", taken)
+  (main / kit).write_text(held[kit]); code, said = landing("taken", held[taken] + "# unbound\n", taken)
   if code != 1 or f"{taken}:1:1: F821" not in said: return f"a file from which others take names is not told: {said}"
-  (work / taken).write_text(held[taken]); code, said = landing("unbound", "# unbound\n")
+  (main / taken).write_text(held[taken]); code, said = landing("unbound", "# unbound\n")
   if code != 1 or "F821 planted unbound" not in said or "planted old" in said: return f"a name that nothing binds ended with {code}: {said}"
   if (main / "target/ready").is_symlink() or "unbound" in git("show", "main:crates/furb-agent/text/engine.py", at=main): return "a name that nothing binds is on main"
   good, beside = "crates/furb-agent/interpreter/renew.py", "crates/furb-agent/interpreter/kernel.py"
@@ -219,7 +218,7 @@ def read(part):
   """Play a part while another one has two texts open and a reader looks at target/ready, as each furb that starts does. What the reader met goes first."""
   @functools.wraps(part)
   def play(box, plant=None):
-    main, work, landing = laid(box, plant)
+    main, landing = laid(box, plant)
     over, bad, texts = threading.Event(), [], {}
     for name in ("crates/furb-agent/text/instructions.md", "kits/web/agent.py"): (main / name).write_text("half wri")  # another agent is at work
     def look():
@@ -234,7 +233,7 @@ def read(part):
       if bad: raise InterruptedError  # what the reader met is told at once
       return landing(*words, **env)
     reader = threading.Thread(target=look); reader.start()
-    try: wrong = part(box, main, work, lands)
+    try: wrong = part(box, main, lands)
     except InterruptedError: wrong = None
     finally: over.set(); reader.join()
     if bad or wrong: return (bad or [wrong])[0]
@@ -242,7 +241,7 @@ def read(part):
   return play
 
 @read
-def turns(box, main, work, landing):
+def turns(box, main, landing):
   """What is wrong after eight landings, while a furb of the first one runs, a session rests with the second and goes back to the fourth, and another one reads the texts of the third, with a program of its own."""
   runs = None
   try:
@@ -269,7 +268,7 @@ def turns(box, main, work, landing):
     if runs: os.killpg(runs.pid, 9); runs.wait()
 
 @read
-def refuses(box, main, work, landing):
+def refuses(box, main, landing):
   """What is wrong when a build does not live, and when it is tried again, each after a good one."""
   code, said = landing("good", "# good\n")
   if code: return f"a good one: {said}"
@@ -277,7 +276,7 @@ def refuses(box, main, work, landing):
   code, said = landing("bad", "# broken\n")
   if (main / "target/ready").resolve() != good: return "one that does not live has the name"
   if code != 1 or "planted" not in said or "owner bad: test: Landing bad" not in said: return f"one that does not live does not name its owner, or ended with {code}: {said}"
-  if git("rev-parse", "main", at=main) != git("rev-parse", "work", at=main) or (good.parent / git("rev-parse", "--short=9", "main", at=main)).exists(): return "one that does not live left its build, or did not land"
+  if git("log", "-1", "--format=%s", at=main) != "test: Landing bad" or (good.parent / git("rev-parse", "--short=9", "main", at=main)).exists(): return "one that does not live left its build, or did not land"
   tried = good.parent / git("rev-parse", "--short=9", "main", at=main)
   shutil.copytree(good, main / "target/made"); (main / "target/made/crates/furb-agent/text/engine.py").write_text("# broken\n"); (main / "target/made").rename(tried)
   link = box / "home/sessions/c/.build"; link.parent.mkdir(parents=True); link.symlink_to(tried)
@@ -293,7 +292,7 @@ def refuses(box, main, work, landing):
   if code != 1 or "engine.py:1 holds the path of a home folder" not in said or git("rev-parse", "main", at=main) != before: return f"what strangers may not read landed, or ended with {code}: {said}"
 
 @read
-def judges(box, main, work, landing):
+def judges(box, main, landing):
   """What is wrong when the window of a build is too slow and when its judge cannot run, each after a good one."""
   code, said = landing("good", "# good\n")
   if code: return f"a good one: {said}"
@@ -306,9 +305,9 @@ def judges(box, main, work, landing):
 
 def swells(box, plant=None):
   """What is wrong when a landing makes a text longer than it may be: that one is refused, and one that gets shorter or stays below its bound is not."""
-  main, work, landing = laid(box, plant)
+  main, landing = laid(box, plant)
   name = "xtask/check/AGENTS.md"
-  (main / name).write_text("x\n" * 4200); git("add", name, at=main); git("-c", "core.hooksPath=/dev/null", "commit", "-qm", "test: A text that is too long", at=main); git("merge", "-q", "--ff-only", "main", at=work)
+  (main / name).write_text("x\n" * 4200); git("add", name, at=main); git("-c", "core.hooksPath=/dev/null", "commit", "-qm", "test: A text that is too long", at=main)
   code, said = landing("grows", "x\n" * 4300, name)
   if code != 1 or f"{name} has 2,150 tokens and may hold 2,000" not in said or "test: Landing grows" in git("log", "--format=%s", "main", at=main): return f"a text over its bound that grows ended with {code}: {said}"
   for how, rows in ("gets shorter", 4100), ("goes below its bound", 3000), ("grows below its bound", 3900):
@@ -317,10 +316,10 @@ def swells(box, plant=None):
 
 def reuses(box, plant=None):
   """What is wrong when a try built the very Rust that lands, from files that were open then: its furb is taken and nothing is built. Other Rust is built, and so is one whose Cargo.lock cargo would write anew."""
-  main, work, landing = laid(box, plant)
+  main, landing = laid(box, plant)
   rust, count = "crates/furb-agent/interpreter/renew.py", box / "bin/cargo.count"
   def tries(text):
-    (work / rust).write_text(text); one = box / ".tmp/furbs" / shared.shelved(work).name
+    (main / rust).write_text(text); one = box / ".tmp/furbs" / shared.shelved(main).name
     one.parent.mkdir(parents=True, exist_ok=True); one.write_text(f"#!/bin/sh\n# tried {text}exit 0\n"); one.chmod(0o755)
   def lands(text, **env):
     before = count.read_text() if count.exists() else ""
@@ -343,7 +342,7 @@ def edits(main, *pairs):
 
 def saves(box, plant=None):
   """What is wrong when another one saves a file of a draft after the landing merged it and before it put it in place, and when a landing that is gone left its file in the line: its number is that of another program by now."""
-  main, _, _ = laid(box, plant)
+  main, _ = laid(box, plant)
   edits(main, ("new.write_bytes(text)", "new.write_bytes(text); saved(name)"), ("def step(name)", """SAVED = set()
 def saved(name):
   if name in SAVED: return
@@ -364,7 +363,7 @@ def step(name)"""))
 
 def links(box, plant=None):
   """What is wrong when the link to origin is still, and when origin has a commit that main lacks: each build reaches all, and the second one says what brings that commit in."""
-  main, _, landing = laid(box, plant)
+  main, landing = laid(box, plant)
   edits(main, ("PUSH = 30", "PUSH = 3"), ("600, 30, 240", "600, 30, 25"))
   def ready(): return (main / "target/ready").resolve().name == git("rev-parse", "--short=9", "main", at=main)
   git("config", "remote.origin.url", "ssh://git@nowhere/x.git", at=main); git("config", "core.sshCommand", "sleep 300 #", at=main)
@@ -374,8 +373,8 @@ def links(box, plant=None):
   git("clone", "-q", "-b", "main", box / "origin", box / "other", at=box); (box / "other/new").write_text("one\n"); git("add", "new", at=box / "other")
   git("commit", "-qm", "test: Merged there", at=box / "other"); git("push", "-q", "origin", "main", at=box / "other")
   code, said = landing("ahead", "# ahead\n")
-  if code != 1 or not ready() or "test: Merged there" not in said or "cargo xtask land of-origin" not in said: return f"nobody hears what origin has and main lacks, {code}: {said}"
-  git("branch", "-f", "of-origin", "origin/main", at=main); code, said = alone(box, main, "of-origin")
+  if code != 1 or not ready() or "test: Merged there" not in said or "cargo xtask land origin/main" not in said: return f"nobody hears what origin has and main lacks, {code}: {said}"
+  code, said = alone(box, main, "origin/main")
   if code or git("rev-parse", "main", at=box / "origin") != git("rev-parse", "main", at=main): return f"what the landing named does not bring it in, {code}: {said}"
 
 PLANTS = [  # what is broken in land.py, the law that sees it, and the part that holds this law
@@ -391,7 +390,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("a build that does not live is given to all", 'if code: fault = f"xtask/check/lives', 'if code < 0: fault = f"xtask/check/lives', "one that does not live", refuses),
   ("a window that is too slow is given to all", "if code == 3 and not fault", "if code == 9 and not fault", "one whose window is too slow has", judges),
   ("a judge that cannot run holds a landing back", "if code == 3 and not fault", "if code and not fault", "one whose judge cannot run", judges),
-  ("what a build wrote stays in the tree of the landings", '"-q", "-f", "--detach", "main", at=path', '"-q", "--detach", "main", at=path', "holds a landing of it back", refuses),
+  ("what a build wrote stays in the tree of the landings", '  parts.detached(path, must(', '  if new: parts.detached(path, must(', "holds a landing of it back", refuses),
   ("what people use is a slow program", '"--workspace", "--release"', '"--workspace"', "that is not optimized", turns),
   ("what a try built is built again", "  try: os.utime(one)", "  return None\n  try: os.utime(one)", "is built again", reuses),
   ("a stale lock lands with what a try built", '"--format-version", "1")[0]: return None', '"--format-version", "1")[0] > 9: return None', "lands with no build", reuses),

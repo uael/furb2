@@ -20,7 +20,7 @@ What counts is the time from a saved file to the verdict of `cargo xtask check`.
 - **A check has 60 s by the clock and 6 GB**, and a round on main has as long. Past one of them it is stopped, as red, and says where it stood, what it used and whose it is. `MOST` and `BIG` in `xtask/check/all.py` are these numbers, and no list lets a check take longer: `split` in its head plays it as several. Any other tool of `cargo xtask` ends after 60 s too and says where it stood, but for a landing, a release and a bench.
 - **What costs the most now.** For a text and a kit, the random orders and `commands`, some 9 s. For Rust, the link of the tests and of `furb`.
 - **A slow check can show a slow product.** Profile it before you play less of it: a quarter of `walks` was the signature of each verb, read anew at each event, and the engine did the same for each agent.
-- Beside these keep the time of `cargo xtask bench lands`, and how often `land --after` tells a fault that a second play does not show. `python3 xtask/check/steady.py` plays the whole check many times, at rest and under load.
+- Beside these keep the time of `cargo xtask bench lands`, and how often a check at GitHub fails once and then holds alone. `python3 xtask/check/steady.py` plays the whole check many times, at rest and under load.
 
 ## What stands where
 
