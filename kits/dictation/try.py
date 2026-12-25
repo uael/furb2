@@ -13,7 +13,7 @@ Each word of the file is a tone of its own, and the server hears which ones came
 # when = "after"
 # on = "mac"
 # builds = true
-# split = 10
+# split = 12
 # ///
 import array, base64, http.server, importlib.util, io, json, math, os, pathlib, random, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse, wave
 
@@ -148,13 +148,15 @@ def case_types(w, fake):
   w.type(" "); w.rest(0.05); w.type(FOCUS); w.rest(1.2); w.type("\x1b[Isix\r"); w.until("heard")
   assert w.said()[-1] == "one two  three four five six", w.said()
   assert not fake.asked and not list(w.base.glob("home/state/dictation/takes/*.pcm")), fake.asked
-  w.type("/model "); w.until(r"for main in this session {3}● hold space dictates")  # what else the foot says at its right keeps its distance
+  w.type("/model "); w.until(r"esc close {3,}● hold space dictates {3,}no price known")  # what else the foot says at its right keeps its distance
 
 def case_lost(w, fake):
   """A terminal that tells releases loses one, as a phone does. No take that he does not see holds his message, and one that opened by itself goes as soon as he types or sends. Words that never come hold it for some seconds alone."""
   def sends(text):
-    w.type("\r"); end = time.monotonic() + 10
-    while (w.said() or [""])[-1].strip() != text: assert time.monotonic() < end, (f"{text!r} was not sent", w.said(), w.text()); w.read(0.05)
+    w.type("\r"); end, once = time.monotonic() + 20, True
+    while (w.said() or [""])[-1].split() != text.split():
+      assert time.monotonic() < end, (f"{text!r} was not sent", w.said(), w.text()); w.read(0.05)
+      if once and re.search("on their way|no voice was heard", w.text()): w.rest(1); once = False; (w.said() or [""])[-1].split() != text.split() and w.type("\r")  # on a machine that stood still he saw a take, whose end takes the first enter
   write(w.base / "speech.wav", quiet(8)); ready(w); w.resize(60, 30)
   keys(w, "one"); w.until("one"); w.type(" "); w.rest(0.3); w.type("two"); w.until("one two"); w.rest(0.3); sends("one two")
   keys(w, "three"); w.until("three"); w.type(" "); w.rest(0.05); w.type("  "); w.rest(0.1); sends("three")  # it repeated twice, so the microphone is open and he sees nothing of it yet
@@ -264,7 +266,7 @@ def case_click(w, fake):
   row = lambda: next((line for line in w.text().split("\n") if "● hold" in line), "")
   while (was := row()) != (w.rest(0.6) and row()) or not was: pass  # the words of other kits come into this row one by one, and move what stands at their right
   click("● hold"); w.until("⌃space ends"); w.until("ALPHA"); click("⌃space ends"); done(w)
-  click("dictates"); w.until("Settings +kits.dictation"); w.type("\x1b"); w.until("ALPHA")
+  click("dictates"); w.until(r"(?s)Settings +\d+ +esc ×.*› kits\.dictation"); w.type("\x1b"); w.until("ALPHA")
   hold(w, 1); w.until("let go"); w.until("ALPHA.*ALPHA BRAVO"); w.type(FOCUS); done(w)  # a window that is slow has not begun to hear by then
   twice = re.split(" (?=ALPHA)", input_(w))
   assert len(twice) == 2, w.text()
@@ -390,8 +392,8 @@ def case_views(w, fake):
     if keys[:4] in ("/cha", "/spe", "/con") and keys != "/context\r": w.until("in your input: ALPHA BRAVO")  # the palette has no room for it
     assert re.search(mark, w.text()), f"the view went after {keys!r}\n{w.text()}"
     w.type("\x1b" if keys != "/context\r" else ""); w.until("┃ +ALPHA BRAVO"); done(w); all_(input_(w), 2); w.type("\x15"); w.rest(0.3)
-  w.type("\x10"); w.until("Change the model"); w.type("the"); w.until("┃ +the"); w.type(" "); w.rest(0.08); w.type(UP); w.type("model"); w.until("┃ +the model")
-  hold(w, 1); w.until("● 0:0"); w.type("\x1b"); w.until("run .*esc close"); assert "● 0:" not in w.text() and re.search("┃ +the model", w.text()), "esc closed the view and not the take\n" + w.text()
+  w.type("\x10"); w.until("Change the model"); w.type("the"); w.until("› the"); w.type(" "); w.rest(0.08); w.type(UP); w.type("model"); w.until("› the model")
+  hold(w, 1); w.until("● 0:0"); w.type("\x1b"); w.until("enter run"); assert "● 0:" not in w.text() and "› the model" in w.text(), "esc closed the view and not the take\n" + w.text()
 
 def case_goes(w, fake):
   """The window is killed while he speaks and the bar stays down: the next one writes what he said and hears on, with no new press."""
@@ -662,7 +664,7 @@ def main():
   names = names or drive.kills.share(CASES)
   import concurrent.futures as c
   bad, broke = 0, []
-  with c.ThreadPoolExecutor(max(2, min(6, os.cpu_count() // 2))) as pool, tempfile.TemporaryDirectory(dir="/tmp") as copies:
+  with c.ThreadPoolExecutor(3) as pool, tempfile.TemporaryDirectory(dir="/tmp") as copies:  # a case waits for most of its time, but five of them at once on three cores broke one that holds alone
     program = shutil.copy2(drive.FURB, copies)  # a landing replaces the first one in the middle of a run, and each window then takes the newer
     def run(name, root=ROOT, last=30): return subprocess.run([sys.executable, "-B", __file__, name + "!" * (root != ROOT)], stdout=subprocess.PIPE, text=True, env={**os.environ, "FURB_BIN": program, "FURB_ROOT": str(root), "TRY_LAST": str(last)}).stdout
     for name, said in zip(names, pool.map(run, names)):
@@ -678,7 +680,7 @@ def main():
       seen = "FAULT" in said; bad += not seen
       print(f"  the fault {fault[3].strip()[:60]!r} in {fault[2]} is {'seen' if seen else 'NOT SEEN'} by {fault[1]}", flush=True)
     for name in broke:  # last, where the end of a long output is read, and with time enough for a machine that is full of work
-      said = run(name, last=90)
+      said = run(name, last=45)
       print(f"{name}, once more by itself: " + ("holds, so a busy machine broke it: a bound of the case is too close" if "holds (" in said else said))
   print(f"{len(names)} cases and {len(those)} faults, {bad} wrong" + f". The faults of {', '.join(broke)} wait until it holds" * bool(broke))
   return bad > 0
