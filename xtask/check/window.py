@@ -1049,28 +1049,33 @@ def draws(w):
 def light(color): return sum(k * (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for k, v in zip((0.2126, 0.7152, 0.0722), (int(color[i:i + 2], 16) / 255 for i in (0, 2, 4))))
 
 def colors(w):
-  """Each word can be read on a dark and on a light terminal: 4.5 to 1 for words, and 3 to 1 for what stands beside them."""
+  """Each word can be read on a dark and on a light terminal: 4.5 to 1 for words, and 3 to 1 for what stands beside them, as the spinner and the light over a word in each frame."""
   for paper in "#101014", "#ffffff", "#fdf6e3":
     w.kill(); w.paper = paper; w.open()
     w.until("to main +script")
-    if "Ran" not in w.rest(0.5): w.type("go\r")
-    w.until("All is said"); w.type("/"); w.rest(0.5)
-    low = {}
-    for y, line in enumerate(w.screen.display):
-      for x in range(w.size[0]):
-        c = w.screen.buffer[y][x]
-        fore, back = c.fg, paper[1:] if c.bg == "default" else c.bg
-        if not c.data.strip() or not c.data.isalnum() or fore == "default": continue
-        if c.reverse: fore, back = back, fore
-        a, b = sorted((light(fore), light(back)))
-        low[fore, back] = (b + 0.05) / (a + 0.05), line.strip()[:60]
+    low, turns = {}, set()
+    def looks():
+      for y, line in enumerate(w.screen.display):
+        for x in range(w.size[0]):
+          c = w.screen.buffer[y][x]
+          fore, back = c.fg, paper[1:] if c.bg == "default" else c.bg
+          if spins := "\u2800" < c.data <= "\u28ff": turns.add(c.data)
+          if not (c.data.isalnum() or spins) or fore == "default": continue
+          if c.reverse: fore, back = back, fore
+          a, b = sorted((light(fore), light(back)))
+          low[fore, back] = (b + 0.05) / (a + 0.05), f"{c.data}, #{fore} on #{back}, in {line[max(0, x - 20):x + 40].strip()}"
+    w.type("go\r"); w.until("■ stop")
+    late = time.monotonic() + 15
+    while len(turns) < 4 and time.monotonic() < late: w.rest(0.1); looks()
+    assert len(turns) > 3, f"no spinner turned: {turns}"
+    w.until(r"(?s)\A(?!.*■ stop).*All is said"); w.type("/"); w.rest(0.5); looks()
     worst = min(low.values())
-    print(f"    on {paper} the faintest words have {worst[0]:.1f} to 1: {worst[1]}")
+    print(f"    on {paper} the faintest signs have {worst[0]:.1f} to 1: {worst[1]}")
     assert worst[0] >= 3, (paper, worst)
     x, y = w.find("All is said")
     c = w.screen.buffer[y - 1][x]
     assert c.fg == "default" or (max(light(c.fg), light(paper[1:])) + 0.05) / (min(light(c.fg), light(paper[1:])) + 0.05) >= 4.5, (paper, c)
-    w.type("\x15")
+    w.type("\x15"); w.rest(1.5)  # a draft of before stands in the next window until this is on the disk
 
 def agent(w):
   """`furb --agent` opens one more window of a session on the work of an agent: by its folder, by the words that a widget gets, and from another
@@ -1191,7 +1196,7 @@ say("heard")''',
   "mouse": 'got = await bash("echo one; echo two")\nsay("All is said.")',
   "context": 'say("All is said.")',
   "palette": 'say("All is said.")',
-  "colors": 'got = await bash("echo one; echo two")\nsay("All is said.")',
+  "colors": 'got = await bash("echo one; sleep 6; echo two")\nsay("All is said.")',
   "copies": "say(" + repr("Here it is:\n\n```python\n" + CODE + "\n```\n\nThat is all.") + ")",
   "homed": 'say("the file says: " + await bash("cat ~/told"))',
   "taken": 'await kit("late")\nsay("It is here.")',
