@@ -337,7 +337,8 @@ def _(below):
 
 # A new talk is a session of its own, in this project or in another one that he picks.
 
-def blank(): return me.known and not items and view.agent == me.first and not any(p["text"] for p in state("sent").values())
+def blank():  # a model or a kit that he chose first is no word of the talk
+  return me.known and all(getattr(one, "plain", False) or getattr(one, "answers", False) for one in items) and view.agent == me.first and not any(p["text"] for p in state("sent").values())
 def mine_(): return next((one for one in show("siblings") or [] if one["id"] == me.session), None)
 def loose(): return homeless(me.folder, me.session)  # it works in a place of its own
 def called_here(): return "No folder" if loose() else titled(mine_()["project"]) if mine_() and mine_()["project"] else me.folder.rstrip("/").rpartition("/")[2] or "/"

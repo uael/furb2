@@ -1,0 +1,3 @@
+title = "Repositories on GitHub"
+about = "The list of your projects also has your repositories on GitHub. Enter fetches one into the folder that its row names, and you go on in a new session there. It needs the program gh, signed in."
+default = true  # whether each agent runs it from its start
