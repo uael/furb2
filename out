@@ -1,0 +1,30 @@
+changes: holds (55.2 s, 38 of processor)
+plants-8: holds (85.2 s, 127 of processor)
+taught: holds (32.8 s, 40 of processor)
+drives-4: holds (9.3 s, 1 of processor)
+plants-3: holds (96.0 s, 153 of processor)
+stories: holds (2.1 s, 2 of processor)
+hands: fails (16.0 s, 13 of processor)
+  Traceback (most recent call last):
+    File "/home/runner/work/furb2/furb2/xtask/check/hands.py", line 411, in <module>
+      if __name__ == "__main__": main(sys.argv[1:])
+                                 ~~~~^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/hands.py", line 407, in main
+      elif not fault(law, kits, plant): bad.append(f"NOT SEEN {called}: what was planted")
+               ~~~~~^^^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/hands.py", line 326, in fault
+      try: law(change, *[kits] * (kits is not None))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/hands/firsts.py", line 20, in moved
+      h = Hand(change); h.line(agents={"main": {"folder": "harbor/docks"}}); h.types("@docks"); h.step()
+                        ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/hands.py", line 54, in line
+      def line(self, **said): self.step(["line", said])
+                              ~~~~~~~~~^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/hands.py", line 51, in step
+      said = json.loads(self.kernel.step(json.dumps([*self.now, events])))
+                        ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "kernel", line 561, in step
+    File "window", line 1425, in receive
+    File "window", line 1339, in line
+  NameError: name 'last_' is not defined. Did you mean: 'lasts'?
