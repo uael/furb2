@@ -1,15 +1,14 @@
 //! One living Python, and how words pass into it and out of it.
 
-use crate::{Said, Stopped, exports::{Export, Exports, Host}};
+use crate::{Said, Stopped, exports::Host};
 use std::{io::{Cursor, Write as _}, ops::Range};
-use wasmtime::Store;
+use wasmtime::{Instance, Memory, Store};
 
 pub(crate) struct Sandbox {
   pub(crate) fuel: u64,
   pub(crate) store: Store<Host>,
-  pub(crate) exports: Exports,
-  pub(crate) step: Export,
-  pub(crate) boot: Export,
+  pub(crate) made: Instance,
+  pub(crate) memory: Memory,
   /// Where in its memory the answer of the last step stands.
   pub(crate) said: Range<usize>,
 }
@@ -17,7 +16,7 @@ pub(crate) struct Sandbox {
 impl Sandbox {
   pub(crate) fn spent(&self) -> u64 { self.fuel.saturating_sub(self.store.get_fuel().unwrap_or_default()) }
 
-  pub(crate) fn memory(&self) -> &[u8] { self.exports.memory.data(&self.store) }
+  pub(crate) fn memory(&self) -> &[u8] { self.memory.data(&self.store) }
 
   pub(crate) fn said(&self) -> Result<Said<'_>, Stopped> {
     serde_json::from_str(self.text()).map_err(|why| Stopped::Raised(why.to_string()))
@@ -33,14 +32,13 @@ impl Sandbox {
     // An agent with no number of its own began on an older build, and its past must draw again what it drew.
     (host.now, host.chance) = (now, row.unsigned_abs() ^ if host.own == 0 { 0 } else { host.own ^ now.to_bits() });
     host.runs.clear();
-    let export = self.step.clone();
     let mut head = Cursor::new([0; 64]);
     write!(head, "[{now:?},{row},").map_err(|why| Stopped::Raised(why.to_string()))?;
     let size = usize::try_from(head.position()).unwrap_or(0);
-    self.call(&export, &[head.get_ref().get(..size).unwrap_or_default(), event, b"]"]).await
+    self.call("step", &[head.get_ref().get(..size).unwrap_or_default(), event, b"]"]).await
   }
 
-  pub(crate) async fn call(&mut self, export: &Export, words: &[&[u8]]) -> Result<(), Stopped> {
+  pub(crate) async fn call(&mut self, export: &str, words: &[&[u8]]) -> Result<(), Stopped> {
     match self.pass(export, words).await {
       Ok(true) => Ok(()),
       Ok(false) if !self.text().trim_end().ends_with("\nMemoryError") => Err(Stopped::Raised(self.text().to_owned())),
@@ -50,16 +48,18 @@ impl Sandbox {
   }
 
   /// Give a socket its words, and say whether it did what they ask.
-  async fn pass(&mut self, export: &Export, words: &[&[u8]]) -> wasmtime::Result<bool> {
+  async fn pass(&mut self, export: &str, words: &[&[u8]]) -> wasmtime::Result<bool> {
     self.store.set_fuel(self.fuel)?;
     let size = i32::try_from(words.iter().map(|part| part.len()).sum::<usize>())?;
-    let mut at = usize::try_from(self.exports.room.call_async(&mut self.store, size).await?)?;
+    let room = self.made.get_typed_func::<i32, i32>(&mut self.store, "room")?;
+    let mut at = usize::try_from(room.call_async(&mut self.store, size).await?)?;
     for part in words {
-      self.exports.memory.write(&mut self.store, at, part)?;
+      self.memory.write(&mut self.store, at, part)?;
       at += part.len();
     }
-    let size = export.call_async(&mut self.store, size).await?;
-    let at = usize::try_from(self.exports.said.call_async(&mut self.store, ()).await?)?;
+    let size = self.made.get_typed_func::<i32, i32>(&mut self.store, export)?.call_async(&mut self.store, size).await?;
+    let said = self.made.get_typed_func::<(), i32>(&mut self.store, "said")?;
+    let at = usize::try_from(said.call_async(&mut self.store, ()).await?)?;
     self.said = at..at + usize::try_from(size.unsigned_abs())?;
     Ok(size >= 0)
   }

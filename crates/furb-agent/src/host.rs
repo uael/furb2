@@ -1,6 +1,6 @@
 //! The compiled interpreter: how it is made, and how a sandbox is made from it.
 
-use crate::{Fault, Start, exports::{Export, Exports, Host, Library, linker}, fault::interpreter, sandbox::Sandbox};
+use crate::{Fault, Start, exports::{Host, Library, linker}, fault::interpreter, sandbox::Sandbox};
 use furb_machine::files::{FRONT, Kept, Kind, digest, keep, kept, replace};
 use foldhash::quality::FixedState;
 use rustix::mm::{MapFlags, ProtFlags, mmap};
@@ -85,8 +85,8 @@ pub(crate) fn compile(folder: &Path, target: &str) -> Result<()> {
 fn print(memory: &[u8]) -> String { FixedState::with_seed(0).hash_one(memory).to_string() }
 
 /// The same sandbox, once one of its exports took the texts.
-async fn took(mut sandbox: Sandbox, export: fn(&Sandbox) -> Export, texts: &str) -> Result<Sandbox> {
-  sandbox.call(&export(&sandbox), &[texts.as_bytes()]).await.map_err(|why| Fault(why.to_string()))?;
+async fn took(mut sandbox: Sandbox, export: &str, texts: &str) -> Result<Sandbox> {
+  sandbox.call(export, &[texts.as_bytes()]).await.map_err(|why| Fault(why.to_string()))?;
   Ok(sandbox)
 }
 
@@ -117,20 +117,14 @@ impl Interpreter {
 
   async fn fresh(&self) -> Result<Sandbox> {
     let limits = StoreLimitsBuilder::new().memory_size(MOST).build();
-    let host = Host { library: Arc::clone(&self.library), now: 0.0, own: 0, chance: 0, runs: String::new(), exports: None, limits };
+    let host = Host { library: Arc::clone(&self.library), now: 0.0, own: 0, chance: 0, runs: String::new(), limits };
     let mut store = Store::new(&self.engine, host);
     store.limiter(|host| &mut host.limits);
     store.set_fuel(self.fuel).map_err(interpreter)?;
     store.fuel_async_yield_interval(Some(SLICE)).map_err(interpreter)?;
     let made = self.pre.instantiate_async(&mut store).await.map_err(interpreter)?;
     let memory = made.get_memory(&mut store, "memory").ok_or_else(|| interpreter("no memory"))?;
-    let room = made.get_typed_func(&mut store, "room").map_err(interpreter)?;
-    let said = made.get_typed_func(&mut store, "said").map_err(interpreter)?;
-    let step = made.get_typed_func(&mut store, "step").map_err(interpreter)?;
-    let boot = made.get_typed_func(&mut store, "boot").map_err(interpreter)?;
-    let exports = Exports { memory, room, said };
-    store.data_mut().exports = Some(exports.clone());
-    Ok(Sandbox { fuel: self.fuel, store, exports, step, boot, said: 0..0 })
+    Ok(Sandbox { fuel: self.fuel, store, made, memory, said: 0..0 })
   }
 
   /// The memory of an agent that has lived nothing yet, from the texts of a [`Start`]. The modules that a kernel imports take four fifths of that
@@ -142,8 +136,8 @@ impl Interpreter {
     let name = format!("{}.{}.{}", digest(imports.as_bytes()), self.name, SNAPSHOT.version);
     let [shipped, path] = self.imports.each_ref().map(|folder| folder.join(&name));
     let bare = serde_json::to_string(&(&imports, "", [(); 0])).map_err(interpreter)?;
-    let make = async || took(self.fresh().await?, |it| it.boot.clone(), &bare).await;
-    took(self.stood(if shipped.exists() { &shipped } else { &path }, 0, make).await?, |it| it.step.clone(), texts).await
+    let make = async || took(self.fresh().await?, "boot", &bare).await;
+    took(self.stood(if shipped.exists() { &shipped } else { &path }, 0, make).await?, "step", texts).await
   }
 
   /// A sandbox whose memory is the text of a file. It is mapped, so nothing is read before the agent looks there, and a page becomes its own
@@ -152,8 +146,8 @@ impl Interpreter {
     let mut sandbox = self.fresh().await?;
     sandbox.store.data_mut().own = chance.cast_unsigned();
     let more = from.size().saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
-    sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
-    let memory = sandbox.exports.memory.data_mut(&mut sandbox.store).get_mut(..from.size()).ok_or_else(|| interpreter("a saved memory has no room"))?;
+    sandbox.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
+    let memory = sandbox.memory.data_mut(&mut sandbox.store).get_mut(..from.size()).ok_or_else(|| interpreter("a saved memory has no room"))?;
     let (at, size) = (memory.as_mut_ptr().cast(), memory.len());
     // SAFETY: These bytes are the memory of this sandbox alone, which nothing else holds now, and they begin at a page. Wasmtime gives its whole
     // memory back at once, with what is mapped in it. No byte of a file that furb keeps changes, so none changes here but by the sandbox.

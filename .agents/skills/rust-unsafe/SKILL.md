@@ -21,14 +21,14 @@ One operation stands in one block. All that can be computed, checked or refused 
 
 ```rust
 // Good: safe code cuts the range and refuses a wrong one. The block holds the one call.
-let memory = sandbox.exports.memory.data_mut(&mut sandbox.store).get_mut(..from.size).ok_or_else(|| interpreter("a saved memory has no room"))?;
+let memory = sandbox.memory.data_mut(&mut sandbox.store).get_mut(..from.size).ok_or_else(|| interpreter("a saved memory has no room"))?;
 let (at, size) = (memory.as_mut_ptr().cast(), memory.len());
 // SAFETY: ..
 let mapped = unsafe { mmap(at, size, ProtFlags::READ | ProtFlags::WRITE, MapFlags::PRIVATE | MapFlags::FIXED, &from.file, from.from) };
 
 // Bad: the block hides an index that panics and a sum of pointers that nobody checked, and nobody knows which of the calls is the unsafe one.
 unsafe {
-  let base = sandbox.exports.memory.data_ptr(&sandbox.store);
+  let base = sandbox.memory.data_ptr(&sandbox.store);
   mmap(base.add(from.at).cast(), from.size, .., &files[0], from.from)?;
 }
 ```

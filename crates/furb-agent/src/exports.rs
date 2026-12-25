@@ -2,10 +2,7 @@
 
 use serde_json::value::RawValue;
 use std::{collections::HashMap, sync::{Arc, OnceLock}};
-use wasmtime::{Caller, Engine, Linker, Memory, StoreLimits, TypedFunc};
-
-/// A function of the interpreter that takes the size of the words in its room, and gives the size of its answer.
-pub(crate) type Export = TypedFunc<i32, i32>;
+use wasmtime::{Caller, Engine, Extern, Linker, StoreLimits};
 
 /// The text of each module by its name, after p for a package or m, as JSON in the file where it stands.
 pub(crate) struct Library {
@@ -25,13 +22,6 @@ impl Library {
   }
 }
 
-#[derive(Clone)]
-pub(crate) struct Exports {
-  pub(crate) memory: Memory,
-  pub(crate) room: Export,
-  pub(crate) said: TypedFunc<(), i32>,
-}
-
 pub(crate) struct Host {
   pub(crate) library: Arc<Library>,
   pub(crate) now: f64,
@@ -39,7 +29,6 @@ pub(crate) struct Host {
   pub(crate) own: u64,
   pub(crate) chance: u64,
   pub(crate) runs: String,
-  pub(crate) exports: Option<Exports>,
   pub(crate) limits: StoreLimits,
 }
 
@@ -65,7 +54,7 @@ pub(crate) fn linker(engine: &Engine) -> wasmtime::Result<Linker<Host>> {
 
 /// A part of the memory of the interpreter, with what furb holds beside it.
 fn part<'a>(caller: &'a mut Caller<'_, Host>, at: i32, size: i32) -> wasmtime::Result<(&'a mut [u8], &'a mut Host)> {
-  let memory = caller.data().exports.as_ref().ok_or_else(|| wasmtime::Error::msg("no exports yet"))?.memory;
+  let memory = caller.get_export("memory").and_then(Extern::into_memory).ok_or_else(|| wasmtime::Error::msg("no memory"))?;
   let (memory, host) = memory.data_and_store_mut(caller);
   let at = usize::try_from(at)?;
   Ok((memory.get_mut(at..at + usize::try_from(size)?).ok_or_else(|| wasmtime::Error::msg("no such place"))?, host))
@@ -90,8 +79,8 @@ async fn library(mut caller: Caller<'_, Host>, name: i32, size: i32) -> wasmtime
   let Some(text) = host.library.get(name)? else { return Ok(0) };
   let text: String = serde_json::from_str(text.get())?;
   let size = i32::try_from(text.len())?;
-  let Exports { room, .. } = caller.data().exports.clone().ok_or_else(|| wasmtime::Error::msg("no exports yet"))?;
-  let at = room.call_async(&mut caller, size).await?;
+  let room = caller.get_export("room").and_then(Extern::into_func).ok_or_else(|| wasmtime::Error::msg("no room"))?;
+  let at = room.typed::<i32, i32>(&caller)?.call_async(&mut caller, size).await?;
   part(&mut caller, at, size)?.0.copy_from_slice(text.as_bytes());
   Ok(size)
 }
