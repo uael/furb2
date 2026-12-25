@@ -1,6 +1,6 @@
 title = "Other coding agents"
 about = "Other agents as models, such as acp/codex or acp/opencode/<its model>: each works in the folder of the session with its own tools, and answers you."
-default = true  # whether each agent runs it from its start
+default = false  # whether each agent runs it from its start
 
 [provider]
 models = ["acp/*"]

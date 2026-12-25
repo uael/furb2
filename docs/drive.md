@@ -125,4 +125,4 @@ furb log main bash12    # what one call gave, by its name there
 - furb runs commands without asking. What you hand on runs with the rights of the user, so hand on nothing that you may not do yourself.
 - For a talk of several turns use `furb ask` in the folder. It knows what was said before, and so does the person.
 - An answer can take minutes. Give the call a long limit, or use `furb say` and look later with `furb ask`.
-- To use furb as a model inside furb, or another agent inside furb, see the kit [acp](settings.md#acp).
+- To use furb as a model inside furb, or another agent inside furb, turn on the kit [acp](settings.md#acp): `furb say '/config kits.acp.on true'`.

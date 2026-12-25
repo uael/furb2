@@ -1,6 +1,6 @@
 title = "Project instructions"
 about = "Gives each agent the instructions of the folders that it works in, from AGENTS.md or CLAUDE.md."
-default = true  # whether each agent runs it from its start
+default = true  # others have it: Claude Code, Codex, Pi and opencode read AGENTS.md or CLAUDE.md
 
 [settings.without]
 title = "Instructions left out"

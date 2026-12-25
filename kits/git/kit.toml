@@ -1,6 +1,6 @@
 title = "Git"
 about = "The changes of the work as a diff that you read and comment on in the window, a commit and a pull request."
-default = true  # whether each agent runs it from its start
+default = true  # others have it: Claude Code and Codex show the diff
 
 [settings.issues]
 type = "number"

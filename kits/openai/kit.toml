@@ -1,6 +1,6 @@
 title = "OpenRouter and local models"
 about = "Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough."
-default = true  # whether each agent runs it from its start
+default = true  # broken without it: no model of OpenRouter or of this machine answers
 
 [provider]
 models = [

@@ -1,6 +1,6 @@
 title = "Skills"
 about = "Offers your skills to each agent, which loads one when a task needs it."
-default = true  # whether each agent runs it from its start
+default = true  # others have it: Claude Code, Codex, Pi and opencode load skills
 
 [settings.without]
 title = "Skills left out"

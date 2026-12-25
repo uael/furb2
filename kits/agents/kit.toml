@@ -1,6 +1,6 @@
 title = "Several agents"
 about = "Agents beside yours, fresh or a copy of you: /graph draws them all, and one that waits long is asked whether that is right."
-default = true  # whether each agent runs it from its start
+default = true  # others have it: Claude Code, Codex and opencode begin other agents
 
 [settings.rest]
 least = -1

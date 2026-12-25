@@ -1,6 +1,6 @@
 title = "Claude models"
 about = "Claude, through the program Claude Code and your subscription, or a key of the API."
-default = true  # whether each agent runs it from its start
+default = true  # broken without it: an account of Claude answers nothing
 
 [provider]
 models = ["claude-*", "haiku", "sonnet", "opus", "fable"]

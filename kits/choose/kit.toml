@@ -1,6 +1,6 @@
 title = "Questions with choices"
 about = "A choice between options: what each one does, a preview, one or several answers, and room for other words."
-default = true  # whether each agent runs it from its start
+default = true  # others have it: Claude Code and opencode ask by a card
 
 [settings.lead]
 title = "Lead that decides"

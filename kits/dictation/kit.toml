@@ -1,6 +1,6 @@
 title = "Dictation"
 about = "Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose."
-default = true  # its hint shows only where it can work: with a microphone, and a key of OpenRouter or local
+default = false  # whether each agent runs it from its start
 
 [settings.language]
 title = "Written language"

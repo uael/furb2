@@ -84,7 +84,7 @@ KERNEL, RENEW = (root / "crates/furb-agent/interpreter/kernel.py").read_text(), 
 TEXTS = {"engine": (root / "crates/furb-agent/text/engine.py").read_text(), **{p.parent.name: p.read_text() for p in sorted((root / "kits").glob("*/agent.py"))}}
 TEXTS["beat"] = "@on('created', 'kit')\nasync def _beat(*_):\n  bash('beat')\n  await asyncio.sleep(1)\n  me.beats = getattr(me, 'beats', 0) + 1"  # a program of a kit that waits for the clock alone, with a call that nothing awaits
 GIVEN = {p.parent.name: {"folder": f"/kits/{p.parent.name}", **{k: one.get("default") for k, one in tomllib.loads(p.read_text()).get("settings", {}).items()}} for p in sorted((root / "kits").glob("*/kit.toml"))}
-LATER = [p.parent.name for p in sorted((root / "kits").glob("*/kit.toml")) if not tomllib.loads(p.read_text())["default"]]  # an agent loads these when it needs them
+LATER = [p.parent.name for p in sorted((root / "kits").glob("*/kit.toml")) if not tomllib.loads(p.read_text())["default"] and (p.parent / "agent.py").exists()]  # an agent loads these when it needs them
 CHECKS = {}
 AT = ["/session", "/furb"]  # where the session and furb keep folders, which the daemon tells each agent at its creation
 for path in sorted((root / "kits").glob("*/check.py")):

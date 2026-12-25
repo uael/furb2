@@ -1,3 +1,3 @@
 title = "Plan mode"
 about = "By ctrl+t or /plan the agent that you talk to only thinks and answers: no file changes and no command runs until you take it back."
-default = true  # whether each agent runs it from its start
+default = true  # others have it: Claude Code, Codex and opencode plan first

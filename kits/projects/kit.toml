@@ -1,6 +1,6 @@
 title = "Sessions and projects"
 about = "Lists your sessions under their projects, with those of your other machines, names each by what you first ask there, and lets you rename, group, pause or stop one by a right click."
-default = true  # whether each agent runs it from its start
+default = true  # others have it: Claude Code, Codex, Pi and opencode list the sessions
 
 [settings.machines]
 title = "Machines in your list"

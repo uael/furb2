@@ -1,6 +1,6 @@
 title = "Cost"
 about = "What the replies of all sessions cost, today and in the last seven days, who uses up each limit, and a budget at whose end an agent stands still until you say yes."
-default = true  # whether each agent runs it from its start
+default = true  # others have it: Claude Code and Pi say what a session cost
 
 [settings.budget_usd]
 title = "Max spend per agent"

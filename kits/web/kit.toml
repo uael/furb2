@@ -1,6 +1,6 @@
 title = "Web search and pages"
 about = "The web: a search, and a page, a PDF or what is said in a video as Markdown. It needs no key."
-default = true  # whether each agent runs it from its start
+default = true  # others have it: Claude Code, Codex and opencode search and read pages
 
 [settings.reader]
 title = "Read blocked pages"

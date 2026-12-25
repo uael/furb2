@@ -1,7 +1,7 @@
 title = "Start"
 about = """The first page offers what stands open in the folder, such as changes with no commit. A click or ↓ puts one into the input, where you change it before you send it.
 /demo plays one real piece of work of a model again, with no account. /doctor finds what does not work here, such as an account, a setting that nobody reads or a full disk, and repairs it by one press. /import reads how a project was used with Claude Code, Codex, Cursor or another program, and proposes what furb can take over: you see each change before it is written, and take it back when you like."""
-default = true  # whether each agent runs it from its start
+default = true  # repairs furb: /doctor names what is wrong with it
 
 [provider]
 models = []

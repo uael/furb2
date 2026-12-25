@@ -1,6 +1,6 @@
 title = "Context"
 about = "Shows how full the context of an agent is and what fills it, opens each part of what it reads, and compacts it when it grows too long: the agent chooses what stays."
-default = true  # whether each agent runs it from its start
+default = true  # broken without it: a long session ends at the limit of its model
 
 [settings.limit]
 title = "Tokens before compaction"
