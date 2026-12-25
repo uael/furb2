@@ -1,0 +1,13 @@
+breaks-7: holds (52.5 s, 54 of processor)
+shows: holds (2.3 s, 2 of processor)
+lives: holds (65.1 s, 14 of processor)
+unplayed: holds (20.4 s, 56 of processor)
+walks_all-3: holds (12.1 s, 30 of processor)
+states: fails (98.7 s, 16 of processor)
+  works: 'sleep 900' did not come in 80 s:
+    furb  ~/room
+     Loading the session 79s
+    ▕ Describe a task, or ask anything
+    ▕   Prompt   Python   ⌃Y   to main
+     / commands   @ files   ⌃P palette
+  18 states, each twice, 1 at fault, 98.1 s
