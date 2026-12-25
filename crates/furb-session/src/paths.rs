@@ -6,7 +6,7 @@ use crate::{look::printed, work::apart};
 use compio::process::Command;
 use furb_machine::files::Outcome;
 use nucleo_matcher::{Config, Matcher, Utf32Str, pattern::{Atom, AtomKind, CaseMatching, Normalization}};
-use std::{cmp::Reverse, collections::HashSet, fs, io, ops::Range, path::{Component, Path, PathBuf}, time::{Duration, SystemTime}};
+use std::{cmp::Reverse, collections::HashSet, fs, io, path::{Component, Path, PathBuf}, time::{Duration, SystemTime}};
 
 /// The most paths of an answer, and how many files that changed stand before all else while he typed no letter.
 const MOST: usize = 100;
@@ -23,24 +23,34 @@ const NAME: u32 = 24;
 /// Fewer letters than these stand in nearly each path, so they are sought in the names alone when enough of those hold them.
 const FEW: usize = 6;
 
-/// The files and the folders of one folder. The text holds each path of a file once, and that of a folder is the beginning of one.
+/// The files and the folders of one folder.
 #[derive(Default)]
 pub(crate) struct Listed {
-  text: String,
   all: Vec<One>,
   /// The files that no commit holds as they are, the one that changed last first.
   lately: Vec<String>,
 }
 
-/// The place of a path in the text. That of a folder ends with `/`.
+/// A path, which ends with `/` for a folder.
 struct One {
-  at: Range<usize>,
-  /// Where its last part begins.
-  name: usize,
-  /// The letters that stand in it and in its last part, as [`letters`] gives them.
+  path: String,
+  /// The letters that stand in it, as [`letters`] gives them.
   letters: u64,
-  own: u64,
   changed: bool,
+}
+
+impl One {
+  fn new(path: String) -> Self { Self { letters: letters(&path), path, changed: false } }
+
+  fn folder(&self) -> bool { self.path.ends_with('/') }
+
+  /// Its last part.
+  fn name(&self) -> &str { self.path.trim_end_matches('/').rsplit('/').next().unwrap_or_default() }
+
+  /// What sorts it. Of two that count the same the one in the nearer folder comes first, then one that changed, then the shorter one.
+  fn counts(&self, score: u32) -> (Reverse<u32>, usize, bool, usize, &str) {
+    (Reverse(score), self.path.trim_end_matches('/').matches('/').count(), !self.changed, self.path.len(), &self.path)
+  }
 }
 
 /// A bit for each letter, digit and sign, whatever its case. A letter with an accent is found by the one without it, so such a text has each bit.
@@ -68,31 +78,12 @@ impl Listed {
         None => listed.walk(&folder),
       }
       listed.folders();
-      let time = |one: &&One| fs::metadata(folder.join(listed.path(one))).and_then(|about| about.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
+      let time = |one: &&One| fs::metadata(folder.join(&one.path)).and_then(|about| about.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
       let mut lately: Vec<&One> = listed.all.iter().filter(|one| one.changed).collect();
       lately.sort_by_cached_key(|one| Reverse(time(one)));
-      listed.lately = lately.into_iter().take(LATELY).map(|one| listed.path(one).to_owned()).collect();
+      listed.lately = lately.into_iter().take(LATELY).map(|one| one.path.clone()).collect();
       Ok(listed)
     }).await
-  }
-
-  fn path(&self, one: &One) -> &str { self.text.get(one.at.clone()).unwrap_or_default() }
-
-  fn name(&self, one: &One) -> &str { self.text.get(one.name..one.at.end).unwrap_or_default() }
-
-  fn folder(&self, one: &One) -> bool { self.path(one).ends_with('/') }
-
-  fn add(&mut self, path: &str) {
-    let start = self.text.len();
-    self.text.push_str(path);
-    self.place(start..start + path.len());
-  }
-
-  fn place(&mut self, at: Range<usize>) {
-    let path = self.text.get(at.clone()).unwrap_or_default();
-    let name = path.trim_end_matches('/').rfind('/').map_or(0, |end| end + 1);
-    let (letters, own) = (letters(path), letters(path.get(name..).unwrap_or_default()));
-    self.all.push(One { name: at.start + name, at, letters, own, changed: false });
   }
 
   /// The files that git tells, each after its mark: `?` for one that it does not know, `C` and `R` for one that it told right before and that
@@ -100,7 +91,7 @@ impl Listed {
   fn told(&mut self, told: &str) {
     let mut gone = "";
     for (mark, path) in told.split_terminator('\0').filter_map(|one| one.split_once(' ')) {
-      let known = self.all.last().is_some_and(|last| self.path(last) == path);
+      let known = self.all.last().is_some_and(|last| last.path == path);
       if mark == "R" {
         self.all.truncate(self.all.len() - usize::from(known));
         gone = path;
@@ -110,7 +101,7 @@ impl Listed {
         continue;
       }
       if !known {
-        self.add(path);
+        self.all.push(One::new(path.to_owned()));
       }
       if let ("C" | "?", Some(last)) = (mark, self.all.last_mut()) {
         last.changed = true;
@@ -120,20 +111,15 @@ impl Listed {
 
   /// Each folder that a path goes through.
   fn folders(&mut self) {
-    let (mut seen, mut places) = (HashSet::new(), Vec::new());
+    let mut seen = HashSet::new();
     for one in &self.all {
-      let mut path = self.path(one);
-      while let Some(end) = path.trim_end_matches('/').rfind('/') {
-        path = path.get(..=end).unwrap_or_default();
-        if !seen.insert(path) {
-          break;
-        }
-        places.push(one.at.start..one.at.start + path.len());
+      let mut path = one.path.as_str();
+      while let Some((above, _)) = path.trim_end_matches('/').rsplit_once('/') && seen.insert(above) {
+        path = above;
       }
     }
-    for place in places {
-      self.place(place);
-    }
+    let folders: Vec<One> = seen.into_iter().map(|path| One::new(format!("{path}/"))).collect();
+    self.all.extend(folders);
   }
 
   /// The files under a folder up to a bound. A hidden folder is told and not opened, since one such as a cache would fill all of it.
@@ -150,9 +136,9 @@ impl Listed {
           continue;
         }
         match one.file_type().is_ok_and(|kind| kind.is_dir()) {
-          true if name.starts_with('.') => self.add(&format!("{base}{name}/")),
+          true if name.starts_with('.') => self.all.push(One::new(format!("{base}{name}/"))),
           true => next.push(format!("{base}{name}/")),
-          false => self.add(&format!("{base}{name}")),
+          false => self.all.push(One::new(format!("{base}{name}"))),
         }
       }
     }
@@ -161,10 +147,10 @@ impl Listed {
   /// The paths that hold the letters of a word in their order, whatever their case.
   fn find(&self, word: &str, folders: bool) -> Found {
     let need = letters(word);
-    let fits = |one: &&One| !folders || self.folder(one);
-    let mut names: Vec<&One> = self.all.iter().filter(|one| one.own & need == need).filter(fits).collect();
+    let fits = |one: &&One| one.letters & need == need && (!folders || one.folder());
+    let mut names: Vec<&One> = self.all.iter().filter(fits).collect();
     // Nothing counts more than a name that begins so. With enough of them no other is looked at, which are nearly all for one letter.
-    let begins = |one: &&One| self.name(one).as_bytes().get(..word.len()).is_some_and(|name| name.eq_ignore_ascii_case(word.as_bytes()));
+    let begins = |one: &&One| one.name().as_bytes().get(..word.len()).is_some_and(|name| name.eq_ignore_ascii_case(word.as_bytes()));
     let begin: Vec<&One> = names.iter().filter(|one| begins(one)).copied().collect();
     if begin.len() >= MOST {
       names = begin;
@@ -172,13 +158,9 @@ impl Listed {
     let atom = Atom::new(word, CaseMatching::Ignore, Normalization::Smart, AtomKind::Fuzzy, false);
     let (mut matcher, mut signs) = (Matcher::new(Config::DEFAULT.match_paths()), Vec::new());
     let mut score = |text| atom.score(Utf32Str::new(text, &mut signs), &mut matcher).map(u32::from);
-    // Of two that count the same the one in the nearer folder comes first, then one that changed, then the shorter one.
-    let deep = |path: &str| path.trim_end_matches('/').matches('/').count();
-    let counts = |one: &One, score: u32| (Reverse(score), deep(self.path(one)), !one.changed, one.at.len(), self.path(one));
-    let mut found: Vec<_> = names.into_iter().filter_map(|one| Some(counts(one, score(self.name(one))? + NAME))).collect();
+    let mut found: Vec<_> = names.into_iter().filter_map(|one| Some(one.counts(score(one.name())? + NAME))).collect();
     if found.len() < MOST || word.len() >= FEW {
-      let all = self.all.iter().filter(|one| one.letters & need == need).filter(fits);
-      found = all.filter_map(|one| Some(counts(one, score(self.name(one)).map(|own| own + NAME).or_else(|| score(self.path(one)))?))).collect();
+      found = self.all.iter().filter(fits).filter_map(|one| Some(one.counts(score(one.name()).map(|own| own + NAME).or_else(|| score(&one.path))?))).collect();
     }
     let many = found.len();
     if many > MOST {
@@ -223,45 +205,34 @@ impl Seek {
 /// first, as a shell reads it.
 pub(crate) fn find(seek: &Seek, from: &Path, home: &Path, listed: &Listed) -> Found {
   let word = seek.word.as_str();
+  // These two are folders by their name alone.
+  let whole = if ["~", ".."].contains(&word) { format!("{word}/") } else { word.to_owned() };
+  let (base, rest) = whole.split_at(whole.rfind('/').map_or(0, |end| end + 1));
+  let folder = placed(base, from, home);
   // The folder of the agent can lie outside too.
-  if seek.within.as_ref().is_some_and(|within| goes_out("", from, within)) {
+  if seek.within.as_ref().is_some_and(|within| goes_out("", from, within) || goes_out(base, &folder, within)) {
     return Found::default();
   }
-  if word.is_empty() {
-    let mut found = opened(from, "", seek.folders).unwrap_or_else(|why| Found { fault: why.to_string(), ..Found::default() });
-    if !seek.folders {
-      let lately = listed.lately.iter().filter(|path| !found.paths.contains(path)).cloned().collect::<Vec<_>>();
-      found.paths.splice(0..0, lately);
-    }
-    return found;
-  }
-  let (base, rest) = match word {
-    "~" => ("~/".to_owned(), ""),
-    ".." => ("../".to_owned(), ""),
-    _ => word.rfind('/').map_or((String::new(), word), |end| (word.get(..=end).unwrap_or_default().to_owned(), word.get(end + 1..).unwrap_or_default())),
-  };
   let mut found = Found::default();
   // A list of a folder that git does not hold has no hidden name, so these are read as he types the point.
-  if !base.is_empty() || word.starts_with('.') {
-    let folder = placed(&base, from, home);
-    if seek.within.as_ref().is_some_and(|within| goes_out(&base, &folder, within)) {
-      return found;
-    }
+  if !base.is_empty() || word.is_empty() || word.starts_with('.') {
     match opened(&folder, rest, seek.folders) {
       Ok(got) => found = got,
-      Err(why) if why.kind() == io::ErrorKind::NotFound => {}
-      Err(why) => found.fault = format!("{base} cannot be read: {why}"),
+      Err(why) if why.kind() == io::ErrorKind::NotFound && !word.is_empty() => {}
+      Err(why) => found.fault = format!("{} cannot be read: {why}", folder.display()),
     }
     for path in &mut found.paths {
-      path.insert_str(0, &base);
+      path.insert_str(0, base);
     }
-    if word == "." {
-      found.paths.splice(0..0, ["./", "../"].map(str::to_owned));
-    } else if rest.is_empty() && !word.ends_with('/') {
-      found.paths.insert(0, base);
-    }
+    let first = match word {
+      "" if !seek.folders => listed.lately.iter().filter(|path| !found.paths.contains(path)).cloned().collect(),
+      "." => vec!["./".to_owned(), "../".to_owned()],
+      _ if whole != word => vec![whole.clone()],
+      _ => Vec::new(),
+    };
+    found.paths.splice(0..0, first);
     // All that a folder holds is what he asked for by its name.
-    if rest.is_empty() && !found.paths.is_empty() || word == "." {
+    if matches!(word, "" | ".") || rest.is_empty() && !found.paths.is_empty() {
       return found;
     }
   } else if !seek.folders && from.join(word).canonicalize().is_ok_and(|at| at.is_file() && at.ends_with(word)) {
@@ -305,15 +276,15 @@ fn opened(folder: &Path, word: &str, folders: bool) -> io::Result<Found> {
     if kind.is_dir() || kind.is_symlink() && fs::metadata(one.path()).is_ok_and(|about| about.is_dir()) {
       name.push('/');
     }
-    listed.add(&name);
+    listed.all.push(One::new(name));
   }
   if !matches!(word, "" | ".") {
     return Ok(listed.find(word, folders));
   }
-  let mut all: Vec<&One> = listed.all.iter().filter(|one| !folders || listed.folder(one)).collect();
+  let mut all: Vec<&One> = listed.all.iter().filter(|one| !folders || one.folder()).collect();
   let many = all.len();
-  all.sort_by_cached_key(|one| (!listed.folder(one), listed.path(one).to_lowercase()));
-  Ok(Found { many, paths: all.into_iter().take(MOST).map(|one| listed.path(one).to_owned()).collect(), ..Found::default() })
+  all.sort_by_cached_key(|one| (!one.folder(), one.path.to_lowercase()));
+  Ok(Found { many, paths: all.into_iter().take(MOST).map(|one| one.path.clone()).collect(), ..Found::default() })
 }
 
 #[cfg(test)]

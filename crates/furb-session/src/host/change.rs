@@ -8,19 +8,10 @@ use furb_config::{Config, KERNEL, Source, Stamp, brought, event};
 use furb_log::{Event, Step};
 use furb_machine::files::{Outcome, digest};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, btree_map::Entry}, fs, mem, path::{Path, PathBuf}, rc::Rc, slice, sync::Arc};
+use std::{collections::BTreeMap, fs, mem, path::{Path, PathBuf}, rc::Rc, slice, sync::Arc};
 
 /// An agent and the name of a call of it.
 type Name = (String, String);
-
-/// A text that stands in its file and that no agent gets.
-struct Out {
-  text: String,
-  /// What runs in its place.
-  was: Option<String>,
-  /// Why it does not run, or nothing while it is tried.
-  why: Option<String>,
-}
 
 /// Each text that was tried, by its name, and why it does not run.
 type Tried = Vec<(String, String, Option<String>)>;
@@ -33,7 +24,9 @@ pub(super) struct Running {
   sources: BTreeMap<String, Source>,
   marks: Vec<Stamp>,
   pub(super) instructions: String,
-  out: BTreeMap<String, Out>,
+  /// Each text that stands in its file and that no agent gets, with why it does not run, or nothing while it is tried. In its place runs
+  /// that of `ran`.
+  out: BTreeMap<String, Option<String>>,
   /// The kit that each call waits for in its agent, or none when each open agent must run what the files hold, and whether they were looked at since.
   asks: BTreeMap<Name, (Option<String>, bool)>,
   /// What ran when a call was last told what is new, or since this furb serves. A look by itself can find a change just before the call for it.
@@ -92,14 +85,15 @@ impl Running {
   fn read(&mut self, config: &Config) -> Result<()> {
     self.marks.clear();
     let (instructions, sources, marks) = config.sources()?;
-    self.sources = sources.into_iter().map(|source| (source.kit.clone(), source)).collect();
+    let old = mem::replace(&mut self.sources, sources.into_iter().map(|source| (source.kit.clone(), source)).collect());
+    self.out.retain(|kit, _| old.get(kit).zip(self.sources.get(kit)).is_some_and(|(old, new)| old.text == new.text));
     (self.instructions, self.marks) = (instructions, marks);
     Ok(())
   }
 
   /// Each text that runs and whose file still stands.
   pub(super) fn texts(&self) -> BTreeMap<String, String> {
-    self.sources.iter().filter_map(|(kit, source)| Some((kit.clone(), self.out.get(kit).map_or_else(|| Some(source.text.clone()), |out| out.was.clone())?))).collect()
+    self.sources.iter().filter_map(|(kit, source)| Some((kit.clone(), if self.out.contains_key(kit) { self.ran.get(kit)? } else { &source.text }.clone()))).collect()
   }
 
   /// Whether what waits for a yes is told by the next look, which then has to come soon.
@@ -175,11 +169,11 @@ impl Host {
     let moved = mem::replace(&mut self.running.root, root.clone()) != root;
     let names: Vec<String> = self.running.sources.keys().filter(|kit| !moved || !self.ours(kit)).cloned().collect();
     let Running { out, sources, ran, .. } = &mut self.running;
-    out.retain(|kit, one| names.contains(kit) && sources.get(kit).is_some_and(|source| source.text == one.text));
+    out.retain(|kit, _| names.contains(kit));
     let mut new = Vec::new();
     for kit in names {
       if let Some(source) = sources.get(&kit) && !out.contains_key(&kit) && ran.get(&kit) != Some(&source.text) {
-        out.insert(kit.clone(), Out { text: source.text.clone(), was: ran.get(&kit).cloned(), why: None });
+        out.insert(kit.clone(), None);
         new.push((kit, source.text.clone()));
       }
     }
@@ -196,23 +190,19 @@ impl Host {
   /// Texts were tried. One that changed meanwhile is tried anew already.
   fn checked(&mut self, tried: Tried) -> Result<()> {
     for (kit, text, broke) in tried {
-      if let Entry::Occupied(out) = self.running.out.entry(kit.clone()) && out.get().text == text {
-        let out = out.remove();
-        if let Some(why) = broke {
-          self.refuse(&kit, out.was, &why)?;
-        }
+      let same = self.running.sources.get(&kit).is_some_and(|source| source.text == text);
+      if same && self.running.out.remove(&kit).is_some() && let Some(why) = broke {
+        self.refuse(&kit, &why)?;
       }
     }
     self.bring(Arc::clone(&self.home.config))
   }
 
-  /// Leave a text out until its file or a setting changes, and let `was` run in its place. The key lets it be heard once.
-  fn refuse(&mut self, kit: &str, was: Option<String>, why: &str) -> Result<()> {
+  /// Leave a text out until its file or a setting changes, and let the one that ran last run in its place. The key lets it be heard once.
+  fn refuse(&mut self, kit: &str, why: &str) -> Result<()> {
     let Some(source) = self.running.sources.get(kit) else { return Ok(()) };
-    let (path, text) = (source.path.clone(), source.text.clone());
-    let key = format!("not taken {kit} {}", digest(text.as_bytes()));
-    self.running.ran.remove(kit);
-    self.running.out.insert(kit.to_owned(), Out { text, was, why: Some(why.to_owned()) });
+    let (path, key) = (source.path.clone(), format!("not taken {kit} {}", digest(source.text.as_bytes())));
+    self.running.out.insert(kit.to_owned(), Some(why.to_owned()));
     // Who waits for this look hears it from the answer.
     if self.running.asks.values().any(|(wanted, _)| wanted.is_none()) { Ok(()) } else { self.untaken(key, &path, why) }
   }
@@ -246,7 +236,8 @@ impl Host {
     }
     session.sleep();
     if runs {
-      self.refuse(&kit, was, &why.to_string())?;
+      match was { Some(was) => self.running.ran.insert(kit.clone(), was), None => self.running.ran.remove(&kit) };
+      self.refuse(&kit, &why.to_string())?;
       self.bring(Arc::clone(&self.home.config))?;
     }
     self.agents.get_mut(agent).map_or(Ok(()), Session::rouse)
@@ -263,7 +254,7 @@ impl Host {
 
   /// Answer each call that has what it waits for.
   pub(super) fn grant(&mut self, looked: bool) -> Result<()> {
-    let tries = self.running.out.values().any(|out| out.why.is_none());
+    let tries = self.running.out.values().any(Option::is_none);
     let mut told = false;
     for (call, (wanted, seen)) in mem::take(&mut self.running.asks) {
       if self.agents.get(&call.0).is_none_or(|session| !session.open.contains_key(&call.1)) {
@@ -299,7 +290,7 @@ impl Host {
     }
     let new: Vec<String> = self.home.texts.iter().filter(|(kit, text)| self.running.told.as_ref().is_none_or(|was| was.texts.get(*kit) != Some(text))).map(|(kit, _)| title(kit)).collect();
     let told = if new.is_empty() { "nothing changed".to_owned() } else { format!("now anew: {}", new.join(", ")) };
-    let out = self.running.out.iter().filter_map(|(kit, out)| Some(format!("\nnot taken: {}: {}", title(kit), out.why.as_ref()?)));
+    let out = self.running.out.iter().filter_map(|(kit, why)| Some(format!("\nnot taken: {}: {}", title(kit), why.as_ref()?)));
     Some(Ok(json!([told].into_iter().chain(out).collect::<String>())))
   }
 
@@ -314,7 +305,7 @@ impl Host {
       return Ok(Some(Err(format!("the kit {name} brings nothing for an agent"))));
     }
     let Some(run) = self.home.run(kit) else {
-      let why = self.running.out.get(name).and_then(|out| out.why.as_deref()).unwrap_or("mend it there");
+      let why = self.running.out.get(name).and_then(Option::as_deref).unwrap_or("mend it there");
       return Ok(Some(Err(format!("{} does not run as it stands: {why}", kit.folder.join("agent.py").display()))));
     };
     session.gives(slice::from_ref(&run))?;

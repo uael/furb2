@@ -1,5 +1,5 @@
 //! crash: what a machine that went down has cut, and what people read of a start that repaired something. A kill of furb alone cuts nothing.
-use crate::session::Session;
+use crate::{call::{self, Call}, session::Session};
 use furb_log::kind;
 use furb_machine::{job::peak, now};
 use rustix::time::{ClockId, clock_gettime};
@@ -15,11 +15,8 @@ const UP: ClockId = cfg_select! {
 const NAMED: usize = 6;
 
 /// How long ago the job of this folder was made, when the machine went down since. Its file `claim` is no sign: who takes a job over writes it anew.
-pub(crate) fn cut(folder: &Path) -> Option<f64> { before(&folder.join("job.json")) }
-
-/// How long ago this file was written, when the machine went down since.
-pub(crate) fn before(path: &Path) -> Option<f64> {
-  let began = fs::metadata(path).ok()?.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs_f64();
+pub(crate) fn cut(folder: &Path) -> Option<f64> {
+  let began = fs::metadata(folder.join("job.json")).ok()?.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs_f64();
   let (up, ago) = (Duration::try_from(clock_gettime(UP)).ok()?.as_secs_f64(), now() - began);
   (ago > up).then_some(ago)
 }
@@ -57,29 +54,24 @@ fn lost_of(session: &Session, lost: &str) -> String {
 /// What people read once of a start, with what tells it from any other one: which commands the machine cut as it went down, and which logs came
 /// back from a copy. Nothing when all goes on.
 pub(crate) fn told<'a>(agents: impl Iterator<Item = &'a Session>) -> Option<(String, String)> {
-  let (mut marks, mut last, mut cuts, mut back) = (Vec::new(), 0.0_f64, Vec::new(), Vec::new());
+  let (mut marks, mut last, mut cuts, mut text) = (Vec::new(), 0.0_f64, Vec::new(), Vec::new());
   for session in agents {
     last = last.max(session.at);
     if let Some(lost) = session.lost_log() {
       marks.push(format!("{} {lost}", session.id));
-      back.push(lost_of(session, lost));
+      text.push(lost_of(session, lost));
     }
     for (call, said) in session.open.iter().filter(|(call, said)| kind(said) == "bash" && session.job(call).join("claim").exists() && !session.job(call).join("end").exists() && cut(&session.job(call)).is_some()) {
-      let words: Vec<Value> = serde_json::from_str(said).unwrap_or_default();
       // One that no ask made is of a kit, which does its work again by itself.
-      let Some([_, Value::String(_), Value::String(command)]) = words.first_chunk() else { continue };
+      let (Some(_), Ok(Call::Bash(one))) = (call::by(said), Call::of(said)) else { continue };
       marks.push(format!("{} {call}", session.id));
-      cuts.push(format!("{call} of {} (`{}`)", session.name, command.trim_start().lines().next().unwrap_or_default().chars().take(50).collect::<String>()));
+      cuts.push(format!("{call} of {} (`{}`)", session.name, one.command.trim_start().lines().next().unwrap_or_default().chars().take(50).collect::<String>()));
     }
   }
-  let more = cuts.len().saturating_sub(NAMED);
-  let mut text = Vec::new();
   if !cuts.is_empty() {
     let count = cuts.len();
-    cuts.truncate(NAMED);
-    let more = if more > 0 { format!(", and {more} more") } else { String::new() };
-    text.push(format!("The machine went down, and this session with it, for {}. That cut what ran as a command, {count} in all: {}{more}. Each agent reads which of its own were cut, and all else goes on.", span(now() - last), cuts.join(", ")));
+    let more = match cuts.split_off(count.min(NAMED)).len() { 0 => String::new(), more => format!(", and {more} more") };
+    text.insert(0, format!("The machine went down, and this session with it, for {}. That cut what ran as a command, {count} in all: {}{more}. Each agent reads which of its own were cut, and all else goes on.", span(now() - last), cuts.join(", ")));
   }
-  text.append(&mut back);
   (!text.is_empty()).then(|| (marks.join(" "), text.join(" ")))
 }

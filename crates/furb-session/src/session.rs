@@ -1347,7 +1347,7 @@ impl Session {
           let place = |sign| path.rsplit_once(sign).and_then(|(name, row)| Some((name, row.parse::<i64>().ok().filter(|row| *row > 0)?)));
           let (to, row, upto) = place('/').map(|(to, row)| (to, row, None)).or_else(|| place('@').map(|(to, row)| (to, 0, Some(row)))).unwrap_or((path, 0, None));
           let who = self.called(&call)?;
-          self.speaks((call, far::Way::Says), who, json!({"look": "", "to": to, "past": row, "upto": upto}))?
+          self.speaks(call, who, json!({"look": "", "to": to, "past": row, "upto": upto}))?
         }
         None => Want::Do(Task::Apart { call, work: Box::new(move || files::read(&places, &one.path, &one.cwd)) }),
       },
@@ -1362,7 +1362,7 @@ impl Session {
         line.insert("to".to_owned(), json!(to));
         // A person who has it said by a command stays who says it, so nobody gets more by asking an agent for it.
         let who = if line.contains_key("command") { self.author(&call)? } else { self.called(&call)? };
-        self.speaks((call, far::Way::Says), who, Value::Object(line))?
+        self.speaks(call, who, Value::Object(line))?
       }
       Ok(Call::Say(one)) => return self.say(call, &one),
       Ok(Call::Answer(one)) => return self.answer(call, one),
@@ -1411,7 +1411,7 @@ impl Session {
 
   /// The line of a call, said as a client named `who` does, with the key of the call. One for an agent of another session, as `kits@7f49a9f82298`,
   /// goes there in the name of this agent, whoever gave the command.
-  fn speaks(&self, (call, way): (String, far::Way), who: String, mut line: Value) -> Result<Want> {
+  fn speaks(&self, call: String, who: String, mut line: Value) -> Result<Want> {
     let mut key = self.key(&call);
     let far = line.get("to").and_then(Value::as_str).and_then(|to| to.split_once('@')).filter(|(to, _)| !to.is_empty()).map(|(to, at)| (to.to_owned(), at.to_owned()));
     if let (Some((to, _)), Value::Object(line)) = (&far, &mut line) {
@@ -1427,7 +1427,8 @@ impl Session {
     }
     Ok(match far {
       Some((_, session)) => {
-        let told = async move { far::says(&session, &line, way).await };
+        let stopped = self.log.stopped(&call)?;
+        let told = async move { far::says(&session, &line, stopped).await };
         Want::Do(Task::Rare(rare(told, move |one: &mut Self, line| one.receipt(&call, &line))))
       }
       None => Want::Say { call, who, line },
@@ -1473,7 +1474,7 @@ impl Session {
     }
     let line = json!({"to": one.to, "ask": one.text, "answer_type": one.answer_type, "first_programs": one.first_programs});
     let who = self.called(&call)?;
-    self.speaks((call, if stopped { far::Way::TakesBack } else { far::Way::Asks }), who, line)
+    self.speaks(call, who, line)
   }
 
   /// The id of its session.
@@ -1585,7 +1586,7 @@ impl Session {
       return self.settle(&call);
     }
     let who = self.author(&call)?;
-    let want = self.speaks((call, far::Way::Says), who, json!({"to": one.to, "say": one.text, "about": one.about}))?;
+    let want = self.speaks(call, who, json!({"to": one.to, "say": one.text, "about": one.about}))?;
     self.wants.push(want);
     Ok(())
   }

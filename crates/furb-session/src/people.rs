@@ -37,8 +37,6 @@ pub(crate) fn account() -> Result<String> {
 #[serde(default)]
 struct Person {
   may: May,
-  /// Who gave him that right.
-  by: String,
   /// Each agent that he ever chose, by the name of its birth, the last one first: to that one he speaks when he names nobody.
   chose: Vec<String>,
   here: bool,
@@ -107,8 +105,7 @@ impl People {
     if may == May::Nothing {
       book.people.remove(&who);
     } else {
-      let one = book.people.entry(who.clone()).or_default();
-      (one.may, one.by) = (may, by.to_owned());
+      book.people.entry(who.clone()).or_default().may = may;
     }
     self.turn(book, key)?;
     let now = self.may(&who);
