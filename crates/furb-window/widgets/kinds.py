@@ -58,11 +58,11 @@ def _(_):
   """Programs and calls of the agent that he looks at, the newest first."""
   return [[a.name, "".join(p if isinstance(p, str) else p[0] for p in label(a))] for a in reversed(seen_running()) if a.agent == view.agent]
 @complete("question")
-def _(_):
+def asked_(_):
   """The questions to people of the agent that he looks at, those that are put off last, since only /later on=no wants them."""
-  open_ = questions()
-  rows = [(a not in open_, a) for a in asked_here() if a.agent == view.agent and not posture(a.words)]
+  rows = [(a not in questions(), a) for a in asked_here() if a.agent == view.agent and not posture(a.words)]
   return [[a.name, "put off: " * off + short(str(a.words[2]).split("\n")[0], 70)] for off, a in sorted(rows, key=lambda r: r[0])]
+asked_.none = "No question is open"
 @complete("person")
 def _(_): return [[p["name"][1:], "here" if p["here"] else "not here"] for p in others()]
 @complete("file")

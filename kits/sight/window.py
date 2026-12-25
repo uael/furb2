@@ -106,7 +106,8 @@ def takes(): put()
 @command
 def image(path=""):
   """Put an image into the message: that of the clipboard, or the file at a path on this machine."""
-  put(path)
+  put(path if path[:1] in ("", "/", "~") else f"{me.folder}/{path}")
+image.words = {"path": "file"}
 
 @wrap("says")
 def named(below, said):

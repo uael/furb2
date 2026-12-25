@@ -447,7 +447,8 @@ say(f"got {got}")"""
 
 def led(w):
   """One answer leads by far: it is taken with no card, its row says so, and /decisions has the other way."""
-  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.until("took SQLite, 55 ahead of the next")
+  w.until("to main +script"); w.type("/later "); w.until("No question is open"); w.type("\x15")
+  w.type("go\r"); w.until("The rows live in SQLite"); w.until("took SQLite, 55 ahead of the next")
   assert "answers it" not in w.text() and "Press enter to answer" not in w.text(), f"he is asked all the same:\n{w.text()}"
   w.press(*w.find("took SQLite")); w.until("Asked a question +▾"); w.rest(0.3); w.press(*w.find("took SQLite")); w.until("take another way. /decisions has")
   w.type("/decisions\r"); w.until("SQLite +Where do the rows.*it led clearly"); w.rest(2)  # the logs come after what the window knows itself, and told another hour
