@@ -102,6 +102,7 @@ You get `settings`, the values of now, and `folder`, the place of your kit. When
 | `await bash(..)`, `read`, `write`, `ask` | as in a program. What a kit does wakes no agent, and its program does not see it |
 | `await call("look", "watch", "sizes", ["src"])` | the JSON that `sizes("src")` in your `look.py` returns, within 10 seconds. It runs on the `python3` of the person, 3.9 or newer, with nothing installed. A def that gives such a call back can hand on `made=Text` and `show=show`, as `read()` does. There and in each `bash()` `$FURB_PROJECT` is a folder of the person for this project: a kit keeps there what belongs to the project and no commit should hold |
 | `await call("furb", {"do": "begin", "name": "judge", "folder": "."})` | what a window can ask of furb, an agent can: `What` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs) has each line, and `in` names another session |
+| `await call("ask", "@people", "str", "Which door?", {"options": ["red", "blue"]})` | asks a person with a card of your own: your `window.py` has that dict as `q.form` |
 | `tell("watch1", text)` | puts a text into the past under that name. With `"reply"` behind it, it wakes the agent |
 | `await ask(str, "Repair it", me.name)` | gives the agent work that it owes you until it answers |
 | `running["first watch"] = asyncio.current_task()` in an `@on("say")` | no model is asked until you `del` it in a `finally`: for what must stand there before the agent answers these words |

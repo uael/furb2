@@ -1,7 +1,7 @@
 """memory: the AGENTS.md and CLAUDE.md of your folder and those above, and what others change in the files that you read."""
 import furb, hashlib, posixpath
 FIRST = ["await rules()"]
-vars(me).update({"rules": {}, "had": {}, "wrote": [], "below": []} | vars(me))
+vars(me).update({"rules": {}, "had": {}, "wrote": [], "below": [], "last": 1e12} | vars(me))
 
 async def rules():
   """The rules that hold in me.cwd. Those of a folder below come with your first write there, which is refused once."""
@@ -30,6 +30,8 @@ def _reads(id, value, *_):
 @on("say")
 async def _changed(*_):
   running["first memory"] = asyncio.current_task()  # so no model is asked before it
+  away, me.last = loop.time() - me.last, loop.time()
+  if away > 3600: tell("away", f"{away / 3600:.0f} h went by since somebody spoke")
   try:
     known = me.had | me.rules
     for path, new in (await _new(known)).items():

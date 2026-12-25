@@ -44,7 +44,14 @@ def waits(w):
   w.go("@Go on")
   assert "+2" in w.sent[-2][1] or "+2" in w.sent[-1][1], w.sent[-3:]
 
+def away(w):
+  """After an absence the agent reads how long it was"""
+  assert "went by" not in w.go("@Hello")
+  w.go("+7200")
+  assert "2 h went by" in w.go("@Back")
+
 prove("kits/memory", {
+  away: ("away > 3600", "away > 36000"),
   begins: ("if not text or text in seen", "if not text"),
   refuses: ("if not last:", "if not near:"),
   stays: (" + wrote\n", "\n"),
