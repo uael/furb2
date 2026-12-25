@@ -445,6 +445,7 @@ lines = [
   { says = "One key goes back and one goes forward over the agents and all that he opened in a context, each stands in the top row as a press, and each dialog closes by esc.", run = "window:trails", at = "crates/furb-window/widgets" },
   { says = "The list beside the room is quiet, in a clear order, and shows only what lives.", run = "window:side", at = "crates/furb-window/widgets" },
   { says = "Markdown, thoughts and changes are drawn as well as the best others draw them.", run = "window:draws", at = "crates/furb-window/widgets" },
+  { says = "While a model thinks, one row shows its last words and how many tokens it took, a click opens all of it, and an opened program keeps what was thought before it.", run = "window:thinks", at = "kits/musings" },
   { says = "The context stands beside the input as a colored bar, a press opens what fills it, and a press on a part shows that part.", run = "window:context", at = "crates/furb-window/widgets" },
   { says = "A press on a part of the context opens all of it, drawn as the talk draws it, and one key leads back to where he was.", run = "flows:fills", at = "crates/furb-window/widgets" },
   { says = "What he does each day has a key that the list of commands shows, and he reaches each other command by a few letters behind one key, or by a press.", run = "window:trails", at = "crates/furb-window/widgets" },

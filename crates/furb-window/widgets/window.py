@@ -60,8 +60,8 @@ def shine(word, look_="ember"):
   way = next((way for part, way in LIGHTS.items() if word.lower().startswith(part)), "")
   return [(word, f"{look_} glow" + f"-{way}" * bool(way))]
 def text(*x, lead=None, right=None, rest=None, **o):
-  """A paragraph. lead stands before its first row and indents the others, right stands at the right end of the first, rest=("─", style) fills what is
-  free before it, cut=True keeps one row, on="name" takes a click."""
+  """A paragraph. lead stands before its first row and indents the others, right stands at the right end of the first,
+  rest=("─", style) fills what is free before it, cut=True keeps one row, on="name" takes a click."""
   if lead: o["lead"] = pieces(lead)
   if right: o["right"] = pieces(right)
   if rest: o["rest"] = pieces(rest)
@@ -1011,15 +1011,16 @@ def held(name, *x):
 
 class Flow:
   """What a call that runs wrote so far. For a reply it is the program as its model writes it, and why it waits."""
-  down = until = tries = 0  # since when its provider gives no answer at all, when it is asked next and how often it was, if it says so
-  def __init__(self): self.raw = self.text = self.waits = ""
+  down = until = tries = thought = 0  # since when no answer comes, when it is asked next, how often it was, and the tokens of its thought
+  def __init__(self): self.raw = self.text = self.waits = self.thinks = ""
   def add(self, name, new):
     if not name.startswith("reply"): self.text = (self.text + new)[-20000:]; return
     *whole, self.raw = (self.raw + new).split("\n")
     for l in whole:
       try: l = json.loads(l)
       except ValueError: continue
-      if "again" in l: self.text = ""
+      if "again" in l: self.text, self.thinks, self.thought = "", "", 0
+      self.thinks, self.thought = (self.thinks + (l.get("thinks") or ""))[-20000:], l.get("thought") or self.thought
       if "text" in l: self.text += l["text"]; self.waits = ""
       if "waits" in l: self.waits = l["waits"]; self.down, self.until, self.tries = (l.get(k) or 0 for k in ("down", "until", "tries"))
 

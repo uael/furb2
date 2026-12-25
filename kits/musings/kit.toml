@@ -1,0 +1,3 @@
+title = "Thoughts"
+about = "While a model thinks you read how much it thought and its last words, and a click opens all of it."
+default = true  # whether each agent runs it from its start
