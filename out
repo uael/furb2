@@ -1,0 +1,6 @@
+reload_places: holds (58.6 s, 46 of processor)
+breaks-8: holds (73.6 s, 130 of processor)
+laws-3: holds (77.3 s, 27 of processor)
+size: holds (3.4 s, 2 of processor)
+walks-2: holds (13.0 s, 29 of processor)
+reload_memory: holds (36.6 s, 23 of processor)
