@@ -1,0 +1,7 @@
+plants-9: holds (46.7 s, 78 of processor)
+plants-10: holds (52.1 s, 91 of processor)
+laws-3: holds (67.7 s, 19 of processor)
+backends: holds (0.1 s, 0 of processor)
+hands: holds (18.3 s, 18 of processor)
+usage: holds (2.7 s, 2 of processor)
+reload_memory: holds (28.7 s, 17 of processor)
