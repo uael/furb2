@@ -15,5 +15,5 @@ def offers_models(change, kits=()):
   h.furb.emit("told", "/config cheap x", 'cheap was ["opus"] and is ["opus", "sonnet"] (/a/furb.toml:4)'); h.step()
   assert "Added sonnet to Models for simple tasks" in str(h.own["notices"]), h.own["notices"]
 
-LAWS = [(offers_models, ("preferences",), {PREFER: [("and g[0] not in there)", "and 0)")]}), (offers_models, ("preferences",), {PREFER: [("if bad and Settings.shown()", "if 0")]}),
-  *[(offers_models, ("preferences",), {PREFER: [one]}) for one in [('== "not ready"', '== ""'), ('if one["type"] == k["type"]', "if 0")]]]
+LAWS = [(offers_models, ("theme",), {PREFER: [("and g[0] not in there)", "and 0)")]}), (offers_models, ("theme",), {PREFER: [("if bad and Settings.shown()", "if 0")]}),
+  *[(offers_models, ("theme",), {PREFER: [one]}) for one in [('== "not ready"', '== ""'), ('if one["type"] == k["type"]', "if 0")]]]

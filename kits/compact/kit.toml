@@ -1,5 +1,5 @@
-title = "Automatic compaction"
-about = "Compacts the context when it grows too long. The agent chooses what stays."
+title = "Context"
+about = "Shows how full the context of an agent is and what fills it, opens each part of what it reads, and compacts it when it grows too long: the agent chooses what stays."
 default = true  # whether each agent runs it from its start
 
 [settings.limit]

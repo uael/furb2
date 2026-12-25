@@ -1,4 +1,4 @@
-# The kit theme: the colors of the window
+# The kit theme: the settings and the colors of the window
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|

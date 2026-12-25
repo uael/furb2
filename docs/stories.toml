@@ -331,7 +331,7 @@ lines = [
   { says = "The skills of a person, of the project and of the plugins that he has are offered in one list of 3,000 tokens at most.", run = "walks:more skills than fit,where skills stand", at = "kits/skills" },
   { says = "An agent begins with all its skills at 65,000 tokens at most beside the files of its person, and holds no text twice.", at = "kits/memory", run = "skills + walks:a second name comes between two looks,a copy of the project for a try,a file is for somebody else" },
   { says = "What a person asked for stays known until a run shows it done, through each compaction and in the next session.", run = "window:wishes", at = "kits/wishes" },
-  { says = "From the context he goes to each earlier past of the agent, from one compaction to the one before.", run = "window:contexts", at = "kits/gauge" },
+  { says = "From the context he goes to each earlier past of the agent, from one compaction to the one before.", run = "window:contexts", at = "kits/compact" },
   { says = "An image that he sends with a wish is kept with his words, and each agent that takes the wish later gets both, also in another session.", run = "walks:an image comes with a wish", at = "kits/wishes" },
   { says = "An agent that is ended before a compaction is first asked what it learned since the last time, also when a person ends it.", run = "walks:an agent that ends", at = "kits/learn" },
   { says = "He sees whether an agent gets better from one compaction to the next: the tokens, the minutes and the repairs of a finished piece of work, and what it had changed in its way of work.", run = "learn", at = "kits/learn" },
@@ -354,7 +354,7 @@ lines = [
   { says = "Each compaction shows in the window with what it kept, and the past that it closed can still be read.", run = "flows:compacts + window:shortens", at = "kits/compact" },
   { says = "With the command that makes the past of an agent shorter he can say what must stay.", run = "walks:a person says what must stay", at = "kits/compact" },
   { says = "By one call an agent or a person reads at any time how full a past is and which parts fill it the most, in tokens.", run = "walks:a person says what must stay", at = "kits/compact" },
-  { says = "In the context each file stands once, however often it was read or changed, and its versions open from there.", run = "window:files_once", at = "kits/gauge" },
+  { says = "In the context each file stands once, however often it was read or changed, and its versions open from there.", run = "window:files_once", at = "kits/compact" },
   { says = "When others change a file that an agent has before it, the agent reads the changed lines with its next message, also after a compaction.", run = "walks:others change files that an agent has before it,a compaction keeps a file that others changed", at = "kits/memory" },
 ]
 
@@ -548,9 +548,9 @@ lines = [
   { says = "The way forward stands in the top row only until he says, answers or commands something.", run = "window:trails", at = "crates/furb-window/widgets" },
   { says = "One key goes from each message of a person to the one before, and one to the next, also through what is not loaded yet.", run = "window:steps", at = "kits/shortcuts" },
   { says = "One view lists each key with what it does, also those of the kits, finds one by its words and presses it.", run = "window:all_keys", at = "kits/shortcuts" },
-  { says = "The context stands beside the input as a colored bar, a press opens what fills it, and a press on a part shows that part.", run = "window:context", at = "kits/gauge" },
+  { says = "The context stands beside the input as a colored bar, a press opens what fills it, and a press on a part shows that part.", run = "window:context", at = "kits/compact" },
   { says = "The list of all that he can do finds a file of the folder too, and enter puts its name into the message.", run = "window:names_it", at = "crates/furb-window/widgets" },
-  { says = "A press on a part of the context opens all of it, drawn as the talk draws it, and one key leads back to where he was.", run = "flows:fills", at = "kits/gauge" },
+  { says = "A press on a part of the context opens all of it, drawn as the talk draws it, and one key leads back to where he was.", run = "flows:fills", at = "kits/compact" },
   { says = "What he does each day has a key that the list of commands shows, and he reaches each other command by a few letters behind one key, or by a press.", run = "window:trails", at = "crates/furb-window/widgets" },
 ]
 
@@ -1133,7 +1133,7 @@ lines = [
   { says = "No reply is paid that does nothing, and one that makes up a result is cut at once.", run = "breaks:paid,cut,recalled + claude:a result,a result in a fence,a result alone + openai + codex", at = "crates/furb-agent/text" },
   { says = "One or two agents at work all day stay well inside a subscription.", run = "covers", at = "kits/claude" },
 
-  { says = "The context has a second view, which shows how much of the last answer came from the cache.", run = "flows:cache-view", at = "kits/gauge" },
+  { says = "The context has a second view, which shows how much of the last answer came from the cache.", run = "flows:cache-view", at = "kits/compact" },
   { says = "It has a place on the public leaderboard of harnesses.", at = "xtask/bench" },
 ]
 
@@ -1214,13 +1214,13 @@ way = [
   "He changes one, and it acts at once.",
 ]
 lines = [
-  { says = "He looks through the settings and leaves with nothing changed.", run = "flows:settings", at = "kits/preferences" },
+  { says = "He looks through the settings and leaves with nothing changed.", run = "flows:settings", at = "kits/theme" },
   { says = "Each setting can be changed by saying it, in the window, by a command and in its file, and acts within a second.", run = "config-easy", at = "crates/furb-config" },
-  { says = "A setting with parts, such as an account, is filled in as a form, and each shows what it is for.", run = "flows:form-setting", at = "kits/preferences" },
+  { says = "A setting with parts, such as an account, is filled in as a form, and each shows what it is for.", run = "flows:form-setting", at = "kits/theme" },
   { says = "He says once which exit codes of a command are no failure, and each agent goes on.", run = "paid: teach:exits", at = "crates/furb-agent/text" },
   { says = "What asks him for a key or a token that only he can make says step by step where he makes it and where he puts it.", run = "flows:key-page", at = "crates/furb-window/widgets" },
-  { says = "The settings are one calm page in groups, one for each kit, with a search, and each value is changed in its own row by a choice, a switch or a word.", run = "flows:sets-values", at = "kits/preferences" },
-  { says = "A setting that is a list has a row for each of its values, to add one, change it or take it away, and what he wrote there and did not save waits in its row, also after a restart.", run = "window:corrects", at = "kits/preferences" },
+  { says = "The settings are one calm page in groups, one for each kit, with a search, and each value is changed in its own row by a choice, a switch or a word.", run = "flows:sets-values", at = "kits/theme" },
+  { says = "A setting that is a list has a row for each of its values, to add one, change it or take it away, and what he wrote there and did not save waits in its row, also after a restart.", run = "window:corrects", at = "kits/theme" },
   { says = "A model that cannot answer yet says why in the list of models, and enter leads to what makes it ready.", run = "window:versions", at = "crates/furb-window/widgets" },
   { says = "One list shows the skills that are on with their size, then each other one with what it is for: a word of that finds it, there and behind $, and a key turns it on or off.", run = "window:lists_skills", at = "kits/skills" },
 ]
@@ -1245,7 +1245,7 @@ lines = [
   { says = "An agent that lives already takes a new model of the session from its next reply on, unless it was given one of its own.", run = "breaks:follows", at = "crates/furb-agent/text" },
   { says = "He says which models are cheap and which are for hard work, and how much one may think, and furb chooses by that.", run = "breaks:lists", at = "crates/furb-config" },
   { says = "The bound on what a model reads starts at what its maker gives, and after another model is taken the next compaction goes by what that one can read.", run = "kit:compact + walks:another model is taken", at = "kits/compact" },
-  { says = "The context shows the share of the new model as soon as it is taken.", run = "flows:share-at-once + flows:share-after", at = "kits/gauge" },
+  { says = "The context shows the share of the new model as soon as it is taken.", run = "flows:share-at-once + flows:share-after", at = "kits/compact" },
   { says = "He names what goes on while a model is at its limit, also of another provider and several in a row, and the first that is open again comes back by itself.", run = "kit:agents + openai + codex + claude:limit,a full account is tried each minute", at = "kits/agents" },
   { says = "When a model is at a limit that ends only hours later, the list of agents says for each one that waits which limit it is and until when, and he hears it once, with the command that lets another model go on.", run = "kit:agents + codex:a limit of hours + window:outage", at = "kits/agents" },
   { says = "He adds a provider by its name alone, and its address, its prices and what its models read are there.", run = "kit:openai + openai", at = "kits/openai" },

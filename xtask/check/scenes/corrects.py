@@ -9,7 +9,7 @@ def corrects(w):
   w.type("claude.quiet"); w.until("Settings  1\\b"); w.until(r"(?s)Claude models.*Warn if Claude is silent for +30")
   w.type("\r"); w.rest(0.2); w.type("\x15soon\r"); w.until("quiet.* (takes|accepts|wants|is) "); w.rest(0.5); w.shown("refused"); w.until("Warn if Claude is silent for +soon")
   w.type("\x1545\r"); w.until("quiet was 30 and is 45"); assert "quiet = 45" in held(), held()
-  w.type("\x15tokens before, by"); w.until("Settings  1\\b"); w.until("Automatic compaction"); w.type("\r"); w.until(r'\{name = "", limit = \}'); w.shown("adds")
+  w.type("\x15tokens before, by"); w.until("Settings  1\\b"); w.until("Context +yes"); w.type("\r"); w.until(r'\{name = "", limit = \}'); w.shown("adds")
   w.type("opus"); w.type("\x1b[F\x1b[D"); w.type("200000\r"); w.until("(?m)^.{0,4} +opus"); w.rest(0.5); assert "limit = 200000" in held(), held()
   w.shown("added")
   rows = lambda *names: (w.base / "home/furb.toml").write_text(re.sub(r"limits = \[.*?\}\s*,?\s*\]", "limits = [" + ", ".join(f'{{ name = "{n}", limit = {k}00000 }}' for n, k in names) + "]", held(), flags=re.S))

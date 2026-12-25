@@ -7,13 +7,13 @@ Each law is played with a planted fault too, in the lines of the widgets, and mu
 # requires-python = "==3.15.*"
 # [tool.furb.hands]
 # when = "commit"
-# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/shortcuts/window.py", "kits/choose/window.py", "kits/git/window.py", "kits/headroom", "kits/preferences/window.py", "kits/projects/window.py", "kits/store/window.py", "xtask/check/hands"]
+# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/shortcuts/window.py", "kits/choose/window.py", "kits/git/window.py", "kits/headroom", "kits/projects/window.py", "kits/store/window.py", "kits/theme/window.py", "xtask/check/hands"]
 # ///
 import builtins, functools, json, os, pathlib, re, statistics, sys, time, types
 
 ROOT = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parents[2])
 WIDGETS = ROOT / "crates/furb-window/widgets"
-CHOOSE, PREFER, ENGINE = "kits/choose/window.py", "kits/preferences/window.py", "crates/furb-agent/text/engine.py"
+CHOOSE, PREFER, ENGINE = "kits/choose/window.py", "kits/theme/window.py", "crates/furb-agent/text/engine.py"
 OFFERS = 'typing.Literal["Postgres", "SQLite"]'
 
 # Each window of a law reads the same texts, and a planted fault changes one of them: what was compiled once is taken again. A law that measures time clears this first: code that ran before is faster, and then so is the key that it compares with. A tree of syntax can be changed by who asks for it, so it is made anew.
@@ -302,12 +302,12 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (presses, None, {W: [('def _(_): opens_list("model")', 'def _(_): fill("/model ")')]}), (lit, None, {P: [("self.pick = names_.index(self.saw[1])", "pass")]}),
   (levels, None, {"crates/furb-window/widgets/recall.py": [("  if leveler(1): return\n", "")]}), (levels, None, {P: [('"level", "key"', '"key"')]}), (levels, None, {W: [("on_row.levels[name] = (all_[", "on_row.levels.clear(); on_row.levels[name] = (all_[")]}),
   (first, None, {P: [("(self.pick or not self.value and not self.of) and self.saw and", "self.saw and")]}),
-  (opened, ("preferences",), {K: [("d.on, d.asks = me.acting, not me.acting", "d.on, d.asks = True, False")]}), (fields, ("preferences",), {PREFER: [('"").startswith("/config ") and form.edit is None: form.update(', '"").startswith("/config "): form.update(')]}),
+  (opened, ("theme",), {K: [("d.on, d.asks = me.acting, not me.acting", "d.on, d.asks = True, False")]}), (fields, ("theme",), {PREFER: [('"").startswith("/config ") and form.edit is None: form.update(', '"").startswith("/config "): form.update(')]}),
   (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
   (works, None, {R: [('[3:] == ["agent"]: name', '[3:] == [""]: name')]}), (taken, ("projects",), {"kits/projects/window.py": [("past.said, from_here.took = [*dict.fromkeys(said_), *past.said]", "past.said, from_here.took = [*past.said]")]}),
   (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
   (floats, None, {"crates/furb-window/widgets/window.py": [('"shuts", lambda _: False)(what))): pressed', '"shuts", lambda _: False)(what)) or 1): pressed')]}),
-  (stacked, ("preferences", "schedule"), {K: [("else self.index(over)", "else len(self)")]}), (stacked, ("preferences", "schedule"), {K: [("return None if taker() else next(", "return next(")]}),
+  (stacked, ("theme", "schedule"), {K: [("else self.index(over)", "else len(self)")]}), (stacked, ("theme", "schedule"), {K: [("return None if taker() else next(", "return next(")]}),
   (signed_in, None, {W: [('(got[0][0][:1] != "/" or at[0] == "@")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
   (apart, None, {W: [("if i.call.value else not i.call.error or i.call.error == \"stopped\" and anew(i.call))", "if i.call.value else 0)")]}),
   (leads, ("projects",), {"kits/projects/window.py": [("notice(f\"Opening {headed(one)", "str(f\"Opening {headed(one)")]}),

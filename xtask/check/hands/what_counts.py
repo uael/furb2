@@ -2,7 +2,7 @@
 from hands import Hand, W
 import json, re
 
-SIDE, GAUGE = "crates/furb-window/widgets/side.py", "kits/gauge/window.py"
+SIDE, BAR = "crates/furb-window/widgets/side.py", "kits/compact/window.py"
 
 def plain(node): return "".join(re.findall(r'\["((?:[^"\\]|\\.)*)", "', json.dumps(node, ensure_ascii=False)))
 def runs(h, agent, program, command, after=1):
@@ -31,13 +31,13 @@ def at_limit(change):
   foot, card, rest = plain(own["show"]("standing")), plain(own["show"]("card", "kid0", own["stands"]("kid0"))), plain(own["rest_row"]([(name, own["stands"](name)) for name in names]))
   assert f"Waiting for its limit until {until}" in foot and f"until {until}" in card and "3 more, 1 at a limit, 1 working" in rest, (foot, card, rest)
 
-def says_price(change, kits=("gauge",)):
+def says_price(change, kits=("compact",)):
   """A sum of dollars says whose it is and that it is the list price, at each width of the side."""
-  h = Hand(change, kits); own = next(m[3].__globals__ for m in h.furb.made if m[0] == "gauge"); own["spent"] = lambda agent="": "$105.70" if agent else "$3,604.47"
+  h = Hand(change, kits); own = next(m[3].__globals__ for m in h.furb.made if m[0] == "compact"); own["spent"] = lambda agent="": "$105.70" if agent else "$3,604.47"
   wide, slim = (plain([["t", {}, own["prices"](n)]]) for n in (44, 30))
   assert wide == "main $105.70   all $3,604.47   list price", wide
   assert "at list price" in slim and "$105.70" in slim, slim
 
 LAWS = [(own_step, None, {W: [("  those = step_of(agent)[0]\n", "  those = sorted((a for a in going() if a.agent == agent), key=lambda a: a.at)[:1]\n")]}),
   (at_limit, None, {W: [('flow.waits[:5] == "limit"', 'flow.waits[:5] == "never"')]}), (at_limit, None, {SIDE: [('says[0][0] == "limit ": return 2', 'says[0][0] == "limit ": return 1')]}),
-  (says_price, ("gauge",), {GAUGE: [('(" at list price" if "$" in mine else "", "faint")', '("", "faint")')]})]
+  (says_price, ("compact",), {BAR: [('(" at list price" if "$" in mine else "", "faint")', '("", "faint")')]})]

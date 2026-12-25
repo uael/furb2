@@ -1,5 +1,5 @@
-title = "Theme"
-about = "/theme shows sets of colors, each on the page as you move through them. Every one is for dark and light terminals, and a kit or your furb.toml can add more."
+title = "Settings and theme"
+about = "/config shows every setting on one page, with its value and where it comes from, and changes it in its place. /theme shows sets of colors, each on the page as you move through them."
 default = true  # whether each agent runs it from its start
 
 [settings.colors]
