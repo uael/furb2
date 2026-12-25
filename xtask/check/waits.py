@@ -25,6 +25,7 @@ uv run -q --no-project -p 3.14 python -B xtask/check/better.py
 uv run -q --no-project xtask/check/better.py systems
 uv run -q --no-project xtask/check/paint.py $TMPDIR/shots 2>&1 | tail -3
 cargo xtask try --cloud --mac --over $TMPDIR/draft -- 'uv run -q --no-project xtask/check/placed.py turns'
+cd ~/x && mkdir -p a && uv run -q --no-project .agents/skills/testing/trial.py --over a --cloud -- 'cargo test' > a.txt 2>&1; tail -5 a.txt
 ( cargo xtask try kits/a --over $TMPDIR/draft --cloud -- 'cargo xtask check walks' ) 2>&1 | tail -5
 export PYTHONUNBUFFERED=1; mkdir -p $TMPDIR/soon; ( cargo xtask try kits/a --cloud -- 'cargo xtask check walks' ) > $TMPDIR/soon/a.txt 2>&1""",
   "goes": """cargo xtask try HEAD -- cargo xtask check dictation:line

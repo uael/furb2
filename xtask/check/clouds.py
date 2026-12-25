@@ -21,6 +21,8 @@ FAULTS = {
   "what a command said waits for the others": ("if n in codes: continue", "if n in codes or len(there) < len(commands): continue"),
   "what a play said stays at origin": ("forgets(home, [name]); mine.unlink()", "mine.unlink()"),
   "the plays leave no machine to the suite": ("while (before := ahead(home, how[\"began\"], mac)) and", "while (before := 0) and"),
+  "what compiles waits here for a busy machine": ("here <= TAKES and not re.search(RUST, command)", "here <= TAKES"),
+  "a try goes there though no machine is free": ("many >= OURS[False] or here", "here"),
   "a machine whose commands ended counts yet": ("sum(any(n not in codes for n in group) for group in groups)", "len(groups)"),
   "one play takes all machines": ("return min(WIDE[mac], ", "return max(0, "),
   "a play waits for those that began after it": ('how.get("began", 0) < began', 'how.get("began", 0) != began'),
@@ -95,6 +97,11 @@ def faults(text):
     if counts != [4, 1, 2, 0]: found.append(f"a play of six machines counts as {counts}")
     if f"&& {cloud.WIDE[True]} || {cloud.WIDE[False]} }}}}" not in (HERE.parents[1] / ".github/workflows/prove.yml").read_text(): found.append(f"prove.yml gives a play other machines than {cloud.WIDE}")
     if (split := cloud.machines(["a", "b # alone", "c", "d", "e"])) != [[1], [0, 2, 3], [4]]: found.append(f"five commands, one of them alone, go to {split}")
+    cloud.subprocess, went = types.SimpleNamespace(run=lambda *_, **__: types.SimpleNamespace(returncode=0)), []
+    for command, wait, many in (("cargo xtask try kits/a -- cargo xtask check a", 0, 0), ("cargo xtask try kits/a -- cargo xtask check a", 90, 0), ("cargo xtask try --over a -- 'cargo test -p a'", 0, 0), ("cargo xtask try --over a -- 'cargo test -p a'", 90, 14), ("cargo xtask check a", 90, 0)):
+      cloud.waits, cloud.going = lambda _: wait, lambda _: many
+      with contextlib.redirect_stdout(io.StringIO()): went.append(cloud.elsewhere(command, there.home) != 69)
+    if went != [False, True, True, False, False]: found.append(f"of five commands these go there by themselves: {went}")
     answers = iter([1] * 5 + [0])
     cloud.subprocess = types.SimpleNamespace(DEVNULL=None, run=lambda *_, **__: types.SimpleNamespace(returncode=next(answers), stdout="yes", stderr="gh: API rate limit exceeded"))
     try: got = there.real("gh", "api", "x")

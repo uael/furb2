@@ -20,7 +20,8 @@ EACH = 20  # minutes that one machine can take, as prove.yml bounds it
 SLOTS = 20  # machines at once for an account that pays nothing
 OURS = {False: 14, True: 2}  # how many of them our plays take at once, of Linux and of macOS, which has 5 in all. The rest is for the suite after a push, for which nobody waits: with no bound 38 plays stood there before it, and a run waited 5 to 8 minutes for its first machine
 WIDE = {False: 4, True: 2}  # how many of ours one play has at once, as prove.yml holds back the others. One of eight had let 13 plays wait for a quarter of an hour
-TAKES = 75  # seconds from the call to the verdict there, beside those of the command itself: 60 to 90 with a furb that is kept
+TAKES = 45  # seconds from the call to the verdict there, beside those of the command itself: 53 at the median with that command, since a furb is kept
+RUST = r"\bcargo (test|nextest|clippy|build)\b|\bcrates/"  # what compiles goes there also with no wait here: of 8 such tries in an hour on a busy Mac each one met its bound
 NEXT = 5  # seconds until a play asks git again which of its commands ended
 LOOK = 15  # seconds between two looks at the list of runs. All who wait share one, since a person has 5,000 calls in an hour: at one look a second for each play that the list lacked they were gone in ten minutes, and every play broke
 TAIL = 25  # lines of each command that are told, and its whole output lies in a file
@@ -195,8 +196,8 @@ def elsewhere(command, home):
   rest = re.sub(r"\bcargo xtask try\b[^\n;|&]*", ":", command)
   if rest == command or re.search(r"\b(cargo|uv|python[\d.]*|git)\b", rest): return 69  # what else computes needs a place here
   here, many = waits(home), going(home)
-  if not re.search(r"# there\s*$", command) and (here <= TAKES or many >= SLOTS): return 69
-  print(f"[it plays at GitHub, since it would wait some {here:.0f} s for a place. `# here` at its end keeps it here]", flush=True)
+  if not re.search(r"# there\s*$", command) and (many >= OURS[False] or here <= TAKES and not re.search(RUST, command)): return 69
+  print(f"[it plays at GitHub, since {f'it would wait some {here:.0f} s for a place' if here > TAKES else 'Rust compiles there on a quiet machine'}. `# here` at its end keeps it here]", flush=True)
   with tempfile.NamedTemporaryFile("r") as why:
     code = subprocess.run(["bash", "-o", "pipefail", "-c", command], env={**os.environ, "TRY_CLOUD": why.name}).returncode
     if not (nothing := why.read()): return code
