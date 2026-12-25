@@ -1,0 +1,9 @@
+title = "Colors"
+about = "/theme shows sets of colors, each on the page as you move through them. Every one is for dark and light terminals."
+default = true  # whether each agent runs it from its start
+
+[settings.colors]
+title = "Colors of the window"
+type = "furb or catppuccin or gruvbox or nord or rose-pine or tokyo-night or two-hues or mono"
+default = "furb"
+about = "The set of colors of each window. /theme shows them on the page before you choose. Each follows the paper of your terminal, dark or light, and is made to be read there. two-hues keeps blue and orange apart from each other for eyes that mix up red and green"
