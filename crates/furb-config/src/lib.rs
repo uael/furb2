@@ -202,7 +202,7 @@ impl Config {
   pub fn memory(&self) -> f64 { self.0.memory() }
 
   /// After how many minutes with nothing to do the process of a session ends, or a number below 0 when it stays.
-  pub fn close(&self) -> f64 { self.0.close() }
+  pub fn close(&self) -> f64 { self.0.number("close") }
 
   /// Each setting for a person, with what it does and the line that gives it, or only those under a key. What is wrong stands at the end.
   pub fn told(&self, which: &str) -> Outcome<String> { self.0.told(which) }
@@ -289,10 +289,6 @@ impl Config {
   /// stands in its turns, so taking one leaves the start of each request as it was.
   /// It comes in its parts, each with its name: the instructions, the engine as furb, and each kit.
   pub fn parts(&self, instructions: &str, texts: &Texts) -> Vec<(String, String)> { shipped::parts(self, instructions, texts) }
-
-  /// The parts of a whole text that a model was sent, as [`parts`](Self::parts) names them. The code of a kit that is gone since then counts to
-  /// the part before it.
-  pub fn cut<'a>(&self, system: &'a str) -> Vec<(String, &'a str)> { shipped::cut(self, system) }
 }
 
 impl Texts {

@@ -1,0 +1,45 @@
+# The settings of furb itself, in the form in which a kit names its own. They are told in this order.
+
+[model]
+type = "model"
+title = "Model"
+default = "sonnet"
+about = 'The model that answers in a session, such as "opus" or "opus/high"'
+
+[order]
+type = "list of texts"
+title = "Load order of kits"
+default = []
+about = "The kits that come before the others, such as when two of them answer for one model"
+
+[memory]
+type = "percent"
+title = "Memory limit per command"
+default = 50.0
+about = "How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short"
+
+[trust]
+type = "list of texts"
+title = "Trusted project files"
+default = []
+about = "What you said yes to of all that this folder brings, each with its digest. Say yes, all or no"
+
+[cheap]
+type = "list of models"
+title = "Models for simple tasks"
+default = []
+about = 'The models for small work, such as ["haiku/low", "codex/gpt-6-luna"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names'
+
+[strong]
+type = "list of models"
+title = "Models for complex tasks"
+default = []
+about = 'The models for hard work, such as ["opus/xhigh"]. Where a model is named, strong stands for the first of them that answers now, with its effort. By default the one that each provider names'
+
+[close]
+type = "number"
+title = "Close an idle session after"
+default = 10.0
+least = -1
+words = { "-1" = "never", 0 = "at once", "*" = "* minutes" }
+about = "How many minutes the process of a session stays once nothing runs in it, no window looks on, no timer is set and no question waits for you. Nothing is lost: your next word or window begins it again. -1 lets it stay"

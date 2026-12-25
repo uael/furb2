@@ -1,29 +1,24 @@
 //! config: each setting of furb and of its kits, its value, and the line that gives it. One function reads the files and gives a value, and
-//! nothing else looks for a setting. A kit names its settings in its `kit.toml`, and furb names its own six in `Config::read`.
+//! nothing else looks for a setting. A kit names its settings in its `kit.toml`, and furb its own in `own.toml`.
 use crate::{Kit, Known, Mark, Shipped, Stamp, TRUST, Wish};
 use furb_machine::files::{self, Outcome, Places};
 use serde::{Deserialize as _, Serialize, de::{DeserializeOwned, IntoDeserializer as _}};
 use serde_json::{Map, Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}, slice, time::Duration};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}, slice, time::Duration};
 use toml_edit::{Document, DocumentMut, Item, Table, TableLike, TomlError, Value as Toml, ser::ValueSerializer};
 use trust::{ELSEWHERE, Thing, Trust, way};
 
 mod trust;
 
+const SHARED: &str = ".furb/furb.toml";
 const HEAD: &str = "# Your settings of furb. `furb config` lists each key with what it does.\n";
 const SECRET: &str = "the place of a secret and never the secret: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }";
-const KINDS: &str = "text, model, number, percent, seconds, secret, yes or no, words with \" or \" between them, or list of texts, models, numbers or tables";
+/// What a value can be, beside one of two or more words.
+const KINDS: [&str; 10] = ["text", "model", "number", "percent", "seconds", "secret", "list of texts", "list of models", "list of numbers", "list of tables"];
 /// The models by what they are for. Where a model is named, the name of such a list stands for the first one of it that answers now.
-const LISTS: [(&str, &str, &str); 2] = [
-  ("cheap", "Models for simple tasks", "The models for small work, such as [\"haiku/low\", \"codex/gpt-6-luna\"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names"),
-  ("strong", "Models for complex tasks", "The models for hard work, such as [\"opus/xhigh\"]. Where a model is named, strong stands for the first of them that answers now, with its effort. By default the one that each provider names"),
-];
-
-/// How much of the memory of the machine one command may hold, in percent, when nobody says another share.
-const HALF: f64 = 50.0;
-/// After so many minutes with nothing to do the process of a session ends.
-const CLOSE: f64 = 10.0;
-const MODEL: &str = "sonnet";
+const LISTS: [&str; 2] = ["cheap", "strong"];
+/// The settings of furb itself, as a kit names its own.
+const SETTINGS: &str = include_str!("config/own.toml");
 
 /// A setting as furb or a kit names it.
 #[derive(Clone, Debug)]
@@ -162,7 +157,7 @@ fn written(value: &Value) -> String {
 /// The kit that a key names.
 fn kit_of(key: &str) -> Option<&str> { key.strip_prefix("kits.")?.split('.').next() }
 
-pub(crate) fn lists(name: &str) -> bool { LISTS.iter().any(|(list, ..)| *list == name) }
+pub(crate) fn lists(name: &str) -> bool { LISTS.contains(&name) }
 
 pub(crate) fn names(pattern: &str, model: &str) -> bool {
   pattern.strip_suffix('*').map_or_else(|| model.strip_prefix(pattern).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')), |head| model.starts_with(head))
@@ -176,11 +171,6 @@ pub(crate) fn near<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> Stri
   let best = near.first().map_or(0, |(far, _)| *far);
   let near: Vec<&str> = near.into_iter().filter(|(far, _)| *far <= best + 1).map(|(_, one)| one).take(3).collect();
   if near.is_empty() { String::new() } else { format!(". Did you mean {}?", near.join(" or ")) }
-}
-
-/// A model that no kit answers for, with those that they do.
-fn other(model: &str, models: &[String]) -> String {
-  format!("{model}{}. They answer for {}", near(model, models.iter().map(String::as_str)), models.join(", "))
 }
 
 impl Setting {
@@ -199,9 +189,8 @@ impl Setting {
     let mut one = Self::new(key, &kind, given(item.get("default"))?, given(item.get("about"))?);
     (one.title, one.words, one.least) = (given(item.get("title"))?, given(item.get("words"))?, given(item.get("least"))?);
     one.fields = Self::all(item.get("fields"), "")?;
-    let known = ["text", "model", "number", "percent", "seconds", "secret", "list of texts", "list of models", "list of numbers", "list of tables"];
-    let why = if !known.contains(&kind.as_str()) && !kind.contains(" or ") {
-      format!("has the type {kind:?}, and a type is {KINDS}")
+    let why = if !KINDS.contains(&kind.as_str()) && !kind.contains(" or ") {
+      format!("has the type {kind:?}, and a type is {}, yes or no, or words with \" or \" between them", KINDS.join(", "))
     } else if kind == "list of tables" && one.fields.is_empty() {
       "is a list of tables and names no fields".to_owned()
     } else if !one.default.is_null() && let Err(why) = one.fits(&one.default) {
@@ -312,7 +301,7 @@ impl Kit {
       names: format!("kits.{name}.{}", given::<String>(provider("names"))?),
       words: ["who", "first"].into_iter().map(|word| Ok(given::<bool>(provider(word))?.then_some(word))).filter_map(Outcome::transpose).collect::<Outcome<_>>()?,
       program,
-      lists: LISTS.map(|(list, ..)| given(provider(list))).into_iter().collect::<Outcome<_>>()?,
+      lists: LISTS.map(|list| given(provider(list))).into_iter().collect::<Outcome<_>>()?,
       verbs: Vec::new(),
       efforts: provider("efforts").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter()).map(|(pattern, levels)| Ok((pattern.to_owned(), given(Some(levels))?))).collect::<Outcome<_>>()?,
       settings,
@@ -365,17 +354,9 @@ impl Config {
     let mine = all.parsed(&all.shipped.mine.clone(), true);
     all.trusted(mine.as_ref());
     all.find(old);
-    let model = "The model that answers in a session, such as \"opus\" or \"opus/high\"".to_owned();
-    let order = "The kits that come before the others, such as when two of them answer for one model".to_owned();
-    let trust = "What you said yes to of all that this folder brings, each with its digest. Say yes, all or no".to_owned();
-    let memory = "How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short".to_owned();
-    let core = [("model", "Model", "model", json!(MODEL), model), ("order", "Load order of kits", "list of texts", json!([]), order), ("memory", "Memory limit per command", "percent", json!(HALF), memory), (TRUST, "Trusted project files", "list of texts", json!([]), trust)];
-    let close = "How many minutes the process of a session stays once nothing runs in it, no window looks on, no timer is set and no question waits for you. Nothing is lost: your next word or window begins it again. -1 lets it stay".to_owned();
-    let words = [("-1", "never"), ("0", "at once"), ("*", "* minutes")].map(|(value, word)| (value.to_owned(), word.to_owned()));
-    let close = Setting { title: "Close an idle session after".to_owned(), least: -1.0, words: words.into_iter().collect(), ..Setting::new("close".to_owned(), "number", json!(CLOSE), close) };
-    let lists = LISTS.map(|(key, title, about)| (key, title, "list of models", json!([]), about.to_owned()));
-    let core = core.into_iter().chain(lists).map(|(key, title, kind, default, about)| Setting { title: title.to_owned(), ..Setting::new(key.to_owned(), kind, default, about) });
-    let each = core.chain([close]).chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
+    #[expect(clippy::expect_used, reason = "the text stands in this program, and with a wrong one no test and no start holds")]
+    let core = Document::parse(SETTINGS).map_err(|why| why.to_string()).and_then(|own| Setting::all(Some(own.as_item()), "")).expect("own.toml");
+    let each = core.into_iter().chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
     all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: Layer::Default }).collect();
 
     let shared = if all.counts() { all.parsed(&all.shared(), true) } else { all.before() };
@@ -386,12 +367,9 @@ impl Config {
       for (path, _) in all_parts.iter().filter(|(_, part)| !part.is_table_like()) {
         all.refuse((mine.file.clone(), mine.line(all_parts, path)), "project", format!("what counts in {path} alone is a table"));
       }
-      let mut here: Vec<_> = all_parts.iter().filter_map(|(path, part)| Some((all.covers(path)?, path, part.as_table_like()?))).collect();
-      here.sort_by_key(|(near, ..)| *near);
-      for (_, path, table) in here {
-        if table.contains_key(TRUST) && !all.exact(path) {
-          all.refuse((mine.file.clone(), mine.line(table, TRUST)), TRUST, ELSEWHERE.to_owned());
-        }
+      let mut here: Vec<_> = all_parts.iter().filter_map(|(path, part)| Some((all.covers(path)?, part.as_table_like()?))).collect();
+      here.sort_by_key(|(near, _)| *near);
+      for (_, table) in here {
         all.walk(mine, table, ("", Layer::Part));
       }
     }
@@ -410,7 +388,7 @@ impl Config {
   fn order(&mut self) {
     let order: Vec<String> = self.value("order").and_then(|order| Vec::deserialize(order).ok()).unwrap_or_default();
     self.kits.sort_by_key(|kit| order.iter().position(|name| *name == kit.name).unwrap_or(usize::MAX));
-    for (at, (list, ..)) in LISTS.iter().enumerate() {
+    for (at, list) in LISTS.iter().enumerate() {
       let named = self.running().filter_map(|kit| kit.lists.get(at)).filter(|model| !model.is_empty()).cloned().collect::<Value>();
       if let Some(key) = self.keys.iter_mut().find(|key| key.one.key == *list) {
         if key.from.is_none() { key.value.clone_from(&named) }
@@ -435,7 +413,7 @@ impl Config {
   }
 
   /// The file of the project.
-  fn shared(&self) -> PathBuf { self.places.folder.join(".furb/furb.toml") }
+  fn shared(&self) -> PathBuf { self.places.folder.join(SHARED) }
 
   fn refuse(&mut self, (file, line): (String, usize), key: &str, why: String) {
     // What else was wrong in the last whole text of a torn file stands at other lines by now.
@@ -588,15 +566,15 @@ impl Config {
 
   /// The models of a list, when this is the name of one.
   fn list(&self, name: &str) -> Option<impl Iterator<Item = &str> + Clone> {
-    let (list, ..) = LISTS.iter().find(|(list, ..)| *list == name)?;
-    Some(self.value(list).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str))
+    let all = self.value(name).filter(|_| lists(name))?;
+    Some(all.as_array().into_iter().flatten().filter_map(Value::as_str))
   }
 
   /// The model that a name stands for: itself, or the first of a list that answers now. With none the work goes on with the model of the session.
   pub(crate) fn real(&self, name: &str, ask: &impl Fn(&Kit, &Value) -> Value) -> String {
     let Some(mut list) = self.list(name) else { return name.to_owned() };
     let first = list.find(|model| self.takes(model).is_ok_and(|kit| self.ready(kit, Some(model), ask)));
-    let own = || self.value("model").and_then(Value::as_str).filter(|model| self.list(model).is_none()).unwrap_or(MODEL);
+    let own = || self.key("model").into_iter().flat_map(|key| [&key.value, &key.one.default]).filter_map(Value::as_str).find(|one| !lists(one)).unwrap_or_default();
     first.unwrap_or_else(own).to_owned()
   }
 
@@ -608,13 +586,9 @@ impl Config {
     all.iter().filter(is).take(model.map_or(usize::MAX, |_| 1)).any(|one| one.get("ready") == Some(&json!(true)))
   }
 
-  pub(crate) fn close(&self) -> f64 {
-    self.value("close").and_then(Value::as_f64).unwrap_or(CLOSE)
-  }
+  pub(crate) fn number(&self, key: &str) -> f64 { self.value(key).and_then(Value::as_f64).unwrap_or_default() }
 
-  pub(crate) fn memory(&self) -> f64 {
-    self.value("memory").and_then(Value::as_f64).unwrap_or(HALF) / 100.0
-  }
+  pub(crate) fn memory(&self) -> f64 { self.number("memory") / 100.0 }
 
   pub(crate) fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> {
     let more = taken.iter().filter(|name| !self.runs(name)).filter_map(|name| self.wanted(name).ok());
@@ -659,28 +633,21 @@ impl Config {
   }
 
   /// The models that a kit answers for: those that its manifest names, and those of the services that its settings name.
-  fn answered(&self, kit: &Kit) -> Vec<String> {
-    let named = self.services(kit).map(|name| format!("{name}/*")).filter(|one| !kit.models.contains(one));
-    kit.models.iter().cloned().chain(named).collect()
+  fn answered<'a>(&'a self, kit: &'a Kit) -> impl Iterator<Item = Cow<'a, str>> {
+    let services = self.value(&kit.names).and_then(Value::as_array).into_iter().flatten().filter_map(|one| Some(format!("{}/*", one.get("name")?.as_str()?)));
+    kit.models.iter().map(|one| Cow::from(one.as_str())).chain(services.filter(|one| !kit.models.contains(one)).map(Cow::from))
   }
 
-  /// The services that the settings of a kit name.
-  fn services(&self, kit: &Kit) -> impl Iterator<Item = &str> {
-    self.value(&kit.names).and_then(Value::as_array).into_iter().flatten().filter_map(|one| one.get("name")?.as_str())
-  }
-
-  fn answers(&self, kit: &Kit, model: &str) -> bool {
-    kit.models.iter().any(|one| names(one, model)) || self.services(kit).any(|name| model.strip_prefix(name).is_some_and(|rest| rest.starts_with('/')))
-  }
+  fn answers(&self, kit: &Kit, model: &str) -> bool { self.answered(kit).any(|one| names(&one, model)) }
 
   /// The first kit that is on and answers for a model, whatever its effort, or how one comes that does.
   fn answering(&self, model: &str) -> Outcome<&Kit> {
     self.running().find(|kit| self.answers(kit, model)).ok_or_else(|| {
-      let models: Vec<String> = self.running().flat_map(|kit| self.answered(kit)).collect();
-      let off = || self.kits.iter().filter(|kit| !self.runs(&kit.name) && !self.answered(kit).is_empty());
+      let models: Vec<_> = self.running().flat_map(|kit| self.answered(kit)).collect();
+      let off = || self.kits.iter().filter(|kit| !self.runs(&kit.name) && self.answered(kit).next().is_some());
       let one = off().find(|kit| self.answers(kit, model)).or_else(|| off().next().filter(|_| models.is_empty()));
       // Where one that is off has this very model, a list of the others hides what helps.
-      let known = if one.is_some() || models.is_empty() { String::from(model) } else { other(model, &models) };
+      let known = if one.is_some() || models.is_empty() { model.to_owned() } else { format!("{model}{}. They answer for {}", near(model, models.iter().map(|one| &**one)), models.join(", ")) };
       let turn = |key| format!(". Turn one on: /config {key} true, or `furb config {key} true` in a terminal");
       let way = one.map(|kit| on(&kit.name)).map_or_else(String::new, turn);
       let waits = if self.counts() { "" } else { ". This folder brings settings or kits of its own, which count once you say yes: `furb config trust` shows them, and `furb config trust yes` takes them" };
@@ -697,7 +664,7 @@ impl Config {
 
   pub(crate) fn takes(&self, model: &str) -> Outcome<&Kit> {
     let kit = self.answering(model)?;
-    let whole = |name: &str| self.answered(kit).iter().any(|one| one == name || one.ends_with('*') && names(one, name));
+    let whole = |name: &str| self.answered(kit).any(|one| one == name || one.ends_with('*') && names(&one, name));
     match split(kit, model) {
       (name, Some(level)) => fits(kit, name, level)?,
       (name, None) if whole(name) => {}
@@ -721,13 +688,13 @@ impl Config {
     // A list is a name as each other one, and has the model for which it stands now.
     // A list reads what its kit just said, so no program is asked twice.
     let ask = |kit: &Kit, _: &Value| all.iter().filter(|one| one.get("kit").and_then(Value::as_str) == Some(&kit.name)).filter_map(|one| Some((one.get("name")?.as_str()?, one.clone()))).collect();
-    let list = |(name, ..): &(&str, &str, &str)| self.list(name)?.next().map(|_| json!({"name": name, "kit": "furb", "efforts": [], "ready": true, "why": null, "who": null, "has": {self.real(name, &ask): 0}}));
+    let list = |name: &&str| self.list(name)?.next().map(|_| json!({"name": name, "kit": "furb", "efforts": [], "ready": true, "why": null, "who": null, "has": {self.real(name, &ask): 0}}));
     LISTS.iter().filter_map(list).chain(all.iter().cloned()).collect()
   }
 
   /// The models of one kit, each with whether it answers now.
   fn offers(&self, kit: &Kit, ask: &impl Fn(&Kit, &Value) -> Value) -> Vec<Value> {
-    let (head, models) = (format!("kits.{}.", kit.name), self.answered(kit));
+    let (head, models): (_, Vec<_>) = (format!("kits.{}.", kit.name), self.answered(kit).map(Cow::into_owned).collect());
     let lacks = self.keys.iter().filter(|key| key.one.key.starts_with(&head)).find_map(|key| self.lacks(key));
     let about = || json!({"models": models, "settings": self.given(kit)});
     let asked = if kit.words.contains(&"who") && lacks.is_none() { ask(kit, &about()) } else { Value::Null };
@@ -914,19 +881,12 @@ impl Config {
     let model = |said: &Value| said.get("model")?.as_str().map(str::to_owned);
     // One with no model left it to that program, and then the default of furb is as good.
     let Some((model, of)) = said.iter().find(|(_, kit, said)| ready(kit, model(said).as_deref())).and_then(|(.., said)| Some((model(said)?, said.get("of")?.as_str()?))) else { return Ok(()) };
-    let want = self.wants("model", &json!(model))?;
-    let _lock = self.lock()?;
-    let mine = &self.shipped.mine;
+    let Some(want) = self.wants("model", &json!(model))? else { return Ok(()) };
+    let (_lock, mine) = (self.lock()?, &self.shipped.mine);
     if mine.try_exists().map_err(|why| format!("{}: {why}", mine.display()))? {
       return Ok(());
     }
-    self.change(mine, |doc| {
-      put(doc, &way(None, "model"), want.as_ref())?;
-      if let Some(value) = doc.get_mut("model").and_then(Item::as_value_mut) {
-        value.decor_mut().set_suffix(format!("  # as in {}", of.replace(char::is_control, " ")));
-      }
-      Ok(())
-    })
+    kept(mine, format!("{HEAD}model = {}  # as in {}\n", written(&want), of.replace(char::is_control, " ")).as_bytes())
   }
 
   /// The lock of all files of settings, which holds until the file that this gives is dropped.
@@ -990,7 +950,7 @@ fn set(at: &mut dyn TableLike, name: &str, value: &Value) -> Outcome<()> {
       for (name, value) in *row {
         set(&mut table, name, value)?;
       }
-      loose(&mut table);
+      table.set_position(None); // it stands after what comes before it, and not at its old place in the file
       if tables.is_empty() { table.set_position(first) }
       tables.push(table);
     }
@@ -1026,14 +986,6 @@ fn kin<T>(mut left: Vec<(Value, T)>, new: &[Value]) -> Vec<Option<T>> {
     *one = best.map(|(_, at)| left.remove(at).1);
   }
   all
-}
-
-/// Let a table and those in it stand after what comes before them, since each still knows its old place in the file.
-fn loose(table: &mut Table) {
-  table.set_position(None);
-  for (_, item) in table.iter_mut() {
-    if let Item::Table(one) = item { loose(one) }
-  }
 }
 
 /// The new text of a file with each line of comment of the old one. One that went with a key stands before the next line that is still there.

@@ -1703,7 +1703,8 @@ impl Session {
   fn system(&self) -> Result<Vec<(String, String)>> {
     let home = &self.home;
     if let Some(sent) = self.log.system()? {
-      return Ok(home.config.cut(&sent).into_iter().map(|(name, text)| (name, text.to_owned())).collect());
+      // An agent that a furb of before asked keeps one text, so it stays as it was sent.
+      return Ok(serde_json::from_str(&sent).unwrap_or_else(|_| vec![("instructions".to_owned(), sent)]));
     }
     Ok(home.config.parts(&home.instructions, &*self.texts()?))
   }
@@ -1764,11 +1765,9 @@ impl Session {
     // The log alone says what stands before a reply: one that no model answered, or that was stopped at once, stands there too.
     let row = call.strip_prefix("reply").and_then(|row| row.parse::<i64>().ok()).ok_or_else(|| Fault(format!("{call} is no name of a reply")))?;
     // What it read first stays as it was sent until it forgets its past, so its provider finds all of that in its cache.
-    let system = if let Some(system) = self.log.system()? { system } else {
-      let system: String = self.system()?.into_iter().map(|(_, text)| text).collect();
-      self.log.keep_system(&system)?;
-      system
-    };
+    let parts = self.system()?;
+    if self.log.system()?.is_none() { self.log.keep_system(&serde_json::to_string(&parts)?)? }
+    let system: String = parts.into_iter().map(|(_, text)| text).collect();
     let (model, effort) = kit.split(&one.model);
     let mut ask = BTreeMap::from([("model", json!(model)), ("effort", json!(effort)), ("system", json!(system)), ("same", json!(one.same)), ("agent", json!(&*self.name)), ("folder", json!(home.places.folder)), ("settings", json!(home.config.given(kit)))]);
     let (log, same, new) = (self.log.path().to_owned(), one.same, one.new.len());

@@ -27,7 +27,8 @@ def agent(log, since):
   db = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=20)
   try:
     born = db.execute("select row from log where key = (select made from life)").fetchone()[0]
-    engine = len((db.execute("select said from system").fetchone() or [""])[0])
+    said = (db.execute("select said from system").fetchone() or ["[]"])[0]
+    engine = sum(len(text) for _, text in json.loads(said)) if said[:1] == "[" else len(said)
     ends = {int(key.removeprefix("done reply")): json.loads(said)[2] for key, said in db.execute("select key, said from entry where kind = 'done' and key glob 'done reply*' and at >= ?", (since - 86400,))}  # those of the day before too, for the reply before the first one
     past, before, programs, paid = [], None, {}, {}
     for row, at, said in db.execute("select row, at, said from entry where kind = 'reply' order by row"):

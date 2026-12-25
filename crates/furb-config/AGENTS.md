@@ -4,7 +4,7 @@ What a kit may declare stands in the skill `kits`. What was decided on files, th
 
 ## Settings
 
-One Rust type holds the keys. The defaults, `furb config`, the form and the messages come from it, so none can
+One Rust type holds the keys, and `own.toml` those of furb itself, as a kit names its own. The defaults, `furb config`, the form and the messages come from it, so none can
 differ. One function reads the files and gives a value. Nothing else looks for a setting, so a test gets its own.
 
 What the build added:
@@ -38,7 +38,7 @@ What the build added:
 
 What a cloned folder brings is as if it were absent until the person said yes to it. While a change of it waits, the values from before hold and its kits do not run.
 
-- The settings to which he said yes stand in `agreed` of the home of furb, by the digest that his own file names (88). So they hold behind a restart too, and nothing else has to remember them. Without them (30) a pull of one line took each setting of the project away until his yes, the experts of a team too. In the log of each session (60) each value needs its file and its rank there.
+- While a change of them waits, the settings to which he said yes are the last whole text of that file in `whole` (88). A folder of their own (60) kept that text twice. Without them (30) a pull of one line took each setting of the project away until his yes, the experts of a team too. In the log of each session (60) each value needs its file and its rank there.
 
 - One digest covers `furb.toml` and all kits in `.furb`, `__pycache__` too, since Python runs what stands there. So a kit with modules of its own waits again after its first run, unless `*` takes the folder.
 - It is no wall against an agent: one that has `bash` can write the file of the person. It stops what a folder does by itself, before anybody asked for anything.

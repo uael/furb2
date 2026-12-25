@@ -1,6 +1,6 @@
 //! trust: what a folder brings counts only once the person said yes to it, as it was then. He says so in his own file, in the part for that very
 //! folder, so no file that somebody else wrote can say it for him.
-use super::{Config, Source, Wish, given, kept, put, stamp};
+use super::{Config, SHARED, Source, Wish, given, put, stamp};
 use crate::{Stamp, TRUST};
 use furb_machine::files::{self, Outcome};
 use serde::{Deserialize, Serialize};
@@ -122,9 +122,10 @@ impl Config {
   pub(super) fn trusted(&mut self, mine: Option<&Source>) {
     let parts = mine.and_then(|mine| Some((mine, mine.doc.get("project")?.as_table_like()?)));
     for (mine, (path, part)) in parts.into_iter().flat_map(|(mine, all)| all.iter().map(move |part| (mine, part))) {
-      let Some(part) = part.as_table_like().filter(|part| part.contains_key(TRUST) && self.exact(path)) else { continue };
+      let Some(part) = part.as_table_like().filter(|part| part.contains_key(TRUST) && self.covers(path).is_some()) else { continue };
       let from = (mine.file.clone(), mine.line(part, TRUST));
       match given::<Vec<String>>(part.get(TRUST)) {
+        _ if !self.exact(path) => self.refuse(from, TRUST, ELSEWHERE.to_owned()),
         Ok(said) => { self.trust.said.extend(said); self.trust.from = Some(from) }
         Err(why) => self.refuse(from, TRUST, why),
       }
@@ -157,13 +158,12 @@ impl Config {
   /// Whether the settings and the kits of the project count.
   pub(super) fn counts(&self) -> bool { !self.waits.contains_key(OWN) }
 
-  /// Where the home of furb keeps the settings of a project to which he said yes.
-  fn agreed(&self, digest: &str) -> PathBuf { self.shipped.home.join("agreed").join(digest) }
-
-  /// The settings of the project to which he said yes, while a change of them waits.
+  /// The settings of the project to which he said yes, while a change of them waits: the last whole text of its file that counted, in this folder
+  /// or in the repository of this worktree.
   pub(super) fn before(&self) -> Option<Source> {
-    let mut digests = self.trust.said.iter().rev().filter_map(|one| one.strip_prefix(OWN)?.strip_prefix(' '));
-    let text = digests.find_map(|digest| fs::read_to_string(self.agreed(digest)).ok())?;
+    self.trust.said.iter().find(|one| one.rsplit_once(' ').is_some_and(|(name, _)| name == OWN))?;
+    let there = self.origin.as_ref().map(|one| one.join(SHARED));
+    let text = [self.shared()].into_iter().chain(there).find_map(|path| fs::read_to_string(self.whole(&path)).ok())?;
     Some(Source { file: self.places.short(&self.shared()), doc: Document::parse(text).ok()? })
   }
 
@@ -276,10 +276,6 @@ impl Config {
   /// Take these things as they are, beside what he said yes to before. Of one thing only the newest digest stays. It reads what stands in the
   /// file now, since two changes can come before anybody reads the settings again.
   pub(super) fn accept<'a>(&self, more: impl Iterator<Item = (&'a str, String)>) -> Outcome<()> {
-    let more: Vec<_> = more.collect();
-    if let Some((_, digest)) = more.iter().find(|(name, _)| *name == OWN) {
-      self.agree(digest)?;
-    }
     self.change(&self.shipped.mine, |doc| {
       let to = way(Some(self.here(doc)), TRUST);
       let mut said: Vec<String> = given(to.iter().try_fold(doc.as_item(), |item, part| item.get(part)))?;
@@ -292,16 +288,6 @@ impl Config {
       }
       put(doc, &to, Some(&json!(said)))
     })
-  }
-
-  /// Keep the settings to which he says yes, by the digest that his file names, so that they hold while a change of them waits.
-  fn agree(&self, digest: &str) -> Outcome<()> {
-    let Ok(text) = fs::read(self.shared()) else { return Ok(()) };
-    // The file can have changed since he read it, and then this text has another digest.
-    if self.own(&mut Vec::new()).and_then(|one| one.digest).is_none_or(|now| now != digest) {
-      return Ok(());
-    }
-    kept(&self.agreed(digest), &text)
   }
 
   /// Take `.furb` of this folder as it stands now, since furb itself just changed it.

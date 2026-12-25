@@ -29,7 +29,7 @@ def pasts(s):
   system = look("g", context=True)["context"]["system"]
   parts = [look(name, context=name)["part"] for name, _ in system]
   law([size for _, size in system] == [len(part.encode()) for part in parts], "the sizes are", system)
-  law("".join(parts) == s.rows("select said from system")[0][0], "the parts are not what was sent:", system)
+  law([[name, part] for (name, _), part in zip(system, parts)] == json.loads(s.rows("select said from system")[0][0]), "the parts are not what was sent:", system)
   law("as it was sent" in dict(zip([name for name, _ in system], parts))["tells"], "of the kit it gives", parts[-1])
   got = look("f", context="nobody")
   law("nothing named nobody" in str(got) and "instructions" in str(got), "for a name that is not there it says", got)
