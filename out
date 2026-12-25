@@ -1,0 +1,51 @@
+names: holds (39.8 s, 17 of processor)
+schedule: holds (3.8 s, 1 of processor)
+builds: holds (61.3 s, 150 of processor)
+handover: holds (92.9 s, 29 of processor)
+plants-5: holds (33.9 s, 103 of processor)
+drives-6: holds (10.2 s, 14 of processor)
+states: fails (211.3 s, 33 of processor)
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+                                 ~~~~~~~~~~~~^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 88, in answers
+      self.give(line)
+      ~~~~~~~~~^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 73, in give
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  judged.Unjudged: the session of this folder went while it was asked
+  Exception in thread Thread-11 (one):
+  Traceback (most recent call last):
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 72, in give
+      try: self.link.stdin.write(json.dumps(line).encode() + b"\n"); self.link.stdin.flush()
+                                                                     ~~~~~~~~~~~~~~~~~~~~~^^
+  BrokenPipeError: [Errno 32] Broken pipe
+  
+  During handling of the above exception, another exception occurred:
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.14/threading.py", line 1082, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "/usr/lib/python3.14/threading.py", line 1024, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/states.py", line 193, in one
+      for said in [{"opened": "states"}] * ("open" in asked) + page.answers(asked, life): file.write(json.dumps(said).encode() + b"\n")
+                                                               ~~~~~~~~~~~~^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/states.py", line 59, in answers
+      for one in map(json.loads, life.answers(asked)):
+
+states: fails (80.8 s, 18 of processor)
+  first: '(?s)What shall we do.*Or begin with' did not come in 80 s:
+  18 states, each twice, 1 at fault, 80.6 s
