@@ -133,8 +133,9 @@ pub(crate) struct Session {
   /// What can be told as a command, as the agent last said it.
   /// At which of its news it last told its commands. The list stands in the log alone, since each agent has nearly the same one of 190 kB.
   pub(crate) commands: u64,
-  /// Each write that is on its way to its file: its right to take the place there, which ends as it is dropped, and its plan. One that was told to stop has none.
-  writes: BTreeMap<String, Option<(Arc<()>, String)>>,
+  /// Each write that is on its way to its file: its right to take the place there, which ends as it is dropped, and its plan. One that was told to stop stands here
+  /// no more, and the log says so.
+  writes: BTreeMap<String, (Arc<()>, String)>,
   /// How often one of these three changed.
   pub(crate) news: u64,
   /// What the log last said of each setting.
@@ -1007,7 +1008,7 @@ impl Session {
       let (state, mark, right) = (serde_json::to_string(&state)?, self.mark(&call), Arc::new(()));
       let has = Arc::downgrade(&right);
       self.log.state(&call, &state)?;
-      self.writes.insert(call.clone(), Some((right, state)));
+      self.writes.insert(call.clone(), (right, state));
       self.wants.push(Want::Do(Task::Apart { call, work: Box::new(move || change.make(&mark, || has.strong_count() == 0)) }));
     }
     Ok(())
@@ -1094,9 +1095,7 @@ impl Session {
 
   /// The world ended a call. The agent hears so, unless it gave the call up. What a reply spent until then counts in any case.
   fn finished(&mut self, call: &str, got: Outcome<Got>) -> Result<()> {
-    if self.writes.remove(call).is_some_and(|right| right.is_none()) {
-      return self.settle(call);
-    }
+    self.writes.remove(call);
     if self.log.stopped(call)? {
       let Ok(got) = got else { return self.settle(call) };
       self.open.remove(call);
@@ -1657,12 +1656,8 @@ impl Session {
         Ok(())
       }
       // It can wait for its turn, or be done at this moment. It looks for its right in its turn, and its end ends the call.
-      Ok(Call::Write(_)) if let Some(right) = self.writes.get_mut(call) => {
-        if let Some((_, plan)) = right.take() {
-          self.log.state(call, &format!("{{\"stop\":{plan}}}"))?;
-        }
-        Ok(())
-      }
+      Ok(Call::Write(_)) if let Some((_, plan)) = self.writes.remove(call) => Ok(self.log.state(call, &format!("{{\"stop\":{plan}}}"))?),
+      Ok(Call::Write(_)) if self.log.stopped(call)? => Ok(()),
       // It is said already, so what comes of it ends the call.
       Ok(Call::Talk(_)) => Ok(self.log.state(call, STOP)?),
       _ => self.settle(call),
@@ -1685,7 +1680,6 @@ impl Session {
       (Some(Written::Planned(path, before, after)), _) => (Basis::Seen(before.clone()), Some((path, before, after, self.mark(&call)))),
       (Some(Written::Stopped { stop: (path, before, after) }), _) => {
         let mark = self.mark(&call);
-        self.writes.insert(call.clone(), None);
         return Ok(Task::Apart { call, work: Box::new(move || files::stands(&path, before.as_deref(), &after, &mark).map(|_whole| Got { value: Value::Null, seen: Vec::new() })) });
       }
       (Some(Written::Seen(seen)), _) => (Basis::Seen(seen), None),
