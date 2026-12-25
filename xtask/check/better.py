@@ -119,9 +119,11 @@ def feel(program="", ready="to main +script", *env):
       if program: self.words = [str(self.furb)]
       super().open()
   def its(field):
-    """A field of each process of this side: its window, and what names its folder."""
+    """A field of each process of this side: its window, what names its folder, and what runs a program that stands there: a daemon that names none was never ended, so a start beside it counted as one without it."""
+    if sys.platform == "darwin": there = {int(pid) for pid, at in re.findall(r"^p(\d+)\n((?:[fn].*\n)*)", subprocess.run(["lsof", "-w", "-a", "-d", "txt", "-Fpn"], capture_output=True, text=True).stdout, re.M) if f"\nn{base}/" in "\n" + at}
+    else: there = {int(p.parent.name) for p in pathlib.Path("/proc").glob("[0-9]*/exe") if os.path.realpath(p).startswith(f"{base}/")}
     rows = [line.split(None, 2) for line in subprocess.run(["ps", "-axo", f"pid=,{field}=,args="], capture_output=True, text=True).stdout.splitlines()]
-    return {int(pid): got for pid, got, args in rows if int(pid) == w.pid or str(base) in args}
+    return {int(pid): got for pid, got, args in rows if int(pid) in {w.pid, *there} or str(base) in args}
   def cpu(): return sum(sum(float(part) * 60 ** n for n, part in enumerate(reversed(got.replace("-", ":").split(":")))) for got in its("time").values())
   def held():
     """The memory of its processes in MB, with what macOS compressed: the resident size leaves that out, and falls while nothing is freed."""
@@ -152,18 +154,21 @@ def feel(program="", ready="to main +script", *env):
       try: os.kill(pid, signal.SIGKILL)
       except ProcessLookupError: pass
     with contextlib.suppress(OSError): w.kill()  # one that never came is gone, and what it said is the fault to read
-  w, starts = None, []
+  w, starts, beside, common, rounds = None, [], [], [], int(os.environ.get("STARTS", 5))
   try:
-    for n in range(6):
-      began = time.monotonic(); w = Side(); w.until(ready); starts.append(time.monotonic() - began)
-      if n < 5: w.rest(0.5); end()
+    for n in range(rounds + 1):
+      began = time.monotonic(); w = Side(); w.until(ready); starts.append(time.monotonic() - began); w.rest(0.5)
+      began = time.monotonic(); subprocess.run([sys.executable, "-I", "-c", "import asyncio, http.client, json, sqlite3"], check=True); common.append(time.monotonic() - began)
+      if n < rounds: end()
+    for n in range(rounds): w.kill(); began = time.monotonic(); w = Side(); w.until(ready); beside.append(time.monotonic() - began); w.rest(0.5)
+    print(f"the first start {starts[0]:.2f} s, a start {statistics.median(starts[1:]):.3f} s at the median of {rounds}, {min(starts[1:]):.3f} to {max(starts[1:]):.3f} s, at a load of {os.getloadavg()[0]:.0f}", flush=True)
+    print(f"beside a daemon that runs {statistics.median(beside):.3f} s, {min(beside):.3f} to {max(beside):.3f} s. A Python with four modules, to compare two machines: {statistics.median(common):.3f} s, {min(common):.3f} to {max(common):.3f} s", flush=True)
     w.rest(5)
     keys = []
     for n in range(1, 41): w.type("x"); keys.append(w.until("x" * n + "(?!x)")); w.rest(0.03)
     w.rest(5); w.raw = b""
     before, began = cpu(), time.monotonic()
     w.rest(20)
-    print(f"the first start {starts[0]:.2f} s, a start {statistics.median(starts[1:]):.3f} s at the median of 5, {max(starts[1:]):.3f} s at most, at a load of {os.getloadavg()[0]:.0f}")
     print(f"a key {statistics.median(keys) * 1000:.1f} ms at the median of 40, {max(keys) * 1000:.1f} ms at most")
     print(f"at rest {(cpu() - before) / (time.monotonic() - began) * 100:.2f} % of a core, and {len(w.raw)} bytes to the terminal in 20 s")
     print(f"memory {held():.0f} MB in {len(its('pid'))} processes")
@@ -173,7 +178,7 @@ def feel(program="", ready="to main +script", *env):
     print("the largest there: " + most(()))
     if not program:
       print(f"its own folder then takes {size(True):.1f} MB")
-      w.type("\x15/run [start_agent(f'more{n}') for n in range(20)] and None\r"); w.rest(20)
+      w.type("\x15/run [start_agent(f'more{n}') for n in range(20)] and None\r"); w.rest(45)  # an agent gives its memory back 10 s after its last event, and on a full machine the last of them begins late: 20 s told 12.6 MB at a load of 198 and 1.5 at 124
       print(f"each more agent {(held() - one) / 20:.1f} MB")
     end(); before, stood = size(), {*base.rglob("*")}; w = Side("other"); w.until(ready); w.type("hello\r"); w.rest(15)
     print(f"a second session, in another folder, {size() - before:.1f} MB on the disk, most of it " + most(stood))
