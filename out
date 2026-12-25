@@ -1,0 +1,7 @@
+plants-6: holds (62.3 s, 106 of processor)
+breaks-6: holds (69.0 s, 83 of processor)
+walks_all-3: holds (21.1 s, 42 of processor)
+shows: holds (1.9 s, 2 of processor)
+size: holds (2.4 s, 1 of processor)
+drives-3: holds (20.3 s, 13 of processor)
+taken: holds (219.1 s, 176 of processor)
