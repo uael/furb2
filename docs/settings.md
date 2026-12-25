@@ -257,6 +257,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 
 | Setting | What it does | At the start |
 |---|---|---|
+| `kits.team.disk` | None of those begins while the disk of this repository has less than so many GB free. One that runs goes on. 0 sets no bound | `5` |
 | `kits.team.elsewhere` | A program that runs a heavy command on another machine, with the command as its last word, before it waits for a place here. Its exit code 69 means that nothing ran there, so it runs here, and 75 that the link broke on the way. {seconds} stands for the time limit, for a program that counts it from the end of a wait there. It names your machine, so it belongs into your own file |  |
 | `kits.team.elsewhere_for` | A regular expression for the heavy commands that may run there. Leave out what lands or commits, needs a sign-in or a model, looks at this machine, or builds what is then used here |  |
 | `kits.team.experts` | Who is the expert of which part, such as { name = "store", owns = ["src/store"], skills = ["sqlite"] }. An expert begins the first time that somebody needs him, and lives on | `[]` |
