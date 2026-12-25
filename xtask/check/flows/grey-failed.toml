@@ -6,6 +6,6 @@ steps = [
   "keys=/run 1/0<enter>",
   "until=(?i)division",
   "type=/run 1",
-  "until=→ takes it",
-  "until=(?m)┃ /run 1\\+1 +.*\\n.*┃.*\\n.*┃ +Prompt",
+  "until=→ accept",
+  "until=(?m)┃ /run 1\\+1( .*)?\\n(.*\\n){1,2}.*┃ +Prompt",
 ]

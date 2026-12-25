@@ -8,7 +8,7 @@ steps = [
   "restart=window",
   "until=Heard 2",
   "type=paint th",
-  "until=→ takes it",
+  "until=→ accept",
   "keys=<right><enter>",
   "until=Heard 3: paint the door in red",
 ]

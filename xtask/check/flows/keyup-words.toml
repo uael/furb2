@@ -15,6 +15,6 @@ steps = [
   "keys=<up>",
   "until=2 of 2",
   "keys=<down><down>",
-  "until=(?m)┃ red +.*\\n.*┃.*\\n.*┃ +Prompt",
+  "until=(?m)┃ red( .*)?\\n(.*\\n){1,2}.*┃ +Prompt",
   "gone=\\d of 2",
 ]

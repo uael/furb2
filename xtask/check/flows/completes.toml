@@ -3,5 +3,5 @@ model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said
 steps = [
   "type=/pause ma",
   "wait=1",
-  "until=main +rests",
+  "until=main +idle",
 ]

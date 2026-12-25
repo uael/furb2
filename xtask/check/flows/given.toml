@@ -13,5 +13,6 @@ steps = [
   "press=Everything",
   "wait=1",
   "keys=<ctrl+end>",
-  "until=harbor is blue",
+  "keys=<ctrl+f>harbor<enter>",
+  "until=(?s)■ memory.*the harbor is blue",
 ]

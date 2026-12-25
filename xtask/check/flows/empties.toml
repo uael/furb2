@@ -8,6 +8,7 @@ steps = [
   "keys=<ctrl+c>",
   "gone=a half thought|ctrl.c again",
   "until=What name",
+  "keys=<esc>",
   "keys=<up>",
   "until=a half thought",
 ]

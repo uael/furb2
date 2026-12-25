@@ -18,7 +18,7 @@ steps = [
   "keys=@twin<enter>",
   "until=← twin",
   "wait=2",
-  "panel=twin",
+  "press=2 messages with main",
   "until=Heard WALRUS",
   "until=own work",
 ]

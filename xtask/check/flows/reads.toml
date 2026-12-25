@@ -48,7 +48,7 @@ else:
 steps = [
   "keys=repair the sum<enter>",
   "until=The sum is repaired",
-  "until=fix-sum +.8 +.3",
+  "until=fix-sum +Changed",
   "press=fix-sum",
   "until=Changes +4 files",
   "press=return a . b#2",

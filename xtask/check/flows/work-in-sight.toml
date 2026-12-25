@@ -4,18 +4,22 @@ for said in "Make a red door", "Paint the wall blue": await wish(said)
 await wish("")
 say("sorted " + "it")
 ---
+say("Say " + "go.")
+---
 await progress("wish2", ["Mix the blue", "Paint it", "Let it dry"], title="The blue wall")
 await prove("wish1", "true", "Open it with one hand")
 await bash("sleep 3")
 await progress("wish2", done=2)
 await bash("sleep 3")
 say("It " + "rests")
+---
+say("I wait for your look.")
 '''
 steps = [
   "until=to main +script",
   "size=140x44",
   "keys=Make a red door. Paint the wall blue.<enter>",
-  "until=sorted it",
+  "until=Say go",
   "until=Wishes +2 open",
   "keys=go<enter>",
   "until=(?s)Wishes +1 to review +1 open.*● Make a red door.*The blue wall +0 of 3.*› Mix the blue.*  Paint it",

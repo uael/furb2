@@ -6,7 +6,7 @@ steps = [
   "keys=/start_agent docs<enter>",
   "until=docs +(\\w+ +)?(now|\\d+[sm])",
   "type=@do",
-  "until=an agent",
+  "until=◇ docs +agent",
   "keys=<enter>",
   "until=← docs",
 ]

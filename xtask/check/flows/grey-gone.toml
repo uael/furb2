@@ -6,6 +6,6 @@ steps = [
   "keys=read docs/gone.txt again<enter>",
   "until=Heard 2",
   "type=read docs/",
-  "until=→ takes it",
-  "until=(?m)┃ read docs/here\\.txt again +.*\\n.*┃.*\\n.*┃ +Prompt",
+  "until=→ accept",
+  "until=(?m)┃ read docs/here\\.txt again( .*)?\\n(.*\\n){1,2}.*┃ +Prompt",
 ]

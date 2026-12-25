@@ -1,5 +1,6 @@
 goal = "He names a command that must hold: work goes on until it does, he sees each round, and nothing says done before."
 model = '''
+await asyncio.sleep(1.2)
 if "in round 1" in str(history):
   await write("door.txt", "the door is open")
   say("Now the door opens.")

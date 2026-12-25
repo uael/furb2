@@ -17,10 +17,10 @@ steps = [
   "size=160x40",
   "keys=do the long work<enter>",
   "until=The builder has it",
-  "until=builder +echo begun",
+  "until=builder +echo",
   "keys=are you free ?<enter>",
   "until=Free to talk",
-  "until=builder +echo begun",
+  "until=builder +echo",
   "keys=/bash touch go<enter>",
   "until=The work ended: all built",
 ]

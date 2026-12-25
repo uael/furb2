@@ -5,6 +5,7 @@ await wish("Make a red door")
 await wish("")
 await bash("git init -q && git -c user.name=a -c user.email=a@b commit -q --allow-empty -m first && git rev-parse HEAD > used")
 await write("door.txt", "red")
+await asyncio.sleep(1.2)
 await prove("wish1", "test -f door.txt", "Open it with one hand")
 say("built " + "it")
 ---
