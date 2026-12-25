@@ -294,7 +294,7 @@ def quiet(w):
   w.until("to main +script"); w.type("Go\r")
   w.until("meanwhile"); w.until("Which store")
   w.type("a draft"); w.until("a draft"); w.rest(0.3)
-  assert "enter answer" not in w.text(), w.text()
+  assert not re.search("enter (answer|submit)", w.text()), w.text()
 
 def grabs(w):
   """The control: a card that takes the keys by itself is seen."""
@@ -320,7 +320,7 @@ def picks(w):
   w.until("Which store"); w.until("a draft"); w.until("my own wo")
   bob = w.guest("bob")
   try:
-    bob.until("Which store"); bob.until("enter answer"); bob.type("2\r"); bob.until("answered main: Postgres")
+    bob.until("Which store"); bob.until("enter submit"); bob.type("2\r"); bob.until("answered main: Postgres")
     w.until("bob answered first: Postgres"); w.type("rds"); w.rest(0.3)
     assert "rds" not in w.text(), w.text()
     w.type("\r"); w.until("Which parts"); w.until(r"\[✓\] log")
@@ -358,14 +358,27 @@ def weighs(w):
   for said in "weight of 100", "SQLite  recommended  one file, but one writer .* 82\\b", "Postgres  many writers, but a server to keep .* 71\\b", "Files  nothing to learn, but no search .* 9\\b": w.until(said)
   w.resize(60, 24); w.until("(?s)weight of 100.* 82\\b.* 71\\b.* 9\\b.*Type your own answer")  # a low window cuts what is said of an answer, and no answer
 
+def submits(w):
+  """Who has a mouse or a finger ends each question with it. The button says how many answers go and stands in sight at each size, dim with the reason while there is none. An answer that is all there is to give goes by one press."""
+  sent_ = lambda word: re.search(rf"  {word}\b", w.text())
+  w.resize(170, 50); w.until("to main +script"); w.type("Go\r"); w.until("The old sign"); w.until("Submit +mark an answer first"); w.press(*w.find("Submit\\b")); w.until("● mark an answer first"); assert "answered main" not in w.text(), w.text()
+  w.press(*w.find("The slow start")); w.until("Submit 1 answer "); w.press(*w.find("The old sign")); w.until("Submit 2 answers"); w.press(*w.find("Type your own answer")); w.type("only the small one"); w.until("Submit 3 answers"); w.shown("submits")
+  for size in (200, 57), (120, 40), (68, 55), (80, 24), (60, 24), (100, 21), (40, 40), (68, 55): w.resize(*size); w.until("Submit 3 answers"); w.rest(0.3); assert sent_("Submit 3 answers"), f"at {size}:\n{w.text()}"
+  w.press(*w.find("Submit 3 answers")); w.until("got The slow start, The old sign, only the small one")
+  w.until("Not now"); w.rest(1.2); assert "Submit" not in w.text(), w.text(); w.press(*w.find("Not now")); w.until("got Not now")  # one press, since nothing else is to give
+  w.until("name +1 of 2"); w.until("Next +type your answer first"); w.press(*w.find("Type your own answer")); w.type("Box"); w.until("Next +enter"); w.rest(1); w.press(*w.find("Next\\b")); w.until("size +2 of 2"); w.press(*w.find("2  large")); w.until("› 2  large"); w.rest(1); w.until("Submit +enter"); w.press(*w.find("Submit\\b")); 
+  w.until("Which form"); w.until("to \\d+ of \\d+ lines"); w.rest(0.8); w.press(*w.find("A class")); w.until("class Reader")
+  for size in (170, 50), (68, 55): w.resize(*size); w.until("Submit +enter"); w.rest(0.3); assert sent_("Submit"), f"at {size}:\n{w.text()}"
+  w.press(*w.find("Submit\\b")); w.until("got A class"); assert "got Box large" in w.text(), w.text()
+
 def undoes(w):
   """What nobody can undo has no answer chosen, so enter alone does nothing. Why nobody can undo it stands at the answers once, at each size, also where the text above is cut. A digit, an arrow or a click chooses, and only what comes after it answers."""
   once = lambda: w.text().count("gone for good")
   w.resize(110, 44); w.until("to main +script"); w.type("Go\r"); w.until("gone for good"); w.until("Choose above, or write your own words"); w.shown("undoes")
-  assert once() == 1 and "enter answer" not in w.text() and "›" not in w.text(), w.text()
+  assert once() == 1 and "enter submit" not in w.text() and "›" not in w.text(), w.text()
   w.type("\r"); w.until("choose an answer first"); assert "answered main" not in w.text(), w.text()
   for size in (68, 55), (60, 20): w.resize(*size); w.until("(?s)gone for good.*Delete it.*Keep it"); w.rest(0.4); assert once() == 1, f"at {size}:\n{w.text()}"
-  w.resize(68, 55); w.until("Row 12"); w.press(*w.find("Keep it")); w.until("› 2  Keep it"); w.until("enter answer"); assert "answered main" not in w.text(), "the first click answers:\n" + w.text()
+  w.resize(68, 55); w.until("Row 12"); w.press(*w.find("Keep it")); w.until("› 2  Keep it"); w.until("enter submit"); assert "answered main" not in w.text(), "the first click answers:\n" + w.text()
   w.type("1"); w.until("› 1  Delete it"); w.type("\x1b[B"); w.until("› 2  Keep it"); w.rest(0.6); w.type("\r"); w.until("got Keep it")
 
 def coded(w):
@@ -374,7 +387,7 @@ def coded(w):
   w.resize(110, 44); w.until("to main +script"); w.type("Go\r"); w.until("┃ Which of shop/target may go"); w.until("shop/target/debug, last written today")
   w.until("it holds the oldest build"); w.shown("marks"); assert not signs(), f"a sign shows in the card: {signs()}"
   w.type("\x1b"); w.rest(1); w.type("/later "); w.until("Which of shop/target may go.*\n(?s:.*)/later"); assert not signs(), f"a sign shows behind /later: {signs()}"
-  w.type("\x15"); w.type("\t"); w.until("enter answer"); w.rest(1); w.type("\r"); w.until("It is over"); w.shown("marks_over"); assert not signs(), f"a sign shows once he answered: {signs()}"
+  w.type("\x15"); w.type("\t"); w.until("Submit +choose an answer first"); w.rest(1); w.type("1"); w.until("enter submit"); w.type("\r"); w.until("It is over"); w.shown("marks_over"); assert not signs(), f"a sign shows once he answered: {signs()}"
   w.type("/decisions\r"); w.until("Decisions +1"); w.until("shop/target/debug, last written today +Wh"); w.type("\r"); w.until("weight of 100"); w.until("it holds the oldest build"); w.shown("marks_list"); assert not signs(), f"a sign shows in /decisions: {signs()}"
 
 def plain(w):
@@ -388,11 +401,11 @@ def plain(w):
 def fields(w):
   """An answer with several parts is given one after another in the same card. One can be taken back, and the whole of it survives a restart."""
   w.until("to main +script"); w.type("Go\r")
-  w.until("┃ May it land"); w.until("ok  1 of 3"); w.type("\t"); w.until("enter go on"); w.type("2\r")
+  w.until("┃ May it land"); w.until("ok  1 of 3"); w.type("\t"); w.until("enter next"); w.type("2\r")
   w.until("how  2 of 3"); w.until("ok  no"); w.type("\x7f"); w.until("ok  1 of 3"); w.type("1\r"); w.until("ok  yes"); w.rest(0.6); w.type("\r")
   w.until("why  3 of 3"); w.type("it is sm"); w.until("it is sm"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
-  w.until("why  3 of 3"); w.until("how  squash"); w.until("enter answer"); w.type("all\r")
+  w.until("why  3 of 3"); w.until("how  squash"); w.until("enter submit"); w.type("all\r")
   w.until(r"got \['it is small', 'squash', True\]"); w.until("ok: yes, how: squash")
 
 def reads_on(w):
@@ -403,7 +416,7 @@ def reads_on(w):
   row_ = next(y for y, line in enumerate(w.screen.display) if "Shall it stand" in line and "join" not in line); heavy = lambda y, x: w.screen.buffer[y][x].bold
   bold_ = heavy(row_, w.screen.display[row_].index("Shall")), heavy(row_ + 2, w.screen.display[row_ + 2].index("def"))
   assert bold_ == (True, False), f"what asks is bold, and what is known below it: {bold_}"
-  w.type("\t"); w.until("enter +answer"); stood = w.find("2  Leave it")
+  w.type("\t"); w.until("enter +submit"); stood = w.find("2  Leave it")
   for _ in range(9): w.type("\x1b[6~"); w.rest(0.15)
   w.until("step 59"); w.until("to 67 of 67 lines"); assert w.find("2  Leave it") == stood, "the answers move while he reads"
   x, y = w.find("step 59")
@@ -427,10 +440,26 @@ def asks_long(w):
     rows = w.text().split("\n"); card = rows[next(n for n, row in enumerate(rows) if "main asks" in row):next(n for n, row in enumerate(rows) if "Type your own answer" in row)]
     assert "more rows" not in w.text(), w.text()
     assert not any(all(not row[:60].strip(" ▕┃▐") for row in card[n:n + 3]) for n in range(len(card) - 2)), "empty rows in the card\n" + w.text()
-  w.resize(200, 66); w.until("to main +script"); w.type("Go\r"); w.until("┃ May the parts be sorted"); w.until("enter answer"); whole()
+  w.resize(200, 66); w.until("to main +script"); w.type("Go\r"); w.until("┃ May the parts be sorted"); w.until("Choose above, or"); whole()
   stood = w.find("Leave them"); w.type("\x1b[6~" * 60); w.until("The last line of the plan"); assert w.find("Leave them") == stood, "the answers move while he reads"
   w.type("\x1b[5~" * 60); w.resize(68, 56); whole()
   w.type("\x1b[6~" * 90); w.until("The last line of the plan"); w.type("2"); w.until("› 2 +Leave them"); w.type("\r"); w.until("got Leave them")
+
+def asks_whole(w):
+  """A yes that nobody can undo, with a table or a text to each answer, on the phone. While nothing is chosen the whole question stands there, no row is kept for what does not show, and the card ends under the last answer. What belongs to an answer comes above them all, so none moves under a second press, and his own words of many rows push nothing off the screen."""
+  names = "Sort all of it", "Sort some of it", "Only the oldest ones", "Type your own answer|The third"
+  def whole(sizes=((58, 52), (100, 47), (170, 50), (70, 55))):
+    for size in sizes:
+      w.resize(*size); w.until("main asks"); w.until("Submit\\b"); w.rest(0.4); text = w.text(); rows = text.split("\n")
+      card = rows[next(n for n, row in enumerate(rows) if "main asks" in row):next(n for n, row in enumerate(rows) if re.search(r"Submit\b", row)) + 1]
+      assert "more rows" not in text and all(re.search(one, "\n".join(card)) for one in names), f"at {size} rows are cut:\n{text}"
+      assert not any(all(not row[:60].strip(" ▕┃▐│") for row in card[n:n + 3]) for n in range(len(card) - 2)), f"at {size} the card has empty rows:\n{text}"
+      if size == (70, 55): assert all(one in text for one in ("May the notes be sorted", "It takes the shelf from 494", "after this one")), f"the question is cut:\n{text}"
+  w.resize(70, 55); w.until("to main +script"); w.type("Go\r"); w.until("for good"); whole(); w.shown("asks_whole"); assert not re.search("to \\d+ of \\d+ lines", w.text()), w.text()
+  first = w.find("Only the oldest")[1]; w.press(*w.find("Sort some")); w.until("› 2 "); w.until("For example"); whole(); stood = w.find("Only the oldest")[1]; assert abs(first - stood) <= 1, w.text()
+  w.press(*w.find("Sort all")); w.until("› 1 "); w.until("17 whole boxes"); whole(); w.shown("asks_whole_table"); assert abs(w.find("Only the oldest")[1] - stood) <= 1, "an answer moves under a second press:\n" + w.text()
+  w.press(*w.find("Type your own")); w.type("The third shelf stays, since I still read it each week, and so do the two boxes at the window until the last letter in them is older than a year. All else may go now, but show me the list of the cellar first, please."); w.until("first, please"); whole()
+  w.rest(0.8); w.press(*w.find("Submit\\b")); w.until("got The third shelf")
 
 def above_input(w):
   """A view that an agent opened leaves him the input, so the row of an open question stands above that input, and the input stays one box."""
@@ -452,8 +481,8 @@ def puts_off(w):
   w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Which store"); w.type("\t"); w.until("⌃L later")
   w.type("\x0c"); w.until("for later  Which store"); w.until(r"2  \[ \] door"); assert "many writers" not in w.text(), w.text()
   w.type("\x1b"); w.until("/ commands"); w.rest(1.5); w.kill(); w.daemon(); w.open()
-  w.until("for later  Which store"); w.until("Press enter to answer"); x, y = w.find("for later  Which"); w.press(x + 10, y)
-  w.until("many writers"); w.until("enter answer")
+  w.until("for later  Which store"); w.until("Press enter to submit"); x, y = w.find("for later  Which"); w.press(x + 10, y)
+  w.until("many writers"); w.until("enter submit")
   w.type("2\r"); w.until(r"2  \[ \] door"); w.rest(0.6); w.type("\r"); w.until(r"got \['Postgres', \['log'\]\]")
 
 def keeps(w):
@@ -484,7 +513,7 @@ def pauses(w):
 
 def mine(w):
   """His own answer leaves the card at once, also while the session is busy, and nobody tells him that he answered first."""
-  w.resize(120, 40); w.until("to main +script"); w.type("Go\r"); w.until("Press enter to answer"); w.press(*w.find("2  Postgres")); w.until("› 2  Postgres")
+  w.resize(120, 40); w.until("to main +script"); w.type("Go\r"); w.until("Press enter to submit"); w.press(*w.find("2  Postgres")); w.until("› 2  Postgres")
   stop = lambda how: subprocess.run(["pkill", f"-{how}", "-f", f"serve {w.room}"], check=True)
   stop("STOP")
   try: w.type("\r"); w.rest(2.5); seen = w.text()
@@ -673,9 +702,20 @@ else:
   "asks_long": ("""await write("plan.md", "# How the parts are sorted\\n\\n" + "\\n\\n".join(f"Step {n} of the plan moves one part." for n in range(90)) + "\\n\\nThe last line of the plan.\\n")
 got = await choose("May the parts be sorted this way?\\n\\nThe whole text is [plan.md](plan.md).\\n\\n| | Today | Proposed |\\n|---|--:|---|\\n| Kept | 12 | 7, into which the small ones that belong together are merged |\\n| Moved | 0 | 5: those that only few people need, each with a place of its own and a maker who looks after it |\\n\\n- **First**: nothing goes away for you.\\n- **Then** each part moves by itself.", {"Sort them": [70, "Less to look at, and each part keeps its maker."], "Leave them": [40, "Nothing changes."]}, his=True)
 say(f"got {got}")""", asks_long),
+  "asks_whole": ("""table = '| | Goes or changes | Example |\\n|---|---|---|\\n| A | 17 whole boxes | `shelf-one`, 20,340 pages |\\n| B | 21 lines of the list | the rule stays, its story goes |\\n| D | 173 pages of other boxes | notes that one reader needs |\\n| E | nothing: 8 rulings get a new home | "The cellar comes last" |\\n| F | rules that ended | full speed until Friday |\\n| G | 3 corrections | a door that was closed |'
+got = await choose("May the notes be sorted by the list?\\n\\nIt takes the shelf from 494,929 to about 408,000 pages. Most of that is 13 boxes on the older house, which had its last visitor on 22 December. This includes the garden, and the notes on the boat, which still had a visitor on 23 December. Each rule gets its new home before a page goes, and I keep a copy of the private notes. The `cellar` is a question of its own, after this one.", {"Sort all of it": [88, "Pro: old and wrong pages are gone before the new owners begin. Con: a later look at the older house needs the archive.", table], "Sort some of it": [80, "Pro: you keep what I judged wrongly. Con: you read the list first. Tell me the numbers in your own words.", "For example: `A11 stays, D41 stays`"], "Only the oldest ones": [66, "Pro: the largest part, with the least risk. Con: wrong lines and ended rules stay in what all of you read each day.", "Only A1 to A17 without the four private ones. All else waits."]}, best="Sort all of it", his="What goes is gone for good")
+say(f"got {got}")""", asks_whole),
   "above_input": ("""asked = choose("Which store?", ["SQLite", "Postgres"], best="SQLite")
 say("/decisions", about="/")
 say(f"got {await asked}")""", above_input),
+  "submits": ("""got = await choose("Which of these may I repair now?\\n\\nWhat you leave out stays on the list.", {"The draft that is lost": [80, "three people met it"], "The slow start": [60, "two seconds at each start"], "The wrong hour": [40, "only in the summer"], "The old sign": [20, "nobody asked for it"]}, many=True, his=True)
+say("got " + ", ".join(got))
+say("got " + await choose("Which name shall it have?", {"Harbour": [60, "short"], "Lighthouse": [50, "says what it does"], "Not now": [40, "nothing changes"]}))
+got = await ask({"name": str, "size": typing.Literal["small", "large"]}, "What shall the new box be?", "@people")
+say(f"got {got['name']} {got['size']}")
+code = "```python\\ndef open(path):\\n  return parse(read(path))\\n```"
+long = "\\n\\n".join(f"Row {n} says what the change does at one place, and what a person sees there after it, with an example." for n in range(1, 25))
+say("got " + await choose("Which form shall the reader take?\\n\\n" + long, {"One function": [60, "short", code], "A class": [50, "keeps the state", code.replace("def open", "class Reader")]}))""", submits),
   "undoes": ("""got = await choose("Delete the branch blue?\\n\\n" + "\\n".join(f"- Row {n} of what it holds" for n in range(1, 13)), {"Delete it": [80, "nobody uses it"], "Keep it": [40, "it costs nothing"]}, his="A branch that nobody pushed is gone for good.")
 say(f"got {got}")""", undoes),
   "coded": ("""got = await choose("Which of `shop/target` may go?", {"`shop/target/debug`, last written today": [82, "it holds the `oldest` build"], "None": [20, "the disk is full"]}, his=True)
@@ -690,7 +730,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
 WINDOW_PLANTS = {
   "tells_heard": ('b.known["heard"] = min(later)', 'b.known["heard"] = 0.0'),
   "one_row": ("  if seen_ or elsewhere(a):", "  if elsewhere(a):"),
-  "asks_long": ("  return column(*made)", "  return made[0]"), "above_input": ('plated = lies("sheet")', "plated = None"),
+  "asks_long": ("  return column(*made)", "  return made[0]"), "asks_whole": ("if here not in looks: return rows if narrow", "if here not in looks: return [*rows, *[text('')] * 9] if narrow"), "above_input": ('plated = lies("sheet")', "plated = None"),
   "compares": ("if sizes else {}", "if 0 else {}"), "shares": ("  return tall(column(show(\"list\")), me.width)", "  return 0"),
   "folded": ("return a and a.end is None and not takes.on and view.agent", "return False and view.agent"),
   "card_edits": ("case _ if got := edited(key, s.text, s.caret):", "case _ if 0 and (got := edited(key, s.text, s.caret)):"), "kept_words": ("and k[7:] == which.at)]: saves(k); ", "and k[7:] == which.at)]: del kept[k]; "),
@@ -702,6 +742,7 @@ WINDOW_PLANTS = {
   "lapses": ("return which.lent and not held", "return False and not held"),
   "decided": ('  if own.way == way: press("enter")\n  own.way = way', '  own.way = way; press("enter")'),
   "typed": ("dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]", "dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]; takes.on = True"),
+  "submits": ('"bold pick", "choice submit")', '"bold pick", "")'),
   "undoes": ("len(f.names) + 1 if f.final is not None else ", ""),
   "coded": ('inline(name_, "bold", f"choice pick {i}")', '[(name_, "bold")]'),
   "weighs": ('right=(side, "dim")', 'right=("", "dim")'),
