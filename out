@@ -1,0 +1,6 @@
+plants-8: holds (35.3 s, 91 of processor)
+walks_all-2: holds (13.6 s, 36 of processor)
+control: holds (5.4 s, 5 of processor)
+handover: holds (57.9 s, 23 of processor)
+smooth: holds (61.9 s, 20 of processor)
+hands: holds (16.0 s, 16 of processor)
