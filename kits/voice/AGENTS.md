@@ -19,7 +19,7 @@ The server is one more client of the socket, so what is said stands in the log l
 | What a new call hears of an answer in which he ended the last one | The rest of it by `left`, since the page threw its sound away. It calls with no epoch, and a line that comes back within one call keeps its own | 90. What the server had not sent yet (0): the sound that had left counted as heard, and the middle was gone |
 | What he heard | What played by the clock, up to the last word of the phone | 86. What the phone acknowledged (30): it has the sound long before |
 | When an answer waits | While he speaks, while a piece of his is not written down, and in the first second of a phone that is there again | 90. At once (0): it spoke into his sentence |
-| When a new text of this kit runs | Between two calls, or after `REST` with no word. `renews` compares with what stands behind the path of its start, since a landing leads a link elsewhere | 88. When nothing sounds (30): ten landings an hour are ten holes |
+| When a new text of this kit runs | Between two calls, also when answers wait for the next one, or after `REST` with no word. `renews` compares with what stands behind the path of its start, since a landing leads a link elsewhere | 88. When nothing sounds (30): ten landings an hour are ten holes |
 | What tells of work and of a late answer | A recorded hand that types, only once the daemon said that somebody works. Two soft notes after 30 s, then each time three times later | 92. A sentence (0): it is paid, tells nothing and holds up the answer |
 | Whose voice it is | Marie of Voxtral, the first of `VOICES`. She is asked again when she cannot speak | 92. Another voice steps in (0): refused by ear |
 | How the phone reaches it | `tailscale serve` in the foreground, for the login that owns the machine | 88. A setting that stays (40) |
@@ -34,7 +34,7 @@ The server is one more client of the socket, so what is said stands in the log l
 - `/usr/local/bin/tailscale` of a Mac is a shell around the program, so a signal to it leaves that one alive: a server that begins ends the one before.
 - Speech is paid, so a test takes the stand-ins of `try.py`, and only his phone shows an echo, a car, a call or a lock. `.voice/heard.jsonl` holds each piece with its `turn` and the quiet before it: set a bound on that and never on a feeling.
 - A case about a wait goes on at the event that the server sends and counts no seconds of its own, since a busy Mac moves them.
-- A change is with him once `curl -s http://127.0.0.1:7790/` holds a line that is new in it. The files behind `.build` are new long before.
+- A change is with him once `curl -s http://127.0.0.1:7790/` holds a line that is new in it. The files behind `.build` are new long before. The time of `.voice/open` is that of the last start: the program goes on in its own process, so `ps` tells the first one.
 - To find where the seconds of an answer go, mark each step with its time, and play the text with the change beside the one without it at the same moment.
 - `try.py NAME` waits for no place. Its clone stands at a short path, since a socket holds 104 letters: below a long one each case ends with `this never came: a session`. So it does at a load above 150, and a planted fault then counts as seen: play the case at GitHub. Put a furb at `target/debug/furb` there. The cases speak by `say`, so no other system plays them.
 - `try.py page` wants the browsers of the playwright in its head, by `playwright install chromium webkit` of that version.

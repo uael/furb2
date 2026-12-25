@@ -928,7 +928,7 @@ async def renews(site):
     except OSError:  # the link is on its way to the next folder
       continue
     talk = site.talk
-    rests = not (talk.pieces or talk.ears.speaks or talk.mouth or talk.queue) and (not talk.phone.here or time.monotonic() - max(talk.until, talk.ended, talk.broke) > REST)
+    rests = not (talk.pieces or talk.ears.speaks) and (not talk.phone.here or not (talk.mouth or talk.queue) and time.monotonic() - max(talk.until, talk.ended, talk.broke) > REST)  # what waits for his next call is kept, and holds nothing back: once it did, the text of before ran until he called again
     if talk.room.config.get("kits.voice.port") != site.port or new != old and rests:
       old = new
       try:

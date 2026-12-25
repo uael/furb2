@@ -40,7 +40,7 @@ iPhone gives and takes its microphone, and Tailscale itself."""
 # builds = true
 # args = ["view"]
 # ///
-import array, asyncio, base64, contextlib, functools, getpass, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
+import array, asyncio, base64, contextlib, contextvars, functools, getpass, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
 
 import aiohttp
 from aiohttp import web
@@ -133,8 +133,11 @@ def programs():
   return uv, subprocess.run([uv, "python", "find", "--script", HERE / "voice.py"], check=True, capture_output=True, text=True).stdout.strip()
 
 
+PLANTED = contextvars.ContextVar("planted", default=False)  # whether this play has a planted fault: what it takes away never comes, so nothing waits a minute for it
+
+
 async def until(what, holds, most=60):
-  end = time.monotonic() + most
+  end = time.monotonic() + (min(most, 20) if PLANTED.get() else most)
   while not (got := holds()):
     assert time.monotonic() < end, f"this never came: {what}"
     await asyncio.sleep(0.05)
@@ -895,6 +898,11 @@ async def newer(yard, phone):
   serves, opened = yard.base / "bin/serving", yard.session / ".voice/open"
   old = await until("Tailscale", lambda: serves.exists() and serves.read_text().strip())
   await phone.drop()
+  reader, writer = await asyncio.open_unix_connection(yard.session / "socket")
+  writer.write(b'{"key": "k", "to": "voice", "say": "How many files?"}\n')
+  await until("an answer that waits for his next call", lambda: yard.log("say", True))
+  await until("the server to have it", yard.told)
+  await asyncio.sleep(1)
   kit, new = yard.home / "kits/voice", yard.base / "voice2"
   shutil.copytree(kit.resolve(), new)
   (new / "page.html").write_text((new / "page.html").read_text().replace("<title>furb", "<title>newer"))
@@ -911,6 +919,7 @@ async def newer(yard, phone):
     assert "<title>newer" in await got.text(), "the page of before the landing is served"
   phone.epoch = ""
   await phone.call()
+  writer.close()
 
 
 async def swept(yard, phone):
@@ -976,7 +985,7 @@ CASES = {  # each with what is written down, and the programs of the agent that 
   ends: (["Tell me the story."], [f"say({STORY!r})"]), slow: (["Tell me the story."], [f"say({STORY!r})"]), taps: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']),
   echo: (["Tell me the story.", "Month 1 the team added part 1.", "Stop now.", "The long story."], [f"say({STORY!r})", 'say("Shall I tell you all of the long story once more from its beginning, or only the short one of today?")', 'say("Here it is.")']),
   comes: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES), cut: (["Count the files."], FILES),
-  newer: ([], []), swept: ([], []), still: (["Count the files."], FILES), twice: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
+  newer: ([], FILES), swept: ([], []), still: (["Count the files."], FILES), twice: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
 SOON = ("voice.py", "STILL = 15", "STILL = 1")
 SET = {**dict.fromkeys([still, twice], [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")]),
@@ -989,6 +998,7 @@ NEVER = ("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 9999, 3")  # on a slow m
 PLANTS = [
   (twice, "voice.py", "if number > got():", "if number > got() or phone.socket is not socket:"),
   (newer, "voice.py", "new = texts(pathlib.Path(__file__).parent)", "new = texts(HERE)"),
+  (newer, "voice.py", "not talk.phone.here or not (talk.mouth or talk.queue) and", "not (talk.mouth or talk.queue) and not talk.phone.here or not (talk.mouth or talk.queue) and"),
   (newer, "voice.py", "          await self.frees()\n", ""),
   (newer, "voice.py", "  takes()\n", ""),
   (swept, "voice.py", "    text = (self.holds /", "    text = (HERE /"),
@@ -1449,6 +1459,7 @@ async def played(case, name, plant=None):
       phone = Phone(yard)
       await phone.call()
       began = True
+      PLANTED.set(bool(plant))
       try:
         await case(yard, phone)
       except Exception as why:
