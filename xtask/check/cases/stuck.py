@@ -17,5 +17,5 @@ def stuck(s):
     law(answer_type == "None" and how and how[0].get("state") == "stuck" and "no kit that is on answers" in how[0]["why"], name, "asks", to, how, text)
   toml.write_text(off + "kits.scripted.on = true\n")
   law(all(s.answer(id, name) == 7 for name, id in asks.items()), "an answer differs once the kit is back")
-  law(not s.calls(), "once all went on there still stands", s.calls())
+  s.until("the end of all that ran, the question to people too", 20, lambda: not s.calls())  # a look of a kit for its files can end after the answer
   law([len(to_people(name)) for name in names] == [1, 1, 1], "people read", [to_people(name) for name in names])
