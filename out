@@ -1,0 +1,6 @@
+reload_sees: holds (48.3 s, 21 of processor)
+plants-3: holds (58.8 s, 151 of processor)
+laws-3: holds (67.1 s, 24 of processor)
+older: holds (10.1 s, 27 of processor)
+replies: holds (3.7 s, 3 of processor)
+reload_kills: holds (34.2 s, 23 of processor)
