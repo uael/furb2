@@ -156,10 +156,20 @@ def further(home, program, now):
     if not said.startswith("Each sum here is too low: the time did not reach 1 agent."): break
   if not n or not said.startswith("Today, at list price: $1,500.00 on a subscription in 1500 replies."): return "look %d says %r" % (n + 1, said[:200])
 
+def stands(home, program, now):
+  """A disk that gives one log only after 15 s keeps back no other, and neither the look."""
+  for name in "main", "stuck": log(home, "s1", name, [(now - 5, "opus", usage(1))])
+  program.write_text(program.read_text().replace("    changed, log = one\n", "    changed, log = one\n    if log.parent.name == 'stuck': time.sleep(15)\n").replace("(25 if", "(1 if"))
+  began = time.time()
+  said = look(home, program, since=now - 3600, by="model")
+  if time.time() - began > 12: return "it took %.0f s" % (time.time() - began)
+  if not re.match(r"Each sum here is too low: the time did not reach 1 agent\..*\nToday, at list price: \$1\.00 on", said): return "it says %r" % said[:200]
+
 CASES = {
+  stands: [("job.result(max(0, until + 1 - time.time()))", "job.result()"), ("os._exit(0)", "pass")],
   grows: [("had[0] == mark and ", ""), ("if now != mark or last < upto:", "if False:"), ("file.unlink()", "pass"), ('in str(file), ":memory:":', "in [str(file)]:")],
   further: [("upto = some[-1]", "pass"), ("late += whole is False", "pass")],
-  many: [("SIDE, LONG = 7, 6, 32,", "SIDE, LONG = 7, 6, 1,"), ("late += whole is False", "late += 0")],
+  many: [("SIDE, LONG = 7, 5, 32,", "SIDE, LONG = 7, 5, 1,"), ("late += whole is False", "late += 0")],
   features: [('/ "wishes/at" / name', '/ "wishes" / name'), ('one.get("state") == "done" and ', ""), ("ended >= max(first, at)", "True"), ("if one[3] >= first]", "]"), ("if link: return pathlib.Path(link[1])", "pass"), ('one.get("ended", one.get("changed"))', 'one.get("ended")'), ('if session == str(top) or session.startswith("%s/" % top):', "if True:"), ('got["spent"][:days]', 'got["spent"]')],
   once: [("coalesce((select row from log where key = made), 0)", "0"), ('.split(" (")[0]', ""), ('bool(said.get("plan"))', "True"), ("count(*) - count(usd)", "0")],
   days: [("where ended >= ? group", "where ? > 0 group"), ("first = today - 6", "first = today - 20"), ("first + hour * 3600", "first + hour * 3599"), ("today - (days - 1) * 86400", "0")],

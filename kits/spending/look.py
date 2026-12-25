@@ -13,7 +13,7 @@ A reply that was stopped stands in no log, so it is not in here: 1 % of the pric
 The log of an agent is the one truth, and rows are only added to it. So the home of furb keeps what was read of each, and the next look reads what came after. The log of a copy begins with the past of its source, which counts there alone. A log is only read."""
 import bisect, concurrent.futures, hashlib, json, os, pathlib, re, sqlite3, statistics, sys, time
 
-DAYS, MOST, SIDE, LONG = 7, 6, 32, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, how many logs are read side by side, and how long a limit runs, by how its name begins
+DAYS, MOST, SIDE, LONG = 7, 5, 32, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, how many logs are read side by side, and how long a limit runs, by how its name begins
 LIST = ".furb/wishes/list.toml"  # of the kit wishes, in a project that has one
 KEPT = "state/spending-1.db"  # in the home of furb. A new form of it takes a new name
 TABLES = """pragma synchronous = off;
@@ -86,27 +86,29 @@ def every(home, since, until):
     try: return replies(log, seen[str(log)], since, until)
     except (OSError, sqlite3.Error) as no: return no
   found = {}
-  with concurrent.futures.ThreadPoolExecutor(SIDE) as pool:
-    for (changed, log), got in zip(those, pool.map(reads, those)):
-      mark, upto, _, id = seen[str(log)]
-      found[id] = log, got[3] if isinstance(got, tuple) else got
-      if not isinstance(got, tuple): continue
-      new, now, last, whole = got
-      try:
-        with db:
-          if now != mark or last < upto:  # its first rows are no longer those that are kept
-            for old in "reply", "share": db.execute("delete from %s where log = ?" % old, [id])
-          before = {kind: known for kind, *known in db.execute("select kind, share, ends from share where log = ? order by row", [id])}
-          for row, asked, ended, model, said in new:
-            if said.get("usd") is None and not said.get("read") and not said.get("out") and not said.get("new"): continue  # nobody was asked
-            who = (said.get("who") or "").split(" (")[0]  # the name of an organization is told only when the login names it
-            db.execute("insert or replace into reply values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (id, row, asked, ended, model or "", who, said.get("usd"), bool(said.get("plan")), said.get("read") or 0, sum(said.get(part) or 0 for part in ("read", "written", "new", "out"))))
-            for kind, known in (said.get("limits") or {}).items():
-              if not isinstance(known, list) or len(known) != 2 or not known[1] or before.get(kind) == known: continue  # most replies tell the same again, 48,000 of them in a week in place of 3,600
-              before[kind] = known
-              db.execute("insert or replace into share values(?, ?, ?, ?, ?, ?, ?)", (id, row, kind, asked, who, *known))
-          db.execute("update seen set mark = ?, upto = ?, changed = ? where id = ?", (now, last, changed if whole else 0, id))
-      except sqlite3.Error: found[id] = log, False  # another look writes for long: the next one reads these rows again
+  pool = concurrent.futures.ThreadPoolExecutor(SIDE)
+  for (changed, log), job in [(one, pool.submit(reads, one)) for one in those]:
+    mark, upto, _, id = seen[str(log)]
+    try: got = job.result(max(0, until + 1 - time.time()))
+    except concurrent.futures.TimeoutError: got = False  # a disk that gives one log late keeps back no other
+    found[id] = log, got[3] if isinstance(got, tuple) else got
+    if not isinstance(got, tuple): continue
+    new, now, last, whole = got
+    try:
+      with db:
+        if now != mark or last < upto:  # its first rows are no longer those that are kept
+          for old in "reply", "share": db.execute("delete from %s where log = ?" % old, [id])
+        before = {kind: known for kind, *known in db.execute("select kind, share, ends from share where log = ? order by row", [id])}
+        for row, asked, ended, model, said in new:
+          if said.get("usd") is None and not said.get("read") and not said.get("out") and not said.get("new"): continue  # nobody was asked
+          who = (said.get("who") or "").split(" (")[0]  # the name of an organization is told only when the login names it
+          db.execute("insert or replace into reply values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (id, row, asked, ended, model or "", who, said.get("usd"), bool(said.get("plan")), said.get("read") or 0, sum(said.get(part) or 0 for part in ("read", "written", "new", "out"))))
+          for kind, known in (said.get("limits") or {}).items():
+            if not isinstance(known, list) or len(known) != 2 or not known[1] or before.get(kind) == known: continue  # most replies tell the same again, 48,000 of them in a week in place of 3,600
+            before[kind] = known
+            db.execute("insert or replace into share values(?, ?, ?, ?, ?, ?, ?)", (id, row, kind, asked, who, *known))
+        db.execute("update seen set mark = ?, upto = ?, changed = ? where id = ?", (now, last, changed if whole else 0, id))
+    except sqlite3.Error: found[id] = log, False  # another look writes for long: the next one reads these rows again
   return db, found
 
 def folder(place):
@@ -234,4 +236,7 @@ def main():
   got = {"rows": rows, "limits": told, "names": list(names), "here": os.getcwd(), "wishes": wishes(top, first), "spent": spent, "left": left, "late": late}
   print(words(got, today, asked["by"], asked.get("days", 1)) if "by" in asked else json.dumps(got))
 
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+  main()
+  sys.stdout.flush()
+  os._exit(0)  # and no wait for a log that a disk still holds

@@ -7,10 +7,10 @@ PRICE = re.compile(r"(?:all agents )?\$[\d,]+\.\d\d")
 
 def midnight(): return int((me.now + me.offset) // 86400 * 86400 - me.offset)
 def told():
-  """What look.py says. It reads the log of each agent, so it is asked once in a minute."""
+  """What look.py says. It reads the log of each agent, so it is asked once in a minute, and sooner while its time did not reach all."""
   said = {"since": midnight()}
   got = look(kit="spending", said=said)
-  if (one := seen.get(json.dumps({"kit": "spending", "said": said}))) and one["at"] == me.now and "why" not in (got or {}): one["at"] += 50
+  if (one := seen.get(json.dumps({"kit": "spending", "said": said}))) and one["at"] == me.now and "why" not in (got or {}) and not (got or {}).get("late"): one["at"] += 50
   return got
 
 def limit(got):
@@ -92,8 +92,8 @@ def listed(got):
 def inside(): return me.width - 2 * edge() - 4  # the words stand two columns within the ground of a row, on both sides
 def told_(*pieces, right=None, **o): return text(*pieces, lead="  ", right=[*(right or []), "  "], **o)
 def widest(rows, heads):
-  """The columns of the names: what the longest needs, while the numbers have theirs."""
-  return min(inside() - sum(WIDTH[head] for head in heads) - 2, inside() - 26 if own.by == "wish" else 30 if inside() < 110 else 44, max(len(label) + len(note) + 4 for _, label, note, _, _ in rows))
+  """The columns of the names: what the longest needs, while the numbers have theirs. In a narrow window the bar goes first, since names cut alike tell no row from another."""
+  return min(inside() - sum(WIDTH[head] for head in heads) - 2, inside() - 26 if own.by == "wish" else 44, max(len(label) + len(note) + 4 for _, label, note, _, _ in rows))
 def line(one, heads, size, on):
   """One row: its name, a bar when there is room, and its numbers in columns. A name that is too long is cut, and where it belongs stays."""
   name, label, note, bar, numbers = one
@@ -146,7 +146,7 @@ def view_(room):
     again(10)
     why = got["why"].rpartition("failed: ")[2]
     return column(paged(column(told_(("Spending", "bold")), "", told_((f"The costs could not be read: {why}", "")), told_(("furb tries again every 10 seconds.", "dim")))), middle(""))
-  again(60)
+  again(10 if got["late"] else 60)
   if own.by not in ways() and ways(): own.by = ways()[0]
   heads, rows = listed(got)
   names = [one[0] for one in rows]

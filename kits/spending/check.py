@@ -73,6 +73,13 @@ def spends(w):
   w.press(*w.find("unknown account")); w.until(r"Spending › unknown account  \$0\.75 to pay"); w.until("garden|router/x"); w.type("\x1b"); w.until(DAY)
   w.type("\x1b"); w.until(_gone("Spending  "))
 
+def alike(w):
+  """In a narrow window two agents whose names differ at their end alone show whole, and the bar gives them its place."""
+  _fill(w, ("greenhouse", "recipes-qa-images", 4, "opus", "work", 0), ("greenhouse", "recipes-qa-imports", 2, "opus", "work", 0))
+  w.until("to main +script"); w.resize(66, 40); w.rest(1); w.type("/spending\r")
+  w.until(r"recipes-qa-images +in greenhouse .*\$4\.00"); w.until(r"recipes-qa-imports +in greenhouse .*\$2\.00"); w.shown("alike")
+  w.resize(150, 40); w.until(r"recipes-qa-images +in greenhouse +━+ .*\$4\.00"); w.shown("alikewide")
+
 def uses_up(w):
   """Each limit with how much of it is used, and by whom of what furb spent there. A press on a price opens it."""
   script = w.base / "home/kits/script/script.py"
@@ -102,8 +109,9 @@ def features(w):
   w.type("t"); w.until("1 h 20 min from"); assert "barn" not in w.text(), w.brief()
   w.type("\x1b"); w.until(_gone("Spending  "))
 
-WINDOWS = {"features": ('say("heard")', features), "spends": ('say("heard")', spends), "uses_up": ('say("heard")', uses_up)}
+WINDOWS = {"alike": ('say("heard")', alike), "features": ('say("heard")', features), "spends": ('say("heard")', spends), "uses_up": ('say("heard")', uses_up)}
 WINDOW_PLANTS = {
+  "alike": ('if own.by == "wish" else 44', 'if own.by == "wish" else 30'),
   "features": ("lasted((took[(len(took) - 1) // 2] + took[len(took) // 2]) / 2)", "lasted(sum(took))"),
   "spends": ("row[0] < midnight() and not own.week or ", ""),
   "uses_up": ("for session, agent, usd in one[5]:", "for session, agent, usd in one[5][:1]:"),
