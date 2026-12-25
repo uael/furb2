@@ -1,0 +1,8 @@
+drives-5: holds (10.3 s, 1 of processor)
+changes: holds (32.6 s, 21 of processor)
+breaks-6: holds (48.0 s, 69 of processor)
+reload_places: holds (39.1 s, 23 of processor)
+control: holds (6.6 s, 5 of processor)
+walks-1: holds (8.6 s, 23 of processor)
+pages: holds (0.9 s, 1 of processor)
+nightly: holds (24.2 s, 3 of processor)
