@@ -1,0 +1,7 @@
+reload: holds (45.7 s, 28 of processor)
+drives-3: holds (19.0 s, 14 of processor)
+laws-3: holds (74.3 s, 26 of processor)
+apart: holds (4.1 s, 4 of processor)
+size: holds (2.0 s, 1 of processor)
+commands: holds (18.1 s, 39 of processor)
+breaks-1: holds (83.9 s, 147 of processor)
