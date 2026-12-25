@@ -313,15 +313,16 @@ def alones(texts, Walk):
 def takes_next(texts, Walk):
   """An expert with nothing left takes the open lines of his part by himself. The same lines wake him no more, and a new one does. Who owes an answer, waits for a call, is a second agent of the part or has no command to ask is left alone."""
   asked = lambda w: [n for n in _open(w, "ask") if w.open[n][2][0] == w.furb.me.name]
-  def looks(w, *rows, minutes=6):
-    """What it is asked while these lines are open and nobody speaks for so long."""
+  def looks(w, *rows, minutes=6, cut=0):
+    """What it is asked while these lines are open and nobody speaks for so long. The first lists can be cut."""
     end = w.now + 60 * minutes
     while w.clock is not None and w.clock <= end and not asked(w):
       w.tick()
       for _ in range(3):
         _live(w, "store", "store2")
         for n in _open(w, "bash"):
-          if w.open[n][2][0] != "long": w.give(n, [0, "\n".join(rows) if w.open[n][2][0].startswith("list ") else ""])
+          if cut and w.open[n][2][0].startswith("list "): cut -= 1; w.give(n, None, "it took more than 120 s")
+          elif w.open[n][2][0] != "long": w.give(n, [0, "\n".join(rows) if w.open[n][2][0].startswith("list ") else ""])
     w.now = max(w.now, end); return [w.open[n][2][2] for n in asked(w)]
   ours, his = "now   opens   src/store/a.rs ✗ It opens at once.\n          FAULT too slow", "now   opens   src/store/door.rs · It has a door."
   def rests(name="store", code="say('I begin')", **more): w = _w(texts, Walk, name, **{"next": "list {part}", **more}); _does(w, code); w.step("tick"); return w
@@ -333,6 +334,7 @@ def takes_next(texts, Walk):
   if got := looks(w, ours.replace("too slow", "slower"), his, minutes=90): return f"the same line wakes it again: {got}"
   got = looks(w, ours, "now   opens   src/store/b.rs · It is new.", minutes=40)
   if len(got) != 1 or "b.rs" not in got[0] or "a.rs" in got[0]: return f"a new line gives {got}"
+  if len(got := looks(rests(), ours, minutes=90, cut=1)) != 1: return f"a list that was cut ends its looks: {got}"
   owes = rests(); owes.step("ask", "ask99", "str", "work", [])
   for how, w in {"it owes an answer": owes, "a call of it runs": rests(code="bash('long')\nsay('I begin')"), "it is the second of its part": rests("store2"), "no command is named": rests(next=""), "it is no expert": rests("reader")}.items():
     if got := looks(w, ours): return f"while {how} it is asked {got}"

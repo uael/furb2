@@ -10,6 +10,7 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 
 ## Verbs and names
 
+- The name of a kit is no word that the core uses, in its singular either: `apart.py` refused `names` at hundreds of lines, once all of it was built. Play it on the new folder first.
 - A verb that waits is an `async def` itself. One that gives back the coroutine of another is listed without `await`, so an agent never runs it.
 - `me` is one for all kits, and a verb or a private def with the name of another, of the engine too, hides it in silence: `git grep -n 'def _name' -- crates/furb-agent/text kits`. What a hook reads from `me` behind an `await` can be gone by then.
 - A copy of an agent begins with all of `me` of its source. A mark there that says what the agent read, or that a look ended, is judged anew at `created`, by the turns that the copy has.
@@ -22,12 +23,13 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 
 ## Hooks and calls
 
-- A hook that raises is told to the agent alone and stops nothing: look for `Error` in what it read.
+- A hook that raises is told to the agent alone and stops nothing: look for `Error` in what it read. Each hook ends its words with `*_`, since an event can get one more: a stop did, and two hooks would have raised at it.
 - A hook on `call` hears each kind, also one with no word, as a task after the statement that set it off: ask `calls` what is open and keep no count.
 - A hook that puts a call of its own before that of a program makes it by `a.space.run(talk, ..)`, else the ask that waits is asked again.
 - A hook on `kit` runs once for each kit, and a landing gives an agent all of them again: ask its first word for the names that concern yours. A call with `before_reply` holds each reply, also the one to a person: let go of it after two seconds, as `_holds` in `kits/skills/agent.py`.
 - A hook on `command` begins after the command, and a call that it makes goes by the door of a person alone, which is red in `commands`. Let the verb find out that what it read is old, as `_load` in `kits/wishes/agent.py`.
-- A program ends with no event, so a hook on `done` that seeks an agent at rest looks again while `running` holds one, as `_over` in `kits/choose/agent.py`. At rest means that `room.unread` is false.
+- A program ends with no event: a hook on the `done` of its reply waits by `await asyncio.wait([running[id]])`, as `_bound` in `kits/bindings/agent.py`. One that seeks an agent at rest looks again while `running` holds one, as `_over` in `kits/choose/agent.py`. At rest means that `room.unread` is false.
+- No hook hears `answered`: the kernel makes it `done`, and his words come as `@ada about ask9: ..`, `_replied` in `kits/wishes/agent.py`. For days no answer of his was kept.
 - A command with no `to` goes to the agent that was spoken to last, so an act on the whole session needs a door of its own.
 - `add_done_callback` on a call counts as somebody who waits, so its end is told to nobody. Begin what follows in its `made`, as `_lies` in `kits/choose/agent.py`.
 - `loop().call_later(seconds, f)` with an async `f` runs nothing: `lambda: start(f)`. Judge again when it fires, and know the newest timer by a count and never by its time.
@@ -37,9 +39,8 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 
 - What a kit takes for known is set in the same step in which the agent is told of it, with no `await` between. What a verb changes in a list that wakes the agent goes into one write.
 - What stands in a file is older than what the agent knows: judge by the asks and calls of now.
-- A place that a kit looks up again while others read by it has one lock around the look, `_load` in `kits/wishes/agent.py`, and what it found is set at its end. The time before which nobody looks again is set at its start, or one that failed is made anew at each word.
+- A place that a kit looks up again while others read by it has one lock around the look, `_load` in `kits/wishes/agent.py`, and what it found is set at its end.
 - A file can come with a project that somebody cloned. So a kit runs a command or code from there only after `await call("trusts", {name: text})` gave `""` for the very text that is about to run: `_looks` in `kits/mcp/agent.py`.
-- An object that a verb gives, and whose names come by `__getattr__`, refuses a name with an error that is an `AttributeError` too, `_NoTool` in `kits/mcp/agent.py`: others look at each name of an agent by `getattr(v, "id", "")`.
 - What a kit keeps in the folder of the session holds a dot, as `.voice`: the folder of an agent has its name, and goes with it.
 
 ## Programs and landings

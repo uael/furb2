@@ -140,10 +140,10 @@ def _walled(command):
   """The command as macOS runs it when it may write in the folder of the work, the repository of that, the folders for what is temporary and those of the setting alone. One who changes no file writes in the temporary folder of its own, with the images that it looks at."""
   keeps = settings["keeps"]
   kept = "kept=\n" if not keeps else f"kept=$(python3 -B {shlex.quote(settings['folder'] + '/kept.py')} walls {shlex.join(keeps)}) || {{ echo 'nobody can tell what a person keeps from agents, so no command runs'; exit 1; }}\n"
-  if getattr(me, "read_only", False): return f"""{kept}real() {{ (mkdir -p "$1"; cd "$1" && pwd -P) 2>/dev/null; }}; own=$(real "$TMPDIR"); git=$(real "$(git rev-parse --git-common-dir 2>/dev/null || echo .)")
+  if getattr(me, "read_only", False): return f"""{kept}real() {{ (mkdir -p "$1"; cd "$1" && pwd -P) 2>/dev/null; }}; own=$(real "$TMPDIR"); export UV_CACHE_DIR="$own/uv"; git=$(real "$(git rev-parse --git-common-dir 2>/dev/null || echo .)")
 wall="(version 1)(allow default)(deny file-write*)(allow file-write* (subpath \\"/dev\\")"
 for one in "$(getconf DARWIN_USER_TEMP_DIR)" "$(getconf DARWIN_USER_CACHE_DIR)" "${{XDG_STATE_HOME:-$HOME/.local/state}}/furb/images"; do one=$(real "$one") && wall="$wall (subpath \\"$one\\")"; done
-wall="$wall) (deny file-write* (subpath \\"$(pwd -P)\\") (subpath \\"$git\\")) (allow file-write* (subpath \\"$own\\")"
+wall="$wall) (deny file-write* (subpath \\"$(pwd -P)\\") (subpath \\"$git\\")) (allow file-write* (subpath \\"$own\\") (literal \\"/private/var/tmp\\") (regex #\\"^/private/var/tmp/sh-thd\\")"
 {_RUN.format(")", shlex.quote(command))}"""
   if not settings["writes"]: return command if not keeps else f"{kept}wall='(version 1)(allow default'\n{_RUN.format(')', shlex.quote(command))}"
   extra = " ".join('"$HOME"' + shlex.quote(p[1:]) if p[:2] == "~/" else shlex.quote(p) for p in settings["writes"] if p != ".")

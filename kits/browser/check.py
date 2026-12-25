@@ -47,7 +47,7 @@ def steps(texts, Walk):
 
 def fails(texts, Walk):
   """What cannot be says what helps: a page that is gone, a machine with no Node, a Chrome of the person that lets nobody in."""
-  for code, why, want in ("await Page(4).read()", "No page found", "Open it again by browser(url)"), ("await browser('a.b')", "browser: npx does not start: No such file", "needs Node"), ("await browser('a.b', mine=True)", "Could not find DevToolsActivePort", "chrome://inspect/#remote-debugging"):
+  for code, why, want in ("await Page(4).read()", "No page found", "Open it again by browser(url)"), ("await browser('a.b')", "browser: npx does not start: No such file", "needs Node"), ("await browser('a.b', mine=True)", "Could not find DevToolsActivePort", "chrome://inspect/#remote-debugging"), ("await browser('a.b')", "net::ERR_NAME_NOT_RESOLVED at a.b", "ERR_NAME_NOT_RESOLVED"):
     w = _on(texts, Walk); w.does(code); w.give(w.asked()[0], [1, why + "\n"])
     if want not in w.reads(): return f"after {why} the agent reads {w.reads()[-600:]}"
 

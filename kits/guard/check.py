@@ -141,10 +141,11 @@ def reads(texts, Walk):
     for name in "work", "own": os.mkdir(f"{room}/{name}")
     open(f"{room}/work/a", "w").write("x\n")
     w = _begun(texts, Walk, "read_only()"); w.say("")
-    w.give(_open(w, "reply")[0], ["await bash('cat a | wc -c; echo x > $TMPDIR/b && cat $TMPDIR/b; echo y > a')", 100])
+    w.give(_open(w, "reply")[0], ["await bash('cat a | wc -c; echo x > $TMPDIR/b && cat $TMPDIR/b; cat <<E && echo $UV_CACHE_DIR\\nheard\\nE\\necho y > a')", 100])
     name = _open(w, "bash")[0]
     got = subprocess.run(["bash", "-o", "pipefail", "-c", w.open[name][2][0]], cwd=f"{room}/work", capture_output=True, text=True, env={**os.environ, "TMPDIR": f"{room}/own"})
     if open(f"{room}/work/a").read() == "y\n" or not os.path.exists(f"{room}/own/b") or not got.returncode: return f"it wrote in the project, or not in its own folder: {got}"
+    if "heard\n" not in got.stdout or "/own/uv\n" not in got.stdout: return f"a text in a command, or the cache of uv, has no place: {got}"
     w.give(name, [got.returncode, got.stdout + got.stderr])
     if "you change no file, so a command writes in $TMPDIR alone" not in _reads(w): return f"it reads {_reads(w)[-500:]}"
   w = _begun(texts, Walk, "read_only()"); w.command("/read_only no")
