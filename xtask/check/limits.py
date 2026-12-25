@@ -54,8 +54,10 @@ class Limits(Night):
   def __init__(self, seed, plant):
     super().__init__(seed, False)
     home, claude = self.folder / "h/furb.toml", self.folder / "root/kits/claude/claude.py"
-    home.write_text(home.read_text().replace(str(self.folder / "night.py"), os.path.abspath(__file__)).replace("minutes = 0.2", "minutes = 0"))
+    home.write_text(home.read_text().replace(str(self.folder / "night.py"), os.path.abspath(__file__)).replace("minutes = 0.2", "minutes = 0")
+      .replace("quiet = 0.5", "quiet = 20").replace("stall = 2.0", "stall = 20"))  # nothing hangs here: with the 2 s of the night a slow machine took a full account for a silent one, which is asked once more and parks nothing
     assert os.path.abspath(__file__) in home.read_text(), "the stand-in of night.py stands under another name"
+    assert "stall = 20\n" in home.read_text(), "night.py says how long Claude may be silent in other words"
     (self.folder / "clear").mkdir(); (self.folder / "clear/sky").write_text('"clear"'); (self.folder / "tries").touch()
     if plant:
       text = claude.read_text(); wrong = text.replace("if account and not accounts.takes(account['name']):", "if False:")
@@ -108,7 +110,7 @@ class Limits(Night):
     self.start(); self.until("socket", 120, self.say).close()
     self.until("agents", 60, lambda: len(self.of_all("select 1 from entry where kind = 'created' and cause = 0")) == 3)
     week = lambda how="week", more=FAR: (how, time.time() + more)
-    self.sky({"a": week()}); self.give(); self.goes_on(30)
+    self.sky({"a": week()}); self.give(); self.goes_on(60)
     self.law(1 <= self.tries().count("a") <= 3, "the full account was asked", self.tries().count("a"), "times")
     self.scene, before = "all", len(self.tries())
     self.sky({"a": week(), "b": week("middle")}); self.give()
@@ -123,12 +125,12 @@ class Limits(Night):
     self.scene = "again"
     self.end(); self.start(); self.until("socket", 60, self.say).close(); self.still(2)
     self.scene, before = "lifted", self.replies()
-    self.sky({"b": week()}); self.later(); self.goes_on(30)
+    self.sky({"b": week()}); self.later(); self.goes_on(60)
     self.scene = "sleep"
     self.sky({"a": week(more=5), "b": ("month", 0)}); self.give(); time.sleep(2.5)
     pids = subprocess.run(["pgrep", "-f", str(self.folder)], capture_output=True, text=True).stdout.split()
     subprocess.run(["kill", "-STOP", *pids]); self.sky({"b": ("month", 0)}); time.sleep(4); subprocess.run(["kill", "-CONT", *pids])
-    self.goes_on(20)
+    self.goes_on(60)
     self.scene = "end"
     self.law(not (asked := self.of_all("select said from entry where kind = 'ask' and said like '%@people%'")), "a person was asked", asked)
     self.law(not (heard := [said[:300] for _, said in self.of_all("select said from entry where kind = 'reply' and said like '%at its %limit%'")]), "an agent read of it", heard)
