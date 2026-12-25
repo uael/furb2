@@ -3,7 +3,7 @@
 
 stdin: {}. stdout: {"rows": [[agent, name of the ask, when it was chosen, question, {answer: weight}, {answer: [what it does, preview]}, [what was taken], who took it, whether its task is over]..], "left": logs that nobody could read}, the oldest first.
 Who took it is @ada, "" when nobody was asked, "led" when one answer led so far that he was not asked, or "late" when nobody answered in time. One that still waits has none taken, and the time of the question. It runs on the python3 of the machine, 3.9 on macOS."""
-import json, os, pathlib, sqlite3, sys
+import concurrent.futures, json, os, pathlib, sqlite3, sys
 
 MOST = 400  # the newest of all agents
 
@@ -17,12 +17,15 @@ def opened(log):
   raise fault
 
 def taken(log):
-  """The choices of one agent. A copy begins with the past of its source, which counts there alone."""
+  """The choices of one agent. A copy begins with the past of its source, which counts there alone. Few agents have any, so its other rows are read only then."""
   db, name = opened(log), log.parent.name
   born = (db.execute("select row from log where key = (select made from life)").fetchone() or [0])[0]
+  those = lambda *kinds: db.execute("select row, at, kind, said from entry where row in (select row from log where row > ? and kind in (%s)) and undone is null" % ", ".join("?" * len(kinds)), (born, *kinds))  # by the index of the kinds
+  found = [one for one in those("ask") if '"looks":' in one[3] or '"leaves":' in one[3]]
+  if not found: return []
   for (said,) in db.execute("select said from entry where kind = 'named' and undone is null order by row"): name = json.loads(said)[1]
   asks, over, off = {}, set(), {}  # off: the open calls that say which questions he put off
-  for row, at, kind, said in db.execute("""select row, at, kind, said from entry where row > ? and undone is null and (kind in ('answered', 'stop', 'answer') or kind = 'ask' and (said like '%"looks":%' or said like '%"leaves":%')) order by row""", (born,)):
+  for row, at, kind, said in sorted([*found, *those("answered", "stop", "answer")]):
     said = json.loads(said)
     if kind == "ask":
       how = next((x for x in said[5] if isinstance(x, dict) and ("looks" in x or "leaves" in x)), {}) if len(said) > 5 and str(said[2])[:1] == "@" else {}
@@ -45,10 +48,13 @@ def taken(log):
 def main():
   json.load(sys.stdin)
   rows, left = [], []
-  for log in pathlib.Path(os.environ["FURB_SESSION"]).glob("*/log"):
-    if log.parent.name[0] == ".": continue
-    try: rows += taken(log)
-    except (OSError, ValueError, sqlite3.Error) as no: left.append("%s: %s" % (log.parent.name, no))
+  def reads(log):
+    try: return taken(log)
+    except (OSError, ValueError, sqlite3.Error) as no: return "%s: %s" % (log.parent.name, no)
+  with concurrent.futures.ThreadPoolExecutor(8) as pool:  # each waits for the disk
+    for got in pool.map(reads, [log for log in pathlib.Path(os.environ["FURB_SESSION"]).glob("*/log") if log.parent.name[0] != "."]):
+      if isinstance(got, str): left.append(got)
+      else: rows += got
   print(json.dumps({"rows": sorted(rows, key=lambda one: one[2])[-MOST:], "left": left}))
 
 if __name__ == "__main__": main()

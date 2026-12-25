@@ -6,18 +6,24 @@ rows     [hour, session, agent, account, model, replies, covered by a subscripti
 limits   [account, limit, share used, when it ends, when it began, [[session, agent, dollars]]] of each limit that is open now
 wishes   [name, words, when he asked, when a proof ended it] of what people asked for in this folder and got in these days, the slowest first
 spent    [tokens, of them from the cache, dollars] of all agents of this folder, for today and each of the six days before
-here     the session that asks, by its folder. left are the logs that nobody could read, and late says how many the time did not reach
+here     the session that asks, by its folder. left are the logs that nobody could read, and late says of how many the time did not reach the end
 
 With {"by": one of BY, "days": 1 to 7} beside it, it says in words what spending() tells an agent.
 A reply that was stopped stands in no log, so it is not in here: 1 % of the price in a day of work.
-The log of an agent is the one truth, so this keeps nothing. The log of a copy begins with the past of its source, which counts there alone. A log is only read."""
-import collections, concurrent.futures, hashlib, json, os, pathlib, re, sqlite3, statistics, sys, time
+The log of an agent is the one truth, and rows are only added to it. So the home of furb keeps what was read of each, and the next look reads what came after. The log of a copy begins with the past of its source, which counts there alone. A log is only read."""
+import concurrent.futures, hashlib, json, os, pathlib, re, sqlite3, statistics, sys, time
 
-DAYS, MOST, SIDE, LONG = 7, 7, 8, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, how many logs are read side by side, and how long a limit runs, by how its name begins
+DAYS, MOST, SIDE, LONG = 7, 6, 8, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, how many logs are read side by side, and how long a limit runs, by how its name begins
 LIST = ".furb/wishes/list.toml"  # of the kit wishes, in a project that has one
-ASK = """select ask.at, done.at, json_extract(ask.said, '$[2]'), json_extract(done.said, '$[2][2]') from entry as done join entry as ask on ask.row = cast(substr(done.key, 11) as integer)
-  where done.row in (select row from log where kind = 'done' and at >= ? and key glob 'done reply*') and ask.kind = 'reply'
-  and ask.row > coalesce((select row from log where key = (select made from life)), 0) and json_type(done.said, '$[2][2]') = 'object' order by ask.row"""
+KEPT = "state/spending-1.db"  # in the home of furb. A new form of it takes a new name
+TABLES = """pragma synchronous = off;
+  create table if not exists seen(id integer primary key, log text not null unique, mark text not null default '', upto integer not null default 0, changed real not null default 0);
+  create table if not exists reply(log integer not null, row integer not null, asked real not null, ended real not null, model text not null, who text not null, usd real, plan integer not null, read integer not null, used integer not null, primary key(log, row)) without rowid;
+  create table if not exists share(log integer not null, row integer not null, kind text not null, asked real not null, who text not null, share real not null, ends real not null, primary key(log, row, kind)) without rowid;"""
+STEP = 100  # so many replies of a log at once, and a time that ends keeps each step before
+ENDS = "select row from log where key >= 'done reply' and key < 'done replz' and +row > ? order by +row"  # it reads the index of the key alone, and + keeps SQLite from a walk through the whole log
+ASK = """select done.row, ask.at, done.at, json_extract(ask.said, '$[2]'), json_extract(done.said, '$[2][2]') from entry as done join entry as ask on ask.row = cast(substr(done.key, 11) as integer)
+  where done.row in (select value from json_each(?)) and done.at >= ? and ask.kind = 'reply' and ask.row > ? and json_type(done.said, '$[2][2]') = 'object' order by done.row"""
 
 def logs(home):
   """The log of each agent and when it last changed, the newest first. What stands in a folder with a dot is a copy that furb makes of them."""
@@ -28,38 +34,90 @@ def logs(home):
     except (OSError, ValueError): continue  # it went meanwhile
   return sorted(found, reverse=True)
 
-def replies(log, since):
-  """Each reply of an agent itself: when it was asked and ended, its model, and what it told."""
+def replies(log, had, since, until):
+  """Each reply of an agent itself after what stands in had = [mark, upto, ..]: [row, when it was asked, when it ended, its model, what it told]. Then the mark of this log, the last row that was looked at, and whether that is all."""
   for how in "mode=ro", "immutable=1":  # with nobody at work there SQLite finds no file beside the log, and some refuse the first then
+    got = []
     try:
       db = sqlite3.connect("file:%s?%s" % (str(log).replace("%", "%25").replace("?", "%3f").replace("#", "%23"), how), uri=True, timeout=1)
-      try: return db.execute(ASK, [since]).fetchall()
+      try:
+        made, begins = db.execute("select made, coalesce((select row from log where key = made), 0) from life").fetchone() or ("", 0)
+        last, mark = db.execute("select coalesce(max(row), 0) from log").fetchone()[0], "%s %d" % (made, log.stat().st_ino)
+        upto = had[1] if had[0] == mark and had[1] <= last else begins  # another log can stand at the same place
+        db.set_progress_handler(lambda: time.time() > until, 200)
+        ends = [row for row, in db.execute(ENDS, [upto])]
+        for n in range(0, len(ends), STEP):
+          if time.time() > until: return got, mark, upto, False
+          some = ends[n:n + STEP]
+          got += db.execute(ASK, [json.dumps(some), since, begins]).fetchall()
+          upto = some[-1]
+        return got, mark, max(upto, last), True
+      except sqlite3.OperationalError as no:
+        if "interrupted" not in str(no): raise
+        return got, mark, upto, False
       finally: db.close()
     except sqlite3.OperationalError as no:
       if "unable to open" not in str(no) or how == "immutable=1": raise
+
+def every(home, since, until):
+  """What is known of all logs, as the tables of KEPT, and {its number there: (log, whole)} of each agent. whole is False when the time did not reach its end, and a fault of SQLite when nobody can read it. The next look reads only the rows after what is kept."""
+  those, file = [(changed, log) for changed, log in logs(home) if changed >= since], home / KEPT
+  for place in str(file), ":memory:":  # a disk that is full or shut costs the next look its time, and no number
+    try:
+      if place == str(file): file.parent.mkdir(parents=True, exist_ok=True)
+      db = sqlite3.connect(place, timeout=3)
+      db.executescript(TABLES)
+      with db:
+        for old in "reply", "share": db.execute("delete from %s where asked < ?" % old, [since - 86400])
+        db.executemany("insert or ignore into seen(log) values(?)", [(str(log),) for _, log in those])
+      seen = {log: had for log, *had in db.execute("select log, mark, upto, changed, id from seen")}
+      break
+    except (OSError, sqlite3.Error) as no:
+      if type(no) is sqlite3.DatabaseError and place == str(file): file.unlink()  # it is torn, and all in it stands in the logs
+  def reads(one):
+    changed, log = one
+    if seen[str(log)][2] == changed: return True
+    if time.time() > until: return False
+    try: return replies(log, seen[str(log)], since, until)
+    except (OSError, sqlite3.Error) as no: return no
+  found = {}
+  with concurrent.futures.ThreadPoolExecutor(SIDE) as pool:
+    for (changed, log), got in zip(those, pool.map(reads, those)):
+      mark, upto, _, id = seen[str(log)]
+      found[id] = log, got[3] if isinstance(got, tuple) else got
+      if not isinstance(got, tuple): continue
+      new, now, last, whole = got
+      try:
+        with db:
+          if now != mark or last < upto:  # its first rows are no longer those that are kept
+            for old in "reply", "share": db.execute("delete from %s where log = ?" % old, [id])
+          for row, asked, ended, model, said in new:
+            said = json.loads(said)
+            if said.get("usd") is None and not said.get("read") and not said.get("out") and not said.get("new"): continue  # nobody was asked
+            who = (said.get("who") or "").split(" (")[0]  # the name of an organization is told only when the login names it
+            db.execute("insert or replace into reply values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (id, row, asked, ended, model or "", who, said.get("usd"), bool(said.get("plan")), said.get("read") or 0, sum(said.get(part) or 0 for part in ("read", "written", "new", "out"))))
+            for kind, known in (said.get("limits") or {}).items():
+              if isinstance(known, list) and len(known) == 2 and known[1]: db.execute("insert or replace into share values(?, ?, ?, ?, ?, ?, ?)", (id, row, kind, asked, who, *known))
+          db.execute("update seen set mark = ?, upto = ?, changed = ? where id = ?", (now, last, changed if whole else 0, id))
+      except sqlite3.Error: found[id] = log, False  # another look writes for long: the next one reads these rows again
+  return db, found
 
 def folder(place):
   try: return (place / "folder").read_text().strip()
   except (OSError, ValueError): return place.name
 
-def limits(told, now):
+def limits(db, now):
   """Each limit that is open, and who used it. A share that fell was lifted by a person, so what was spent before that counts no more."""
   open_ = {}
-  for at, account, _, _, _, windows in told:
-    for kind, known in windows.items():
+  for at, account, kind, share, ends in db.execute("select asked, who, kind, share, ends from share where ends > ? order by asked", [now]):
+    one = open_.get((account, kind))
+    if not one or ends != one[1]:
       long = next((long for name, long in LONG.items() if kind.startswith(name)), 0)
-      if not long or not isinstance(known, list) or len(known) != 2 or not known[1] > now: continue
-      one = open_.setdefault((account, kind), [0, known[1], 0])
-      if known[1] != one[1]: one[:] = [0, known[1], known[1] - long]
-      elif known[0] < one[0] - .05: one[2] = at
-      one[0], one[2] = known[0], one[2] or known[1] - long
-  made = []
-  for (account, kind), (share, ends, began) in open_.items():
-    who = collections.Counter()
-    for at, name, session, agent, usd, _ in told:
-      if name == account and at >= began: who[session, agent] += usd
-    made.append([account, kind, share, ends, began, [[*one, round(usd, 4)] for one, usd in who.most_common() if usd]])
-  return made
+      if long: open_[account, kind] = [share, ends, ends - long]
+      continue
+    if share < one[0] - .05: one[2] = at
+    one[0] = share
+  return [[account, kind, *one, db.execute("select log, sum(usd) from reply where who = ? and asked >= ? group by log having sum(usd) > 0 order by 2 desc", [account, one[2]]).fetchall()] for (account, kind), one in open_.items()]
 
 def listed(place):
   """The list of a project: its own, or that in the home of furb, as _find() of kits/wishes/agent.py names it."""
@@ -148,33 +206,25 @@ def main():
   today = int(asked.get("since") or time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1)))
   first = today - 6 * 86400
   old, until = min(first, now - 7 * 86400), began + (25 if "by" in asked else MOST)  # an agent waits 30 s for it
-  names, rows, told, left, late, folders = {}, {}, [], [], 0, {}
+  names, rows, left, late, folders, whose = {}, [], [], 0, {}, {}
   top, spent = project(pathlib.Path.cwd()), [[0, 0, 0] for _ in range(DAYS)]
   known = lambda name: names.setdefault(name, len(names))
-  def reads(log):
-    if time.time() > until: return None
-    try: return replies(log, old)
-    except sqlite3.Error as no: return no
-  those = [log for changed, log in logs(home) if changed >= old]
-  with concurrent.futures.ThreadPoolExecutor(SIDE) as pool: each = list(pool.map(reads, those))
-  for log, got in zip(those, each):
-    if got is None: late += 1; continue
+  db, found = every(home, old, until)
+  for id, (log, whole) in found.items():
+    late += whole is False
     place = log.parent.parent
     session = folders.get(place) or folders.setdefault(place, folder(place))
-    if isinstance(got, sqlite3.Error): left.append([session, log.parent.name, str(got)]); continue
-    for at, ended, model, said in got:
-      said = json.loads(said)
-      usd, account = said.get("usd"), (said.get("who") or "").split(" (")[0]  # the name of an organization is told only when the login names it
-      if usd is None and not said.get("read") and not said.get("out") and not said.get("new"): continue  # nobody was asked
-      told.append((at, known(account), known(session), known(log.parent.name), usd or 0, said.get("limits") or {}))
-      if ended < first: continue
-      if session == str(top) or session.startswith("%s/" % top):
-        for n, more in enumerate((sum(said.get(part) or 0 for part in ("read", "written", "new", "out")), said.get("read") or 0, usd or 0)): spent[max(0, int((today + 86399 - ended) // 86400))][n] += more
-      row = rows.setdefault((int(today + (ended - today) // 3600 * 3600), known(session), known(log.parent.name), known(account), known(model or "")), [0, 0, 0, 0])
-      row[0] += 1
-      row[3 if usd is None else 1 if said.get("plan") else 2] += 1 if usd is None else usd
-  told.sort(key=lambda one: one[0])
-  got = {"rows": [[*key, row[0], round(row[1], 4), round(row[2], 4), row[3]] for key, row in rows.items()], "limits": limits(told, now), "names": list(names), "here": os.getcwd(), "wishes": wishes(top, first), "spent": spent, "left": left, "late": late}
+    if isinstance(whole, Exception): left.append([session, log.parent.name, str(whole)])
+    else: whose[id] = session, log.parent.name
+  for id, hour, account, model, count, covered, pays, unknown, used, read in db.execute("""select log, cast((ended - ?) / 3600 as integer), who, model, count(*), total(iif(plan, usd, 0)), total(iif(plan, 0, usd)), count(*) - count(usd), sum(used), sum(read)
+      from reply where ended >= ? group by 1, 2, 3, 4""", [first, first]):
+    if id not in whose: continue
+    session, agent = whose[id]
+    rows.append([first + hour * 3600, known(session), known(agent), known(account), known(model), count, round(covered, 4), round(pays, 4), unknown])
+    if session == str(top) or session.startswith("%s/" % top):
+      for n, more in enumerate((used, read, covered + pays)): spent[max(0, DAYS - 1 - hour // 24)][n] += more
+  told = [[known(account), kind, share, ends, began, [[*map(known, whose[id]), round(usd, 4)] for id, usd in who if id in whose]] for account, kind, share, ends, began, who in limits(db, now)]
+  got = {"rows": rows, "limits": told, "names": list(names), "here": os.getcwd(), "wishes": wishes(top, first), "spent": spent, "left": left, "late": late}
   print(words(got, today, asked["by"], asked.get("days", 1)) if "by" in asked else json.dumps(got))
 
 if __name__ == "__main__": main()

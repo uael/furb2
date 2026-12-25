@@ -119,21 +119,52 @@ def many(home, program, now):
   """Logs are read side by side, since a busy disk lets each one wait. When the time ends before the last, the first line says that the sum is too low."""
   for n in range(40): log(home, "s1", "a%d" % n, [(now - 5, "opus", usage(1))])
   code = program.read_text()
-  slow = lambda most: program.write_text(code.replace("      db = sqlite3.connect(", "      time.sleep(.2); db = sqlite3.connect(").replace("(25 if", "(%s if" % most))
+  slow = lambda most: program.write_text(code.replace('      db = sqlite3.connect("file', '      time.sleep(.2); db = sqlite3.connect("file').replace("(25 if", "(%s if" % most))
   slow(4)
   said = look(home, program, since=now - 3600, by="model")
   if not said.startswith("Today, at list price: $40.00 on a subscription in 40 replies."): return "forty slow logs give %r" % said[:200]
-  slow(.3)
+  slow(.3); shutil.rmtree(str(home / "state"))
   said = look(home, program, since=now - 3600, by="model")
   if not re.match(r"Each sum here is too low: the time did not reach \d+ agents\..*\nToday", said): return "with no time left it says %r" % said[:200]
 
+def grows(home, program, now):
+  """What a look read of a log is kept, so the next one reads only what came after. Another log at its place is read anew, and what is kept can be torn or refused and changes no number."""
+  place, file = home / "sessions/s1/main/log", home / "state/spending-1.db"
+  def sums(want, when):
+    got = [by(look(home, program, since=now - 3600), 2) for _ in range(2)]
+    if got != [{("main",): want}] * 2: return "%s it counts %s and not %s" % (when, got, want)
+  log(home, "s1", "main", [(now - 50 + n, "opus", usage(1)) for n in range(4)])
+  if bad := sums([4, 4, 0, 0], "at first"): return bad
+  db = sqlite3.connect(str(place)); db.execute("delete from log where row between 10 and 31")
+  for row, kind, key, said in (45, "reply", None, ["reply", "reply45", "opus", 0, []]), (46, "done", "done reply45", ["done", "reply45", ["print(1)", 9, usage(2)], None]): db.execute("insert into log(row, cause, at, kind, key, said) values(?, 1, ?, ?, ?, ?)", (row, now - 9, kind, key, json.dumps(said)))
+  db.commit(); db.close()
+  if bad := sums([5, 6, 0, 0], "with one more, and the first three gone from the log,"): return bad
+  log(home, "s1", "other", [(now - 5, "opus", usage(3))] * 6); os.replace(str(home / "sessions/s1/other/log"), str(place))
+  if bad := sums([6, 18, 0, 0], "with another log at its place"): return bad
+  file.write_text("torn" * 2000)
+  if bad := sums([6, 18, 0, 0], "with a torn file"): return bad
+  if file.read_bytes()[:6] != b"SQLite": return "a torn file is not made anew"
+  shutil.rmtree(str(file.parent)); file.parent.write_text("")
+  if bad := sums([6, 18, 0, 0], "with no place to keep it"): return bad
+
+def further(home, program, now):
+  """A log too long for one look: each look gets further and says that it is not at the end, until one has all."""
+  log(home, "s1", "main", [(now - 5, "opus", usage(1))] * 1500)
+  program.write_text(program.read_text().replace("          some = ends[", "          time.sleep(.4); some = ends[").replace("(25 if", "(1 if"))
+  for n in range(30):
+    said = look(home, program, since=now - 3600, by="model")
+    if not said.startswith("Each sum here is too low: the time did not reach 1 agent."): break
+  if not n or not said.startswith("Today, at list price: $1,500.00 on a subscription in 1500 replies."): return "look %d says %r" % (n + 1, said[:200])
+
 CASES = {
-  many: [("SIDE, LONG = 7, 7, 8,", "SIDE, LONG = 7, 7, 1,"), ("if got is None: late += 1; continue", "if got is None: continue")],
+  grows: [("had[0] == mark and ", ""), ("if now != mark or last < upto:", "if False:"), ("file.unlink()", "pass"), ('in str(file), ":memory:":', "in [str(file)]:")],
+  further: [("upto = some[-1]", "pass"), ("late += whole is False", "pass")],
+  many: [("SIDE, LONG = 7, 6, 8,", "SIDE, LONG = 7, 6, 1,"), ("late += whole is False", "late += 0")],
   features: [('/ "wishes/at" / name', '/ "wishes" / name'), ('one.get("state") == "done" and ', ""), ("ended >= max(first, at)", "True"), ("if one[3] >= first]", "]"), ("if link: return pathlib.Path(link[1])", "pass"), ('one.get("ended", one.get("changed"))', 'one.get("ended")'), ('if session == str(top) or session.startswith("%s/" % top):', "if True:"), ('got["spent"][:days]', 'got["spent"]')],
-  once: [("ask.row > coalesce((select row from log where key = (select made from life)), 0) and ", ""), ('.split(" (")[0]', ""), ('1 if said.get("plan") else 2', "1"), ("3 if usd is None else", "2 if usd is None else"), ("+= 1 if usd is None else usd", "+= usd or 0")],
-  days: [("if ended < first: continue", ""), ("first = today - 6", "first = today - 20"), ("// 3600 * 3600), known", "// 60 * 60), known"), ("today - (days - 1) * 86400", "0")],
-  others: [(' or how == "immutable=1"', ""), ("except sqlite3.Error as no: return no", "except ZeroDivisionError: pass"), ("left.append([session, log.parent.name, str(got)]); ", ""), ('if log.parent.name[0] == ".": continue', "pass")],
-  lifted: [("elif known[0] < one[0] - .05: one[2] = at", ""), ("not known[1] > now", "False"), ("if known[1] != one[1]: one[:]", "if False: one[:]"), ("name == account and ", "")],
+  once: [("coalesce((select row from log where key = made), 0)", "0"), ('.split(" (")[0]', ""), ('bool(said.get("plan"))', "True"), ("count(*) - count(usd)", "0")],
+  days: [("where ended >= ? group", "where ? > 0 group"), ("first = today - 6", "first = today - 20"), ("first + hour * 3600", "first + hour * 3599"), ("today - (days - 1) * 86400", "0")],
+  others: [(' or how == "immutable=1"', ""), ("except (OSError, sqlite3.Error) as no: return no", "except ZeroDivisionError as no: return no"), ("left.append([session, log.parent.name, str(whole)])", "pass"), ('if log.parent.name[0] == ".": continue', "pass")],
+  lifted: [("if share < one[0] - .05: one[2] = at", ""), ("where ends > ? order", "where ? > 0 order"), ("or ends != one[1]", ""), ("where who = ? and asked", "where ? != '' and asked")],
 }
 
 def main():

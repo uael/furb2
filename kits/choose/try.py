@@ -51,7 +51,7 @@ def copied(home, program):
 
 CASES = {
   ends: [(" or [x for those in off.values() for x in those if x == name_]", " or []"), ("off.pop(name_, None) or", ""), (' and x[:1] != "@"', ""), ('if how.get("until") and at >= how["until"]: how["until"] = None', 'how["until"] = None'), ('at >= how["until"]: one[2]', 'at < how["until"]: one[2]'), ('"" if how.get("alone") else "late"', '"late"'), ("one = asks[said[2]][2]; one[2] = at", "one = asks[said[2]][2]"), ('"led" if how.get("led") else ', '')],
-  copied: [("where row > ? and", "where ? >= 0 and"), ("except (OSError, ValueError, sqlite3.Error) as no: left", "except ZeroDivisionError as no: left")],
+  copied: [("where row > ? and", "where ? >= 0 and"), ("except (OSError, ValueError, sqlite3.Error) as no: return", "except ZeroDivisionError as no: return")],
 }
 
 def main():
