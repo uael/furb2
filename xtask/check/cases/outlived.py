@@ -1,13 +1,19 @@
 def outlived(s):
   """A session whose daemon was killed was told as ended while its command ran on, and one that became a newer build too, so a window said of both that they were done."""
-  import signal, subprocess
+  import pathlib, signal, subprocess
   def stands():
     told = json.loads(subprocess.run([s.program, "sessions", "--json"], cwd=s.folder, env=s.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True, timeout=60).stdout)
     return next(one["state"] for one in told["sessions"] if one["id"] == s.place.name)
+  def named():
+    for one in (pathlib.Path(job) for agent in json.loads((s.place / "stands").read_text())["agents"] for job in agent["works"]):
+      try:
+        if str(begun) in (one / "job.json").read_text() and any((one / "claim").read_bytes()[8:16]): return True
+      except FileNotFoundError: pass  # a job of before, which is over
   go, begun = s.folder / "go", s.folder / "begun"
   s.send({"key": "long", "to": "main", "command": f"/run await bash('touch {begun}; until [ -e {go} ]; do sleep 0.1; done')"})
   s.until("the command", 60, begun.exists)
-  s.until("the list that tells its work", 40, lambda: stands() == "works")  # the daemon writes how it stands at each look, not at each row
+  s.until("the list that names its command", 40, named)  # the daemon writes how it stands at each look and not at each row, so what it says before can be of a command that is over
+  law((now := stands()) == "works", "while its daemon lives and its command is at work it is told as", now)
   s.end()
   law((now := stands()) == "works", "with its daemon killed and its command at work it is told as", now)
   go.touch()

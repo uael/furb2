@@ -7,7 +7,7 @@ def downed(s):
   large = work.replace("sleep 600", "exec python3 -c \"import time; all = bytearray(b\\'x\\') * (600 << 20); time.sleep(600)\"")
   asks = {name: s.ask(f"work of {name}", which.format(f"by{name}"), to=name) for name, which in (("main", large), ("kid", work))}
   for name in asks: s.until(f"the command of {name}", 60, lambda: s.file(f"by{name}"))
-  s.until("the memory of the command of main", 60, lambda: [one for one in s.place.glob("main/jobs/*/claim") if one.stat().st_size >= 32])
+  s.until("the memory of the command of main", 60, lambda: [one for one in s.place.glob("main/jobs/*/claim") if one.stat().st_size >= 32 and struct.unpack_from("<Q", one.read_bytes(), 16)[0] > 56 * 10**7])  # all of it, since the first look comes while it still grows
   s.again(); s.answer(s.ask("b", "answer(2)"), most=60)
   law(not told(), "after a kill of furb alone, which cuts nothing, people read", told())
   s.end()
