@@ -40,12 +40,14 @@ def fits(word, one):
   if re.search(rf"\b{re.escape(word)}", f"{one.about} {one.now}".lower()): return 3, ()
   if len(word) > 1 and (m := re.search(r"\b" + "(?:.*?)".join(f"({re.escape(c)})" for c in word), low)): return 4 + (m.end() - m.start()) / 100, [m.start(k) for k in range(1, len(word) + 1)]
 
+def same(one): return one.thing or one.slash + one.name
+
 class Palette(Dialog):
   """The list while open. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
   of = stem = had = only = ""
   asks = True  # one that an agent opened takes no key before tab or a click
-  first, saw, gives = 0, None, None  # saw: the place of the lit row and what it is. gives: the list of a kit
-  def sets(self, value): self.value, self.caret, self.pick, self.first, self.saw = value, len(value), 0, 0, None
+  first, saw, gives, kept = 0, None, None, None  # saw: the place of the lit row and what it is. gives: the list of a kit. kept: the things in the order in which he first saw them
+  def sets(self, value): self.value, self.caret, self.pick, self.first, self.saw, self.kept = value, len(value), 0, 0, None, None
   def goes(self, n): self.of, self.stem, self.had = n, "", self.value; self.sets("")
   def begins(self, n): return self.goes(n) if any(w["must"] for w in usage()[n][0]) else self.runs(f"/{n}")
   def runs(self, line):
@@ -71,7 +73,7 @@ class Palette(Dialog):
     if self.only: every = [one for one in every if one.group == self.only]
     if self.only and not words_: return every
     if not words_:
-      every = [one for one in every if not one.rare]
+      every = [one for one in every if not self.kept.setdefault((same(one),), one.rare)]  # nothing gets rare while he looks, or the rows would move
       last = [one for id in lately.used for one in every if (one.slash or one.name) == id][:4]
       for one in last: one.group = "Lately"
       return sorted(every, key=lambda one: (one.group != "Waits for you", one not in last, last.index(one) if one in last else one.group != "Sessions"))
@@ -96,9 +98,11 @@ class Palette(Dialog):
     if not draft.text: got.append(deed(f"Write “{short(said, 30)}” to {view.agent}", lambda: fill(said), "", "It goes into the input and is not sent yet"))
     return got + [one for *_, one in loose[:max(0, 5 - len(named) - len(other))]]  # letters that lie apart are a guess, so they come last
   def rows(self):
-    """What fits, made anew at each frame: the lit row is held by its name, and a word that he types lights the first until he moves."""
-    those = self.found()
-    names_ = [(one.name, one.slash) for one in those]
+    """What fits, made anew at each frame: the lit row is held by its name, and a word that he types lights the first until he moves. With no word each row keeps its place, and what is new stands last in its group."""
+    if self.kept is None or comes_late(): self.kept = {}
+    place = lambda what: self.kept.setdefault(what, len(self.kept))
+    those = self.found() if self.value or self.of else sorted(self.found(), key=lambda one: (place(str(one.under or one.group)), place(same(one))))
+    names_ = [*map(same, those)]
     if (self.pick or not self.value) and self.saw and self.saw[0] == self.pick and self.saw[1] in names_: self.pick = names_.index(self.saw[1])
     if those: self.pick %= len(those); self.saw = self.pick, names_[self.pick]
     return those
