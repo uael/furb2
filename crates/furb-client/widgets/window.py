@@ -384,6 +384,18 @@ def guarded(kit, name, f, *x):
     notice(f"{name} of {kit} failed: {fault(why)}", "bad", 20)
     return FAILED
 
+beside_it = {}  # the programs that run beside the window, by name
+class Program:
+  """A program of a kit where this person sits, kits/<kit>/<file>, for what only his own machine has, such as a microphone. Each side writes one JSON to a line. heard(line) gets what it writes, and heard(None) its end, with the reason in .why."""
+  why, ends = "", False
+  def __init__(self, file, heard, *words):
+    kit = heard.__globals__["__name__"]
+    self.name, self.kit, self.heard = f"{kit} {file} {len(beside_it) + 1}", kit, heard
+    beside_it[self.name] = self
+    do("start", self.name, {"kit": kit, "file": file, "words": [*map(str, words)]})
+  def say(self, **line): do("give", self.name, line)
+  def end(self): do("give", self.name)
+
 def show(name, *x):
   """What a named part of the page shows now, through each kit that changes it."""
   layers = doors.get(("draws", name), [])
@@ -419,9 +431,10 @@ def keeps_state():
   """Say what the view keeps to the daemon."""
   me.dirty, me.saved = False, me.now
   if view.id: me.notes[f"window.{view.id}"] = now_ = json.loads(json.dumps({k: v for k, v in kept.items() if v != firsts.get(k, {})})); send("note", name=f"window.{view.id}", value=now_)
-def takes_state():
-  """Put what is kept of the session in view in the place of what stands here."""
+def takes_state(first=False):
+  """Put what is kept of the session in view in the place of what stands here. What he wrote before the first one stood goes on in it."""
   had = me.notes.get(f"window.{view.id}") or {}
+  if first: had = had | {k: dict(v) for k, v in kept.items() if v != firsts.get(k, {})}
   for name in [name for name in kept if name not in firsts]: del kept[name]
   for name in {*firsts, *had}:
     one_ = kept.setdefault(name, State())
@@ -627,13 +640,15 @@ def holder():
   v = one(keys.on) if keys.on else None
   return v if v and v.stands() else one("Input")
 
+early = []  # the keys from the first enter on, while no session is there that could take them
 def strikes(name, said=""):
   """A key: the view that has the keys takes it, else the input what is typed, else the page."""
   if me.late is not None and me.now - me.late[0] < 1.5: me.late.append((name, said)); return  # one of them waits for what the session finds
+  if not view.id and (early or name in ("enter", "tab")): early.append((name, said)); return
   v = holder()
   letter = said if name == "type" else name
   if does := next((does for key_, _, does in v.keys() if key_ == letter and does), None): return guarded(v.kit, letter, does)
-  if name in ("type", "paste") or edits("", 0, name):
+  if name == "type" or name == "paste" and said or name != "paste" and edits("", 0, name):
     if v.type(name, said) is not False or v.name == "Input": return
     keys.on = ""
     return one("Input").type(name, said)
@@ -779,14 +794,17 @@ def follows(id, most=200):
 def goes_to(id, back=False):
   """Show another session. esc leads back to the one before."""
   if id == view.id or not id: return
-  if view.id: keeps_state()
-  if not back and view.id: view.was.append(view.id)
+  first = not view.id
+  if not first: keeps_state()
+  if not back and not first: view.was.append(view.id)
   view.id, view.talk = id, talks.get(id) or follows(id)
   do("session", id)
   if not view.talk.come: follows(id)
-  takes_state()
+  takes_state(first)
   me.seq += 1
   emit("view", id)
+  early[:], those = [], [*early]
+  for key_ in those: me.acting = True; strikes(*key_)
 def older(until=None, then=None):
   """Ask for what stands before the page, when the session has more, down to a row."""
   t = view.talk
@@ -956,6 +974,8 @@ def receive(kind, *x):
       rows, v = -3 if name == "wheelup" else 3, holder()
       if not (v.room and v.wheel(rows) is not False) and not any(v.stands() and v.name == on_.removeprefix("tell ").split(" ")[0] and v.wheel(rows) is not False for v in views()): strikes(name)
     case ["goes"]: keeps_state()
+    case ["line", name, value] if one_ := beside_it.get(name): guarded(one_.kit, name, one_.heard, value)
+    case ["ended", name, why] if one_ := beside_it.get(name): one_.why, one_.ends = why, True; guarded(one_.kit, name, one_.heard, None)
   if kind != "told": emit(kind, *x)
   me.acting = False
 

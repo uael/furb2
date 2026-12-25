@@ -159,3 +159,117 @@ prove("kits/watch", {wakes: ("last not in (None, out)", "not last"), goes_on: ('
 ```
 
 `PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/watch/check.py` runs it. `w.go(step)` gives what the agent reads of a step, `w.past()` all of its past, `w.said` what it said, `w.asked` what it asked of others, and `w.folder` is where it works. `prove(.., files={"a.txt": "one"})` lays files there first. `w.furb = f` answers the calls `furb` by a function of yours, as `kits/agents/check.py` does. A restart needs no law: the memory of an agent is kept as it stands.
+
+# The side of the window
+
+`window.py` runs in each open window, in a Python of its own with no files, no commands and no network. It draws from facts: what furb told of the sessions, and what the person opened, chose or typed. It runs anew from its top at each change of your kit, so hold nothing in it that must stay.
+
+## A whole kit for a window
+
+`kits/branch/kit.toml` has `title`, `about` and `default`, as above. `kits/branch/look.py` runs on the machine:
+
+```python
+"""branch: what git says of a folder."""
+import subprocess
+
+def branches(folder):
+  got = subprocess.run(["git", "-C", folder, "for-each-ref", "refs/heads", "--sort=-committerdate", "--format=%(HEAD)\t%(refname:short)\t%(subject)"], capture_output=True, text=True)
+  return [line.split("\t", 2) for line in got.stdout.splitlines()]
+```
+
+`kits/branch/window.py`
+
+```python
+"""branch: the branch of the folder, and a way to another one."""
+
+def known():
+  """Each branch as [a star for the one in use, its name, its last title]."""
+  return look("branch", "branches", view.talk.state.get("cwd", me.folder)) or []
+
+@draws("top")
+def top(below):
+  used = next((name for star, name, _ in known() if star == "*"), "")
+  return row(column(below(), grow=True), text(("  " + used, "dim"), w=len(used) + 2, on="branch")) if used else below()
+
+class Branches(Sheet):
+  empty = "This folder has no branch"
+  def rows(self):
+    return [item(name, name, (said, "dim"), [("enter", "go there", lambda name=name: goes(name)), ("c", "copy its name", lambda name=name: copy(name))]) for _, name, said in known()]
+
+def goes(name):
+  keys.on = ""
+  run(f"await bash('git switch {name}', show=span())")
+
+@command
+def branches(name: "branch" = ""):
+  """Show each branch of this folder, or go to one."""
+  goes(name) if name else show_view("Branches")
+
+completes("branch")(lambda word: [[name, said] for _, name, said in known()])
+press("branch", tip="click to see each branch")(lambda _: show_view("Branches"))
+key("f6")(lambda: show_view("Branches"))
+```
+
+That is a word at the top, a list, `/branches other`, a completion behind `/branches `, a press and a key. Turned off, all of it is gone.
+
+## The doors
+
+| Door | What the function below it does |
+|---|---|
+| `@draws("top")` | `f(below, *x)` gives what stands in that part, and `below()` is what stands there without you. The parts are below |
+| `class Mine(Sheet)` | a list in the place of the talk: `rows()` gives each `item()`. Arrows, a search by typing and esc are there already. `show_view("Mine")` opens it |
+| `class Mine(Page)` | one long thing that scrolls: `body()` gives its widgets from the top |
+| `class Mine(View)` | rows over the input that stand as long as `stands()` says so. `draw()` gives them, `keys()` its keys while it has them, by `keys.on = "Mine"` |
+| `@command` | `def name(words)` is `/name`, and its docstring the line in the list. `"path"`, `"folder"`, `"session"`, `"run"`, `"model"`, `"kit"` or a kind of your own as the type completes a word |
+| `@completes("branch")` | `f(word)` gives what a word of that kind can be, each as `[name, what it is]` |
+| `@press("branch", tip="..")` | `f(rest)` does what a press does on each thing whose `on=` is `branch` and maybe more words. `tip` stands in the foot under the pointer |
+| `@menu("session")` | `f(rest)` gives what the right button offers there, each as `[words, function]` |
+| `@key("f6")` | a key that nothing else takes at that moment. `/help` shows its docstring |
+| `@on("row")` | `f(talk, row)` hears each row of a session. Also `"view"` when he goes to another session, `"says"` with his words, where True takes them from the agent, and each kind of `Told` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs), as `"notes"` or `"state"` |
+
+A function that raises shows as one line with its place in your file, and what stood below it stands in. A press and a key do the same thing by one function, and each thing has both.
+
+## The parts
+
+| Part, with its words | It is |
+|---|---|
+| `top`, `foot`, `input`, `welcome` | the first row, the last row, his draft, and the page of a session with no word yet |
+| `work, wide` | rows of the side below the sessions, for what goes on, as a list of tasks. With nothing to tell give `below()` |
+| `session, s, wide` | the pieces behind the name of a session in each list |
+| `context, wide` | rows in `/context` under the bar |
+| `question, q, n` | the card of a question that waits. What your agent gave as `form` is in `q.form` |
+| `call search, b` | all that a call of your kind `search` gave, once he opens it |
+| `fence chart, text, wide` | a fence of that name in any Markdown |
+| `inks, dark` | the colors, a dict by name: change some of `below()` |
+
+## What a widget is made of
+
+`text("plain", ("bold one", "bold"), ("press me", "accent", "branch"))` is a row of pieces: words, look, and what a press on it does. `text(.., lead=, right=, cut=True, fill="mark", on="branch")` has a sign before it, something at its right end, one line only, a paper, and a press for the whole row. `column(..)` puts widgets below each other and `row(..)` beside each other, where `w=20` is a width and `grow=True` takes the rest. `markdown(text)`, `code(text, "rust")`, `table(rows)`, `plate(x)` for a paper of its own, `icon("done")`, `seconds(75)`, `clock(at)`, `many(3, "file")` and `short(text, 60)` do the rest.
+
+A look is one or more of these words: `bold`, `dim`, `faint`, `accent`, `good`, `bad`, `warn`, `you`, `link`, `keyword`, `number`, `string`, `call`. Give no color of your own, so it can be read on each paper. Never build a text wider than its `wide`: a phone has 70 columns.
+
+## What you know and what you can do
+
+| Name | It is |
+|---|---|
+| `view.talk` | the session that he sees: `.name`, `.state` as `State` of the protocol, `.acts` by name, and `.log`, all that was said and each program in its order. An act has `kind`, `words`, `code`, `value`, `error`, `at`, `end` |
+| `stands` | each session by its id, as `Stands` |
+| `me` | `who` he is, `now`, `width`, `height`, `folder`, `notes`, `kits` |
+| `settings` | the values of your kit |
+| `look("branch", "branches", folder)` | what that function in your `look.py` gives, asked anew each 10 seconds while it shows. `None` before the first answer |
+| `given("paths", word="src")` | the same for each line of the protocol that reads |
+| `run("stop('bash12')")` | a program in the session in his name, only from a key or a press |
+| `send("begin", "", folder=.., name=..)` | each other line. What your kit keeps for him: `send("note", name="branch.pins", value=[..])`, which every window then has in `me.notes` |
+| `Program("hear.py", heard, "word")` | a program of your kit where he sits, for what only that machine has, as a microphone. Each side writes one JSON to a line: `.say(at=1)`, `.end()`, and `heard(line)`, with `None` at its end and the reason in `.why` |
+| `state("mine", open=False)` | an object that stays with the view of this session, also after a restart |
+| `notice("copied")`, `copy(text)`, `again(1)` | a line for some seconds, his clipboard, and one more frame in a second |
+
+What an agent does belongs into `agent.py`, and both sides meet in a file, a note or a command.
+
+## See it
+
+```sh
+uv run -q --no-project -p 3.14 --with pyte python -B check/look.py kits/branch 'open 120x24' 'wait 1' look 'type /branches' 'key enter' 'wait 1'
+```
+
+It opens the real window on the real furb with your kit on, does each step of [`check/play.py`](../check/play.py), and prints the screen at each `look` and at the end. Look at `open 70x28` too.
