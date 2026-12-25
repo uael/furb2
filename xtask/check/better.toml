@@ -173,7 +173,7 @@ unit = "faults"
 better = "less"
 old = { value = 1, at = 2026-12-23, revision = "815078e8f", by = "crates/wire/src/act.rs:133 ends each command that ran: 'was interrupted: the life that ran it ended'" }
 new = "python3 -B xtask/check/kills.py 40 1 4"
-last = { value = 1, at = 2026-12-24, revision = "837b7d289", load = 191 }
+last = { value = 0, at = 2026-12-25, revision = "0ac8638ae", by = "40 kills in 4 sessions at GitHub, 31 rounds of work" }
 owner = "sessions"
 
 [update]
@@ -221,7 +221,7 @@ better = "less"
 old = { value = 28, at = 2026-12-23, revision = "815078e8f", by = "each entry of xtask/check/lessons.toml happened there" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py --whole mistake | grep -oE 'still open, [a-z-]+' | sort -u | wc -l"
 find = '(\d+)'
-last = { value = 1, at = 2026-12-24, revision = "cf91da17e", load = 80 }
+last = { value = 1, at = 2026-12-25, revision = "0ac8638ae", by = "left is false-red: 40 runs of the checks at rest and under load give one verdict" }
 owner = "dx"
 
 [good-parts]
