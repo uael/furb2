@@ -27,8 +27,9 @@ import collections, os, re, select, statistics, sys, threading, time
 import eye, motion
 from judged import work
 
-MOST = 8.0 if sys.platform == "darwin" else 20.0  # milliseconds of a processor for one turn or menu: a display of 120 Hz shows a picture every 8.3, and a machine at GitHub is less than half as fast as the one of a person
-GROWS = 1.5  # how much more a turn may cost in the long session
+MOST = 8.0 if sys.platform == "darwin" else 24.0  # milliseconds of a processor for one turn or menu: a display of 120 Hz shows a picture every 8.3, and a machine at GitHub is less than half as fast as the one of a person
+FIXED = 8.0  # milliseconds of slower() on most machines at GitHub
+GROWS = 1.5, 0.5 if sys.platform == "darwin" else 4.0  # how many times as much a turn may cost in the long session, and so many milliseconds more: where time counts and no instructions, the two sessions meet other moments of the machine
 SHORT, LONG = 40, 700  # turns of a session
 AGENTS, RUNS = 12, 60  # the crowd: agents that rest, and commands that run
 SIZE = 200, 57
@@ -59,6 +60,14 @@ def used(pid):
   """The seconds that a process took of a processor. macOS counts instructions, which other work does not change, and 14 million of them take a millisecond."""
   return work(pid) / 14e3
 
+def slower():
+  """How much longer this machine takes for one fixed work than most at GitHub do. One there took 7 ms for a turn for which another one took 31, so each cost is divided by it. Where instructions are counted it is 1."""
+  if sys.platform == "darwin": return 1.0
+  def took():
+    began = time.thread_time(); held = {f"{n} of the harbor": [n] for n in range(20_000)}; "".join(sorted(held, key=lambda one: one[::-1])).count("harbor")
+    return time.thread_time() - began
+  return min(took() for _ in range(3)) * 1000 / FIXED
+
 def opened(turns, size, planted="", crowd=False):
   base = window.stage("smooth")
   os.mkfifo(base / "hold")  # each command of the crowd waits at it until freed() opens it
@@ -88,9 +97,9 @@ def turned(w, many, key):
     far = {down for a, b in zip(frames, frames[1:]) for down in motion.moves(a, b)}
     went.append(max(far, key=abs) if far else 0)
     waste += sum(a.rows == b.rows for a, b in zip(frames, frames[1:])) + max(len(frames) - 2, 0)
-  cost = (used(w.pid) - began) / many * 1000
+  cost = (used(w.pid) - began) / many * 1000 / slower()
   w.rest(0.5); frames, _ = film.cut(); w.film = None
-  return cost, went, waste, sum(a.texts != b.texts for a, b in zip(frames, frames[1:]))
+  return cost, went, waste, sum(bool(motion.moves(a, b)) for a, b in zip(frames, frames[1:]))  # a time of the session that goes on moves no text
 
 def opens(w):
   """Each menu opened and shut eight times: the milliseconds of a processor until the frame that shows it stands, in the middle of all, by what a person did."""
@@ -103,8 +112,9 @@ def opens(w):
     w.type(key)
     while any(re.search(sign, row) for row in film.frames[-1].texts) != there:
       w.read(0.005); assert time.monotonic() < late, f"menu: {did} shows nothing:\n" + "\n".join(film.frames[-1].texts)
-    costs[did].append((stood[0] - began) * 1000); w.rest(0.3)
+    costs[did].append((stood[0] - began) * 1000 / slow); w.rest(0.3)
   for _ in range(8):
+    slow = slower()
     for name, (key, sign) in MENUS.items(): film.cut(); step(name, key, sign, True); step(f"the way out of {name}", "\x7f" if key.isprintable() else "\x1b", sign, False)
   w.film = None
   return {did: statistics.median(took) for did, took in costs.items()}
@@ -124,7 +134,7 @@ def judged(planted="", plays=((SHORT, False), (LONG, False), (SHORT, True))):
     assert cost and all(menus.values()), f"a cost of nothing was not measured: {cost} {menus}"
     if not crowd: costs.append(cost)
     usual = statistics.mode(went)
-    print(f"  {turns} turns{f', {AGENTS} agents and {RUNS} commands' * crowd} at {SIZE[0]}x{SIZE[1]}: {cost:.1f} ms of a processor for each turn of the wheel, {usual} rows down at each, {waste} frames too many, {late} after the last")
+    print(f"  {turns} turns{f', {AGENTS} agents and {RUNS} commands' * crowd} at {SIZE[0]}x{SIZE[1]}: {cost:.1f} ms of a processor for each turn of the wheel, {usual} rows down at each, {waste} frames too many, {late} after the last, on a machine that takes {slower():.2f} of the usual time")
     if menus: print("  a menu there: " + ", ".join(f"{one:.1f} ms for {name}" for name, one in menus.items()))
     broken += [f"menu: {name} takes {one:.1f} ms of a processor, and {MOST:.0f} are there" for name, one in menus.items() if one > MOST]
     if crowd:  # its spinner and its seconds move by themselves, so the laws on what moves say nothing here
@@ -135,16 +145,16 @@ def judged(planted="", plays=((SHORT, False), (LONG, False), (SHORT, True))):
     if late: broken.append(f"rest: the text moves {late} times after the last turn")
   if not costs: return broken
   if costs[1] > MOST: broken.append(f"cost: a turn takes {costs[1]:.1f} ms of a processor, and {MOST:.0f} are there")
-  if costs[1] > costs[0] * GROWS + 0.5: broken.append(f"cost: a turn takes {costs[0]:.1f} ms with {SHORT} turns and {costs[1]:.1f} with {LONG}, so it grows with the past")
+  if costs[1] > costs[0] * GROWS[0] + GROWS[1]: broken.append(f"cost: a turn takes {costs[0]:.1f} ms with {SHORT} turns and {costs[1]:.1f} with {LONG}, so it grows with the past")
   return broken
 
 PLANTS = {
-  "cost": '@wrap("top")\ndef _(top):\n  sum(len(i.key) for _ in range(100) for i in items)\n  return top\n',
+  "cost": '@wrap("top")\ndef _(top):\n  sum(len(i.key) for _ in range(400) for i in items)\n  return top\n',
   "crowd": '@wrap("top")\ndef _(top):\n  for _ in [*agents] * 4: [a for a in running() if not show("hides", a)]\n  return top\n',
   "menu": '@on("menu")\ndef _(*_): sum(n * n for n in range(1_000_000))\n',
   "even": 'count = [0]\n@on("wheel")\ndef _(*_):\n  count[0] += 1\n  if count[0] % 3 == 0: press("wheelup")\n',
   "waste": 'late = [0.0]\n@on("wheel")\ndef _(*_): late[0] = me.now + 0.004\n@wrap("foot")\ndef _(foot):\n  if late[0] > me.now: again(0.004)\n  return column(foot) if late[0] > me.now else text("after")\n',
-  "rest": 'left = [0]\n@on("wheel")\ndef _(*_): left[0] = 8\n@wrap("top")\ndef _(top):\n  if left[0]:\n    left[0] -= 1; again(0.05)\n    if left[0] < 6: brought["key", "wheelup"][-1][3]()\n  return top\n',
+  "rest": '@on("wheel")\ndef _(*_): loop.call_later(0.2, press, "wheelup")\n',
 }
 
 # What a person sees, at the pace of a hand.

@@ -50,7 +50,7 @@
 # ///
 import concurrent.futures, json, os, re, shutil, subprocess, sys, time
 import motion, smooth
-from smooth import SIZE, UP, used, window
+from smooth import SIZE, UP, slower, used, window
 
 SHORT, LONG = 40, 330  # turns of a session
 MOST = 1.0  # seconds of a processor from the last frame of one window to the rest of the next
@@ -167,7 +167,7 @@ def played(name, planted=""):
     late = time.monotonic() + window.LAST
     while way == "kill" and (w.raw.count(BEGINS) <= had or w.raw.rfind(b"]2;WHOLE") < w.raw.rfind(BEGINS)): w.read(0.02); assert time.monotonic() < late, "stands: the page of before never gave way to one that is whole"  # its words say nothing, since the page of before holds them all
     w.rest(2.5)
-    cost = used(w.pid) - cost
+    cost = (used(w.pid) - cost) / slower()
     frames, _ = film.cut()
     if way == "kill": frames = frames[next((n for n, one in enumerate(frames) if any("THINGS" in row if name in ("kill_torn", "kill_texts") else row.strip() for row in one.texts)), 0):]  # until the page is here it shows nothing, or after a second only where he types
     if way == "kill" and "\r" in keys: frames = frames[:next((n for n, one in enumerate(frames) if re.search("still you|answered main", "\n".join(one.texts))), len(frames))]  # its first frame can show already what he said meanwhile
@@ -190,7 +190,7 @@ def played(name, planted=""):
     look, late = lambda: [row.split()[2:] for row in subprocess.run(["ps", "-axo", "ppid=,stat=,command="], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.splitlines() if row.split()[0] == str(w.pid) and "Z" in row.split()[1]], time.monotonic() + 5
     while (dead := look()) and time.monotonic() < late: time.sleep(0.2)  # each one that ends is dead for the moment until the window takes its end, and on a busy machine one look met that
     if dead: broken.append(f"grows: programs that ended stand as dead children of the window: {dead}")
-    most = MOST * (1 + (name in ("kill_torn", "kill_texts")))  # these make a snapshot too, which takes about 0.8 s at GitHub
+    most = MOST * (2.5 if name in ("kill_torn", "kill_texts") else 1)  # these make a snapshot too: together 1.0 to 1.9 s at GitHub
     if cost > most: broken.append(f"grows: {cost:.2f} s of a processor, and {most} are there")
     w.film = None
     try: comes(w)
@@ -209,7 +209,8 @@ def menu(planted=""):
     os.utime((base / "ready/furb").resolve(), (time.time() - 5,) * 2)
     late = time.monotonic() + window.LAST
     while w.raw.count(BEGINS) == began and "furb updates itself" not in w.text(): w.read(0.05); assert time.monotonic() < late, "no word of the newer build:\n" + w.text()
-    w.rest(1.5)
+    late = time.monotonic() + (window.LAST if planted else 1.5)  # on a slow machine a build that nothing holds back takes some seconds
+    while w.raw.count(BEGINS) == began and time.monotonic() < late: w.read(0.05)
     if w.raw.count(BEGINS) != began or "Copy the last answer" not in w.text(): return ["waits: the newer build took the window with a menu open"]
     w.type("\x1b"); late = time.monotonic() + window.LAST
     while w.raw.count(BEGINS) == began: w.read(0.05); assert time.monotonic() < late, "waits: the newer build never came"
