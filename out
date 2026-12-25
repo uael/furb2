@@ -1,0 +1,8 @@
+reload_sees_more: holds (61.6 s, 36 of processor)
+plants-1: holds (88.3 s, 115 of processor)
+unplayed: holds (64.6 s, 98 of processor)
+starts: holds (0.1 s, 0 of processor)
+reload_memory: holds (44.8 s, 24 of processor)
+names: holds (8.2 s, 13 of processor)
+breaks-4: holds (136.5 s, 192 of processor)
+places: holds (3.7 s, 3 of processor)
