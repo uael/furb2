@@ -24,19 +24,20 @@ So the log is what is true. Every process may die between two steps, and the sam
 | `check/` | the bounds, the stories, and what plays them | `check/stories.toml` | proofs |
 | `docs/`, `.agents/skills/`, each `AGENTS.md` | why furb is as it is, and how its parts are made | `docs/design.md` | knowledge |
 
-What is not of a first start is a kit in a repository of its own.
+What is not of a first start is a kit in a repository of its own, and its `check.py` holds its stories.
 
 ## Make a change
 
 1. Find its story in `check/stories.toml`, or write it there first, as something that a person does and sees. It is red until its play ran on the real program.
 2. Read the contract of the part, which is the column above, and `docs/design.md` when you decide something. A weight there is out of 100 and stands beside the strongest other way, so bring a new fact before you weigh again.
 3. Change the files of the one owner. In a file of another owner you ask him: `await ask(str, "..", "daemon")`. A contract changes once both sides said yes, and in one commit with both sides.
-4. Play the story. Then commit your own paths, and push: `git commit -m 'fix: What is so now' -- <paths>`. All work stands in this folder on `main`: no branch, no worktree, no copy.
+4. Play the story. Then commit your own paths, and push: `git commit -m 'fix: What is so now' -- <paths>`. A new file needs `git add` first. While another commit holds `.git/index.lock`, wait some seconds, and never take that file away. All work stands in this folder on `main`: no branch, no worktree, no copy.
 
 A title says what is so now, in one plain sentence. `fix: ` in front means that it repairs what had been committed, and only that: the count of repairs reads it.
 
 | To | Do |
 |---|---|
+| have the bounds judge each commit, once in a new clone | `git config core.hooksPath check/hooks` |
 | build, and see each warning | `cargo build` |
 | test one crate | `cargo test -p furb-log` |
 | play one story, and see what stood there at its fault | `uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.beside` |
