@@ -98,7 +98,13 @@ def sorts_all(w):
   """tab sorts /sessions by the time, then by the name, then by the state again, and its heading and its foot say so. Each opening begins by the state."""
   w.resize(150, 45); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome"); (shop := w.base / "shop").mkdir()
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
-  for says in ("Paint the door", "Feed the cat", "Saw the wood"): furb("sessions", "rename", id := furb("sessions", "new", str(shop)), says); furb("--in", id, "say", says); w.until(rf"(?m) {says} +(now|\dm)"); w.rest(1.1)
+  def rests(id):  # its answer, and what furb does there after it, moves its time
+    was, since, end = None, time.monotonic(), time.monotonic() + 40
+    while time.monotonic() - since < 2:
+      one = next(one for one in json.loads(furb("sessions", "--json"))["sessions"] if one["id"] == id)
+      if (now_ := (one["at"], one["said"] and one["state"] != "works")) != was or not now_[1]: was, since = now_, time.monotonic()
+      assert time.monotonic() < end, one; w.rest(0.2)
+  for says in ("Paint the door", "Feed the cat", "Saw the wood"): furb("sessions", "rename", id := furb("sessions", "new", str(shop)), says); furb("--in", id, "say", says); rests(id)
   w.point(9, 9); w.type("/sessions\r"); w.until("(?s)Idle\\b.*tab sort by time"); w.type("\t"); w.until("(?s)Latest first.*Saw the wood.*Feed the cat.*Paint the door.*tab sort by name"); w.shown("sorts_all_time")
   w.type("\t"); w.until("(?s)By name.*Feed the cat.*Paint the door.*Saw the wood.*tab sort by state"); w.shown("sorts_all_name"); w.type("\t"); w.until("(?s)Idle\\b.*tab sort by time")
   w.type("\t"); w.until("Latest first"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)"); w.resize(62, 40); w.type("/sessions\r"); w.until("(?s)Idle\\b.*tab sort by time"); w.shown("sorts_all_narrow")
