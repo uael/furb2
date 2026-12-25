@@ -254,7 +254,8 @@ class Graph(View):
     if own.on not in living(): own.on, own.x = view.agent, -1
     if own.run and own.run not in [f"{a.agent} {a.name}" for a in runs(own.on)]: own.run, own.open = "", False  # it ended
     wide, said = me.width - 4, told_between(me.width)
-    high = max(4, me.height - 9 - 5 * (not self.on) - (len(said) + 1) * bool(said))  # his draft stands below while the keys are its own
+    foot = self.foot()
+    high = max(4, me.height - 8 - (len(foot[2]) if foot[0] == "c" else 1) - (2 * bool(state("draft").text) if self.on else 5) - (len(said) + 1) * bool(said))  # below stand the keys, in more than one row on a narrow screen, and his draft, as one row while the keys are the graph's own
     drawn.wide, drawn.high = wide, high
     drawn.view = vx, vy = looks_at(wide, high)
     got, works = cells((vx, vy), wide, high), sum(how_(name)[0] == 1 for name in living())
@@ -275,7 +276,7 @@ class Graph(View):
     tab = [("tab", "its programs", nexts)] * bool(has)
     if run: one = [("enter", "folds it" if own.open else "shows what it writes", folds), ("s", "stops it", lambda: stops_(own.run)), *tab]
     else: one = [("enter", "opens the agent", lambda: opens_(own.on)), *tab, ("p", "goes on" if paused(own.on) else "pauses it", lambda: pauses(own.on))]
-    return [("arrows", "choose", ""), *one, ("+", "nearer", lambda: nearer(1)), ("-", "farther", lambda: nearer(-1))]
+    return [*[("arrows", "choose", "")] * (len(living()) > 1), *one, ("+", "nearer", lambda: nearer(1)), ("-", "farther", lambda: nearer(-1))]
   @property
   def back(self): return "back" if own.run else "close"
   def end(self):

@@ -744,12 +744,23 @@ def graph(w):
   w.type("\x1b"); w.until("All is wet"); w.until("to main +script")
   w.type("/graph\r"); w.until("[○●·] main"); w.type("\x1b[C"); w.rest(0.3); w.type("\r"); w.until("to rose +script")
 
+def graph_fits(w):
+  """No row says that more stands below, with one agent and with twelve, on a wide screen and on a narrow one, where the keys take a second row."""
+  def fits(many_):
+    for size in ((110, 38), (62, 40), (150, 30)):
+      w.resize(*size); w.until(f"Graph +{many_}"); w.until("esc close"); w.rest(0.6)
+      assert "more row" not in w.text(), f"{size} with {many_}:\n{w.text()}"
+  w.until("to main +script"); w.type("/graph\r"); fits("1 agent"); w.type("\x1b"); w.until("to main +script")
+  w.type("/run for n in range(11): await start_agent(f'rose{n}')\r"); w.type("/graph\r"); fits("12 agents")
+
 def graph_told(w):
   """One that an agent opened leaves the keys to his draft, and its signs take a press all the same."""
   w.until("to main +script"); w.type("go\r"); w.until("−  middle  +"); w.until("Message main")
+  w.type("Paint the door"); w.until("Paint the door"); assert "more row" not in w.rest(0.6), w.text()
   w.press(*w.find("−  middle")); w.until("−  far  +"); w.press(*w.find(r"(?<=far  )\+")); w.until("−  middle  +")
+  w.until("your message waits +Paint the door"); assert "more row" not in w.rest(0.6), w.text()
 
-WINDOWS = {"graph_told": ('say("/graph", about="/")\nsay("Here it is.")', graph_told), "crowd_told": ("""if me.name == "main":
+WINDOWS = {"graph_fits": ('say("Yes.")', graph_fits), "graph_told": ('say("/graph", about="/")\nsay("Here it is.")', graph_told), "crowd_told": ("""if me.name == "main":
   await config("kits.agents.most", "0", place="session")
   tasks = "Paint the red door", "Mend the gate", "Hang the lamp", "Dig the well", "Sweep the yard", "Oil the lock", "Fix the bell", "Mow the lawn"
   await asyncio.gather(*[ask(str, words, await start_agent(f"hand{n}")) for n, words in enumerate(tasks, 1)])
@@ -763,4 +774,4 @@ else:
   try: await bash("echo first drop; sleep 66")
   except asyncio.CancelledError: pass
   answer("wet")""", graph)}
-WINDOW_PLANTS = {"graph": ('("s", "stops it", lambda: stops_(own.run))', '("s", "stops it", lambda: None)')}
+WINDOW_PLANTS = {"graph_fits": ('(len(foot[2]) if foot[0] == "c" else 1)', "1"), "graph_told": ('2 * bool(state("draft").text) if self.on', "0 if self.on"), "graph": ('("s", "stops it", lambda: stops_(own.run))', '("s", "stops it", lambda: None)')}
