@@ -4,7 +4,7 @@ sound, so a window that was killed asks for it when it comes back.
 
 A terminal that tells no release of a key has ctrl+space, f5 and a click: one press starts, the next one ends."""
 import difflib, json, types
-ICONS["records"] = "♪", "bad"  # the dot is that of an agent
+ICONS["records"] = "◎", "bad"  # the dot is that of an agent
 
 HELD, SLOW, BEATS = 0.4, 0.9, 2  # a space bar is held, and no space, once it is down for so long and the terminal repeated it so often. One that nothing repeats for the longer time is up, and its release was lost, as from a phone
 SHORT = 1  # after a hold that was no longer the space comes back when nothing was said
