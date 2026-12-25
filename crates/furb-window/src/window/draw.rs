@@ -297,13 +297,13 @@ pub(super) fn still(name: &str) -> bool {
   name.is_empty() || name.starts_with("caret ") || name.starts_with("tell ")
 }
 
-/// Put a line on a row of the screen from a column on, where a wide sign takes two cells. What is under a blank stays.
+/// Put a line on a row of the screen from a column on, where a wide sign takes two cells. What is under the blanks before its words and behind them stays.
 fn lay(row: &mut [Cell], line: &[Cell], from: usize) {
   let line = clip(line, row.len().saturating_sub(from));
-  let halves = line.iter().flat_map(|cell| [Some(*cell), (cell.wide > 1).then_some(Cell { glyph: HALF, ..*cell })]).flatten();
-  for (place, cell) in row.iter_mut().skip(from).zip(halves).filter(|(_, cell)| *cell != BLANK) {
-    *place = cell;
-  }
+  let before = line.iter().take_while(|cell| **cell == BLANK).count();
+  let end = line.iter().rposition(|cell| *cell != BLANK).map_or(0, |last| last + 1);
+  let halves = line.iter().take(end).skip(before).flat_map(|cell| [Some(*cell), (cell.wide > 1).then_some(Cell { glyph: HALF, ..*cell })]).flatten();
+  row.iter_mut().skip(from + before).zip(halves).for_each(|(place, cell)| *place = cell);
 }
 
 /// Make a space of each half of a wide sign that stands alone, since a float covered the other one. The terminal cannot draw it.
@@ -637,7 +637,8 @@ impl Painter {
       for cell in new.iter_mut().filter(|cell| self.named(cell.on) == self.over) {
         cell.style = match cell.glyph {
           BAR if self.over == "bar" => Style { ink: accent, ..cell.style },
-          sign if SIGNS.contains(&sign) => Style { ink: cell.style.ink, ..cell.style.with(over) },
+          // the ink of a cell of an image is the number of that image
+          sign if sign >= CLUSTERS || SIGNS.contains(&sign) => Style { ink: cell.style.ink, ..cell.style.with(over) },
           _ => cell.style.with(over),
         };
       }
@@ -1181,6 +1182,13 @@ mod tests {
     assert!(step(None).1.contains("本"));
   }
 
+  /// A notice in the plain ink stood over the page, and a letter from below it stood between two of its words.
+  #[test]
+  fn between_the_words_of_a_float_nothing_of_the_page_shows() {
+    let (_, rows) = drawn(&json!(["c", {}, [["t", {}, [["abcdefgh", ""]]], ["o", {"x": 0, "w": 7}, ["t", {}, [["  X Y  ", ""]]]]]]), 8, 1);
+    assert_eq!(rows, ["abX Yfgh"]);
+  }
+
   #[test]
   fn code_that_a_person_writes_has_its_inks_and_breaks_as_words_do() {
     let (painter, rows) = drawn(&json!(["e", {"most": 2, "code": [[3, "#ff0000"], [3, ""], [5, "#ff0000"], [0, ""]]}, "def é 12 45!", 12]), 7, 2);
@@ -1209,14 +1217,15 @@ mod tests {
     assert!(!drawn(&json!(["t", {}, [["it rests", ""]]]), 14, 1).0.lives());
   }
 
+  /// An image went away while the pointer was on it, since the light took the number from its cells.
   #[test]
-  fn a_pointer_lights_words_and_leaves_the_color_of_a_square() {
+  fn a_pointer_lights_words_and_leaves_the_color_of_a_square_and_the_number_of_an_image() {
     let mut painter = Painter { theme: HashMap::from([("over".to_owned(), Style::word("#ffffff"))]), ..Painter::default() };
-    framed(&mut painter, &json!(["t", {"on": "kind"}, [["■ ", "#102030"], ["Kits", "#405060"]]]), 10, 1);
-    let square = painter.old[0].style.ink;
+    framed(&mut painter, &json!(["t", {"on": "kind"}, [["■ ", "#102030"], ["Kits", "#405060"], ["\u{10eeee}\u{305}", "#000007"]]]), 10, 1);
+    let (square, image) = (painter.old[0].style.ink, painter.old[6].style.ink);
     assert!(painter.hover(Some((3, 0))));
     painter.again();
-    assert_eq!((painter.old[0].style.ink, painter.old[2].style.ink), (square, Style::word("#ffffff").ink));
+    assert_eq!([0, 2, 6].map(|at| painter.old[at].style.ink), [square, Style::word("#ffffff").ink, image]);
   }
 
   /// Over ssh each picture of a light wrote the whole style of each cell that it reached, some 5 KB in a window of a phone.
