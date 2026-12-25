@@ -1272,7 +1272,7 @@ class Flow:
       if "text" in l: self.text += l["text"]; self.waits = ""
       if "waits" in l: self.waits = l["waits"]; self.down, self.until, self.tries = (l.get(k) or 0 for k in ("down", "until", "tries"))
 
-seen = {}
+seen, last_seen = {}, {}  # each look by its words, and what came last of each kind
 def look(**what):
   """What the session sees and no log has: paths="word", files=[patterns] with most=n, or models=True. Until it answers, this gives what was
   last seen of that kind, and then the window draws again. look(kit="git", said={...}) starts look.py of that kit where the session is, with
@@ -1281,7 +1281,7 @@ def look(**what):
   if kit and me.may != "command": return {"why": f"you can {me.may} here, but not run commands"}
   if kit and key not in seen:  # one that no frame asked for in the last minute goes, since each can hold 1 MB
     for old in [k for k, one in seen.items() if "asked" in one and me.now - one["asked"] > 60]: del seen[old]
-  one = seen.setdefault(key, {"at": 0, "got": None if kit else [] if kind == "files" else seen.get(kind, [])})
+  one = seen.setdefault(key, {"at": 0, "got": None if kit else [] if kind == "files" else last_seen.get(kind, [])})
   if kit: one["asked"] = me.now
   wait = 2 if kind == "files" and me.did > one["at"] else 600 if kind in ("agents", "context") and me.changed < one["at"] else 10
   if me.linked and me.now - one["at"] > wait: one["at"] = me.now; do("send", {"look": key, **what})
@@ -1337,13 +1337,13 @@ def line(said):
     case {"commands": now}: me.commands = {**me.commands, **now}
     case {"config": now}: me.config = now
     case {"seen": key, "bytes": dict(got)}: arrives(shots.get(key.partition(" ")[2]) or types.SimpleNamespace(size=None), **got)
-    case {"seen": key, "paths": paths, **more}: me.quiet = 0; seen[key].update(got=paths, came=True, fault=more.get("fault")); seen["paths"] = paths
+    case {"seen": key, "paths": paths, **more}: me.quiet = 0; seen[key].update(got=paths, came=True, fault=more.get("fault")); last_seen["paths"] = paths
     case {"seen": key, **got} if key in seen:  # a kit can ask by itself, as for an image that got lost
       if not got: seen[key]["at"] = 0  # a newer word came before it, so it is asked again when he comes back to it
       for kind, value in got.items():
         if "came" not in seen[key] or seen[key]["got"] != value: me.quiet = 0
         seen[key]["got"] = value; seen[key]["came"] = True
-        if kind != "kit": seen[kind] = value
+        if kind != "kit": last_seen[kind] = value
       if "agents" in got: lives(got["agents"])
     case {"flow": [agent, name, text]}: live.setdefault((agent, name), Flow()).add(name, text)
   if touched: arranges()
@@ -1424,8 +1424,7 @@ def receive(kind, *x):
     case ["linked"]:
       me.linked, me.why, me.tied, me.sees = True, "", me.now, None
       live.clear()
-      for key, one in seen.items():
-        if key[:1] == "{": one["at"] = 0
+      for one in seen.values(): one["at"] = 0
       do("send", {"window": True, "entries": {**me.last}, "last": 0, "view": me.first, "most": PIECE} if me.whole else {"window": True, "view": view.agent, "most": PIECE})
       if not me.whole: me.asking = view.agent
       for shot in shots.values(): shot.asked = 0

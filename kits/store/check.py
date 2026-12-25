@@ -249,7 +249,7 @@ def takes_newer(w):
   hub.put("someone/furb-pocket", {"window.py": '@wrap("top")\ndef _(below): return column(below, text("POCKET " + "newer"))\n@key("f8")\ndef _(): "It opens the page"\n'}, "Say more at the top"); shutil.rmtree(w.base / "home/repos/.seen", ignore_errors=True)
   w.type("/kits pocket\r"); w.until("Pocket +by someone +on"); w.type("\t"); w.until(r"Newer +\d+ \w+ \d+, see what is new"); w.shown("takes_newer_page")
   w.press(*w.find("see what is new")); w.until("Take what is new in Pocket"); w.until("Say more at the top"); w.until("New in Pocket: f8"); w.shown("takes_newer"); assert "newer" not in code.read_text(), "it runs before he said so"; w.until("enter +answer")  # a question gets the keys after a second
-  w.type("\r"); w.until("POCKET newer"); w.until("What is new runs from now on")
+  w.until("enter answer"); w.type("\r"); w.until("POCKET newer"); w.until("What is new runs from now on")
   w.type("/kits pocket\r"); w.until("Pocket +by someone +on"); w.type("\t"); w.until(r"(?s)\A(?=.*Version +\d+)(?!.*Newer +\d+)"); assert "newer" in code.read_text()
 
 def publishes(w):

@@ -20,7 +20,7 @@ def quietly(w):
   """What an agent that nobody looks at does all the time, and what its commands write, draws the page once in a second, and not once for each row that comes."""
   w.until("Describe a task, or ask anything"); w.type("go\r"); w.until("(?m)^ +It is done"); w.rest(3)
   count = lambda: [*map(int, re.search(r"came (\d+) times, drew (\d+) for it", w.text()).groups())]
-  rows, drew = count(); w.rest(8)
-  now, more = count()
+  now = rows = 0
+  while now <= rows: (rows, drew), _, (now, more) = count(), w.rest(8), count()  # a kit that comes late begins the window anew, and its count too
   assert now - rows >= 8 and (more - drew) * 4 < now - rows, f"{more - drew} frames for {now - rows} rows\n{w.text()}"
   (w.room / "go").write_text("")
