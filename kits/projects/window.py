@@ -36,6 +36,8 @@ def unread(one):
   seen = told.chosen.get("seen", {}).get(one["id"])
   return bool(seen) and one["id"] != me.session and one.get("state") in ("rests", "halted", "ended") and (one.get("at") or 0) - seen > 60  # what furb does by itself after he left, such as a name for it, moves that time too. An answer within the minute shows as news
 
+def is_new(one): return one["news"] in ("done", "halted") or unread(one)
+
 def ago(at):
   s = max(0, me.now - at)
   return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
@@ -103,7 +105,7 @@ def kept_sign(id): return (" ★", "faint") if id in told.chosen.get("pinned", [
 def listed(one, wide, lead):
   """A session: its name, its branch, and how it stands or how long it has been quiet. The cross takes the place of that while the pointer is there."""
   id, (word, look_, sign_), picking = one["id"], state_of(one), picks("switch")
-  new_ = one["news"] in ("done", "halted") or unread(one)
+  new_ = is_new(one)
   quiet = one.get("state") not in ("asks", "works", "halted") and not new_
   name = short(one["called"], wide - len(word) - 6)
   if picking: lead = ring(id)
@@ -182,14 +184,17 @@ def _(below):
 
 @wrap("welcome")
 def _(below):
-  rows = {f"switch {one['id']}": one for one in show("siblings") or []}
-  for node in below[2] if below and below[0] == "c" else []:
-    if node[0] == "r" and (one := rows.get(node[1].get("on"))):
-      node[2][0] = text(signed(one), w=2)
-      if unread(one) and not one["stands"][0]: node[2][2] = text("unread  ", w=10)
-  asks = sum(one.get("state") == "asks" for id, one in rows.items() if one["id"] != me.session)
-  if asks <= 3 or not below or below[0] != "c": return below  # each one stands in a row below, with its state
-  return [*below[:2], [*below[2][:1], text(""), text((f"{asks} sessions ask you", "warn"), lead="  ", on="siblings all"), *below[2][1:]]]
+  """The three sessions that he most likely wants, below the first words: who asks him, then who works, then the latest. Their place stands before they are known, so nothing moves."""
+  rows = show("siblings")
+  if not rows: return column(below, *[""] * 5) if rows is None else below
+  those = sorted((one for one in rows if one["id"] != me.session), key=lambda one: ({"asks": 0, "works": 1}.get(one.get("state"), 2), -(one.get("at") or 0)))
+  def drawn(one):
+    word, look_, sign_ = state_of(one)
+    if look_ == "faint" and unread(one): word, look_ = "unread", ""
+    said = [(f"{sign_}{word}  ", look_), *[(f"{ago(one.get('at') or 0)}  ", "faint")] * (look_ != "faint" and bool(one.get("at")))]
+    return row(text(signed(one), w=2), text(one["called"], cut=True, grow=True), text(*said, w=sum(len(words) for words, _ in said)), text(" ", w=2), on=f"switch {one['id']}")
+  asks = sum(one.get("state") == "asks" for one in those)
+  return column(below, "", *[text((f"{asks} sessions ask you", "warn"), lead="  ", on="siblings all"), ""] * (asks > 3), text(("Or go on with", "dim"), lead="  "), *map(drawn, those[:3]))
 
 @wrap("top")
 def _(below):
@@ -243,6 +248,14 @@ def new_(project=""):
 command(new_)
 @key("ctrl+n")
 def _(): "Begin a new talk. From an empty one go back to the one before"; new_()
+@key("f8", over=True)
+def next_():
+  """Go to the next session that asks you. Else to one with news"""
+  rows = show("siblings")
+  fresh = lambda one: one["news"] == "asks"  # the row above the input tells the newest of these, and names this key. Else the order needs no memory, since each window begins anew
+  those = sorted((one for one in rows or [] if one["id"] != me.session and not one.get("gone")), key=lambda one: (not fresh(one), -(one.get("at") or 0) * fresh(one), one["id"] <= me.session, one["id"]))
+  to = next((one for one in those if one.get("state") == "asks"), None) or next(filter(is_new, those), None)
+  pressed(f"switch {to['id']}") if to else notice("Your sessions are not known yet. Press f8 again in a moment" if rows is None else "No other session asks you or has news", stay=4)
 known_as("new", "project", "projects", "thread")
 @complete("/new")
 def _(_): return [(name, homed(folder)) for name, folder, _ in places()]
@@ -266,7 +279,7 @@ def _(below, agent, person):
   keeps_right()
   return below if me.far or person or not blank() else [*(below or []), ("   ", ""), (*sign(called_here()), "projects"), (called_here(), "", "projects")]
 @wrap("offers")
-def _(those): return [*(those or []), ("ctrl+n", "back" if blank() and len(show("siblings") or []) > 1 else "new", "ctrl+n")]
+def _(those): return [*[("f8", "go to who asks you", "f8")] * any(one["id"] != me.session and one.get("state") == "asks" and (me.beside or one["news"] != "asks") for one in show("siblings") or []), *(those or []), ("ctrl+n", "back" if blank() and len(show("siblings") or []) > 1 else "new", "ctrl+n")]
 @menu("heading")
 def _(whose):
   if "/" in whose[1:] and whose.startswith(f"{me.session}/"): return []  # a group of agents

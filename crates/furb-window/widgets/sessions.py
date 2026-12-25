@@ -40,7 +40,7 @@ def _(below):
   name = next((headed(one) for one in siblings.rows if one["id"] == id), "")
   if me.now - at < 30: again(30 - (me.now - at))
   sign_, word_, look_ = HOW.get(kind, ("● ", "is done", ""))
-  row_ = text((short(name, 30), "bold"), (f" {word_}" + "  " * bool(said), "dim"), " ".join(said.split()), lead=(sign_, look_), right=["  ", *[(f"and {len(those) - 1} more  ", "faint", "siblings")] * (len(those) > 1), ("go there", "accent"), "  ", ("hide", "faint", f"unsaid {id}")], cut=True, on=f"switch {id}")
+  row_ = text((short(name, 30), "bold"), (f" {word_}" + "  " * bool(said), "dim"), " ".join(said.split()), lead=(sign_, look_), right=["  ", *[(f"and {len(those) - 1} more  ", "faint", "siblings")] * (len(those) > 1), ("go there", "accent"), *[(" f8", "faint")] * ("f8" in sorts("over")), "  ", ("hide", "faint", f"unsaid {id}")], cut=True, on=f"switch {id}")
   return column(below, row_) if below else row_
 @click("unsaid")
 def _(id): news.rows.pop(id, None)
@@ -95,27 +95,18 @@ def near(wide, most):
   """What a kit draws in the side, in so many rows: the rows above this session, the pieces behind its name, the rows of the others, or None."""
 @widget("siblings")
 def told_():
-  """The sessions of this machine for a kit, each with what it is called and what ended there that he has not seen. None with no other."""
-  return [{**one, "called": headed(one), "stands": HOW.get(one.get("state"), ("", "", "")), "news": news.rows.get(one["id"], ("",))[0]} for one in siblings.rows if one["name"]] if nearby(10) else None
+  """The sessions of this machine for a kit, each with what it is called and what came there in this window. None until they are known."""
+  return nearby(10) and [{**one, "called": headed(one), "stands": HOW.get(one.get("state"), ("", "", "")), "news": news.rows.get(one["id"], ("",))[0]} for one in siblings.rows if one["name"]]
 
 @click("siblings")
 def _(_): sessions()
 @tip("siblings")
 def _(_): return [("click to find one of them", "faint")]
 
+@click("switch")
 def goes_to(id):
   news.rows.pop(id, None)
   gone = next((one for one in siblings.rows or [] if one["id"] == id and one.get("gone")), None)
   notice(f"{headed(gone)} cannot open: its folder is gone from {homed(gone['folder'])}, also when another project stands there. Where it is now, furb move {id} goes on with it", "bad") if gone else do("session", id)
-@click("switch")
-def _(id): goes_to(id)
 @tip("switch")
 def _(id): return [(one["folder"], "") for one in siblings.rows or [] if one["id"] == id]
-
-@wrap("welcome")
-def _(below):
-  """The three sessions that he most likely wants, below the first words. Their place stands before they are known, so nothing moves."""
-  those = nearby(60)
-  if those is None: return column(below, *[""] * 5)
-  if not those: return below
-  return column(below, "", text(("Or go on with", "dim"), lead="  "), *[row(text(" ", w=2), text(headed(one), cut=True, grow=True), text(*((f"{said}  ", look_) for said, look_ in ((word_, ink or "dim"), (ago_, "dim")) if said), w=sum(len(said) + 2 for said in (word_, ago_) if said)), text(" ", w=2), on=f"switch {one['id']}") for one in those[:3] for word_, ago_, ink in [how(one)]])

@@ -26,3 +26,4 @@
 - An agent that he archives stands in `aside` of `chosen.json` and in one folded row below all others (85; a list of its own behind a command 40: he would have to know it). It ends nothing and asks nothing. Only a step to another agent brings one back, or a second window that looks at it already would do so at once. Who asks him stands in his place also then.
 - While he points at a row `✎` and `×` stand at its end, in the cells of its time (75; both always there 45: a sign in each row says nothing).
 - The two rows of a choice name how many, all and none above, and the acts below: one row was cut at 34 columns.
+- `f8` goes to the next session that asks him (75; ctrl+n is a new talk, and ctrl+q and ctrl+] mean other things in a terminal). First the newest question, which the row above the input tells, then by the ids: each window begins anew, so an order that needed a memory would go to and fro between two.
