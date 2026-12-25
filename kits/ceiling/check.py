@@ -129,7 +129,7 @@ def bounded(w):
 
 def bounds(w):
   """/budget with the name of an agent binds that one, which did not have the kit."""
-  w.until("to main +script"); w.type("/kit ceiling\r"); w.type("/start_agent judge\r"); w.type("/budget 3 name=judge"); w.until("What you may spend"); w.type("\r")  # until the kit is on, nobody knows the command
+  w.until("to main +script"); w.type("/kit ceiling\r"); w.type("/start_agent judge\r"); w.type("/budget 3 "); w.until("How much may be spent"); w.type("name=judge"); w.until("judge +(idle|running)"); w.type("\r")  # until the kit is on, nobody knows the command
   w.type("Go\r"); w.until(r"it may \[3(\.0)?, 0\]")
 
 WINDOWS = {"bounded": ('say("heard")', bounded), "bounds": ("""if me.name == "main": say("it may " + await ask(str, "What may you spend?", "judge"))

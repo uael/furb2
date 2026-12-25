@@ -6,7 +6,7 @@ def ages(w):
   """An open window and a script went on with the build before while a newer daemon came, or a window of now met an older daemon, and one of them did not know the words of the other."""
   main = sys.modules["__main__"]; base, room = w.base, w.room; new = pathlib.Path(main.FURB).resolve()
   stands = {one for at in (new.parents[1], main.ROOT / "target/builds") for one in at.glob("*/furb") if one.stat().st_mtime < new.stat().st_mtime and one.read_bytes() != new.read_bytes()}
-  assert stands, f"no build from before {new} stands beside it"
+  if not stands: raise main.Skips(f"no build from before {new} stands beside it")
   old = max(stands, key=lambda one: one.stat().st_mtime)
   def say(furb, root, text):
     got = subprocess.run([furb, "say", text], cwd=room, env={**main.around(base), "FURB_ROOT": str(root)}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)

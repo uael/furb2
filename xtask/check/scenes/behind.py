@@ -2,9 +2,12 @@ WORDS = """say("heard")
 ---
 for n in range(3000): say(f"thing {n} of many")
 say("all came")"""
-PLANT = """@on("grown")
-def _(*_):  # as a window that computes each row that ever came
-  for _ in items: sum(range(20_000))
+BARE = True  # what the programs of kits compute is counted with the window that waits for them
+PLANT = """once_ = []
+@wrap("room")
+def _(below):  # as a window that computes each row that ever came: a fixed sum, below the bound of a step, since one that went over it was turned off and took nothing
+  if len(items) > 20 and not once_: once_.append(1); [sum(range(400_000)) for _ in range(400)]
+  return below
 """
 
 def behind(w):
@@ -18,5 +21,5 @@ def behind(w):
   w.until("to main +script"); w.type("hello\r"); w.until(r"(?m)^ +heard"); w.until("Done"); w.rest(2); w.kill()
   few = opens("heard")
   subprocess.run([main.FURB, "say", "go"], cwd=w.room, env={**main.around(w.base), "FURB_ROOT": str(main.ROOT)}, stdin=subprocess.DEVNULL, capture_output=True, timeout=120, check=True)
-  many = opens("all came")
+  many = opens(r"\n +all came")  # its program holds the words too
   assert many < few + 0.6, f"a window took {few:.2f} s of the processor for a page, and {many:.2f} s once 3000 rows had come"

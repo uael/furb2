@@ -67,6 +67,7 @@ class Window:
     self.base, self.size = base, (wide, high)
     self.room, self.env, self.words, self.furb = base / "room", env, ["furb", *[place] * bool(place), *words], next((p for p in (base / "ready/furb", base / "furb") if p.exists()), FURB)
     self.run = run  # words that open it from any folder, with nothing of furb in the environment
+    self.stood = False  # whether it was seen once: the short bound of a planted fault begins there, or a slow start counts as the fault that was seen
     self.open()
   def open(self):
     wide, high = self.size
@@ -133,12 +134,13 @@ class Window:
     return "\n".join(line for row in self.screen.display if (line := re.sub(r"([ ▀▄━─])\1{3,}", r"\1\1\1", row.rstrip())).strip(" ▀▄━─▐▕"))
   def until(self, sought, wait=None):
     """The seconds until the screen holds a pattern. It ends at once when the window ends, and the time is only a last bound: a Mac that is full of work makes all of it slow."""
-    began, wait, came = time.monotonic(), wait or LAST, {}
+    began, wait, came = time.monotonic(), wait or (LAST if self.stood else int(os.environ.get("TRY_LAST", 90))), {}
     while self.raw.rfind(b"\x1b[?2026h") > self.raw.rfind(b"\x1b[?2026l") or not re.search(sought, self.text()):  # a frame can come in two reads
       left = began + wait - time.monotonic()
       came.update({re.sub(r"[\d\u2800-\u28ff]+", "", row).strip(): row.strip() for row in self.text().splitlines()})
       if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.brief()}" + "".join(f"\n  came and went: {row}" for bare, row in [*came.items()][-12:] if len(bare) > 9 and bare not in re.sub(r"[\d\u2800-\u28ff]+", "", self.text())) + "".join(f"\n\nanother window shows:\n{one.brief()}" for one in OPEN.values() if one is not self))
       if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise Still(f"the window ended before {sought!r} came:\n{self.brief()}")
+    self.stood = True
     if "part of furb failed: " in self.text() and "failed" not in sought: raise AssertionError(f"a widget raised, though {sought!r} came:\n{self.brief()}")
     return time.monotonic() - began
   def rest(self, wait=0.3):
@@ -296,7 +298,9 @@ def speaks(w):
   shutil.rmtree(kit); w.rest(1)
   w.type("\x15"); w.daemon()
   w.type("@people honest\r"); w.until("honest"); w.rest(0.2)
-  w.kill(); w.open(); w.until("to main +script"); w.rest(1.5)
+  w.kill(); w.open(); w.until("to main +script"); late = time.monotonic() + 30
+  while not w.said() and time.monotonic() < late: w.rest(0.2)
+  w.rest(1)
   assert w.said() == ["honest"], w.said()
 
 PROMISE = '''
@@ -719,26 +723,30 @@ def palette(w):
 
 
 def side(w):
-  """The list beside the room says who works, who asks, who waits for another one and who rests: a light goes over what runs, and over nothing else. A press on an agent shows its work, a message goes to it, and esc goes back."""
+  """The list beside the room says who works, who asks, who waits for another one and who rests: a light goes over the work of the one that he looks at, and over nothing else. A press on an agent shows its work, a message goes to it, and esc goes back."""
   w.resize(130, 34)
   w.until("to main +script")
   w.type("go\r"); w.until("review asks"); w.until("tests +sleep 66 .*\\ds"); w.until("docs +(idle +)?(now|\\d+[ms])")
   w.until("main +(waiting )?for tes"); w.until("Agents.* 1 working"); w.rest(0.3)  # who only waits for another one, or for a person, does not work
   rows = {name: next(n for n, line in enumerate(w.text().split("\n"), 1) if re.search(rf"^. ?. {name}\b", line[97:])) for name in ("main", "review", "tests", "docs")}
   assert [*rows.values()] == sorted(rows.values()), rows
-  inks = {name: set() for name in rows}
-  for _ in range(30):
-    w.read(0.05)
-    for name, n in rows.items(): inks[name].add(tuple(w.screen.buffer[n - 1][x].fg for x in range(97, 130)))
-  assert [name for name, seen in inks.items() if len(seen) > 3] == ["tests"], f"the light goes over {({name: len(seen) for name, seen in inks.items()})}"
+  def lit(sought=""):
+    """The agents over whose row a light goes. The one that is sought gets time for its frames on a machine that is busy."""
+    inks, looks = {name: set() for name in rows}, 0
+    while looks < 30 or sought and len(inks[sought]) < 4 and looks < 200:
+      w.read(0.05); looks += 1
+      for name, n in rows.items(): inks[name].add(tuple(w.screen.buffer[n - 1][x].fg for x in range(97, 130)))
+    return [name for name, seen in inks.items() if len(seen) > 3]
+  assert not (those := lit()), f"a light goes over {those}, and he looks at main, which waits"
   w.rest(0.6)  # no frame is half read then
   x, y = w.find("(?<=^    )Three of them")  # its program shows the same words while it runs
   w.drag((x, y), (125, y)); w.rest(0.4)
   assert w.copied() == "Three of them work.", repr(w.copied())
-  w.press(110, rows["tests"]); w.until("← tests"); w.until("Prove it"); w.until("sleep 66"); w.rest(0.3)
+  w.press(110, rows["tests"]); w.until("← tests"); w.until("Prove it"); w.until("sleep 66"); w.point(9, 9); w.rest(0.3)  # a row under the pointer has no light
+  assert (those := lit("tests")) == ["tests"], f"he looks at tests, which works, and the light goes over {those}:\n{w.brief()}"
   assert "\n    Three of them" not in w.text(), w.text()  # its own program holds these words
   w.type("\x1b"); w.until(r"\n    Three of them")  # it goes back also while work runs, and stops nothing
-  w.type("@docs\r"); w.until("← docs"); w.until("Write it")
+  w.type("@docs\r"); w.until("← docs"); w.until("Write it|2 messages with main")
   w.type("shorter\r"); w.until("heard shorter")
   w.type("\x1b"); w.until(r"\n    Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
   w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "1 working" not in w.text(), w.text()
@@ -1163,7 +1171,7 @@ PLANTS = {
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
   "tall": '@widget("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
   "order": '@widget("top")\ndef other(): return text("to main script")\n',
-  "taken": '@wrap("top")\ndef deaf(top):\n  out[:] = [c for c in out if c[0] != "kit"]\n  return top\n',
+  "taken": '@wrap("top")\ndef deaf(top):\n  had = state("taken", names=[]).names\n  if "late" not in had: had.append("late")\n  return top\n',
   "codes": '@wrap("program")\ndef red(node, item): return column(node, text("✗"))\n',
   "colors": '@wrap("theme")\ndef pale(colors): return colors | {"dim": me.paper}\n',
   "tells": '@wrap("status")\ndef each(said): return [*said[:2], str(me.now)] if said[0] == "blocked" else said\n',
@@ -1246,6 +1254,9 @@ for path in [*(one for one in sorted(ROOT.glob("kits/*/check.py")) if one.parent
   for name, (words, f, *files) in kit.get("WINDOWS", {}).items(): WORDS[name], SCENARIOS[name], HOMES[name] = words, f, *(files or [{}])
   for name, plant in kit.get("WINDOW_PLANTS", {}).items(): PLANTS[name] = path.parent, *plant
 
+class Skips(Exception):
+  """What a scene needs is not on this machine, and its words say what."""
+
 class Still(Exception): pass
 def still(_, frame): raise Still(f"it stood still for {STILL} s:\n{''.join(traceback.format_stack(frame)[-4:])}")
 
@@ -1323,11 +1334,12 @@ def main():
       signal.signal(signal.SIGALRM, still); signal.alarm(STILL)
       SCENARIOS[name](w)
       bad += planted
-      print(f"{name}: " + ("NOT SEEN, what was planted" if planted else f"holds ({time.monotonic() - began:.1f} s)"), flush=True)
+      print(f"{name}: " + (f"NOT SEEN, what was planted, and the page at its end:\n{w.brief()}" if planted else f"holds ({time.monotonic() - began:.1f} s)"), flush=True)
     except AssertionError as why:
       sees = motion.PLANTS[name][0] if planted and name in motion.PLANTS else ""
       bad += not planted or not any(line.startswith(sees) for line in str(why).split("\n"))
       print(f"{name}: sees what was planted: {next((line for line in str(why).splitlines() if line.startswith(sees)), "ANOTHER FAULT ALONE, " + str(why))[:120]}" if planted else f"{name}: FAULT {str(why)[:3000]}", flush=True)
+    except Skips as why: print(f"{name}: SKIPPED, {why}", flush=True)
     except Still as why:
       bad += 1
       print(f"{name}: FAULT {why}", flush=True)

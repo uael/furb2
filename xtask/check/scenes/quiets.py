@@ -11,4 +11,4 @@ def quiets(w):
   end = time.monotonic() + 3
   while time.monotonic() < end:
     foot = w.rest(0.2).rstrip().split("\n")[-1]
-    assert "Running" not in foot, foot
+    assert "Done" in foot, foot

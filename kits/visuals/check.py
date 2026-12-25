@@ -26,7 +26,7 @@ def visuals(w):
   w.until("to main +script"); w.type("go\r"); w.until("Monday +▆+ 41"); w.until("Tuesday +▆+ 17"); w.until("Done"); w.rest(0.5)
   text = w.text(); assert "```" not in text and text.index("june.log") < text.index("july.log"), text
   w.press(*w.find("Rows *(?=\n|$)")); w.until("(?s)july.log.*august.log.*june.log"); w.point(9, 9); w.rest(0.3); w.shown("visuals")
-  w.press(*w.find("august.log")); w.until(r"august.log +\d\d:\d\d"); w.until("I took it"); w.point(9, 9); w.until("Done"); w.rest(0.5)
+  w.press(*w.find("august.log")); w.until(r"august.log +\d\d:\d\d"); w.until("I took it"); w.point(*w.find("Message main")); w.until("Done"); w.rest(0.5)
   w.press(*w.find("Leave them")); w.until("✓ Leave them"); w.until(r"Leave them as they are +\d\d:\d\d")
 
 WINDOWS = {"visuals": (f"me.went = getattr(me, 'went', 0) + 1\nsay({SAID!r} if me.went == 1 else 'I took it.')", visuals)}

@@ -13,5 +13,7 @@ def idles(w):
   for _ in range(3):  # a kit can still run something for the last agent, and then the rows move under the press
     w.press(*w.find("\\d more idle")); w.rest(1.5)
     if "show fewer" in w.text(): break
-  w.until("show fewer"); w.until("(?m) ash +idle"); w.resize(140, 15); w.until("show fewer +↓ \\d more"); w.rest(0.5)  # the way back stands also where the list is longer than its room
+  w.until("show fewer"); w.until("(?m) ash +idle"); w.rest(0.5)
+  def cut(high): w.resize(140, high); w.rest(1); return re.search(r"show fewer +↓ \d more", w.text())  # how many rows the side has beside the list differs by machine
+  assert any(cut(high) for high in range(17, 9, -1)), "the way back stands not where the list is longer than its room:\n" + w.text()
   w.press(*w.find("show fewer")); w.until("\\d more idle")

@@ -16,8 +16,8 @@ def last_output(w):
 def all_keys(w):
   """/keys shows each key with what it does, letters find one, and enter presses it."""
   w.resize(120, 44); w.until("to main +script"); w.type("/keys\r"); w.until("Begin a new line +shift"); w.until("Search what you sent.*\u2303R"); w.until("Write Python.*\u2303Y"); w.until("1 of \\d+")
-  w.type("says nothing of itself"); w.until("No keys fit"); w.type("\x15"); w.type("sidebar"); w.until("Show or hide the sidebar.*\u2303B"); assert "Accounts" in w.text(), w.text()
-  w.type("\r"); w.until(r"(?s)\A(?!.*Accounts)"); w.type("/hotkeys\r"); w.until("Begin a new line")
+  w.type("says nothing of itself"); w.until("No keys fit"); w.type("\x15"); w.type("sidebar"); w.until("Show or hide the sidebar.*\u2303B"); assert "Context ▸" in w.text(), w.text()
+  w.type("\r"); w.until(r"(?s)\A(?!.*Context ▸)"); w.type("/hotkeys\r"); w.until("Begin a new line")
 
 WINDOWS = {
   "steps": ('import json\nsaid = [t[1] for t in history if t[0][:1] == "@"][-1].split("\\n")[0]\nsay("\\n\\n".join(f"row {n} of {said}" for n in range(1, 51)))', steps),

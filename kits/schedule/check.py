@@ -275,9 +275,9 @@ def ends_job(w):
   """In a narrow window two jobs begin with the same words: the chosen one shows all of its own. An end asks once more, and the foot then says the keys of that question."""
   w.resize(66, 30); w.until("to main"); w.type("go\r"); w.until("2 are planned"); w.rest()
   w.type("/schedule\r"); w.until("1 of 2"); w.until("in the hotels"); assert "in the crates" not in w.text(), w.brief()
-  w.until(r"(?m)weekdays at 09:00  in \d.*m$"); w.resize(60, 30); w.until(r"(?m)^ +weekdays at 09:00  not run yet"); w.until(r"(?m)  in \d.*m$"); w.resize(66, 30)
+  w.until(r"(?m)weekdays at 09:00  in \d.*[ms]$"); w.resize(60, 30); w.until(r"(?m)^ +weekdays at 09:00  not run yet"); w.until(r"(?m)  in \d.*[ms]$"); w.resize(66, 30)
   w.type("\x1b[B"); w.until("2 of 2"); w.until("in the crates"); assert "in the hotels" not in w.text(), w.brief()
-  w.type("x"); w.until("never runs again"); w.until("enter select"); assert "run now   " not in w.text().splitlines()[-1], w.brief()
+  w.type("x"); w.until("never runs again"); w.until("enter select"); w.rest(0.5); assert "enter select" in w.text() and "enter run now" not in w.text(), w.brief()
   w.type("\x1b"); w.until("enter run now"); w.type("x"); w.until("never runs again"); w.type("\r"); w.until("1 of 1"); w.until("in the hotels")
 
 WINDOWS = {"ends_job": ("""for which in "hotels", "crates": await schedule(f"Check the sum of all the receipts in the {which} and flag each one with no date", every="weekdays", at="09:00")

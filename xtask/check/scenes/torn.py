@@ -1,5 +1,5 @@
 WORDS = 'say("heard")'
-PLANT = '@on("drawn")\ndef _(*_): notices.clear()\n'
+PLANT = '@wrap("notices")\ndef _(below): return None\n'
 
 def torn(w):
   """A crash of the machine cut the file of a window in half: it is set aside, and the window opens and says so once."""

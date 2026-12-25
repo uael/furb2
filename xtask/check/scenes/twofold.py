@@ -3,7 +3,10 @@ import os, signal, struct
 def hung(w):
   """Holds the program of the session still, and gives the function that lets it go on."""
   [one] = struct.unpack("<I", (w.session() / "lock").read_bytes()[:4]); os.kill(one, signal.SIGSTOP)
-  return lambda how=signal.SIGCONT: os.kill(one, how)
+  def goes(how=signal.SIGCONT):
+    try: os.kill(one, how)
+    except ProcessLookupError: pass  # Linux ends one that stands still once the terminal of the window that began it goes
+  return goes
 WORDS = 'say("heard")'
 PLANT = 'for one in "sent", "draft": state(one).clear() if one == "sent" else setattr(state(one), "text", "")\n'
 

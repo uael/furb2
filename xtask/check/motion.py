@@ -169,6 +169,9 @@ def judged(w, name, free, frames, keys, took, may=lambda down: False, also=()):
   broken, free = [*also], free and os.getloadavg()[0] < os.cpu_count()
   most_ = LATE if free else 4 * LATE  # a busy machine is late by itself
   if jumped: broken.append(f"jump: {rows} rows moved where none may, as (seconds, rows down, how many, one of them): {jumped[:6]}")
+  if jumped:  # the page before and after the first one, since a time and a row name no cause
+    a, b = next((a, b) for a, b in zip(frames, frames[1:]) if any(not may(down) for down in moves(a, b)))
+    broken.append("\n".join(["it was", *filter(str.strip, a.texts), "it became", *filter(str.strip, b.texts)]))
   if flashed or w.film.loose: broken.append(f"flash: cells changed and came back, as (seconds, how many, their row): {flashed[:6]}, and the screen was emptied {w.film.loose} times")
   if half >= most_ * 1000 or free and sum(t > 2 * LATE for t in took) > len(took) // 20: broken.append(f"late: {half:.0f} ms at the median, and the slowest {[round(t * 1000) for t in took[-5:]]} ms")
   assert not broken, "\n".join(broken)
@@ -192,7 +195,7 @@ say(''' + repr(parts(8)) + ")"
 
 def streams(w, free):
   """While an answer streams, text goes up alone, nothing flashes, and what is typed shows at once: from the message through a program that is written and runs to the last word."""
-  w.until("to main +script"); w.type("go\r"); w.until("Part 3 of"); w.rest(1)
+  w.until("to main +script"); w.type("go\r"); w.until("Part 3 of"); w.until("Done"); w.rest(0.5)  # the foot says it a second later
   film = Film(w)
   w.type("tell me what is there\r")
   typed, n = [], 0
@@ -238,7 +241,7 @@ def wheels(w, free):
 
 def hovers(w, free):
   """The pointer lights what it is on at once, and moves nothing."""
-  w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.rest(1)
+  w.until("to main +script"); w.type("go\r"); w.until(r"(?m)^ +All is said"); w.until("Ran echo"); w.rest(1)  # the words stand in the program too, while it runs
   film, moved = Film(w), []
   x, y = w.find("Ran echo")
   rest = tuple(c[1] for c in film.frames[-1].rows[y - 1])
@@ -258,5 +261,5 @@ PLANTS = {
   "streams": ("jump", '@wrap("top")\ndef grows(top): return column(top, text("one row more")) if running() and int(me.now * 2) % 2 else top\n'),  # a part above the room that comes and goes
   "resizes": ("jump", 'seen = []\n@wrap("top")\ndef twice(top):\n  if not seen or seen[-1][0] != me.width: seen.append((me.width, me.now))\n  if me.now - seen[-1][1] < 0.15: again(0.05); return column(top, text("one row too many"))\n  return top\n'),
   "wheels": ("late", 'were = []\n@wrap("room")\ndef old(room):\n  were.append((me.now, room)); again(0.02)\n  while len(were) > 1 and were[1][0] <= me.now - 0.15: were.pop(0)\n  return were[0][1]\n'),
-  "hovers": ("flash", '@wrap("foot")\ndef blinks(foot):\n  again(0.05); n = int(me.now * 20) % 4\n  return text("") if n == 1 else text("something else that stands there for a moment") if n == 2 else foot\n'),
+  "hovers": ("flash", '@wrap("foot")\ndef blinks(foot):\n  again(0.1); n = int(me.now * 10) % 4\n  return text("") if n == 1 else text("something else that stands there for a moment") if n == 2 else foot\n'),
 }

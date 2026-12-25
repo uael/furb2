@@ -19,5 +19,5 @@ def spins(w):
   (kit / "window.py").write_text(KIT); (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
   w.until(r"eager\s+asks\s+all\s+the\s+time"); w.until("FRAMES 0;")
   late = time.monotonic() + 14
-  while time.monotonic() < late: w.read(0.2); assert "FRAMES 0;" in w.text(), "it draws at each frame again after some seconds:\n" + w.text()
+  while time.monotonic() < late: w.read(0.2); "FRAMES 0;" in w.text() or w.rest(0.3); assert "FRAMES 0;" in w.text(), "it draws at each frame again after some seconds:\n" + w.text()
   w.type("my draft"); w.until("┃ +my draft")

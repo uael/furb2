@@ -9,5 +9,7 @@ def leaves(w):
   w.kill(); made = lambda: [*w.base.rglob("snapshots/*.window.*"), *w.base.rglob("*.past*")]
   assert made(), "nothing that makes a start fast stands where this looks"
   for one in made(): one.unlink()
-  w.open(); w.until("heard you"); assert not made(), "the page came only with the widgets"
+  w.open(); began, late = [], time.monotonic() + sys.modules["__main__"].LAST
+  while "heard you" not in w.text(): assert time.monotonic() < late, w.text(); began = [one.name for one in made()]; w.read(0.02)  # what stood before the page came, since a slow machine sees the page late
+  assert not began, f"the page came only with the widgets, after {began}"
   w.type("a new plan"); w.until("┃ +a new plan"); assert made() and w.text().count("hello there") == 1, w.text()

@@ -234,4 +234,4 @@ WINDOWS = {"adds_by_name": ('say("heard")', adds_by_name, {".keep": ""}), "own_m
 WINDOW_PLANTS = {"adds_by_name": ("if name not in own]", "]"), "own_model": ("if name == '*' else {}} if mine else", "if name == 'none' else {}} if mine else", "openai.py"),
   "router_early": ('not asked() and (anew or stands()', 'known() and (anew or stands()'),
   "router_busy": ('return me.now - signing.sent < 20 and', 'return me.now - signing.sent < 0 and'),
-  "router_in": ('(a := signs()): send(command=f"/openrouter_login code=', '(a := signs()): print(f"/openrouter_login code=')}
+  "router_in": ('(a := signs()): own.no = ""; send(command=f"/openrouter_login code=', '(a := signs()): own.no = ""; print(f"/openrouter_login code=')}

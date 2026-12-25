@@ -329,7 +329,7 @@ def picks(w):
 def runs_out(w):
   """The card says what holds when nobody answers, and then the room does."""
   w.until("to main +script"); w.type("Go\r")
-  w.until("yes holds in"); w.until("nobody answered in time, so yes"); w.until("got yes"); w.rest(0.3)
+  w.until("yes is chosen in"); w.until("nobody answered in time, so yes"); w.until("got yes"); w.rest(0.3)
   assert "tab or click" not in w.text(), w.text()
 
 TWO = """those = [choose("Which **store** should a session have?", {"SQLite": ["one file, and no server", "```sql\\nselect 1\\n```"], "Postgres": ["many writers at once", "A SERVER OF ITS OWN"]}, best="SQLite"),
@@ -413,9 +413,9 @@ def puts_off(w):
 def keeps(w):
   """In a narrow window the card at rest says what his silence decides and when, whole. A question that he answered with one of his own comes back under its number, and the other one keeps its own. The words that say click take the press."""
   w.resize(66, 55); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Where shall.* 2 Which col")
-  w.until("SQLite is chosen in 5[89]m [0-9]+s"); assert "enter answer" not in w.text(), w.text()
-  w.type("\t"); w.until("enter answer"); w.type("Does it need a server?\r"); w.until("asked main back"); w.until("it is asked again")
-  w.until("1 Where shall.* 2 Which col"); w.type("\x1b"); w.until("/ commands"); w.press(*w.find("1 Where shall")); w.until("It needs none"); w.until("enter answer")
+  w.until("SQLite is chosen in 5[89]m [0-9]+s"); w.press(*w.find("1 Where shall")); w.until("enter answer")  # a letter begins a message until he turned to the card
+  w.type("Does it need a server?\r"); w.until("asked main back"); w.until("it is asked again")
+  w.until("1 Where shall.* 2 Which col"); w.type("\x1b"); w.until("/ commands"); w.until("1 Where shall"); w.press(*w.find("1 Where shall")); w.until("It needs none"); w.until("enter answer")
   w.type("\x0c"); w.until("for later  Where shall"); w.point(60, 2); w.type("\x1b"); w.until("/ commands"); w.press(*w.find("click to take it up")); w.until("It needs none"); w.until("enter answer")
 
 def numbers(w):
@@ -610,9 +610,9 @@ WINDOW_PLANTS = {
   "pauses": ('.get("best") and how.get("until")', '.get("until")'),
   "lapses": ("return which.lent and not held", "return False and not held"),
   "decided": ('  if own.way == way: ways("enter")\n  own.way = way', '  own.way = way; ways("enter")'),
-  "typed": ("if a and takes not in dialogs: dialogs.append(takes)", "if a and takes not in dialogs: dialogs.append(takes); takes.on = True"),
+  "typed": ("dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]", "dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]; takes.on = True"),
   "weighs": ('right=(f"  {weight(f, label)}"', 'right=(""'),
-  "asks_back": ("which.at, takes.on = rest[0] if rest else \"\", bool(rest)", "raise ValueError"), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),
+  "asks_back": ("back = words and ", "back = not words and "), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),
   "keeps": ("before if before and before not in held_ else max(", "max("),
   "puts_off": ('late.append(text(("for later  "', 'late.append(text(("put away  "'),
   "reads_on": ("if sum(rows) <= high: return", "if 1: return"), "reads_low": ("if small := low(", "if small := 0 and low(")}

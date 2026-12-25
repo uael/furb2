@@ -364,4 +364,4 @@ def heavy_waits(w):
   assert "[waits for a place" not in w.text(), f"what it wrote does not stand alone:\n{w.text()}"
 
 WINDOWS = {"heavy_waits": ('got = await bash("echo loud" + "ly")\nassert got.startswith("loudly"), got\nsay("It is " + "done")', heavy_waits)}
-WINDOW_PLANTS = {"heavy_waits": ('return below or getattr(a, "replaced", False)', "return below")}
+WINDOW_PLANTS = {"heavy_waits": ('a.words[0], a.heavy = json.loads(a.words[1])["command"], True', "a.heavy = True")}
