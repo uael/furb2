@@ -8,7 +8,7 @@ SAME = re.compile(r"((?:ctrl|alt|shift)\+\S+|esc esc|f\d+) does the same")
 @widget("deeds")
 def deeds():
   """All that he can do now. A kit adds its own by deed(), or says better words of one of its commands."""
-  told = {c["name"]: c["about"] for c in me.commands.get(view.agent, [])} | {n: inspect.getdoc(f) or "" for n, f in sorts("command").items()}
+  doc = {c["name"]: c["about"] for c in me.commands.get(view.agent, [])} | {n: inspect.getdoc(f) or "" for n, f in sorts("command").items()}
   model, level = leveled(agents.get(view.agent, {}).get("model") or "")
   stands_, mine = {"model": model, "effort": level}, {*sorts("command"), *FIRST}
   made = [deed(f"Answer {a.agent}", lambda a=a: (go(a.agent), setattr(now, "answers", (a.agent, a.name))), about=short(unmarked(a.words[2])), group="Waits for you") for a in questions()]
@@ -19,7 +19,7 @@ def deeds():
   every = usage()
   for n, (takes, about, _, label) in every.items():
     if n == "do": continue
-    said = SAME.search(told.get(n, ""))
+    said = SAME.search(doc.get(n, ""))
     made.append(deed(wording(n, every), lambda n=n: palette_().begins(n), f"/{n}", SAME.sub("", about).rstrip(" ."), said[1] if said else HAS_KEY.get(n, ""), "Here" if n in mine else "More", stands_.get(n, ""), takes and (lambda n=n: palette_().goes(n)), not label))
   made.append(deed("Hide the sidebar" if me.beside else "Show the sidebar", lambda: press("ctrl+b"), about="Agents, accounts and context", key="ctrl+b", group="Here"))
   made.append(deed("Write in your own editor", lambda: press("ctrl+g"), about="Opens your message in $EDITOR, and takes it back once you save and close", key="ctrl+g", group="Here"))
@@ -57,8 +57,8 @@ def maker(name, about):
 
 class Palette(Dialog):
   """The list while open. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
-  of = stem = had = only = ""
-  first, saw, gives, kept, broad, cut = 0, None, None, None, 0, False  # broad: the longest name that he saw. saw: the place of the lit row and what it is. gives: the list of a kit. kept: the things in the order in which he first saw them
+  of = stem = had = only = within = ""
+  first, saw, gives, kept, broad, cut = 0, None, None, None, 0, False  # within: the maker whose models alone stand there. broad: the longest name that he saw. saw: the place of the lit row and what it is. gives: the list of a kit. kept: the things in the order in which he first saw them
   def sets(self, value): self.value, self.caret, self.pick, self.first, self.saw, self.kept = value, len(value), 0, 0, None, None
   def goes(self, n): self.of, self.stem, self.had, self.broad = n, "", self.value, 0; self.sets("")
   def begins(self, n): return self.goes(n) if any(w["must"] for w in usage()[n][0]) else self.runs(f"/{n}")
@@ -75,9 +75,9 @@ class Palette(Dialog):
   def choices(self):
     """What the command can be told, by what completes it, and his own words where those fit none."""
     f, typed_ = sorts("complete").get(f"/{self.of}"), self.value.strip()
-    got = [g for g in f and call("complete", f, self.stem + self.value) or [] if g[0].startswith(self.stem) and typed_.lower() in g[0][len(self.stem):].lower()]
+    got = [g for g in f and call("complete", f, self.stem + self.value) or [] if g[0].startswith(self.stem) and typed_.lower() in g[0][len(self.stem):].lower() and (not self.within or maker(*g[:2]).lower() == self.within)]
     made = [deed(g[0][len(self.stem):], lambda g=g: self.takes(g[0][len(self.stem):]), about=re.sub(r"^it \w+ (so )?now(, )?", "", g[1]), now_="current" if "current" in g[2:] or re.match(r"it \w+ (so )?now", g[1]) else "") for g in got]
-    if self.of == "model" and not typed_ and not self.stem:
+    if self.of == "model" and not typed_ and not self.stem and not self.within:
       for one in made: one.under = maker(one.name, one.about)
       heads = [*dict.fromkeys(one.under for one in made)]
       made.sort(key=lambda one: ("More models" == one.under, heads.index(one.under), one.name[:1] != "/"))  # the one in use stands first
@@ -118,7 +118,7 @@ class Palette(Dialog):
     """What fits, made anew at each frame: the lit row is held by its name, and a word that he types lights the first until he moves. With no word each row keeps its place, and what is new stands last in its group."""
     if self.kept is None or show("sessions late"): self.kept = {}
     place = lambda what: self.kept.setdefault(what, len(self.kept))
-    those = self.found() if self.value or self.of else sorted(self.found(), key=lambda one: (place(str(one.under or one.group)), place(same(one))))
+    those = self.found() if self.value or self.of else sorted(self.found(), key=lambda d: (place(str(d.under or d.group)), place(same(d))))
     names_ = [*map(same, those)]
     if (self.pick or not self.value and not self.of) and self.saw and self.saw[0] == self.pick and self.saw[1] in names_: self.pick = names_.index(self.saw[1])
     if those: self.pick %= len(those); self.saw = self.pick, names_[self.pick]
@@ -141,12 +141,12 @@ class Palette(Dialog):
     said = one.about if one and self.of == "model" and me.width < 120 else usage()[self.of][1] if self.of else "" if not one or one.tells and not one.tells[0] or me.width >= 90 else one.about
     at = "  draft saved" * bool(self.on and draft.text and me.width > 89) + f"  {self.pick + 1} of {len(those)}" * bool(those and (self.cut or self.pick))
     field, said = edit(self.value, self.caret, hint=hint, lead=pieces(("› ", "accent"))), text((said, "dim"), lead="  ", right=(at, "faint"), cut=True)
-    return sheet(wording(self.of, usage()) if self.of else self.only or "Go to", *rows, count=len(those), told=self.of and self.stem.strip(), field=field, said=said)
+    return sheet(wording(self.of, usage()) if self.of else self.only or "Go to", *rows, count=len(those), told=self.of and (self.within or self.stem.strip()), field=field, said=said)
   def __call__(self, name, *x):
     if name == "ctrl+p" or name == "esc" and not self.of: return self.end(None)
     those = self.rows()
     match name:
-      case "esc" | "backspace" if self.of and (name == "esc" or not self.value): self.of = ""; self.sets(self.had)
+      case "esc" | "backspace" if self.of and (name == "esc" or not self.value): self.of = self.within = ""; self.sets(self.had)
       case "enter" if not self.of and self.value and show("sessions late"): notice("Your sessions come into this list in a moment. Press enter once you see them")
       case "enter" if those: self.does(those[self.pick % len(those)])
       case "click" if x[0].startswith("choose ") and int(x[0][7:]) < len(those): self.does(those[int(x[0][7:])])

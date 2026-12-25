@@ -201,9 +201,14 @@ def signs_in(w):
   w.type("/login\r"); w.until("Search providers"); w.type("claude\r"); w.until("1  Claude .*signing in"); w.until("Sign in on the page")
   w.press(*w.find("enter the code")); w.until("Enter the code that the page shows"); w.type("wrong\r")
   w.until("Sign-in failed: That code wasn't accepted"); w.type("\r"); w.until("Sign in on the page")
-  (w.base / "person/.claude/browser").touch(); w.until("1  Claude +ada@x.org"); w.type("\x1b"); w.until("I am back")
+  (w.base / "person/.claude/browser").touch(); w.until("1  Claude +ada@x.org"); w.shown("account"); w.type("\x1b"); w.until("I am back")
+  w.type("/login\r"); w.until("Search providers"); w.type("claude"); w.until("enter choose a model +tab sign in again"); w.shown("signed")
+  w.until("(?s)^(?!.*● Claude is signed in)"); w.rest(0.5); w.press(*w.find("Claude +signed in"), 2); w.until("Choose a model"); w.until("Sign in again"); w.shown("login_menu"); assert "Find in this session" not in w.text(), w.text()
+  w.type("\x1b"); w.until("(?s)^(?!.*Choose a model)")
+  w.type("\r"); w.until("Change the model +claude"); w.until("opus .*current"); w.shown("models"); assert "codex/" not in w.text() and "More models" not in w.text(), w.text()
+  w.type("\x1b"); w.until("enter choose a model"); w.until("Claude +signed in"); w.type("\x1b"); w.until("(?s)^(?!.*choose a model)")
 
 kept = lambda name, used, org, why="": {f".local/state/furb/claude/accounts/{name}/limits.json": json.dumps({"resets": 4e9, "until": {"all": 4e9} if why else {}, "why": why, "windows": {"five_hour": [used, 4e9], "seven_day": [0.12, 4e9]}}),
   f".local/state/furb/claude/accounts/{name}/payer.json": json.dumps({"org": org, "at": 4e9, "mark": hashlib.sha256(name.encode()).hexdigest()[:16]}), name: name}
 WINDOWS = {"signs_in": ('say("heard")', signs_in, {".claude/.keep": ""}), "accounts": ('say("heard")', lists, {**kept("work", 1, "Acme", "at its limit until Thu 14:00"), **kept("spare", 0.85, "")})}
-WINDOW_PLANTS = {"accounts": ("if dialogs or me.beside or not (those", "if dialogs or not (those")}
+WINDOW_PLANTS = {"signs_in": ('"models": "claude"', '"models": "codex/"'), "accounts": ("if dialogs or me.beside or not (those", "if dialogs or not (those")}

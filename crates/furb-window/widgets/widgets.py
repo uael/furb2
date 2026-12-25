@@ -2266,7 +2266,7 @@ def offers(name, x, y):
   shut_menu()
   if name[:6] == "choose" and palette_(): name = next((one.thing for one in fitting()[int(name[7:]):]), "")
   what, _, rest = name.partition(" ")
-  those = [pair for one in brought.get(("menu", what), []) for pair in call(f"menu of {what}", one[3], rest) or []] + [["copy the last answer", copy_], ["find in this session", search]] * (what not in ("line", "open", "fold", "file", "link", "halt"))
+  those = [pair for one in brought.get(("menu", what), []) for pair in call(f"menu of {what}", one[3], rest) or []] + [["copy the last answer", copy_], ["find in this session", search]] * (what not in ("line", "open", "fold", "file", "link", "halt", "login"))
   called = next((label_ for label_, f in those if not f), near_end(rest) if what in ("file", "link", "agent") else "This session")
   now.menu = types.SimpleNamespace(x=x, y=y, called=short(called, 40), those=[(s[:1].upper() + s[1:], f) for s, f in those if f], pick=0)
   dialogs.append(menus)

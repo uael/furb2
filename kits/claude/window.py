@@ -245,4 +245,4 @@ def login_(below):
   a = next((a for a in signs().values() if a.end is None), None)
   page = re.search(r"https://\S+", live[a.agent, a.name].text) if a and (a.agent, a.name) in live else None
   who = [called(one.name) for one in accounts() if one.state not in ("signed out", "not signed in", "signing in", "not used", "refused") and (one.name != "login" or one.windows or one.org)]
-  return [*(below or []), {"name": "Claude", "state": ", ".join(who), "run": "/claude_login", "about": "your Claude plan, no key", "page": page[0] if page else "", "code": "/claude_login code=" if a else "", "stop": a.name if a else ""}]
+  return [*(below or []), {"name": "Claude", "state": ", ".join(who), "run": "/claude_login", "about": "your Claude plan, no key", "models": "claude", "page": page[0] if page else "", "code": "/claude_login code=" if a else "", "stop": a.name if a else ""}]

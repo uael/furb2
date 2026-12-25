@@ -58,5 +58,5 @@ def codex_login_(below):
   page, far = re.search(r"https://\S+", said), a is not None and " --device" in a.words[0]
   ready = signed_()
   code = re.search(r"and enter (\S+)", said)
-  row = lambda name, run, about, on: {"name": name, "state": "signed in" if ready else "", "run": run, "about": f"enter {code[1]} on the page" if on and code else about, "page": page[0] if on and page else "", "code": "", "stop": a.name if on else ""}
+  row = lambda name, run, about, on: {"name": name, "models": "codex/", "state": "signed in" if ready else "", "run": run, "about": f"enter {code[1]} on the page" if on and code else about, "page": page[0] if on and page else "", "code": "", "stop": a.name if on else ""}
   return [*(below or []), row("ChatGPT", "/codex_login", "your ChatGPT plan, no key", a is not None and not far), row("ChatGPT on another device", "/codex_login device=yes", "a code for any browser", far)]

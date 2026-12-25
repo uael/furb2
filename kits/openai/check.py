@@ -152,7 +152,7 @@ def signs_in(w):
   its.served["page"] = "allows"; w.type("\r"); w.until("Allow a key for furb")
   w.press(*w.find("Sign in on another device")); w.until("Enter the code of 36 signs"); opened(2)
   w.type("091128\r"); w.until("OpenRouter sends these digits by mail"); w.until("OpenRouter +signing in"); w.shown("digits")
-  w.type("\r"); w.until("Enter the code of 36 signs"); w.type("wrong\r"); w.until("The sign-in still waits"); w.shown("wrong")
+  w.type("\r"); w.until("Enter the code of 36 signs"); w.type("wrong\r"); w.until(r"The sign-in still\s+waits"); w.shown("wrong")
   code = its.browse((tools / "opened").read_text().split()[-1]); w.type("\r"); w.until("Enter the code of 36 signs"); w.type(code + "\r")
   w.until("OpenRouter +signed in"); w.until("(?s)Your key is in .*openrouter.key,\\s+since\\s+20"); w.shown("signed"); assert " failed: " not in w.text(), w.text(); w.type("\x1b"); w.until("I am back")
   path = w.base / "home/openrouter.key"
@@ -161,6 +161,8 @@ def signs_in(w):
   kept = [p for p in w.base.rglob("*") if p.is_file() and p != path and p.stat().st_size < 1 << 26 and its.KEY.encode() in p.read_bytes()]
   assert not kept, f"the key stands in {kept}"
   assert 'name = "openrouter"' in toml.read_text() and "signed = " in toml.read_text(), toml.read_text()
+  w.type("/login\r"); w.until("Search providers"); w.type("openrouter"); w.until("enter choose a model"); w.type("\r"); w.until("Change the model +openrouter"); w.until("maker/one"); w.shown("router_models")
+  assert "opus" not in w.text() and "local/" not in w.text(), w.text(); w.type("\x1b"); w.until("enter choose a model"); w.type("\x1b"); w.until("(?s)^(?!.*choose a model)")
   w.type("/openrouter_login anew=no\r"); w.until("OpenRouter +signed in"); w.rest(1); assert "signed in" in w.text(), f"a page opened that he did not want:\n{w.text()}"
   w.type("\x1b"); w.until("I am back"); w.type("/openrouter_login anew=yes\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb")
 
