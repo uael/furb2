@@ -1,5 +1,5 @@
 """What the past taught is asked while it is whole, once for each compaction, and no fault there keeps the past from shrinking. What cost the most is asked after each stretch of work, and never of an agent that did none."""
-import os, pathlib, re, sqlite3, subprocess, sys, tempfile, types
+import json, os, pathlib, re, sqlite3, subprocess, sys, tempfile, time, types
 TELLS = {"improve_work"}  # a person waits for the answer of the one who improves, and a program goes on
 PLANTS = [
   ("a second one begins to improve the same work", 'if any(one["name"] == IMPROVER for one in await own.agents()): name = IMPROVER', "if False: pass"),
@@ -78,6 +78,19 @@ def taught(texts, Walk):
       w.give(name, {"keep": [], "know": "in short"} | ({"skills_off": []} if on else {})); settle(asks)
       w.say("ask9"); settle(asks); give("pass"); give("await bash('y')")
       if any("how he wants it" in t[1] for t in w.furb.history + w.furb.inbox) != on: return f"after the compaction the skill {'is gone, and it was on' if on else 'still stands'}"
+
+def spends(texts, Walk):
+  """What an agent waited for with nothing else to do counts, and what ran beside a reply does not. A command that another program holds as JSON has its own name."""
+  code = pathlib.Path((lambda: 0).__code__.co_filename).with_name("skills").joinpath("improve-work/logs.py").read_text(); counts = code.partition("_SPENDS = r'''")[2].rpartition("'''")[0]
+  began, held = time.time() - 3000, json.dumps(["bash", "ask1", "python3 -B team.py heavy 9 3", json.dumps({"command": "cd /a/b && python3 x/window.py side"})])
+  rows = [row for n in range(9) for row in ((2 * n + 1, began + 20 * n, "reply", None, ""), (2 * n + 2, began + 20 * n + 10, "done", f"done reply{2 * n + 1}", '["done","reply",[]]'))]
+  rows += [(19, began + 170, "bash", None, held), (20, began + 171, "bash", None, '["bash", null, "of a kit"]'), (21, began + 770, "done", "done bash19", '["done","bash19",[124,""],null]'), (22, began + 770, "reply", None, ""), (23, began + 780, "bash", None, '["bash", "ask1", "cargo build -q"]'), (24, began + 800, "done", "done bash23", '["done","bash23",[0,""],null]'), (25, began + 900, "done", "done reply22", "")]
+  with tempfile.TemporaryDirectory() as room:
+    pathlib.Path(room, "main/tmp").mkdir(parents=True); db = sqlite3.connect(f"{room}/main/log")
+    db.executescript("create table log(row, at, kind, key, said); create view entry as select * from log"); db.executemany("insert into log values (?, ?, ?, ?, ?)", rows); db.commit(); db.close()
+    got = subprocess.run([sys.executable, "-", "1"], input=counts, text=True, capture_output=True, env={**os.environ, "TMPDIR": f"{room}/main/tmp"})
+  if got.returncode or "1 agents with 8 replies" not in got.stdout or "0.1 h a model worked, 0.2 h they waited" not in got.stdout: return f"an agent that waited ten minutes: {got.stdout or got.stderr}"
+  if not re.search(r"0\.2 h +1 +600 s +1  window\.py\n\nBy", got.stdout): return f"what it waited for is told as {got.stdout}"
 
 def placed(texts, Walk):
   """The question names the places of this project, those of the folders that the agent touched and its skills among them, and none of the person."""
@@ -213,7 +226,7 @@ print("begun", begun)""", 100])
 
 def seeks(texts, Walk):
   """A word is found in each log of the session once, also when a copy has the past of its source, and a log that nobody can read is named."""
-  code = pathlib.Path("kits/learn/skills/improve-work/logs.py").read_text(); finds = re.search(r'_FINDS = r"""(.*?)"""', code, re.S)[1]
+  code = pathlib.Path((lambda: 0).__code__.co_filename).with_name("skills").joinpath("improve-work/logs.py").read_text(); finds = re.search(r'_FINDS = r"""(.*?)"""', code, re.S)[1]
   with tempfile.TemporaryDirectory() as room:
     for name, upto, rows in ("main", 0, [(1, "ask", "the red door"), (2, "reply", "red door")]), ("copy", 1, [(1, "ask", "the red door"), (2, "say", "a Red door\nshut")]):
       pathlib.Path(room, name, "tmp").mkdir(parents=True); db = sqlite3.connect(f"{room}/{name}/log")
@@ -233,6 +246,7 @@ def steps_back(w):
   if "Step back." in w.text(): raise AssertionError("the question of the kit stands there as talk")
   w.until(r"It changed HARBOR\.md\."); assert "['HARBOR" not in w.text(), w.text()  # the answer to his command
   w.press(*w.find("Changed how it works")); w.until(r"HARBOR\.md(.|\n)*HARBOR\.md")
+SCENES["what the time went into"] = spends
 WINDOWS = {"steps_back": ("""if asking.get().id == "room": say("heard")
 else:
   await bash("sleep 1")

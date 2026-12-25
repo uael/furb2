@@ -24,7 +24,7 @@ Find who really worked on it. Read whole what the person said of it, each answer
 - What did it miss, and what showed that at last?
 - What would have shown it in seconds, and did that stand there before the first try ended? It nearly always did.
 - What did its maker prove, and was that the thing that the person uses, or something that he had built for the proof?
-- How long did it wait, and for what?
+- How long did it wait, and for what? `await where_time_goes()` tells it for all agents at once, and is the first look when the work is slow. In one project it showed 77 hours of waiting for their own commands beside 40 hours of a model at work. One large job held a line that all others stood in, and no list of slow commands had named it.
 
 Many things go to a few readers with a share each, who give back one row for each. Each begins with this skill for its `search_logs()`: a whole log by `read()` can fill the memory of its reader. Doubt a number until you saw what it counts.
 
