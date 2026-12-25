@@ -1,0 +1,5 @@
+laws-6: holds (64.0 s, 22 of processor)
+builds: holds (64.2 s, 115 of processor)
+contracts: holds (1.7 s, 1 of processor)
+breaks-8: holds (73.2 s, 93 of processor)
+settings: holds (15.7 s, 8 of processor)
