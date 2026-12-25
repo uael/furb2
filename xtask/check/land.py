@@ -475,12 +475,13 @@ def main():
     if urgent: NOW.write_text(head())
     with grabs("ready", "the trial that target/ready waits for, and `--now` begins it"):
       while not urgent and time.time() < again(): time.sleep(1)
-      if tried()["fault"] or tried()["main"] != head(): trial(); tidies()
+      if tried()["fault"] or (lacks(tried()["main"], NOW.read_text()) if urgent else tried()["main"] != head()): trial(); tidies()  # one that waited while another trial brought its commit moves nothing again
     print(tried()["said"]); sys.exit(tried()["fault"])
   if words == ["origin/main"]:
     must("git", "fetch", "-q", "origin", "main")
     return land(must("git", "rev-parse", "origin/main"), brings=True) if ran("git", "merge-base", "--is-ancestor", "origin/main", "main")[0] else print("main holds it already")
   if not names or names != words[:at] + words[at + 2:] or " " not in names[0] or not (names[1:] or draft): sys.exit(__doc__)
+  if urgent and not re.match(r"(fix|perf|revert)\b", names[0]): sys.exit("nothing moved: `--now` is for a title that begins with fix, perf or revert, since each move of target/ready stops the session of a person. Without it this comes there within 30 minutes")
   land(taken(names[0], names[1:], draft), draft=bool(draft), urgent=urgent)
 
 if __name__ == "__main__": main()

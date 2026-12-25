@@ -172,7 +172,16 @@ def together(box, plant=None):
   (main / kernel).write_text("# waits\n"); code, said = left(begins(box, main, "test: Waits", kernel), 40)
   if code or "on. A fault there" not in said: return f"a landing does not say when it reaches who uses furb, {code}: {said}"
   (main / kernel).write_text("# mends\n"); code, said = left(begins(box, main, "test: Mends", "--now", kernel), 40)
+  if code != 1 or "nothing moved" not in said: return f"a landing that mends nothing takes --now, {code}: {said}"
+  code, said = left(begins(box, main, "fix: Mends", "--now", kernel), 40)
   if code or not until(lambda: verdict(main), 40) or (main / "target/ready" / kernel).read_text() != "# mends\n": return f"a build that mends what stops people does not come at once, {code}: {said}"
+  moved, again = trials(), box / "again"
+  with open(main / ".git/ready.lock", "a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX); run = begins(box, main, "main", "--now", out=open(again, "w"))
+    if not until(lambda: "waits for the trial" in again.read_text()): return f"`main --now` does not wait for the trial of another: {again.read_text()}"
+    theirs(main, kernel, "# later\n")
+  run.wait(40)
+  if trials() != moved: return f"one that waited while its commit came moves target/ready again: {again.read_text()}"
   edits(main, ("EACH = 1800 ", "EACH = 0 "))
   ready, stands = (main / "target/ready").resolve(), git("rev-parse", "main", at=main)
   (main / BUILT).write_text("// unbuilt\n"); code, said = alone(box, main, "test: Bad Rust", BUILT)
@@ -439,6 +448,8 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("a conflict is told at the end of the line", "if seen != (seen := main", "if seen is None and 1 != (seen := main", "in conflict waits on", hears),
   ("main waits for the trial of another", 'lock = grabs("main"', 'lock = grabs("ready"', "waits for the trial", together),
   ("each landing moves target/ready", "    while time.time() < again() and", "    while 0 and", "before its time", together),
+  ("each landing may say --now", "  if urgent and not re.match(", "  if [] and not re.match(", "mends nothing takes --now", together),
+  ("one that waited moves it again", 'lacks(tried()["main"], NOW.read_text()) if urgent else ', "", "moves target/ready again", together),
   ("what mends waits as all others", "  if urgent: NOW.write_text(now)", "  if []: NOW.write_text(now)", "does not come at once", together),
   ("a trial that breaks is told to nobody", '  if code: noted(now', '  if []: noted(now', "a trial that breaks ended", broken),
   ("Rust that does not build lands", "    if fault: sys.exit", "    if []: sys.exit", "or moved main", together),
