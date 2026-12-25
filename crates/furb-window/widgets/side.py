@@ -107,12 +107,14 @@ def files_changed(wide, most):
     if spent > 20000: key = altered.key; again(0.02); break
     spent += str(a.words[1]).count("\n") + 200; changes(a)
   if altered.key != key:
-    altered.key, altered.got = key, {}
+    altered.key, net = key, {}
     for a in sorted(those, key=lambda a: a.end):
       if a.words[0] not in altered.own: altered.own[a.words[0]] = bool(show("hides", a))
       if altered.own[a.words[0]]: continue
-      signs, had = [r[0] for r in changes(a)], altered.got.pop(path := inside(a.words[0]), (0, 0))
-      altered.got[path] = had[0] + signs.count("+"), had[1] + signs.count("-")
+      of = net[path] = net.pop(path := inside(a.words[0]), {})  # what a later change takes back counts no more
+      for sign, _, row in changes(a):
+        if sign in "+-": of[row] = of.get(row, 0) + (1 if sign == "+" else -1)
+    altered.got = {path: (sum(n for n in of.values() if n > 0), -sum(n for n in of.values() if n < 0)) for path, of in net.items()}
     altered.got = {**{path: how for path, how in ((inside(path), how) for path, how in by.items()) if not any(f"/{own}".endswith(f"/{path}") for own in altered.got)}, **altered.got}  # what an agent wrote itself stands first
   if not altered.got or most < 3: return None
   each = [*reversed(altered.got.items())]
