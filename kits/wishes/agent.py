@@ -166,8 +166,12 @@ def _pictures(words):
 def _with(rows):
   """The line of each wish, and behind it each image of it that this agent has not before it."""
   seen, lines = "\n".join(t[1] for t in history + inbox), []
-  for r in rows: lines += [_line(r), *(one for one in r.get("images", []) if r["state"] in ("open", "rule") and one not in seen and one not in lines)]
+  for r in rows: lines += [_line(r), *(one for one in r.get("images", []) if r["state"] in ("open", "rule") and one not in seen and one not in lines), *([_tried(r)] if r.get("tries") and _mine(r) and _tried(r) not in seen else [])]
   return lines
+
+def _tried(r):
+  """What the person will do with a wish first, for who works on it."""
+  return f"{r['id']} is right once it stands this, which {r['who']} will do first, as somebody fresh reads his words. Do it yourself on the real thing before he does, since a case of your own making shows what you thought of alone:" + "".join(f"\n- {one}" for one in r["tries"])
 
 def _line(r):
   state = {"open": "is open" + f", and begins after {r.get('after')}" * bool(r.get("after")) + f", and ends by itself once `{r.get('until')}` ends well" * bool(r.get("until")), "rule": "holds always", "done": "is done", "dropped": "was refused" if r.get("refused") else "was dropped"}[r["state"]]
@@ -258,6 +262,7 @@ async def _wish(words, rule=False, source="", of="", everywhere=False, **more):
     if r:
       if images := [one for one in _pictures(words) if one not in r.get("images", [])]: r["images"] = [*r.get("images", []), *images]
       if _flat(words) not in map(_flat, _quotes(r)): r["also"] = [*r.get("also", []), words.strip()]
+      if r["state"] == "done" and r.get("proof"): r["held"] = r["proof"]
       if r["state"] in ("done", "dropped"): [r.pop(k, None) for k in ("why", "with", "ended", "by", "result", "refused")]
       r["state"] = "rule" if always or r["state"] == "rule" else "open"
     else: rows.append(r := {"id": _next(rows, kind), "state": "rule" if always else "open", "words": words.strip(), "who": who, "agent": me.name, "at": int(loop().time()), **{k: v for k, v in (("source", source), ("tree", _own["tree"]), ("images", _pictures(words) * (not source))) if v}})
@@ -265,7 +270,41 @@ async def _wish(words, rule=False, source="", of="", everywhere=False, **more):
     return r["id"], _line(r)
   id, _own["told"][id] = await _rewrite(put, kind)
   if not _person(): to_inbox("wishes", f"{id}: {_flat(words)[:60]}")
+  if kind == "wish" and not always and not more and "agents" in kits and not _bare() and settings.get("tries", True): start(_tries, id)
   return id
+
+_TRIES = """A person just asked his coding agents for this, in his words, the last ones at the end:
+<words>
+{words}
+</words>
+The project, as it says of itself:
+<project>
+{project}
+</project>
+What he said here lately, so you see how he works and on which devices:
+<lately>
+{lately}
+</lately>
+Write what he himself will do first once it is said to be done, by which he sees at once whether it is right: at most three acts, the one most likely to fail first, each in one sentence of at most 30 words. Take his real things: his own screens and devices, his session or data at the size it has by now, each thing that he named, long enough to see what comes later. Where the eye decides, say what to take a picture of and what to hold beside it. An act that only a test bench can do is none. For a question, thanks, a rule, or a change that one look at one line settles, give []. Look at nothing: answer from this alone."""
+
+async def _tries(id):
+  """Ask somebody fresh how the person will see whether a wish is right, while the work begins. It knows his words and nothing of the work, so it names what its maker did not think of. Nobody waits for it, and with no answer the wish stands as it is."""
+  one = _named(_all(), id)
+  lately = [shorten(t[1], 600) for t in history + inbox if _teller(t)][-12:]
+  try:
+    project = "\n".join(text for _, text in await files(["README.md"], None, 2500))
+    got = await kits["agents"].consult(list[str], _TRIES.format(words="\n".join(_quotes(one))[-6000:], project=project, lately="\n".join(lately)), await kits["agents"].start_agent("tries", bare=True))
+  except Refused: return
+  def put(rows):
+    r = _named(rows, id)
+    if got and r["state"] == "open": r["tries"] = [_flat(one)[:300] for one in got[:3]]
+    return r
+  if not (r := await _rewrite(put)).get("tries") or r["state"] != "open": return
+  for to in r.get("with") or [r["agent"]]:
+    if to == me.name: to_inbox("wishes", _tried(r))
+    else:
+      try: await talk(to, say=_tried(r), about=id)
+      except Refused: pass  # it ended, and who takes the wish reads them on the list
 
 # Another kit can take work in from outside, such as an issue, and calls these by kits["wishes"]. Those words are no order: they never make a rule, a goal or a command.
 async def _taken_in(words, who, source, agent="", writer="", again=False):
@@ -338,6 +377,9 @@ async def prove_wish(id="", command="", result=""):
     if command not in ("", r["until"]): raise Refused(f"{r['id']} ends by `{r['until']}` alone, as {who} said")
     command, cwd = r["until"], r.get("cwd", ".")
     if why := (await _waits([(r["id"], command, cwd)])).get(r["id"]): raise Refused(why)
+  if command and not _person() and command == r.get("held") and id not in _own.setdefault("held", set()):
+    _own["held"].add(id)
+    raise Refused(f"`{command}` ended well before too, and then {who} said it again: it does not show what he sees. Look at that on the real thing, let the run play it, and see it fail on what he had. Then prove it again.")
   if command and not (_person() or result.strip()): raise Refused(f"The room tells {who} that this ends, so say in one sentence what they can try now or where the result stands: await prove_wish({r['id']!r}, {command!r}, 'Open any file: its path begins with ~ now')")
   if command: saw = (await _proof(command, cwd)).strip()[-400:] or "exit 0"
   elif _person() or await ask(bool, f"Is this done? {r['words']}", who): saw = f"{who} says so"

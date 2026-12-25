@@ -13,3 +13,9 @@ title = "What you use of this project"
 type = "text"
 default = ""
 about = "A command that prints the commit that you use, such as `git -C /srv/site rev-parse HEAD`. What is done then says whether you have it by now"
+
+[settings.tries]
+title = "Say how you will try it"
+type = "yes or no"
+default = true
+about = "Whether a fresh model reads each wish and tells who works on it what you will do with it first, so that it is tried on the real thing before you do. It costs one short question for each wish"

@@ -22,6 +22,11 @@ LINES = {
 }
 ALWAYS = {("progress", "steps"), ("progress", "done"), ("goal", "words"), ("prove_wish", "id"), ("prove_wish", "command"), ("prove_wish", "result"), ("drop_wish", "why")}
 PLANTS = [
+  ("nobody says how he will try a wish", 'settings.get("tries", True): start(_tries, id)', 'settings.get("tries", True): pass'),
+  ("what he said again is not in what is tried", 'words="\\n".join(_quotes(one))[-6000:]', 'words=one["words"]'),
+  ("a run that held before he said it again proves the wish", 'and command == r.get("held")', "and False"),
+  ("a run that held before is refused for ever", '    _own["held"].add(id)\n', ""),
+  ("who works on a wish for another reads no way to try it", 'for to in r.get("with") or [r["agent"]]:', "for to in [me.name]:"),
   ("who says in his own words that a person took one back is refused", "if _TOOK.search(why) and", "if False and"),
   ("a wish with a slip in its key is written over", "      if not isinstance(r.get(\"words\"), str) or", "      if False and not isinstance(r.get(\"words\"), str) or False and"),
   ("a table with a slip in its name is written over", "    if got: raise TypeError", "    if False: raise TypeError"),
@@ -608,7 +613,7 @@ def seeks(texts, Walk):
 
 def gathers(texts, Walk):
   """What a person says again joins his wish and opens it. An agent that never heard him must read all that he said of it before it can end it."""
-  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')"); w.does("await prove_wish('wish1', 'check', 'look at it')")
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')"); w.does("await prove_wish('wish1', 'proof', 'look at it')")
   if rows(w)[0]["state"] != "done": return f"after a proof the list holds {rows(w)}"
   w.say(""); w.settle(); w.does("await wish('message 1', of='wish1')\nawait wish('')")
   if (rows(w)[0]["state"], rows(w)[0].get("also"), len(rows(w))) != ("open", ["message 1"], 1): return f"what is asked again gives {rows(w)}"
@@ -1021,4 +1026,42 @@ def silent(texts, Walk):
   w = _begun(texts, Walk); works(w, 40)
   if told(w): return "it is asked how a wish goes, and it has none"
 
-SCENES = {"an expert keeps a wish": stays, "a project that moved": moves, "who works and says nothing": silent, "a project of somebody else": elsewhere, "a second session in the folder": later_session, "what he never said": unsaid, "an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what cannot be written or asked": refused, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "the end of a wish answers him": answers, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "in the words of the agent": meant, "changes at once": meets, "a broken list": broken, "what he writes beside the wishes": remarks, "a list whose project is gone": seeks}
+def tried(texts, Walk):
+  """Somebody fresh says how the person will try a wish, and who works on it reads that. A run that held before he said it again proves nothing the first time."""
+  w = _begun(texts, Walk); read = lambda: str(w.furb.history + w.furb.inbox)
+  w.say(""); w.settle(); w.does("""asked = []
+class Fresh:
+  async def start_agent(*_, **__): return 'tries'
+  async def consult(kind, text, who):
+    asked.append(text)
+    if len(asked) == 4: raise Refused('no model answers')
+    return ['Open it with one hand', 'Look at it by night']
+  async def agents(): return []
+kits['agents'] = Fresh
+await wish('message 0')
+await wish('')""")
+  if [r.get("tries") for r in rows(w)] != [["Open it with one hand", "Look at it by night"]] or read().count("- Open it with one hand") != 1: return f"who works on a wish reads no way to try it: {rows(w)}"
+  if not w.replies_open(): w.say(""); w.settle()
+  w.does("await prove_wish('wish1', 'proof', 'Open it')")
+  w.step("message", "@ada", "", "", "It sticks still."); w.settle(); w.does("await wish('It sticks still.', of='wish1')"); w.settle()
+  if not w.replies_open(): w.say(""); w.settle()
+  w.does("print('words', asked[-1].count('It sticks still.'), len(asked))")
+  if [r["state"] for r in rows(w)] != ["open"] or "words 2 2" not in read(): return f"what he said again is not looked at anew: {rows(w)}, {w.furb.history[-3:]}"
+  if not w.replies_open(): w.say(""); w.settle()
+  w.does("await prove_wish('wish1', 'proof', 'Open it')")
+  if [r["state"] for r in rows(w)] != ["open"] or "ended well before too" not in read(): return "the run that held before he said it again ends the wish once more"
+  if not w.replies_open(): w.say(""); w.settle()
+  w.does("await prove_wish('wish1', 'proof', 'Open it')")
+  if [r["state"] for r in rows(w)] != ["done"]: return "a run that plays more by now ends no wish"
+  w.disk[PATH] = _put({"id": "wish1", "agent": "agent1", "with": ["look"], "words": "paint the red door"}); w.step("message", "@ada", "", "", "Red as a rose."); w.settle(); before = len(w.talks)
+  w.does("await wish('Red as a rose.', of='wish1')")
+  if "Open it with one hand" not in str(w.talks[before:]): return f"who works on it by now hears nothing: {w.talks[before:]}"
+  w.step("message", "@ada", "", "", "Oil the hinge too."); w.settle(); w.does("await wish('Oil the hinge too.')\nawait wish('Oil the hinge', rule=True, of='new')")
+  for _ in range(2):
+    if not w.replies_open(): w.say("")
+    w.settle(); w.does("print('on')"); w.settle()
+  if not w.replies_open(): w.say(""); w.settle()
+  w.does("print('asked', len(asked))")
+  if "asked 4" not in read() or len(rows(w)) != 3 or rows(w)[1].get("tries"): return f"with no answer, or for a rule: {rows(w)}, {w.furb.history[-3:]}"
+
+SCENES = {"how he will try it": tried, "an expert keeps a wish": stays, "a project that moved": moves, "who works and says nothing": silent, "a project of somebody else": elsewhere, "a second session in the folder": later_session, "what he never said": unsaid, "an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what cannot be written or asked": refused, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "the end of a wish answers him": answers, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "in the words of the agent": meant, "changes at once": meets, "a broken list": broken, "what he writes beside the wishes": remarks, "a list whose project is gone": seeks}
