@@ -71,15 +71,14 @@ def used(home):
   return total
 
 def going(home):
-  """How many machines our plays have now. The drafts that a play left which was killed go, and suite.py watch asks each minute, so they go also when nobody plays again."""
+  """How many machines our plays have now, and the drafts that a play left which was killed."""
   count, left = 0, []
   for path in shelf(home).glob("*.jobs"):
     with contextlib.suppress(FileNotFoundError):
       n, branch = json.loads(path.read_text() or "[0, null]")
       try: os.kill(int(path.stem), 0); count += n
       except ProcessLookupError: path.unlink(); left += [branch] * bool(branch)
-  if left: said("git", "push", "-q", "origin", *(f":{DRAFTS}{branch}" for branch in left), at=home, ok=True)
-  return count
+  return count, left
 
 def key(at, tree=".", mac=False):
   """The name of the furb of a commit: its sources, and the system."""
@@ -108,7 +107,8 @@ def plays(at, tree, home, commands, mac=False, raw=False):
   if not lands: said("git", "fetch", "-q", "--no-tags", home, "refs/remotes/origin/main", at=tree)  # a clone lacks what others landed since it was made
   found = [] if lands else public.faults(tree, at, "--not", known)
   if found := found + [f"a command holds {kind}" for kind, form in public.kinds(home).items() if form.search("\n".join(commands))]: raise Nothing(public.refusal(found))
-  name, many = f"prove-{at[:9]}-{os.getpid()}", going(home)
+  name, (many, left) = f"prove-{at[:9]}-{os.getpid()}", going(home)
+  for branch in left: said("git", "push", "-q", origin, f":{DRAFTS}{branch}", at=home, ok=True)
   mine, run, over = shelf(home) / f"{os.getpid()}.jobs", None, False
   mine.write_text(json.dumps([len(commands), None if lands else name]))
   if many + len(commands) > SLOTS: told(f"{many} machines there are ours already, of {SLOTS}, so some of these wait there")
@@ -152,7 +152,7 @@ def elsewhere(command, home):
   """The exit code of a shell command whose tries play there, while all else of it runs here. 69 when nothing ran there: then it takes its place here."""
   rest = re.sub(r"\bcargo xtask try\b[^\n;|&]*", ":", command)
   if rest == command or re.search(r"\b(cargo|uv|python[\d.]*|git)\b", rest): return 69  # what else computes needs a place here
-  here, many = waits(home), going(home)
+  here, (many, _) = waits(home), going(home)
   if not re.search(r"# there\s*$", command) and (here <= TAKES or many >= SLOTS): return 69
   print(f"[it plays at GitHub, since it would wait some {here:.0f} s for a place. `# here` at its end keeps it here]", flush=True)
   with tempfile.NamedTemporaryFile("r") as why:
@@ -167,7 +167,7 @@ def main(words):
   if words[:1] == ["elsewhere"]:
     try: return elsewhere(words[-1], home)
     except Exception as why: print(f"[nothing ran at GitHub, so it plays here: {type(why).__name__} {why}]", flush=True); return 69
-  print(f"{going(home)} of {SLOTS} machines are ours now, and a command waits some {waits(home):.0f} s for a place here")
+  print(f"{going(home)[0]} of {SLOTS} machines are ours now, and a command waits some {waits(home):.0f} s for a place here")
   return 0
 
 if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

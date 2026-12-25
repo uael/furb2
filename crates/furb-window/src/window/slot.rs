@@ -111,10 +111,6 @@ impl Slot {
     let _door = fs::OpenOptions::new().write(true).create(true).truncate(false).open(&door).and_then(|file| file.lock().map(|()| file)).map_err(Fault::at(&door))?;
     let mut names: Vec<_> = fs::read_dir(folder).map_err(Fault::at(folder))?.flatten().filter_map(|one| {
       let name = one.file_name().to_str()?.strip_prefix("window.")?.to_owned();
-      if name.contains(".past") {
-        // An older furb kept the memory of its sandbox there.
-        drop(fs::remove_file(one.path()));
-      }
       let name = name.strip_suffix(".json")?.to_owned();
       Some((of(&name) == agent, one.metadata().and_then(|file| file.modified()).ok(), name))
     }).collect();

@@ -11,7 +11,7 @@ What each check needs that opens a window, also one outside of this folder. All 
 - `until()` takes a pattern and has a bound of its own. A loop of yours gets one, as `assert time.monotonic() < late` with `LAST` of `sys.modules["__main__"]`. That something went is `w.until(r"(?s)\A(?!.*its words)")`.
 - A sentence gets `\s+` between its words, since a narrow page breaks it anywhere. The name in a chip follows a blank that never breaks: `▣\simage-1`. A time reads `0.3s`, `12s` or `1m 05s`.
 - An `assert "word" in w.text()` is met by the talk too: three controls held with the fault in place, since the program that wrote `docs/` stood there. Ask for the word with its sign in the list, `▰ docs/`.
-- A race that lasts under 0.3 s shows in no scene at a load above 100: the slower state comes first, with the repair and without it. Say so, and prove what follows from it.
+- A race that lasts under 0.3 s shows in no scene at a load above 100: the slower state comes first, with the repair and without it.
 - A new session is called by its folder: `furb sessions rename ID NAME` first, for one that a scene seeks by its words.
 - `until()` and `find()` take the first place of a word, also in the program that says it: wait by the place, `(?m)^ +It is done`, or write the word in two parts there. A name stands in the head, the side and the talk: ask for a row by the word that only it has. An act of a menu can stand in the tip of the foot too, and a press there does another thing.
 - A key right before `w.resize()` is read after it, so ctrl+b shut the side of the wide window: wait for what the key does first.
@@ -24,13 +24,13 @@ What each check needs that opens a window, also one outside of this folder. All 
 - The pointer stays where the last press was, lights what stands there, and its tip takes the place of the keys in the foot, also once a card above got a row more: `w.point(9, 9)` before a check reads a color.
 - A question has the keys once it stood for a second: wait for `enter answer`. A command that `/kit NAME` brings is unknown for a moment: wait for its usage. What a scene writes into `.furb/furb.toml` counts once `use them` was pressed: `w.rest(1)` before that.
 - Two presses that must come within seconds take no image between them. How many agents work counts what a kit does for itself too.
-- What a provider says while it waits: a `script.py` of the room, as `outage.py`. A message that waits in the queue: `unqueues.py`. A session that is busy: `pkill -STOP -f "serve {w.room}"`, with `-CONT` in a `finally`. The logins of this machine show in some lists, so take both words.
+- What a provider says while it waits: a `script.py` of the room, as `outage.py`. A message that waits in the queue: `unqueues.py`. A session that is busy: `pkill -STOP -f "serve {w.room}"`, with `-CONT` in a `finally`.
 - `kill()` ends the window and not its daemon, which goes on with the `FURB_ROOT` of before: `w.kill(); w.daemon()` comes before a window on another one, or no fault in its files is seen.
 - `Window` begins the daemon by the bare word `furb` of your PATH. What must see a draft of the daemon begins it first by its whole path, as `ages.py`.
 - A second window on the bed of a scene ends by `kill()`: `over()` takes the folder of both.
-- Windows that began are counted by `\x1b[>3u` in `w.raw`.
+- Windows that began are counted by `\x1b[>3u` in `w.raw`. A terminal echoes a key by itself until the window has begun: count a letter only behind the page. Time a start beside one of `/usr/bin/true`.
 - The terminal of a program that ended gives `b""` on macOS and raises `OSError` on Linux.
-- `w.text()` knows no second screen: where the window leaves it and begins anew, the old page still stands there, and a person sees an empty one. A law on an empty or a wrong page reads `w.raw` behind the last `\x1b[?1049l`, or puts `\x1b[H\x1b[2J` in its place before pyte reads it, as `switch` in `xtask/bench/duo.py`: that one had told 0.00 s for a page that was empty for up to 0.23 s, and for over 2 s on a full machine.
+- `w.text()` knows no second screen: where the window leaves it and begins anew, the old page still stands there, and a person sees an empty one. A law on an empty or a wrong page reads `w.raw` behind the last `\x1b[?1049l`, or puts `\x1b[H\x1b[2J` in its place before pyte reads it, as `switch` in `xtask/bench/duo.py`: that one had told 0.00 s for a page that was empty for over 2 s.
 - `print` is shown nowhere: put what you collect into the text of an `assert`.
 
 ## Play and read one

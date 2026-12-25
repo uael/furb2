@@ -1140,9 +1140,12 @@ def pressed(name):
 
 # What comes in, and what goes out.
 
+SPEAKS = "say", "message", "ask", "answer", "stop"  # these entries show at once, and work of an agent with the next frame
 def receive(kind, *x):
   said = x[0] if kind == "line" else {}
-  gap = (0.2 if said["flow"][0] == view.agent else 1) if "flow" in said else 1 if "seen" in said and "bytes" not in said else 0
+  its = said.get("flow", ())[:1] or said.get("waits") or [one["agent"] for one in [said.get("entry")] if one and one["said"][0] not in SPEAKS]
+  me.seq += bool(its) and "flow" not in said  # what one frame worked out holds no more, also when the next one comes later
+  gap = (0.2 if view.agent in its else 1) if its else 1 if "seen" in said and "bytes" not in said else 0
   me.quiet = gap if me.quiet is None else min(me.quiet, gap)
   me.acting, stood = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel", [*dialogs]
   if me.acting: me.promised, me.focused, looks.away = None, True, False
@@ -1239,10 +1242,10 @@ def draw():
   me.seq += gap == 0
   if gap and me.whole and not me.dirty and me.now < (next_ := min(me.then or 1e300, me.drawn + gap)): me.due = min(me.due or 1e300, next_); return None  # what others write and what is as before shows with the next frame
   me.frame, opens = {}, not me.whole and me.now - me.began < 1
-  waits = not me.whole and me.now - me.began < 10 and dialogs
-  hands = "wait" if waits else "" if all(map(lasts, dialogs)) else "full"  # his keys wait for their view, or a newer build cuts in
+  early = not me.whole and me.now - me.began < 10
+  hands = ("wait" if dialogs else "early") if early else "" if all(map(lasts, dialogs)) else "full"  # his keys wait for their view, a press for the past, and a newer build for him
   if hands != me.hands: me.hands = hands; do("hands", hands)
-  if opens or waits: again(me.began + (1 if opens else 10) - me.now)
+  if opens or early: again(me.began + (1 if opens else 10) - me.now)
   if opens and me.back and not me.held: return None  # what stands on the screen stays until the page is here
   try:
     tree = drawn()

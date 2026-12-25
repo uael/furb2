@@ -1,6 +1,6 @@
 """rest: what furb takes of the machine while nobody types and nothing runs: a window, the daemon of its session with twenty agents, and that of a session at which nobody looks.
 
-  python3 xtask/check/rest.py        the work and the memory of each against its bound, and the control: with texts that stand beside no program each look reads the mark of every file, and while its agents begin the daemon holds more than its bound
+  python3 xtask/check/rest.py        the work and the memory of each against its bound, and the control: with texts that stand beside no program each look reads the mark of every file, and an agent there holds 150 MB
 
 It counts instructions, in millions a second: a busy Mac does not change them. A core does some 3,000 to 14,000 in a second, so 2 are less than a thousandth of one. The memory is what `footprint` says, in MB."""
 # /// script
@@ -19,7 +19,7 @@ import window
 from judged import LIB, work
 from kills import FURB, ROOT
 
-BOUNDS = {"window": 1.6, "daemon": 4, "alone": 1.0}  # millions of instructions a second. The daemon took 2.3 to 3.1 at loads of 160 to 360, and 5.1 to 5.6 in the control
+BOUNDS = {"window": 1.6, "daemon": 1.4, "alone": 1.0}  # millions of instructions a second
 HOLDS = {"window": 75, "daemon": 150, "alone": 110}  # MB
 AGENTS, SPAN = 20, 4  # seven looks of the daemon take 3.5 s. The lowest three spans on end count, so what comes each ten seconds counts too
 
@@ -47,18 +47,17 @@ def cost(built):
     one = window.Window(base, env={"FURB_ROOT": str(root)})
     one.until("to main"); one.type("hello\r"); one.until("heard")
     one.type(f"/run [start_agent(f'more{{n}}') for n in range({AGENTS})] and None\r")
+    built or one.type("/run held = b'x' * 150_000_000\r")
     rows = [row.split(None, 1) for row in subprocess.run(["ps", "-axo", "pid=,args="], capture_output=True, text=True).stdout.splitlines()]
     pids = {"window": one.pid, **{name: next(int(pid) for pid, args in rows if args.rstrip().endswith(f"serve {base / at}")) for name, at in (("daemon", "room"), ("alone", "other"))}}
-    looks, got, mb, most = [], {}, {}, {}
-    while len(looks) <= 26 and not (got and all(got[name] <= BOUNDS[name] and mb[name] <= HOLDS[name] for name in pids)):  # what they began with ends first, on a busy machine late, and an agent keeps its place for ten seconds
+    looks, got, mb = [], {}, {}
+    while len(looks) <= (14 if built else 6) and not (got and all(got[name] <= BOUNDS[name] and mb[name] <= HOLDS[name] for name in pids)):  # what they began with ends first, on a busy machine late, and an agent keeps its place for ten seconds
       looks.append((time.monotonic(), {name: work(pid) for name, pid in pids.items()}))
       one.rest(SPAN)
       if len(looks) > 3:
         (began, was), (ended, now) = looks[-4], looks[-1]
-        got = {name: min(got.get(name, 1e9), (now[name] - was[name]) / (ended - began)) for name in pids}
-      mb = {name: holds(pid) for name, pid in pids.items()}
-      most = {name: max(most.get(name, 0), had) for name, had in mb.items()}
-    return got, mb if built else most
+        got, mb = {name: min(got.get(name, 1e9), (now[name] - was[name]) / (ended - began)) for name in pids}, {name: holds(pid) for name, pid in pids.items()}
+    return got, mb
   finally:
     subprocess.run(["pkill", "-KILL", "-f", f"serve {base / 'other'}"])
     one.over() if one else shutil.rmtree(base, ignore_errors=True)
@@ -70,7 +69,7 @@ def main():
     print(f"{name:<8}{got[name]:6.2f} million instructions a second at rest, {most} at most, and {plain[name]:.2f} in the control. It holds {mb[name]:.0f} MB, {HOLDS[name]} at most, and {much[name]:.0f} in the control")
     if got[name] > most: bad.append(f"{name} takes {got[name]:.2f} million instructions a second at rest, over {most}")
     if mb[name] > HOLDS[name]: bad.append(f"{name} holds {mb[name]:.0f} MB at rest, over {HOLDS[name]}")
-  if min(plain["window"] / BOUNDS["window"], plain["daemon"] / BOUNDS["daemon"], much["daemon"] / HOLDS["daemon"]) <= 1: bad.append("the control is not seen: with a look at every file, and with twenty agents that begin, all stays under its bound")
+  if min(plain["window"] / BOUNDS["window"], plain["daemon"] / BOUNDS["daemon"], much["daemon"] / HOLDS["daemon"]) <= 1: bad.append("the control is not seen: with a look at every file, and 150 MB in an agent, all stays under its bound")
   print(*(f"FAULT {one}" for one in bad), sep="\n", end="\n" * bool(bad))
   return bool(bad)
 

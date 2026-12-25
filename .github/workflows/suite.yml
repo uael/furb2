@@ -2,10 +2,9 @@
 name: suite
 on:
   push: { branches: [main] }
-  schedule: [{ cron: "40 4,10,16,22 * * *" }]  # the checks whose head says `when = "rare"`: they took half of the machines of each push
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: "suite-${{ github.event_name }}", cancel-in-progress: false }  # the run under way ends, and of those that wait GitHub keeps the newest
+concurrency: { group: suite, cancel-in-progress: false }  # the run under way ends, and of those that wait GitHub keeps the newest
 jobs:
   plan:
     runs-on: ubuntu-latest

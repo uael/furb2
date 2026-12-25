@@ -160,7 +160,8 @@ def _(agent):
   key, skip = places.get(agent) or ("", 0)
   now.full = True
   where.at, at = None, next((n for n, i in enumerate(items) if i.key == key), None)
-  if at is not None: stand(at, skip)
+  if at is not None and me.held: where.at, where.skip = at, skip  # the screen is as large as it was, and no height is known yet by which to count
+  elif at is not None: stand(at, skip)
 
 @on("grown")
 def grown(many, place):
@@ -1783,7 +1784,7 @@ def edits():
   if not turned(): do("editor", draft.text)
 @on("edited")
 def _(said):
-  if said != draft.text: change(0, len(draft.text), said)
+  if said != draft.text: change(0, len(draft.text), said); save()  # the file with it goes
 @key("left")
 def _(): draft.caret = beside(draft.text, draft.caret, -1)
 @key("alt+left", "ctrl+left", "alt+b")
@@ -1913,7 +1914,7 @@ def find(step):
     folds[i.key] = was
   now.looks = step > 0 and bool(behind())
   if now.looks: now.past = items[0].key if items else ""; more()
-  else: now.none = f"nothing {'older' if step > 0 else 'newer'}" if now.hit else f"no match for “{short(now.seek, 18 if me.width < 90 else 40)}”"
+  else: now.none = f"nothing {'older' if step > 0 else 'newer'}" if now.hit else "it is not paused"
 
 def meets(key, n, step, was=None):
   """Bring what is sought into sight: the so many-th from the end of an item. A program opens for it, and folds again after."""

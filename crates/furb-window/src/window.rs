@@ -19,6 +19,7 @@ use link::Link;
 use program::{Program, wait};
 use sent::Sent;
 use slot::{Found, Slot, Stored};
+use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher as _, recommended_watcher};
 use rustix::event::{PollFd, PollFlags, Timespec};
 use serde::{Deserialize as _, Serialize};
 use serde_json::{Value, json, value::{RawValue, to_raw_value}};
@@ -26,8 +27,11 @@ use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, env, ffi::{OsStr, OsS
 pub(crate) use term::gives_back;
 use term::{Input, Term};
 
-/// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
-const WATCH: f64 = 0.25;
+/// How often it looks for a newer furb, and for the size of a terminal that does not tell it. Of a text that changes the system tells, and a look at all
+/// of them four times a second was most of what a window at rest computed.
+const WATCH: f64 = 5.0;
+/// So long after the system told of a change the file is whole. A landing of several files has ten times as long.
+const WHOLE: f64 = 0.02;
 /// The seconds between two pictures of what moves, where the terminal stands behind ssh.
 const FAR: f64 = 0.1;
 /// How long a changed draft may stand in memory alone, since a kill takes what stands there.
@@ -119,6 +123,8 @@ enum Hands {
   Full,
   /// The view that takes his keys is not here yet, so they wait in the terminal.
   Wait,
+  /// The page of the window before stands here, and knows less than it shows: a press waits, and what he does after it.
+  Early,
 }
 
 #[derive(PartialEq, Eq)]
@@ -129,18 +135,16 @@ enum Goes {
   Over,
   /// The person goes on in the session of this id, in this terminal.
   To(String),
-  /// He writes this text in his own editor, and the window begins again behind it.
-  Edits(String),
+  /// He writes his text in his own editor, in this file, and the window begins again behind it.
+  Edits(PathBuf),
 }
 
 /// How far a window is with what newer stands in its place.
 enum Newer {
-  /// There is none, or it does not run.
+  /// There is none, it does not run, or it still makes the snapshot of its texts, which takes seconds.
   Out,
   /// It stands there since the last look. A landing changes several files, so it counts once the next one finds the same.
   Stands,
-  /// It makes the snapshot of its texts, which takes seconds.
-  Comes(Program),
   Ready,
 }
 
@@ -182,8 +186,6 @@ struct Window<'a> {
   /// The presses that came one after another in one place: how many, where and when.
   presses: (usize, (usize, usize), f64),
   pointer: Pointer,
-  /// The color of the paper, which a new sandbox must know too.
-  paper: Option<String>,
   /// What time alone brings, and when: the pointer rests on a thing, or a drag at an edge pulls the feed on.
   later: Option<(Value, f64)>,
   /// When the widgets hear what the last frame said of itself, if no step comes before.
@@ -217,6 +219,17 @@ struct Window<'a> {
   program: PathBuf,
   stands: Option<Stands>,
   newer: Newer,
+}
+
+/// Hears of the folders in which its texts stand, for as long as this value lives. A signal to itself wakes the window, as those that end it. Where the
+/// system has no more of it to give, the looks by the clock stay.
+fn told(here: &Here<'_>) -> notify::Result<RecommendedWatcher> {
+  // On Linux a file that is only read is told too, and the window reads them itself.
+  let mut watcher = recommended_watcher(|said: notify::Result<Event>| if said.is_ok_and(|one| !one.kind.is_access()) { drop(signal_hook::low_level::raise(signal_hook::consts::SIGUSR1)) })?;
+  for folder in [here.shipped.root.join("crates/furb-window/widgets"), here.shipped.root.join("kits"), here.shipped.home.join("kits"), here.site.folder.join(".furb/kits")] {
+    drop(watcher.watch(&folder, RecursiveMode::Recursive));
+  }
+  Ok(watcher)
 }
 
 /// The head of a page that is kept: a terminal of another size shows none of it.
@@ -332,7 +345,6 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   }
   let (mut link, mut next) = (Link::default(), Events::default());
   link.holds(here, &mut next, now())?;
-  edited(here, &mut next)?;
   if let Some(name) = here.far {
     gives_back();
     writeln!(io::stderr(), "furb: reaching {name}").map_err(Fault::at("the terminal"))?;
@@ -342,6 +354,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let (size, Found { slot, state: old, others }) = (term.size(), Slot::open(&here.site.session, here.agent.unwrap_or_default())?);
   // One that stays is tried again by his next word there.
   if !slot.mine { let _none = fs::remove_file(here.site.session.join(furb_protocol::ARCHIVED)); }
+  let edit = edited(&slot, &mut next)?;
   let page = Stored::new(slot.file("left"), PAGE);
   let left = page.left().or_else(|| Stored::new(env::var_os(UNDER)?.into(), PAGE).left()).unwrap_or_default();
   let (parts, shown) = left.strip_prefix(&sized(size)).and_then(|left| left.split_once('\n')).unwrap_or_default();
@@ -362,27 +375,30 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let mut window = Window {
     here, interpreter, sandbox, texts, config, page, parts: parts.to_owned(), term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0,
-    next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, slot, others, sent,
+    next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), later: None, news: None, redraw: false, picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, slot, others, sent,
     goes: Goes::On, wrong: String::new(), taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, stands, newer: Newer::Out,
   };
-  let done = window.begin(&to_raw_value(&old)?).and_then(|()| window.live()).and_then(|()| window.leaves());
+  let done = window.begin(&to_raw_value(&old)?).and_then(|()| window.keep(f64::INFINITY));
+  // Its text stands in the state now, unless the disk refuses that.
+  if done.is_ok() && window.refused().is_none() && let Some(edit) = edit {
+    drop(fs::remove_file(edit));
+  }
+  let done = done.and_then(|()| window.live()).and_then(|()| window.leaves());
   window.keep(f64::INFINITY)?;
   window.link.end();
-  let lost = window.refused().map(|why| format!("what you wrote last is not kept: {why}"));
+  let lost = window.refused().map(|why| format!("what you wrote last is not kept: {why}. It stands here alone:\n{}", serde_json::from_str::<Value>(&window.slot.state.text).ok().as_ref().and_then(|all| all.pointer("/draft/text")?.as_str()).unwrap_or_default()));
   let (goes, slot) = window.left();
   done?;
-  if let Some(why) = lost {
-    return Err(Fault(why));
-  }
+  lost.map_or(Ok(()), |why| Err(Fault(why)))?;
   match goes {
     Goes::Over => {
       slot.leave()?;
       again(env::args_os().skip(1), &slot.file("left"))
     }
     Goes::To(id) => again(["--in".into(), id.into()], &slot.file("left")),
-    Goes::Edits(text) => {
+    Goes::Edits(path) => {
       slot.leave()?;
-      edits(here, &text)
+      edits(&path)
     }
     Goes::On | Goes::Out => Ok(()),
   }
@@ -400,33 +416,30 @@ fn again(words: impl IntoIterator<Item = OsString>, left: &Path) -> Result<()> {
   Err(Fault::at(&program)(Command::new(&program).args(words).env(UNDER, left).exec()))
 }
 
-/// Where a text stands while his own editor has it. The shell between keeps the number of this process.
-fn draft(here: &Here<'_>) -> PathBuf {
-  here.shipped.home.join("state").join(format!("draft-{}.md", process::id()))
-}
-
 /// Let a person write a text in his own editor. It takes the place of this window, and a new one comes behind it.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
-fn edits(here: &Here<'_>, text: &str) -> Result<()> {
-  let (path, program) = (draft(here), furb_protocol::program()?);
-  path.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| fs::write(&path, text)).map_err(Fault::at(&path))?;
+fn edits(path: &Path) -> Result<()> {
   // Its name stands in words of a shell, since people set it with options, as `code --wait`. An interrupt is for the editor alone.
   let runs = r#"trap : INT; eval "${VISUAL:-${EDITOR:-vi}} \"\$1\""; echo $? > "$1.end"; shift; exec "$@""#;
-  Err(Fault::at("/bin/sh")(Command::new("/bin/sh").args(["-c", runs, "furb"]).arg(&path).arg(&program).args(env::args_os().skip(1)).exec()))
+  Err(Fault::at("/bin/sh")(Command::new("/bin/sh").args(["-c", runs, "furb"]).arg(path).arg(furb_protocol::program()?).args(env::args_os().skip(1)).exec()))
 }
 
-/// What he saved there. When the editor failed, it stays in a file that he is told of.
-fn edited(here: &Here<'_>, next: &mut Events) -> Result<()> {
-  let path = draft(here);
+/// What he saved there, also when the terminal closed over the editor. It gives the file, which goes once a window keeps that text. When the editor
+/// failed, it stays in a file that he is told of.
+fn edited(slot: &Slot, next: &mut Events) -> Result<Option<PathBuf>> {
+  let path = slot.file("edit").with_extension("md");
   let ended = path.with_extension("md.end");
-  let Ok(end) = fs::read_to_string(&ended) else { return Ok(()) };
+  let end = fs::read_to_string(&ended).unwrap_or_else(|_| "0".to_owned());
   drop(fs::remove_file(ended));
+  if !path.exists() {
+    return Ok(None);
+  }
   if end.trim() == "0" && let Ok(said) = fs::read_to_string(&path) {
-    next.add(&("edited", said.trim_end_matches('\n')))?;
-    return fs::remove_file(&path).map_err(Fault::at(&path));
+    return next.add(&("edited", said.trim_end_matches('\n'))).map(|()| Some(path));
   }
   let kept = files::aside(&path).map_err(Fault::at(&path))?;
-  next.add(&("note", format!("your editor {}, so your message is as it was. What you saved there stands in {}", if end.trim() == "0" { "saved no plain text" } else { "ended with a fault" }, kept.display())))
+  next.add(&("note", format!("your editor {}, so your message is as it was. What you saved there stands in {}", if end.trim() == "0" { "saved no plain text" } else { "ended with a fault" }, kept.display())))?;
+  Ok(None)
 }
 
 impl Window<'_> {
@@ -455,25 +468,18 @@ impl Window<'_> {
     // A person opens it now, unless a newer build or a new sandbox goes on where he was.
     let (opened, anew, words) = (self.here.agent.unwrap_or_default(), self.row == 0 && !self.slot.mine, self.here.words);
     let session = self.here.site.session.file_name().and_then(OsStr::to_str);
-    let about = json!({"id": id, "session": session, "far": self.here.far.is_some(), "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "cell": self.term.cell(), "releases": self.term.releases(), "opened": opened, "anew": anew, "words": words});
-    let mut events = Events::default();
+    let about = json!({"id": id, "session": session, "far": self.here.far.is_some(), "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "cell": self.term.cell(), "releases": self.term.releases, "opened": opened, "anew": anew, "words": words});
+    let mut events = mem::take(&mut self.next);
+    events.first(&format!("[\"open\",{about},{old},{}]", Value::from(mem::take(&mut self.others))));
     if !self.parts.is_empty() {
-      events.add(&("left", RawValue::from_string(self.parts.clone())?))?;
-    }
-    events.add(&("open", about, old, mem::take(&mut self.others)))?;
-    if let Some(color) = &self.paper {
-      events.add(&("paper", color))?;
-    }
-    let next = mem::take(&mut self.next);
-    if let Some(next) = next.0.get(1..) {
-      events.0.push(b',');
-      events.0.extend_from_slice(next);
+      events.first(&format!("[\"left\",{}]", self.parts));
     }
     self.step(false, &mut events, &Bump::new())
   }
 
   fn live(&mut self) -> Result<()> {
-    let (mut bump, mut events, mut typed) = (Bump::new(), Events::default(), Events::default());
+    let (mut bump, mut events, mut typed, mut acting) = (Bump::new(), Events::default(), Events::default(), false);
+    let _told = told(self.here);
     while self.goes == Goes::On {
       bump.reset();
       let (arena, now) = (&bump, now());
@@ -482,7 +488,7 @@ impl Window<'_> {
         self.look(now)?;
       }
       self.keep(now)?;
-      let acting = self.wait(now, &mut typed, arena)?;
+      acting |= self.wait(now, &mut typed, arena)?;
       mem::swap(&mut events, &mut self.next);
       if let Some(said) = self.passed(self::now()) {
         events.add(&said)?;
@@ -491,11 +497,12 @@ impl Window<'_> {
       if !events.0.is_empty() || [self.clock, self.news].into_iter().flatten().any(|due| due <= self::now()) {
         self.step(false, &mut events, arena)?;
       }
-      if !typed.0.is_empty() {
-        if acting {
+      if !typed.0.is_empty() && self.hands != Hands::Wait {
+        let acts = mem::take(&mut acting);
+        if acts {
           self.sent.moves();
         }
-        self.step(acting, &mut typed, arena)?;
+        self.step(acts, &mut typed, arena)?;
       }
       self.painter.time = self::now();
       if mem::take(&mut self.redraw) || self.painter.lives() && self.picture <= self.painter.time {
@@ -513,12 +520,10 @@ impl Window<'_> {
     let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
     let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), if self.hands == Hands::Wait { PollFlags::empty() } else { PollFlags::IN }), PollFd::new(self.term.ends(), PollFlags::IN)];
     all.extend(self.link.waits().into_iter().chain(self.programs.values().map(|(one, _)| one.waits())));
-    if let Newer::Comes(one) = &self.newer {
-      all.push(one.waits());
-    }
     wait(&mut all, Some(&most))?;
-    let key = all.first().is_some_and(|one| !one.revents().is_empty());
+    let [key, told] = [0, 1].map(|at| all.get(at).is_some_and(|one| !one.revents().is_empty()));
     drop(all);
+    self.watch = if told { self.watch.min(now + WHOLE) } else { self.watch };
     let inputs = self.term.read(key, arena);
     if inputs.is_none() {
       self.goes = Goes::Out;
@@ -530,7 +535,11 @@ impl Window<'_> {
       if input.what == "turned" || input.what == "focused" && !input.text.is_empty() {
         self.term.ask()?;
       }
-      acting |= self.said(input, typed)?;
+      let press = self.hands == Hands::Early && matches!(input.what, "up" | "menu");
+      if self.said(input, typed)? {
+        acting = true;
+        if press { self.hands = Hands::Wait }
+      }
     }
     if let Some(said) = self.moved()? {
       typed.add(&said)?;
@@ -543,42 +552,33 @@ impl Window<'_> {
         self.next.add(&("said", name, said))
       })?;
       if ended {
-        self.next.add(&("ended", name, one.ended()))?;
-        gone.push(name.clone());
+        gone.push((name.clone(), one.ended()));
       }
     }
-    for name in gone {
+    for (name, why) in gone {
       self.programs.remove(&name);
+      match (name.as_str(), why.as_str()) {
+        (READY, "") => (self.newer, self.watch) = (Newer::Ready, 0.0),
+        (READY, _) => self.stays(&why)?,
+        _ => self.next.add(&("ended", name, why))?,
+      }
     }
     self.link.receive(&mut self.next, now)?;
-    self.judge()?;
     Ok(acting)
   }
 
   /// Let the program that stands there now make the snapshot of its texts, which takes seconds, while this window goes on.
   #[expect(clippy::disallowed_methods, reason = "the window waits for it with all else")]
-  fn makes(&self) -> Result<Program> {
+  fn makes(&mut self) -> Result<()> {
+    self.newer = Newer::Out;
     let mut command = Command::new(&self.program);
     command.args(env::args_os().skip(1)).env(READY, json!(self.taken).to_string());
-    Program::start(command).map_err(Fault::at(&self.program))
-  }
-
-  /// What comes of that.
-  fn judge(&mut self) -> Result<()> {
-    let Newer::Comes(program) = &mut self.newer else { return Ok(()) };
-    if !program.receive(|_| Ok(()))? {
-      return Ok(());
-    }
-    let ended = program.ended();
-    if ended.is_empty() {
-      (self.newer, self.watch) = (Newer::Ready, 0.0);
-      return Ok(());
-    }
-    self.stays(&ended)
+    let program = Program::start(command).map_err(Fault::at(&self.program))?;
+    self.programs.insert(READY.to_owned(), (program, false));
+    Ok(())
   }
 
   fn stays(&mut self, why: &str) -> Result<()> {
-    self.newer = Newer::Out;
     self.next.add(&("note", format!("what is newer does not run, so this window stays as it is: {why}")))
   }
 
@@ -613,8 +613,7 @@ impl Window<'_> {
       "resized" => return self.sized().map(|()| false),
       "draws" => return self.next.add(&("cell", self.term.cell())).map(|()| false),
       "releases" => return self.next.add(&("releases",)).map(|()| false),
-      "paper" => self.paper = Some(text.to_owned()),
-      "key" | "type" | "paste" | "release" | "focused" => {}
+      "key" | "type" | "paste" | "release" | "focused" | "paper" => {}
       _ => return self.moused(what, at, typed),
     }
     typed.add(&(what, text)).map(|()| acts)
@@ -736,9 +735,9 @@ impl Window<'_> {
   }
 
   /// Whether a newer build would cut something now: a program that is busy, or what he is at and no restart brings back, such as a menu, a question
-  /// of the window or a text that he marked. He can also have left that, so it holds nothing for ever. What the disk refuses stands here alone.
+  /// of the window, a paste that is under way or a text that he marked. He can also have left that, so it holds nothing for ever. What the disk refuses stands here alone.
   fn cuts(&self, now: f64) -> bool {
-    self.refused().is_some() || self.programs.values().any(|(_, busy)| *busy) || self.held.is_some() || (self.hands == Hands::Full || self.painter.marked()) && now - self.touched < LEFT
+    self.refused().is_some() || self.programs.values().any(|(_, busy)| *busy) || self.held.is_some() || self.term.due().is_some() || (self.hands == Hands::Full || self.painter.marked()) && now - self.touched < LEFT
   }
 
   /// Whether something newer stands where this window came from: its program, the folder that holds it, a text or a setting. It goes over once that
@@ -751,17 +750,15 @@ impl Window<'_> {
     }
     let stands = Stands::now(&self.program, &self.here.shipped.root, &self.config, &self.taken);
     if stands.is_some() && stands != self.stands {
-      (self.stands, self.newer) = (stands, Newer::Stands);
+      (self.stands, self.newer, self.watch) = (stands, Newer::Stands, now + 10.0 * WHOLE);
+      self.programs.remove(READY);
       return self.lives();
     }
     match self.newer {
-      Newer::Stands => match self.makes() {
-        Ok(program) => self.newer = Newer::Comes(program),
-        Err(why) => self.stays(&why.to_string())?,
-      },
+      Newer::Stands => if let Err(why) = self.makes() { self.stays(&why.to_string())? },
       Newer::Ready if self.cuts(now) => self.next.add(&["newer"])?,
       Newer::Ready => self.goes = Goes::Over,
-      Newer::Out | Newer::Comes(_) => {}
+      Newer::Out => {}
     }
     Ok(())
   }
@@ -772,7 +769,7 @@ impl Window<'_> {
     self.next.0.clear();
     let old = RawValue::from_string(mem::take(&mut self.slot.state.text))?;
     self.sandbox = fresh(self.here, &self.interpreter, &mut self.texts, &mut self.next)?;
-    self.programs.clear();
+    self.programs.retain(|name, _| name == READY);
     self.link.end();
     self.next.add(&("note", why))?;
     self.begin(&old)
@@ -866,12 +863,10 @@ impl Window<'_> {
       }
       "parts" => (self.parts, self.page.due) = (one.to_owned(), now()),
       "theme" => self.painter.dress(tree(one)?),
-      "hands" => self.hands = match tree(one)?.text() { "wait" => Hands::Wait, "full" => Hands::Full, _ => Hands::Free },
+      "hands" => self.hands = match tree(one)?.text() { "wait" => Hands::Wait, "early" => Hands::Early, "full" => Hands::Full, _ => Hands::Free },
       "open" if acting => self.opens(tree(one)?.text())?,
-      "session" if acting && self.here.far.is_none() => self.goes = Goes::To(tree(one)?.text().to_owned()),
-      "anew" if acting => self.goes = Goes::Over,
+      kind @ ("session" | "anew" | "editor") if (kind != "session" || self.here.far.is_none()) && (acting || kind == "session" && self.sent.takes(false, &json!({"key": kind, "say": tree(one)?.text()}), now())) => self.goes_to(kind, tree(one)?.text())?,
       "anew" => return Err(Fault("only a key or a press of yours begins this window anew".to_owned())),
-      "editor" if acting => self.goes = Goes::Edits(tree(one)?.text().to_owned()),
       // no text of a widget can say more to the terminal than these
       kind @ ("copy" | "title") => self.term.write(text!(arena, "\x1b]{}{}\x07", if kind == "copy" { "52;c;" } else { "2;" }, plain(tree(one)?.text())))?,
       "image" => {
@@ -908,11 +903,32 @@ impl Window<'_> {
     Ok(())
   }
 
+  /// Something else takes this terminal, unless the disk refuses what he wrote last, since that stands here alone.
+  fn goes_to(&mut self, kind: &str, to: &str) -> Result<()> {
+    if let Some(why) = self.refused() {
+      let said = format!("this window stays, or what you wrote last would be lost: {why}");
+      return self.next.add(&("note", said));
+    }
+    self.goes = match kind {
+      "anew" => Goes::Over,
+      "editor" => {
+        let path = self.slot.file("edit").with_extension("md");
+        files::replace(&path, to.as_bytes()).map_err(Fault::at(&path))?;
+        Goes::Edits(path)
+      }
+      _ => Goes::To(to.to_owned()),
+    };
+    Ok(())
+  }
+
   /// Opens what a person pressed. A link goes to the program that `BROWSER` names, since a terminal that he uses from elsewhere names one there that
   /// opens it where he sits. When that one fails, and for a file, it is the program with which this machine opens things.
   #[expect(clippy::disallowed_methods, reason = "it ends at once, and no session waits for this process")]
   fn opens(&mut self, what: &str) -> Result<()> {
     let web = what.starts_with("https://") || what.starts_with("http://");
+    if !web && let Some(far) = self.here.far {
+      return self.next.add(&("note", format!("{what} stands on {far}, and this machine opens only its own files")));
+    }
     let path = if web { PathBuf::from(what) } else {
       let path = self.here.places.real(".", what);
       if !path.exists() {

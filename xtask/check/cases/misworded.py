@@ -21,7 +21,6 @@ def misworded(s):
   db = sqlite3.connect(s.place / "main/log")
   for old, new in names.items():
     db.execute("update log set kind = replace(kind, ?1, ?2), said = replace(said, ?1, ?2), key = replace(key, ?1, ?2)", [old, new]); db.execute("update long set said = replace(said, ?, ?)", [old, new])
-    db.execute("update call set name = replace(name, ?, ?)", [old, new])  # one that nobody refused yet, as after a kill, is open there under its name
   db.commit(); db.close(); (s.place / "main/pages").unlink(missing_ok=True); s.begin_again()
   law(s.answer(s.ask("z", "answer(2)")) == 2, "a log with such rows does not go on:", s.told())
   law(len(s.said("commands")) > 3 and len(s.said("answer")) and s.rows("select 1 from entry where kind = 'reply' and said like '%\"m\", \"x\"%'"), "the log holds no such row")
