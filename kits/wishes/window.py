@@ -123,9 +123,14 @@ def far_(r): return f"{r.get('reached', 0)} of {many(len(r['steps']), 'step')}" 
 
 def asks_(r): return any(a.words and any(str(said).startswith(f"Is this done? {r['words']}") for said in a.words) for a in questions())
 
-@wrap("wanted")
-def wanted_(below):
-  """The list for the side of the window: what waits for his look, what is in work, what is left, and what he has seen."""
+# What he asked for and how far each thing is, a few rows at the top of the side. When no agent works, one row says why.
+
+seen_ = types.SimpleNamespace(first=0, rested=0)  # the first row that shows, and since when no agent works
+STANDS = ("asks", "look", "works", "left", "done")  # what waits for him first, and what is over last
+
+@once
+def asked_for():
+  """What waits for his look, what is in work, what is left, and what he has seen. A row is (one of STANDS, his words, how far it is, the name of its press, what the pointer tells, its steps as (words, one of STANDS))."""
   look_, rows = to_look(), []
   ids = {r["id"] for r in look_}
   for r in look_ + sorted(of("open"), key=lambda r: -r.get("changed", r.get("at", 0))) + [r for r in reversed(of("done")) if r["id"] not in ids]:
@@ -134,7 +139,60 @@ def wanted_(below):
     who = f"   {', '.join(holders(r))}" if how in ("works", "left") and len(living()) > 1 else ""
     now_ = next((words for words, one in steps_(r) if one != "done"), "") if how in ("works", "left") else ""
     rows.append((how, name_(r), far, f"ended {r['id']}", [(f"{now_}   " * bool(now_), ""), (short(flat(r.get("result") or r.get("why") or " … and: ".join(quotes(r))), 300), "dim" if now_ else ""), (f"   {has_(r)}" * bool(has_(r)), "dim"), (who, "dim")], steps_(r)))
-  return ("Wishes", "wishes", rows) if rows else below
+  return sorted(rows, key=lambda r: STANDS.index(r[0]))
+
+def at_rest():
+  """Whether no agent works, for two seconds at least, since nothing runs for a moment between two steps."""
+  if any(a.kind == "reply" or a.kind != "ask" and not show("hides", a) for a in running()): seen_.rested = 0; return False
+  seen_.rested = seen_.rested or me.now
+  if (left := seen_.rested + 2 - me.now) > 0: again(left)
+  return left <= 0
+
+def why_rest():
+  """Why no agent works, as pieces: whose answer is awaited, who is paused or cannot go on, that all of them rest, or that all is done. Nothing while one works, or where nobody asked for anything."""
+  rows = asked_for()
+  if not rows or not at_rest(): return []
+  if n := len(questions()): return [("Waiting for your answer" + f" to {n} questions" * (n > 1), "warn")]
+  open_ = any(r[0] in ("works", "left", "asks") for r in rows)
+  if open_ and (held_ := [(name, states(name)[0][0]["state"]) for name in living() if states(name)]):
+    return [(f"{held_[0][0]} " + ("cannot go on" if held_[0][1] == "stuck" else f"is {held_[0][1]}") if len(held_) == 1 else f"{len(held_)} agents are held", "warn", f"agent {held_[0][0]}")]
+  return [("Nobody works" if open_ else "All is done", "warn" if open_ else "dim", "work wishes")]
+
+@wrap("work")
+def work(below, wide, most):
+  """The list with its head: what waits for his look stands first, and past its height it scrolls."""
+  all_ = rows = asked_for()
+  if not rows: return below
+  most, new = min(5, max(1, most)), [r for r in rows if r[0] == "look"]
+  if len(new) > 3 and most > 3:  # many that wait for his look hide nothing that is in work
+    rows = [*(r for r in rows if r[0] == "asks"), *new[:2], *(r for r in rows if r[0] not in ("asks", "look"))]
+  seen_.first = max(0, min(seen_.first, len(rows) - most))
+  count = lambda *those: sum(r[0] in those for r in all_)
+  told = [(f"  {n} {word}", look_) for n, word, look_ in ((count("asks"), "asks you" if count("asks") == 1 else "ask you", "warn"), (count("look"), "to review", ""), (count("works", "left"), "open", "faint")) if n][:3 if wide >= 34 else 1]
+  sign = lambda how: {"asks": ("? ", "warn"), "look": ("● ", ""), "done": ("✓ ", "dim")}.get(how, ("  ", ""))
+  def whole_(r):
+    """His words up to the last whole one that fits: half a word at the end says nothing."""
+    room = wide - 2 - (len(r[2]) + 2 if r[2] else 0)
+    return r[1] if len(r[1]) <= room or not me.beside else (r[1][:room - 1].rpartition(" ")[0].rstrip(" ,;:") or r[1][:room - 2]) + " …"
+  one = lambda r: text((whole_(r), "" if r[0] in ("asks", "look", "works") else "dim"), lead=sign(r[0]), right=(f"  {r[2]}" if r[2] else "", "faint"), cut=True, on=f"work {r[3]}")
+  under = ["done" if r[0] == "done" else "more open" for r in rows[seen_.first + most:]]
+  head = text(("Wishes", "dim"), *told, cut=True, on="work wishes")
+  why, shown = why_rest(), []
+  room_ = 9 - min(len(rows), most) if most > 3 else 0  # steps of what is in work stand below it while the list is short, else that of now
+  for r in rows[seen_.first:seen_.first + most]:
+    shown.append(one(r))
+    steps = [s for s in r[5] if s[1] != "done" or len(r[5]) <= room_] if r[0] == "works" else []
+    steps = steps if len(steps) <= room_ else steps[:min(1, room_)]
+    room_ -= len(steps)
+    shown += [text((words, "" if how == "works" else "dim"), lead=("  " + {"done": "✓ ", "works": "› "}.get(how, "  "), "dim"), cut=True, on=f"work {r[3]}") for words, how in steps]
+  return column(head, *[text(*why, lead="  ", cut=True)] * bool(why), *shown, *[text((under and "↓ " + ", ".join(f"{under.count(one)} {one}" for one in dict.fromkeys(under)) or "", "faint"), lead="  ", cut=True)] * (len(rows) > most > 1), *[below] * bool(below))
+
+@wheel("work")
+def _(rows): seen_.first += 1 if rows > 0 else -1
+@click("work")
+def _(what): pressed(what)
+@tip("work")
+def _(what): return next((r[4] for r in asked_for() if r[3] == what), [("click to open the list", "faint")])
 
 @wrap("counts")
 def waits_(below):

@@ -143,7 +143,7 @@ These parts take a `@wrap`. A name in brackets is a word that it gets after what
 | Where | Parts |
 |---|---|
 | the page | `top`, `room`, `list`, `input`, `foot`, `notices`, `questions`, `requests`, `runs`, `welcome`, `screen`, `dialog` |
-| the side | `side`, `wanted`, `work` (wide, most), `changed` (wide, most), `near` (wide, most), `context` (wide), `accounts` (wide), which gives rows `(name, note, span, share, press)` |
+| the side | `side`, `work` (wide, most), `changed` (wide, most), `near` (wide, most), `context` (wide), `accounts` (wide), which gives rows `(name, note, span, share, press)` |
 | one thing in the room | `talk` (item), `program` (item), `ask` (item), `call` and `call KIND` (call, named, whole), `inner` (call, whole), `card` (agent, how), `gave` (agent) |
 | small words | `counts` in the foot, `steers` (agent, person) beside the model, which gives pieces, `offers` for a draft, `logins`, `mends` (model), `undoes` (agent, names) |
 | what is no row | `deeds`, the list of ctrl+p, made of `deed(name, does, ...)`. `says` (line), what he sends as it leaves, such as `{"say": words, "to": agent}`, given back with more. `hides` (call), whether a call is housekeeping. `theme`, the colors |

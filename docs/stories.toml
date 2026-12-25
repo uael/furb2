@@ -190,16 +190,16 @@ way = [
   "He takes first what waits for his look.",
 ]
 lines = [
-  { says = "While long work that he asked for goes on, the window shows without a question which of its parts are done, which one is in work and which are left.", run = "flows:work-in-sight", at = "crates/furb-window/widgets" },
-  { says = "A small list in sight holds each thing that he asked for, small ones too, as in work, ready for his look or done: those that wait for his look stand first, and past five rows it scrolls.", run = "flows:work-many", at = "crates/furb-window/widgets" },
-  { says = "When no agent works, one row says why: all is done, or what is open and who must act.", run = "flows:work-in-sight", at = "crates/furb-window/widgets" },
+  { says = "While long work that he asked for goes on, the window shows without a question which of its parts are done, which one is in work and which are left.", run = "flows:work-in-sight", at = "kits/wishes" },
+  { says = "A small list in sight holds each thing that he asked for, small ones too, as in work, ready for his look or done: those that wait for his look stand first, and past five rows it scrolls.", run = "flows:work-many", at = "kits/wishes" },
+  { says = "When no agent works, one row says why: all is done, or what is open and who must act.", run = "flows:work-in-sight", at = "kits/wishes" },
   { says = "A command that runs longer than its agent expected says so in its row, with the time that it may take.", run = "flows:longer", at = "crates/furb-window/widgets" },
   { says = "He leaves the next task in sight for when this one is done.", run = "flows:next", at = "crates/furb-window/widgets" },
   { says = "The head of the list of agents says how many work, and how many things wait and for what.", run = "window:needs", at = "crates/furb-window/widgets" },
   { says = "An agent that works for 20 minutes with no change, landing or answer has a quiet mark with the time since its last result.", run = "window:dries", at = "crates/furb-window/widgets" },
   { says = "Each change of furb that he asked for says whether the furb that he uses has it by now.", run = "flows:in-use", at = "crates/furb-window/widgets" },
   { says = "A reply in which an agent only waits shows no program.", run = "flows:waits-shut", at = "crates/furb-window/widgets" },
-  { says = "Each subject that he has going shows in one row how far it is, as steps done of all or its last result, so he never asks where one stands.", run = "flows:work-in-sight", at = "crates/furb-window/widgets" },
+  { says = "Each subject that he has going shows in one row how far it is, as steps done of all or its last result, so he never asks where one stands.", run = "flows:work-in-sight", at = "kits/wishes" },
   { says = "When something that had failed works again, one quiet line says that it does and what had stopped it.", run = "window:stuck", at = "crates/furb-window/widgets" },
   { says = "While a wish of his is in work, the room tells him by itself what changed, what was decided or what holds it up, so twenty minutes away never end with nothing to read.", run = "walks:who works and says nothing", at = "kits/wishes" },
 ]
@@ -405,7 +405,7 @@ lines = [
   { says = "Heavy commands of all agents wait their turn, the short ones first, and one at a time while the machine is short of memory.", run = "team", at = "kits/team" },
   { says = "What a check started ends with it, however it was stopped.", at = "xtask/check", run = "gone" },
   { says = "An open session works on the newest furb within a minute after it landed, however long its past is, and one number tells how long it took.", at = "crates/furb-session" },
-  { says = "A person opens one plain list in the window with each large change of the work under way, ticked or not, and it is right within seconds of each landing with no command of his.", run = "flows:work-in-sight", at = "crates/furb-window/widgets" },
+  { says = "A person opens one plain list in the window with each large change of the work under way, ticked or not, and it is right within seconds of each landing with no command of his.", run = "flows:work-in-sight", at = "kits/wishes" },
 ]
 
 [[story]]
