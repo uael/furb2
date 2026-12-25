@@ -999,6 +999,7 @@ else:
   left = next((t[1] for t in reversed(history) if t[0] == "wish1"), "").rpartition("in this order: ")[2]
   if "Dry" not in left: say("I go by " + left)
   await bash("sleep 600")""", replans), "closes": ("""await config("kits.wishes.push", False, place="session")  # else the list wakes it before his word
+await config("kits.wishes.tries", False, place="session")  # who tries what is done says one thing alone here, again and again
 for said in "Make a red door", "Paint the wall blue", "Every page opens in a second": await wish(said)
 await wish("")
 say("sorted " + "it")

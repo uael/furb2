@@ -134,7 +134,7 @@ class Window:
     return "\n".join(line for row in self.screen.display if (line := re.sub(r"([ ▀▄━─])\1{3,}", r"\1\1\1", row.rstrip())).strip(" ▀▄━─▐▕"))
   def faults(self):
     """What the window told as wrong, also what a list or a page of a kit hid: a key that raised showed nowhere, and six runs sought it on the screen."""
-    said = [one for path in self.base.glob("home/sessions/*/window*.json") if "{" in (text := path.read_text()) for one in json.JSONDecoder().raw_decode(text, text.index("{"))[0].get("said", {}).get("those", [])]
+    said = [one for path in self.base.glob("home/sessions/*/window*.json") if path.is_file() and "{" in (text := path.read_text()) for one in json.JSONDecoder().raw_decode(text, text.index("{"))[0].get("said", {}).get("those", [])]
     return "".join(f"\n  told as wrong: {text}" for text, style, _ in said if style == "bad")
   def until(self, sought, wait=None):
     """The seconds until the screen holds a pattern. It ends at once when the window ends, and the time is only a last bound: a Mac that is full of work makes all of it slow."""
@@ -1173,12 +1173,12 @@ PLANTS = {
   "draws": '@wrap("top")\ndef torn(top): return column(text("  ╭─A TITLE──╮"), top)\n',
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
   "context": '@wrap("context")\ndef dead(node, wide): return box(column(*[text(*t[2]) for t in node[2][2]]), edge="none")\n',
-  "palette": 'hide("list")\n',
+  "palette": '@widget("deeds")\ndef _(): return []\n',
   "side": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
   "begun_by": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
   "trial": "# the newer build says that it is ready, and shows nothing\n",
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
-  "tall": '@widget("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
+  "tall": 'drawn = Dialog.sheet\ndef first(self):\n  was, self.pick = self.pick, 0\n  try: return drawn(self)\n  finally: self.pick = was\nDialog.sheet = first\n',
   "order": '@widget("top")\ndef other(): return text("to main script")\n',
   "taken": '@wrap("top")\ndef deaf(top):\n  had = state("taken", names=[]).names\n  if "late" not in had: had.append("late")\n  return top\n',
   "codes": '@wrap("program")\ndef red(node, item): return column(node, text("✗"))\n',

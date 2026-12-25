@@ -12,7 +12,7 @@ for n in range(5, 150):
   bash(f"echo {n}; sleep 600")
 ---
 say("heard")"""
-PLANT = 'def drops(node):\n  if isinstance(node, dict): node.pop("stay", None)\n  for one in node if isinstance(node, (list, tuple)) else (): drops(one)\n@wrap("room")\ndef _(below): drops(below); return below\n'
+PLANT = '@wrap("top")\ndef _(below): return column(below, *[""] * sum(a.end is None for a in calls.values()))\n'
 
 def holds_row(w):
   """The rows that a person reads stay where they are, while the program below them or above them gets longer."""
@@ -21,7 +21,7 @@ def holds_row(w):
     """These words stand still while more commands begin, one each two seconds. A loop shows the last five that it began, so there are two of them."""
     rows = lambda: {word: y for y, row in enumerate(w.screen.display) for word in re.findall(words, row)}
     w.rest(1.5); was, late, before = rows(), time.monotonic() + 7, w.text()
-    assert len(was) > 2, w.text()
+    assert len(was) > 1, w.text()
     while time.monotonic() < late:
       w.rest(0.2); now = rows()
       assert now == was, f"{was} became {now}, from\n{before}\nto\n{w.text()}"

@@ -1,3 +1,4 @@
+import time
 WORDS = 'say("Noted.")'
 PLANT = '@on("open")\ndef _(*_): state("draft").text = ""\n'
 BARE = True  # the kit shortcuts brings a draft from the session too: this is what the window keeps by itself
@@ -11,4 +12,6 @@ def typing(w):
       if w.screen.cursor.x >= first + len(said): break
       w.rest(0.05)
     else: raise AssertionError(f"{said!r} is not in the input:\n{w.brief()}")
-    w.rest(0.3); w.kill(); w.open(); w.until("to main +script"); w.until("┃ " + said.rstrip())  # the page of before stands until the first one of this window
+    late = time.monotonic() + 5
+    while not any(f'{said}"'.encode() in one.read_bytes() for one in w.session().glob("window.*.json")): assert time.monotonic() < late, f"{said!r} is not kept"; w.rest(0.05)
+    w.kill(); w.open(); w.until("to main +script"); w.until("┃ " + said.rstrip())  # the page of before stands until the first one of this window

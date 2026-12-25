@@ -5,5 +5,5 @@ def stills(w):
   """An agent that a person paused stands so in the list of agents, and who waits for it says so at the foot and at the line."""
   w.resize(140, 40); w.until("Describe a task, or ask anything"); w.type("go\r"); w.until("(?m)^ +Anton is here")
   w.until("Waiting for anton")
-  w.type("/pause anton\r"); w.until("anton +paused"); w.until("Waiting for paused anton"); w.until("ask\\(str.* paused +\\d"); w.shown("paused"); assert "failed" not in w.text(), w.text()
+  w.type("/pause anton\r"); w.until("anton +paused"); w.until("Waiting for paused anton"); w.shown("paused"); w.press(*w.find("Asking anton")); w.until("ask\\(str.* paused +\\d"); assert "failed" not in w.text(), w.text()
   w.type("/resume anton\r"); w.until("Waiting for anton")

@@ -242,7 +242,8 @@ SCENES = {"what a person keeps from agents": secret, "what is kept for a person"
 
 def says_yes(w):
   """The command stands in the card, a key lets it run, and its program goes on."""
-  w.until("to main +script"); w.type("Go\r")
+  settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + 'kits.guard.others = "ask"\n')  # what holds an agent is changed by a person alone
+  w.until("to main +script"); w.rest(1); w.type("Go\r")
   w.until(r"May this run\?"); w.until("echo held"); w.type("\t"); w.until("enter answer"); w.type("1\r")
   w.until("got held 0"); w.rest(0.3)
   assert "in place of" not in w.text(), w.text()
@@ -250,21 +251,16 @@ def says_yes(w):
 def names_own(w):
   """While a person keeps a file from agents, each row names the command that the agent wrote, folded and open, now and after a restart."""
   import re
-  w.resize(110, 50); w.until("to main +script")
+  settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + 'kits.guard.keeps = [".env"]\n')  # what holds an agent is changed by a person alone
+  w.resize(110, 50); w.until("to main +script"); w.rest(1)
   for said, ends in ("Go", "It stands"), ("Try", "It fails"), ("Repair", "It is over"): w.type(f"{said}\r"); w.until(ends); w.until("Done"); w.rest(0.5)
   def law(when): assert "kept" not in (page := w.text()) and "wall" not in page and len(re.findall("[Rr]an printf", page)) == 2, f"{when} a row names the wall and not the command:\n{page}"
   law("at first"); w.kill(); w.open(); w.until("It is over"); w.rest(1); law("after a restart")
   w.press(*w.find("Ran printf")); w.until("bash\\("); w.rest(0.5); assert "kept" not in w.text() and "sandbox" not in w.text(), w.text()
 
-WINDOWS = {"says_yes": ("""await config("kits.guard.others", "ask", place="session")
-await config("kits.guard.on", True, place="session")
-await kit("guard")
-got = await bash("echo held")
+WINDOWS = {"says_yes": ("""got = await bash("echo held")
 say(f"got {got.strip()} {got.code}")""", says_yes),
-  "names_own": ("""await config("kits.guard.keeps", [".env"], place="session")
-await config("kits.guard.on", True, place="session")
-await kit("guard")
-say("It " + "stands.")
+  "names_own": ("""say("It " + "stands.")
 ---
 await bash("printf 'raise SystemExit(1)' > test_order.py; python3 test_order.py", ok=None)
 say("It " + "fails.")

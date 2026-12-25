@@ -35,8 +35,8 @@ What a check needs that opens a window. All else stands in the folder above.
 - The terminal of a program that ended gives `b""` on macOS and raises `OSError` on Linux.
 - `w.text()` knows no second screen: where the window leaves it and begins anew, the old page stands there still. A law on an empty or a wrong page reads `w.raw` behind the last `\x1b[?1049l`, or puts `\x1b[H\x1b[2J` in its place before pyte reads it, as `switch` in `xtask/bench/duo.py`.
 - `print` is shown nowhere: put what you collect into the text of an `assert`, worked out before it.
-- `furb say "/run .."` waits for the end of what it runs, and a command that still runs holds the end of a play: begin it by `Popen`, and `furb --in ID stop` in a `finally`. `PYTHONFAULTHANDLER=1` with `timeout -s ABRT 100` before `uv run` names the line where a play hangs.
-- A fault of a wrap is told in a row that an open list covers. Run the `window.py` of a kit by `exec` with stand-ins for `wrap`, `show` and `me`: that names the line in a second.
+- `furb say "/run .."` waits for the end of what it runs, `furb say go` for nothing, as `behind.py`. A command that still runs holds the end of a play: begin it by `Popen`, and `furb --in ID stop` in a `finally`. `PYTHONFAULTHANDLER=1` with `timeout -s ABRT 100` before `uv run` names the line where a play hangs.
+- A fault of a wrap is told in a row that an open list covers. Run the `window.py` of a kit by `exec` with stand-ins for `wrap`, `show` and `me`.
 
 ## Play and read one
 
@@ -50,4 +50,4 @@ What a check needs that opens a window. All else stands in the folder above.
 - After a kill or a restart the page of before stands at once: wait for a word that only the new window can say, or let a kit of the check give a `title()` at its first frame with `me.whole`, as `WHOLE` in `reload.py`. Before the kill wait until a `left.*.json` is newer than the last key.
 - What a kit of a check adds to the page stands from the first frame on, empty until it has its words.
 - `eye.py` and `motion.py` set `SNAPSHOTS` as they are read: one that tears or removes snapshots takes that name out of its environment first.
-- How often the page is drawn: a kit that the scene itself makes, `make_kit(NAME, window=..)`, counts in `@wrap("top")` and writes its number there, as `quietly.py`. Count those for which only such an event came.
+- How often the page is drawn: a kit that the scene itself makes, `make_kit(NAME, window=..)`, counts in `@wrap("top")` and writes its number there, as `quietly.py`.

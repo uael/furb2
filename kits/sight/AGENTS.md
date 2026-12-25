@@ -25,6 +25,7 @@
 - A program that ends with no word, as when the kits of a session change, begins again three times before the picture becomes its path.
 - A clipboard of another name shows the real way with no touch on that of the person: `paste.mac(folder, "furb-try")`, filled by `NSPasteboard.pasteboardWithName` in `osascript -l JavaScript`.
 - A wait counts the seconds of the clock, for all images of a message together. It counted its rounds, each with a program of its own: at a load of 200 half a minute took four, and the limit that ended it was told as an image that is lost.
+- A window runs eight programs of kits at once, those of all kits together, and refuses the next one: with 24 pictures dropped one or two were told as failed and were gone. Only a `why` with `over` comes from `look.py` and ends a picture, and any other answer is asked again.
 - What bounds a list of pictures leaves out what is on its way: of thirty dropped at once the first nine were never taken, and nothing said so. Eight are made light at a time.
 - A name loses its brackets, since `]` ends it.
 - Not proven by a check: a real clipboard (`try.py` has a stand-in for `osascript` and `wl-paste`, and that of macOS was played by hand), a terminal that sends nothing for a paste with an image alone, for which `ctrl+v` is there, and 1 MB through a slow `ssh`.
