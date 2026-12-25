@@ -1,0 +1,19 @@
+laws-7: holds (40.8 s, 24 of processor)
+plants-6: holds (47.9 s, 114 of processor)
+walks-3: holds (14.9 s, 26 of processor)
+apart: holds (4.5 s, 4 of processor)
+walks_all-3: holds (18.5 s, 45 of processor)
+states: fails (103.8 s, 33 of processor)
+  works: 'sleep 900' did not come in 80 s:
+    furb  ~/room
+     Loading the session 79s
+    ▕ Describe a task, or ask anything
+    ▕   Prompt   Python   ⌃Y   to main
+     / commands   @ files   ⌃P palette
+  asks_words: 'What shall it be called' did not come in 80 s:
+    furb  ~/room
+     Loading the session 78s
+    ▕ Describe a task, or ask anything
+    ▕   Prompt   Python   ⌃Y   to main
+     / commands   @ files   ⌃P palette
+  18 states, each twice, 2 at fault, 103.3 s
