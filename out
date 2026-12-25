@@ -1,0 +1,5 @@
+size: holds (8.7 s, 2 of processor)
+awarely: holds (12.6 s, 3 of processor)
+reload: holds (47.9 s, 25 of processor)
+reload_texts: holds (56.2 s, 32 of processor)
+bypath: holds (81.5 s, 58 of processor)
