@@ -738,8 +738,9 @@ impl Window<'_> {
 
   /// Whether a newer build would cut something now: a program that is busy, or what he is at and no restart brings back, such as a menu, a question
   /// of the window, a paste that is under way or a text that he marked. He can also have left that, so it holds nothing for ever. What the disk refuses stands here alone.
+  /// With its own folder gone the rest holds it no more, since each program that it starts from there fails.
   fn cuts(&self, now: f64) -> bool {
-    self.refused().is_some() || self.programs.values().any(|(_, busy)| *busy) || self.held.is_some() || self.term.due().is_some() || (self.hands == Hands::Full || self.painter.marked()) && now - self.touched < LEFT
+    self.refused().is_some() || self.here.shipped.root.is_dir() && (self.programs.values().any(|(_, busy)| *busy) || self.held.is_some() || self.term.due().is_some() || (self.hands == Hands::Full || self.painter.marked()) && now - self.touched < LEFT)
   }
 
   /// Whether something newer stands where this window came from: its program, the folder that holds it, a text or a setting. It goes over once that

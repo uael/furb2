@@ -350,6 +350,7 @@ held = [
   { law = "A kernel of any age takes the next one.", at = "crates/furb-agent/interpreter/renew.py", line = 'space["renewed"](old, code)' },
   { law = "What a kit keeps on the disk is read by a kit of another age, or left out.", case = "kits/claude/try.py limits of another build" },
   { law = "The window and `furb say` of the build before work with the daemon of now, and the other way round.", case = "xtask/check/window.py ages" },
+  { law = "A newer furb knows the word by which an open window of before tries it, else that window stays on what it has until a person begins it anew.", at = "crates/furb-window", line = 'const READY: &str = "FURB_READY"' },
 ]
 
 [[mistake]]
@@ -531,6 +532,8 @@ held = [
   { law = "main moves only to a merge that was built as a whole.", at = "xtask/check/land.py", line = 'must("git", "merge", "-q", "--ff-only", now, at=ROOT)' },
   { law = "A program that landed reads the texts of its own commit, whatever stands open in a tree.", case = "xtask/check/placed.py the texts come from the folder in which others write" },
   { law = "A landing takes no build away whose texts an open session reads.", case = "xtask/check/placed.py the texts that a session reads are taken away" },
+  { law = "A window whose folder was taken away goes on in the newest furb at once, and shows no error of a file.", case = "xtask/check/reload.py tidied", at = "crates/furb-window", line = "self.here.shipped.root.is_dir() && (self.programs", instead = "true && (self.programs" },
+  { law = "An upgrade takes no furb away that still runs.", case = "xtask/check/installer.py what an open window runs" },
   { law = "Others get a build only once its daemon, its window and an answer came, and the landing names the owner of one that fails.", case = "xtask/check/placed.py a build that does not live is given to all" },
   { law = "What breaks on main is told with what changed since it held, so its owner repairs it at once.", at = "xtask/check/suite.py", line = "makers.setdefault(landed.get(title" },
   { law = "A landing that stands still ends by itself after five minutes, says where it stood, and the next one goes on.", case = "xtask/check/placed.py one that hangs holds the line" },

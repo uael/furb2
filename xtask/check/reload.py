@@ -8,6 +8,7 @@
       wakes   a window begins from the snapshot of its widgets and kits, which one that goes over has made before
       needs   with a snapshot that is damaged or of other texts all these hold too, so no start needs it to be right
       waits   no newer build cuts a menu, and it comes once that is shut
+      holds   the folder that an open window reads is never taken away, and one whose folder is gone all the same goes over at once
       opens   a window that opens for the first time says that it loads before it does what takes seconds
   uv run -q --no-project xtask/check/reload.py --control [LAW]..    each law sees the fault that is planted for it
   The ways: build, a newer program. texts, another window.py. fault, a widget that computes without end. kill, of the window. daemon, a kill of the daemon."""
@@ -21,7 +22,7 @@
 # [tool.furb.reload_places]
 # when = "after"
 # builds = true
-# args = ["build_up", "build_long_up", "build_other", "menu", "first"]
+# args = ["build_up", "build_long_up", "build_other", "menu", "tidied", "first"]
 # [tool.furb.reload_texts]
 # when = "after"
 # builds = true
@@ -47,7 +48,7 @@
 # builds = true
 # args = ["--control", "grows", "waits", "rests", "opens"]
 # ///
-import concurrent.futures, os, re, subprocess, sys, time
+import concurrent.futures, json, os, re, shutil, subprocess, sys, time
 import motion, smooth
 from smooth import SIZE, UP, used, window
 
@@ -216,6 +217,35 @@ def menu(planted=""):
     return []
   finally: w.over()
 
+def tidied(planted=""):
+  """Three landings of texts alone come while a menu holds the window back, and each time what nobody needs is taken away. The folder that it reads stays, and once that is gone all the same it goes over at once. Seven windows of a person said for hours that a file of their folder was away."""
+  import land
+  land.must = lambda *words: subprocess.run(words, check=True)
+  if planted: land.programs = set
+  w, base = opened(SHORT)
+  away = lambda: "No such file" in w.text() and [f"holds: the window says {re.search('.*No such file.*', w.text())[0].strip()}"]
+  try:
+    x, y = w.find("Part \\d+")
+    w.press(x, y, 2); w.until("copy the last answer"); w.rest(0.5)
+    own, began = (base / "ready").resolve(), w.raw.count(BEGINS)
+    serves = lambda: json.loads(next((base / "home/sessions").glob("*/build.json")).read_text())["root"]
+    for n in range(3):
+      at = own.with_name(f"later{n}"); shutil.copytree(own, at, symlinks=True)
+      (base / "new").symlink_to(at); (base / "new").rename(base / "ready"); retexted(base)
+      land.clear([one for one in own.parent.iterdir() if one != at]); w.rest(2.5)
+      if not own.exists(): return ["holds: the folder that an open window reads was taken away"]
+      if away(): return away()
+    if w.raw.count(BEGINS) != began: return ["waits: the newer texts took the window with a menu open"]
+    late = time.monotonic() + window.LAST
+    while serves() == str(own): w.read(0.1); assert time.monotonic() < late, f"the session stays on its first folder: {[one.read_text() for one in (base / 'home/sessions').glob('*/build.json')]}, {sorted(one.name for one in own.parent.iterdir())}, {os.readlink(base / 'ready')}, {(base / 'daemon.log').read_text()[-900:] if (base / 'daemon.log').exists() else [one.read_text()[-900:] for one in (base / 'home/sessions').glob('*/daemon.log')]}"
+    own.rename(gone := own.with_name(".gone")); shutil.rmtree(gone); late = time.monotonic() + window.LAST
+    while w.raw.count(BEGINS) == began: w.read(0.05); assert time.monotonic() < late, "holds: the window stays on a folder that is gone:\n" + w.text()
+    w.until("THINGS"); w.rest(2)
+    if away(): return away()
+    print("  tidied: its folder stood until it was gone, and then it went over", flush=True)
+    return []
+  finally: w.over()
+
 def first(planted=""):
   """A window that finds no page of before and no snapshot of its texts says that it loads, before it makes that snapshot, which takes seconds."""
   w, base = opened(SHORT)
@@ -234,12 +264,14 @@ def first(planted=""):
     return []
   finally: w.over()
 
+ALONE = {"menu": menu, "tidied": tidied, "first": first}
 PLANTS = {
   "opens": (" ", "first"),  # a page of before with nothing on it
   "stands": ('ends = [0 if me.whole else me.now + 9]\n@on("open")\ndef _(*_): ends[0] = me.now + 9\n@wrap("top")\ndef _(top): return column(top, *["it blinks"] * 4) if me.now < ends[0] else top\n', "kill_up"),
   "rests": ("loop.call_later = lambda wait, f, *a: type(loop).call_later(loop, wait + 2, f, *a)\n", "build"),
   "types": ('def lost(*_):\n  if not me.whole: state("draft").text = ""\nlost()\non("open")(lost)\n', "kill_up"),
   "grows": ('@on("grown")\ndef _(many, place):\n  if not many: more()\n', "kill_torn"),
+  "holds": ("nothing is known to run", "tidied"),
   "waits": ('@wrap("menu")\ndef _(node):\n  for d in dialogs: d.lasts = True\n  return node\n', "menu"),
 }
 
@@ -247,7 +279,7 @@ def main(words):
   """Each in a process of its own, since the windows of one process share what they read."""
   control, names = words[:1] == ["--control"], [word for word in words if word != "--control"]
   if len(names) != 1:
-    names = names or [*(PLANTS if control else [*PLAYS, "menu", "first"])]
+    names = names or [*(PLANTS if control else [*PLAYS, *ALONE])]
     run = lambda name: subprocess.run([sys.executable, "-B", __file__, *["--control"] * control, name], stdout=subprocess.PIPE, text=True)
     with concurrent.futures.ThreadPoolExecutor(max(2, os.cpu_count() // 3)) as pool: got = [*pool.map(run, names)]
     print("".join(one.stdout for one in got), end="")
@@ -256,7 +288,7 @@ def main(words):
     return bad > 0
   name = names[0]
   planted, play = PLANTS[name] if control else ("", name)
-  try: broken = {"menu": menu, "first": first}[play](planted) if play in ("menu", "first") else played(play, planted)
+  try: broken = ALONE[play](planted) if play in ALONE else played(play, planted)
   except AssertionError as why: broken = [(said := re.sub(r"\s*\n\s*", " | ", f"{why}"))[:300] + " .. " + said[-600:]]
   if control:
     seen = next((one for one in broken if one.startswith(name + ":")), None)

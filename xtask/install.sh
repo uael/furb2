@@ -70,9 +70,9 @@ stand() { for one in "$DATA"/*/crates/furb-agent/text/engine.py; do [ ! -f "$one
 # What a session reads: the folder of its texts, and the one with which it begins again. And what a command starts, by the link of a package or by that of this script.
 needed() { readlink "$DATA/.bin/furb" "$HOME/.local/bin/furb" 2>/dev/null || :; for one in "$KEPT"/sessions/*; do [ ! -L "$one/.build" ] || readlink "$one/.build"; [ ! -f "$one/build.json" ] || { cat "$one/build.json"; echo; }; done; }
 
-# Takes away each older furb that no session reads. The one of a moment ago stays.
+# Takes away each older furb that no session reads and that nothing runs, such as a window that a menu holds back. The one of a moment ago stays.
 sweep() {
-  used=$(needed)
+  used=$(needed; if [ -d /proc/self ]; then ls -l /proc/[0-9]*/exe; else lsof -Fn "$DATA"/*/furb; fi 2>/dev/null || :)
   stand | while read -r one; do
     case "$one" in "$DATA/$NEW" | "$1") continue ;; esac
     case "$used" in *"$one"*) ;; *) rm -rf "$one" ;; esac

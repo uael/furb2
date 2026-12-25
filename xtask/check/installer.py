@@ -109,7 +109,12 @@ def updates(base, text):
   if code or "  - Doors open by themselves\n" not in said or "and 1 repair\n" not in said or "The first furb" in said or "Nothing for" in said: return "what is new", said
   offer(3); code, said = he.line()
   if code or NAMES[1] not in he.stands(): return "what a session reads", (said, he.stands())
-  shutil.rmtree(old); offer(2); he.line(); offer(3); code, said = he.line()
+  shutil.rmtree(old); (runs := he.data / NAMES[1] / "furb").unlink(); subprocess.run(["cp", os.path.realpath(sys.executable), runs], check=True)
+  window = subprocess.Popen(["furb", "-c", "import time; time.sleep(300)"], executable=runs, env={**he.env, "PYTHONHOME": sys.base_prefix})
+  try: offer(2); he.line(); offer(3); code, said = he.line()
+  finally: window.kill(); window.wait()
+  if code or NAMES[1] not in he.stands(): return "what an open window runs", (said, he.stands())
+  offer(2); he.line(); offer(3); code, said = he.line()
   if code or he.stands() != [NAMES[2], NAMES[3]]: return "an older one goes", (said, he.stands())
   old.mkdir(); code, said = he.line("--remove")
   file = he.file.read_text() if he.file.exists() else ""
@@ -209,6 +214,7 @@ PLANTS = {  # each play, and what it must see: its law, and the edit of xtask/in
   ],
   updates: [
     ('what a session reads', '*"$one"*) ;;', 'none) ;;'),
+    ('what an open window runs', 'used=$(needed; if', 'used=$(needed; exit; if'),
     ('an older one goes', '  sweep "$before"\n', ''),
     ('what is new', 'if (++many <= 8) line[many] = $0', 'many++'),
     ('what is new', '^(refactor|test|', '^(refactor|'),
