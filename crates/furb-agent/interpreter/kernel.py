@@ -337,7 +337,7 @@ def step(data):
     case _: furb.receive(*event)
   rest()
   while raised() or furb.ask_model() or rested(): loop.drain()
-  busy = lambda p: p.id != "room" or p.unread or any(furb._owed(x) is p for x in (furb.running | furb.calls).values())  # what the words of a person began goes on too, and is what a stop of the room ends
+  busy = lambda p: p.id != "room" or p.unread or any(x.by and furb._owed(x) is p for x in (furb.running | furb.calls).values())  # what the words of a person began goes on too, and is what a stop of the room ends. A call that only tells how the agent stands is of nobody
   waits = {p.id: on for p in furb.asks.values() if busy(p) and ((on := furb.waits(p)) or p.id != "room")}
   asyncio._set_running_loop(None)
   text = json.dumps({"calls": out, "lines": lines, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})

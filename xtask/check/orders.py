@@ -1250,6 +1250,15 @@ PLANTS += [
   ("a kit hides the line that called it", " * all(f.filename in kits for f in own[-3:]) + own[-3:]", " * 0 + own[-3:]"),
 ]
 
+@own("the rest of an agent that tells how it stands")
+def told_rest(texts, Walk):
+  """An agent turned a skill on for an ask and answered it. The open call that tells so counted as work of its talk, so while a kit asked the daemon for its rest it was refused, each 8 s for hours."""
+  w, seen = Walk(texts, []), []; holds = w.holds; w.holds = lambda got: (seen.append(got["waits"]), holds(got))
+  w.step("kit", "lays", "@on('done')\nasync def _lays(*_): asking.set(None); await bash('rest')", {}); w.step("ask", "ask9", "int", "work", [])
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ['me.told = call("ask", "@people", "None", "it stands so", [{"state": "so", "goes": True}])\nme.told.by = None\nanswer(1)', 100])
+  if seen[-1] or len(w.open) != 2: return f"after its answer it waits for {seen[-1]}, and open is {w.open}"
+KERNEL_PLANTS += [("what tells how an agent stands is taken for work", "any(x.by and furb._owed(x) is p", "any(furb._owed(x) is p")]
+
 @own("a program that nothing can wake, of an agent that tells how it stands")
 def told_state(texts, Walk):
   """An open call that only tells each window how an agent stands, as that it may change no file, was taken for one that can end: a program that waited for nothing was never stopped, and its agent stood still for ever."""
@@ -2838,7 +2847,7 @@ def one(given):
   def right(which, f, key): gc.collect(); hid.extend(f"{which}: {fault}" for fault in [plays(TEXTS, f, key)] if fault); return hid and hid[-1].startswith(f"{which}: ")  # what the wrong text left open is closed now, and not as noise in the right one, which hid two planted faults
   near = sorted(scenes, key=lambda scene: (scene[0] != (owner if owner in CHECKS else None), scene[2] is streamed))  # those of its own part see it nearly always, and in 0.02 s, where all before them took 4 s. The dearest scene comes last
   caught = next((f"{which}: {fault}" for _, which, f, key in near if (fault := plays(wrong, f, key)) and not right(which, f, key)), None)  # one that breaks on the right text, such as of a kit that somebody writes now, proves nothing
-  return bool(caught), f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN' + f'. This scene saw it and breaks on the right text too, so mend it first: {hid[0][:200]}' * bool(hid)}"
+  return bool(caught), f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN' + f'. This scene saw it and breaks on the right text too, so mend it first: {[*hid, ''][0][:200]}' * bool(hid)}"
 
 def main(walks, seed):
   walk(TEXTS, seed, 1); gc.collect(); gc.freeze(); signal.signal(signal.SIGUSR1, ended)  # one walk with all kits first: each process of the pool then has their compiled texts, and compiles none again
