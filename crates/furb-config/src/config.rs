@@ -768,6 +768,8 @@ impl Config {
     self.changed(&self.stamps)
   }
 
+  pub(crate) fn stands_on(&self) -> impl Iterator<Item = &Path> { self.stamps.iter().map(|(path, _)| path.as_path()) }
+
   pub(crate) fn changed(&self, stamps: &[Stamp]) -> bool {
     let (still, program) = (self.stands(), self.program()); // its own mark tells that the link to its folder leads elsewhere, or that it was away
     stamps.iter().any(|(path, was)| !(still && *path != program && path.starts_with(&self.shipped.root)) && stamp(path) != *was)

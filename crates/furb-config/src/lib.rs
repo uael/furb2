@@ -175,7 +175,7 @@ impl Config {
   pub fn stale(&self) -> bool { self.0.stale() }
 
   /// Each file and folder that was read, also one that is not there, for who lets the system tell of a change.
-  pub fn stands_on(&self) -> impl Iterator<Item = &Path> { self.0.stamps.iter().map(|(path, _)| path.as_path()) }
+  pub fn stands_on(&self) -> impl Iterator<Item = &Path> { self.0.stands_on() }
 
   /// Whether one of these files changed since, for who asks again and again.
   ///
