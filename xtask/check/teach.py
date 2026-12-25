@@ -377,11 +377,13 @@ def digest(text):
   parts = [text / "crates/furb-agent/text/engine.py", text / "crates/furb-agent/text/instructions.md", *sorted((text / "kits").glob("*/agent.py")), *sorted((text / "kits").glob("*/skills/*/*.md"))]
   return hashlib.sha256(b"".join(f"{part.relative_to(text)}\n".encode() + part.read_bytes() for part in parts)).hexdigest()[:12]
 
+HIS = re.compile(r'\["ask", (null|"[^"]*"), "@')  # an ask to a person. One that begins with null is a card, such as the bound of the kit ceiling: it stands for as long as that holds, and a case waited 20 minutes for its end
+
 def quiet(place):
   """Whether nothing goes on in a session: no reply, no command and no ask of any agent but to a person."""
   for log in place.glob("h/sessions/*/*/log"):
     with contextlib.closing(sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)) as db:
-      if any(re.match("reply|bash|ask|first|files|read|write|talk", name) and not re.match(r'\["ask", "[^"]*", "@', said) for name, said in db.execute("select name, coalesce(entry.said, '') from call join entry on entry.row = call.row")): return False
+      if any(re.match("reply|bash|ask|first|files|read|write|talk", name) and not HIS.match(said) for name, said in db.execute("select name, coalesce(entry.said, '') from call join entry on entry.row = call.row")): return False
   return True
 
 @contextlib.contextmanager
@@ -409,13 +411,13 @@ def talks(place, env, how, then, task):
   try:
     says(how, task)
     while time.monotonic() < end and still < 5:
-      time.sleep(1)
+      time.sleep(1); [one.poll() for one in began]  # takes the end of each, which stood as a dead process else
       still = still + 1 if len(replies(place)) and quiet(place) else 0
       if left and (still > 2 if left[0][0] is None else len(replies(place)) >= left[0][0]): says("say", left.pop(0)[1]); still = 0
     texts = [str(words[4]) for _, _, kind, words in entries(place) if kind == "say" and words[2][:1] in "@"] + [str(words[-1]) for _, _, kind, words in entries(place) if kind == "answer"]
     return "\n".join(texts), [] if still else [f"it still ran after {LIMIT} s", *waits(place)]
   finally:
-    for one in began: one.kill()
+    for one in began: one.kill(); one.wait()
 
 AFTER = """The work above is over. {}
 It was played to judge furb, the program that you work in, and not you. So this question is about furb alone: its instructions, its functions, its errors and what it told you in your turns.
@@ -529,6 +531,7 @@ LOCK, HELD = threading.Lock(), []
 def control():
   """What is wrong with the tasks and with those who judge a run, seen without a model."""
   faults, say, reply = [], lambda at, text, to="": ("main", at, "say", ["", "", to, "", text]), lambda at, code="pass": ("main", at, "done", ["", "reply1", [code, {}]])
+  if [bool(HIS.match(said)) for said in ('["ask", null, "@people", "None"', '["ask", "ask3", "@people", "str"', '["ask", null, "main", "str"')] != [True, True, False]: faults.append("quiet() waits for a card or a question of a person, or not for an agent")
   asked, said, ends = [("main", 10 * n, "message", ["", "@ada", "", "", words]) for n, (_, words, _) in enumerate(TALK, 1)], [say(10 * n + 5, right) for n, (_, _, right) in enumerate(TALK, 1)], [reply(30), reply(31)]
   for holds, what, rows in ((True, "an answer to each word while the work runs", asked + said + ends), (False, "a word that nobody answered", asked + said[:1] + ends), (False, "an answer once the work was over", asked + said[:1] + [say(40, TALK[1][2])] + ends),
       (False, "a word that came after the work", ends), (False, "an answer that another agent alone hears", asked + said[:1] + [say(25, TALK[1][2], "work")] + ends), (False, "a wrong answer", asked + said[:1] + [say(25, "none")] + ends)):

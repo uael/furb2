@@ -82,7 +82,7 @@ def mirror(size):
     subprocess.run(["open", "-g", "-n", "-a", "Ghostty", "--args", "--config-default-files=false", "--window-save-state=never", f"--window-width={size[0]}", f"--window-height={size[1]}", "--window-padding-x=0", "--window-padding-y=0",
                     "--font-size=13", "--background=14191f", "--title=furb-eyes", "--confirm-close-surface=false", "--quit-after-last-window-closed=true", "--macos-titlebar-style=hidden", f"--command=/usr/bin/python3 {HOME}/mirror.py {AT}"], check=True)
     time.sleep(2); subprocess.run(["open", "-g", "-a", "Ghostty", str(HOME)], check=True)
-    for _ in range(60):
+    for _ in range(600):  # at a load of 300 it came 30 s after its start
       time.sleep(0.1)
       try: s.connect(AT); break
       except OSError: s.close(); s = socket.socket(socket.AF_UNIX)

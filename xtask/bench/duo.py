@@ -77,7 +77,7 @@ def opened(side, scene, size):
 
 def played(side, name, kept):
   scene = SCENES[name]
-  w, ready = opened(side, scene, SIZE); hand, step = eye.Hand(w), "its start"; hand.most = 25
+  w, ready = opened(side, scene, SIZE); hand, step = eye.Hand(w), "its start"; hand.most = 60
   try:
     w.until(ready, 40); hand.rest(0.3, 2)
     for one in scene["us" if side == "furb" else "them"]:
@@ -107,7 +107,7 @@ elif sys.argv[1] == "switch":
   os.read = lambda fd, n: took_(fd, n).replace(b"\x1b[?1049l", b"\x1b[H\x1b[2J")  # pyte knows no second screen: it told no empty page where a person saw one for 0.8 s
   def gone(side):
     """Seconds from enter on another session until it stands, and for how long the page was empty meanwhile."""
-    scene, words = SCENES["switch"], ""; w, ready = opened(side, scene, SIZE); hand = eye.Hand(w); hand.most = 25
+    scene, words = SCENES["switch"], ""; w, ready = opened(side, scene, SIZE); hand = eye.Hand(w); hand.most = 60
     try:
       w.until(ready, 40); hand.rest(0.3, 2); steps = [one.split("::")[0] for one in scene["us" if side == "furb" else "them"]]; at = steps.index("wait=1.5")
       hand.play(steps[:at]); w.until("Paint the door", 20); hand.rest(0.3, 2); hand.play([steps[at + 1].replace("<enter>", "")]) if "<down>" in steps[at + 1] else None
