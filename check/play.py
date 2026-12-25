@@ -16,6 +16,7 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
   name REGEX            the same, and $1 is its group in all later steps. It takes the first place, and a kit runs a command of its own at the start: `name (bash\\d+) bash reply` is one of a reply
   read, unread          what the model was given with its last request has TEXT, or has it not
   file PATH TEXT, wait 1, kill daemon, kill window, kill all as a machine that goes down, kills 9 of the daemon by chance while the play goes on
+Wait for what shows that it is so, never for a time: a session reads its kits before its first reply, so after `wait 1` on a full machine the second message joins the first, and the play judges something else.
 $P is the folder of the project and $R that of furb. The play of a number runs there, with the home of who runs it. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
 """
 import base64, contextlib, difflib, fcntl, functools, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
@@ -303,7 +304,8 @@ class World:
     if self.at.exists(): subprocess.run(f"chmod -R u+w {self.at}; rm -rf {self.at}", shell=True)  # a play had shut a folder
   def sweep(self):
     self.kill()
-    for row in subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
+    # with the environment, which alone names the home of a daemon: one that still compiled had no socket, and 62 of them stood here at once
+    for row in subprocess.run(["ps", *(["-axEww"] if sys.platform == "darwin" else ["axeww"]), "-o", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
       if str(self.at) in row and int(row.split()[0]) != os.getpid():
         try: os.kill(int(row.split()[0]), signal.SIGKILL)
         except OSError: pass

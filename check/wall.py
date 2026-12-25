@@ -5,7 +5,7 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py [OWNER or STO
 It builds furb, plays all, and prints for each owner how many are green, red and without a play, then the first reds in the order in which he meets them. A play that was not red like that at the last wall
 goes once more with less beside it, so a loaded machine makes no red. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --red plays what was red there. --kills ends the daemon at moments of chance while each play goes on.
 --deaf plays them on a furb with nobody in it, where each play that is green is blind."""
-import atexit, concurrent.futures, collections, contextlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
+import atexit, concurrent.futures, collections, contextlib, fcntl, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
 if "--deaf" in sys.argv: os.environ["FURB_PLAYED"] = str(pathlib.Path(__file__).resolve().parent / "deaf/furb")
 import play
 
@@ -38,13 +38,17 @@ def main():
   if "--deaf" in sys.argv:
     with concurrent.futures.ProcessPoolExecutor(8) as pool: blind = [one.name for one, got in zip(plays, pool.map(judged, plays)) if not got and one.way != "count"]
     sys.exit(f"BLIND: {blind}" if blind else f"{len(plays)} plays are red on a furb with nobody in it")
+  turn = open(kept.with_suffix(".turn"), "w")
+  try: fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
+  except OSError: print("Another wall runs, and this one begins at its end", flush=True), fcntl.flock(turn, fcntl.LOCK_EX)
   still = pathlib.Path(tempfile.mkdtemp(prefix="fw", dir="/tmp"))
-  if built:  # the program and its texts as they stand now, whatever others write meanwhile
+  if built:  # the program and its texts as they stand now, whatever others write or build meanwhile
     for one in ("crates/furb-agent", "crates/furb-client/widgets", "kits"): shutil.copytree(play.root / one, still / one)
-    (still / "interpreter").symlink_to(pathlib.Path.home() / ".cache/furb/interpreter")  # where a release has it
+    shutil.copytree(pathlib.Path.home() / ".cache/furb/interpreter", still / "interpreter", ignore=lambda _, names: {*names} - {"interpreter.wasm", "library.json"})  # where a release has it
     play.FURB = pathlib.Path(shutil.copy2(play.FURB, still / "furb"))
     os.environ |= {"FURB_PLAYED": str(play.FURB), "STILL": str(still)}
   atexit.register(shutil.rmtree, still, True)
+  judged(play.Story("ready", "proofs real 1 | A new interpreter is compiled once\nsay Hello\nsee/150 heard: Hello"))
   dead = {way: got[0] for way, name in FIRST.items() if any(one.way == way for one in plays) and (got := judged(all_[name]) and judged(all_[name]))}
   dead |= {"window": dead["real"]} if "real" in dead else {}
   go = []
