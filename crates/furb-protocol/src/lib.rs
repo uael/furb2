@@ -39,8 +39,9 @@
 //! its model read and wrote, as `{"seen": k, "past": text}`. With the number of a row in the place of 0 it gives the longest text in that row, such as what a
 //! command wrote. With `"upto": row` beside the 0 it is the past as it stood at that row, with what the agent let go of since then. `{"look": k, "to": agent,
 //! "paths": word, "folders": false}` gives what [`What::Paths`] says, as `{"seen": k, "fault": why, "many": n, "paths": [100 at most]}`, where `fault` is empty
-//! or says why some are missing. `{"seen": k}` alone says that a newer word took its place. `{"look": k, "bytes": path, "known": sha}` gives a file of any
-//! kind, up to 4 MiB, as `{"seen": k, "bytes": {"sha": s, "data": base64}}`. There is no `data` when `known` is the SHA-256 that it has, and `{"why": text}`
+//! or says why some are missing. It can come twice with one key: at once from the files that git knows, and again once the whole folder was read. The
+//! later one holds. `{"seen": k}` alone says that a newer word took its place. `{"look": k, "bytes": path, "known": sha}` gives a file of any kind, up to
+//! 4 MiB, as `{"seen": k, "bytes": {"sha": s, "data": base64}}`. There is no `data` when `known` is the SHA-256 that it has, and `{"why": text}`
 //! alone says why there is nothing to see. `{"look": k, "to": agent, "context": true}` gives what its model reads, in bytes, as `{"agent": a, "system": [[name,
 //! size]], "turns": [[name, size]], "cut": c, "pasts": [[row, at, used]]}`: what stands before its turns, its turns by their names, and whether it let go of a
 //! part of them since its last reply. `pasts` has each time that it did so, the oldest first, with the tokens that the last reply to end before had read: `"past": 0`
