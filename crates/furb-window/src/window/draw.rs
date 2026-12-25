@@ -977,8 +977,8 @@ impl<'a> Frame<'_, 'a> {
     let up = before.iter().enumerate().filter(|(_, id)| if held.is_empty() { id.0 != 0 } else { id.0 == item(held) }).find_map(place);
     // What a person reads stays while he does not scroll: a row of an item that is as tall as it was, since one that grows can stand above it.
     let still = before.iter().enumerate().filter(|(_, id)| was.iter().any(|one| one.0 == id.0 && rest.tall.contains(one))).find_map(place).or(up);
-    // Another page has none of the empty rows that stood under the one before.
-    rest.free *= usize::from(skip == 0 || up.is_some());
+    // Another page has none of the empty rows that stood under the one before, and those under a list that was shorter than the screen fill as soon as more of it comes.
+    rest.free *= usize::from((skip == 0 || up.is_some()) && was.iter().map(|one| one.1).sum::<usize>() >= high);
     let [most, hidden, free] = [lines.len().cast_signed() - high.cast_signed(), skip.cast_signed(), rest.free.cast_signed()];
     // An item that opened is seen whole, or from its first row on when it is taller than the screen.
     let own = |id: &Id| id.0 == item(held);
@@ -1286,6 +1286,19 @@ mod tests {
     let stands = |empty, room| (empty, json!(room));
     let ways = [free(false, 9), free(false, 7), free(false, 1), free(false, 1), free(true, 1)];
     assert_eq!(ways, [stands(0, 9), stands(2, 7), stands(3, 6), stands(3, 6), stands(0, 9)], "the room for the list is told without its empty rows");
+  }
+
+  /// The first frame after a tall block shrank has too few items, since their number was chosen by the heights of the frame before.
+  #[test]
+  fn a_list_that_was_short_for_one_frame_leaves_a_third_empty_at_most() {
+    let item = |key: &str, many: usize| json!([key, ["t", {}, [[vec![key; many].join("\n"), ""]]]]);
+    let mut painter = Painter::default();
+    let mut free = |items: Vec<Value>| {
+      framed(&mut painter, &json!(["f", {}, items]), 9, 9);
+      shown(&painter).iter().rev().take_while(|row| row.is_empty()).count()
+    };
+    let ways = [free(vec![item("a", 9), item("b", 9)]), free(vec![item("b", 2)]), free(vec![item("a", 9), item("b", 2)])];
+    assert_eq!(ways, [0, 7, 3]);
   }
 
   #[test]
