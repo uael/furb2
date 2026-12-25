@@ -20,6 +20,7 @@ START = "%d %f" % (os.getpid(), time.time())  # by which an agent knows its newe
 HEAD = re.compile(r"^#(?=@|(?:turn|past|fault|start)$|(?:kit|program) |[\w.-]*[a-z]\d+$)", re.M)  # a line of a text that would stand there as a row of its own
 IMAGE = re.compile(r"^\[image ([\w-]+\.(?:png|jpeg|jpg|gif|webp))\]$", re.M)
 MADE_UP = re.compile(r"#(?:(?:bash|read|write|ask|run|reply)\d+|turn|program \w+)\s*$|</?(?:antml:)?(?:function|tool)_(?:result|output)|(<(?:antml:)?invoke name=)")
+PROSE = re.compile(r"[A-Z][\w']*,? [\w'`].*[.:!]\s*$")  # Haiku said a sentence above 3 of 7 programs, and each of them was lost by it
 TEXTS = re.compile(r"""#[^\n]*|(\"\"\"|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'""", re.S)  # a comment, or a text of a program: the second group of a long one is empty while it is open
 CLOCK = lambda at: time.strftime("%H:%M" if at < time.time() + 43200 else "%a %H:%M", time.localtime(at))
 
@@ -119,7 +120,7 @@ class Try:
 
 class Program:
   """The reply by whole lines, with no fence around it. It is over before what a model can only make up: results come from the world alone, and furb has no tools."""
-  def __init__(self): self.text, self.rest, self.fenced, self.over = "", "", False, ""
+  def __init__(self): self.text, self.rest, self.fenced, self.begun, self.over = "", "", False, False, ""
 
   def add(self, words, last=False):
     self.rest += words
@@ -128,9 +129,11 @@ class Program:
       self.line(line + "\n")
 
   def line(self, line):
-    if not self.text:
+    if not self.begun:
       if line.startswith("```"): self.fenced = True
       if line.startswith("```") or not line.strip(): return
+      if PROSE.match(line): line = "# " + line
+      self.begun = line[0] != "#"
       line = re.sub(r"^\s*(?=[=,])", "_ ", line)  # Haiku began 1 of 24 programs with `= await read(..)`
     if line[0] in "#<`" and not any(one[1] and not one[2] for one in TEXTS.finditer(self.text)):
       if self.fenced and line.strip() == "```":
