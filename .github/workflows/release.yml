@@ -1,0 +1,101 @@
+# The files of a release, from any commit on main: built on a machine of each system, joined, and proved as a person gets them. `cargo xtask release COMMIT` begins it and brings them.
+# It publishes nothing and has no right to: that is one word of the owner, on the files that it keeps as the artifact `release`.
+# Each job of the end is a system that furb runs on. On Windows a shell says how furb runs there, and it is played in WSL 2.
+name: release
+run-name: release ${{ inputs.commit }}
+on:
+  workflow_dispatch:
+    inputs:
+      commit: { required: true, description: "The commit, all 40 characters of it. The scripts that build and prove it are those of main" }
+permissions: { contents: read }
+concurrency: { group: "release-${{ inputs.commit }}" }
+defaults: { run: { shell: bash } }
+jobs:
+  part:
+    name: ${{ matrix.target }}
+    strategy:
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, on: macos-15 }
+          - { target: x86_64-unknown-linux-musl, on: ubuntu-24.04 }
+          - { target: aarch64-unknown-linux-musl, on: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    env: { GH_TOKEN: "${{ github.token }}", TARGET: "${{ matrix.target }}" }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ inputs.commit }}", fetch-depth: 0, filter: "blob:none" }
+      - run: git checkout -q "$GITHUB_SHA" -- 'xtask/*.py'
+      - name: The interpreter that interpreter.lock names
+        run: |
+          sums=$(sed -n '/^\[outputs\]/,$s/^"\(.*\)" = "\(.*\)"$/\2  \1/p' crates/furb-agent/interpreter/interpreter.lock)
+          gh release download "interpreter-$(echo "$sums" | head -c 12)" -D ~/.cache/furb-v2/interpreter
+          cd ~/.cache/furb-v2/interpreter && echo "$sums" | shasum -a 256 -c
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q > /dev/null && sudo apt-get install -yq --no-install-recommends musl-tools > /dev/null
+      - run: rustup target add "$TARGET"
+      - run: python3 -B xtask/dist.py part "$TARGET" "out/$TARGET"
+      - uses: actions/upload-artifact@v7
+        with: { name: "part-${{ matrix.target }}", path: out, retention-days: 1, if-no-files-found: error }
+  join:
+    needs: part
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ inputs.commit }}", fetch-depth: 0, filter: "blob:none" }
+      - run: git checkout -q "$GITHUB_SHA" -- 'xtask/*.py' xtask/install.sh
+      - uses: actions/download-artifact@v8
+        with: { pattern: "part-*", merge-multiple: true, path: parts }
+      - name: The archives, the script, the packages and their sha256
+        run: |
+          pip install -q --target "$RUNNER_TEMP/zig" ziglang==0.17.1  # for the licenses of the libraries of C, which stand beside it
+          PATH=$RUNNER_TEMP/zig/ziglang:$PATH python3 -B xtask/dist.py join parts release
+          { echo '```'; cat release/SHA256SUMS; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with: { name: release, path: release, if-no-files-found: error }
+  proof:
+    needs: join
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: mac, on: macos-15 }
+          - { system: linux, on: ubuntu-24.04, boxed: x86_64-unknown-linux-musl }
+          - { system: linux-arm, on: ubuntu-24.04-arm, boxed: aarch64-unknown-linux-musl }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: release, path: release }
+      - run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo ~/.local/bin >> "$GITHUB_PATH"
+      - run: uv run -q --no-project xtask/check/installs.py release
+      - if: matrix.boxed && !cancelled()
+        run: uv run -q --no-project xtask/check/installs.py release ${{ matrix.boxed }}
+  windows:
+    needs: join
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: release, path: release }
+      - name: A shell of Windows says how it runs
+        run: |
+          uname -sm
+          if said=$(sh < release/install.sh 2>&1); then echo "it ended well: $said"; exit 1; fi
+          echo "$said"; [[ $said == *"wsl --install"* ]]
+      - uses: Vampire/setup-wsl@v7
+        with: { distribution: Ubuntu-24.04, wsl-version: 2, additional-packages: "curl git ca-certificates bash" }
+      - name: And in WSL 2 it does
+        shell: wsl-bash {0}
+        run: |
+          set -eu
+          uname -a; useradd -m -s /bin/bash ada 2>/dev/null || true
+          cp -r . /home/ada/furb; chown -R ada /home/ada
+          su - ada -c 'set -eu; curl -LsSf https://astral.sh/uv/install.sh | sh; cd furb; ~/.local/bin/uv run -q --no-project xtask/check/installs.py release'

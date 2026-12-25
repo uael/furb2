@@ -1,10 +1,12 @@
 """dist: the release of furb: for each system an archive that stands anywhere, with the interpreter, the texts, the kits, the licenses and the notices beside the program, and the script that installs it.
 
-  cargo xtask release [OUT]    OUT is target/dist when none is named
+  cargo xtask release [COMMIT]    brings the release of a commit, or of the last one, into target/dist
 
-OUT gets furb-<system>.tar.gz for each one, the same folder open beside it, install.sh with their sha256, and the packages for pip, npm and cargo. It publishes nothing, and its last lines are the commands that do.
-It builds on a Mac on arm64, as the interpreter does, with zig for the C of the dependencies on Linux. It takes the last commit alone, in a clone below target,
-which stays for the next release: the first one takes some half an hour, and each later one builds only what changed."""
+GitHub builds and proves it by .github/workflows/release.yml, each system on a machine of its own, and this begins that run when none stands. It compares the sha256 of each file, opens each archive beside itself,
+and publishes nothing: its last lines are the commands that do. The workflow has two words of its own here:
+
+  python3 xtask/dist.py part TARGET OUT    what a machine of that system alone can make: the program, and the interpreter as that system runs it
+  python3 xtask/dist.py join PARTS OUT     the release from the parts of each system, on any machine that has cargo and zig"""
 import gzip, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request
 import notices, packages
 
@@ -12,68 +14,36 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 PARTS = "crates/furb-agent/text", "crates/furb-window/widgets", "kits", "crates/furb-agent/interpreter/kernel.py"
 INTERPRETER = "crates/furb-agent/interpreter"
 MAC = "aarch64-apple-darwin"
-TARGETS = {MAC: "", "aarch64-unknown-linux-musl": "aarch64-linux-musl", "x86_64-unknown-linux-musl": "x86_64-linux-musl"}  # each with its name in zig
-# The compiler of C. The build of a crate names the target in the way of Rust, which zig does not read.
-CC = """#!/bin/sh
-for word; do shift; case $word in --target=*) ;; *) set -- "$@" "$word" ;; esac; done
-exec zig cc -target {} -fno-sanitize=undefined "$@"
-"""
+TARGETS = MAC, "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"
 
 def ran(*command, at=ROOT, **env):
   return subprocess.run(command, cwd=at, check=True, env={**os.environ, **env}, stdout=subprocess.PIPE, text=True).stdout
 
-def tool(name, text):
-  path = ROOT / "target" / name
-  path.parent.mkdir(exist_ok=True)
-  path.write_text(text)
-  path.chmod(0o755)
-  return str(path)
-
-def built(target, *more):
-  """The program for a system, and nothing of the open work of others: its folder of builds is its own."""
-  env, zig, under = {"CARGO_PROFILE_RELEASE_STRIP": "true"}, TARGETS[target], target.replace("-", "_")
-  if zig: env |= {f"CC_{under}": tool(f"{zig}-cc", CC.format(zig)), f"AR_{under}": tool("zig-ar", '#!/bin/sh\nexec zig ar "$@"\n'), f"CARGO_TARGET_{under.upper()}_LINKER": "rust-lld"}
-  ran("nice", "-n", "10", "cargo", "build", "--locked", "-j", "4", "-p", "furb", "--release", "--target", target, "--target-dir", "target/for-all", *more, **env)
-  return ROOT / "target/for-all" / target / "release/furb"
-
-def compiled(compiler, target, interpreter):
-  """The interpreter as a system runs it, so that a first start there compiles nothing. It takes up to a minute of processor, so it is kept for as long as nothing that it is made of changes."""
-  made = hashlib.sha256(b"".join(path.read_bytes() for path in (interpreter / "interpreter.wasm", ROOT / "Cargo.lock", ROOT / "crates/furb-agent/src/host.rs"))).hexdigest()[:16]
-  kept = pathlib.Path.home() / f".cache/furb-v2/for-others/{target}-{made}.cwasm"
-  if not kept.exists():
-    with tempfile.TemporaryDirectory() as at:
-      shutil.copy2(interpreter / "interpreter.wasm", at)
-      ran(str(compiler), "compile", at, target)
-      kept.parent.mkdir(parents=True, exist_ok=True)
-      new = kept.with_suffix(f".{os.getpid()}")
-      shutil.copy2(next(pathlib.Path(at).glob("*.cwasm")), new); new.replace(kept)
-  return {f"{INTERPRETER}/{hashlib.sha256((interpreter / 'interpreter.wasm').read_bytes()).hexdigest()[:12]}.cwasm": kept} | imported(compiler, interpreter)
+def made(furb, target, interpreter):
+  """What a furb of a system brings beside the texts: the interpreter, and all that a first start would else make for itself, which takes up to a minute."""
+  own = pathlib.Path(tempfile.mkdtemp())
+  for one in ("interpreter.wasm", "library.json"): shutil.copy2(interpreter / one, own)
+  ran(str(furb), "compile", own, target)  # with its system named, it asks for no more than each processor of that system has
+  return {f"{INTERPRETER}/{one.name}": one for one in (*own.iterdir(), imported(furb, own))} | {"furb": pathlib.Path(furb)}
 
 def imported(furb, interpreter):
-  """The memory that holds the modules of the kernel and nothing else, which a first start takes seconds to make. The interpreter alone reads it, so one serves each system.
-  A furb with no kit makes it in a home of its own, once for as long as nothing that it is made of changes."""
-  made = hashlib.sha256(b"".join(path.read_bytes() for path in (interpreter / "interpreter.wasm", ROOT / "crates/furb-agent/src/host.rs", ROOT / INTERPRETER / "kernel.py"))).hexdigest()[:16]
-  kept = pathlib.Path.home() / f".cache/furb-v2/for-others/imports-{made}"
-  if not kept.exists():
-    with tempfile.TemporaryDirectory(dir="/tmp") as at:  # a socket has a short path
-      home = pathlib.Path(at).resolve()
-      for part in ("room", "furb/kits"): (home / part).mkdir(parents=True)
-      for part in PARTS:
-        if part == "kits": continue
-        (home / "furb" / part).parent.mkdir(parents=True, exist_ok=True)
-        (home / "furb" / part).symlink_to(ROOT / part)
-      env = {"HOME": at, "PATH": os.environ["PATH"], "SHELL": "/bin/sh", "TERM": "dumb", "FURB_ROOT": str(home / "furb"), "FURB_INTERPRETER": str(interpreter)}
-      with open(home / "said", "wb") as said: daemon = subprocess.Popen([str(furb), "serve", str(home / "room")], stdin=subprocess.PIPE, stdout=said, stderr=said, env=env)
-      try:
-        until = time.monotonic() + 120
-        while not (found := [one for one in home.glob(".cache/furb-v2/imports/*") if re.fullmatch(r"[0-9a-f]{64}\.[0-9a-f]{12}", one.name)]):
-          if daemon.poll() is not None or time.monotonic() > until: sys.exit(f"furb made no memory of the modules: {(home / 'said').read_text(errors='replace')[-2000:]}")
-          time.sleep(0.1)
-      finally: daemon.kill(); daemon.wait()
-      new = kept.with_suffix(f".{os.getpid()}")
-      new.mkdir(parents=True); shutil.copy2(found[0], new); new.replace(kept)
-  one, = kept.iterdir()
-  return {f"{INTERPRETER}/{one.name}": one}
+  """The memory that holds the modules of the kernel and nothing else, which a first start takes seconds to make. A furb with no kit makes it in a home of its own."""
+  with tempfile.TemporaryDirectory(dir="/tmp") as at:  # a socket has a short path
+    home = pathlib.Path(at).resolve()
+    for part in ("room", "furb/kits"): (home / part).mkdir(parents=True)
+    for part in PARTS:
+      if part == "kits": continue
+      (home / "furb" / part).parent.mkdir(parents=True, exist_ok=True)
+      (home / "furb" / part).symlink_to(ROOT / part)
+    env = {"HOME": at, "PATH": os.environ["PATH"], "SHELL": "/bin/sh", "TERM": "dumb", "FURB_ROOT": str(home / "furb"), "FURB_INTERPRETER": str(interpreter)}
+    with open(home / "said", "wb") as said: daemon = subprocess.Popen([str(furb), "serve", str(home / "room")], stdin=subprocess.PIPE, stdout=said, stderr=said, env=env)
+    try:
+      until = time.monotonic() + 120
+      while not (found := [one for one in home.glob(".cache/furb-v2/imports/*") if re.fullmatch(r"[0-9a-f]{64}\.[0-9a-f]{12}", one.name)]):
+        if daemon.poll() is not None or time.monotonic() > until: sys.exit(f"furb made no memory of the modules: {(home / 'said').read_text(errors='replace')[-2000:]}")
+        time.sleep(0.1)
+    finally: daemon.kill(); daemon.wait()
+    return pathlib.Path(shutil.copy2(found[0], tempfile.mkdtemp()))
 
 def laid(new, files):
   """The folder of a furb, from {path: file}."""
@@ -109,39 +79,72 @@ def script(sums, name, at, python, text=""):
   for mark, value in {"@FROM@": at, "@NAME@": name, "@SUMS@": listed(sums), "@PYTHON@": python[0], "@PYTHONS@": listed(python[1])}.items(): text = text.replace(mark, value)
   return text
 
-def main():
-  out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "target/dist").resolve()
-  if out.exists() and any(out.iterdir()) and not (out / "install.sh").exists(): sys.exit(f"{out} holds no release of furb, so it stays: name another one")
-  address = re.search(r"github\.com[:/](.+?)(\.git)?$", (origin := ran("git", "remote", "get-url", "origin").strip()))
-  if not address: sys.exit("origin is no repository of GitHub, and the script has to say where its archives stand")
-  if "--clone" not in sys.argv:  # the open work of others stays out of a release, and what builds it is of the same commit
-    if not (clone := ROOT / "target/release-of").exists(): ran("git", "clone", "-q", "--shared", "--no-checkout", str(ROOT), str(clone))
-    # It reads the objects of this folder, so it fetches nothing: a fetch fails while a copy for a try is being made here.
-    for words in (("checkout", "-q", "--force", "--detach", ran("git", "rev-parse", "HEAD").strip()), ("remote", "set-url", "origin", origin)): ran("git", *words, at=clone)
-    sys.exit(subprocess.run([sys.executable, "-B", clone / "xtask/dist.py", out, "--clone"], cwd=clone).returncode)
+def source(folder):
+  """The archive of the Python that interpreter.lock names, for its license."""
+  name, version, wanted = re.search(r'"(Python-([\d.]+)\.tar\.xz)" = "(\w+)"', (ROOT / INTERPRETER / "interpreter.lock").read_text()).groups()
+  with urllib.request.urlopen(f"https://www.python.org/ftp/python/{version}/{name}", timeout=60) as said: (folder / name).write_bytes(whole := said.read())
+  if hashlib.sha256(whole).hexdigest() != wanted: sys.exit(f"{name} of python.org is not the one that interpreter.lock names")
+  return folder / name
+
+def part(target, out):
+  ran("cargo", "build", "--locked", "-p", "furb", "--release", "--target", target, CARGO_PROFILE_RELEASE_STRIP="true")
+  laid(out, made(ROOT / "target" / target / "release/furb", target, pathlib.Path.home() / ".cache/furb-v2/interpreter"))
+
+def joined(parts, out):
+  """The release: an archive for each system, the script, the packages for pip, npm and cargo, and the sha256 of each file."""
+  address = re.search(r"github\.com[:/](.+?)(\.git)?$", ran("git", "remote", "get-url", "origin").strip())[1]
   commit, when = ran("git", "log", "-1", "--format=%h %ct", "--abbrev=9").split()
-  version = re.search(r'(?m)^version = "(.+)"', (ROOT / "crates/furb/Cargo.toml").read_text())[1]
-  ran(f"{INTERPRETER}/build.sh")
-  ran("rustup", "target", "add", *TARGETS)
-  interpreter = pathlib.Path.home() / ".cache/furb-v2/interpreter"
-  out.mkdir(parents=True, exist_ok=True)
-  (changes := out / "changes").write_text(ran("git", "log", "--first-parent", "--format=%h %s", "--abbrev=9"))
-  files = {path: ROOT / path for path in ran("git", "ls-files", *PARTS).splitlines()} | {f"{INTERPRETER}/{one}": interpreter / one for one in ("interpreter.wasm", "library.json")} | {"changes": changes}
-  python = next(path for path in interpreter.glob("Python-*.tar.xz") if path.name in (ROOT / INTERPRETER / "interpreter.lock").read_text())
-  (told := out / "NOTICES").write_text(notices.notices(TARGETS, notices.beside(python)))
-  files |= {"LICENSE": ROOT / "LICENSE", "LICENSE-KITS": ROOT / "LICENSE-KITS", "NOTICES": told}
-  # One furb compiles the interpreter for each system. The release for the Mac takes its place in the folder of the builds, so it does all of it first.
-  compiler, sums = built(MAC, "--features", "furb-agent/everywhere"), {}
-  modules = {target: compiled(compiler, target, interpreter) for target in TARGETS}
-  for target in TARGETS:
-    laid(out / target, files | modules[target] | {"furb": built(target)})
-    sums[target] = packed(out / target, out / f"furb-{target}.tar.gz", int(when))
-    print(f"{out / f'furb-{target}.tar.gz'}: {(out / f'furb-{target}.tar.gz').stat().st_size / 1e6:.1f} MB", flush=True)
-  name, page, bring = f"{version}-{commit}", f"https://github.com/{address[1]}/releases", pythons()
+  version, sums = re.search(r'(?m)^version = "(.+)"', (ROOT / "crates/furb/Cargo.toml").read_text())[1], {}
+  out.mkdir(parents=True)
+  with tempfile.TemporaryDirectory() as at:
+    (changes := (at := pathlib.Path(at)) / "changes").write_text(ran("git", "log", "--first-parent", "--format=%h %s", "--abbrev=9"))
+    (told := at / "NOTICES").write_text(notices.notices(TARGETS, notices.beside(source(at))))
+    files = {path: ROOT / path for path in ran("git", "ls-files", *PARTS).splitlines()} | {"changes": changes, "LICENSE": ROOT / "LICENSE", "LICENSE-KITS": ROOT / "LICENSE-KITS", "NOTICES": told}
+    for target in TARGETS:
+      laid(at / target, files | {str(one.relative_to(parts / target)): one for one in (parts / target).rglob("*") if one.is_file()})
+      (at / target / "furb").chmod(0o755)  # GitHub keeps no mode of a file between two jobs
+      sums[target] = packed(at / target, archive := out / f"furb-{target}.tar.gz", int(when))
+      print(f"{archive.name}: {archive.stat().st_size / 1e6:.1f} MB")
+  name, page, bring = f"{version}-{commit}", f"https://github.com/{address}/releases", pythons()
   (out / "install.sh").write_text(script(sums, name, f"{page}/latest/download", bring))
-  wheel, npm, crate = packages.made(out, script(sums, name, f"{page}/download/v{version}", bring), name, address[1], int(when))  # a package takes its own release for good, and never the archives of a later one
-  print(f"{out / 'install.sh'}: installs {version} of {commit}. To give it to all, first the release, since the packages fetch from it:",
-    f"  gh release create v{version} --target {ran('git', 'rev-parse', 'HEAD').strip()} --title v{version} --generate-notes --latest {' '.join(str(out / f'furb-{target}.tar.gz') for target in TARGETS)} {out / 'install.sh'}",
-    f"  uv publish {wheel}", f"  npm publish --access public {npm}", f"  cargo publish --manifest-path {crate / 'Cargo.toml'}", sep="\n")
+  packages.made(out, script(sums, name, f"{page}/download/v{version}", bring), name, address, int(when))  # a package takes its own release for good, and never the archives of a later one
+  shutil.rmtree(out / "npm")
+  (out / "SHA256SUMS").write_text("".join(f"{hashlib.sha256(one.read_bytes()).hexdigest()}  {one.relative_to(out)}\n" for one in sorted(out.rglob("*")) if one.is_file()))
+
+def run_of(commit):
+  """The run at GitHub that made the release of a commit, or that makes it now."""
+  runs = [run for run in json.loads(ran("gh", "run", "list", "-w", "release.yml", "-L", "50", "--json", "databaseId,displayTitle,status,conclusion,url")) if run["displayTitle"] == f"release {commit}"]
+  return next((run for run in runs if run["conclusion"] == "success"), None) or next((run for run in runs if run["status"] != "completed"), None)
+
+def brought(word):
+  commit, out, new = ran("git", "rev-parse", "--verify", f"{word}^{{commit}}").strip(), ROOT / "target/dist", ROOT / "target/dist.new"
+  if not (run := run_of(commit)):
+    ran("gh", "workflow", "run", "release.yml", "-f", f"commit={commit}")
+    until = time.monotonic() + 90
+    while not (run := run_of(commit)):
+      if time.monotonic() > until: sys.exit("GitHub began no run of release.yml: gh run list -w release.yml")
+      time.sleep(3)
+  if not run["conclusion"]:
+    print(f"GitHub builds and proves it: {run['url']}", flush=True)
+    if subprocess.run(["gh", "run", "watch", str(run["databaseId"]), "--exit-status", "--interval", "20"], cwd=ROOT, stdout=subprocess.DEVNULL).returncode: sys.exit(f"this run did not end well, so it gives no release: {run['url']}")
+  shutil.rmtree(new, ignore_errors=True)
+  ran("gh", "run", "download", str(run["databaseId"]), "-n", "release", "-D", str(new))
+  told = dict(reversed(line.split("  ", 1)) for line in (new / "SHA256SUMS").read_text().splitlines())
+  here = {str(one.relative_to(new)): hashlib.sha256(one.read_bytes()).hexdigest() for one in new.rglob("*") if one.is_file() and one.name != "SHA256SUMS"}
+  if wrong := sorted(name for name in told | here if told.get(name) != here.get(name)): sys.exit(f"{new} is not what the run made: {', '.join(wrong)}")
+  for target in TARGETS:
+    with tarfile.open(new / f"furb-{target}.tar.gz") as tar: tar.extractall(new / target, filter="data")
+  shutil.rmtree(out, ignore_errors=True); new.rename(out)
+  version, at = re.search(r"NEW='(.+)-", (out / "install.sh").read_text())[1], out.relative_to(ROOT)
+  print(f"{at}: the release {version} of {commit}, {len(told)} files, each with the sha256 of {run['url']}\nTo give it to all, first the release, since the packages fetch from it:",
+    f"  gh release create v{version} --target {commit} --title v{version} --generate-notes --latest {' '.join(f'{at}/furb-{target}.tar.gz' for target in TARGETS)} {at}/install.sh",
+    f"  uv publish {at}/furb-{version}-py3-none-any.whl", f"  npm publish --access public {at}/furb-{version}-npm.tgz", f"  cargo publish --manifest-path {at}/crate/Cargo.toml", sep="\n")
+
+def main():
+  match sys.argv[1:]:
+    case ["part", target, out]: part(target, pathlib.Path(out).resolve())
+    case ["join", parts, out]: joined(pathlib.Path(parts).resolve(), pathlib.Path(out).resolve())
+    case [] | [_] as word: brought(*word or ["HEAD"])
+    case _: sys.exit(__doc__)
 
 if __name__ == "__main__": main()
