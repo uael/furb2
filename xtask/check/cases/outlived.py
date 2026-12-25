@@ -5,6 +5,7 @@ def outlived(s):
     told = json.loads(subprocess.run([s.program, "sessions", "--json"], cwd=s.folder, env=s.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True, timeout=60).stdout)
     return next(one["state"] for one in told["sessions"] if one["id"] == s.place.name)
   def named():
+    if not (s.place / "stands").exists(): return False  # a young daemon has not looked yet
     for one in (pathlib.Path(job) for agent in json.loads((s.place / "stands").read_text())["agents"] for job in agent["works"]):
       try:
         if str(begun) in (one / "job.json").read_text() and any((one / "claim").read_bytes()[8:16]): return True
