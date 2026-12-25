@@ -50,7 +50,7 @@ def given(kind):
   return [ROOT / "crates/furb-window/widgets/window.py", *(p for p in sorted((ROOT / "crates/furb-window/widgets").glob("*.py")) if kind == "window" and p.name != "window.py"), ROOT / "crates/furb-agent/interpreter/kernel.py"], {"settings", "source", "blame"}
 
 def look(kind, files, box, few):
-  """What ruff and ty say of copies of these files and of a planted one, or of the few that are named, each as path:line:column and what is wrong."""
+  """What ruff and ty say of these files and of a planted one, or of the few that are named, each as path:line:column and what is wrong."""
   box.mkdir()
   (paths, names), stub, verbs = given(kind), ["from typing import Any"], {}
   for path in paths:
@@ -60,11 +60,11 @@ def look(kind, files, box, few):
     names |= {*bound(path)}
   if names: (box / "__builtins__.pyi").write_text("\n".join([*stub, *(f"{name}: Any" for name in sorted(names - {*verbs}) if not name.startswith("__"))]) + "\n")
   takes = next((name for name, n in verbs.items() if isinstance(n, ast.FunctionDef) and not n.decorator_list and len(n.args.args) > len(n.args.defaults)), "planted_twice")
-  copies = {box / p.relative_to(ROOT): p.read_text() for p in files}
-  copies[box / "planted/first.py"] = files[0].read_text() + PLANT + f"def planted_verb(): return {takes}()\n"
-  copies[box / "planted/beside.py"] = "def planted(): return clock()\n"  # a name of crates/furb-window/widgets/widgets.py
+  for top in {p.relative_to(ROOT).parts[0] for p in files}: (box / top).symlink_to(ROOT / top)  # a copy of all 661, written and deleted, was 17 of 23 s in each landing
+  copies = {box / "planted/first.py": files[0].read_text() + PLANT + f"def planted_verb(): return {takes}()\n",
+            box / "planted/beside.py": "def planted(): return clock()\n"}  # a name of crates/furb-window/widgets/widgets.py
   for at, text in copies.items(): at.parent.mkdir(parents=True, exist_ok=True); at.write_text(text)
-  asked = [str(at) for at in copies if not few or at.parent == box / "planted" or ROOT / at.relative_to(box) in few]
+  asked = [*map(str, copies), *(str(box / p.relative_to(ROOT)) for p in files if not few or p in few)]
   (box / "xtask/check").mkdir(parents=True, exist_ok=True)
   for tool in (["ruff", "check", "--isolated", "--no-cache", "--target-version", "py314", "--select", ",".join(RULES), "--config", f"builtins = {json.dumps(sorted(names))}"],
                ["ty", "check", "--project", str(box), "--python-version", "3.14", "--exit-zero", "--extra-search-path", str(box / "xtask/check"), *(word for rule in CALLS for word in ("--error", rule))]):
