@@ -114,7 +114,22 @@ def listed(one, wide, lead):
   right = signs(id, len(word) + 2) if not picking and pointed() == id else (f"  {word:>3}", look_)
   return box(text((name, "dim" if quiet else ""), kept_sign(id), branch(one, wide - len(name) - max(3, len(word)) - 10), lead=lead, right=right, cut=True), edge="none", pad=2, on=f"{'joins' if picking else 'switch'} {id}")
 
-def sign(title): return "▪ ", HUES[sum(n * ord(c) for n, c in enumerate(title, 1)) % len(HUES)]
+logos = state("logos", got={}, at=0.0)  # [number, PNG] by the path of a project, "" for one that has none. It outlives the window, so a logo stands from the first frame on
+@on("drawn")
+def _(*_):
+  """The logos are sought where the session runs, once the page stands: for a project that is new here, and all of them again after a day."""
+  those = sorted({one["project"] for one in show("siblings") or [] if (one["project"] or "")[:1] == "/"})
+  if not me.cell or not those or me.may != "command" or me.now - logos.at < 86400 and all(one in logos.got for one in those): return
+  if (got := look(kit="projects", said={"logos": those})) is not None: logos.at, logos.got = me.now - 85800 * ("why" in got), {**dict.fromkeys(those, ""), **got.get("logos", {})}
+
+def sign(title):
+  """What stands before the name of a project: its logo where the terminal draws it, else a mark in a color of its own."""
+  shot = next((one for path, one in logos.got.items() if one and titled(path) == title), None) if me.cell else None
+  if not shot: return "▪ ", HUES[sum(n * ord(c) for n, c in enumerate(title, 1)) % len(HUES)]
+  number = int(shot[0], 16) or 1
+  if number not in painted: do("image", [number, 2, 1], shot[1])
+  painted[number] = me.now
+  return seats(2, 1)[0], f"#{number:06x} aside"
 def header(whose, rows):
   shut, title = whose in own.shut, titled(whose)
   return box(text((title, "dim"), lead=sign(title), right=(f"  {len(rows)} ▸", "faint") if shut else None, cut=True), edge="none", pad=2, on=f"heading {whose}")

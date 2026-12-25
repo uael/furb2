@@ -1,5 +1,5 @@
 """What the kit projects shows in the real window: his sessions under their projects, and what a right click does there."""
-import json, os, pathlib, pwd, shutil, signal, sqlite3, struct, subprocess, sys, time
+import json, os, pathlib, pwd, shutil, signal, sqlite3, struct, subprocess, sys, time, zlib
 
 
 def arranges(w):
@@ -238,7 +238,23 @@ def asides(w):
   finally: subprocess.run([w.furb, "--in", id, "stop"], env=env, stdin=subprocess.DEVNULL, capture_output=True); asks.wait()
 
 
+def logo(w):
+  """A project whose repository holds a logo stands with it, small, before its name, and one that has none with a mark. A terminal that draws nothing shows the mark for both."""
+  part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+  image = b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 40, 40, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((b"\0" + b"\xff\x80\x10" * 40) * 40)) + part(b"IEND", b"")
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  for name in "shop", "barn":
+    (w.base / name / ".git").mkdir(parents=True); (w.base / name / ".git/HEAD").write_text("ref: refs/heads/red\n"); (w.base / name / "docs").mkdir()
+    furb("sessions", "rename", furb("sessions", "new", str(w.base / name)), f"Paint the {name}")
+  (w.base / "shop/docs/Logo.png").write_bytes(image)
+  w.until("▪ shop"); w.until("▪ barn"); assert not w.images(), w.images()
+  w.rest(1); w.kill(); w.size, w.raw, w.terminal = (198, 50), b"", "kitty(0.41.1)"; w.open()
+  w.until("(?m)\U0010eeee[^ \n]*\U0010eeee[^ \n]*shop"); w.until("▪ barn"); w.shown("logo")
+  assert [one[:2] for one in w.images().values()] == [(2, 1)], w.images().keys()
+
 WINDOWS = {
+  "logo": ('say("You are welcome.")', logo),
   "differ": ('say("You are welcome.")', differ),
   "arranges": ('say("You are welcome.")', arranges),
   "nowhere": ('say("You are welcome.")', nowhere),
@@ -253,6 +269,7 @@ WINDOWS = {
   "asks_there": ('say("You are welcome.")', asks_there),
 }
 WINDOW_PLANTS = {
+  "logo": ("titled(path) == title), None) if me.cell", "titled(path) == title), None) if False"),
   "differ": ("lead = sign_, look_", "pass"),
   "asides": ("def apart(agent, rank): return rank != 0 and", "def apart(agent, rank): return False and"),
   "seeks": ('@key("ctrl+r")', '@key("alt+f9")'),

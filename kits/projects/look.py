@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What a person sent in the other sessions of a project, for the arrow up and the grey rest in a new one. It only reads.
 
-stdin: {"who": "@ann", "but": a pattern of what stays out, such as a key}. It prints {"said": [[text, id of the session], ..]}, the newest first and each text once. It runs on the python3 of the machine, 3.9 on macOS."""
+stdin: {"logos": [folders]} for the logos of projects, as logos.py finds them, or {"who": "@ann", "but": a pattern of what stays out, such as a key}. It prints {"said": [[text, id of the session], ..]}, the newest first and each text once. It runs on the python3 of the machine, 3.9 on macOS."""
 import json, os, pathlib, re, sqlite3, sys, time
 
 MANY, MOST = 500, 200_000  # texts, and letters of all of them
@@ -49,4 +49,5 @@ def elsewhere(own, who, but, until):
 
 if __name__ == "__main__":
   asked = json.load(sys.stdin)
+  if "logos" in asked: import logos; sys.exit(print(json.dumps({"logos": logos.logos(asked["logos"])})))
   print(json.dumps({"said": elsewhere(pathlib.Path(os.path.realpath(os.environ["FURB_SESSION"])), asked["who"], asked["but"], time.monotonic() + LAST)}))
