@@ -1389,12 +1389,12 @@ def names(so):
   low = so.lower()
   def fits(name): rest = iter(name.lower()); return all(sign in rest for sign in low)  # what came for the word before stands until then
   stands, one = (len(calls), len(running())), asked_paths(so)
-  if one.get("of", stands) != stands:  # a call came or ended since, so a file can be new
+  if one.get("stood", stands) != stands:  # a call came or ended since, so a file can be new
     if (wait := one["at"] + 2 - me.now) > 0: again(wait)
-    else: one.update(at=0, of=stands)
+    else: one.update(at=0, stood=stands)
   got = look(paths=so, to=view.agent)
   one = asked_paths(so)
-  one.setdefault("of", stands)
+  one.setdefault("stood", stands)
   if "came" not in one:  # until it is answered there stands what came for the beginning of this word, as far as it fits. A folder begins a new list, and the first one comes whole
     had = None if so[-1:] == "/" else next((o for n in range(len(so) - 1, -1, -1) if "came" in (o := asked_paths(so[:n]))), None)
     if (wait := one.setdefault("since", me.now) + 0.3 - me.now) > 0:
