@@ -22,7 +22,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/codex_login` | Sign in to ChatGPT | codex |
 | `/compact` | Compact the context. The agent chooses what stays of its past, and the rest goes | compact |
 | `/config` | Show every setting and change it in its place, or change one: /config key value |  |
-| `/context` | Show or fold what fills the context of this agent |  |
+| `/context` | See what fills the context. f4 does the same | gauge |
 | `/copies` | See where sessions are copied | copies |
 | `/copy` | Copy the last thing that an agent said. A drag of the mouse copies any part |  |
 | `/cost` | See the tokens that were used. What each agent used on each model | agents |

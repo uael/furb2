@@ -27,6 +27,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 |---|---|---|
 | [acp](#acp) | Other agents as models, such as acp/codex or acp/opencode/&lt;its model>: each works in the folder of the session with its own tools, and answers you. | on |
 | [agents](#agents) | Agents beside yours, fresh or a copy of you. | on |
+| bindings | In a program that you open, the pointer on a name says how it was bound, and a press goes to the line that bound it. alt+left leads back. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
 | [ceiling](#ceiling) | Bounds what an agent may spend. | off |
 | [choose](#choose) | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
@@ -36,11 +37,13 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [copies](#copies) | Copies each session to a second disk or another machine while it works, so that one lost disk loses at most some minutes. | off |
 | [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
 | discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
+| emoji | A sign by its name in the input, as :rocket. Type a colon and two letters, and choose. | on |
+| gauge | Shows how full the context of an agent is and what fills it, and opens each part of what it reads in the place of the talk. | on |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
 | improve | Shows the loop in which furb repairs its own faults, with each try and what the judge says, and starts or stops it. | off |
 | invite | Others come in from their own machines through ssh, each with a key of his own. | on |
-| [learn](#learn) | Saves what the work taught before the context is compacted, and makes the slowest step cheaper. | on |
+| [learn](#learn) | Saves what the work taught before the context is compacted, so that each task makes the next one easier, and makes the slowest step cheaper. | on |
 | [mcp](#mcp) | Servers of the Model Context Protocol: each tool of one is a function. | off |
 | [memory](#memory) | Gives each agent the instructions of the folders that it works in, from AGENTS.md or CLAUDE.md. | on |
 | musings | While a model thinks you read how much it thought and its last words, and a click opens all of it. | on |
@@ -59,6 +62,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | store | Brings kits from repositories, updates them and takes them away. | on |
 | strain | While the processors are full, the side says which agent and which of its commands takes the most of them. | on |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
+| transcript | /export copies all that was said in a view as Markdown, with who said what and each program. | on |
 | [voice](#voice) | Talk with a session from your phone: a page in your Tailscale network hears you, and one voice answers while the work goes on. | off |
 | [web](#web) | The web: a search, and a page, a PDF or what is said in a video as Markdown. It needs no key. | on |
 | [wishes](#wishes) | A list of what is wanted, in the words of whoever wants it, which ends each wish only by a proof. | on |
