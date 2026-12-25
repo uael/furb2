@@ -5,7 +5,7 @@ import html, json, pathlib, re, subprocess, tarfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 # What may be part of a program under AGPL-3.0-only. One that is not here needs a look at its text first.
-FITS = {"MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "Zlib", "Unlicense", "Unicode-3.0", "MPL-2.0"}
+FITS = {"MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "BSL-1.0", "CC0-1.0", "Zlib", "Unlicense", "Unicode-3.0", "MPL-2.0"}
 MIT = """MIT License
 
 Copyright (c) {}
