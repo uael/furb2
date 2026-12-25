@@ -78,7 +78,7 @@ def comes_down(change):
   got = [sends(words) for words in ("/effort low", "Go on", "/find line")]
   assert got[:2] == [None, None] and got[2] is not None and "command" in h.sent[0], (got, h.sent)
 
-LAWS = [(comes_down, None, {W: [("  if me.count > sent_: where", "  if said[0] != '/': where")]}), (between_agents, None, {HOME + "window.py": [(' and to[:1] in ("", "@")', "")]}), (whole_name, None, {W: [("g[0] < 1]", "g[0] < 9]")]}),
+LAWS = [(comes_down, None, {W: [("  if me.count > sent_: where", "  if said[0] != '/': where")]}), (between_agents, None, {HOME + "window.py": [(' and to[:1] in ("", "@")', "")]}), (whole_name, None, {W: [("g[0] < 1 or g[2][0]", "g[0] < 9 or g[2][0]")]}),
   (one_form, None, {W: [(" or THINKS)", " or [])")]}), (long_path, None, {W: [("(clip_front(untemp(str(path)), max(me.width // 2 - 6, 24)),", "(untemp(str(path)),")]}),
   (clock_above, None, {W: [('text("", right=mark), said)', "ended(said, mark))")]}), (names_stops, None, {HOME + "inner.py": [('("  by itself", "faint")', '("", "")')]}),
   (names_matter, None, {"kits/wishes/window.py": [("short(r['title'], 36)", "short(name_(r), 36)"), (' if r.get("title") else "")', ")")]}),

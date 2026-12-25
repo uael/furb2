@@ -428,7 +428,7 @@ WINDOW_PLANTS = {
   "asks_there": ('""] * (asks > 3)', '""] * (asks > 9)'),
   "carried": ('if got == "read": reads.rows', 'if False: reads.rows'),
   "new_talk": ('(text_ := told.chosen.get("carried", {}).get(self_))', '(text_ := "")'),
-  "talks": ('return "/" not in one["id"] or one.get("state")', 'return True or one.get("state")'),
+  "talks": ('return not of_agent(one["id"]) or one.get("state")', 'return True or one.get("state")'),
   "goes_back": ('if not back: tell(act="came"', 'if False: tell(act="came"'),
   "opens": ("on=opens if placed(whose) else folds", "on=folds"),
 }
