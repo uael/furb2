@@ -49,6 +49,7 @@ text("cargo test", lead=icon("done"), right=["  ", ("exit 1", "warn"), (f"{'6s':
 - `plate(x, "fill", edge="bar", style="you")` is a card, `plate(x, "float", soft=False)` a menu.
 - The `lead` of an `edit` must be `pieces(("› ", "warn"))`: a bare pair shows nothing.
 - What `markdown`, `python`, `inline` and `table` give is kept for the next frame, so make a changed copy of such a node: a time that was put into one in place stood there twice. Text from a command goes through `plain()`, which takes out the signs that steer a terminal.
+- `middle("")` keeps three rows free as soon as a page is too high, so a `room()` that fills the screen to its foot counts its rows to `me.height - 6`, pads with `text()` and has more than one part, as `kits/reader/window.py`. Only while `me.shown.get("questions")` or `me.shown.get("runs")` stands does it need those three: `me.held` is the page of the window before. `text("")` holds an empty piece, and `text()` holds none.
 - Give `python()` the whole statement and cut the pieces after it: a text that was cut first colors all that follows it wrong.
 - A sign can take two columns, so `len()` is no width. Let `w`, `cut` and `right` do it.
 - `column` gives what is left of the height to its one `feed` or `middle`. With too little room it cuts its tallest part. So a view counts its rows itself, and ends with `middle("")`:

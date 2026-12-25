@@ -310,13 +310,14 @@ def by_line(said):  # of a text that was colored as one, since a line inside of 
     first, *rest = part_.split("\n")
     made[-1].append([first, *look_]); made += [[[one, *look_]] for one in rest]
   return [[p for p in line if p[0]] for line in made]
-def fenced(said, name, first=1):  # a line that is too long goes on below its own indent
-  made, rows = [], by_line(code(said, name or "py"))
-  high = max(3, len(str(first + len(rows) - 1)))
+@functools.lru_cache(400)
+def fenced(said, name, first=1, wide=0):  # a line that is too long goes on below its own indent, and the name stands where the first line leaves room
+  made, rows = [], by_line(code(said, name or "py")); high = len(rows) > 1 and name.lower() in LANGUAGES and len(str(first + len(rows) - 1))
   for n, line in enumerate(rows, first):
     if pad := re.match(" {0,24}", line[0][0] if line else "")[0]: line[0][0] = line[0][0][len(pad):]
-    lead = [(f"{n:>{high}}  ", "faint aside")] * (len(rows) > 1 and name.lower() in LANGUAGES) + [(pad, "")]
-    made.append(text(*line, lead=lead, right=(f"  {name}", "faint aside") if n == first and name else None))
+    lead = [(f"{n:>{high or 1}}  ", "faint aside")] * bool(high) + [(pad, "")]
+    label = n == first and name and (not wide or measured([*lead, *line]) + 2 + len(name) <= wide)
+    made.append(text(*line, lead=lead, right=(f"  {name}", "faint aside") if label else None))
   return column(*made)
 def markdown(said, wide=0, base="", deep=0):
   """A text as people and models write it. A row that is ![name](shot.png) shows that image, and a press opens what stands in <details>."""
@@ -324,7 +325,8 @@ def markdown(said, wide=0, base="", deep=0):
   made, late = marked(said, base), {"picture": picture, "part": part, "quote": quoted, "drawn": by_kit}
   return [*made[:2], [late[x[0]](*x[1:], wide, deep + 1) if x[0] in late else x for x in beside_(made[2], wide or me.width - 2 * edge() - 6)]] if "![" in said or ">" in said or "```" in said or "|" in said else made
 def by_kit(name, said, below, above, more, wide, deep):  # a kit draws a fence of its name, and "rows" is each table. All words are given
-  return column(*[""] * above, made, *[""] * more) if (made := show(f"fence {name}", said, wide)) else below
+  if made := show(f"fence {name}", said, wide): return column(*[""] * above, made, *[""] * more)
+  return below if name == "rows" else aired(fenced(said, name, below, (wide or me.width - 2 * edge() - 6) - 4), "quiet", edge="none", pad=2)
 def beside_(those, wide):
   """Pictures with nothing but empty rows between them stand side by side, while each of them has 24 columns."""
   made, held = [], []
@@ -359,8 +361,7 @@ def marked(said, base=""):
       if lines: lines.pop(0)
       while made and made[-1][0] == "t" and not made[-1][2]: made.pop()  # the plate brings its own air
       while lines and not lines[0].strip(): lines.pop(0)
-      said_ = "\n".join(inner)
-      made.append(["drawn", m[3], said_, aired(fenced(said_, m[3], int(m[4] or 1)), "quiet", edge="none", pad=2), bool(made and made[-1][0] != "drawn"), bool(lines)])
+      made.append(["drawn", m[3], "\n".join(inner), int(m[4] or 1), bool(made and made[-1][0] != "drawn"), bool(lines)])
     elif m := re.match(r"\s*<details( open)?[^>]*>", line):
       body, level = [line[m.end():]], line.count("<details") - line.count("</details>")
       while lines and level > 0: body.append(lines.pop(0)); level += body[-1].count("<details") - body[-1].count("</details>")
