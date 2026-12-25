@@ -152,7 +152,7 @@ class Phone:
   WINDOW = 36000  # the bytes on their way at most, so a slow network holds no old sound that a cut makes useless
 
   def __init__(self, heard):
-    self.heard, self.epoch, self.socket, self.page, self.seen = heard, secrets.token_hex(4), None, None, 0
+    self.heard, self.epoch, self.socket, self.line, self.page, self.seen = heard, secrets.token_hex(4), None, None, None, 0  # line: the last that took the call, also while it says nothing
     self.out, self.last, self.sent, self.wake = deque(), 0, 0, asyncio.Event()
 
   @property
@@ -189,7 +189,8 @@ class Phone:
     if epoch == self.epoch:
       self.has(got)
     self.sent = got if epoch == self.epoch else 0
-    self.socket, self.page, self.seen = socket, page, time.monotonic()
+    self.socket = self.line = socket
+    self.page, self.seen = page, time.monotonic()
     self.wake.set()
 
   def leave(self, socket):
@@ -197,8 +198,9 @@ class Phone:
       self.socket = None
 
   def comes(self, socket):
-    """A phone that stood still for a while, and was taken for gone, speaks on over the same connection. Its page sees no loss, so it never calls again."""
-    if not self.socket:
+    """A phone that stood still for a while, and was taken for gone, speaks on over the same connection. Its page sees no loss, so it never calls again.
+    What an older line gives late takes the call from nobody."""
+    if not self.socket and socket is self.line:
       self.socket = socket
       self.wake.set()
       return True
@@ -863,8 +865,8 @@ class Site:
     socket = web.WebSocketResponse(max_msg_size=1 << 20)
     await socket.prepare(request)
     talk, given, client = self.talk, request.query, request.query["client"]
-    phone, got = talk.phone, talk.store["got " + client] or 0
-    await socket.send_json({"is_": "ready", "epoch": phone.epoch, "version": self.version(), "got": got, "voices": [*VOICES], "all": bool(talk.store["all"])})
+    phone, got = talk.phone, lambda: talk.store["got " + client] or 0  # asked anew at each packet: after a gap the old line can give late what a new one gave
+    await socket.send_json({"is_": "ready", "epoch": phone.epoch, "version": self.version(), "got": got(), "voices": [*VOICES], "all": bool(talk.store["all"])})
     # With no call the page only sends what waited on the phone, and the answer stands in the log for the next call.
     if "call" in given:
       if given["epoch"] != phone.epoch:
@@ -889,15 +891,14 @@ class Site:
             talk.plays(said["left"])
         elif message.type == aiohttp.WSMsgType.BINARY:
           number, kind = struct.unpack_from("<IB", message.data)
-          if number > got:
-            got = number
+          if number > got():
             if kind == EVENT:
               talk.store["got " + client] = number
               talk.taps(json.loads(message.data[5:]))
             else:
               talk.store.add(client, number, kind, message.data[5:])
               talk.wake.set()
-          await socket.send_json({"ack": got})
+          await socket.send_json({"ack": got()})
     phone.leave(socket)
     return socket
 

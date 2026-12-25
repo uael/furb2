@@ -788,6 +788,32 @@ async def still(yard, phone):
   assert phone.texts("furb") == ["There are forty two files."], phone.texts("furb")
 
 
+async def twice(yard, phone):
+  """His phone comes back over a new line after the server took it for gone, and the old line gives late what the new one gave: his words count once."""
+  beats = lambda: [at for at, state in phone.states if state.get("is_") == "beat"]
+  await until("a sign of the server", beats)
+  phone.still = True
+  await until("the server to take it for gone", lambda: time.monotonic() - beats()[-1] > 2)
+  old, http = phone.socket, phone.http
+  phone.reads.cancel()
+  phone.still, phone.socket = False, None
+  said = speech("Please count all the files of the project.")
+  await phone.speak(said)
+  late = [packet for _, packet in phone.queue]
+  await phone.call()
+  acks = asyncio.ensure_future(phone.acks())  # so a machine that stands still for a while does not end the call
+  try:
+    await until("the server to have it all", lambda: not phone.queue)
+    for packet in late:
+      await old.send_bytes(packet)
+    await until("the voice", lambda: phone.told("rests"))
+  finally:
+    acks.cancel()
+    await http.close()
+  assert [one[3] for one in yard.log("message")] == ["Count the files."], yard.log("message")
+  assert sum(one["seconds"] for one in yard.services.heard) < 1.6 * len(said) / 32000, f"he was heard twice: {yard.services.heard}"
+
+
 async def typed(yard, phone):
   """The same session in writing: what answers words that he typed is not read aloud when he calls later."""
   await phone.drop()
@@ -899,10 +925,10 @@ CASES = {  # each with what is written down, and the programs of the agent that 
   ends: (["Tell me the story."], [f"say({STORY!r})"]), slow: (["Tell me the story."], [f"say({STORY!r})"]), taps: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']),
   echo: (["Tell me the story.", "Month 1 the team added part 1.", "Stop now.", "The long story."], [f"say({STORY!r})", 'say("Shall I tell you all of the long story once more from its beginning, or only the short one of today?")', 'say("Here it is.")']),
   comes: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES), cut: (["Count the files."], FILES),
-  newer: ([], []), swept: ([], []), still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
+  newer: ([], []), swept: ([], []), still: (["Count the files."], FILES), twice: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
 SOON = ("voice.py", "STILL = 15", "STILL = 1")
-SET = {still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")],
+SET = {**dict.fromkeys([still, twice], [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")]),
   taps: [("voice.py", "SURE, SHORT, LONG = 1.4, 2.2, 3.5", "SURE, SHORT, LONG = 60, 60, 60")],
   pauses: [("voice.py", "LONG = 1.4, 2.2, 3.5", "LONG = 1.4, 2.2, 12")],
   quick: [("voice.py", "SHORT, LONG = 1.4, 2.2, 3.5", "SHORT, LONG = 1.4, 60, 60")],  # what a case changes in the kit
@@ -910,6 +936,7 @@ SET = {still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")],
   late: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 4, 3"), SOON], known: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 3, 3"), SOON]}
 NEVER = ("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 9999, 3")  # on a slow machine no other case hears that something is late
 PLANTS = [
+  (twice, "voice.py", "if number > got():", "if number > got() or phone.socket is not socket:"),
   (newer, "voice.py", "new = texts(pathlib.Path(__file__).parent)", "new = texts(HERE)"),
   (newer, "voice.py", "          await self.frees()\n", ""),
   (swept, "voice.py", "    text = (self.holds /", "    text = (HERE /"),
