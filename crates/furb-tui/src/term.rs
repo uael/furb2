@@ -11,8 +11,8 @@ use std::{collections::BTreeSet, env, fmt::{self, Display, Write as _}, io::{sel
 /// Takes the second screen of the terminal, with nothing on it.
 const SCREEN: &str = "\x1b[?1049h\x1b[2J";
 /// Paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
-/// their names and with their release, then its own name, and whether it reports by OSC 7501 what a program waits for.
-const ENTER: &str = "\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[>q\x1b]7501;?\x1b\\";
+/// their names and with their release, then its own name, and whether it can move a part of the page and reports by OSC 7501 what a program waits for.
+const ENTER: &str = "\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[>q\x1b[?69$p\x1b]7501;?\x1b\\";
 const LEAVE: &str = "\x1b]2;\x07\x1b]22;\x1b\\\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
 /// Asks whether it took that release, and for the color of its paper.
 const ASKS: &str = "\x1b[?u\x1b]11;?\x1b\\";
@@ -22,6 +22,8 @@ const DRAWS: [&str; 3] = ["kitty(", "ghostty ", "rex "];
 const CODES: [(u16, u8); 6] = [(BOLD, 1), (DIMMED, 2), (ITALIC, 3), (UNDER, 4), (STRIKE, 9), (REVERSE, 7)];
 /// The second column of a wide sign.
 const HALF: u32 = 0;
+/// What a terminal puts where a part of its page went away.
+const BLANK: Cell = Cell { glyph: SPACE, style: Style { ink: 0, paper: 0, marks: 0 }, on: 0, wide: 1 };
 /// The bytes of an image that one sequence may hold.
 const PART: usize = 4096;
 const PASTE: &[u8] = b"\x1b[200~";
@@ -60,6 +62,8 @@ pub(crate) struct Shown {
   new: Vec<Cell>,
   line: Vec<Cell>,
   wide: usize,
+  /// Whether this terminal can move a part of its page, between margins at each side.
+  rolls: bool,
   pub(crate) out: String,
 }
 
@@ -131,8 +135,18 @@ impl Shown {
     to.clear();
     to.push_str("\x1b[?2026h\x1b[?25l");
     let (start, mut pen, mut next) = (to.len(), None, usize::MAX);
+    // macOS gives a terminal 1 KB at a time. A turn of the wheel that wrote all rows anew was 11 KB, and waited 12 times for a core on a busy machine.
+    let (rows, across, by) = &page.rolls;
+    let rolls = self.rolls && !self.cells.is_empty() && (1..rows.len()).contains(&by.unsigned_abs());
+    if rolls {
+      let _all = write!(to, "\x1b[0m\x1b[?69h\x1b[{};{}r\x1b[1;{across}s\x1b[{}{}\x1b[?69l\x1b[r", rows.start + 1, rows.end, by.unsigned_abs(), if *by < 0 { 'S' } else { 'T' });
+    }
+    let stood = |at: usize| match (at / wide, at % wide) {
+      (y, x) if rolls && x < *across && rows.contains(&y) => y.checked_add_signed(-by).filter(|y| rows.contains(y)).map_or(Some(&BLANK), |y| self.cells.get(y * wide + x)),
+      _ => self.cells.get(at),
+    };
     for (at, cell) in self.new.iter().enumerate().filter(|(_, cell)| cell.glyph != HALF) {
-      if self.cells.get(at).is_some_and(|was| was.glyph == cell.glyph && was.style == cell.style) {
+      if stood(at).is_some_and(|was| was.glyph == cell.glyph && was.style == cell.style) {
         continue;
       }
       if next != at || at % wide == 0 {
@@ -251,7 +265,8 @@ impl Face for Term {
     let mut got = self.rest.read(bytes.get(..size).unwrap_or_default(), now(), arena);
     self.images = self.images.take().or_else(|| got.iter().any(|input| input.what == "draws").then(BTreeSet::new));
     self.reports |= got.iter().any(|input| input.what == "reports");
-    got.retain(|input| input.what != "reports");
+    self.shown.rolls |= got.iter().any(|input| input.what == "rolls");
+    got.retain(|input| !matches!(input.what, "reports" | "rolls"));
     Some(got)
   }
 
@@ -426,6 +441,7 @@ fn sequence<'a>(bytes: &'a [u8], arena: &'a Bump) -> Option<(Input<'a>, usize)> 
     (b't', 48) => input("resized", ""),
     // The second bit of what it took is the release of a key.
     (b'u', _) if let Some(took) = words.strip_prefix('?') => input(if took.parse::<u32>().is_ok_and(|took| took & 2 != 0) { "releases" } else { "" }, ""),
+    (b'y', _) if matches!(words, "?69;1$" | "?69;2$") => input("rolls", ""),
     _ if words.starts_with('?') => Input::default(),
     which => key(which, held, words.split(';').nth(1).is_some_and(|word| word.ends_with(":3")), arena),
   };
@@ -479,7 +495,7 @@ mod tests {
     pages.iter().map(|parts| {
       let cells: Vec<Cell> = parts.iter().flat_map(|(text, style)| text.chars().map(|sign| Cell { glyph: sign.into(), style: *style, on: 0, wide: 1 })).collect();
       let (wide, rows) = (cells.len(), [Row { x: 0, y: 0, from: 0, to: cells.len() }]);
-      screen.changes(&Page { cells: &cells, rows: &rows, wide, high: 1, signs: &signs });
+      screen.changes(&Page { cells: &cells, rows: &rows, wide, high: 1, rolls: (0..0, 0, 0), signs: &signs });
       screen.out.clone()
     }).collect()
   }
@@ -494,13 +510,28 @@ mod tests {
     ]);
   }
 
+  #[test]
+  fn a_page_that_rolled_writes_its_new_rows_alone() {
+    let (mut screen, signs) = (Shown { rolls: true, ..Shown::default() }, Signs::new());
+    let mut said = |text: &str, by| {
+      let cells: Vec<Cell> = text.chars().map(|sign| Cell { glyph: sign.into(), ..BLANK }).collect();
+      let rows = [0, 1, 2, 3].map(|y| Row { x: 0, y, from: y * 2, to: y * 2 + 2 });
+      screen.changes(&Page { cells: &cells, rows: &rows, wide: 2, high: 4, rolls: (0..3, 1, by), signs: &signs });
+      screen.out.clone()
+    };
+    said("a1b2c3d4", 0);
+    let ends = "\x1b[0m\x1b[?2026l";
+    assert_eq!(said("b1c2e3d4", -1), format!("\x1b[?2026h\x1b[?25l\x1b[0m\x1b[?69h\x1b[1;3r\x1b[1;1s\x1b[1S\x1b[?69l\x1b[r\x1b[3;1H\x1b[0me{ends}"));
+    assert_eq!(said(" 1b2c3d4", 1), format!("\x1b[?2026h\x1b[?25l\x1b[0m\x1b[?69h\x1b[1;3r\x1b[1;1s\x1b[1T\x1b[?69l\x1b[r{ends}"), "a row with nothing on it stands so already");
+  }
+
   /// A terminal that gives an umbrella with its sign for a picture one cell kept a letter of the page before in the other one.
   #[test]
   fn both_cells_of_a_joined_sign_are_free_before_it_is_drawn() {
     let (umbrella, mut screen) = ("\u{2602}\u{fe0f}", Shown::default());
     let signs = Signs::from_iter([umbrella.into()]);
     let mut step = |cells: &[Cell]| {
-      screen.changes(&Page { cells, rows: &[Row { x: 0, y: 0, from: 0, to: cells.len() }], wide: 2, high: 1, signs: &signs });
+      screen.changes(&Page { cells, rows: &[Row { x: 0, y: 0, from: 0, to: cells.len() }], wide: 2, high: 1, rolls: (0..0, 0, 0), signs: &signs });
       screen.out.clone()
     };
     let cell = |glyph, wide| Cell { glyph, style: Style::default(), on: 0, wide };
@@ -515,7 +546,7 @@ mod tests {
     let pages = ['a', 'b'].map(|sign| vec![Cell { glyph: sign.into(), style: Style::default(), on: 0, wide: 1 }; wide * high]);
     let mut rows: Vec<Row> = (0..high).map(|y| Row { x: 0, y, from: y * wide, to: (y + 1) * wide }).collect();
     rows.extend((9..20).map(|y| Row { x: 30, y, from: 0, to: 50 }));
-    let mut round = || pages.iter().for_each(|cells| screen.changes(&Page { cells, rows: &rows, wide, high, signs: &signs }));
+    let mut round = || pages.iter().for_each(|cells| screen.changes(&Page { cells, rows: &rows, wide, high, rolls: (0..0, 0, 0), signs: &signs }));
     round();
     round();
     let before = count::begin(true);

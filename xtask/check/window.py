@@ -15,7 +15,6 @@ Each scenario starts the real `furb` in a folder of its own, with a script in pl
 # builds = true
 # ///
 import base64, concurrent.futures, contextlib, fcntl, getpass, glob, json, os, pathlib, pty, re, select, shutil, signal, sqlite3, struct, subprocess, sys, tempfile, termios, time, tomllib, traceback
-import pyte
 import motion
 
 import kills
@@ -71,9 +70,9 @@ class Window:
     self.open()
   def open(self):
     wide, high = self.size
-    self.screen = pyte.Screen(wide, high)
+    self.screen = motion.Screen(wide, high)
     named = self.screen.set_title; self.screen.set_title = lambda said: said[:1] == ";" or named(said)  # pyte takes the 22 of a pointer for a title
-    self.stream = pyte.ByteStream(self.screen)
+    self.stream = motion.Stream(self.screen)
     self.modes = b""
     self.pid, self.fd = pty.fork()
     if not self.pid:
@@ -110,6 +109,7 @@ class Window:
       if one.terminal and b"\x1b[>q" in got: os.write(fd, f"\x1bP>|{one.terminal}\x1b\\".encode())
       if one.paper and b"]11;?" in got: os.write(fd, f"\x1b]11;rgb:{'/'.join(one.paper[i:i + 2] * 2 for i in (1, 3, 5))}\x07".encode())
       if one.releases and b"\x1b[?u" in got: os.write(fd, b"\x1b[?3u")
+      if b"\x1b[?69$p" in got: os.write(fd, b"\x1b[?69;2$y")
       if one.reports and b"]7501;?" in got: os.write(fd, b"\x1b]7501;?:states=idle,working,done,blocked,error\x1b\\")
       if one.film: one.film.take(got); continue
       one.stream.feed(motion.clean(got))

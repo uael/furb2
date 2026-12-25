@@ -44,6 +44,21 @@ def boxes(rows):
     got.append([y, y, x, next((k for k in range(x + 1, len(line)) if rows[y][k][2] != ground), len(line))])
   return got
 
+class Screen(pyte.Screen):
+  """One that moves a part of its page, as Rex does: the rows between its margins, and of them the columns that `CSI s` names."""
+  sides = None
+  def set_margins(self, *x, **o): super().set_margins(*x, **o); self.sides = None
+  def between(self, left=1, right=0, *_): self.sides = max(left, 1) - 1, right or self.columns
+  def rolls_up(self, many=1, *_): self.rolls(many or 1)
+  def rolls_down(self, many=1, *_): self.rolls(-(many or 1))
+  def rolls(self, by):
+    (top, bottom), (left, right) = self.margins or (0, self.lines - 1), self.sides or (0, self.columns)
+    was = {y: [self.buffer[y][x] for x in range(left, right)] for y in range(top, bottom + 1)}
+    for y in was: self.buffer[y].update(zip(range(left, right), was.get(y + by) or [self.cursor.attrs._replace(data=" ")] * (right - left)))
+    self.dirty.update(was)
+class Stream(pyte.ByteStream):
+  csi = {**pyte.ByteStream.csi, "S": "rolls_up", "T": "rolls_down", "s": "between"}; events = pyte.ByteStream.events | {"rolls_up", "rolls_down", "between"}
+
 class Film:
   """Each frame that a window draws from now on. The screen changes only with a whole frame, as in a terminal that knows synchronized updates."""
   def __init__(self, w):

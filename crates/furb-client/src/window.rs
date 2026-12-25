@@ -760,7 +760,7 @@ impl Window<'_> {
     let page = self.painter.frame(Tree::of(tree, arena)?, (self.room, &mut |text, marks, tell| self.face.measure(text, marks, tell)), arena)?;
     self.face.shows(&page)?;
     if self.left.1 == tree { self.left.2 = self.painter.empty; } // the widgets left it before it was laid out
-    if self.painter.moved {
+    if self.painter.moved != 0 {
       self.pointer.still = Some(now() + STILL);
     }
     self.redraw = false;

@@ -74,8 +74,8 @@ pub(crate) struct Painter {
   top: usize,
   /// How wide the feed is. What stands beside it is no part of a mark that goes over the feed.
   across: usize,
-  /// Whether the last frame shows the rows of the feed at another place than the one before.
-  pub(crate) moved: bool,
+  /// By how many rows the feed of the last frame stands lower than in the one before, or higher below 0.
+  pub(crate) moved: isize,
   /// The number of the name under the pointer, or 0.
   pub(crate) over: u32,
   drag: Option<Drag>,
@@ -420,13 +420,14 @@ impl Painter {
     self.tells = (self.spare != self.news).then_some(self.time + STILL);
     mem::swap(&mut self.spare, &mut self.news);
     let mut same = self.before.iter().enumerate().filter(|(_, id)| id.0 != 0);
-    self.moved = same.find_map(|(y, id)| Some(self.ids.iter().position(|one| one == id)? != y)).unwrap_or(false);
-    if self.moved {
+    self.moved = same.find_map(|(y, id)| Some(self.ids.iter().position(|one| one == id)?.cast_signed() - y.cast_signed())).unwrap_or(0);
+    if self.moved != 0 {
       self.over = 0;
     }
     self.place(&lines, bar, &floats);
     self.meet();
-    Ok(self.again())
+    let rolls = (self.top..self.top + self.ids.len(), self.across, self.moved);
+    Ok(Page { rolls, ..self.again() })
   }
 
   /// Put the lines of a frame into its rows, then the bar beside the feed, then what stands over them.
@@ -561,7 +562,7 @@ impl Painter {
 
   /// The page as it stands.
   pub(crate) fn page(&self) -> Page<'_> {
-    Page { cells: &self.new, rows: &self.rows, wide: self.room.wide, high: self.room.high, signs: &self.clusters }
+    Page { cells: &self.new, rows: &self.rows, wide: self.room.wide, high: self.room.high, rolls: (0..0, 0, 0), signs: &self.clusters }
   }
 }
 

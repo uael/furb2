@@ -11,7 +11,7 @@ use crate::{List, Result};
 use bumpalo::Bump;
 use indexmap::IndexSet;
 use serde::Deserialize;
-use std::os::fd::BorrowedFd;
+use std::{ops::Range, os::fd::BorrowedFd};
 
 /// The marks of a [`Style`], which add up.
 pub const BOLD: u16 = 1;
@@ -88,6 +88,8 @@ pub struct Page<'a> {
   pub wide: usize,
   /// So many rows.
   pub high: usize,
+  /// These rows, from the left end up to this width, stood so many rows higher on the last page, or lower below 0: a face can move them before it seeks what changed.
+  pub rolls: (Range<usize>, usize, isize),
   /// What a glyph from [`CLUSTERS`] on stands for.
   pub signs: &'a Signs,
 }
