@@ -1,0 +1,7 @@
+plants-7: holds (69.1 s, 90 of processor)
+plants-4: holds (89.9 s, 122 of processor)
+walks_all-2: holds (26.2 s, 37 of processor)
+breaks-1: holds (102.1 s, 110 of processor)
+skills: holds (0.9 s, 1 of processor)
+taught: holds (13.3 s, 29 of processor)
+gone: holds (8.1 s, 1 of processor)
