@@ -5,8 +5,8 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 | You | Do |
 |---|---|
 | hear a person say what he wants or what is wrong | begin when it is yours. Then `ask(None, "<what it means, in one or two sentences>", "product")`, unless a line says it already |
-| look for work | `python3 xtask/check/stories.py --open <folder>`, the first line first, those that need the same files together. Play it before you build: of ten open lines that one expert took, nine were built and lacked only their run |
-| have shown a line | give it its `run`. The judge must find the case, so play that name once |
+| look for work | `python3 xtask/check/stories.py --open <folder>`, the first line first, those that need the same files together. Play its run before you build, by `stories.py --play RUN..`, which keeps the verdict: nine of ten were built already |
+| have shown a line | give it its `run`, and play that name once. A story holds 12 lines at most: fill one with no `run` first |
 | cannot make a line hold | say why, and what can hold in its place, to `product` |
 | want to take a line, or a power that one names, away | ask `product` first, also when nobody uses it yet: each line stands for words of a person |
 | play furb as a person does | `xtask/check/flows/AGENTS.md` |
@@ -27,7 +27,7 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 ## Hold the direction until all criteria hold
 
 - Red criteria, then `now`, and nothing new of later. Who is done takes lines from who has most.
-- Look each hour who holds how much, `brief_state()`: an expert with more than three asks is what all wait for. He keeps the three that hurt a person most, and the rest goes to others by name, or each list to a fork of his with files of its own: two forks landed six rows of a review while he went on.
+- Look each hour who holds how much, `brief_state()`: an expert with more than three asks is what all wait for. He keeps the three that hurt a person most, and the rest goes to others by name, or each list to a fork of his with files of its own. A small wish for which a person waits goes to somebody with nothing open: one took 93 minutes behind three asks of its owner.
 - Play a criterion at GitHub first, on what landed: `cargo xtask try main --cloud -- '<its check>'`. 1,000 kills took three minutes there on four machines. What is red there and holds here on the same commit is a fault of the check. What needs a session of his or macOS stays here.
 - One ask holds the whole share of an expert: he is asked for each open ask in turn, also where he cannot work yet.
 - Hold nothing because another session asks for a quiet machine: ask first for the word of the person behind it. Take what loads the machine to GitHub, and let the rest go on.
@@ -38,7 +38,6 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 - The candidate is one commit, and what judges it plays at GitHub by its hash, so nobody holds still for it (85; a stop of all landings before the end 30).
 - An hour that a person names for a step of his own ends no work of ours.
 - Before you tell a person a number of an expert, play it on the session that he uses: a page that came after 2 to 8 s took over 60 s an hour later, on a newer build. With a share say what the whole is: 198 of 225 were of points picked as weak before.
-- Tell a person, or a line of `stories.toml`, that something is done only after you saw it.
 - Of many rows that a reader found, seek the one cause and send that, with the rows as examples.
 - A wish that became a rule of a skill is half done: ask in the same go which of them the product does not follow yet, with the place that has to change, and give these to builders at once. Of 243 rules of one night 91 were so.
 - A large reading: the best model reads whole, code counts that no row is missing, and a second reader of another maker judges with wrong places planted. When more than one of twenty is weak he reads all: 7 of 20 were.

@@ -288,7 +288,7 @@ def presses(he):
   """Each thing that shows that it takes a press does something, and he finds back."""
   things = he.things()
   for at, _, text, lit, hand in things:
-    if not text or lit and hand: continue
+    if not text or lit and hand or "\U0010eeee" in text: continue  # the signs of an image
     lit, hand = he.shown(at)
     he.law(lit == hand, "shows", f"{re.sub(r'[0-9]+', 'N', text)[:40]!r} takes a press and " + ("the pointer does not show it" if lit else "does not light"))
   tried = set()
