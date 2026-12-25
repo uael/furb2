@@ -231,7 +231,7 @@ impl Caller {
       }
       Some(Act::Answer(Word(name))) => What::Answer(name, line.why.map_or(Ok(line.value.unwrap_or(RawValue::NULL)), |Word(why)| Err(why))),
       Some(Act::Stop(Word(name))) if name.is_empty() => What::Stop,
-      Some(Act::Stop(Word(name))) => What::Event(said(&("stop", name)), None),
+      Some(Act::Stop(Word(name))) => What::Event(said(&("stop", name, who)), None),
       Some(Act::Choose(_)) => What::Choose,
       Some(Act::Begin(begin)) => What::Begin(begin),
       Some(Act::End(how)) => What::End(how),

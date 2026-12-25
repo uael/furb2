@@ -1486,11 +1486,11 @@ impl Session {
   }
 
   /// End all that goes on here, and give the name of each with the key of its stop.
-  pub(crate) fn stops(&mut self, by: &str) -> Result<Vec<(String, String)>> {
+  pub(crate) fn stops(&mut self, who: &str, key: &str) -> Result<Vec<(String, String)>> {
     if self.ended() {
       return Ok(Vec::new());
     }
-    let busy: Vec<_> = self.busy()?.into_iter().map(|name| { let key = format!("stop {name} by {by}"); (name, key) }).collect();
+    let busy: Vec<_> = self.busy()?.into_iter().map(|name| { let key = format!("stop {name} by {who} {key}"); (name, key) }).collect();
     if self.halted.is_some() {
       self.lets_go()?;
       // An end that came while it could not hear it is all that comes of that call.
@@ -1500,7 +1500,7 @@ impl Session {
       return Ok(busy);
     }
     for (name, key) in &busy {
-      self.receive(Event { key: Some(key.clone()), ..said(&("stop", name)) })?;
+      self.receive(Event { key: Some(key.clone()), ..said(&("stop", name, who)) })?;
     }
     Ok(busy)
   }
