@@ -1,6 +1,6 @@
 //! The log as people look at it. `shown` gives a row as the JSON that a client reads, so no other code builds one.
 
-use crate::{Out, Result, calls, life::line, memory};
+use crate::{Out, Result, Side, calls, life::line, memory};
 use rusqlite::{Connection, OptionalExtension as _, Params, params};
 use serde_json::Value;
 use std::{collections::btree_map::{BTreeMap, Entry}, path::Path};
@@ -18,6 +18,8 @@ macro_rules! shown {
 
 /// Once an answer holds so many bytes it takes no more rows. The rest comes with the next one.
 const PART: usize = 4 << 20;
+/// So many rows of a log are sought at once for a page.
+const FEW: i64 = 32;
 
 pub(crate) fn entries(db: &Connection, (after, upto): (i64, i64), most: i64, Out { also, to }: Out) -> Result<i64> {
   let mut ask = db.prepare_cached(concat!(r#"select row, '{"entry":{' || ?3 || entry || '}' || char(10) from "#, shown!(), " where row > ?1 and row <= ?4 order by row limit ?2"))?;
@@ -39,13 +41,41 @@ const SHOWS: &str = "select row, at from log where row >= ?1 and row < ?2 and ki
 const TALK: &str = "select row, at from log where row in (select row from log where row >= ?1 and row < ?2
   and kind in ('say', 'ask', 'answer', 'message', 'command', 'answered') order by row desc limit ?3) order by row desc";
 
-pub(crate) fn shows(db: &Connection, (from, before): (i64, i64), talk: bool, most: i64) -> Result<Vec<(i64, f64)>> {
+fn shows(db: &Connection, (from, before): (i64, i64), talk: bool, most: i64) -> Result<Vec<(i64, f64)>> {
   let mut ask = db.prepare_cached(if talk { TALK } else { SHOWS })?;
   Ok(ask.query_map(params![from, before, most], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?)
 }
 
-pub(crate) fn entry(db: &Connection, row: i64, Out { also, to }: Out) -> Result<()> {
+fn entry(db: &Connection, row: i64, Out { also, to }: Out) -> Result<()> {
   put(db, concat!("select '{' || ?1 || entry from ", shown!(), " where row = ?2"), params![also, row], to)
+}
+
+/// Newest first, so what is too much is what is oldest. No row is later than its agent, so a log is opened once that one is next.
+pub(crate) fn page(sides: Vec<Side>, (most, bytes): (usize, usize)) -> Result<(Vec<u8>, BTreeMap<String, i64>)> {
+  let mut sides: Vec<_> = sides.into_iter().map(|side| (side, None, None)).collect();
+  let next = |side: &Side, rows: Option<&Vec<(i64, f64)>>| rows.map_or(Some(side.at), |rows| rows.last().map(|row| row.1));
+  let (mut past, mut size) = (Vec::new(), 0);
+  while past.len() < most && let Some((_, (side, log, rows))) = sides.iter_mut().filter_map(|side| Some((next(&side.0, side.2.as_ref())?, side))).max_by(|one, other| one.0.total_cmp(&other.0)) {
+    let (Some(some), Some(db)) = (rows.as_mut(), log.as_ref()) else {
+      // An agent can go meanwhile, with its folder.
+      if log.is_none() { *log = match memory::reads(&side.log) { Err(_) if !side.log.exists() => None, got => Some(got?) }; }
+      let found = log.as_ref().map_or_else(|| Ok(Vec::new()), |db| shows(db, side.span, side.talk, FEW))?;
+      *rows = Some(found.into_iter().rev().collect());
+      continue;
+    };
+    let Some(&(row, _)) = some.last() else { break };
+    let mut text = Vec::new();
+    entry(db, row, Out { also: &side.also, to: &mut text })?;
+    size += text.len();
+    if size > bytes && !past.is_empty() { break }
+    some.pop();
+    if some.is_empty() { *rows = None }
+    side.span.1 = row;
+    past.push(text);
+  }
+  past.reverse();
+  let left = sides.iter().filter_map(|(side, _, rows)| next(side, rows.as_ref()).map(|_| (side.id.clone(), side.span.1))).collect();
+  Ok((past.join(&b","[..]), left))
 }
 
 pub(crate) fn open_entries(db: &Connection, Out { also, to }: Out) -> Result<()> {

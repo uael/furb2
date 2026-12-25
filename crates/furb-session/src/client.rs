@@ -44,6 +44,8 @@ pub(crate) struct Client {
   people: u64,
   /// How many looks of it run.
   pub(crate) looks: usize,
+  /// How many of these bring the end of its past. Until they are here it hears of no new row.
+  pub(crate) opens: usize,
   pub(crate) searches: Searches,
   /// Each line that asks to see something and waits until it has read what it was told.
   pub(crate) held: String,
@@ -91,7 +93,7 @@ pub(crate) async fn receive(stream: &UnixStream, rest: Vec<u8>, most: Option<Dur
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>, caller: Caller) -> Self {
-    Self { stream, sending: false, said: Vec::new(), ends: Vec::new(), caller, stands: (Vec::new(), Vec::new()), first: String::new(), sees: String::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), keeps: None, people: 0, looks: 0, searches: Searches::default(), held: String::new() }
+    Self { stream, sending: false, said: Vec::new(), ends: Vec::new(), caller, stands: (Vec::new(), Vec::new()), first: String::new(), sees: String::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), keeps: None, people: 0, looks: 0, opens: 0, searches: Searches::default(), held: String::new() }
   }
 
   /// How long it may say nothing. The machine of a window that is silent for longer is gone, and so is who does not read that it ends.

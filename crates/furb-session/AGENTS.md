@@ -17,7 +17,7 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - An agent has no `life` until something comes to it, and none again after `STAYS`, also while its reply or command is open, so who must know what it has wakes it. A changed text of furb reaches it as it wakes, and what is said before stands in front of that text (`doubt` in `src/host/change.rs`).
 - What must count for a word is known before it is queued, as `early` holds the first words until the model is known. Two calls that change one thing end in the order in which they were said (`think`, `lists`).
 - Who judges an agent after a wait asks first whether it still lives.
-- What an agent needs to wake is read on the loop, by `wake` in `src/session.rs`, so nothing there may grow with its past. One question to a cold log takes up to 0.4 s: an agent that gave its place away keeps its texts (86), and the thread that lays a reply reads its history (`Lays`, 92). The log keeps the texts that stood at one row (`ran`, 88).
+- What an agent needs to wake is read on the loop, by `wake` in `src/session.rs`, so nothing there may grow with its past. An agent that gave its place away keeps its texts (86), and the thread that lays a reply reads its history (`Lays`, 92).
 - `clock` says nothing of a person's work, since a kit sets one too. What his words began and only sleeps has no open call either: `waits` names it as `room`, and `busy` in `src/session.rs` goes by that.
 - What comes due for an agent by itself stands in `next` of `src/session.rs`: `due` acts by it and `rest` sleeps by it, and a test in `src/host/counts.rs` holds both together. What comes due for the host needs its moment in `rest` of `src/host.rs` under the condition of `due`: without it, it comes up to a minute late, and one on which `due` may not act makes the loop turn for ever and hear nothing.
 - The ask of a person is no open call of the agent, so what must happen at its answer stands before the look at `open` in `answer`. What a command gives goes by `say` too, about its own call: count only what is about another as a word to people.
@@ -26,22 +26,22 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 ## What was decided
 
 - What an agent was given names no build, or each landing gives it all kits again. A kit is told its folder below `.build` (90), and all sessions share one first snapshot (90).
-- A window gets the last rows of what it shows (88), in the call that sets its place in each log, so none is lost or twice, and the commands of that agent alone.
+- A window gets the last rows of what it shows (88), and the commands of that agent alone. A thread reads them up to where the question stood in each log (`view`, 92; on the loop 60), and no new row goes out before (`opens`), so none is lost or twice.
+- What the list of agents tells of one is kept until its `moment` changes (92), so what it is to tell anew stands there too (`oncetold`).
 - With no `TERM` the daemon asks the login shell for its PATH, once, on the thread that lays the first job (84; always 70).
 - A furb is one folder, program and texts, and `build.json` names the one that serves and the one before (93). A newer one begins by `exec` between two steps. When an agent does not open in it, or its own text fails at a step, the session goes back, whole, says why once and takes it no more.
-- The one to go back to is 1 to 2 hours old, whatever landed since (88), and `later` is next in its place. The last one before (60) mostly had the fault too.
+- The one to go back to is 1 to 2 hours old, whatever landed since (88; the last one before 60), and `later` is next.
 - Before it takes over, a newer furb runs once as `furb warm`: its interpreter, one agent, and what its start asks of each log (90; without 60). What fails in the one before too is the fault of the event, by `events` in the note (86; one mark 40).
 - `held` of `furb-machine` gives nobody a lock whose last signer lives, since an `exec` lets go of it (90; a wait in who looks 45).
 - Who deletes a furb leaves each folder that a `build.json` or a `.build` names: `clear` in `land.py`, `sweep` in `install.sh`. With none before, the failed step is undone. A landing of texts alone keeps the build (92).
 - A text outside of that folder, or changed in place, is tried in an agent that lived nothing, then given to all (84). One that fails is left out until its file changes.
 - Of a new text an agent reads the lines that changed, as a turn, so the cache holds (90). A new field of what stays needs a value on its class, since `__init__` runs no second time (82).
-- A session that nobody needs ends its process after ten minutes, the setting `close` (85). `needs_nothing` says what needs it, and in `src/host.rs` each client does. What a command left behind goes on.
+- A session that nobody needs ends its process after ten minutes, the setting `close` (85). `needs_nothing` says what needs it, and in `src/host.rs` each client does.
 - `"end": "rest"` lets the sandbox go and keeps all else (91). What wakes it stands in `uses`.
 - What a start asks of each log stands beside it in `begins1.json` (92; to ask all logs on 16 threads 40, 7 to 15 s). `furb warm`, `yields` and `release` write it. A new question of a start goes into `Begins` of `furb-log`.
 - 12 sandboxes stay open (`OPEN`, 88; 32 60), together a part of the machine, and an idle one goes after 10 s (`STAYS`). With none idle for 2 s one that works gives its own (`TURN`). Each way to open one goes through `waits_for_place`, or it holds gigabytes.
 - The words of a person open an agent that ended, and it plays its past (88, 72). An agent, a question and a command open nothing.
 - An agent has no future of its own (84; 48), and its call is a client with the number `CALL` (88).
-- Where an agent stands say `stand`, `halted` and `life` (80).
 - A way back opens the old moment first and stops what came later once that stands (92). Meanwhile no save, sleep or tick, as `way` says.
 - Kept at a cut of code: `lose` (90), the four forms of `again` (80), and a second supervisor for a command whose own was killed (80).
 - Behind `@` `nucleo-matcher` seeks in a list that stands in memory (88). What can do without the list goes to `opens`, since a new daemon has none for seconds.

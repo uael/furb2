@@ -267,6 +267,22 @@ pub struct Out<'a> {
   pub to: &'a mut Vec<u8>,
 }
 
+/// What [`Log::page`] shows of one agent.
+pub struct Side {
+  /// How the page names it.
+  pub id: String,
+  /// The file in which its rows stand. One that is gone shows nothing.
+  pub log: PathBuf,
+  /// What [`Out::also`] is for its entries.
+  pub also: String,
+  /// The time of its last row.
+  pub at: f64,
+  /// From the first of these rows to before the second.
+  pub span: (i64, i64),
+  /// Whether it shows only what the agent and people said.
+  pub talk: bool,
+}
+
 /// The kind of an event or of a call, which is its first word: `bash` for `["bash", "ls"]`.
 pub fn kind(said: &str) -> &str { events::kind(said) }
 
@@ -508,12 +524,12 @@ impl Log {
   /// when there is none. With 4 MiB in `to` it takes no more rows.
   pub fn entries(&self, span: (i64, i64), most: i64, out: Out) -> Result<i64> { entries::entries(self.db()?, span, most, out) }
 
-  /// The rows from the first of `span` to before the second that show something, the newest first and at most `most`, each with its time. What a
-  /// kit looked up for itself and what gives the agent its kits shows nothing. With `talk` it takes only what the agent and people said.
-  pub fn shows(&self, span: (i64, i64), talk: bool, most: i64) -> Result<Vec<(i64, f64)>> { entries::shows(self.db()?, span, talk, most) }
 
-  /// Writes the entry of one row.
-  pub fn entry(&self, row: i64, out: Out) -> Result<()> { entries::entry(self.db()?, row, out) }
+  /// The last rows of all these agents together that show something, the oldest first with commas between, and for each agent of which more stand before
+  /// them the row before which they do. It takes at most the first of `most` as rows and the second as bytes, but at least one row. What a kit looked up for itself and
+  /// what gives an agent its kits shows nothing. It opens each log by a link of its own and is for a thread that may wait: a log that lies cold on the disk
+  /// takes up to a second. One that is gone holds nothing.
+  pub fn page(sides: Vec<Side>, most: (usize, usize)) -> Result<(Vec<u8>, BTreeMap<String, i64>)> { entries::page(sides, most) }
 
   /// Writes the row of each call that is still open, and the reply that began it with its end, in order, with commas between.
   pub fn open_entries(&self, out: Out) -> Result<()> { entries::open_entries(self.db()?, out) }

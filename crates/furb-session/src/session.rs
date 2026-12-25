@@ -33,6 +33,8 @@ const LONG: u64 = 4 * WORK;
 const LAST: [(&str, usize); 2] = [("bash", 64), ("reply", 4)];
 /// So much of what an agent is asked stands beside its name.
 const SHORT: usize = 200;
+/// The last row, how many calls are open, the bytes of the memory, the number of its news and whether it has ended.
+type Moment = (i64, usize, u64, u64, bool);
 /// The key of the first event of an agent that nobody asked for.
 pub(crate) const BORN: &str = "created";
 /// The scratch folder of an agent, beside its log. It goes with the agent.
@@ -148,9 +150,9 @@ pub(crate) struct Session {
   pub(crate) stand: Stand,
   /// Since when it rests: nobody uses it, so its timers do not count and its sandbox goes. The log holds it too.
   asleep: Option<f64>,
-  /// What [`Session::about`] gave at the last event of the agent, once it has ended, and the keys of what people said to it: each window asks for all
-  /// agents, each word to nobody by name asks who has its key, and most ended long ago with a log that is closed.
-  last: Option<(i64, Value, HashSet<String>)>,
+  /// What [`Session::about`] gave last, by the marks of that moment, and for one that has ended the keys of what people said to it: each window asks for
+  /// all agents, each word to nobody by name asks who has its key, and the log of one at rest is closed or lies cold on the disk.
+  told: (Moment, Value, HashSet<String>),
   /// The row at which [`Log::first`] was asked last, how what it gave begins, on one line, and who said it. The first words of a person stay that for ever.
   pub(crate) first: (i64, String, Option<String>),
   /// What leaves the agent, once the disk holds the rows that give the reason for it.
@@ -340,10 +342,10 @@ impl Session {
     let mut session = Self {
       names, also: also(&name), name, id, known: known(&begins.settings)?, works: News::new(begins.works), commands: 1, writes: BTreeMap::new(), news: 1,
       born: life.born, log, home, places, held: Held::new(folder.join("log")), size: Memory::size(&folder.join("log")), folder, row, at, streams: BTreeMap::new(), tails: BTreeMap::new(),
-      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: begins.rests, last: None, said: None, called: None, first, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, long: None, life: None, texts: None, sizes: (0, Vec::new()), queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
+      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: begins.rests, told: <_>::default(), said: None, called: None, first, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, long: None, life: None, texts: None, sizes: (0, Vec::new()), queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     if session.ended() {
-      session.last = Some((row, session.asked(begins.about)?, begins.people));
+      session.told = (session.moment(), session.asked(begins.about)?, begins.people);
     }
     // It hears first that its log was lost, so no name of a call that was lost with it is given again.
     let lost = session.log.lost()?;
@@ -576,26 +578,26 @@ impl Session {
 
   pub(crate) fn ended(&self) -> bool { self.stand > Stand::Lives }
 
-  /// What a client reads of the agent as a whole.
+  /// What a client reads of the agent as a whole. Its log is asked only once something changed, since a cold one holds the loop for up to half a second.
   pub(crate) fn about(&mut self) -> Result<Value> {
-    if let Some((_, all, _)) = self.in_memory() {
-      return Ok(all.clone());
+    if self.told.0 != self.moment() {
+      self.told = (self.moment(), self.asked(self.log.about()?)?, if self.ended() { self.log.people()? } else { <_>::default() });
     }
-    let all = self.asked(self.log.about()?)?;
-    self.last = if self.ended() { Some((self.row, all.clone(), self.log.people()?)) } else { None };
+    let mut all = self.told.1.clone();
+    if let Some(all) = all.as_object_mut() { all.extend([("name".to_owned(), json!(&*self.name)), ("halted".to_owned(), json!(self.halted))]); }
     Ok(all)
   }
+
+  /// With none of these changed, the log says of it what it said before.
+  fn moment(&self) -> Moment { (self.row, self.open.len(), self.size, self.news, self.ended()) }
 
   /// Leave beside its log what a start asks. Without that file the next start asks the log, so a failure is told and stops nothing.
   pub(crate) fn leaves(&self) {
     if let Err(why) = self.log.leaves() { note(&format!("{} leaves nothing for the next start: {why}", self.name)); }
   }
 
-  /// What stands of it in memory, once it has ended.
-  fn in_memory(&self) -> Option<&(i64, Value, HashSet<String>)> { self.last.as_ref().filter(|(row, ..)| self.ended() && *row == self.row) }
-
   /// Whether a person said this to it, by the whole key.
-  pub(crate) fn has_heard(&self, key: &str) -> Result<bool> { self.in_memory().map_or_else(|| Ok(self.log.place(key, |_, _| ())?.is_some()), |(.., keys)| Ok(keys.contains(key))) }
+  pub(crate) fn has_heard(&self, key: &str) -> Result<bool> { if self.told.0.4 && self.told.0.0 == self.row { Ok(self.told.2.contains(key)) } else { Ok(self.log.place(key, |_, _| ())?.is_some()) } }
 
   fn asked(&self, about: Value) -> Result<Value> {
     let waits: Map<String, Value> = serde_json::from_str(&self.waits.now)?;
@@ -604,7 +606,7 @@ impl Session {
       let (text, who) = self.log.heard(&ask)?.unwrap_or_default();
       asks.insert(ask, json!({"text": text.chars().take(SHORT).collect::<String>(), "who": who, "waits": on}));
     }
-    let mut all = json!({"name": &*self.name, "born": &*self.id, "asks": asks, "halted": self.halted});
+    let mut all = json!({"born": &*self.id, "asks": asks});
     for more in [about, serde_json::from_str(&self.works.now)?] {
       if let (Some(all), Value::Object(more)) = (all.as_object_mut(), more) {
         all.extend(more);

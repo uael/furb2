@@ -18,13 +18,13 @@ use crate::{
 use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
 use furb_agent::Interpreter;
 use furb_config::{Config, Shipped, TRUST, Texts, Wish, lists};
-use furb_log::{Birth, Event, Log, Memory, Out, kind};
+use furb_log::{Birth, Event, Log, Memory, Out, Side, kind};
 use furb_machine::{files::{Outcome, Places, digest, there}, now};
 use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, MAIN, May, Stage, Stands, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::net::sockopt::set_socket_send_buffer_size;
 use serde_json::{Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs::{self, File}, future::pending, io, iter::{self, Peekable}, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::{Drain, IntoIter}};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs::{self, File}, future::pending, io, iter, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::Drain};
 
 mod asks;
 mod change;
@@ -54,8 +54,6 @@ const UNBORN: &str = ".unborn";
 const ONCE: &str = "only a client that stays reads along or logs in, and a call of an agent gets one answer: read(\"agent://NAME\") gives the past of an agent";
 /// The most bytes of a past that a window gets at once, but for one row that is longer.
 const PAST: usize = 1 << 20;
-/// So many rows of one log are looked up at a time for a page, since each stands at a place of its own on the disk.
-const FEW: i64 = 32;
 /// So many letters of a label stand in the name of an agent, since a name is a folder and a disk takes 255 bytes.
 const LABEL: usize = 60;
 /// Each key of furb begins with one of these words, and one of an agent with its name.
@@ -202,9 +200,9 @@ pub(crate) fn reads(session: &Path) -> Result<()> {
   // The first time takes seconds, in which agents go on. Each further one meets those alone, so few are left for the moment at which all wait.
   let changed = iter::repeat_n(logs, 3).flatten().filter_map(|log| Log::begins(&log).ok()).filter(|(log, _)| log.is_open());
   let live = changed.map(|(mut log, _)| log.leaves().and(log.close()).map(|()| log.path().to_owned())).collect::<Result<BTreeSet<_>>>()?;
-  // What a wake and a window ask next of an agent at work. The loop of the furb that begins waited 4 s for these pages, which stay in memory for seconds.
+  // What a wake asks next of an agent at work. The loop of the furb that begins waited 4 s for these pages, which stay in memory for seconds.
   live.iter().filter_map(|log| Log::begins(log).ok()).try_for_each(|(mut log, _)| {
-    drop((log.changes(None), log.commands(), log.shows((0, i64::MAX), false, FEW), log.open_entries(Out { also: "", to: &mut Vec::new() })));
+    drop((log.changes(None), log.commands(), log.open_entries(Out { also: "", to: &mut Vec::new() })));
     log.close()
   })
 }
@@ -683,7 +681,7 @@ impl Host {
     let (said, command, settles) = match what {
       What::Nothing if client != CALL => return Ok(Ok(None)),
       What::Login(name) if let Some(one) = self.clients.get_mut(&client) => { one.login(&name, &self.people); return Ok(Ok(None)); }
-      What::View { of, before, most } if let Some(one) = self.clients.get_mut(&client) => return view(one, &self.agents, &of, (before.as_ref(), most)).map(|()| Ok(None)),
+      What::View { of, before, most } if client != CALL => return self.view(client, of.into_owned(), (before.as_ref(), most)).map(|()| Ok(None)),
       What::Nothing | What::Login(_) | What::View { .. } => return Ok(Err(ONCE.to_owned())),
       What::Look(look) => {
         if let Some(one) = self.clients.get_mut(&client) { one.looks += 1; }
@@ -1111,14 +1109,15 @@ impl Host {
     self.pays()?;
     let halted = self.agents.values().filter_map(|session| self.full.as_ref().or(session.halted.as_ref()).map(|why| (session.name.to_string(), why.clone()))).collect();
     let stands = (halted, self.agents.values().filter_map(|session| session.plays().map(|one| (session.name.to_string(), one))).collect());
-    let first = self.first();
+    let (first, mut views) = (self.first(), Vec::new());
     for (id, client) in &mut self.clients {
       if client.sending {
         continue;
       }
       self.keeps.tell(client, self.people.owner());
       let mut bytes = mem::take(&mut client.said);
-      if let Some(mut from) = client.caller.from.take() {
+      // The rows that come while the end of the past is read go out behind it.
+      if client.opens == 0 && let Some(mut from) = client.caller.from.take() {
         if let Some(last) = client.caller.last.take() {
           bytes.extend_from_slice(br#"{"open":["#);
           for session in self.agents.values().filter(|session| session.born.is_some()) {
@@ -1152,7 +1151,7 @@ impl Host {
           if let Some(eldest) = eldest(&self.agents).filter(|_| find(&self.agents, &of).is_none_or(|one| one.ended() || !one.is(&of))) {
             of = eldest.name.to_string();
           }
-          view(client, &self.agents, &of, (None, most))?;
+          views.push((*id, of, most));
         }
         bytes = mem::take(&mut client.said);
       }
@@ -1165,6 +1164,41 @@ impl Host {
       client.sending = true;
       self.jobs.push(Job::Send { client: *id, stream: Rc::clone(&client.stream), bytes, last });
     }
+    views.into_iter().try_for_each(|(client, of, most)| self.view(client, of, (None, most)))
+  }
+
+  /// Give a client the end of the past of a view, before the rows that he has. Each agent gives the last of its rows, so one number for each says
+  /// where the next part goes on, by its first name: two can have had the same one since, and then the past began again for ever. A copy shows what it took over in its own view alone: beside its source each row would stand twice.
+  /// The past of an agent that is not there is told too, as empty: who loads it waits for this line. A thread of its own reads it, since one question to a
+  /// log that lies cold on the disk held the loop for up to a second, and meanwhile nothing else is late but the rows that come after the end of the past.
+  fn view(&mut self, client: u64, of: String, (before, most): (Option<&BTreeMap<String, i64>>, usize)) -> Result<()> {
+    let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };
+    let own = find(&self.agents, &of);
+    if let Some(own) = own.filter(|own| one.caller.stage == Stage::Window && one.sees != *own.id) {
+      one.sees = own.id.to_string();
+      let orders = own.orders()?;
+      if !orders.is_null() { one.put(&BTreeMap::from([("commands", BTreeMap::from([(&*own.name, orders)]))])); }
+    }
+    if most == 0 { return Ok(()) }
+    let own = own.map(|own| &own.id);
+    let all = own.is_some() && own == eldest(&self.agents).map(|first| &first.id);
+    let sides: Vec<Side> = self.agents.values().filter(|session| all || Some(&session.id) == own).filter_map(|session| {
+      let talk = Some(&session.id) != own;
+      let upto = before.map_or(Some(session.synced + 1), |before| before.get(&*session.id).or_else(|| before.get(&of).filter(|_| !talk)).copied())?;
+      Some(Side { id: session.id.to_string(), log: session.log.path().to_owned(), also: session.also.clone(), at: session.at, span: (session.born.map(|born| if talk { born } else { 0 })?, upto), talk })
+    }).collect();
+    let ends = usize::from(before.is_none());
+    (one.looks, one.opens) = (one.looks + 1, one.opens + ends);
+    self.jobs.push(rare(apart(move || Log::page(sides, (most, PAST)).map_err(|why| why.to_string())), move |host, got| {
+      let Some(one) = host.clients.get_mut(&client) else { return Ok(()) };
+      (one.looks, one.opens) = (one.looks - 1, one.opens - ends);
+      let (past, left) = got.map_err(Fault)?;
+      one.said.extend_from_slice(br#"{"past":["#);
+      one.said.extend_from_slice(&past);
+      let rows: Option<BTreeMap<&str, i64>> = one.caller.from.as_ref().map(|from| from.iter().map(|(agent, row)| (host.agents.get(agent).map_or(&**agent, |session| &*session.name), *row)).collect());
+      one.said.extend_from_slice(format!("],\"view\":{},\"before\":{},\"rows\":{}}}\n", json!(of), json!(Some(left).filter(|left| !left.is_empty())), json!(rows)).as_bytes());
+      host.resume(client)
+    }));
     Ok(())
   }
 }
@@ -1251,52 +1285,6 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
     client.put(&json!({"config": config.said()}));
     client.config = read;
   }
-  Ok(())
-}
-
-/// Give a client the end of the past of a view, before the rows that he has. Each agent gives the last of its rows, so one number for each says
-/// where the next part goes on, by its first name: two can have had the same one since, and then the past began again for ever. A copy shows what it took over in its own view alone: beside its source each row would stand twice.
-/// The past of an agent that is not there is told too, as empty: who loads it waits for this line.
-fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (before, most): (Option<&BTreeMap<String, i64>>, usize)) -> Result<()> {
-  let mut sides = Vec::new();
-  let own = find(agents, of).map(|one| &one.id);
-  let all = own.is_some() && own == eldest(agents).map(|first| &first.id);
-  if let Some(one) = find(agents, of).filter(|one| client.caller.stage == Stage::Window && client.sees != *one.id) {
-    client.sees = one.id.to_string();
-    let orders = one.orders()?;
-    if !orders.is_null() { client.put(&BTreeMap::from([("commands", BTreeMap::from([(&*one.name, orders)]))])); }
-  }
-  if most == 0 { return Ok(()) }
-  for session in agents.values().filter(|session| all || Some(&session.id) == own) {
-    let upto = before.map_or(Some(session.synced + 1), |before| before.get(&*session.id).or_else(|| before.get(of).filter(|_| Some(&session.id) == own)).copied());
-    sides.extend(session.born.zip(upto).map(|(born, upto)| (session, born, upto, None::<Peekable<IntoIter<(i64, f64)>>>)));
-  }
-  // Newest first, so what is too much is what is oldest. No row is later than its agent, so a log is read once that one is next.
-  let (mut past, mut size) = (Vec::new(), 0);
-  loop {
-    let next = sides.iter_mut().filter_map(|side| Some((side.3.as_mut().map_or(Some(side.0.at), |rows| rows.peek().map(|row| row.1))?, side)));
-    let Some((_, (session, born, upto, rows))) = next.max_by(|one, other| one.0.total_cmp(&other.0)) else { break };
-    let Some(some) = rows else {
-      let other = Some(&session.id) != own;
-      *rows = Some(session.log.shows((if other { *born } else { 0 }, *upto), other, FEW)?.into_iter().peekable());
-      continue;
-    };
-    let Some(&(row, _)) = some.peek().filter(|_| past.len() < most) else { break };
-    let mut entry = Vec::new();
-    session.log.entry(row, Out { also: &session.also, to: &mut entry })?;
-    size += entry.len();
-    if size > PAST && !past.is_empty() { break }
-    some.next();
-    if some.peek().is_none() { *rows = None }
-    *upto = row;
-    past.push(entry);
-  }
-  past.reverse();
-  let left: BTreeMap<&str, i64> = sides.iter_mut().filter_map(|(session, _, upto, rows)| rows.as_mut().is_none_or(|rows| rows.peek().is_some()).then(|| (&*session.id, *upto))).collect();
-  client.said.extend_from_slice(br#"{"past":["#);
-  client.said.extend_from_slice(&past.join(&b","[..]));
-  let rows: Option<BTreeMap<&str, i64>> = client.caller.from.as_ref().map(|from| from.iter().map(|(agent, row)| (agents.get(agent).map_or(&**agent, |session| &*session.name), *row)).collect());
-  client.said.extend_from_slice(format!("],\"view\":{},\"before\":{},\"rows\":{}}}\n", json!(of), json!(Some(left).filter(|left| !left.is_empty())), json!(rows)).as_bytes());
   Ok(())
 }
 

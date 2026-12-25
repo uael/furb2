@@ -61,7 +61,7 @@ def look(kind, files, box, few):
   if names: (box / "__builtins__.pyi").write_text("\n".join([*stub, *(f"{name}: Any" for name in sorted(names - {*verbs}) if not name.startswith("__"))]) + "\n")
   takes = next((name for name, n in verbs.items() if isinstance(n, ast.FunctionDef) and not n.decorator_list and len(n.args.args) > len(n.args.defaults)), "planted_twice")
   for top in {p.relative_to(ROOT).parts[0] for p in files}: (box / top).symlink_to(ROOT / top)  # a copy of all 661, written and deleted, was 17 of 23 s in each landing
-  copies = {box / "planted/first.py": files[0].read_text() + PLANT + f"def planted_verb(): return {takes}()\n",
+  copies = {box / "planted/first.py": PLANT + f"def planted_verb(): return {takes}()\n" + files[0].read_text(),
             box / "planted/beside.py": "def planted(): return clock()\n"}  # a name of crates/furb-client/widgets/widgets.py
   for at, text in copies.items(): at.parent.mkdir(parents=True, exist_ok=True); at.write_text(text)
   asked = [*map(str, copies), *(str(box / p.relative_to(ROOT)) for p in files if not few or p in few)]
