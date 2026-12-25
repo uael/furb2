@@ -1,4 +1,5 @@
 """The first words of a person that name some work name the session once, beside the reply to them, and nothing that goes wrong there is told to the agent."""
+import re, time
 PROGRAMS = ["await rename_session('Red door')"]
 COMMANDS = ["/rename_session Red door"]
 LINES = {"/rename_session Red door": {"name": "Red door"}}
@@ -90,3 +91,23 @@ def slow(texts, Walk):
   if _open(w, "ask") or not _open(w, "talk"): return f"after 56 s there is open {_asks(w)}"
 
 SCENES = {"the first work of a person names the session": names, "a greeting names nothing": greeted, "who else speaks names nothing": others, "a model that names badly": wrong, "a model that never answers": slow}
+
+def unnamed(w):
+  """A model that never answers, and one that fails, give no name, and nothing of them stands in his talk or stops the reply to him."""
+  toml, script = w.base / "home/furb.toml", w.base / "home/kits/script/script.py"
+  w.until("to main +script"); w.kill()
+  toml.write_text(toml.read_text().replace("kits.naming.on = false\n", "") + 'kits.naming.on = true\nkits.naming.model = "script"\n')
+  code = script.read_text(); assert code.count("print(json.dumps") > 2 and code.count("words = open(") == 1
+  plays = lambda does: script.write_text(code.replace("words = open(", f'if "you are naming" in str(ask["history"]): {does}\nwords = open('))
+  plays('print(json.dumps({"text": "print(1)"})); print(json.dumps({"done": {"used": 1000}})); sys.exit()'); w.daemon(); w.open()
+  asked = lambda: len([*w.base.glob("home/sessions/*/naming*/log")])
+  w.until("to main +script")
+  for says in "Repair the login", "Now the logout":
+    before, end = asked(), time.monotonic() + 60
+    w.type(says + "\r"); w.until(f"(?s){says}.*You are welcome")
+    while asked() == before: assert time.monotonic() < end, "no model is asked for a name"; w.rest(0.2)
+    w.rest(15); w.shown("unnamed"); assert not re.search("naming|stopped|Stopped|cannot go on", w.text()), w.text()
+    plays('raise KeyError("no name")')
+
+WINDOWS = {"unnamed": ('say("You are welcome.")', unnamed)}
+WINDOW_PLANTS = {"unnamed": ('settings["model"], [_ALONE], bare=True', 'settings["model"], bare=True', "agent.py")}
