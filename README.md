@@ -51,7 +51,19 @@ That a model acts better in code than in JSON is not our idea: [CodeAct](https:/
 
 > Keep the result of the tests in the top row of my window, and run them again by yourself after each file that you change.
 
-No setting does that. The model writes a kit: a folder with a little Python that adds a command, a part of the window, or something that the agent does by itself from then on. The open window shows it with no restart. One more sentence, such as "keep this in all my projects", moves it there. Most of furb is made of kits, and you can read, replace or turn off each one. When one fails, a line in the window says so, and all else goes on.
+No setting does that. The model writes a *kit*: a folder with a little Python that adds a command, a part of the window, or something that the agent does by itself from then on. Claude Sonnet did it in two and a half minutes, the first time that it saw furb, and the open window showed `tests: 4 passed` with no restart. This is all that draws it:
+
+```python
+@draws("top")
+def top(below):
+  said = look("testrow", "result", view.talk.state.get("cwd", me.folder)) or ""
+  if not said: return below()
+  wide = min(len(said) + 2, me.width // 2)
+  ink = "bad" if "FAIL" in said else "good" if "passed" in said else "warn"
+  return row(column(below(), grow=True), text(("  " + said, ink), w=wide, cut=True))
+```
+
+A kit is there in all your projects, and `/kits` turns each one on or off. The models, the agents and the skills of furb are kits too, which you can read or replace. When one fails, a line in the window says so, and all else goes on.
 
 ## Measured
 
