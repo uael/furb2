@@ -147,3 +147,55 @@ fn an_open() {
   });
   fs::remove_dir_all(&folder).unwrap();
 }
+
+/// The loop sleeps by the very answer by which it acts, in each state of an agent. A word that came after the steps of a turn waited for up to a minute, and
+/// a moment on which no turn may act made the loop turn for ever, so it heard nobody.
+#[test]
+fn the_loop_wakes_at_once_exactly_when_it_acts() {
+  let folder = Path::new("/tmp").join(format!("furb-count-next-{}", process::id()));
+  Runtime::new().unwrap().block_on(async {
+    let mut room = Room::open(&folder, interpreter(), run).await;
+    room.client.write_all(b"{\"entries\":{}}\n").unwrap();
+    room.until(1).await;
+    let mut acted = 0;
+    for state in 0..32 {
+      let [word, halted, late, full, old] = [1, 2, 4, 8, 16].map(|bit| state & bit > 0);
+      // It rests with an open sandbox and has heard all, and from here on no look at the files comes between.
+      let main = room.host.agents.get_mut(MAIN).unwrap();
+      main.rouse().unwrap();
+      main.at = now();
+      room.host.looked = f64::INFINITY;
+      loop {
+        room.turn(|room| room.host.agents.values().all(|main| main.late.is_none() && main.rests() && !main.saves)).await;
+        let jobs: Vec<Job> = room.host.due().unwrap().collect();
+        if jobs.is_empty() {
+          break;
+        }
+        for job in jobs {
+          room.work.push((room.run)(job));
+        }
+      }
+      let main = room.host.agents.get_mut(MAIN).unwrap();
+      if word {
+        main.hear(Event { key: Some(format!("word {state}")), said: r#"["message","@people","","","hello"]"#.to_owned(), ..Event::default() }, None).unwrap();
+      }
+      main.halted = halted.then(|| "a test".to_owned());
+      main.late = late.then(Vec::new);
+      main.at = if old { 0.0 } else { now() };
+      room.host.full = full.then(|| "a test".to_owned());
+      let at_once = room.host.rest().is_zero();
+      let mut acts = false;
+      for job in room.host.due().unwrap() {
+        acts |= matches!(job, Job::Of(..));
+        room.work.push((room.run)(job));
+      }
+      acts |= !room.host.agents[MAIN].wakes();
+      assert_eq!((at_once, room.host.rest().is_zero()), (acts, false), "it wakes at once, and once more after it, with word {word}, halted {halted}, late {late}, full {full}, old {old}");
+      acted += usize::from(acts);
+      let main = room.host.agents.get_mut(MAIN).unwrap();
+      (main.halted, main.late, main.at, room.host.full) = (None, None, now(), None);
+    }
+    assert_eq!(acted, 5, "a word that a free agent hears, and the place that an old one leaves");
+  });
+  fs::remove_dir_all(&folder).unwrap();
+}

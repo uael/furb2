@@ -12,7 +12,7 @@ use crate::{
   look,
   people::{People, account},
   pool::Pool,
-  session::{setting, BORN, Session, Stand, Want, born_at, first, flows, named},
+  session::{setting, Act, BORN, Session, Stand, Want, born_at, first, flows, named},
   work::{self, Done, Task, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
@@ -456,6 +456,7 @@ impl Host {
     for session in self.agents.values_mut().filter(|session| session.comes_first() || !session.waits_for_place(now)) {
       session.due(now)?;
     }
+    let goes = |session: &Session, stays: f64| matches!(session.next(stays), (at, Act::Leaves) if at <= now);
     let longest = |one: &&mut Session, other: &&mut Session| one.at.total_cmp(&other.at);
     let most = furb_machine::share(self.home.config.memory() / PARTS);
     let (mut open, mut held) = self.agents.values().filter(|session| session.wakes()).fold((0, 0), |(open, held), session| (open + 1, held + session.holds()));
@@ -469,15 +470,14 @@ impl Host {
         (open, held) = (open + 1, held + session.holds());
       } else {
         // The one that waits gets the place in this very step, since the next one can be half a second away.
-        let Some(session) = self.agents.values_mut().filter(|session| session.idle(now) && now > session.at + WARM && session.saved()).min_by(longest) else { break };
+        let Some(session) = self.agents.values_mut().filter(|session| goes(session, WARM)).min_by(longest) else { break };
         (open, held) = (open - 1, held - session.holds());
         session.leaves_place();
       }
     }
     self.crowded = self.agents.values().any(|session| session.waits_for_place(now));
     let first = self.first();
-    let goes = |session: &Session| session.idle(now) && (self.crowded && now > session.at + WARM || now > leaves(session, &first));
-    self.agents.values_mut().filter(|session| goes(session)).for_each(Session::leaves_place);
+    self.agents.values_mut().filter(|session| goes(session, stays(session, &first, self.crowded))).for_each(Session::leaves_place);
     while self.agents.values().filter(|session| session.saves).count() < SAVES && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe()) && session.ripe().is_some() {
       session.save();
     }
@@ -1127,20 +1127,15 @@ impl Host {
     if self.looked <= 0.0 {
       return Duration::ZERO;
     }
-    if self.full.is_some() {
-      return Duration::from_secs_f64(LOOK);
-    }
-    // An agent that must not step now is late for nothing, and leaves no place. With its time counted, this loop would never let what it waits for run.
-    let holds = self.holds();
-    let due = self.agents.values().filter(|session| !holds && (!self.crowded || session.wakes())).filter_map(Session::clock).fold(self.people.due().min(self.closes()), f64::min);
-    let first = self.first();
-    let goes = self.agents.values().filter(|session| !holds && session.idle(now()) && session.saved()).map(|session| leaves(session, &first));
-    let due = goes.fold(due, f64::min);
+    // While no step may begin nothing is due for an agent. With its time counted, this loop would never let what it waits for run.
+    let (holds, first) = (self.holds(), self.first());
+    let next = self.agents.values().filter(|session| !holds && (!self.crowded || session.wakes())).map(|session| session.next(stays(session, &first, self.crowded)).0);
+    let due = next.fold(self.people.due().min(self.closes()), f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.agents.values().any(|session| session.open.values().any(|said| flows(said))));
     let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
     // What a question to the people waits for can come by a file, with nobody who looks on.
     let asks = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "ask"));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works || self.crowded || self.running.untold() || self.stood.0.is_some_and(|was| was != self.rows()) { LOOK } else if asks { 5.0 } else { 60.0 }))
+    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works || holds || self.crowded || self.running.untold() || self.stood.0.is_some_and(|was| was != self.rows()) { LOOK } else if asks { 5.0 } else { 60.0 }))
   }
 
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.
@@ -1345,11 +1340,11 @@ pub(crate) async fn live(mut host: Host, socket: UnixListener, once: bool) -> Re
   serve(&mut host, socket, once).await.inspect_err(|why| host.mend(why))
 }
 
-/// When an idle agent leaves its place though nobody waits for one. People come in at the first one and wait while it opens, which takes longer for a
+/// How long an idle agent keeps its place, in seconds. Where nobody waits for one, people come in at the first one and wait while it opens, which takes longer for a
 /// large memory, so that one stays as many times longer as its memory holds 32 MB.
-fn leaves(session: &Session, first: &str) -> f64 {
+fn stays(session: &Session, first: &str, crowded: bool) -> f64 {
   let times = if *session.id == *first { (session.holds() >> 25).max(1) } else { 1 };
-  session.at + Duration::from_secs(STAYS * times).as_secs_f64()
+  if crowded { WARM } else { Duration::from_secs(STAYS * times).as_secs_f64() }
 }
 
 /// Whether a fault can come from a damaged log, by the words of SQLite.

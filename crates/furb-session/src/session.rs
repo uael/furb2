@@ -73,6 +73,15 @@ impl Life {
   fn most(&self) -> u64 { if self.prints.is_empty() { YOUNG } else { WORK } }
 }
 
+/// What the loop does for an agent though nothing comes for it.
+#[derive(PartialEq, Eq)]
+pub(crate) enum Act {
+  /// It hears what waits, or that its timer is over. With no sandbox it needs a place first.
+  Hears,
+  /// It gives its place away.
+  Leaves,
+}
+
 /// Where the sandbox of an agent is: with the work that opens it, with a step, with a save that reads it, or here.
 enum Place {
   /// With how far the play of its past is, in hundredths, and 0 while there is nothing to tell.
@@ -804,7 +813,7 @@ impl Session {
   }
 
   /// The next event that the agent must hear, with how often its step was cut. One that the log holds, or whose calls all ended, brings nothing.
-  fn next(&mut self) -> Result<Option<(Event, u8)>> {
+  fn takes(&mut self) -> Result<Option<(Event, u8)>> {
     while let Some((mut event, cuts)) = self.queue.pop_front() {
       if let Some(rest) = event.said.strip_prefix(r#"["stop",null,"#) {
         // Only now the question has its place, so it has its name.
@@ -836,21 +845,17 @@ impl Session {
 
   /// Take one step, when the agent rests and has something to hear.
   pub(crate) fn due(&mut self, now: f64) -> Result<()> {
-    if self.late.is_some() {
-      return Ok(());
-    }
-    let late = self.overdue(now);
-    if self.ended() || !self.rests() || self.returns()? || self.halted.is_some() || self.born.is_some() && self.queue.is_empty() && !late {
+    if self.returns()? || self.hears() > now {
       return Ok(());
     }
     if self.life.is_none() {
       return self.wake(None);
     }
-    let next = self.next()?;
+    let next = self.takes()?;
     self.answered()?;
     let (mut event, cuts) = match next {
       Some(next) => next,
-      None if late => (said(&["tick"]), 0),
+      None if self.hears() <= now => (said(&["tick"]), 0),
       None => return Ok(()),
     };
     // The first row of a log that began anew comes after each one of the log that was lost.
@@ -886,13 +891,24 @@ impl Session {
     (life.since >= life.most()).then_some(life.since)
   }
 
-  fn overdue(&self, now: f64) -> bool {
-    self.asleep.is_none() && self.clock.is_some_and(|due| due <= now)
+  /// The moment from which it has something to hear: at once, once its timer is over, or never while something else has to come first.
+  fn hears(&self) -> f64 {
+    if self.ended() || self.late.is_some() || self.halted.is_some() || !self.rests() {
+      return f64::INFINITY;
+    }
+    if self.born.is_none() || !self.queue.is_empty() { 0.0 } else { self.clock.filter(|_| self.asleep.is_none()).unwrap_or(f64::INFINITY) }
+  }
+
+  /// What is due for it next though nothing comes, and from which moment on. The loop acts by this and sleeps by it, so it neither wakes too late nor
+  /// turns for nothing. Its sandbox goes once it heard nothing for `stays` seconds.
+  pub(crate) fn next(&self, stays: f64) -> (f64, Act) {
+    let (hears, leaves) = (if self.way.is_some() { f64::INFINITY } else { self.hears() }, self.at + stays);
+    if leaves < hears && self.late.is_none() && self.rests() && self.saved() { (leaves, Act::Leaves) } else { (hears, Act::Hears) }
   }
 
   /// Whether it has something to hear, such as that it begins, and no sandbox to hear it.
   pub(crate) fn waits_for_place(&self, now: f64) -> bool {
-    !self.wakes() && self.late.is_none() && !self.ended() && self.halted.is_none() && (self.born.is_none() || !self.queue.is_empty() || self.overdue(now))
+    !self.wakes() && self.next(f64::INFINITY).0 <= now
   }
 
   /// Whether it waits for no other agent, since a person waits for it.
@@ -905,11 +921,6 @@ impl Session {
 
   /// The bytes that its sandbox takes while it is open. One that begins has no size yet.
   pub(crate) fn holds(&self) -> u64 { self.size.max(LEAST) }
-
-  /// Whether its sandbox is open while nothing is due.
-  pub(crate) fn idle(&self, now: f64) -> bool {
-    self.wakes() && self.rests() && self.way.is_none() && self.queue.is_empty() && !self.overdue(now)
-  }
 
   /// Let the sandbox go. The next event opens it again.
   pub(crate) fn sleep(&mut self) {
@@ -932,7 +943,7 @@ impl Session {
   /// Whether it needs no process: nothing of it runs or comes by itself, and it asks no person. Its log holds all that it was told.
   pub(crate) fn needs_nothing(&self) -> bool {
     let rests = self.queue.is_empty() && self.steps.is_empty() && !self.saves && self.late.is_none() && self.rests();
-    rests && (self.ended() || self.waits.now == "{}" && self.halted.is_none() && self.clock().is_none() && self.open.values().all(|said| tells(said)))
+    rests && (self.ended() || self.waits.now == "{}" && self.halted.is_none() && self.next(f64::INFINITY).0.is_infinite() && self.open.values().all(|said| tells(said)))
   }
 
   pub(crate) fn rests(&self) -> bool {
@@ -942,11 +953,6 @@ impl Session {
   /// Whether its sandbox is not open yet.
   pub(crate) fn opens(&self) -> bool {
     self.life.as_ref().is_some_and(|life| matches!(life.sandbox, Place::Opens(_)))
-  }
-
-  /// When it must be looked at again, though nothing comes.
-  pub(crate) fn clock(&self) -> Option<f64> {
-    self.clock.filter(|_| self.asleep.is_none() && self.late.is_none() && self.rests() && self.halted.is_none() && self.way.is_none())
   }
 }
 

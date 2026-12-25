@@ -42,7 +42,8 @@ impl Session {
 
   /// Go on with the way back, when the agent is on one, and say whether it hears nothing meanwhile.
   pub(super) fn returns(&mut self) -> Result<bool> {
-    let Some(way) = self.way.take() else { return Ok(false) };
+    let free = self.late.is_none() && self.rests();
+    let Some(way) = self.way.take_if(|_| free) else { return Ok(false) };
     if !way.stands {
       if way.event.settles.iter().any(|call| !self.open.contains_key(call)) {
         return Ok(false);

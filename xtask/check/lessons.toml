@@ -264,7 +264,7 @@ once = "A window that stands while the daemon opens, a key that waits 900 ms bes
 held = [
   { law = "A job that cannot be stopped keeps no other one running, and is named.", case = "xtask/check/breaks.py stubborn", at = "crates/furb-machine", line = 'Err(why) => got = got.and(Err(at(&folder, &why))),', instead = 'Err(why) => return Err(at(&folder, &why)),' },
   { law = "While no step may begin, an agent that is late does not keep the loop from what it waits for.", case = "xtask/check/breaks.py newer", at = "crates/furb-session", line = 'filter(|session| !holds && (', instead = 'filter(|session| (!holds || true) && (' },
-  { law = "Who looks at a session is answered while a newer furb waits for the step that runs, also once a helper has rested for longer than it keeps its place. By the code alone: no play has shown the fault yet.", at = "crates/furb-session", line = "filter(|session| !holds && session.idle(now())" },
+  { law = "Who looks at a session is answered while a newer furb waits for the step that runs, also once a helper has rested for longer than it keeps its place. The loop sleeps by the answer by which it acts, and a test of the crate holds both together in each state of an agent.", at = "crates/furb-session", line = "session.next(stays(session, &first, self.crowded)).0" },
   { law = "Reads that hang take no place from the rest.", case = "xtask/check/breaks.py waiting", at = "crates/furb-machine", line = 'Some(found) if !found.is_file()', instead = 'Some(found) if !found.is_file() && false' },
   { law = "Sessions that begin side by side where nothing is compiled yet wait for the one that compiles, and none does it again. The test of the crate holds that turn.", at = "crates/furb-agent", line = ".and_then(|turn| turn.lock().map(|()| turn))" },
   { law = "A step that always fails is undone alone, and its agent goes on.", case = "xtask/check/breaks.py undone" },
@@ -464,7 +464,7 @@ cause = "What was started has no owner that ends it."
 once = "Daemons, sandboxes, folders and test sessions that stay, 52 GB held by nobody known, a disk that fills until a build fails."
 held = [
   { law = "The process of a session that nobody needs ends by itself, and stays for a window or a command.", case = "xtask/check/breaks.py atrest", at = "crates/furb-session", line = "self.clients.is_empty() && self.agents", instead = "self.agents" },
-  { law = "The process of a session stays for a timer or a question to a person.", case = "xtask/check/breaks.py needed", at = "crates/furb-session", line = "self.clock().is_none() && self.open", instead = "self.open" },
+  { law = "The process of a session stays for a timer or a question to a person.", case = "xtask/check/breaks.py needed", at = "crates/furb-session", line = "self.next(f64::INFINITY).0.is_infinite() && self.open", instead = "self.open" },
   { law = "One daemon holds one session.", at = "crates/furb-machine", line = "Err(TryLockError::WouldBlock) => Ok(None)" },
   { law = "A `furb run` that ends or is cut ends its commands.", at = "crates/furb", line = "job::stop_all(" },
   { law = "An agent that was asked once ends with its answer.", case = "kits/agents/check.py an agent that was asked once stays" },
