@@ -1,0 +1,6 @@
+breaks-7: holds (39.4 s, 62 of processor)
+plants-6: holds (48.6 s, 93 of processor)
+gone: holds (11.5 s, 1 of processor)
+limited: holds (19.4 s, 5 of processor)
+handover: holds (68.6 s, 21 of processor)
+reload_kills: holds (31.6 s, 18 of processor)
