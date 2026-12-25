@@ -190,7 +190,7 @@ def played(name, planted=""):
     look, late = lambda: [row.split()[2:] for row in subprocess.run(["ps", "-axo", "ppid=,stat=,command="], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.splitlines() if row.split()[0] == str(w.pid) and "Z" in row.split()[1]], time.monotonic() + 5
     while (dead := look()) and time.monotonic() < late: time.sleep(0.2)  # each one that ends is dead for the moment until the window takes its end, and on a busy machine one look met that
     if dead: broken.append(f"grows: programs that ended stand as dead children of the window: {dead}")
-    most = MOST * (1 + (name == "kill_texts"))  # it makes that snapshot too
+    most = MOST * (1 + (name in ("kill_torn", "kill_texts")))  # these make a snapshot too, which takes about 0.8 s at GitHub
     if cost > most: broken.append(f"grows: {cost:.2f} s of a processor, and {most} are there")
     w.film = None
     try: comes(w)
