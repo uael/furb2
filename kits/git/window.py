@@ -382,38 +382,6 @@ def _(said):
       for key, one in seen.items():
         if key.startswith('{"kit": "git"') and ("pull" not in key or sent): one["at"], own.due = min(one["at"], me.now - 8), me.now + 2.1
 
-@wrap("room")
-def whole(room):
-  if panel not in dialogs: return room
-  rows = seen_rows()
-  if own.waits and not rows: return middle(text(*shine("Looking at what changed")))
-  if own.fault: return middle(column(text(("The changes do not show.", "bold")), "", text((own.fault, "dim"))))
-  if own.text is None: return middle(column(text(("Nobody looked at the changes here yet.", "bold")), "", text(("Press r to look." if getattr(panel, "on", True) else "Click here to look.", "dim")), on="changing r"))
-  if not rows: return middle(column(text(("Nothing changed.", "bold")), "", text((f"The folder holds what {since()} holds.", "dim"))))
-  view.pick = max(0, min(view.pick, len(rows) - 1))
-  pull = stands()[1]
-  high = max(3, me.height - 8 - (len(does[2]) if (does := does_now())[0] == "c" else 1) - ("title" in pull))  # what the top, the head, the foot and the least of middle() leave
-  wide, (lines, line_of) = across() - listed(), laid_out(rows)
-  at = line_of[view.pick]
-  marked = {name(r) for r in picked(rows)} if view.mark else ()
-  nodes_ = {}
-  def node(n):
-    if n not in nodes_: nodes_[n] = beside(lines[n], rows, wide, marked) if two_sides() else drawn(n, rows[n], wide, name(rows[n]) in marked)
-    return nodes_[n]
-  size = lambda n: tall(node(n), wide - 6)
-  n, left = min(at + 2, len(lines) - 1), high  # two lines of what follows stay in sight, where there is room
-  if sum(map(size, range(at, n + 1))) > high: n = at
-  while n >= 0 and (left := left - size(n)) >= 0: n -= 1
-  own.first = max(0, min(max(at if own.leaps else own.first, n + 1), at)); own.leaps = False  # a file to which he went begins at the top
-  while own.first and sum(map(size, range(own.first - 1, min(len(lines), own.first + high)))) <= high: own.first -= 1  # and nothing stays empty below the last one
-  shown, left, n = [], high, own.first
-  while n < len(lines) and left > 0: shown.append(node(n)); left -= size(n); n += 1
-  more, less = (sum(two[n] for two in own.sums.values()) for n in (0, 1))
-  head = text(("Changes  ", "bold"), (many(own.heads, "file"), "dim"), (f"  +{more}", "good"), (f"  −{less}", "bad"), (f"  since {since()}", "faint"), right=[*shine("refreshing"), "  "] if own.waits else [(f"{view.pick + 1} of {len(rows)}  ", "faint")], lead="  ", cut=True)
-  named = [text((f"#{pull['number']}  ", "dim", f"link {pull['url']}"), (pull["title"], "", f"link {pull['url']}"), lead="  ", right=pieces(checked(pull)), cut=True)] if "title" in pull else []
-  body = row(all_files(rows, high), text("", w=2), column(*shown, grow=True)) if listed() else column(*shown)
-  return column(paged(column(head, *named, "", body)), middle(""))
-
 @wrap("changed")
 def request(below, wide, most):
   """The pull request of the branch with its title, over the files that changed: with four sessions open its number alone tells nobody which one it is."""
@@ -422,23 +390,6 @@ def request(below, wide, most):
   link = f"link {pull['url']}"
   card = [text(("Pull request", "dim"), (f"  #{pull['number']}" + " draft" * bool(pull.get("isDraft")), "dim"), right=pieces(checked(pull)), cut=True, on=link), text(pull["title"], cut=True, on=link)]
   return ["c", below[1], [*card, text(""), *below[2]]] if below else column(*card)
-
-@wrap("input")
-def typed(box): return None if panel in dialogs and dialogs[-1] is panel else box
-
-@wrap("foot")
-def keys(foot):
-  if panel not in dialogs or own.box in dialogs: return foot
-  return does_now()
-
-def does_now():
-  """What each key does now, in as many rows as they need."""
-  notes, rows = len(view.notes), seen_rows()
-  r = rows[view.pick] if view.pick < len(rows) else None
-  sort, said, picks_ = r[0] if r else "", r and talk_at(r), chosen()
-  files_ = f" {many(len(picks_), 'file')}" if picks_ else ""
-  does = [("enter", {"f": ("open" if r[3] in view.shut else "fold") + files_ * (r[3] in picks_), "d": "answer"}.get(sort, "comment")), *[("space", "take out" if r[3] in picks_ else "choose")] * (sort == "f"), ("a", f"ask about{files_}" if picks_ else "answer" if said else "ask here"), *[("d", "settle")] * bool(said), *[("shift+down", "more files" if sort == "f" else "more lines")] * (sort != "d"), *[("f", "ask about the folder")] * (sort == "f" and not picks_ and "/" in r[3])] if r else []
-  return hints(*[(k, what, k) for k, what in [*does, *[("s", f"send {many(notes, 'comment')}"), ("g", "to GitHub")] * bool(notes), *[("l", "files"), ("tab", "next file")] * (len(own.kinds) > 1 and not picks_), *[("]", "next change"), *[("m", "where it was made")] * bool(r and "maker" in sorts("click")), ("t", "review")] * (not picks_), ("c", f"commit{files_}"), *[("p", "pull request"), ("r", "refresh")] * (not picks_), ("esc", "clear" if view.mark or picks_ else "close")]], on="changing")
 
 def ask_again(since=""):
   own.waits = True
@@ -454,7 +405,7 @@ async def writes(title, value="", hint=""):
 class Field(Dialog):
   """It stands below its line and needs no sheet, as long as that line is there."""
   @property
-  def sheet(self): return None if panel in dialogs and any(name(r) == own.boxed for r in seen_rows()) else super().sheet
+  def sheet(self): return None if Changes.shown() and any(name(r) == own.boxed for r in seen_rows()) else super().sheet
 
 async def noted(those_):
   """What this person thinks of these lines. It waits until he sends all of it, and no words take it away."""
@@ -489,7 +440,7 @@ def told():
   send(say="On your changes:\n" + "\n".join(f"\n{place}\n{quoted(n['line'].split(chr(10)))}\n{n['text']}" for place, n in view.notes.items()), to=own.agent)
   notice(f"sent {many(len(view.notes), 'comment')}", "good", 4)
   view.notes = {}
-  dialogs.remove(panel)
+  View.end(Changes.shown())
 
 def posted():
   """The comments go to GitHub in the name of this person, each into the thread at its line. One that GitHub refuses stays here."""
@@ -504,89 +455,116 @@ async def committed():
   if got is None: return
   view.chosen, one_word = [], json.dumps(paths, separators=(",", ":")).replace(" ", "\\u0020")  # a command parts its words at a blank
   if got.strip(): send(command=f"/commit {f'paths={one_word} ' * bool(paths)}{got.strip()}", to=own.agent)
-  else: send(say=f"Commit {', '.join(paths) or 'these changes'}, with a message that says what they are for.", to=own.agent); dialogs.remove(panel)
+  else: send(say=f"Commit {', '.join(paths) or 'these changes'}, with a message that says what they are for.", to=own.agent); View.end(Changes.shown())
 
 async def requested():
   got = await ask("Push, and open a pull request. With what title?", hint="Nothing lets the agent write it")
   if got is None: return
   if got.strip(): send(command=f"/pull_request {got.strip()}", to=own.agent)
-  else: send(say="Push this branch and open its pull request, with a title and a text that say what it is for.", to=own.agent); dialogs.remove(panel)
+  else: send(say="Push this branch and open its pull request, with a title and a text that say what it is for.", to=own.agent); View.end(Changes.shown())
 
-def panel(key, *x):
-  """The keys while the changes are open."""
+def folds(path):
+  """Fold this file or open it, and with it all that he chose when it is one of them."""
+  those_ = chosen() if path in chosen() else [path]
+  view.shut = [p for p in view.shut if p not in those_] + those_ * (path not in view.shut)
+  view.pick = next(n for n, one in enumerate(seen_rows()) if one[0] == "f" and one[3] == path)  # those above it can have opened too
+def chooses(path): view.chosen = [*{*chosen()} ^ {path}]
+def heads(rows, by): return (n for n in range(view.pick + by, len(rows) if by > 0 else -1, by) if rows[n][0] == "f")
+def leaps(rows, by): view.mark, own.leaps, view.pick = None, True, next(heads(rows, by), 0)
+def widens(rows, by):
+  """One more line of the same file, or one more file."""
+  r, n = rows[view.pick], view.pick + by
+  if r[0] == "f": view.pick = next(heads(rows, by), view.pick); view.chosen = [*{*chosen(), r[3], rows[view.pick][3]}]
+  elif r[1] and 0 <= n < len(rows) and rows[n][1] and rows[n][3] == r[3]: view.mark, view.pick = view.mark or name(r), n
+def crosses(rows, by):
+  """To the other side, where two stand beside each other."""
+  lines, line_of = laid_out(rows)
+  view.pick = next((n for n in lines[line_of[view.pick]][::by] if n is not None), view.pick)
+def finds(by):
+  """To the next change, also into a file that is folded."""
   rows = seen_rows()
-  r = rows[view.pick] if view.pick < len(rows) else None
-  if key == "type" and len(x[0]) == 1: key = x[0]
-  elif key == "type" and not x[0].strip("jkJK[]"):  # a held key can bring several in one step
-    for one in x[0]: panel("type", one)
-    return
-  if key in ("up", "down", "k", "j", "wheelup", "wheeldown", "pageup", "pagedown", "tab", "shift+tab", "click"): view.mark = None
-  match key:
-    case "esc" if view.mark or chosen(): view.mark, view.chosen = None, []
-    case "esc" | "ctrl+c" | "q": dialogs.remove(panel)
-    case "shift+up" | "shift+down" | "K" | "J" if r and r[1]:
-      n = view.pick + (1 if key in ("shift+down", "J") else -1)
-      if 0 <= n < len(rows) and rows[n][1] and rows[n][3] == r[3]: view.mark, view.pick = view.mark or name(r), n
-    case "shift+up" | "shift+down" | "K" | "J" if r and r[0] == "f":
-      n = next((n for n in (range(view.pick + 1, len(rows)) if key in ("shift+down", "J") else range(view.pick - 1, -1, -1)) if rows[n][0] == "f"), view.pick)
-      view.pick, view.chosen = n, [*{*chosen(), r[3], rows[n][3]}]
-    case "up" | "k": goes(rows, -1)
-    case "down" | "j": goes(rows, 1)
-    case "wheelup" | "wheeldown": goes(rows, 3 if key == "wheeldown" else -3)
-    case "pageup" | "pagedown": goes(rows, (me.height // 2) * (1 if key == "pagedown" else -1))
-    case "left" | "right" if r: view.pick = next((n for n in laid_out(rows)[0][laid_out(rows)[1][view.pick]][::1 if key == "left" else -1] if n is not None), view.pick)
-    case "[" | "]":
-      starts = [n for n, one in enumerate(rows) if one[0] in "+-" and (not n or rows[n - 1][0] not in "+-")]
-      if two_sides(): lines, line_of = laid_out(rows); starts = [next(m for m in lines[line_of[n]][::-1] if m is not None) for n in starts]  # beside each other he means the new one
-      n = next((n for n in (starts if key == "]" else starts[::-1]) if (n > view.pick) == (key == "]") and n != view.pick), None)
-      closed = next((m for m, one in ([*enumerate(rows)][view.pick:] if key == "]" else [*enumerate(rows)][:view.pick][::-1]) if one[3] in view.shut), None)
-      if closed is not None and (n is None or (closed < n) == (key == "]")): view.shut = [p for p in view.shut if p != rows[closed][3]]; return panel(key)  # the next change stands in a file that is folded
-      if n is None: notice(f"no change {'below' if key == ']' else 'above'} this one", "dim", 3)
-      else: view.mark, view.pick = None, n
-    case "l" if own.kinds: return seeks()
-    case "tab": own.leaps, view.pick = True, next((n for n, one in enumerate(rows) if n > view.pick and one[0] == "f"), 0)
-    case "shift+tab": own.leaps, view.pick = True, next((n for n in range(view.pick - 1, -1, -1) if rows[n][0] == "f"), 0)
-    case " " if r and r[0] == "f": view.chosen = [*{*chosen()} ^ {r[3]}]
-    case "enter" if r and r[0] == "f":
-      those_ = chosen() if r[3] in chosen() else [r[3]]
-      view.shut = [p for p in view.shut if p not in those_] + those_ * (r[3] not in view.shut)
-      view.pick = next(n for n, one in enumerate(seen_rows()) if one[0] == "f" and one[3] == r[3])  # those above it can have opened too
-    case "a" if r and chosen(): return asks([["f", 0, path, path] for path in chosen()])
-    case "enter" if r and r[1]: return noted(picked(rows))
-    case "a" | "enter" if r and (key == "a" or r[0] == "d"): return asks(picked(rows))
-    case "f" if r and "/" in r[3]: return asks([], r[3].rpartition("/")[0])
-    case "d" if r and (said := talk_at(r)): send(command=f"/discussions done=yes {said[0]}", to=said[1])
-    case "d" if r: notice("no discussion is open here", "warn", 4)
-    case "s": told()
-    case "g": posted()
-    case "m" if r: pressed(f"maker {r[3]}")
-    case "t": send(command="/pr_threads", to=own.agent)
-    case "c": return committed()
-    case "p": return requested()
-    case "r": ask_again()
-    case "click" if x[0].startswith("change "):
-      n = int(x[0][7:])
-      if chosen() and n < len(rows) and rows[n][0] == "f": view.pick = n; return panel(" ")
-      if n == view.pick or n < len(rows) and rows[n][0] == "f": view.pick = n; return panel("enter")
-      view.pick = n
-    case "click" if x[0].startswith("noting "):
-      view.mark, view.pick = None, int(x[0][7:])
-      return noted(picked(rows))
-    case "click" if x[0].startswith("changed file "): goes_to(x[0][13:])
-    case "click" if x[0].startswith("changed folder "): return asks([], x[0][15:])
-panel.lasts = True  # it stands again after a restart
+  starts = [n for n, one in enumerate(rows) if one[0] in "+-" and (not n or rows[n - 1][0] not in "+-")]
+  if two_sides(): lines, line_of = laid_out(rows); starts = [next(m for m in lines[line_of[n]][::-1] if m is not None) for n in starts]  # beside each other he means the new one
+  n = next((n for n in starts[::by] if (n - view.pick) * by > 0), None)
+  closed = next((m for m in range(view.pick - (by < 0), len(rows) if by > 0 else -1, by) if rows[m][3] in view.shut), None)
+  if closed is not None and (n is None or (n - closed) * by > 0): view.shut = [p for p in view.shut if p != rows[closed][3]]; return finds(by)
+  if n is None: notice(f"no change {'below' if by > 0 else 'above'} this one", "dim", 3)
+  else: view.mark, view.pick = None, n
+
+class Changes(View):
+  """What the work changed, line by line, with what is said there and what he writes to it."""
+  back = property(lambda self: "clear" if view.mark or chosen() else "close")
+  def room(self):
+    rows = seen_rows()
+    if own.waits and not rows: return middle(text(*shine("Looking at what changed")))
+    if own.fault: return middle(column(text(("The changes do not show.", "bold")), "", text((own.fault, "dim"))))
+    if own.text is None: return middle(column(text(("Nobody looked at the changes here yet.", "bold")), "", text(("Press r to look." if self.on else "Click here to look.", "dim")), on="type r"))
+    if not rows: return middle(column(text(("Nothing changed.", "bold")), "", text((f"The folder holds what {since()} holds.", "dim"))))
+    view.pick = max(0, min(view.pick, len(rows) - 1))
+    pull = stands()[1]
+    high = max(3, me.height - 8 - 2 * bool(state("draft").text) - (len(foot[2]) if (foot := self.foot())[0] == "c" else 1) - ("title" in pull))  # what the top, the head, the foot and the least of middle() leave
+    wide, (lines, line_of) = across() - listed(), laid_out(rows)
+    at = line_of[view.pick]
+    marked = {name(r) for r in picked(rows)} if view.mark else ()
+    nodes_ = {}
+    def node(n):
+      if n not in nodes_: nodes_[n] = beside(lines[n], rows, wide, marked) if two_sides() else drawn(n, rows[n], wide, name(rows[n]) in marked)
+      return nodes_[n]
+    size = lambda n: tall(node(n), wide - 6)
+    n, left = min(at + 2, len(lines) - 1), high  # two lines of what follows stay in sight, where there is room
+    if sum(map(size, range(at, n + 1))) > high: n = at
+    while n >= 0 and (left := left - size(n)) >= 0: n -= 1
+    own.first = max(0, min(max(at if own.leaps else own.first, n + 1), at)); own.leaps = False  # a file to which he went begins at the top
+    while own.first and sum(map(size, range(own.first - 1, min(len(lines), own.first + high)))) <= high: own.first -= 1  # and nothing stays empty below the last one
+    shown, left, n = [], high, own.first
+    while n < len(lines) and left > 0: shown.append(node(n)); left -= size(n); n += 1
+    more, less = (sum(two[n] for two in own.sums.values()) for n in (0, 1))
+    head = text(("Changes  ", "bold"), (many(own.heads, "file"), "dim"), (f"  +{more}", "good"), (f"  −{less}", "bad"), (f"  since {since()}" * (me.width >= 80), "faint"), right=[*(shine("refreshing") if own.waits else [(f"{view.pick + 1} of {len(rows)}", "faint")]), ("      esc", "faint", "key esc"), (" ×  ", "dim", "key esc")], lead="  ", cut=True)
+    named = [text((f"#{pull['number']}  ", "dim", f"link {pull['url']}"), (pull["title"], "", f"link {pull['url']}"), lead="  ", right=pieces(checked(pull)), cut=True)] if "title" in pull else []
+    body = row(all_files(rows, high), text("", w=2), column(*shown, grow=True)) if listed() else column(*shown)
+    return column(paged(column(head, *named, "", body)), middle(""))
+  def end(self):
+    if view.mark or chosen(): view.mark, view.chosen = None, []
+    else: super().end()
+  def move(self, by): view.mark = None; goes(seen_rows(), by)
+  def keys(self):
+    rows, picks_, notes, page = seen_rows(), chosen(), len(view.notes), me.height // 2
+    r = rows[view.pick] if view.pick < len(rows) else None
+    head, said, files_ = bool(r) and r[0] == "f", r and talk_at(r), f" {many(len(picks_), 'file')}" if picks_ else ""
+    word = lambda says, when=True: says if when and not picks_ else ""  # a key with no word works too, and the foot leaves it out
+    here_ = [("enter", ("open" if r[3] in view.shut else "fold") + files_ * (r[3] in picks_), lambda: folds(r[3])) if head else ("enter", "comment", lambda: noted(picked(rows))) if r[1] else ("enter", "answer" if r[0] == "d" else "", lambda: asks(picked(rows))),
+      *[("space", "take out" if r[3] in picks_ else "choose", lambda: chooses(r[3]))] * head,
+      ("a", f"ask about{files_}" if picks_ else "answer" if said else "ask here", lambda: asks([["f", 0, path, path] for path in picks_] or picked(rows))),
+      ("d", "settle" if said else "", lambda: send(command=f"/discussions done=yes {said[0]}", to=said[1]) if said else notice("no discussion is open here", "warn", 4)),
+      ("shift+down", "more files" if head else "more lines" if r[1] else "", lambda: widens(rows, 1)), ("J", "", lambda: widens(rows, 1)), ("shift+up", "", lambda: widens(rows, -1)), ("K", "", lambda: widens(rows, -1)),
+      ("f", word("ask about the folder", head and "/" in r[3]), lambda: asks([], r[3].rpartition("/")[0]) if "/" in r[3] else None), ("m", word("where it was made", "maker" in sorts("click")), lambda: pressed(f"maker {r[3]}")),
+      ("left", "", lambda: crosses(rows, 1)), ("right", "", lambda: crosses(rows, -1))] if r else []
+    return [*here_, ("s", f"send {many(notes, 'comment')}" if notes else "", told), ("g", "to GitHub" if notes else "", posted), ("l", word("files", len(own.kinds) > 1), seeks), ("tab", word("next file", len(own.kinds) > 1), lambda: leaps(rows, 1)), ("shift+tab", "", lambda: leaps(rows, -1)),
+      ("]", word("next change"), lambda: finds(1)), ("[", "", lambda: finds(-1)), ("t", word("review"), lambda: send(command="/pr_threads", to=own.agent)), ("c", f"commit{files_}", committed), ("p", word("pull request"), requested), ("r", word("refresh"), ask_again),
+      *[(key_, "", lambda by=by: self.move(by)) for key_, by in (("wheelup", -3), ("wheeldown", 3), ("pageup", -page), ("pagedown", page))]]
+  def __call__(self, name, *x):
+    if name == "click": return self.presses(*x[0].partition(" ")[::2])
+    for one in x[0][1:] if name == "type" and not x[0].strip("jkJK[]") else "": super().__call__("type", one)  # a held key can bring several in one step
+    return super().__call__(name, *x)
+  def presses(self, what, of):
+    rows = seen_rows()
+    if what == "changed": return goes_to(of[5:]) if of[:5] == "file " else asks([], of[7:])
+    if what not in ("change", "noting") or int(of) >= len(rows): return
+    view.mark, was, view.pick = None, view.pick, int(of)
+    r = rows[view.pick]
+    if what == "noting": return noted([r])
+    if r[0] == "f": return chooses(r[3]) if chosen() else folds(r[3])
+    if was == view.pick: return self("enter")
 
 @menu("changed")
 def _(which): return [pair for one in brought["menu", "file"] for pair in one[3](which[5:])] if which[:5] == "file " else []
-@click("changing")
-def _pressed(which): return panel(" " if which == "space" else which)
 @menu("change")
 def _(n):
   """What the second button offers at the head of a file: with one chosen, a click on each other head chooses that too."""
   rows, n = seen_rows(), int(n)
   if n >= len(rows) or rows[n][0] != "f": return []
   path, chooses = rows[n][3], lambda those_: lambda: setattr(view, "chosen", those_)
-  def turns(): view.pick = n; panel("enter")
+  def turns(): view.pick = n; folds(path)
   return [["open it" if path in view.shut else "fold it", turns], ["copy its path", lambda: copy(there(path))], ["take it out", chooses([p for p in chosen() if p != path])] if path in chosen() else ["choose it too" if chosen() else "choose several", chooses([*chosen(), path])], ["choose all files", chooses([*own.kinds])], *[["choose none", chooses([])]] * bool(chosen())]
 @tip("change")
 def _(n):
@@ -605,7 +583,7 @@ def changes(since=""):
   """Read what the work changed, line by line, and write what you think of it to the agent."""
   own.agent, own.fault = state("view").agent, ""
   if since and since != own.since: own.rows = []
-  if panel not in dialogs: dialogs.append(panel); view.pick = 0
+  if not Changes.shown(): Changes.open(); view.pick = 0
   if me.acting: ask_again(since or "HEAD")
   # An agent opened it, and nothing speaks for a person without a key of his: so it shows what was looked up last.
   elif KEY in seen: seen[KEY]["at"] = 0
@@ -621,9 +599,9 @@ def answered(line, said):
     if not said.startswith("https://"): return notice(f"GitHub did not take it: {said}", "bad", 15)
     view.notes = {place: n for place, n in view.notes.items() if m[1] not in (place.replace(" ", "%20"), *[one["id"] for one in own.threads.get(place, [])])}
     if KEY in seen: seen[KEY]["at"] = 0
-  elif panel in dialogs and what == "/pr_threads":
+  elif Changes.shown() and what == "/pr_threads":
     if KEY in seen: seen[KEY]["at"] = 0
     if not re.match(r"\S+ .+:\d+", said): notice(said, "" if said.startswith("no thread") else "bad", 10)
-  elif panel in dialogs and what in ("/commit", "/pull_request"):
+  elif Changes.shown() and what in ("/commit", "/pull_request"):
     notice(said, "good", 10)
     if KEY in seen: seen[KEY]["at"] = 0

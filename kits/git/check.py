@@ -434,7 +434,7 @@ def goes_to_file(w):
   made = "git init -q . && git config user.email a@b && git config user.name a && echo one > a.txt && git add . && git commit -qm first && for n in b c d; do seq -f \"$n %g\" 30 > $n.txt; done; seq -f 'last %g' 5 > e.txt; echo two >> a.txt"
   assert _shell(made, "", w.room)[0] == 0
   w.until("to main +script"); w.kill(); w.size, w.raw = (130, 45), b""; w.open(); w.until("to main +script"); w.type("Go\r"); w.until("ready")
-  w.type("/changes\r"); w.until("[+] two"); w.press(*w.find("[+] two")); w.rest(0.2); w.type("\r"); w.until("About a.txt:2"); w.type("why\r"); w.until("send 1 comment")
+  w.type("/changes\r"); w.until("[+] two"); w.press(*w.find("[+] two")); w.rest(0.2); w.type("\r"); w.until("About a.txt:2"); w.point(9, 9); w.type("why\r"); w.until("send 1 comment")
   w.type("\t\t"); w.until(r"c 1\b"); w.rest(0.3); rows = w.text().split("\n")
   head = next(n for n, one in enumerate(rows) if re.search(r"▾ c[.]txt|c[.]txt +[+]30", one) and "▾" in one)
   assert "+ c 1" in "".join(rows[head:head + 4]) and head < 12, "the file to which he went does not begin at the top:\n" + w.text()
