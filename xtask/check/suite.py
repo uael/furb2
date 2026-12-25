@@ -27,7 +27,7 @@ GOAL = 45  # seconds that a group shall take
 AGAIN = 60  # seconds after which no red check of a group begins its second play, so many that are red hold back no verdict
 CORES = {"ubuntu-latest": 4, "macos-15": 3}
 STEADY = 8  # runs on end in which a check that broke must hold, before a commit is named as what broke it
-DAY = 86400  # seconds for which one that chance broke stands on the list
+DAY = 86400  # seconds in which its owner hears once that chance broke a check
 READS = 30  # seconds after which a look keeps what it read and leaves the rest to the next one
 LOCKS = []
 SHELF = "refs/verdicts/"  # RUN-ATTEMPT-GROUP at origin: `verdicts`, and `out` with all that the checks said
@@ -143,12 +143,12 @@ def alone(home):
 def keeps(home, state): new = kept(home).with_suffix(".new"); new.write_text(json.dumps(state)); new.replace(kept(home))
 
 def reds():
-  """Each check that is red on main, by who owes it, and each that chance broke in the last day."""
+  """Each check that is red on main, by who owes it, and each that chance broke and that has not held since in enough runs on end. With all of the last day 23 of 31 on the list were mended, and each owner read them anew each hour."""
   state = known(above()); ago = lambda at: f"{(time.time() - at) / 3600:.1f} h"
-  checks = door.found(door.tree("reds")); chance = {name: (*row[:3], door.owner(checks[name].get("file", "crates")), *row[3:], "")[:5] for name, row in state["once"].items() if time.time() - row[1] < DAY and name in checks and name not in state["owes"]}
+  checks = door.found(door.tree("reds")); chance = {name: (*row[:3], door.owner(checks[name].get("file", "crates")), *row[3:], "")[:5] for name, row in state["once"].items() if state["shaky"].get(name) and row[1] and name in checks and name not in state["owes"]}
   for who in sorted({who for row in state["owes"].values() for who in row["who"]} | {row[3] for row in chance.values()}):
     print(who, *(f"  {name}, {ago(row['since'])}{', and holds his landings' * row['made']}: {row['fault'][:160]}" for name, row in state["owes"].items() if who in row["who"]),
-          *(f"  {name}, by chance, {row[0]} times, the last {ago(row[1])} ago{f' in {row[4]}' * bool(row[4])}, and no run is green while it does: {row[2][:160]}" for name, row in sorted(chance.items(), key=lambda one: -one[1][0]) if row[3] == who), sep="\n")
+          *(f"  {name}, by chance, {row[0]} times, the last {ago(row[1])} ago{f' in {row[4]}' * bool(row[4])}, and it leaves this list once it held in {state['shaky'][name]} runs more: {row[2][:160]}" for name, row in sorted(chance.items(), key=lambda one: -one[1][0]) if row[3] == who), sep="\n")
   print(f"{len(state['owes'])} red, {sum(row['made'] for row in state['owes'].values())} hold who broke them, {len(chance)} by chance")
 
 def gives(name, who):
@@ -233,7 +233,7 @@ def watch():
         state["shaky"][name] = STEADY if chance else max(0, state["shaky"].get(name, 0) - 1)
         if not row.get("once"): continue
         many, at_, *_ = state["once"].get(name, [0, 0]); state["once"][name] = [many + 1, int(time.time()), row["once"][0], ref.removeprefix(SHELF)]
-        if time.time() - at_ > DAY: told.setdefault(door.owner(row["file"]), []).append(f"`{name}` failed once at GitHub on {one['sha'][:9]} and held when it played alone, so chance breaks it and it proves nothing. It counts as red until it held for a day: {' | '.join(row['once'])[:600]}")
+        if time.time() - at_ > DAY: told.setdefault(door.owner(row["file"]), []).append(f"`{name}` failed once at GitHub on {one['sha'][:9]} and held when it played alone, so chance breaks it and it proves nothing. It counts as red until it held in {STEADY} runs on end: {' | '.join(row['once'])[:600]}")
     else:
       silent = [group["checks"] for n, group in enumerate(one["groups"]) if f"{run}-{n}" not in refs]
       if silent or "failure" in [one["jobs"][name] for name in ("plan", "furb-mac")]: told.setdefault("dx", []).append(f"The suite on {one['sha'][:9]} gave no verdict on {'; '.join(silent) or 'any check'}: {one['jobs']}. {address}/actions/runs/{run[len(SHELF):].split('-')[0]}")

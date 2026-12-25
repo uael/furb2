@@ -88,9 +88,10 @@ def places(room):
   """Two places for five commands: two at once at most, a short one before the long ones that wait, and the wait is told."""
   log = room.at / "../log"
   holds = "since=0; until [ $SECONDS -ge 40 ]; do set -- .git/team/*.waits; [ $# -ge 3 ] || since=$SECONDS; [ $((SECONDS - since)) -ge 3 ] && break; done"  # until three have waited for a while. It computes all the time, since one that sleeps gives its place back
+  last = f"until [ $SECONDS -ge 40 ]; do n=0; while read -r row; do case $row in +*) n=$((n + 1));; esac; done < {log}; [ $n -ge 5 ] && break; done"  # it keeps its place until all others began: two places that came free at once let two begin in any order
   one = lambda name, most, body=":": room.begin("heavy", most, 2, who=name, command=f"echo +{name} >> {log}; {body}; echo -{name} >> {log}")
   waits = lambda many: until(lambda: len([*(room.at / ".git/team").glob("*.waits")]) >= many)
-  runs = [one("a", 600, holds), one("b", 600, holds)]; until(lambda: log.exists() and len(log.read_text().split()) == 2)
+  runs = [one("a", 600, holds), one("b", 600, last)]; until(lambda: log.exists() and len(log.read_text().split()) == 2)
   runs += [one("c", 600), one("d", 600)]; waits(2); runs += [one("short", 60)]
   [run.communicate(timeout=60) for run in runs]
   now, most, order = 0, 0, []
@@ -189,7 +190,7 @@ def stood(room):
 
 def crowd(room):
   """Many that come at once all run, also while each looks at who waits before it."""
-  runs = [room.begin("heavy", 60, 4, command="echo ran") for _ in range(24)]
+  runs = [room.begin("heavy", 60, 4, command="sleep .2; echo ran") for _ in range(24)]  # so some always wait for a place
   if lost := [err or out for out, err in (run.communicate(timeout=60) for run in runs) if "ran" not in out]: return f"{len(lost)} of 24 did not run: {lost[0][-120:]!r}"
 
 def bound(room):
@@ -357,7 +358,7 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (short, "none begins while memory is short", "return spots.count(None) >= beside", "return True"),
   (roomy, "one alone goes while half of the memory is free", "int(said[1]) >= ROOM", "False"),
   (roomy, "no bound while macOS says that memory is short", "return spots.count(None) >= beside", "return False"),
-  (crowd, "one that takes its place ends the look of another", "with contextlib.suppress(FileNotFoundError):", "with contextlib.nullcontext(time.sleep(.02)):"),
+  (crowd, "one that takes its place ends the look of another", "with contextlib.suppress(FileNotFoundError):", "with contextlib.nullcontext(path.unlink()):"),
   (bound, "the bound counts the wait", "ran(command, most, stdin, seat)", "ran(command, max(.01, most - waited), stdin, seat)"),
   (bound, "what the command began lives on", "for pid in reversed(below(run.pid, processes()))", "for pid in [run.pid]"),
   (waits, "one that waits keeps its place", "if self.most > 1 and self.spot and not computes: self.gives()", "pass"),
