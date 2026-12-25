@@ -1,6 +1,7 @@
 # The kit memory: the agent files of each folder
 
 - Each path that the kit asks for counts from the folder of the session, since `me.cwd` moves. An agent also sets `me.cwd` to that folder by its whole path: one did for five hours, so each file had two names, one change was told twice in a turn, and each of its writes counted as one in another project. Compare a file by one name of its place, and give a scene such a `me.cwd`.
+- `kit.py` plays 100 walks of this kit with few others, and a change of when it looks breaks first in those with all kits: play `orders.py 300 1 --bare` before the landing. A look that names what changed is silent on a file that is gone.
 - `stays` holds only what outlives a compaction: whether an agent has read a file, and in which text, the engine reads from the past by `_known(path)`. `_seen` is another thing, what the disk held at the last look. `_tops` names the folders whose files it was given, `_told_of` those that one line named.
 - Give each file of a scene a text of its own: one text under two names is told once, and the write beside it then goes out.
 - The list of the folders below is what a look names from, and no proof that a folder has no file: it ends at three levels and is up to ten minutes old (`_WHOLE`). `_last` says for each path whether somebody looked.

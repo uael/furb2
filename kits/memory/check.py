@@ -79,7 +79,8 @@ PLANTS = [
   ("the files that the settings name beside the agent files are read by nobody", "({} if by else also).items()", "{}.items()"),
   ("each word has all names sought", "_WHOLE = 600", "_WHOLE = 0"),
   ("each word of an agent has the disk asked", 'if by[:1] != "@" and now', "if False and now"),
-  ("a rule that changed is told ten minutes late", "if not knows or not await _find([*knows], knows): return", "return"),
+  ("a rule that changed is told ten minutes late", "    if not changed and {*knows}", "    if {*knows}"),
+  ("a rule whose file is gone binds for ten minutes more", "    if not changed and {*knows} <= {path for path, _ in there}: return", "    if not changed: return"),
   ("a new file of rules is never found", 'getattr(me, "whole", -_WHOLE) >= _WHOLE', 'getattr(me, "whole", -_WHOLE) >= 1e9'),
   ("a file for somebody else is read", 'for name in _FILES if not _left_out(path := f"{top}/{name}.md")]', 'for name in _FILES if (path := f"{top}/{name}.md")]'),
   ("a file for somebody else that was read binds on", '  _let_go([path for path in _seen if _left_out(path) and _known(path)])\n', ''),
@@ -106,7 +107,7 @@ def files(walk):
   """A disk that ignores the case of a name: a path with no star opens a file in any case."""
   looks = [(int(id.lstrip("files")), names) for id, (kind, _, words) in walk.open.items() if kind == "files" and (names := [name for name in words[0] if ("GENTS" in name or "LAUDE" in name) and name[0] != "*"])]
   names = sum((names for _, names in looks), [])
-  walk.mixed = getattr(walk, "mixed", False) or len(looks) > 1 and walk.rule > 0
+  walk.mixed = getattr(walk, "mixed", False) or len({tuple(those) for _, those in looks}) > 1 and walk.rule > 0  # a short look asks twice for the same names: what changed, and what stands there
   whole = [n for n, those in looks if any(name[:19] == "~/.agents/CLAUDE.md*"[:19] and name[-1] == "*" for name in those)]
   walk.newest = max([getattr(walk, "newest", 0), *whole])
   if any(name[0] != "*" for name in walk.looking) and names: walk.looked = {walk.rule} | (set() if len(looks) == 1 and whole == [walk.newest] else getattr(walk, "looked", set()))  # a look at all folders counts anew, but not while an older one still runs, nor when a newer one has answered
@@ -431,16 +432,18 @@ def more(texts, Walk):
   if "another rule" not in "".join(said(w, ".cursorrules")): return "a change of it is told to nobody"
 
 def seldom(texts, Walk):
-  """People and agents write to each other many times in a minute. A word of a person asks once for the files that the agent has, one of an agent not even that, and all names are sought every ten minutes."""
+  """People and agents write to each other many times in a minute. A word of a person asks for the files that the agent has alone, one of an agent not even that, and all names are sought every ten minutes."""
   w = tree(texts, Walk, {"./AGENTS.md": "the first rule"}); w.do("pass")
   def asks(who): w.did = []; w.step("message", who, "ask9", "", "go on"); w.settle(); return [what for kind, what in w.did if kind == "files"]
   w.now += 100; got = asks("@ada")
-  if got != [["./AGENTS.md"]]: return f"a person speaks, and the disk is asked for {got}"
+  if got != [["./AGENTS.md"]] * 2: return f"a person speaks, and the disk is asked for {got}"
   if got := asks("judge"): return f"an agent speaks right after, and the disk is asked for {got}"
   w.disk["./AGENTS.md"] = "the second rule"; asks("@ada")
   if "the second rule" not in "".join(said(w, "./AGENTS.md")): return "a rule that changed is not told with the next word"
   w.disk["./CLAUDE.md"] = "one more file"; w.now += 700; asks("@ada")
   if "one more file" not in "".join(said(w, "./CLAUDE.md")): return "a new file is never found"
+  del w.disk["./CLAUDE.md"]; w.now += 100; asks("@ada")
+  if "It is gone" not in "".join(said(w, "./CLAUDE.md")): return "a file that is gone binds until all names are sought again"
 
 def linked(texts, Walk):
   """The file of the person has a second name, a link to it. It changes twice, and then furb brings its kits anew: the second name brings nothing, for the first one holds it with its changes."""

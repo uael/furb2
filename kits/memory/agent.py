@@ -77,9 +77,10 @@ async def look(*words):
   if by[:1] != "@" and now - getattr(me, "looked", -_WHOLE) < 60: return  # agents write to each other many times in a minute
   whole = not getattr(me, "risen", False) or me.cwd != getattr(me, "stood", "") or now - getattr(me, "whole", -_WHOLE) >= _WHOLE
   me.looked, me.stood = now, me.cwd
-  if not whole:  # one question in place of three: each is a step of its own, on which the reply waits
+  if not whole:  # two questions side by side in place of three, of which each waits for the one before
     knows = {path: _sha(text) for path, text in _seen.items() if text and (_keeps(top := _brought.get(path) or _top(path)) or _known(path) and top in _tops)}
-    if not knows or not await _find([*knows], knows): return
+    changed, there = await asyncio.gather(_find([*knows], knows), _find([*knows], most=1)) if knows else ([], [])  # the first is silent on a file that is gone
+    if not changed and {*knows} <= {path for path, _ in there}: return
   me.whole = now
   for top in [top for top, why in _tops.items() if why == "own"]: _tops[top] = ""
   _tops.update(dict.fromkeys(await _works_in(), "own"))
