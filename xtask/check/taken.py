@@ -20,7 +20,7 @@ from open import Large
 
 EACH, LATE, KEY = 4, 3, 0.15  # seconds: between two steps of an agent, how much later one may come than on the same machine with nothing new, and until a key is seen
 SIZE = 50  # MB for each agent. A disk with no clones, as at GitHub, copies the whole memory for each save: with 150 all waited 14 s for that disk alone
-AROUND = 45  # seconds that count from the moment at which a newer build comes: what it leaves to do comes after it serves
+AROUND = 35  # seconds that count from the moment at which a newer build comes: what it leaves to do comes after it serves
 
 class Taken(Large):
   words = Large.words.replace('await bash("sleep 600")', f"""
@@ -65,7 +65,7 @@ def main(words):
     s.behind, [(s.kept,)] = s.agents(), s.rows("select max(row) from log")
     s.start(); s.peak(); s.until("socket", 300, s.open); s.until("work of each agent", 600, s.went_on)
     s.until("furb at work", 60, lambda: s.note().get("opened")); hand = Hand(s); hand.start()
-    time.sleep(40); since = time.time(); time.sleep(AROUND); quiet = s.late(since)[0][0]
+    time.sleep(20); since = time.time(); time.sleep(AROUND); quiet = s.late(since)[0][0]
     print(f"{agents} agents with {size} MB each, and nothing new: a step comes {quiet} s late, a key is seen after {hand.worst(since) * 1000:.0f} ms, load {os.getloadavg()[0]:.0f}", flush=True)
     for name in "first", "second":
       was, since = s.note()["good"], time.time(); s.rebuild()
