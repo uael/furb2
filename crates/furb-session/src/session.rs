@@ -24,6 +24,9 @@ const WORK: u64 = 400_000_000;
 /// An agent that has no pages yet gets them after so much, some quarter of a second. To begin takes half of it, so one that did little else needs no
 /// 23 MB on the disk.
 const YOUNG: u64 = 1_500_000_000;
+/// After a play of so much, a second or more, the pages go to the disk before the next event. A step that is cut opens the agent from there again, and up to
+/// four times the whole past of a long day played, for minutes each.
+const LONG: u64 = 20 * WORK;
 /// So many jobs of each kind keep their folder after their end. That of a reply holds its whole conversation.
 const LAST: [(&str, usize); 2] = [("bash", 64), ("reply", 4)];
 /// So much of what an agent is asked stands beside its name.
@@ -159,6 +162,9 @@ pub(crate) struct Session {
   size: u64,
   /// Whether its memory is on the way to the disk. Until it is there, no more of it follows.
   pub(crate) saves: bool,
+  /// The row to which it played [`LONG`] while the disk does not hold that yet, so it hears nothing. A play to the same row after a save that failed
+  /// waits for none.
+  long: Option<i64>,
   folder: PathBuf,
   /// The file of the log.
   held: Held,
@@ -345,7 +351,7 @@ impl Session {
     let mut session = Self {
       names, also: also(&name), name, id, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, places, held: Held::new(folder.join("log")), size: Memory::size(&folder.join("log")), folder, row, at, streams: BTreeMap::new(), tails: BTreeMap::new(),
-      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, said: None, first: (-1, String::new(), None), halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
+      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, said: None, first: (-1, String::new(), None), halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, long: None, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
     // It hears first that its log was lost, so no name of a call that was lost with it is given again.
@@ -902,7 +908,7 @@ impl Session {
 
   /// The moment from which it has something to hear: at once, once its timer is over, or never while something else has to come first.
   fn hears(&self) -> f64 {
-    if self.ended() || self.late.is_some() || self.halted.is_some() || !self.rests() {
+    if self.ended() || self.late.is_some() || self.halted.is_some() || !self.rests() || self.long.is_some() && self.wakes() {
       return f64::INFINITY;
     }
     if self.born.is_none() || !self.queue.is_empty() { 0.0 } else { self.clock.filter(|_| self.asleep.is_none()).unwrap_or(f64::INFINITY) }
@@ -1004,7 +1010,7 @@ impl Session {
         Ok(())
       }
       Done::Saved(got) => {
-        self.saves = false;
+        (self.saves, self.long) = (false, None);
         if self.ended() {
           Memory::remove(&self.folder.join("log"))?;
         } else if got.is_err() && let Some(life) = &mut self.life {
@@ -1063,6 +1069,7 @@ impl Session {
       (Ok((sandbox, prints, clock, played)), Some(life)) => {
         self.size = sandbox.memory().len() as u64;
         (life.sandbox, life.prints, life.since, self.clock) = (Place::Rests(sandbox), prints, played, clock);
+        self.long = Some(self.row).filter(|row| played > LONG && self.long != Some(*row));
         Ok(())
       }
       // A log that cannot be read is no fault of its agent, and the next start goes on from a spare.
