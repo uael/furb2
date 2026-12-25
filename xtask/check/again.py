@@ -17,7 +17,7 @@ The control changes one call of a log by one word, and the daemon must name its 
 # builds = true
 # ///
 import concurrent.futures, hashlib, json, os, pathlib, shutil, socket, sqlite3, subprocess, sys, time
-from kills import FURB, ROOT, TMP, clone
+from kills import FURB, ROOT, TMP, clone, sweep
 
 SIDE, MOST = 4, 300  # the daemons at once, and the seconds in which a play must come on
 KEPT = pathlib.Path.home() / ".cache/furb-v2/again"
@@ -153,10 +153,8 @@ def main():
   own = KEPT / player()
   for old in KEPT.glob("*"):
     if whole or old != own: shutil.rmtree(old)
-  for old in (TMP / "furb-again").glob("[0-9]*"):  # a run that was killed took nothing away, and five of them held 14 GB
-    try: os.kill(int(old.name), 0)
-    except ProcessLookupError: shutil.rmtree(old, ignore_errors=True)
   base, faults, left, calls, control = TMP / f"furb-again/{os.getpid()}", [], [], 0, None
+  sweep(base.parent)  # a run that was killed took nothing away, and five of them held 14 GB
   logs = sorted(((home, log) for home, place in found for log in place.glob("*/log")), key=lambda one: -one[1].stat().st_size)
   if (long := len(os.fsencode(base / f"{len(logs)}/h/sessions/{'0' * 12}/socket"))) > SOCKET: print(f"FAULT no socket can stand below {base}: its path has {long} bytes, and {SOCKET} are allowed. Play it in a clone at a shorter path"); return 1
   base.mkdir(parents=True); clone(base / "furb", 1)

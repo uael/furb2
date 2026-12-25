@@ -21,7 +21,7 @@ import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
 import functools, re, shutil, subprocess, sys, tomllib
 from pathlib import Path
-from kills import ROOT, TMP
+from kills import ROOT, TMP, goes, sweep
 from parts import cloned
 
 LIST = ROOT / "xtask/check/lessons.toml"
@@ -100,9 +100,8 @@ def main():
   hit = lambda one, law: any(w in f"{one['name']} {one.get('cause', '')} {law}" for w in words)
   if "--plant" in sys.argv:
     laws = [(f"{one['name']}: {law['law']}", law) for _, one in every for law in one.get("held", []) if "instead" in law and (not words or hit(one, law))]
-    copy = TMP / "furb-v2-lessons-plant"
-    shutil.rmtree(copy, ignore_errors=True)
     TMP.mkdir(exist_ok=True)  # a machine at GitHub has none yet, and a copy that fails says nothing
+    copy = goes(TMP / f"{os.getpid()}-plant"); sweep(TMP)  # of its own: two of them on one machine took away the copy of each other
     cloned(ROOT, copy)
     try:
       if (got := built(copy)).returncode: sys.exit(f"this tree does not build: {got.stderr[-400:]}")

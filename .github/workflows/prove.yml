@@ -26,7 +26,7 @@ jobs:
       - run: "[ -d .github/actions/furb ] || git archive origin/main .github/actions/furb | tar -x"  # an older commit has none
       - uses: ./.github/actions/furb
         with: { key: "${{ inputs.key }}" }
-      - if: contains(join(matrix.group, ' '), 'cargo')
+      - if: contains(join(matrix.group, ' '), 'cargo') || contains(join(matrix.group, ' '), '--plant')
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -34,7 +34,7 @@ jobs:
             target
           key: ${{ env.PARTS }}${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-newest
           restore-keys: ${{ env.PARTS }}${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - if: contains(join(matrix.group, ' '), 'cargo')  # two commands that install it at the same moment break each other
+      - if: contains(join(matrix.group, ' '), 'cargo') || contains(join(matrix.group, ' '), '--plant')  # two commands that install it at the same moment break each other
         run: rustup toolchain install
       - name: What a landing puts in place, so a check takes this furb and builds none
         run: |
