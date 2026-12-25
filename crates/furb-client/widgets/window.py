@@ -1419,7 +1419,7 @@ def receive(kind, *x):
     case ["kit", name, code]: load(name, code)  # it came or changed while the window stands, and the next one has it from its start
     case ["goes"]:  # a newer build or a new sandbox stands here in a moment
       leaves(); state("said", those=[]).those = notices; do("keep", kept, True)
-    case ["size", wide, high]: me.room += high - me.height; me.wide, me.height, me.held = wide, high, {}
+    case ["size", wide, high]: me.room += high - me.height; me.held, me.wide, me.height = me.held if [wide, high] == [me.wide, me.height] else {}, wide, high  # it comes too when only the size of a cell got known
     case ["cell", size]: me.cell = size
     case ["laid", it, skip, rows, hits, *room]: me.skip, me.rows, me.hits, me.room = skip, rows, hits, *(room or [me.height - 6]); laid(it)
     case ["line", said]: line(said)

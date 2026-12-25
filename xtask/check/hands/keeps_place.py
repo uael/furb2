@@ -1,4 +1,5 @@
-from hands import Hand
+import re
+from hands import Hand, W
 
 def keeps_place(change):
   """Two agents at rest keep their places in the list, whatever a kit notes in the log of one, and one that worked again stands above."""
@@ -21,4 +22,19 @@ def one_order(change):
   later.line(past=rows, view="main", before=None)
   assert order(live) == order(later) == ["It counts money now.", "Bring the umbrella", "An umbrella it is."], (order(live), order(later))
 
-LAWS = [(one_order, None, {"crates/furb-client/widgets/window.py": [("[0, 0])[1])", "[0, 0])[1]) * (me.clock[0] == at and key.endswith(f'.{me.clock[1]}'))")]}), (keeps_place, None, {"crates/furb-client/widgets/side.py": [("if how[0] != 3 or not me.whole", "if 1")]})]
+def no_rows_of_another(change):
+  """A window that opens on another page than the one that stood there has none of the empty rows of that one, also when a kit held its first frames back."""
+  h = Hand(change); me = h.furb.me; me.began, me.back, me.whole, me.held = h.now[0], True, False, {}
+  h.step(["kit", "tide", "@wrap('side')\ndef _(side):\n  look(files=['tide.md'])\n  return side\n"]); was = h.page
+  h.line(past=[{"agent": "main", "row": 1, "cause": "room", "at": h.now[0], "said": ["say", "room", "", "", "The tide is low."]}], view="main", before=None); me.paged = me.known = True; h.furb.stands_whole()
+  h.step(); assert h.page == was, "no frame was held back, so this shows nothing"
+  h.step(far=1.1); found = re.search(r'"full": ?(\w+)', h.page)
+  assert "The tide is low." in h.page and found and found[1].lower() == "true", (found, h.page[:2000])
+
+def stays_at_its_size(change):
+  """The page of the window before stands on when the terminal tells the size that it had, as it does once the size of a cell is known. Another size ends it."""
+  h = Hand(change); me = h.furb.me; me.began, me.whole, me.held = h.now[0], False, {"room": h.furb.text("The page of before.")}
+  h.step(["size", me.wide, me.height]); assert "The page of before." in h.page, h.page[:1500]
+  h.step(["size", me.wide - 9, me.height]); assert "The page of before." not in h.page, h.page[:1500]
+
+LAWS = [(stays_at_its_size, None, {"crates/furb-client/widgets/window.py": [("me.held if [wide, high] == [me.wide, me.height] else {}", "{}")]}), (no_rows_of_another, None, {W: [("bool(me.back) and not me.held and me.now - me.began < 1", "False")]}), (one_order, None, {"crates/furb-client/widgets/window.py": [("[0, 0])[1])", "[0, 0])[1]) * (me.clock[0] == at and key.endswith(f'.{me.clock[1]}'))")]}), (keeps_place, None, {"crates/furb-client/widgets/side.py": [("if how[0] != 3 or not me.whole", "if 1")]})]
