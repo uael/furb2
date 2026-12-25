@@ -7,7 +7,7 @@ import play
 
 FONTS = "~/.cache/furb-v2/fonts/JetBrainsMono-{}.ttf ~/Library/Fonts/JetBrainsMono-{}.ttf /Library/Fonts/JetBrainsMono-{}.ttf /System/Library/Fonts/Menlo.ttc /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf".split()
 REST = ["/System/Library/Fonts/Menlo.ttc", "/System/Library/Fonts/Apple Symbols.ttf", "/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"]
-EMOJI, PAPER, INK = "/System/Library/Fonts/Apple Color Emoji.ttc", "101010", "d4d4d4"  # the paper that Window tells furb
+EMOJI = "/System/Library/Fonts/Apple Color Emoji.ttc"
 NAMED = dict(zip("black red green brown blue magenta cyan white".split(), "1d1f21 cc6666 b5bd68 f0c674 81a2be b294bb 8abeb7 c5c8c6".split()))
 
 @functools.cache
@@ -24,19 +24,19 @@ def lent(sign):
   has = lambda at: any(mask := bytes(font(at).getmask(sign))) and mask != bytes(font(at).getmask("\U0010ffff"))
   return -1 if ord(sign[0]) in range(0x1f300, 0x1fb00) and os.path.exists(EMOJI) else next((at for at in range(len(REST) + 1) if (not at or os.path.exists(REST[at - 1])) and has(at)), None)
 
-def drawn(screen, path):
-  """Keeps a screen as an image, drawn twice as large and then halved. A sign that no font has is an empty box, and so is the cell of an image."""
+def drawn(face, path):
+  """Keeps the screen of a window as an image, drawn twice as large and then halved. A sign that no font has is an empty box, and so is the cell of an image."""
   from PIL import Image, ImageDraw, ImageFont
-  wide, (up, down) = round(font(0).getlength("M")), font(0).getmetrics()
+  screen, wide, (up, down) = face.screen, round(font(0).getlength("M")), font(0).getmetrics()
   high, color = up + down, lambda name, other: "#" + (NAMED.get(name.removeprefix("bright"), name) if name != "default" else other)
-  made = Image.new("RGB", (screen.columns * wide, screen.lines * high), "#" + PAPER)
+  made = Image.new("RGB", (screen.columns * wide, screen.lines * high), "#" + face.paper)
   draw, signs = ImageDraw.Draw(made), []
   for y in range(screen.lines):
     for x in range(screen.columns):
       cell, many = screen.buffer[y][x], 1 + (x + 1 < screen.columns and not screen.buffer[y][x + 1].data)
-      ink, paper = (color(cell.fg, INK), color(cell.bg, PAPER))[::-1 if cell.reverse else 1]
+      ink, paper = (color(cell.fg, face.ink), color(cell.bg, face.paper))[::-1 if cell.reverse else 1]
       box = [x * wide, y * high, (x + many) * wide - 1, (y + 1) * high - 1]
-      if cell.data and paper != "#" + PAPER: draw.rectangle(box, fill=paper)
+      if cell.data and paper != "#" + face.paper: draw.rectangle(box, fill=paper)
       if cell.underscore: draw.rectangle([box[0], box[1] + up + 6, box[2], box[1] + up + 8], fill=ink)
       if cell.strikethrough: draw.rectangle([box[0], box[1] + up - 18, box[2], box[1] + up - 16], fill=ink)
       if cell.data.strip(): signs.append((cell, ink, box))
@@ -50,7 +50,7 @@ def drawn(screen, path):
       made.paste(one, (x + 2, y + (high - room) // 2 + 2), one)
     elif at: draw.text((x + room / 2, y + up), cell.data, fill=ink, anchor="ms", font=font(at, min(50, int(50 * room / max(1, font(at).getlength(cell.data))))))
     else: draw.text((x, y + up), cell.data, fill=ink, anchor="ls", font=font(0, 50, 1 if cell.bold else 2 if cell.italics else 0))
-  if not screen.cursor.hidden: draw.rectangle([screen.cursor.x * wide, screen.cursor.y * high, screen.cursor.x * wide + 4, (screen.cursor.y + 1) * high - 1], fill="#" + INK)
+  if not screen.cursor.hidden: draw.rectangle([screen.cursor.x * wide, screen.cursor.y * high, screen.cursor.x * wide + 4, (screen.cursor.y + 1) * high - 1], fill="#" + face.ink)
   made.resize((made.width // 2, made.height // 2), Image.BOX).save(pathlib.Path(path).expanduser())
 
 def shown(world): return "\n".join(f"{n:>3} {row}" for n, row in enumerate(world.face.text().split("\n"), 1)) if world.face else "No window is open: begin with the step open"
@@ -61,7 +61,7 @@ def main(steps):
   try:
     for step in [*steps[len(kits):], "wait 0.3", "look"]:
       begun = time.monotonic()
-      try: drawn(world.face.screen, step[4:]) if step[:4] == "png " else step in ("look", "past") or world.step(step)
+      try: drawn(world.face, step[4:]) if step[:4] == "png " else step in ("look", "past") or world.step(step)
       except (play.Red, OSError) as why: bad = f"RED at `{step}`: {why}"
       print(bad or f"-- {step}" + f", {1000 * (time.monotonic() - begun):.0f} ms" * (step not in ("look", "past")))
       if step == "past": print(world.given())

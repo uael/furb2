@@ -677,7 +677,24 @@ told = '''daemon real 9 | When the disk gets full he is told once, long before a
 [feels-finished]
 look = '''tui eye 1 | He accepts how it looks, on images of a real session'''
 lights = '''tui window 2 | Each part that takes a press lights under the pointer, says what it does, and answers to a key and a command too'''
-reads = '''painter window 2 | Each word can be read on dark and on light paper'''
+reads = '''painter window 2 | Each word can be read on dark and on light paper
+model say("""# A title\n\nHello `code` and a [link](https://a.b).\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```python\nx = 1  # why\ny = x + 2\n```""")
+open 120x40 light
+type Go
+key enter
+see A title
+wait 0.5
+reads
+type /
+wait 0.5
+reads
+key esc
+open
+wait 0.5
+reads
+type /
+wait 0.5
+reads'''
 theme = '''theme window 9 | He moves through sets of colors with the page as the sample, enter keeps one, esc brings the old one back, and his own and those of kits stand beside them'''
 motion = '''tui window 9 | A light rolls over the word of what works, one at a time, and one setting stops all motion'''
 unknown = '''tui window 9 | A name behind a sign that nobody has says so while he types it'''
@@ -931,8 +948,28 @@ type a
 wait 1
 type b
 see/0.1 ab'''
-still = '''painter window 1 | Nothing flickers or jumps while text streams or the size changes'''
-terminal = '''painter year 9 | After months of rows what furb draws makes his terminal hold no more memory'''
+still = '''painter window 1 | Nothing flickers or jumps while text streams or the size changes
+model say("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3
+open
+type Go now
+key enter
+see/9 word
+still/3 Go now'''
+terminal = '''painter year 9 | After months of rows what furb draws makes his terminal hold no more memory
+$ echo iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAAAAADUTGJQAAAAG0lEQVR42u3BAQ0AAADCoPdPbQ8HFAAAAAB8GhL8AAFOICKkAAAAAElFTkSuQmCC | base64 -d > shot.png
+model say("""![the door](shot.png)""")\nfor n in range(40): say(f"row {n}")
+open 100x30 kitty(0.41.1)
+type Go
+key enter
+see/20 row 39
+wheel up 60
+see the door
+raw a=T
+wheel down 90
+see row 39
+wait 62
+type a
+raw (?s)a=T[^\x1b]*i=(\d+).*a=d,d=I,i=\1,q=2\x1b\\(?!\x1b_Ga=T)'''
 at-once = '''daemon year 9 | What he says goes to his agent at once, also while a slow disk reads the past of others'''
 opens = '''daemon real 9 | A session of usual size answers within a second after he opens it
 say Hello

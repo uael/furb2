@@ -4,11 +4,12 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.besi
 
 A play is the lines below the head of a story in check/stories.toml. Each line is a step, and /9 behind its verb gives it 9 seconds in place of 5:
   model CODE            the next reply of the model, with \n between its lines. A line `pause 2`, `thinks why` or `done cut: why` is no code. With none left it says "heard: " and the words
-  open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again. `open 120x40 kitty(0.41.1)` is a terminal that draws images, as raw \\x1b_G sees
+  open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again. `open 120x40 kitty(0.41.1)` is a terminal that draws images, as raw \\x1b_G sees, and `open 120x40 light` one with light paper
   type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, the TEXT under the pointer, `up 3`. `menu` is the right button, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
   say, run, do          words, a program or {"do": ..} by a face with no window
   $ COMMAND             in a shell of that folder
   see, once, state, gone  TEXT stands there, stands there one time, stands in how it is now, or no more: on the screen, or in the rows and the state, or in what the command wrote, whichever acted last
+  still/3 TEXT, reads   in each frame of three seconds the text stands there and goes one way alone, or each letter has a contrast of 3 to its paper
   raw REGEX, clip TEXT  the window wrote it, as \\x1b\\[\\?1049l, or it lies in the clipboard, by OSC 52 or pbcopy
   holds COMMAND         a command of a shell ends well, tried until it does
   name REGEX            the same, and $1 is its group in all later steps. It takes the first place, and a kit runs a command of its own at the start: `name (bash\\d+) bash reply` is one of a reply
@@ -92,9 +93,11 @@ class Link:
 
 class Window:
   """furb in a terminal of its own."""
-  def __init__(self, world, size="120x40", brand=""):
+  def __init__(self, world, size="120x40", *how):
     import pyte
-    self.world, (self.wide, self.high), self.brand, self.rest, self.wrote = world, map(int, size.split("x")), brand, b"", b""
+    self.world, (self.wide, self.high), self.rest, self.wrote, self.watch, self.went = world, map(int, size.split("x")), b"", b"", "", []
+    self.paper, self.ink = ("f8f8f8", "181818") if "light" in how else ("101010", "d4d4d4")
+    self.brand = "".join(one for one in how if one != "light")
     self.screen = pyte.Screen(self.wide, self.high)
     self.stream = pyte.ByteStream(self.screen)
     self.fd, inner = os.openpty()
@@ -114,10 +117,13 @@ class Window:
       self.wrote += data[len(self.rest):]
       cut = re.search(rb"\x1b(\[[0-?]*[ -/]*|[\]P_][^\x07\x1b]*\x1b?)?$", data)
       data, self.rest = (data[:cut.start()], data[cut.start():]) if cut else (data, b"")
-      for asks, says in ((rb"\x1b\[0?c", "\x1b[?62;22c"), (rb"\x1b\[6n", f"\x1b[{self.screen.cursor.y + 1};{self.screen.cursor.x + 1}R"), (rb"\x1b\[\?u", "\x1b[?0u"), (rb"\x1b\]11;\?", "\x1b]11;rgb:1010/1010/1010\x1b\\")):
+      for asks, says in ((rb"\x1b\[0?c", "\x1b[?62;22c"), (rb"\x1b\[6n", f"\x1b[{self.screen.cursor.y + 1};{self.screen.cursor.x + 1}R"), (rb"\x1b\[\?u", "\x1b[?0u"), (rb"\x1b\]11;\?", f"\x1b]11;rgb:{'/'.join([self.paper[:2] * 2] * 3)}\x1b\\")):
         if re.search(asks, data): self.put(says)
       if self.brand and re.search(rb"\x1b\[>0?q", data): self.put(f"\x1bP>|{self.brand}\x1b\\")
-      try: self.stream.feed(re.sub(rb"\x1b[\]P_][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[<>=?][\d;]*[um]", b"", data))
+      try:
+        for frame in re.split(rb"(?<=\x1b\[\?2026l)", re.sub(rb"\x1b[\]P_][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[<>=?][\d;]*[um]", b"", data)):
+          self.stream.feed(frame)
+          if self.watch and frame[-8:] == b"\x1b[?2026l": self.went.append(next((y for y, row in enumerate(self.screen.display) if self.watch in row), None))
       except Exception as fault: self.world.told.append(f"the screen could not read {data[:80]}: {fault}")
   def put(self, text): os.write(self.fd, text.encode())
   def key(self, name):
@@ -127,6 +133,13 @@ class Window:
   def at(self, text):
     for y, row in enumerate(self.screen.display, 1):
       if text in row: return row.index(text) + 1 + len(text) // 2, y
+  def faint(self, least):
+    """The first letters whose contrast to their paper is less, as WCAG counts it."""
+    def light(color): return sum(share * (one / 12.92 if one <= 0.04045 else ((one + 0.055) / 1.055) ** 2.4) for share, one in zip((0.2126, 0.7152, 0.0722), (int(color[n:n + 2], 16) / 255 for n in (0, 2, 4))))
+    for y, row in enumerate(self.screen.display):
+      for x, cell in ((x, self.screen.buffer[y][x]) for x in range(self.wide)):
+        pair = self.ink if cell.fg == "default" else cell.fg, self.paper if cell.bg == "default" else cell.bg
+        if cell.data.isalnum() and (one := [light(color) + 0.05 for color in pair]) and max(one) / min(one) < least: return f"{pair[0]} on {pair[1]} has {max(one) / min(one):.2f}: {row[x:x + 40]}"
   def text(self): return "\n".join(row.rstrip() for row in self.screen.display)
   now = text
   def brief(self): return "\n".join(re.sub(r" {4,}", "   ", row) for row in self.text().split("\n") if row.strip())
@@ -246,6 +259,15 @@ class World:
         self.until(lambda: rest in shows(), seconds, f"it never shows: {rest}")
         time.sleep(0.5)
         if (n := self.face.once(rest)) != 1: raise Red(f"it shows {n} times: {rest}")
+      case "still":
+        self.face.went, self.face.watch = [], rest
+        time.sleep(seconds)
+        went, self.face.watch = self.face.went, ""
+        while went and went[-1] is None: went.pop()  # it went out at the top
+        if not went or None in went: raise Red(f"for a moment it stood nowhere, or nothing was drawn: {rest}")
+        if len({b > a for a, b in zip(went, went[1:]) if a != b}) > 1: raise Red(f"it went up and down: {rest}")
+      case "reads":
+        if bad := self.face.faint(float(rest or 3)): raise Red(f"too faint to read: {bad}")
       case "name": self.names.append(self.until(lambda: re.search(rest, shows()), seconds, f"nothing is named {rest}")[1])
       case "read": self.until(lambda: rest in self.given(), seconds, f"the model never reads: {rest}")
       case "unread":
