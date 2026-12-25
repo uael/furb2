@@ -268,6 +268,12 @@ def _spoken(who, to, *_):
     me.step = None
     say(f"The pause is over, since {who[1:]} spoke to me.{' What I began stays paused: /resume lets it go on.' * bool(me.below)}")
 
+def _payer():
+  """The kit whose code asks for an agent, so that its cost is told as that of the kit, or None when a program or a person asks."""
+  f = inspect.currentframe()
+  while f and f.f_globals.get("__name__") == __name__: f = f.f_back
+  return name if f and (name := f.f_globals.get("__name__")) in kits else None
+
 def _begin(label, source, model, keep, first_programs, bare=False, once=False):
   """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""
   person = (getattr(asking.get(), "who", "") or "")[:1] == "@"
@@ -279,6 +285,7 @@ def _begin(label, source, model, keep, first_programs, bare=False, once=False):
     if callable(keep): raise Refused("a function picks from your own past alone. Of another agent name the parts: keep=['ask12', 'reply14'], or cut there: first_programs=[\"forget(lambda history: history[:40], '')\"]")
     first_programs, keep = [f"forget({[*keep]!r}, '')", *first_programs], None
   given = {"by": me.name, "deep": deep} | ({"kept": True} if person else {}) | ({"first_programs": [*first_programs]} if first_programs else {}) | ({"bare": True} if bare else {}) | ({"own": bool(model) or _own_model()} if model or source in ("", me.name) else {})
+  if kit := _payer(): given["kit"] = kit
   if keep is not None:
     own = {id(t) for t in _picked(keep)}
     given["cut"] = next(f"{n}" for n in range(len(_cuts) + 1) if f"{n}" not in _cuts)

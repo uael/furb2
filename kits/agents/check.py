@@ -11,6 +11,8 @@ LINES = {
   "/pause tests it costs too much": {"name": "tests", "why": "it costs too much"}, "/start_agent judge opus/high": {"label": "judge", "model": "opus/high"}, "/fork judge": {"label": "judge"}, "/consult str which door is it": {"answer_type": "str", "message": "which door is it"},
 }
 PLANTS = [
+  ("an agent that a kit begins costs under no kit", "  if kit := _payer(): given", "  if kit := None: given"),
+  ("an agent that a program begins costs under a kit", 'f.f_globals.get("__name__")) in kits else None', 'f.f_globals.get("__name__")) in kits else __name__'),
   ("words to an agent of another session stay here", 'agent, _, session = to.rpartition("@")', 'agent, _, session = "", "", to'),
   ("an agent keeps the model from before the settings changed", "and not _own_model(): _take(", "and False: _take("),
   ("the settings take the model that was named for an agent", "getattr(me, \"own_model\", True)\n", "False\n"),
@@ -563,7 +565,16 @@ def carried(texts, Walk):
   told = "\n".join(text for _, text in w.furb.history + w.furb.inbox)
   if "no session is named s 2" not in told: return f"the agent reads {told[-300:]}"
 
-SCENES = {"words to another session": carried, "a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "a copy that nobody names": called, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "a model at its limit for a day": limited, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
+def paid(texts, Walk):
+  """What the agents of kits/naming cost could not be told as that of the kit, since only the agent that ran its code stood beside them."""
+  w, give = begun(texts, Walk)
+  w.step("kit", "namer", "def names_it(): return kits['agents'].start_agent('hers')\nasync def asks_it(): return await kits['agents'].consult(int, 'how many')", {})
+  give("names_it(); start_agent('mine'); fork('copy'); b = asyncio.create_task(asks_it()); c = asyncio.create_task(consult(int, 'how many'))")
+  w.command("/start_agent his")
+  got = sorted((words[0], words[1]["given"].get("kit") or "") for _, words in waiting(w, "begin"))
+  if got != (wants := [("consult", ""), ("consult", "namer"), ("copy", ""), ("hers", "namer"), ("his", ""), ("mine", "")]): return f"these kits pay: {got}, and not {wants}"
+
+SCENES = {"a kit begins an agent": paid, "words to another session": carried, "a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "a copy that nobody names": called, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "a model at its limit for a day": limited, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""
