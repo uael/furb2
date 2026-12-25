@@ -4,7 +4,7 @@ def thrice(s):
   (s.folder / "h/kits/scripted/script.py").write_text(f"#!{sys.executable}\n" + """import json, pathlib, time
 past = json.loads(pathlib.Path("ask.json").read_text())["history"]
 since = max([n for n, (who, _) in enumerate(past) if who.startswith("reply")], default=-1)
-words = [text for who, text in past[since + 1:] if who == "@uael"]
+words = [text for who, text in past[since + 1:] if who[:1] == "@"]
 if "stop('reply" in past[-1][1]: words = words[1:]  # the first of them has a reply that goes on
 if words == ["work"]: text = "await bash('touch up; while ! test -f go; do sleep 0.01; done')\\nsay('worked')\\n"
 else: time.sleep(1.5); text = "".join(f"say('heard {word}')\\n" for word in words)

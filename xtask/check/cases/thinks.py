@@ -4,7 +4,7 @@ def thinks(s):
   (s.folder / "h/kits/scripted/script.py").write_text(f"#!{sys.executable}\n" + """import json, pathlib, re, time
 def tell(text, wait): time.sleep(wait); print(json.dumps({"text": text}), flush=True)
 past = json.loads(pathlib.Path("ask.json").read_text())["history"]
-said = next(text for who, text in past[::-1] if who == "@uael")
+said = next(text for who, text in past[::-1] if who[:1] == "@")
 beside = re.search(r"stop\\('(reply\\d+)'\\)", past[-1][1])
 if said.startswith("delete"): name = said.split()[1]; tell(f"say('I begin with {name}')\\nawait bash('rm {name}; echo {name} >> gone')\\n", 2); tell(f"say('{name} is gone')\\n", 0)
 elif said == "not that one": tell("say('it stays')\\n", 4); tell(f"stop('{beside[1]}')\\n", 0)
