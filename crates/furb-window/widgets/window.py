@@ -1173,7 +1173,7 @@ def pressed(name):
   me.tip = None
   emit("pressed", name)
   f = sorts("click").get(what)
-  if name and what != "key" and (d := asks_keys()) and (not f or f.__globals__ is d.__globals__): d.on = True
+  if name and what != "key" and (d := asks_keys()) and (not f or f.__globals__ is getattr(d, "__globals__", None)): d.on = True
   if f: call(name, f, rest)
   elif name: press("click", name)
 
@@ -1256,10 +1256,6 @@ def _opens(about, old, others):
   spaces = {m[0]: m[3].__globals__ for m in made}
   dialogs[:] = [d for kit, what, on in panels.those if callable(d := spaces.get(kit, {}).get(what))]
   for d, (_, _, on) in zip(dialogs, panels.those): d.on = on
-  for one in others:  # what was sent from closed windows, and their drafts, stand among what was typed
-    said, words = state("past", said=[]).said, one.get("draft", {}).get("text", "")
-    said[:0] = [p for p in one.get("past", {}).get("said", []) if p not in said]
-    if words.strip() and words not in said: said.append(words)
   if me.anew and me.opened: view.agent = me.opened
   me.focused = me.anew or not looks.away  # a terminal tells only a change of it, and a new sandbox heard none
   if left and [left.get("session"), left["view"], left["size"]] == [me.session, view.agent, [me.wide, me.height]]: me.held = left["parts"]

@@ -45,16 +45,16 @@ def parted(said):
     at = seek = end
   return [one for one in [*made, said[at:]] if one]
 
-def spots(said):
+def spots(said, held=None):
   """Where the chips of the draft stand in it: (from, to, its words)."""
-  those = sorted((one for one in chips.held if one in said), key=len, reverse=True)
+  those = sorted((one for one in (chips.held if held is None else held) if one in said), key=len, reverse=True)
   return [(m.start(), m.end(), m[0]) for m in re.finditer("|".join(re.escape(one) + r"(?![\w/-])" * (one[0] in "@$") for one in those), said)] if those else []
 
-def whole(said):
-  """A draft as it is sent, with what is behind each chip."""
+def whole(said, held=None):
+  """A draft as it is sent, with what is behind each chip. held is that of another window."""
   made, at = [], 0
-  for lo, hi, label in spots(said):
-    kind, what = chips.held[label]
+  for lo, hi, label in spots(said, held):
+    kind, what = (held or chips.held)[label]
     made += [said[at:lo], f'<pasted lines="{what.count(chr(10)) + 1}">\n{what}\n</pasted>' if kind == "paste" else f"![{label[2:]}]({what})".replace("\u00a0", " ", label.count("\u00a0") - 1) if kind == "picture" else label]
     at = hi
   return "".join(made) + said[at:]

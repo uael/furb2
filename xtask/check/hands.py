@@ -18,7 +18,7 @@ OFFERS = 'typing.Literal["Postgres", "SQLite"]'
 
 class Hand:
   """A window of 120 by 40 on a session with one agent, whose clock moves with each step."""
-  def __init__(self, change=None, kits=()):
+  def __init__(self, change=None, kits=(), closed=None):
     self.change, self.now, self.out, self.row = change or {}, [1.8e9, 0], [], 0
     sys.modules["_furb"] = types.SimpleNamespace(library=lambda name: None)
     for name in "kernel", "window": sys.modules.pop(name, None)
@@ -27,7 +27,7 @@ class Hand:
     own = sorted((p for p in WIDGETS.glob("*.py") if p.name not in ("kernel.py", "window.py")), key=lambda p: (p.name != "widgets.py", p.name))
     kernel.begin(self.text(WIDGETS / "window.py"), [["furb", "".join(f"\x0c{p.name}\n{self.text(p)}" for p in own)]], {})
     self.kernel, self.furb = kernel, kernel.furb
-    self.step(["open", {"id": "w", "session": "s", "folder": "/home/ada/room", "offset": 0, "width": 120, "height": 40, "opened": "", "anew": False, "far": False, "words": []}, None])
+    self.step(["open", {"id": "w", "session": "s", "folder": "/home/ada/room", "offset": 0, "width": 120, "height": 40, "opened": "", "anew": False, "far": False, "words": []}, None, *[[closed]] * bool(closed)])
     self.step(["linked"])
     self.own = next(m[3].__globals__ for m in self.furb.made if m[0] == "furb" and m[1] == "widget" and "typed" in m[3].__globals__)
     self.line(you="@ada", may="command", people=[{"name": "@ada", "owner": True, "here": True, "may": "command", "windows": 1}])
@@ -120,6 +120,32 @@ def waits(change):
   h.step(far=9000); last = h.entry("reply", "room", "opus/high", 0, [], []); h.entry("done", f"reply{last}", "ok", None, cause=""); h.step(far=60)
   rank, _, at, _ = h.own["stands"]("main"); assert rank == 2 and h.now[0] - at < 90, (rank, h.now[0] - at)
 
+def long(name): return "\n".join(f"{name} line {n}" for n in range(40))
+
+def pasted(change):
+  """A draft with a long paste that he let go of comes back with its own text, also after another paste with as many lines."""
+  h = Hand(change); h.types("fix "); h.step(["paste", long("first")]); h.key("ctrl+c"); h.types("read "); h.step(["paste", long("second")]); h.key("enter", "up", "up", "enter")
+  assert [("first line 7" in s["say"], "second line 7" in s["say"]) for s in h.sent] == [(False, True), (True, False)], h.sent
+
+def closed(change):
+  """Each draft of a window that closed comes back in the next one: with what he pasted, the one that he put aside, and his Python."""
+  h = Hand(change); h.types("a long plan"); h.key("ctrl+s"); h.types("why? "); h.step(["paste", long("first")])
+  n = Hand(change, closed=json.loads(json.dumps(h.furb.kept))); n.types("short"); n.key("ctrl+u", "up", "enter")
+  assert ["first line 7" in s["say"] for s in n.sent] == [True], n.sent
+  n.key("up", "up"); assert n.draft == "a long plan", n.draft
+
+def listed(change):
+  """A list that an agent opens while he writes takes none of his keys before tab, and his message goes out."""
+  h = Hand(change); h.types("please "); h.entry("reply", "room", "opus/high", 0, [], []); h.entry("say", "room", "", "/", "/help"); h.types("stop")
+  assert h.own["palette_"](), "no list came"
+  h.key("enter"); assert [s.get("say") for s in h.sent] == ["please stop"], h.sent
+  h.key("tab"); h.types("x"); assert (h.draft, h.own["palette_"]().value) == ("", "x"), "after tab the list takes no key"
+
+def called(change):
+  """A message that no link took comes back by esc with the name of its agent, wherever he looks then."""
+  h = Hand(change); h.line(agents={"kid": {"model": "opus/high"}}); h.types("@kid"); h.key("enter"); h.step(["lost", "gone"]); h.types("delete it"); h.key("enter")
+  h.types("@main"); h.key("enter", "esc"); assert h.draft == "@kid delete it", h.draft
+
 W, P, K = "crates/furb-window/widgets/widgets.py", "crates/furb-window/widgets/palette.py", "crates/furb-window/widgets/window.py"
 LAWS = [  # each with what it is played with, and the lines of its planted fault
   (twice, (), {W: [("  if me.now - now.since < 1:", "  if a.lasted < 1:")]}), (twice, ("choose",), {CHOOSE: [("and me.now - takes.since < 0.5: takes.since", "and 0: takes.since")]}),
@@ -128,6 +154,8 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (presses, None, {W: [('def _(_): opens_list("model")', 'def _(_): fill("/model ")')]}), (lit, None, {P: [("self.pick = names_.index(self.saw[1])", "pass")]}),
   (first, None, {P: [("(self.pick or not self.value) and self.saw and", "self.saw and")]}),
   (opened, None, {K: [("d.on, d.asks = me.acting, not me.acting", "pass")]}), (fields, None, {W: [("now.form.edit is None and now.form.update(", "now.form.update(")]}),
+  (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
+  (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
   (waits, None, {"crates/furb-window/widgets/side.py": [("max(min([a.at for a in on] or open_), getattr(", "max(min([a.at for a in on] or open_), 0 and getattr(")]}),
 ]
 

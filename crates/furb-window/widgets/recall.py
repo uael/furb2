@@ -19,6 +19,17 @@ def keeps(said):
     those.append(p)
   past.said = those[::-1]
 
+@on("open")
+def _(about, old, *others):
+  """What he sent from windows that are closed stands before what he sent here, and each draft that waited there as the newest."""
+  for one in sum(others, []):
+    own_, aside_ = one.get("draft", {}), one.get("put by", {})
+    python_, held_ = own_.get("python", False), one.get("chips", {}).get("held", {})
+    waits_ = [(aside_.get("text", ""), aside_.get("python", False)), (own_.get("other", ""), not python_), (whole(own_.get("text", ""), held_), python_)]
+    before_ = [p for p in one.get("past", {}).get("said", []) if p not in past.said] + past.said
+    drafts_ = ["/run " * runs_ + said.strip() for said, runs_ in waits_ if said.strip()]
+    past.said = before_ + [p for p in dict.fromkeys(drafts_) if p not in before_]
+
 def sent_(said):
   """What he sent of the kind that he writes now, the newest last: Python that he ran, or words. After a slash, both."""
   return [p[5 * draft.python:] for p in all_sent() if draft.python == p.startswith("/run ") or said[:1] == "/" and not draft.python]

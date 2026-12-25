@@ -289,15 +289,15 @@ def stacked():
     if i.sort != "program" or i.call.end is not None: was = is_ and folds.get(i.key) not in ("whole", "short")  # what is open has air below
   return made
 
-older = types.SimpleNamespace(key=None, got=None, open=())
+far_ = types.SimpleNamespace(key=None, got=None, open=())
 @still
 def gathers():
   """The groups of the page. What stands far above is worked out once for each 500 rows, so a page that shows few rows of many is whole too."""
   cut = max(0, len(items) - 600) // 500 * 500
   far = items[max(0, cut - 6000):cut]
   key = far and (view.agent, far[0].key, far[-1].key)
-  if far and (older.key != key or any(a.end is not None for a in older.open)): older.key, older.open, older.got = key, [i.call for i in far if i.sort == "program" and i.call.end is None], strung(far, {}, {}, None)
-  first, under, run = older.got if far else ({}, {}, None)
+  if far and (far_.key != key or any(a.end is not None for a in far_.open)): far_.key, far_.open, far_.got = key, [i.call for i in far if i.sort == "program" and i.call.end is None], strung(far, {}, {}, None)
+  first, under, run = far_.got if far else ({}, {}, None)
   first, under = {**first}, {**under}
   if run is not None: first[next(reversed(first))] = run = [[*x] if isinstance(x, list) else x for x in run]
   first, under, _ = strung(items[cut:], first, under, run)
@@ -1845,7 +1845,11 @@ def escape():
   if turned(): now.answers = None; return
   if a := faced(): now.aside = a.agent, a.name; return
   held = next((k for k, one in state("sent").items() if one["text"] and not one["got"] and not me.linked), None)
-  if held and not draft.text: fill(state("sent").pop(held)["text"]); return notice("not sent: your message is back in the input")
+  if held and not draft.text:
+    one = state("sent").pop(held)
+    if "command" in one["line"] and one["line"].get("to") in agents: go(one["line"]["to"])  # a command goes to the agent in view
+    back(one, "")
+    return notice("not sent: your message is back in the input")
   if where.at is not None and not draft.text and now.halt <= me.now and not going(): where.at, where.skip = None, 0
   if view.agent != home(): return go(home())
   if not (mine := own_work(view.agent)): return
@@ -1974,7 +1978,7 @@ def marked(rows):
 @key("ctrl+c")
 def interrupt():
   if p := picked(): return copy(draft.text[p[0]:p[1]])
-  if draft.text: keeps(draft.text); return leaves_by()
+  if draft.text: keeps("/run " * draft.python + whole(draft.text)); return leaves_by()
   if a := turned() or faced(): return refuse(a)
   if now.quit > me.now: return closes()  # the row at the foot said already that what runs goes on
   now.quit = me.now + 2

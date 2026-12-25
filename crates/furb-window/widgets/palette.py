@@ -43,6 +43,7 @@ def fits(word, one):
 class Palette(Dialog):
   """The list while open. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
   of = stem = had = only = ""
+  asks = True  # one that an agent opened takes no key before tab or a click
   first, saw, gives = 0, None, None  # saw: the place of the lit row and what it is. gives: the list of a kit
   def sets(self, value): self.value, self.caret, self.pick, self.first, self.saw = value, len(value), 0, 0, None
   def goes(self, n): self.of, self.stem, self.had = n, "", self.value; self.sets("")
@@ -129,7 +130,6 @@ def lists(group, hint, find="", gives=None):
   one = Palette("", [], hint=hint)
   one.only, one.gives = group, gives
   if find: one.sets(find)
-  one.on = True
 
 def palette_(): return next((d for d in reversed(dialogs) if type(d).__name__ == "Palette"), None)
 @once
@@ -138,7 +138,7 @@ def fitting(): return palette_().rows()
 @key("ctrl+p")
 def do_():
   """Find anything that you can do here, by a few letters. ctrl+p does the same."""
-  Palette("", [], hint="Search commands, agents and settings").on = True
+  Palette("", [], hint="Search commands, agents and settings")
 command(do_)
 def opens_list(name):
   """The choices of a command over the page. What he writes stays in the input."""
@@ -191,7 +191,7 @@ def sought(below):
   one = those[p.pick % len(those)] if those else None
   hint = p.hint if not p.of else " ".join(w["name"] for w in usage()[p.of][0]) if not sorts("complete").get(f"/{p.of}") else "Type to filter"
   said = [(wording(p.of), "bold"), (f"   {p.stem or usage()[p.of][1]}", "dim")] if p.of else [(one.about if one else "", "dim")]
-  waits_ = "draft saved   " if draft.text and me.width >= 90 else ""
+  waits_ = "draft saved   " if p.on and draft.text and me.width >= 90 else ""
   return plate(column(edit(p.value, p.caret, hint=hint), *(["", text(*said, right=(f"  {waits_}{p.pick + 1 if those else 0} of {len(those)}", "faint"), cut=True)] if me.height >= 20 else [])), "fill", edge="bar", style="accent")
 
 @tip("choose")
@@ -200,7 +200,7 @@ def _(n):
 
 @wrap("foot")
 def _(below):
-  if not (p := palette_()) or me.tip: return below
+  if not (p := palette_()) or not p.on or me.tip: return below
   those = fitting()
   one = those[p.pick % len(those)] if those else None
   return hints(("↑ ↓", "move", ""), ("enter", "select" if p.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
