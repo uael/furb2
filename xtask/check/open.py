@@ -15,7 +15,7 @@ It plays that twice. At rest nobody has open work. At work the machine went down
 import hashlib, os, pathlib, shutil, sqlite3, subprocess, sys, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-os.environ.setdefault("FURB", str(ROOT / "target/release/furb"))  # what a person runs
+os.environ.setdefault("FURB", str(ROOT / "target/ready/furb"))  # what a person runs
 from breaks import Broken, Play
 
 AGENTS, REPLIES, SECONDS, MEGABYTES = 315, 29, 15, 500
