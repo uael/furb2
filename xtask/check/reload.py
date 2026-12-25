@@ -103,7 +103,7 @@ PLAYS = {
   "daemon": ("daemon", LONG, 40, draft, "wor", drafted), "daemon_other": ("daemon", SHORT, 0, other, "still you\r", othered),
 }
 page = lambda frame: [re.sub(r"(?<=main asks) +", " ", re.sub(r"[\u2801-\u28ff] tests  .*| +(now|\d+[smhd]( \d+[sm])?)(?= |$)", lambda one: "  tests" * ("tests" in one[0]), row)).rstrip() for row in frame.texts[3:SIZE[1] - 8]]  # with no times, and not what the other agent does. The top tells how it stands, the input what he types
-tops = lambda frame: [" ".join(row.split())[:60] for row in frame.texts[:4]]  # one row more or less there moves the whole page, and 150 plays sought that below it
+tops = lambda frame: [" ".join(row.split())[:60] for row in frame.texts[:4] + frame.texts[-4:]]  # one row more or less there or in the foot moves the whole page, and 150 plays sought that in between
 os.environ.pop("SNAPSHOTS", None)  # eye.py, which motion.py reads, names one folder for all trees: a play that tears or removes those there did it to each other play, and one found the snapshot of a text that another play had made
 BEGINS = b"]2;AT "  # what the kit of this check says once in each sandbox
 
@@ -180,7 +180,7 @@ def played(name, planted=""):
       if os.environ.get("SHOWS"):
         for frame in frames: print(f"--- {frame.at - began:.2f} s", *[f"{n + 4}: {a.strip()[:240]!r} | {b.strip()[:240]!r}" for n, (a, b) in enumerate(zip(was, told(frame))) if a != b][:7], sep="\n    ")
       row = next((n for n, (a, b) in enumerate(zip(was, told(other))) if a != b), 0)
-      broken.append(f"stands: {same.count(False)} of {len(same)} frames show another page. Row {row + 4} was {was[row].strip()[:240]!r} and is {told(other)[row].strip()[:240]!r}. The rows above were {tops(film.frames[0])} and are {tops(other)}")
+      broken.append(f"stands: {same.count(False)} of {len(same)} frames show another page. Row {row + 4} was {was[row].strip()[:240]!r} and is {told(other)[row].strip()[:240]!r}. The rows above and at the foot were {tops(film.frames[0])} and are {tops(other)}")
     things = int((re.findall(r"THINGS (\d+)", w.text()) or [0])[0])
     if way not in ("daemon",) and things > READ: broken.append(f"grows: it holds {things} things, and {READ} are a page")
     raw = bytes(w.raw[w.raw.rfind(BEGINS):])
