@@ -2,7 +2,7 @@
 
 It reads the message, the names of files and each added line of each commit that is not at GitHub yet, also of one whose line a later commit takes away. A landing, a play at GitHub and the hook that pushes ask it first.
 It refuses a key by its form, the path of a home folder, and what `.furb/never-public` holds in the main folder: words of this machine, one regular expression on each line, which git ignores. It says where and which kind, and never the words.
-It reads no image and no other binary file. A stand-in for a key in a test is written in two parts.
+It reads no image and no other binary file, so it refuses each one whose name the message does not say: five screenshots of a draft were public before anybody saw them. A stand-in for a key in a test is written in two parts.
 
   python3 -B xtask/check/public.py         one planted fault of each kind, and a commit with none
   python3 -B xtask/check/public.py REV     what this commit and those below it add to what GitHub has"""
@@ -19,6 +19,7 @@ KINDS = {f"a key of {kind}" if kind != "no maker" else "a key": re.compile(form)
   "AWS": r"\bAKIA[0-9A-Z]{16}\b", "Google": r"\bAIza[\w-]{30,}|\bya29\.[\w-]{20,}", "Slack": r"\bxox[abposr]-[0-9A-Za-z-]{10,}",
   "another service": r"\b(?:npm_|hf_|glpat-|figd_|ntn_|secret_)[A-Za-z0-9]{20,}|\beyJ[\w-]{15,}\.eyJ[\w-]{15,}\.[\w-]{10,}",
   "no maker": r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:api_?key|token|secret|password)[\"']?\s*[:=]\s*[\"'][\w\-/+]{28,}[\"']"}.items()}
+KINDS["an image or another binary file that the title does not name"] = re.compile("^\0$")
 KINDS["the path of a home folder"] = re.compile(re.escape(str(pathlib.Path.home())) + r"\b|/Users/(?!(?:me|you|name|x|ada|bob|runner)\b)\w+")
 
 def git(*words, at): return subprocess.run(["git", "-c", "core.quotePath=false", *map(str, words)], cwd=at, check=True, stdout=subprocess.PIPE).stdout.decode(errors="replace")
@@ -32,6 +33,7 @@ def adds(at, *revs):
     name, n, wide = "", 0, 0  # wide is how many parents a row of the patch speaks of, and 0 above the first part of a file
     for row in patch.split("\n"):
       if found := re.match(r"diff --(?:git a/(.*) b/\1|cc (.*))$", row): name, wide = found[1] or found[2], 0; yield f"the name of {name}", name
+      elif not wide and re.match(r"Binary files .* and b/", row) and name.rsplit("/", 1)[-1] not in head: yield name, "\0"
       elif found := re.match(r"(@@+) .*?\+(\d+)", row): wide, n = len(found[1]) - 1, int(found[2]) - 1
       elif wide and "-" not in row[:wide] and row[:1] != "\\":
         n += 1
@@ -48,7 +50,7 @@ def faults(at, *revs):
   own = kinds(at)
   return [*dict.fromkeys(f"{place} holds {kind}" for place, text in adds(at, *revs) for kind, form in own.items() if form.search(text))]
 
-def refusal(found): return f"strangers would read this at GitHub: {'; '.join(found[:8])}{f'; and {len(found) - 8} more' * (len(found) > 8)}. Take it out of each commit that holds it, also when a later one removed it. A stand-in for a key is written in two parts"
+def refusal(found): return f"strangers would read this at GitHub: {'; '.join(found[:8])}{f'; and {len(found) - 8} more' * (len(found) > 8)}. Take it out of each commit that holds it, also when a later one removed it. A stand-in for a key is written in two parts, and an image that strangers may see is named in the title"
 
 def control():
   """Each kind once, at each place where it can stand."""
@@ -72,6 +74,8 @@ def control():
     sees("a home", ["b.txt:3 holds the path of a home"], ("a path", {"b.txt": f"1\n2\nat {home}\n4\n"}))
     sees("a word", ["c.txt:1 holds what line 1"], ("a word", {"c.txt": "the Red Door\n"}))
     sees("a message", ["the message of"], ("about the red door", {"old.txt": "three\n"}))
+    sees("an image", ["shot.png holds an image"], ("a screen", {"shot.png": "\0one"}))
+    sees("an image with its name", [], ("a screen, shot.png", {"shot.png": "\0two"}))
     sees("a name", ["the name of reddoor.txt"], ("a file", {"reddoor.txt": "x\n"}))
     sees("taken away again", ["d.txt:1 holds a key"], ("in", {"d.txt": keys[0] + "\n"}), ("out", {"d.txt": "\n"}))
     sees("what only goes away", [], ("less", {"c.txt": "", "b.txt": "1\n"}))
