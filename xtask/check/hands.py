@@ -197,10 +197,10 @@ def stacked(change, kits=()):
   h.key("tab", "down"); assert h.own["state"]("schedule").on == "main job2", "after tab the view takes no key"
   h = begins(); h.key("ctrl+p"); h.types("mo"); opens(h, "/schedule"); h.types("del"); assert h.own["palette_"]().value == "model", "the list that he types in lost his letters"
   assert "use this view" not in foot(h), "he types in a list, and the foot names a key that does another thing there"
-  h = begins(); h.step(["kit", "other", "class Other(View):\n  def room(self): return text('of the agent')\n@command\ndef other(): Other.open()"]); h.types("/schedule"); h.key("enter"); opens(h, "/other"); h.step()
-  room = lambda: json.dumps(h.furb.show("room")); assert "read the issues" in room(), f"he works in one view, and that of the agent stands in its place: {room()}"
-  h.key("esc"); assert "of the agent" in room(), f"the view of the agent is not there after his: {room()}"; h.key("esc"); assert "of the agent" in room(), "esc of a draft shut the view of the agent"
-  h.key("tab", "esc"); assert "of the agent" not in room() and not h.furb.dialogs, "esc shuts no view"
+  h = begins(); h.step(["kit", "other", "class Other(View):\n  def sheet(self): return sheet('Other', text('of the agent'))\n@command\ndef other(): Other.open()"]); h.types("/schedule"); h.key("enter"); opens(h, "/other"); h.step()
+  over = lambda: json.dumps(h.furb.show("sheet")); assert "read the issues" in over(), f"he works in one view, and that of the agent stands in its place: {over()}"
+  h.key("esc"); assert "of the agent" in over(), f"the view of the agent is not there after his: {over()}"; h.key("esc"); assert "of the agent" in over(), "esc of a draft shut the view of the agent"
+  h.key("tab", "esc"); assert "of the agent" not in over() and not h.furb.dialogs, "esc shuts no view"
 
 W, P, K, R = (f"crates/furb-window/widgets/{name}.py" for name in ("widgets", "palette", "window", "recall"))
 def floats(change):
