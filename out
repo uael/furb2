@@ -1,0 +1,7 @@
+laws-2: holds (51.3 s, 39 of processor)
+reload_sees: holds (55.2 s, 22 of processor)
+drives-6: holds (20.4 s, 16 of processor)
+reload_daemon: holds (18.5 s, 16 of processor)
+stories: holds (1.9 s, 2 of processor)
+places: holds (4.5 s, 4 of processor)
+breaks-4: holds (82.3 s, 131 of processor)
