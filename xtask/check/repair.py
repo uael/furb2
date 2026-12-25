@@ -294,6 +294,7 @@ def control():
       ("a case that fails by itself", {"xtask/check/cases/undo.py": 'def undo(s):\n  "A raise."\n  nothing()\n', "crates/furb-agent/text/engine.py": engine}, "by a law of its own"),
       ("no repair", {"xtask/check/cases/undo.py": case}, "no text of furb"),
       ("a repair of nothing", {"xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine.replace(good, bad) + "\n# more\n"}, "the case still breaks"))
+    subprocess.run(["cargo", "clippy", "--version"], cwd=ROOT, stdout=subprocess.DEVNULL)  # installs the toolchain once: on a new machine the repairs side by side each did, and broke the download of the others
     with ThreadPoolExecutor(6) as pool:
       runs = {pool.submit(plays, *one): one for one in share(repairs)}
       if not all(run.result() for run, (*_, says) in runs.items() if not says): pool.shutdown(wait=False, cancel_futures=True); sys.exit("a judge that takes nothing refuses each bad repair too, so the rest would prove nothing")
