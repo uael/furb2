@@ -265,7 +265,7 @@ def crowd():
 @still
 def several():
   """Whether the name of an agent tells something here: more than the first one speaks, or this is the page of another."""
-  return view.agent != me.first or {i.who for i in items if i.sort == "talk" and i.who[:1] not in ("", "@") and not between_(i)} - {me.first}
+  return view.agent != me.first or {i.who for i in items if i.sort == "talk" and i.who[:1] not in "@" and not between_(i)} - {me.first}
 def speaks(head, said): return column("", box(column(head, markdown(said)), edge="none", left=2, inset=2))
 def writes_on(who, said): return speaks(text((who, "bold"), cut=True) if several() else None, show("by name", said) or said)
 
@@ -445,7 +445,7 @@ def talked(i):
   if soon and soon > 0: again(soon)
   mark = [] if soon and soon > 0 else shine("sending", "dim" if me.now - i.at < 5 else "warn") if not got else [icon("done"), ("received", "dim")] if hasattr(i, "got") else [(clock(i.at), "faint", f"tell when {i.at}")]
   if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and queued(i): mark = [*(show("unqueues", i) or [("queued  ", "dim")]), *mark]  # nobody read it yet, and a kit can take it back
-  if i.key in told_stop(): mark = [("stopped  ", "dim"), *mark]
+  mark = [*[("stopped  ", "dim")] * (i.key in told_stop()), *(show("his line", i) or []), *mark]
   if getattr(i, "answers", False) and getattr(i, "failed", False) and i.text.startswith("it was stopped"): return None if i.key in told_stop() else column("", text(("Stopped ", "dim"), (i.about, "dim"), lead=icon("stopped"), left=2, cut=True))  # that somebody stops his command is no fault of it
   if getattr(i, "answers", False) and getattr(i, "failed", False): return column("", text((short(i.about, 40) + "  ", "dim"), plain(i.text), lead=icon("failed"), left=2))
   if getattr(i, "answers", False): return column("", box(markdown(i.text), edge="none", left=2, inset=2))
@@ -663,7 +663,7 @@ def called(b):
 def wrote(b):
   """What a command wrote: how many lines hold something, the last of them, how many there are, and the last ROWS as they stand."""
   flow = live.get((b.agent, b.name))
-  rows = plain(b.value[1] if b.value else "stopped" if b.error == "stopped" and b.end else str(b.error) if b.error and b.error != "stopped" else flow.text if flow else "").rstrip().split("\n")
+  rows = plain(b.value[1] if b.value else cut_off(b) or "stopped" if b.error == "stopped" and b.end else str(b.error) if b.error and b.error != "stopped" else flow.text if flow else "").rstrip().split("\n")
   full = [r for r in rows if r.strip()]
   return len(full), full[-1].strip() if full else "", len(rows), rows[-ROWS:]
 ROWS = 400  # of one output, the most that the page shows

@@ -117,11 +117,19 @@ def runs_line(w):
   """`!` before a command runs it in the folder at once: its words stand in the talk, the foot says so before, the arrow up brings it back, a word of the shell opens no list, and the agent knows what it gave."""
   w.until("to main +script"); w.type("go\r"); w.until("It is here"); w.until("Done")
   w.type("!echo $HO"); w.until("enter run it"); w.rest(0.5); assert "no match" not in w.text() and "@ files" not in w.text(), w.text()
-  w.type("\x15!cat a-file.txt; echo gave $((40 + 2))\r"); w.until("(?m)^ +inside of it"); w.until("gave 42"); w.until("(?m)┃ !cat a-file.txt; echo gave"); assert "await bash" not in w.text(), w.text(); w.shown("ran"); w.rest(1)
+  w.type("\x15!cat a-file.txt; echo gave $((40 + 2))\r"); w.until("(?m)^\\W+inside of it"); w.until("gave 42"); w.until("(?m)┃ !cat a-file.txt; echo gave"); assert "await bash" not in w.text(), w.text(); w.shown("ran"); w.rest(1)
   w.type("\x1b[A"); w.until("┃ !cat a-file.txt"); w.type("\x03"); w.until("Message main")
   w.type("!echo gave $((40 + 3)) $HO"); w.rest(1); w.type("\r"); w.until("gave 43"); assert "home-made" not in w.text(), w.text()  # a skill fits these letters, and enter runs the line all the same
   w.type("!exit 3\r"); w.until("exit 3")
   w.type("what came?\r"); w.until("It read gave 42")
+
+def runs_long(w):
+  """What a command behind `!` writes stands below his line while it runs, with a loader and its time, and after a stop too. Once it ended its output stands there alone, with no head that says the command again."""
+  w.resize(90, 40); w.until("to main +script"); w.type("!for i in $(seq 40); do echo page $i; sleep 0.4; done\r")
+  w.until("(?m)^\\W+page 3$"); w.until("[\u2800-\u28ff]"); w.until("Working"); w.shown("runs")
+  w.type("\x1b\x1b"); w.until("stopped"); w.until("(?m)^\\W+page 3$"); w.shown("stopped")
+  w.type("!for i in $(seq 13); do echo row $i; sleep 0.1; done; echo it is all printed now, and no word of the line above is cut\r")
+  w.until("(?m)^\\W+it is all printed now, and no word"); w.until(r"(?s)\A(?!.*Working)"); w.shown("ended"); assert "$ for" not in w.text() and "lines\n" not in w.text().replace(" ", ""), w.text()
 
 def takes_points(w):
   """/quote lists the points of the last answer. Those that he ticks by a key or a press come into his message as quotes, with the caret below the first, and the agent gets each reply with its point."""
@@ -187,6 +195,7 @@ WINDOWS = {
 say("It is " + "here.")
 ---
 say("It read " + ("gave 42" if any("gave 42" in t for _, t in history) else "nothing"))''', runs_line, {".agents/skills/home-made/SKILL.md": "---\nname: home-made\ndescription: Use when bread is made at home.\n---\nBake it.\n"}),
+  "runs_long": ('say("All is said.")', runs_long),
   "takes_points": ('''say("""Here is what is left.
 
 ## Work
@@ -209,4 +218,4 @@ say("It got both" if "> Paint the door **red** and let it dry.\\nin blue" in sai
 ---
 say("It heard " + ("look at the door" if any("look at the door" in t for _, t in history) else "nothing"))''', goes_along),
 }
-WINDOW_PLANTS = {"steps": ("rows_of(items[at]) - me.room]", "0]"), "last_output": ("own.open, own.was = f", "own.open, own.was = '' and f"), "all_keys": ('"Begin a new line"', '""'), "helped": ("press(key_, over=True)", "None"), "runs_line": ('"command": f"/run', '"say": f"/run'), "takes_points": ('picks.on, picks.ticks = n, [x', 'picks.on, picks.first = n, [x'), "quotes_in_sight": ("picks.first = those[n], 0, 0; sees()", "picks.first = those[n], 0, 0"), "waits": ('"command": f"/queue {words}"', '"say": words'), "goes_along": ('  return {**now_, "key": key}', "  return below")}
+WINDOW_PLANTS = {"steps": ("rows_of(items[at]) - me.room]", "0]"), "last_output": ("own.open, own.was = f", "own.open, own.was = '' and f"), "all_keys": ('"Begin a new line"', '""'), "helped": ("press(key_, over=True)", "None"), "runs_line": ('"command": f"/run', '"say": f"/run'), "runs_long": ("if b and b.value and not i.failed", "if 0"), "takes_points": ('picks.on, picks.ticks = n, [x', 'picks.on, picks.first = n, [x'), "quotes_in_sight": ("picks.first = those[n], 0, 0; sees()", "picks.first = those[n], 0, 0"), "waits": ('"command": f"/queue {words}"', '"say": words'), "goes_along": ('  return {**now_, "key": key}', "  return below")}

@@ -29,15 +29,16 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - A part that can be missing for a moment: `held(name)`.
 - `where.skip` counts the empty rows under an end that got shorter. `me.laid` and `me.room` do not. A window that begins anew has them from the file of the one before, and `now.full` takes them away: set it only at an act of his, or the page falls. In the first second `draw()` throws frames away, so what a widget uses up there is lost.
 - What `do()` gets is written at the end of the step: give it a copy. What `state()` holds, and what a `Program` prints, comes back with its keys sorted as texts: sort by a value, or send a list.
-- `me.shown` holds what a part said in the frame before until it is drawn anew. What he just sent stands for some 0.3 s with `mine` alone, before `plain` comes with the log. No single image shows either, `eye.py NAME film=OUT.png STEP..` does.
+- `me.shown` holds what a part said in the frame before until it is drawn anew. What he just sent stands for some 0.3 s with `mine` alone, before `plain` comes with the log.
 - `look()` asks again only when something draws, each ten seconds at most. Before its first answer a list has no rows: a key meant for them asks for `came` in `seen` first, as `early()`.
 - What the session has not told yet is unknown and never none: "ended" only once `me.known` is set, and `a.value` only once it is there. Of other agents `calls` holds only what came since this window opened: count and read their past by `look.py`.
+- A window hears `open`, what runs, before the `past`: a row ends only calls of a lower row: `running(agent, row)`. A fault that no fresh session shows can need a rewind before it.
 - A write that a kit held once leaves a stopped call at its line: `calls_at()` leaves it out.
 - A call with no `by` is work of a kit for itself: what counts, stops or words the work of a person takes `his_work()`.
 - Nothing tells that a program ended: the `end` of its `reply` is that of the writing. Which line made a call is asked of `verbs()`.
 - An ask to people with `{"state": ...}` is no question: `states(agent)` gives it. Search the readers of `stands(agent)` before you change a word in it.
 - `items` stand by `place`: what runs last, what ended by its last act (`arranges()`), so one moves. `at` is when it began.
-- `home()` is where `esc` leads, and `me.first` the first agent, which can have any name. A table by the name of an agent joins the list in `takes_name()`.
+- `home()` is where `esc` leads, and `me.first` the first agent, of any name. A table by the name of an agent joins the list in `takes_name()`.
 - A row that stands for a call inside of a program bears the name of its line, `line AGENT PROGRAM N`: `open AGENT CALL` folds what no line draws.
 - `choose()` finds an option by any letters in it, so no option holds the first word of another one.
 - What a word of a command can be stands beside it, as `resume.words = {..}`, and goes before the `WORDS` of a kit. A kind that can be empty says so in `none`.
@@ -46,7 +47,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - What puts words into the input asks first whether a draft stands there.
 - A file is read once, into a snapshot that each window with the same texts begins from: no session, no size and no state stand then, and `me.now` is 0. So nothing at its top is worked out from `kept`, and what needs them waits for `@on("open")`.
 - `dialogs` holds also what waits without the keys, as a question that nobody opened: who has them says `taker()`.
-- Python here may hold 8,000 lines or as many as main, and a line over 140 signs counts twice: `xtask/check/lines.py` tells your count. For room move a hook into a kit. What is new goes into a kit, and a small file here that takes only names of `window.py` can move into one whole, its scenes into its `check.py`.
+- Python here may hold 8,000 lines or as many as main, and a line over 140 signs counts twice: `xtask/check/lines.py` tells your count. What is new goes into a kit, and a file here that takes only names of `window.py` can go there.
 - What is worked out from a text of the session has a bound by its size and is kept, as `amount()`. Lines go through `aligned()`.
 - A walk over the rows of an agent by their numbers has a bound of its own: `calls` holds nothing of an agent whose page is not open.
 
@@ -55,4 +56,4 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - `FURB_ROOT=<your tree> target/ready/furb` shows the widgets of your tree with no build. An open window begins anew with each saved file within 3 s, and goes on where you were. Leave none open so on the session of a person: it would start the next daemon with that `FURB_ROOT`.
 - Play in a `git clone --shared --branch main`, with a copy of the program as `FURB_BIN`, made after an `rm`, as macOS kills one written over, and change nothing meanwhile.
 - Before a landing play `names.py`, `onename.py`, `apart.py` and `faces.py` of `xtask/check`, in seconds, and `uv run -q --no-project -p 3.15 python -B xtask/check/hands.py LAW`. In a clone let `faces.py` compare with `origin/main`, or it meets itself. For each kit that you changed draw a talk with a program that runs by `hands.Hand(None, [KIT])`, and read `h.furb.notices`: a widget that raises tells it there, and `names.py` does not.
-- A window that computes all the time: count first how many steps come and by which events. What can wait sets `me.quiet` in `receive()`. What depends on nothing but what came is `@still`, and no `@once`. Then `xtask/check/frame.py` names the widget. Else give a clone a `sys.setprofile` in `step()` of its `kernel.py`. When the fuel still ends it and nothing is named, it is one pattern of `re`: `cargo xtask check patterns`.
+- A window that computes all the time: count first its steps by their events. What can wait sets `me.quiet` in `receive()`. What depends on nothing but what came is `@still`, and no `@once`. Then `xtask/check/frame.py` names the widget. Else give a clone a `sys.setprofile` in `step()` of its `kernel.py`. When the fuel still ends it and nothing is named, it is one pattern of `re`: `cargo xtask check patterns`.

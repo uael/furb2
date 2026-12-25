@@ -872,7 +872,7 @@ def runs_of():
   of = {None: unended}
   for a in unended: of.setdefault(a.agent, []).append(a)
   return of
-def running(agent=None): return [*runs_of().get(agent, ())]
+def running(agent=None, row=0): return [a for a in runs_of().get(agent, ()) if not row or int(re.search(r"\d+$", a.name)[0]) < row]
 def begins(agent, name, *x):
   """The call of that name, a new one the first time that something tells of it."""
   if (agent, name) not in calls:
@@ -1095,8 +1095,11 @@ def over(agent, id, at, value=None, error=None):
   if not a: ended[agent, id] = at, value, error
   elif a.end is None or a.guess: a.end, a.value, a.error, a.guess, a.over = at, value, error, None, me.clock; touched.add(a)
   if a and a.kind in ("write", "bash"): me.did = me.now
-  live.pop((agent, id), None)
+  if (flow := live.pop((agent, id), None)) and error == "stopped" and a and a.kind == "bash":
+    state("cut", of=[]).of = [*state("cut", of=[]).of[-8:], [f"{agent} {id}", ("\n" + flow.text)[-4000:].partition("\n")[2]]]
   if one := asked.get((agent, id)): one.update(end=at, why=error)
+
+def cut_off(a): return dict(state("cut", of=[]).of).get(f"{a.agent} {a.name}", "")  # what a stopped command wrote is in no log
 
 def person(said): return next((p for p in me.people if p["name"] == "@" + said.lstrip("@")), None)
 def others(): return [p for p in me.people if p["name"] != "@" + me.who]
@@ -1141,7 +1144,7 @@ def enters(agent, row, cause, at, said, undone=None, line=None, **_):
         put("note", at, key, text=f"{agent} gave {line}" + (f" to {to}" if to else "") + ("" if mine else ", which no window has"), style="dim" if mine else "bad")
         if mine and to in ("", "@" + me.who) and me.now - at < 5: order(line)
       case "say", [to, about, text, *bad]:  # with whether the command failed whose answer it is
-        put("talk", at, key, agent, who=agent, text=text, to="" if (gives := (agent, about) in orders and to[:1] in ("", "@")) else to, about=orders.get((agent, about), about), answers=gives, relayed=(agent, about) in relayed, failed=bad == [True])
+        put("talk", at, key, agent, who=agent, text=text, to="" if (gives := (agent, about) in orders and to[:1] in ("", "@")) else to, about=orders.get((agent, about), about), answers=gives, of=about, relayed=(agent, about) in relayed, failed=bad == [True])
         if (agent, about) in orders:
           emit("told", orders[agent, about], text)
           if me.now - at < 60: emit("ran", orders[agent, about], bad == [True])
@@ -1193,12 +1196,11 @@ def enters(agent, row, cause, at, said, undone=None, line=None, **_):
       if who and (agent, id) in calls: calls[agent, id].stopped = who[0]
     case "back", [first, _, stands, *_]:
       backs.setdefault(agent, {})[row] = first
-      for a in running(agent):
-        if a.kind == "back": over(agent, a.name, at)  # it is there now, though it stood in the list when it began
-        elif a.name not in stands: over(agent, a.name, at, error="stopped")
+      for a in running(agent, row):  # a new window hears first what runs, and then the past
+        if a.kind == "back" or a.name not in stands: over(agent, a.name, at, error=None if a.kind == "back" else "stopped")
     case "created", _:
       if row > 1:  # a copy, or one that ended and hears again: what ran before this is over
-        for a in running(agent): over(agent, a.name, at)
+        for a in running(agent, row): over(agent, a.name, at)
       if row > 1 and w[2:] != [{}]:  # what stands before this came with a copy, and stays with its source
         own["born"] = at
         put("note", at, key, agent, text=f"{agent} began here as a copy, and what is above came with it", style="dim")

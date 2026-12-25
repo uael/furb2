@@ -28,10 +28,36 @@ def _(below):
     return ["e", {**x[1], "inks": [[0, 1, "bold accent"], *(x[1].get("inks") or [])]}, *x[2:]] if len(x) == 4 and x[0] == "e" and x[2][:1] == "!" else [put(y) for y in x]
   return put(below)
 
+def runs_(i):
+  """The commands that his own line runs, also one of Python."""
+  return [b for b in programs.get((i.agent, "command" + i.key.rpartition(".")[2]), ()) if b.kind == "bash"] if getattr(i, "plain", False) else []
+def given_(b):
+  """Whether the answer to his command stands on the page, which shows what this one wrote."""
+  b.given = getattr(b, "given", False) or b.end is not None and any(getattr(x, "of", "") == b.under for x in reversed(items))
+  return b.given
+def wrote_(b): return show("call bash", b, True, True)  # as below the line of a program
+def below_(x): return box(x, edge="none", left=2, inset=2)
+
+@widget("his line")
+def _(i):
+  """The loader, the time and the way to stop stand at the end of his line, as at that of a program."""
+  one = next((b for b in runs_(i) if b.end is None and (b.lasted >= 0.3 or again(0.3))), None)
+  return one and [(spin() + " ", "accent aside turns"), (seconds(int(one.lasted)) if one.lasted >= 1 else "", "accent aside"), *stopping(f"halt {i.agent} {one.under}"), ("  ", "")]
+
 @wrap("talk")
 def _(below, i):
-  """His line stands in the talk as he wrote it, and not as the Python that ran it."""
-  if not below or not (m := re.fullmatch(r"/run await bash\((['\"].*), ok=None, show=span\(\)\)", i.text)): return below
+  """What his command writes stands below his line until the answer brings it, and after a stop for good."""
+  said = [wrote_(b) for b in runs_(i) if (cut_off(b) if b.error else not given_(b))] if below else []
+  return column(below, *[y for x in said if x for y in ("", below_(x))]) if any(said) else below
+
+@wrap("talk")
+def _(below, i):
+  """His line stands in the talk as he wrote it, and not as the Python that ran it. Its answer is what the command wrote, as below the line of a program."""
+  gives = getattr(i, "answers", False)
+  if not below or not (m := re.fullmatch(r"/run await bash\((['\"].*), ok=None, show=span\(\)\)", str(i.about if gives else i.text))): return below
+  if gives:
+    b = next(iter(programs.get((i.agent, i.of), ())), None)
+    return column("", below_(wrote_(b) or text(("no output", "faint")))) if b and b.value and not i.failed else below
   first = [True]
   def put(x):
     if not isinstance(x, (list, tuple)): return x
