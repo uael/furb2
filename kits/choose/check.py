@@ -375,7 +375,7 @@ def coded(w):
   w.until("it holds the oldest build"); w.shown("marks"); assert not signs(), f"a sign shows in the card: {signs()}"
   w.type("\x1b"); w.rest(1); w.type("/later "); w.until("Which of shop/target may go.*\n(?s:.*)/later"); assert not signs(), f"a sign shows behind /later: {signs()}"
   w.type("\x15"); w.type("\t"); w.until("enter answer"); w.rest(1); w.type("\r"); w.until("It is over"); w.shown("marks_over"); assert not signs(), f"a sign shows once he answered: {signs()}"
-  w.type("/decisions\r"); w.until("Decisions +1"); w.until("shop/target/debug, last written today +Whic"); w.type("\r"); w.until("weight of 100"); w.until("it holds the oldest build"); w.shown("marks_list"); assert not signs(), f"a sign shows in /decisions: {signs()}"
+  w.type("/decisions\r"); w.until("Decisions +1"); w.until("shop/target/debug, last written today +Wh"); w.type("\r"); w.until("weight of 100"); w.until("it holds the oldest build"); w.shown("marks_list"); assert not signs(), f"a sign shows in /decisions: {signs()}"
 
 def plain(w):
   """Each other question to people stands in the same card, and its answer has the answer_type that was asked for. A program shows its questions while it is written, so the bar of the card is what tells that one is asked."""

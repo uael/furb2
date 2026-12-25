@@ -1288,7 +1288,7 @@ def look(**what):
     for old in [k for k, one in seen.items() if "asked" in one and me.now - one["asked"] > 60]: del seen[old]
   one = seen.setdefault(key, {"at": 0, "got": None if kit else [] if kind == "files" else last_seen.get(kind, [])})
   if kit: one["asked"] = me.now
-  wait = 2 if kind == "files" and me.did > one["at"] else 600 if kind in ("agents", "context") and me.changed < one["at"] else 10
+  wait = 2 if kind == "files" and me.did > one["at"] or kind == "paths" and not one["got"] and me.now - me.near < 10 else 600 if kind in ("agents", "context") and me.changed < one["at"] else 10
   if me.linked and me.now - one["at"] > wait: one["at"] = me.now; do("send", {"look": key, **what})
   elif wait == 2: again(one["at"] + 2.01 - me.now)  # in a busy session a command ends each moment
   if "came" not in one and me.frame is not None: me.frame["late"] = me.frame.get("late") or ("kit" if kit else "session")

@@ -10,7 +10,7 @@ NAMED = re.compile(r"(?<![\w@$/.~-])(?:@\"[^\"\n]+\"|@[\w.~/-]*[\w/]|\$[a-z][\w:
 
 SORT_SIGNS["skill"] = "$", "rose"
 @wrap("theme")
-def _(looks): return looks | {f"chip-{kind}": f"{seen_on(looks[hue], looks['mark'][3:], 4.5)} {looks['mark']}" for kind, hue in {"picture": "keyword", "paste": "number", **{kind: hue for kind, (_, hue) in SORT_SIGNS.items()}}.items()}
+def _(looks): return looks | {f"chip-{kind}": f"{seen_on(looks[hue], looks['float'][3:], 4.5)} {looks['float']}" for kind, hue in {"picture": "keyword", "paste": "number", **{kind: hue for kind, (_, hue) in SORT_SIGNS.items()}}.items()}
 
 @once
 def signs_know(): return {sign: {g[0] for g in call("complete", sorts("complete")[sign], "") or []} for sign, _ in signed()}
@@ -22,7 +22,7 @@ def kind_of(word, here=False):
   if name in ("everyone", me.who, *people()): return "person"
   folder = name[-1:] == "/"
   if not here and re.search(r"[/.]", name): return "folder" if folder else "file"
-  got = look(paths=name, to=view.agent) if here or not asked_paths(name) else asked_paths(name)["got"]  # the very question of the list, so none waits for a second one. On the page once is enough
+  got = look(paths=name, to=view.agent) if here or not asked_paths(name) else asked_paths(name)["got"]  # as the list asks it
   if not me.whole or "came" not in asked_paths(name): return None
   return "folder" * any(p.startswith(name) for p in got) if folder else "file" * (name in got)
 def as_listed(word, kind): return SORT_SIGNS[kind][0] + word[1:]  # as long as it was, so each place in it stays

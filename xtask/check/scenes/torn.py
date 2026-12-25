@@ -1,6 +1,8 @@
 WORDS = 'say("heard")'
 PLANT = '@wrap("notices")\ndef _(below): return None\n'
 
+KITS = "the draft that the session holds comes back by shortcuts"
+
 def torn(w):
   """A crash of the machine cut the file of a window in half: it is set aside, and the window opens and says so once."""
   w.until("to main +script"); w.type("half a thought"); w.until("┃ half a thought"); w.rest(1.2); w.kill()
