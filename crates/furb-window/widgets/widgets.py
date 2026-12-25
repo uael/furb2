@@ -399,7 +399,7 @@ def talked(i):
   got = getattr(i, "got", True)
   soon = hasattr(i, "got") and i.at + SOON - me.now  # what is confirmed at once says nothing of the way
   if soon and soon > 0: again(soon)
-  mark = [] if soon and soon > 0 else shine("sending", "dim" if me.now - i.at < 5 else "warn") if not got else [("✓ received", "dim")] if hasattr(i, "got") else [(clock(i.at), "faint")]
+  mark = [] if soon and soon > 0 else shine("sending", "dim" if me.now - i.at < 5 else "warn") if not got else [("✓ received", "dim")] if hasattr(i, "got") else [(clock(i.at), "faint", f"tell when {i.at}")]
   if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and queued(i): mark = [("queued  ", "dim"), *mark]  # nobody read it yet
   if getattr(i, "answers", False) and getattr(i, "failed", False) and i.text.startswith("it was stopped"): return column("", text(("Stopped ", "dim"), (i.about, "dim"), lead=("■ ", "dim"), left=2, cut=True))  # that somebody stops his command is no fault of it
   if getattr(i, "answers", False) and getattr(i, "failed", False): return column("", text(plain(i.text), lead=("✗ ", "bad"), left=2))
@@ -1148,7 +1148,7 @@ def asking(i):
   if i.call.end is None: return None
   to, answer_type, asked, *_ = i.call.words
   who = (i.call.answered or "").strip("@") or "answered"
-  return column("", box(column(text(*inline(short(asked, 400)), lead=("? ", "bold dim"), right=(clock(i.at), "faint")), text((f"{who}  " if not i.call.error else "", "bold"), chosen(i.call, i.call.value) if not i.call.error else (str(i.call.error), "dim"), *heard(i.call), lead="  ")), edge="none", left=2, inset=2))
+  return column("", box(column(text(*inline(short(asked, 400)), lead=("? ", "bold dim"), right=(clock(i.at), "faint", f"tell when {i.at}")), text((f"{who}  " if not i.call.error else "", "bold"), chosen(i.call, i.call.value) if not i.call.error else (str(i.call.error), "dim"), *heard(i.call), lead="  ")), edge="none", left=2, inset=2))
 
 @widget("note")
 def noted(i): return text((i.text, i.style), lead="  ")
@@ -2070,7 +2070,8 @@ def calls_at(which):
   agent, name, *line = which.split(" ")
   return [a for a in programs.get((agent, name), []) if a.line == int(line[0]) and a.name in (line[1:] or [a.name]) and not hidden_(a)] if line else [calls[agent, name]]
 
-def when(at): return time.strftime("%H:%M:%S", time.localtime(at + me.offset))
+@tip("when")
+def _(at): return when(float(at))
 
 @tip("line", "open")
 def _(which):

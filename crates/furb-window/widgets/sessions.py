@@ -76,7 +76,7 @@ def beside_others():
 def how(one):
   """The state of a session in a word or two behind its sign, how long ago something happened there, and the ink of that word."""
   sign_, word_, look_ = ("", "folder gone", "") if one.get("gone") else HOW.get(one.get("state"), ("", "", ""))
-  return sign_ + word_, seconds(max(0, me.now - one["at"])) if one.get("at") else "", look_
+  return sign_ + word_, since(max(0, me.now - one["at"])) if one.get("at") else "", look_
 
 @wrap("deeds")
 def _(below):

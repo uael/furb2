@@ -219,8 +219,6 @@ def there(at=""):
     shown += [*map(card, t.said), waiting(t.said[-1], 6)]
   return column(*shown) if shown else None
 
-def hour(at): return time.strftime("%H:%M", time.localtime(at + getattr(me, "offset", 0)))
-
 @wrap("talk")
 def one_row(below, i):
   """A discussion is one row in the talk, at its last comment, and a click opens it. So what he settles at the code does not fill the page, and a settled one unfolds in its place."""
@@ -232,7 +230,7 @@ def one_row(below, i):
   t = next((t for t in those() if t.of == of[0]), None) if open_ and of[1] >= 0 else None
   works, wide = open_ and awaited(last), i.key in own.open
   at = t.at if t else cache.last.get(of, of[0])
-  right = ["  ", *([says(works), "  "] if works else []), *[(many(len(group), "comment") + "  ", "dim")] * (len(group) > 1), *[("✓ settled  ", "dim")] * (not open_), (hour(i.at), "faint")]
+  right = ["  ", *([says(works), "  "] if works else []), *[(many(len(group), "comment") + "  ", "dim")] * (len(group) > 1), *[("✓ settled  ", "dim")] * (not open_), (clock(i.at), "faint")]
   head = text((at, "bold" if open_ else ""), (f"  {last['who'].lstrip('@')}", "dim"), (f"  {short(plain(i.text), 400)}", "" if open_ else "dim"), lead=("▾ " if wide and not open_ else "▸ ", "faint"), right=right, cut=True, on=f"discussed {i.key}")
   return column("", box(column(head, *[card(row_of(one)) for one in group] if wide and not open_ else []), edge="none", left=2, inset=2))
 

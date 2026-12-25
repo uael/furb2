@@ -103,10 +103,11 @@ def earlier(wide, window):
   those, upto = pasts(), (view.read or {}).get("upto", 0)
   if not those: return []
   most, rows = max(1, *(n for *_, n in those)), []  # they are compared with each other
+  far = max(len(clock(at)) for _, at, _ in those[-EARLIER:])
   for n_, (row, at, n) in [*enumerate(those)][-EARLIER:]:
-    on_, long = row - 1 == upto, max(wide - 24, 6)
+    on_, long = row - 1 == upto, max(wide - 19 - far, 6)
     if me.beside: rows.append(text((f"{clock(those[n_ - 1][1])} to {clock(at)}" if n_ else f"until {clock(at)}", "bold" if on_ else "dim"), lead="  ", right=(thousands(n) if n else "", "" if on_ else "faint"), cut=True, fill="mark" if on_ else "", on=f"past {row - 1}")); continue
-    rows.append(text((clock(at), "bold" if on_ else "dim"), ("  " + "━" * max(1, round(long * n / most)), "accent" if on_ else "faint"), lead="  ", right=(f"  {thousands(n)}" if n else "", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"past {row - 1}"))
+    rows.append(text((clock(at).rjust(far), "bold" if on_ else "dim"), ("  " + "━" * max(1, round(long * n / most)), "accent" if on_ else "faint"), lead="  ", right=(f"  {thousands(n)}" if n else "", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"past {row - 1}"))
   more = len(those) - EARLIER
   if me.beside:
     head = text(("Earlier contexts", "dim"), (" ▾" if fills.past or upto else " ▸", "faint"), right=(f"  {len(those)}", "faint"), cut=True, on="pasts")

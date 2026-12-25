@@ -201,7 +201,7 @@ def _(rest): return "Takes back what this work wrote. The talk stays" if "back="
 class Moment:
   """A message that an agent can go back to."""
   def __init__(self, agent, row, at, who, text, mine): self.agent, self.row, self.at, self.who, self.text, self.mine = agent, row, at, who, text, mine
-  def __str__(self): return f"{time.strftime('%H:%M', time.localtime(self.at + me.offset))}  {'' if self.mine or not self.who else self.who + ': '}{'' if self.agent == 'main' else 'to ' + self.agent + ': '}{short(self.text, 120)}"
+  def __str__(self): return f"{clock(self.at)}  {'' if self.mine or not self.who else self.who + ': '}{'' if self.agent == 'main' else 'to ' + self.agent + ': '}{short(self.text, 120)}"
 
 def since(agent, row):
   """How many commands of an agent ran since a row, those that it went back from too: what they did is done."""

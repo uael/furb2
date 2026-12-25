@@ -794,7 +794,11 @@ def home():
 def opens(agent): return [*me.words, "--agent", agent] if me.words else []
 
 # What a kit needs of the page too.
-def clock(at): return time.strftime("%H:%M", time.localtime(at + me.offset))
+def clock(at):
+  """When something was or will be, as short as is clear: the hour today, with its weekday within six days, then the day and the month, and the year when it is another."""
+  then, today = (time.localtime(one + me.offset) for one in (at, me.now))
+  return time.strftime("%H:%M" if then[:3] == today[:3] else "%a %H:%M" if abs(at - me.now) < 6 * 86400 else f"{then[2]} %b" + " %Y" * (then[0] != today[0]), then)
+def when(at): return time.strftime("%H:%M:%S" if clock(at)[2:3] == ":" else "%a %d %b %Y %H:%M:%S", time.localtime(at + me.offset))  # whole, for what the pointer tells
 where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and how many of its rows are below, or None at the end
 now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, aim=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
 def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k" if n < 1_000_000 else f"{n / 1_000_000:.1f}M".replace(".0M", "M")
