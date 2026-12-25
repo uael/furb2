@@ -11,7 +11,7 @@ WHO is one of
       bed NAME SESSION ROOM [120x40]    a copy of a real session (the path of its folder in $FURB_HOME/sessions) and of the folder that it worked in, to look at: nothing in it runs or answers
       live NAME SESSION ROOM [66x55]    one more window on that session itself, as it goes on at this moment, with the widgets of FURB_ROOT. It opens in seconds. What is typed, folded and
                                         opened there stays there, so the steps that would reach an agent or a person are refused: enter, ctrl+c, ctrl+d, two esc, and a press that stops, answers or goes on
-      up NAME, down NAME                opens it again after a fault, and ends it with its daemon. One that nobody asked for 20 minutes ends by itself, and the next step opens it again for three hours
+      up NAME, down NAME                opens it again after a fault, and ends it with its daemon. One that nobody asked for 4 minutes ends by itself, and the next step opens it again for three hours
 
 Beyond one window, each with a new one for each try, three at once:
       flow [NAME]... [out=FOLDER]       plays each flow of xtask/check/flows/, or a .toml of yours: whether he reaches the goal, the time of each step, and where he may hesitate or waits in silence
@@ -60,7 +60,7 @@ import ast, contextlib, itertools, json, os, pathlib, re, shutil, signal, socket
 ROOT = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parents[2])
 BEDS = pathlib.Path(os.environ.get("FURB_EYES", "/tmp/furb-eyes")).resolve()
 SIZES = "60x24,120x40,200x57"
-RESTS, KEPT = 1200, 3 * 3600  # seconds after which a bed that nobody asked for anything ends, and after which its folder goes. Two that nobody looked at took 2.4 cores for half an hour, and each check waited for them
+RESTS, KEPT = 240, 3 * 3600  # seconds after which a bed that nobody asked for anything ends, and after which its folder goes. Thirteen stood open unasked on 25 December and took two cores
 LETTERS = dict(up="A", down="B", right="C", left="D", home="H", end="F", f1="P", f2="Q", f3="R", f4="S")
 NUMBERS = dict(f5=15, f6=17, f7=18, f8=19, f9=20, f10=21, f11=23, f12=24)
 CODES = dict(enter=13, tab=9, esc=27, backspace=127, space=32)
