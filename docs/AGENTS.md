@@ -16,12 +16,12 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 
 ## The pages
 
-- For people `README.md`, `start.md`, `drive.md` and `kits/README.md`, and `llms.txt` names all. `pages.py --write` makes `settings.md` and `commands.md`, by a job each hour. `measured.py --write` makes the charts from the runs in `xtask/bench`, and `pages` is red when they differ.
-- Play each command of a page as it stands, in a new `HOME`, and once where it refuses. What a stranger lacks shows only there: with no `python3` in `PATH` furb was installed and could answer nothing.
-- Two bare readers who use other harnesses say what they do not believe. They leave at a number that differs from its table, at a claim with no figure, and where how it works stands before the gain. `evals` checks each sentence on a measure or another harness.
+- For people `README.md`, `start.md`, `drive.md` and `kits/README.md`, and `llms.txt` names all. `pages.py --write` makes `settings.md` and `commands.md`, by a job each hour. Beside a program older than main it leaves kits out: take only your own rows. A new word in `README.md` needs two readers and the digest in `readers.json`. `measured.py --write` makes the charts from the runs in `xtask/bench`, and `pages` is red when they differ.
+- Play each command of a page as it stands, in a new `HOME`, and once where it refuses. What a stranger lacks shows only there.
+- Two bare readers who use other harnesses say what they do not believe. They leave at a number that differs from its table and at a claim with no figure. `evals` checks each sentence on a measure or another harness.
 - The first screen says what furb is not: no tool calls, no code mode inside of a call, and an agent that extends itself while it runs, each by one real run and never by an adjective.
 - Look up "the first", "the only" and "no other" before they stand there, in the words that a rival would use of himself: a claim to be the first agent with no tool calls fell in one search. What holds is the exact form that nobody else has, with "we know of no other".
-- The film is one real run, `kits/demo/run.json`, which `/demo` plays for a person too, drawn by `film.py` (92; a script of ours 45, since nobody believed it). It is made anew once a week at most, as each adds 2 MB for ever. Look at its frames as a stranger does.
+- The film is one real run, `kits/demo/run.json`, which `/demo` plays for a person too, drawn by `film.py` (92; a script of ours 45, since nobody believed it). Make it anew once a week at most: each adds 2 MB for ever.
 - **License**: AGPL-3.0-only, with `LICENSE-KITS` for kits under any license, and `CONTRIBUTING.md` gives the owner other terms (84, chosen by the owner). FSL-1.1 (74) is no open source. Apache-2.0 (62) cannot be taken back.
 
 ## Hold the direction until all criteria hold
@@ -38,7 +38,7 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 - The candidate is one commit, and what judges it plays at GitHub by its hash, so nobody holds still for it (85; a stop of all landings before the end 30).
 - An hour that a person names for a step of his own ends no work of ours.
 - Before you tell a person a number of an expert, play it on the session that he uses: a page that came after 2 to 8 s took over 60 s an hour later, on a newer build. With a share say what the whole is: 198 of 225 were of points picked as weak before.
-- Tell a person what a command did only after you read that it did: a command that had ended nothing was once told as done.
+- Tell a person, or a line of `stories.toml`, that something is done only after you saw it.
 - Of many rows that a reader found, seek the one cause and send that, with the rows as examples.
 - A wish that became a rule of a skill is half done: ask in the same go which of them the product does not follow yet, with the place that has to change, and give these to builders at once. Of 243 rules of one night 91 were so.
 - A large reading: the best model reads whole, code counts that no row is missing, and a second reader of another maker judges with wrong places planted. When more than one of twenty is weak he reads all: 7 of 20 were.
