@@ -1,4 +1,4 @@
-"""suite.py: the whole suite on each push to main, played at GitHub, and its verdict to who can repair it. .github/workflows/suite.yml is the other half.
+"""suite.py: the whole suite on each push to main, played at GitHub, and its verdict to who can repair it. .github/workflows/suite.yml is the other half, and macs.yml plays there what needs macOS.
 
   plan          there: the checks that no run proved yet on these files, in groups that end together, for the matrix of the workflow
   play NAME..   there: plays them, and each one that is red for the first time and met no bound once more by itself, since a busy machine breaks some. Each verdict goes to origin as soon as its group ends
@@ -30,8 +30,9 @@ def due():
   checks = door.found(files)
   wanted = ["commit", "change", "after"] if os.environ.get("GITHUB_EVENT_NAME") == "push" else ["rare"]
   named = os.environ.get("NAMED", "").split()  # by hand: `gh workflow run suite.yml -f checks='uses-1 uses-2'`
+  part = {"push": ("", "cargo")}.get(os.environ.get("GITHUB_EVENT_NAME")) if os.environ.get("PART") != "mac" else ("mac",)  # those on macOS took 18 minutes where all others had their verdict after 8, so a push has two runs, and none waits for the other
   if unknown := [name for name in named if name not in checks]: sys.exit(f"no check has the name {' or '.join(unknown)}")
-  return [(name, check) for name, check in checks.items() if (name in named if named else check["when"] in wanted) and check.get("on") != "here" and not door.proof(name, door.number(files, check["places"])).exists()]
+  return [(name, check) for name, check in checks.items() if (name in named if named else check["when"] in wanted) and check.get("on") != "here" and (not part or (check.get("on") or "") in part) and not door.proof(name, door.number(files, check["places"])).exists()]
 
 def spread(work, many):
   """The names of work in groups of like length: the longest first, each to the group that has the least."""
@@ -115,7 +116,7 @@ def end():
   needs = json.loads(os.environ["NEEDS"])
   tells("end", verdicts=json.dumps({"sha": os.environ["GITHUB_SHA"], "groups": json.loads(needs["plan"]["outputs"].get("groups") or "[]"), "jobs": {name: one["result"] for name, one in needs.items()}}))
   refs = [row.split("\t")[1] for row in git("ls-remote", "origin", SHELF + "*").split("\n") if row]
-  runs = sorted({int(ref[len(SHELF):].split("-")[0]) for ref in refs})[:-20]
+  runs = sorted({int(ref[len(SHELF):].split("-")[0]) for ref in refs})[:-40]
   if olds := [f":{ref}" for ref in refs if int(ref[len(SHELF):].split("-")[0]) in runs]: subprocess.run(["git", "push", "-q", "origin", *olds], cwd=door.ROOT)
 
 def kept(home): return cloud.shelf(home) / "suite.json"

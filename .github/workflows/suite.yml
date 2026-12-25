@@ -3,9 +3,10 @@ name: suite
 on:
   push: { branches: [main] }
   schedule: [{ cron: "40 4,10,16,22 * * *" }]  # the checks whose head says `when = "rare"`: they took half of the machines of each push
+  workflow_call: { inputs: { part: { type: string, default: "" } } }  # macs.yml, with `mac`: the checks on macOS in a line of their own
   workflow_dispatch: { inputs: { checks: { description: "the names of some checks, in place of each whose head says rare", default: "" } } }
 permissions: { contents: read }
-concurrency: { group: "suite-${{ github.event_name }}", cancel-in-progress: false }  # the run under way ends, and of those that wait GitHub keeps the newest
+concurrency: { group: "suite-${{ inputs.part || github.event_name }}", cancel-in-progress: false }  # the run under way ends, and of those that wait GitHub keeps the newest
 jobs:
   plan:  # it builds the furb of this commit too, since each job more waits for a machine again
     runs-on: ubuntu-latest
@@ -22,9 +23,10 @@ jobs:
         with: { path: .git/xtask, key: proofs-none, restore-keys: proofs- }
       - run: curl -LsSf https://astral.sh/uv/install.sh | sh
       - id: plan
-        env: { NAMED: "${{ inputs.checks }}" }
+        env: { NAMED: "${{ inputs.checks }}", PART: "${{ inputs.part }}" }
         run: uv run -q --no-project -p 3.14 python xtask/check/suite.py plan >> "$GITHUB_OUTPUT"
-      - uses: ./.github/actions/furb
+      - if: inputs.part != 'mac'
+        uses: ./.github/actions/furb
         with: { key: "${{ steps.plan.outputs.key }}" }
       - id: built-mac
         uses: actions/cache/restore@v6

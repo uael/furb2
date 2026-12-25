@@ -1,0 +1,6 @@
+# What needs macOS of the suite, in a run of its own: it takes twice as long as all else, and held the next push back.
+name: macs
+on: { push: { branches: [main] } }
+permissions: { contents: write }
+jobs:
+  suite: { uses: ./.github/workflows/suite.yml, with: { part: mac } }
