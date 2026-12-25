@@ -81,4 +81,4 @@ def added(w):
 
 SAYS = "await bash('echo one; false', ok=None)\nsay('All is said, with `code` in it.')"
 WINDOWS = {"inked": (SAYS, inked), "themed": (SAYS, themed), "added": (SAYS, added)}
-WINDOW_PLANTS = {"inked": ("if m and m[1] in NAMES:", "if False:"), "added": ("if not word or bad or not good:", "if not word:"), "themed": ("panel in dialogs or me.now < own.until", "me.now < own.until")}
+WINDOW_PLANTS = {"inked": ("if m and m[1] in NAMES:", "if False:"), "added": ("if not word or bad or not good:", "if not word:"), "themed": ("Themes.shown() or me.now < own.until", "me.now < own.until")}

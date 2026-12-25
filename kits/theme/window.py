@@ -10,7 +10,7 @@ SETS = {  # its title, what it is like, and the colors by NAMES on dark and on l
   "rose-pine": ("Rosé Pine", "dusk and rose", "e0def4 ebbcba c4a7e7 9ccfd8 eb6f92 f6c177 3e8fb0 f6c177 ebbcba 9ccfd8 eb6f92 c4a7e7", "575279 d7827e 907aa9 56949f b4637a ea9d34 286983 ea9d34 d7827e 56949f b4637a 907aa9"),
   "tokyo-night": ("Tokyo Night", "neon on blue", "c0caf5 7aa2f7 7dcfff 9ece6a f7768e e0af68 bb9af7 9ece6a ff9e64 7aa2f7 f7768e 73daca", "343b58 2e7de9 007197 587539 f52a65 8c6c3e 9854f1 587539 b15c00 2e7de9 f52a65 118c74"),
   "two-hues": ("Two hues", "no red beside green", "e8e6e3 f0c05a 7cc4f5 5aa9f0 f08a3c f0e07a a9b8e8 7cc4f5 e6b06a 9ad1f5 f0a878 7cc4f5", "1f1d1b 8a6200 0b5fa5 0b5fa5 b04a00 7a6400 45559a 0b5fa5 8a5200 1f6f9a a0522d 0b5fa5"),
-  "mono": ("Mono", "one ink, color for faults alone", "e6e6e6 ffffff cfcfcf c4c4c4 e8757c ddb35f ffffff b8b8b8 d6d6d6 cccccc d0d0d0 dedede", "202020 000000 3a3a3a 444444 bf2f3a 8a5d00 000000 505050 303030 3c3c3c 3a3a3a 2a2a2a"),
+  "mono": ("Mono", "one ink, faults in color", "e6e6e6 ffffff cfcfcf c4c4c4 e8757c ddb35f ffffff b8b8b8 d6d6d6 cccccc d0d0d0 dedede", "202020 000000 3a3a3a 444444 bf2f3a 8a5d00 000000 505050 303030 3c3c3c 3a3a3a 2a2a2a"),
 }
 
 LIKE = {"accent": ("keyword", "you", "link", "call"), "you": ("link", "call"), "link": ("you", "call"), "call": ("you", "link"), "keyword": ("accent",), "rose": ("bad",)}  # whose color stands in for one that a set leaves out. Without it the one of furb does
@@ -54,7 +54,7 @@ def sets():
   return every, wrong
 
 def kept(): return name if (name := set_("kits.theme.colors")) in sets()[0] else "furb"
-def now_(): return own.lit if own.lit in sets()[0] and (panel in dialogs or me.now < own.until) else kept()
+def now_(): return own.lit if own.lit in sets()[0] and (Themes.shown() or me.now < own.until) else kept()
 
 def colors_(word, dark):
   """The colors of a set on this paper, each of them there. An ink that this paper swallows is that of furb."""
@@ -86,14 +86,25 @@ def keeps_(name):
   """Take a set for each window of his. It stands on until the session has written it down."""
   if name != kept(): send(command=f"/config kits.theme.colors {name}", to=me.first); own.until = me.now + 5
   own.lit = name
-  if panel in dialogs: dialogs.remove(panel)
+  if it := Themes.shown(): it.end()
 
-def panel(key, *x):
-  """The keys while the list is open. The page takes the colors of the lit row at each step."""
-  names_ = [*sets()[0]]
-  if key in ("up", "wheelup", "shift+tab", "down", "wheeldown", "tab"): own.lit = names_[(names_.index(now_()) + (-1 if key in ("up", "wheelup", "shift+tab") else 1)) % len(names_)]
-  elif key == "enter": keeps_(now_())
-  elif key in ("esc", "ctrl+c"): dialogs.remove(panel)
+class Themes(View):
+  """The sets of colors. The page takes those of the lit row at each step, so it stays as bright as it is."""
+  dims, back = False, "go back"
+  def sheet(self):
+    if not seen.plain: show("inks", seen.dark)
+    every, names_ = sets()[0], [*sets()[0]]
+    most = max(3, min(len(names_), me.height - 16))  # the lit one stays in sight where not all of them fit
+    first = min(max(0, names_.index(now_()) - most // 2), len(names_) - most)
+    wide = min(24, max(14, *(len(title) + 2 for title, *_ in every.values())))
+    def one_(name):
+      (title_, like_, _), on_, those = every[name], name == now_(), colors_(name, seen.dark)
+      return text((title_[:wide - 1].ljust(wide), "bold" if on_ else ""), (like_, "" if on_ else "dim"), *[("   now", "accent")] * (name == kept()), lead="  ", right=["  ", *[("██", those[NAMES[k]]) for k in (1, 2, 3, 5, 4, 6)], "  "], cut=True, fill="mark" if on_ else "", on=f"theme {name}")
+    code_ = text(*python('for name in names: print(f"{name}", 42)'), ("  +12", "good"), (" −3", "bad"), ("  waits", "warn"), lead="  ", cut=True)
+    mine_ = [text(("Your own, over each set", "dim"), *[(f"   {name} ██", name) for name in his()[0]], lead="  ", cut=True)] * bool(his()[0])
+    return sheet("Colors", *map(one_, names_[first:first + most]), *mine_, "", code_, count=len(names_))
+  def move(self, by): names_ = [*sets()[0]]; own.lit = names_[(names_.index(now_()) + by) % len(names_)]
+  def keys(self): return [("↑ ↓", "try", ""), ("enter", "keep", lambda: keeps_(now_()))]
 
 @command
 def theme(name=""):
@@ -102,7 +113,7 @@ def theme(name=""):
   if name in sets()[0]: return keeps_(name)
   if name: notice(f"no theme is called {name}", "warn", 5)
   own.lit = kept()
-  if panel not in dialogs: dialogs.append(panel)
+  Themes.open()
 known_as("theme", "themes", "colors", "colorscheme")
 @complete("/theme")
 def _(so): return [[word, like] for word, (_, like, _) in sets()[0].items() if word.startswith(so.lower())]
@@ -111,23 +122,3 @@ def _(so): return [[word, like] for word, (_, like, _) in sets()[0].items() if w
 def _(name): keeps_(name)
 @tip("theme")
 def _(name): return [(sets()[0][name][0], ""), ("   click to keep it", "faint")]
-
-@wrap("list")
-def _(below):
-  if panel not in dialogs: return below
-  if not seen.plain: show("inks", seen.dark)
-  every, names_ = sets()[0], [*sets()[0]]
-  most = max(3, min(len(names_), me.height - 14))  # the lit one stays in sight where not all of them fit
-  first = min(max(0, names_.index(now_()) - most // 2), len(names_) - most)
-  wide = min(24, max(14, *(len(title) + 2 for title, *_ in every.values())))
-  def one_(name):
-    (title_, like_, _), on_, those = every[name], name == now_(), colors_(name, seen.dark)
-    return text((title_[:wide - 1].ljust(wide), "bold" if on_ else ""), (like_, "" if on_ else "dim"), *[("   now", "accent")] * (name == kept()), lead="    ", right=["  ", *[("██", those[NAMES[k]]) for k in (1, 2, 3, 5, 4, 6)], "  "], cut=True, fill="pick" if on_ else "", on=f"theme {name}")
-  code_ = text(*python('for name in names: print(f"{name}: ", 42)'), ("   +12", "good"), (" −3", "bad"), ("   waits", "warn"), lead="    ", cut=True)
-  mine_ = [text(("Your own, over each set", "dim"), *[(f"   {name} ██", name) for name in his()[0]], lead="    ", cut=True)] * bool(his()[0])
-  return plate(column(*map(one_, names_[first:first + most]), *[text((f"{len(names_)} themes", "faint"), lead="    ")] * (most < len(names_)), *mine_, "", code_), "float", edge="level", pad=0)
-
-@wrap("foot")
-def _(below):
-  if panel not in dialogs or me.tip or not getattr(panel, "on", True): return below
-  return row(text("  "), *[text((k, "dim"), (f" {what}   ", "faint"), on=f"key {press_}" if press_ else "") for k, what, press_ in (("↑ ↓", "try", ""), ("enter", "keep", "enter"), ("esc", "go back", "esc"))], text(""))

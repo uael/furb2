@@ -89,7 +89,7 @@ def paged(x, **o):
   return x and box(x, edge="none", left=edge(), inset=edge(), **o)
 def behind_it(x, on=True):
   """A part of the page as it stands behind a list or a dialog: each cell in its place, half as bright."""
-  return [x[0], {**x[1], "fill": f"{x[1].get('fill', '')} dimmed".strip()}, *x[2:]] if on and x else x
+  return [x[0], {**x[1], "fill": f"{x[1].get('fill', '')} dimmed".strip()}, *x[2:]] if on and x and all(getattr(d, "dims", True) for d in dialogs) else x
 def parted(**o): return text(rest=("─", "line"), **o)  # a thin line across
 def plate(x, fill="quiet", soft=True, **o):
   """A widget on a paper of its own, as a message or a program stands on one."""
@@ -689,7 +689,7 @@ def edit_by(said, at, *key):
 STEPS = {"up": -1, "wheelup": -1, "pageup": -5, "down": 1, "wheeldown": 1, "pagedown": 5}
 class View:
   """What lies over the page, with its keys. A kit writes one class at the top of its file: sheet() stands over the page, room() in its place, foot() gives its keys, open() puts it up and end() takes it away. What it knows stands in state(), so it comes back over a new version of its file, a restart and a kill."""
-  lasts, room, sheet, back = True, None, None, "close"  # back: what esc does, in the foot
+  lasts, room, sheet, dims, back = True, None, None, True, "close"  # dims: a sheet makes the page behind it darker. back: what esc does, in the foot
   @classmethod
   def shown(cls): return next((d for d in dialogs if type(d) is cls), None)
   @classmethod
