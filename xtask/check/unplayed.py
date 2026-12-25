@@ -41,7 +41,7 @@ def lines(text):
 
 def unplayed(texts):
   """For each text the lines that nothing ran."""
-  parts = [("scene", "furb", n, WALKS) for n in range(len(orders.scenes_()))] + [("walk", "furb", n, WALKS) for n in range(WALKS)]
+  parts = [("scene", "furb", n) for n in range(len(orders.scenes_()))] + [("walk", "furb", n) for n in range(WALKS)]
   see = sys.monitoring; own = see.COVERAGE_ID  # the kernel takes another one for itself
   see.use_tool_id(own, "unplayed"); see.register_callback(own, see.events.LINE, ran); see.set_events(own, see.events.LINE)
   with multiprocessing.get_context("fork").Pool() as pool: every = set().union(*pool.imap_unordered(part, parts, 4))
