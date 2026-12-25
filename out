@@ -1,0 +1,7 @@
+reload_sees: holds (50.2 s, 22 of processor)
+breaks-7: holds (62.7 s, 87 of processor)
+smooth: holds (66.9 s, 25 of processor)
+accept: holds (1.3 s, 0 of processor)
+import_sessions: holds (7.7 s, 5 of processor)
+settings: holds (19.0 s, 11 of processor)
+reload_places: holds (39.3 s, 35 of processor)
