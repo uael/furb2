@@ -1,0 +1,6 @@
+breaks-1: holds (56.6 s, 123 of processor)
+choose: holds (1.8 s, 1 of processor)
+places: holds (3.6 s, 4 of processor)
+lives: holds (67.8 s, 21 of processor)
+night: holds (74.1 s, 17 of processor)
+nightly: holds (21.5 s, 4 of processor)
