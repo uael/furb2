@@ -1,0 +1,39 @@
+unplayed: holds (133.4 s, 138 of processor)
+plants-5: holds (152.2 s, 128 of processor)
+breaks-5: fails (177.0 s, 324 of processor)
+      31497 steps of 50 agents, a word is kept after 14 ms, and after 409 at most
+  outside: A check that ran in a hook of git committed into the branch that it judged, since git names that repository to all that it starts.
+    TimeoutExpired: Command '['/home/runner/.cache/uv/environments-v2/breaks-18ce6c3cb02cf69b/bin/python', '-B', 'kits/store/try.py']' timed out after 100 seconds
+       24 18:39:36         ["done","files4",[],null]
+       25 18:39:36         ["done","files3",[],null]
+       26 18:39:36         ["done","files7",[],null]
+       27 18:39:36         ["done","files10",[["furb://kits/agents/skills/programs/SKILL.md","-"],["furb://kits/learn/skills/improve-work/SKILL.md","-"],["furb://kits/starters/skills/impo
+       28 18:39:36         ["done","files11",[],null]
+       29 18:39:36         ["files", null, ["furb://kits/agents/skills/programs/SKILL.md", "furb://kits/learn/skills/improve-work/SKILL.md", "furb://kits/starters/skills/import-project/SK
+       30 18:39:36         ["done","files8",[],null]
+       31 18:39:36         ["done","files19",[["furb://kits/agents/skills/programs/SKILL.md","-"],["furb://kits/learn/skills/improve-work/SKILL.md","-"],["furb://kits/starters/skills/impo
+       32 18:39:36         ["done","files20",[],null]
+       33 18:39:36         ["files", null, ["furb://kits/agents/skills/programs/SKILL.md", "furb://kits/learn/skills/improve-work/SKILL.md", "furb://kits/starters/skills/import-project/SK
+       34 18:39:36         ["done","files29",[["furb://kits/agents/skills/programs/SKILL.md","--- / name: programs / description: Use before you do the same step for many items or in round 
+       35 18:39:36         ["done","files33",[["furb://kits/agents/skills/programs/SKILL.md","--- / name: programs / description: Use before you do the same step for many items or in round 
+       36 18:39:36    +0.1 ["done","bash5",[0," /  / 4b825dc642cb6eb9a060e54bf8d69288fbee4904 /  / /home/runner/work/furb2/.tmp/furb-breaks/2809/outside/w / "],null]
+       37 18:39:36         ["first_programs", "setup", "# One program does all that needs no judgment: look, pick, then read together all that it picked. You read what show picks / here = 
+       38 18:39:36         ["done","first_programs37",["# One program does all that needs no judgment: look, pick, then read together all that it picked. You read what show picks / here = 
+       39 18:39:36         ["read", "setup", ".", "."]
+       40 18:39:36         ["done","read39","",null]
+       41 18:39:36         ["first_programs", "setup", "# Who can answer beside you: ask() and start_agent() take these names / print(*await models())"]
+       42 18:39:36         ["done","first_programs41",["# Who can answer beside you: ask() and start_agent() take these names / print(*await models())",0],null]
+       43 18:39:37    +1.0 ["done","talk6",[{"efforts":[],"has":{"scripted":0},"kit":"furb","name":"cheap","ready":true,"who":null,"why":null},{"efforts":[],"has":{"scripted":0},"kit":"fu
+       44 18:39:37         ["first_programs", "setup", "answer()"]
+       45 18:39:37         ["done","first_programs44",["answer()",0],null]
+       46 18:39:37         ["answer", "setup", "setup", null]
+    == /home/runner/work/furb2/.tmp/furb-breaks/2809/outside/h/sessions/1c125b086dda runs the build de0b6b3e2feca00-1acde48, which had it 0 s after it stood there
+    what it did: python3 xtask/check/log.py /home/runner/work/furb2/.tmp/furb-breaks/2809/outside
+  35 cases, 1 break, and these took longest: fifty 157.5 s, outside 107.1 s, makes 39.5 s, justmade 28.6 s, coldwake 25.4 s
+    outside: TimeoutExpired: Command '['/home/runner/.cache/uv/environments-v2/breaks-18ce6c3cb02cf69b/bin/python', '-B', 'kits/store/try.py']' timed out after 100 seconds
+laws-5: holds (25.3 s, 21 of processor)
+size: holds (2.6 s, 2 of processor)
+onename: holds (5.5 s, 5 of processor)
+reload_texts: holds (49.8 s, 36 of processor)
+
+breaks-5: holds, and failed before on the same files: chance or a busy machine breaks it (90.7 s, 326 of processor)
