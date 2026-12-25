@@ -66,6 +66,7 @@ def spots(said, held=None):
   those = sorted((one for one in (chips.held if held is None else held) if one in said), key=len, reverse=True)
   return [(m.start(), m.end(), m[0]) for m in re.finditer("|".join(re.escape(one) + r"(?![\w/-])" * (one[0] in "@$") for one in those), said)] if those else []
 
+@widget("as sent")
 def whole(said, held=None):
   """A draft as it is sent, with what is behind each chip. held is that of another window."""
   made, at = [], 0

@@ -674,7 +674,7 @@ way = [
   "In a script he does by a command what he did there by a press.",
 ]
 lines = [
-  { says = "His draft goes with him: what he began to write in one client stands in the next one within a second, and nobody else in the session reads it.", at = "crates/furb-protocol" },
+  { says = "His draft goes with him: what he began to write in one client stands in the next one within a second, and nobody else in the session reads it.", run = "hands + window:goes_along", at = "crates/furb-protocol" },
   { says = "What he can do in one client he can do in each, and the command line offers the same acts as words.", at = "crates/furb" },
   { says = "One command opens a client, speaks with a session and starts its daemon.", at = "crates/furb" },
   { says = "A widget or a kit says what stands there and what a press does, and never counts on a terminal, so each client that shows parts draws the same one.", at = "crates/furb-window/widgets" },

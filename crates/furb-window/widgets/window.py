@@ -1276,7 +1276,7 @@ def line(said):
         else: del state("sent")[key]
         me.dirty = True
         emit("kept", one, more)
-    case {"refused": key, "why": why}:
+    case {"refused": key, "why": why} if not str(key).endswith(".keep"):  # a draft that was not kept says itself again
       one = state("sent").pop(key, None)
       emit("refused", one, why)
       notice(f"{REFUSED}{why}", "bad", 30)
@@ -1312,9 +1312,8 @@ def send(**said):
   if "say" in said: send(choose=True, to=said["to"])  # so `furb say` and his phone reach it too. To look at an agent chooses nobody
   notices[:] = [n for n in notices if n[0][:len(REFUSED)] != REFUSED]  # it told of what he said before
   me.count += 1
-  key = f"{me.id}.{me.count}"
-  state("sent")[key] = {"at": me.now, "got": False, "text": "", "line": {"key": key, **said}}
-  state("sent")[key]["text"] = said.get("say") or said.get("command") or ""
+  key = said.get("key") or f"{me.id}.{me.count}"
+  state("sent")[key] = {"at": me.now, "got": False, "text": said.get("say") or said.get("command") or "", "line": {"key": key, **said}}
   save()
   do("send", state("sent")[key]["line"])  # also with no link: the step of a key is the one that gives it the right to go later
 
