@@ -71,7 +71,7 @@ class Call(asyncio.Future):
 class Ask:
   """What you were asked, until you answer it. asks["room"] is your one talk, which never closes and alone says when you are asked next."""
   why = who = last = now = ""
-  words, first, on, row = (), False, None, 0  # words is what people said in the room that no say() answered
+  words, first, on, row, known = (), False, None, 0, {}  # words is what people said in the room that no say() answered
   def __init__(self, id, answer_type, first_programs=(), asker=""):
     self.asker, self.id, self.answer_type, self.first_programs, self.ended = asker, id, answer_type, [*first_programs], []
     self.unread, self.called, self.loud, self.idle = False, False, set(), 0
@@ -842,14 +842,13 @@ def _turn(p):
   if p.on.id == "setup" and not running: return "Your turn"
   now, owed = loop().time(), [id for id in asks if id != "room"]
   runs = [x.id + f" of {x.ask.id}" * (x.ask is not p) + f" ({now - x.since:.0f} s)" for x in (running | calls).values() if x.by is p and x.id not in asks and x.id not in _older]
-  words = " and ".join(repr(" ".join(x.split())[:90]) for x in p.words)
+  words = " and ".join(repr(" ".join(x.split())[:90]) for x in p.words if x not in _knew(_older))
   return "".join([f"Your turn{_clock(p.on)}", f": say() answers {words}" * bool(words), f". You owe {', '.join(owed[:9])}{f' and {len(owed) - 9} more, as asks tells' * (len(owed) > 9)}: {f'answer() ends {_meant(turn=True)}' if _meant(turn=True) else 'answer(value, id) ends one'}" * bool(owed), f". What runs: {', '.join(runs)}" * bool(runs), _beside()])
 
 def _unheard(name):
   """What people said in the room after a program began, which it cannot know, so its words answer none of it."""
-  since = [*history[next((n for n, t in enumerate(history) if t[0] == name), len(history)):], *inbox]
-  new = [t[1] for t in since if t[0][0] == "@" and " to @" not in t[0]]
-  return tuple(x for x in asks["room"].words if x in new)
+  since = [t[1] for t in [*history[next((n for n, t in enumerate(history) if t[0] == name), len(history)):], *inbox] if t[0][0] == "@"]
+  return tuple(x for x in asks["room"].words if x in since + _knew(one for one in asks["room"].known if one != name))
 
 def _can_wake(p):
   """Whether what runs can wake the agent. An answer of one that asked you meanwhile never comes before yours."""
@@ -1089,6 +1088,7 @@ def _goes_on(words=""):
 _older, _waits = [], []  # the replies that the last words of a person came after, while they are held, and what waits in them
 
 def _replies(): return [a for a in calls.values() if a.id.startswith("reply")]
+def _knew(names): return [x for name in names if name in calls or name in running for x in asks["room"].known.get(name, ())]
 
 def _asked():
   """Your turns as the model is asked with them. One that still grows is a copy here, so _same() finds that it changed."""
@@ -1103,8 +1103,7 @@ def _moved():
   """What was asked before the last words of a person is held until the reply to them begins to act, or is over."""
   if any(p.called and p.now for p in asks.values()) or any(a.before_reply and a.id not in _older and not getattr(a, "acts", 0) for a in _replies()): return
   _older.clear()
-  for one in _waits: one.done() or one.set_result(None)
-  _waits.clear()
+  while _waits: (one := _waits.pop(0)).done() or one.set_result(None)
 
 async def _in_turn(name, text):
   """What a program says goes out at once. Each other statement waits here while its reply is held."""
@@ -1118,11 +1117,12 @@ async def _in_turn(name, text):
   _moved()  # these go on after this statement, so a stop() in it comes before what it stops
 
 def _again(said=False):
-  """Ask anew where a reply ran nothing yet. New words of a person let one go on beside theirs, and join those that were asked beside it before, while no answer to these came."""
+  """Ask anew where a reply ran nothing yet. New words of a person let one go on beside theirs, and join those that were asked beside it before, while no answer to these came. What people had said before them stays with the older reply, as known."""
   for a in [a for a in _replies() if (_older and a.id not in _older and not a.got if said else not a.parts)]:
     if a.by: a.by.unread, a.by.idle = True, max(0, a.by.idle - 1)
     a.cancel()
-  if said: _older.extend(a.id for a in _replies() if a.id not in _older)
+  if said and (new := [a.id for a in _replies() if a.id not in _older]):
+    _older.extend(new); asks["room"].known = asks["room"].known | dict.fromkeys(new, asks["room"].words[:-1])
 
 _yours = set()
 

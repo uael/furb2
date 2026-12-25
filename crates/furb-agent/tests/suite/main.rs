@@ -125,6 +125,15 @@ fn a_sandbox_goes_on_from_its_snapshot_and_a_loop_is_cut_with_its_name() {
     cut.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
     let why = cut.step(3.0, 4, r#"["done","reply3",["while True: pass",10],null]"#.as_bytes()).await.unwrap_err();
     assert!(matches!(&why, Stopped::Cut { program, .. } if program == "reply3"), "{why:?}");
+    // A full memory is the fault of what was put there, so no session leaves its furb for it. Any other raise is one of the text that ran.
+    let fails = async |code: &str| {
+      let mut one = open(Some(&snapshot)).await;
+      one.step(2.0, 2, r#"["kit","held","pass",{}]"#.as_bytes()).await.unwrap(); // only a kit that stood before lets its fault out
+      one.step(3.0, 3, format!(r#"["kit","held","raise {code}",{{}}]"#).as_bytes()).await.unwrap_err()
+    };
+    let (full, raised) = (fails("MemoryError").await, fails("ValueError").await);
+    assert!(matches!(&full, Stopped::Cut { .. }), "{full:?}");
+    assert!(matches!(&raised, Stopped::Raised(why) if why.contains("ValueError")), "{raised:?}");
     fs::remove_dir_all(&folder).unwrap();
   });
 }

@@ -246,11 +246,11 @@ def both(s, wrong):
   if s.note()["good"] != id or s.bad()[0]: wrong.append(f"after an event that no build takes the session runs on {s.note()}")
 
 def much(s, wrong):
-  """One event with which one agent computed too long threw the session back to the furb before, three times in six minutes, though no furb was to blame. A furb that cuts a second agent too is."""
+  """One event with which one agent computed too long threw the session back to the furb before, three times in six minutes, and one that held 1 GB of texts did, though no furb was to blame. A furb that cuts a second agent too is."""
   def endless(app):
     engine = app / NEWER[""]; was = engine.read_text()
     if was.count(HEAD) != 1: raise ValueError("the engine holds this line no more, so no fault is planted")
-    engine.write_text(was.replace(HEAD, f'  zeros = bytes(10 ** 7)\n  while "PLANTED" in str(words): zeros.count(1)\n{HEAD}'))
+    engine.write_text(was.replace(HEAD, f'  zeros = bytes(10 ** 7)\n  while "PLANTED" in str(words): zeros.count(1)\n  if "FULL" in str(words): raise MemoryError\n{HEAD}'))
   s.start(); s.answers("first"); good = s.until("build at work", 60, lambda: s.note().get("good"))
   with contextlib.suppress(OSError): to_inbox(s, "ada", {"key": "kid", "to": "kid", "begin": {"model": "", "given": {}}})
   s.until("second agent", 20, lambda: (s.place / "kid/log").exists())
@@ -258,8 +258,10 @@ def much(s, wrong):
   # All fuel of a step is some half a minute of a free core, and more where other cases play.
   to_inbox(s, "ada", {"key": "bad", "say": "PLANTED"})
   s.until("step that is undone", 200, lambda: s.rows("select 1 from entry where said like '%PLANTED%' and undone is not null"))
+  to_inbox(s, "ada", {"key": "full", "say": "FULL"})
+  s.until("step whose memory is full", 60, lambda: s.rows("select 1 from entry where said like '%FULL%' and undone is not null") or s.note()["good"] != id)
   s.answers("after it")
-  if s.note()["good"] != id or s.bad()[0]: wrong.append(f"after one agent computed too long the session runs on {s.note()}")
+  if s.note()["good"] != id or s.bad()[0]: wrong.append(f"after one agent computed too long and filled its memory the session runs on {s.note()}")
   def tells(key, word):
     with contextlib.suppress(OSError): to_inbox(s, "ada", {"key": key, "to": "kid", "say": word})
   # What an agent at rest hears first is played on the engine that it had, so it wakes before the word that counts.

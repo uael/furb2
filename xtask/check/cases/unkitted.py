@@ -7,7 +7,9 @@ def unkitted(s):
   s.end()
   db = sqlite3.connect(s.place / "main/log")
   with db:  # as a kill leaves it right after the step that asked
-    db.execute("delete from log where row > ?", (row,)); db.execute("delete from call"); db.execute("insert into call(name, row) values(?, ?)", (f"kit{row}", row))
+    db.execute("delete from call where row > ?", (row,))
+    db.execute("insert or ignore into call(name, row) select kind || row, row from entry as it where cause > 0 and row <= ? and exists (select 1 from entry where row > ? and key = 'done ' || it.kind || it.row)", (row, row))
+    db.execute("delete from log where row > ?", (row,))
   db.close(); (s.place / "main/pages").unlink(missing_ok=True)
   s.begin_again()
   law(s.answer(s.ask("b", "answer('read_only' in globals())")) is True, "after the kill it has no verb of the kit:", s.rows(f"select row, kind, substr(said, 1, 80) from entry where row > {row}"))

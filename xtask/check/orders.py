@@ -252,6 +252,8 @@ PLANTS = [
   ("what a reply says waits for the one beside it", "== len(tree.body): return", "== -1: return"),
   ("a stop comes after what it stops", "  _moved()  # these go on after", "  _moved()\n  if name in calls: await asyncio.sleep(0)  # these go on after"),
   ("what waits for the words of a person never goes on", '"""What was asked before the last words of a person is held until the reply to them begins to act, or is over."""\n', '"""Held."""\n  if _older: return\n'),
+  ("the reply to new words is told to answer what one beside it answers", " if x not in _knew(_older)", ""),
+  ("the reply to new words takes what one beside it still answers for answered", ' + _knew(one for one in asks["room"].known if one != name)', ""),
   ("a third message is asked for as a third", "(_older and a.id not in _older and not a.got if said", "(False if said"),
   ("the past has a reply behind the words that came after its turn", "if any(t is one for one in asked)", "if False"),
   ("a turn that grew since is taken for one that the model has", "[[*t] if t[0] in calls and calls[t[0]].what[0] == \"reply\" else t for t in history]", "[*history]"),
@@ -273,7 +275,7 @@ PLANTS = [
   ("a program that ends leaves its model writing", "    a.said[1] = code\n    a.cancel()\n", "    a.said[1] = code\n"),
   ("a program that is stopped ends what others await", "      if a.program is None: a.cancel()\n", "      a.cancel()\n"),
   ("a turn names no words that wait", 'answers {words}" * bool(words)', 'answers {words}" * False'),
-  ("a program answers words that came after it began", 'tuple(x for x in asks["room"].words if x in new)', '()'),
+  ("a program answers words that came after it began", ' if x in since + ', ' if x in '),
   ("a turn is silent of what runs for another ask", 'f" of {x.ask.id}" * (x.ask is not p)', '""'),
   ("a part of the past is no name to keep", "one is t or one in", "one in"),
   ("a str is written with no path", "if text is None and not isinstance(path, Text): raise", "if False: raise"),
@@ -1432,12 +1434,12 @@ def behind(texts, Walk):
 def sent_half(texts, Walk):
   """The request that a model gets is judged, and not the turns beside it: a turn that was half written when it was sent goes again and whole."""
   w = Walk(texts, []); w.say(""); on = lambda: [n for n, a in w.open.items() if a[0] == "reply"]
-  first = on()[0]; w.wrote[first] = ["a = 1\nb = 2\n", 6]; w.step("wrote", first, 0, "a = 1\n")
+  first = on()[0]; w.wrote[first] = ["say('a')\nb = 2\n", 9]; w.step("wrote", first, 0, "say('a')\n")
   w.step("message", "@ada", "", "", "a new word"); second = next(n for n in on() if n != first)
-  if [first, "a = 1\n"] not in [[*t] for t in w.open[second][2][2]]: return f"the second is asked with {w.open[second][2][2]}"
-  w.give(first, ["a = 1\nb = 2\n", 100]); w.give(second, ["say('heard')", 100]); w.say("")
+  if [first, "say('a')\n"] not in [[*t] for t in w.open[second][2][2]]: return f"the second is asked with {w.open[second][2][2]}"
+  w.give(first, ["say('a')\nb = 2\n", 100]); w.give(second, ["say('heard')", 100]); w.say("")
   words = w.open[on()[0]][2]
-  if [first, "a = 1\nb = 2\n"] not in [[*t] for t in words[2]]: return f"the third is asked from {words[1]} on with {words[2]}"
+  if [first, "say('a')\nb = 2\n"] not in [[*t] for t in words[2]]: return f"the third is asked from {words[1]} on with {words[2]}"
 
 @own("a turn of an ask to oneself")
 def selfasked(texts, Walk):
@@ -2102,6 +2104,15 @@ def interrupts(texts, Walk):
   if gone(w): return "what was asked first acts between the second message and the third"
   w.give(on(w)[0], ["y = 1", 100])
   if not gone(w): return f"what waited for two messages never goes on: {w.furb._older} {w.furb._waits} {w.open} {[*w.furb.running]} {[t for t in w.furb.history][-8:]} {[(p.id, p.called, p.now) for p in w.furb.asks.values()]}"
+  w = Walk(texts, []); told = lambda: re.findall(r"say\(\) answers (.*?)\. ", [t[1] for t in w.furb.history if t[0] == "turn"][-1] + ". ")
+  w.step("message", "@ada", "", "", "one"); first = on(w)[0]; w.step("message", "@ada", "", "", "two")
+  if told() != ["'two'"]: return f"beside the reply to the first message the second one is asked to answer {told()}"
+  w.step("message", "@ada", "", "", "three")
+  if told() != ["'two' and 'three'"]: return f"beside the reply to the first message the third one is asked to answer {told()}"
+  w.give(on(w)[1], ["say('to both')", 100])
+  if w.furb.asks["room"].words != ("one",): return f"after an answer to the newer words there waits {w.furb.asks['room'].words}"
+  w.give(first, ["bash('gone')", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "done"])
+  if told() != ["'one'"]: return f"the first message had no answer, and the turn asks for one to {told()}"
   w, first = begins(); second = on(w)[1]; w.wrote[second] = ["def f():\n  return 1\n", 9]; w.step("wrote", second, 0, "def f():\n"); w.say("", True)
   if on(w) != [first, second]: return f"a third message ends what is written, or is asked for as a third at once: {w.open}"
   w.give(first, ["bash('gone')", 100]); w.give(second, ["def f():\n  return 1\n", 100])

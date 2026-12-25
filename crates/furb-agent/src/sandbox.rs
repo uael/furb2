@@ -17,9 +17,7 @@ pub(crate) struct Sandbox {
 impl Sandbox {
   pub(crate) fn spent(&self) -> u64 { self.fuel.saturating_sub(self.store.get_fuel().unwrap_or_default()) }
 
-  pub(crate) fn memory(&self) -> &[u8] {
-    self.exports.memory.data(&self.store)
-  }
+  pub(crate) fn memory(&self) -> &[u8] { self.exports.memory.data(&self.store) }
 
   pub(crate) fn said(&self) -> Result<Said<'_>, Stopped> {
     serde_json::from_str(self.text()).map_err(|why| Stopped::Raised(why.to_string()))
@@ -45,9 +43,9 @@ impl Sandbox {
   pub(crate) async fn call(&mut self, export: &Export, words: &[&[u8]]) -> Result<(), Stopped> {
     match self.pass(export, words).await {
       Ok(true) => Ok(()),
-      Ok(false) => Err(Stopped::Raised(self.text().to_owned())),
-      // Each trap is a cut, also `unreachable`: with that one interpreter.c ends a step whose memory is full.
-      Err(why) => Err(Stopped::Cut { program: self.store.data().runs.clone(), why: format!("{:#}", why.root_cause()) }),
+      Ok(false) if !self.text().trim_end().ends_with("\nMemoryError") => Err(Stopped::Raised(self.text().to_owned())),
+      // Each trap is a cut, also `unreachable`: with that one interpreter.c ends a step in which Python has no room to raise.
+      why => Err(Stopped::Cut { program: self.store.data().runs.clone(), why: why.map_or_else(|why| format!("{:#}", why.root_cause()), |_| "its memory is full".to_owned()) }),
     }
   }
 
