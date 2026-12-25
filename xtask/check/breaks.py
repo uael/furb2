@@ -836,26 +836,29 @@ def leaves(s):
 @case
 def halfway(s):
   """A kill in the middle of the end of an agent left some of its calls open."""
-  met = 0
-  for n in range(60):
-    if met and n > 11: break  # a quick machine is through before the look, so chance needs more rounds there
+  import signal, struct
+  for n in range(8):
     id = s.ask(f"r{n}", f"""kid = await start_agent('kid')
 asked = ask(str, 'work', kid, first_programs=["for i in range(5): bash('sleep 60')\\nawait bash('touch up{n}; sleep 60')"])
-await bash('while ! test -f up{n}; do sleep 0.01; done')
+await bash('while ! test -f go{n}; do sleep 0.01; done')
 await retire(kid)
 try: await asked
 except Refused: answer({n})""")
     s.until("work of the agent", 40, lambda: s.file(f"up{n}") is not None)
+    held = [struct.unpack_from("<I", claim.read_bytes())[0] for claim in s.place.glob("*/jobs/*/claim") if claim.parts[-4] != "main" and not (claim.parent / "end").exists()][::2]
+    for pid in held: os.kill(pid, signal.SIGSTOP)  # so every second command cannot end before the kill, however quick the machine is
+    (s.work / f"go{n}").touch()
     s.until("retire", 20, lambda: [said for said in s.said("talk") if "end" in said[3]][n:])
-    time.sleep(0.002 * (n % 12))
+    time.sleep(0.02 * n)
     s.end()
-    met += any(name.startswith("talk") for _, name in s.calls())
+    for pid in held: os.kill(pid, signal.SIGCONT)
+    law(held and any(agent != "main" for agent, _ in s.calls()), "the kill met no end under way, so this proves nothing:", held, s.calls())
     s.begin_again()
     law(s.answer(id, most=40) == n, "the asker got", s.said("answer"))
     s.rest()
     lives = [agent for agent in s.agents() if not s.rows("select ended from life", agent)[0][0]]
     law(lives == ["main"], "there live", lives)
-  law(met, "no kill met an end under way, so this proves nothing")
+    law(not s.calls(), "of an agent that ended there stand open", s.calls())
 
 @case
 def filtered(s):
