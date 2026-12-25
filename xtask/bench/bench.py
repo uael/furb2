@@ -621,7 +621,10 @@ class Run:
     if ways and (last := ways[-1]).get("error"): return f"its last call failed: {last['error']}"
     if row["code"] == "timeout" and (lost := [way for way in ways if way.get("error") and way.get("status", 599) == 599]): return f"its time ran out, and {len(lost)} of its calls found no network: {lost[-1]['error']}"
 
-  def logs(self): return sorted((path for path in self.home.rglob("log" if self.harness in OURS else "*.jsonl") if path.is_file() and (self.harness in OURS or "/projects/" in str(path))), key=lambda path: (path.parent.name != "main", path))  # the agent that was asked goes before those that it began
+  def logs(self):
+    """The agent that was asked goes before those that it began. This disk finds the LOG of a browser under the name `log` too, and 59 of them once left a run without its verdict."""
+    own = (lambda path: path.open("rb").read(6) == b"SQLite") if self.harness in OURS else (lambda path: "/projects/" in str(path))
+    return sorted((path for path in self.home.rglob("log" if self.harness in OURS else "*.jsonl") if path.is_file() and own(path)), key=lambda path: (path.parent.name != "main", path))
 
 
 def amended(run, change):
