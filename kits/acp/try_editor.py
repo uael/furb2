@@ -512,7 +512,7 @@ def usage(place):
 
 
 def delete(place):
-  """A session that the editor deletes is gone with its log and with the servers that it had, and the first agent of the folder stays."""
+  """A session that the editor deletes is gone with its log and with the servers that it had, the first one of the folder too, and the others stay."""
   place.put('stub.py', STUB)
   one = place.editor()
   one.begins()
@@ -530,8 +530,10 @@ def delete(place):
   assert [each['sessionId'] for each in one.call('session/list', cwd=place.work)['result']['sessions']] == [stays], one.heard[-1]
   assert one.call('session/prompt', sessionId=id, prompt=[{'type': 'text', 'text': 'A short'}])['error']['code'] == -32002
   assert one.call('session/delete', sessionId=id)['result'] == {}
-  assert one.call('session/delete', sessionId=home + '.main')['error']['code'] == -32603
+  assert one.call('session/delete', sessionId=home + '.main')['result'] == {}
+  assert [each['sessionId'] for each in one.call('session/list', cwd=place.work)['result']['sessions']] == [stays], one.heard[-1]
   assert one.ends('A short', stays) == 'end_turn' and one.text(id=stays).endswith('short answer'), one.text(id=stays)
+  assert one.call('session/delete', sessionId=stays)['error']['code'] == -32603
 
 
 def killed(place):
@@ -676,7 +678,7 @@ def servers(place):
 CASES = handshake, work, servers, form, choice, message, stands, helper, plan, late, elsewhere, cancel, closed, again, two, renames, command, option, effort, image, usage, delete, killed, cut, landed, asleep
 PLANTED = [  # the case that sees it, what stands in editor.py, and what stands there instead
   (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
-  (handshake, 'if not os.path.exists(os.path.join(place(cwd), "main", "log")): return []', ''),
+  (handshake, 'if not os.path.exists(os.path.join(place(cwd), "main")): return []', ''),
   (work, '"oldText": self.texts.get(path)', '"oldText": None'), (work, 'if why or code else', 'if why else'), (again, 'if told or not rest else "```python\\n") + rest', 'if told else "") + rest'),
   (work, 'turn.id in (None, name) and turn.text == words[2]', 'False'), (work, 'words[3 if kind == "write" else 2]', 'words[0]'), (work, 'code.startswith(told) else ""', 'False else code'),
   (servers, '    self.give()\n', ''), (servers, '0o600', '0o644'), (servers, 'words[1].startswith(GIVES)', 'False'), (servers, 'had == text and not self.new', 'False'),

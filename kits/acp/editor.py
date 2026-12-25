@@ -588,8 +588,8 @@ class Session:
 
 
 def listed(cwd):
-  """Each agent of a folder that a person asked something, the last one first. A folder where furb never ran starts no daemon."""
-  if not os.path.exists(os.path.join(place(cwd), "main", "log")): return []
+  """Each agent of a folder that a person asked something, the last one first. A folder where furb never ran starts no daemon. Once its first agent was deleted, `main` is a file."""
+  if not os.path.exists(os.path.join(place(cwd), "main")): return []
   found, ends, rows = {}, None, {}  # ends are the last rows of all agents, once each is known
   with door(cwd) as stream:
     stream.sendall(b'{"entries": {}}\n{"look": "all", "agents": true}\n')
@@ -656,7 +656,7 @@ class Agent:
     if method in ("session/load", "session/resume"):
       cwd, name = self.folder(params), params.get("sessionId")
       home, _, agent = name.partition(".") if isinstance(name, str) else ("", "", "")
-      if not agent or home != os.path.basename(place(cwd)) or not os.path.exists(os.path.join(place(cwd), "main", "log")): raise Wrong(-32002, "Resource not found", {"sessionId": name})
+      if not agent or home != os.path.basename(place(cwd)) or not os.path.exists(os.path.join(place(cwd), "main")): raise Wrong(-32002, "Resource not found", {"sessionId": name})
       if name in self.sessions: self.sessions.pop(name).leave()
       return self.begin(id, params, agent, method == "session/load")
     if method == "session/list":
