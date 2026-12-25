@@ -1,0 +1,6 @@
+laws-3: holds (101.4 s, 26 of processor)
+laws-6: holds (107.1 s, 31 of processor)
+walks-1: holds (14.8 s, 38 of processor)
+gone: holds (6.4 s, 1 of processor)
+settings: holds (17.8 s, 10 of processor)
+editor: holds (141.0 s, 44 of processor)
