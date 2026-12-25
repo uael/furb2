@@ -1287,7 +1287,7 @@ def _offer():
     about = f"/{says[1:]} is its name now." if says and says[0] == "/" else (inspect.getdoc(f) or "").partition("\n")[0]
     return {"name": k if all_[k] is f else f"{kit}:{k}", "kit": kit, "about": about, "words": [described(p, t) | ({"of": of} if (of := means.get(p.name)) else {}) for p, t in _words(f)]} | ({} if says is None else {"label": "", "now": says[1:]} if says[:1] == "/" else {"label": says})
   every, all_ = _by_kit(), _actions()
-  described = lambda p, t: {"name": p.name, "type": _kind(t), "must": p.default is p.empty} | ({} if p.default is p.empty else {"default": p.default})
+  described = lambda p, t: {"name": p.name, "type": _kind(t), "must": p.default is p.empty} | ({} if p.default is p.empty else {"default": p.default if isinstance(p.default, (str, int, float, list, dict, tuple, type(None))) else getattr(p.default, "__name__", repr(p.default))})
   send("commands", [{"name": "run", "kit": "furb", "label": "", "about": "Run Python in this agent.", "words": [{"name": "code", "type": "text", "must": True}]}] + [told(kit, k, f) for kit, given in every.items() for k, f in given.items() if kit != "furb" or all_[k] is f])
 
 def _order(who, line, why=""):
