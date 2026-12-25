@@ -221,6 +221,8 @@ def waits_(below):
 @wrap("talk")
 def became(node, i):
   """Before the time of what a person said stands what became of it: how much of it is done, was dropped or holds from now on, and of a report also what is open or refused."""
+  if getattr(i, "plain", False) and (m := re.fullmatch(r"/progress id=(\w+) (\[.*\])", i.text)) and (r := of_id(m[1])):
+    return column("", text(("Changed the steps  ", "dim"), (short(name_(r), 30), ""), (f"  {', then '.join(ast.literal_eval(m[2]))}", "dim"), left=2, cut=True, on=f"ended {m[1]}"))  # he changed them by a press, and wrote no such line
   if i.who[:1] != "@" or getattr(i, "plain", False): return node
   rows = those()
   if i.key not in own.under: own.under[i.key] = [r["state"] for r in rows if (r["state"] != "open" or r.get("report")) and r["who"] == i.who and (says(i, r) or handed(i, r))]

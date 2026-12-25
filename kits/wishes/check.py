@@ -951,7 +951,7 @@ def replans(w):
   w.type("Change\r"); w.until("What shall the step say"); w.type(" blue\r"); w.until("  Paint it blue"); w.until("(?s)Sand it.*Paint it blue.*Dry it.*Hang it")
   w.type("s"); w.until("Which step"); w.type("Hang\r"); w.until("Do it sooner"); w.type("sooner\r"); w.until("(?s)Paint it blue.*Hang it.*Dry it")
   w.press(*w.find("  Dry it")); w.until("Drop it"); w.type("Drop\r"); w.rest(2); assert "  Dry it" not in w.text(), w.text(); w.press(*w.find("› Sand it")); w.rest(0.5); assert "Drop it" not in w.text(), w.text()
-  w.type("\x1b"); w.until("I go by Sand it; Paint it blue; Hang it")
+  w.type("\x1b"); w.until("I go by Sand it; Paint it blue; Hang it"); w.until("Changed the steps +Make a red door"); assert "['Sand" not in w.text(), w.text()
 
 def paces(w):
   """For work with an end in sight he reads at the side when it should be done, and in the list too, reckoned anew at each step. Before the first step has ended no time stands there."""
