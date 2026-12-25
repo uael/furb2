@@ -291,6 +291,7 @@ def talks(w):
   picks(at("oak"), "retire it"); w.until("Retire oak"); w.type("\r"); w.until(r"(?s)\A(?!.* oak )"); w.until(at("Paint the door"))
   for name in "elm", "fir": furb("--in", id, "say", f"/start_agent {name}"); furb("--in", id, "say", f"@{name} hello"); furb("--in", id, "say", f"""/run talk('{name}', command="/run await bash('sleep 99')")""")
   w.until("Paint the door +2 at work"); w.point(9, 9); w.shown("talks_work")
+  new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(shop)))); new.until("(?s)Or go on with.*Paint the door +2 at work"); assert not re.search("(?m) (elm|fir) +(now|working|idle)", new.text()), new.text(); new.shown("talks_first"); new.kill()
   subprocess.Popen([w.furb, "--in", id, "say", """/run talk('elm', command="/run await ask(bool, 'May I paint it red?', '@people')")"""], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
   w.until("elm +asks you"); assert not re.search("(?m) fir +(now|working|idle)", w.text()), w.text(); w.shown("talks_asks")
 
@@ -383,7 +384,7 @@ WINDOW_PLANTS = {
   "asks_there": ('""] * (asks > 3)', '""] * (asks > 9)'),
   "carried": ('if got == "read": reads.rows', 'if False: reads.rows'),
   "new_talk": ('(text_ := told.chosen.get("carried", {}).get(self_))', '(text_ := "")'),
-  "talks": (' and ("/" not in one["id"] or one["id"] in placed_)', ""),
+  "talks": ('return "/" not in one["id"] or one.get("state")', 'return True or one.get("state")'),
   "goes_back": ('if not gone and not back: tell(act="came"', 'if False: tell(act="came"'),
   "opens": ("on=opens if placed(whose) else folds", "on=folds"),
 }

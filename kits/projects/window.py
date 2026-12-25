@@ -12,6 +12,8 @@ HOW = {"asks": ("? ", "asks you", "warn"), "works": ("", "working", "dim"), "sil
 
 def at_it(one): return sum(t.get("state") == "works" for t in one.get("talks") or []) * ("/" not in one["id"])  # how many of its agents work
 
+def has_row(one): return "/" not in one["id"] or one.get("state") == "asks" or one["id"] in {*chose("pinned", []), *told.chosen.get("groups", {})}  # an agent of another session while it asks him or where he put it: 37 of one project left no room for the rest
+
 def talks_of(one):
   """The rows of a session: itself, then each other agent with which a person talks in it, as session/agent. Those of this session stand below it as its agents."""
   first, *more = one.get("talks") or [one]
@@ -213,8 +215,7 @@ def grouped():
   away_ = {one["id"] for one in rows if one["archived"]}
   told.away = {id: at for id, at in told.away.items() if id not in away_ and me.now - at < 30}  # one that a word brought back before the list was read never says that it was away
   pinned = chose("pinned", [])
-  placed_ = {*pinned, *told.chosen.get("groups", {})}
-  rows = [one for one in rows if one["id"] == me.session or one.get("state") == "asks" or not one["archived"] and one["id"] not in told.away and ("/" not in one["id"] or one["id"] in placed_)]  # an agent of another session has a row while it asks him or where he put it: 37 of one project left no room for the rest
+  rows = [one for one in rows if one["id"] == me.session or one.get("state") == "asks" or not one["archived"] and one["id"] not in told.away and has_row(one)]
   if new := [one["id"] for one in sorted(rows, key=lambda one: -(one.get("at") or 0)) if one["id"] not in order_()]: own.order = [*new, *order_()]
   if told.runs and told.chosen and (late := [id for id in own.order if id not in {*told.chosen.get("order", [])}]) != told.placed: told.placed = late; late and tell(act="order", name=late)  # also those that got their place before his choices were read, or the next window gives them another one
   place = {id: (id not in pinned, n) for n, id in enumerate(order_())}
@@ -381,7 +382,7 @@ def _(below):
   """The sessions that he most likely wants, below the first words: those of this project as many as have room, else three of all, and in each who asks him, then who works, then the latest. Their place stands before they are known, so nothing moves."""
   rows = show("siblings")
   if not rows: return column(below, *[""] * 5) if rows is None else below
-  those = sorted((one for one in rows if one["id"] != me.session), key=lambda one: ({"asks": 0, "works": 1}.get(one.get("state"), 2), -(one.get("at") or 0)))
+  those = sorted((one for one in rows if one["id"] != me.session and has_row(one)), key=lambda one: ({"asks": 0, "works": 1}.get(one.get("state"), 2), -(one.get("at") or 0)))
   def drawn(one):
     word, look_, sign_ = state_of(one)
     if look_ == "faint" and unread(one): word, look_ = "unread", ""
