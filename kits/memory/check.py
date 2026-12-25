@@ -76,6 +76,7 @@ PLANTS = [
   ("a slow look holds the words of a person", '  if first and getattr(me, "risen", False):', "  if False:"),
   ("a copy is asked before it read its rules", 'me.risen = getattr(me, "risen", False) and any(map(_known, _seen))', 'pass'),
   ("rules that an agent read by itself come again", "(part := _read_whole(text))", "(part := None)"),
+  ("the files that the settings name beside the agent files are read by nobody", "({} if by else also).items()", "{}.items()"),
   ("a file for somebody else is read", 'for name in _FILES if not _left_out(path := f"{top}/{name}.md")]', 'for name in _FILES if (path := f"{top}/{name}.md")]'),
   ("a file for somebody else that was read binds on", '  _let_go([path for path in _seen if _left_out(path) and _known(path)])\n', ''),
   ("a file that is for this agent no more reads as deleted", '  _let_go([path for path in _seen if _left_out(path) and _known(path)])\n', '  gone += [path for path in _seen if _left_out(path) and _known(path)]\n'),
@@ -410,6 +411,21 @@ def other(texts, Walk):
   w.do("await write('q/a', 'x')"); w.do("forget([], 'in short')"); held = [name for name, _ in w.furb.history + w.furb.inbox if name in files]
   if held != ["q/AGENTS.md", "r/CLAUDE.md"]: return f"after a compaction the model holds {held}"
 
+def more(texts, Walk):
+  """A project holds its rules under the names of another program. Once the settings name them they stand there as an AGENTS.md of that folder does: after a compaction, and with each change."""
+  files = {".cursorrules": "rules for another program", ".github/copilot-instructions.md": "and of one more"}
+  w = tree(texts, Walk, files)
+  if any(said(w, name) for name in files): return "a file is read that nobody named"
+  name, code, given = w.kits["memory"]; w.kits["memory"] = [name, code, {**given, "also": [*files]}]
+  w.step("kit", *w.kits[name]); w.settle()
+  for name, text in files.items():
+    if text not in "".join(said(w, name)): return f"the settings name {name}, and the model reads of it {said(w, name)}"
+  w.do("forget([], 'in short')")
+  for name, text in files.items():
+    if (n := sum(text in told for told in said(w, name))) != 1: return f"after a compaction {name} stands there {n} times"
+  w.disk[".cursorrules"] = "another rule"; w.now += 700; w.step("message", "@ada", "", "", "go on"); w.settle()
+  if "another rule" not in "".join(said(w, ".cursorrules")): return "a change of it is told to nobody"
+
 def alone(texts, Walk):
   """The settings leave out a file that others import, but for one model: an agent reads it once it takes that model, and no more when it takes another one."""
   files = {"q/AGENTS.md": "of all. @small.md", "q/small.md": "for one model"}
@@ -594,6 +610,6 @@ def itself(texts, Walk):
   w.do("forget([], 'in short')"); w.settle()
   if (n := sum(text.count("how x works") for _, text in w.furb.history + w.furb.inbox)) != 1: return f"after a compaction the rules stand there {n} times"
 
-SCENES = {"the look below ends before that above": behind, "a copy of an agent that was not asked yet": fresh, "a person speaks during the first look": rises, "others change files that an agent has before it": away, "a compaction keeps a file that others changed": cut, "a compaction keeps the older of two reads": older, "an agent reads the rules by itself": itself, "a look ends after a compaction": crossed, "one file has several names": named, "a landing on a busy disk": slow, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a copy of one folder": part, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a program goes over all files of rules": counts, "a file imports others": brings, "a long file": whole,
+SCENES = {"the rules of a project stand in files of another program": more, "the look below ends before that above": behind, "a copy of an agent that was not asked yet": fresh, "a person speaks during the first look": rises, "others change files that an agent has before it": away, "a compaction keeps a file that others changed": cut, "a compaction keeps the older of two reads": older, "an agent reads the rules by itself": itself, "a look ends after a compaction": crossed, "one file has several names": named, "a landing on a busy disk": slow, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a copy of one folder": part, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a program goes over all files of rules": counts, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}

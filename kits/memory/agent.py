@@ -322,8 +322,9 @@ async def _tell(folders, up=0):
   _tops.update(dict.fromkeys(above, "up"))
   places, by = _named(folders[:2] + above + folders[2:]), {}
   known = await _newest([path for path in places if path in there])
+  also = {_os.path.normpath(f"{top}/{one}"): top for top in folders + above if top[0] != "~" for one in settings["also"]}  # as if the first file of that folder named it
   for _ in range(4):  # so deep an import goes, as in Claude Code
-    more = {path: by.get(at, _top(at)) for at in known for path in _imports(at, known[at]) if path not in known and not _left_out(path)}
+    more = {path: top for path, top in ({} if by else also).items() if path not in known} | {path: by.get(at, _top(at)) for at in known for path in _imports(at, known[at]) if path not in known and not _left_out(path)}
     if not more: break
     more = {path: more.get(path, _top(path)) for path, _ in await _find([*more], most=1)}
     by |= more; known |= await _newest([*more])

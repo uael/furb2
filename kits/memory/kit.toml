@@ -7,3 +7,9 @@ title = "Instructions left out"
 type = "list of texts"
 default = []
 about = "Instructions that no agent reads, such as those for another program, each by its path or the end of it, as \"CLAUDE.local.md\""
+
+[settings.also]
+title = "More instructions"
+type = "list of texts"
+default = []
+about = "More files with instructions, such as those that a project holds for another program, each by its path from the folder of the project, as \".cursorrules\" or \".github/copilot-instructions.md\""

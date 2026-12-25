@@ -221,6 +221,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Setting | What it does | At the start |
 |---|---|---|
 | `kits.memory.without` | Instructions that no agent reads, such as those for another program, each by its path or the end of it, as "CLAUDE.local.md" | `[]` |
+| `kits.memory.also` | More files with instructions, such as those that a project holds for another program, each by its path from the folder of the project, as ".cursorrules" or ".github/copilot-instructions.md" | `[]` |
 
 ### naming
 
