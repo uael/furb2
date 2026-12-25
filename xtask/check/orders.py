@@ -60,6 +60,7 @@ told before all.
 # args = ["600", "1"]
 # [tool.furb.plants]
 # when = "after"
+# split = 8
 # reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/renew.py", "kits"]
 # args = ["600", "1", "--plants"]
 # ///
@@ -285,7 +286,7 @@ PLANTS = [
   ("the end of what a command left is told to nobody", '    if p.who: a.space.run(send, ', '    if False: a.space.run(send, '),
   ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is history[0] else 0\n"),
   ("a command has no answer", '  if said or "@" in who: send("say", who, own, said or "done", failed)', '  if False: send("say", who, own, said or "done", failed)'),
-  ("a text made by hand has no base", " or _bases.get(key)", ""),
+  ("a text that is no change of a file that went is refused for good", "  return old, own or None", "  return old, own or _bases.get(key)"),
   ("a draft made with + forgets what it was made from", "Text.__add__ = lambda", "_no = lambda"),
   ("a draft made by hand takes what another program just brought", "if not own and program.get() in running and who", "if False and who"),
   ("a file is known by its name alone", 'return path if at in ("", ".") or', "return path if True or"),
@@ -377,6 +378,8 @@ def labels(history):
   """Turns as they compare over sandboxes, since Python counts its tasks over all those of this process."""
   return [re.sub(r"Task-\d+", "Task", f"{[*t]}") for t in history]
 
+sha = lambda text: hashlib.sha256(text.encode()).hexdigest()
+
 class Walk:
   """One sandbox with a World made of plain values. rows counts the log, so each call takes the name that the log would give."""
   def __init__(self, texts, kits, sweep=False, keeps=False, starts=""):
@@ -389,7 +392,7 @@ class Walk:
     self.rows, self.replies, self.rule, self.now, self.clock = 0, 0, 0, 0.0, None
     self.keeps, self.deep, self.events, self.marks = keeps, 0, [], []
     self.twin = None
-    self.said, self.read, self.told, self.ever, self.past, self.late, self.began, self.disk, self.grew = [], [], [], [], [], [], {}, {}, set()
+    self.said, self.read, self.told, self.ever, self.past, self.late, self.began, self.disk, self.saw, self.basis, self.grew = [], [], [], [], [], [], {}, {}, {}, {}, set()
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
     self.clear(); self.step("created", starts or "agent1", "script", {}, AT)
 
@@ -496,6 +499,7 @@ class Walk:
           if words[0] in self.open: ends.append(["done", *words, *[None] * (3 - len(words))])
         case _:
           self.open[name] = kind, by, words; self.began[name] = by
+          if kind == "write": self.basis[name] = words[3] or self.saw.get(words[0])  # the host takes at the call what this agent has seen last
           if kind == "bash" and words[0] == "late": self.owned[name] = by
           if kind == "reply": self.past[words[1]:] = words[2]; self.law(by is None or labels(self.past) == labels(furb.history), "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history], "which part at", next((n for n, (a, b) in enumerate(zip(self.past, furb.history)) if [*a] != [*b]), "the end"))
           if kind in ("reply", "first_programs") and by is not None:  # a kit can ask beside its agent
@@ -584,13 +588,15 @@ class Walk:
     self.law(False, "answer_type", value, "answers", answer_type)
 
   def put(self, path, text, cwd, base):
-    """Write a file of furb itself, as the host does: only over the text that it was made from. Any other write changes nothing here."""
+    """Write a file of furb itself, as the host does: only over the text that it was made from, or that this agent has seen last. Any other write changes nothing here."""
     if ".furb/" in path or path.startswith("$FURB_HOME/"):
-      if path in self.disk and hashlib.sha256(self.disk[path].encode()).hexdigest() != base: return f"{path} holds another text"
+      if path in self.disk and sha(self.disk[path]) != base: return f"{path} holds another text"
       self.disk[path] = text
+    self.saw[path] = sha(text)
 
   def give(self, name, value=None, error=None):
-    if self.open[name][0] == "write" and error is None and (error := self.put(*self.open[name][2])): value = None
+    if self.open[name][0] == "write" and error is None and (error := self.put(*self.open[name][2][:3], self.basis[name])): value = None
+    if error is None and self.open[name][0] in ("read", "files"): self.saw |= {path: sha(text) for path, text in (value if self.open[name][0] == "files" else [(self.open[name][2][0], value)] * isinstance(value, str))}
     if self.open[name][0] == "read" and self.open[name][2][0] == "shown" and error is None: self.looks["asked"] += 1
     if self.open[name][0] == "bash": self.ran[name] = self.open[name][2][0]
     if name in self.wrote and value: value[0] = self.wrote[name][0]  # what it began it writes to the end
@@ -1054,13 +1060,12 @@ def elder(texts, Walk):
   w.step("furb", texts["engine"] + "\n# a newer one\n"); w.say("still there?")
   if not reply(): return "a person speaks to an agent of an older text, and no model is asked"
   w = Walk(texts, []); w.step("ask", "ask90", "int", "one", [], "look"); w.give(reply(), ["a = bash('x')\nawait bash('y')", 100])
-  x, y = [n for n, a in w.open.items() if a[0] == "bash"]; w.give(x, [0, "x is done"]); own, room = w.furb.asks["ask90"], w.furb.asks["room"]
-  for a in (*w.furb.calls.values(), *w.furb.running.values(), *room.ended): a.by = own; del a.ask  # as the text before one talk had it. Each session that lived raised here, and went back to that text
-  own.ended, room.ended = room.ended, []
+  x, y = [n for n, a in w.open.items() if a[0] == "bash"]; w.give(x, [0, "x is done"])
+  for a in (*w.furb.calls.values(), *w.furb.asks["room"].ended): del a.ask  # as an older text had it. Each session that lived raised here, and went back to that text
   w.step("furb", texts["engine"] + "\n# a newer one\n"); w.give(y, [0, "y is done"])
   if not any("x is done" in t[1] for t in w.furb.history + w.furb.inbox): return "a call that ended under an older text, while its program ran, is told to nobody"
 
-PLANTS += [("what an older text began has no ask", "Call.kit = Call.ask = Call.parts", "Call.kit = Call.parts"), ("what ended under an older text is lost", "    if p is not room: room.ended, p.ended =", "    if False: room.ended, p.ended =")]
+PLANTS += [("what an older text began has no ask", "Call.kit = Call.ask = Call.parts", "Call.kit = Call.parts")]
 
 @own("a text of furb with a fault, and no kit that hears it")
 def refused(texts, Walk):
@@ -1292,11 +1297,9 @@ def printed(texts, Walk):
   if "row 7" in give("print(await write(t.replace('row 1', 'row 0')))", True): return "a text that was written is printed whole"
   if "row 7" not in give("t.show(span())"): return "nothing prints all of a text that was shown"
   def base(code): w.give(open_("reply")[0], [code, 100]); return w.open[open_("write")[0]][2][3]
-  sha = lambda text: hashlib.sha256(text.encode()).hexdigest()
-  now = "row 0\n" + "".join(f"row {n}\n" for n in range(2, 9)) + "x" * 1000
-  if base("await write(Text('f', str(t)[:6] + 'end'))") != sha(now): return "a text that a program made by hand replaces nothing that it read"
+  if base("await write(Text('f', str(t)[:6] + 'end'))") is not None: return "a text that a program made by hand names a text that it was made from, so it cannot make a file anew that somebody moved away"
   w.give(open_("write")[0], True)
-  if base("await write('f', 'all')") != sha("row 1\nend"): return "a whole new text replaces nothing that was written before"
+  if base("await write('f', 'all')") is not None: return "a whole new text cannot make a file anew that somebody moved away"
   w.give(open_("write")[0], True)
   if base("await write(t.replace('row 1', 'row 9'))") == sha("all"): return "a text that was made from an older one replaces what came since"
   w.give(open_("write")[0], None, "f holds another text"); w.give(open_("read")[0], None, "no file stands there")
@@ -2059,8 +2062,8 @@ def two_folders(texts, Walk):
     for n, kind, words in found:
       if kind == "write": wrote.append((words[0], words[2], words[1], words[3]))
       w.give(n, "seed\n" if kind == "read" else None)
-  seed = hashlib.sha256(b"seed\n").hexdigest()  # each file goes by what was read of itself, and not by what the other one got since
-  if wrote[:2] != [("job", "left", "seed\nmore\n", seed), ("job", "right", "mine", seed)]: return f"it writes {wrote}"
+  seed = hashlib.sha256(b"seed\n").hexdigest()  # a text that is no change of another one names none: the host goes by what was seen of that file
+  if wrote[:2] != [("job", "left", "seed\nmore\n", seed), ("job", "right", "mine", None)]: return f"it writes {wrote}"
 
 @own("a draft that is older than the file")
 def drafts(texts, Walk):
@@ -2357,6 +2360,17 @@ def two_threads(texts, Walk):
   writes("pass")
   if due()[0]: return "a second pass is no rest"
 
+@own("an answer to the one ask ends the turns, also behind a print")
+def answered(texts, Walk):
+  """An agent looked at the tools of a server and answered in the same program, and was then asked again and again, though it owed nothing. A second ask keeps what it printed."""
+  for code, more, asks in ("print('x'); answer('one')", False, 1), ("answer('one'); print('x')", True, 1), ("print('x'); answer('one', 'ask8')", True, 2):
+    w = Walk(texts, [])
+    for n in range(asks): w.step("ask", f"ask{8 + n}", "str", "a word", [], "ada")
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+    if any(a[0] == "reply" for a in w.open.values()) != more: return f"{code} with {asks} asks: another reply is {'missing' if more else 'asked'}"
+
+PLANTS += [("a print before the answer to an ask asks for another reply", '  if len(asks) == 1: asks["room"].loud.discard(program.get())', '  if False: pass')]
+
 @own("an answer ends the turns of a message")
 def spoken(texts, Walk):
   """A person never waits or pays for a reply after the answer, unless the agent has something to read that it has not seen."""
@@ -2499,8 +2513,9 @@ def one(given):
 def main(walks, seed):
   walk(TEXTS, seed, 1); gc.collect(); gc.freeze(); signal.signal(signal.SIGUSR1, ended)  # one walk with all kits first: each process of the pool then has their compiled texts, and compiles none again
   bare, rows, every = "--bare" in sys.argv, 0, plants()
-  part, parts = map(int, next((word[7:] for word in sys.argv if word[:7] == "--part="), "0/1").split("/"))  # as --part=0/6: a command of two minutes at most goes before the long ones in the queue of this machine
-  planting = [number for number, plant in enumerate(every) if asked(plant[1]) and number % parts == part % parts]
+  part, parts = map(int, os.environ.get("FURB_SHARE", "1/1").split("/"))  # as `split` in the head gives it, or by hand: a command of two minutes at most goes before the long ones in the queue of this machine
+  mine = lambda those: [*those][part - 1::parts]
+  planting = mine(number for number, plant in enumerate(every) if asked(plant[1]))
   plays = "--plants" in sys.argv or any(word[0] != "-" for word in sys.argv[3:])
   twice = [f"{owner}: {name}() stands twice, and each caller of the first now gets the second" for owner, text in {**TEXTS, "engine again": TEXTS["engine"] + "\ndef read(): pass"}.items() for name, n in Counter(one.name for one in ast.parse(text).body if isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef))).items() if n > 1]
   if len(twice) != 1: print(*twice, sep="\n"); return 1  # the control is the last one
@@ -2509,7 +2524,7 @@ def main(walks, seed):
   if not planting: print("no planted fault has these words in its name"); return 1
   many = {"walk": 0 if plays else walks, "scene": len(scenes_()), "plant": len(planting) if plays else 0}
   with multiprocessing.get_context("fork").Pool(2 if bare else min(6, os.cpu_count() or 2), maxtasksperchild=1) as pool:  # a part of the proof leaves memory behind, some 3 MB for a planted fault, so each has a process of its own. With 14 that lived on, one run held 8 GB
-    walked, scened, planted = (pool.imap(one, [(kind, seed, planting[n] if kind == "plant" else n, walks) for n in range(count * (kind == "walk" or not bare))], 8 if kind == "walk" else 1) for kind, count in many.items())
+    walked, scened, planted = (pool.imap(one, [(kind, seed, planting[n] if kind == "plant" else n, walks) for n in (range(count) if kind == "plant" else mine(range(count * (kind == "walk" or not bare))))], 8 if kind == "walk" else 1) for kind, count in many.items())
     for fault, seen in walked:
       if fault: print(fault, *("   " + event for event in seen), sep="\n"); return 1
       rows += seen

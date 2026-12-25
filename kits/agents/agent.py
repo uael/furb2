@@ -259,8 +259,8 @@ def _begin(label, source, model, keep, first_programs, bare=False, once=False):
   a = talk(label, begin=begin, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
   if (held := getattr(me, "paused", None)) and not held.done(): a.add_done_callback(lambda _: start(_below, held.what[1][3][0]))  # a program of a paused agent can still begin one
   if once or person: return a
-  me.begun[label] = True
-  a.add_done_callback(lambda _: (a.cancelled() or a.exception()) and me.begun.pop(label, None))
+  me.begun[key := f"{label} ({a.id})"] = True  # its name comes with the end of this call: a label that was there before gets a number
+  a.add_done_callback(lambda _: (me.begun.pop(key, None), a.cancelled() or a.exception() or me.begun.update({a.result(): True})))
   return a
 
 @on("created")
@@ -333,18 +333,21 @@ async def _bounds(*_):
   """Once a day a scratch folder over its bound is told to its agent. A day later the oldest that nobody touched since goes, until the folder is under it: seven agents held 27 GB."""
   now, most = loop().time(), settings["scratch"] * 1024 * 1024
   me.bounded = getattr(me, "bounded", now)
+  if (note := getattr(me, "large", "")) and (not getattr(me, "told", False) or ["agents", note] in inbox):  # it comes with a word that has it read, so its day begins now
+    if ["agents", note] not in inbox: to_inbox("agents", note)
+    me.told, me.bounded = True, now
+    return
   if most < 0 or now - me.bounded < 86400: return
   me.bounded = now
   rows = [row.split(" ", 2) for row in (await bash(_SIZES, timeout=600)).lines]
-  told, me.told, left, gone = getattr(me, "told", False), False, sum(int(size) for size, _, _ in rows), []
+  told, me.told, me.large, left, gone = getattr(me, "told", False), False, "", sum(int(size) for size, _, _ in rows), []
   if told:
     for size, used, name in rows:
       if left > most and used == "0": gone.append(name); left -= int(size)
     if gone: await bash('cd "$TMPDIR" && rm -rf -- ' + _shlex.join(f"./{name}" for name in gone)); to_inbox("agents", f"These went from $TMPDIR, as you read a day ago: {', '.join(gone)}")
   if left <= most: return
-  me.told = True
   big = sorted((row for row in rows if row[2] not in gone), key=lambda row: -int(row[0]))[:5]
-  to_inbox("agents", f"$TMPDIR holds {left / 1048576:.1f} GB and may hold {settings['scratch']}: " + ", ".join(f"{name} {int(size) / 1048576:.1f}" for size, _, name in big) + ". Delete what you need no more. A day from now what nobody touched since goes, the oldest first.")
+  me.large = (f"$TMPDIR holds {left / 1048576:.1f} GB and may hold {settings['scratch']}: " + ", ".join(f"{name} {int(size) / 1048576:.1f}" for size, _, name in big) + ". Delete what you need no more. A day from now what nobody touched since goes, the oldest first.")
 
 _SIZES = """cd "$TMPDIR" && ls -Atr | while IFS= read -r one; do echo "$(du -sk "./$one" 2>/dev/null | cut -f1) $(find "./$one" -mtime -1 2>/dev/null | head -1 | grep -c .) $one"; done"""
 

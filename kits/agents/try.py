@@ -5,7 +5,7 @@
 # when = "change"
 # reads = ["kits/agents", "crates/furb-log/src/tables.sql", "crates/furb-log/src/entry.sql"]
 # ///
-import datetime, importlib.util, json, os, pathlib, sqlite3, subprocess, sys, tempfile
+import datetime, importlib.util, json, os, pathlib, shutil, sqlite3, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -22,7 +22,7 @@ def log(home, session, agent, rows, folder="/work/one", born=0):
   put = lambda row, at, kind, key, said: db.execute("insert into log(row, cause, at, kind, key, said) values(?, 1, ?, ?, ?, ?)", (row, at, kind, key, json.dumps(said)))
   for n, (ago, kind, key, said) in enumerate(rows):
     put(10 * n + 10, NOW - 3600 * ago, kind, key, [kind, *said])
-    if kind in ("ask", "bash") and key is None and "over" not in said: db.execute("insert into call(name, row) values(?, ?)", ("ask%d" % (10 * n + 10), 10 * n + 10))
+    if kind in ("ask", "bash", "reply") and key is None and "over" not in said: db.execute("insert into call(name, row) values(?, ?)", ("ask%d" % (10 * n + 10), 10 * n + 10))
   put(10 * born + 5, NOW - 3600 * 900, "created", "born", ["created", agent, "opus"])
   db.execute("insert into life(one, base, chance, source, made, first) values(1, '', 1, ?, 'born', '[]')", ("main" if born else "",))
   db.commit(); db.close()
@@ -103,7 +103,10 @@ def closed(home, program):
   place = home.parent / "shop"
   commit(place, 2000, "Dig", "git branch old && git worktree add -q ../older old && touch -t 202001010000 ../older/.git")
   log(home, "s1", "main", [(1, "say", None, ["room", "", "", "All is well."]), (3, "bash", None, [None, "watch the shop"]), (3, "bash", None, ["ask1", "python3 %s/team.py" % program.parent])], folder=str(place))
-  if bad := lacks(recap(home, program, "3h")[1], "**This session can be closed**: nothing runs or waits, and all is committed and pushed."): return bad
+  if bad := lacks(recap(home, program, "3h")[1], "**This session can be closed**: nothing runs or waits, and all in shop is committed and pushed."): return bad
+  log(home, "s1", "cook", [(1, "reply", None, ["ask1", "opus/high", 0, []])], folder=str(place))
+  if bad := lacks(recap(home, program, "3h")[1], "**Before you close this session**: 1 agent in the middle of a reply."): return bad
+  shutil.rmtree(str(home / "sessions/s1/cook"))
   commit(place, 1, "Paint", "git init -q --bare ../far && git remote add origin ../far && git push -q origin HEAD:main && git worktree add -q -b new ../newer"); commit(place, .5, "Hang", "echo red > door.txt")
   log(home, "s1", "smith", [(2, "bash", None, ["ask1", "cargo test"])], folder=str(place))
   code, said = recap(home, program, "3h")
@@ -146,7 +149,7 @@ CASES = {
   whose: [("named.get(who, who[1])", "who[1]"), ("* (who[0] != own)", "* 0"), ('if said[2][:1] != "@" and hit', "if hit"), ('if said[1][:1] == "@" and hit', "if hit"), (" or how == \"in work\"", ""), ("text.lower() for word", "text for word"), ("next((row for row in text.splitlines() if hit(row)), text)", "text"), ('if key.split()[0] in ("ask", log.parent.name, name): continue', "if 0: continue")],
   quiet: [("if not rows and not waits and not commits and not work and not wish: out", "if False: out")],
   commits: [('"--since=@%d" % since', '"--all"')],
-  closed: [(" and KITS not in said[2]", ""), ("if said[1] and KITS", "if KITS"), ('"--since=@%d" % born, ', ""), (".st_mtime >= born", ".st_mtime >= 0"), ('"--not", "--remotes", ', ""), ("  if left: return", "  if 0: return"), ('  if not said.get("everywhere"): out +=', "  if 1: out +="), ('", and there is no remote"', '""'), ('[] if "not a git repository" in got.stderr or not os.path.isdir(place) else None', '[]')],
+  closed: [("where kind = 'reply' limit 1", "where kind = 'none' limit 1"), (" and KITS not in said[2]", ""), ("if said[1] and KITS", "if KITS"), ('"--since=@%d" % born, ', ""), (".st_mtime >= born", ".st_mtime >= 0"), ('"--not", "--remotes", ', ""), ("  if left: return", "  if 0: return"), ('  if not said.get("everywhere"): out +=', "  if 1: out +="), ('", and there is no remote"', '""'), ('[] if "not a git repository" in got.stderr or not os.path.isdir(place) else None', '[]')],
   moments: [("days=7 if named else 1", "days=1"), ("and not any(word in DAYS for word in words): return None", "and False: return None")],
 }
 

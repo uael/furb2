@@ -75,6 +75,9 @@ PLANTS = [
   ("the log of an agent goes with its files", " {at}/spares\"", " {at}\""),
   ("the disk is looked through at each word", "  me.cleaned = now\n", ""),
   ("an agent waits for its folder before it asks who can answer", 'if "setup" in asks and _asks in asks["setup"].first_programs: me.who', "if False: me.who"),
+  ("a notice that nobody read lets files go", ' or ["agents", note] in inbox)', ")"),
+  ("a notice counts from the moment at which it was written", "me.told, me.bounded = True, now\n", "me.told = True\n"),
+  ("the bound counts labels and no agents", "me.begun.update({a.result(): True})", "me.begun.update({label: True})"),
   ("a scratch folder is emptied with no word before", "  if told:\n    for size", "  if True:\n    for size"),
   ("what is in use goes from a scratch folder", ' and used == "0": gone', ": gone"),
   ("a scratch folder is emptied below its bound", "if left > most and used", "if used"),
@@ -397,7 +400,7 @@ def crowd(texts, Walk):
   w, one = begun(texts, Walk)
   def give(code): w.say(""); one(code)  # a person speaks, else replies that bring nothing new end in a question to him
   give("[start_agent(f'a{n}') for n in range(6)]\nstart_agent('more')")
-  if len(waiting(w, "begin")) != 6 or not any("6 agents that you began have not answered yet: a0, a1" in t[1] for t in w.furb.history + w.furb.inbox): return f"these begin: {waiting(w, 'begin')}, and it reads {w.furb.history[-2:]}"
+  if len(waiting(w, "begin")) != 6 or not any("6 agents that you began have not answered yet: a0 (" in t[1] for t in w.furb.history + w.furb.inbox): return f"these begin: {waiting(w, 'begin')}, and it reads {w.furb.history[-2:]}"
   for name, words in waiting(w, "begin"): w.give(name, words[0])
   give("one = ask(int, 'how many', 'a0')"); w.give(waiting(w, "ask")[0][0], 1); give("start_agent('more')")
   if [words[0] for _, words in waiting(w, "begin")] != ["more"]: return f"after an answer these begin: {waiting(w, 'begin')}"
@@ -408,6 +411,14 @@ def crowd(texts, Walk):
   if "last" in str(waiting(w, "begin")): return "one that is asked again takes no place"
   w.step("command", "@ada", "/start_agent mine")
   if [words[1]["given"].get("kept") for _, words in waiting(w, "begin") if words[0] == "mine"] != [True]: return f"a person begins {waiting(w, 'begin')}"
+  w, one = begun(texts, Walk); give("[start_agent('reader') for n in range(6)]\nstart_agent('reader')")
+  if len(waiting(w, "begin")) != 6: return f"of one label {len(waiting(w, 'begin'))} begin at once"
+  for n, (name, _) in enumerate(waiting(w, "begin")): w.give(name, f"reader{n or ''}")
+  give("start_agent('reader')")
+  if waiting(w, "begin"): return "six agents of one label count as one"
+  for n in range(6): give(f"one = ask(int, 'how many', 'reader{n or ''}')"); w.give(waiting(w, "ask")[0][0], 1)
+  give("start_agent('reader')")
+  if len(waiting(w, "begin")) != 1: return "six that answered hold up one more, since the session gave them other names"
 
 def early(texts, Walk):
   """An agent that begins asked who can answer only once it had looked at its folder, and then waited 4 s for it on a busy machine."""
@@ -433,10 +444,15 @@ def bounded(texts, Walk):
   if len(looks()) != 1: return f"after a day it looks {len(looks())} times"
   w.give(looks()[0][0], [0, rows])
   if looks(): return f"this goes before a word of it: {looks()}"
+  w.now += 3 * day; w.say("")
+  if looks(): return f"after a weekend at rest it goes on before it read a word of it: {looks()}"
   if "holds 4.0 GB and may hold 2" not in read() or "in use 1.0" not in read(): return f"it reads {read()!r}"
   w.now += 3600; w.say("")
   if looks(): return "it looks again within the day"
-  w.now += day; w.say(""); w.give(looks()[0][0], [0, rows])
+  [told] = [t for t in w.furb.history + w.furb.inbox if t[0] == "agents"]; w.furb.inbox.append(told); w.now += day; w.say("")
+  if looks(): return f"what stands unread before a paused agent counts as read: {looks()}"
+  w.furb.inbox[:] = [t for t in w.furb.inbox if t is not told]
+  w.now += day + 1; w.say(""); w.give(looks()[0][0], [0, rows])
   if [words.partition("rm -rf -- ")[2] for _, words in looks()] != ["./old './a b'"]: return f"these go: {looks()}"
   w.give(looks()[0][0], [0, ""])
   if "went from $TMPDIR, as you read a day ago: old, a b" not in read(): return f"it reads {read()!r}"

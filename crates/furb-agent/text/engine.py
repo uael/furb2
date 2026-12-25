@@ -132,13 +132,14 @@ def ask(answer_type, message, to="", first_programs=()):
 
 def answer(value=None, id=""):
   """Answer what you owe: with no id a question of your own, else the only one. answer(Refused(why)) raises why in who asked. It ends no work: what runs goes on."""
-  p, owed = asks.get(id or (asking.get().id if program.get()[:5] == "first" else _meant(value))), [k for k in asks if k != "room"]
+  p, owed = asks.get(id or (asking.get().id if program.get()[:5] == "first" else _meant(value))), [*asks][1:]
   if not p or p.id == "room":
     names["kept"] = value
     raise Refused(f"{id or 'this'} names nothing that you owe. " + (f"answer(kept, id) takes one of {', '.join(owed)}: kept holds your value" if owed else "say() speaks in the room"))
   if not fits(value, p.answer_type): raise Refused(f"{value!r:.200} is no {p.answer_type}")
   send("answer", p.id, value)
   del asks[p.id]
+  if len(asks) == 1: asks["room"].loud.discard(program.get())
 
 def stop(name):
   """End a program, a call, or an ask with all that runs for it, by name."""
@@ -389,7 +390,7 @@ def _plain(text):
 def _shown(text, how, most=38000):
   """The lines that how picks. When they are too long for one output, whole lines of them from the first on, and of a command from both ends, since its verdict stands last. The head says so, for a mark in the middle was read over, and a file of which a tenth was read passed for read."""
   rows = text.lines
-  picked = sorted({*(grep(how) if isinstance(how, str) else how)(rows)} & {*range(1, len(rows) + 1)})
+  picked = sorted((got := {*(grep(how) if isinstance(how, str) else how)(rows)}) & {*range(1, len(rows) + 1)})
   size, here, ends = 0, set(picked), type(text) is Out
   if sum(len(rows[n - 1]) + 9 for n in picked) > most:
     here = set()
@@ -399,7 +400,7 @@ def _shown(text, how, most=38000):
   left = [n for n in picked if n not in here]
   key = _place(text.path, text.at)
   if key in _unread or left and not ends: _unread[key] = _unread.get(key, set()) - here | {*left}
-  head = f"{text.path}, {len(here)} of {len(rows)} lines"
+  head = f"{text.path}, {len(here)} of {len(rows)} lines" + "".join(f", no definition of {n}" for n in sorted(n for n in got if type(n) is str))
   if hasattr(how, "old"):  # a write: "0 of 44 lines" was read as if nothing had changed
     known = ", ".join(how.known)
     head = f"{text.path}, {len(rows)} lines. " + ("It held this text already, so nothing changed" if text == how.old else f"Changed at {known}, as your program spells it" + ", and as here:" * bool(here) if known else "Changed as here:")
@@ -653,7 +654,7 @@ def _origin(path, text, at):
   if not own and key in _bases and (left := _unread.get(key)): raise Refused(f"{path}: you read a part of it alone, and {len(left)} lines from {min(left)} to {max(left)} never, so this text would drop what you do not know. Read them: await read({path!r}, span({min(left)}, {max(left)})). Or change what read() gave, or write(Text({path!r}, text, that))")
   who, since = _news.get(key, ("", 0))
   if not own and program.get() in running and who != program.get() and since > running[program.get()].since: raise Refused(f"{path}: {who or 'another program'} brought a newer text of it while this program ran, which yours may not hold. Read it again: await read({path!r})")
-  return old, own or _bases.get(key)
+  return old, own or None  # a text that is no change of another one goes over what the log has seen there, or makes the file anew when that is gone
 
 class _Lines(list):
   """The lines of a Text. They keep its path, which alone tells a heading of Markdown from a comment."""
@@ -671,8 +672,9 @@ def _nearest(text, old):
     if like.real_quick_ratio() > best and like.quick_ratio() > best and like.ratio() > best: at, best = n, like.ratio()
   return "" if at is None else f". The nearest is line {at + 1}: {rows[at][:200]!r}"
 
-def _defined(rows, names):
-  return re.search(r"\.(md|mdx|markdown)$", getattr(rows, "path", "")) and _sections(rows, names) or _definitions(rows, names)
+def _defined(rows, names):  # a name that begins nothing stands among the lines as itself: 1 of 9 was found, and nobody said which
+  seek = lambda *those: re.search(r"\.(md|mdx|markdown)$", getattr(rows, "path", "")) and _sections(rows, those) or _definitions(rows, those)
+  return {n for name in names for n in seek(name) or [name]} if names else seek()
 
 def _sections(rows, names):
   """The headings of Markdown, or each named one with all that stands under it. A fence of code holds none."""
@@ -689,13 +691,12 @@ def _sections(rows, names):
   return found
 
 def _definitions(rows, names):
-  which, depth = "|".join(map(re.escape, names)) or r"\w+", lambda row: len(row) - len(row.lstrip())
+  which, depth, found = "|".join(map(re.escape, names)) or r"\w+", lambda row: len(row) - len(row.lstrip()), set()
   begins = re.compile(r"((pub(\([\w ]+\))?|async|export|default|unsafe|public|private|final|abstract)\s+)*(def|class|type|fn|struct|enum|trait|impl|mod|const|static|function|interface|func)\b"
-    rf"[^=(]*?\b({which})\b" + rf"|({which})\b[^=(]*=(?!=)" * bool(names)
+    rf"(\s*\([^()]*\))?[^=(]*?\b({which})\b" + rf"|({which})\b[^=(]*=(?!=)" * bool(names)
     # a method that no word such as def begins: its name, its parameters and a brace
     + r"|(?!(pub|if|for|while|until|switch|catch|match|with|else|elif|return|do|new|await|case|guard|when|go|defer|throw|yield)\b)([\w<>\[\],.:*&?@]+\s+)*[*&#]*(?!func(tion)?\b)"
     rf"({which})(<[^()]*>)?\(([^()]|\([^()]*\))*\)(?!,)[^()=;?]*\{{")
-  found = set()
   for n, row in enumerate(rows):
     head = row.strip()
     if head.endswith("("): head += next((r.strip() for r in rows[n + 1:] if r.strip() and depth(r) <= depth(row)), "")  # its parameters stand on lines of their own
@@ -774,15 +775,6 @@ def _takes_name(new, who=""):
   to_inbox("named", f"Your name is {new} from here on{f', by {who}' * bool(who)}. You are the same agent: what you owe, what runs and what you know stay, and a word to {was} still reaches you.")
 
 _own = {"untaken": [_untaken], "named": [_takes_name]}  # what furb does at an event before each kit
-
-def _move():
-  """This text alone: asks["room"] became the one talk, and what runs names the ask for which it began."""
-  if not (room := asks.get("room")): return
-  for p in asks.values():
-    room.unread, room.now, room.called = [any(getattr(x, k) for x in (p, room)) for k in ("unread", "now", "called")]
-    if p is not room: room.ended, p.ended = room.ended + p.ended, []  # of a call that ended while its program ran nobody was told yet
-  for x in (*calls.values(), *running.values()):
-    if not getattr(x, "ask", None): x.ask, x.by = x.by, hearer(x.by)
 
 def _named(x):
   """A call or an ask as a program prints it."""
