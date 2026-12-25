@@ -16,7 +16,7 @@ env:
 jobs:
   prove:
     name: machine ${{ strategy.job-index }}
-    strategy: { fail-fast: false, matrix: { group: "${{ fromJSON(inputs.commands) }}" } }
+    strategy: { fail-fast: false, max-parallel: "${{ startsWith(inputs.machine, 'macos') && 2 || 4 }}", matrix: { group: "${{ fromJSON(inputs.commands) }}" } }
     runs-on: ${{ inputs.machine }}
     timeout-minutes: 20
     permissions: { contents: write }  # what a command said goes to refs/plays/ of this repository

@@ -21,6 +21,8 @@ FAULTS = {
   "what a command said waits for the others": ("if n in codes: continue", "if n in codes or len(there) < len(commands): continue"),
   "what a play said stays at origin": ("forgets(home, [name]); mine.unlink()", "mine.unlink()"),
   "the plays leave no machine to the suite": ("while (before := ahead(home, how[\"began\"], mac)) and", "while (before := 0) and"),
+  "a machine whose commands ended counts yet": ("sum(any(n not in codes for n in group) for group in groups)", "len(groups)"),
+  "one play takes all machines": ("return min(WIDE[mac], ", "return max(0, "),
   "a play waits for those that began after it": ('how.get("began", 0) < began', 'how.get("began", 0) != began'),
   "a machine that broke counts as well": ("codes.get(n, 69)", "codes.get(n, 0)"),
 }
@@ -60,7 +62,7 @@ def played(text, breaks):
   (home / "a").write_text("a"); git("add", "a"); git("commit", "-q", "-m", "a"); git("remote", "add", "origin", f"{own}/origin"); git("push", "-q", "origin", "main")
   (home / "a").write_text("b"); git("commit", "-q", "-am", "a draft")
   cloud, clock = types.ModuleType("cloud"), [0]; exec(compile(text, "cloud.py", "exec"), cloud.__dict__)
-  first = home / f".git/cloud/{os.getppid()}.jobs"; first.parent.mkdir(); first.write_text(json.dumps([10, "first", {"began": 0, "mac": False}, 6]))  # a play that lives and has all machines of ours for a minute
+  first = home / f".git/cloud/{os.getppid()}.jobs"; first.parent.mkdir(); first.write_text(json.dumps([cloud.OURS[False], "first", {"began": 0, "mac": False}, 6]))  # a play that lives and has all machines of ours for a minute
   def sleep(seconds):
     clock[0] += seconds
     if clock[0] >= 60: first.unlink(missing_ok=True)
@@ -89,6 +91,9 @@ def faults(text):
     (there.home / ".git/cloud/99999999.jobs").write_text(json.dumps([2, "prove-dead", 7]))
     count = cloud.going(there.home)
     if count or there.cancelled != ["7"]: found.append(f"after a play that was killed {count} machines count, and these runs are cancelled: {there.cancelled}")
+    six = [[0, 1], [2], [3], [4], [5], [6]]; counts = [cloud.holds(six, codes, mac) for codes, mac in (({0}, False), ({0, 1, 2, 3, 4, 5}, False), ({0}, True), (range(7), False))]
+    if counts != [4, 1, 2, 0]: found.append(f"a play of six machines counts as {counts}")
+    if f"&& {cloud.WIDE[True]} || {cloud.WIDE[False]} }}}}" not in (HERE.parents[1] / ".github/workflows/prove.yml").read_text(): found.append(f"prove.yml gives a play other machines than {cloud.WIDE}")
     if (split := cloud.machines(["a", "b # alone", "c", "d", "e"])) != [[1], [0, 2, 3], [4]]: found.append(f"five commands, one of them alone, go to {split}")
     answers = iter([1] * 5 + [0])
     cloud.subprocess = types.SimpleNamespace(DEVNULL=None, run=lambda *_, **__: types.SimpleNamespace(returncode=next(answers), stdout="yes", stderr="gh: API rate limit exceeded"))

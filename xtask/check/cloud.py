@@ -18,7 +18,8 @@ import public
 MOST = 1000  # minutes in a month while the repository is private: nobody pays for more than what the account has with no bill. A public one has no bound
 EACH = 20  # minutes that one machine can take, as prove.yml bounds it
 SLOTS = 20  # machines at once for an account that pays nothing
-OURS = {False: 10, True: 2}  # how many of them our plays take at once, of Linux and of macOS, which has 5 in all. The rest is for the suite after a push: with no bound 38 plays stood there before it, and a run waited 5 to 8 minutes for its first machine
+OURS = {False: 14, True: 2}  # how many of them our plays take at once, of Linux and of macOS, which has 5 in all. The rest is for the suite after a push, for which nobody waits: with no bound 38 plays stood there before it, and a run waited 5 to 8 minutes for its first machine
+WIDE = {False: 4, True: 2}  # how many of ours one play has at once, as prove.yml holds back the others. One of eight had let 13 plays wait for a quarter of an hour
 TAKES = 75  # seconds from the call to the verdict there, beside those of the command itself: 60 to 90 with a furb that is kept
 NEXT = 5  # seconds until a play asks git again which of its commands ended
 LOOK = 15  # seconds between two looks at the list of runs. All who wait share one, since a person has 5,000 calls in an hour: at one look a second for each play that the list lacked they were gone in ten minutes, and every play broke
@@ -98,6 +99,10 @@ def going(home):
   if left: forgets(home, left)
   return count
 
+def holds(groups, codes, mac):
+  """How many machines a play has or wants yet: none for a group whose commands all ended."""
+  return min(WIDE[mac], sum(any(n not in codes for n in group) for group in groups))
+
 def ahead(home, began, mac):
   """How many machines of this system the plays have or want that began before this one. Who began first goes first."""
   rows = []
@@ -129,8 +134,8 @@ def machines(commands):
 
 def plays(at, tree, home, commands, mac=False, raw=False):
   """Plays these commands on a commit of this tree, tells what each said, and gives the highest exit code. home is the main folder, whose origin is at GitHub. With raw it writes what they wrote and nothing else."""
-  signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
   told = lambda text: print(f"[{text}]", file=sys.stderr, flush=True)
+  def stopped(*_): told(f"stopped after {time.time() - how['began']:.0f} s, and its run is cancelled. A play has no bound but that of its machines, so call it with a timeout of 1800 and go on beside it"); sys.exit(143)
   groups = machines(commands)
   if any(run["private"] for run in runs(home)[:1]) and (had := used(home)) + EACH * (len(groups) + 1) > MOST:
     raise Nothing(f"{had} of {MOST} minutes of this month are used, and {len(commands)} commands can take {EACH * (len(groups) + 1)}")
@@ -143,10 +148,11 @@ def plays(at, tree, home, commands, mac=False, raw=False):
   name = f"prove-{at[:9]}-{os.getpid()}"; going(home)
   mine, run, over, look = shelf(home) / f"{os.getpid()}.jobs", None, False, 0
   codes, texts, folder = {}, {}, pathlib.Path(tempfile.gettempdir()) / name
-  how = {"began": time.time(), "mac": mac}; mine.write_text(json.dumps([len(groups), name, how])); folder.mkdir()
+  how = {"began": time.time(), "mac": mac}; signal.signal(signal.SIGTERM, stopped)
+  keeps = lambda *run: mine.write_text(json.dumps([holds(groups, codes, mac), name, how, *run])); keeps(); folder.mkdir()
   try:
     late = 0
-    while (before := ahead(home, how["began"], mac)) and before + len(groups) > OURS[mac]:
+    while (before := ahead(home, how["began"], mac)) and before + holds(groups, codes, mac) > OURS[mac]:
       if not late: told(f"{before} machines are ahead of this, and plays take {OURS[mac]} at once, so that the suite after a push finds one")
       time.sleep(NEXT); late += NEXT
       if late % 60 < NEXT: going(home)  # the file of a play that was killed goes
@@ -159,7 +165,7 @@ def plays(at, tree, home, commands, mac=False, raw=False):
     while not run:
       if time.monotonic() > until: raise Nothing(f"GitHub began no run {name} in two minutes: gh run list -w prove")
       time.sleep(1); run = next((one["id"] for one in runs(home) if one["name"] == name), None)
-    mine.write_text(json.dumps([len(groups), name, how, run]))
+    keeps(run)
     told(f"{len(commands)} command{'s' * (len(commands) > 1)} on {at[:9]} at GitHub{'' if built else ', with a build of furb first'}: gh run view {run}")
     while len(codes) < len(commands) and not over:  # with no bound: each machine ends after EACH minutes, and who is stopped while he waits begins anew at the end of the line
       time.sleep(NEXT); look += NEXT
@@ -169,7 +175,7 @@ def plays(at, tree, home, commands, mac=False, raw=False):
         if n in codes: continue
         said("git", "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", commit, at=home)
         code, took = map(int, said("git", "show", f"{commit}:code", at=home).split())
-        texts[n], codes[n] = said("git", "show", f"{commit}:out", at=home).rstrip(), code
+        texts[n], codes[n] = said("git", "show", f"{commit}:out", at=home).rstrip(), code; keeps(run)
         (folder / f"{n}.txt").write_text(texts[n]); own = texts[n].splitlines()
         if not raw: print(f"== exit {code}, {took} s, all {len(own)} lines in {folder}/{n}.txt: {commands[n]}\n" + "\n".join(line[:600] for line in own[-TAIL:]), flush=True)
   finally:

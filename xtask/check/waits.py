@@ -24,7 +24,9 @@ uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py
 uv run -q --no-project -p 3.14 python -B xtask/check/better.py
 uv run -q --no-project xtask/check/better.py systems
 uv run -q --no-project xtask/check/paint.py $TMPDIR/shots 2>&1 | tail -3
-cargo xtask try --cloud --mac --over $TMPDIR/draft -- 'uv run -q --no-project xtask/check/placed.py turns'""",
+cargo xtask try --cloud --mac --over $TMPDIR/draft -- 'uv run -q --no-project xtask/check/placed.py turns'
+( cargo xtask try kits/a --over $TMPDIR/draft --cloud -- 'cargo xtask check walks' ) 2>&1 | tail -5
+export PYTHONUNBUFFERED=1; mkdir -p $TMPDIR/soon; ( cargo xtask try kits/a --cloud -- 'cargo xtask check walks' ) > $TMPDIR/soon/a.txt 2>&1""",
   "goes": """cargo xtask try HEAD -- cargo xtask check dictation:line
 cargo xtask try crates/furb-log -- cargo nextest run -p furb-log
 export PYTHONUNBUFFERED=1; mkdir -p $TMPDIR/soon; ( FURB_SCREENS=$TMPDIR/shots python3 xtask/check/window.py side edits ) > $TMPDIR/soon/a.txt 2>&1
