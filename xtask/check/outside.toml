@@ -54,3 +54,23 @@ wrap = "name"
 
 [dictation.settings]
 "kits.openai.services" = "any"
+
+[voice.agent]
+Refused = "any"
+asyncio = "any"
+bash = "command stdin timeout ok show"
+calls = "any"
+hooks = "any"
+me = "any"
+model = "name"
+on = "*kinds"
+stand = "name text"
+start = "f *x"
+stop = "name"
+talk = "to made **line"
+to_inbox = "who text most row"
+"me.hold_most" = "any"
+"me.name" = "any"
+
+[voice.settings]
+"kits.openai.services" = "any"

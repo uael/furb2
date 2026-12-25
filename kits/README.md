@@ -100,7 +100,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | `WORDS = {"todo": {"folder": "folder"}}` | what fits an argument: a kind that a window completes, a list, or `""` for any words |
 | `settings` | its values now, with `settings["folder"]` for its place |
 | `vars(me).setdefault("todo", {})` | your state, also after off and on, and in a copy of the agent |
-| `call(kind, *words, made=, show=, before_reply=)` | begins work outside. `made` makes the result of the raw value, `show` picks what the model reads, `before_reply=True` holds the next reply, `2` for two seconds at most |
+| `call(kind, *words, made=, show=, before_reply=)` | begins work outside. `made` makes the result, `show` picks what the model reads, `before_reply=True` holds the next reply, `2` for 2 s at most, or for `me.hold_most` |
 | `talk(name, **line)` | says a line to another agent |
 | `call("trusts", {name: text})` | may code found in the folder run: `""`, or why not |
 | `call("back", ...)`, `call("cost")`, `call("model", name)`, `reload()` | go back to an earlier row, what was spent, another model, all kits anew |

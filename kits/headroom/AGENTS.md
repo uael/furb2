@@ -29,3 +29,4 @@ Many sessions of several projects work on one computer that its owner uses at th
 - A run whose test got KILL leaves commands that wait for a file for ever: each bounds itself by `signal.alarm`.
 - Try a change on the real machine for some minutes, by a copy that runs from `$TMPDIR`, before it lands: the two faults that hurt others were seen there and in no play.
 - A planted guard with no bound reaches each process of the real machine: one ended what the plays beside it had begun, and the right case was red for it. So `GUARD` in `try.py` gives `left()` only what bears the folder of the play.
+- `xtask/check/hands.py` reads `_START` out of `agent.py` to play the row that `window.py` hides. After a change of either play `cargo xtask check hands` too: the scenes of the kit held, and an agent at rest read as working.

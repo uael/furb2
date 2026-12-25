@@ -36,6 +36,7 @@ def bound(text):
         got.update({t.id: "any" for to in getattr(n, "targets", None) or [n.target] for t in ast.walk(to) if isinstance(t, ast.Name)})
   for n in ast.walk(tree):
     if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "me" and isinstance(n.ctx, ast.Store): got[f"me.{n.attr}"] = "any"
+    if isinstance(n, ast.Call) and [getattr(one, "id", "") for one in (n.func, *n.args[:1])] == ["getattr", "me"] and isinstance(n.args[1], ast.Constant): got[f"me.{n.args[1].value}"] = "any"  # what a kit sets for furb to read
     if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "me" for t in n.targets) and isinstance(n.value, ast.Call): got.update({f"me.{k.arg}": "any" for k in n.value.keywords if k.arg})
   return got
 
@@ -110,7 +111,7 @@ def main(*args):
   one = {"ada": {"window": {"order": "line", "gone_name": "any"}, "settings": {"kits.none.such": "any"}}}
   seen = {"a name that is gone": len(faults(one, sides, keys)) == 2, "a word that has another name": not still("line", "text"), "a word less": not still("line kind", "line"), "words that go by name": not still("kind made=", "kind"),
     "all words after it": not still("kind *words", "kind"), "one word more at the end is none": still("line", "line fast"), "a def that is no def now": not still("line", "any"), "what goes by name or place is none": still("kind made=", "kind made"),
-    "a name that is a local one elsewhere": takes("def a(text): return text\ndef b(): return text(me.now)\nown = 1\nprint(own)") == ({"text", "me", "print"}, {"now"}, set())}
+    "what a kit sets for furb to read": "me.most" in bound("def f(): return getattr(me, 'most', 2)"), "a name that is a local one elsewhere": takes("def a(text): return text\ndef b(): return text(me.now)\nown = 1\nprint(own)") == ({"text", "me", "print"}, {"now"}, set())}
   bad += [f"NOT SEEN {law}" for law, saw in seen.items() if not saw]
   print(*bad, f"{len(those)} kits outside, {sum(len(names) for has in those.values() for names in has.values())} names, {len(seen)} laws, {len(bad)} faults", sep="\n")
   return bool(bad)

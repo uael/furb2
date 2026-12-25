@@ -23,6 +23,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 | Cases on the real program | `FURB=$PWD/target/ready/furb python3 xtask/check/breaks.py folders shrinks bare`, 30 s |
 | `try.py NAME` with one case and no `+` | each case as a command of its own, side by side, and the planted faults once before the landing. One that loads `window.py` runs by `uv run -q` |
 
+- These rows play the furb that landed last on the texts of now. When `git diff --stat $(basename $(readlink target/ready)) main -- crates` names Rust, play at GitHub: a new type in a `kit.toml` was unknown to the older program, its notices pushed the page, and six of eight scenes were red for that alone, after 20 minutes.
 - One command, one program: `window.py NAME` with `paint.py` behind it waits for a place, and so does a search that names `cargo build` in its pattern, since the whole line is read. Three such waited 14 minutes each.
 - Build a next step in a copy, `$TMPDIR/w/NAME`, so that the tree holds no half edit when you land. A landing takes the files as they stand when you call it, and what you write while it waits goes only with another one. A case of `breaks.py` plays a copy only from a whole copy of the tree, since it takes the texts beside itself: `FURB_ROOT` at a copy played the kit that had landed. That copy wants a `git init` and a path as short as `/private/tmp/x/t`, or its socket fails. `window.py` with `KIT` at a copy refuses each scenario that the tree has too.
 
@@ -30,6 +31,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 
 - It ends at what the agent sends. That a refused call did nothing shows only on the real program, by the file or the setting that it would have changed.
 - A hook that raises breaks no scene by itself: it writes into the inbox. So a scene also looks for `Error` in `w.furb.history + w.furb.inbox`.
+- A scenario of the window in a `check.py` has the kit of that file on, also one that is off for a new person. `NEEDS = ["schedule"]` in that file, or in one of `scenes/`, names what else it rests on. `/config` in a scene is for a person who turns it on.
 - It plays few kits. For what an agent is told at a look, a start or a compaction, play `breaks.py folders`, `shrinks` and `bare`, which have all of them.
 - A name that you bind on a `Walk` can be one of its own, such as `ran`, `asked`, `said` or `open`: `git grep -n 'self.NAME' -- xtask/check/orders.py`.
 - Name its ask high, such as `ask99`, and give a setting of another kit by hand only when you must: a new setting of a kit then breaks there, so `git grep '"most": 6' -- 'kits/*/check.py'` before you land one. One of the kit itself: `w.kits[NAME][2] = {**w.kits[NAME][2], "lead": 0}; w.step("kit", *w.kits[NAME])`. A plain `Walk` has no `settle()`: the checks that call it brought their own.
@@ -37,13 +39,14 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 - What people are told is not in `w.said`, which holds the words that you give: wrap `w.kernel.step`, as `hears` in `kits/improve/check.py`. `w.open` keeps the ask that made a call, so one that a kit let go by `.by = None` is seen at `w.furb.calls[NAME].by`.
 - An ask that comes while a reply is open stands in the inbox: give one more reply before you judge what a copy or a compaction keeps. A person who speaks then gets a reply of his own beside it, and the program that you give goes to the last of them. A reply that ran nothing yet is asked anew by his words, so to give a program while a look is under way let an agent speak, by a name without `@`.
 - To play a going back give `w.step("back", ..)` the marks by hand, and `w.open.clear()` right before it, also before the second one: calls that the walk still holds open are red as `calls: ..`. An event that falls in between, such as `rest`, comes by a `w.step()` after the first answer that you give.
+- The defaults of the kits choose the draws of the walks, so a change of one `default` can show an old fault of the core. When `orders.py --walk N SEED` ends with no kit on, it is no fault of yours: give its first rows to `engine`, and hold the landing until his repair stands.
 - What a kit does at rest comes after the agent has answered: give a program that ends with `say()`, then `w.step("tick")`. While words of a person wait, nothing rests.
 - One that seeks the open ask, or gives all calls their end, leaves out those whose first word is `@people`: a kit can keep an open call there that is no question.
 - One that gives an ask to an expert of `team`, or to a kit that loads `git`, gives the `bash` that looks where git stands first.
 - The clock stands until you move `w.now`. `w.tick()` jumps to the next timer however late that is, so it proves no bound on time: `w.now += 91; w.step("tick")` does. A timer that comes again never lets a random order rest: `PROGRAMS` and `COMMANDS` name only what ends.
 - What a reply used, the third value that you give it, holds `window` and `keeps` both, as `{"window": 200_000, "keeps": 300}`: with one alone the scene ends by a `KeyError`.
 - One process has one engine, so a second `Walk` ends the first. `w.copy()` begins a copy with the model `script`, and `me` keeps what the first one set there: take a field away by `vars(w.furb.me).pop(name, None)` when its absence is the case. To go back to a moment, see `went_back` in `kits/schedule/check.py`.
-- `*` in a pattern of `files()` also fits `~`, and `check.py` has no `__file__`. The list of wishes is found at `.furb/wishes/list.toml` once `w.disk[".furb/wishes/.gitignore"]` stands there right after its `Walk`.
+- `*` in a pattern of `files()` also fits `~`, and `check.py` has no `__file__`: a file beside it is `pathlib.Path((lambda: 0).__code__.co_filename).with_name("look.py")`. A path from the root holds in `kit.py`, and is red at GitHub in `taught` and `laws`, which run from elsewhere. The list of wishes is found at `.furb/wishes/list.toml` once `w.disk[".furb/wishes/.gitignore"]` stands there right after its `Walk`.
 
 ## A case with the real program
 
@@ -64,6 +67,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 
 ## A planted fault
 
+- A planted fault that is `NOT SEEN` can have its scene: `orders.py` counts none that also breaks on the right text, and says nothing of it. So play that scene alone first. One was red for a stand-in that gave an ask of an agent as a list, where the session gives `{"text", "who", "waits"}`, and hid four faults.
 - A `try.py` with a list of its cases passes over one that stands in no list, and its planted faults too: let `main()` refuse a planted fault whose case is not played, as `kits/team/try.py`.
 - A second way that comes after some seconds, such as a timer, hides a planted fault: the case then has to bound the time, as `renames` in `kits/acp/try_editor.py`.
 
