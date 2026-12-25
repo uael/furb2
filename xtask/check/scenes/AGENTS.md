@@ -6,7 +6,7 @@ What each check needs that opens a window. All else on checks stands in the fold
 
 - `NAME.py` holds `WORDS`, `PLANT` and one function of its own name. One that lacks a name stops each scene with a `KeyError`. `BARE = True` takes each kit off.
 - A key that the kit of a scene takes can become one of furb. Take one that `git grep -nE '"f[0-9]+"' crates/furb-window/widgets kits` does not name.
-- The plant takes away what the scene looks for, as `notices.clear()`, by a wrap whose first argument is what stands below: `@wrap("says")` over `def _(below, said)`. It runs as a kit does, so a def of a widget is out of its reach: change `me` in a wrap. One that raises, or whose words stand elsewhere too, is `NOT SEEN`. One that ends the window is told as a fault of the window.
+- The plant takes away what the scene looks for, as `notices.clear()`, by a wrap whose first argument is what stands below: `@wrap("says")` over `def _(below, said)`. It runs as a kit does, so a def of a widget is out of its reach: change `me` in a wrap. One that raises, or whose words stand elsewhere too, is `NOT SEEN`. One that ends the window is told as its fault.
 - A fault in the window of a kit is planted into the lines of that kit: `WINDOWS` and `WINDOW_PLANTS` of its `check.py`.
 - `until()` takes a pattern and has a bound of its own. A loop of yours gets one, as `assert time.monotonic() < late` with `LAST` of `sys.modules["__main__"]`. That something went is `w.until(r"(?s)\A(?!.*its words)")`.
 - A sentence gets `\s+` between its words. The name in a chip follows a blank that never breaks: `▣\simage-1`. A time reads `0.3s`, `12s` or `1m 05s`.
@@ -26,13 +26,13 @@ What each check needs that opens a window. All else on checks stands in the fold
 - Two presses that must come within seconds take no image between them. How many agents work counts what a kit does for itself too.
 - What a provider says while it waits: a `script.py` of the room, as `outage.py`. A message that waits in the queue: `unqueues.py`. A session that is busy: `pkill -STOP -f "serve {w.room}"`, with `-CONT` in a `finally`. The logins of this machine show in some lists, so take both words.
 - `kill()` ends the window and not its daemon, which goes on with the `FURB_ROOT` of before: `w.kill(); w.daemon()` comes before a window on another one, or no fault in its files is seen.
-- The code of an old fault can be gone, and then no plant brings it back. Play the scene with an older furb by `FURB` and `FURB_BIN`, which shows it red, and plant work of that size, as `behind.py`.
+- When the code of an old fault is gone, play the scene with an older furb by `FURB` and `FURB_BIN`, which is red, and plant work of that size, as `behind.py`.
 - `Window` begins the daemon by the bare word `furb` of your PATH. What must see a draft of the daemon begins it first by its whole path, as `ages.py`.
 - A second window on the bed of a scene ends by `kill()`: `over()` takes the folder of both.
 - Windows that began are counted by `\x1b[>3u` in `w.raw`.
 - The terminal of a program that ended gives `b""` on macOS and raises `OSError` on Linux.
 - `w.text()` knows no second screen: where the window leaves it and begins anew, the old page stands there still. A law on an empty or a wrong page reads `w.raw` behind the last `\x1b[?1049l`, or puts `\x1b[H\x1b[2J` in its place before pyte reads it, as `switch` in `xtask/bench/duo.py`.
-- `print` is shown nowhere: put what you collect into the text of an `assert`.
+- `print` is shown nowhere: put what you collect into the text of an `assert`, worked out before it: a fault in it shows once it is red.
 - `furb say "/run .."` waits for the end of what it runs, and a command that still runs holds the end of a play: begin it by `Popen`, and `furb --in ID stop` in a `finally`. `PYTHONFAULTHANDLER=1` with `timeout -s ABRT 100` before `uv run` names the line where a play hangs.
 - A fault of a wrap is told in a row that an open list covers. Run the `window.py` of a kit by `exec` with stand-ins for `wrap`, `show` and `me`: that names the line in a second.
 
