@@ -198,7 +198,7 @@ class Session(bench.Run):
   def __init__(self, harness, model, port, name=""): super().__init__(harness, "gozero", model, port, name)
 
   def opens(self, app=None):
-    if app: subprocess.run(["cp", "-cR", app, self.room / "app"], check=True)
+    if app: subprocess.run(["cp", "-cR", app, self.room / "app"], check=True); bench.cached(self.room)
     else: bench.clone("gozero", self.room / "app")
     self.again()
 

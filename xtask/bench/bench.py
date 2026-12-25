@@ -116,12 +116,18 @@ def near(task, home, tmp, app=None):
   venv = BASE / (task.split("-")[0] + "-venv")
   paths = [venv / "bin"] * venv.exists() + [f"{app}/node_modules/.bin"] * (app is not None and (app / "node_modules/node").exists()) + [BASE / "go/bin", BASE / "npm/bin", "/opt/homebrew/bin", HOME / ".local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
   return {**({"PYTHONPATH": f"{app}/src:{app}"} if app and venv.exists() else {}), "PATH": ":".join(map(str, paths)), "HOME": str(home), "TMPDIR": str(tmp), "LANG": "en_US.UTF-8", "USER": os.environ["USER"], "LOGNAME": os.environ["USER"], "SHELL": "/bin/bash",
-    "GOPATH": str(BASE / "go"), "GOCACHE": str(BASE / "gocache"), "GOFLAGS": "-modcacherw", "COREPACK_HOME": str(BASE / "corepack"), "pnpm_config_verify_deps_before_run": "false", **dict.fromkeys(("VITEST_MAX_WORKERS", "VITEST_MAX_FORKS", "VITEST_MAX_THREADS", "PYTEST_XDIST_AUTO_NUM_WORKERS"), "2"), "GOMAXPROCS": "4", "npm_config_update_notifier": "false", "GIT_AUTHOR_NAME": "dev", "GIT_AUTHOR_EMAIL": "dev@example.com", "GIT_COMMITTER_NAME": "dev", "GIT_COMMITTER_EMAIL": "dev@example.com"}
+    "GOPATH": str(BASE / "go"), "GOCACHE": str(app.parent / "gocache" if app else BASE / "gocache"), "GOFLAGS": "-modcacherw", "COREPACK_HOME": str(BASE / "corepack"), "pnpm_config_verify_deps_before_run": "false", **dict.fromkeys(("VITEST_MAX_WORKERS", "VITEST_MAX_FORKS", "VITEST_MAX_THREADS", "PYTEST_XDIST_AUTO_NUM_WORKERS"), "2"), "GOMAXPROCS": "4", "npm_config_update_notifier": "false", "GIT_AUTHOR_NAME": "dev", "GIT_AUTHOR_EMAIL": "dev@example.com", "GIT_COMMITTER_NAME": "dev", "GIT_COMMITTER_EMAIL": "dev@example.com"}
 
 
 def clone(task, to):
   to.parent.mkdir(parents=True, exist_ok=True)
   sh("cp", "-cR", BASE / task, to, check=True)
+  if (to / "go.mod").exists(): cached(to.parent)
+
+
+def cached(room):
+  """The cache of Go for one room, begun as `prepare` left it and gone with the room. Go keys what it builds by the folder too and bounds no size, so one cache for all rooms grew to 38 GB in two days."""
+  sh("cp", "-cR", BASE / "gocache", room / "gocache", check=True)
 
 
 # The judge
@@ -178,6 +184,7 @@ def prepare(harnesses=""):
 git init -q -b main; git fetch -q --depth 1 {meta["repository_url"]} {meta["base_commit_hash"]}; git checkout -q -B main FETCH_HEAD; rm -f .git/FETCH_HEAD
 git config core.hooksPath /dev/null; {TASKS[task]}; git ls-files -o --exclude-standard >> .git/info/exclude; git checkout -q -- .; touch .git/ready""", env=near(task, HOME, "/tmp"))
       if done.returncode: raise RuntimeError(f"{task}: {done.stderr[-800:]}")
+    if (app / "go.mod").exists(): sh("go", "test", "-run", "^$", "./...", cwd=app, env=near(task, HOME, "/tmp"))  # so no first run pays for what all rooms share
     ctrf = BASE / f"ctrf-{task}"
     if "/opt/" in (image := (SPECS / task / "environment/Dockerfile").read_text()) and not (ctrf / "node_modules").exists():
       ctrf.mkdir(parents=True, exist_ok=True); sh("npm", "install", "--no-audit", "--no-fund", *dict.fromkeys(re.findall(r"\b(?:jest|mocha)-[\w-]+@[\d.]+", image)), cwd=ctrf, check=True)
@@ -529,7 +536,7 @@ def walls(run):
   return (f'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))(allow network-outbound (remote ip "localhost:*"))'
     f'(deny file-read-data {under("literal", "/private/tmp", "/private/var/run", "/Users", "/Applications", "/Library", "/System", "/System/Library")} {under("subpath", "/System/Volumes", "/Volumes", ROOMS, HOME)})(deny file-write* (subpath "/"))(allow file-write* {under("subpath", "/dev", "/private/tmp", "/private/var/folders", "/private/var/tmp")})(deny file-write* (subpath "{ROOMS}"))'
     f'(allow file-read-data {under("subpath", *[HOME / part for part in (".local", ".opencode", ".pi/agent/bin", ".pi/agent/install", ".cache/uv", ".cache/furb-v2")])} {under("literal", pathlib.Path(__file__).resolve())})'
-    f'(allow file-read-data {under("subpath", run.room, *[STORE / part for part in ("base", "apps", "bin", "v2")])})(allow file-write* {under("subpath", run.room, BASE / "go", BASE / "gocache")}){own}')
+    f'(allow file-read-data {under("subpath", run.room, *[STORE / part for part in ("base", "apps", "bin", "v2")])})(allow file-write* {under("subpath", run.room, BASE / "go")}){own}')
 
 
 class Run:
