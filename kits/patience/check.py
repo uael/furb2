@@ -20,6 +20,7 @@ PLANTS = [
   ("a command is named by the program that a kit put before it", 'getattr(a, "command", a.what[1][0]))[:100]', "a.what[1][0])[:100]"),
   ("a command with a timeout of its own holds the work", "a.kit not in kits and ", "a.what[1][2] == 600 and a.kit not in kits and "),
   ("a tail that holds back the output is not named", "if held else", "if 0 else"),
+  ("a silent command says nothing of what it used", " if used else \"\")", " if 0 else \"\")"),
   ("a command that no program awaits is told", 'a.by.state == "works" and ', ""),
   ("two calls at once leave two timers", "  old, me.watch = getattr(me, \"watch\", None), asyncio.current_task()", "  old = getattr(me, \"watch\", None); await asyncio.sleep(0); me.watch = asyncio.current_task()"),
 ]
@@ -45,12 +46,15 @@ def looks(texts, Walk):
     w.give(open_("reply")[0], [program, 100])
     while not (more := [n for n in open_("bash") if "/out" in w.open[n][2][0]]) and w.clock is not None and w.clock - began < 800: w.tick()
     if not more: return w, None
-    w.give(more[0], [0, wrote]); return w, w.now - began
+    w.give(more[0], [0, wrote])
+    if not wrote: w.give(next(n for n in open_("bash") if "ps -" in w.open[n][2][0]), [0, "7 201.36 12"])
+    return w, w.now - began
   for program in "print(await bash('npm test', timeout=1200))", "print(await bash('npm test'))":
     w, at = play(program)
     if at is None or not 59 < at < 62: return f"{program} is looked at after {at} s"
   if "3 of 90 tests" not in str([a[2] for a in w.open.values() if a[0] == "reply"]): return "its agent gets no turn with what it wrote"
   if "`| tail` holds it back" not in str([a[2] for a in play("print(await bash('npm test 2>&1 | tail -80'))", "")[0].open.values() if a[0] == "reply"]): return "nobody says why nothing is seen of a command behind a tail"
+  if "nothing yet. What runs of it used 7 s of the processor, and the load of the machine is 201 on 12 cores." not in str([a[2] for a in play("print(await bash('npm test'))", "")[0].open.values() if a[0] == "reply"]): return "nobody says whether a silent command works or waits"
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["pass", 100])
   if (at := w.clock) is not None and at - w.now < 600: return f"after pass it is asked again in {at - w.now} s"
   w, _ = play("a = bash('TEAM_WHO=x heavy'); a.command = 'npm test'; print(await a)")

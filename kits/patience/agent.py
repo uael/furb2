@@ -41,12 +41,17 @@ async def _watch(*_):
     p.unread, p.now, p.asked = True, True, now
     return
 
+_USED = r'''export LC_ALL=C; ps -wwaxo pid=,ppid=,time=,command= | awk -v id=%s -v load="$(uptime | sed 's/.*averages*: *//; s/[, ].*//')" -v cores="$(getconf _NPROCESSORS_ONLN)" '
+  { n = split($3, t, /[-:]/); s = 0; for (i = 1; i <= n; i++) s = s * (i == 2 && $3 ~ /-/ ? 24 : 60) + t[i]; up[$1] = $2; took[$1] = s; if ($0 ~ "/jobs/" id "$") top = $1 }
+  END { if (top) { for (p in up) { for (q = p; q in up && q != top; q = up[q]); if (q == top && p != top) all += took[p] } printf "%%d %%s %%s", all, load, cores } }' '''  # the time of all that its supervisor started and that still runs
+
 async def _shows_long(a):
   """A test of four minutes held the work where others read and wrote on meanwhile: its agent gets one turn with what it wrote so far."""
   wrote = (await a.so_far()).strip()
+  used = None if wrote else re.fullmatch(r"(\d+) ([\d.]+) (\d+)", (await bash(_USED % a.id, ok=None)).strip())  # one that waits and one that gets no turn are both silent
   if not _awaited(a): return
   held = re.search(r"\|\s*(tail|sort|wc)\b[^|;&]*$", str(getattr(a, "command", a.what[1][0])))  # a run lost 900 s so, with a turn every four minutes that had nothing to show
-  to_inbox("patience", f"{a.id} runs for {round((loop().time() - a.since) / 60)} min and goes on: {_runs(a)}\n" + (f"Its last lines:\n{wrote[-600:]}" if wrote else "It wrote nothing yet.") + (f" What it writes shows only at its end, since `| {held[1]}` holds it back: to follow it, stop it and run it without that, with show=span(-80)." if held else "") + "\nDo now what needs none of it, stop it when it will not end, or write pass to wait on.")
+  to_inbox("patience", f"{a.id} runs for {round((loop().time() - a.since) / 60)} min and goes on: {_runs(a)}\n" + (f"Its last lines:\n{wrote[-600:]}" if wrote else "It wrote nothing yet." + (f" What runs of it used {used[1]} s of the processor, and the load of the machine is {float(used[2]):.0f} on {used[3]} cores." if used else "")) + (f" What it writes shows only at its end, since `| {held[1]}` holds it back: to follow it, stop it and run it without that, with show=span(-80)." if held else "") + "\nDo now what needs none of it, stop it when it will not end, or write pass to wait on.")
   a.by.unread = a.by.now = True
 
 def _back(ended=False):
