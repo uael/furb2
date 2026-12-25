@@ -3,6 +3,7 @@
 import json, os, re, signal, subprocess, sys
 
 MOST = 1 << 22  # the bytes that are read of all new files
+FEW = 500  # the files that are named, those that changed last
 
 runs = []
 
@@ -30,6 +31,11 @@ def lines(path, most):
   except OSError: return 0, 0
   return (0 if b"\0" in text[:8000] else text.count(b"\n") + (text[-1:] not in (b"", b"\n"))), len(text)
 
+def aged(path):
+  """When a file changed last, and one that is gone before all others."""
+  try: return os.lstat(path).st_mtime
+  except OSError: return 0
+
 OURS = [f":(exclude,glob)**/.*{mark}" for mark in ("[0-9a-f]" * 8 + ".part", "[0-9a-f]" * 8 + ".new", ".[0-9]*-[0-9]*.part")]  # what furb writes beside a file for a moment, as in agent.py
 
 
@@ -37,16 +43,18 @@ def stands():
   head = dict(row[2:].split(" ", 1) for row in said(git("status", "--porcelain=v2", "--branch", "--untracked-files=no", "--ignore-submodules")).split("\n") if row.startswith("# "))
   born = head["branch.oid"] != "(initial)"
   base = "HEAD" if born else said(git("hash-object", "-t", "tree", os.devnull)).strip()
-  changed, new = git("diff", "--no-ext-diff", "--numstat", base, "--", ".", *OURS), git("ls-files", "--others", "--exclude-standard", "-z", "--", ".", *OURS)  # both at once
-  rows = [row.split("\t") for row in said(changed).split("\n") if row]
-  more, less, left = sum(int(r[0]) for r in rows if r[0] != "-"), sum(int(r[1]) for r in rows if r[1] != "-"), MOST
-  names = said(new).split("\0")[:-1]
-  for name in names:
-    if left <= 0: break
-    count, size = lines(name, left)
-    more, left = more + count, left - size
+  changed, new = git("diff", "--no-ext-diff", "--numstat", "-z", "--relative", base, "--", ".", *OURS), git("ls-files", "--others", "--exclude-standard", "-z", "--", ".", *OURS)  # both at once
+  each, left, rows = {}, MOST, iter(said(changed).split("\0")[:-1])
+  for row in rows:
+    more, less, path = row.split("\t")
+    if not path: path = [next(rows), next(rows)][1]  # a file that moved has its older name first
+    each[path] = [int(more.strip("-") or 0), int(less.strip("-") or 0)]  # one that is no text has - in place of a number
+  for name in said(new).split("\0")[:-1]:
+    count, size = lines(name, left) if left > 0 else (0, 0)
+    each[name], left = [count, 0], left - size
   ahead, behind = (abs(int(n)) for n in head.get("branch.ab", "+0 -0").split(" "))
-  return {"branch": "" if head["branch.head"] == "(detached)" else head["branch.head"], "at": head["branch.oid"][:9] if born else "", "files": len(rows) + len(names), "more": more, "less": less,
+  return {"branch": "" if head["branch.head"] == "(detached)" else head["branch.head"], "at": head["branch.oid"][:9] if born else "", "files": len(each), "more": sum(two[0] for two in each.values()), "less": sum(two[1] for two in each.values()),
+          "each": {path: each[path] for path in sorted(each, key=aged, reverse=True)[:FEW]},
           "upstream": head.get("branch.upstream", ""), "ahead": ahead, "behind": behind}
 
 def pull():

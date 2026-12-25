@@ -148,7 +148,7 @@ def case_types(w, fake):
   w.type(" "); w.rest(0.05); w.type(FOCUS); w.rest(1.2); w.type("\x1b[Isix\r"); w.until("heard")
   assert w.said()[-1] == "one two  three four five six", w.said()
   assert not fake.asked and not list(w.base.glob("home/state/dictation/takes/*.pcm")), fake.asked
-  w.type("/model "); w.until(r"esc close {3,}● hold space dictates {3,}no price known")  # what else the foot says at its right keeps its distance
+  w.type("/model "); w.until(r"esc close {3,}hold space dictates {3,}no price known")  # what else the foot says at its right keeps its distance
 
 def case_lost(w, fake):
   """A terminal that tells releases loses one, as a phone does. No take that he does not see holds his message, and one that opened by itself goes as soon as he types or sends. Words that never come hold it for some seconds alone."""
@@ -258,14 +258,14 @@ def case_turn(w, fake):
   assert not w.said(), w.said()
 
 def case_click(w, fake):
-  """A click on the sign of the hint starts and the next one ends, one on its words opens the settings, and a release that is lost to another window ends a hold."""
+  """A click on the key of the hint starts and the next one ends, one on its words opens the settings, and a release that is lost to another window ends a hold."""
   ready(w)
   def click(sought):
     row, line = next((at, line) for at, line in enumerate(w.text().split("\n"), 1) if sought in line)
     w.type("\x1b[<0;{0};{1}M\x1b[<0;{0};{1}m".format(line.index(sought) + 1, row))
-  row = lambda: next((line for line in w.text().split("\n") if "● hold" in line), "")
+  row = lambda: next((line for line in w.text().split("\n") if "hold space" in line), "")
   while (was := row()) != (w.rest(0.6) and row()) or not was: pass  # the words of other kits come into this row one by one, and move what stands at their right
-  click("● hold"); w.until("⌃space ends"); w.until("ALPHA"); click("⌃space ends"); done(w)
+  click("hold space"); w.until("⌃space ends"); w.until("ALPHA"); click("⌃space ends"); done(w)
   click("dictates"); w.until(r"(?s)Settings +\d+ +esc ×.*› kits\.dictation"); w.type("\x1b"); w.until("ALPHA")
   hold(w, 1); w.until("let go"); w.until("ALPHA.*ALPHA BRAVO"); w.type(FOCUS); done(w)  # a window that is slow has not begun to hear by then
   twice = re.split(" (?=ALPHA)", input_(w))

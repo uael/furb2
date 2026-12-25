@@ -17,10 +17,13 @@ def stands(agent):
   works = [a for a in going() if a.agent == agent] or [a for a in running(agent) if a.kind == "reply"] or [a for those in waits.get(agent, {}).values() for n in those if (a := calls.get((agent, n))) and a.kind == "reply"]  # who waits for his own reply works
   on = [a for a in running(agent) if a.kind == "ask" and a.by and not posture(a.words)]
   if still := told_state(agent):  # what it began before runs on, and one step of it may think now
-    if any(a.kind == "reply" for a in works): return 1, ("  ", ""), min(a.at for a in works), [*still[:4], ("  ", ""), *doing(agent)[0]]
+    if any(a.kind == "reply" for a in works): return 1, ("  ", ""), doing(agent)[1], [*still[:4], ("  ", ""), *doing(agent)[0]]
     if states(agent)[0][0]["state"] == "stuck": return 0, icon("stuck"), states(agent)[0][1], still
     return 3, icon("paused"), states(agent)[0][1], still
-  if works: did_last[agent] = me.now, min(open_ or [getattr(calls.get((agent, getattr(a, "under", ""))), "end", None) or a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("working", "dim")]
+  if works:
+    says, at = doing(agent) if any(a.agent == agent for a in going()) else ([("working", "dim")], min(a.at for a in works))
+    if says[0][0] == "limit ": return 2, ("  ", ""), at, says  # it does no work until then
+    did_last[agent] = me.now, at, says
   if not (open_ or works or on or any(n[:6] == "clock " for n in waits.get(agent, {}).get("room", ()))):  # it can sleep for you
     coming = min((a.at for a in running() if a.kind == "ask" and a.agent != agent and a.words[0] == agent and me.now - a.at < 600 and f"{a.agent}.{a.name}" not in waits.get(agent, {})), default=me.now)  # it was asked and has not begun, as on a full machine. Later it sleeps: the session has not read its past since it began
     return (2, ("  ", ""), coming, [("starting", "dim")]) if me.now - coming >= 1 else (3, ("  ", ""), agents.get(agent, {}).get("at"), [("idle", "faint")])
@@ -61,7 +64,8 @@ def card(agent, how):
   if rank < 3: again(1 - me.now % 1 if gone_ < 60 else 60 - gone_ % 60)  # an hour needs no seconds, and each draws the page
   if sign == ("  ", "") and agent in (show("unread") or ()): sign = icon("unread")
   time_ = since(gone_) + " ago" * (rank == 3) if gone_ >= 60 else "now" * bool(at) if rank == 3 else f"{int(gone_)}s" if gone_ >= 1 else ""
-  if rank == 1 and at and me.now - at >= no_result.after and (last := show("gave", agent)) is not None and (dry := me.now - max(at, last)) >= no_result.after:
+  owed_ = min((asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked), default=at)  # a step is short where the work is long
+  if rank == 1 and owed_ and me.now - owed_ >= no_result.after and (last := show("gave", agent)) is not None and (dry := me.now - max(owed_, last)) >= no_result.after:
     if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does
     else: time_ = f"no result {since(dry)}"
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
@@ -74,6 +78,7 @@ def card(agent, how):
   called = agent if len(agent) <= most_ else "…" + agent[1 - most_:]  # agents of one family differ at the end
   left_, long_ = room_ - max(len(called), column_) - len(time_) - 3, lambda: sum(len(p[0]) for p in pieces(says))
   if says[:1] == [("waiting for ", "dim")] and long_() > left_: says = [("for ", "dim"), *says[1:]]  # the names matter more
+  if says[:1] == [("limit ", "warn")] and long_() > left_: says = says[1:]  # and so does until when
   if long_() > left_ < 12 and len(ran_) > 12 and len(tool(ran_)) <= left_: says = [(tool(ran_), "")]  # its program alone
   if long_() > left_ < 12: says, time_ = [("working", "dim")] * (rank == 1 and left_ > 6), ago_  # a scrap says nothing: the tip has all of it, and the time still tells since when
   if says: called = called.ljust(column_)
@@ -101,44 +106,18 @@ def paid_rows(wide):
   head = text(("Accounts", "dim"), right=("used" + " this week" * week, "faint"), cut=True, on=own[0][-1].partition(" ")[0])
   return box(column(head, *(used(wide, short(name, 14), note, share, on, names, tail) for (name, _, _, share, on), note in zip(own, notes))), edge="none")
 
-@widget("commanded")
-def commanded():
-  """The files that commands changed, as {path: (lines that came, lines that went)}, the last one last. A kit gives them."""
-  return {}
-
-altered = types.SimpleNamespace(key=None, got={}, own={})  # own says of each path whether it is a file that a kit keeps for itself
 @widget("changed")
 def files_changed(wide, most):
-  """The files that the agents changed here, the last one first, with the lines that came and went. A press opens one."""
-  those = [a for a in calls.values() if a.kind == "write" and a.end is not None and not a.error and "/.furb/" not in "/".join(["", *a.words[2:3] * (a.words[0][:1] not in "/~"), a.words[0]])] if altered.key != (key := (len(calls), len(running()), *(by := show("commanded") or {}))) else ()
-  spent = 0
-  for a in those:  # a page that opens brings a hundred changes at once, and one step has a bound
-    if (a.agent, a.name) in seen_diffs: continue
-    if spent > 20000: key = altered.key; again(0.02); break
-    spent += str(a.words[1]).count("\n") + 200; changes(a)
-  if altered.key != key:
-    altered.key, net = key, {}
-    for a in sorted(those, key=lambda a: a.end):
-      if a.words[0] not in altered.own: altered.own[a.words[0]] = bool(show("hides", a))
-      if altered.own[a.words[0]]: continue
-      of = net[path] = net.pop(path := inside(a.words[0]), {})  # what a later change takes back counts no more
-      for sign, _, row in changes(a):
-        if sign in "+-": of[row] = of.get(row, 0) + (1 if sign == "+" else -1)
-    altered.got = {path: (sum(n for n in of.values() if n > 0), -sum(n for n in of.values() if n < 0)) for path, of in net.items()}
-    altered.got = {**{path: how for path, how in ((inside(path), how) for path, how in by.items()) if not any(f"/{own}".endswith(f"/{path}") for own in altered.got)}, **altered.got}  # what an agent wrote itself stands first
-  if not altered.got or most < 3: return None
-  each = [*reversed(altered.got.items())]
-  more, less = (sum(n[i] for n in altered.got.values()) for i in (0, 1))
-  head = text(("Changed", "dim"), (f"  {many(len(each), 'file') if wide > 34 else len(each)}", "faint"), *[icon(" open" if over.files else " folded")] * (len(each) > 3), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, **({"on": "altered all"} if len(each) > 3 else {}))
+  """The files that changed here, the last one first, with the lines that came and went: against the last commit where one is, which is one count for each page. A press opens one."""
+  each, files, more, less = (held_ := show("uncommitted")) or show("altered") or ((), 0, 0, 0)  # each door gives ({path: (lines that came, lines that went)}, how many files, all that came, all that went), the last file first
+  if not files or most < 3: return None
+  each = [(inside(path), how) for path, how in each.items()]
+  head = text(("Uncommitted" if held_ else "Changed", "dim"), (f"  {many(files, 'file') if wide > 34 else files}", "faint"), *[icon(" open" if over.files else " folded")] * (len(each) > 3), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, **({"on": "altered all"} if len(each) > 3 else {}))
   if len(each) > 3 and not over.files: return column(head)
   fit = len(each) if len(each) <= most - 1 else most - 2
   over.file = max(0, min(over.file, len(each) - fit))
   rows = [text(*by_name(clip_front(path, wide - 12)), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, on=f"altered {path}") for path, (more, less) in each[over.file:over.file + fit]]
-  return column(head, *rows, text(*([icon("more"), (f"{under} more", "faint")] if (under := len(each) - fit - over.file) else [""]), on="tell altered") if len(each) > fit else None)
-
-def inside(path):
-  """A path as it stands from the folder of the session."""
-  return homed(str(path)).removeprefix(homed(me.folder).rstrip("/") + "/").removeprefix("./")
+  return column(head, *rows, text(*([icon("more"), (f"{under} more", "faint")] if (under := files - fit - over.file) else [""]), on="tell altered") if len(each) > fit else None)
 
 def by_name(path):
   """A path as pieces, with the name of the file in ink."""
@@ -176,8 +155,8 @@ def few_of(cards, most):
 
 def rest_row(those):
   """One row for all others: a press shows each."""
-  busy = sum(c[1][0] == 1 for c in those)
-  return box(text((f"{len(those)} more" + (f", {busy} working" if busy else " idle" * all(c[1][0] == 3 for c in those)), "faint"), icon(" folded"), lead=over.deep + "  ", cut=True), edge="none", pad=2, on="idle all")
+  busy, full = sum(c[1][0] == 1 for c in those), sum(c[1][3][0][0] == "limit " for c in those if c[1][3])
+  return box(text((f"{len(those)} more", "faint"), (", " * bool(full), "faint"), (f"{full} at a limit" if full else "", "warn"), ((f", {busy} working" if busy else " idle" * all(c[1][0] == 3 for c in those)), "faint"), icon(" folded"), lead=over.deep + "  ", cut=True), edge="none", pad=2, on="idle all")
 
 def end_row(under, indent):
   """The row below the list: how many stand below, and the way back to the short list, which stands here at any height of the window."""
@@ -275,7 +254,7 @@ def shuts(): (it := Side.shown()) and it.end()
 def _(name):
   one = agents.get(name, {})
   still = [p[:2] for p in pieces(stands(name)[3])] * bool(waited(name))  # whom it waits for is cut in its row
-  return [(f"{name}  ", "bold"), *still, ("   " * bool(still), ""), (one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   click to open it" if name != view.agent else "", "faint")]
+  return [(f"{name}  ", "bold"), *still, (left_on(step_of(name)[1]) + "   ", "dim"), (one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   click to open it" if name != view.agent else "", "faint")]
 
 @tip("how")
 def _(name):

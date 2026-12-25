@@ -226,7 +226,7 @@ def spending(by="agent", days=1):
 @click("spending")
 def _(_): one.end() if (one := Costs.shown()) else spending()
 @tip("spending")
-def _(_): return [("at list price", "dim"), ("   click to close" if Costs.shown() else "   click for today and the last 7 days, by agent and account", "faint")]
+def _(_): return [("since this session began, at list price: no bill where a subscription pays", "dim"), ("   click to close" if Costs.shown() else "   click for today and the last 7 days, by agent and account", "faint")]
 
 def door(node):
   """The same node, where a press on a price opens this."""

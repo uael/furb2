@@ -131,7 +131,6 @@ def opened(name):
   held[which] = not held.get(which)
   me.dirty = True
 
-@widget("commanded")
 def commanded():
   """The files that commands changed in this session, the last one behind, as {path: (lines that came, lines that went)}. Agents that work in one folder see the same change, so the one that saw the most of a file counts. A checkout is no work on its files."""
   if by_.key != len(changed_by):
@@ -147,7 +146,29 @@ def commanded():
         sums[path, agent] = had[0] + int(more.strip("-") or 0), had[1] + int(less.strip("-") or 0)  # a file that is no text has - in place of a number
     for (path, _), one in sums.items(): by_.got[path] = max(by_.got.pop(path, (0, 0)), one, key=sum)
   return by_.got
-by_ = types.SimpleNamespace(key=None, got={})
+by_ = types.SimpleNamespace(key=None, got={}, mine=types.SimpleNamespace(key=None, got={}, own={}, read=set()))  # own says of each path whether it is a file that a kit keeps for itself
+
+@widget("altered")
+def altered():
+  """What the calls that this window has seen changed, for a folder that no kit compares with a commit, as `files_changed` of the side reads it: what an agent wrote itself, then what commands did."""
+  mine = by_.mine
+  those = [a for a in calls.values() if a.kind == "write" and a.end is not None and not a.error and "/.furb/" not in "/".join(["", *a.words[2:3] * (a.words[0][:1] not in "/~"), a.words[0]])] if mine.key != (key := (len(calls), len(running()), *(by := commanded()))) else ()
+  spent = 0
+  for a in those:  # a page that opens brings a hundred changes at once, and one step has a bound
+    if (a.agent, a.name) in mine.read: continue
+    if spent > 20000: key = mine.key; again(0.02); break
+    spent += str(a.words[1]).count("\n") + 200; mine.read.add((a.agent, a.name)); show("difference", a)
+  if mine.key != key:
+    mine.key, net = key, {}
+    for a in sorted(those, key=lambda a: a.end):
+      if a.words[0] not in mine.own: mine.own[a.words[0]] = bool(show("hides", a))
+      if mine.own[a.words[0]]: continue
+      of = net[path] = net.pop(path := inside(a.words[0]), {})  # what a later change takes back counts no more
+      for sign, _, row in show("difference", a):
+        if sign in "+-": of[row] = of.get(row, 0) + (1 if sign == "+" else -1)
+    got = {path: (sum(n for n in of.values() if n > 0), -sum(n for n in of.values() if n < 0)) for path, of in net.items()}
+    mine.got = {**{path: how for path, how in ((inside(path), how) for path, how in by.items()) if not any(f"/{own}".endswith(f"/{path}") for own in got)}, **got}
+  return dict(reversed(mine.got.items())), len(mine.got), *(sum(n[i] for n in mine.got.values()) for i in (0, 1))
 
 turned = types.SimpleNamespace(key=None, rows={})
 def back(agent):

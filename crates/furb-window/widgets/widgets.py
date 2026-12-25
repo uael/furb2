@@ -1171,6 +1171,7 @@ def amount(a):
   if not held or held[0] is not rows: held = seen_amounts[a.agent, a.name] = rows, *(sum(r[0] == s for r in rows) for s in "+-")
   return held[1:]
 
+@widget("difference")
 def changes(a):
   """The rows of a change as [sign, number, text], with two rows around each."""
   if (a.agent, a.name) in seen_diffs: return seen_diffs[a.agent, a.name]
@@ -1246,13 +1247,24 @@ def named(agent, name):
   if name[:5] == "clock": return f"a timer until {clock(float(name[6:]))}" if name[6:] else "a timer"
   return short("".join(s for s, _ in pieces(label(calls[agent, name]))), 40) if (agent, name) in calls else name
 
+def left_on(those):
+  """What older programs left running, for a row that tells of the step in sight."""
+  return f"   {many(len(those), 'older command')} since {clock(those[0].at)}" if those else ""
+
+def step_of(agent):
+  """What runs for an agent: the calls of its reply or its newest program, and those that older programs left running, such as a server."""
+  those = sorted((a for a in going() if a.agent == agent), key=lambda a: a.at)
+  name = next((a.name for a in those if a.kind == "reply"), next((a.under for a in reversed(those) if getattr(a, "under", "")), ""))
+  return [a for a in those if name in (a.name, getattr(a, "under", ""))], [a for a in those if getattr(a, "under", name) not in ("", name)]
+
 def doing(agent):
-  """What an agent does now, in words, with the seconds since it began."""
-  those = [a for a in going() if a.agent == agent]
+  """What an agent does now, in words, with the time at which that very step began."""
+  those = step_of(agent)[0]
   reply = next((a for a in those if a.kind == "reply"), None)
   rest = [a for a in those if a is not reply]
   if reply:
     flow = live.get((agent, reply.name))
+    if flow and flow.waits[:5] == "limit": return [("limit ", "warn"), (f"until {clock(flow.until)}" if flow.until else "reached", "warn")], reply.at
     if flow and flow.waits and "hink" not in flow.waits: return [("no answer yet" if out_of(reply) else flow.waits, "warn")], reply.at
     return [("writing code" if flow and flow.text.strip() else "thinking", "dim")], reply.at
   if len(rest) == 1 and (said := says_itself(rest[0])): return [(said, "dim")], rest[0].at
@@ -1786,20 +1798,19 @@ def standing():
   if rank == 1:
     if not now.works or me.now - now.works < 1: return []
     again(1 - me.now % 1)
-    runs_ = [a for a in going() if a.agent == view.agent]  # what runs stands above the input with its time, so here is that of the work
-    told_ = next((i.at for i in reversed(items[-600:]) if i.sort == "talk" and i.who != view.agent and i.to in ("", view.agent) and (i.who[:1] in ("@", "") or i.to) and me.laid.get(i.key) != 0), 0)
-    at = max(at or 0, told_)  # since the last words that it got, which stand on its page
+    runs_, old_ = [a for a in going() if a.agent == view.agent], step_of(view.agent)[1]
     if runs_ and all(own_ := [says_itself(a) for a in runs_]): return [("  ", ""), (own_[0][:1].upper() + own_[0][1:], "dim"), (f" {seconds(int(max(a.lasted for a in runs_)))}", "faint")]  # a kit works for itself, and he asked for nothing
     halts_ = runs_ and all(stopper(a) == "you" for a in runs_)  # his press has an answer before the session has done it
-    return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_), soft=True), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
+    return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_), soft=True), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint"), (left_on(old_) if me.width >= 100 else "", "faint")]
   if rank == 2:
     again(1 - me.now % 1)
     those = [*waited(view.agent)]
     said = "waiting for " + "paused " * all(map(told_state, those)) + ", ".join(those) if those else "waiting"
-    if len(those) > 2:  # a row of names is longer than the foot, and the list of agents has them
+    if says[0][0] == "limit ": said = f"waiting for its limit {says[1][0]}"
+    elif len(those) > 2:  # a row of names is longer than the foot, and the list of agents has them
       busy = sum(name in agents and stands(name)[0] == 1 for name in those)
       said = f"waiting, {busy} of {len(those)} agents work" if busy < len(those) else f"waiting, {busy} agents work"
-    return [("  ", ""), (short(said, 40).capitalize(), "warn" if " paused " in said else "dim"), (f" {seconds(int(me.now - at))}" if at and me.width >= 80 else "", "faint")]  # in a narrow window the signs of the input need the place more
+    return [("  ", ""), (short(said, 40).capitalize(), "warn" if " paused " in said or " limit " in said else "dim"), (f" {seconds(int(me.now - at))}" if at and me.width >= 80 else "", "faint")]  # in a narrow window the signs of the input need the place more
   if says != [("idle", "faint")]: return [("  ", ""), ("Waiting for your answer" if any(q.agent == view.agent for q in questions()) else short(pieces(says)[0][0], 40).capitalize(), "warn")]
   if not (got := ended_now()): return []
   if any("say" in p["line"] and p["line"].get("to") == view.agent for p in state("sent").values()) or items and getattr(items[-1], "mine", False) and me.now - items[-1].at < 5: return []  # his new words are on their way, so nothing is done

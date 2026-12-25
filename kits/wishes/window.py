@@ -121,19 +121,17 @@ def has_(r):
   return f"In use since {clock(r['used'])}" if r.get("used") else "Not in use yet" if r.get("unused") else ""
 
 def due_(r):
-  """When the work on it should be done, reckoned anew at each step by the middle time of those before. A step that takes longer than that moves it on, and a night in which nobody worked counts once."""
+  """When the work on it should be done, reckoned anew at each step by the middle time of those before. A step that takes longer than that counts double, then double again, so the time stands still between two looks, and a night in which nobody worked counts once."""
   left, paced = len(r.get("steps", [])) - r.get("reached", 0), r.get("paced", [])
   if left < 1 or len(paced) < 2 or r["state"] != "open" or not any(works_(name) for name in holders(r)): return ""
   again(60)
-  each = sorted(b - a for a, b in zip(paced, paced[1:]))[(len(paced) - 1) // 2]
-  end = paced[-1] + max(each, 1.5 * (me.now - paced[-1])) + each * (left - 1)
+  each = over = max(1, sorted(b - a for a, b in zip(paced, paced[1:]))[(len(paced) - 1) // 2])
+  while over < me.now - paced[-1]: over *= 2
+  end = paced[-1] + over + each * (left - 1)
   part = 300 if end - me.now > 1800 else 60  # a time to the minute would claim more than it knows
   return clock(-(-end // part) * part)
 
-def far_(r):
-  if not r.get("steps"): return ""
-  if (due := due_(r)) and breadth() < 40: return f"{r.get('reached', 0)}/{len(r['steps'])} ~{due}"  # half of a narrow row holds no more
-  return f"{r.get('reached', 0)} of {len(r['steps'])}  ~{due}" if due else f"{r.get('reached', 0)} of {many(len(r['steps']), 'step')}"
+def far_(r): return f"{r.get('reached', 0)} of {many(len(r['steps']), 'step')}" if r.get("steps") else ""
 
 def asks_(r): return any(a.words and any(str(said).startswith(f"Is this done? {r['words']}") for said in a.words) for a in questions())
 
@@ -144,7 +142,7 @@ STANDS = ("asks", "look", "works", "left", "done")  # what waits for him first, 
 
 @once
 def asked_for():
-  """What waits for his look, what is in work, what is left, and what he has seen. A row is (one of STANDS, his words, how far it is, the name of its press, what the pointer tells, its steps as (words, one of STANDS))."""
+  """What waits for his look, what is in work, what is left, and what he has seen. A row is (one of STANDS, his words, how far it is, the name of its press, what the pointer tells, its steps as (words, one of STANDS), when all of it should be done)."""
   look_, rows = to_look(), []
   ids = {r["id"] for r in look_}
   for r in look_ + sorted(of("open"), key=lambda r: -r.get("changed", r.get("at", 0))) + [r for r in reversed(of("done")) if r["id"] not in ids]:
@@ -152,7 +150,8 @@ def asked_for():
     far = clock(r["ended"]) if how == "look" else "" if how == "done" else far_(r) or "nobody" * nobody(r)  # how far it is and no more: who works on it stands in the tip and in the list
     who = f"   {', '.join(holders(r))}" if how in ("works", "left") and len(living()) > 1 else ""
     now_ = next((words for words, one in steps_(r) if one != "done"), "") if how in ("works", "left") else ""
-    rows.append((how, name_(r), far, f"ended {r['id']}", [(f"{now_}   " * bool(now_), ""), (f"done about {due}   " if how == "works" and (due := due_(r)) else "", ""), (short(flat(r.get("result") or r.get("why") or " … and: ".join(quotes(r))), 300), "dim" if now_ else ""), (f"   {has_(r)}" * bool(has_(r)), "dim"), (who, "dim")], steps_(r)))
+    due = due_(r) if how == "works" else ""
+    rows.append((how, name_(r), far, f"ended {r['id']}", [(f"{now_}   " * bool(now_), ""), (f"done about {due}   " if due else "", ""), (short(flat(r.get("result") or r.get("why") or " … and: ".join(quotes(r))), 300), "dim" if now_ else ""), (f"   {has_(r)}" * bool(has_(r)), "dim"), (who, "dim")], steps_(r), due))
   return sorted(rows, key=lambda r: STANDS.index(r[0]))
 
 def at_rest():
@@ -198,7 +197,7 @@ def work(below, wide, most):
     steps = [s for s in r[5] if s[1] != "done" or len(r[5]) <= room_] if r[0] == "works" else []
     steps = steps if len(steps) <= room_ else steps[:min(1, room_)]
     room_ -= len(steps)
-    shown += [text((words, "" if how == "works" else "dim"), lead=["  ", {"done": icon("done"), "works": ("› ", "dim")}.get(how, "  ")], cut=True, on=f"work {r[3]}") for words, how in steps]
+    shown += [text((words, "" if how == "works" else "dim"), lead=["  ", {"done": icon("done"), "works": ("› ", "dim")}.get(how, "  ")], right=(f"  all done ~{r[6]}" if r[6] and not n and wide >= 36 else "", "faint"), cut=True, on=f"work {r[3]}") for n, (words, how) in enumerate(steps)]
   return column(head, *[text(*why, lead="  ", cut=True)] * bool(why), *shown, *[text(icon("more") if under else "", (", ".join(f"{under.count(one)} {one}" for one in dict.fromkeys(under)), "faint"), lead="  ", cut=True)] * (len(rows) > most > 1), *[below] * bool(below))
 
 @wheel("work")

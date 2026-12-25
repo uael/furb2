@@ -316,10 +316,10 @@ def over_view(below):
 
 @wrap("foot")
 def hint(foot):
-  """How the take goes. Else how to begin, where that can work and the keys leave room: a click on the sign begins, and one on the words opens the settings."""
+  """How the take goes. Else how to begin, where that can work and the keys leave room: a click on the key begins, and one on its word opens the settings. The sign of a recording stands only while one goes on."""
   if not dialogs and (now := going()): return now
   if me.width < 60 or dialogs or foot[0] != "r" or not its.ready and not its.soon: return foot
-  if its.ready: mine = [text(icon("records", "dim"), on="dictate"), text(("hold space" if me.releases else keyed("ctrl+space"), ""), (" dictates  ", "dim"), on="dictation")]
+  if its.ready: mine = [text(("hold space" if me.releases else keyed("ctrl+space"), ""), on="dictate"), text((" dictates  ", "dim"), on="dictation")]
   else: mine = [text((f"dictation: {its.why}  ", "faint"), on="dictation")]
   wide = lambda those: sum(len(p[0]) for t in those if t[0] == "t" for p in [*t[2], *t[1].get("right", [])])
   keys = [*foot[2]]

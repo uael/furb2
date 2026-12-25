@@ -126,6 +126,15 @@ def agents(p):
   p.he("Review it with three others"); p.program('await bash("make test")', (1, "make test", None, ""), agent="judge"); p.entry("ask", "room", "@people", "bool", "May I delete the old logs?", [], agent="tester")
   p.says("Three others look at it now.")
 
+@state("limit until")
+def limited(p):
+  """Agents that a limit of their account holds: the row of each, the one row for all others and the foot say until when."""
+  held = json.dumps({"waits": "limit: The usage limit of this account is reached", "until": p.now + 8 * 3600}) + "\n"
+  for name in "main", *(f"writer{n}" for n in range(9)):
+    if name != "main": p.agent(name)
+    if name == "writer3": p.program("await bash('make')", (1, "make all", None, ""), agent=name); continue
+    p.lines.append({"flow": [name, p.entry("reply", "room", "script", 1, [], agent=name), held]})
+
 @state("half a thought", "paste=half a thought\\nand a second line")
 def draft(p):
   """A draft of several lines that he has not sent."""

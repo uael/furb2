@@ -339,6 +339,12 @@ def stands():
   if (one := seen.get(json.dumps({"kit": "git", "said": asks}))) and one["at"] == me.now: one["at"] += 20 if (pull.get("checks") or {}).get("run") or me.now - own.sent < 120 else 290
   return now, pull
 
+@widget("uncommitted")
+def uncommitted():
+  """What git holds in the folder of the agent of this page beside its last commit. The calls that a window has seen are others for each page, so a count of these read as work that was lost."""
+  now, folder = stands()[0], agents.get(state("view").agent, {}).get("folder") or "."
+  return None if "why" in now else ({f"{folder}/{path}": how for path, how in now.get("each", {}).items()}, now.get("files", 0), now.get("more", 0), now.get("less", 0))
+
 def checked(pull):
   """The checks of the pull request: a sign with what a person must know, and the page behind it."""
   got = pull.get("checks") or {}

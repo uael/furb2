@@ -132,6 +132,13 @@ def how_many(kind, names):
   """How many files or skills a kind holds, as words behind it."""
   return f"  {n}" if (kind in ("Memory files", "Files") or kind not in KINDS) and (n := sum(bool(re.search(r"[/ ]|\.md$", name)) or kind == "Files" for name in names)) else ""
 
+def prices(wide):
+  """What the agent of this view and the whole session cost since it began, each with whose it is. It is the list price, and a number that does not say so reads as a bill."""
+  mine, all_ = spent(view.agent), spent()
+  if "$" not in all_: return [(mine, "dim")]
+  both = [*[(f"{view.agent} ", "faint"), (mine, "dim"), ("   ", "")] * bool(mine), ("all ", "faint"), (all_, "faint"), ("   list price", "faint")]
+  return both if mine != all_ and measured(both) <= wide else [(mine, "dim"), (" at list price" if "$" in mine else "", "faint")]
+
 @widget("context")
 def context(wide):
   """The context of the agent of this view: its share, its bar and what it cost, on the three rows of the input, which never move. What fills it stands above them while it is open."""
@@ -157,7 +164,7 @@ def context(wide):
   says = ("empty" * bool(me.known), "dim") if not used else (f"{mark}{share:.0%}", full(share)) if window else (f"{mark}{thousands(used)}", "")
   counts, mark_ = f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used), None if of.get("upto") else shrinks_at(model, window)
   sums = [text(("Context", "dim"), icon(" open" if fills.open else " folded"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds, mark_) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
-    text((spent(view.agent) + f" by {view.agent}" * bool(spent(view.agent) and spent() != spent(view.agent) and len(f"{spent(view.agent)} by {view.agent}   all {spent()}") <= wide), "dim"), (f"   all {spent()}" if spent() != spent(view.agent) else "", "faint"), right=("  " + counts if not fills.open and not spent() else f"  compacts at {mark_:.0%}" if mark_ and wide >= 40 else "", "faint"), cut=True, on="context")]
+    text(*(paid_ := prices(wide)), right=("  " + counts if not fills.open and not spent() else f"  compacts at {mark_:.0%}" if mark_ and measured(paid_) + 17 <= wide else "", "faint"), cut=True, on="context")]
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
 @widget("brief")

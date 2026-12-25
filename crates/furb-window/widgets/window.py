@@ -28,6 +28,9 @@ def homed(said):
   """A text with ~ for the home of the machine of the session. A list [text, style] is drawn as it was written, as code is."""
   return at_home(me.home).sub("~", said) if me.home and me.home in said else said
 TEMPS = re.compile(r"(?<![\w.~}/-])(?:(?:/private)?(?:/tmp/|/var/folders/\w+/[\w+]+/T/)(?:tmp[\w.]+/)?|[~\w./-]*/\.furb/sessions/\w+/[\w.-]+/tmp/)(?=\w)")
+def inside(path):
+  """A path as it stands from the folder of the session."""
+  return homed(str(path)).removeprefix(homed(me.folder).rstrip("/") + "/").removeprefix("./")
 def untemp(said): return TEMPS.sub("", said) if "/tmp/" in said or "/T/" in said else said  # a file is named by what it is
 def pieces(x):
   """A text, a (text, style), a (text, style, on) that takes a press, or a list of them, as the pieces of one paragraph."""

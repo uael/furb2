@@ -403,7 +403,7 @@ def counted(texts, Walk):
   kept(5, "2\t0\ta.csv"); kept(9, "1\t1\ta.csv", "-\t-\tb.png"); kept(12, *(f"1\t0\t{n}" for n in range(201)))
   for step, want in (lambda: None, {"a.csv": (3, 1), "b.png": (0, 0)}), (lambda: hears(20, "back", 8, 0, "m", {"undo": 19, "files": True}), {"a.csv": (2, 0)}), (lambda: hears(30, "back", 19, 0, "m", {"undo": 29, "files": True}), {"a.csv": (3, 1), "b.png": (0, 0)}), (lambda: hears(40, "back", 8, 0, "m", {"undo": 39, "files": False}), {"a.csv": (3, 1), "b.png": (0, 0)}), (lambda: kept(9, undone="a fault"), {"a.csv": (2, 0)}):
     step()
-    if (seen := got["commanded"]()) != want: return f"it counts {seen} and not {want}"
+    if (seen := eval("commanded()", window)) != want: return f"it counts {seen} and not {want}"
 
 SCENES = {"an agent begins where files take long to read": quick, "files that take long to read are read seldom": spares, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a copy begins while the files go back": copied_back, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins, "files of which no copy could be made go back": unkept}
 

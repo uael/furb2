@@ -956,9 +956,9 @@ def replans(w):
 def paces(w):
   """For work with an end in sight he reads at the side when it should be done, and in the list too, reckoned anew at each step. Before the first step has ended no time stands there."""
   w.resize(160, 44); w.until("to main +script"); w.type("Paint the doors.\r"); w.until("Paint the doors +0 of 60 steps")
-  (w.room / "one").touch(); w.until("Paint the doors +1 of 60 +~\\d\\d:\\d\\d")
-  due = lambda: (lambda h, m: (int(h) * 60 + int(m) - time.localtime().tm_hour * 60 - time.localtime().tm_min) % 1440)(*re.search(r"\d+ of 60 +~(\d\d):(\d\d)", w.text()).groups())
-  first = due(); (w.room / "many").touch(); w.until("Paint the doors +59 of 60 +~\\d\\d:\\d\\d"); w.rest(0.5)
+  (w.room / "one").touch(); w.until("Paint the doors +1 of 60 steps\\s"); w.until("all done ~\\d\\d:\\d\\d"); w.shown("paced")
+  due = lambda: (lambda h, m: (int(h) * 60 + int(m) - time.localtime().tm_hour * 60 - time.localtime().tm_min) % 1440)(*re.search(r"all done ~(\d\d):(\d\d)", w.text()).groups())
+  first = due(); (w.room / "many").touch(); w.until("Paint the doors +59 of 60 steps\\s"); w.until("all done ~"); w.rest(0.5)
   assert first > 4 and due() < first - 2, f"after one step {first} minutes are left, after 59 {due()}:\n{w.text()}"
   w.type("/wishes\r"); w.until("done about \\d\\d:\\d\\d, by the time that its steps took so far")
 
