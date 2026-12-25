@@ -662,7 +662,7 @@ def main():
   names = names or drive.kills.share(CASES)
   import concurrent.futures as c
   bad, broke = 0, []
-  with c.ThreadPoolExecutor(6) as pool, tempfile.TemporaryDirectory(dir="/tmp") as copies:
+  with c.ThreadPoolExecutor(max(2, min(6, os.cpu_count() // 2))) as pool, tempfile.TemporaryDirectory(dir="/tmp") as copies:
     program = shutil.copy2(drive.FURB, copies)  # a landing replaces the first one in the middle of a run, and each window then takes the newer
     def run(name, root=ROOT, last=30): return subprocess.run([sys.executable, "-B", __file__, name + "!" * (root != ROOT)], stdout=subprocess.PIPE, text=True, env={**os.environ, "FURB_BIN": program, "FURB_ROOT": str(root), "TRY_LAST": str(last)}).stdout
     for name, said in zip(names, pool.map(run, names)):
