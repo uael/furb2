@@ -1,0 +1,6 @@
+walks_all-3: holds (41.0 s, 48 of processor)
+drives-6: holds (21.5 s, 15 of processor)
+plants-7: holds (68.8 s, 114 of processor)
+gone: holds (8.3 s, 1 of processor)
+usage: holds (2.6 s, 1 of processor)
+install: holds (113.9 s, 99 of processor)
