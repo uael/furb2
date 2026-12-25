@@ -5,7 +5,7 @@ def skill(name, about, text, more=""): return f"---\nname: {name}\ndescription: 
 CODE = "metadata:\n  furb: tone.py\n"
 FILES = {".git/HEAD": "", ".agents/skills/tone/SKILL.md": skill("tone", "How to speak", "Speak low", CODE), ".agents/skills/tone/tone.py": "def low(text):\n  \"\"\"In small letters.\"\"\"\n  return text.lower()\n",
   "home/.claude/skills/red/SKILL.md": skill("red", "About red", "Red is warm"), "home/.claude/skills/tone/SKILL.md": skill("tone", "Another", "Far away"),
-  "home/.claude/commands/ship.md": "Ship it well", "home/.claude/skills/torn/SKILL.md": "---\nname: torn\nText",
+  "home/.claude/commands/ship.md": "Ship it well", "home/.claude/skills/torn/SKILL.md": "---\nname: [\nText",
   "home/.claude/settings.json": '{"enabledPlugins": {"plug@shop": true, "off@shop": false}}', "home/.claude/plugins/installed_plugins.json": '{"plugins": {"plug@shop": [{"installPath": "%s"}]}}' % "home/plug"}
 
 def lists(w):
@@ -38,7 +38,13 @@ def says(w):
   w.go("@Take $red for it, and /usr/bin/tone")
   assert any("Red is warm" in text for _, text in w.sent[-3:]) and "tone" not in w.heap.furb.me.skills, w.sent[-3:]
 
+def broken(w):
+  """One that is broken says so when it is turned on, with its file and what is wrong"""
+  got = w.go("await skill('torn')")
+  assert "torn/SKILL.md, is broken: its head has no end" in got and "Text" in got, got
+
 prove("kits/skills", {
+  broken: ("bool(wrong)}\\n{text}", "0}\\n{text}"),
   lists: ("found.setdefault(", "found.__setitem__("),
   turns: ("and foreign and", "and not foreign and"),
   ends: ("me.skills.remove(name)", "pass"),

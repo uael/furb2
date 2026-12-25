@@ -1,11 +1,16 @@
 """agents: others beside you, each a session that people see. Do your own part yourself, and take one for a judgment, a large reading, or work that would hold you up. A new one knows only what you tell it, so it judges well. A copy knows all that you know. A long list goes to a few, each with a share: await asyncio.gather(*[consult(bool, q, fork()) for q in questions])."""
 COMMANDS = {"agents": "Who works here, on what and since when", "rename": "Give this session another name", "recap": "What happened since 2h, or who has a work, by words of it", "btw": "Ask something aside, while the work goes on"}
+FIRST = ["await bash('uname -srm; pwd')", "await models()"]
 vars(me).update({"began": [], "deep": 0, "by": "", "looked": 0} | vars(me))
 
 def _furb(do, who="", **words):
   a = call("furb", {"do": do, "in": who, **words})
   a.heard = True
   return a
+
+async def models():
+  """The models that start_agent() can take."""
+  return f"You are {me.name}, by {me.model}. Models: " + ", ".join(one["name"] for one in await _furb("models") if not one.get("why"))
 
 async def start_agent(name, model="", first="", copy=False):
   """Begin an agent, for its name: await ask(str, brief, await start_agent("judge", "cheap")). first is a program that runs there before, such as "me.cwd = 'crates/log'". It stays for more until retire(name)."""
@@ -70,6 +75,10 @@ async def recap(since=""):
 async def btw(question: str):
   """Answer a person aside: a copy of you does it, and nothing of it stays here."""
   say(await consult(str, question, fork()), "@people")
+
+@on("say")
+def _held(who, text, *wants):  # who asks reads it, and it costs him no reply
+  if wants and who[0] != "@" and "." in who and "" in held: _furb("run", who.rpartition(".")[0], code=f"tell({me.name!r}, 'It is paused, so your question waits until somebody resumes it')\n")
 
 @on("call")
 def _with(kind, name="", *_):

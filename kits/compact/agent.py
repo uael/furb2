@@ -31,11 +31,12 @@ async def _shrink():
   try:
     more, sizes = [text for kit in kits.values() if (text := kit.get("BEFORE", str)())], collections.Counter()
     for who, text in history: sizes[who.split()[-1]] += len(text) // 2.5
+    large = sorted(((len(repr(v)), k) for k, v in names.items() if k[:2] != "__"), reverse=True)[:8]
     room = settings["start"] - 20000 - sum(sizes[name] for name in ("first", *asks))
     got = await ask({"keep": list[str], "text": str}, f"""Your past has {me.used:,} tokens and is cut now.{" This must stay: " * any(_must)}{"; ".join(filter(None, _must))}
 keep: the parts that you need word for word, such as "reply12", {room:,.0f} tokens at most. The largest: {", ".join(f"{name} {size:,.0f}" for name, size in sizes.most_common(12))}
 text: what you must know of all else: what is under way and its next step, each rule that somebody gave, exact paths, numbers and errors, what is not proved yet and what failed. Later past("words") finds the rest.
-By themselves stay what you owe, the last words of people, and your defs, plain values and Texts: del what you need no more.
+By themselves stay what you owe, the last words of people, and your defs, plain values and Texts. del what you need no more, the largest first: {", ".join(f"{k} {size:,}" for size, k in large)}
 """ + "\n".join(more), me.name)
     late = _must[1:]
     forget(_parts(got["keep"], room), _KEY.sub("[a key]", got["text"]) + "".join(f"\nSaid after that: {one}" for one in late))

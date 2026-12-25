@@ -40,7 +40,7 @@ def skills(cwd, kit):
   for pattern, foreign, prefix in files:
     for path in sorted(glob.glob(os.path.expanduser(pattern))):
       rows, text, wrong = head(path)
-      name = rows.get("name") or (os.path.basename(os.path.dirname(path)) if path.endswith("/SKILL.md") else os.path.basename(path)[:-3])
+      name = rows["name"] if re.fullmatch(r"[\w:.-]+", rows.get("name", "")) else (os.path.basename(os.path.dirname(path)) if path.endswith("/SKILL.md") else os.path.basename(path)[:-3])
       about = rows.get("description") or text.strip().split("\n")[0][:200]
       found.setdefault(prefix + name, [path, about + f" (broken: {wrong})" * (bool(wrong) and path.endswith("/SKILL.md")), foreign])
   return found

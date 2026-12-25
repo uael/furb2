@@ -8,6 +8,7 @@ class Furb:
     self.lines.append(line)
     row = {"name": "red", "does": "works", "since": 0, "last": 5, "by": "main", "model": "opus/high", "cost": 1.5, "first": "Paint the door", "said": None}
     if line["do"] == "begin": return row | {"name": line["name"] or "new"}
+    if line["do"] == "models": return [{"name": "opus"}, {"name": "gone", "why": "no account"}]
     if line["do"] == "sessions": return [row, row | {"name": "blue", "does": "asks", "question": "Which blue?", "last": 9000, "first": "Paint the wall"}]
   def did(self, do): return [line for line in self.lines if line["do"] == do]
 
@@ -79,7 +80,7 @@ def late(w):
   """A command that runs long is told once, with the place of what it wrote"""
   w.do_bash = lambda *_: None
   w.go("a = bash('sleep 9999')")
-  assert "jobs/bash" in w.go("+1000")
+  assert "jobs/bash" in w.go("+1900")
   w.go("print('I wait', 'for it')")
   assert "jobs/bash" not in w.go("+4000")
 
@@ -92,7 +93,25 @@ def rests(w):
   w.go("+9000")
   assert w.furb.did("end")
 
+@play
+def knows(w):
+  """It knows from its start who it is, by which model, and which ones it can ask"""
+  w.go("forget()")
+  past = w.past("first")
+  assert "You are main, by scripted/echo. Models: opus" in past and "gone" not in past and "uname" in past, past
+
+@play
+def told(w):
+  """Who asks a paused agent reads so, and no reply is paid for it"""
+  w.go("/pause()")
+  w.step("say", "main.ask7", "Which color?", "str")
+  w.settle()
+  [line] = w.furb.did("run")
+  assert line["in"] == "main" and "paused" in line["code"], line
+
 prove("kits/agents", {
+  knows: ('if not one.get("why")', ""),
+  told: ('and "" in held', 'and "" not in held'),
   consults: ("finally: retire(who)", "finally: pass"),
   bounds: ("me.began.append(name)", "pass"),
   pauses: ("and not name:", "and name:"),

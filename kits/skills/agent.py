@@ -30,7 +30,7 @@ async def skill(name: "skill", on=True):
     else: code = ""
   if code: load(f"skill {name}", code)
   if name not in me.skills: me.skills.append(name)
-  return f"{f'Broken: {wrong}. ' * bool(wrong)}The skill {name}, in {path.rpartition('/')[0]}\n{text}"
+  return f"The skill {name}, {path}{f', is broken: {wrong}' * bool(wrong)}\n{text}"
 
 def BEFORE(): return f"These skills come back whole: {', '.join(me.skills)}. Turn off by skill(name, False) what your next work does not need." * bool(me.skills)
 
