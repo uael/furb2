@@ -1,0 +1,5 @@
+laws-6: holds (36.5 s, 19 of processor)
+laws-2: holds (47.9 s, 31 of processor)
+reload_sees_more: holds (49.2 s, 29 of processor)
+older: holds (12.8 s, 25 of processor)
+drives-1: holds (6.8 s, 0 of processor)
