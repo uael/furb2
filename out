@@ -1,0 +1,17 @@
+drives-5: holds (16.8 s, 2 of processor)
+breaks-2: holds (66.7 s, 95 of processor)
+reload_sees_more: fails (55.7 s, 28 of processor)
+    kill_torn: 330 turns, 0 up, 334 things, 1.32 s of a processor, the page after 0.08 s, 72 frames
+      grows: it holds 334 things, and 300 are a page
+  grows: sees what was planted: grows: it holds 334 things, and 300 are a page
+  waits: sees what was planted: waits: the newer build took the window with a menu open
+    build: 40 turns, 0 up, 44 things, 0.26 s of a processor, the page after 0.00 s, 98 frames
+      rests: what was due after 1 s came 2.0 s late
+  rests: sees what was planted: rests: what was due after 1 s came 2.0 s late
+    first: it says 'Loading the session'
+  opens: NOT SEEN, what was planted. []
+  4 plays, 1 faults
+walks-3: holds (9.1 s, 21 of processor)
+inks: holds (1.6 s, 2 of processor)
+hands: holds (21.9 s, 20 of processor)
+breaks-1: holds (98.7 s, 102 of processor)
