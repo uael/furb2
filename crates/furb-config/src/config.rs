@@ -4,7 +4,7 @@ use crate::{Kit, Known, Mark, Shipped, Stamp, TRUST, Wish};
 use furb_machine::files::{self, Outcome, Places};
 use serde::{Deserialize as _, Serialize, de::{DeserializeOwned, IntoDeserializer as _}};
 use serde_json::{Map, Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
+use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}, time::Duration};
 use toml_edit::{Document, DocumentMut, Item, Table, TableLike, TomlError, Value as Toml, ser::ValueSerializer};
 use trust::{ELSEWHERE, Thing, Trust, way};
 
@@ -766,14 +766,15 @@ impl Config {
   }
 
   pub(crate) fn stale(&self) -> bool {
-    self.changed(&self.stamps)
+    self.changed(&self.stamps, Duration::ZERO)
   }
 
   pub(crate) fn stands_on(&self) -> impl Iterator<Item = &Path> { self.stamps.iter().map(|(path, _)| path.as_path()) }
 
-  pub(crate) fn changed(&self, stamps: &[Stamp]) -> bool {
+  pub(crate) fn changed(&self, stamps: &[Stamp], stood: Duration) -> bool {
     let (still, program) = (self.stands(), self.program()); // its own mark tells that the link to its folder leads elsewhere, or that it was away
-    stamps.iter().any(|(path, was)| !(still && *path != program && path.starts_with(&self.shipped.root)) && stamp(path) != *was)
+    let young = |path: &Path| fs::metadata(path).and_then(|one| one.modified()).is_ok_and(|at| at.elapsed().is_ok_and(|age| age < stood));
+    stamps.iter().any(|(path, was)| !(still && *path != program && path.starts_with(&self.shipped.root)) && stamp(path) != *was && !young(path))
   }
 }
 

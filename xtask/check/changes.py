@@ -16,8 +16,8 @@ import kills
 ENGINE, LOOP = "crates/furb-agent/text/engine.py", "  match [kind, *words]:"
 ONE = r'''
 got = []
-async def puts(label, text, path="crates/furb-agent/text/engine.py"):
-  await bash(f"cat > new.py && mv new.py ../root/{path}", text)
+async def puts(label, text, path="crates/furb-agent/text/engine.py", then="true"):
+  await bash(f"cat > new.py && mv new.py ../root/{path}; {then}", text)
   got.append([label, str(await reload())])
 LOOP = "  match [kind, *words]:"
 def other(old, new):
@@ -29,7 +29,7 @@ reader = await start_agent("reader")
 ---''' + ONE + r'''
 await puts("good", good := other("Put a text in your next turn.", "Put a text in your turn that comes."))
 got.append(["it runs", "your turn that comes" in furb.source])
-await puts("no python", "def (")
+await puts("no python", "def (", then="sleep 1.2")  # a look by itself meets it while this command runs, before the call. Told of it twice, the model would be asked beside this program, and its next words be lost
 await puts("a raise", good + "\nraise ValueError('planted')\n")
 await puts("a loop", good + "\nwhile True: pass\n")
 await puts("not created", good.replace(LOOP, '  if kind == "created": raise ValueError("planted")\n' + LOOP))
@@ -90,10 +90,10 @@ def change(wrong):
     window.connect(str(s.place / "socket")); window.sendall(b'{"who": "check", "entries": {}}\n')
     s.until("reader awake", 60, lambda: to_inbox(s, "check", {"to": "reader", "key": "up", "say": "a message"}))  # one that sleeps hears of an edit when it wakes
     began = time.monotonic(); memory.write_text(text + "\n# by hand\n")
-    s.until("edit by hand in both agents", 10, lambda: taken("# by hand"))
+    s.until("edit by hand in both agents", 30, lambda: taken("# by hand"))
     print(f"an edit by hand came after {time.monotonic() - began:.1f} s")
     memory.write_text("this is no python\n")
-    s.until("word about the bad edit", 10, lambda: any("Error" in why for why in told()))
+    s.until("word about the bad edit", 30, lambda: any("Error" in why for why in told()))
   if "# by hand" not in named("memory"): wrong.append("a bad edit took the place of the text that runs")
   s.end(); s.start(); s.until("door", 60, lambda: to_inbox(s, "check", {"key": "again", "say": "a message"})); time.sleep(1.5)
   if len(told()) != 1: wrong.append(f"after a start the bad edit was told again: {told()}")

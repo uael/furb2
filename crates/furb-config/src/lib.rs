@@ -38,7 +38,7 @@ pub use furb_machine::{Fault, Result};
 
 use furb_machine::files::{Outcome, Places};
 use serde_json::Value;
-use std::{collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}};
+use std::{collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}, time::Duration};
 
 mod config;
 mod shipped;
@@ -177,10 +177,11 @@ impl Config {
   /// Each file and folder that was read, also one that is not there, for who lets the system tell of a change.
   pub fn stands_on(&self) -> impl Iterator<Item = &Path> { self.0.stands_on() }
 
-  /// Whether one of these files changed since, for who asks again and again.
+  /// Whether one of these files changed since, for who asks again and again. A new text counts once it stood for two seconds: who writes one and
+  /// calls for it at once hears of it by that call alone, and one that is half written is tried by nobody.
   ///
   /// What stands beside a built program counts as it was: a newer furb comes in a folder of its own, and who changes a text there by hand says so.
-  pub fn changed(&self, stamps: &[Stamp]) -> bool { self.0.changed(stamps) }
+  pub fn changed(&self, stamps: &[Stamp]) -> bool { self.0.changed(stamps, Duration::from_secs(2)) }
 
   /// Each setting that is not what `known` says, by its key, with the event that tells it to a session. `known` then holds the new values.
   /// The first is `machine`, which nobody sets: the system that furb runs on, the time zone and the folder of the
