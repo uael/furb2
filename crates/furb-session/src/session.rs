@@ -8,7 +8,7 @@ use furb_machine::{files::{self, Basis, Got, Outcome, Places, Wanted, digest}, j
 use furb_protocol::{BY, MAIN, May};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, iter, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, HashSet, VecDeque}, fs, iter, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
 
 mod back;
 mod clear;
@@ -142,8 +142,9 @@ pub(crate) struct Session {
   pub(crate) stand: Stand,
   /// Since when it rests: nobody uses it, so its timers do not count and its sandbox goes. The log holds it too.
   asleep: Option<f64>,
-  /// What [`Session::about`] gave at the last event of the agent, once it has ended: each window asks for all agents, and most ended long ago.
-  last: Option<(i64, Value)>,
+  /// What [`Session::about`] gave at the last event of the agent, once it has ended, and the keys of what people said to it: each window asks for all
+  /// agents, each word to nobody by name asks who has its key, and most ended long ago with a log that is closed.
+  last: Option<(i64, Value, HashSet<String>)>,
   /// The row at which [`Log::first`] was asked last, how what it gave begins, on one line, and who said it. The first words of a person stay that for ever.
   pub(crate) first: (i64, String, Option<String>),
   /// What leaves the agent, once the disk holds the rows that give the reason for it.
@@ -580,13 +581,19 @@ impl Session {
 
   /// What a client reads of the agent as a whole.
   pub(crate) fn about(&mut self) -> Result<Value> {
-    if let Some((_, all)) = self.last.as_ref().filter(|(row, _)| self.ended() && *row == self.row) {
+    if let Some((_, all, _)) = self.in_memory() {
       return Ok(all.clone());
     }
     let all = self.asked()?;
-    self.last = self.ended().then(|| (self.row, all.clone()));
+    self.last = if self.ended() { Some((self.row, all.clone(), self.log.people()?)) } else { None };
     Ok(all)
   }
+
+  /// What stands of it in memory, once it has ended.
+  fn in_memory(&self) -> Option<&(i64, Value, HashSet<String>)> { self.last.as_ref().filter(|(row, ..)| self.ended() && *row == self.row) }
+
+  /// Whether a person said this to it, by the whole key.
+  pub(crate) fn has_heard(&self, key: &str) -> Result<bool> { self.in_memory().map_or_else(|| Ok(self.log.place(key, |_, _| ())?.is_some()), |(.., keys)| Ok(keys.contains(key))) }
 
   fn asked(&self) -> Result<Value> {
     let waits: Map<String, Value> = serde_json::from_str(&self.waits.now)?;

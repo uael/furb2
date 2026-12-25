@@ -24,8 +24,8 @@ pub(crate) fn settle(db: &Connection, name: &str) -> Result<()> {
   Ok(())
 }
 
-pub(crate) fn stop(db: &mut Connection, name: &str, said: &str) -> Result<()> {
-  let to = db.transaction()?;
+pub(crate) fn stop(db: &Connection, name: &str, said: &str) -> Result<()> {
+  let to = db.unchecked_transaction()?;
   spend(&to, said)?;
   settle(&to, name)?;
   Ok(to.commit()?)

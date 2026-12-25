@@ -16,11 +16,10 @@ pub(crate) fn renew(db: &Connection, base: &str, texts: &str) -> Result<bool> {
   Ok(db.execute("update life set base = ?1 where base <> ?1 and not exists (select 1 from log)", [base])? > 0)
 }
 
-pub(crate) fn end(db: &mut Connection) -> Result<()> {
-  let to = db.transaction()?;
+pub(crate) fn end(db: &Connection) -> Result<()> {
+  let to = db.unchecked_transaction()?;
   to.execute_batch("delete from seen; delete from rest; update life set ended = 1, clock = null, waits = '{}';")?;
-  to.commit()?;
-  Ok(())
+  Ok(to.commit()?)
 }
 
 pub(crate) fn rest(db: &Connection, since: Option<f64>) -> Result<()> {

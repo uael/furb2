@@ -24,7 +24,7 @@ use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, MAIN, May, Refused, Sta
 use futures_util::{FutureExt as _, select_biased};
 use rustix::net::sockopt::set_socket_send_buffer_size;
 use serde_json::{Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs::{self, File}, future::pending, io, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, panic, path::{Path, PathBuf}, pin::{Pin, pin}, rc::Rc, sync::Arc, thread, time::Duration, vec::Drain};
+use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs::{self, File}, future::pending, io, iter::Peekable, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, panic, path::{Path, PathBuf}, pin::{Pin, pin}, rc::Rc, sync::Arc, thread, time::Duration, vec::{Drain, IntoIter}};
 
 mod change;
 mod counts;
@@ -502,6 +502,11 @@ impl Host {
         some = true;
       }
     }
+    // Hundreds of agents have ended after a day, so their logs close. What each window asks of all agents is read before.
+    for session in self.agents.values_mut().filter(|one| one.ended() && one.log.is_open() && one.late.is_none() && !one.wakes()) {
+      session.about()?;
+      session.log.close()?;
+    }
     Ok(some)
   }
 
@@ -730,7 +735,7 @@ impl Host {
     // The key names who speaks too, so nobody takes the key of another or one of furb.
     let named = [who, " ", &key].concat();
     // A line that comes again says nothing new, so a session that was put away after it stays there.
-    if person && self.archived.exists() && self.agents.get(to).is_some_and(|session| matches!(session.log.place(&named, |_, _| ()), Ok(None))) && let Err(why) = fs::remove_file(&self.archived) && why.kind() != io::ErrorKind::NotFound {
+    if person && self.archived.exists() && self.agents.get(to).is_some_and(|session| matches!(session.has_heard(&named), Ok(false))) && let Err(why) = fs::remove_file(&self.archived) && why.kind() != io::ErrorKind::NotFound {
       disk::note(&format!("{} stays: {why}", self.archived.display()));
     }
     let event = Event { key: Some(named), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
@@ -798,7 +803,7 @@ impl Host {
     let agent = chosen.map_or_else(|| self.first(), |session| Rc::clone(&session.id));
     // The one that gets it asks its own log as it hears it, so only the others are asked here.
     for session in self.agents.values().filter(|session| session.id != agent) {
-      if session.log.place(&key, |_, _| ())?.is_some() {
+      if session.has_heard(&key)? {
         return Ok(Rc::clone(&session.id));
       }
     }
@@ -819,7 +824,7 @@ impl Host {
     let Some((name, next)) = words.names().filter(|_| person) else { return Ok(Ok((to, words.event(who, Whom::Nobody)))) };
     // Who has the key heard these words already, whoever began or ended since. So this stands before any look at the names.
     let key = format!("{who} {key}");
-    for (agent, session) in &self.agents {
+    for (agent, session) in self.agents.iter().filter(|(agent, session)| session.is(name) || [MAIN, &*to].contains(&agent.as_str())) {
       let held = session.log.place(&key, |row, said| [Whom::Agent, Whom::Person].into_iter().find(|whom| said == named(&words.event(who, *whom), row)).unwrap_or(Whom::Nobody))?;
       if let Some(whom) = held {
         return Ok(Ok((agent.clone().into(), words.event(who, whom))));
@@ -1042,38 +1047,27 @@ impl Host {
     Ok(())
   }
 
-  /// The disk holds the log of an agent up to a row. What waited for that goes first, then what came for the agent meanwhile.
-  fn synced(&mut self, agent: &Rc<str>, row: i64, wants: Vec<Want>) -> Result<()> {
-    let Some(session) = self.agents.get_mut(&**agent) else { return Ok(()) };
-    session.synced = row;
-    let late = session.late.take().unwrap_or_default();
-    self.wanted(agent, wants)?;
-    for done in late {
-      self.came(Came::Of(Rc::clone(agent), done))?;
-    }
-    Ok(())
-  }
-
-  fn took(&mut self, agent: &str, done: Done) -> Result<()> {
-    let set = matches!(&done, Done::Ended { call, .. } if self.agents.get(agent).and_then(|session| session.open.get(call)).is_some_and(|said| kind(said) == "config"));
-    if set {
-      self.look()?;
-    }
-    if let Some(session) = self.agents.get_mut(agent) {
-      session.took(done)?;
-    }
-    Ok(())
-  }
-
   fn came(&mut self, came: Came) -> Result<()> {
     match came {
       Came::Synced { agent, row, wants, got } => {
         if let Err(why) = got.map_err(Fault)? {
           disk::note(&format!("the last commits of {agent} stay beside its log: {why}"));
         }
-        self.synced(&agent, row, wants)?;
+        // The disk holds the log up to this row. What waited for that goes first, then what came for the agent meanwhile.
+        let Some(session) = self.agents.get_mut(&*agent) else { return Ok(()) };
+        session.synced = row;
+        let late = session.late.take().unwrap_or_default();
+        self.wanted(&agent, wants)?;
+        for done in late {
+          self.came(Came::Of(Rc::clone(&agent), done))?;
+        }
       }
-      Came::Of(agent, done) => self.took(&agent, done)?,
+      Came::Of(agent, done) => {
+        if let Done::Ended { call, .. } = &done && self.agents.get(&*agent).and_then(|session| session.open.get(call)).is_some_and(|said| kind(said) == "config") {
+          self.look()?;
+        }
+        if let Some(session) = self.agents.get_mut(&*agent) { session.took(done)?; }
+      }
       Came::Client { socket, stream } => {
         self.jobs.push(Job::Accept(socket));
         if let Some(stream) = stream.map(Rc::new) {
@@ -1156,6 +1150,7 @@ impl Host {
           for session in self.agents.values().filter(|session| session.born.is_some()) {
             let works = session.id == first || !session.open.is_empty() || session.waits.now != "{}";
             from.entry(session.id.to_string()).or_insert(if works { session.synced.saturating_sub(last) } else { session.synced });
+            if session.ended() && !works { continue; }
             let before = bytes.len();
             session.log.open_entries(Out { also: &session.also, to: &mut bytes })?;
             if bytes.len() > before {
@@ -1293,21 +1288,26 @@ fn context(session: &mut Session, key: &str, part: Option<&str>) -> Result<Strin
 
 /// Give a client the end of the past of a view, before the rows that he has. Each agent gives the last of its rows, so one number for each says
 /// where the next part goes on. A copy shows what it took over in its own view alone: beside its source each row would stand twice.
+/// The past of an agent that is not there is told too, as empty: who loads it waits for this line.
 fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (before, most): (Option<&BTreeMap<String, i64>>, usize)) -> Result<()> {
   let mut sides = Vec::new();
-  let Some(one) = find(agents, of) else { return Ok(()) };
-  let all = eldest(agents).is_some_and(|first| first.id == one.id);
-  for session in agents.values().filter(|session| all || session.id == one.id) {
+  let own = find(agents, of).map(|one| &one.id);
+  let all = own.is_some() && own == eldest(agents).map(|first| &first.id);
+  for session in agents.values().filter(|session| all || Some(&session.id) == own) {
     let upto = before.map_or(Some(session.synced + 1), |before| before.iter().find(|(name, _)| session.is(name)).map(|(_, row)| *row));
-    let Some((born, upto)) = session.born.zip(upto) else { continue };
-    let rows = session.log.shows((if session.id == one.id { 0 } else { born }, upto), session.id != one.id, most + 1)?;
-    sides.push((session, upto, rows.into_iter().peekable()));
+    sides.extend(session.born.zip(upto).map(|(born, upto)| (session, born, upto, None::<Peekable<IntoIter<(i64, f64)>>>)));
   }
-  // Newest first, so what is too much is what is oldest.
+  // Newest first, so what is too much is what is oldest. No row is later than its agent, so a log is read once that one is next.
   let (mut past, mut size) = (Vec::new(), 0);
-  while past.len() < most {
-    let newest = sides.iter_mut().filter_map(|(session, upto, rows)| rows.peek().copied().map(|(row, at)| (at, row, session, upto, rows)));
-    let Some((_, row, session, upto, rows)) = newest.max_by(|one, other| one.0.total_cmp(&other.0)) else { break };
+  loop {
+    let next = sides.iter_mut().filter_map(|side| Some((side.3.as_mut().map_or(Some(side.0.at), |rows| rows.peek().map(|row| row.1))?, side)));
+    let Some((_, (session, born, upto, rows))) = next.max_by(|one, other| one.0.total_cmp(&other.0)) else { break };
+    let Some(rows) = rows else {
+      let other = Some(&session.id) != own;
+      *rows = Some(session.log.shows((if other { *born } else { 0 }, *upto), other, most + 1)?.into_iter().peekable());
+      continue;
+    };
+    let Some(&(row, _)) = rows.peek().filter(|_| past.len() < most) else { break };
     let mut entry = Vec::new();
     session.log.entry(row, Out { also: &session.also, to: &mut entry })?;
     size += entry.len();
@@ -1319,7 +1319,7 @@ fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (befo
     past.push(entry);
   }
   past.reverse();
-  let left: BTreeMap<&str, i64> = sides.iter_mut().filter_map(|(session, upto, rows)| rows.peek().map(|_| (&*session.name, *upto))).collect();
+  let left: BTreeMap<&str, i64> = sides.iter_mut().filter_map(|(session, _, upto, rows)| rows.as_mut().is_none_or(|rows| rows.peek().is_some()).then(|| (&*session.name, *upto))).collect();
   client.said.extend_from_slice(br#"{"past":["#);
   client.said.extend_from_slice(&past.join(&b","[..]));
   let rows: Option<BTreeMap<&str, i64>> = client.caller.from.as_ref().map(|from| from.iter().map(|(agent, row)| (agents.get(agent).map_or(&**agent, |session| &*session.name), *row)).collect());

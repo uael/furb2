@@ -4,6 +4,7 @@ use crate::{Call, Log, Open, Rest, Result, Step, calls::settle, life, words};
 use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde_json::Value;
+use std::collections::HashSet;
 
 /// A text longer than this stands once, by its digest.
 const LONG: usize = 4096;
@@ -21,7 +22,7 @@ struct Line<'a> {
 pub(crate) fn record<'a>(log: &mut Log, step: &Step, calls: impl Iterator<Item = Call<'a>>, rest: Rest) -> Result<Vec<Open>> {
   words::keep(log, step)?;
   let (event, row, at) = (&step.event, step.row, step.at);
-  let to = log.db.transaction()?;
+  let to = log.db()?.unchecked_transaction()?;
   put(&to, &Line { row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None, asked_at: None })?;
   spend(&to, &event.said)?;
   if kind(&event.said) == "created" {
@@ -65,15 +66,18 @@ pub(crate) fn record<'a>(log: &mut Log, step: &Step, calls: impl Iterator<Item =
 
 pub(crate) fn record_undone(log: &mut Log, step: &Step, why: &str) -> Result<()> {
   words::keep(log, step)?;
-  let to = log.db.transaction()?;
+  let to = log.db()?.unchecked_transaction()?;
   put(&to, &Line { row: step.row, cause: 0, at: step.at, key: None, said: &step.event.said, undone: Some(why), asked_at: None })?;
-  to.commit()?;
-  Ok(())
+  Ok(to.commit()?)
 }
 
 pub(crate) fn place<T>(db: &Connection, key: &str, look: impl FnOnce(i64, &str) -> T) -> Result<Option<T>> {
   // The table finds the row by its index, and the view says whether that key is one of this agent.
   Ok(db.prepare_cached("select row, said from entry where row = (select row from log where key = ?) and key is not null")?.query_row([key], |r| Ok(look(r.get(0)?, r.get_ref(1)?.as_str()?))).optional()?)
+}
+
+pub(crate) fn people(db: &Connection) -> Result<HashSet<String>> {
+  Ok(db.prepare("select key from entry where key glob '@*'")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
 }
 
 pub(crate) fn said(db: &Connection, row: i64) -> Result<Option<String>> {

@@ -2,8 +2,8 @@
 
 use crate::{Birth, Fault, Log, Result, events::digested, memory, spares};
 use furb_machine::files;
-use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension as _, params};
-use std::{collections::BTreeMap, fs, io::{self, Read as _, Write as _}, mem, path::{Path, PathBuf}, sync::Weak};
+use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension as _, config::DbConfig, params};
+use std::{cell::OnceCell, collections::BTreeMap, fs, io::{self, Read as _, Write as _}, mem, path::{Path, PathBuf}, sync::Weak};
 
 /// The version of the tables, as `user_version` of the file. A log of another version is refused and stays as it is, so a new one leaves each log
 /// that stands behind. A new table needs none, since each start makes the tables that are missing, and neither does another view [`ENTRY`].
@@ -20,7 +20,7 @@ const LARGE: usize = 1 << 18;
 
 /// A commit waits for no disk, since [`sync`] brings it there. What goes into the log itself waits for the disk, and
 /// only [`fold`] and the end of a connection bring something there. Once all of it is there, the next commit cuts the other file to `LARGE`.
-/// Each log is open as long as the session, and the system keeps its pages anyway: with the 2 MB that SQLite takes for each, 170 logs held 370 MB.
+/// Each log is open as long as its agent lives, and the system keeps its pages anyway: with the 2 MB that SQLite takes for each, 170 logs held 370 MB.
 const COMMITS: &str = "
 pragma journal_mode = wal;
 pragma synchronous = normal;
@@ -42,14 +42,16 @@ pub(crate) fn open(path: &Path) -> Result<Log> {
   if !path.exists() {
     spares::back(path)?;
   }
-  match foreign(path)? {
-    Some(what) => Err(refused(path, &what)),
-    None => ready(path),
+  if let Some(what) = foreign(path)? {
+    return Err(Fault(format!("{} {what}. furb changed nothing. Put the log of this agent back there, or move the folder of its session away to begin a new one", path.display())));
   }
+  let log = Log { db: OnceCell::new(), path: path.to_owned(), spared: spares::last(path), proof: Weak::new(), synced: None, cut: BTreeMap::new() };
+  log.db()?;
+  Ok(log)
 }
 
 /// Opens a file that is a log or is still empty, and makes the tables that are missing. A log of another version stays as it is.
-fn ready(path: &Path) -> Result<Log> {
+fn ready(path: &Path) -> Result<Connection> {
   let mut db = Connection::open(path)?;
   let (version, stands): (i64, bool) = db.query_row("select user_version, exists(select 1 from sqlite_master) from pragma_user_version", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
   if stands && version != VERSION {
@@ -68,12 +70,35 @@ fn ready(path: &Path) -> Result<Log> {
     to.pragma_update(None, "user_version", VERSION)?;
   }
   to.commit()?;
+  Ok(db)
+}
+
+/// The log and its file, in the order in which they close. A log that was closed opens again. The file comes first, since SQLite would make
+/// one that is gone.
+pub(crate) fn both<'a>(db: &'a OnceCell<(Connection, fs::File)>, path: &Path) -> Result<&'a (Connection, fs::File)> {
+  if let Some(both) = db.get() {
+    return Ok(both);
+  }
   let file = fs::File::open(path).map_err(Fault::at(path))?;
-  Ok(Log { db, file: Some(file), path: path.to_owned(), spared: spares::last(path), proof: Weak::new(), synced: None, cut: BTreeMap::new() })
+  let own = ready(path)?;
+  Ok(db.get_or_init(|| (own, file)))
+}
+
+impl Log {
+  pub(crate) fn db(&self) -> Result<&Connection> { Ok(&both(&self.db, &self.path)?.0) }
+}
+
+/// The last commits stay in the file beside the log, as after a kill: to bring them into it waits for the disk, and a loop closes this. The
+/// next connection counts its changes from nothing, and what the disk still lacks it lacks then too.
+pub(crate) fn close(log: &mut Log) -> Result<()> {
+  let Some(both) = log.db.take() else { return Ok(()) };
+  log.synced = log.synced.filter(|was| *was == both.0.total_changes()).map(|_| 0);
+  both.0.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)?;
+  Ok(())
 }
 
 pub(crate) fn unsynced(log: &mut Log) -> Option<PathBuf> {
-  let now = Some(log.db.total_changes());
+  let now = Some(log.db.get().map_or(0, |(db, _)| db.total_changes()));
   (mem::replace(&mut log.synced, now) != now).then(|| log.path.clone())
 }
 
@@ -86,7 +111,7 @@ fn lay(last: &Path) -> io::Result<()> {
   file.write_all(&vec![0; left])
 }
 
-pub(crate) fn idles(db: &Connection) { db.flush_prepared_statement_cache(); }
+pub(crate) fn idles(log: &Log) { if let Some((db, _)) = log.db.get() { db.flush_prepared_statement_cache(); } }
 
 pub(crate) fn sync(log: &Path) -> Result<()> {
   // The words of people come there with it, since they stand in for its last rows when it is lost.
@@ -102,11 +127,6 @@ pub(crate) fn fold(log: &Path) -> Result<()> {
     Connection::open_with_flags(log, OpenFlags::SQLITE_OPEN_READ_WRITE)?.execute_batch("pragma fullfsync = on; pragma wal_checkpoint(passive);")?;
   }
   Ok(())
-}
-
-/// The file to copy the log from. A log that is only looked at has none: to close it here would free the locks of who writes it.
-pub(crate) fn file(log: &Log) -> io::Result<&fs::File> {
-  log.file.as_ref().ok_or_else(|| io::Error::other("this log is only looked at"))
 }
 
 /// What is wrong with a log, or nothing when each part of it can be read. That reads the whole file.
@@ -132,13 +152,9 @@ pub(crate) fn foreign(path: &Path) -> Result<Option<String>> {
   Ok((id != FURB).then(|| "is a database of another program".to_owned()))
 }
 
-fn refused(path: &Path, what: &str) -> Fault {
-  Fault(format!("{} {what}. furb changed nothing. Put the log of this agent back there, or move the folder of its session away to begin a new one", path.display()))
-}
-
 pub(crate) fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> {
   whole(path, |new| {
-    let Log { db, .. } = ready(new)?;
+    let db = ready(new)?;
     digested(&db, base, texts)?;
     db.execute("insert into life(one, base, chance, made, first) values(1, ?, random(), ?, ?)", params![base, birth.made, birth.first])?;
     Ok(db)
@@ -147,13 +163,14 @@ pub(crate) fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Resul
 
 pub(crate) fn copy(log: &Log, path: &Path, birth: Birth, row: Option<i64>) -> Result<()> {
   // The file alone is the whole log once a checkpoint took all of it, and a clone of it costs nothing. Somebody who reads can hold that up.
-  let busy: i64 = log.db.query_row("pragma wal_checkpoint(truncate)", [], |r| r.get(0))?;
+  let (db, file) = both(&log.db, &log.path)?;
+  let busy: i64 = db.query_row("pragma wal_checkpoint(truncate)", [], |r| r.get(0))?;
   whole(path, |new| {
     match busy {
-      0 => file(log).and_then(|file| files::copy(file, new)).map_err(Fault::at(new))?,
-      _ => log.db.execute("vacuum into ?", [new.to_string_lossy()]).map(drop)?,
+      0 => files::copy(file, new).map_err(Fault::at(new))?,
+      _ => db.execute("vacuum into ?", [new.to_string_lossy()]).map(drop)?,
     }
-    let Log { db: mut own, .. } = ready(new)?;
+    let mut own = ready(new)?;
     let to = own.transaction()?;
     if let Some(row) = row && to.execute("delete from log where row > ?1 and iif(cause = 0, row, cause) > ?1", [row])? > 0 {
       // What the source knows of each file is of a later moment.

@@ -11,11 +11,11 @@
 //!
 //! The names of the files say how far this came, so the next start finishes what a kill cut off between any two of them.
 
-use crate::{Damage, Event, Fault, Log, Result, Spare, events, tables::{damage, file, foreign}};
+use crate::{Damage, Event, Fault, Log, Result, Spare, events, tables::{both, damage, foreign}};
 use furb_machine::{files, now};
 use rusqlite::Connection;
 use serde_json::json;
-use std::{fs::{self, File}, io::{self, ErrorKind}, path::{Path, PathBuf}, sync::Arc, time::UNIX_EPOCH};
+use std::{fs::{self, File}, io::ErrorKind, path::{Path, PathBuf}, sync::Arc, time::UNIX_EPOCH};
 
 /// The seconds from one spare to the next, while rows come.
 const EVERY: f64 = 600.0;
@@ -70,9 +70,7 @@ fn next(log: &Path, now: f64) -> Result<i64> {
   Ok(spares(log)?.into_iter().chain(losses(log)?).max().map_or(0, |last| last + 1).max(now as i64))
 }
 
-pub(crate) fn stand(log: &Path) -> Result<bool> { Ok(whole(log)?.is_some()) }
-
-pub(crate) fn log_or_spare(log: &Path) -> bool { log.exists() || stand(log).unwrap_or(true) }
+pub(crate) fn log_or_spare(log: &Path) -> bool { log.exists() || !matches!(whole(log), Ok(None)) }
 
 /// When the last spare was taken, in seconds since 1970, or 0 when none is found. The log is whole then, and the next copy says what is wrong.
 #[expect(clippy::cast_precision_loss, reason = "a time in whole seconds is exact in it")]
@@ -84,7 +82,7 @@ pub(crate) fn take(log: &mut Log, now: f64) -> Result<Option<Spare>> {
   if past < EVERY || log.proof.strong_count() > 0 {
     return Ok(None);
   }
-  if past < file(log)?.metadata().map_err(Fault::at(&log.path))?.len() as f64 / PACE {
+  if past < both(&log.db, &log.path)?.1.metadata().map_err(Fault::at(&log.path))?.len() as f64 / PACE {
     return Ok(None);
   }
   log.spared = now;
@@ -95,14 +93,12 @@ pub(crate) fn take(log: &mut Log, now: f64) -> Result<Option<Spare>> {
 }
 
 /// Copies the log with its last writes, which SQLite keeps beside it, into a folder that holds nothing else.
-fn copied(log: &Log) -> io::Result<()> {
+fn copied(log: &Log) -> Result<()> {
   let new = folder(&log.path).join("new");
-  if new.exists() {
-    fs::remove_dir_all(&new)?;
-  }
+  files::there(fs::remove_dir_all(&new))?;
   fs::create_dir_all(&new)?;
-  files::copy(file(log)?, &new.join("log"))?;
-  files::copy(&File::open(beside(&log.path, "-wal"))?, &new.join("log-wal"))
+  files::copy(&both(&log.db, &log.path)?.1, &new.join("log"))?;
+  Ok(files::copy(&File::open(beside(&log.path, "-wal"))?, &new.join("log-wal"))?)
 }
 
 pub(crate) fn prove(spare: &Spare) -> Result<Option<Damage>> {
@@ -131,17 +127,11 @@ pub(crate) fn placed(new: &Path, to: &Path) -> Result<()> {
 
 /// The time of the newest spare that can be read whole.
 fn whole(log: &Path) -> Result<Option<i64>> {
-  for time in spares(log)? {
-    if damage(&folder(log).join(time.to_string()))?.is_none() {
-      return Ok(Some(time));
-    }
-  }
-  Ok(None)
+  let sound = |time: i64| Ok(damage(&folder(log).join(time.to_string()))?.is_none().then_some(time));
+  spares(log)?.into_iter().find_map(|time| sound(time).transpose()).transpose()
 }
 
-pub(crate) fn mend(log: &Path) -> Result<bool> {
-  Ok(whole(log)?.is_some() && set_aside(log)?)
-}
+pub(crate) fn mend(log: &Path) -> Result<bool> { Ok(whole(log)?.is_some() && set_aside(log)?) }
 
 pub(crate) fn set_aside(log: &Path) -> Result<bool> {
   // With no spare, a file that furb did not make stays where it is: it can be the only one of its kind.
@@ -153,7 +143,7 @@ pub(crate) fn set_aside(log: &Path) -> Result<bool> {
 }
 
 pub(crate) fn remains(log: &Path) -> Result<Vec<PathBuf>> {
-  if log.exists() || stand(log)? {
+  if log.exists() || whole(log)?.is_some() {
     return Ok(Vec::new());
   }
   let jobs = log.with_file_name("jobs");
@@ -182,9 +172,7 @@ pub(crate) fn leave(log: &Path) -> Result<()> {
   // The last writes go with the log that they belong to. Beside another one, SQLite would write them into it.
   for end in ["-wal", "-shm"] {
     let own = beside(log, end);
-    if own.exists() {
-      fs::rename(&own, beside(&lost, end)).map_err(Fault::at(&own))?;
-    }
+    files::there(fs::rename(&own, beside(&lost, end))).map_err(Fault::at(&own))?;
   }
   Ok(())
 }
@@ -200,15 +188,15 @@ pub(crate) fn lost(log: &Log) -> Result<Option<Event>> {
   // A kill before the spare was back leaves a loss of which nobody heard, so this names each one since the last that was heard.
   let mut new = Vec::new();
   for time in losses(&log.path)? {
-    if events::place(&log.db, &format!("log.lost{time}"), |_, _| ())?.is_some() {
+    if events::place(log.db()?, &format!("log.lost{time}"), |_, _| ())?.is_some() {
       break;
     }
     new.push(time);
   }
   let Some(key) = new.first().map(|time| format!("log.lost{time}")) else { return Ok(None) };
   let lost = new.iter().map(|time| aside(&log.path, *time).display().to_string()).collect::<Vec<_>>().join(" and ");
-  let (row, at) = events::last(&log.db)?;
-  let local = |at: f64| -> Result<String> { Ok(log.db.query_row("select datetime(?, 'unixepoch', 'localtime')", [at], |r| r.get(0))?) };
+  let (row, at) = events::last(log.db()?)?;
+  let local = |at: f64| -> Result<String> { Ok(log.db()?.query_row("select datetime(?, 'unixepoch', 'localtime')", [at], |r| r.get(0))?) };
   let (jobs, words) = (log.path.with_file_name("jobs"), log.path.with_file_name("words.jsonl"));
   if row == 0 {
     let known = match request(&jobs)? {

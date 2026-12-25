@@ -48,7 +48,7 @@ use furb_machine::files::Kept;
 use memmap2::MmapMut;
 use rusqlite::Connection;
 use serde_json::{Value, value::RawValue};
-use std::{collections::BTreeMap, fs::File, path::{Path, PathBuf}, result, sync::{Arc, Weak}};
+use std::{cell::OnceCell, collections::{BTreeMap, HashSet}, fs::File, path::{Path, PathBuf}, result, sync::{Arc, Weak}};
 
 mod calls;
 mod entries;
@@ -68,10 +68,9 @@ pub const STOP: &str = "stop";
 /// The log of one agent, open for reading and writing.
 ///
 /// When a process closes a file, it loses each lock that it holds there, those of SQLite too, and SQLite names that as a way to corrupt a
-/// database. So the log is copied from `file`, which closes after `db`, and nothing opens its path a second time while it is open.
+/// database. So the log is copied from the file in `db`, which closes after the connection, and nothing opens its path a second time while it is open.
 pub struct Log {
-  db: Connection,
-  file: Option<File>,
+  db: OnceCell<(Connection, File)>,
   path: PathBuf,
   /// When its last spare was taken.
   spared: f64,
@@ -241,6 +240,12 @@ pub fn asks(kind: &str) -> bool { events::asks(kind) }
 
 /// Files.
 impl Log {
+  /// Closes the files of a log that only stands to be read, and the next word to it opens them again. No sync of it may be under way.
+  pub fn close(&mut self) -> Result<()> { tables::close(self) }
+
+  /// Whether its files are open.
+  pub fn is_open(&self) -> bool { self.db.get().is_some() }
+
   /// Where it stands.
   pub fn path(&self) -> &Path { &self.path }
 
@@ -324,107 +329,110 @@ impl Log {
 
   /// What `look` makes of the row and the text of the event with this key, so a thing that comes twice counts once. The text is lent, so
   /// nothing copies it.
-  pub fn place<T>(&self, key: &str, look: impl FnOnce(i64, &str) -> T) -> Result<Option<T>> { events::place(&self.db, key, look) }
+  pub fn place<T>(&self, key: &str, look: impl FnOnce(i64, &str) -> T) -> Result<Option<T>> { events::place(self.db()?, key, look) }
+
+  /// The key of each event of a person, which begins with an `@`.
+  pub fn people(&self) -> Result<HashSet<String>> { events::people(self.db()?) }
 
   /// The JSON of an event or a call as it was kept, or nothing when the log has no such row.
-  pub fn said(&self, row: i64) -> Result<Option<String>> { events::said(&self.db, row) }
+  pub fn said(&self, row: i64) -> Result<Option<String>> { events::said(self.db()?, row) }
 
   /// The last row and the last time.
-  pub fn last(&self) -> Result<(i64, f64)> { events::last(&self.db) }
+  pub fn last(&self) -> Result<(i64, f64)> { events::last(self.db()?) }
 }
 
 /// Calls that something outside must do.
 impl Log {
   /// Each call that is still open, the oldest first. Each start goes through them, so what a kill cut off is taken up again.
-  pub fn open_calls(&self) -> Result<Vec<Open>> { calls::open_calls(&self.db) }
+  pub fn open_calls(&self) -> Result<Vec<Open>> { calls::open_calls(self.db()?) }
 
   /// Keeps what the next start must know of a call. It comes before anything outside changes.
-  pub fn state(&self, name: &str, state: &str) -> Result<()> { calls::state(&self.db, name, state) }
+  pub fn state(&self, name: &str, state: &str) -> Result<()> { calls::state(self.db()?, name, state) }
 
   /// Whether a call was told to stop. Its state says so by [`STOP`], and that of a write by a key of this name, which holds what it planned.
   /// It stays open until nothing of it runs any more. The agent does not hear of that end.
-  pub fn stopped(&self, name: &str) -> Result<bool> { calls::stopped(&self.db, name) }
+  pub fn stopped(&self, name: &str) -> Result<bool> { calls::stopped(self.db()?, name) }
 
   /// Ends a call of which the agent must not hear.
-  pub fn settle(&self, name: &str) -> Result<()> { calls::settle(&self.db, name) }
+  pub fn settle(&self, name: &str) -> Result<()> { calls::settle(self.db()?, name) }
 
   /// Ends a call that was stopped, and counts what it spent when it is a reply. `said` is the event of its end, which the agent does not hear.
-  pub fn stop(&mut self, name: &str, said: &str) -> Result<()> { calls::stop(&mut self.db, name, said) }
+  pub fn stop(&mut self, name: &str, said: &str) -> Result<()> { calls::stop(self.db()?, name, said) }
 
   /// The text of a question that the agent asked, by its name, such as `ask7`, whether it is open or has its answer.
-  pub fn question(&self, name: &str) -> Result<Option<String>> { calls::question(&self.db, name) }
+  pub fn question(&self, name: &str) -> Result<Option<String>> { calls::question(self.db()?, name) }
 
   /// What the agent answered to a question that it was asked, by its name, or why it has no answer.
-  pub fn answer(&self, name: &str) -> Result<Option<result::Result<Value, String>>> { calls::answer(&self.db, name) }
+  pub fn answer(&self, name: &str) -> Result<Option<result::Result<Value, String>>> { calls::answer(self.db()?, name) }
 
   /// What a command came to, by its name: the text of its answer, or why it failed.
-  pub fn told(&self, name: &str) -> Result<Option<result::Result<Value, String>>> { calls::told(&self.db, name) }
+  pub fn told(&self, name: &str) -> Result<Option<result::Result<Value, String>>> { calls::told(self.db()?, name) }
 
   /// Whether the agent went back to before a question or a command that it was given, by its name.
-  pub fn left(&self, name: &str) -> Result<bool> { calls::left(&self.db, name) }
+  pub fn left(&self, name: &str) -> Result<bool> { calls::left(self.db()?, name) }
 
   /// The person who spoke last to the agent in the room, for whom it works there.
-  pub fn speaker(&self) -> Result<Option<String>> { calls::speaker(&self.db) }
+  pub fn speaker(&self) -> Result<Option<String>> { calls::speaker(self.db()?) }
 
   /// The person who gave the command in this row.
-  pub fn author(&self, row: i64) -> Result<Option<String>> { calls::author(&self.db, row) }
+  pub fn author(&self, row: i64) -> Result<Option<String>> { calls::author(self.db()?, row) }
 }
 
 /// What brings the agent back after a restart.
 impl Log {
   /// The agent itself.
-  pub fn life(&self) -> Result<Life> { life::life(&self.db) }
+  pub fn life(&self) -> Result<Life> { life::life(self.db()?) }
 
   /// Lets an agent that heard nothing yet run on other `texts`, whose digest is `base`. It says whether that changed something, which it never does
   /// once a row stands here.
-  pub fn renew(&self, base: &str, texts: &str) -> Result<bool> { life::renew(&self.db, base, texts) }
+  pub fn renew(&self, base: &str, texts: &str) -> Result<bool> { life::renew(self.db()?, base, texts) }
 
   /// Says since when the agent rests, or with nothing that somebody uses it again.
-  pub fn rest(&self, since: Option<f64>) -> Result<()> { life::rest(&self.db, since) }
+  pub fn rest(&self, since: Option<f64>) -> Result<()> { life::rest(self.db()?, since) }
 
   /// Lets go of the questions that it keeps ready, some 60 kB, for an agent that hears nothing for a while. Each comes again with its first use.
-  pub fn idles(&self) { tables::idles(&self.db) }
+  pub fn idles(&self) { tables::idles(self) }
 
   /// Since when the agent rests, in seconds since 1970.
-  pub fn rests(&self) -> Result<Option<f64>> { life::rests(&self.db) }
+  pub fn rests(&self) -> Result<Option<f64>> { life::rests(self.db()?) }
 
   /// Ends the agent. Its memory goes and its rows stay, so a person still reads what it did.
-  pub fn end(&mut self) -> Result<()> { life::end(&mut self.db) }
+  pub fn end(&mut self) -> Result<()> { life::end(self.db()?) }
 
   /// The row of the first word that people and other agents said to this one, and how many there are, on the line that it goes on from, or that
   /// it went on from before the event `before`. It is none when nobody said anything. What it asks itself, what furb tells and what people say to each other does not count.
-  pub fn heard_since_birth(&self, before: Option<i64>) -> Result<Option<(i64, i64)>> { life::heard(&self.db, before) }
+  pub fn heard_since_birth(&self, before: Option<i64>) -> Result<Option<(i64, i64)>> { life::heard(self.db()?, before) }
 
   /// The row of the last event by which the agent went back, on the line that it goes on from. To go back to before that row undoes it.
-  pub fn went_back(&self) -> Result<Option<i64>> { life::went_back(&self.db) }
+  pub fn went_back(&self) -> Result<Option<i64>> { life::went_back(self.db()?) }
 
   /// The row and the key of the last event, when it is the one by which the agent came back to a moment of its past.
-  pub fn returned(&self) -> Result<Option<(i64, String)>> { life::returned(&self.db) }
+  pub fn returned(&self) -> Result<Option<(i64, String)>> { life::returned(self.db()?) }
 
   /// The moment to which a row belongs, as the row of its event: the row itself, or that of the event which caused the call in it. It is
   /// none for a row that does not stand here, and for the event with which the agent begins and what came before that.
-  pub fn moment(&self, row: i64) -> Result<Option<i64>> { life::moment(&self.db, row) }
+  pub fn moment(&self, row: i64) -> Result<Option<i64>> { life::moment(self.db()?, row) }
 
   /// The texts that [`Log::keep_texts`] kept last, and each change of the engine or of a kit that the agent heard after them, the oldest first.
   /// With no texts they are all changes since [`Life::texts`]. What it left when it went back is not among them. With `before` it is
   /// what it had before the event in that row.
-  pub fn changes(&self, before: Option<i64>) -> Result<(Option<String>, Vec<String>)> { life::changes(&self.db, before) }
+  pub fn changes(&self, before: Option<i64>) -> Result<(Option<String>, Vec<String>)> { life::changes(self.db()?, before) }
 
   /// Keeps the texts on which the agent runs after its last row, so [`Log::changes`] reads none of the changes before them again.
-  pub fn keep_texts(&self, texts: &str) -> Result<()> { life::keep_texts(&self.db, texts) }
+  pub fn keep_texts(&self, texts: &str) -> Result<()> { life::keep_texts(self.db()?, texts) }
 
   /// The turns with which its model was last asked. The next request begins with the same ones, so its provider finds them in its cache.
   /// `before` is as in [`Log::changes`].
-  pub fn sent(&self, before: Option<i64>) -> Result<Vec<Box<RawValue>>> { life::sent(&self.db, before) }
+  pub fn sent(&self, before: Option<i64>) -> Result<Vec<Box<RawValue>>> { life::sent(self.db()?, before) }
 
   /// What the model of the agent reads before the turns, as it was last sent, or nothing since the agent forgot its past.
-  pub fn system(&self) -> Result<Option<String>> { life::system(&self.db) }
+  pub fn system(&self) -> Result<Option<String>> { life::system(self.db()?) }
 
   /// Keeps what the model of the agent reads before the turns. It goes in the step in which the agent forgets its past.
-  pub fn keep_system(&self, text: &str) -> Result<()> { life::keep_system(&self.db, text) }
+  pub fn keep_system(&self, text: &str) -> Result<()> { life::keep_system(self.db()?, text) }
 
   /// The digest of the text that the agent knows of a file, which the last event that brought it gave in [`Event::saw`].
-  pub fn seen(&self, path: &str) -> Result<Option<String>> { life::seen(&self.db, path) }
+  pub fn seen(&self, path: &str) -> Result<Option<String>> { life::seen(self.db()?, path) }
 }
 
 /// The file of the memory. [`Memory::save`] and [`Memory::load`] wait for the disk, which can take seconds, so they run on a thread that
@@ -461,50 +469,50 @@ impl Memory {
 impl Log {
   /// Writes the rows after the first of `span` up to the second, at most `most` of them, in order, each as a line `{"entry": ...}`. It gives the last one, or the first of `span`
   /// when there is none. With 4 MiB in `to` it takes no more rows.
-  pub fn entries(&self, span: (i64, i64), most: i64, out: Out) -> Result<i64> { entries::entries(&self.db, span, most, out) }
+  pub fn entries(&self, span: (i64, i64), most: i64, out: Out) -> Result<i64> { entries::entries(self.db()?, span, most, out) }
 
   /// The rows from the first of `span` to before the second that show something, the newest first and at most `most`, each with its time. What a
   /// kit looked up for itself and what gives the agent its kits shows nothing. With `talk` it takes only what the agent and people said.
-  pub fn shows(&self, span: (i64, i64), talk: bool, most: usize) -> Result<Vec<(i64, f64)>> { entries::shows(&self.db, span, talk, most) }
+  pub fn shows(&self, span: (i64, i64), talk: bool, most: usize) -> Result<Vec<(i64, f64)>> { entries::shows(self.db()?, span, talk, most) }
 
   /// Writes the entry of one row.
-  pub fn entry(&self, row: i64, out: Out) -> Result<()> { entries::entry(&self.db, row, out) }
+  pub fn entry(&self, row: i64, out: Out) -> Result<()> { entries::entry(self.db()?, row, out) }
 
   /// Writes the row of each call that is still open, in order, with commas between.
-  pub fn open_entries(&self, out: Out) -> Result<()> { entries::open_entries(&self.db, out) }
+  pub fn open_entries(&self, out: Out) -> Result<()> { entries::open_entries(self.db()?, out) }
 
   /// The text of a question that the agent was asked, by its name, and who asked it.
-  pub fn heard(&self, name: &str) -> Result<Option<(String, String)>> { entries::heard(&self.db, name) }
+  pub fn heard(&self, name: &str) -> Result<Option<(String, String)>> { entries::heard(self.db()?, name) }
 
   /// What the agent heard and did since its model was last asked, which [`Log::sent`] does not hold yet, each with its row.
-  pub fn since(&self) -> Result<Vec<(i64, String)>> { entries::since(&self.db) }
+  pub fn since(&self) -> Result<Vec<(i64, String)>> { entries::since(self.db()?) }
 
   /// Each time that the agent let go of its past, the oldest first: the row, its time, and how many tokens the last reply that had ended had read,
   /// or 0 when the agent told none. What it left when it went back is not among them. [`Log::sent`] before such a row gives the past that it cut.
-  pub fn cuts(&mut self) -> Result<Vec<(i64, f64, i64)>> { entries::cuts(&self.db, &mut self.cut) }
+  pub fn cuts(&mut self) -> Result<Vec<(i64, f64, i64)>> { entries::cuts(&tables::both(&self.db, &self.path)?.0, &mut self.cut) }
 
   /// What can be called in the agent as a command: the list that it last gave.
-  pub fn commands(&self) -> Result<Option<Value>> { entries::commands(&self.db) }
+  pub fn commands(&self) -> Result<Option<Value>> { entries::commands(self.db()?) }
 
   /// Each change of a setting that the agent heard, the oldest first.
-  pub fn settings(&self) -> Result<Vec<String>> { entries::settings(&self.db) }
+  pub fn settings(&self) -> Result<Vec<String>> { entries::settings(self.db()?) }
 
   /// The name that people gave the agent last before a row, and the row by which it came back to an earlier moment since, where it did not have it.
-  pub fn called(&self, row: i64) -> Result<Option<(String, Option<i64>)>> { entries::called(&self.db, row) }
+  pub fn called(&self, row: i64) -> Result<Option<(String, Option<i64>)>> { entries::called(self.db()?, row) }
 
   /// Each name that somebody gave the agent, the oldest first, also one that a step back undid.
-  pub fn names(&self) -> Result<Vec<String>> { entries::names(&self.db) }
+  pub fn names(&self) -> Result<Vec<String>> { entries::names(self.db()?) }
 
   /// Its model as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens its last
   /// reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told one, and
   /// `plan` says whether a subscription covers some of them. `rests` is what [`Log::rests`] says.
   /// `folder` is where its last command ran, as the agent wrote it, or null before the first one.
-  pub fn works(&self) -> Result<String> { entries::works(&self.db) }
+  pub fn works(&self) -> Result<String> { entries::works(self.db()?) }
 
   /// More of the agent as JSON: of which one it is a copy as `source`, for whom it was made as `by`, the time of its last row as `at`, its
   /// size in bytes as `size`, how many calls are `open`, and whether it has `ended`.
-  pub fn about(&self) -> Result<Value> { entries::about(&self.db) }
+  pub fn about(&self) -> Result<Value> { entries::about(self.db()?) }
 
   /// What a person said to the agent first after this row, or else anybody, and who that was. None while nobody said a word there.
-  pub fn first(&self, after: i64) -> Result<Option<(String, Option<String>)>> { entries::first(&self.db, after) }
+  pub fn first(&self, after: i64) -> Result<Option<(String, Option<String>)>> { entries::first(self.db()?, after) }
 }
