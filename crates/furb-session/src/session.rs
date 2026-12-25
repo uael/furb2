@@ -340,8 +340,9 @@ pub(crate) type Begun = (Log, furb_log::Life, String, Known, (i64, String, Optio
 /// disk once more, one after the other, for 14 of the 24 s in which a session of 85 agents stood still.
 pub(crate) fn begun(log: Log) -> Result<Begun> {
   let (life, works, known, (row, _)) = (log.life()?, log.works()?, known(&log)?, log.last()?);
-  // The list of the sessions tells this of each agent that lives.
-  let first = if life.ended { None } else { log.first(-1)?.map(|(said, who)| (row, short(&said), who)).or(Some((row, String::new(), None))) };
+  // The list of the sessions tells this of each agent that lives. A copy has no words of its own before its birth stands in the log.
+  let born = log.place(&life.made, |row, _| row)?.filter(|_| !life.ended);
+  let first = born.map(|born| log.first(born)).transpose()?.map(|first| first.map_or_else(|| (row, String::new(), None), |(said, who)| (row, short(&said), who)));
   if log.open_calls()?.iter().any(|call| kind(&call.said) == "reply") {
     log.sent(None)?;
   }
@@ -589,9 +590,7 @@ impl Session {
   /// How far the play of its past is, in hundredths, once it takes long.
   pub(crate) fn plays(&self) -> Option<usize> { if let Place::Opens(plays) = &self.life.as_ref()?.sandbox { Some(plays.get()).filter(|done| *done > 0) } else { None } }
 
-  pub(crate) fn ended(&self) -> bool {
-    self.stand > Stand::Lives
-  }
+  pub(crate) fn ended(&self) -> bool { self.stand > Stand::Lives }
 
   /// What a client reads of the agent as a whole.
   pub(crate) fn about(&mut self) -> Result<Value> {
