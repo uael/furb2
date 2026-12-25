@@ -35,7 +35,7 @@ SIZE = 200, 57
 window = eye.windows()
 END = b"\x1b[?2026l"
 UP, DOWN = "\x1b[<64;40;15M", "\x1b[<65;40;15M"
-MENUS = {"the second button": ("\x1b[<2;40;15M\x1b[<2;40;15m", "find in this session"), "ctrl+p": ("\x10", "Search commands"), "/": ("/", "/model +Change"), "@": ("@", "1 of \\d+")}  # what a person does, and what stands in the menu that it opens
+MENUS = {"the second button": ("\x1b[<2;40;15M\x1b[<2;40;15m", "Find in this session"), "ctrl+p": ("\x10", "Search commands"), "/": ("/", "/model +Change"), "@": ("@", "1 of \\d+")}  # what a person does, and what stands in the menu that it opens
 TURNS = '''for turn in range(%d):
   say(f"""## Part {turn}
 

@@ -140,7 +140,7 @@ def hints(*those, right=None, last=(), on="key", left=None):
   if over_page() and me.width < 90: last = [one for one in last if one[0] != "esc"]  # the corner of the sheet has it
   room = lambda: me.width - 2 * edge() - sum(len(p[0]) for p in left) - 3 * bool(left)
   if left and me.width < 80 and sum(map(size, [*those[:1], *last])) + 2 > room(): left = []  # what he can do goes first
-  if dialogs and sum(map(size, (*those, *last))) > room() + 1:  # what the keys of a view do is never left out, so a narrow window has a second row of them
+  if taker() and sum(map(size, (*those, *last))) > room() + 1:  # what the keys of a view do is never left out, so a narrow window has a second row of them
     n = next(n for n in range(len(those), -1, -1) if sum(map(size, those[:n])) < room())
     if 0 < n: return column(hints(*those[:n], on=on, left=left), *(below[2] if (below := hints(*those[n:], last=last, right=right, on=on, left=[]))[0] == "c" else [below]))
   shown, fixed = [], 2 + 2 * edge() + 3 * bool(left) + sum(len(p[0]) for p in [*pieces(right or []), *(left or [])]) + sum(map(size, last))

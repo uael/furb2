@@ -226,7 +226,7 @@ def tidied(planted=""):
   away = lambda: "No such file" in w.text() and [f"holds: the window says {re.search('.*No such file.*', w.text())[0].strip()}"]
   try:
     x, y = w.find("Part \\d+")
-    w.press(x, y, 2); w.until("copy the last answer"); w.rest(0.5)
+    w.press(x, y, 2); w.until("Copy the last answer"); w.rest(0.5)
     own, began = (base / "ready").resolve(), w.raw.count(BEGINS)
     serves = lambda: json.loads(next((base / "home/sessions").glob("*/build.json")).read_text())["root"]
     for n in range(3):
