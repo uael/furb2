@@ -1,0 +1,10 @@
+reload_kills: holds (46.5 s, 22 of processor)
+changes: fails (42.7 s, 24 of processor)
+  an edit by hand came after 3.2 s
+  cache: ValueError: invalid literal for int() with base 10: '76.gone'
+breaks-3: holds (98.0 s, 162 of processor)
+choose: holds (1.5 s, 1 of processor)
+breaks-1: holds (104.7 s, 111 of processor)
+drives-5: holds (35.7 s, 1 of processor)
+
+changes: holds, and failed before on the same files: chance or a busy machine breaks it (19.4 s, 19 of processor)
