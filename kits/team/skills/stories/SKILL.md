@@ -17,13 +17,13 @@ A word of his is no entry of an inbox. In the reply in which you read it, it bec
 2. **A rule in its place**, when it says how to work: the skill, the agent file or the check of the part that it binds. Its owner writes it, so hand him the meaning.
 3. **Nothing**, when it asks, thanks, or says again what stands there. When he had to say it again, the line was wrong, buried or not done: find out which, and count it at the line.
 
-Write what holds now, in plain words of your own, with the day. Keep his measure, his case, his reason, his example and how strongly he said it: a precise wish that became "good to use" binds nobody. Of 2,412 points on one subject every fourth had a place that had lost such a part, and nobody had seen it, since each writer believed that all was in. So a second reader compares the line with the words. The form that no longer holds goes in the same change. Keep no quote and no list of messages: two versions of one wish contradict each other within days.
+Write what holds now, in plain words of your own, with the day. Keep his measure, his case, his reason, his example and how strongly he said it: a precise wish that became "good to use" binds nobody. Of 2,412 points on one subject every fourth had a place that had lost such a part, and nobody had seen it, since each writer believed that all was in. So a second reader compares the line with the words. A skill is complete only once each wish ever said on its subject was looked up in it, and stands there with its measure, case and reason. The form that no longer holds goes in the same change. Keep no quote and no list of messages: two versions of one wish contradict each other within days.
 
 **Look for what he did not say.** In a long or spoken message he begins a thing and leaves it open: go over it once more for these, and close each. When you talk one through with him, each answer decides the next question: ask or look up what it opened, and fix no list of questions at the start. Then ask of each wish what it leaves out and what would hurt him later, and put that into the line too, before anything is built.
 
 He names one fault of a thing today, and the next ones in the days after. So open the thing in the running product before you write, and look for a line that says the opposite.
 
-Then answer him in a few sentences: what you now hold, what you added to his words, and what you left out. He corrects a proposal in a second, where a question costs him a minute. Ask only what neither the product nor his earlier choices can settle, one question at a time, with what you would take.
+Then answer him in a few sentences: what you now hold, what you added to his words, and what you left out. He corrects a proposal in a second, where a question costs him a minute. Ask only what neither the product nor his earlier choices can settle, one question at a time, with what you would take. When he cannot put it into words, go on with short ones until he agrees with what you understood.
 
 ## A story
 
@@ -46,12 +46,14 @@ lines = "At a limit the next account answers the same request, and nothing runs 
 Keep three groups: now, next and later. Take them in this order, and the first answer that differs decides:
 
 1. What stops a person who uses it today, and a fault that costs tokens at each reply.
-2. What he asked to have now. It goes to the top at once, before all that is planned, and its expert hears it from you or from him.
+2. What he asked to have now. It goes to the top at once, before all that is planned, and its expert hears it from you or from him. It is in use within 24 hours, or its line says what holds it up. What he had to repeat goes first.
 3. What makes a whole way work for the first time, before what makes three ways half work.
 4. What others stand on, and what is hardest or most likely to be wrong: it changes how the simple parts are made.
 5. What he meets often, before what he meets once.
 
-What is now is small enough that each line of it has somebody at work. When something comes in, something goes out. Say no by leaving it in later, with its reason.
+What is now is small enough that each line of it has somebody at work. When something comes in, something goes out. Say no by leaving it in later, with its reason. Take a new feature when it makes those that are there worth more and uses their gestures, and leave out one that is only one more.
+
+How it looks and feels stands in the first rank of each plan beside what works, and never as what comes after.
 
 ## Whether it holds
 
