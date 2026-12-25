@@ -55,11 +55,9 @@ pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   roomy(|| replace(&folder.join("end"), puns::as_bytes(&end))).await?;
   if end.left {
     // Whoever waits for the end waits for this process and its lock, so another one stays with what is left, and takes no lock.
-    let mut stays = Command::new(env::current_exe()?);
-    stays.arg("keep").arg(folder);
-    let Ok(_) = stays.stdin(process::Stdio::null());
-    let Ok(_) = stays.stdout(process::Stdio::null());
-    stays.spawn()?;
+    let own = env::current_exe()?;
+    #[expect(clippy::disallowed_methods, reason = "this process ends now, so it waits for none")]
+    process::Command::new(own).arg("keep").arg(folder).stdin(process::Stdio::null()).stdout(process::Stdio::null()).spawn()?;
   }
   Ok(())
 }
