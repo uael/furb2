@@ -102,8 +102,10 @@ def keyed(name):
   return "".join({"ctrl": "⌃", "shift": "⇧", "alt": "⌥"}.get(k, k + "+") for k in held) + (last.upper() if len(last) == 1 else keyed(last))
 
 def hints(*those, right=None, last=(), on="key", left=None):
-  """The keys that do something now, as many as fit, each a button too. left stands before them, its first piece in the column of signs."""
+  """The keys that do something now, as many as fit, each a button too. left stands before them, what the agent does now when none is given, its first piece in the column of signs."""
   size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
+  if left is None: left, those, last = show("standing") or [], those if last else those[:-1], last or those[-1:]  # of the keys of a view the last one is the way out
+  if left and me.width < 80 and sum(len(p[0]) for p in left) + sum(map(size, [*those[:1], *last])) + 5 + 2 * edge() > me.width: left = []  # what he can do goes first
   shown, fixed = [], 2 + 2 * edge() + 3 * bool(left) + sum(len(p[0]) for p in [*pieces(right or []), *(left or [])]) + sum(map(size, last))
   fit = [one for n, one in enumerate(those, 1) if fixed + sum(map(size, those[:n])) - 3 * (not right) <= me.width]
   tight = not right and fixed + sum(map(size, fit)) > me.width  # past the edge the blanks after the last one began a second row

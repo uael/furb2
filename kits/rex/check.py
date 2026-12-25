@@ -87,7 +87,7 @@ def in_a_pane(w):
     while not holds(desk.now):
       assert time.monotonic() < end, f"{what}: {desk.now}\n{w.text()}"
       w.read(0.05)
-  w.until("⌃O in a pane"); w.type("\x0f"); w.until("Open an agent in a pane"); w.type("\r")
+  w.type("\x0f"); w.until("Open an agent in a pane"); w.type("\r")
   comes(lambda now: now["made"], "the key opened no pane")
   (block, how, words), = desk.now["made"]
   assert how == "right" and words[-2:] == ["--agent", "writer"] and desk.now["focus"] == block, desk.now

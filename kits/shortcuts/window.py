@@ -128,4 +128,6 @@ def keys():
 known_as("keys", "hotkeys", "keybindings", "shortcuts")
 
 @wrap("offers")
-def _(below): return [("alt+pageup", "message before", "alt+pageup"), ("alt+pagedown", "next one", "alt+pagedown"), *(below or [])] if places.get(view.agent) and any(map(his, items)) else below
+def _(below):
+  mine = [("alt+pageup", "message before", "alt+pageup"), ("alt+pagedown", "next one", "alt+pagedown")] if places.get(view.agent) and any(map(his, items)) else []
+  return [*(below or []), *mine] if where.at is None else [*mine, *(below or [])]  # while he reads further up they are what he wants

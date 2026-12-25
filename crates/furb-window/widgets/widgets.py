@@ -1689,6 +1689,8 @@ def ended_now():
         break
   return over_.got
 
+@widget("standing")
+@once
 def standing():
   """What the agent of this view does now and since when, as pieces for the left of the foot, and after its end how long the work took."""
   if not me.known or not me.linked or view.agent not in agents: return []
@@ -1709,8 +1711,8 @@ def standing():
       busy = sum(name in agents and stands(name)[0] == 1 for name in those)
       said = f"waiting, {busy} of {len(those)} agents work" if busy < len(those) else f"waiting, {busy} agents work"
     return [("  ", ""), (short(said, 40).capitalize(), "warn" if " paused " in said else "dim"), (f" {seconds(int(me.now - at))}" if at and me.width >= 80 else "", "faint")]  # in a narrow window the signs of the input need the place more
-  if rank == 3 and any(q.agent == view.agent for q in questions()): return [("  ", ""), ("Waiting for your answer", "warn")]
-  if rank != 3 or says != [("idle", "faint")] or not (got := ended_now()): return []
+  if says != [("idle", "faint")]: return [("  ", ""), ("Waiting for your answer" if any(q.agent == view.agent for q in questions()) else short(pieces(says)[0][0], 40).capitalize(), "warn")]
+  if not (got := ended_now()): return []
   if any("say" in p["line"] and p["line"].get("to") == view.agent for p in state("sent").values()) or items and getattr(items[-1], "mine", False) and me.now - items[-1].at < 5: return []  # his new words are on their way, so nothing is done
   halted_, began, end = got
   if me.now - end < 1: again(1.05 - (me.now - end)); return []  # between two steps of one work nothing is running for a moment
@@ -1736,7 +1738,7 @@ def foot():
   if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "close", "esc"), right=shine("searching further back", "warn")[0] if now.looks else (now.none, "warn"))
   if a := turned(): return hints(*[("↑ ↓", "move", "")] * bool(picks(a)), ("enter", "answer", "enter"), ("esc", "write a message instead", "esc"))
   if faced(): return hints(("enter", "answer", "enter"), ("↑ ↓", "move", ""), ("ctrl+c", "refuse", "ctrl+c"), ("esc", "write your own words", "esc"))
-  if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "move", "")] * bool(d.options and len(d.found()) > 1), ("enter", "select" if d.options else "save", "enter"), *[("shift+enter", "new line", "")] * d.lines, ("esc", "close", "esc"))
+  if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "move", "")] * bool(d.options and len(d.found()) > 1), ("enter", "select" if d.options else "save", "enter"), *[("shift+enter" if me.releases else "ctrl+j", "new line", "")] * d.lines, ("esc", "close", "esc"))
   if got := found():
     at, name = word(), got[now.pick % len(got)][0]
     if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"run {way}", "enter"), *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"))
@@ -1750,10 +1752,12 @@ def foot():
   elif not now.works: now.works = me.now
   if now.works and me.now - now.works < 1: again(1 - (me.now - now.works))
   stop = [("esc esc", "stop", "")] * bool(now.works and me.now - now.works >= 1 and not back and (any(stopper(a) != "you" for a in own_work(view.agent)) or any(agent == view.agent for agent, *_ in requests())))  # nobody stops what ends in a moment, and a foot that changes twice for it is a flash
-  writes_ = [("enter", "run" if draft.python else "send", "enter"), ("shift+enter", "new line", "shift+enter")] if draft.text else [] if draft.python else [("/", "commands", "type /")]
+  writes_ = [("enter", "run" if draft.python else "send", "enter"), (own_ := "shift+enter" if me.releases else "ctrl+j", "new line", own_)] if draft.text else [] if draft.python else [("/", "commands", "type /")]
   writes_, right_ = [*writes_, *ways_] if draft.text else [*ways_, *writes_], [one for one in show("counts") or [] if isinstance(one, (tuple, list))]
   signs = [] if draft.python else [("@", "files", "type @")]
   if right_ and 2 * edge() + 2 + sum(len(p[0]) for p in [*pieces(right_), *standing()]) + sum(len(keyed(one[0])) + len(one[1]) + 4 for one in [*stop, *back, *writes_, *signs]) > me.width: right_ = []  # what a person can do goes before what he may want to know
+  at = next((n for n, one in enumerate(offered_) if one[0] == "ctrl+p"), 0)  # what a kit puts before the palette is of this moment, and at rest the palette has all that stands behind it
+  if not (stop or draft.text): return hints(*back, *[*writes_[len(ways_):], *offered_[:at], *signs][:2], *offered_[at:at + 1], left=standing(), right=[*right_, ("  ", "")] if right_ else None)
   return hints(*stop, *back, *writes_, *signs, *more_, *([] if draft.python else [(sign, what, f"type {sign}") for sign, what in signed()]), ("ctrl+f", "find", "ctrl+f"), last=[] if stop else twice, left=standing(), right=[*right_, ("  ", "")] if right_ else None)
 
 def rows():

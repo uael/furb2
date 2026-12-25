@@ -14,14 +14,14 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `inner.py` | what a kit asks its own agent, as one row, with better words by `@wrap("inner")` |
 
 - Each `.py` here runs after `widgets.py`, by name, in one space: a name that two files define is that of the later one, also a `@wrap` that runs before the `@widget` of its name. `xtask/check/onename.py` names most of them.
-- Widgets see a copy of the names of `window.py`, without those that begin with `_`: change its lists in place, `notices[:] = ...`. A kit sees the names of `window.py` alone. What it needs of a widget here becomes a `@widget` that gives a value.
+- Widgets see a copy of the names of `window.py`, without those that begin with `_`: change its lists in place, `notices[:] = ...`. A kit sees the names of `window.py` alone.
 - No kit has a name here: give a door. `show("whence", a)` of a widget that nothing defines gives `None`, and `@widget("whence")` in a kit fills it.
 - The first word of a press, as `part` in `on="part 3"`, is one for all files.
+- `hints()` puts `show("standing")` at the left of each foot and keeps the last key, the one that closes. At rest the foot shows the offers before `ctrl+p` of `offers` alone.
 - `show("side")` runs first and sets `me.width`. Each screen shows `top`, `input` and `foot`, since kits wrap these.
 - A `@wrap` gets a value that is worked out already, so `below()` raises. What shall not stand is left out before `show()`. One that raises gives what was below it and says nothing where a list takes it.
 - `[words(x)] * bool(x)` works `words(x)` out also when nothing is there: write `*(words(x) for _ in [0] if x)`.
 - A piece of a row has two parts or three: `for s, look_, *on_ in pieces(x)`. One with no press gives it to the row below it. `short()` takes the blanks in front away.
-- What stands at the right of a row has half of it at most and is cut at its end, where the number stands.
 - A row that is one choice gets a `fill`, and lights whole. A ground that takes a press and has named rows in it gives them `on="tell NAME"`.
 - A place that can be pressed may have no call behind it: ask first whether `calls_at()` is empty.
 - What shuts a list that a press opened stands below its rows that scroll, as `show fewer` in `idles.py`.
