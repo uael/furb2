@@ -104,3 +104,37 @@ fn a_setting_that_names_a_model_takes_none_that_nobody_answers_for() {
   assert_eq!(["", "cheap", "opus"].map(|said| wants("kits.a.fallback", said).unwrap()), ["", "cheap", "opus"].map(|said| Some(json!(said))));
   fs::remove_dir_all(&top).unwrap();
 }
+
+/// A kit for a newer furb was refused with a fault of its settings, which this one could not read, and nothing said that furb is too old.
+#[test]
+fn a_kit_says_which_furb_it_needs() {
+  let top = env::temp_dir().join(format!("furb-config-needs-{}", process::id()));
+  let root = top.join("root");
+  for name in ["a", "later", "torn"] {
+    kit(&root, name);
+  }
+  let shipped = Shipped { root: root.clone(), home: top.join("home"), mine: top.join("mine.toml"), own: top.join("own/furb.toml") };
+  let places = Places { folder: top.join("work"), home: top.clone(), furb: root.clone(), kept: top.join("home"), own: None };
+  let gives = |name: &str, head: &str| fs::write(root.join("kits").join(name).join("kit.toml"), format!("about = \"The kit {name}.\"\n{head}\n")).unwrap();
+  let stand = |config: &Config| ["a", "later", "torn"].map(|name| config.kit(name).is_some());
+  let before = Config::read(&shipped, &places);
+  assert_eq!(stand(&before), [true; 3], "a kit that names no furb");
+
+  let ours = env!("CARGO_PKG_VERSION");
+  let mut numbers = ours.split('.');
+  // Of the same length or longer and with a smaller first digit, as 0.10 beside 0.9, so texts that are compared take it for an older one.
+  let newer = format!("{}.1{}", numbers.next().unwrap(), "0".repeat(numbers.next().unwrap().len()));
+  gives("later", &format!("furb = \"{newer}\"\n[settings.word]\ntype = \"of tomorrow\""));
+  gives("torn", "furb = \"new\"");
+  let (told, line) = (|config: &Config| config.told("").unwrap(), format!("kits/later/kit.toml:1: it needs furb {newer}, and this is furb {ours}: https://"));
+  for config in [Config::read(&shipped, &places), before.again()] {
+    assert!(!stand(&config)[1], "it runs on a furb that is too old");
+    assert_eq!((told(&config).matches(&line).count(), told(&config).contains("of tomorrow")), (1, false), "{}", told(&config));
+    assert!(told(&config).contains("The kit later is left out until then") && told(&config).contains("furb = \"new\" is no version"), "{}", told(&config));
+  }
+  for old in [ours, "0.1", "0"] {
+    gives("later", &format!("furb = \"{old}\""));
+    assert!(stand(&before.again())[1], "{old} is newer than {ours}");
+  }
+  fs::remove_dir_all(&top).unwrap();
+}

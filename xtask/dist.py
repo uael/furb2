@@ -96,7 +96,7 @@ def joined(parts, out):
   """The release: an archive for each system, the script, the packages for pip, npm and cargo, and the sha256 of each file."""
   address = re.search(r"github\.com[:/](.+?)(\.git)?$", ran("git", "remote", "get-url", "origin").strip())[1]
   commit, when = ran("git", "log", "-1", "--format=%h %ct", "--abbrev=9").split()
-  version, sums = re.search(r'(?m)^version = "(.+)"', (ROOT / "crates/furb/Cargo.toml").read_text())[1], {}
+  version, sums = re.search(r'(?m)^version = "(.+)"', (ROOT / "Cargo.toml").read_text())[1], {}
   out.mkdir(parents=True)
   with tempfile.TemporaryDirectory() as at:
     (changes := (at := pathlib.Path(at)) / "changes").write_text(ran("git", "log", "--first-parent", "--format=%h %s", "--abbrev=9"))

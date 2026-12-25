@@ -103,6 +103,9 @@ impl Source {
   }
 }
 
+/// That of the whole workspace, which `furb --version` says too.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// A link into the folder that holds each time zone by its name.
 const ZONE: &str = "/etc/localtime";
 
@@ -138,9 +141,7 @@ fn origin(folder: &Path) -> Option<PathBuf> {
   (known && common.file_name()? == ".git").then_some(common.parent()?.join(folder.strip_prefix(root).ok()?))
 }
 
-fn on(kit: &str) -> String {
-  format!("kits.{kit}.on")
-}
+fn on(kit: &str) -> String { format!("kits.{kit}.on") }
 
 /// What a file says at a place, as the type that is wanted there, or the empty one when nothing stands there.
 fn given<T: DeserializeOwned + Default>(item: Option<&Item>) -> Outcome<T> {
@@ -290,6 +291,9 @@ fn torn(text: &str, why: &TomlError) -> (usize, String) {
 
 impl Kit {
   fn of(name: &str, folder: &Path, file: &Item) -> Outcome<Self> {
+    if let Some(needs) = newer(file)? {
+      return Err(format!("it needs furb {needs}, and this is furb {VERSION}: https://github.com/uael/furb2#install says how to get a newer one"));
+    }
     let provider = |key: &str| file.get("provider").and_then(|all| all.get(key));
     let turn = Setting { title: given(file.get("title"))?, ..Setting::new(on(name), "yes or no", json!(given::<bool>(file.get("default"))?), given(file.get("about"))?) };
     let mut settings = Setting::all(file.get("settings"), &format!("kits.{name}."))?;
@@ -314,6 +318,14 @@ impl Kit {
       settings,
     })
   }
+}
+
+/// The furb that a kit needs, when it is newer than this one. It is asked before all else, since this one may not know what such a kit declares.
+fn newer(file: &Item) -> Outcome<Option<&str>> {
+  let Some(needs) = file.get("furb") else { return Ok(None) };
+  let numbers = |version: &str| version.split('.').map(|one| one.parse().ok()).collect::<Option<Vec<u32>>>().filter(|all| all.len() < 4);
+  let least = needs.as_str().filter(|needs| numbers(needs).is_some()).ok_or_else(|| format!("furb = {} is no version such as \"0.6\"", needs.to_string().trim()))?;
+  Ok((numbers(VERSION) < numbers(least)).then_some(least))
 }
 
 /// The commands that the code of a kit gives: each function with no `_` in front, and each older name, which `COMMANDS` leads to that of now.
@@ -407,9 +419,7 @@ impl Config {
     }
   }
 
-  pub(crate) fn again(&self) -> Self {
-    Self::read(self.shipped.clone(), self.places.clone(), Some(self))
-  }
+  pub(crate) fn again(&self) -> Self { Self::read(self.shipped.clone(), self.places.clone(), Some(self)) }
 
   fn long(&self, path: &str) -> PathBuf {
     let home = &self.places.home;
@@ -425,9 +435,7 @@ impl Config {
   }
 
   /// The file of the project.
-  fn shared(&self) -> PathBuf {
-    self.places.folder.join(".furb/furb.toml")
-  }
+  fn shared(&self) -> PathBuf { self.places.folder.join(".furb/furb.toml") }
 
   fn refuse(&mut self, (file, line): (String, usize), key: &str, why: String) {
     // What else was wrong in the last whole text of a torn file stands at other lines by now.
@@ -508,9 +516,12 @@ impl Config {
           continue;
         }
         let of = |source: &Source| Kit::of(&name, &folder, source.doc.as_item());
-        let read = self.parsed(&path, false).map(|source| of(&source).map_err(|why| (source.file, why)));
+        let source = self.parsed(&path, false);
+        // The code beside it is for that furb too, so what stood here before does not go on with it.
+        let late = source.as_ref().is_some_and(|source| matches!(newer(source.doc.as_item()), Ok(Some(_))));
+        let read = source.map(|source| of(&source).map_err(|why| (source.file, why)));
         let kit = read.and_then(|kit| kit.map_err(|(file, why)| self.refuse((file, 1), "", why)).ok());
-        let kit = kit.or_else(|| old.filter(|_| path.exists())?.kits.iter().find(|kit| kit.folder == folder).cloned());
+        let kit = kit.or_else(|| old.filter(|_| path.exists() && !late)?.kits.iter().find(|kit| kit.folder == folder).cloned());
         let code = folder.join("agent.py");
         if kit.is_none() && path.exists() && let Some(last) = self.wrong.last_mut() {
           last.why = format!("{}. The kit {name} is left out until then", last.why);
@@ -568,13 +579,9 @@ impl Config {
 
 /// Asking.
 impl Config {
-  fn key(&self, key: &str) -> Option<&Key> {
-    self.keys.iter().find(|one| one.one.key == key)
-  }
+  fn key(&self, key: &str) -> Option<&Key> { self.keys.iter().find(|one| one.one.key == key) }
 
-  fn value(&self, key: &str) -> Option<&Value> {
-    self.key(key).map(|one| &one.value)
-  }
+  fn value(&self, key: &str) -> Option<&Value> { self.key(key).map(|one| &one.value) }
 
   /// The model of the session. A list is looked at with no program asked, since this holds a start.
   pub(crate) fn model(&self) -> String { self.real(self.value("model").and_then(Value::as_str).unwrap_or_default(), &|_: &Kit, _: &Value| Value::Null) }
@@ -619,13 +626,9 @@ impl Config {
     self.keys.iter().find(|one| one.one.key.strip_prefix("kits.").and_then(|key| key.strip_suffix(".on")) == Some(kit))
   }
 
-  pub(crate) fn runs(&self, kit: &str) -> bool {
-    self.turns(kit).is_some_and(|key| key.value == true)
-  }
+  pub(crate) fn runs(&self, kit: &str) -> bool { self.turns(kit).is_some_and(|key| key.value == true) }
 
-  pub(crate) fn kit(&self, name: &str) -> Option<&Kit> {
-    self.kits.iter().find(|kit| kit.name == name)
-  }
+  pub(crate) fn kit(&self, name: &str) -> Option<&Kit> { self.kits.iter().find(|kit| kit.name == name) }
 
   pub(crate) fn asleep(&self, command: &str) -> Option<&str> {
     let (of, verb) = command.split_once(':').map_or((None, command), |(of, verb)| (Some(of), verb));
@@ -762,9 +765,7 @@ impl Config {
     own.chain([("folder".to_owned(), json!(kit.folder))]).collect::<Map<_, _>>().into()
   }
 
-  pub(crate) fn stale(&self) -> bool {
-    self.changed(&self.stamps, Duration::ZERO)
-  }
+  pub(crate) fn stale(&self) -> bool { self.changed(&self.stamps, Duration::ZERO) }
 
   pub(crate) fn stands_on(&self) -> impl Iterator<Item = &Path> { self.stamps.iter().map(|(path, _)| path.as_path()) }
 
@@ -904,11 +905,10 @@ impl Config {
 
   /// A furb that begins thinks with the model that the person knows. He has no file yet, so this makes it, and there he sees and changes it like each other setting.
   pub(crate) fn first(&self, ask: impl Fn(&Kit, &str, &Value) -> Value) -> Outcome<()> {
-    let said = self.running().filter(|kit| kit.words.contains(&"first")).filter_map(|kit| {
+    let mut said: Vec<_> = self.running().filter(|kit| kit.words.contains(&"first")).filter_map(|kit| {
       let said = ask(kit, "first", &Value::Null);
       Some((said.get("at")?.as_f64()?, kit, said))
-    });
-    let mut said: Vec<_> = said.collect();
+    }).collect();
     said.sort_by(|(one, ..), (other, ..)| other.total_cmp(one));
     let ready = |kit: &Kit, model: Option<&str>| self.ready(kit, model, &|kit: &Kit, about: &Value| ask(kit, "who", about));
     let model = |said: &Value| said.get("model")?.as_str().map(str::to_owned);
@@ -1047,6 +1047,5 @@ fn commented(old: &str, new: String) -> String {
     let to = lines.iter().take(next.unwrap_or(lines.len())).rposition(|one| !one.trim().is_empty()).map_or(0, |at| at + 1);
     lines.insert(to, line);
   }
-  let more = (lines.len() > had).then(|| lines.join("\n") + "\n");
-  more.unwrap_or(new)
+  if lines.len() > had { lines.join("\n") + "\n" } else { new }
 }
