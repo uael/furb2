@@ -1,0 +1,7 @@
+store: holds (81.4 s, 170 of processor)
+breaks-7: holds (107.9 s, 102 of processor)
+plants-1: holds (120.7 s, 130 of processor)
+laws-4: holds (17.5 s, 16 of processor)
+places: holds (3.0 s, 3 of processor)
+import_sessions: holds (9.7 s, 10 of processor)
+spending: holds (61.7 s, 45 of processor)
