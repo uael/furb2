@@ -1,9 +1,10 @@
 """The first words of a person that name some work name the session once, beside the reply to them, and nothing that goes wrong there is told to the agent."""
-import re, time
+import json, re, time
 PROGRAMS = ["await rename_session('Red door')"]
 COMMANDS = ["/rename_session Red door"]
 LINES = {"/rename_session Red door": {"name": "Red door"}}
 PLANTS = [
+  ("a name is asked of the model that does the hard work", 'start_agent("naming", settings["model"]', 'start_agent("naming", ""'),
   ("an agent names the session by its words", 'who[:1] != "@" or ', ""),
   ("what people say to each other names it", 'to[:1] == "@" or ', ""),
   ("each agent names the session", ' or "by" in getattr(me, "given", {})', ""),
@@ -42,6 +43,7 @@ def _reads(w): return [t for t in w.furb.history + w.furb.inbox if t[0][:1] != "
 def names(texts, Walk):
   w = _begun(texts, Walk, "Repair the login of the tracker")
   if not _open(w, "reply"): return "the reply to him waits for the name"
+  if '"model": "cheap"' not in (one := json.dumps(w.open[_open(w, "talk")[0]][2])): return f"the name is asked by {one}"
   asked, made = _answers(w, ' "Red door." ')
   if "Repair the login" not in asked or "cheap" in asked: return f"the model is asked {asked}"
   if made != ["furb sessions rename --made \"${FURB_BY#*@}\" 'Red door'"]: return f"the name is written by {made}"
