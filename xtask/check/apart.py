@@ -78,10 +78,10 @@ SECOND = {
 own = {getattr(d, "name", getattr(d, "id", "")) for p in window for d in ast.walk(ast.parse(p.read_text())) if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) or isinstance(d, ast.Name) and isinstance(d.ctx, ast.Store)}
 foreign, others = [k for k in names if k not in own], [v for v in open_ if v not in own]
 def binds(p):
-  """The functions and methods that a file makes itself: its own `step(` calls no verb of a kit."""
+  """The functions and methods that a file makes itself: its own `step(` calls no verb of a kit, and neither does `asyncio.Queue(`."""
   return {d.name for d in ast.walk(ast.parse(p.read_text())) if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))} if p.suffix == ".py" else set()
 
-def named(bound=()): return re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), OURS, "|".join(v for v in verbs if v not in bound)), re.I)
+def named(bound=()): return re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|(?<!\basyncio\.)\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), OURS, "|".join(v for v in verbs if v not in bound)), re.I)
 valued = re.compile(r"""(?<!\[)(?<!Command::new\()(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
 offered = re.compile(r"\b(%s)s?\b|(?:^|/)(%s)$|/(%s)\b|\b(%s)\(|\bkits[./](%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), *["|".join(others)] * 3, "|".join(kits)), re.I)  # a verb is also English, as in `older messages`, so it counts as a whole name, a command or a call
 
