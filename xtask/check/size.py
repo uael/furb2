@@ -17,7 +17,7 @@ With a word it judges the texts alone, or the code alone: each is a criterion of
 # lands = ["kits/README.md", "kits/*/agent.py", "crates/furb-agent/text/*"]
 # ///
 import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib
-from lines import ALLOWED, WIDE, held, split, total
+from lines import ALLOWED, MAC, WIDE, held, split, total
 
 root = pathlib.Path(__file__).resolve().parents[2]
 stood = held("HEAD", root)
@@ -66,6 +66,7 @@ def unseen():
     "code after tests": (beyond({"crates/a.rs": test + full + "//\n"}), True), "long lines": (beyond({"crates/a.rs": ("/" * (WIDE + 1) + "\n") * (WALL // 2 + 1)}), True),
     "lines of 140": (beyond({"crates/a.rs": ("/" * WIDE + "\n") * WALL}), False), "no file": (beyond({}), True),
     "documentation beside a full wall": (beyond({"crates/a.rs": "//! a\n" + full + "  /// b\n"}), False), "four slashes": (beyond({"crates/a.rs": full + "//// a\n"}), True),
+    "a full wall beside a full one of the Mac": (beyond({"crates/a.rs": full, "crates/furb-macos/src/a.rs": "//\n" * WALLS[MAC]}), False), "a line too many of the Mac": (beyond({"crates/furb-macos/src/a.rs": "//\n" * (WALLS[MAC] + 1)}), True),
     "a full wall of Python": (beyond({"crates/a/b.py": "#\n" * WALLS["Python"], "kits/a/agent.py": "#\n", "xtask/a.py": "#\n"}), False), "Python too much": (beyond({"crates/a/b.py": "#\n" * (WALLS["Python"] + 1)}), True)}
   return [name for name, (got, want) in cases.items() if got != want]
 
@@ -93,12 +94,12 @@ for name, (n, *_) in counts.items():
   crate = name.split("/")[1] if name.startswith("crates/") else name.split("/")[0]
   crates[crate] = crates.get(crate, 0) + n
 if missed := unseen(): print(f"FAULT the count of lines judges wrong: {missed}")
-over = beyond(files) or {*sys.argv[1:]} >= {"code"} and any(whole[kind] > most for kind, most in ALLOWED.items())
+over = {kind for kind, most in (ALLOWED if "code" in sys.argv[1:] else WALLS).items() if whole[kind] > most}
 if over or "--since" in sys.argv:
   more = {name: n - split(name, old(since, name))[0] for name, (n, *_) in counts.items()}
   print(f"Rust grew since {since}:", ", ".join(f"{name} +{n}" for name, n in sorted(more.items(), key=lambda one: -one[1]) if n > 0))
 print("large files:", ", ".join(f"{name} {n}" for name, (n, *_) in sorted(counts.items(), key=lambda one: -one[1][0]) if n > LARGE))
-print(f"{'FAULT ' * over}Rust that ships: {whole['Rust']} of {ALLOWED['Rust']} lines, and {WALL} for now, {crates}, with {sum(d for *_, d in counts.values())} lines of documentation and {sum(t for _, t, _ in counts.values())} of tests apart")
-print(f"Python that ships outside of the kits: {whole['Python']} of {ALLOWED['Python']} lines, and {WALLS['Python']} for now")
+for kind, most in ALLOWED.items(): print(f"{'FAULT ' * (kind in over)}{kind} that ships: {whole[kind]} of {most} lines, and {WALLS[kind]} for now")
+print(f"Rust by crate: {crates}, with {sum(d for *_, d in counts.values())} lines of documentation and {sum(t for _, t, _ in counts.values())} of tests apart")
 if not missed: print("the control is seen: the count refuses each planted text that is too long")
-sys.exit(past > 0 or over or bool(missed))
+sys.exit(not files or past > 0 or bool(over or missed))

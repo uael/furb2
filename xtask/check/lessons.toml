@@ -593,7 +593,7 @@ held = [
   { law = "No file of the core names a kit.", case = "xtask/check/apart.py" },
   { law = "What no other crate uses is not public.", case = "xtask/check/contracts.py" },
   { law = "What a model reads has a wall, with the kits in it.", case = "xtask/check/size.py" },
-  { law = "All Rust that ships has a wall of 15,600 lines, which only falls.", case = "xtask/check/size.py" },
+  { law = "All Rust that ships has a wall of 15,600 lines, the window of macOS one of its own of 1,400, and both only fall.", case = "xtask/check/size.py" },
   { law = "A person begins anew with one word, with no kit too, and what was before comes back by another.", case = "xtask/check/breaks.py anew" },
   { law = "A line of the engine, the kernel or a kit that nothing plays is found, and their number only falls.", case = "xtask/check/unplayed.py" },
 ]
