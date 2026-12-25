@@ -110,11 +110,11 @@ class Past:
         except socket.timeout: got = b""
         *lines, rest = (rest + got).split(b"\n")
         for line in map(json.loads, lines):
-          halted = [why for agent, why in line.get("halted") or [] if agent == self.name]
+          halted = [why for _, why in line.get("halted") or []]  # by no name: furb tells the one of now, and the folder bears the first
           # The copy lost its open calls, so an ask that waited for one can only say so, and its past has played again by then.
           if differ := [why for why in halted if "would wait for ever" not in why]: return "; ".join(differ)
-          for agent, percent in line.get("plays") or []:
-            if agent == self.name and percent > far: far, end = percent, time.monotonic() + MOST
+          for _, percent in line.get("plays") or []:
+            if percent > far: far, end = percent, time.monotonic() + MOST
         if log.execute("select max(row) from log").fetchone()[0] > upto: return None
       raise Met(f"it stood still for {MOST} s at {far} of 100 of its past to row {upto}")
     finally:
@@ -153,6 +153,9 @@ def main():
   own = KEPT / player()
   for old in KEPT.glob("*"):
     if whole or old != own: shutil.rmtree(old)
+  for old in (TMP / "furb-again").glob("[0-9]*"):  # a run that was killed took nothing away, and five of them held 14 GB
+    try: os.kill(int(old.name), 0)
+    except ProcessLookupError: shutil.rmtree(old, ignore_errors=True)
   base, faults, left, calls, control = TMP / f"furb-again/{os.getpid()}", [], [], 0, None
   logs = sorted(((home, log) for home, place in found for log in place.glob("*/log")), key=lambda one: -one[1].stat().st_size)
   if (long := len(os.fsencode(base / f"{len(logs)}/h/sessions/{'0' * 12}/socket"))) > SOCKET: print(f"FAULT no socket can stand below {base}: its path has {long} bytes, and {SOCKET} are allowed. Play it in a clone at a shorter path"); return 1
