@@ -6,7 +6,7 @@ use compio::runtime::Runtime;
 use furb_agent::{Interpreter, Start, Stopped, compile};
 use furb_machine::files::replace;
 use furb_machine::files::{Kind, keep, kept};
-use std::{env, fs, os::unix::fs::{MetadataExt as _, symlink}, path::Path, process};
+use std::{env, fs, os::unix::fs::{MetadataExt as _, symlink}, path::Path, process, thread, time::Duration};
 
 /// Enough for a start and a step of this test, and soon used up by a loop.
 const FUEL: u64 = 1_000_000_000;
@@ -44,6 +44,36 @@ fn only_what_was_compiled_from_an_interpreter_runs_for_it() {
     interpreter.open(&Start { memory: None, snapshot: &folder.join("snapshot"), texts: &texts(), chance: 0 }).await.unwrap();
     fs::remove_dir_all(&folder).unwrap();
   });
+}
+
+/// Sessions that began side by side on a machine with nothing compiled yet each compiled for minutes, and none of them was heard.
+#[test]
+#[expect(clippy::disallowed_methods, reason = "it waits on threads of its own, and no loop runs here")]
+fn one_compiles_and_the_others_take_it() {
+  let folder = env::temp_dir().join(format!("furb-agent-turn-{}", process::id()));
+  fs::create_dir_all(&folder).unwrap();
+  replace(&folder.join("interpreter.wasm"), b"\0asm\x01\0\0\0").unwrap();
+  replace(&folder.join("library.json"), b"{}").unwrap();
+  let cache = folder.join("cache");
+  Interpreter::new(&folder, &cache).unwrap();
+  let [kept] = fs::read_dir(&cache).unwrap().map(|one| one.unwrap().path()).collect::<Vec<_>>().try_into().unwrap();
+  let compiled = fs::read(&kept).unwrap();
+  fs::remove_file(&kept).unwrap();
+
+  // This test is the one that compiles, and takes longer than another needs to do it too.
+  let turn = fs::File::open(folder.join("interpreter.wasm")).unwrap();
+  turn.lock().unwrap();
+  thread::scope(|scope| {
+    let waits = scope.spawn(|| Interpreter::new(&folder, &cache).map(drop));
+    thread::sleep(Duration::from_millis(500));
+    assert!(!kept.exists(), "it compiled beside the one that does so");
+    replace(&kept, &compiled).unwrap();
+    let made = fs::metadata(&kept).unwrap().ino();
+    turn.unlock().unwrap();
+    waits.join().unwrap().unwrap();
+    assert_eq!(fs::metadata(&kept).unwrap().ino(), made, "it compiled what stood there by then");
+  });
+  fs::remove_dir_all(&folder).unwrap();
 }
 
 const ASKED: &str = r#"["ask","ask2","int","How many?",[],"@ada"]"#;

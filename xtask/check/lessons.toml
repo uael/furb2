@@ -252,6 +252,7 @@ held = [
   { law = "A job that cannot be stopped keeps no other one running, and is named.", case = "xtask/check/breaks.py stubborn", at = "crates/furb-machine", line = 'Err(why) => got = got.and(Err(at(&folder, &why))),', instead = 'Err(why) => return Err(at(&folder, &why)),' },
   { law = "While no step may begin, an agent that is late does not keep the loop from what it waits for.", case = "xtask/check/breaks.py newer", at = "crates/furb-session", line = 'filter(|session| !holds && (', instead = 'filter(|session| (!holds || true) && (' },
   { law = "Reads that hang take no place from the rest.", case = "xtask/check/breaks.py waiting", at = "crates/furb-machine", line = 'Some(found) if !found.is_file()', instead = 'Some(found) if !found.is_file() && false' },
+  { law = "Sessions that begin side by side where nothing is compiled yet wait for the one that compiles, and none does it again. The test of the crate holds that turn.", at = "crates/furb-agent", line = ".and_then(|turn| turn.lock().map(|()| turn))" },
   { law = "A step that always fails is undone alone, and its agent goes on.", case = "xtask/check/breaks.py undone" },
   { law = "An agent that computes yields to the others inside its step.", at = "crates/furb-agent", line = "fuel_async_yield_interval(Some(SLICE))" },
   { law = "What a client looks at changes nothing in the folder of the person.", case = "xtask/check/breaks.py look" },

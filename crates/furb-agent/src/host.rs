@@ -88,7 +88,8 @@ async fn took(mut sandbox: Sandbox, export: fn(&Sandbox) -> Export, texts: &str)
 impl Interpreter {
   pub(crate) fn with_fuel(self, fuel: u64) -> Self { Self { fuel, ..self } }
 
-  /// Compile the interpreter, or take what an earlier start compiled.
+  /// Compile the interpreter, or take what an earlier start compiled. Of those that start side by side one compiles and the others wait: each did it
+  /// for itself, and of 17 daemons on four cores none was heard for a minute. They take turns at the interpreter, since a write takes that of the cache.
   pub(crate) fn new(folder: &Path, cache: &Path) -> Result<Self> {
     let engine = Engine::new(&config()).map_err(interpreter)?;
     let (bytes, name) = found(folder)?;
@@ -101,8 +102,8 @@ impl Interpreter {
     let load = |path: &Path| unsafe { Module::deserialize_file(&engine, path) };
     let module = load(&folder.join(&name).with_extension("cwasm")).or_else(|_| load(&kept)).or_else(|_| {
       fs::create_dir_all(cache).map_err(Fault::at(cache))?;
-      compiled(&engine, bytes, &kept)?;
-      load(&kept).map_err(interpreter)
+      let _turn = File::open(folder.join("interpreter.wasm")).and_then(|turn| turn.lock().map(|()| turn)).map_err(Fault::at(folder))?;
+      load(&kept).or_else(|_| compiled(&engine, bytes, &kept).and_then(|()| load(&kept).map_err(interpreter)))
     })?;
     let library = Arc::new(serde_json::from_slice(stands(&folder.join("library.json"))?).map_err(interpreter)?);
     let pre = linker(&engine).map_err(interpreter)?.instantiate_pre(&module).map_err(interpreter)?;
