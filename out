@@ -1,0 +1,38 @@
+reload_memory: holds (33.5 s, 14 of processor)
+commands: holds (18.6 s, 28 of processor)
+breaks-3: fails (61.1 s, 123 of processor)
+  told of the play: [69, 76, 83, 90, 97]
+  halfway: A kill in the middle of the end of an agent left some of its calls open.
+    error: unpack_from requires a buffer of at least 4 bytes for unpacking 4 bytes at offset 0 (actual buffer size is 0)
+       41 21:19:57         ["done","first_programs40",["# One program does all that needs no judgment: look, pick, then read together all that it picked. You read what show picks / here = 
+       42 21:19:57         ["read", "setup", ".", "."]
+       43 21:19:57         ["done","read42","go0 / go1 / go2 / go3 / go4 / up0 / up1 / up2 / up3 / up4",null]
+       44 21:19:57         ["first_programs", "setup", "# Who can answer beside you: ask() and start_agent() take these names / print(*await models())"]
+       45 21:19:57         ["done","first_programs44",["# Who can answer beside you: ask() and start_agent() take these names / print(*await models())",0],null]
+       46 21:19:57    +0.1 ["done","talk6",[{"efforts":[],"has":{"scripted":0},"kit":"furb","name":"cheap","ready":true,"who":null,"why":null},{"efforts":[],"has":{"scripted":0},"kit":"fu
+       47 21:19:57         ["first_programs", "setup", "answer()"]
+       48 21:19:57         ["done","first_programs47",["answer()",0],null]
+       49 21:19:57         ["answer", "setup", "setup", null]
+       50 21:19:57         ["first_programs", "ask23", "for i in range(5): bash('sleep 60') / await bash('touch up5; sleep 60')"]
+       51 21:19:57         ["done","first_programs50",["for i in range(5): bash('sleep 60') / await bash('touch up5; sleep 60')",0],null]
+       52 21:19:57         ["bash", "ask23", "sleep 60", "", 600, "."]
+       53 21:19:57         ["bash", "ask23", "sleep 60", "", 600, "."]
+       54 21:19:57         ["bash", "ask23", "sleep 60", "", 600, "."]
+       55 21:19:57         ["bash", "ask23", "sleep 60", "", 600, "."]
+       56 21:19:57         ["bash", "ask23", "sleep 60", "", 600, "."]
+       57 21:19:57         ["bash", "ask23", "touch up5; sleep 60", "", 600, "."]
+       open: bash52 of kid6, since 21:19:57, 0 s
+       open: bash53 of kid6, since 21:19:57, 0 s
+       open: bash54 of kid6, since 21:19:57, 0 s
+       open: bash55 of kid6, since 21:19:57, 0 s
+       open: bash56 of kid6, since 21:19:57, 0 s
+       open: bash57 of kid6, since 21:19:57, 0 s
+    == /home/runner/work/furb2/.tmp/furb-breaks/2959/halfway/h/sessions/c9f7a8b2d7b4 runs the build de0b6b3e2feca00-1acde48, which had it 0 s after it stood there
+    what it did: python3 xtask/check/log.py /home/runner/work/furb2/.tmp/furb-breaks/2959/halfway
+  35 cases, 1 break, and these took longest: spoken 25.9 s, unlaid 25.9 s, spare 20.5 s, playing 19.7 s, crowds 15.7 s
+    halfway: error: unpack_from requires a buffer of at least 4 bytes for unpacking 4 bytes at offset 0 (actual buffer size is 0)
+reload_daemon: holds (11.9 s, 9 of processor)
+handover: holds (66.3 s, 19 of processor)
+gone: holds (6.1 s, 1 of processor)
+
+breaks-3: holds, and failed before on the same files: chance or a busy machine breaks it (43.1 s, 111 of processor)
