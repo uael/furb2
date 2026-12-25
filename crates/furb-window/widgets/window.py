@@ -810,8 +810,9 @@ class Program:
 
 class Call:
   """Something that an agent did or still does. end is the time of its end, or None."""
-  end = value = error = answered = guess = None  # guess: its end was not told, so an open one of that name takes it back
+  end = value = error = answered = guess = over = None  # guess: its end was not told, so an open one of that name takes it back. over: its end as a place on the page
   line = row = 0  # the line of the program that made it, and its row in the log of its agent
+  under, item, parts = "", None, ()  # the program that made it, its row on the page, and the programs that worked on it when a kit asked it
   printed = ""  # what a program printed, or the fault that ended it, once its agent was told
   def __init__(self, agent, name, kind, by, words, at): self.agent, self.name, self.kind, self.by, self.words, self.at, self.known = agent, name, kind, by, words, at, {}
   @property
@@ -830,6 +831,8 @@ me.quiet, me.then, me.seq = None, None, 0  # how long what came can wait for a f
 me.last, me.past, me.asking = {}, {}, None  # by agent the last row here, by view the place before which more stands, the view that waits
 here = set()  # each row that is here, since a view and that of main both bring what an agent told people
 me.empty = 0  # how many answers in a row brought nothing older to the view
+
+me.clock, touched = (0, 0), set()  # when the entry that is read now came, with its row, and the calls to which something happened
 
 unended = []  # the calls that run, so that no frame looks at all that ever ran
 def once(f):
@@ -1021,36 +1024,57 @@ def refill():
 
 def put(sort, at, key="", agent=None, **o):
   """Keep a thing at its time, since each agent brings rows of its own, old ones too. The room shows it when the view of now has it."""
-  one, when = Item(sort, at, key or f"own{me.count}.{len(every)}", agent=agent or view.agent, **o), lambda i: i.at
-  every.insert(bisect.bisect(every, at, key=when), one)
+  one = Item(sort, at, key or f"own{me.count}.{len(every)}", agent=agent or view.agent, place=(at, me.clock[1] * (me.clock[0] == at)), **o)
+  every.insert(bisect.bisect(every, one.place, key=place_of), one)
   if shows(one):
-    items.insert(place := bisect.bisect(items, at, key=when), one)
-    heights.insert(place, -1)
-    if place < len(items) - 1: emit("grown", 1, place)
+    items.insert(n := bisect.bisect(items, one.place, key=place_of), one)
+    heights.insert(n, -1)
+    if n < len(items) - 1: emit("grown", 1, n)
   return one
+def place_of(i): return i.place
 
-def moved(agent, name, at):
-  """Put a program behind what it said before its first act, so that its words stand above what they announce."""
-  row, one = f"{agent}.{name[5:]}", None
-  for those in every, items:
-    n = next((n for n in range(len(those) - 1, max(-1, len(those) - 400), -1) if those[n].key == row), None)
-    if n is None: continue
-    one = those.pop(n)
-    if those is items: old, high = n, heights.pop(n)
-  if not one: return
-  one.at = at
-  every.insert(bisect.bisect(every, at, key=lambda i: i.at), one)
-  if shows(one):
-    items.insert(new := bisect.bisect(items, at, key=lambda i: i.at), one)
-    heights.insert(new, high)
-    if new != old: emit("grown", -1, old); emit("grown", 1, new)
+def puts(one, place):
+  """Put a thing at another place of the page."""
+  if not one or one.place == place: return
+  old = None
+  for those in every, [] if view.read else items:
+    old = next((n for n in range(bisect.bisect_left(those, one.place, key=place_of), bisect.bisect(those, one.place, key=place_of)) if those[n] is one), None)
+    if old is not None: del those[old]
+  one.place = place
+  every.insert(bisect.bisect(every, place, key=place_of), one)
+  if old is None: return
+  items.insert(new := bisect.bisect(items, place, key=place_of), one)
+  heights.insert(new, heights.pop(old))
+  if new != old: emit("grown", -1, old); emit("grown", 1, new)
+
+def inner_(a):
+  """Whether a call is what a kit asks its own agent. What a person asks by a command, or a program, is talk."""
+  if not hasattr(a, "inner"): a.inner = a.kind == "ask" and a.words[0] == a.agent and (not a.by or a.by[:7] == "command" and str(a.words[2])[:40] not in orders.get((a.agent, a.by), ""))
+  return a.inner
+
+ENDLESS = float("inf")
+def placed_(a):
+  """The place that a program has: with its last act, which stands above the words that follow it, or the end of the page while it or an act of it runs."""
+  acts = [b for b in programs.get((a.agent, a.name), ()) if not show("hides", b)]
+  if any(b.end is None for b in (a, *acts)): return ENDLESS, a.at
+  return max(b.over or (b.end, 0) for b in acts or [a])
+
+def arranges():
+  """What runs is the last thing of the page, and all that ended stands above it where it ended, so the clocks of a page only rise. What was done for a question of a kit stands with it."""
+  those = {calls.get((a.agent, a.under), a) for a in touched}
+  touched.clear()
+  for a in {own if (own := calls.get((a.agent, a.by))) and inner_(own) else a for a in those}:
+    if a.kind == "reply": puts(a.item, placed_(a))
+    elif a.kind == "ask" and inner_(a):
+      puts(a.item, place := (ENDLESS, a.at) if a.end is None else ((a.over or (a.end,))[0], 0))
+      for b in a.parts: puts(b.item, (*place, *placed_(b)))
 
 def made_by(a, line, row):
   """Put a call under the program that made it, at its line, or where an old log names none, under the last one of the agent."""
   name, _, at = (line or "").partition(":")
   a.line, a.row = int(at or 0), row
   if not name: name = agents.setdefault(a.agent, State()).get("last", "")
-  if name: a.under = name; programs.setdefault((a.agent, name), []).append(a)
+  if name: a.under = name; programs.setdefault((a.agent, name), []).append(a); touched.add(a)
 
 def ending(wrote, most=400):
   """The last rows of what a command wrote, all that is ever shown, since the whole can be millions of letters."""
@@ -1063,7 +1087,7 @@ def over(agent, id, at, value=None, error=None):
   a = calls.get((agent, id))
   if a and a.kind == "bash" and value: value = [value[0], ending(value[1])]
   if not a: ended[agent, id] = at, value, error
-  elif a.end is None or a.guess: a.end, a.value, a.error, a.guess = at, value, error, None
+  elif a.end is None or a.guess: a.end, a.value, a.error, a.guess, a.over = at, value, error, None, me.clock; touched.add(a)
   if a and a.kind in ("write", "bash"): me.did = me.now
   live.pop((agent, id), None)
   if one := asked.get((agent, id)): one.update(end=at, why=error)
@@ -1095,6 +1119,7 @@ def enters(agent, row, cause, at, said, undone=None, line=None, **_):
   me.last[agent] = max(me.last.get(agent, 0), row)
   if (agent, row) in here: return
   here.add((agent, row))
+  me.clock = at, row
   own = agents.setdefault(agent, State())
   own["at"] = max(at, own.get("at") or 0)
   key, (kind, *w) = f"{agent}.{row}", said
@@ -1114,9 +1139,7 @@ def enters(agent, row, cause, at, said, undone=None, line=None, **_):
         if (agent, about) in orders:
           emit("told", orders[agent, about], text)
           if me.now - at < 60: emit("ran", orders[agent, about], bad == [True])
-        by = (line or "").partition(":")[0] or own.get("last", "")
-        if by[:5] == "reply" and not programs.get((agent, by)): moved(agent, by, at)
-        if by := calls.get((agent, by)): by.told = [*getattr(by, "told", []), me.now]
+        if by := calls.get((agent, (line or "").partition(":")[0] or own.get("last", ""))): by.told = [*getattr(by, "told", []), me.now]
       case "answer", [id, value, *why]:
         by = (asked.get((agent, id)) or {}).get("who") or ""
         if by: put("talk", at, key, agent, who=agent, text=f"It cannot be done: {why[0]}" if why else value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="" if by[:1] == "@" else by, about="")
@@ -1126,7 +1149,9 @@ def enters(agent, row, cause, at, said, undone=None, line=None, **_):
       case ("forget" | "first_programs" | "commands"), _: pass
       case "reply", _:
         agents.setdefault(agent, State())["last"] = a.name
-        put("program", at, key, agent, call=a)
+        a.item = put("program", at, key, agent, call=a)
+        touched.add(a)
+        if (one := calls.get((agent, a.by))) and inner_(one): one.parts = *one.parts, a
         for name, said in w[3]:  # what a program printed or raised comes with the next ask of its agent
           if name.startswith("from ") and (one := calls.get((agent, name[5:]))): one.printed += said + "\n"
       case _ if a.by: made_by(a, line, row)
@@ -1150,7 +1175,8 @@ def enters(agent, row, cause, at, said, undone=None, line=None, **_):
       if who == "@" + me.who: landed(text, at)
     case "ask", [id, answer_type, text, _, who]:
       asked[agent, id] = State(answer_type=answer_type, text=text, at=at, who=who)
-      if who: put("talk", at, key, agent, who=who, text=text, to=agent if agent != me.first or who[:1] != "@" else "", about="", mine=who == "@" + me.who)
+      if who: one = put("talk", at, key, agent, who=who, text=text, to=agent if agent != me.first or who[:1] != "@" else "", about="", mine=who == "@" + me.who)
+      if who and (a := calls.get((agent, id))): a.item = one; touched.add(a)
     case "done", [id, value, error]:
       over(agent, id, at, value, error)
     case "answered", [who, id, value, *_]:
@@ -1191,7 +1217,8 @@ def past(entries, name, before):
   for agent, last in lasts.items(): agents[agent]["last"] = last or agents[agent].get("last")
   for k in calls.keys() - known:
     a = calls[k]
-    if a.end is None: a.guess, a.end = True, a.at
+    if a.end is None: a.guess, a.end = True, a.at; touched.add(a)
+  arranges()
   me.empty = 0 if len(items) > many else me.empty + bool(asked)
   if not me.paged and name == view.agent:
     me.pages += 1
@@ -1274,7 +1301,7 @@ def line(said):
     case {"open": entries}:
       for f in entries:
         a = begins(f["agent"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"])
-        if a.guess: a.end = a.guess = None; unended[:] = [*(b for b in unended if b is not a), a]  # it came in one step with the past
+        if a.guess: a.end = a.guess = None; touched.add(a); unended[:] = [*(b for b in unended if b is not a), a]  # it came in one step with the past
     case {"first": name}: me.first = name
     case {"past": entries, "view": name, "before": before, **more_}:
       if not me.whole and view.agent == me.asking and name == me.first: view.agent = name  # the one that this window was left on is gone
@@ -1312,6 +1339,7 @@ def line(said):
         if kind != "kit": seen[kind] = value
       if "agents" in got: lives(got["agents"])
     case {"flow": [agent, name, text]}: live.setdefault((agent, name), Flow()).add(name, text)
+  if touched: arranges()
 
 
 REFUSED = "not done: "

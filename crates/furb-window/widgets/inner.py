@@ -12,9 +12,7 @@ def question(i):
 def inner_of(i):
   """The question of a kit to its own agent that an item belongs to. What a person asks by a command, or a program, is talk."""
   a = calls.get((i.agent, question(i)))
-  if a and not hasattr(a, "inner"):
-    a.inner = a.kind == "ask" and a.words[0] == a.agent and (not a.by or a.by[:7] == "command" and str(a.words[2])[:40] not in orders.get((a.agent, a.by), ""))
-  return a if a and a.inner else None
+  return a if a and inner_(a) else None
 
 def opened(a, i=None): return folds.get(f"inner {a.agent} {a.name}") or i and now.seek and (folds.get(i.key) == "whole" or (now.hit or [""])[0] == i.key)  # what is sought in it shows it
 

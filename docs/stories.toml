@@ -97,6 +97,7 @@ lines = [
   { says = "While the machine is loaded he sees which agent, and which command of it, loads it.", run = "window:full", at = "kits/headroom" },
   { says = "For long work he reads the steps of the agent before they come.", run = "flows:work-in-sight", at = "kits/wishes" },
   { says = "He changes, drops or moves a step that has not come yet, in the window, and the agent goes by it.", run = "window:replans", at = "kits/wishes" },
+  { says = "The page stands in the order of one clock: what runs is its last thing, and all that ended stands above it by its end. A fault that the agent went past is as quiet as each other row, and what a program only printed goes into the row of work beside it.", run = "window:runs_last,goes_past,jots", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]

@@ -1,3 +1,4 @@
+KITS = 'the way back and forward stands in the kit gauge'
 WORDS = 'say("It is said.")'
 PLANT = '@key("back", over=True)\ndef _(): pass\n'
 

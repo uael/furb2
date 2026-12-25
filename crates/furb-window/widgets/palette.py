@@ -14,8 +14,6 @@ def deeds():
   stands_, mine = {"model": model, "effort": level}, {*sorts("command"), *FIRST}
   made = [deed(f"Answer {a.agent}", lambda a=a: (go(a.agent), setattr(now, "answers", (a.agent, a.name))), about=short(unmarked(a.words[2])), group="Waits for you") for a in questions()]
   if view.agent != home(): made.append(deed(f"Go back to {home()}", lambda: go(home()), key="esc", group="Here"))
-  if trail.was and trail.was[-1] != [home(), None]: made.append(deed("Go back", lambda: press("alt+left", over=True), about="To the view before this one", key="alt+left", group="Here"))
-  if trail.next: made.append(deed("Go forward", lambda: press("alt+right", over=True), about="To the view that you went back from", key="alt+right", group="Here"))
   if where.at is not None: made.append(deed("Go to the latest message", lambda: press("ctrl+end"), about="The newest message and work", key="ctrl+end", group="Here"))
   every = usage()
   for n, (takes, about, _, label) in every.items():

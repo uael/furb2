@@ -371,3 +371,16 @@ def graph():
   """See all agents as one graph: who began whom, who asks whom, and what runs in each."""
   if not Graph.shown(): own.on, own.run, own.open, own.x = view.agent, "", False, -1; Graph.open()
 known_as("graph", "map", "tree")
+
+@on("kept")
+def went(one, more):
+  """Words that a name in front took elsewhere than to this view: main shows them all."""
+  goes = more.get("for") or more.get("agent")
+  if fronted(one["text"])[0] == str(goes).lstrip("@") and view.agent not in (me.first, more.get("agent")): notice(f"went to {goes}", stay=4)
+
+@widget("needs_you")
+def needs_you(those):
+  """How many of the agents wait for him, and for what: his answer, or that he helps one which cannot go on."""
+  asks_, stuck_ = (sum(how[0] == 0 and how[1][0] == sign_ for how in those) for sign_ in (icon("asks")[0], icon("stuck")[0]))
+  if asks_ and stuck_: return [(f"  {asks_ + stuck_} need you", "warn")]
+  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" if asks_ else f"  {stuck_} cannot go on", "warn")] * bool(asks_ or stuck_)

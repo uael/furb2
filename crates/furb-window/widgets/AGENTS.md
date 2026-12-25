@@ -12,14 +12,14 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `stopped.py` | what a stop ends, said before and after it |
 | `inner.py` | what a kit asks its own agent, as one row, with better words by `@wrap("inner")` |
 
-- Each `.py` here runs after `widgets.py`, by name, in one space: a name that two files define is that of the later one, also a `@wrap` that runs before the `@widget` of its name. `xtask/check/onename.py` names most of them.
+- Each `.py` here runs after `widgets.py`, by name, in one space: a name that two files define is that of the later one, also a `@wrap` that runs before the `@widget` of its name.
 - Widgets see a copy of the names of `window.py`, without those that begin with `_`: change its lists in place, `notices[:] = ...`. A kit sees the names of `window.py` alone.
 - No kit has a name here: give a door. `show("whence", a)` of a widget that nothing defines gives `None`, and `@widget("whence")` in a kit fills it.
 - The first word of a press, as `part` in `on="part 3"`, is one for all files.
 - `hints()` puts `show("standing")` at the left of each foot and keeps the last key, the one that closes. At rest the foot shows the offers before `ctrl+p` of `offers` alone.
 - `show("side")` runs first and sets `me.width`. Each screen shows `top`, `input` and `foot`, since kits wrap these.
 - A `@wrap` gets a value that is worked out already, so `below()` raises. What shall not stand is left out before `show()`. One that raises gives what was below it and says nothing where a list takes it.
-- `[words(x)] * bool(x)` works `words(x)` out also when nothing is there: write `*(words(x) for _ in [0] if x)`. So does `f"{hour(x)}" * bool(x)`, which raised for an empty `x` and took the whole side away: write `f".." if x else ""`.
+- `[words(x)] * bool(x)` works `words(x)` out also when nothing is there: write `*(words(x) for _ in [0] if x)`. So does `f"{hour(x)}" * bool(x)`: write `f".." if x else ""`.
 - A piece of a row has two parts or three: `for s, look_, *on_ in pieces(x)`. One with no press gives it to the row below it. `short()` takes the blanks in front away.
 - A row that is one choice gets a `fill`, and lights whole. A ground that takes a press and has named rows in it gives them `on="tell NAME"`.
 - A place that can be pressed may have no call behind it: ask first whether `calls_at()` is empty.
@@ -34,13 +34,14 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - A call with no `by` is work of a kit for itself: what counts, stops or words the work of a person takes `his_work()`.
 - Nothing tells that a program ended: the `end` of its `reply` is that of the writing. Which line made a call is asked of `verbs()`.
 - An ask to people with `{"state": ...}` is no question: `states(agent)` gives it. Search the readers of `stands(agent)` before you change a word in it.
+- `items` stand by `place`: what runs last, what ended by its last act (`arranges()`), so one moves. `at` is when it began.
 - `home()` is where `esc` leads, and `me.first` the first agent, which can have any name. A table by the name of an agent joins the list in `takes_name()`.
 - A row that stands for a call inside of a program bears the name of its line, `line AGENT PROGRAM N`: `open AGENT CALL` folds what no line draws.
 - `choose()` finds an option by any letters in it, so no option holds the first word of another one.
 - What a word of a command can be stands beside it, as `resume.words = {..}`, and goes before the `WORDS` of a kit. A kind that can be empty says so in `none`.
 - What comes into the draft in one step does not stand in `draft.text` yet: `beside` of `taken()`.
 - `kits/choose` is on by default and has keys of its own for a question: play `faced()`, `types_()` and `enter()` with it and without.
-- A list made anew at each draw holds its lit row by name, as `rows()` of `palette.py`. What puts words into the input asks first whether a draft stands there.
+- A list made anew at each draw holds its lit row by name. What puts words into the input asks first whether a draft stands there.
 - A file is read once, into a snapshot that each window with the same texts begins from: no session, no size and no state stand then, and `me.now` is 0. So nothing at its top is worked out from `kept`, and what needs them waits for `@on("open")`, which a kit that is read into an open window calls once by itself. What must outlive a kill is kept as it changes, by `@on("drawn")`, since `goes` comes only at a good end.
 - Of a view that takes the keys a restart brings back only that it is open and its `on`: what else it knows of the keys stands in `state()`.
 - Python here may hold 8,000 lines or as many as main, and a line over 140 signs counts twice: `xtask/check/lines.py` tells your count. For room move a hook into a kit: shorter lines clash. What is new goes into a kit, and a small file here that takes only names of `window.py` can move into one whole, its scenes into its `check.py`.

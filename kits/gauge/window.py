@@ -486,3 +486,37 @@ def _():
   read_open(view.read["kind"], then.at, then.name, view.read["upto"])
 def moves_on(): return not (draft.text or dialogs or turned() or now.seek is not None)
 for name_, by_ in ("left", -1), ("right", 1): key(name_)(lambda by=by_: step_past(by) if view.read and moves_on() else False)
+
+# The way back and forward.
+
+def steps(from_, to):
+  """One view back or forward, as he left it. That of an agent that is gone is left out."""
+  while from_ and from_[-1][0] not in agents: from_.pop()
+  if not from_: return False
+  agent, read, *stood = from_.pop()  # a step within one view says where he stood in it
+  to.append([view.agent, view.read, *[places.get(view.agent)] * len(stood)])
+  trail.steps = True
+  try:
+    if agent != view.agent: go(agent)
+    if read: show("reads", read)
+    elif view.read: go(agent)
+    if stood: places[agent] = stood[0]; refill()
+  finally: trail.steps = False
+
+# The side buttons of a mouse go as in a browser, also over a draft. What lies over the page is the last place, so back shuts that first.
+@key("back", over=True)
+def _():
+  if dialogs or now.seek is not None: press("esc")
+  elif trail.was: steps(trail.was, trail.next)
+  elif view.agent != home(): go(home())
+@key("forward", over=True)
+def _():
+  if not dialogs and trail.next: steps(trail.next, trail.was)
+
+# In a draft these keys go by a word, and with none by a view.
+for name_, from_, to_ in ("alt+left", "was", "next"), ("alt+right", "next", "was"):
+  key(name_, over=True)(lambda one=from_, to=to_: steps(getattr(trail, one), getattr(trail, to)) if moves_on() else False)
+@wrap("deeds")
+def _(below):
+  here_ = [deed("Go back", lambda: press("alt+left", over=True), about="To the view before this one", key="alt+left", group="Here")] * bool(trail.was and trail.was[-1] != [home(), None])
+  return [*here_, *[deed("Go forward", lambda: press("alt+right", over=True), about="To the view that you went back from", key="alt+right", group="Here")] * bool(trail.next), *below]

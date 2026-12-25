@@ -16,7 +16,7 @@ PLANT = 'def drops(node):\n  if isinstance(node, dict): node.pop("stay", None)\n
 
 def holds_row(w):
   """The rows that a person reads stay where they are, while the program below them or above them gets longer."""
-  w.resize(100, 30); w.until("to main +script"); w.type("go\r"); w.until("line 39 of the text"); w.rest(1); w.type("and on\r"); w.until("note 8 beside it")
+  w.resize(100, 30); w.until("to main +script"); w.type("go\r"); w.until("line 39 of the text"); w.rest(1); w.type("and on\r"); w.until("note 8 beside it"); w.until("echo 0; sleep")  # the row of the work goes below the notes once, with its next command
   def stays(words):
     """These words stand still while more commands begin, one each two seconds. A loop shows the last five that it began, so there are two of them."""
     rows = lambda: {word: y for y, row in enumerate(w.screen.display) for word in re.findall(words, row)}

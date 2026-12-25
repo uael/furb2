@@ -1,3 +1,4 @@
+KITS = "the head of the list of agents is one of the kit agents"
 WORDS = """said = [t for w, t in history if w[0] == "@"]
 if said and "make" in said[-1]:
   for name in ("ann", "ben"): await talk(name, begin={"model": me.model, "given": {"by": me.name}, "source": "", "row": 0})

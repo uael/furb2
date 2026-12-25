@@ -18,7 +18,7 @@
 ## The real thing
 
 - With real settings and a real model: clone the repository into `$FURB_EYES/NAME/room`, take its remote away, copy a `furb.toml` to `$FURB_EYES/NAME/home` with the kit `learn` off, and `eye.py up NAME 200x57`. One at a time. `down` takes the room too.
-- On the session that is open: `eye.py live` looks, and `tour.py FOLDER out=PLACE [PART]...` goes through each sign, key and view and holds back all that acts. A busy session shows faults that no made one has. No typed text ends in a space there: write `<space>`, or the key counts as held.
+- On the session that is open: `eye.py live` looks, and `tour.py FOLDER out=PLACE [PART]...` goes through each sign, key and view and holds back all that acts. A busy session shows faults that no made one has: with `FURB_ROOT` at a draft, its part `talks` at 68x55 found a page that raised where 40 scenes held. At 198x66 it finds no agent, since ctrl+b hides the list there. No typed text ends in a space there: write `<space>`, or the key counts as held.
 - Play at 68x55 and at 198x66: each has faults that the other lacks. `FURB_ROOT` and `FURB_BIN` at a copy of `target/ready` play what landed, and the copy lies outside of `$FURB_EYES`.
 - In a window that opens, the side fills long before the page: wait for the hour of a message, `until=\d\d:\d\d`.
 - A verdict on time comes from a quiet moment alone: above a load of the number of cores a key took 4 s.

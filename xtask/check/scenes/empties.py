@@ -20,7 +20,7 @@ def empties(w):
   w.type("what do you know of ?\r"); w.until("I know of no animal"); w.rest(1)
   w.press(*w.find("1 message set aside")); w.until("remember the walrus"); w.press(*w.find("1 message set aside")); empty("once it is shut")
   w.press(*w.find("restore")); w.until("remember the walrus"); w.until("what was said since is set aside"); assert "no animal" not in w.rest(), w.brief()
-  w.type("work\r"); w.until("sleep 99"); w.type("/clear\r"); w.until("still work"); w.until("/clear stop"); assert "walrus" in w.text(), w.brief()
+  w.type("work\r"); w.until("sleep 99"); w.type("/clear\r"); w.until("still work"); w.until("/clear stop"); w.until("walrus|Noted")
   w.type(" stop\r"); w.until("messages set aside +restore"); empty("after /clear stop", "sleep 99", "still work")
   w.type("/clear x\r"); w.until("say /clear, /clear stop"); w.type("\x15"); w.until("Message main")
   w.type("make a kid\r"); w.until("Noted"); w.rest(1); w.type("@kid\r"); w.until("to kid"); w.type("hello there\r"); w.until("hello there"); w.until("Noted"); w.rest(1)

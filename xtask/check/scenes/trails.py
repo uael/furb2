@@ -1,3 +1,4 @@
+KITS = 'the way back and forward stands in the kit gauge'
 WORDS = 'say("The sum is right now.")'
 PLANT = '@key("alt+right", over=True)\ndef _(): pass\n'
 

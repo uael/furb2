@@ -132,7 +132,9 @@ def room():
   sending[:] = sent = unsent()
   if not me.whole and not items and not sent: return middle(text(*shine("Loading the session", "dim"), (f" {int(me.now - (me.since or me.began))}s", "faint")) if late() and view.agent not in dict(halted) else "")
   if not items and not sent and not behind(): return middle(show("welcome") if me.known and not dialogs else "")  # a list covers it
-  if where.at is None: seen, skip = [*items, *sent], 0
+  above = len(items)  # what he sent stands above what runs, as it will once the log has it
+  while sent and above and items[above - 1].place[0] == ENDLESS: above -= 1
+  if where.at is None: seen, skip = [*items[:above], *sent, *items[above:]], 0
   else: seen, skip = items[:where.at + 1], where.skip
   if len(seen) < 2 * me.height and me.empty < 3: more()  # a view that has little does not read the whole log for it, until a person scrolls
   if items: me.frame["drew"] = items[-1 if where.at is None else where.at].key, where.at in (None, len(items) - 1)
@@ -141,9 +143,10 @@ def room():
   me.at.clear()
   while at and room_ > 0:
     at -= 1; i = seen[at]
-    if at < len(items): me.at[i.key] = at
+    n = at if where.at is not None or at < above else at - len(sent) if at >= above + len(sent) else None
+    if n is not None: me.at[i.key] = n
     if node := kept_node(i): drawn.append([i.key, node]); room_ -= me.laid.get(i.key) or most
-    elif at < len(items) and heights[at]: laid([[i.key, 0]])
+    elif n is not None and heights[n]: laid([[i.key, 0]])
   if room_ > me.height // 2 and me.empty < 3: more()  # many things show nothing here, so their number says not whether the screen is full
   old = [["old", text(*shine("loading more", "dim") if me.asking else [("… more above", "faint")], lead="  ")]] * bool(not at and behind())
   (total, below), high = spanned(), max(me.room, 1)
@@ -312,7 +315,7 @@ def gathers():
   first, under = {**first}, {**under}
   if run is not None: first[next(reversed(first))] = run = [[*x] if isinstance(x, list) else x for x in run]
   first, under, _ = strung(items[cut:], first, under, run, since)
-  first = {key: one for key, one in first.items() if one[3] > 1 and (one[0] or one[1] or len(one[5]) > 2)}
+  first = {key: one for key, one in first.items() if one[3] > 1 and (one[0] or one[1] or one[3] > len(one[5]) or len(one[5]) > 2)}
   return first, {key: lead for key, lead in under.items() if lead in first}
 
 def strung(rows, first, under, run, since):
@@ -323,14 +326,15 @@ def strung(rows, first, under, run, since):
     if own and own is not i and nothing_(own): continue
     acts, words = ([], []) if own else (acts_of(i.call), []) if i.sort == "program" else ([], [i]) if between_(i) else (None, [])
     if not own and (between_(i) and view.agent not in (i.who, i.to) or i.sort == "program" and i.call.end is not None and not i.call.value and not (i.call.error == "stopped" and anew(i.call))): continue  # it shows nothing here
-    if acts is None or run and run[0] and run[5] and i.at > since and (acts or words): run = None
+    if acts is None or run and run[0] and run[5] and i.place[0] > since and (acts or words): run = None
     if acts is None: continue
+    printed = not own and not acts and not words and bool(i.call.value and (fell(i.call) or said_last(i.call, [], None, False)))  # what it only wrote for itself is a step of the work beside it
     if run is None:
-      if not acts and not words and not own: continue
+      if not acts and not words and not own and not printed: continue
       run = first[i.key] = [[], [], 0, 0, [], []]
     else: under[i.key] = next(reversed(first))
     if own: run[2] = max(run[2], own.end); run[3] += own not in run[5]; run[5] += [own] * (own not in run[5]); continue
-    run[0] += acts; run[1] += words if i.key not in shared()[0] else []; run[2] = max(run[2], i.at if words else i.call.end); run[3] += bool(acts or words); run[4] += [i.call] if not words and i.call.end is not None and fell(i.call) else []
+    run[0] += acts; run[1] += words if i.key not in shared()[0] else []; run[2] = max(run[2], i.at if words else i.call.end, *(b.end for b in acts)); run[3] += bool(acts or printed or words and i.key not in shared()[0]); run[4] += [i.call] if not words and i.call.end is not None and fell(i.call) else []
   return first, under, run
 
 @once
@@ -374,8 +378,8 @@ def in_group(i):
   sought = (now.hit or [""])[0] if now.seek else ""  # what he seeks opens its group
   shows_ = lambda lead: folds.get("gather " + lead) or bool(sought) and under.get(sought, sought) == lead
   if i.key in under: return show(i.sort, i) if shows_(under[i.key]) else None
-  acts, words, end, _, failed, own = first.get(i.key) or [()] * 6
-  if not acts and len(words) < 2 and not failed and not own: return show(i.sort, i)
+  acts, words, end, many_, failed, own = first.get(i.key) or [()] * 6
+  if i.key not in first: return show(i.sort, i)
   open_ = shows_(i.key)
   files, rest = [b for b in acts if b.kind in ("write", "edit")], [b for b in acts if b.kind not in ("write", "edit")]
   told = summed(files, (), len({b.words[0] for b in files}) < 3) if files else []
@@ -383,6 +387,7 @@ def in_group(i):
   if told and more: more = [(", ", "dim"), (more[0][0][:1].lower() + more[0][0][1:], *more[0][1:]), *more[1:]]
   names_ = [*dict.fromkeys(m.to if m.who == view.agent else m.who for m in words)]
   if len(words) > 1: more += [(", " if told or more else "", "dim"), (f"{many(len(words), 'message')} with ", ""), *whom(names_[:3]), (f" and {many(len(names_) - 3, 'other')}" * (len(names_) > 3), "")]
+  if not acts and not words and not own: more = [(f"Computed {many_} times", "dim")]
   failed = [a for a in failed if not mended(a, acts)]
   at_ = len(failed) == 1 and culprit(acts, fell(failed[0]))  # one that failed is named
   if failed: more += [(f", {tool(str(at_.words[0])) if at_ and at_.kind == 'bash' else len(failed)} failed", "")]
@@ -393,7 +398,7 @@ def in_group(i):
     more += [((f", {one[:1].lower()}{one[1:]}" if told or more else one) + f" {n} times" * (n > 1), "dim")]
   last = last_wrote() if files and not open_ else None
   ways = show("undoes", view.agent, [*dict.fromkeys(b.by for b in files if b.agent == view.agent and not b.error)]) if last and under.get(last, last) == i.key else None
-  head = text(*[(s, "dim" if look_ in ("", "bold") else look_, *on_) for s, look_, *on_ in told + more], lead=icon("folded") if not open_ else "  ", right=[*[("  ", ""), *(ways or [])] * bool(ways), (f"  {seconds(end - min(b.at for b in acts)) if acts else clock(end)}", "faint"), *[icon(" open")] * bool(open_)], cut=True, on=f"gather {i.key}")
+  head = text(*[(s, "dim" if look_ in ("", "bold") else look_, *on_) for s, look_, *on_ in told + more], lead=icon("folded") if not open_ else "  ", right=[*[("  ", ""), *(ways or [])] * bool(ways), (f"  {clock(end)}" if not acts else f"  {seconds(took)}" if (took := end - min(b.at for b in acts)) >= 1 else "", "faint"), *[icon(" open")] * bool(open_)], cut=True, on=f"gather {i.key}")
   return column("", box(head, edge="none", pad=2), show(i.sort, i) if open_ else None)
 @click("gather")
 def _(key): folds["gather " + key] = not folds.get("gather " + key)
@@ -531,7 +536,8 @@ def well():
   """The programs of each agent that ran with no fault, each as its number and its key."""
   got = {}
   for i in items:
-    if i.sort == "program" and i.call.end is not None and i.call.name[5:].isdecimal() and i.call.value and not i.call.error and not fell(i.call): got.setdefault(i.call.agent, []).append((int(i.call.name[5:]), i.key))
+    if i.sort == "program" and (i.call.end is not None and i.call.value or inner_of(i)) and i.call.name[5:].isdecimal() and not i.call.error and not fell(i.call): got.setdefault(i.call.agent, []).append((int(i.call.name[5:]), i.key))
+  for those in got.values(): those.sort()
   return got
 
 def healed(a):
@@ -560,6 +566,15 @@ def version(a):
   """The whole name of the model that gave a reply, as its provider told it, or none."""
   return ((a.value[2] or {}).get("version") or "") if a.kind == "reply" and a.value and len(a.value) > 2 else ""
 
+@still
+def newest():
+  """The program of each agent that stands open while its calls run: the last one, until the agent tells something after it."""
+  got = {}
+  for i in reversed(items):
+    if i.place[0] == ENDLESS and i.sort == "program" and i.call.end is not None and i.call.agent not in got and (runs_ := [b.at for b in programs.get((i.call.agent, i.call.name), []) if b.end is None and not hidden_(b)]): got[i.call.agent] = i.key, max(runs_)
+    elif i.place[0] != ENDLESS and (i.sort == "talk" and i.who[:1] != "@" and not between_(i) and not inner_of(i)): return {agent: key for agent, (key, at) in got.items() if at >= i.at}
+  return {agent: key for agent, (key, _) in got.items()}
+
 @widget("program")
 def program(i):
   """A program of an agent. One that only says something shows what it says, and no block."""
@@ -580,7 +595,7 @@ def program(i):
   live_ = [b for b in those if b.end is None]
   mute = not (plan["rows"] or bad or said_last(a, those, bad, False))  # none of its lines did anything that a person can see
   mended = bad and healed(a)  # a later program went on, so nobody has to look at it
-  rests = "short" if live_ or bad and not mended else "shut"
+  rests = "short" if live_ and newest().get(a.agent) == i.key or bad and not mended else "shut"  # what runs beside newer work or words is one row
   how = folds.get(i.key) or rests
   if mute and how == "short": how = "whole"
   i.how = how
@@ -591,8 +606,8 @@ def program(i):
   who = [] if a.agent == view.agent else [(a.agent + "  ", "bold")]
   lasted = ends - min([b.at for b in those] + [a.end])  # a step runs while the reply is written, and no part is longer than the whole
   took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 and not (how != "shut" and live_ and max(b.lasted for b in live_) >= lasted - 1) else ""  # the line that runs says the same
-  told = [(one[0], "dim" if one[1] == "bad" and mended else one[1], *one[2:]) for one in summed(those, bad, how == "shut")]
-  if how == "shut" and told == [("Computed", "")] and (r_ := unsaid(a, those)): told = [("Printed ", ""), (short(r_[-1].strip(), 90), "")]
+  told = [(one[0], "dim" if one[1] == "bad" and mended else one[1], *one[2:]) for one in summed(live_ if live_ and how == "shut" else those, bad, how == "shut")]
+  if how == "shut" and told == [("Computed", "")] and (r_ := unsaid(a, those)): told = [("Printed ", ""), (short(next((r for r in reversed(r_) if re.search(r"\w", r)), r_[-1]).strip(), 90), "")]
   why = plain(str(bad[1])).strip() if bad and not mended and how == "shut" and not re.match(r"exit \d+: ", str(bad[1])) else ""  # a fault says why at once
   if bad and how == "shut" and (at_ := culprit(those, bad)) and at_.kind == "bash": told = [("Ran ", ""), (short(ran_as(at_.words[0]), 90), "")]
   if odd and how == "shut" and not bad and (at_ := next((b for b in those[::-1] if b.kind == "bash" and fault_of(b)), None)):  # what failed goes first
@@ -1085,12 +1100,12 @@ def summed(those, bad, alone):
       lost = sum(bool(b.error) and b.error != "stopped" for b in of if b.end is not None)
       if word: made += [(f", {n} {how}", "dim") for n, how in ((len(of) - runs - lost, "done"), (lost, "failed")) if n]
       if word or k == "ask": said_ += runs
-  if not made and bad: return [(f"Stopped at line {bad[0]}" if bad[0] else "Failed", "bad")]
+  if not made and bad: return [(f"Failed at line {bad[0]}" if bad[0] else "Failed", "bad")]
   if not made: made = [("computed", "")]
   if made[0][0][:1].islower(): made[0] = made[0][0][0].upper() + made[0][0][1:], made[0][1]
   left = sum(b.end is None for b in those) - said_
   if left and len(those) > 1: made.append((f", {left} still run" + "s" * (left == 1), "accent"))
-  if bad: made.append((f"  stopped at line {bad[0]}" if bad[0] else "  failed", "bad"))
+  if bad: made.append((f"  failed at line {bad[0]}" if bad[0] else "  failed", "bad"))
   halted = [b for b in those if b.error == "stopped"]
   if halted and not any(one[0].strip() in ("stopped", stopped_by(halted[-1])) for one in made): made.append((f"{f', {len(halted)} ' if len(those) > 1 else '  '}{stopped_by(halted[-1])}", "dim"))
   return made
@@ -2204,6 +2219,20 @@ def folded(which):
   folds[which] = {"short": "shut", "whole": "shut"}.get(how, "short")
   hold(which)
 
+@widget("anew")
+def set_by(i):  # what `/clear` set aside, with its hour. A press opens it, a second one brings it back to the agent
+  own, what = f"{i.agent} {i.back}", f"{many(i.many, 'message')} set aside" if i.many else "what was said since is set aside"
+  line = text((what, "dim"), ("   restore  ", "faint", f"unclear {own}"), rest=("─", "line"), right=(f"  {clock(i.at)}", "faint"), lead=icon("open" if state("anew").get(own) else "folded"), cut=True, on=f"anew {own}")
+  return column("" if i is not items[0] else None, line)
+@click("anew")
+def _(own): agent, back_ = own.split(" "); unfold(agent, int(back_))
+@click("unclear")
+def _(own): agent, back_ = own.split(" "); send(command=f"/clear back {back_}", to=agent)
+@tip("anew")
+def _(own): return [("click to hide it" if state("anew").get(own) else "click to read it", ""), ("   the agent does not know it", "faint")]
+@tip("unclear")
+def _(own): return [(f"/clear back {own.split()[1]}", ""), ("   the agent knows it again, and what was said since is set aside", "faint")]
+
 @click("came")
 def _(which):
   """A press on what failed opens its program, and there what that command wrote."""
@@ -2355,12 +2384,6 @@ def dragged(row_, of):
   below = round((of - row_) / of * max(total - high, 0))
   stand(len(items) - 1, below)
 
-@on("kept")
-def went(one, more):
-  """Words that a name in front took elsewhere than to this view: main shows them all."""
-  goes = more.get("for") or more.get("agent")
-  if fronted(one["text"])[0] == str(goes).lstrip("@") and view.agent not in (me.first, more.get("agent")): notice(f"went to {goes}", stay=4)
-
 @on("refused")
 def back(one, why):
   to = (one or {}).get("line", {})
@@ -2432,34 +2455,3 @@ def help():
 
 @click("kit")
 def _(name): order(f"/config kits.{name}")
-
-# The way back and forward.
-
-def steps(from_, to):
-  """One view back or forward, as he left it. That of an agent that is gone is left out."""
-  while from_ and from_[-1][0] not in agents: from_.pop()
-  if not from_: return False
-  agent, read, *stood = from_.pop()  # a step within one view says where he stood in it
-  to.append([view.agent, view.read, *[places.get(view.agent)] * len(stood)])
-  trail.steps = True
-  try:
-    if agent != view.agent: go(agent)
-    if read: show("reads", read)
-    elif view.read: go(agent)
-    if stood: places[agent] = stood[0]; refill()
-  finally: trail.steps = False
-
-# The side buttons of a mouse go as in a browser, also over a draft. What lies over the page is the last place, so back shuts that first.
-@key("back", over=True)
-def _():
-  if dialogs or now.seek is not None: press("esc")
-  elif trail.was: steps(trail.was, trail.next)
-  elif view.agent != home(): go(home())
-@key("forward", over=True)
-def _():
-  if not dialogs and trail.next: steps(trail.next, trail.was)
-
-def moves_on(): return not (draft.text or dialogs or turned() or now.seek is not None)
-# In a draft these keys go by a word, and with none by a view.
-for name_, from_, to_ in ("alt+left", "was", "next"), ("alt+right", "next", "was"):
-  key(name_, over=True)(lambda one=from_, to=to_: steps(getattr(trail, one), getattr(trail, to)) if moves_on() else False)

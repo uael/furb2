@@ -136,13 +136,6 @@ def holds_up(agent, seen=()):
   if agent in seen or not on or any(to[:1] == "@" for to in on) or any(a.agent == agent for a in going()): return [agent]
   return [*dict.fromkeys(name for to in on for name in holds_up(to, (*seen, agent)))]
 
-@widget("needs_you")
-def needs_you(those):
-  """How many of the agents wait for him, and for what: his answer, or that he helps one which cannot go on."""
-  asks_, stuck_ = (sum(how[0] == 0 and how[1][0] == sign_ for how in those) for sign_ in (icon("asks")[0], icon("stuck")[0]))
-  if asks_ and stuck_: return [(f"  {asks_ + stuck_} need you", "warn")]
-  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" if asks_ else f"  {stuck_} cannot go on", "warn")] * bool(asks_ or stuck_)
-
 def few_of(cards, most):
   """The agents that have a row at rest: main, who needs him, and up to so many more, the one of this page among them. With many these are the ones that work, and one that ends keeps its row for ten seconds. One keeps its place when he opens it, so nothing jumps under the pointer."""
   must = [c for c in cards if c[0] in (me.first, *(show("kept") or ())) or c[1][0] == 0]
