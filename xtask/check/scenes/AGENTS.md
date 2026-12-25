@@ -38,8 +38,8 @@ What each check needs that opens a window. All else on checks stands in the fold
 
 ## Play and read one
 
-- `cargo xtask try <your paths> -- cargo xtask check window:NAME`, or in a clone `FURB_ROOT=<clone> FURB_BIN=<a copy of target/ready/furb> uv run -q --no-project xtask/check/window.py NAME`, with no build. One scene for a command waits for no place, several names in one do: start three commands side by side. `target/ready` with the widgets of the shared tree is red by the open edits of others.
-- `TRY_LAST=15` tells a word that does not come after 15 s, 40 at a load above 60. `FURB_SCREENS=FOLDER` keeps each `w.shown("name")`, drawn by `xtask/check/paint.py FOLDER`.
+- `cargo xtask try <your paths> -- cargo xtask check window:NAME`, or in a clone `FURB_ROOT=<clone> FURB_BIN=<a copy of target/ready/furb> uv run -q --no-project xtask/check/window.py NAME`, with no build. One scene for a command waits for no place: start three side by side. `target/ready` with the widgets of the shared tree is red by the open edits of others.
+- `TRY_LAST=15` bounds each wait, 40 at a load above 60. `FURB_SCREENS=FOLDER` keeps each `w.shown("name")` for `paint.py FOLDER`. Give `NAME!` none, or you judge the image of its fault.
 - Read the rows under `came and went` before you name a cause. Over an empty screen look first whether a landing took the file of `FURB` away. Scraps such as `;176m` are first a fault of the check.
 - One that holds alone and fails beside two others can be a fault of the window: give it two names more before you believe either.
 - A landing that changes words leaves scenes red: `git grep -lF 'the text' -- xtask kits` after the last merge.

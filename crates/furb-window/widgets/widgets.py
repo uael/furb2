@@ -489,7 +489,7 @@ def stuck():
   rows = []
   for why, on in [*those.items()][:3]:
     one = next(iter(on))
-    rows += [text((one if len(on) == 1 else many(len(on), "agent"), "bold"), (" cannot go on", "bold"), ("   ", ""), (on[one].get("does") or "try again", "accent", f"tries {one}"), lead=("■ ", "warn"), cut=True),
+    rows += [text((one if len(on) == 1 else many(len(on), "agent"), "bold"), (" cannot go on", "bold"), ("   ", ""), (on[one].get("does") or "try again", "accent", f"tries {one}"), *[("   ", ""), ("change the model", "accent", "key f2")] * (view.agent in on), lead=("■ ", "warn"), cut=True),
       text((why, "dim"), lead="  ", most=30 if folds.get("stuck") else 3, on="causes")]
   return column(*rows, text((f"and {many(len(those) - 3, 'other cause')}", "dim"), lead="  ") if len(those) > 3 else None)
 @click("causes")
@@ -1691,12 +1691,12 @@ def counts():
 
 @widget("foot")
 def foot():
+  if now.quit > me.now: again(now.quit - me.now); return text(("Press ctrl+c again to close. Work continues in the background.", "warn"), lead="  ")
+  if now.halt > me.now: again(now.halt - me.now); return text((f"Press esc again to stop {stops_what(view.agent)}", "warn"), lead="  ", cut=True)
   if me.tip:  # what has no room goes whole, and the way back stands beside it
     tip, way = pieces(me.tip), [("   esc", "", "key esc"), (f" back to {home()}", "dim", "key esc")] * (view.agent != home())
     while len(tip) > 1 and sum(len(one[0]) for one in tip + pieces(way)) > me.width - 2 * edge() - 2: tip.pop()
     return text(tip, lead="  ", right=way, cut=True)
-  if now.quit > me.now: again(now.quit - me.now); return text(("Press ctrl+c again to close. Work continues in the background.", "warn"), lead="  ")
-  if now.halt > me.now: again(now.halt - me.now); return text((f"Press esc again to stop {stops_what(view.agent)}", "warn"), lead="  ", cut=True)
   if asks_keys(): return hints(("tab", "use this view", "tab"), *[("enter", "send", "enter")] * bool(draft.text))
   if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "close", "esc"), right=shine("searching further back", "warn")[0] if now.looks else (now.none, "warn"))
   if a := turned(): return hints(*[("↑ ↓", "move", "")] * bool(picks(a)), ("enter", "answer", "enter"), ("esc", "write a message instead", "esc"))
