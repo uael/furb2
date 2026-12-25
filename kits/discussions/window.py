@@ -113,49 +113,49 @@ def waiting(last, left=4):
   got = awaited(last)
   return got and text(says(got), lead=" " * left + "  ")
 
+def reads(): return max(20, me.width - 14 - 2 * edge())  # the columns that a comment has in the sheet
+
 def tall(one, wide): return 1 + sum(1 + len(line) // wide for line in one["said"].split("\n"))
 
 def drawn(t, on, high):
   """A discussion: its place, its line, and all that was said there when it is the chosen one."""
   last = t.said[-1]
-  head = text((t.at, "bold"), "" if t.holds else ("  its line changed since", "warn"), lead=icon("open" if on else "folded", "accent" if on else "faint"), right=["  ", (last["who"].lstrip("@") + "  ", "dim"), (seconds(me.now - last["time"]) + "  ", "faint")], cut=True, fill="mark" if on else "", on=f"discussions {t.of}")
+  head = text((t.at, "bold"), "" if t.holds else ("  its line changed since", "warn"), lead=icon("open" if on else "folded", "accent" if on else "faint"), right=["  ", (last["who"].lstrip("@") + "  ", "dim"), (seconds(me.now - last["time"]), "faint")], cut=True, fill="mark" if on else "", on=f"discussions {t.of}")
   line = text(*[[p, s or "dim"] for p, s in python(t.line)], lead="    ", cut=True, char=True) if t.line else None
   if not on: return column(head, line)
-  shown, left, end = [], high - 4, len(t.said) - own.up
+  shown, left, end, wide = [], high - 4, len(t.said) - own.up, reads()
   for one in reversed(t.said[:end]):
-    if shown and tall(one, me.width - 12) > left: break
-    shown.insert(0, one); left -= tall(one, me.width - 12)
+    if shown and tall(one, wide) > left: break
+    shown.insert(0, one); left -= tall(one, wide)
   over = end - len(shown)
   return column(head, line, text((f"{many(over, 'comment')} before", "faint"), lead="    ", on="key pageup") if over else None, *map(card, shown), text((f"{many(own.up, 'comment')} after", "faint"), lead="    ", on="key pagedown") if own.up else waiting(last))
 
-@wrap("room")
-def view(room):
-  if panel not in dialogs: return room
-  if own.at: begun()
-  rows, high = those(), max(3, me.height - 9)
-  if not rows and not came([FILE]): return middle(text(("Looking at the discussions", "ember glow")))
-  if not rows: return middle(column(text(("No discussion is open", "bold")), "", text(("/discussions src/log.rs:12 says something at a line. It stays there for all, also once the line moves.", "dim"))))
-  here = chosen(rows)
-  own.up = max(0, min(own.up, len(rows[here].said) - 1))
-  size = lambda n: 2 if n != here else min(high - 2, 4 + bool(awaited(rows[n].said[-1])) + sum(tall(one, me.width - 12) for one in rows[n].said))
-  own.first = min(max(0, own.first), here)
-  while own.first < here and sum(map(size, range(own.first, here + 1))) > high - 2: own.first += 1
-  again(1 - me.now % 1 if any(me.now - t.said[-1]["time"] < 60 for t in rows) else 10)  # the ages, and a line that somebody moved meanwhile
-  left, shown = high - 2, []
-  for n in range(own.first, len(rows)):
-    if shown and size(n) > left: break
-    shown.append(drawn(rows[n], n == here, high)); left -= size(n)
-  head = text(("Discussions  ", "bold"), (str(len(rows)), "dim"), lead="  ", right=(f"{here + 1} of {len(rows)}  ", "faint"), cut=True)
-  return column(paged(column(head, "", *shown)), middle(""))
-
-@wrap("input")
-def waits_(box_): return None if panel in dialogs and dialogs[-1] is panel else box_
-
-@wrap("foot")
-def keys_(foot):
-  if panel not in dialogs or dialogs[-1] is not panel or me.tip: return foot
-  rows = those()
-  return hints(*[("enter", "answer", "enter"), ("d", "settle", "type d"), *[("up", "another", "up")] * (len(rows) > 1)] * bool(rows), last=[CLOSES])
+class Discussions(View):
+  """Each open discussion with its line as it stands now, and all that was said at the chosen one."""
+  def sheet(self):
+    rows, high, title = those(), max(3, me.height - 13), "Discussions"
+    if not rows and not came([FILE]): return sheet(title, text(("Looking at the discussions", "ember glow")))
+    if not rows: return sheet(title, text("No discussion is open"), text(("/discussions src/log.rs:12 says something at a line. It stays there for all, also once the line moves.", "dim"), measure=READS))
+    here = chosen(rows)
+    own.up = max(0, min(own.up, len(rows[here].said) - 1))
+    size = lambda n: 3 if n != here else 1 + min(high - 2, 4 + bool(awaited(rows[n].said[-1])) + sum(tall(one, reads()) for one in rows[n].said))
+    own.first = min(max(0, own.first), here)
+    while own.first < here and sum(map(size, range(own.first, here + 1))) > high - 1: own.first += 1
+    again(1 - me.now % 1 if any(me.now - t.said[-1]["time"] < 60 for t in rows) else 10)  # the ages, and a line that somebody moved meanwhile
+    left, shown = high - 1, []
+    for n in range(own.first, len(rows)):
+      if shown and size(n) > left: break
+      shown += ["", drawn(rows[n], n == here, high)]; left -= size(n)
+    return sheet(title, *shown[1:], told=len(rows))
+  def move(self, by):
+    """One step leads to another discussion, and a page to another comment of the chosen one."""
+    if not (rows := those()): return
+    if abs(by) > 1: own.up = max(0, min(own.up + (by < 0) - (by > 0), len(rows[chosen(rows)].said) - 1))
+    else: own.on, own.up = rows[max(0, min(chosen(rows) + by, len(rows) - 1))].of, 0
+  def keys(self):
+    if not (rows := those()): return []
+    t = rows[chosen(rows)]
+    return [*[MOVES] * (len(rows) > 1), ("enter", "answer", lambda: answers(t)), ("d", "settle", lambda: send(command=SETTLES + t.at, to=reader(t.said[-1]["agent"])))]
 
 def reader(name): return name if name in living() else me.first
 
@@ -177,6 +177,10 @@ def begun():
   if line is None and 0 < n <= len(rows) and rows[n - 1].strip(): own.at = [at, line := rows[n - 1].strip()[:200]]
   return stands([{"at": at, "line": line}], texts, True)[0] if line else at
 
+@on("drawn")
+def _(_):
+  if own.at: begun()
+
 async def begins(at):
   own.at = [at, None]
   try:
@@ -184,29 +188,12 @@ async def begins(at):
     if got and got.strip(): own.on = ""; send(say=got.strip(), about=begun(), to=reader(state("view").agent))
   finally: own.at = None
 
-def panel(key, *x):
-  """The keys while the discussions are open."""
-  rows = those()
-  if key == "type": key = x[0][:1]
-  t = rows[chosen(rows)] if rows else None
-  step = {"up": -1, "wheelup": -1, "k": -1, "down": 1, "wheeldown": 1, "j": 1}.get(key)
-  if step and t: own.on, own.up = rows[max(0, min(chosen(rows) + step, len(rows) - 1))].of, 0
-  match key:
-    case "esc" | "ctrl+c": dialogs.remove(panel)
-    case "pageup" if t: own.up = min(own.up + 1, len(t.said) - 1)
-    case "pagedown" if t: own.up = max(own.up - 1, 0)
-    case "enter" if t: return answers(t)
-    case "d" if t: send(command=SETTLES + t.at, to=reader(t.said[-1]["agent"]))
-panel.lasts = True  # it stands again after a restart
-
 @click("discussions")
 def picks(of):
-  if own.on == of: return panel("enter")
+  if t := next((t for t in those() if t.of == of == own.on), None): return answers(t)
   own.on, own.up = of, 0
 @tip("discussions")
 def _(_): return [("click shows what was said there, and again answers", "faint")]
-@wheel("discussions")
-def _(_, rows): panel("wheelup" if rows < 0 else "wheeldown")
 
 @widget("discussions at")
 def there(at=""):
@@ -241,7 +228,7 @@ def _(which):
   of, group = got
   if of[1] < 0 or of[0] in cache.held and cache.ends.get(of[0], 0) == of[1]:
     own.on, own.up = of[0] if of[1] >= 0 else f"new {of[0]}", 0
-    if panel not in dialogs: dialogs.append(panel)
+    Discussions.open()
   else: own.open = [k for k in own.open if k != which] if which in own.open else [*own.open[-50:], which]
 @tip("discussed")
 def _(_): return [("click opens what was said there", "faint")]
@@ -249,7 +236,7 @@ def _(_): return [("click opens what was said there", "faint")]
 @command
 def discussions(at=""):
   """Read what is said at lines of the code and at calls, and answer there. With a place, as src/log.rs:12, say something at it."""
-  if panel not in dialogs: dialogs.append(panel)
+  Discussions.open()
   own.up = 0
   if not at: return
   if t := next((t for t in those() if at in (t.at, t.call)), None): own.on = t.of

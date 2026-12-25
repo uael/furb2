@@ -22,5 +22,5 @@ A word with `about` of a file, a line or a call is kept in `.furb/discussions/di
 
 The place goes out as it stands when he sends his words, and not as it stood when he began to type: an agent puts lines above it meanwhile, and his answer then began a second discussion at another line. `begun()` and `answers()` look again. Lines that come in the last seconds, before the window saw the file, still do that.
 
-In `window.py` the name `view` is the wrap of the room, so the agent of the page is `state("view").agent` there.
+In `window.py` the agent of the page is `state("view").agent`.
 A view that shows lines asks `show("discussions at")` for all that is open, as (path, last line or 0, place, who answers, line), and `show("discussions at", "a.py:15")` for what stands below that line. It gets `None` for a kit that is off.
