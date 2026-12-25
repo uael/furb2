@@ -44,6 +44,7 @@ A share alone says nothing. Give the seconds, and how often they come.
 The machine is never yours alone. At a load of 86 the same work took nine times as long by the clock.
 
 `python3 .agents/skills/measure/pair.py '<command>' '<other>' '<slower>'` does what follows for two commands.
+- **By the command that judges.** A shorter copy of a scene that started furb from another folder missed a helper of 42 MB, since the scene knows its processes by their folder: 59 MB were told for 109. Cut a copy in its waits alone, and hold it against the whole one once.
 - **In turn, in pairs.** First the one, then the other, then the other way round. Ten of the one and then ten of the other measure who else worked.
 - **On the same input.** For a change of a kit, the same events with it and without it.
 - **Give the median, the spread, the count and the load.** A difference inside the spread is none.

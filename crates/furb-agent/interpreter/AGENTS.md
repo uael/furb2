@@ -32,7 +32,9 @@ The price is speed, the size of a small agent, and no compiled package such as n
 so one of 100 agents at rest takes 0.07 MB in place of 19.2, and `xtask/check/open.py` holds what a large session may take. Weigh it again when many agents must run where no file
 can be mapped, or when a Monty as published brings a loop of events of its own, classes made from `str` and `Task`, and a limit that counts.
 A sandbox loads only in the interpreter that made it, so a session names its interpreter by digest and keeps it. It moves to another interpreter by a
-replay from its first event, when each call comes out equal. The call `reply` holds the turns, and in them each traceback and repr in the words of
+replay from its first event, when each call comes out equal. Such a play also needs the very first memory with which the agent began, and one made anew
+from the same texts is another one once anything of a boot changed: the order of a set hangs on where its objects lie, so `for t in done` behind `asyncio.wait`
+gave other calls at row 25,083 of a real past. The call `reply` holds the turns, and in them each traceback and repr in the words of
 Python. So before the interpreter moves, play real sessions that met errors on the new one: a fault that it words otherwise stops them.
 CPython 3.15 keeps WASI 0.1 for its whole life, and its main branch targets WASI 0.3 ([PEP 816](https://peps.python.org/pep-0816/)), so a Python after
 it writes the shut imports of `crates/furb-agent/interpreter/interpreter.c` anew: a port, and not a new version. The interpreter is not bound to wasmtime. V8 gave the

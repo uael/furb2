@@ -22,6 +22,7 @@ What is left stands at the start: what each task needs, and what no code shows, 
 
 A name is read before its text, and often alone. Take the word that an engineer knows from elsewhere for the same thing: `answer`, `ask`, `history`, `cancel_deadlocked`. A name of your own reads well to you alone: `heir` was taken for a successor, and `craft` for a tool.
 - One thing has one name, in the code, the text, the refusal and the window.
+- Names of one kind, such as commands or skills, have one form: shape a new one as those beside it.
 - A name says the whole effect. `shrink()` hides what `compact()` tells each model at once.
 - Ask fresh models, one set of names at a time, since who sees two names guesses from the difference:
 
@@ -106,5 +107,7 @@ You cannot read your own text as new. So:
 3. Judge what they did, by the log and the files, and not what they say that they did. Let each file that the task names stand there: twenty tries of a note ended in a search for files that were not there, and only the first program of each told something. When each of them passes over a sentence, write no louder one: let the code do what it asked for, as `write()` takes a file that `cat` printed for read.
 4. Tell the one with the text the result, and ask it at a high effort what held it up, what it found late or not at all, and what one change would have spared it. `xtask/check/teach.py` does so after each run. Look at the log and the code before you believe an answer: three agents said that an output was hidden, and it stood one line above. The text had misled them, so its words were the fault, and not what they named. Then repair each, or refuse it with the reason.
 5. Try the last form on a second model.
+
+A sentence that should bring an act is played a second time on a task in which nobody asked for that act: `What was asked for is committed before you wait` brought a commit in 9 of 12 replies, and in 8 of 9 where the person had named none. `A commit that was asked for comes before the wait` brought 7, and none unasked. Play the real past of a run at the row where it went wrong, three times each with the two words, as one request each: 15 of them take two minutes, and a whole run half an hour.
 
 `xtask/check/teach.py MODEL CASE` does this for the text of furb: a case is a task with a proof that fails before the work and holds after it, and it names each power that was used and each that was not. `--text OLD --text NEW --runs 3` plays two texts side by side. `--say "Hand this over with handover()"` names the power in the task itself: play that first, since no line of a text will do better than it. Add a case for a new power. `xtask/check/aware.py` asks 20 questions on what runs an agent. Both cost replies of a real model, so name the case that you need. `xtask/check/kit.py KIT --play` shows for nothing what an agent reads of a kit.

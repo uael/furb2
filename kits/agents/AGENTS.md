@@ -26,6 +26,7 @@ A filter of `fork(keep=..)` runs once, in the source, so its fault stands at the
 | A person who paused it through another agent stands as `for ada:` before the reason of that agent. The first agent of a session is paused by a person alone | 85. A word that names the person (40): an agent could say it of one who did nothing |
 | A word of a person ends it, for that agent alone, which says that the others stay paused. The word of another agent ends none | 90. `/resume` alone (55): he had to know a command |
 | It holds all that this agent began, and `/resume` goes the same way | 84. Only what came with it goes on (70): one act must wake all that he paused |
+| What runs goes on through a pause, and only the next reply is held | 86. To stop it and begin it again at the end (30): a command that sends or deletes would do so twice, and only its agent knows which may. `stop()` ends one |
 | Who waits for a paused one reads so with the next thing that it is asked, and who asks it later reads so at once. Its end is told to nobody | 86. Each at once (50): the key of a person cost a reply of each one that waited. Silence (0) |
 | `step()` lets one reply go, and the pause stands again as soon as that one is asked | 85. After its end (60): no window says meanwhile that it is paused |
 
@@ -39,6 +40,6 @@ A filter of `fork(keep=..)` runs once, in the source, so its fault stands at the
 | A row says `no result 48m` after 20 minutes of work with no change, answer, word to a person or landing in its log | 85. What the window itself saw (45): it holds the past of one agent |
 | `/btw`: a copy answers and ends, the agent goes on, and nothing of it stays in the past | 88. The agent answers between two steps (40): it can turn the work |
 
-- `look.py` is asked while a machine is busy: no query goes over all rows of a log, which has no index but its rows, and what asks git goes side by side. One `min(at)` took a minute on a long session.
+- `look.py` is asked while a machine is busy: no query goes over all rows of a log, whose one index beside its rows is `kind`, and what asks git goes side by side. One `min(at)` took a minute on a long session.
 - The table `call` of a log holds what is open. A question that somebody stopped has a row `stop` and none that says `done`.
 - The rows of a copy begin with the past of its source, up to the one that `made` of `life` names.
