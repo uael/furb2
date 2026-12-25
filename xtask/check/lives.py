@@ -37,7 +37,7 @@ def lived(program):
   shutil.copytree(ROOT / "xtask/check/scripted", home / "kits/scripted")
   (home / "kits/scripted/script.py").chmod(0o755)
   (home / "kits/scripted/words").write_text(os.environ.get("LIVES_WORDS", 'say(chr(9730))'))  # only a program that ran shows that sign
-  (home / "furb.toml").write_text('model = "scripted"\nkits.scripted.on = true\nkits.naming.on = false\nkits.claude.command = ["true"]\n')  # no program looks for a login here
+  (home / "furb.toml").write_text('model = "scripted"\nkits.scripted.on = true\nkits.projects.names = false\nkits.claude.command = ["true"]\n')  # no program looks for a login here
   work.mkdir()
   (box / "home/.cache").mkdir(parents=True)
   (box / "home/.cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")  # the compiled interpreter

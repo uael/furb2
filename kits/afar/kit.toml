@@ -1,9 +1,0 @@
-title = "Other machines"
-about = "The sessions of your other machines stand in the list beside those of this one. Name them in the setting: each is asked by ssh, as `furb <machine>:<folder>` does, and one that sleeps is said to be away."
-default = true  # whether each agent runs it from its start
-
-[settings.machines]
-title = "Machines in your list"
-type = "list of texts"
-default = []
-about = "The machines whose sessions stand in your list too, each by the name that ssh knows, such as [\"mini\"]. Your key opens them with no question, and furb ran there once"

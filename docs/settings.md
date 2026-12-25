@@ -27,7 +27,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 |---|---|---|
 | [acp](#acp) | Other agents as models, such as acp/codex or acp/opencode/&lt;its model>: each works in the folder of the session with its own tools, and answers you. | on |
 | adopt | Reads how a project was used with Claude Code, Codex, Cursor or another program, and proposes what furb can take over: you see each change before it is written, and take it back when you like. | on |
-| [afar](#afar) | The sessions of your other machines stand in the list beside those of this one. Name them in the setting: each is asked by ssh, as `furb <machine>:<folder>` does, and one that sleeps is said to be away. | on |
 | [agents](#agents) | Agents beside yours, fresh or a copy of you: /graph draws them all, and one that waits long is asked whether that is right. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
 | [choose](#choose) | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
@@ -48,11 +47,10 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [learn](#learn) | Saves what the work taught before the context is compacted, so that each task makes the next one easier, and makes the slowest step cheaper. | on |
 | [mcp](#mcp) | Servers of the Model Context Protocol: each tool of one is a function. | off |
 | [memory](#memory) | Gives each agent the instructions of the folders that it works in, from AGENTS.md or CLAUDE.md. | on |
-| [naming](#naming) | Names a session by what you first ask there, and lets you give it another name. | on |
 | [openai](#openai) | Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough. | on |
 | plan | By ctrl+t or /plan the agent that you talk to only thinks and answers: no file changes and no command runs until you take it back. | on |
 | preferences | Shows every setting on one page, with its value and where it comes from, and changes it in its place. | on |
-| projects | The side lists your sessions under their projects, with the branch and the state of each. A right click on a session or an agent renames, groups, pauses or stops it, or keeps it at the top. | on |
+| [projects](#projects) | Lists your sessions under their projects, with those of your other machines, names each by what you first ask there, and lets you rename, group, pause or stop one by a right click. | on |
 | reader | What you open shows where you are: a program with what the model thought and what each name in it holds, the colors of a command, a text behind a link, a mark where you stopped reading, and /export copies the whole talk. | on |
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
@@ -67,7 +65,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | tasks | A short list of what people asked for. A proof ends each task, and /goal works until a command ends well. | off |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
 | [theme](#theme) | /theme shows sets of colors, each on the page as you move through them. Every one is for dark and light terminals, and a kit or your furb.toml can add more. | on |
-| upstream | The list of your projects also has your repositories on GitHub. Enter fetches one into the folder that its row names, and you go on in a new session there. It needs the program gh, signed in. | on |
 | visuals | An answer can hold a chart, a table that you sort by a press on its head, and buttons. What you press goes to the agent as your answer | on |
 | [voice](#voice) | Talk with a session from your phone: a page in your Tailscale network hears you, and one voice answers while the work goes on. | off |
 | [web](#web) | The web: a search, and a page, a PDF or what is said in a video as Markdown. It needs no key. | on |
@@ -81,12 +78,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.acp.permit` | Whether such an agent gets what it asks leave for. An agent of furb runs its commands without asking too | `true` |
 | `kits.acp.quiet` | After how much silence of the agent you are told | `60` |
 | `kits.acp.stall` | After how much silence of the agent it is ended, and asked again. A long command of its own can be silent | `3600` |
-
-### afar
-
-| Setting | What it does | At the start |
-|---|---|---|
-| `kits.afar.machines` | The machines whose sessions stand in your list too, each by the name that ssh knows, such as ["mini"]. Your key opens them with no question, and furb ran there once | `[]` |
 
 ### agents
 
@@ -209,12 +200,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.memory.also` | More files with instructions, such as those that a project holds for another program, each by its path from the folder of the project, as ".cursorrules" or ".github/copilot-instructions.md" | `[]` |
 | `kits.memory.without` | Instructions that no agent reads, such as those for another program, each by its path or the end of it, as "CLAUDE.local.md" | `[]` |
 
-### naming
-
-| Setting | What it does | At the start |
-|---|---|---|
-| `kits.naming.model` | The model that reads your first words and names the session once. `cheap` is the first of your models for simple tasks that answers | `"cheap"` |
-
 ### openai
 
 | Setting | What it does | At the start |
@@ -226,6 +211,15 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.openai.quiet` | After how much silence of the model you are told | `30` |
 | `kits.openai.services` | Services that speak as OpenAI does. A model of one is named by its name first, such as desk/qwen3. One with the name of a service that furb knows, such as groq, goes before that, with its key where you say. One named openrouter says where your key of OpenRouter stands, which is else the variable OPENROUTER_API_KEY. /openrouter_login signs you in there and writes it | `[]` |
 | `kits.openai.stall` | After how much silence of the model it is asked again | `600` |
+
+### projects
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.projects.github` | The list of your projects also has your repositories on GitHub. Enter fetches one into the folder that its row names, and you go on in a new session there. It needs the program gh, signed in | `false` |
+| `kits.projects.machines` | The machines whose sessions stand in your list too, each by the name that ssh knows, such as ["mini"]. Your key opens them with no question, and furb ran there once. One that sleeps is said to be away | `[]` |
+| `kits.projects.name_model` | The model that reads your first words and names the session. `cheap` is the first of your models for simple tasks that answers | `"cheap"` |
+| `kits.projects.names` | A session gets its name once, from what you first ask there. With no, it keeps the name of its folder until you give it one | `true` |
 
 ### rex
 

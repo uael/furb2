@@ -25,7 +25,7 @@ import after
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TEXTS = pathlib.Path(os.environ.get("FURB_TEXTS") or ROOT)  # what each session of a play reads: alone.py gives a furb with other kits, or none
-UNNAMED = "" if os.environ.get("NO_KITS") else "kits.naming.on = false\n"  # a session asks a model for no name. In a world with no kit, as `none` of alone.py, furb tells that nothing has this name
+UNNAMED = "" if os.environ.get("NO_KITS") else "kits.projects.names = false\n"  # a session asks a model for no name. In a world with no kit, as `none` of alone.py, furb tells that nothing has this name
 # The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
 for name in [name for name in os.environ if name[:4] in ("GIT_", "REX_")]: del os.environ[name]  # with REX_BLOCK a window of a check would close the pane of who runs it
 if os.getpriority(os.PRIO_PROCESS, 0) < 10 and "FURB_FIRST" not in os.environ: os.setpriority(os.PRIO_PROCESS, 0, 10)  # what a person uses goes first, whoever plays this

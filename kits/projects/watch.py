@@ -9,7 +9,7 @@ import datetime, json, os, subprocess, sys, tempfile, threading, time
 # A login with no PATH of a person finds the furb that ran last there, by the link that each daemon keeps.
 THERE = """exec sh -c 'f=$(command -v furb) || f=${FURB_HOME:-$HOME/.furb}/furb; [ -x "$f" ] || { echo "no furb ran there yet" >&2; exit 127; }; exec "$f" sessions --json --watch'"""
 SSH = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3", "-o", "ClearAllForwardings=yes", "--"]
-WAYS = os.path.join("..", "..", "ways")  # it runs in state/afar of the home of furb
+WAYS = os.path.join("..", "..", "ways")  # it runs in state/projects of the home of furb
 AGAIN = 30  # seconds until one that is away is asked again
 
 asked = [one for one in sys.argv[1:] if one[:1] != "-"]  # a name is never an option of ssh

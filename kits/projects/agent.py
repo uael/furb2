@@ -1,6 +1,6 @@
-"""naming: `await rename_session("Red door")` when a person says so."""
+"""projects: `await rename_session("Red door")` when a person says so."""
 
-# What follows is in no text that you read at your start. await read("furb://kits/naming/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/projects/agent.py", span()) shows it.
 COMMANDS = {"rename_session": "Rename this session. Its older name still finds it"}
 WORDS = {"rename_session": {"name": ""}}
 import shlex as _shlex
@@ -31,7 +31,7 @@ def _writes(name, *made): return bash(" ".join(["furb sessions rename", *made, '
 @on("message")
 def _hears(who, to="", about="", text="", *_):
   """The first words of a person to the first agent that name some work name the session. The reply to them goes on beside it."""
-  if who[:1] != "@" or to[:1] == "@" or "by" in getattr(me, "given", {}): return
+  if who[:1] != "@" or to[:1] == "@" or "by" in getattr(me, "given", {}) or not settings["names"]: return
   now = vars(me).setdefault("naming", {"tries": 0, "last": "", "asks": False})
   now["last"] = str(text)
   if now["tries"] < TRIES and not now["asks"]: return _names(now)
@@ -54,7 +54,7 @@ async def _asks(text):
   try:
     async with asyncio.timeout(55):
       for more in "", "The last answer was no title of two to four words. ":
-        one = await own.start_agent("naming", settings["model"], [_ALONE], bare=True)
+        one = await own.start_agent("naming", settings["name_model"], [_ALONE], bare=True)
         name = " ".join(str(await own.consult(str, more + _BRIEF + shorten(text, 4000), one)).split()).strip("\"'`*#.- ")
         if not name and not more or len(name) <= 48 and len(name.split()) <= 4 and re.search(r"[^\W\d_]", name): return name
   except (Refused, TimeoutError): pass

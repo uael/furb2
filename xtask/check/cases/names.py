@@ -1,7 +1,7 @@
 def names(s):
   """A session was called by the first words that anybody said there, cut in the middle: a greeting, or a notice of furb."""
   import subprocess
-  toml = s.folder / "h/furb.toml"; toml.write_text(toml.read_text().replace("kits.naming.on = false", "kits.naming.on = true"))
+  toml = s.folder / "h/furb.toml"; toml.write_text(toml.read_text().replace("kits.projects.names = false", "kits.projects.names = true"))
   (s.folder / "h/kits/scripted/words").write_text("""if asking.get().id == 'room': say('ok')
 else: answer('' if 'hello' in next(said for name, said in history if name == asking.get().id) else 'Red door')""")
   s.env.update(PATH=f"{os.path.dirname(s.program)}:{os.environ['PATH']}", TERM="dumb")  # the command of the kit finds this furb, and not that of who plays this

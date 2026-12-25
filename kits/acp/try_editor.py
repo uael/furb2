@@ -90,7 +90,7 @@ class Place:
     self.put('.furb/kits/scripted/model.py', MODEL)
     os.chmod(os.path.join(kit, 'model.py'), 0o755)
     self.put('.furb/kits/scripted/plays.json', json.dumps(PLAYS))
-    self.put('.furb/furb.toml', 'model = "scripted"\nkits.scripted.on = true\nkits.naming.on = false\n')
+    self.put('.furb/furb.toml', 'model = "scripted"\nkits.scripted.on = true\nkits.projects.names = false\n')
     os.makedirs(os.path.join(self.base, 'h'))
     self.put('../h/furb.toml', '[project."%s"]\ntrust = ["*"]\n' % self.work)  # what a project brings waits for the yes of the person
     self.put('a.txt', 'old\n')

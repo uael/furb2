@@ -1,4 +1,4 @@
-"""projects in the window: the other sessions of this machine stand in what ctrl+p finds, behind /sessions, on the first screen, and in one row above the input when one of them asks him or ends its work. The side lists the sessions of this machine under their projects, each with its branch and how it stands, and the agents of this one, some in groups that he names. A right click renames a session or an agent, keeps it at the top, puts it into a group, pauses it or stops its work, and the signs that come under the pointer rename and archive it."""
+"""projects in the window: the other sessions of this machine stand in what ctrl+p finds, behind /sessions, on the first screen, and in one row above the input when one of them asks him or ends its work. The side lists the sessions of this machine under their projects, each with its branch and how it stands, and the agents of this one, some in groups that he names. A right click renames a session or an agent, keeps it at the top, puts it into a group, pauses it or stops its work, and the signs that come under the pointer rename and archive it. The sessions of the machines that he names stand there too, and his repositories on GitHub in the list of projects."""
 own = state("listed", order=[], shut=[], came=0.0, chose={})  # chose: what of his choices arranges the side, as it was read last, so the first rows stand as he left them
 told = types.SimpleNamespace(on="", runs=None, at=0.0, chosen={}, away={}, sent={}, deep="", seen="", opens=0.0, keyed=0.0, to="", took=False, looked=("", 0.0), placed=[])  # away and sent: what he archived or did here and the list does not say yet, with the time. deep: how far the agents are set in. opens, keyed and to: when a new session began to open, his last key since, and its id
 draft, spare = state("draft"), state("spare", id="", carries=False)  # spare: the new session that he began from here, where he goes on while nobody said a word in it, and whether his draft goes along
@@ -24,8 +24,8 @@ def talks_of(one):
   return [{**one, **first, "name": one["name"], "does": does_(first), "asks": own_, "state": "asks" if own_ else "works" if first["state"] in ("rests", "ended") and at_it(one) else first["state"], "own": first["state"]},
     *({**one, **t, "id": f"{one['id']}/{t['name']}", "named": "person", "does": does_(t), "asks": asks_[t["name"]], "size": None} for t in more)]
 
-@widget("told_sessions")  # furb tells what stands here, and a kit in far and lost what stands on other machines. None ends what furb tells
 def told_sessions(line):
+  """furb tells what stands here, and watch.py in far and lost what stands on other machines. None ends what furb tells."""
   if line is None:
     if why := siblings.runs and siblings.runs.why: siblings.wrong = [["The sessions could not be listed", why]]
     siblings.runs, siblings.rows = None, siblings.rows or []
@@ -354,7 +354,7 @@ def at_work(one):
 @wrap("deeds")
 def _(below):
   rows = {f"switch {one['id']}": one for one in show("siblings") or []}
-  p = next((d for d in reversed(dialogs) if getattr(d, "only", "") == "Sessions"), None)
+  p = listing("Sessions")
   mine = [a for a in below if a.thing in rows]
   for a in mine:
     one = rows[a.thing]
@@ -406,6 +406,82 @@ def _(below):
   if not one or not below or below[0] != "t" or titled(whose_(one)) not in [p[0] for p in below[2]]: return below
   n = next(n for n, p in enumerate(below[2]) if p[0] == titled(whose_(one)) or p[-1] == "folder" and p[0])  # before the whole path, which no sign parts
   return ["t", below[1], [*below[2][:n], [*signed(one)], *below[2][n:]]]
+
+# The sessions of his other machines. watch.py asks each one that kits.projects.machines names, or that a program in the folder ways of furb leads to, beside this window.
+
+def setting(key): return next((one["value"] for one in me.config["keys"] if one["key"] == f"kits.projects.{key}"), None)
+def listing(title): return next((d for d in reversed(dialogs) if getattr(d, "only", "") == title), None)  # the list of that name, while it is open
+
+abroad = types.SimpleNamespace(names=([], False), ways=[], runs=None, rows=[], lost=[], seeks=None, at=0.0)
+ssh = state("afar", hosts=[], been=[], ways=False)  # the machines that his ssh knows by a name, those where he has been, and whether programs can lead to more
+
+def heard_abroad(line, run=None):
+  """What watch.py tells, or None at its end. Then none of theirs stands in the list any more."""
+  if run is not abroad.runs: return  # the one before, for other names
+  if line is None and abroad.runs and abroad.runs.why: notice(f"Your other machines are not in the list: {abroad.runs.why}", "bad")
+  if line is None: abroad.runs = None
+  abroad.rows, abroad.lost, abroad.ways = (line["sessions"], line["wrong"], line["ways"]) if line else ([], [], [])
+  told_sessions({"far": abroad.rows, "lost": abroad.lost})
+
+@on("line")
+def _(*_):
+  """The names can change while the window is open."""
+  if me.linked and not me.far: watches()
+def watches():
+  names = [*dict.fromkeys([*(setting("machines") or []), *ssh.been])]
+  if (names, ssh.ways) == abroad.names: return
+  if abroad.runs: abroad.runs.end()
+  abroad.names, abroad.runs = (names, ssh.ways), None
+  if names or ssh.ways: abroad.runs = run = Program("watch.py", lambda line: heard_abroad(line, run), *names)
+  else: heard_abroad(None)
+
+# Before the first words he chooses the machine, as he chooses the project and the model.
+
+def machine_here(): return me.folder.partition(":")[0] if me.far else ""
+
+@on("drawn")
+def _(*_):
+  """The names that ssh knows are read where he sits, as the window begins and once an hour. A window that reached another machine keeps the name of that one, so its sessions stand in his list from then on."""
+  if me.whole and me.linked and not abroad.seeks and me.now - abroad.at >= 3600: seeks_hosts(*[machine_here()] * bool(me.far))
+def seeks_hosts(*words): abroad.seeks = Program("hosts.py", heard_hosts, *words)
+def heard_hosts(line):
+  if line is None: abroad.seeks, abroad.at = None, me.now
+  elif (line["hosts"], line["been"], line["ways"]) != (ssh.hosts, ssh.been, ssh.ways):
+    ssh.hosts, ssh.been, ssh.ways, me.dirty = line["hosts"], line["been"], line["ways"], True
+    if not me.far: watches()
+
+@wrap("deeds")
+def _(below):
+  if not (p := listing("Machines")): return below
+  said, away, named = p.value.strip(), {one[0]: one[1] for one in abroad.lost}, setting("machines") or []
+  def one(name, to, about, tells=""): return deed(name, lambda: begins(to) if to else p.end(), about=about, group="Machines", rare=True, tells=(tells, "", "warn" if tells == "away" else ""), says=("stay" if not to else "go back" if to == ":" else "begin there", ""))
+  rows = [one("this machine", ":" * bool(me.far), "Where you sit", "" if me.far else "you are here")]
+  for machine in dict.fromkeys([*[machine_here()] * bool(me.far), *named, *abroad.ways, *ssh.been, *ssh.hosts]):
+    if machine == machine_here(): rows.append(one(machine, "", "No folder" if homeless(me.folder, "") else me.folder.partition(":")[2], "you are here")); continue
+    rows.append(one(machine, f"{machine}:", away.get(machine) or "A session with no folder there", "away" if machine in away else ""))
+    if machine in ssh.been and machine not in [*named, *abroad.ways]: rows[-1].also, rows[-1].says = lambda machine=machine: seeks_hosts(f"-{machine}"), ("begin there", "leave it out of your list")
+    places_ = {}
+    for each in abroad.rows:
+      if each["machine"] == machine and each["project"] and not each.get("gone"): places_.setdefault(each["project"], []).append(each)
+    for project, those in places_.items(): folder = project if project[:1] == "/" else those[0]["folder"]; rows.append(one(f"{project.rstrip('/').rpartition('/')[2]} on {machine}", f"{machine}:{folder}", folder, f"{len(those)} session{'s' * (len(those) != 1)}"))
+  if re.fullmatch(r"([^-/~:\s][^/:\s]*):(\S*)", said): rows.insert(0, one(said, said, "Begin there, as furb MACHINE:FOLDER does"))
+  return [*(below or []), *rows]
+
+@command
+def machines_():
+  """Choose another machine, on which a new session begins, or go back to this one"""
+  if not abroad.seeks: seeks_hosts()
+  show("lists", "Machines", "Search your machines, or type one with its folder, as mini:~/shop")
+
+@wrap("steers")
+def _(below, agent, person):
+  """Before the first words the row of the input says on which machine they go to work. It stands there with no other one known too, or the row would move under the pointer once they are."""
+  if person or not blank() or me.width < 76: return below
+  return [*(below or []), ("   ", ""), (machine_here() or "here", "" if me.far else "dim", "machines")]
+@click("machines")
+def _(_): machines_()
+@tip("machines")
+def _(_): return [("click to go back, or to another machine" if me.far else "click to begin on another machine", "faint")]
 
 # A new talk is a session of its own, in this project or in another one that he picks.
 
@@ -485,7 +561,7 @@ def _(_): return [(name, homed(folder)) for name, folder, _ in places()]
 
 @wrap("deeds")
 def _(below):
-  p = next((d for d in reversed(dialogs) if getattr(d, "only", "") == "Projects"), None)
+  p = listing("Projects")
   said = p.value.strip() if p else ""
   rows = [*places(), *[(said, said, 0)] * (said[:1] in ("/", "~")), ("no folder", "", 0)]
   made = [deed(name if p else f"New session in {name}" if folder else "New session with no folder", lambda folder=folder: begins(folder), about=folder or "It works in a place of its own", group="Projects", rare=True, tells=(f"{n} session{'s' * (n != 1)}" if n else "", ""), says=("begin there", "")) for name, folder, n in rows]
@@ -515,6 +591,65 @@ def _(whose):
   if "/" in whose[1:] and whose.startswith(f"{me.session}/"): return []  # a group of agents
   at = placed(whose)
   return [[whose.rpartition("/")[2], None], *[["new session here", lambda: begins(at)]] * bool(at), ["show what stands in it" if folded(whose) else "fold it", lambda: pressed(f"heading {whose}")]]
+
+# His repositories on GitHub stand in the list of projects, with kits.projects.github. Enter fetches one into the folder that its row names, and a row above the input then leads to a new session there.
+
+repos = state("upstream", rows=[], root="", form="", at=0.0, here=[])  # what GitHub said last, so the list stands at once, and here: [name, folder] of those that were fetched and wait for him
+hub = types.SimpleNamespace(lists=None, why="", fetches={})  # fetches: [folder, since when] by the name
+
+def able(): return setting("github") and not me.far and me.may == "command"  # what is fetched must stand where the session runs
+
+def heard_hub(line):
+  if line is None: hub.why, hub.lists, repos.at = hub.lists.why or hub.why, None, me.now
+  elif "why" in line: hub.why = line["why"]
+  else: hub.why, repos.rows, repos.root, repos.form = "", line["rows"], line["root"], line["form"]
+  me.dirty = True
+
+@on("drawn")
+def _(*_):
+  """GitHub is asked only while he looks at his projects."""
+  if not listing("Projects") or not able() or hub.lists or me.now - repos.at < 60 or (those := show("siblings")) is None: return
+  hub.lists = Program("hub.py", heard_hub, "list", *dict.fromkeys(one["project"] for one in those if (one["project"] or "")[:1] == "/" and not one.get("gone")))
+
+def fetch(name, folder):
+  if name in hub.fetches: return notice(f"{name} is on its way", "dim")
+  why = []
+  def heard(line):
+    if line is None:
+      hub.fetches.pop(name, None)
+      if runs.why or why: notice(f"{name} was not fetched: {(why or [runs.why])[0]}", "bad")
+    elif "why" in line: why.append(line["why"])
+    elif "fetched" in line: hub.fetches.pop(name, None); repos.here, repos.at = [*repos.here, [name, line["fetched"]]], 0.0
+  hub.fetches[name] = folder, me.now
+  runs = Program("hub.py", heard, "fetch", name, folder)
+
+@wrap("deeds")
+def _(below):
+  if not (p := listing("Projects")) or not able(): return below
+  said = p.value.strip()
+  rows = [*repos.rows]
+  if re.fullmatch(r"[\w-][\w.-]*/[\w.-]*\w", said) and repos.root and all(said.lower() != name.lower() for name, *_ in rows): rows.insert(0, [said, "", f"{repos.root}/{repos.form.format(said, said.split('/')[1])}", False])  # any other one, by its name
+  made = [deed(plain(name), lambda name=name, folder=folder, there=there: begins_in(folder) if there else fetch(name, folder), about="   ".join([homed(folder) if there else f"goes into {homed(folder)}", *[" ".join(plain(about).split())] * bool(about)]), group="Projects", rare=True, tells=("fetching" if name in hub.fetches else "" if there else "on GitHub", ""), says=("begin there" if there else "fetch it", "")) for name, about, folder, there in rows]
+  if hub.why or not rows: made.append(deed("Your repositories on GitHub", lambda: notice(hub.why or "GitHub was asked, and has not answered yet", "warn" if hub.why else "dim"), about=hub.why, group="Projects", rare=True, tells=("not here" if hub.why else "looking …" if hub.lists or not repos.at else "none", ""), stays=True, says=("say why", "")))
+  return [*(below or []), *made]
+
+@click("begins")
+def begins_in(folder): hides_repo(folder); begins(folder)
+@click("fetched")
+def hides_repo(folder): repos.here = [one for one in repos.here if one[1] != folder]
+
+@wrap("notices")
+def _(below):
+  rows = []
+  for name, (folder, since) in hub.fetches.items():
+    again(1 - me.now % 1)
+    rows.append(text((f"Fetching {name}", ""), (f" into {homed(folder)}", "dim"), right=(f"  {seconds(max(0, me.now - since))}", "faint"), lead="  ", cut=True))
+  for name, folder in repos.here: rows.append(text((name, "bold"), (f" is in {homed(folder)}", "dim"), lead=icon("new"), right=["  ", ("begin there", "accent"), "  ", ("hide", "faint", f"fetched {folder}")], cut=True, on=f"begins {folder}"))
+  return column(*[below] * bool(below), *rows) if rows else below
+@tip("begins")
+def _(folder): return [("click to begin a new session there. What you wrote goes along", "faint")]
+@tip("fetched")
+def _(_): return [("click to hide this row. The folder stays", "faint")]
 
 # The agents of this session. One stands in what he chose as session/name.
 

@@ -697,7 +697,7 @@ def lacks(texts, Walk):
   if not reply() or w.open[reply()][2][0] != "script" or not 500 < w.now < 510: return f"at {w.now} s nobody asks the model whose limit was over at 500, and there stand {w.open}"
   if any(a[0] == "ask" and a[1] == "@people" for a in w.open.values()) or "signed out" in str([a for a in w.open.values() if a[0] == "ask"]): return f"it still says that a login is missing: {w.open}"
 def paid(texts, Walk):
-  """What the agents of kits/naming cost could not be told as that of the kit, since only the agent that ran its code stood beside them."""
+  """What the agents of kits/projects cost could not be told as that of the kit, since only the agent that ran its code stood beside them."""
   w, give = begun(texts, Walk)
   w.step("kit", "namer", "def names_it(): return kits['agents'].start_agent('hers')\nasync def asks_it(): return await kits['agents'].consult(int, 'how many')", {})
   give("names_it(); start_agent('mine'); fork('copy'); b = asyncio.create_task(asks_it()); c = asyncio.create_task(consult(int, 'how many'))")

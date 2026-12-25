@@ -1,3 +1,27 @@
-title = "Projects"
-about = "The side lists your sessions under their projects, with the branch and the state of each. A right click on a session or an agent renames, groups, pauses or stops it, or keeps it at the top."
+title = "Sessions and projects"
+about = "Lists your sessions under their projects, with those of your other machines, names each by what you first ask there, and lets you rename, group, pause or stop one by a right click."
 default = true  # whether each agent runs it from its start
+
+[settings.machines]
+title = "Machines in your list"
+type = "list of texts"
+default = []
+about = "The machines whose sessions stand in your list too, each by the name that ssh knows, such as [\"mini\"]. Your key opens them with no question, and furb ran there once. One that sleeps is said to be away"
+
+[settings.github]
+title = "Repositories on GitHub"
+type = "yes or no"
+default = false
+about = "The list of your projects also has your repositories on GitHub. Enter fetches one into the folder that its row names, and you go on in a new session there. It needs the program gh, signed in"
+
+[settings.names]
+title = "Name each session"
+type = "yes or no"
+default = true
+about = "A session gets its name once, from what you first ask there. With no, it keeps the name of its folder until you give it one"
+
+[settings.name_model]
+title = "Model that names sessions"
+type = "model"
+default = "cheap"
+about = "The model that reads your first words and names the session. `cheap` is the first of your models for simple tasks that answers"

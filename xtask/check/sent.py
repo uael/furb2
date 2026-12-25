@@ -167,7 +167,7 @@ def crash(w, proxy):
 def furnished(base, words):
   """A window on a session of its own, whose model says these words at each reply."""
   kit = base / "home/kits/script"; kit.mkdir(parents=True); (base / "room").mkdir()
-  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.naming.on = false\n')
+  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.projects.names = false\n')
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text(words)
   return Window(base)

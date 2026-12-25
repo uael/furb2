@@ -22,7 +22,7 @@ try:
   tells(now="Opening its session")
   id = furb("sessions", "new", folder)
   sets = lambda key, value: furb("--in", id, "config", "--session", key, value)
-  for name in ("learn", "wishes", "naming"): sets("kits." + name + ".on", "false")  # each asks a model of its own accord, and the kept run holds no answer for it
+  for key in ("learn.on", "wishes.on", "projects.names"): sets("kits." + key, "false")  # each asks a model of its own accord, and the kept run holds no answer for it
   sets("kits.demo.runs", '[{"name": "demo", "back": ' + json.dumps(sys.argv[1]) + "}]")
   sets("model", "demo/sonnet")
   furb("sessions", "rename", id, "Demo")

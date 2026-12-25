@@ -1,5 +1,5 @@
-"""What the kit projects shows in the real window: his sessions under their projects, and what a right click does there."""
-import json, os, pathlib, pwd, re, shutil, signal, sqlite3, struct, subprocess, sys, time, zlib
+"""What the kit projects shows in the real window: his sessions under their projects, those of his other machines, his repositories on GitHub and what a right click does there. The first words of a person that name some work name the session once, beside the reply to them, and nothing that goes wrong there is told to the agent."""
+import contextlib, json, os, pathlib, pwd, re, shutil, signal, sqlite3, struct, subprocess, sys, time, zlib
 
 # What a scene here must wait for:
 # - In a scene the row of a question above the input says `Paint the door asks you` too, for 30 s: seek the row of the side with `(?m)` and `$`. A planted fault that took it away held without that. A new session comes in on top, so wait for all rows before the first press.
@@ -390,7 +390,271 @@ def logo(w):
   w.until("(?m)\U0010eeee[^ \n]*\U0010eeee[^ \n]*shop"); w.until("▪ barn"); w.shown("logo")
   assert [one[:2] for one in w.images().values()] == [(2, 1)], w.images().keys()
 
+# Sessions of other machines.
+
+SSH = """#!/bin/sh
+# In place of ssh: mini is a home beside this one, and each other machine sleeps.
+while [ "$1" != -- ]; do shift; done
+name=$2; shift 2
+[ "$name" = mini ] || {{ echo "ssh: connect to host $name port 22: Operation timed out" >&2; exit 255; }}
+cd "{base}" && exec env FURB_HOME="{base}/mini" PATH="{base}/there:$PATH" sh -c "$*"
+"""
+
+def lists_far(w):
+  """He names two machines in the setting while the window is open. The session of the one that runs comes into the list with its state, a question there shows, the one that sleeps is told as away, and a press goes on in that session, where his next word arrives."""
+  tools, there, mini, shop = (w.base / name for name in ("tools", "there", "mini", "shop"))
+  w.until("to main +script"); w.kill(); w.daemon()
+  for one in tools, there, shop: one.mkdir()
+  shutil.copytree(w.base / "home", mini, symlinks=True, ignore=shutil.ignore_patterns("sessions", "state"))
+  (tools / "ssh").write_text(SSH.format(base=w.base)); (tools / "ssh").chmod(0o755); (there / "furb").symlink_to(w.furb)
+  env = {**os.environ, "FURB_HOME": str(mini), "FURB_AGENT": ""}
+  furb = lambda *words: subprocess.run([w.furb, *words], cwd=shop, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True, timeout=120).stdout.strip()
+  try:
+    furb("say", "Wash the car"); id = json.loads(furb("sessions", "--json"))["sessions"][0]["id"]; furb("sessions", "rename", id, "Clean car")
+    w.size, w.env = (198, 50), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open(); w.until("to main +script")
+    settings = w.base / "home/furb.toml"; settings.write_text((settings.read_text() if settings.exists() else "") + '\nkits.projects.machines = ["mini", "asleep"]\n')
+    w.until("Clean car on mini"); w.type("go\r"); w.until("You are welcome")
+    w.until(r"▪ mini *\n.*Clean car +shop"); w.shown("lists_far")
+    w.press(*w.find("Clean car +shop"), 2); w.until("Keep it at the top"); assert "Rename it" not in w.text(), w.text(); w.shown("lists_far_menu"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Keep it at the top)")
+    asks = subprocess.Popen([w.furb, "say", "/run await ask(bool, 'May I wax it?', '@people')"], cwd=shop, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try: w.until("(?m)Clean car +shop.* asks")
+    finally: asks.kill(); asks.wait()
+    w.type("/sessions\r"); w.until("Search sessions"); w.until("asleep.* away"); w.until(r"\? Clean car +mini +May I wax it"); w.shown("lists_far_all"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
+    w.press(*w.find("Clean car +shop")); w.until("Wash the car"); w.until("answers main"); w.type("\r"); w.until("to main +script"); w.type("And the wheels\r"); w.until("And the wheels")
+    for _ in range(200):
+      if any("And the wheels" in said for said in _said(mini, id)): break
+      w.rest(0.1)
+    else: raise AssertionError(f"his word did not reach the other machine: {_said(mini, id)}")
+  finally:
+    subprocess.run(["pkill", "-KILL", "-f", f"serve {shop}"])
+
+def on_machine(w):
+  """Before the first words the row of the input says on which machine they go to work, and a press there lists those that his ssh knows and no host of git. One that sleeps leaves him where he is and says why. On mini a session begins with what he wrote, in no folder or in a project that he has there, the same press leads back to the session that he left, and that machine stands in his list from then on."""
+  tools, there, mini, shop = (w.base / name for name in ("tools", "there", "mini", "shop"))
+  w.until("to main +script"); w.kill(); w.daemon()
+  for one in tools, there, shop: one.mkdir()
+  shutil.copytree(w.base / "home", mini, symlinks=True, ignore=shutil.ignore_patterns("sessions", "state"))
+  (tools / "ssh").write_text(SSH.format(base=w.base)); (tools / "ssh").chmod(0o755); (there / "furb").symlink_to(w.furb)
+  furb = lambda *words: subprocess.run([w.furb, *words], cwd=shop, env={**os.environ, "FURB_HOME": str(mini), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True, timeout=120).stdout.strip()
+  def opens(at): w.rest(1); w.press(*w.find(rf"(?<=   ){at}(?=   | *$)")); w.until("Search your machines")
+  try:
+    furb("say", "Wash the car")
+    w.size, w.env = (150, 40), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open(); w.until("to main +script.*   here   ▪ " + w.room.name); w.type("Paint it"); w.until("┃ Paint it")
+    opens("here"); w.until("this machine +you are here"); w.until("(?m)^ +mini "); assert "github.com" not in w.text() and "corp" not in w.text(), w.text(); w.shown("on_machine")
+    w.type("asleep\r"); w.until("No session began on asleep: Operation timed out", 30); w.until("┃ Paint it"); w.shown("on_machine_away")
+    opens("here"); w.press(*w.find("(?<=  )mini(?= )")); w.until("to main +script.*   mini", 60); w.until("┃ Paint it"); w.shown("on_machine_there")
+    opens("mini"); w.until("mini +you are here"); w.shown("on_machine_back"); w.press(*w.find("this machine")); w.until("to main +script.*   here   ▪ " + w.room.name, 60); w.until("┃ Paint it")
+    opens("here"); w.until("shop on mini +1 session", 60); w.shown("on_machine_places"); w.press(*w.find("shop on mini")); w.until("What shall we do in shop", 60); w.until("to main +script.*   mini"); w.until("┃ Paint it"); w.shown("on_machine_shop")
+    w.type("\r"); w.until("You are welcome")
+    assert "asleep" not in (w.base / "home/state/projects/been.json").read_text(), "one that he never reached stands in his list"
+    assert any("Paint it" in said for one in json.loads(furb("sessions", "--json"))["sessions"] if one["folder"] == str(shop.resolve()) for said in _said(mini, one["id"])), "his words did not reach a session of shop there"
+  finally:
+    subprocess.run(["pkill", "-KILL", "-f", f"serve (/private)?({shop}|{mini})"])
+
+def _said(home, id):
+  with contextlib.closing(sqlite3.connect(f"file:{home / 'sessions' / id / 'main/log'}?mode=ro", uri=True)) as log: return [json.loads(one)[4] for one, in log.execute("select said from entry where kind = 'message'")]
+
+WAY = """#!{python}
+# In place of the program of another kit that leads to mini with no ssh: its first line says what it is for.
+import json, os, subprocess, sys
+line = sys.stdin.buffer.raw.readline(); words = json.loads(line).get("sessions")
+env = {{**os.environ, "FURB_HOME": "{base}/mini", "FURB_AGENT": ""}}
+if words is not None: sys.exit(subprocess.run(["{furb}", "sessions", *(["--json", "--watch"] if words is True else [one.replace("~", "{base}") for one in words])], cwd="{base}", env=env).returncode)
+run = subprocess.Popen(["{furb}", "socket"], cwd="{base}", env=env, stdin=subprocess.PIPE)
+while line: run.stdin.write(line); run.stdin.flush(); line = sys.stdin.buffer.raw.readline()
+run.stdin.close(); run.wait()
+"""
+
+def leads_far(w):
+  """He names no machine and has no ssh. A program that comes into the folder ways while the window is open brings the sessions of mini, a press goes on there, and one begins there. When it leaves, they leave the list."""
+  mini, shop, ways, tools = w.base / "mini", w.base / "shop", w.base / "home/ways", w.base / "tools"
+  w.until("to main +script"); w.kill(); w.daemon()
+  for one in shop, ways, tools: one.mkdir()
+  shutil.copytree(w.base / "home", mini, symlinks=True, ignore=shutil.ignore_patterns("sessions", "state", "ways"))
+  (tools / "ssh").write_text("#!/bin/sh\necho no ssh here >&2; exit 255\n"); (tools / "ssh").chmod(0o755)
+  furb = lambda *words: subprocess.run([w.furb, *words], cwd=shop, env={**os.environ, "FURB_HOME": str(mini), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True, timeout=120).stdout.strip()
+  try:
+    furb("say", "Wash the car"); id = json.loads(furb("sessions", "--json"))["sessions"][0]["id"]; furb("sessions", "rename", id, "Clean car")
+    w.size, w.env = (198, 50), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open(); w.until("to main +script"); assert "Clean car" not in w.text(), w.text()
+    way = ways / "mini"; (ways / ".mini").write_text(WAY.format(python=sys.executable, base=w.base, furb=w.furb)); (ways / ".mini").chmod(0o755); (ways / ".mini").rename(way)
+    w.until("Clean car on mini", 60); w.type("go\r"); w.until("You are welcome"); w.until(r"▪ mini *\n.*Clean car +shop"); w.shown("leads_far")
+    w.press(*w.find("Clean car +shop")); w.until("Wash the car"); w.until("to main +script"); w.type("And the wheels\r"); w.until("And the wheels")
+    for _ in range(200):
+      if any("And the wheels" in said for said in _said(mini, id)): break
+      w.rest(0.1)
+    else: raise AssertionError(f"his word did not reach the other machine: {_said(mini, id)}")
+  finally:
+    subprocess.run(["pkill", "-KILL", "-f", f"serve (/private)?({shop}|{mini})"])
+
+# His repositories on GitHub.
+
+GH = '''#!/bin/sh
+echo "$@" >> "$0.said"
+[ -e "$0.out" ] && { echo "To get started with GitHub CLI, please run:  gh auth login" >&2; exit 4; }
+case "$1 $2" in
+  "api "*) echo '[["ada/shop", "Sells cats"], ["ada/red-door", "A door that opens by itself"], ["ada/hall", null]]' ;;
+  "repo clone") while [ ! -e "$0.go" ]; do sleep 0.1; done
+    [ "$3" = ada/hall ] && { echo "fatal: the hall is locked" >&2; exit 1; }
+    mkdir "$4" && cd "$4" && git init -q && git remote add origin "https://github.com/$3.git" ;;
+esac
+'''
+
+def fetches(w):
+  """A press on the project shows his repositories on GitHub below his projects, without the one that stands here, each with the folder in which it goes. One that fails says why. One that he picks says that it comes, and once it stands a press begins a session there with what he wrote. With no sign-in one row says what is missing."""
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  code = w.base / "code/github.com/ada"; shop = code / "shop"; shop.mkdir(parents=True)
+  subprocess.run("git init -q && git remote add origin git@github.com:ada/shop.git", shell=True, cwd=shop, check=True)
+  other = furb("sessions", "new", str(shop)); furb("--in", other, "say", "Feed the cat"); furb("sessions", "rename", other, "Feed the cat")
+  bin_ = w.base / "bin"; bin_.mkdir(exist_ok=True); gh = bin_ / "gh"; gh.write_text(GH); gh.chmod(0o755); out = pathlib.Path(f"{gh}.out"); out.touch()
+  gone = lambda words: w.until(rf"(?s)\A(?!.*{words})")
+  w.kill(); settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + "\nkits.projects.github = true\n"); w.size = 150, 40; w.env["PATH"] = f"{bin_}:{os.environ['PATH']}"; w.open(); w.until(r"to main +script.*▪ ", 60); w.until("Or go on with"); w.type("Paint it"); w.until("┃ Paint it")
+  lists = lambda: (w.press(*w.find(r"(?<=▪ )" + w.room.name + r"(?=\b.*\d+ ki)")), w.until("Search your projects"))
+  lists(); w.until("Your repositories on GitHub +.*not here", 30); w.type("your rep"); w.until("Run gh auth login"); w.shown("fetches_signed_out"); w.type("\x1b"); gone("Search your projects"); out.unlink()
+  w.kill()
+  for one in w.base.rglob("left.*.json"): one.unlink()  # the next window begins with the page of before, and a press there meets another place once its own stands
+  w.open(); w.until(r"to main +script.*▪ ", 60); w.rest(1); lists(); w.until("ada/red-door.*on GitHub", 90); assert not re.search("(?m)^ +ada/shop", w.text()), f"one that stands here is offered again:\n{w.text()}"
+  w.shown("fetches"); w.type("red"); w.until("goes into .*/code/"); w.shown("fetches_where"); w.rest(1); w.press(*w.find("ada/red-door")); w.until("Fetching ada/red-door into"); w.shown("fetches_comes")
+  assert not (code / "red-door").exists(), "half of it stands in its place"
+  pathlib.Path(f"{gh}.go").touch(); w.until("ada/red-door is in .*begin there", 30); assert "Fetching" not in w.text(), w.text(); w.shown("fetches_there")
+  lists(); w.type("hall"); w.until("ada/hall"); w.press(*w.find("ada/hall")); w.until("ada/hall was not fetched: fatal: the hall is locked", 30); assert not (code / "hall").exists()
+  w.press(*w.find("begin there")); w.until("What shall we do in red-door", 60); w.until("┃ Paint it"); w.shown("fetches_begun")
+
+# The name of a session.
+
+PROGRAMS = ["await rename_session('Red door')"]
+COMMANDS = ["/rename_session Red door"]
+LINES = {"/rename_session Red door": {"name": "Red door"}}
+PLANTS = [
+  ("a name is asked of the model that does the hard work", 'start_agent("naming", settings["name_model"]', 'start_agent("naming", ""'),
+  ("a name that he gives ends with a line end", "(await _writes(name)).strip()", "await _writes(name)"),
+  ("an agent names the session by its words", 'who[:1] != "@" or ', ""),
+  ("what people say to each other names it", 'to[:1] == "@" or ', ""),
+  ("each agent names the session", ' or "by" in getattr(me, "given", {})', ""),
+  ("a name is asked though he wants none", ' or not settings["names"]', ""),
+  ("a session that has a name asks for one", ".code == 0:", ".code == 9:"),
+  ("the name that a person gave meanwhile is lost", '_writes(name, "--made")', "_writes(name)"),
+  ("a greeting is the end of it", 'elif now["last"] == text: return', 'else: now["tries"] = TRIES'),
+  ("what he said meanwhile is never looked at", 'elif now["last"] == text: return', "else: return"),
+  ("it asks for ever", '      now["tries"] += 1\n', ""),
+  ("two are asked at once", ' and not now["asks"]', ""),
+  ("a sentence is a name", "len(name) <= 48 and len(name.split()) <= 4 and ", ""),
+  ("a number is a name", ' and re.search(r"[^\\W\\d_]", name)', ""),
+  ("a model that fails is told as a fault", "except (Refused, TimeoutError)", "except TimeoutError"),
+  ("a model that never answers holds it for good", "timeout(55)", "timeout(90000)"),
+  ("a bad name is asked again with no word of why", "more + _BRIEF", "_BRIEF"),
+  ("a bad name is the end of it", 'for more in "", "The last answer was no title of two to four words. ":', 'for more in [""]:'),
+]
+
+def _open(w, kind): return [name for name, call in w.open.items() if call[0] == kind]
+def _hears(w, text, who="@ada", to=""): w.step("message", who, to, "", text)
+def _begun(texts, Walk, *words, named=1):
+  """A session whose person said these words, and whether it has a name already: 0 is yes."""
+  w = Walk(texts, ["projects", "agents"])
+  for text in words[:1]: _hears(w, text)
+  if looks := _open(w, "bash"): w.give(looks[0], [named, ""])
+  for text in words[1:]: _hears(w, text)
+  return w
+def _answers(w, name, error=None):
+  """The agent that is asked for a name begins, answers and ends. This gives what it was asked, and the commands that came of it."""
+  w.give(_open(w, "talk")[0], "naming"); [one] = _open(w, "ask"); asked = str(w.open[one][2])
+  w.give(one, name, error)
+  for end in [one for one in _open(w, "talk") if "end" in w.open[one][2][1]]: w.give(end, True)
+  return asked, [w.open[one][2][0] for one in _open(w, "bash")]
+def _asks(w): return _open(w, "talk") + _open(w, "ask") + _open(w, "bash")
+def _reads(w): return [t for t in w.furb.history + w.furb.inbox if t[0][:1] != "@" and t[0] != "turn"]
+
+def names(texts, Walk):
+  w = _begun(texts, Walk, "Repair the login of the tracker")
+  if not _open(w, "reply"): return "the reply to him waits for the name"
+  if '"model": "cheap"' not in (one := json.dumps(w.open[_open(w, "talk")[0]][2])): return f"the name is asked by {one}"
+  asked, made = _answers(w, ' "Red door." ')
+  if "Repair the login" not in asked or "cheap" in asked: return f"the model is asked {asked}"
+  if made != ["furb sessions rename --made \"${FURB_BY#*@}\" 'Red door'"]: return f"the name is written by {made}"
+  w.give(_open(w, "bash")[0], [0, "ok"]); _hears(w, "And now the logout")
+  if _asks(w) or _reads(w): return f"later words open {_asks(w)}, and the agent reads {_reads(w)}"
+
+def greeted(texts, Walk):
+  """A greeting names no work, and the next words do. Those said while it is asked count too, and it is asked five times at most."""
+  w = _begun(texts, Walk, "Hello"); _, made = _answers(w, "")
+  if made: return f"a greeting is named by {made}"
+  _hears(w, "Repair the login"); w.give(_open(w, "bash")[0], [1, ""])
+  _hears(w, "of the tracker")
+  if len(_open(w, "talk")) != 1 or _open(w, "bash"): return f"two are asked at once: {_asks(w)}"
+  asked, made = _answers(w, "")
+  if made or len(_open(w, "talk")) != 1: return f"words that came meanwhile open {_asks(w)}"
+  if "of the tracker" not in _answers(w, "")[0]: return "they are not what is asked"
+  for n in range(9):
+    _hears(w, f"Thanks {n}")
+    for look in _open(w, "bash"): w.give(look, [1, ""])
+    if _open(w, "talk"): _answers(w, "")
+    elif n != 2: return f"it is asked {n + 3} times"
+    else: return
+  return "it is asked for ever"
+
+def others(texts, Walk):
+  for who, to in ("main@1", ""), ("@ada", "@bob"):
+    w = Walk(texts, ["projects", "agents"]); _hears(w, "Repair the login", who, to)
+    if _asks(w): return f"words of {who} to {to or 'the agent'} open {_asks(w)}"
+  w = _begun(texts, Walk, "Repair the login", named=0)
+  if _asks(w): return f"a session with a name opens {_asks(w)}"
+  w = Walk(texts, ["projects", "agents"]); w.copy({"by": "agent1"}); _hears(w, "Repair the login")
+  if _asks(w): return f"an agent that another one began opens {_asks(w)}"
+
+def wrong(texts, Walk):
+  """What is no title of two to four words is asked once more, and a model that fails is not."""
+  for name, error in ("The person wants to repair the login of the tracker", None), ("Repair the big tracker login", None), ("42", None), (None, "no model answers"):
+    w = _begun(texts, Walk, "Repair the login"); _, made = _answers(w, name, error)
+    if made or _reads(w): return f"{name or error} is written by {made}, and the agent reads {_reads(w)}"
+    if bool(_open(w, "talk")) == bool(error): return f"after {name or error} there is open {_asks(w)}"
+    if name == "42":
+      asked, made = _answers(w, "Tracker login")
+      if "no title of two to four words" not in asked or len(made) != 1: return f"after a number it is asked {asked!r}, and the name is written by {made}"
+    elif name and (_answers(w, name)[1] or _asks(w)): return f"after {name} twice there is open {_asks(w)}"
+
+def unasked(texts, Walk):
+  """Who wants no names has none asked, and his own command still names the session."""
+  w = Walk(texts, ["projects", "agents"]); w.kits["projects"][2] = {**w.kits["projects"][2], "names": False}; w.step("kit", *w.kits["projects"]); _hears(w, "Repair the login")
+  if _asks(w): return f"with names off there is open {_asks(w)}"
+  w.command("/rename_session Red door")
+  if not any("sessions rename \"" in w.open[one][2][0] for one in _open(w, "bash")): return f"his own name opens {w.open}"
+
+def slow(texts, Walk):
+  w = _begun(texts, Walk, "Repair the login"); w.give(_open(w, "talk")[0], "naming"); w.now += 56; w.step("tick")
+  if _open(w, "ask") or not _open(w, "talk"): return f"after 56 s there is open {_asks(w)}"
+
+def given(texts, Walk):
+  """A person asks for a name: it is written as his, and the agent reads what the session is called now."""
+  w = _begun(texts, Walk, "Call this Red door", named=0)
+  w.give(_open(w, "reply")[0], ["print([await rename_session('Red door')])", 100])
+  if (made := [w.open[one][2][0] for one in _open(w, "bash")]) != ["furb sessions rename \"${FURB_BY#*@}\" 'Red door'"]: return f"the name is written by {made}"
+  w.give(_open(w, "bash")[0], [0, "Red door\n"])
+  if not any("['Red door']" in t[1] for t in _reads(w)): return f"the agent reads {_reads(w)}"
+
+SCENES = {"a person gives the name": given, "the first work of a person names the session": names, "a greeting names nothing": greeted, "who else speaks names nothing": others, "a model that names badly": wrong, "a model that never answers": slow, "no names wanted": unasked}
+
+def unnamed(w):
+  """A model that never answers, and one that fails, give no name, and nothing of them stands in his talk or stops the reply to him."""
+  toml, script = w.base / "home/furb.toml", w.base / "home/kits/script/script.py"
+  w.until("to main +script"); w.kill()
+  toml.write_text(toml.read_text().replace('kits.projects.names = false\n', "") + 'kits.projects.name_model = "script"\n')
+  code = script.read_text(); assert code.count("print(json.dumps") > 2 and code.count("words = open(") == 1
+  plays = lambda does: script.write_text(code.replace("words = open(", f'if "you are naming" in str(ask["history"]): {does}\nwords = open('))
+  plays('print(json.dumps({"text": "print(1)"})); print(json.dumps({"done": {"used": 1000}})); sys.exit()'); w.daemon(); w.open()
+  asked = lambda: len([*w.base.glob("home/sessions/*/naming*/log")])
+  w.until("to main +script"); w.type("/run [await asyncio.sleep(0.1) for _ in iter(lambda: kits['projects'].settings['name_model'] == 'scr' + 'ipt', True)]; print('It is', 'there')\r"); w.until("It is there")  # a kit hears no words from before it came
+  for says in "Repair the login", "Now the logout":
+    before, end = asked(), time.monotonic() + 60
+    w.type(says + "\r"); w.until(f"(?s){says}.*You are welcome")
+    while asked() == before: assert time.monotonic() < end, "no model is asked for a name"; w.rest(0.2)
+    w.rest(15); w.shown("unnamed"); assert not re.search("naming|stopped|Stopped|cannot go on", w.text()), w.text()
+    plays('raise KeyError("no name")')
+
 WINDOWS = {
+  "lists_far": ('say("You are welcome.")', lists_far),
+  "leads_far": ('say("You are welcome.")', leads_far),
+  "on_machine": ('say("You are welcome.")', on_machine, {".ssh/config": "Host mini asleep\n  HostName 10.0.0.7\nHost *.corp\n  User ada\nHost github.com\n  User git\n"}),
+  "fetches": ('say("Begun.")', fetches),
+  "unnamed": ('say("You are welcome.")', unnamed),
   "logo": ('say("You are welcome.")', logo),
   "differ": ('say("You are welcome.")', differ),
   "arranges": ('say("You are welcome.")', arranges),
@@ -412,6 +676,11 @@ WINDOWS = {
   "opens": ('say("You are welcome.")', opens),
 }
 WINDOW_PLANTS = {
+  "lists_far": ('line["sessions"], line["wrong"], line["ways"]) if line', '[], line["wrong"], line["ways"]) if line'),
+  "leads_far": ("if machine in led else [*SSH", "if False else [*SSH", "watch.py"),
+  "on_machine": ('if rest == "git":', "if False:", "hosts.py"),
+  "fetches": ("if name.lower() in stand: continue", "if False: continue", "hub.py"),
+  "unnamed": ('settings["name_model"], [_ALONE], bare=True', 'settings["name_model"], bare=True', "agent.py"),
   "logo": ("titled(path) == title), None) if me.cell", "titled(path) == title), None) if False"),
   "differ": ("elif sign_: lead = icon(sign_, look_)", "elif sign_: pass"),
   "asides": ("def apart(agent, rank): return rank != 0 and", "def apart(agent, rank): return False and"),

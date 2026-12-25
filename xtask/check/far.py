@@ -39,7 +39,7 @@ class Machine:
       (base / f"{name}-home").mkdir()
     self.ada(f"mkdir -p ~/.ssh ~/room ~/.config/furb ~/.furb/kits/script && chmod 700 ~/.ssh && echo '{self.public('ada')}' > ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys")
     kit = "/home/ada/.furb/kits/script"
-    for path, text in {"/home/ada/.config/furb/furb.toml": 'model = "script"\nkits.script.on = true\nkits.naming.on = false\n', f"{kit}/script.py": SCRIPT, f"{kit}/words": 'say("heard")',
+    for path, text in {"/home/ada/.config/furb/furb.toml": 'model = "script"\nkits.script.on = true\nkits.projects.names = false\n', f"{kit}/script.py": SCRIPT, f"{kit}/words": 'say("heard")',
         f"{kit}/kit.toml": 'about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n'}.items():
       self.ada(f"cat > {path}", text)
     self.ada(f"chmod 755 {kit}/script.py")

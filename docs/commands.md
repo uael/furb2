@@ -46,7 +46,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/kits` | See what furb can do here, each power as a kit, turn it on or off, and add those of others | store |
 | `/later` | Put a question off. It stays open, and you are not asked again until you take it up | choose |
 | `/login` | Sign in to a provider of models, or see where you are signed in |  |
-| `/machines` | Choose another machine, on which a new session begins, or go back to this one | afar |
+| `/machines` | Choose another machine, on which a new session begins, or go back to this one | projects |
 | `/mcp` | List MCP servers and sign in. What each server gives the agent, and a page to sign in where one asks for it | mcp |
 | `/members` | Say who takes part, who is here, since when each other one is gone, and what each may do | invite |
 | `/models` | List the models. Those that can answer now, with the efforts of each | agents |
@@ -59,7 +59,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/recap` | See what happened since a moment. What was done, what is in work and what waits for you | agents |
 | `/refresh` | Refresh this window, with your message and your place as they are. f7 does the same |  |
 | `/rename` | Rename an agent. It stays the same agent, with its past and its work | agents |
-| `/rename_session` | Rename this session. Its older name still finds it | naming |
+| `/rename_session` | Rename this session. Its older name still finds it | projects |
 | `/repair_furb` | See how furb repairs itself | improve |
 | `/restart` | Restart this session, as when it does not answer. Its agents go on where they were |  |
 | `/resume` | Go on after a pause. The paused agent works again, and so do those that it began | agents |

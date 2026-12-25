@@ -1,38 +1,39 @@
-# projects: the list of his sessions and agents in the side
+# projects: his sessions, agents, machines and repositories in the side
 
-- `furb sessions` gives the project, the branch and whether he archived a session. `chosen.py` runs beside the window, where the person sits, and `chosen.json` in its folder holds what furb does not know, the pins and the groups, for all his windows.
-- What a scene must wait for stands at the top of `check.py`.
-- The project of a session is the repository, so all worktrees of one stand under one name (88). A group that he names takes the place of the project, since a session stands at one place only (80).
-- A project whose one session has its name takes one row, and those stand with no empty row between them (84): a heading above the same word again said nothing.
-- A session keeps its place in the list as others work, or a second press meets another one (90). A new one comes to the top.
-- Archive takes a session out of the list alone: its work goes on, `/sessions` finds it, his next word there brings it back, and it shows while it asks him something. So the cross asks nothing first.
-- An agent takes the acts of a session, in the same order and words (90), and stands in `chosen.json` as `session/name`, so one list holds the pins and groups of both. A new name takes its place along by the line `named` of the session. `side.py` asks for the order by `kept` and for the headings by `ranks`, and is whole without this kit.
-- `me.rests` can name a thing that the pointer left, so each reader looks at its first word: the cross stayed at a row once.
-- `furb sessions` gives one with no folder its own place, `<id>/files`: the window calls that `No folder` (88), and its first words are its name until somebody gives one.
-- The color of a project comes from its name, so it is the same in each window with nothing kept (82).
-- To remove a session asks by `sure()`, as to retire an agent does (90). What only arranges the side is not offered while none stands.
-- The sign of a row has a name of its own, `how NAME`, since it tells under the pointer what it means. So what looks for `agent` in `me.rests`, `@click` or `@menu` takes `how` too: once the second button on the sign offered the acts of the page.
-- What he keeps at the top bears `▴` in `faint` behind its name (78), since a paused one has no free place in front and `⤒` (55) is missing in some fonts. Over a narrow window the list stays through each act that arranges it: a press whose first word `side.py` does not name shuts it.
-- `/sessions` groups the sessions by what he can do there: Waits for you, Working, Idle, and those that he archived as one row (88; below their projects 60: ten filled 21 rows). A row keeps its place while the list is open, and names no command, path or size. An agent of another session stands there only when it waits for him, or once he types.
-- `tab` sorts `/sessions` by time, name and state in turn (80; a key for each 55). Each opening begins by the state: who waits for him comes first.
-- An act on a session names `main`: a word without a name goes to the agent to whom he spoke last there, so a pause held one expert and all others worked on. The first agent is found by that name also after a new one, and holds all that it began.
-- One that asks him keeps its row when the side has no place for all (92), with the heading above it: the notice of its question goes after 30 s, and then nothing on the screen said it.
-- `look.py` reads what he sent in the other sessions of the project from their logs (84), for the arrow up and the grey rest. It is asked once the page stands and then every ten minutes, so no key waits for it.
-- A new talk is a session of its own (88, an agent in the same session 60: two talks in one folder are two rows of the list). `chosen.py` begins it, since the core has no line free for that, and carries the draft as `carried`, so no kill between the two windows loses it.
-- To go to a session needs a key of his, and one that `furb sessions new` makes stands seconds after it. So each key meanwhile says `do("promise", {"key": "session"})`, which lets `do("session", id)` through once within ten seconds (90, a kind of its own in Rust 60).
-- An agent of another session has a row in the side while it asks him, or where he put it, and else counts in the word behind that session, as `21 at work` (90; a row for each 20: 37 agents of one project left no room for the others; one folded row more 60). `/sessions` finds each by its name.
-- `talks` gives the rows of a session to all lists at once, so a talk of another session is `session/agent` there, as an agent of this one is in `chosen.json`. `here_()` tells the two apart.
-- A dot says that something came since he last looked (82, only what ended while a window of his was open 60: after a night each session looked read). `seen` in `chosen.json` holds the time, which the window of a session writes while it has the focus. It hangs on `drawn`: a session at rest sends no line after its first ones, and those come before the list of sessions, so by `line` it was never written.
-- `at` of a session moves by what furb does there by itself, such as a name for it. So `unread()` takes `said`, when an agent there last spoke to people (90; `at` with a minute of slack 45: an answer within that minute got no dot).
-- ctrl+r opens the list of all that he sent, as each shell has it, and begins with what stands in the input when that finds something. The key for Python went to ctrl+y for it (84; ctrl+l 60, alt+p 55). A row bears its whole text as its slash form, since the list holds the lit row by its name and two texts can begin with the same line.
-- An agent that he archives stands in `aside` of `chosen.json` and in one folded row below all others (85; a list of its own behind a command 40: he would have to know it). It ends nothing and asks nothing. Only a step to another agent brings one back, or a second window that looks at it already would do so at once. Who asks him stands in his place also then.
-- While he points at a row `¶` and `×` stand at its end, in the cells of its time (75; both always there 45: a sign in each row says nothing).
+- `chosen.py` runs beside the window, where the person sits. `chosen.json` in its folder holds for all his windows what `furb sessions` does not know: pins, groups, `aside`, `seen`, `came`. What a scene must wait for stands at the top of `check.py`.
+- The project of a session is its repository, so all worktrees stand under one name (88). A group that he names takes its place, since a session stands at one place only (80). A project whose one session has its name takes one row (84).
+- A row keeps its place as others work, or a second press meets another one (90). It gets that place before `chosen.json` is read, and such places are told once it is, or the next window gives other ones.
+- Archive takes a session out of the list alone: its work goes on, `/sessions` finds it, his next word there brings it back, and it shows while it asks him something. So the cross asks nothing first. To remove one asks by `sure()` (90).
+- An agent takes the acts of a session, in the same order and words (90), and stands in `chosen.json` as `session/name`. A new name takes its place along by the line `named`. `talks` gives the rows of a session to all lists, and `here_()` tells an agent of this one. `side.py` asks for the order by `kept` and for the headings by `ranks`, and is whole without this kit.
+- `me.rests` can name what the pointer left, so each reader looks at its first word. The sign of a row has a name of its own, `how NAME`: what looks for `agent` in `me.rests`, `@click` or `@menu` takes `how` too.
+- What he keeps at the top bears `▴` behind its name (78; `⤒` 55 is missing in some fonts). Over a narrow window the list stays through each act that arranges it: a press whose first word `side.py` does not name shuts it.
+- `/sessions` groups by what he can do: Waits for you, Working, Idle, and the archived as one row (88; below their projects 60: ten filled 21 rows of a phone). It names no command, path or size. An agent of another session stands there only when it waits for him, or once he types. `tab` sorts it by time, name and state in turn (80), and each opening begins by the state.
+- An act on a session names `main`: a word without a name goes to the agent to whom he spoke last there, so a pause held one expert and all others worked on.
+- One that asks him keeps its row and its heading when the side has no place for all (92): the notice of its question goes after 30 s.
+- `look.py` reads what he sent in the other sessions of the project (84), for the arrow up and the grey rest: once the page stands, then every ten minutes, so no key waits for it.
+- A new talk is a session of its own (88, an agent in the same session 60). `chosen.py` begins it and carries the draft as `carried`, so no kill between the two windows loses it.
+- To go to a session needs a key of his, and a new one stands seconds after it. So each key meanwhile says `do("promise", {"key": "session"})`, which lets `do("session", id)` through once within ten seconds (90, a kind of its own in Rust 60). `do("session", id, name)` opens one agent.
+- An agent of another session has a row in the side while it asks him, or where he put it, and else counts in the word behind that session, as `21 at work` (90; a row for each 20: 37 agents left no room).
+- A dot says that something came since he last looked (82; only what ended while a window was open 60). `seen` hangs on `drawn`: by `line` it was never written for a session at rest. `unread()` takes `said` and not `at`, which moves by what furb does by itself (90).
+- ctrl+r opens the list of all that he sent, as each shell has it, so the key for Python is ctrl+y (84). A row bears its whole text as its slash form, since two texts can begin with the same line.
+- An agent that he archives stands in one folded row below all others (85), and works on. Only a step to another agent brings one back, or a second window that looks at it already would do so at once.
 - The two rows of a choice name how many, all and none above, and the acts below: one row was cut at 34 columns.
-- What the page needs of the other sessions it asks by `show("session name")`, `show("sessions late")` and `show("siblings")` (88; a file of the core 50: it grew past its lines).
-- `do("session", id, name)` opens one agent of a session.
-- The `why` of a session is that of the one of its agents whose sentence comes first by its letters, so a paused session named a helper: `talks` holds the sentence of each agent.
-- alt+left and the side button of a mouse lead to the session before (86; a key of its own 55: he knows these two from the views of one session). `came` in `chosen.json` holds from which one he came, and who comes again has no older view of that session behind him.
-- The name of a project opens it and its sign folds it (82; the name folds 40: he pressed it to go there). The new page lists the sessions of that project first.
-- A session gets its place before `chosen.json` is read. Such places are told once it is, or the next window gives other ones and the rows change under the pointer.
-- `f8` goes to the next session that asks him (75; ctrl+n is a new talk, and ctrl+q and ctrl+] mean other things in a terminal). First the one that the row above the input names, by `told`, since `at` moves for an older question too, then by the ids: each window begins anew, so an order that needed a memory would go to and fro between two.
-- The logo of a project is the file that its repository holds for that, `.furb/logo.png` first (86; the picture of its owner at GitHub 50: it needs the network, and is one for all that he owns). `logos.py` makes it a square of 72 pixels, clear at its right, since a sign of two cells touches the name. A dark one gets a light ground. It is kept in the state of the window for a day, since to seek them takes seconds.
+- The `why` of a session is that of the agent whose sentence comes first by its letters: take that of each from `talks`.
+- alt+left and the side button of a mouse lead to the session before, `came` (86), and who comes again has no older view of that session behind him.
+- The name of a project opens it and its sign folds it (82; the name folds 40).
+- `f8` goes to the next session that asks him (75): first the one that the row above the input names, by `told`, then by the ids, since each window begins anew and an order with a memory would go to and fro.
+- The logo of a project is a file of its repository, `.furb/logo.png` first (86; the picture of its owner at GitHub 50). It is kept for a day, since to seek them takes seconds.
+
+## Other machines, GitHub and names
+
+- None is a kit of its own: each is of no use without the list. What reaches the network does nothing until a person sets `machines` or `github`.
+- `watch.py` runs where the person and his keys are. For each machine it holds one `furb sessions --json --watch` through ssh (85; to ask every ten seconds 50: a login each time). It never asks for a passphrase or about a new machine, since nobody sees its terminal: `furb <machine>:<folder>` by hand does that once. A machine with a program in the folder `ways` of furb, which another kit such as `kits/tailnet` puts there, is found with no name, and that program goes there in the place of ssh (88; in a setting 60).
+- The id of such a row is `<id> <machine>:<folder>`: what reads it as a session here takes its first word. To rename, pause or put away such a row is not there yet, since `furb sessions` acts on this machine alone.
+- A window on another machine shows the sessions of that one alone, and `me.session` is no id of there: what goes along to it bears `me.folder`, `machine:folder`.
+- The machine stands in the row of the input as `here` also with no other one known (84): one that came late moved what stood under the pointer.
+- `hosts.py` keeps where he has been, once a window reached that machine (86; in the setting at the press 55: it kept each one that sleeps).
+- The way back is the first row of that list, `this machine` (88): to the session that he left, `came` under `machine:folder`, and to a new one once that is gone.
+- `hub.py` runs once for each act, and only while he looks at the list (90), by `gh` and its sign-in (88; a token in the settings 40). It asks for the 100 to which he pushed last, and any other is found by its `owner/name` (80).
+- A repository goes beside most of his projects and in their form, as `github.com/owner/name`, and the row says so before the press (90). What stands there with another origin is never touched. A fetch is moved to its place at its end, so a kill leaves no half.
+- What was fetched waits in a row above the input, and a press begins the session (82; by itself 50: that needs a key of his, and a fetch outlasts the ten seconds of a promise).
+- Who makes the name of a session stands in the skill `design-people`.

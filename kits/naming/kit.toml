@@ -1,9 +1,0 @@
-title = "Names of sessions"
-about = "Names a session by what you first ask there, and lets you give it another name."
-default = true  # whether each agent runs it from its start
-
-[settings.model]
-title = "Model that names"
-type = "model"
-default = "cheap"
-about = "The model that reads your first words and names the session once. `cheap` is the first of your models for simple tasks that answers"

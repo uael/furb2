@@ -26,13 +26,13 @@ def stage(kept, settings=None):
   for folder in (shop, base / "home", base / "person/.cache"): folder.mkdir(parents=True)
   (base / "person/.cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")  # else no interpreter is found
   made(shop)
-  off = "learn wishes naming dictation voice".split()  # the first three ask the model of their own accord
+  off = "learn wishes dictation voice".split()  # the first two, and the name of a session, ask the model of their own accord
   if settings:
     (base / "home/furb.toml").write_text(pathlib.Path(settings).expanduser().read_text().replace('"~/', f'"{pathlib.Path.home()}/'))
-    for key, value in [("model", kept["model"]), *((f"kits.{name}.on", "false") for name in off)]: subprocess.run([window.FURB, "config", key, value], cwd=shop, env=window.around(base), check=True, capture_output=True)
+    for key, value in [("model", kept["model"]), ("kits.projects.names", "false"), *((f"kits.{name}.on", "false") for name in off)]: subprocess.run([window.FURB, "config", key, value], cwd=shop, env=window.around(base), check=True, capture_output=True)
     return base
   kit.mkdir(parents=True); (base / "bin").mkdir(); (base / "bin/claude").symlink_to("/usr/bin/false")
-  (base / "home/furb.toml").write_text(f'model = "{kept["model"]}"\nkits.film.on = true\n' + "".join(f"kits.{name}.on = false\n" for name in ["claude", "codex", "openai", *off]))
+  (base / "home/furb.toml").write_text(f'model = "{kept["model"]}"\nkits.film.on = true\nkits.projects.names = false\n' + "".join(f"kits.{name}.on = false\n" for name in ["claude", "codex", "openai", *off]))
   (kit / "kit.toml").write_text(f'about = "The models of the film"\ndefault = false\n[provider]\nmodels = ["{kept["model"]}"]\nwho = true\nprogram = "replay.py"\nefforts = {{ "*" = ["low", "medium", "high"] }}\n')
   (kit / "replay.py").write_text((DEMO / "replay.py").read_text()); (kit / "run.json").write_text(json.dumps(kept))
   return base
