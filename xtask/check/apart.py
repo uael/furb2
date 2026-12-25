@@ -24,12 +24,13 @@ core = {d.name for d in ast.parse(words[0].read_text()).body if isinstance(d, (a
 FIELDS = {"agents", "models", "rename"}  # a field of the protocol or of a setting has the name of this verb, so Rust says it between quotes and calls no kit
 verbs = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and d.name not in core]
 open_ = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_" and d.name not in core]
-OURS = "agents"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone
+OURS = "agents", "tasks"  # the core says these words of what it runs itself, so a kit of such a name counts there as a path alone
 OTHER = {**{("crates/furb-window/widgets/widgets.py", word): "a way that quit() offers only where a kit gives that command" for word in ("pause", "Pause", "/pause")},
   ("crates/furb-window/widgets/window.py", "guard"): "a word of Swift", ("crates/furb-window/widgets/window.py", "away"): "whether the terminal has lost the front", ("crates/furb-config/tests/suite/main.rs", '"away"'): "a folder of a test", ("crates/furb-config/tests/suite/main.rs", '"later"'): "a value of a test", ("crates/furb-agent/text/engine.py", "Store"): "a class of the module ast",
   ("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module", ("crates/furb-agent/text/engine.py", "guard"): "a word of Swift, which begins no definition",
   ("crates/furb-agent/src/host.rs", '"step"'): "the function of the kernel that takes an event", ("crates/furb-log/src/lib.rs", "`step`"): "a function there, which keeps an event",
   ("crates/furb-window/widgets/widgets.py", "away"): "a person whose window is not open", ("crates/furb-window/widgets/widgets.py", "wake"): "the field of a state that says which command ends it", ("crates/furb-window/widgets/widgets.py", "/resume"): "the command for a state that names none",
+  ("crates/furb-agent/interpreter/kernel.py", "Task("): "a class of asyncio", ("crates/furb-session/src/host/counts.rs", '"task"'): "a key of a test", ("crates/furb-window/widgets/widgets.py", "task"): "what a kit may say that an agent has in work",
   ("crates/furb-agent/text/engine.py", "git"): "the program git, whose searches in a command it knows", ("xtask/check/orders.py", "git"): "the same program, in the commands of a scene",
   ("crates/furb-agent/text/instructions.md", "plan"): "a plan that a drawing shows", ("crates/furb-log/src/entries.rs", "'plan'"): "a field: a subscription covers some of the cost",
   ("crates/furb-log/src/events.rs", "'plan'"): "the same field", ("crates/furb-log/tests/suite/main.rs", '"plan"'): "the same field", ("crates/furb-log/tests/suite/main.rs", '"memory"'): "a folder of a test", ("crates/furb-log/tests/suite/main.rs", '"away"'): "a folder of a test", ("crates/furb-log/tests/suite/main.rs", '"alone"'): "a folder of a test",
@@ -80,7 +81,7 @@ def drawn(texts):
 
 texts = {p.parent.name: p.read_text() for p in agents}
 views = {str(p.relative_to(root)): p.read_text() for p in [*window, *sorted((root / "kits").glob("*/window.py"))]}
-names = [k for k in kits if k != OURS]
+names = [k for k in kits if k not in OURS]
 # A second agent, as the engine or the log would name it. The table `life` of a log has one row, for the agent whose log it is.
 SECOND = {
   "crates/furb-agent/text/engine.py": (r"\b(create_agent|retire|parent|minds)\b|\bagents\(", ["def create_agent(name):", "retire(name)", "parent", "minds", "await agents()"]),
@@ -93,7 +94,7 @@ def binds(p):
   """The functions and methods that a file makes itself: its own `step(` calls no verb of a kit, and neither does `asyncio.Queue(`."""
   return {d.name for d in ast.walk(ast.parse(p.read_text())) if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))} if p.suffix == ".py" else set()
 
-def named(bound=()): return re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|(?<!\basyncio\.)\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), OURS, "|".join(v for v in verbs if v not in bound)), re.I)
+def named(bound=()): return re.compile(r"\b(%s)s?\b|\bkits[./](%s)\b|(?<!\basyncio\.)\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), "|".join(OURS), "|".join(v for v in verbs if v not in bound)), re.I)
 valued = re.compile(r"""(?<!\[)(?<!Command::new\()(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
 offered = re.compile(r"\b(%s)s?\b|(?:^|/)(%s)$|/(%s)\b|\b(%s)\(|\bkits[./](%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), *["|".join(others)] * 3, "|".join(kits)), re.I)  # a verb is also English, as in `older messages`, so it counts as a whole name, a command or a call
 
@@ -114,7 +115,7 @@ def hits(paths, form, parts=lines):
       if (found := form.search(line)) and (name, found[0]) not in OTHER: yield f"{name}:{n}: {found[0].strip()} in {line.strip()[:110]}"
 
 found = [*(hit for p in words for hit in hits([p], named(binds(p)))), *hits(rust, valued), *hits(window, offered, code)]
-missed = [plant for plant in [*names, f"kits/{OURS}"] + [f"{v}()" for v in verbs] if not named().search(f"  x = {plant}")]
+missed = [plant for plant in [*names, *(f"kits/{k}" for k in OURS)] + [f"{v}()" for v in verbs] if not named().search(f"  x = {plant}")]
 missed += [plant for plant in [f'"{k}"' for k in names + [v for v in open_ if v not in FIELDS]] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
 missed += [plant for plant in foreign + [form.format(v) for v in others for form in ("{}", "/{} now", "x = {}()")] + [f"kits.{k}.on" for k in kits] if not offered.search(plant)]
 missed += ["a program that Rust starts is no kit"] * bool(valued.search('Command::new("git")'))

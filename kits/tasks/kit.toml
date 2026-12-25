@@ -1,0 +1,3 @@
+title = "Tasks"
+about = "A short list of what people asked for. A proof ends each task, and /goal works until a command ends well."
+default = false  # whether each agent runs it from its start
