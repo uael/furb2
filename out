@@ -1,0 +1,30 @@
+plants-1: holds (72.0 s, 91 of processor)
+plants-6: holds (76.1 s, 102 of processor)
+plants-4: holds (93.6 s, 129 of processor)
+agents: holds (13.2 s, 22 of processor)
+reload: fails (35.9 s, 22 of processor)
+    build: 40 turns, 0 up, 44 things, 0.15 s of a processor, the page after 0.00 s, 76 frames
+      stands: 42 of 76 frames show another page. Row 4 was '1  def f38(a, b):                                                                                                                     python' and is 'The harbor of day 38 is told here with some words and code38.py, long enough that it takes a second row in the window of a person who reads it'. The rows above and at the foot were ['furb /tmp/furb-client-6x3sqct8/room connecting again Agents ', 'THINGS 44 ? main asks you 6s', 'tests idle no
+  build: FAULT stands: 42 of 76 frames show another page. Row 4 was '1  def f38(a, b):                                                                                                                     python' and is 'The harbor of day 38 is told here with some words and code38.py, long enough that it takes a second row in the window of a person who reads it'. The rows above and at the foot were ['furb /tmp/furb-client-6x3sqct8/room connecting again Agents ', 'THINGS 44 ? main asks you 6s', 'test
+    build_long: 330 turns, 0 up, 250 things, 0.23 s of a processor, the page after 0.00 s, 74 frames
+      stands: 44 of 74 frames show another page. Row 4 was '• another thing of 328' and is 'The harbor of day 328 is told here with some words and code328.py, long enough that it takes a second row in the window of a person who reads'. The rows above and at the foot were ['furb /tmp/furb-client-66a0bt7h/room Agents 1 asks you ⌃B', 'THINGS 250 ? main asks you 5s', 'tests idle', 'The harbor of day 328 is told here with some words and code3', '▕ Prompt Python ⌃Y to main script default effort', '▕ Con
+  build_long: FAULT stands: 44 of 74 frames show another page. Row 4 was '• another thing of 328' and is 'The harbor of day 328 is told here with some words and code328.py, long enough that it takes a second row in the window of a person who reads'. The rows above and at the foot were ['furb /tmp/furb-client-66a0bt7h/room Agents 1 asks you ⌃B', 'THINGS 250 ? main asks you 5s', 'tests idle', 'The harbor of day 328 is told here with some words and code3', '▕ Prompt Python ⌃Y to main script default e
+    build_card: 40 turns, 0 up, 45 things, 0.15 s of a processor, the page after 0.00 s, 37 frames
+  build_card: holds
+    build_form: 40 turns, 0 up, 44 things, 0.37 s of a processor, the page after 0.00 s, 5 frames
+  build_form: holds
+  4 plays, 2 faults
+reload_texts: holds (45.7 s, 28 of processor)
+
+reload: fails (18.4 s, 16 of processor)
+    build: 40 turns, 0 up, 44 things, 0.34 s of a processor, the page after 0.00 s, 85 frames
+      stands: 61 of 85 frames show another page. Row 4 was '1  def f38(a, b):                                                                                                                     python' and is 'The harbor of day 38 is told here with some words and code38.py, long enough that it takes a second row in the window of a person who reads it'. The rows above and at the foot were ['furb /tmp/furb-client-r8azgnq0/room Agents 1 asks you ⌃B', 'THINGS 44 ? main asks you 5s', 'tests idle now', 
+  build: FAULT stands: 61 of 85 frames show another page. Row 4 was '1  def f38(a, b):                                                                                                                     python' and is 'The harbor of day 38 is told here with some words and code38.py, long enough that it takes a second row in the window of a person who reads it'. The rows above and at the foot were ['furb /tmp/furb-client-r8azgnq0/room Agents 1 asks you ⌃B', 'THINGS 44 ? main asks you 5s', 'tests id
+    build_long: 330 turns, 0 up, 249 things, 0.36 s of a processor, the page after 0.00 s, 86 frames
+      stands: 62 of 86 frames show another page. Row 4 was '1  def f328(a, b):                                                                                                                    python' and is 'The harbor of day 328 is told here with some words and code328.py, long enough that it takes a second row in the window of a person who reads'. The rows above and at the foot were ['furb /tmp/furb-client-gasq6ero/room Agents 1 asks you ⌃B', 'THINGS 249 ? main asks you 4s', 'tests idle now', 
+  build_long: FAULT stands: 62 of 86 frames show another page. Row 4 was '1  def f328(a, b):                                                                                                                    python' and is 'The harbor of day 328 is told here with some words and code328.py, long enough that it takes a second row in the window of a person who reads'. The rows above and at the foot were ['furb /tmp/furb-client-gasq6ero/room Agents 1 asks you ⌃B', 'THINGS 249 ? main asks you 4s', 'tes
+    build_card: 40 turns, 0 up, 45 things, 0.29 s of a processor, the page after 0.00 s, 21 frames
+  build_card: holds
+    build_form: 40 turns, 0 up, 44 things, 0.39 s of a processor, the page after 0.00 s, 5 frames
+  build_form: holds
+  4 plays, 2 faults
