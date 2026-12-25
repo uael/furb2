@@ -171,8 +171,8 @@ def case_line(w, fake):
   for turn in range(2):
     sent = ""
     for n, word in enumerate("the red door opens when the blue gate closes and nobody waits for it".split()):
-      keys(w, word); spaces, seconds, up = [(1, 0.04, True), (1, 0, False), (3, 0.05, True), (1, 1.2, True), (1, 1.2, False)][(n + turn) % 5]
-      w.type(" " * spaces + UP * (up and spaces > 1)); w.rest(seconds)  # the repeats and the release in one, since a busy machine makes a hold of them else
+      keys(w, word); spaces, seconds, up = [(1, 0.04, True), (1, 0.5, False), (3, 0.05, True), (1, 1.2, True), (1, 1.2, False)][(n + turn) % 5]
+      w.type(" " * spaces + UP * (up and spaces > 1)); w.rest(seconds)  # the repeats and the release in one, since a busy machine makes a hold of them else. The half second is longer than a hold and shorter than SLOW, so a bar that a letter did not end shows
       if up and spaces == 1: w.type(UP)
       sent += word + " " * spaces; assert "let go" not in w.text(), "a space that he typed was taken for a hold\n" + w.text()
     keys(w, "now"); w.type("\r"); end = time.monotonic() + 8
@@ -672,7 +672,7 @@ def main():
       root = pathlib.Path(copies) / str(at)
       for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__", "target", "*.part"))
       path = root / "kits/dictation" / file; code = path.read_text(); assert old in code, f"no place for the fault {old}"
-      path.write_text(code.replace(old, new, 1)); return run(name, root)
+      path.write_text(code.replace(old, new, 1)); return run(name, root, last=15)  # each fault waits for this bound
     those = [(at, *fault) for at, fault in enumerate(FAULTS) if fault[0] in names and fault[0] not in broke]  # a case that does not hold proves no fault
     for fault, said in zip(those, pool.map(lambda fault: planted(*fault), those)):
       seen = "FAULT" in said; bad += not seen
