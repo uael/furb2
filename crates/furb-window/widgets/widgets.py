@@ -119,7 +119,8 @@ def room():
   if view.read and not has("reads"): go(view.agent)  # the kit that showed it is off
   ends_at()
   if now.aim: again(1); now.aim, now.hit = (now.aim, now.hit) if me.now < now.aim[1] else (None, None)
-  full, now.full = now.full, False  # what is opened or led to its end has no empty rows under it
+  asks_, now.asks = getattr(now, "asks", 0), len(questions())
+  full, now.full = now.full or now.asks < asks_, False  # what is opened, led to its end or answered has no empty rows under it
   sending[:] = sent = unsent()
   if not me.whole and not items and not sent: return middle(text(("Loading the session", "dim")) if late() and view.agent not in dict(halted) else "")
   if not items and not sent and not behind(): return middle(show("welcome")) if me.known else middle("")
@@ -1557,6 +1558,7 @@ def listed():
   on_row.drawn = None
   if not got and (late or one.get("fault")): return plate(late or text((one["fault"], "dim"), cut=True), "fill" if late else "float", edge="level", soft=False)
   if not got and at and (f := (argued(draft.text[:draft.caret]) or [None])[0]) and getattr(f, "none", "") and not call("complete", f, ""): return plate(text((f.none, "dim"), lead="  "), "float", edge="level", soft=False)
+  if not got and at and len(at[0]) == 1 and at[0] != "/" and at[1][:1].isalpha() and call("complete", sorts("complete")[at[0]], ""): return plate(text((f"no match for “{short(at[1], 40)}”", "dim"), lead="  "), "float", edge="level", soft=False)
   if not got:
     name = draft.text[1:].split(" ")[0] if draft.text[:1] == "/" and " " in draft.text else ""
     if not name or now.shut or not (one := command_of(name)): return None
@@ -1949,7 +1951,7 @@ def search():
       case "ctrl+u": anew("")
       case "enter" | "up" | "ctrl+f": find(1)
       case "down" | "shift+enter": find(-1)
-      case "esc" | "ctrl+c": now.seek, now.hit, now.looks = None, None, False; dialogs.remove(dialog)
+      case "esc" | "ctrl+c": now.seek, now.hit, now.looks, now.full = None, None, False, True; dialogs.remove(dialog)
       case "wheelup" | "pageup": scroll(3)
       case "wheeldown" | "pagedown": scroll(-3)
   anew("")

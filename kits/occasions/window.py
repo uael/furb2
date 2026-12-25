@@ -10,7 +10,7 @@ def asked_by(a):
   for name, said in news_of(a):
     who, first, one = name.split(" ")[0], f' "{short(said, 40)}"', asked.get((a.agent, name))
     if one or who[:1] == "@" or who in agents: got[name] = who[:1] != "@", (one.who if one else who).lstrip("@") + first
-    elif (a.agent, who) in orders or (a.agent, who) in calls: got[who] = 2, short(orders.get((a.agent, who), who), 40)
+    elif (b := calls.get((a.agent, who))) and b.kind in ("bash", "ask"): got[who] = 2, f'the end of "{short(b.words[0], 40)}"' if b.kind == "bash" else f"the answer of {b.words[0]}"
     elif name[:10] == "from reply": got["from"] = 3, "what its program printed"
   who = [said.strip() for _, said in sorted(got.values(), key=lambda one: one[0])]
   return "Asked by " + ", ".join(who[:2]) + f", {len(who) - 2} more" * (len(who) > 2) if who else ""
