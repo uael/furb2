@@ -1,0 +1,8 @@
+laws-7: holds (36.6 s, 16 of processor)
+breaks-1: holds (48.8 s, 93 of processor)
+size: holds (2.3 s, 1 of processor)
+accept: holds (1.1 s, 0 of processor)
+smooth: holds (55.9 s, 15 of processor)
+rewind: holds (12.3 s, 27 of processor)
+limits: holds (27.4 s, 7 of processor)
+drives-2: holds (8.9 s, 0 of processor)
