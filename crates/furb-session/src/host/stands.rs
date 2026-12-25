@@ -21,11 +21,12 @@ fn put(path: &Path, mut stands: Stands) -> io::Result<()> {
 }
 
 /// Look for what a person said to an agent first. To read each question of it again and again kept the disk at work, so only what is new counts,
-/// and there a person alone.
+/// and there a person alone. A copy holds the words to its source before its own birth, and nobody said those to it.
 fn firsts(session: &mut Session) -> Result<()> {
+  let Some(born) = session.born else { return Ok(()) };
   let (seen, first, by) = &mut session.first;
   let open = *seen != session.row && (first.is_empty() || by.as_ref().is_some_and(|by| !by.starts_with('@')));
-  if open && let Some((said, who)) = session.log.first(*seen)? && (first.is_empty() || who.as_deref().is_none_or(|who| who.starts_with('@'))) {
+  if open && let Some((said, who)) = session.log.first((*seen).max(born))? && (first.is_empty() || who.as_deref().is_none_or(|who| who.starts_with('@'))) {
     (*first, *by) = (said.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(Stands::LONGEST).collect(), who);
   }
   *seen = session.row;

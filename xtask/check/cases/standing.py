@@ -20,6 +20,10 @@ def standing(s):
   got = row()["talks"]
   law([(one["name"], one["born"], one["first"]) for one in got][1:] == [("ann", "kid", "is the door red?")] and got[0]["name"] == "main" and got[1]["state"] == "asks", "two talks in one folder are told as", got)
   s.send({"key": "red", "to": "ann", "answer": now["asks"][0][1], "value": "red"}); stands("rests")
+  # A copy holds the past of its source, so thirty copies of one agent once stood in the list with the same first words.
+  law(s.answer(s.ask("copies", "answer(await fork('twin', source='ann'))"), most=60) == "twin", "no copy began"); s.until("creation of twin", 40, lambda: s.created("twin"))
+  s.send({"key": "paint", "to": "twin", "say": "paint it"}); s.until("three talks", 40, lambda: len(row()["talks"]) == 3)
+  law([one["first"] for one in row()["talks"][1:]] == ["is the door red?", "paint it"], "a copy is told with", row()["talks"]); stands("rests")
   s.send({"key": "pause", "to": "main", "command": "/pause"}); law("main" in stands("paused")["why"], "a pause says", row())
   s.send({"key": "wake", "to": "main", "command": "/resume"}); stands("rests")
   os.kill(s.daemon.pid, signal.SIGSTOP)
