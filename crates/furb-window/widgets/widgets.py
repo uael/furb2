@@ -216,12 +216,13 @@ def opening(works_, said):
   """The first screen: what to do here, the place to say it and its keys, as one thing. It goes to the foot with the first message."""
   wide, me.width = me.width, min(me.width, 84)
   try:
-    low = 15 if me.height >= 24 else 9
-    shown = [held("welcome"), "", show("input"), show("list"), *[""] * (low == 15), show("foot")]
+    list_ = show("list")
+    low, long_ = 15 if me.height >= (30 if list_ else 24) else 9, 14 * bool(list_)  # a list that he opens leaves its keys on the screen
+    shown = [held("welcome"), "", show("input"), list_, *[""] * (low == 15), show("foot")]
     page = column(*[text((r, "accent"), lead="  ") for r in marked_()] * (low == 15), "" if low == 15 else None, *shown, works_ or said or "", text(("Work continues after you close this window.", "faint"), lead="  "))
     side = (wide - me.width) // 2 + edge()
   finally: me.width = wide
-  return column(paged(show("top") if late() else held("top")), *[""] * max(1, (me.height - low) * 2 // 5), box(page, edge="none", left=side, inset=side), middle(""), show("menu"))
+  return column(paged(show("top") if late() else held("top")), *[""] * max(1, min((me.height - low) * 2 // 5, me.height - low - long_)), box(page, edge="none", left=side, inset=side), middle(""), show("menu"))
 def marked_():
   """The name of furb in half blocks, from its points."""
   letters = (".##", "#..", "###", "#..", "#..", "#.."), ("....", "....", "#..#", "#..#", "#..#", "####"), ("...", "...", "###", "#..", "#..", "#.."), ("#...", "#...", "####", "#..#", "#..#", "####")
@@ -1671,7 +1672,8 @@ def listed():
   long_ = sorted(len(g[0]) for g in got)  # the few longest of many names are cut, so that the words of all others have their room
   wide = min(long_[-1 if len(got) <= 8 or long_[-1] <= 24 else len(got) * 3 // 4] + 4, me.width // 2)
   all_, room_ = got[now.pick][1].replace("**", ""), me.width - 2 * edge() - 4
-  whole_ = [] if got[now.pick][3:] or at[1] and got[now.pick][2:] or 2 * sum(len(g[1]) > room_ - wide for g in got) < len(got) else ["", text((short(all_, 2 * room_ - 16), ""), lead="  "), *[""] * (len(all_) <= room_ - 2)]  # what the row of the chosen one cuts stands below, always as tall
+  cut_ = lambda g: len(g[1].replace("**", "")) > room_ - wide
+  whole_ = [] if got[now.pick][3:] or at[1] and got[now.pick][2:] or 2 * sum(map(cut_, got)) < len(got) or not any(map(cut_, got[lo:lo + 8])) else ["", text((short(all_, 2 * room_ - 16) * cut_(got[now.pick]), ""), lead="  "), *[""] * (len(all_) <= room_ - 2)]  # what the row of the chosen one cuts stands below, always as tall
   bar = level_bar(lit_model())
   rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else worded_row(i, of, name, about, kit, at[1], wide, bar) for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
