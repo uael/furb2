@@ -1,0 +1,6 @@
+run: holds (22.8 s, 9 of processor)
+taught: holds (13.4 s, 30 of processor)
+replies: holds (2.1 s, 2 of processor)
+drives-5: holds (38.8 s, 1 of processor)
+shows: holds (1.3 s, 1 of processor)
+taken: holds (144.3 s, 114 of processor)
