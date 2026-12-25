@@ -119,7 +119,7 @@ Say the verdict first. Then the faults, the heaviest first, one for each cause, 
 
 ## Judge a film
 
-Two good images hide what happened between them. Film from before the input until all rests, and look at the frames that differ, with their times. A model that reads moving pictures judges it when one is at hand: else claim nothing between two frames. Film one minute with no key and no pointer too: the seconds go on, and a pause, a lost link or a silent provider shows and leaves within a second. Film the same scroll, menu and streamed answer in opencode and furb in one real terminal: where furb answers later or moves less evenly, it is not ready.
+Two good images hide what happened between them. Film from before the input until all rests, and look at the frames that differ, with their times. A judge sees no film: give him one image, time downward in rows of 0.1 to 0.2 s, and claim nothing between two frames. Film one minute with no key and no pointer too: the seconds go on, and a pause, a lost link or a silent provider shows and leaves within a second. Film the same scroll, menu and streamed answer in opencode and furb in one real terminal: where furb answers later or moves less evenly, it is not ready.
 
 | | Question | Weight |
 |---|---|---|

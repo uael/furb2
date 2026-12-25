@@ -72,6 +72,11 @@ def _(below, dark):
   seen.plain, seen.dark = below, dark
   return {**colors_(now_(), dark), **{name: two[not dark] for name, two in his()[0].items()}}
 
+@wrap("theme")
+def _(below):
+  """What moves by itself is a word of a look, so a look without these words stands still."""
+  return below | {"glow": "", "glow-soft": "", "turns": ""} if set_("kits.theme.motion") == "still" else below
+
 @on("drawn")
 def _(*_):
   told = [*sets()[1]]

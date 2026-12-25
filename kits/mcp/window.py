@@ -100,12 +100,8 @@ def place(where):
 
 def one(r, on, wide):
   word, ink, *_ = stands(r)
-  sign = (spun(), "accent") if ink == "accent" else icon("asks") if ink == "warn" else icon("failed") if ink == "bad" else "  "
+  sign = (spin() + " ", "accent turns") if ink == "accent" else icon("asks") if ink == "warn" else icon("failed") if ink == "bad" else "  "
   return text((r.name.ljust(wide), "faint" if word == "off" else "bold" if on else ""), "  ", *(shine(word) if ink == "accent" else [(word, ink)]), (f", through {r.by}" if r.by and word[:1].isdigit() else "", "faint"), lead=sign, right=("  " + place(r.where) + "  " if me.width > 70 else "", "faint"), cut=True, fill="mark" if on else "", on=f"mcp {r.name}")
-
-def spun():
-  again(0.12)
-  return "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(me.now * 10) % 10] + " "
 
 class Servers(View):
   """Each server with how it stands, and what he can do with the lit one. enter on one that stands shows all its tools."""

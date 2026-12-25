@@ -107,7 +107,7 @@ def awaited(last):
   if last["who"][:1] != "@" or any(i.sort == "talk" and i.who == agent and i.at > last["time"] for i in every[-60:]): return None
   return agent, any(a.kind != "ask" for a in running(agent))
 
-def says(got): return (f"{got[0]} is working on it", "ember glow") if got[1] else (f"waiting for {got[0]}", "dim")
+def says(got): return (f"{got[0]} is working on it", "ember glow-soft") if got[1] else (f"waiting for {got[0]}", "dim")
 
 def waiting(last, left=4):
   got = awaited(last)

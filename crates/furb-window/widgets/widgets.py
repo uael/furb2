@@ -82,7 +82,7 @@ def top():
   right = [] if alone_ or me.linked and not (far := plays.get(view.agent)) and (me.whole or view.agent in dict(halted)) else [*shine(f"bringing back its past, {far}%" if me.linked and far else "loading the session" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
   if me.linked and (still := told_state(view.agent, 40)): right = [icon("paused"), *(still if me.width > 99 else still[:4]), ("   ", "")]
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
-  if (fits_ := not right or me.width >= 80) and not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
+  if (fits_ := not right or me.width >= 80) and not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow-soft", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
   if me.linked and fits_ and not me.beside and not fresh(): right += show("brief", view.agent) or []
   room = me.width - 2 * edge() - 10 - (len(view.agent) + 4) * (view.agent != me.first) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right)
   name = short(own, max(20, room)) if (own := show("session name")) and not fresh() else ""  # which of his windows this is
@@ -1787,7 +1787,7 @@ def standing():
     at = max(at or 0, told_)  # since the last words that it got, which stand on its page
     if runs_ and all(own_ := [says_itself(a) for a in runs_]): return [("  ", ""), (own_[0][:1].upper() + own_[0][1:], "dim"), (f" {seconds(int(max(a.lasted for a in runs_)))}", "faint")]  # a kit works for itself, and he asked for nothing
     halts_ = runs_ and all(stopper(a) == "you" for a in runs_)  # his press has an answer before the session has done it
-    return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_)), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
+    return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_), soft=True), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
   if rank == 2:
     again(1 - me.now % 1)
     those = [*waited(view.agent)]

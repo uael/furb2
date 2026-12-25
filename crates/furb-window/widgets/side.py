@@ -66,7 +66,7 @@ def card(agent, how):
     else: time_ = f"no result {since(dry)}"
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
   ran_ = "".join(p[0] for p in pieces(says))
-  if rank == 1 and on: first_, *more_ = pieces(says); says = [*shine(first_[0], "dim"), *more_]  # light on what he looks at alone, not work
+  if rank == 1 and on: first_, *more_ = pieces(says); says = [*shine(first_[0], "dim", True), *more_]  # light on what he looks at alone, not work
   ago_, time_ = time_, "" if (for_ := over.rest and rank == 3 and agent != me.first and show("purpose", agent)) else time_  # who opens the whole list seeks what one that rests is for, and what each other one does now
   if for_: says = [(for_, "faint")]
   room_ = breadth() - 6 - len(over.deep)

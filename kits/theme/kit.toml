@@ -8,6 +8,12 @@ type = "text"
 default = "furb"
 about = "The theme of each window: furb, catppuccin, gruvbox, nord, rose-pine, tokyo-night, two-hues, mono, or one that a kit or you add. /theme shows them on the page before you choose. Each follows the paper of your terminal, dark or light, and is made to be read there. two-hues keeps blue and orange apart from each other for eyes that mix up red and green"
 
+[settings.motion]
+title = "Motion of the window"
+type = "full or still"
+default = "full"
+about = "Whether words of work glow and signs of work turn. With still nothing moves by itself, and the words and the seconds say what works."
+
 [settings.own]
 title = "Your own colors"
 type = "list of texts"

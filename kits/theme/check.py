@@ -53,6 +53,15 @@ def inked(w):
   w.kill(); w.paper = "#fdf6e3"; w.open(); w.until("(?m)^ +All is said"); turns("0b6a5c"); w.shown("inked_2")
   saves(); turns("000000")
 
+def still(w):
+  """Work moves on the screen, one setting stops it, and the seconds of the work go on."""
+  def frames(): was = w.raw.count(b"\x1b[?2026l"); w.rest(3); return w.raw.count(b"\x1b[?2026l") - was
+  w.until("to main +script"); w.type("go\r"); w.until("until test"); w.until("esc esc stop"); w.rest(0.5)
+  assert (many := frames()) > 12, f"{many} pictures in 3 s while it works"
+  w.type("/config kits.theme.motion still\r"); w.until("still"); w.rest(4)
+  assert (many := frames()) <= 9, f"{many} pictures in 3 s, and the setting says still"
+  (w.room / "lit").write_text(""); w.until("(?m)^ +It is done")
+
 def example():
   """The kit.toml of a theme, as kits/README.md gives it to a person."""
   from kills import ROOT
@@ -80,5 +89,5 @@ def added(w):
   shutil.rmtree(kit); w.until("No theme is called sunset"); turns(plain, "the colors of furb do not stand"); there("Sunset", False); away()
 
 SAYS = "await bash('echo one; false', ok=None)\nsay('All is said, with `code` in it.')"
-WINDOWS = {"inked": (SAYS, inked), "themed": (SAYS, themed), "added": (SAYS, added)}
-WINDOW_PLANTS = {"inked": ("if m and m[1] in NAMES:", "if False:"), "added": ("if not word or bad or not good:", "if not word:"), "themed": ("Themes.shown() or me.now < own.until", "me.now < own.until")}
+WINDOWS = {"inked": (SAYS, inked), "still": ('await bash("until test -e lit; do sleep 0.1; done; echo so")\nsay("It is done.")', still), "themed": (SAYS, themed), "added": (SAYS, added)}
+WINDOW_PLANTS = {"inked": ("if m and m[1] in NAMES:", "if False:"), "still": ('"glow": "", "glow-soft": ""', '"glowing": ""'), "added": ("if not word or bad or not good:", "if not word:"), "themed": ("Themes.shown() or me.now < own.until", "me.now < own.until")}

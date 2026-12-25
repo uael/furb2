@@ -684,7 +684,7 @@ held = [
   { law = "A paused agent says why, with one press that lets it go on.", case = "xtask/check/window.py paused" },
   { law = "The rows that he reads stay where they are while others get longer.", case = "xtask/check/window.py holds_row" },
   { law = "The colored bar of a box touches it and is as high as the box.", case = "xtask/check/window.py bars" },
-  { law = "A light goes over the word of what works, in many soft steps.", case = "xtask/check/window.py glows" },
+  { law = "A light goes over the word of what works, in many soft steps, and one word at a time has all of it.", case = "xtask/check/window.py glows" },
   { law = "The context opens from the input, a press on a kind shows its parts, and a narrow window has it too.", case = "xtask/check/window.py context" },
   { law = "A view that he left comes back by one key, and the way back too.", case = "xtask/check/window.py trails" },
   { law = "The side buttons of a mouse go back and forward through the views.", case = "xtask/check/window.py flips" },
