@@ -241,7 +241,14 @@ def elsewhere(program, command, most):
   elif code and code != 124: print("[it ran on another machine, whose system can be why it failed]")
   return code
 
+def writable():
+  """Whether this program may write here. One of an agent that changes no file may not, since the kit guard holds it to a folder of its own."""
+  try: open(OWN / "writable", "a").close()
+  except OSError: return False
+  return True
+
 def heavy(most, places, command, stdin="", there=""):
+  if not writable(): return ran(command, most, stdin)  # nobody could see that it waits or holds a place, and with none it runs at least
   if there and (code := elsewhere(there, command, most)) is not None: return code
   what = " ".join(command.split())
   with place(places, min(LATE, AGAIN * lasts(what, most)), os.environ.get("TEAM_WHO", ""), what) as (waited, seat):

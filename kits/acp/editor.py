@@ -83,6 +83,12 @@ def door(cwd, closed=lambda: False):
   raise Wrong(-32603, "the session was closed")
 
 
+def fault(why):
+  """A fault of this program itself, with the line that made it, or nobody finds one that came once."""
+  at = why.__traceback__
+  while at.tb_next: at = at.tb_next
+  return Wrong(-32603, f"{type(why).__name__}: {why} ({os.path.basename(at.tb_frame.f_code.co_filename)} line {at.tb_lineno})")
+
 def lines(stream):
   with stream.makefile("rb") as whole:
     try:
@@ -229,7 +235,7 @@ class Session:
           with self.lock: self.hear(line)
           if self.closed: break
     except Wrong as why: self.fail(why)
-    except Exception as why: self.fail(Wrong(-32603, f"{type(why).__name__}: {why}"))
+    except Exception as why: self.fail(fault(why))
 
   def fail(self, why):
     with self.lock:
@@ -704,7 +710,7 @@ class Agent:
     except Wrong as why:
       if id is not None: self.editor.refuse(id, *why.args)
     except Exception as why:
-      if id is not None: self.editor.refuse(id, -32603, f"{type(why).__name__}: {why}")
+      if id is not None: self.editor.refuse(id, *fault(why).args)
 
 
 if __name__ == "__main__":

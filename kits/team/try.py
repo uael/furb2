@@ -77,6 +77,13 @@ def got(run):
   out, err = run.communicate(timeout=20)
   return json.loads(out) if out[:1] == "{" and not run.returncode else {"state": "failed", "said": err or out}
 
+def walled(room):
+  """A command of an agent that changes no file runs with no place, and says nothing else."""
+  (own := room.at / ".git/team").mkdir(exist_ok=True); own.chmod(0o555)
+  try: run = room.begin("heavy", 60, 1, command="echo ran; exit 3"); out, err = run.communicate(timeout=30)
+  finally: own.chmod(0o755)
+  if (out, run.returncode) != ("ran\n", 3): return f"it ends with {run.returncode} and {out + err[-300:]!r}"
+
 def places(room):
   """Two places for five commands: two at once at most, a short one before the long ones that wait, and the wait is told."""
   log = room.at / "../log"
@@ -323,6 +330,7 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (away, "who ends commands itself hears no time", "program.replace('{seconds}', f'{most:g}')", "program"),
   (away, "a link that broke says nothing", "if code == 75: print", "if code == 75: str"),
   (places, "the short one waits behind", "min(LATE, AGAIN * lasts(what, most))", "0"),
+  (walled, "a folder that it may not write stops it", "if not writable(): return", "if False: return"),
   (cut, "a half row stops each heavy command", "with contextlib.suppress(ValueError): yield json", "yield json"),
   (cut, "the next row joins the half one", 'b"\\n" * bool(cut) + ', ""),
   (known, "a command is judged by the time that it was given alone", "if took else", "if 0 else"),
@@ -372,9 +380,10 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  every = places, cut, away, gone, aged, known, fair, wide, single, short, roomy, reserve, stood, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
+  every = places, cut, walled, away, gone, aged, known, fair, wide, single, short, roomy, reserve, stood, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
   if sys.platform != "darwin": every = [one for one in every if one not in (short, roomy)]; print("left out: short and roomy, since macOS alone says that memory is short")
   elif apart := {one[0].__name__ for one in PLANTS if one[0] not in every}: sys.exit(f"these cases stand in no list, so nobody plays them: {', '.join(apart)}")
+  if os.geteuid() == 0: every = [one for one in every if one is not walled]; print("left out: walled, since root writes in each folder")
   cases = [one for one in every if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(10)  # each has a room of its own, and waits most of the time
   for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
