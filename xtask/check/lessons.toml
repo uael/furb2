@@ -83,6 +83,8 @@ held = [
   { law = "A reply with no program is told as one, and after two of them a person is asked.", case = "xtask/check/orders.py nothing at all" },
   { law = "Spares that cannot be read are never taken for none, so no new log takes the place of one that can come back. The tests of the crate play a folder that the system refuses to read.", at = "crates/furb-log", line = "matches!(why.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)" },
   { law = "A torn state file of a window is set aside and told.", case = "xtask/check/window.py torn" },
+  { law = "A state file of a window in a form that this build does not know is set aside and told, and stops no window.", case = "xtask/check/window.py otherform" },
+  { law = "A window that only looks at a session keeps its state in a folder of its own.", case = "xtask/check/window.py otherform" },
 ]
 
 [[mistake]]

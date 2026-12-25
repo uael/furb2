@@ -326,7 +326,9 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   link.holds(here, &mut next, now())?;
   if here.far.is_some() { link.enter(&mut next)?; }
   let mut face = (here.face)()?;
-  let (room, (slot, (old, lines, own), others)) = (face.room(), Slot::open(&here.site.session, here.agent.unwrap_or_default())?);
+  // One that only looks at the session of a person keeps its own state elsewhere, so none of his windows meets it.
+  let slots = env::var_os("FURB_SLOTS").map_or_else(|| here.site.session.clone(), PathBuf::from);
+  let (room, (slot, (old, lines, own), others)) = (face.room(), Slot::open(&slots, here.agent.unwrap_or_default())?);
   // One that stays is tried again by his next word there.
   if !slot.mine { let _none = fs::remove_file(here.site.session.join(furb_protocol::ARCHIVED)); }
   let edit = edited(&slot, &mut next)?;

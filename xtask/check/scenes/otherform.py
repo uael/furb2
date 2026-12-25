@@ -12,3 +12,8 @@ def otherform(w):
     to = at.with_name(at.name.replace("slot", kind)); w.rest(0.1); to.write_bytes((b"furb %s 1 %012d\n" % (kind.encode(), len(text))).ljust(1 << 16, b"\0") + text)
     w.open(); w.until("this window lost what it kept"); w.until("[┃▕] half")  # the daemon had the draft too
     assert len([*at.parent.glob("*.aside*")]) == n, "the file of another form is gone"
+  apart = w.base / "apart"; apart.mkdir(); his = sorted(one.name for one in w.session().iterdir())
+  looks = type(w)(w.base, env={"FURB_SLOTS": str(apart)}); looks.until("to main +script")
+  try: looks.type("mine"); looks.until("mine"); looks.rest(1.2); assert [*apart.glob("slot.*.json")], "it keeps nothing"
+  finally: looks.kill()
+  assert sorted(one.name for one in w.session().iterdir()) == his, "one that only looks left a file beside those of the person"
