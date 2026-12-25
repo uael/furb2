@@ -1,0 +1,6 @@
+installs: holds (36.8 s, 27 of processor)
+laws-7: holds (37.9 s, 19 of processor)
+walks-2: holds (17.1 s, 25 of processor)
+older: holds (16.1 s, 24 of processor)
+faces: holds (0.1 s, 0 of processor)
+taken: holds (142.6 s, 115 of processor)
