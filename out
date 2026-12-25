@@ -1,0 +1,6 @@
+plants-5: holds (80.5 s, 112 of processor)
+breaks-7: holds (85.1 s, 87 of processor)
+plants-1: holds (87.4 s, 125 of processor)
+shows: holds (3.8 s, 3 of processor)
+drives-3: holds (17.8 s, 13 of processor)
+reload_daemon: holds (14.6 s, 16 of processor)
