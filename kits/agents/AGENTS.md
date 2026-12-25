@@ -46,3 +46,8 @@ A filter of `fork(keep=..)` runs once, in the source, so its fault stands at the
 - The table `call` of a log holds what is open. A question that somebody stopped has a row `stop` and none that says `done`.
 - The rows of a copy begin with the past of its source, up to the one that `made` of `life` names.
 - After a change of a verb here play `kit.py` of each kit that calls it, by `git grep -l 'kits\["agents"\]' kits`: `agents()` held in its own scenes, and broke on the stand-in of another kit.
+
+## A long wait, a limit and the graph
+
+- `_watch` keeps one timer in `me.watch`, and `_next` says for what: a wait, a command that holds an agent, a model that is open again. One more reason to wake is one more row there, since a second timer asks a second time. An agent of an older build keeps its timer under the same name, so it has one after a landing too.
+- `/graph` keeps its place and its chosen card in `state("graph")`, a name that outlives a restart. ctrl+z and `p` in the graph go by one `paused(agent)` and one `pauses(agent)` of `window.py`.

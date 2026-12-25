@@ -39,7 +39,7 @@ PLANTS = [
 
 def joins(texts, Walk):
   """A person gives another account while a reply waits: it is asked again at once, and no other setting does that. The model that gave way comes back then too."""
-  w = Walk(texts, ["claude", "patience"]); given = lambda **settings: w.step("kit", "claude", texts["claude"], settings)
+  w = Walk(texts, ["claude", "agents"]); given = lambda **settings: w.step("kit", "claude", texts["claude"], settings)
   asked = lambda: [(n, a[2][0]) for n, a in w.open.items() if a[0] == "reply"]
   given(accounts=["a"]); w.step("set", "model", "opus", None, None, None); w.step("ask", "ask9", "int", "work", [])
   first = asked(); given(accounts=["a"], quiet=5)
@@ -54,7 +54,7 @@ def joins(texts, Walk):
 
 def switches(texts, Walk):
   """A person puts an account first while a reply waits: its limit is forgotten, the settings hold the new order, and the reply is asked again. A look changes nothing."""
-  w = Walk(texts, ["claude", "patience"]); a, b, c = {"name": "a", "token": {"file": "a"}}, {"name": "b", "folder": "b"}, {"name": "c", "token": {"file": "~/c"}}
+  w = Walk(texts, ["claude", "agents"]); a, b, c = {"name": "a", "token": {"file": "a"}}, {"name": "b", "folder": "b"}, {"name": "c", "token": {"file": "~/c"}}
   given = lambda **settings: w.step("kit", "claude", texts["claude"], {"folder": "/k", "order": "reset", **settings})
   open_ = lambda kind: [(n, one[2]) for n, one in w.open.items() if one[0] == kind]
   def says(line, *changes, accounts, again=False):

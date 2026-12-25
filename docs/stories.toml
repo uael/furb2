@@ -1040,7 +1040,7 @@ way = [
 lines = [
   { says = "He sees who began an agent and whom it waits for.", run = "flows:maker + flows:chain", at = "crates/furb-window/widgets" },
   { says = "The view of an agent that began as a copy shows the talk that it took from its source and then its own work, each message once, with a mark where the copy begins.", run = "flows:copy-view", at = "crates/furb-window/widgets" },
-  { says = "The whole session shows as one graph in color, with what goes between the agents: he goes nearer and farther, moves around, and acts on a program where it stands.", run = "window:graph", at = "kits/graph" },
+  { says = "The whole session shows as one graph in color, with what goes between the agents: he goes nearer and farther, moves around, and acts on a program where it stands.", run = "window:graph", at = "kits/agents" },
   { says = "With 27 agents open he still reads in the list what each one is for.", run = "window:crowd_told", at = "kits/agents" },
   { says = "An agent that is paused stands so in the list, one alone and among many.", run = "flows:paused-one + flows:paused-crowd", at = "crates/furb-window/widgets" },
   { says = "The row of a program at rest says whom it asked and the first words of what each answered, or why one did not, and a press on a name opens that agent.", run = "window:answers", at = "crates/furb-window/widgets" },
@@ -1244,8 +1244,8 @@ lines = [
   { says = "He says which models are cheap and which are for hard work, and how much one may think, and furb chooses by that.", run = "breaks:lists", at = "crates/furb-config" },
   { says = "The bound on what a model reads starts at what its maker gives, and after another model is taken the next compaction goes by what that one can read.", run = "kit:compact + walks:another model is taken", at = "kits/compact" },
   { says = "The context shows the share of the new model as soon as it is taken.", run = "flows:share-at-once + flows:share-after", at = "kits/gauge" },
-  { says = "He names what goes on while a model is at its limit, also of another provider and several in a row, and the first that is open again comes back by itself.", run = "kit:patience + openai + codex + claude:limit,a full account is tried each minute", at = "kits/patience" },
-  { says = "When a model is at a limit that ends only hours later, the list of agents says for each one that waits which limit it is and until when, and he hears it once, with the command that lets another model go on.", run = "kit:patience + kit:agents + codex:a limit of hours + window:outage", at = "kits/patience" },
+  { says = "He names what goes on while a model is at its limit, also of another provider and several in a row, and the first that is open again comes back by itself.", run = "kit:agents + openai + codex + claude:limit,a full account is tried each minute", at = "kits/agents" },
+  { says = "When a model is at a limit that ends only hours later, the list of agents says for each one that waits which limit it is and until when, and he hears it once, with the command that lets another model go on.", run = "kit:agents + codex:a limit of hours + window:outage", at = "kits/agents" },
   { says = "He adds a provider by its name alone, and its address, its prices and what its models read are there.", run = "kit:openai + openai", at = "kits/openai" },
 ]
 
@@ -1289,7 +1289,7 @@ lines = [
 
   { says = "A goal stands in sight with what it checks, how many rounds it made and when the last one was.", run = "flows:goal-seen", at = "kits/wishes" },
   { says = "He can begin a task that asks nobody: each choice takes what is recommended, and at the end he reads which ones.", run = "walks:a task that asks nobody + window:decided", at = "kits/choose" },
-  { says = "When what an agent began runs for 15 minutes without it, it asks itself whether that is right, stops what will not come and does what needs none of it, and he hears only what changed.", run = "kit:patience", at = "kits/patience" },
+  { says = "When what an agent began runs for 15 minutes without it, it asks itself whether that is right, stops what will not come and does what needs none of it, and he hears only what changed.", run = "kit:agents", at = "kits/agents" },
   { says = "For work with an end in sight he reads, where he follows it, when it should be done, newly reckoned at each step.", run = "window:paces", at = "kits/wishes" },
   { says = "A goal that stopped says why, there where the goals stand.", run = "flows:goal-stopped", at = "kits/wishes" },
 ]

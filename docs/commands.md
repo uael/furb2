@@ -33,7 +33,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/doctor` | See what does not work here, and repair it by one press | doctor |
 | `/find` | Find a text in this session, back in time. ctrl+f does the same |  |
 | `/goal` | Work until a command ends well. Each time the agent comes to rest the command runs, until it succeeds | wishes |
-| `/graph` | See all agents as one graph: who began whom, who asks whom, and what runs in each | graph |
+| `/graph` | See all agents as one graph: who began whom, who asks whom, and what runs in each | agents |
 | `/help` | See what you can do here, with its key, and find the rest by a few letters |  |
 | `/history` | Search what you sent, in all sessions of this project, and put it into the input again. ctrl+r does the same | projects |
 | `/image` | Put an image into the message: that of the clipboard, or the file at a path on this machine | sight |

@@ -625,7 +625,7 @@ def main():
     if kind not in AGAIN:
       sys.exit('%s: %s' % (kind, why))
     if kind == 'limit' and until - time.time() > 60 and settings.get('fallback'):
-      sys.exit('limit: %s [%d %s]' % (why, until, settings['fallback']))  # the kit patience takes that model until then
+      sys.exit('limit: %s [%d %s]' % (why, until, settings['fallback']))  # the kit agents takes that model until then
     say(again=True)  # the words of a thought that broke off go
     began, place = time.time(), os.path.expanduser(settings['login']['file'])
     kind == 'limit' and tidy(lambda: touch(TRIED))

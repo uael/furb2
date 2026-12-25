@@ -93,7 +93,7 @@ def _other(name, *_):
   if not _returns() and re.match(_CLAUDE, me.model): _again()
 
 def _returns():
-  """The model of Claude that gave way at its limit comes back, as `gave_way` of the kit patience holds it."""
+  """The model of Claude that gave way at its limit comes back, as `gave_way` of the kit agents holds it."""
   gone = getattr(me, "gave_way", [])
   n = next((n for n, one in enumerate(gone) if re.match(_CLAUDE, one[0])), None)
   if n is None or me.model != gone[-1][2]: return False

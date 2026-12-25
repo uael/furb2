@@ -1,3 +1,0 @@
-title = "Graph"
-about = "/graph draws the whole session: who began whom, who asks whom, and what runs in each agent, to open, pause or stop there."
-default = true  # a view that nobody opens costs nothing

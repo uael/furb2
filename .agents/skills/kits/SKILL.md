@@ -91,7 +91,7 @@ What is outside goes through a call, so the daemon does it, a stop reaches it, a
 - A `made` in a loop binds each name that the loop changes, as `def made(got, path=path)`, since it runs later.
 - What a verb starts and nobody awaits is told at its end and wakes the model. What a hook starts and nobody awaits is told only when it fails, under a name that says nothing. So await each call where you know what its end means, as `_again` does.
 - An agent that begins hears `created`, then `set` for each value that differs from its default, all in half a second. So a look that begins at both finds the call of the first one in `calls` and awaits that, as `_told_by` in `kits/skills` does.
-- A timer that nobody cancels keeps a program alive that nothing can wake any more. Cancel it when what it waits for ended (`kits/patience`).
+- A timer that nobody cancels keeps a program alive that nothing can wake any more. Cancel it when what it waits for ended (`_watch` in `kits/agents`).
 
 ## 6. Hooks
 

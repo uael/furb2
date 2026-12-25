@@ -532,7 +532,7 @@ def main():
       resets, until = [accounts.until(one) for one in states if one not in accounts.out], min(map(accounts.until, states))
       kind = 'limit' if resets else SIGNED_OUT
       if settings.get('fallback') and resets and min(resets) > time.time() + 60:
-        sys.exit('limit: %s [%d %s]' % (why, min(resets), settings['fallback']))  # the kit patience takes that model until then
+        sys.exit('limit: %s [%d %s]' % (why, min(resets), settings['fallback']))  # the kit agents takes that model until then
       opens = [accounts.opens(one) for one in states]
       more, long = for_long(0 if None in opens or not resets else min(opens))
       wait('%s: %s%s. It goes on by itself then, or a minute after a limit is lifted' % (kind, why, more), until, lambda: accounts.pick(full=True), None if None in opens else min(opens), **long)
@@ -579,7 +579,7 @@ def main():
     if problem.kind == 'odd' and tries > (2 if gone else 5):
       sys.exit('needs a person: %s. Install Claude Code, or name it in kits.claude.command' % why if gone else 'needs a person: ' + why)
     if problem.kind == 'refused' and settings.get('refused') and why.startswith('stopped by a safety check'):
-      sys.exit('refused: stopped by a safety check of Claude [0 %s]' % settings['refused'])  # the kit patience lets that model give this one reply
+      sys.exit('refused: stopped by a safety check of Claude [0 %s]' % settings['refused'])  # the kit agents lets that model give this one reply
     if problem.kind in FINAL:
       sys.exit('%s: %s' % (problem.kind, why))
     if problem.kind in (SIGNED_OUT, LOCKED):

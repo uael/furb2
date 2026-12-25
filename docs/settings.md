@@ -28,7 +28,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [acp](#acp) | Other agents as models, such as acp/codex or acp/opencode/&lt;its model>: each works in the folder of the session with its own tools, and answers you. | on |
 | adopt | Reads how a project was used with Claude Code, Codex, Cursor or another program, and proposes what furb can take over: you see each change before it is written, and take it back when you like. | on |
 | [afar](#afar) | The sessions of your other machines stand in the list beside those of this one. Name them in the setting: each is asked by ssh, as `furb <machine>:<folder>` does, and one that sleeps is said to be away. | on |
-| [agents](#agents) | Agents beside yours, fresh or a copy of you. | on |
+| [agents](#agents) | Agents beside yours, fresh or a copy of you: /graph draws them all, and one that waits long is asked whether that is right. | on |
 | ansi | What a command wrote keeps the parts that it colored once you open it, in the quiet colors of furb, on dark and on light paper. | on |
 | bang | An exclamation mark before a command runs it in the folder at once, as !git status. You see what it wrote, and the agent knows it. | on |
 | bindings | In a program that you open, the pointer on a name says its type, what it holds and how it was bound. A press opens its parts, with the way to the line that bound it, and alt+left leads back. | on |
@@ -48,7 +48,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | followups | By alt+enter a message waits until the agent has done its work, and the arrow up takes it back into the input. | on |
 | gauge | Shows how full the context of an agent is and what fills it, and opens each part of what it reads in the place of the talk. | on |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
-| graph | /graph draws the whole session: who began whom, who asks whom, and what runs in each agent, to open, pause or stop there. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
 | [headroom](#headroom) | Keeps this computer usable while many sessions work on it: the project that you name goes first, others get what is left over, the heaviest command stands still while memory is short, and the window says which agent and which command fills the processors. | off |
 | improve | Shows the loop in which furb repairs its own faults, with each try and what the judge says, and starts or stops it. | off |
@@ -60,7 +59,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [naming](#naming) | Names a session by what you first ask there, and lets you give it another name. | on |
 | occasions | A program that you open says what made the model be asked, and which messages and requests were still open. | on |
 | [openai](#openai) | Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough. | on |
-| [patience](#patience) | Asks an agent that waits long on what runs whether that is right, so that no work stands still in silence. | on |
 | plan | By ctrl+t or /plan the agent that you talk to only thinks and answers: no file changes and no command runs until you take it back. | on |
 | preferences | Shows every setting on one page, with its value and where it comes from, and changes it in its place. | on |
 | projects | The side lists your sessions under their projects, with the branch and the state of each. A right click on a session or an agent renames, groups, pauses or stops it, or keeps it at the top. | on |
@@ -109,6 +107,8 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.agents.clean` | After how many days without use an agent that rests ends, and what an agent that ended left on the disk goes: its scratch folder, the output of its commands and the spare copies of its log. Its log stays, so its words can still be read. -1 keeps all | `7` |
 | `kits.agents.deep` | How many agents may stand one below the other, each begun by the one above it, so that a chain in which each begins the next one ends. What a person begins stands at the top. 0 sets no bound | `5` |
 | `kits.agents.first_programs` | Programs that the main agent of a new session runs as its own first replies, before anybody speaks to it, such as a def that it should have or a command whose output it should know | `[]` |
+| `kits.agents.long_command` | After how many minutes an agent reads what a command that it waits for wrote so far, once for each command, so that it works on meanwhile. 0 never tells | `1` |
+| `kits.agents.long_wait` | After how many minutes of waiting an agent is asked. Each answer that brings nothing new doubles it, up to eight times | `15` |
 | `kits.agents.most` | How many agents that one agent began for its own work may owe it an answer at once. One more is refused, and consult() waits for a place. What a person begins does not count. 0 sets no bound | `6` |
 | `kits.agents.rest` | How many minutes after its last answer an agent that another agent began goes to rest: it leaves the list and the memory of this computer. Nothing of it is lost, and a word, an ask or a copy finds it as it was. The first agent of a session, one that a person began or talks with, and an expert stay. -1 lets each stay | `0` |
 | `kits.agents.scratch` | How many GB the scratch folder of an agent may hold. The agent reads once a day that it holds more, and a day later what nobody touched since goes, the oldest first, until it holds less. -1 sets no bound | `2` |
@@ -238,13 +238,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.openai.quiet` | After how much silence of the model you are told | `30` |
 | `kits.openai.services` | Services that speak as OpenAI does. A model of one is named by its name first, such as desk/qwen3. One with the name of a service that furb knows, such as groq, goes before that, with its key where you say. One named openrouter says where your key of OpenRouter stands, which is else the variable OPENROUTER_API_KEY. /openrouter_login signs you in there and writes it | `[]` |
 | `kits.openai.stall` | After how much silence of the model it is asked again | `600` |
-
-### patience
-
-| Setting | What it does | At the start |
-|---|---|---|
-| `kits.patience.look` | After how many minutes an agent reads what a command that it waits for wrote so far, once for each command, so that it works on meanwhile. 0 never tells | `1` |
-| `kits.patience.minutes` | After how many minutes of waiting an agent is asked. Each answer that brings nothing new doubles it, up to eight times | `15` |
 
 ### rex
 

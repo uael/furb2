@@ -1,5 +1,5 @@
 title = "Several agents"
-about = "Agents beside yours, fresh or a copy of you."
+about = "Agents beside yours, fresh or a copy of you: /graph draws them all, and one that waits long is asked whether that is right."
 default = true  # whether each agent runs it from its start
 
 [settings.rest]
@@ -45,3 +45,17 @@ title = "Startup code"
 type = "list of texts"
 default = []
 about = "Programs that the main agent of a new session runs as its own first replies, before anybody speaks to it, such as a def that it should have or a command whose output it should know"
+
+[settings.long_wait]
+title = "Ask about a wait after"
+words = { "*" = "* minutes" }
+type = "number"
+default = 15
+about = "After how many minutes of waiting an agent is asked. Each answer that brings nothing new doubles it, up to eight times"
+
+[settings.long_command]
+title = "Show a long command after"
+words = { "0" = "never", "*" = "* minutes" }
+type = "number"
+default = 1
+about = "After how many minutes an agent reads what a command that it waits for wrote so far, once for each command, so that it works on meanwhile. 0 never tells"

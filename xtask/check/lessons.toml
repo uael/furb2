@@ -124,7 +124,7 @@ held = [
   { law = "A result that nobody awaited is told.", case = "xtask/check/orders.py a result that nobody awaited is lost" },
   { law = "An agent that gets nowhere is told so, then a person is asked with the cause.", case = "xtask/check/orders.py an agent that is stuck is not told" },
   { law = "What is stopped since nothing can wake it says so.", case = "xtask/check/orders.py what still runs is not named" },
-  { law = "An agent that waits beside a loop of its own is asked after 15 minutes what it waits for.", case = "kits/patience/check.py a listener" },
+  { law = "An agent that waits beside a loop of its own is asked after 15 minutes what it waits for.", case = "kits/agents/check.py a listener" },
   { law = "A message of a person in the room gets an answer or a sign.", case = "xtask/check/orders.py a person who spoke is left with no answer" },
   { law = "A task in the background that raises is told.", case = "xtask/check/orders.py a task in the background ends in silence" },
   { law = "An agent that says something to itself beside its way back comes to the end of that way and hears the next one.", case = "xtask/check/breaks.py selfsaid", at = "crates/furb-session", line = "if self.ends(call) || own {", instead = "if self.ends(call) || own && !matches!(asked, Some(Ok(Call::Talk(_)))) {" },
@@ -463,7 +463,7 @@ name = "final"
 cause = "A failure that passes by itself was made final, with no next try and no next choice."
 once = "A lost network that ended a thread, a limit that paused a night of work, a daemon that did not come back."
 held = [
-  { law = "Another model answers at a limit, and the model of before comes back.", case = "kits/patience/check.py the model before never comes back" },
+  { law = "Another model answers at a limit, and the model of before comes back.", case = "kits/agents/check.py the model before never comes back" },
   { law = "A reply that waits at a limit is asked again of the model that the agent takes.", case = "xtask/check/orders.py a reply waits at the limit of a model that the agent left" },
   { law = "A waiting reply takes new settings at once.", case = "kits/claude/check.py joins" },
   { law = "furb that begins while a pull moves its files looks for them for a moment before it ends with an error.", case = "xtask/check/breaks.py ownaway", at = "crates/furb", line = "soon(200, || furb_session::folder(", instead = "soon(1, || furb_session::folder(" },
@@ -709,7 +709,7 @@ held = [
 [[good]]
 name = "accounts"
 what = "Several accounts of Claude take turns at a limit, and what is spent is shown."
-held = [ { law = "At a limit the next model or account answers.", case = "kits/patience/check.py gives_way" }, { law = "Spending is told by agent, model, account and hour.", case = "kits/spending/try.py once" } ]
+held = [ { law = "At a limit the next model or account answers.", case = "kits/agents/check.py gives_way" }, { law = "Spending is told by agent, model, account and hour.", case = "kits/spending/try.py once" } ]
 
 [[good]]
 name = "ceiling"

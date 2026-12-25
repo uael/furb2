@@ -869,7 +869,7 @@ def main():
     if kind not in AGAIN:
       sys.exit('%s: %s' % (kind, why))
     if kind == 'limit' and until > time.time() + 60 and (ask.get('settings') or {}).get('fallback'):
-      sys.exit('limit: %s [%d %s]' % (why, until, (ask.get('settings') or {})['fallback']))  # the kit patience takes that model until then
+      sys.exit('limit: %s [%d %s]' % (why, until, (ask.get('settings') or {})['fallback']))  # the kit agents takes that model until then
     to_inbox(again=True)  # what came goes, also of a thought
     until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
     more, long = for_long(until if kind == 'limit' else 0, 'openai')
