@@ -24,7 +24,7 @@ def other(old, new):
   if old not in furb.source: raise Refused(f"the engine holds this no more, so the fault is not planted: {old}")
   return furb.source.replace(old, new)
 '''
-CHANGE = r'''await kit("ceiling")
+CHANGE = r'''await kit("guard")
 reader = await start_agent("reader")
 ---''' + ONE + r'''
 await puts("good", good := other("Put a text in your next turn.", "Put a text in your turn that comes."))
@@ -37,9 +37,9 @@ got.append(["it still runs", furb.source == good])
 await puts("what no model reads", good + "\n# below\n")
 await puts("the same", good + "\n# below\n")
 await puts("a default kit", kits["memory"].source + "\n# one\n", "kits/memory/agent.py")
-await puts("a kit asked for", kits["ceiling"].source + "\ndef more():\n  'More.'\n  return 41\n", "kits/ceiling/agent.py")
+await puts("a kit asked for", kits["guard"].source + "\ndef more():\n  'More.'\n  return 41\n", "kits/guard/agent.py")
 ---
-answer(json.dumps(got + [["the new verb", more()], ["told", [t[0] for t in history if "is changed" in t[0]]], ["read", "\n".join(t[1] for t in history if t[0] in ("kit ceiling", "from kit ceiling"))]]))'''
+answer(json.dumps(got + [["the new verb", more()], ["told", [t[0] for t in history if "is changed" in t[0]]], ["read", "\n".join(t[1] for t in history if t[0] in ("kit guard", "from kit guard"))]]))'''
 CACHE = r'''if asking.get().id != "room":
   k = globals().get("k", 0) + 1
   if k in (2, 3, 6):
@@ -76,7 +76,7 @@ def change(wrong):
   s, got = session("change", CHANGE)
   root, all_ = s.folder / "root", dict(got)
   engine, memory = root / "crates/furb-agent/text/engine.py", root / "kits/memory/agent.py"
-  for label, part in {"good": "now anew: furb", "no python": "SyntaxError", "a raise": "planted", "a loop": "fuel", "not created": "planted", "what no model reads": "now anew: furb", "the same": "nothing changed", "a default kit": "now anew: the kit memory", "a kit asked for": "now anew: the kit ceiling"}.items():
+  for label, part in {"good": "now anew: furb", "no python": "SyntaxError", "a raise": "planted", "a loop": "fuel", "not created": "planted", "what no model reads": "now anew: furb", "the same": "nothing changed", "a default kit": "now anew: the kit memory", "a kit asked for": "now anew: the kit guard"}.items():
     if part not in all_[label]: wrong.append(f"{label}: {all_[label]}")
   if (all_["it runs"], all_["it still runs"], all_["the new verb"]) != (True, True, 41): wrong.append(f"the new texts do not run: {all_}")
   if all_["told"] != ["furb is changed"]: wrong.append(f"of the changes that did not fail one alone is in what a model reads, and told is {all_['told']}")

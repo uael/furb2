@@ -60,7 +60,7 @@ default = ["ink=#f3e9dc/#2b2118", "accent=#ff9e64/#a8480f", "you=#7fb4ca/#1f5f7a
 
 The first color is for dark paper, the second one for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link. Any other comes from these or from furb. With no kit, `[[kits.theme.themes]]` in your `furb.toml` takes a `name` and `colors`.
 
-To bring a kit from git: `/install owner/repo`, and `/upgrade` for its newest version. Examples: [`kits/ceiling`](ceiling/agent.py) stops an agent at a budget, and [`kits/git`](git/agent.py) has a view.
+To bring a kit from git: `/install owner/repo`, and `/upgrade` for its newest version. Examples: [`kits/spending`](spending/agent.py) holds agents to a budget, and [`kits/git`](git/agent.py) has a view.
 
 # All doors
 

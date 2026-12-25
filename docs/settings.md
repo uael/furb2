@@ -33,7 +33,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | bindings | In a program that you open, the pointer on a name says its type, what it holds and how it was bound. A press opens its parts, with the way to the line that bound it, and alt+left leads back. | on |
 | bookmark | When you come back to the window after a while, a quiet row stands above the first thing that came since you left, and an agent whose words you did not read bears a mark. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
-| [ceiling](#ceiling) | Bounds what an agent may spend. | off |
 | [choose](#choose) | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
 | [claude](#claude) | Claude, through the program Claude Code and your subscription, or a key of the API. | on |
 | [codex](#codex) | The models of OpenAI, through your subscription of ChatGPT. | on |
@@ -73,7 +72,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | shortcuts | /keys shows what each key does. alt+pageup and alt+pagedown go from message to message, and ctrl+l opens what the last command wrote. | on |
 | sight | Images: a screenshot, a photo or a drawing, as you see it. | on |
 | [skills](#skills) | Offers your skills to each agent, which loads one when a task needs it. | on |
-| spending | What the replies of all sessions cost today and in the last seven days: by agent, session, account, model and hour, and who uses up each limit. | on |
+| [spending](#spending) | What the replies of all sessions cost, today and in the last seven days, who uses up each limit, and a budget at whose end an agent stands still until you say yes. | on |
 | starters | The first page of a session offers what stands open in the folder, such as changes with no commit. A click or ↓ puts one into the input, where you change it before you send it. | on |
 | store | Brings kits from repositories, updates them and takes them away. | on |
 | strain | While the processors are full, the side says which agent and which of its commands takes the most of them. | on |
@@ -111,13 +110,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.agents.most` | How many agents that one agent began for its own work may owe it an answer at once. One more is refused, and consult() waits for a place. What a person begins does not count. 0 sets no bound | `6` |
 | `kits.agents.rest` | How many minutes after its last answer an agent that another agent began goes to rest: it leaves the list and the memory of this computer. Nothing of it is lost, and a word, an ask or a copy finds it as it was. The first agent of a session, one that a person began or talks with, and an expert stay. -1 lets each stay | `0` |
 | `kits.agents.scratch` | How many GB the scratch folder of an agent may hold. The agent reads once a day that it holds more, and a day later what nobody touched since goes, the oldest first, until it holds less. -1 sets no bound | `2` |
-
-### ceiling
-
-| Setting | What it does | At the start |
-|---|---|---|
-| `kits.ceiling.tokens` | How many tokens that came from no cache each agent may spend before a person is asked, or 0 for no bound | `0` |
-| `kits.ceiling.usd` | How many dollars each agent may spend at list price before a person is asked, or 0 for no bound | `0` |
 
 ### choose
 
@@ -263,6 +255,13 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Setting | What it does | At the start |
 |---|---|---|
 | `kits.skills.without` | Skills that no agent is offered, each by its name. * stands for any part of a name, as in "old-*". A project can have its own list | `[]` |
+
+### spending
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.spending.budget_tokens` | How many tokens that came from no cache each agent may spend before a person is asked, or 0 for no bound | `0` |
+| `kits.spending.budget_usd` | How many dollars each agent may spend at list price before a person is asked, or 0 for no bound | `0` |
 
 ### team
 

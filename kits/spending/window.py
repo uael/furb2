@@ -1,4 +1,4 @@
-"""spending in the window: /spending, or a press on a price, shows what today and the last seven days cost, by agent, session, account, model and hour, and who uses up each limit."""
+"""spending in the window: /spending, or a press on a price, shows what today and the last seven days cost, by agent, session, account, model and hour, and who uses up each limit. Beside the model of the agent that he talks to stands what it used of its budget, and a press gives it another one."""
 own = state("spending", by="agent", week=False, only=[], on=None, first=0)  # only: what he went into, each as [by, name]
 cache = types.SimpleNamespace(key=None, rows=[])
 BY = {"agent": "Agents", "session": "Sessions", "account": "Accounts", "model": "Models", "hour": "Hours", "limit": "Limits", "wish": "Features"}
@@ -235,3 +235,36 @@ def _(top):
   return ["t", {**top[1], "right": door(["t", {}, top[1]["right"]])[2]}, *top[2:]]
 
 known_as("spending", "usage", "cost", "stats")
+
+def stands(agent):
+  """The bound of an agent as (share, unit, words), that of which more is used when it has two, or None."""
+  how = next((how for a in asked_here() if a.agent == agent and (how := posture(a.words)) and how["state"] == "budget"), None)
+  if not how: return None
+  (usd, tokens), (paid, took) = how["may"], how["spent"]
+  return max([(paid / usd, "dollars", f"${paid:,.2f} of ${usd:,.2f}") for _ in [0] if usd] + [(took / tokens, "tokens", f"{took:,} of {tokens:,} tokens") for _ in [0] if tokens])
+
+@wrap("steers")
+def _(below, agent, person):
+  one = None if person or me.width < 60 else stands(agent)
+  if not one: return below
+  at = max((n for n, piece in enumerate(below, 1) if piece[2:] in (("model",), ("effort",))), default=len(below))  # beside the model, since a narrow row cuts what stands at its end
+  return [*below[:at], ("   ", ""), (one[2], "warn" if one[0] >= 0.8 else "dim", "budget"), *below[at:]]
+
+@click("budget")
+async def _(_):
+  agent = state("view").agent
+  if me.may == "read": return notice("you read along here", "warn", 4)
+  one = stands(agent)
+  got = one and await ask(f"How many {one[1]} may {agent} spend from now on?", hint="0 takes the bound away")
+  if not got: return
+  said = got.strip().lstrip("$").replace(",", "")
+  if not re.fullmatch(r"\d+(\.\d+)?" if one[1] == "dollars" else r"\d+", said): return notice(f"{got} is no number of {one[1]}", "warn")
+  send(command=f"/budget usd={said}" if one[1] == "dollars" else f"/budget tokens={said}", to=agent)
+@tip("budget")
+def _(_): return [("Once it is spent you are asked before any model. Press for another bound", "faint")]
+
+@wrap("deeds")
+def _(below):
+  for one in below or []:
+    if one.slash == "/budget": one.name, one.about = "Bound what an agent may spend", "Once it is spent you are asked, and no model before you answer"
+  return below

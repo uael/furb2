@@ -714,7 +714,7 @@ held = [ { law = "At a limit the next model or account answers.", case = "kits/p
 name = "ceiling"
 what = "A person or an agent puts a ceiling on what an agent may spend, and can hold it and wake it."
 held = [
-  { law = "An agent that spent its ceiling asks no model before a person answers.", case = "kits/ceiling/check.py an agent has a ceiling" },
+  { law = "An agent that spent its ceiling asks no model before a person answers.", case = "kits/spending/check.py an agent has a ceiling" },
   { law = "An agent that is held asks no model until somebody wakes it.", case = "kits/agents/check.py a pause" },
 ]
 

@@ -1,5 +1,5 @@
 {
- "read": "72c5f8d4e2683a63d4b9a16d62ee0c004fac7b2bb63e7b48b5492fde1327d046",
+ "read": "a584bf7757636bf15942724c2b878a725334435527d2f8114999b0d3171b8a56",
  "struck": [],
  "first": [
   "Instead of making tool calls, the model writes each reply as a Python program that starts running before the reply is finished and can change the agent’s behavior or interface in the open session.",

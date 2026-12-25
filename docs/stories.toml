@@ -1152,10 +1152,10 @@ lines = [
 
   { says = "A price of zero stands only where nothing was used: what a subscription covers and a price that nobody knows are told in words.", run = "flows:price-small + flows:price-none", at = "crates/furb-window/widgets" },
   { says = "He sees what each kit or service, such as the voice, has cost since it began.", at = "crates/furb-window/widgets" },
-  { says = "When an agent has a bound on what it may spend, the window shows what is used of it beside the bound.", run = "window:bounded", at = "kits/ceiling" },
+  { says = "When an agent has a bound on what it may spend, the window shows what is used of it beside the bound.", run = "window:bounded", at = "kits/spending" },
   { says = "He can ask how many minutes and how many tokens a feature takes now, from his wish until he uses it.", run = "window:features", at = "kits/spending" },
-  { says = "An agent reads at half and at nine tenths what is left of its bound, and at no other reply.", run = "kit:ceiling", at = "kits/ceiling" },
-  { says = "He binds another agent in dollars or tokens by its name.", run = "kit:ceiling + window:bounds", at = "kits/ceiling" },
+  { says = "An agent reads at half and at nine tenths what is left of its bound, and at no other reply.", run = "kit:spending", at = "kits/spending" },
+  { says = "He binds another agent in dollars or tokens by its name.", run = "kit:spending + window:bounds", at = "kits/spending" },
 ]
 
 [[story]]

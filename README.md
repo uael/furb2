@@ -168,7 +168,7 @@ BENCH_BOUND=20 cargo xtask compare play 1 furb,pi,claude --tasks ten \
 >
 > ```sh
 > furb config kits.guard.on true
-> furb config kits.ceiling.on true && furb config kits.ceiling.usd 5
+> furb config kits.spending.budget_usd 5
 > ```
 >
 > The rules of [guard](docs/settings.md#guard) catch mistakes. They do not stop a program that hides what it does. For code that you do not trust, run furb in a container or a virtual machine.

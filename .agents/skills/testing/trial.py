@@ -12,9 +12,9 @@ Run a command on main with your files over it, and with no open edit of anybody 
         while yours is half done, or that holds an open edit of another. What landed since you made the folder is merged in, as the landing does it:
         cargo xtask land 'TITLE' --over $TMPDIR/draft
         A file that the draft takes away: remove it in your tree and name its path before --over, here and at the landing.
-  cargo xtask try kits/ceiling --without kits/ceiling/agent.py -- uv run -q --no-project xtask/check/orders.py an agent has a ceiling
+  cargo xtask try kits/spending --without kits/spending/agent.py -- uv run -q --no-project xtask/check/orders.py an agent has a ceiling
         the same, but this file as the last commit has it: does the new scene fail without the repair?
-  cargo xtask try kits/ceiling --plant kits/ceiling/agent.py 'usd and me.spent[0] >= usd' 'usd and me.spent[0] > usd' -- uv run -q --no-project xtask/check/orders.py an agent has a ceiling
+  cargo xtask try kits/spending --plant kits/spending/agent.py 'usd and me.spent[0] >= usd' 'usd and me.spent[0] > usd' -- uv run -q --no-project xtask/check/orders.py an agent has a ceiling
         does a check see this fault? OLD must stand once in the file
   cargo xtask try HEAD -- cargo xtask check window:mouse
         is this red mine or that of main? Several revisions are merged in their order first, so it also shows what two branches do together

@@ -121,7 +121,7 @@ A test that fails sometimes is a defect. Look for the race in the product first,
 `Sandbox::said` lends its answer out of the memory of the agent, and its twin holds that nobody keeps it over the next step. Always beside a twin that compiles, which differs in one place: stable Rust does not check why it failed, so alone it also holds after a typing error. `cargo test --doc` runs them, and nextest does not.
 
 ## A scene and its planted fault
-`bound` in `kits/ceiling/check.py` is the model. `Walk` plays the engine with these kits and no process: `step` gives an event, `give` ends a call, and `open` holds what furb waits for. It looks at what leaves the agent: no reply is asked, one question is. Then it goes on to the answer, since a hold that never ends is a fault too. Its planted fault takes away the one word that holds.
+`bound` in `kits/spending/check.py` is the model. `Walk` plays the engine with these kits and no process: `step` gives an event, `give` ends a call, and `open` holds what furb waits for. It looks at what leaves the agent: no reply is asked, one question is. Then it goes on to the answer, since a hold that never ends is a fault too. Its planted fault takes away the one word that holds.
 
 ```python
 if w.furb.me.may != [5.0, 0]: return "no ceiling"             # bad: reads what the call before it wrote, and holds while nobody is held

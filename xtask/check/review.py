@@ -116,11 +116,11 @@ def off(s):
 @case
 def loaded(s):
   """A kit that an agent loaded by hand could not be turned off."""
-  law(run(s, "/run await kit('ceiling'); 'ceiling' in kits") == "True", "the kit is not loaded")
-  run(s, "/config kits.ceiling.on false")
-  law(run(s, "/run 'ceiling' in kits") == "False", "the kit is still there")
+  law(run(s, "/run await kit('guard'); 'guard' in kits") == "True", "the kit is not loaded")
+  run(s, "/config kits.guard.on false")
+  law(run(s, "/run 'guard' in kits") == "False", "the kit is still there")
   s.rest(); s.again()
-  law(run(s, "/run 'ceiling' in kits") == "False", "the kit is there again after a new start")
+  law(run(s, "/run 'guard' in kits") == "False", "the kit is there again after a new start")
 
 @case
 def shared(s):

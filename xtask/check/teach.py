@@ -377,7 +377,7 @@ def digest(text):
   parts = [text / "crates/furb-agent/text/engine.py", text / "crates/furb-agent/text/instructions.md", *sorted((text / "kits").glob("*/agent.py")), *sorted((text / "kits").glob("*/skills/*/*.md"))]
   return hashlib.sha256(b"".join(f"{part.relative_to(text)}\n".encode() + part.read_bytes() for part in parts)).hexdigest()[:12]
 
-HIS = re.compile(r'\["ask", (null|"[^"]*"), "@')  # an ask to a person. One that begins with null is a card, such as the bound of the kit ceiling: it stands for as long as that holds, and a case waited 20 minutes for its end
+HIS = re.compile(r'\["ask", (null|"[^"]*"), "@')  # an ask to a person. One that begins with null is a card, such as the bound of the kit spending: it stands for as long as that holds, and a case waited 20 minutes for its end
 
 def quiet(place):
   """Whether nothing goes on in a session: no reply, no command and no ask of any agent but to a person."""
@@ -564,7 +564,7 @@ def control():
     with mock.patch.object(bench.os, "_exit"): bench.stopped()
     (late := threading.Thread(target=bench.Run, args=("furb", next(iter(bench.TASKS)), "luna"), daemon=True)).start(); late.join(0.5)
     if not late.is_alive(): faults.append("a run of the bench begins after the stop of its round")
-  if [note for note in answers(Log([("main", 1, "wrote", ["", "reply1", 0, "budget(2)\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)\nNameError: name 'ceiling' is not defined"]]])])) if note.startswith("+ceiling")]: faults.append("answers() counts a call of a name that nothing binds")
+  if [note for note in answers(Log([("main", 1, "wrote", ["", "reply1", 0, "budget(2)\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)\nNameError: name 'budget' is not defined"]]])])) if note.startswith("+budget")]: faults.append("answers() counts a call of a name that nothing binds")
   asked_model, knew = ("main", 1, "reply", ["", "", "haiku/low"]), ("main", 3, "answer", ["", "", "", "x"])
   if [at_once(Log(rows))[0][0] for rows in ([asked_model, knew], [asked_model] * 2 + [knew], [asked_model] * 3 + [knew])] != ["+", "+", "3"]: faults.append("at_once() counts the replies wrong")
   lines, orders = ["Counts words", "Words of texts, counted", "How often each word stands"], ((0, 1, 2), (1, 2, 0), (2, 0, 1))

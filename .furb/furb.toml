@@ -64,7 +64,7 @@ skills = ["team", "rust", "rust-io", "design-people", "kits"]
 
 [[kits.team.experts]]
 name = "providers"
-owns = ["crates/furb-config", "kits/claude", "kits/codex", "kits/openai", "kits/patience", "kits/ceiling", "kits/spending", "xtask/check/settings.py", "xtask/check/cached.py", ".agents/skills/design-providers"]
+owns = ["crates/furb-config", "kits/claude", "kits/codex", "kits/openai", "kits/patience", "kits/spending", "xtask/check/settings.py", "xtask/check/cached.py", ".agents/skills/design-providers"]
 skills = ["team", "rust", "kits", "design-providers"]
 
 [[kits.team.experts]]

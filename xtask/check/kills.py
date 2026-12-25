@@ -57,8 +57,8 @@ def fresh(furb):
 WORDS = '''if asking.get().id != "room":
   n = globals().get("n", 0) + 1
   if n == 1:
-    await kit("ceiling"); reader = await start_agent("reader")
-    if "budget" not in globals(): raise ValueError("a kit is there, and its verbs are not")
+    await kit("guard"); reader = await start_agent("reader")
+    if "read_only" not in globals(): raise ValueError("a kit is there, and its verbs are not")
   work = [bash(f"echo a{n} >> out.txt; sleep 0.0{n % 7}"), bash(f"sleep 0.0{n % 3}; echo b{n} >> out.txt")]
   if n % 4 == 1:
     await bash("cat > engine.new && mv engine.new ../root/crates/furb-agent/text/engine.py", furb.source.split("\\n# round ")[0] + f"\\n# round {n}\\n")

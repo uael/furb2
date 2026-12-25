@@ -13,7 +13,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/away` | Work and ask me nothing. The best answer is taken for you and kept on a list for your return | choose |
 | `/bring_back` | Open a session in a pane. By its name, its id or how that begins | rex |
 | `/btw` | Ask something aside. A copy of the agent answers, and the work goes on | agents |
-| `/budget` | Set a budget. How much may be spent from now on, in dollars or in tokens | ceiling |
+| `/budget` | Set a budget. How much may be spent from now on, in dollars or in tokens | spending |
 | `/changes` | Review and comment on the changes. What the folder has that no commit has yet. What you write at a line goes to the agent | git |
 | `/claude_accounts` | See or switch the Claude accounts. What each has left and when it opens again. A name puts that one first | claude |
 | `/claude_login` | Sign in to Claude. On a page of your browser. A new name adds an account | claude |
