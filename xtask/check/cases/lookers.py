@@ -14,6 +14,8 @@ def lookers(s):
   def says(n, at):
     at[0].sendall(json.dumps({"key": f"w{n}", "to": "main", "say": f"word {n}"}).encode() + b"\n")
   for n, at in enumerate(open_): says(n, at)
+  # Each has a link of its own, so the ask after them could get its row before one of these words.
+  s.until("the four words", 20, lambda: s.rows("select count(*) from entry where kind = 'message' and said like '%\"word _\"%'")[0][0] == 4)
   s.answer(s.ask("end", "answer(1)"))
   heard, refused = [], []
   for n, (_, lines) in enumerate(open_):
@@ -22,7 +24,7 @@ def lookers(s):
       said = json.loads(line)
       if said.get("refused") == f"w{n}": told = said["why"]
       e = said.get("entry") or {}
-      if re.search(r'"word \d"', json.dumps(e)): mine.append((e.get("row"), json.dumps(e, sort_keys=True)))
+      if (e.get("said") or [""])[0] == "message" and re.search(r'"word \d"', json.dumps(e)): mine.append((e.get("row"), json.dumps(e, sort_keys=True)))
       if '"end"' in line and "answer(1)" not in line and len(mine) >= 4 or "ask" in json.dumps(e) and "answer(1)" in line: break
     heard.append(mine); refused.append(told)
   law([bool(why) for why in refused] == [False] * 4 + [True] * 2, "who only looks spoke:", refused)
