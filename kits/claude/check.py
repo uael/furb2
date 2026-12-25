@@ -19,6 +19,10 @@ PLANTS = [
   ("a past is lost at the end of a long reply", "if rest < -40: return", "if rest < 0: return"),
   ("a past that is gone is asked for", "if rest < -40: return", "pass"),
   ("a past is still kept while its agent asks", "one.cancel()  # the", "pass  # the"),
+  ("nothing stands ready for who waits", 'if name.startswith("reply") and _awaited()', "if False"),
+  ("what stood ready stays after the talk", "one.cancel()  # it was", "pass  # it was"),
+  ("a Claude Code stands ready for each agent", 'return getattr(me, "awaited", False) and', "return"),
+  ("one stands ready beside a reply", 'if name.startswith("reply") and _awaited()', "if _awaited()"),
   ("a sign-in leaves the question", '  _back()\n  return f"{last}', '  return f"{last}'),
   ("a sign-in elsewhere leaves the question", '  await looks\n  _back()', "  await looks"),
   ("an account that Claude shut leaves the question", '"signed out", "shut by Claude"', '"signed out",'),
@@ -120,6 +124,25 @@ def keeps(texts, Walk):
   if at(w, 500) or not at(w, 507): return "what was read beside a long reply does not count for its past"
   if got := at(rests("other/x"), 600) or at(rests(keep=0), 600): return f"it is kept all the same by {got}"
 
+def stands(texts, Walk):
+  """While somebody waits for each answer, a Claude Code stands ready once a reply ended with nothing to follow, and it goes with the next reply and with the talk."""
+  w = Walk(texts, ["claude"]); w.step("kit", "claude", texts["claude"], {"folder": "/k"}); w.step("kit", "call", "def talks(on):\n  me.awaited = on\n  for f in hooks['awaited']: start(f)", {})
+  w.step("set", "model", "opus", None, None, None); w.step("ask", "ask9", "int", "work", [])
+  def after(code):
+    """What stands ready once a reply gave this program."""
+    [name] = [n for n, a in w.open.items() if a[0] == "reply"]; w.give(name, [code, 100]); ends = w.now + 1
+    while w.clock is not None and w.clock <= ends: w.tick()
+    return name, [(n, a[2][0], a[2][1]) for n, a in w.open.items() if a[0] == "bash" and "/claude.py ready" in a[2][0]]
+  if got := after("answer(1)")[1]: return f"nobody waits, and {got} stands ready"
+  w.step("message", "@ada", "", "", "hear this"); name, got = after("say('yes')\ntalks(True)")
+  if len(got) != 1 or not got[0][1].endswith(f'/../jobs/{name}"') or got[0][2] != "say('yes')\ntalks(True)": return f"in a talk {got} stands ready after {name}"
+  w.step("message", "@ada", "", "", "and this"); name, new = after("say('so')\nprint(1)")
+  if new: return f"beside a reply {new} stands ready"
+  _, new = after("pass")
+  if len(new) != 1 or new[0][0] == got[0][0]: return f"after {got} there stand {new}"
+  w.step("message", "@ada", "", "", "bye")
+  if got := after("say('bye')\ntalks(False)")[1]: return f"after the talk {got} stands ready"
+
 def signs(texts, Walk):
   """A person signs in: the question of who could not go on goes away and it asks again, also in an agent that only waited. A new account comes first, and one with a token gets a folder in its place."""
   a, b = {"name": "a", "token": {"file": "a"}}, {"name": "b", "folder": "b"}
@@ -154,7 +177,7 @@ def signs(texts, Walk):
   if len(w.all("bash")) != 1 or "no sign-in is waiting" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
 LINES = {"/claude_accounts api key=ANTHROPIC_API_KEY": {"name": "api", "key": "ANTHROPIC_API_KEY"}, "/claude_login work abc#def": {"name": "work", "code": "abc#def"}, "/claude_accounts b ~/b.token": {"name": "b", "token": "~/b.token"}, "/claude_accounts b free=2026-12-31": {"name": "b", "free": "2026-12-31"}}
-SCENES = {"a person signs in": signs, "a past at rest is kept": keeps, "an account is put first": switches, "another account while a reply waits": joins}
+SCENES = {"a person signs in": signs, "a talk goes on": stands, "a past at rest is kept": keeps, "an account is put first": switches, "another account while a reply waits": joins}
 
 def lists(w):
   """/claude_accounts in the window shows each account by the name that its person gave, with a bar for each limit, and a press puts one first."""

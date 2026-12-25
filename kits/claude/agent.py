@@ -118,3 +118,20 @@ async def _keeps(id, value=None, error=None):
   await asyncio.sleep(max(0, rest))
   busy = me.asks != asks or any(a.what[0] == "reply" for a in calls.values())
   if re.match(_CLAUDE, me.model) and not busy and _same() == len(sent) > 0: me.keeping = call("reply", me.model, len(sent), _KEEP).id
+
+@on("created")
+def _alone(*_): me.awaited, me.stands = False, ""  # a copy of an agent that a person talks with is not talked with
+
+def _awaited(): return getattr(me, "awaited", False) and re.match(_CLAUDE, me.model)
+
+@on("awaited", "done")
+async def _stands(id="", *_):
+  """While a person waits for each answer of this agent, as in a talk by voice, a Claude Code stands ready for his next words, which saves its start of 1 to 5 s. It holds 100 MB, and ends by itself after ten minutes with no word.
+  A kit says so for each provider alike: `me.awaited = True`, then `for f in hooks["awaited"]: start(f)`, and at the end the same with False."""
+  if id and not id.startswith("reply"): return
+  if one := calls.get(getattr(me, "stands", "")): one.cancel()  # it was taken, or stood for a past that is over
+  if not _awaited(): return
+  if id in running: await asyncio.wait([running[id]])
+  await asyncio.sleep(0.2)  # what that program printed can ask for the next reply at once
+  name, text = history[-1] if history else ("", "")
+  if name.startswith("reply") and _awaited() and me.stands not in calls: me.stands = bash(_runs("ready") + f' "$TMPDIR/../jobs/{name}"', text, timeout=700, ok=None).id

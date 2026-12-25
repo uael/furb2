@@ -67,6 +67,13 @@ def play(case):
         pass
     tell(type='result', is_error=False, total_cost_usd=0.25, modelUsage={'m': {'contextWindow': 200000}})
 
+  if case == 'stands ready':  # its folder is not always that of the ask
+    with open(os.path.join(os.environ['XDG_STATE_HOME'], 'begun'), 'a') as file:
+      file.write('%d\n' % os.getpid())
+    said = json.loads(sys.stdin.readline())['message']['content'][-1]['text']
+    begin('x = %r' % said.split('\n')[-1])
+    end()
+    return time.sleep(60)
   if account == 'k' and 'CLAUDE_CODE_OAUTH_TOKEN' in os.environ:
     return tell(type='result', is_error=True, result='Invalid bearer token', api_error_status=401)
   if case in ('the same start', 'the same ask', 'copies at once', 'a mark that goes'):
@@ -299,6 +306,7 @@ CASES = {
   'the same beginning': ({}, REPLY, None, ("['message']['content'][-1:] if begun", "[][-1:] if begun")),
   'the beginning behind a compaction': ({}, REPLY, None, ("else begins(ask['history'])\n", "else 0\n")),
   'the beginning while its own past is cached': ({}, REPLY, None, ("begun * accounts.cold(account['name'])", "begun")),
+  'stands ready': ({'accounts': [A]}, None, None, ("taken(stands_for(words, account, env, session)) or ", "")),
   'a mark too many': ({}, REPLY, None, ("if shares and 'cache_control'", "if False and 'cache_control'")),
   'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
 }
@@ -654,6 +662,42 @@ def told_with(told, accounts, env):
   return got
 
 
+def begins(folder, program, *words):
+  env = dict(os.environ, PATH=folder + ':' + os.environ['PATH'], XDG_STATE_HOME=os.path.join(folder, 'state'), TOKEN_A='secret-a', TOKEN_B='secret-b', TOKEN_K='secret-k')
+  return subprocess.Popen([sys.executable, program, *words], cwd=folder, env=env, start_new_session=True, universal_newlines=True,
+    stdin=subprocess.PIPE if words else None, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def talk_on(folder, program, case):
+  """What is wrong with a Claude Code that stands ready after a reply: the next ask takes it and starts none, one with another past or another effort starts its own, and it ends with who held it."""
+  begun, first = lambda: [int(pid) for pid in read(folder, 'state/begun').split()], ['reply4', "x = 'two'\n"]
+
+  def says(history, starts, word):
+    out, err = ask(folder, program, case, history).communicate(timeout=20)
+    if "x = '%s" % word not in out or '"done"' not in out:
+      return 'after %s it says %s %s' % (history[-1], out, err[-300:])
+    return len(begun()) != starts and 'after %s Claude Code was started %d times and not %d' % (history[-1], len(begun()), starts)
+
+  def ready():
+    child, ends = begins(folder, program, 'ready', folder), time.time() + 15
+    child.stdin.write(first[1])
+    child.stdin.close()
+    while not glob.glob(os.path.join(folder, 'state/furb/claude/ready/*')) and child.poll() is None and time.time() < ends:
+      time.sleep(0.02)
+    return child
+  bad = says(GROWN[:3], 1, 'two')
+  held = ready()
+  bad = bad or says([*GROWN[:3], first, ['tell5', 'three']], 2, 'three')
+  bad = bad or stay([held.pid] if held.poll() is None else []) and held.poll() is None and 'who held it goes on'
+  ask(folder, program, case, GROWN[:3]).communicate(timeout=20)
+  held = ready()
+  bad = bad or says([*GROWN[:3], ['reply4', 'z = 3'], ['tell5', 'other']], 5, 'other')
+  os.killpg(held.pid, signal.SIGTERM)
+  held.wait()
+  bad = bad or says([*GROWN[:3], first, ['tell5', 'later']], 6, 'later')
+  return bad or stay(begun()) and 'a Claude Code still runs'
+
+
 def ask(folder, program, case, history):
   """Start the program on a case, as the daemon does: in a folder and a process group of its own."""
   os.makedirs(folder, exist_ok=True)
@@ -701,9 +745,7 @@ def ask(folder, program, case, history):
     for name, size in zip(NAMES, (1, 750001, 750002, 750003)):
       with open(os.path.join(folder, 'state', 'furb', 'images', name), 'wb') as file:
         file.write((b'\xff\xd8\xff' if case == 'an image of another kind' else IMAGE) * size)  # one that was made smaller after it had its name
-  env = dict(os.environ, PATH=folder + ':' + os.environ['PATH'], XDG_STATE_HOME=os.path.join(folder, 'state'), TOKEN_A='secret-a', TOKEN_B='secret-b', TOKEN_K='secret-k')
-  return subprocess.Popen([sys.executable, program], cwd=folder, env=env, start_new_session=True, universal_newlines=True,
-    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+  return begins(folder, program)
 
 
 def alive(pid):
@@ -761,6 +803,8 @@ def wrong(folder, program, case):
   _, lines, cause, _ = CASES[case]
   if case in ('nobody answers', 'a mark that goes'):
     return alike(folder, program, case)
+  if case == 'stands ready':
+    return talk_on(folder, program, case)
   if case == 'old thoughts':  # they are looked at once an hour, and not after each reply
     at = os.path.join(folder, 'state/furb/claude')
     os.makedirs(os.path.join(at, 'thoughts'))
@@ -1140,6 +1184,7 @@ PARTS = {  # what no single ask shows: what plays it, and its planted faults
   'accounts': (left, (("until=dict.fromkeys(known['until'], 0), ", ''), ("if self.settings['order'] == 'reset' else lambda", "if False else lambda"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"), ('yet\']) + free)', 'yet\']))'))),
 }
 MORE = {  # further planted faults of a case
+  'stands ready': (("made.update(file.read()", "(file.read()"), ("        line.recv(1)  #", "        time.sleep(60)  #")),
   'a limit that is over': (('max(known, self.until(name))', '(known if known > time.time() else self.until(name))'),),
   'pieces': (("save(path, json.dumps(dict(kept, **{model: one})))", "save(path, '{}')"), ('version=version, ', '')),  # which version answered
   'a long reply': (("self.child and self.child.kill()", "pass"), ("      self.since = at\n", ""), ("self.read.append(got)", "pass"), ("done['usd'] *=", "done['usd'] +="), ('0.05 if', '0.1 if')),

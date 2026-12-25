@@ -8,7 +8,7 @@ What fails has a class, and its words begin with it. A `limit` waits for its res
 each time, and so is a reply that was `cut` in the middle, whose text a line with `again` takes back. `signed out` is asked again four times,
 and an account that Claude itself shut is left alone for a day. The others end the ask, and stderr says why: `too long`, `too much`, `refused`, and `needs a person`.
 """
-import base64, contextlib, fnmatch, hashlib, json, os, queue, re, subprocess, sys, threading, time, uuid
+import base64, contextlib, fnmatch, hashlib, json, os, queue, re, socket, subprocess, sys, tempfile, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
@@ -28,6 +28,7 @@ CLASSES = [(kind, re.compile(words, re.I | re.S)) for kind, words in (
 STATUS = {401: SIGNED_OUT, 403: SIGNED_OUT, 404: 'needs a person', 413: 'too long', **dict.fromkeys((408, 429, 500, 502, 503, 504, 529), 'busy')}
 START, EARLY = time.time(), 50  # when this ask began, and how many seconds before its end a past is read again
 AWAY = 600  # seconds that Claude Code may be gone while it updates itself: npm removes it first and then loads 340 MB
+READY = 600  # seconds for which a Claude Code stands ready for the next words of a person
 FINAL = 'too long', 'too much', 'refused', 'needs a person'  # what the same ask would only meet again
 # A line of a file or of a message can look like the head of a part, such as what a person says. It gets a space, and every other line stays as it is.
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)
@@ -336,6 +337,100 @@ def began(words, env, errors='claude.err'):
   return child
 
 
+@contextlib.contextmanager
+def meets():
+  """Be in the folder where who holds a Claude Code and who wants it meet. The path of a socket may have some 100 signs, so it goes by its name alone."""
+  place, here = os.path.join(STATE, 'ready'), os.getcwd()
+  os.makedirs(place, mode=0o700, exist_ok=True)
+  os.chdir(place)
+  try:
+    yield
+  finally:
+    os.chdir(here)
+
+
+def stands_for(words, account, env, session):
+  """What a Claude Code was begun with, as a name: with another account, model, effort, system text or past it is another one."""
+  made = [one for one in words if one not in (session, os.path.abspath('past.jsonl'))], account['name'], sorted(one for one in env.items() if one[0].startswith(('ANTHROPIC_', 'CLAUDE')))
+  made = hashlib.sha256(json.dumps(made).encode())
+  for name in 'system.md', 'past.jsonl':
+    with open(name, 'rb') as file:
+      made.update(file.read().replace(session.encode(), b''))
+  return made.hexdigest()[:32]
+
+
+class Taken:
+  """A Claude Code that stood ready, with its next words given. The program that began it ends it once this line is closed, also by a kill of this one."""
+  def __init__(self, line):
+    self.line = line
+    told, (into, out), *_ = socket.recv_fds(line, 4096, 2)
+    self.stdout = os.fdopen(out, 'rb')
+    with os.fdopen(into, 'wb') as stdin, open('last.jsonl', 'rb') as last:
+      self.__dict__.update(json.loads(told))
+      stdin.write(last.read())
+
+  def kill(self):
+    self.line.close()
+
+
+def taken(name):
+  """The Claude Code that stands ready for this very ask, or None."""
+  line = socket.socket(socket.AF_UNIX)
+  try:
+    line.settimeout(2)
+    with meets():
+      line.connect(name)
+    return Taken(line)
+  except (OSError, ValueError, AttributeError):  # none stands there, it ended meanwhile, or this Python is older than 3.9
+    line.close()
+
+
+def ready(folder):
+  """Begin a Claude Code that reads the past of a reply, whose folder this is and whose text comes in, and hold it until the next words are there: its start takes 1 to 5 s, for which a person who talks with an agent would wait.
+  An ask that has any other past, account or model finds nothing under its name and begins one of its own."""
+  ask, text = load(os.path.join(folder, 'ask.json')), sys.stdin.read()
+  if not ask:
+    return
+  with tempfile.TemporaryDirectory() as place:
+    os.chdir(place)
+    ask['history'].append(['reply', text])
+    said = messages(ask['history'] + [['turn', '']])
+    accounts, session = Accounts(ask['model'], ask['settings'], ask['system'], said), str(uuid.uuid4())
+    account = accounts.pick()
+    if not account:
+      return
+    words, _ = asks(ask, said, accounts, account, session)
+    env, door = accounts.environment(account), socket.socket(socket.AF_UNIX)
+    name, until = stands_for(words, account, env, session), time.time() + READY
+    with open('claude.err', 'w') as err:
+      child = subprocess.Popen(words, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, env=env)
+    try:
+      with meets():
+        for old in os.listdir('.'):  # a kill leaves one behind
+          if old == name or time.time() - touched(old) > READY:
+            tidy(lambda old=old: os.remove(old))
+        door.bind(name)
+        door.listen(1)
+      door.settimeout(1)
+      while time.time() < until and child.poll() is None and os.getppid() == PARENT:
+        try:
+          line, _ = door.accept()
+        except socket.timeout:
+          continue
+        os.remove(os.path.join(STATE, 'ready', name))
+        socket.send_fds(line, [json.dumps({'session': session, 'errors': os.path.abspath('claude.err')}).encode()], [child.stdin.fileno(), child.stdout.fileno()])
+        child.stdin.close()
+        child.stdout.close()
+        line.settimeout(None)
+        line.recv(1)  # it comes back once who took it lets go
+        return
+      tidy(lambda: os.remove(os.path.join(STATE, 'ready', name)))
+    finally:
+      child.kill()
+      child.wait()
+      os.chdir('/')
+
+
 class Kept(Exception):
   """The past was read, and nobody wants a reply."""
 
@@ -443,7 +538,8 @@ def main():
     try:
       env = accounts.environment(account, say)
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
-      child = began(words, env)
+      child = taken(stands_for(words, account, env, session)) or began(words, env)
+      session = getattr(child, 'session', session)
       paid = lambda used, wait: dict(used, plan=accounts.plan(name), who=payer.within(wait) or called(name))
       keeps = Keeps(since, lambda runs: renew(ask, said, accounts, account, runs))
       done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, accounts.speaks, lambda: accounts.answers(name, since), *[keeps.start] * bool(settings['keep'])),
@@ -641,4 +737,4 @@ def first():
 
 
 if __name__ == '__main__':
-  {'who': who, 'first': first, 'accounts': show, 'sign_in': sign_in, 'signed': signed}[sys.argv[1]](*sys.argv[2:]) if sys.argv[1:] else main()
+  {'who': who, 'first': first, 'accounts': show, 'sign_in': sign_in, 'signed': signed, 'ready': ready}[sys.argv[1]](*sys.argv[2:]) if sys.argv[1:] else main()
