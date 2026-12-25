@@ -76,21 +76,21 @@ impl Session {
       one.parts += 1;
       one.heard += &heard;
     }
-    self.follows(call);
     if let Some(out) = self.tails.get(call) {
       one.read(out);
     }
     Ok(one)
   }
 
-  /// Keep the output of a job open that somebody reads along.
+  /// Keep the output of a job open that somebody reads along, and look at how much stands there.
   fn follows(&mut self, call: &str) {
     if !self.tails.contains_key(call) && let Some(out) = Tail::open(&self.job(call).join("out")) {
       self.tails.insert(call.to_owned(), out);
     }
+    self.tails.get_mut(call).into_iter().for_each(Tail::look);
   }
 
-  /// What a job wrote after the byte `from`, for a client.
+  /// What a job wrote after the byte `from` until the last look, for a client.
   pub(crate) fn flow(&self, call: &str, from: u64) -> Option<(String, u64)> { self.tails.get(call)?.more(from) }
 
   /// Whether a call is a reply that is another one than its agent heard.
@@ -98,6 +98,7 @@ impl Session {
     if self.open.get(call).is_none_or(|said| kind(said) != "reply") {
       return Ok(false);
     }
+    self.follows(call);
     let one = self.heard(call)?;
     let lost = one.lost(whole);
     self.streams.insert(call.to_owned(), one);
@@ -109,7 +110,7 @@ impl Session {
   pub(crate) fn stream(&mut self, looks: bool) -> Result<()> {
     self.streams.retain(|call, _| self.open.contains_key(call));
     self.tails.retain(|call, _| self.open.contains_key(call));
-    let flowing: Vec<String> = self.open.iter().filter(|(call, said)| looks && flows(said) && !self.tails.contains_key(*call)).map(|(call, _)| call.clone()).collect();
+    let flowing: Vec<String> = self.open.iter().filter(|(call, said)| flows(said) && (looks || self.tails.contains_key(*call))).map(|(call, _)| call.clone()).collect();
     for call in flowing {
       self.follows(&call);
     }

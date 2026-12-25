@@ -36,6 +36,8 @@ pub(crate) use finds::Searches;
 
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
+/// How often the outputs are looked at that somebody reads along. At each round of the loop these looks took an eighth of its time.
+const FLOW: f64 = 0.1;
 /// A process with nothing to do stays at least so many seconds.
 const SOON: f64 = 5.0;
 /// So long the first words of a person wait at most for the model that he knows.
@@ -145,6 +147,8 @@ pub(crate) struct Host {
   /// How often the settings were read, and when their files were last looked at.
   read: u64,
   looked: f64,
+  /// When the outputs that somebody reads along were last looked at.
+  flowed: f64,
   /// The last moment at which somebody or something needed this process.
   used: f64,
   jobs: Vec<Job>,
@@ -287,7 +291,7 @@ impl Host {
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
     let stood = fs::read(folder.join(Stands::FILE)).ok().and_then(|said| serde_json::from_slice(&said).ok()).unwrap_or_default();
-    let mut host = Self { people, went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), stood) };
+    let mut host = Self { people, went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), flowed: 0.0, used: now(), jobs: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), stood) };
     // A file stands in the place of one that was deleted, and the others go on without it. A kill can leave that file to be made here.
     for one in fs::read_dir(host.folder.join(GONE)).into_iter().flatten().flatten() {
       host.jobs.push(bury(&host.folder, one.path())?);
@@ -417,7 +421,8 @@ impl Host {
     if looks {
       self.look()?;
     }
-    if self.full.is_none() {
+    if self.full.is_none() && (looks || now >= self.flowed + FLOW) {
+      self.flowed = now;
       for session in self.agents.values_mut() {
         session.stream(looks)?;
       }
@@ -470,7 +475,7 @@ impl Host {
   /// A step of each agent that has something to hear. Each open sandbox takes some 25 MB, so past [`OPEN`] one waits for the place of another: who heard
   /// nothing for the longest time comes next, and who is idle the longest goes.
   fn steps(&mut self, now: f64) -> Result<()> {
-    for session in self.agents.values_mut().filter(|session| session.comes_first() || !session.waits_for_place(now)) {
+    for session in self.agents.values_mut().filter(|session| !session.waits_for_place(now)) {
       session.due(now)?;
     }
     let goes = |session: &Session, stays: f64| matches!(session.next(stays), (at, Act::Leaves) if at <= now);
@@ -1149,7 +1154,7 @@ impl Host {
     let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
     // What a question to the people waits for can come by a file, with nobody who looks on.
     let asks = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "ask"));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works || holds || self.crowded || self.running.untold() || self.stood.0.is_some_and(|was| was != self.rows()) { LOOK } else if asks { 5.0 } else { 60.0 }))
+    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { (self.flowed + FLOW - now()).max(0.0) } else if watched || works || holds || self.crowded || self.running.untold() || self.stood.0.is_some_and(|was| was != self.rows()) { LOOK } else if asks { 5.0 } else { 60.0 }))
   }
 
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.

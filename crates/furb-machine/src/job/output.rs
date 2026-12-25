@@ -2,7 +2,7 @@
 
 use std::{fs, io::{self, Read as _, Seek as _, SeekFrom, Write as _}, os::unix::fs::FileExt as _, path::Path};
 
-use crate::job::Output;
+use crate::job::{Output, Tail};
 
 /// More of an output than this enters no agent.
 const MOST: u64 = 1 << 20;
@@ -25,13 +25,15 @@ pub(crate) fn output(path: &Path) -> Output {
   read().unwrap_or_else(|why| Output { text: format!("[{}: {why}]", path.display()), cut: false })
 }
 
-pub(crate) fn more(file: &fs::File, from: u64) -> Option<(String, u64)> {
-  // Most looks find nothing new, and then no room is taken.
-  if file.metadata().ok()?.len() <= from {
+pub(crate) fn look(tail: &mut Tail) { tail.1 = tail.0.metadata().map_or(tail.1, |is| is.len()); }
+
+pub(crate) fn more(tail: &Tail, from: u64) -> Option<(String, u64)> {
+  // Most calls find nothing new, and then no room is taken.
+  if tail.1 <= from {
     return None;
   }
   let mut bytes = vec![0; 64 << 10];
-  let size = file.read_at(&mut bytes, from).ok()?;
+  let size = tail.0.read_at(&mut bytes, from).ok()?;
   bytes.truncate(size);
   let torn = bytes.utf8_chunks().last().map_or(&[][..], |last| last.invalid());
   if str::from_utf8(torn).is_err_and(|why| why.error_len().is_none()) {

@@ -184,19 +184,22 @@ pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> { folder
 /// It never fails: a file that cannot be read gives the reason in its place, in brackets.
 pub fn output(path: &Path) -> Output { output::output(path) }
 
-/// The file `out` or `err` of a job that writes on, kept open: macOS looks at a path anew at each open.
+/// The file `out` or `err` of a job that writes on, kept open: macOS looks at a path anew at each open. With it
+/// stands how much the last look saw, since to ask for that waits for the disk too.
 #[derive(Debug)]
-pub struct Tail(fs::File);
+pub struct Tail(fs::File, u64);
 
 impl Tail {
   /// Nothing while no such file stands.
-  pub fn open(path: &Path) -> Option<Self> { fs::File::open(path).ok().map(Self) }
+  pub fn open(path: &Path) -> Option<Self> { Some(Self(fs::File::open(path).ok()?, 0)) }
+  /// Sees how much stands in the file by now, for each [`Self::more`] until the next look.
+  pub fn look(&mut self) { output::look(self) }
 
   /// Reads what came after the byte `from`, at most 64 KiB, and gives it with the place from which to read next. It gives nothing when
-  /// nothing came.
+  /// the last look saw no more than that.
   ///
   /// A character that is only half written waits for the next call.
-  pub fn more(&self, from: u64) -> Option<(String, u64)> { output::more(&self.0, from) }
+  pub fn more(&self, from: u64) -> Option<(String, u64)> { output::more(self, from) }
 }
 
 /// The most memory that a command held with all that it started, as its supervisor saw it, in GB.

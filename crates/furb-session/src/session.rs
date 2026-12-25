@@ -893,10 +893,8 @@ impl Session {
 
   /// Give the place of an open sandbox to another agent. The next event then opens it and plays the little that the disk lacks.
   pub(crate) fn leaves_place(&mut self) {
-    if self.saved() {
-      self.log.idles();
-      self.sleep();
-    }
+    self.log.idles();
+    self.sleep();
   }
 
   /// The work that its memory on the disk lacks, once that is so much that it should go there. On a way back this is the memory of a moment that is
@@ -921,14 +919,9 @@ impl Session {
     if leaves < hears && self.late.is_none() && self.rests() && self.saved() { (leaves, Act::Leaves) } else { (hears, Act::Hears) }
   }
 
-  /// Whether it has something to hear, such as that it begins, and no sandbox to hear it.
+  /// Whether it has something to hear, such as that it begins, and no sandbox to hear it. One to whom a person speaks waits for no other agent.
   pub(crate) fn waits_for_place(&self, now: f64) -> bool {
-    !self.wakes() && self.next(f64::INFINITY).0 <= now
-  }
-
-  /// Whether it waits for no other agent, since a person waits for it.
-  pub(crate) fn comes_first(&self) -> bool {
-    self.queue.iter().any(|(event, _)| event.key.as_ref().is_some_and(|key| key.starts_with('@')))
+    !self.wakes() && self.next(f64::INFINITY).0 <= now && !self.queue.iter().any(|(event, _)| event.key.as_ref().is_some_and(|key| key.starts_with('@')))
   }
 
   /// Whether the sandbox is open, or opens.

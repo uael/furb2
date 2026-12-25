@@ -148,6 +148,31 @@ fn an_open() {
   fs::remove_dir_all(&folder).unwrap();
 }
 
+/// Each round of the loop asked the disk how long each output is that somebody reads along, 12 of 100 seconds of a busy session. Now a round between two looks
+/// asks nothing, and the loop wakes for the next look, which finds what the round left out.
+#[test]
+fn an_output_is_looked_at_only_when_a_look_is_due() {
+  let folder = Path::new("/tmp").join(format!("furb-count-flow-{}", process::id()));
+  Runtime::new().unwrap().block_on(async {
+    let mut room = Room::open(&folder, interpreter(), run).await;
+    room.client.write_all(b"{\"entries\":{}}\n").unwrap();
+    room.until(1).await;
+    let main = room.host.agents.get_mut(MAIN).unwrap();
+    let out = main.job("bash9").join("out");
+    fs::create_dir_all(out.parent().unwrap()).unwrap();
+    replace(&out, b"one").unwrap();
+    main.open.insert("bash9".to_owned(), r#"["bash",null,"a test"]"#.to_owned());
+    for (looked, flowed, more, given) in [(0.0, 0.0, "", None), (f64::INFINITY, f64::INFINITY, " two", None), (f64::INFINITY, 0.0, "", Some((" two".to_owned(), 7)))] {
+      File::options().append(true).open(&out).unwrap().write_all(more.as_bytes()).unwrap();
+      (room.host.looked, room.host.flowed) = (looked, flowed);
+      assert!(flowed > 0.0 || room.host.rest().is_zero(), "the loop sleeps while a look is due");
+      drop(room.host.due().unwrap());
+      assert_eq!(room.host.agents[MAIN].flow("bash9", 3), given);
+    }
+  });
+  fs::remove_dir_all(&folder).unwrap();
+}
+
 /// The loop sleeps by the very answer by which it acts, in each state of an agent. A word that came after the steps of a turn waited for up to a minute, and
 /// a moment on which no turn may act made the loop turn for ever, so it heard nobody.
 #[test]
