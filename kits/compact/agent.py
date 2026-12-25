@@ -18,6 +18,9 @@ COMMANDS = {"compact": "Compact the context. The agent chooses what stays of its
 WORDS = {"compact": {"keep": ""}}
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
 PROSE, DENSE = 3.1, 2.2  # characters in a token of a text that stays or that a person wrote, and of all else, as measured: AGENTS.md beside this says how
+IMAGE = 1200  # tokens of an image, which a turn holds as a line or a link
+_IMAGES = re.compile(r"(?:^\[image |/furb/images/)[0-9a-f]{64}\.", re.M)
+_LINK = re.compile(r"!\[([^\n]{0,300}?)\]\([^)\n]*/furb/images/[0-9a-f]{64}\.[^)\n]*\)")
 SURE = 0.9  # of the bound of a start that is filled, since a size is known within 10 % only before the model counts it
 NAMES = 6000  # characters of the names that are remembered with their use. Of the older ones the name alone
 _KEYS = re.compile(r"\b(?:sk|pk|rk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}|\b(?:AKIA|AIza|eyJ)[\w.-]{12,}|-----BEGIN ([A-Z ]*PRIVATE KEY)-----.*?(?:-----END \1-----|\Z)", re.S)  # a key by its form, as widgets/recall.py of the window knows it
@@ -28,7 +31,7 @@ def _own_question(part):
   return part[0] not in asks and part[0][:3] == "ask" and _ASKED.findall(part[1])[-1:] == [me.name]
 
 def _hides(text): return _KEYS.sub("[a key: read it again where it came from]", text)
-SAID = 8000  # tokens of what people said that stay word for word, the newest first. All of it stands in the log
+SAID, SHOWN = 8000, 6  # tokens of the words of people that stay, the newest first, and how many of their images. All of it stands in the log
 
 def _remember(name, about="", on=True):
   name = getattr(name, "__name__", name)
@@ -68,17 +71,28 @@ async def _before():
     except Exception as e: to_inbox("compact", f"{f.__module__} asked nothing: {e!r}")
   return more
 
-def _tokens(parts): return sum(len(text) / (PROSE if name[:1] == "@" or name in stays else DENSE) for name, text in parts)
+def _tokens(parts): return sum(len(text) / (PROSE if name[:1] == "@" or name in stays else DENSE) + IMAGE * len(_IMAGES.findall(text)) for name, text in parts)
 def _part(name): return name.removeprefix("from ")
 def _size(name):
   """About how many tokens the parts of this name have, with what the program of this name printed."""
   return _tokens(t for t in history if _part(t[0]) == name)
 
+def _words(t): return len(t[1]) / PROSE
+
+def _fade():
+  """Of the images that people showed the newest stay, and of an older one its name: each is read again at every reply, as long as a page of words. How many went."""
+  shown_, gone = [], 0
+  for n in range(len(history) - 1, -1, -1):
+    if history[n][0][0] != "@": continue
+    kept = _LINK.sub(lambda m: m[0] if shown_.append(m) or len(shown_) <= SHOWN else f"[{m[1]}: an older image]", history[n][1])
+    if kept != history[n][1]: gone += len(_LINK.findall(history[n][1])) - len(_LINK.findall(kept)); history[n] = [history[n][0], kept]
+  return gone
+
 def _said():
   """What people said, the newest first, as far as it stays."""
   stay, left = [], SAID
   for t in reversed(history):
-    if t[0][0] == "@" and (left := left - _tokens([t])) > 0: stay.append(t)
+    if t[0][0] == "@" and (left := left - _words(t)) > 0: stay.append(t)
   return stay
 
 def _clip():
@@ -86,8 +100,8 @@ def _clip():
   left = SAID
   for n in range(len(history) - 1, -1, -1):
     name, text = history[n]
-    if name[0] != "@" or (left := left - _tokens([history[n]])) > 0: continue
-    room = int((left + _tokens([history[n]])) * PROSE) - 100
+    if name[0] != "@" or (left := left - _words(history[n])) > 0: continue
+    room = int((left + _words(history[n])) * PROSE) - 100
     if room > 1000: history[n] = [name, shorten(text, room)]  # another part, since a provider still has the whole one in its cache
     return room > 1000
 
@@ -96,8 +110,8 @@ def _standing():
   return sorted(((_tokens([[name, one.text]]), name) for name, one in _knows().items() if name in stays), reverse=True)
 
 def _fixed():
-  """What the next request reads whatever is chosen: what stands before the first turn, what stays by itself, and what waits for that turn."""
-  return getattr(me, "base", 20000) + len(_listed()) / DENSE + _tokens(t for t in history if t[0] in asks) + min(SAID, _tokens(t for t in history if t[0][0] == "@")) + sum(size for size, _ in _standing()) + _tokens(t for t in inbox if _part(t[0]) not in stays)
+  """What the next request reads whatever is chosen: what stands before the first turn, what stays by itself, what waits for that turn, and what kits say behind each cut, such as what people want."""
+  return getattr(me, "base", 20000) + getattr(me, "behind", 0) + len(_listed()) / DENSE + _tokens(t for t in history if t[0] in asks) + min(SAID, sum(_words(t) for t in history if t[0][0] == "@")) + IMAGE * min(SHOWN, sum(len(_LINK.findall(t[1])) for t in history if t[0][0] == "@")) + sum(size for size, _ in _standing()) + _tokens(t for t in inbox if _part(t[0]) not in stays)
 
 def _filled():
   """The size of the past in tokens beside where it shrinks by itself, then each kind of what fills it, then the largest parts."""
@@ -165,6 +179,7 @@ def _cut(stay, text):
     if name[0] == "@" or name in asks or name in stays: continue
     safe = _hides(whole) + _OVER * bool(_ASKED.search(whole) and name[:3] == "ask" and _OVER not in whole)
     if safe != whole: history[n] = _Part(name, safe, _gives(history[n]))
+  if faded := _fade(): text += f"\nOf {faded} older images of people the name alone is left. await read('agent://{me.name}@{row}', grep(r'/furb/images/')) shows them."
   if _clip(): text += f"\nOf a long message of a person the middle is hidden. await read('agent://{me.name}@{row}', grep(r'^#@', 3)) finds it whole."
   said = {id(t) for t in _said()}
   if old := sum(t[0][0] == "@" and id(t) not in said for t in history): text += f"\n{old} older messages of people are gone from here. await read('agent://{me.name}@{row}', grep(r'^#@', 3)) finds them."
@@ -203,7 +218,7 @@ def _listed():
 @on("forget")
 def _held():
   """What programs bound outlives the text that made it. The names that this agent remembers stand behind each compaction with their use, and of the others the newest."""
-  me.floor, me.stale = None, [id for id in calls if id.startswith("reply")]  # the next answer says how much stayed, but not one that was asked with the past from before
+  me.cut, me.floor, me.stale = len(history), None, [id for id in calls if id.startswith("reply")]  # the next answer says how much stayed, but not one that was asked with the past from before
   for name in [name for name, about in stays.items() if isinstance(about, str) and name not in names]: del stays[name]
   me.seen_names = _own()
   for those in history, inbox: those[:] = [t for t in those if t[0] != "names"]
@@ -252,6 +267,9 @@ async def _grown(id, value=None, error=None):
   """Past the limit of the model that answers you choose at once. An agent at rest chooses before its cache ends, since its next request writes all of it again."""
   if id in getattr(me, "stale", ()) and isinstance(value, list): me.used = 0; return
   if id.startswith("reply") and isinstance(value, list) and sum(name.startswith("reply") for name, _ in history) == 1: me.base = max(0, value[1] - _tokens(history[:-1]))  # what stands before the first turn
+  if id.startswith("reply") and isinstance(value, list) and getattr(me, "cut", None) is not None:
+    at = next((n for n, t in enumerate(history) if t[0] == id), len(history))
+    me.behind, me.cut = _tokens(t for t in history[me.cut:at] if t[0][0] != "@" and t[0] not in asks and t[0] not in stays and t[0] != "names" and not _part(t[0]).startswith("reply")), None
   now, spent = asyncio.get_running_loop().time(), (value[2:] or [{}])[0] if id.startswith("reply") and isinstance(value, list) else None
   if spent is not None:
     me.window, me.keeps, me.over = spent.get("window"), spent.get("keeps"), 0

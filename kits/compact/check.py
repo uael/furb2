@@ -21,7 +21,7 @@ PLANTS = [
   ("the choice names no def that it could keep", "{_few([_shown(name) for name in bound], 2000)}", ""),
   ("other work goes on while the past must shrink", "asks[id].first = True", "pass"),
   ("a reply from before a compaction says how long the past is after it", 'if id in getattr(me, "stale", ()) and', "if False and"),
-  ("what people said fills the past", "(left := left - _tokens([t])) > 0", "True"),
+  ("what people said fills the past", "(left := left - _words(t)) > 0", "True"),
   ("words of people go and nobody says where they are", '  if old := sum(', '  if False and sum('),
   ("older words of people are looked for where they are gone", "@{row}', grep(r'^#@', 3)) finds them", "', grep(r'^#@', 3)) finds them"),
   ("a past that was cut in need is looked for where it is gone", 'f"{me.name}@{loop().row}"', "me.name"),
@@ -34,6 +34,10 @@ PLANTS = [
   ("a model that reads less begins with as much as a large one", 'min(settings["start"], round(0.6 * _most()))', 'settings["start"]'),
   ("a start is filled up to its bound by sizes that are only estimated", "SURE = 0.9 ", "SURE = 1 "),
   ("skills that pass the bound of a start stay on", "_lighten(shorten(text, 40000))", "shorten(text, 40000)"),
+  ("an image counts as the few letters of its line", "IMAGE = 1200 ", "IMAGE = 0 "),
+  ("each image that a person ever showed is read at every reply", "len(shown_) <= SHOWN", "True"),
+  ("an image that went is looked for in vain", "  if faded := _fade(): text", "  if False and _fade(): text"),
+  ("what kits say behind each cut comes on top of a start", "me.behind, me.cut = _tokens(", "me.behind, me.cut = 0 * _tokens("),
   ("a start that is too large is told to nobody", "    _weighs()\n", ""),
   ("it is told at each reply that a start is too large", '  me.told_size = whole\n', ""),
   ("each small text that stays tells it again", "1.1 * told", "told"),
@@ -378,6 +382,31 @@ def heavy(texts, Walk):
   held = [name for name, text in w.furb.history if name.startswith("from ") and len(text) > 9000]
   if len(held) != 2: return f"of its last two long parts it keeps {held}"
 
+def behind(texts, Walk):
+  """What a start holds beside its letters: each image that people showed, and what kits say behind a cut. Less of the work stays then, and of many images the newest."""
+  def held(said="", tells=0):
+    w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
+    reply = lambda code, size: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, size, {"window": 1_000_000, "keeps": 300}])
+    if tells: w.furb.hooks["forget"].append(lambda: w.furb.to_inbox("wants", "w" * tells))
+    reply("stand('files', 'x' * 120_000)", 20_000)
+    if said: w.step("message", "ask9", "", "", "seen"); w.furb.history.append(w.furb._Part("@ada", said))
+    seen = ""
+    for turn in range(2):
+      for one in "abcd": reply(f"print('{one}' * 20_000)", 100_000)
+      reply("await compact()", 110_000)
+      [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:], w.furb.me.name)
+      reply("answer({'keep': [t[0] for t in history], 'know': 'in short'})", 130_000)
+      seen += "".join(text for name, text in w.furb.history + w.furb.inbox if name == "past")
+      reply("pass", 60_000)
+    turns = w.furb.history + w.furb.inbox
+    return sum(name.startswith("from ") and len(text) > 9000 for name, text in turns), [text for name, text in turns if name == "@ada"], seen
+  image = "see ![image-1.png](~/.local/state/furb/images/" + "ab" * 32 + ".jpeg.png)\n"
+  plain, told, seen = held(), held(tells=40_000), held(image * 5)
+  if not told[0] < plain[0] or not seen[0] < plain[0]: return f"of its work {plain[0]} parts stay, {told[0]} beside what kits say, {seen[0]} beside images"
+  _, many, past = held("begin\n" + image * 20)
+  if [text.count("furb/images") for text in many] != [6] or many[0].count("[image-1.png: an older image]") != 14 or many[0][:5] != "begin": return f"of 20 images there stays {many}"
+  if not re.search(r"Of 14 older images of people .* await read\('agent://\w+@\d+'", past): return f"nobody says where the older images are: {past}"
+
 def begins(texts, Walk):
   """What stays by itself comes near the bound of a start, or passes it: less of the work stays, and then the heaviest skill goes, by its name. The lighter one and the files stay. For a model that reads 200,000 the bound is lower."""
   for code, stays, parts, reads, most in ("stand('files', 'x' * 154_000)", ["files"], 1, 1_000_000, 85_600), ("stand('skill big', 'x' * 170_000); stand('skill small', 'y' * 62_000)", ["skill small"], 2, 1_000_000, 85_600), ("stand('files', 'x' * 110_000)", ["files"], 1, 200_000, 68_700):
@@ -450,7 +479,7 @@ def patterns(texts, Walk):
     w.give(next(n for n, a in w.open.items() if "models" in str(a)), rows)
     if w.furb.me.window != reads: return f"{name} reads {reads}, and the agent has {w.furb.me.window}"
 
-SCENES = {"a compaction is stopped while a kit works for it": halted, "an agent keeps hundreds of names": many, "a choice names its own question": own_question, "others ask at great length": owes, "another model is taken": another, "a limit for one model": limits, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "a key was seen in the work": strange, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
+SCENES = {"a start holds images and what kits say": behind, "a compaction is stopped while a kit works for it": halted, "an agent keeps hundreds of names": many, "a choice names its own question": own_question, "others ask at great length": owes, "another model is taken": another, "a limit for one model": limits, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "a key was seen in the work": strange, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""
