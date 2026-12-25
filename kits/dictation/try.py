@@ -83,7 +83,7 @@ class Answer(http.server.BaseHTTPRequestHandler):
     if fake.fails: return self.give(*fake.fails)
     time.sleep(fake.delays[not heard])
     if heard:  # where nobody speaks a model writes on in what it was told, or describes the sound
-      said = " ".join(words(body)); self.give(200, {"text": fake.hears(said) if said else body.get("prompt", "")[-12:] or "[typing]"})
+      said = " ".join(words(body)); self.give(200, {"text": fake.hears(said) if said else body.get("prompt", "")[-12:] or "[typing]", "usage": {"cost": 0.0003}})
     else: self.give(200, {"choices": [{"message": {"content": body["messages"][-1]["content"].upper()}}]})
   def give(self, status, said):
     said = json.dumps(said).encode()
@@ -429,6 +429,12 @@ def case_tongue(w, fake):
   w.type("\x00"); w.until("● 0:.*in French"); w.press(*w.find("in French")); w.until("In which language"); w.type("as you\r"); w.until("● 0:.*as you speak"); w.rest(1); w.type("\x00"); w.until("ALPHA.*ALPHA"); done(w)
   assert "that he speaks" in asks()[-1], [one[150:260] for one in asks()]
 
+def case_pays(w, fake):
+  """Each request that he pays is one line for /spending, with its price, or with none where none was told."""
+  ready(w); hold(w, 1.6); w.type(UP); w.until("ALPHA BRAVO"); done(w); w.rest(0.5)
+  lines = [json.loads(line) for line in (w.base / "home/state/paid/dictation.jsonl").read_text().splitlines()]
+  assert sorted((one["model"], str(one["usd"])) for one in lines if time.time() - 600 < one["at"] <= time.time()) == sorted((body["model"], "0.0003" if "input_audio" in body else "None") for _, body in fake.asked), lines
+
 def case_drops(w, fake):
   """esc drops what he says, and /dictate back brings it back."""
   ready(w); w.type("kept"); hold(w, 1.6); w.type("\x1b"); w.until("dropped"); w.type(UP); w.rest(0.6)
@@ -437,13 +443,14 @@ def case_drops(w, fake):
 
 def case_back(w, fake):
   """What he said in three takes with no network, and then dropped, comes back whole and in its order by one /dictate back. The next one brings back what he dropped before that."""
+  write(w.base / "speech.wav", quiet(0.4) + tone(6) + quiet(GAP) + tone(7))  # words of its own, since a busy machine hears more of a sound than it was held for
   ready(w); hold(w, 1.6); w.type("\x1b"); w.until("dropped"); w.type(UP); w.rest(0.3)
   fake.fails = 503, {"error": {"message": "down"}}
   for name, at in ("alpha", 0), ("carla", 2), ("edgar", 4):
     write(w.base / "speech.wav", quiet(0.4) + tone(at) + quiet(GAP) + tone(at + 1)); hold(w, 1.6); w.type(UP); w.until("tries again")
   w.type("\x1b"); w.until(r"(?s)\A(?!.*tries again)"); w.until("dropped"); w.rest(0.3); fake.fails = None  # the word of the first time can still stand there, and a slash right behind the escape is one key with it
   w.type("/dictate back\r"); w.until("EDGAR FARGO"); done(w); assert input_(w) == "ALPHA BRAVO CARLA DELTA EDGAR FARGO", w.text()
-  w.type("\x15"); w.rest(0.3); w.type("/dictate back\r"); w.until("ALPHA"); done(w); assert "CARLA" not in w.text(), w.text(); all_(input_(w), 1)
+  w.type("\x15"); w.rest(0.3); w.type("/dictate back\r"); w.until("GAMMA"); done(w); assert input_(w) == "GAMMA HOTEL", w.text()
 
 def alone(w, code):
   """A program that has hear.py of this tree as a module, with no window, and what it prints as JSON."""
@@ -566,6 +573,7 @@ FAULTS = [
   ("click", "window.py", "if not here: let_go()", "pass"),
   ("parts", "hear.py", "self.parts.append(Part(at))", "self.parts.append(Part(at + 30))"),
   ("kill", "hear.py", "      self.store()\n", "      pass\n"),
+  ("pays", "hear.py", 'usage.get("cost")', 'usage.get("price")'),
   ("back", "window.py", "for name in names: ask(\"text\", name)", "ask(\"text\", names[-1])"),
   ("full", "hear.py", "    except OSError as why:\n      self.full = why.strerror", "    except ZeroDivisionError as why:\n      self.full = why.strerror"),
   ("still", "hear.py", "sorted(self.loud)[-min(many - int(many * 0.9), len(self.loud))]", "sorted(self.levels)[int(many * 0.9)]"),

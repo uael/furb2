@@ -163,12 +163,13 @@ class Services:
   """The two models of speech. The first one writes the next text of its list for each piece, or asks `model` for it."""
 
   def __init__(self, texts, model=None):
-    self.texts, self.model, self.heard, self.read, self.port = [*texts], model, [], [], free()
+    self.texts, self.model, self.heard, self.read, self.priced, self.port = [*texts], model, [], [], [], free()
 
   async def start(self):
     app = web.Application(client_max_size=1 << 26)
     app.router.add_post("/audio/transcriptions", self.hears)
     app.router.add_post("/audio/speech", self.reads)
+    app.router.add_get("/generation", self.costs)
     self.runner = web.AppRunner(app, access_log=None)
     await self.runner.setup()
     await web.TCPSite(self.runner, "127.0.0.1", self.port).start()
@@ -185,7 +186,7 @@ class Services:
     pcm = array.array("h", base64.b64decode(asked.pop("input_audio")["data"])[44:])
     asked["seconds"], asked["edge"] = len(pcm) / 16000, sum(map(abs, pcm[-800:])) / 800
     self.heard.append({**asked, "text": text})
-    return web.json_response({"text": text})
+    return web.json_response({"text": text, "usage": {"cost": 0.0003}})
 
   async def reads(self, request):
     asked = await request.json()
@@ -193,9 +194,17 @@ class Services:
       return web.json_response({"error": {"message": "it may be kept"}}, status=401)
     for start, rate in KEPT.items():
       if asked["input"].startswith(start):
-        return web.Response(body=SECOND[:rate * 2], headers={"Content-Type": f"audio/pcm;rate={rate};channels=1"})
+        return web.Response(body=SECOND[:rate * 2], headers={"Content-Type": f"audio/pcm;rate={rate};channels=1", "X-Generation-Id": f"phrase {rate}"})
     self.read.append([asked["voice"], asked["input"]])
-    return web.Response(body=SECOND * (30 if len(asked["input"]) > 300 else 1), headers={"Content-Type": "audio/pcm;rate=24000;channels=1"})
+    return web.Response(body=SECOND * (30 if len(asked["input"]) > 300 else 1), headers={"Content-Type": "audio/pcm;rate=24000;channels=1", "X-Generation-Id": f"answer {len(self.read)}"})
+
+  async def costs(self, request):
+    """The price of what was read aloud stands there some time after the sound: at the second question, and for the second answer never."""
+    id = request.query["id"]
+    self.priced.append(id)
+    if request.headers.get("Authorization") != "Bearer fake" or id == "answer 2" or self.priced.count(id) < 2:
+      return web.json_response({"error": {"message": "not found"}}, status=404)
+    return web.json_response({"data": {"id": id, "total_cost": 0.0002}})
 
 
 class Yard:
@@ -453,6 +462,26 @@ async def quick(yard, phone):
   a slow machine changes nothing."""
   await phone.speak(speech("Please count all the files of the project."))
   await until("his words, before the longer quiet", lambda: phone.told("sent"), 30)
+
+
+async def pays(yard, phone):
+  """Each request that he pays is one line for /spending, with its price, or with none where it was never told. The price of an answer is asked for also by the next server."""
+  def lines(price):
+    path = yard.home / "state/paid/voice.jsonl"
+    return [one["model"].partition("/")[0] for one in map(json.loads, path.read_text().splitlines())
+      if one["usd"] == price and time.time() - 600 < one["at"] <= time.time()] if path.exists() else []
+  await phone.speak(speech("Please count all the files of the project."))
+  await until("the voice", lambda: phone.told("rests"))
+  await phone.drop()
+  await yard.ends()
+  await until("another server", yard.stands)
+  await phone.call()
+  await phone.speak(speech("And how many folders are there?"))
+  await until("the second answer", lambda: len(phone.told("rests")) == 2)
+  await until("a line without a price", lambda: lines(None))
+  told = lambda: {id for id in yard.services.priced if yard.services.priced.count(id) > 1} - {"answer 2"}  # with the phrases that the page keeps, once it has them
+  await until("the price of the first answer", lambda: "answer 1" in told() and len(lines(0.0002)) >= len(told()))
+  assert len(lines(0.0003)) == len(yard.services.heard) == 2 and lines(None) == [lines(0.0002)[0]], (yard.home / "state/paid/voice.jsonl").read_text()
 
 
 async def pauses(yard, phone):
@@ -982,7 +1011,7 @@ async def off(yard, phone):
 FILES = ['say("There are forty two files.")']
 GIVE = 'got = await bash(re.search(r"curl [^\\"]+", [text for name, text in history if "about question" in name][-1])[0], "true")\n'
 CASES = {  # each with what is written down, and the programs of the agent that speaks and of the main one
-  answers: (["Count the files.", "And the folders?"], [*FILES, 'say("There are six folders.")']), quick: (["Count the files."], FILES), long: (["In the first months", "and in the last ones."], FILES), nods: (["Tell me the story.", "Oui, d'accord."], [f"say({STORY!r})"]),
+  answers: (["Count the files.", "And the folders?"], [*FILES, 'say("There are six folders.")']), quick: (["Count the files."], FILES), pays: (["Count the files.", "And the folders?"], [*FILES, 'say("There are six folders.")']), long: (["In the first months", "and in the last ones."], FILES), nods: (["Tell me the story.", "Oui, d'accord."], [f"say({STORY!r})"]),
   beside: (["Count the files and", "run the tests and", "tell me.", "How are you?", "I got you."], ['say("It is done.")', 'say("Very well.")', 'say("Thank you.")']),
   **dict.fromkeys([behind, ready], (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', {"How are you?": ["answer", 'say("Very well.")'], "": ["result", 'say("There are forty two.")']}], ['answer("42")'])),
   pieces: (["Count the files.", "Run the tests."], [{"Run the tests.": ["both", 'say("Both are done.")'], "": ["one", 'say("The files are counted.")']}] * 3),
@@ -1009,6 +1038,7 @@ SOON = ("voice.py", "STILL = 15", "STILL = 1")
 SET = {twice: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")], still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1"), ("voice.py", "AWAY = 60", "AWAY = 1")],
   taps: [("voice.py", "SURE, SHORT, LONG = 1.4, 2.2, 3.5", "SURE, SHORT, LONG = 60, 60, 60")],
   pauses: [("voice.py", "LONG = 1.4, 2.2, 3.5", "LONG = 1.4, 2.2, 12")],
+  pays: [("voice.py", "PRICED, UNPRICED = 20, 600", "PRICED, UNPRICED = 1, 15")],
   quick: [("voice.py", "SHORT, LONG = 1.4, 2.2, 3.5", "SHORT, LONG = 1.4, 60, 60")],  # what a case changes in the kit
   news: [("room.py", "NEWS = 600", "NEWS = 3")], behind: [("room.py", "DUE = 10", "DUE = 60")],
   late: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 4, 3"), SOON], known: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 3, 3"), SOON]}
@@ -1027,6 +1057,9 @@ PLANTS = [
   (pauses, "voice.py", "return LONG - QUIET", "return SURE - QUIET"),
   (long, "ears.py", " + int(level[LONGEST * 2 // 3:].argmin()) + 3", " + int(level[LONGEST * 2 // 3:].argmax()) + 3"),
   (nods, "voice.py", "NODS.issuperset(said)", "False"),
+  (pays, "voice.py", '.get("cost")', '.get("price")'),
+  (pays, "voice.py", "if usd is None and time.time() - at < UNPRICED:", "if usd is None:"),
+  (pays, "voice.py", "talk.speech.prices(), ", ""),
   (typed, "voice.py", 'json={**body, "provider": {"data_collection": "deny"}}', 'json={**body, **({"provider": {"data_collection": "deny"}} if "input_audio" in body else {})}'),
   (quick, "voice.py", 'json={**body, "provider": {"data_collection": "deny"}}', 'json={**body, **({"provider": {"data_collection": "deny"}} if "input" in body else {})}'),
   (behind, "voice.py", "if n in self.aside and self.room.answering():", "if False:"),

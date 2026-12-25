@@ -60,6 +60,7 @@ PHRASES = {
   "down": "Ton Mac ne répond pas. Continue, je garde ce que tu dis.",
   "back": "C'est bon, la connexion est revenue.",
 }
+PRICED, UNPRICED = 20, 600  # OpenRouter tells the price of an answer read aloud some seconds after its sound: how often it is asked, and when it counts as never told
 SOUND, EVENT, BEHIND = 0, 1, 2  # the kinds of a message. BEHIND is a sound after which the phone has more to send at once
 AGAIN = aiohttp.ClientError, OSError, TimeoutError, ValueError, KeyError  # what a later try can cure
 
@@ -303,13 +304,43 @@ class Speech:
     self.room, self.folder, self.store, self.tell, self.taping = room, folder, store, tell, asyncio.Lock()
     self.client = aiohttp.ClientSession()  # its lines stay open, so no sentence waits for a new one
 
-  def post(self, path, body, **late):
-    """Ask a model of speech, and only at a service that says it collects nothing: what he says and what is read to him can be private."""
+  def service(self):
+    """The address of OpenRouter, and what names him there."""
     config = self.room.config
     own = next((one for one in config.get("kits.openai.services") or [] if one.get("name") == "openrouter"), {})
     url = config.get("kits.voice.url") or own.get("url") or "https://openrouter.ai/api/v1"
-    head = {"Authorization": "Bearer " + secret(own.get("key") or {"env": "OPENROUTER_API_KEY"})}
-    return self.client.post(url.rstrip("/") + path, json={**body, "provider": {"data_collection": "deny"}}, headers=head, timeout=aiohttp.ClientTimeout(sock_connect=10, **late))
+    return url.rstrip("/"), {"Authorization": "Bearer " + secret(own.get("key") or {"env": "OPENROUTER_API_KEY"})}
+
+  def post(self, path, body, **late):
+    """Ask a model of speech, and only at a service that says it collects nothing: what he says and what is read to him can be private."""
+    url, head = self.service()
+    return self.client.post(url + path, json={**body, "provider": {"data_collection": "deny"}}, headers=head, timeout=aiohttp.ClientTimeout(sock_connect=10, **late))
+
+  def paid(self, model, usd, at=None):
+    """One line for each request that was paid, which /spending adds up. No price is null. A fault of this write stops no word."""
+    path = self.room.session.parents[1] / "state/paid/voice.jsonl"
+    with contextlib.suppress(OSError):
+      path.parent.mkdir(parents=True, exist_ok=True)
+      file = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+      try:
+        os.write(file, (json.dumps({"at": at or time.time(), "model": model, "usd": usd if isinstance(usd, (int, float)) else None}) + "\n").encode())
+      finally:
+        os.close(file)
+
+  async def prices(self):
+    """Ask for the price of each answer that was read aloud. What waits for one stands in the store, so the next server asks on."""
+    while True:
+      await asyncio.sleep(PRICED)
+      for id, (at, model) in (self.store["prices"] or {}).items():
+        usd = None
+        with contextlib.suppress(*AGAIN, TypeError):
+          url, head = self.service()
+          async with self.client.get(url + "/generation", params={"id": id}, headers=head, timeout=aiohttp.ClientTimeout(total=20)) as got:
+            usd = (await got.json())["data"]["total_cost"] if got.status == 200 else None
+        if usd is None and time.time() - at < UNPRICED:
+          continue
+        self.paid(model, usd, at)
+        self.store["prices"] = {one: said for one, said in self.store["prices"].items() if one != id}
 
   async def surely(self, work, what):
     """Do it until it works, more and more rarely, and say so when it does not work at once."""
@@ -339,7 +370,9 @@ class Speech:
       while True:
         async with self.post("/audio/transcriptions", {**body, **({"keyterms": names} if names else {})}, total=90) as got:
           if got.status == 200:
-            return (await got.json())["text"]
+            told = await got.json()
+            self.paid(body["model"], (told.get("usage") or {}).get("cost"))
+            return told["text"]
           why = f"{got.status} {(await got.text())[:200]}"
           if got.status != 400:
             raise aiohttp.ClientError(why)
@@ -367,6 +400,10 @@ class Speech:
       async with self.post("/audio/speech", {"model": model, "voice": voice, "input": text, "response_format": "pcm"}, sock_read=20) as got:
         if got.status != 200:
           raise aiohttp.ClientError(f"{got.status} {(await got.text())[:200]}")
+        if id := got.headers.get("X-Generation-Id"):
+          self.store["prices"] = {**(self.store["prices"] or {}), id: [time.time(), model]}
+        else:
+          self.paid(model, None)
         rate = int((re.search(r"rate=(\d+)", got.headers.get("Content-Type", "")) or [0, 24000])[1])
         async for part in got.content.iter_any():
           sings(song.add(part, rate))
@@ -962,7 +999,7 @@ async def main():
     jobs.create_task(talk.room.live())
     await talk.room.known.wait()
     site = Site(talk)
-    for job in talk.marks(), talk.tunes(), talk.hear(), talk.write(), talk.speak(), talk.shows(), talk.pulse(), talk.late(), talk.phone.pump(), talk.phone.beat(), site.serve(), renews(site):
+    for job in talk.marks(), talk.tunes(), talk.hear(), talk.write(), talk.speak(), talk.shows(), talk.pulse(), talk.late(), talk.phone.pump(), talk.phone.beat(), talk.speech.prices(), site.serve(), renews(site):
       jobs.create_task(job)
 
 

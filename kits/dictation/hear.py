@@ -137,6 +137,7 @@ class Web:
     except ValueError:
       told = None
     if status == 200 and isinstance(told, dict) and not told.get("error"):
+      paid(body["model"], told.get("usage"))
       return told
     try:
       why = str(told["error"]["message"])
@@ -148,6 +149,20 @@ class Web:
       self.keys.clear()
       raise Fault("OpenRouter refuses your key: %s (401)" % why)
     raise Fault("%s: %s (%d)" % (body["model"], why, status))
+
+
+def paid(model, usage):
+  """One line for each request that was paid, which /spending adds up. No price is null. A fault of this write stops no word of his."""
+  usd = usage.get("cost") if isinstance(usage, dict) else None
+  try:
+    os.makedirs("../paid", exist_ok=True)
+    file = os.open("../paid/dictation.jsonl", os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    try:
+      os.write(file, (json.dumps({"at": time.time(), "model": model, "usd": usd if isinstance(usd, (int, float)) else None}) + "\n").encode())
+    finally:
+      os.close(file)
+  except OSError:
+    pass
 
 
 web = Web()
