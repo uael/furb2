@@ -9,12 +9,17 @@ Each law is played with a planted fault too, in the lines of the widgets, and mu
 # when = "commit"
 # reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/git/window.py", "kits/preferences/window.py", "kits/projects/window.py"]
 # ///
-import json, os, pathlib, re, statistics, sys, time, types
+import builtins, functools, json, os, pathlib, re, statistics, sys, time, types
 
 ROOT = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parents[2])
 WIDGETS = ROOT / "crates/furb-window/widgets"
 CHOOSE, PREFER, ENGINE = "kits/choose/window.py", "kits/preferences/window.py", "crates/furb-agent/text/engine.py"
 OFFERS = 'typing.Literal["Postgres", "SQLite"]'
+
+# Each window of a law reads the same texts, and a planted fault changes one of them: what was compiled once is taken again. A law that measures time clears this first: code that ran before is faster, and then so is the key that it compares with. A tree of syntax can be changed by who asks for it, so it is made anew.
+compile_ = builtins.compile
+kept = functools.lru_cache(None)(compile_)
+builtins.compile = lambda source, name, mode="exec", *x, **more: (kept if isinstance(source, str) and not x and not more else compile_)(source, name, mode, *x, **more)
 
 class Hand:
   """A window of 120 by 40 on a session with one agent, whose clock moves with each step."""
@@ -38,7 +43,7 @@ class Hand:
   def text(self, path):
     said = path.read_text()
     for old, new in self.change.get(str(path.relative_to(ROOT)), ()):
-      assert said.count(old) == 1, f"the place of a planted fault stands {said.count(old)} times in {path.name}: {old}"
+      if said.count(old) != 1: raise LookupError(f"the place of a planted fault stands {said.count(old)} times in {path.name}: {old}")  # no AssertionError: that one says that a law saw the fault
       said = said.replace(old, new)
     return said
   def step(self, *events, far=0.12):
@@ -231,7 +236,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (digit, (), {W: [("    if me.now - at < 2: said = was + said", "    if 0: said = was + said")]}), (digit, ("choose",), {CHOOSE: [("return press(key, typed + x[0])", "return press(key, x[0])")]}),
   (refused, (), {W: [("    keeps(str(own))", "    pass"), ("    elif not by.text: by.text", "    elif 0: by.text")]}),
   (presses, None, {W: [('def _(_): opens_list("model")', 'def _(_): fill("/model ")')]}), (lit, None, {P: [("self.pick = names_.index(self.saw[1])", "pass")]}),
-  (first, None, {P: [("(self.pick or not self.value) and self.saw and", "self.saw and")]}),
+  (first, None, {P: [("(self.pick or not self.value and not self.of) and self.saw and", "self.saw and")]}),
   (opened, ("preferences",), {K: [("d.on, d.asks = me.acting, not me.acting", "pass")]}), (fields, ("preferences",), {PREFER: [("and form.edit is None: form.update(", ": form.update(")]}),
   (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
   (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
@@ -264,7 +269,7 @@ def notes(change):
 
 def hundreds(change):
   """Two hundred commands that began at once stand in the order in which they began, also while they end in another one, and a key costs hardly more beside them."""
-  h = Hand(change); far = lambda n: n * 77 % 200
+  kept.cache_clear(); h = Hand(change); far = lambda n: n * 77 % 200
   def key(): at = time.process_time(); h.step(["type", "a"]); return time.process_time() - at
   alone = statistics.median(key() for _ in range(9))
   reply = h.entry("reply", "room", "opus/high", 0, [], []); h.entry("done", f"reply{reply}", ['await asyncio.gather(*[bash(f"echo row{n}") for n in range(200)])', 100, {}], None, cause="")
@@ -283,12 +288,12 @@ def finds(change):
 LAWS += [
   (finds, None, {W: [("  search(said)\n", "  search()\n  if said: press('type', said)\n")]}),
   (notes, None, {W: [('of = [notes[m] for', 'of = not said and [notes[m] for')]}), (fades, None, {K: [("isinstance(d, Dialog) and d.on for d in dialogs", "False for d in dialogs")]}),
-  (hundreds, None, {W: [("programs.get((a.agent, a.name), []), key=lambda b: b.row)", "programs.get((a.agent, a.name), []), key=lambda b: -b.row)")]}), (hundreds, None, {W: [("def foot():\n", "def foot():\n  [1 for a in running() for b in calls.values() for _ in range(19)]\n")]}),
+  (hundreds, None, {W: [("str(a.value[0]), sorted(programs.get((a.agent, a.name), []), key=lambda b: b.row)", "str(a.value[0]), sorted(programs.get((a.agent, a.name), []), key=lambda b: -b.row)")]}), (hundreds, None, {W: [("def foot():\n", "def foot():\n  [1 for a in running() for b in calls.values() for _ in range(90)]\n")]}),
 ]
 
 def vast(change, kits):
   """The changes of 200 files with 10,000 lines stand at once, and the wheel over them, folded and open, costs hardly more than a key in the talk."""
-  h = Hand(change, kits); asks = [".furb/git/changes.diff", ".furb/git/threads.jsonl"]
+  kept.cache_clear(); h = Hand(change, kits); asks = [".furb/git/changes.diff", ".furb/git/threads.jsonl"]
   def took(*event): at = time.process_time(); h.step([*event]); return time.process_time() - at
   alone = statistics.median(took("type", "a") for _ in range(9)); h.key(*["backspace"] * 9); h.types("/changes"); h.key("enter")
   lines = [f"diff --git a/part{n // 20}/file{n}.py b/part{n // 20}/file{n}.py\n" + "\n".join(f"@@ -{at},9 +{at},9 @@\n" + "\n".join([f"   kept = {k}" for k in range(4)] + [f"{sign}  value{k} = call({k}, '{sign}')" for sign in "-+" for k in range(5)]) for at in range(1, 201, 40)) for n in range(200)]
