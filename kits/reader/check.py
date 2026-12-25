@@ -99,7 +99,7 @@ def thinks(w):
   w.until("Thinking +1,200 tokens +.*nearer to it"); assert "Weigh the two" not in w.text(), w.text()
   w.press(*w.find("1,200 tokens")); w.until("(?m)^ +Weigh the two doors first"); assert "**" not in w.text(), w.text()
   w.press(*w.find("1,200 tokens")); w.until(r"(?s)\A(?!.*Weigh the two)")
-  w.rest(1); (script.parent / "go").touch()
+  w.rest(2.5); (script.parent / "go").touch()  # a second of thought is told from the first whole one that was drawn on
   w.until("(?m)^ +All is said"); w.rest(1); assert "Thought" not in w.text(), "a folded program is one row:\n" + w.text()
   w.press(*w.find("▸ Ran")); w.until("Thought +\\d+s +Weigh the two doors first"); w.press(*w.find("Thought +\\d+s")); w.until("(?m)^ +Weigh the two doors first.*\\n?.*nearer to it")
 

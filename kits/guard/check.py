@@ -250,7 +250,8 @@ def says_yes(w):
 
 def names_own(w):
   """While a person keeps a file from agents, each row names the command that the agent wrote, folded and open, now and after a restart."""
-  import re
+  import re, sys
+  if sys.platform != "darwin": raise sys.modules["__main__"].Skips("only macOS has the wall that keeps a file")
   settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + 'kits.guard.keeps = [".env"]\n')  # what holds an agent is changed by a person alone
   w.resize(110, 50); w.until("to main +script"); w.rest(1)
   for said, ends in ("Go", "It stands"), ("Try", "It fails"), ("Repair", "It is over"): w.type(f"{said}\r"); w.until(ends); w.until("Done"); w.rest(0.5)

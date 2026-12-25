@@ -433,9 +433,9 @@ def chips(w):
   w.until("to main +script"); w.type("see \x1b[200~" + "\n".join(f"line {n}" for n in range(12)) + "\x1b[201~"); w.until("see ≡.12.lines")
   w.type(f"\x1b[200~{w.base}/a\\ shot.png\x1b[201~"); w.until("⊡.image-1.png"); assert "line 7" not in w.text() and "shot.png" not in w.text(), w.text()
   w.type(f"\x1b[200~{w.base}/b.JPEG\x1b[201~"); w.until("⊡.image-2.jpg"); w.type("\x7f\x7f"); w.rest(0.4); assert "image-2" not in w.text(), w.text()
-  w.type("and @some_f"); w.until("some_file.txt"); w.type("\toh"); w.until("some_file.txt oh"); w.rest(3); w.kill(); w.open(); w.until("some_file.txt oh"); w.type("\r"); w.until("heard")
+  w.type("and @some_f"); w.until("some_file.txt"); w.type("\toh"); w.until("some_file.txt oh"); w.rest(3); w.kill(); w.open(); w.until("some_file.txt oh"); w.type("\r"); w.until("heard", max(LAST, 45))  # the agent waits up to half a minute for a picture that is on its way, and it bears its short name until then
   [said] = [one for one in w.said() if "see" in one]
-  assert re.fullmatch('see <pasted lines="12">\n' + "\n".join(f"line {n}" for n in range(12)) + r"\n</pasted> !\[[^\]]*/a shot\.png\]\([^)]*/furb/images/[0-9a-f]{64}(\.jpeg)?\.png\) and @some_file\.txt oh", said), said
+  assert re.fullmatch('see <pasted lines="12">\n' + "\n".join(f"line {n}" for n in range(12)) + r"\n</pasted> !\[(?:[^\]]*/a shot|image-1)\.png\]\([^)]*/furb/images/[0-9a-f]{64}(\.jpeg)?\.png\) and @some_file\.txt oh", said), said
   w.press(*w.find("12.lines")); w.until("┃ +line 7 *$|┃ +line 7\\b")
   w.type("\x1b[A"); w.until("(?s)≡.12.lines.*≡.12.lines")  # what comes back has its chips again
 

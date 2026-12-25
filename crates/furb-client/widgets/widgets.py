@@ -1715,6 +1715,7 @@ def _(to): setattr(palette_() or now, "pick", int(to)) if to.isdigit() else leve
 def early(got, at):
   """Whether what he takes behind `@` is not here yet: then the best row is taken once it comes, and one that he had time to see at once."""
   if not at or at[0] != "@" or "came" in (one := asked_paths(at[1])): return False
+  if got and on_row.takes == at: return False  # he goes on, so what he saw is what he took
   opens = at[1][-1:] == "/"
   if not opens and at[1] in [*living(), *[g[0] for g in got]] or me.now - one.get("since", me.now) >= (1 if opens and not got else 0.3): return False
   on_row.takes = at
@@ -1888,6 +1889,7 @@ def rows():
 
 @key("type", "paste")
 def types_(said):
+  if on_row.takes and on_row.takes == word() and found(): tab()  # he types on before the list behind `@` came
   if p := picked(): change(*p); draft.start = None
   a = turned() or faced()
   if a and not draft.text:

@@ -930,7 +930,8 @@ def fits(w):
 
 def follows(w):
   """His project was moved while furb was closed. The first look at the list shows what he wants there, before he says a word, and it stays once the agent has taken the list along."""
-  w.until("to main +script"); w.type("/wish Make a red door\r"); w.until(r"1 wish\b")
+  w.until("to main +script"); toml = w.base / "home/furb.toml"; toml.write_text(toml.read_text() + "kits.wishes.tries = false\n"); w.rest(2)  # who names a way to try it is an agent that would take the list along before he looks
+  w.type("/wish Make a red door\r"); w.until(r"1 wish\b")
   end = time.monotonic() + 60
   while not [*w.base.glob("home/wishes/at/*/folder.json")] and time.monotonic() < end: w.rest(0.5)  # whose the list is stands a moment after it
   assert [*w.base.glob("home/wishes/at/*/folder.json")], "nothing says whose the list is"
