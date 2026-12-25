@@ -325,7 +325,7 @@ def _(wide, most):
   rows = [row_ for n, (row_, _) in enumerate(rows) if n not in cut]
   at, (lead, mine) = rows.index(None), here[:2]
   others = [*rows[at + 1:], *[box(text(("find another", "faint"), lead="  ", cut=True), edge="none", pad=2, on="siblings all")] * bool(cut), *(several("archive") if picks("switch") else [])]
-  return rows[:at], [lead, (mine["called"], "bold"), branch(mine, 14, here[2])], others
+  return rows[:at], [lead, (mine["called"], "bold"), kept_sign(me.session), branch(mine, 14, here[2])], others
 
 def here_(id): return id.startswith(f"{me.session}/")  # an agent of this session, and no talk of another one
 def held(id):
@@ -798,12 +798,27 @@ def choices(id, of, goes, works, last):
     ["let it go on", lambda: does("resume", [id])] if held(id) else ["pause it", lambda: does("pause", [id])],
     *[["stop its work", lambda: does("stop", [id])]] * bool(works), *last]
 
+def before_him():
+  """What he looks at, as its id and its name: an agent, and on the page of the first one the session. A window on another machine knows no id of that one here."""
+  if me.far: return notice("What stands on another machine is arranged by a right click in a window on this one", "warn"), ""
+  return (id_of(view.agent), view.agent) if view.agent != me.first else (me.session, "This session")
+@command
+def pin(on=True):
+  """Keep the session or the agent that you look at at the top of its list. /pin no lets it go from there"""
+  id, name = before_him()
+  if id: tell(act="pin" if on else "unpin", id=id); notice(f"{name} stays at the top of its list" if on else f"{name} is no longer kept at the top")
+@command
+def group(name=""):
+  """Put the session or the agent that you look at into a group by its name. With no name it leaves its group"""
+  id, which = before_him()
+  if id: tell(act="group", id=id, name=name); notice(f"{which} stands in the group {name} now" if name else f"{which} stands in no group now")
+
 @menu("switch", "own")
 def _(id):
   state_ = next((one.get("state") for one in show("siblings") or [] if one["id"] == id), "")
   all_ = choices(id, "switch", [["go there", lambda: pressed(f"switch {id}")]], state_ == "works", [["archive it", lambda: does("archive", [id])], ["retire it", lambda: pressed(f"retires {id}")] if of_agent(id) else ["remove it", lambda: pressed(f"removes {id}")]])
   if state_ == "ended": all_ = [one for one in all_ if one[0] != "pause it"]
-  mine = ("rename it", "put it into a group", "pause it", "let it go on", "stop its work") if id == me.session else ("go there", "rename it", "let it go from the top", "keep it at the top", "put it into a group", "archive it", "remove it") if " " in id else ()  # a blank: one of another machine, where a pause does not go
+  mine = ("rename it", "let it go from the top", "keep it at the top", "put it into a group", "pause it", "let it go on", "stop its work") if id == me.session else ("go there", "rename it", "let it go from the top", "keep it at the top", "put it into a group", "archive it", "remove it") if " " in id else ()  # a blank: one of another machine, where a pause does not go
   return [[called(id), None], *[one for one in all_ if not mine or one[0] in mine]]
 
 @menu("agent", "how")

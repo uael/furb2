@@ -35,6 +35,9 @@ def arranges(w):
     w.rest(1); w.press(*w.find("Cut( ▴)? +blue"), 2); w.until("Rename it"); offers = "Pause it" in w.text(); w.type("\x1b"); w.until(r"(?s)\A(?!.*Rename it)")
     if not offers: break
   assert not offers, "one that ended offers a pause, which would begin its furb"
+  # the same acts by a word, on the session that he looks at
+  w.type("/pin\r"); w.until("▪ room ▴"); w.type("/pin no\r"); w.until(r"(?s)▪ room(?! ▴)(?!.*▪ room ▴)")
+  w.type("/group Winter\r"); w.until(r"(?s)\A(?=.*▪ Winter)(?!.*▪ room)"); w.shown("arranges_words"); w.type("/group\r"); w.until("▪ room")
   w.resize(68, 50); w.type("\x02"); w.until("Cut( ▴)? +blue"); w.shown("arranges_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*esc ×)"); w.resize(198, 50); w.until("Paint the door( ▴)? +shop")
   w.point(*w.find("Paint the door( ▴)? +shop")); w.until("Paint the door( ▴)? +shop +¶ ×"); w.shown("arranges_cross"); w.point(*w.find("×")); w.until("click to archive"); w.press(*w.find("×")); w.until("Paint the door is archived")
   w.point(9, 9); w.until(r"(?s)\A(?!.*Paint the door( ▴)? +shop)"); w.type("/sessions\r"); w.until("Search sessions"); w.until("1 archived")
@@ -195,6 +198,8 @@ def tends(w):
   w.press(*w.find("go on  stop")); w.until(" yew +idle"); w.until(" birch +idle"); w.type("\x02"); w.until(r"(?s)\A(?!.*esc ×)"); w.resize(198, 50); w.until(" yew +idle")
   w.rest(1); w.press(*w.find("Trees")); w.point(9, 9); w.until(r" Trees +2 ▸"); w.shown("tends_folded"); w.press(*w.find(" Trees")); w.until(" yew +idle")
   picks(" birch +idle", "Retire it"); w.until("Retire birch"); w.type("yes\r"); w.until(r"(?s)\A(?!.* birch +idle)"); w.until(" yew +idle")
+  # the same acts by a word, on the agent that he looks at
+  w.press(*w.find(" yew +idle")); w.until("to yew +"); w.type("/group\r"); w.until("yew stands in no group"); w.until(r"(?s)\A(?!.* Trees)"); w.type("/pin\r"); w.until(" yew ▴ +idle"); w.type("/pin no\r"); w.until("yew is no longer kept"); w.until(r"(?s)\A(?!.* yew ▴)")
 
 
 def unread(w):
