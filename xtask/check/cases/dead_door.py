@@ -12,5 +12,5 @@ def dead_door(s):
   threading.Timer(0.5, opens).start()
   law("kept" in s.send({"key": "door", "to": "main", "say": "from a client"})[0], "the client is not heard")
   out = asked.communicate(timeout=60)[0]
-  told = str(s.rows("select said from entry"))
+  told = str(s.rows("select said from entry where kind = 'message'"))
   law(not asked.returncode and told.count("from a client") == told.count("from a terminal") == 1, "furb say ends with", asked.returncode, out, "and the log has", told[-600:])
