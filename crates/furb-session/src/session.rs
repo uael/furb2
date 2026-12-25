@@ -724,7 +724,9 @@ impl Session {
     let name = line.strip_prefix('/').unwrap_or(line).split(char::is_whitespace).next().unwrap_or_default();
     // An agent that has not told its commands yet, as one that is only being created, answers for itself.
     if !all.is_empty() && !all.iter().any(|&(kit, own)| own == name || kit != "furb" && name.split_once(':') == Some((kit, own))) {
-      return Ok(Some(format!("no command has the name /{name}{}", near(name, all.into_iter().map(|(_, own)| own)))));
+      let none = || format!("no command has the name /{name}{}", near(name, all.into_iter().map(|(_, own)| own)));
+      let off = |kit| format!("/{name} comes with the kit {kit}, which is off. /config kits.{kit}.on yes turns it on");
+      return Ok(Some(self.home.config.asleep(name).map_or_else(none, off)));
     }
     Ok(setting(line).filter(|(_, value, _)| !value.is_empty()).and_then(|(key, value, _)| self.home.config.wants(key, &json!(value)).err()))
   }

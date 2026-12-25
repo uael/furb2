@@ -85,6 +85,8 @@ pub struct Kit {
   /// The models for which it answers, and the setting whose names are the start of more.
   models: Vec<String>,
   names: String,
+  /// The names by which its code can be called as a command, the older ones too.
+  verbs: Vec<String>,
   /// What turns it on, then each setting of its own.
   settings: Vec<config::Setting>,
 }
@@ -233,6 +235,9 @@ impl Config {
 
   /// Whether the kit of this name is on.
   pub fn runs(&self, kit: &str) -> bool { self.0.runs(kit) }
+
+  /// The kit that is off and gives a command of this name, also with its own name in front, as `git:commit`.
+  pub fn asleep(&self, command: &str) -> Option<&str> { self.0.asleep(command) }
 
   /// The kits that are on, in the order in which they run.
   pub fn running(&self) -> impl Iterator<Item = &Kit> { self.0.running() }

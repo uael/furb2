@@ -4,7 +4,7 @@ use crate::{Kit, Known, Mark, Shipped, Stamp, TRUST, Wish};
 use furb_machine::files::{self, Outcome, Places};
 use serde::{Deserialize as _, Serialize, de::{DeserializeOwned, IntoDeserializer as _}};
 use serde_json::{Map, Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}, time::Duration};
+use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, iter, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}, time::Duration};
 use toml_edit::{Document, DocumentMut, Item, Table, TableLike, TomlError, Value as Toml, ser::ValueSerializer};
 use trust::{ELSEWHERE, Thing, Trust, way};
 
@@ -309,10 +309,20 @@ impl Kit {
       words: ["who", "first"].into_iter().map(|word| Ok(given::<bool>(provider(word))?.then_some(word))).filter_map(Outcome::transpose).collect::<Outcome<_>>()?,
       program,
       lists: LISTS.map(|(list, ..)| given(provider(list))).into_iter().collect::<Outcome<_>>()?,
+      verbs: Vec::new(),
       efforts: provider("efforts").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter()).map(|(pattern, levels)| Ok((pattern.to_owned(), given(Some(levels))?))).collect::<Outcome<_>>()?,
       settings,
     })
   }
+}
+
+/// The commands that the code of a kit gives: each function with no `_` in front, and each older name, which `COMMANDS` leads to that of now.
+fn verbs(code: &str) -> Vec<String> {
+  let name = |line: &str| Some(line.strip_prefix("async ").unwrap_or(line).strip_prefix("def ")?.split_once('(')?.0.to_owned());
+  let own = code.lines().filter_map(name).filter(|name| !name.starts_with('_'));
+  let line = code.lines().find(|line| line.starts_with("COMMANDS = ")).unwrap_or_default();
+  let older = line.match_indices("\": \"/").filter_map(|(at, _)| Some(line.get(..at)?.rsplit('"').next()?.to_owned()));
+  own.chain(older).collect()
 }
 
 /// A model without its effort, and that effort: the end of its name, when the kit knows it as one.
@@ -393,8 +403,7 @@ impl Config {
     let order: Vec<String> = self.value("order").and_then(|order| Vec::deserialize(order).ok()).unwrap_or_default();
     self.kits.sort_by_key(|kit| order.iter().position(|name| *name == kit.name).unwrap_or(usize::MAX));
     for (at, (list, ..)) in LISTS.iter().enumerate() {
-      let named: Vec<&String> = self.running().filter_map(|kit| kit.lists.get(at)).filter(|model| !model.is_empty()).collect();
-      let named = json!(named);
+      let named = self.running().filter_map(|kit| kit.lists.get(at)).filter(|model| !model.is_empty()).cloned().collect::<Value>();
       if let Some(key) = self.keys.iter_mut().find(|key| key.one.key == *list) {
         if key.from.is_none() { key.value.clone_from(&named) }
         key.one.default = named;
@@ -504,11 +513,7 @@ impl Config {
         }
         let of = |source: &Source| Kit::of(&name, &folder, source.doc.as_item());
         let read = self.parsed(&path, false).map(|source| of(&source).map_err(|why| (source.file, why)));
-        let kit = match read {
-          Some(Ok(kit)) => Some(kit),
-          Some(Err((file, why))) => { self.refuse((file, 1), "", why); None }
-          None => None,
-        };
+        let kit = read.and_then(|kit| kit.map_err(|(file, why)| self.refuse((file, 1), "", why)).ok());
         let kit = kit.or_else(|| old.filter(|_| path.exists())?.kits.iter().find(|kit| kit.folder == folder).cloned());
         let code = folder.join("agent.py");
         if kit.is_none() && path.exists() && let Some(last) = self.wrong.last_mut() {
@@ -516,17 +521,17 @@ impl Config {
         } else if kit.is_none() && !lost && code.exists() {
           self.refuse((self.places.short(&path), 0), "", format!("it is not there, so {name} is no kit yet. A line such as `about = \"What it gives\"` makes it one"));
         }
+        let text = fs::read_to_string(&code);
+        if kit.is_some() && text.is_err() { self.stamps.push((code.clone(), stamp(&code))) }
         // Another kit can read what one declares, so a kit of settings alone does something.
         if let Some(kit) = &kit && kit.program.is_empty() && kit.settings.len() == 1 && ["agent.py", "window.py", "skills"].iter().all(|one| !folder.join(one).exists()) {
-          self.stamps.push((code.clone(), stamp(&code)));
           self.refuse((self.places.short(&code), 0), "", format!("it is not there, so the kit {name} does nothing until it is"));
         }
-        if kit.is_some() && let Err(why) = fs::read_to_string(&code) && why.kind() != io::ErrorKind::NotFound {
-          self.stamps.push((code.clone(), stamp(&code)));
+        if kit.is_some() && let Err(why) = &text && why.kind() != io::ErrorKind::NotFound {
           self.refuse((self.places.short(&code), 0), "", format!("the kit {name} is left out until this file can be read: {why}"));
           continue;
         }
-        kits.extend(kit.map(|kit| (name, kit)));
+        kits.extend(kit.map(|kit| (name, Kit { verbs: verbs(&text.unwrap_or_default()), ..kit })));
       }
     }
     self.kits = kits.into_values().collect();
@@ -626,6 +631,12 @@ impl Config {
     self.kits.iter().find(|kit| kit.name == name)
   }
 
+  pub(crate) fn asleep(&self, command: &str) -> Option<&str> {
+    let (of, verb) = command.split_once(':').map_or((None, command), |(of, verb)| (Some(of), verb));
+    let gives = |kit: &&Kit| !self.runs(&kit.name) && of.is_none_or(|of| of == kit.name) && kit.verbs.iter().any(|one| one == verb);
+    self.kits.iter().find(gives).map(|kit| kit.name.as_str())
+  }
+
   pub(crate) fn running(&self) -> impl Iterator<Item = &Kit> {
     self.kits.iter().filter(|kit| self.runs(&kit.name))
   }
@@ -636,22 +647,16 @@ impl Config {
   }
 
   fn unknown(&self, key: &str) -> String {
-    match self.waiting(key) {
-      Some(name) => format!("the kit {name} came with this folder, and is as if it were not there until a person says yes to it: he types /config trust yes himself"),
-      None => self.unnamed(key),
+    match (self.waiting(key), kit_of(key).filter(|name| self.kit(name).is_none())) {
+      (Some(name), _) => format!("the kit {name} came with this folder, and is as if it were not there until a person says yes to it: he types /config trust yes himself"),
+      (None, Some(name)) => format!("no kit has the name {name}{}", near(name, self.kits.iter().map(|kit| kit.name.as_str()))),
+      (None, None) => format!("no setting has the name {key}{}", near(key, self.keys.iter().map(|one| one.one.key.as_str()))),
     }
   }
 
   /// The kit of a key, when it waits for a yes.
   fn waiting<'a>(&self, key: &'a str) -> Option<&'a str> {
     kit_of(key).filter(|name| !self.counts() && self.kit(name).is_none() && self.places.folder.join(".furb/kits").join(name).exists())
-  }
-
-  fn unnamed(&self, key: &str) -> String {
-    match kit_of(key).filter(|name| self.kit(name).is_none()) {
-      Some(name) => format!("no kit has the name {name}{}", near(name, self.kits.iter().map(|kit| kit.name.as_str()))),
-      None => format!("no setting has the name {key}{}", near(key, self.keys.iter().map(|one| one.one.key.as_str()))),
-    }
   }
 
   /// The models that a kit answers for: those that its manifest names, and those of the services that its settings name.
@@ -677,10 +682,8 @@ impl Config {
       let one = off().find(|kit| self.answers(kit, model)).or_else(|| off().next().filter(|_| models.is_empty()));
       // Where one that is off has this very model, a list of the others hides what helps.
       let known = if one.is_some() || models.is_empty() { String::from(model) } else { other(model, &models) };
-      let way = one.map_or(String::new(), |kit| {
-        let key = on(&kit.name);
-        format!(". Turn one on: /config {key} true, or `furb config {key} true` in a terminal")
-      });
+      let turn = |key| format!(". Turn one on: /config {key} true, or `furb config {key} true` in a terminal");
+      let way = one.map(|kit| on(&kit.name)).map_or_else(String::new, turn);
       let waits = if self.counts() { "" } else { ". This folder brings settings or kits of its own, which count once you say yes: `furb config trust` shows them, and `furb config trust yes` takes them" };
       format!("no kit that is on answers for the model {known}{way}{waits}")
     })
@@ -782,22 +785,15 @@ impl Config {
 impl Config {
   /// Each setting that differs from what the log last said of it, as an event, with that value from now on.
   pub(crate) fn changes(&self, known: &mut Known) -> Vec<(String, Value)> {
-    let mut changes = Vec::new();
-    let machine = Value::from(self.machine.as_str());
-    let was = known.insert("machine".to_owned(), machine.clone()).unwrap_or_default();
-    if was != machine {
-      changes.push(("machine".to_owned(), json!(["set", "machine", machine, was, null, null])));
-    }
-    for Key { one, value, from, .. } in &self.keys {
-      let real = (one.key == "model").then(|| json!(self.model()));
-      let value = real.as_ref().unwrap_or(value);
-      let was = known.insert(one.key.clone(), value.clone()).unwrap_or_else(|| one.default.clone());
-      if was != *value {
-        let (file, line) = from.clone().unzip();
-        changes.push((one.key.clone(), json!(["set", one.key, value, was, file, line])));
-      }
-    }
-    changes
+    let real = |key: &Key| if key.one.key == "model" { json!(self.model()) } else { key.value.clone() };
+    let keys = self.keys.iter().map(|key| (key.one.key.as_str(), real(key), &key.one.default, key.from.clone()));
+    let all = iter::once(("machine", json!(self.machine), &Value::Null, None)).chain(keys);
+    let change = |(key, value, default, from): (&str, Value, &Value, Option<(String, usize)>)| {
+      let was = known.insert(key.to_owned(), value.clone()).unwrap_or_else(|| default.clone());
+      let (file, line) = from.unzip();
+      (was != value).then(|| (key.to_owned(), json!(["set", key, value, was, file, line])))
+    };
+    all.filter_map(change).collect()
   }
 
   /// As the socket gives it.
@@ -805,7 +801,8 @@ impl Config {
     let keys = self.keys.iter().map(|Key { one, value, from, .. }| {
       let (file, line) = from.clone().unzip();
       let fields: Vec<Value> = one.fields.iter().map(|field| json!({"key": field.key, "type": field.kind, "about": field.about})).collect();
-      json!({"key": one.key, "value": value, "default": one.default, "type": one.kind, "title": one.title, "words": one.words, "about": one.about, "file": file, "line": line, "fields": fields})
+      let off = kit_of(&one.key).filter(|name| *value == false && one.key == on(name)).and_then(|name| self.kit(name));
+      json!({"key": one.key, "value": value, "default": one.default, "type": one.kind, "title": one.title, "words": one.words, "about": one.about, "file": file, "line": line, "fields": fields, "commands": off.map(|kit| &kit.verbs)})
     });
     json!({"keys": keys.collect::<Vec<_>>(), "wrong": self.wrong, "waits": self.waits})
   }
@@ -968,7 +965,6 @@ impl Config {
     let parted = doc.get("project").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter());
     parted.map(|(name, _)| name).find(|name| self.long(name) == *folder).map_or_else(|| self.places.short(folder), str::to_owned)
   }
-
 }
 
 /// Put a value at its place in a file, or take it away. All else stays as it stands.

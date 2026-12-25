@@ -501,7 +501,7 @@ name = "settings"
 cause = "A person cannot say where a value comes from, what it may be, or when it acts."
 once = "Three JSON files that win over each other with five that furb wrote, 37 repairs of settings, a value that needs a restart, a key misspelled in silence."
 held = [
-  { law = "Code of a kit that cannot be read leaves out that kit alone and is named, and each session opens.", case = "xtask/check/breaks.py latin", at = "crates/furb-config", line = 'let Err(why) = fs::read_to_string(&code)', instead = 'let Err(why) = fs::File::open(&code)' },
+  { law = "Code of a kit that cannot be read leaves out that kit alone and is named, and each session opens.", case = "xtask/check/breaks.py latin", at = "crates/furb-config", line = 'let Err(why) = &text && why.kind()', instead = 'let Err(why) = &fs::File::open(&code) && why.kind()' },
   { law = "A person can turn on a kit that was made a moment ago.", case = "xtask/check/breaks.py justmade", at = "crates/furb-config", line = 'if self.stale() { self.again().judged(key, said) }', instead = 'if false { self.again().judged(key, said) }' },
   { law = "A refusal of a wrong value shows no key that stands in it.", case = "xtask/check/settings.py a key in the clear is told where a list was meant" },
   { law = "A kit of a project that is torn or lacks its code is named in one line with how it comes back, and the session opens.", case = "xtask/check/breaks.py broken" },

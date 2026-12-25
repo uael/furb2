@@ -70,26 +70,27 @@ def _(*_):
     again(0)
 known_as("made", "tried", "changes of furb")
 
-# A kit that is off, found behind a slash by its name. enter turns it on for the agent of this page, and its command then stands in the input.
+# A kit that is off, found behind a slash by its name and by that of each of its commands. enter turns it on, and that command then stands in the input.
 
-turning = types.SimpleNamespace(name="", until=0.0)  # the one that he turned on a moment ago
+turning = state("turning", verb="", until=0.0)  # the one that he turned on a moment ago, kept while a kit with a part of the window begins that window anew
 def there_(name): return name in sorts("command") or any(name in (c["name"], c.get("kit")) for c in me.commands.get(view.agent, []))
 
 @once
 def asleep_():
-  those = {k["key"][5:-3]: k for k in me.config["keys"] if re.fullmatch(r"kits\.[^.]+\.on", k["key"]) and k["value"] is False}
-  return {name: ("Off now. " + k["about"].split("\n")[0], "turn on", lambda name=name, k=k: wakes_(name, k.get("title") or name)) for name, k in those.items() if not there_(name)}
+  off = [(k["key"][5:-3], k) for k in me.config["keys"] if re.fullmatch(r"kits\.[^.]+\.on", k["key"]) and k["value"] is False]
+  says = {name: (kit, k, f"Comes with {k.get('title') or kit}") for kit, k in off for name in k.get("commands") or []} | {kit: (kit, k, k["about"].split("\n")[0]) for kit, k in off}
+  return {name: ("Off now. " + about, "turn on", lambda name=name, kit=kit, k=k: wakes_(name, kit, k)) for name, (kit, k, about) in says.items() if not there_(name)}
 @wrap("asleep")
 def _(below): return {**(below or {}), **asleep_()}
 
-def wakes_(name, title):
-  turning.name, turning.until = name, me.now + 20
-  notice(f"{title}: turning it on", stay=4)
-  send(command=f"/kit {name}", to=view.agent)
+def wakes_(name, kit, k):
+  turning.verb, turning.until = name, me.now + 20
+  notice(f"{k.get('title') or kit}: turning it on", stay=4)
+  send(command=f"/config kits.{kit}.on yes" if k["file"] else f"/kit {kit}", to=view.agent)  # what he turned off in a file comes back there alone
 @on("drawn")
 def _(_):
-  if not turning.name: return
-  if turning.until < me.now: turning.name = ""; return
-  if not there_(turning.name): return again(0.3)
-  if not state("draft").text: emit("fill", f"/{turning.name}")
-  turning.name = ""
+  if not turning.verb: return
+  if turning.until < me.now: turning.verb = ""; return
+  if not there_(turning.verb): return again(0.3)
+  if not state("draft").text: emit("fill", f"/{turning.verb}")
+  turning.verb = ""
