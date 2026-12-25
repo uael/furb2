@@ -82,7 +82,7 @@ def added(w):
   there("Sunset"); assert "does nothing" not in w.text(); w.type("\x1b[A"); turns(accent, "the page does not try it"); w.shown("added_1"); w.type("\r"); w.until(r"(?s)\A(?!.*Tokyo Night)")
   w.rest(6); w.kill(); w.open(); w.until("(?m)^ +All is said"); turns(accent, "a new window lost it")
   (kit / "kit.toml").write_text(text.replace("accent=#", "acent=#")); w.until("The theme Sunset stays as it was: acent=#"); w.rest(0.5); assert ink() == accent, "a wrong theme changed the page"
-  (kit / "kit.toml").write_text(re.sub(r"good=#\w+", "good=#15151a", text)); w.until("The theme Sunset is hard to read: good on dark paper"); turns(accent, "a dim color took the others along")
+  (kit / "kit.toml").write_text(text.replace('"accent=', '"good=#15151a/#4a6b1f", "accent=')); w.until("The theme Sunset is hard to read: good on dark paper"); turns(accent, "a dim color took the others along")
   held.write_text(held.read_text() + '\n[[kits.theme.themes]]\nname = "Dawn"\ncolors = ["accent=#12c4ab/#0b6a5c"]\n'); w.rest(2)
   there("Dawn +yours"); w.press(*w.find("Dawn")); turns("12c4ab", "a theme of his own is not taken"); w.rest(6)
   there("Sunset"); w.press(*w.find("Sunset")); turns(accent, "back to the kit"); w.rest(6)
