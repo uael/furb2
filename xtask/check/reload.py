@@ -167,7 +167,8 @@ def played(name, planted=""):
     late = time.monotonic() + window.LAST
     while way == "kill" and (w.raw.count(BEGINS) <= had or w.raw.rfind(b"]2;WHOLE") < w.raw.rfind(BEGINS)): w.read(0.02); assert time.monotonic() < late, "stands: the page of before never gave way to one that is whole"  # its words say nothing, since the page of before holds them all
     w.rest(2.5)
-    while not re.search(rb"\]2;LATE", w.raw[w.raw.rfind(BEGINS):]) and time.monotonic() < late: w.read(0.02)  # a busy machine brings it after that, and what it says is how late it came to its widget
+    while not re.search(rb"(?s)\]2;(LATE.*\]2;WHOLE|WHOLE.*\]2;LATE)", w.raw[w.raw.rfind(BEGINS):]) and time.monotonic() < late: w.read(0.02)  # a busy machine brings both after that: how late it came to its widget, and that the page is no longer the one of before, which holds all that the window before saw
+    w.rest(0.1)
     cost = (used(w.pid) - cost) / slower()
     frames, _ = film.cut()
     if way == "kill": frames = frames[next((n for n, one in enumerate(frames) if any("THINGS" in row if name in ("kill_torn", "kill_texts") else row.strip() for row in one.texts)), 0):]  # until the page is here it shows nothing, or after a second only where he types
