@@ -53,6 +53,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/openrouter_login` | Sign in to OpenRouter. On a page of your browser, for the models of all makers | openai |
 | `/pause` | Pause the agent. It and those that it began ask no model until /resume or your next word | agents |
 | `/plan` | Think first and change nothing. The agent only thinks and answers until /plan no | plan |
+| `/publish` | Give a kit to others. It becomes a repository at GitHub, after a look for keys and private paths | store |
 | `/queue` | Leave a message for later. The agent gets it once nothing runs any more | shortcuts |
 | `/quote` | Quote points of the last answer, in your message with room for your words below each | shortcuts |
 | `/read_only` | Let the agent change no file. It only reads and looks until /read_only no | guard |
