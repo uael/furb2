@@ -1,0 +1,7 @@
+plants-9: holds (29.2 s, 66 of processor)
+reload: holds (18.9 s, 13 of processor)
+smooth: holds (58.1 s, 15 of processor)
+laws-4: holds (10.3 s, 8 of processor)
+backends: holds (0.1 s, 0 of processor)
+awarely: holds (1.7 s, 1 of processor)
+laws-1: holds (104.5 s, 28 of processor)
