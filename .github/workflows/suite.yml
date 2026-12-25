@@ -63,8 +63,10 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: suite-${{ matrix.group.cargo }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ steps.day.outputs.day }}
+          key: suite-${{ matrix.group.cargo }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ steps.day.outputs.day }}-built
           restore-keys: suite-${{ matrix.group.cargo }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - if: contains(matrix.group.checks, 'repair')  # its copies build furb from what stands here. From nothing two of them took 300 s of processor each and met the bound
+        run: cargo build -q -p furb
       - name: What a landing puts in place, so a check takes this furb and builds none
         run: |
           curl -LsSf https://astral.sh/uv/install.sh | sh
