@@ -1,0 +1,30 @@
+reload_sees_more: fails (58.5 s, 34 of processor)
+    kill_torn: 330 turns, 0 up, 334 things, 0.91 s of a processor, the page after 0.32 s, 67 frames
+      grows: it holds 334 things, and 300 are a page
+  grows: sees what was planted: grows: it holds 334 things, and 300 are a page
+  waits: sees what was planted: waits: the newer build took the window with a menu open
+    build: 40 turns, 0 up, 44 things, 0.21 s of a processor, the page after 0.00 s, 90 frames
+      rests: what was due after 1 s came 2.0 s late
+  rests: sees what was planted: rests: what was due after 1 s came 2.0 s late
+    first: it says 'Loading the session'
+  opens: NOT SEEN, what was planted. []
+  4 plays, 1 faults
+plants-7: holds (81.2 s, 114 of processor)
+tries: holds (30.1 s, 39 of processor)
+run: holds (14.0 s, 9 of processor)
+usage: holds (4.4 s, 2 of processor)
+deaf: holds (0.2 s, 0 of processor)
+older: holds (11.3 s, 27 of processor)
+breaks-8: holds (111.9 s, 118 of processor)
+
+reload_sees_more: fails (37.5 s, 23 of processor)
+    kill_torn: 330 turns, 0 up, 334 things, 1.31 s of a processor, the page after 0.04 s, 76 frames
+      grows: it holds 334 things, and 300 are a page
+  grows: sees what was planted: grows: it holds 334 things, and 300 are a page
+  waits: sees what was planted: waits: the newer build took the window with a menu open
+    build: 40 turns, 0 up, 44 things, 0.34 s of a processor, the page after 0.00 s, 105 frames
+      rests: what was due after 1 s came 2.0 s late
+  rests: sees what was planted: rests: what was due after 1 s came 2.0 s late
+    first: it says 'Loading the session'
+  opens: NOT SEEN, what was planted. []
+  4 plays, 1 faults
