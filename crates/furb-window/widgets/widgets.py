@@ -783,10 +783,17 @@ def stands_open(which, here, key):
   """Whether what came of a line stands under it: a change does once a person opens its program, and all else at a press."""
   return folds.get(which, bool(folds.get(key)) and any(b.kind == "write" and b.end is not None and not b.error for b in here))
 
+@functools.lru_cache(8)
+def around(said, sought):
+  """The rows around the first place of what he seeks in what a command wrote."""
+  rows = [r for r in plain(said).split("\n") if r.strip()] if sought in said.lower() else []
+  return next((rows[max(0, n - 1):n + 2] for n, r in enumerate(rows) if sought in r.lower()), [])
+
 def ends_with(here, at):
   """The last rows of a command that ended, under its line in a program that he opened. One row alone stands at the right of its line."""
   if len(here) != 1 or here[0].kind != "bash" or here[0].end is None: return []
   count, _, _, rows = wrote(here[0])
+  if now.seek and here[0].value: rows = around(str(here[0].value[1]), now.seek.lower()) or rows
   return [text([row_, "dim"], cut=True, char=True, on=f"line {at}") for row_ in [r for r in rows if r.strip()][-3:]] if count > 1 else []
 
 def overdue(a):
@@ -1707,6 +1714,7 @@ def enter():
   if at and at[0] == "/" and (name := got[now.pick % len(got)][0] if got else at[1]) in sleeping(): fill(""); return turns_on(name)
   if got and at[1] != got[now.pick % len(got)][0]:
     name = got[now.pick % len(got)][0]
+    if at[0] == "@" and got[now.pick % len(got)][3:] == ["agent"] and draft.text.strip() == "@" + at[1]: go(name); return fill("")  # one that he picks with no word for it is where he wants to go
     tab()
     if at[0] != "/" or not (one := command_of(name)) or any(w["must"] for w in one[0]): return  # behind a skill words mostly follow
   elif got and at[0] == "/" and any(w["must"] for w in (command_of(at[1]) or ([],))[0]): return change(draft.caret, draft.caret, " ")  # it needs a word more, so its choices open
@@ -2364,6 +2372,9 @@ def settle(name, *x):
         new = f"{{{', '.join(o['key'] + ' = ' + '""' * (o['type'] not in ('number', 'secret')) for o in k['fields'][:2])}}}"
         f.edit = new if k["type"] == "list of tables" else value if isinstance(value, str) else toml(value)  # the first two of its kit
         f.caret, f.of = f.edit.find('""') + 1 or len(f.edit), named_by(k)
+
+@click("kit")
+def _(name): config(f"kits.{name}")
 
 @widget("settings")
 def settings():

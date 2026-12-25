@@ -212,14 +212,14 @@ MARKS = [chr(int(one, 16)) for one in """0305 030D 030E 0310 0312 033D 033E 033F
   0659 065A 065B 065D 065E 06D6 06D7 06D8 06D9 06DA 06DB 06DC 06DF 06E0 06E1 06E2 06E4 06E7 06E8 06EB 06EC 0730 0732 0733 0735 0736 073A 073D 073F 0740 0741 0743""".split()]
 shots, painted = {}, {}  # what came of each path, and when each image that the terminal holds was drawn last
 
-def picture(path, name="", wide=0):
+def picture(path, name="", wide=0, tall=0):
   """A PNG of the machine of the session as the terminal draws it, over its name, which opens it. The name alone stands there until it came, and where no file or no such terminal is."""
   shot = shots.setdefault(path, types.SimpleNamespace(asked=0, sha="", bytes="", size=None, why=""))
   if me.cell and me.linked and me.now - shot.asked > 10: shot.asked = me.now; do("send", {"look": f"picture {path}", "bytes": path, "known": shot.sha})
   said = text((name or path, "link", f"file {path}"), (f"  {shot.why}", "faint"))
   if not me.cell or not shot.size: return said
   (across, down), (x, y) = shot.size, me.cell
-  wide, high = min(wide or READS, me.width - 2 * edge() - 6, len(MARKS)), min(max(4, me.height // 3 - 2), len(MARKS))
+  wide, high = min(wide or READS, me.width - 2 * edge() - 6, len(MARKS)), min(tall or max(4, me.height // 3 - 2), len(MARKS))
   part = min(1, wide * x / across, high * y / down)
   wide, high = max(1, min(wide, round(across * part / x))), max(1, min(high, round(down * part / y)))
   number = int(shot.sha[:6], 16) ^ (wide << 7 | high) or 1  # one that has another size there is another image to the terminal
@@ -363,6 +363,14 @@ def fault(why):
   line = next((f" at line {t.lineno} of {t.filename}" for t in reversed(where) if t.filename in files), "")
   return f"{type(why).__name__}: {why}{line}"
 
+def owned(kit, below, made_):
+  """What a kit adds to the foot opens the settings of that kit by a press, where it names no act of its own."""
+  if not isinstance(made_, list) or made_ is below or made_[0] not in "cr": return made_
+  old = [below, *(below[2] if isinstance(below, list) and below[0] in "cr" else [])]
+  for one in made_[2]:
+    if one not in old and one[0] == "t" and "on" not in one[1] and any(p[0].strip() for p in one[2]) and all(len(p) < 3 for p in one[2]): one[1]["on"] = f"kit {kit}"
+  return made_
+
 def show(name, *x):
   """What a widget shows now, through each kit that wraps it. A widget that fails says so once, and the one below it stands in."""
   layers = brought.get(("widget", name), [])
@@ -372,7 +380,7 @@ def show(name, *x):
     kit, _, _, f, wraps = layers[i]
     below = at(i - 1) if wraps else None
     if kit != "furb": blame(kit)
-    try: return f(below, *x) if wraps else f(*x)
+    try: return owned(kit, below, f(below)) if name == "foot" and wraps and kit != "furb" else f(below, *x) if wraps else f(*x)
     except Exception as why:
       notice(f"{name} of {kit} failed: {fault(why)}", "bad")
       return below if wraps else at(i - 1)
@@ -777,7 +785,7 @@ def breadth():
 def spent(agent=""):
   """What an agent cost so far, or all of them, over each compaction, at list price."""
   those = [m["usd"] for name, m in agents.items() if m.get("usd") is not None and agent in ("", name)]
-  return f"${sum(those):,.2f}" if those else ""
+  return "less than a cent" if 0 < sum(those) < 0.01 else f"${sum(those):,.2f}" if those else "no price known" if any(m.get("used") and agent in ("", name) for name, m in agents.items()) else ""
 missed_models = set()  # each is asked for once
 def ready(model):
   """What the kit of a model says of it: whether it is ready, and who answers for it."""
