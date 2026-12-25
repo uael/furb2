@@ -1,0 +1,38 @@
+night: holds (55.3 s, 14 of processor)
+plants-11: holds (72.0 s, 98 of processor)
+editor: holds (134.4 s, 35 of processor)
+states_seen: holds (17.2 s, 15 of processor)
+deaf: holds (0.1 s, 0 of processor)
+older: holds (10.5 s, 23 of processor)
+breaks-8: fails (157.9 s, 107 of processor)
+  midsave: A newer furb took over while a saved memory went to the disk: the new program began only once the system had let go of that file, and a session of forty agents stood still for 12 s.
+    Broken: the socket answers [] to ({'key': 'next0', 'to': 'main', 'ask': 'next0', 'answer_type': 'typing.Any', 'first_programs': ['n = 0\nfor i in range(1_500_000): n += i\nanswer(1)']},)
+       30 18:40:06         ["done","files4",[],null]
+       31 18:40:06         ["done","files19",[["furb://kits/agents/skills/programs/SKILL.md","-"],["furb://kits/learn/skills/improve-work/SKILL.md","-"],["furb://kits/starters/skills/impo
+       32 18:40:06         ["done","files20",[],null]
+       33 18:40:06         ["files", null, ["furb://kits/agents/skills/programs/SKILL.md", "furb://kits/learn/skills/improve-work/SKILL.md", "furb://kits/starters/skills/import-project/SK
+       34 18:40:06         ["done","files29",[["furb://kits/agents/skills/programs/SKILL.md","--- / name: programs / description: Use before you do the same step for many items or in round 
+       35 18:40:06         ["done","files33",[["furb://kits/agents/skills/programs/SKILL.md","--- / name: programs / description: Use before you do the same step for many items or in round 
+       36 18:40:06    +0.1 ["done","bash5",[0," /  / 4b825dc642cb6eb9a060e54bf8d69288fbee4904 /  / /home/runner/work/furb2/.tmp/furb-breaks/2497/midsave/w / "],null]
+       37 18:40:06         ["first_programs", "setup", "# One program does all that needs no judgment: look, pick, then read together all that it picked. You read what show picks / here = 
+       38 18:40:06         ["done","first_programs37",["# One program does all that needs no judgment: look, pick, then read together all that it picked. You read what show picks / here = 
+       39 18:40:06         ["read", "setup", ".", "."]
+       40 18:40:06         ["done","read39","",null]
+       41 18:40:06         ["first_programs", "setup", "# Who can answer beside you: ask() and start_agent() take these names / print(*await models())"]
+       42 18:40:06         ["done","first_programs41",["# Who can answer beside you: ask() and start_agent() take these names / print(*await models())",0],null]
+       43 18:40:07    +1.0 ["done","talk6",[{"efforts":[],"has":{"scripted":0},"kit":"furb","name":"cheap","ready":true,"who":null,"why":null},{"efforts":[],"has":{"scripted":0},"kit":"fu
+       44 18:40:07         ["first_programs", "setup", "answer()"]
+       45 18:40:08         ["done","first_programs44",["answer()",0],null]
+       46 18:40:08         ["answer", "setup", "setup", null]
+       47 18:40:08         ["ask","ask47","typing.Any","first0",["n = 0 / for i in range(1_500_000): n += i / answer(1)"],"@runner"]
+       48 18:40:08         ["bash", null, "bash -o pipefail /home/runner/work/furb2/.tmp/furb-breaks/2497/midsave/h/sessions/684ed4baca1b/.build/kits/rewind/keep.sh keep 2026-52  # furb k
+       49 18:40:08    +0.2 ["done","bash48",[0," /  / 4b825dc642cb6eb9a060e54bf8d69288fbee4904 /  / /home/runner/work/furb2/.tmp/furb-breaks/2497/midsave/w / "],null]
+       50 18:40:08         ["first_programs", "ask47", "n = 0 / for i in range(1_500_000): n += i / answer(1)"]
+       51 18:40:08         ["done","first_programs50",["n = 0 / for i in range(1_500_000): n += i / answer(1)",0],null]
+       52 18:40:08         ["answer", "ask47", "ask47", 1]
+    == /home/runner/work/furb2/.tmp/furb-breaks/2497/midsave/h/sessions/684ed4baca1b runs the build de0b6b3e2feca00-1acde48, which had it 0 s after it stood there
+    what it did: python3 xtask/check/log.py /home/runner/work/furb2/.tmp/furb-breaks/2497/midsave
+  35 cases, 1 break, and these took longest: midsave 74.9 s, afterlife 56.7 s, atonce 54.1 s, race 42.7 s, called 24.6 s
+    midsave: Broken: the socket answers [] to ({'key': 'next0', 'to': 'main', 'ask': 'next0', 'answer_type': 'typing.Any', 'first_programs': ['n = 0\nfor i in range(1_500_000): n += i\nanswer(1)']},)
+
+breaks-8: holds, and failed before on the same files: chance or a busy machine breaks it (32.0 s, 89 of processor)
