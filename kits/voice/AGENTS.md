@@ -33,5 +33,6 @@ The server is one more client of the socket, so what is said stands in the log l
 - A case about a wait goes on at the event that the server sends and counts no seconds of its own, since a busy Mac moves them.
 - A change is with him once `curl -s http://127.0.0.1:7790/` holds a line that is new in it. The files behind `.build` are new long before.
 - To find where the seconds of an answer go, mark each step with its time, and play the text with the change beside the one without it at the same moment.
-- `try.py NAME` waits for no place. Its clone stands at a short path, since a socket holds 104 letters: below a long one each case ends with `this never came: a session`. Put a furb at `target/debug/furb` there. The cases speak by `say`, so no other system plays them.
+- `try.py NAME` waits for no place. Its clone stands at a short path, since a socket holds 104 letters: below a long one each case ends with `this never came: a session`. So it does at a load above 150, and a planted fault then counts as seen: play the case at GitHub. Put a furb at `target/debug/furb` there. The cases speak by `say`, so no other system plays them.
 - `try.py page` wants the browsers of the playwright in its head, by `playwright install chromium webkit` of that version.
+- A case of `page` that puts something in the place of a function of the browser writes `void (...)` around it: `page.evaluate` calls what an expression gives when that is a function, and the fault then names the stand-in.

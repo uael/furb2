@@ -13,6 +13,7 @@ Each word of the file is a tone of its own, and the server hears which ones came
 # when = "after"
 # on = "mac"
 # builds = true
+# split = 10
 # ///
 import array, base64, http.server, importlib.util, io, json, math, os, pathlib, random, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse, wave
 
@@ -99,7 +100,9 @@ def hold(w, seconds):
   """The bar is down for so long, and a terminal repeats it. A second and more is that of the sound that his take holds, since a machine that is full of work begins late and hears slowly. A take that a fault ends goes by the clock."""
   takes = lambda: {*w.base.glob("home/state/dictation/takes/*.pcm")}
   old = takes(); w.type("\x1b[97;1:3u"); w.type(" "); end = time.monotonic() + (seconds if seconds < 1 else seconds + 20); w.rest(min(0.24, seconds))
-  while time.monotonic() < end:
+  typed = 0
+  while time.monotonic() < end or typed < 8:  # a slow machine types fewer in that time, and eight are a bar that is held
+    typed += 1
     if seconds >= 1 and "dictation:" in w.text(): end, seconds = time.monotonic() + seconds - 0.3, 0
     if seconds >= 1 and any(one.stat().st_size >= (seconds - 0.3) * RATE * 2 for one in takes() - old): break
     w.type(" "); w.rest(0.04)
@@ -639,7 +642,11 @@ def one(name):
   (base / "browser").write_text(f"#!{sys.executable} -B\nimport sys, urllib.request\nurllib.request.urlopen(sys.argv[1], timeout=20).read()\n"); (base / "browser").chmod(0o700)
   began, w = time.monotonic(), drive.Window(base, 110, env={"BROWSER": f"{base}/browser %s"})
   try: CASES[name](w, fake); print(f"{name}: holds ({time.monotonic() - began:.1f} s)", flush=True); return 0
-  except (AssertionError, LookupError, OSError) as why: print(f"{name}: FAULT {str(why)[:3500]}", flush=True); return 1
+  except (AssertionError, LookupError, OSError) as why:
+    print(f"{name}: FAULT {str(why)[:3500]}", flush=True)
+    for job in base.glob("home/sessions/*/*/jobs/*"):  # the screen tells nothing of a program that waits, such as a sign-in
+      if job.name.startswith("bash") and "openai.py" in (job / "job.json").read_text(): print(f"  {job.name}, {'over' if (job / 'end').exists() else 'it runs'}: {(job / 'out').read_text(errors='replace')[-800:]!r}", flush=True)
+    return 1
   finally:
     try: w.kill()
     except OSError: pass
@@ -651,12 +658,13 @@ def main():
   if len(names) == 1 and names[0] in CASES: return one(names[0])
   if names[:1] == ["hear"]: return hear(*names[1:])
   if gone := [fault for fault in FAULTS if fault[2] not in (HERE / fault[1]).read_text()]: return f"no place for these faults: {gone}"  # known before anything plays
+  names = names or drive.kills.share(CASES)
   import concurrent.futures as c
   bad, broke = 0, []
   with c.ThreadPoolExecutor(6) as pool, tempfile.TemporaryDirectory(dir="/tmp") as copies:
     program = shutil.copy2(drive.FURB, copies)  # a landing replaces the first one in the middle of a run, and each window then takes the newer
     def run(name, root=ROOT, last=30): return subprocess.run([sys.executable, "-B", __file__, name + "!" * (root != ROOT)], stdout=subprocess.PIPE, text=True, env={**os.environ, "FURB_BIN": program, "FURB_ROOT": str(root), "TRY_LAST": str(last)}).stdout
-    for name, said in zip(names or CASES, pool.map(run, names or CASES)):
+    for name, said in zip(names, pool.map(run, names)):
       print(said, end="", flush=True)
       if "holds (" not in said: bad += 1; broke.append(name)
     def planted(at, name, file, old, new):
@@ -664,14 +672,14 @@ def main():
       for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__", "target", "*.part"))
       path = root / "kits/dictation" / file; code = path.read_text(); assert old in code, f"no place for the fault {old}"
       path.write_text(code.replace(old, new, 1)); return run(name, root)
-    those = [(at, *fault) for at, fault in enumerate(FAULTS) if (not names or fault[0] in names) and fault[0] not in broke]  # a case that does not hold proves no fault
+    those = [(at, *fault) for at, fault in enumerate(FAULTS) if fault[0] in names and fault[0] not in broke]  # a case that does not hold proves no fault
     for fault, said in zip(those, pool.map(lambda fault: planted(*fault), those)):
       seen = "FAULT" in said; bad += not seen
       print(f"  the fault {fault[3].strip()[:60]!r} in {fault[2]} is {'seen' if seen else 'NOT SEEN'} by {fault[1]}", flush=True)
     for name in broke:  # last, where the end of a long output is read, and with time enough for a machine that is full of work
       said = run(name, last=90)
       print(f"{name}, once more by itself: " + ("holds, so a busy machine broke it: a bound of the case is too close" if "holds (" in said else said))
-  print(f"{len(names or CASES)} cases and {len(those)} faults, {bad} wrong" + f". The faults of {', '.join(broke)} wait until it holds" * bool(broke))
+  print(f"{len(names)} cases and {len(those)} faults, {bad} wrong" + f". The faults of {', '.join(broke)} wait until it holds" * bool(broke))
   return bad > 0
 
 if __name__ == "__main__": sys.exit(main())

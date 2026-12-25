@@ -157,7 +157,7 @@ All that `check.py` may define. These names are taken, so a scene that is called
 | `WORDS`, `ALWAYS` | for `xtask/check/commands.py`: a word that fits an argument where any word of its type does not, as `{("unpin", "name"): ("port", "port")}`, and the arguments that an agent cannot leave out though a person can |
 | `BEGUN` | the program that stands before each command in `xtask/check/commands.py`, for a verb that needs something to be there |
 | `WINDOWS` | `{name: (program, function(window))}`, what the kit shows in the real window |
-| `WINDOW_PLANTS` | `{name of a scenario: (old, new)}`, a fault for the kit's own `window.py`. `cargo xtask check window:NAME!` plays it, and the scenario must see it |
+| `WINDOW_PLANTS` | `{name of a scenario: (old, new)}`, a fault for the kit's own `window.py`, or `(old, new, "agent.py")` for another file of it. `cargo xtask check window:NAME!` plays it, and the scenario must see it |
 
 ## 11. Before you land
 
