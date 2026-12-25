@@ -190,6 +190,7 @@ def lists(w):
   assert "organization" not in w.text() and "n1" not in w.text(), w.text()
   w.type("\x1b"); w.until("What shall we do|is used first now"); w.rest(1); assert "work 100%" not in w.text(), w.text()  # the foot tells of the account that answers, and it has room
   w.resize(130, 34); w.type("go\r"); w.until("Accounts +used"); w.until(r"spare .*\d\d \w{3} .*85%.*\n.*work .*\d\d \w{3} .*100%"); assert "spare 85%  resets" not in w.text(), w.text()  # the side tells them once it stands, and the foot no more
+  w.point(*w.find("work .*100%")); w.until("5 h 100%, resets .* week 12%, resets "); w.shown("limits_tip")  # the row has room for one limit, and the other can stop it sooner
 
 def signs_in(w):
   """He signs in from the window: a wrong code says why, and after the page of his browser what he said is answered with nothing more to press."""
@@ -210,5 +211,5 @@ def signs_in(w):
 
 kept = lambda name, used, org, why="": {f".local/state/furb/claude/accounts/{name}/limits.json": json.dumps({"resets": 4e9, "until": {"all": 4e9} if why else {}, "why": why, "windows": {"five_hour": [used, 4e9], "seven_day": [0.12, 4e9]}}),
   f".local/state/furb/claude/accounts/{name}/payer.json": json.dumps({"org": org, "at": 4e9, "mark": hashlib.sha256(name.encode()).hexdigest()[:16]}), name: name}
-WINDOWS = {"signs_in": ('say("heard")', signs_in, {".claude/.keep": ""}), "accounts": ('say("heard")', lists, {**kept("work", 1, "Acme", "at its limit until Thu 14:00"), **kept("spare", 0.85, "")})}
+WINDOWS = {"signs_in": ('say("heard")', signs_in, {".claude/.keep": ""}), "accounts": ('say("heard")', lists, {**kept("work", 1, "Acme", "at its 5-hour limit until Thu 14:00"), **kept("spare", 0.85, "")})}
 WINDOW_PLANTS = {"signs_in": ('"models": "claude"', '"models": "codex/"'), "accounts": ("if dialogs or me.beside or not (those", "if dialogs or not (those")}

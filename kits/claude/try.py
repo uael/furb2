@@ -230,10 +230,10 @@ CASES = {
   'a result in a fence': ({}, [{'text': 'x = 1\n```\n\n'}, {'text': ENDED}, CUT], None, ("self.over = ends(", "_ = ends(")),
   'a result alone': ({}, [{'text': "raise Refused('This reply began with a result, which the world alone gives: write a program')\n"}, CUT], None, ("if began else '#", "if False else '#")),
   'a tool': ({}, [{'text': 'I look.\n'}, {'text': "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')\n"}, CALLED], None, ("if reply.over:", "if False:")),
-  'limit': ({'accounts': [A]}, ['a is at its limit'] + REPLY, None, ("min(end, time.time() + AGAIN)", "end + 60")),
+  'limit': ({'accounts': [A]}, ['a is at its 5-hour limit until'] + REPLY, None, ("min(end, time.time() + AGAIN)", "end + 60")),
   'other account': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("<= time.time()]", "> 0 or True]")),
   'what it passed': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("if self.until(one) > time.time())", "if False)")),
-  'both limits': ({'accounts': [A, B]}, ['b goes on in place of a', 'a is at its limit until .*, b is at its limit until '] + REPLY, None,
+  'both limits': ({'accounts': [A, B]}, ['b goes on in place of a', 'a is at its 5-hour limit until .*, b is at its 5-hour limit until '] + REPLY, None,
     ("[known['until'][key] for key", "[known['until'][key] + 60 for key")),
   'credits': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("not info.get('isUsingOverage')", "True")),
   'signed out': ({'accounts': [A, B]}, ['a, which is signed out'] + REPLY, None, ("'/login|", "'")),
@@ -251,7 +251,7 @@ CASES = {
   'no money': ({'accounts': [K, B]}, ['b goes on in place of k, which is at its limit: .*balance'] + REPLY, None, ("credit balance|", "")),
   'a key': ({'accounts': [K]}, PAID, None, ("ANTHROPIC_API_KEY=self.token", "CLAUDE_CODE_OAUTH_TOKEN=self.token")),
   'a key is paid': ({'accounts': [K]}, PAID, None, ("return name not in self.billed and 'key' not in self.one(name)", "return name not in self.billed")),
-  'a key after the rest': ({'order': 'reset', 'accounts': [K, A]}, ['k goes on in place of a, which is at its limit'] + PAID, None, ("      return float('inf')", "      return 0")),
+  'a key after the rest': ({'order': 'reset', 'accounts': [K, A]}, ['k goes on in place of a, which is at its 5-hour limit'] + PAID, None, ("      return float('inf')", "      return 0")),
   'shut': ({'accounts': [A, B]}, ['b goes on in place of a, which is shut by Claude: .*on hold.*restricted'] + REPLY, None, ("(SHUT, 'account is on hold|", "(SHUT, '")),
   'all shut': ({'accounts': [A]}, [], r'\Aneeds a person: .*a is shut by Claude: .*disabled.*/claude_login NAME', ("self.shut(one['name']) or self.out", "self.out")),
   'what is left': ({}, REPLY, None, ("limits=accounts.limits(name).get('windows') or {}", "limits={}")),
@@ -274,9 +274,9 @@ CASES = {
   'a long reply that keeps nothing': ({'keep': 0}, REPLY, None, ("bool(settings['keep'])", "True")),
   'thought': ({}, REPLY, None, ("'blocks', []) +", "'none', []) +")),
   'a thought behind an image': ({}, REPLY, None, ("if kept.get('beside', beside.hexdigest()) != beside.hexdigest()", "if False")),
-  'another model': ({'accounts': [A], 'fallback': 'openrouter/x'}, [], r'\Alimit: .*a is at its limit until .*\[\d+ openrouter/x\]', ("if settings.get('fallback')", "if None")),
-  'lifted': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("and not sooner()", "")),
-  'a reset that passed': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("5 if end > time.time() - 60 else 300", "300")),
+  'another model': ({'accounts': [A], 'fallback': 'openrouter/x'}, [], r'\Alimit: .*a is at its 5-hour limit until .*\[\d+ openrouter/x\]', ("if settings.get('fallback')", "if None")),
+  'lifted': ({'accounts': [A]}, ['a is at its 5-hour limit until'] + REPLY, None, ("and not sooner()", "")),
+  'a reset that passed': ({'accounts': [A]}, ['a is at its 5-hour limit until'] + REPLY, None, ("5 if end > time.time() - 60 else 300", "300")),
   'a limit that is over': ({'accounts': [A]}, REPLY, None, ("else max(known, self.until(name))", "else known")),
   'a full account is tried by one': ({'accounts': [A]}, REPLY, None, ("if account and not accounts.takes(account['name']):", "if False:")),
   'a full account is tried each minute': ({'accounts': [A]}, REPLY, None, ("if full and not free:", "if False:")),
@@ -502,7 +502,7 @@ def left(folder, program):
   """What is wrong with what is said of each account, and with one that a person has tried again, or nothing."""
   state, now = os.path.join(folder, 'left'), time.time()
   hour = lambda at: time.strftime('%a %H:%M', time.localtime(at))
-  known = {'a': {'resets': now + 9000, 'until': {'all': now + 900}, 'why': 'at its limit until X', 'windows': {'five_hour': [1, now + 9000], 'seven_day': [0.25, now + 90000]}},
+  known = {'a': {'resets': now + 9000, 'until': {'all': now + 900}, 'why': 'at its 5-hour limit until X', 'windows': {'five_hour': [1, now + 9000], 'seven_day': [0.25, now + 90000]}},
     'b': {'resets': now + 60, 'until': {'opus': now + 60}, 'why': 'at its limit', 'windows': {'five_hour': [0.9, now - 9]}}}
   for name, one in known.items():
     os.makedirs(os.path.join(state, 'furb/claude/accounts', name))
@@ -515,7 +515,7 @@ def left(folder, program):
     return subprocess.run([sys.executable, program, 'accounts', *name], input=said, env=env, stdout=subprocess.PIPE, universal_newlines=True).stdout.splitlines()
   windows = '5 h 0%% left until %s; week 75%% left until %s' % (hour(now + 9000), hour(now + 90000))
   spare = time.localtime(now + 5 * 86400)
-  a, b, c = 'at its limit until X. It is tried again %s; ' % hour(now + 900), 'at its limit for opus. It is tried again %s; 5 h 100%% left; a free reset until %s' % (hour(now + 60), time.strftime('%a %d %b', spare)), 'c: no token in env NOT_SET'
+  a, b, c = 'at its 5-hour limit until X. It is tried again %s; ' % hour(now + 900), 'at its limit for opus. It is tried again %s; 5 h 100%% left; a free reset until %s' % (hour(now + 60), time.strftime('%a %d %b', spare)), 'c: no token in env NOT_SET'
   wants = [(('list',), [a + windows, b, c]), (('reset',), [c, b, a + windows]), (('list', 'a'), [windows, b, c]), (('list',), [windows, b, c])]
   for how, want in wants:
     got = [re.sub(r'^(a|b)( \([^)]*\))?: ', '', line) for line in says(*how)]
@@ -546,15 +546,18 @@ def feed(source):
   """What is wrong with the line that says why another account answers, or nothing."""
   calls = {}
   for row, (agent, told) in enumerate([('m', {'who': 'a (x)', 'passed': ''}), ('n', {'who': 'c', 'passed': ''}), ('m', {'who': 'a (x)', 'passed': ''}), ('m', {'who': 'b (y)', 'passed': 'a is at its limit'}),
-      ('m', {'who': 'other'}), ('m', {'who': 'b', 'passed': 'a is at its limit'}), ('m', {'who': 'a (x)', 'passed': ''}), ('k', {'who': 'b', 'passed': 'a is shut'})]):
+      ('m', {'who': 'other'}), ('m', {'who': 'b', 'passed': 'a is at its limit'}), ('m', {'who': 'a (x)', 'passed': ''}), ('k', {'who': 'b', 'passed': 'a is shut'}), ('n', {'who': 'a (x)', 'passed': ''})]):
     calls[agent, row] = types.SimpleNamespace(agent=agent, name='reply%d' % (9 + row), kind='reply', words=['opus', row, []], value=['', 1, told])
-  space = doors(source, calls=calls, text=lambda said, **_: said[0], column=lambda *rows: rows[1] if rows else 'nothing')
-  got = [space['moved']('', types.SimpleNamespace(call=a, key=a.name)) for a in calls.values()]
-  free = 'a is used from now on: it is the first account that is free'
+  made = lambda order: doors(source, calls=calls, me=types.SimpleNamespace(config=keyed('ab', order=order)), text=lambda said, **_: said[0], column=lambda *rows: rows[1] if rows else 'nothing')
+  rows = lambda space: [space['moved']('', types.SimpleNamespace(call=a, key=a.name)) for a in calls.values()]
+  space = made('list')
+  got = rows(space) + rows(made('reset'))
+  free = lambda why: 'a is used from now on: it ' + why
   kept = types.SimpleNamespace(call=types.SimpleNamespace(words=['opus', 9, [['keep', '']]], kind='reply', value=None, agent='m', name='reply99'), key='reply99')
   if space['moved']('a program', kept) != 'nothing':
     return 'a past that is kept stands as a program'
-  want = ['', '', '', 'b is used from now on: a is at its limit', '', '', free, 'b is used from now on: a is shut']
+  want = [row for again, first in (('is free again and comes first in your order', 'comes first in your order'), ('is free again and resets first', 'resets first'))
+    for row in ('', '', '', 'b is used from now on: a is at its limit', '', '', free(again), 'b is used from now on: a is shut', free(first))]
   return got != want and 'the feed says %s and not %s' % (got, want)
 
 
@@ -638,8 +641,8 @@ def offers(folder, program):
   for name in ('login', 'a'):
     os.makedirs(os.path.join(state, 'furb/claude/accounts', name))
     with open(os.path.join(state, 'furb/claude/accounts', name, 'limits.json'), 'w') as file:
-      json.dump({'resets': 0, 'until': {'all': time.time() + 60}, 'why': 'at its limit until X'}, file)
-  for accounts, want in ([], 'Claude is at its limit until X. Another account goes on at once: /claude_login NAME adds one'), ([A], 'a is at its limit until X. /claude_accounts NAME tries one now'), ([A, B], None):
+      json.dump({'resets': 0, 'until': {'all': time.time() + 60}, 'why': 'at its 5-hour limit until X'}, file)
+  for accounts, want in ([], 'Claude is at its 5-hour limit until X. Another account goes on at once: /claude_login NAME adds one'), ([A], 'a is at its 5-hour limit until X. /claude_accounts NAME tries one now'), ([A, B], None):
     said = json.dumps({'models': ['opus'], 'settings': dict(SETTINGS, accounts=accounts, command=[sys.executable, os.path.abspath(__file__), 'play', 'pieces'])})
     env = dict(os.environ, XDG_STATE_HOME=state, TOKEN_A='secret-a', TOKEN_B='secret-b')
     got = json.loads(subprocess.run([sys.executable, program, 'who'], input=said, env=env, stdout=subprocess.PIPE, universal_newlines=True).stdout)['opus']
@@ -979,7 +982,7 @@ def wrong(folder, program, case):
     for opens in -5, 20:  # also when it opens before that try
       now = time.time()
       with open(known, 'w') as file:
-        json.dump({'resets': 0, 'until': {'all': now - 5}, 'opens': {'all': now + opens}, 'why': 'at its limit until X', 'asked': now, 'tried': now}, file)
+        json.dump({'resets': 0, 'until': {'all': now - 5}, 'opens': {'all': now + opens}, 'why': 'at its 5-hour limit until X', 'asked': now, 'tried': now}, file)
       child = ask(folder, program, case, GROWN[:3])
       late = threading.Timer(15, lambda: child.poll() is None and os.killpg(child.pid, signal.SIGKILL))
       late.start()
@@ -993,7 +996,7 @@ def wrong(folder, program, case):
     known, starts = os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'), lambda: len(read(folder, 'starts').split())
     def since():
       with open(known + '.new', 'w') as file:
-        json.dump({'resets': 0, 'until': {'all': time.time() + 1700}, 'opens': {'all': time.time() + 90000}, 'why': 'at its limit until X', 'asked': time.time() - 61}, file)
+        json.dump({'resets': 0, 'until': {'all': time.time() + 1700}, 'opens': {'all': time.time() + 90000}, 'why': 'at its 5-hour limit until X', 'asked': time.time() - 61}, file)
       os.replace(known + '.new', known)
     since()
     before, children = starts(), [ask(folder, program, case, GROWN[:3]) for _ in range(4)]
@@ -1008,7 +1011,7 @@ def wrong(folder, program, case):
     readers = [threading.Thread(target=hears, args=pair, daemon=True) for pair in zip(children, heard)]
     for reader in readers:
       reader.start()
-    full = lambda: sum('at its limit' in ''.join(lines) for lines in heard)
+    full = lambda: sum('at its 5-hour limit' in ''.join(lines) for lines in heard)
     looked = lambda: starts() - before + full()
     comes(lambda: looked() >= 4, 40)  # each one asks Claude or says that it waits. One that does neither waits for the cache of the first, as if the account were free
     tried, silent = starts() - before, 4 - looked()
@@ -1025,7 +1028,7 @@ def wrong(folder, program, case):
     told = [''.join(lines) for lines in heard]
     if silent > 0 or tried != 1 or [out.count('"done"') for out in told] != [1] * 4 or starts() - before != 5:
       return 'of four agents at a full account %d said nothing, and they asked %d times, then %d more, and heard %s' % (silent, tried, starts() - before - tried, told)
-    return max(out.count('at its limit') for out in told) > 2 and 'the limit is told again and again: %s' % told
+    return max(out.count('at its 5-hour limit') for out in told) > 2 and 'the limit is told again and again: %s' % told
   if case == 'a new release':
     ask(folder, program, case, GROWN).communicate(timeout=8)
     return read(folder, 'models').split() != ['haiku', 'claude-x-1'] and 'the models that were asked are %s' % read(folder, 'models').split()
@@ -1075,7 +1078,7 @@ FEET = [  # the share used of each window of a and of b, whether the week of a w
   ((0.12, 0.85), (0.1, 0.1), False, [], 'a 85%  resets Tue 00:16'),
   ((0.12, 0.85), (0.1, 0.1), False, [('3 agents work', 'dim')], '3 agents work   a 85%  resets Tue 00:16'),
   ((0.12, 0.85), (0.1, 0.1), True, [], ''),
-  ((1.0, 0.1), (0.1, 0.3), False, [], 'a 100%  resets 18:36'),
+  ((1.0, 0.1), (0.1, 0.3), False, [], ''),  # b answers alone, and the side tells of a
   ((1.0, 0.1), (0.1, 1.0), False, [], 'full until 18:36'),
 ]
 
@@ -1105,10 +1108,14 @@ def side(source):
   space = doors(source, look=lambda **what: list(kept.items()), me=types.SimpleNamespace(now=1e6, width=160, beside=True, offset=0, config={'keys': [{'key': 'kits.claude.' + key, 'value': value} for key, value in config.items()]}))
   other = ('Codex', '', '5h', 0.1, '')
   for wide, says in (36, 'resets Tue 00:16'), (30, 'Tue 00:16'):  # its share stands whole beside it
-    want = [other, ('a', 'free reset', '5h', 0.2, 'accounts'), ('b', 'reset by 13 Jan', '5h', 0.99, 'accounts'), ('c', says, 'week', 0.99, 'accounts'), ('d', says, 'week', 0.5, 'accounts'), ('new', '', '', None, 'accounts')]
+    want = [other, ('a', 'free reset', '5h', 0.2, 'accounts a'), ('b', 'reset by 13 Jan', '5h', 0.99, 'accounts b'), ('c', says, 'week', 0.99, 'accounts c'), ('d', says, 'week', 0.5, 'accounts d'), ('new', '', '', None, 'accounts new')]
     got = space['shares']([other], wide)
     if got != want:
       return 'the side shows %r and not %r' % (got, want)
+  for name, want in ('d', '5 h 30%, resets 18:36   week 50%, resets Tue 00:16'), ('new', 'how much of each limit is used'):
+    got = space['door'](name)[0][0]
+    if got != want:
+      return 'the tip of %s says %r and not %r' % (name, got, want)
 
 
 def window(shown):
@@ -1122,7 +1129,7 @@ def window(shown):
     except ValueError:
       seen = True
     seen or failed.append('foot: the planted fault %r was not seen' % new)
-  for old, new in ('', ''), ('free if a.spare > me.now else f"resets', 'f"resets'), ('<= wide else at', '<= 99 else at'), ('and not a.state and not a.key', 'and not a.key'), ('if not a.windows and', 'if False and'), ('if a.spare < me.now + 3 * 86400 else "free reset"', 'if True else ""'), ('max(known)', 'min(known)'), ('[*(below or []), *made]', 'made'):
+  for old, new in ('', ''), ('free if a.spare > me.now else f"resets', 'f"resets'), ('<= wide else at', '<= 99 else at'), ('and not a.state and not a.key', 'and not a.key'), ('if not a.windows and', 'if False and'), ('if a.spare < me.now + 3 * 86400 else "free reset"', 'if True else ""'), ('max(known)', 'min(known)'), ('[*(below or []), *made]', 'made'), ('(("five_hour", "5 h"), ("seven_day", "week"))', '(("seven_day", "week"),)'):
     bad = (not old or old in shown) and side(shown.replace(old, new) if old else shown)
     if bool(bad) != bool(old):
       failed.append('the side: %s' % (bad or 'the planted fault %r was not seen' % new))
@@ -1134,7 +1141,7 @@ def window(shown):
       bad = not old and '%s: %s' % (type(no).__name__, no)
     if bool(bad) != bool(old):
       failed.append('the list: %s' % (bad or 'the planted fault %r was not seen' % new))
-  for old, new in ('', ''), ('[[["keep", ""]]]', '0'), ('name == payers.get(i.key) or ', ''), ('c.agent == a.agent and ', ''), (' and row(c) < row(a)', ''), ('told["passed"]) if "passed" in told', 'told.get("passed", "")) if told'), (' or not why and i.key not in payers', ''):
+  for old, new in ('', ''), ('[[["keep", ""]]]', '0'), ('name == was or ', ''), ('c.agent == a.agent and ', ''), (' and row(c) < row(a)', ''), ('told["passed"]) if "passed" in told', 'told.get("passed", "")) if told'), (' or not why and not was', ''), ('* (f"{name} is " in passed)', '* 1'), ('if given("order") == "list" else "resets', 'if True else "resets'):
     bad = (not old or old in shown) and feed(shown.replace(old, new) if old else shown)
     if bool(bad) != bool(old):
       failed.append('feed: %s' % (bad or 'the planted fault %r was not seen' % new))

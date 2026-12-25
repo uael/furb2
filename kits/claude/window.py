@@ -49,7 +49,7 @@ def accounts():
     if who.get("out"): a.state, a.why = "signed out", "enter to sign in, in your browser" if "say /claude_login" in who["out"] else who["out"]
     elif "all" in shut and why.startswith("shut by Claude"): a.state, a.why, a.opens = "shut by Claude", why.partition(": ")[2], 0  # no time opens it
     elif full: a.state = f"limit reached, resets {hour(a.opens)}"  # it is tried before that, but this is when it opens
-    elif shut: a.state = "full" + (" for " + " and ".join(shut)) * ("all" not in shut) + (f" until {told[1]}" if (told := re.match("at its limit until (.*)", why)) else f", next try {hour(max(shut.values()))}"); a.why = "" if told else why.partition(": ")[2]
+    elif shut: a.state = "full" + (" for " + " and ".join(shut)) * ("all" not in shut) + (f" until {told[1]}" if (told := re.match("at its .*limit until (.*)", why)) else f", next try {hour(max(shut.values()))}"); a.why = "" if told else why.partition(": ")[2]
     a.key = "key" in said.get(name, {})
     if a.key: a.org, a.state = "billed by use", "refused" if who.get("out") else a.state
     if name == "API key" and loose == "offered": a.free, a.state, a.why = False, "not used", "ANTHROPIC_API_KEY holds it. You pay each reply, so it answers only once you put it first"
@@ -89,14 +89,14 @@ def shares(below, wide):
   those.sort(key=lambda a: (a is not first, not a.free))  # who answers now, then who steps in after it
   names = max([5, *(len(row[0]) for row in below or []), *(len(called(a.name)) for a in those)])  # the row of another kit can still follow
   for a in those:
-    if not a.windows and not a.state and not a.key and (a.name != "login" or a.org): made.append((called(a.name), "", "", None, "accounts"))  # it answered nobody yet
+    if not a.windows and not a.state and not a.key and (a.name != "login" or a.org): made.append((called(a.name), "", "", None, f"accounts {a.name}"))  # it answered nobody yet
     if not (known := [(share, ends, kind) for kind, (share, ends) in a.windows.items() if kind in SPANS]): continue
     share, ends, kind = max(known)
     day = lambda at: time.strftime("%d %b", time.localtime(at + me.offset))
     free = f"reset by {day(a.spare - 1)}" if a.spare < me.now + 3 * 86400 else "free reset"  # 15 columns are left beside a name, and the list tells the day of each
     at = hour(ends) if ends - me.now < 6 * 86400 else day(ends)
     note = free if a.spare > me.now else f"resets {at}" if names + 26 <= wide else at  # room for the longest time with its share, so that all rows say it alike
-    made.append((called(a.name), note, SPANS[kind], share, "accounts"))
+    made.append((called(a.name), note, SPANS[kind], share, f"accounts {a.name}"))
   return [*(below or []), *made]
 
 def serves(those):
@@ -195,7 +195,11 @@ def turns(rows): Accounts().move(-1 if rows < 0 else 1)
 @tip("account")
 def tells(name): return [({"add an account": "click to add an account", "use it first": f"click to use {called(name)} first from the next reply on"}.get(does := does_to(name), f"click to {does}"), "faint")]
 @tip("accounts")
-def door(_): return [("how much of each limit is used", "dim"), ("   click to see each account", "faint")]
+def door(name):
+  """Each limit of the account under the pointer: its row has room for the one that is used most, and the other one can stop it sooner."""
+  a = next((a for a in accounts() if a.name == name and a.windows), None)
+  known = [f"{said} {a.windows[kind][0]:.0%}" + f", resets {hour(a.windows[kind][1])}" * (a.windows[kind][1] > me.now) for kind, said in (("five_hour", "5 h"), ("seven_day", "week")) if a and kind in a.windows]
+  return [("   ".join(known) or "how much of each limit is used", "dim"), ("   click to see each account", "faint")]
 @click("accounts")
 def _(_): claude_accounts()
 
@@ -222,7 +226,7 @@ def paid(a):
   told = a.value[2] if a.kind == "reply" and a.value and len(a.value) > 2 else {}
   return (called(re.sub(r" \(.*\)$", "", told.get("who") or "")), told["passed"]) if "passed" in told else ("", "")
 
-payers, unmet = {}, {}  # who gave the reply before each one, and how many calls there were when none was found
+payers, unmet = {}, {}  # who gave the reply before each one and whom it passed, and how many calls there were when none was found
 @wrap("program")
 def moved(below, i):
   """A quiet line where another account answers than before, so nobody has to ask why."""
@@ -231,10 +235,12 @@ def moved(below, i):
   if name and i.key not in payers and unmet.get(i.key) != len(calls):
     row = lambda c: int(c.name.removeprefix("reply"))
     before = max((c for c in calls.values() if c.agent == a.agent and paid(c)[0] and row(c) < row(a)), key=row, default=None)
-    if before: payers[i.key] = paid(before)[0]
+    if before: payers[i.key] = paid(before)
     else: unmet[i.key] = len(calls)  # it can still come, once more of the past is read
-  if not name or name == payers.get(i.key) or not why and i.key not in payers: return below
-  return column("", text((f"{name} is used from now on: {why or 'it is the first account that is free'}", "dim"), lead=icon("swaps"), most=3), below)
+  was, passed = payers.get(i.key, ("", ""))
+  if not name or name == was or not why and not was: return below
+  first = "it " + "is free again and " * (f"{name} is " in passed) + ("comes first in your order" if given("order") == "list" else "resets first")  # it passed nobody, so what it was passed for itself is over
+  return column("", text((f"{name} is used from now on: {why or first}", "dim"), lead=icon("swaps"), most=3), below)
 
 @complete("account")
 def _(_): return [[a.name, a.state or "available"] for a in accounts()]

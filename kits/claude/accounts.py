@@ -4,6 +4,7 @@ import contextlib, fcntl, glob, hashlib, json, os, re, subprocess, sys, threadin
 KEEPS = 300  # how long Claude keeps what it cached, in seconds. An hour costs 2 times the input at each write, and this 1.25 times
 SIGNED_OUT, LOCKED, SHUT = 'signed out', 'locked', 'shut by Claude'
 WINDOWS = {'five_hour': '5 h', 'seven_day': 'week'}  # the limits of Claude by the names that it gives them
+SPANS = {'five_hour': '5-hour ', 'seven_day': 'weekly '}  # which limit stopped an account, for the person: beside a week that is half used `its limit` alone reads as wrong
 AGAIN = 1800  # an account at its limit is tried again after so long, since a limit can be lifted before its reset
 QUIET, PATIENCE = 900, 30  # so long an ask that got no answer speaks for all others, and so long in all an ask waits for the cache of another one
 SOON = 60  # and after so long by one ask alone while no other account serves: he lifted it and looks on. What Claude refuses costs no token
@@ -471,10 +472,11 @@ class Accounts:
       known['windows'] = {kind: [one.get('utilization') or 0, one.get('resetsAt') or 0] for kind, one in (info.get('unifiedWindows') or {}).items()}
     if info.get('status') != 'rejected' and (self.settings['credits'] or not info.get('isUsingOverage')):
       return False
-    end = max([info.get('resetsAt') or 0] + [one.get('resetsAt') or 0 for one in windows if one.get('status') == 'rejected'])
+    ends, kind = max(((one.get('resetsAt') or 0, kind) for kind, one in (info.get('unifiedWindows') or {}).items() if one.get('status') == 'rejected'), default=(0, info.get('rateLimitType') or ''))
+    end, which = max(info.get('resetsAt') or 0, ends), next((said for start, said in SPANS.items() if kind.startswith(start)), '')
     one_model = re.search('opus|sonnet|haiku|fable', info.get('rateLimitType') or '')
     end = end if end > time.time() else time.time() + (5 if end > time.time() - 60 else 300)  # one that passed while Claude told it, or while the machine slept, holds nobody up
-    self.park(name, 'at its limit until ' + time.strftime('%a %H:%M', time.localtime(end)), min(end, time.time() + AGAIN), self.model if one_model else 'all', end)
+    self.park(name, 'at its %slimit until ' % which + time.strftime('%a %H:%M', time.localtime(end)), min(end, time.time() + AGAIN), self.model if one_model else 'all', end)
     return True
 
   def environment(self, account, say=None):

@@ -99,7 +99,7 @@ def paid_rows(wide):
   """The accounts one under the other, or None."""
   if not (own := show("accounts", wide)): return None
   names, spans = min(max(len(x[0]) for x in own), 14), {x[2] for x in own}
-  head = text(("Accounts", "dim"), right=("used this week" if spans == {"week"} else "used", "faint"), cut=True, on=own[0][-1])
+  head = text(("Accounts", "dim"), right=("used" + " this week" * (spans == {"week"}), "faint"), cut=True, on=own[0][-1].partition(" ")[0])
   return box(column(head, *(used(wide, short(name, 14), *more, names, spans == {"week"}) for name, *more in own)), edge="none")
 
 @widget("commanded")

@@ -131,7 +131,7 @@ class Limits(Night):
     self.goes_on(20)
     self.scene = "end"
     self.law(not (asked := self.of_all("select said from entry where kind = 'ask' and said like '%@people%'")), "a person was asked", asked)
-    self.law(not (heard := [said[:300] for _, said in self.of_all("select said from entry where kind = 'reply' and said like '%at its limit%'")]), "an agent read of it", heard)
+    self.law(not (heard := [said[:300] for _, said in self.of_all("select said from entry where kind = 'reply' and said like '%at its %limit%'")]), "an agent read of it", heard)
 
 def main():
   plant = "--plant" in sys.argv
