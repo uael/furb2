@@ -401,9 +401,10 @@ class Help(View):
     line = lambda sign_, words, **o: row(text(*sign_, w=13), text((words, "dim"), cut=True, grow=True), **o)
     parts = [[text((group, "bold")), *[line([keyed(one)], said[one], on="" if one[-5:] == "enter" else f"helps {one}") for one in ones]] for group, ones in those.items()]
     parts.append([text(("Signs", "bold")), *[line([icon(one) for one in those_.split()] or [(SPIN[0], "accent")], words) for those_, words in SIGNS.items()]])
+    more = show("help more") or []  # parts of other kits, each a list of rows with its name first
     under = lambda some: [x for part in some for x in ["", *part]][1:]
-    rows, wide, high = under(parts), (me.width - 2 * edge() - 7) // 2, max(3, me.height - 11)
-    if me.width >= 90: rows = [row(column(left, w=wide), text("", w=3), column(right, w=wide)) for left, right in itertools.zip_longest(under(parts[:2]), under(parts[2:]), fillvalue="")]
+    rows, wide, high = under(parts + more), (me.width - 2 * edge() - 7) // 2, max(3, me.height - 11)
+    if me.width >= 90: rows = [row(column(left, w=wide), text("", w=3), column(right, w=wide)) for left, right in itertools.zip_longest(under(parts[:2] + more), under(parts[2:]), fillvalue="")]
     reads.first = max(0, min(reads.first, len(rows) - high))
     return sheet("Help", *rows[reads.first:reads.first + high], told=f"rows {reads.first + 1} to {reads.first + high} of {len(rows)}" if len(rows) > high else "")
   def move(self, by): reads.first += by

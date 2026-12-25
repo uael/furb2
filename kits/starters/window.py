@@ -216,6 +216,76 @@ def _():
   if not first.at: return False
   first.at = ""
 
+# What a new person meets, in one row above the input at the moment when it first matters, and each once. /help shows them all again
+
+notes = state("notes", new=False, now="", since=0.0, went=0.0, gone=[], told=0, undo=False)  # new: this person began here. now: the one that stands, since then. went: when the last one went. gone: those that he had here. told: how many of them his settings were given. undo: he turned the changes off by their note
+TOLD_ = "/config kits.starters.told "
+NOTES = {  # by the name that the setting `told` keeps: what it says, what a press on it says, the command that opens, and when it first matters
+  "program": ("Press a line of the work to see what it did", "", "", lambda: any(a.under and a.end and a.kind not in (*DONE, "reply") for a in calls.values()) and any(a.kind == "say" and a.words[0][:1] in "@" for a in calls.values())),
+  "changes": ("Read what changed, by file", "read", "changes", lambda: bool((show("altered") or [()])[0] and (show("uncommitted") or [()])[0])),  # with no git /changes has nothing to compare with
+  "price": ("See what this session cost", "see", "spending", lambda: sum(one.get("usd") or 0 for one in agents.values() if not one.get("plan")) > 1),
+  "context": ("See what fills the context. It makes room by itself", "see", "context", lambda: (one := agents.get(view.agent, {})).get("used", 0) * 2 > (one.get("window") or 1e9)),
+  "agents": ("Each agent has a talk of its own. Press one to go there", "", "", lambda: len(living()) > 1),
+}
+
+def noted_(): return [*dict.fromkeys([*(setting_("kits.starters.told").get("value") or []), *notes.gone])]
+def next_note():
+  """The one whose moment is now. After one went the next waits for another reply, so they never follow each other."""
+  if me.shown.get("fresh") or not (notes.new or setting_("kits.starters.told").get("value")) or not any(a.kind == "reply" and a.end and a.end > notes.went for a in calls.values()): return ""
+  had = noted_()
+  return next((name for name, (_, _, opens, when_) in NOTES.items() if name not in had and (not opens or window_command(opens)) and when_()), "")
+def note_goes():
+  if not notes.now: return
+  notes.gone, notes.now, notes.went, notes.undo = [*notes.gone, notes.now], "", me.now, False
+  keeps_notes()
+@on("key", "type", "click")
+def keeps_notes(*_):
+  """No session tells it again. Only a key or a press may speak for him, and the one that went by itself is kept at the next."""
+  if me.acting and notes.told < len(notes.gone): notes.told = len(notes.gone); send(command=TOLD_ + json.dumps(noted_()), to=me.first)
+
+@on("drawn")
+def _(*_):
+  if not me.whole or not me.linked or me.may != "command" or from_() is not None or not me.config["keys"]: return
+  if me.shown.get("fresh"):
+    if not notes.new and alone_(): notes.new = True
+  elif notes.now:
+    if any(getattr(i, "mine", False) and not getattr(i, "plain", False) and i.at > notes.since for i in items[-20:]): note_goes(); me.dirty = True
+  elif len(noted_()) < len(NOTES) and (name := next_note()): notes.now, notes.since, me.dirty = name, me.now, True
+
+@wrap("notices")
+def _(below):
+  if notes.now not in NOTES or dialogs: return below  # beside an open sheet it would be the brightest thing
+  says, press_, opens, _ = NOTES[notes.now]
+  off = lambda word, act: (("  ", ""), (word, "faint", f"note {act}"))
+  if notes.undo: says, press_, opens, more = "/changes is off", "undo", "", off("hide", "hide")
+  else: more = [*off("turn /changes off", "off"), *off("hide", "hide")] if notes.now == "changes" else off("hide", "hide")
+  on_ = "note undo" if notes.undo else f"note open {notes.now}" if opens else ""
+  line = text((says, "dim"), lead=icon("new"), right=["  ", *[(press_, "accent", on_)] * bool(press_), *more], cut=True, on=on_)
+  return column(below, line) if below else line
+
+@click("note")
+def _(what):
+  act, _, name = what.partition(" ")
+  if act == "open":
+    if name == notes.now: note_goes()
+    if any(type(d).__name__ == "Help" for d in dialogs): press("esc")
+    order(f"/{NOTES[name][2]}")
+  elif act == "hide": note_goes()
+  else: notes.undo = act == "off"; send(command=f"/config kits.git.on {'false' if notes.undo else 'default'}", to=me.first)
+@tip("note")
+def _(what): return [({"hide": "click to hide this row. /help shows it again", "off": "click to turn off the kit git, with /changes, commits and pull requests", "undo": "click to turn it on again"}.get(what) or "click to open it", "faint")]
+@key("esc")
+def _():
+  """Hide what a note says above the input."""
+  if not notes.now or draft.text or dialogs or any("reply" in (a.kind, a.under[:5]) for a in running(view.agent)): return False  # twice it stops the work, so then it is left to that
+  note_goes()
+
+@widget("help more")
+def _():
+  """What the notes said, for /help."""
+  rows = [text((says, "dim"), right=["  ", (press_, "accent")] if opens else None, cut=True, on=f"note open {name}" if opens else "") for name, (says, press_, opens, _) in NOTES.items() if not opens or window_command(opens)]
+  return [[text(("What furb tells once", "bold")), *rows]]
+
 # /demo: a session in which one real run plays again, and a card there that says each step in plain words
 
 view = state("view")
@@ -711,7 +781,7 @@ def _(below, a):
 
 @wrap("talk")
 def answers_only(below, i, on=False, high=0):
-  """What /import sends for him leaves no row with its digests: the answer names what came of it. The list shows what is left out, so of that no answer stays either. What went wrong stays."""
-  if getattr(i, "plain", False) and i.text.startswith(("/take_import ", "/leave_import ", "/undo_import")): return None
-  if getattr(i, "answers", False) and i.about.startswith("/leave_import") and not getattr(i, "failed", False): return None
+  """What /import sends for him leaves no row with its digests: the answer names what came of it. The list shows what is left out, so of that no answer stays either, nor of which notes he had. What went wrong stays."""  # what waits for the log is `mine` and not `plain` yet, and flashed for 80 ms
+  if getattr(i, "mine", False) and i.text.startswith(("/take_import ", "/leave_import ", "/undo_import", TOLD_)): return None
+  if getattr(i, "answers", False) and i.about.startswith(("/leave_import", TOLD_)) and not getattr(i, "failed", False): return None
   return below

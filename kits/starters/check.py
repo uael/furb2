@@ -31,9 +31,28 @@ def first_page(w):
   for wide, high in (68, 56), (60, 20): w.resize(wide, high); w.until("What shall we do in"); w.until("Prompt +Python"); w.rest(0.5); w.shown(f"first_page_{wide}x{high}")
   w.resize(100, 40); w.until("Describe a task"); w.type("go\r"); w.until(r"\n    It is done"); assert "ChatGPT" not in w.text() and "see and change" not in w.text(), w.text()
 
+def first_notes(w):
+  """Who is new here is told a thing once, at the moment when it first matters: what the program did, his changes and the agents. A press opens or hides it, his next words end it, the next session is silent, and /help shows them all."""
+  subprocess.run("git init -q -b main . && git config user.email ada@example.com && git config user.name ada && echo 1 > a.py && git add . && git commit -qm 'Paint the door'", shell=True, cwd=w.room, check=True)
+  toml = w.base / "home/furb.toml"
+  w.resize(100, 40); w.until("see and change", 60); w.type("look\r"); w.until("Looked"); w.until("Press a line of the work to see what it did +hide"); assert "what changed" not in w.text(), w.text()
+  w.type("write\r"); w.until("Wrote"); w.until("Read what changed, by file +read +turn /changes off +hide"); assert "Press a line" not in w.text(), w.text()
+  w.press(*w.find("turn /changes off")); w.until("/changes is off +undo +hide", 60); w.press(*w.find("undo")); w.until("read +turn /changes off", 60); w.resize(68, 56); w.until("read +turn /changes off +hide"); w.rest(1); w.shown("first_notes_68x56"); w.resize(100, 40); w.until("read +turn"); w.rest(2)
+  w.press(*w.find("read +turn")); w.until("door.py"); w.until("next change"); w.type("\x1b"); w.until("Message main"); assert "by file" not in w.text(), w.text()
+  w.type("call\r"); w.until("Called"); w.until("Each agent has a talk of its own. Press one to go there +hide"); w.rest(1); w.type("\x1b"); w.until(r"(?s)\A(?!.*Each agent has)")
+  for _ in range(60):
+    if 'told = ["program", "changes", "agents"]' in toml.read_text(): break
+    w.rest(0.5)
+  else: raise AssertionError(f"what he had is not kept: {toml.read_text()}")
+  assert "kits.starters.told" not in w.text(), w.text()
+  w.type("/help\r"); w.until("What furb tells once"); w.until("Read what changed, by file +read")
+
 BEGUN_ = 'said = [t[1] for t in history if t[0][:1] == "@"][-1]\nsay(f"Begun: {said}")'
-WINDOWS = {"first_things": (BEGUN_, first_things), "first_page": ('say("It is done.")', first_page, {".keep": ""})}
-WINDOW_PLANTS = {"first_things": ('if said: emit("fill", said)', 'if said: emit("fill", said); press("enter")'), "first_page": ('return bool(re.match(r"/(config', 'return bool("" and re.match(r"/(config')}
+WINDOWS = {"first_things": (BEGUN_, first_things), "first_page": ('say("It is done.")', first_page, {".keep": ""}), "first_notes": ("""said = [t[1] for t in history if t[0][:1] == "@"][-1]
+if "look" in said: await bash("ls"); say("Looked")
+elif "write" in said: await write("door.py", "red = 1"); say("Wrote")
+else: await start_agent("judge"); say("Called")""", first_notes, {".keep": ""})}
+WINDOW_PLANTS = {"first_things": ('if said: emit("fill", said)', 'if said: emit("fill", said); press("enter")'), "first_notes": ("if name not in had and", "if"), "first_page": ('return bool(re.match(r"/(config', 'return bool("" and re.match(r"/(config')}
 
 # /demo
 

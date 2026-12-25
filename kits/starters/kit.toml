@@ -9,6 +9,12 @@ names = "runs"  # it answers in the session of a demo alone, whose own settings 
 program = "replay.py"
 who = true
 
+[settings.told]
+title = "Notes that you have seen"
+type = "list of texts"
+default = []
+about = "furb tells a new person five things, each once at the moment when it first matters, and writes here which ones. /help shows them all again"
+
 [settings.runs]
 title = "The replay of this session"
 type = "list of tables"
