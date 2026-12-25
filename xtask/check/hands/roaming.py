@@ -58,9 +58,15 @@ def ends_with_it(change):
   a.key("enter"); k.rests(); assert k.shows() == [("", "")] * 2 and not k.things, (k.shows(), k.things)
   h = Hand(change, ("shortcuts",)); h.line(seen='{"agents": true}', agents=[{"name": "main", "model": "opus/high", "ended": False}]); h.types("words"); h.rests(); assert "\"keep\": \"draft" not in json.dumps(h.out)
 
+def stays_empty(change):
+  """What he takes away before the link stands stays away, in his other window too, as right after a start."""
+  k = Keeper(change); (a, _), _ = k.hands; a.types("the plan"); k.rests()
+  k.leaves(a); a.key("ctrl+u"); k.back(a); k.rests(); assert k.shows() == [("", "")] * 2 and not k.things, (k.shows(), k.things)
+
 F = "kits/shortcuts/window.py"
 LAWS = [
   (goes_with_him, None, {F: [("if mine == had or not mine:", "if not mine:")]}), (goes_with_him, None, {F: [('  return {**now_, "key": key}', "  return below")]}),
   (no_word_lost, None, {F: [("link.refused.get(name) == (value, link.numbers.get(name, 0), until_(name))", "name in link.refused")]}), (no_word_lost, None, {F: [(": puts_by(theirs)", ": pass")]}),
   (ends_with_it, None, {F: [('"row" not in said and', "0 and")]}), (ends_with_it, None, {F: [("not link.told or link.waits or", "link.waits or")]}),
+  (stays_empty, None, {F: [("if theirs == had: pass", "if False: pass")]}),
 ]

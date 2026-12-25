@@ -459,7 +459,8 @@ def agrees(name, one):
   if one and one.get("until") in roams.gone: theirs, left = None, None if one["until"] in state("sent") else {}  # it went out here, and the log does not hold it yet, or never will
   elif name != "aside" and one: roams.until = link.heard = one.get("until") or roams.until
   elif name != "aside" and roams.until == link.heard: roams.until = ""  # over, so what he writes next is another message
-  if mine == had or not mine: fills(name, theirs) if mine != theirs else None
+  if theirs == had: pass  # only he changed it, such as before this link stood, also when he took it all away
+  elif mine == had or not mine: fills(name, theirs) if mine != theirs else None
   elif theirs and mine["python"] == theirs["python"] and theirs["text"].startswith(mine["text"]): fills(name, theirs)
   elif theirs and name == "aside": earlier.said = [*earlier.said, "/run " * theirs["python"] + theirs["text"]]
   elif theirs and not (mine["python"] == theirs["python"] and mine["text"].startswith(theirs["text"])): puts_by(theirs)
