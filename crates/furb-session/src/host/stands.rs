@@ -33,9 +33,9 @@ fn firsts(session: &mut Session) -> Result<()> {
 }
 
 impl Host {
-  /// What moves with each change of how it stands: a row of a log, a halt, or the end of a call that was stopped.
+  /// What moves with each change of how it stands: a row of a log, a halt, an end, or the end of a call that was stopped.
   pub(super) fn rows(&self) -> (i64, usize) {
-    (self.agents.values().map(|session| session.row * 2 + i64::from(session.halted.is_some())).sum(), self.agents.values().map(|session| session.open.len()).sum())
+    (self.agents.values().map(|session| session.row * 4 + 2 * i64::from(session.ended()) + i64::from(session.halted.is_some())).sum(), self.agents.values().map(|session| session.open.len()).sum())
   }
 
   /// Write how this session stands once that is another way than its file says, at a look: at each row it took half of the work of a message. One

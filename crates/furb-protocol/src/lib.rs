@@ -96,7 +96,7 @@
 //!
 //! `{"key": k, "to": agent, "rename": name}` gives a living one another name, by the entry `["named", name, who]`. Each client that reads along, and one that
 //! comes again with its first name in `entries`, hears `{"named": {"was": old, "is": name}}` once, and each line from there on has the new name. The name with
-//! which it is born stays its address: a word to it still arrives, and no other agent gets it. Once `main` is deleted, that name leads to the first one.
+//! which it is born stays its address: a word to it still arrives, and no other agent gets it. Once `main` is deleted, a word to it is one to nobody.
 //!
 //! `{"key": k, "to": agent, "choose": true}` says to whom a person speaks from now on: what he says, asks or commands with no `to` goes to that agent as
 //! long as it lives, also after a restart, and else to the first one. `people` has it beside his name as `agent`, by the name of its birth. Such a line that

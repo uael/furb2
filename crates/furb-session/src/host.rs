@@ -278,15 +278,15 @@ impl Host {
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
     let stood = fs::read(folder.join(Stands::FILE)).ok().and_then(|said| serde_json::from_slice(&said).ok()).unwrap_or_default();
     let mut host = Self { people, went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), stood) };
-    // A file stands in the place of one that was deleted, and the others go on without it.
+    // A file stands in the place of one that was deleted, and the others go on without it. A kill can leave that file to be made here.
+    for one in fs::read_dir(host.folder.join(GONE)).into_iter().flatten().flatten() {
+      host.jobs.push(bury(&host.folder, one.path())?);
+    }
     if !Log::stands(&main) && !host.folder.join(MAIN).is_file() {
       host.makes()?;
       if !host.home.shipped.mine.exists() {
         host.first_model();
       }
-    }
-    for one in fs::read_dir(host.folder.join(GONE)).into_iter().flatten().flatten() {
-      host.jobs.push(bury(&host.folder, one.path())?);
     }
     let (mut all, mut missed) = (Vec::new(), Vec::new());
     for one in fs::read_dir(&host.folder).map_err(Fault::at(&host.folder))? {
@@ -674,7 +674,8 @@ impl Host {
     };
     let who = by.as_deref().unwrap_or(who);
     let own;
-    let mut to = match to {
+    // Once the agent `main` was deleted, a word to it is one to nobody.
+    let mut to = match to.filter(|to| names_one(&what) || **to != *MAIN || find(&self.agents, to).is_some()) {
       Some(to) if matches!(what, What::Begin(_)) => to,
       Some(to) => find(&self.agents, &to).map(|session| session.id.to_string()).map_or(to, Cow::Owned),
       None if matches!(what, What::Event(..) | What::Said(_)) => { own = self.unnamed(who, &key)?; Cow::Borrowed(&*own) }
@@ -1215,10 +1216,14 @@ fn eldest(agents: &BTreeMap<String, Session>) -> Option<&Session> {
   agents.values().min_by_key(|session| age(session))
 }
 
-/// The agent that is called so, or was. The name `main` leads to the eldest once the one that had it was deleted.
+/// Whether this ends or names an agent, or a thing that it has, so that it means this one and no other in its place.
+fn names_one(what: &What) -> bool {
+  matches!(what, What::Begin(_) | What::End(_) | What::Rename(_) | What::Answer(..)) || matches!(what, What::Event(said, _) if kind(said) == "stop")
+}
+
+/// The agent that is called so, or was.
 fn find<'a>(agents: &'a BTreeMap<String, Session>, name: &str) -> Option<&'a Session> {
-  let named = agents.get(name).filter(|session| !session.ended()).or_else(|| agents.values().filter(|session| session.is(name)).max_by_key(|session| !session.ended()));
-  named.or_else(|| eldest(agents).filter(|_| name == MAIN))
+  agents.get(name).filter(|session| !session.ended()).or_else(|| agents.values().filter(|session| session.is(name)).max_by_key(|session| !session.ended()))
 }
 
 /// What a label can give as the name of an agent.
