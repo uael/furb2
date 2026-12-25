@@ -2,6 +2,8 @@
 PROGRAMS = ["say('so')", "await bash('make')", "print('on')"]
 COMMANDS = ["/queue then paint it", "/unqueue 1"]
 LINES = {"/queue then paint it": {"message": "then paint it"}, "/unqueue 1": {"id": 1}}
+HIS = {"queue": "", "unqueue": "/queue some"}  # a person alone leaves a message for after the work, and only who wrote it takes it back
+WORDS = {("unqueue", "id"): ("1", 1)}
 WAKES = ("/queue ",)
 PLANTS = [
   ("it comes in the middle of the work", '@on("rest")\ndef _gives', '@on("call", "rest")\ndef _gives'),

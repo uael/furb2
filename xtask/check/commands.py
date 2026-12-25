@@ -4,7 +4,7 @@ each way to write its command, on every kit, and all must send the same events a
   uv run --no-project -p 3.15 python -B xtask/check/commands.py
 
 It fails a function with no first line, one that no case brings to a good end, and one that breaks on words that its signature offers. The
-words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS, and one of a kit in WORDS of the check of its kit.
+words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS, and one of a kit in WORDS of the check of its kit. HIS there names what a person alone does.
 
 Whom a function is for stands in `COMMANDS` of its kit, and in `_COMMANDS` of the engine: some words when a person uses it, "" when it is for agents, "/new" at an older name. One of ours that is not named there is a fault,
 and so are words that are too long for a row of the list.
@@ -34,6 +34,7 @@ for check in CHECKS.values(): OURS |= getattr(check, "WORDS", {})
 NOT = {"show"}  # it is a function, which /run takes and no word can be
 ALWAYS = {("write", "text"), ("answer", "id")}  # write(text) takes a Text that a program holds, and answer(value) the ask of its program
 for one in CHECKS.values(): OURS |= getattr(one, "OURS", {}); ALWAYS |= getattr(one, "ALWAYS", set())  # a kit names its own words
+HIS = {name: before for one in CHECKS.values() for name, before in getattr(one, "HIS", {}).items()}  # what a person alone does, with the command that he gives before it: a program is refused, and he is not
 LINES = {
   "/bash grep -c red *.txt": {"command": "grep -c red *.txt"}, "/read my notes.md": {"path": "my notes.md"}, "/write notes.txt a red  door": {"path": "notes.txt", "text": "a red  door"},
   "/ask str which door is it": {"answer_type": "str", "message": "which door is it"}, "/ask to=bob str which door": {"to": "bob", "answer_type": "str", "message": "which door"}, "/answer the red one": {"value": "the red one"},
@@ -197,6 +198,14 @@ def uncounted(text):
 
 def doors(walk, seen, name, f):
   """What is wrong with one function, through both of its doors."""
+  if name in HIS:
+    after = lambda work, *words: apart(lambda: (HIS[name] and given(walk, HIS[name]), walk.sent.clear(), work(walk, *words))[2])
+    for line, words in cases(walk, name, f):
+      (sent, (how, end)), (_, answers) = after(called, name, words), after(given, line)
+      seen[how if how != "refuses" else "ends"] += 1  # its good end is that of the person
+      if how != "refuses" or sent: yield f"{name}(**{words}) is of a person alone, and a program {how} with {end!r} and sends {sent}"[:700]
+      if answers != ["done"]: yield f"{line} of a person is answered {answers}"[:700]
+    return
   ends, end = [], ""
   for line, words in cases(walk, name, f):
     try: (sent, (how, end)), (came, answers) = apart(called, walk, name, words), apart(given, walk, line)
@@ -213,6 +222,7 @@ PLANTS = [
   ("the text of a file goes into its name", " or q.default is None and k is str", ""), ("a name takes the words after it", '"id", "to", "name", "key", "label"', ""), ("a text gives words away", "(t in (bool, int, float) or p.name in", "(True or p.name in"),
   ("a number takes the words after it", "t in (bool, int, float) or ", ""), ("the last word keeps its name", '.removeprefix(p.name + "=")', ""),
   ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("a verb does not say whom it is for", '"commit pull_request', '"pull_request', "git"), ("a word does not say what it names", '"later": {"name": "question"}, ', "", "choose"), ("a word names what no window knows", '"resume": {"name": "paused agent"}', '"resume": {"name": "sleeper"}', "agents"), ("a word of other programs leads to a name of before", '"compact": "Compact the context. ', '"compact": "/filled", "gone": "', "compact"), ("what stands behind the point names a function", "until /resume or", "until resume() or", "agents"), ("the list says too much", '"Change the model"', '"Change the model from your next reply on"'),
+  ("an agent does what a person alone does", "  if not p or not p.who: raise Refused(", "  if False: raise Refused(", "followups"), ("a person is refused what he alone does", "  if not p or not p.who: raise Refused(", "  if True: raise Refused(", "followups"),
   ("the answer is lost", "    told, failed = \"\" if got is None", "    told, failed = \"\" if got is not None"),
 ]
 

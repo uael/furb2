@@ -41,7 +41,7 @@ CASES = {
   "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "members": ("/members", "is here, can run commands, owner", False),
   "mcp": ("/mcp", "No MCP server yet|all its tools", True), "login": ("/login", "Search providers", True), "skills": ("/skills", "Search skills by name", True), "keys": ("/keys", "Search keys", True), "theme": ("/theme", "Tokyo Night", True), "history": ("/history", "Search what you sent in this project", True), "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "refresh": ("/refresh", ANEW, False), "new": ("/new", "What shall we do in room", False), "quit": ("/quit", None, False),
 }
-HAND = {"new": "The new session stands", "find": "tab +use this view", "stop": "not done", "restart": "a press of yours restarts", "refresh": "a press of yours begins", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
+HAND = {"new": "The new session stands", "stop": "not done", "restart": "a press of yours restarts", "refresh": "a press of yours begins", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
 
 def given(door, names, root):
@@ -79,9 +79,12 @@ def given(door, names, root):
           end = time.monotonic() + 20
           while w.raw.count(BEGINS) == began: assert time.monotonic() < end, f"the window goes on as it was:\n{w.text()}"; w.read(0.05)
           w.until("Message main", 20)
+        elif shuts:  # what an agent opens leaves him his own input until tab, so what the view asks for can come only then
+          comes(WAITS if door != "typed" else f"{sought}|{WAITS}")  # its name stands above, and a screen is read from there: the row at its foot comes a moment later
+          if re.search(WAITS, w.text()): w.type("\t"); comes(WAITS, there=False)
+          comes(sought)
         else: comes(sought)
         if sought == COPIED: assert w.copied() == "heard", f"the clipboard has {w.copied()!r}"
-        if shuts and re.search(WAITS, w.text()): w.type("\t"); comes(WAITS, there=False)
         if shuts: w.type("\x1b"); comes(sought, there=False)
         if name == "claude_login" and door == "typed": comes("is not signed in")  # its program goes on behind the card, and until it ends /quit asks what becomes of it. `furb say` waits for that by itself
         if name == "image": w.type("\x7f\x7f"); comes(sought, there=False)  # it stands in his input, before the lines that follow
@@ -101,8 +104,9 @@ def given(door, names, root):
   return bad
 
 def brief(why):
-  """The end of what went wrong, with a screen as one line."""
-  return " / ".join(row for one in str(why).split("\n") if (row := one.strip(" ▄▀━")))[-700:]
+  """What went wrong and the end of the screen behind it, as one line."""
+  first, *rows = [row for one in str(why).split("\n") if (row := one.strip(" ▄▀━"))] or [""]
+  return " / ".join([first[:300], " / ".join(rows)[-600:]])
 
 def ended(w):
   """The window leaves the terminal: its end gives the screen back."""
