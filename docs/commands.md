@@ -32,10 +32,12 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/find` | Find a text in this session, back in time. ctrl+f does the same |  |
 | `/goal` | Work until a command ends well. Each time the agent comes to rest the command runs, until it succeeds | wishes |
 | `/help` | See what you can do here, with its key, and find the rest by a few letters |  |
+| `/history` | Search what you sent in this project, and put it into the input again. ctrl+r does the same | projects |
 | `/image` | Put an image into the message: that of the clipboard, or the file at a path on this machine | sight |
 | `/install` | Add a kit from a repository. By owner/repo or any address of git, and it is on at once | store |
 | `/invite` | Invite a guest. He comes in through ssh, by his name on GitHub or his public key | invite |
 | `/issues` | Take work from the issues. Each one that is yours or that you marked with 👍 gets an agent on a branch of its own | git |
+| `/keys` | Show what each key does, find one by its words, and press it | shortcuts |
 | `/later` | Put a question off. It stays open, and you are not asked again until you take it up | choose |
 | `/login` | Sign in to a provider of models, or see where you are signed in |  |
 | `/mcp` | List MCP servers and sign in. What each server gives the agent, and a page to sign in where one asks for it | mcp |
@@ -44,6 +46,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/openrouter_login` | Sign in to OpenRouter. On a page of your browser, for the models of all makers | openai |
 | `/pause` | Pause the agent. It and those that it began ask no model until /resume or your next word | agents |
 | `/plan` | Think first and change nothing. The agent only thinks and answers until /plan no | plan |
+| `/queue` | Leave a message for after the work. The agent gets it once nothing runs any more | followups |
 | `/read_only` | Let the agent change no file. It only reads and looks until /read_only no | guard |
 | `/recap` | See what happened since a moment. What was done, what is in work and what waits for you | agents |
 | `/refresh` | Begin this window anew at once, with your message and your place as they are. f7 does the same |  |

@@ -38,6 +38,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
 | discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
 | emoji | A sign by its name in the input, as :rocket. Type a colon and two letters, and choose. | on |
+| followups | By alt+enter a message waits until the agent has done its work, and the arrow up takes it back into the input. | on |
 | gauge | Shows how full the context of an agent is and what fills it, and opens each part of what it reads in the place of the talk. | on |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
@@ -56,6 +57,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
 | schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | on |
+| shortcuts | /keys shows what each key does. alt+pageup and alt+pagedown go from message to message, and ctrl+l opens what the last command wrote. | on |
 | sight | Images: a screenshot, a photo or a drawing, as you see it. | on |
 | [skills](#skills) | Offers your skills to each agent, which loads one when a task needs it. | on |
 | spending | What the replies of all sessions cost today and in the last seven days: by agent, session, account, model and hour, and who uses up each limit. | on |
