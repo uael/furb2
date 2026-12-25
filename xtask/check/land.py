@@ -11,7 +11,7 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
 # ///
-import atexit, collections, faulthandler, fcntl, filecmp, json, os, pathlib, re, subprocess, sys, tempfile, threading, time
+import atexit, collections, faulthandler, fcntl, filecmp, io, json, os, pathlib, re, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import lines, parts, public
@@ -141,7 +141,10 @@ def differ(*what): return {name for name in must("git", *what, "-z", at=ROOT).sp
 def laid(names, puts=False):
   """What stands at these paths of the main folder once a draft has landed: its lines, and those that others have open there. Where both changed the same lines nothing moves. With puts it is written there file by file, each read again right before its replace, since others save meanwhile."""
   lands, olds = {name: (TREE / name).read_bytes() for name in names if (TREE / name).exists()}, {}
-  for name in lands: held = subprocess.run(["git", "show", f"main:{name}"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL); olds[name] = None if held.returncode else held.stdout
+  held = io.BytesIO(subprocess.run(["git", "cat-file", "--batch"], cwd=ROOT, input="".join(f"main:{name}\n" for name in lands).encode(), stdout=subprocess.PIPE, check=True).stdout)  # one git for all of them: one for each took up to 3 s at a load of 300
+  for name in lands:
+    head = held.readline().split()
+    olds[name] = None if head[-1] == b"missing" else held.read(int(head[-1]) + 1)[:-1]
   def now(name): return (ROOT / name).read_bytes() if (ROOT / name).exists() else None
   def both(name, stands): return lands[name] if stands == olds[name] else parts.merged(stands, olds[name] or b"", lands[name])
   here = [name for name in lands if olds[name] is None or (ROOT / name).exists()]  # another took the rest away, and that stays open
@@ -350,7 +353,7 @@ def land(branches, own="", draft=""):
       except SystemExit: pass  # it stood on one that is out
     wrong = built()
   if wrong: sys.exit(wrong)
-  step("build")
+  step("build"); holds(REST, "had its build and held the line")  # its time begins anew: two were cut half a minute before main moved, and the build of ten minutes was lost for all who went along
   ready, builds, told = ROOT / "target/ready", ROOT / "target/builds", []
   def tell(text): told.append(text); print(text, flush=True)
   moves = open(ROOT / ".git/main.lock", "w"); fcntl.flock(moves, fcntl.LOCK_EX); step("wait for main")  # main and target/ready move under it alone, so a build of minutes holds up no text
