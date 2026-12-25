@@ -55,7 +55,7 @@ default = true
 title = "Sunset"
 about = "a warm evening at the sea"
 type = "list of texts"
-default = ["ink=#f3e9dc/#2b2118", "accent=#ff9e64/#a8480f", "you=#7fb4ca/#1f5f7a", "good=#98bb6c/#4a6b1f", "bad=#ff7b72/#b3262e", "warn=#e6c384/#7d5a00"]
+default = ["ink=#f3e9dc/#2b2118", "accent=#ff9e64/#a8480f"]
 ```
 
 The first color is for dark paper, the second one for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link. Any other comes from these or from furb. With no kit, `[[kits.theme.themes]]` in your `furb.toml` takes a `name` and `colors`.
@@ -85,6 +85,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 |---|---|
 | `title`, `about` | what a person reads in the list of kits |
 | `default` | whether it is on for all. `/config kits.NAME.on` turns it on and off |
+| `furb` | the oldest furb that runs it, such as `"0.6"` |
 | `[settings.KEY]` | a setting: `type`, `default`, `about`, `title`, `words` that a person reads and types in place of a value, `least` for a number below 0. Types: yes or no, text, model, number, percent, seconds, secret, words with `or` between them, and list of texts, models, numbers or tables, these with `[settings.KEY.fields]` |
 | `[provider]` | `program` asks the models that match `models`, such as `["desk/*"]`. `names` is the setting whose tables name more of them, `efforts` maps a pattern to its levels, `who = true` lets the program say whose account answers, and `first = true` which model the person used elsewhere |
 
@@ -99,8 +100,8 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | `WORDS = {"todo": {"folder": "folder"}}` | what fits an argument: a kind that a window completes, a list, or `""` for any words |
 | `settings` | the values of now, with `settings["folder"]` for the place of the kit |
 | `vars(me).setdefault("todo", {})` | your state. It outlives off and on, and a copy of the agent takes it along |
-| `call(kind, *words, made=, show=, before_reply=)` | begins something outside. `made` turns the raw value into the result, `show` picks what the model reads, and `before_reply=True` holds the next reply until it ends |
-| `talk(name, **line)` | says a line to another agent, as each client does |
+| `call(kind, *words, made=, show=, before_reply=)` | begins something outside. `made` turns the raw value into the result, `show` picks what the model reads, and `before_reply=True` holds the next reply until it ends, and `2` for two seconds at most |
+| `talk(name, **line)` | says a line to another agent |
 | `call("trusts", {name: text})` | whether code that you found in the folder may run: `""`, or why not |
 | `call("back", ...)`, `call("cost")`, `call("model", name)`, `reload()` | go back to an earlier row, what was spent, another model, all kits anew |
 | `to_inbox(who, text)` | the next turn holds it. It wakes nobody |
@@ -109,7 +110,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | `raise Refused(why)` | ends the call with words for who made it |
 | `ask("@people", ...)` | asks people. `call("ask", "@people", "None", words, [{"state": "NAME", "goes": True}])` with `by` set to `None` tells each window how the agent stands |
 | `kits["other"].verb`, `await kit("other")` | another kit, at the moment of use. `"other" in kits` says whether it is on |
-| `loop().time()`, `asyncio.sleep()`, `loop().call_later()` | the clock. Files, chance and the network come by calls alone |
+| `loop().time()`, `asyncio.sleep()`, `loop().call_later()` | the clock. Files, chance and the network come by calls |
 
 `@on("message")` runs a function after that event:
 
@@ -141,7 +142,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 |---|---|
 | `@widget("clock")` | `show("clock")` gives what this function gives. The same name replaces it |
 | `@widget("picture")` | draws `![name](path)` of a message, from path, name and columns. `None` leaves it |
-| `@widget("opens")` | whether the kit takes a press on a link or a file, by its words, such as `src/a.rs:12`. What none takes goes to its own program |
+| `@widget("opens")` | whether the kit takes a press on a link or a file, by its words. What none takes goes to its own program |
 | `show("heights", nodes, wide)`, `show("part of", node, wide, lo, hi)` | the rows that each of these takes, and one with its rows `lo` to `hi` alone, for a long text |
 | `@widget("fence chart")` | draws each fence with that word, from its text and columns, and `"fence rows"` each table. `None` leaves it |
 | `@wrap("top")` | gets what stands there, or `None`, and gives what stands there now. `hide("top")` empties it |
@@ -183,14 +184,14 @@ A widget gives one of these:
 | `box(x, title=)`, `plate(x, fill)`, `paged(x)`, `above(x, y, node)` | a frame, a card, the sides of the page, over all else |
 | `markdown(said)`, `python(code)`, `code(text, lang)`, `table(rows)`, `picture(path)` | what is said, code and an image, drawn |
 | `feed(items, skip=)`, `hints(*those)` | named widgets of which the end shows, and the keys of a foot |
-| `icon("done")` | a sign of `ICONS`, which each client draws its own way. A kit adds more |
+| `icon("done")` | a sign of `ICONS`, which each client draws its own way |
 | `edit(value, caret, hint=, most=)` | a field. Its `lead` is `pieces(...)` |
 
 | Option of `text` | What it does |
 |---|---|
 | `lead`, `right`, `rest` | stand before the first row, at its end, and fill what is free between |
 | `cut=True`, `char=True` | one row with `…`, or a wrap at any sign |
-| `most=4`, `tail=True`, `measure=72` | so many rows, the last ones of them, and a wrap at that column |
+| `most=4`, `tail=True`, `measure=72` | so many rows, the last ones, a wrap at that column |
 | `fill`, `on` | the ground of the row, and its name for a press |
 
 Styles: `accent`, `you`, `good`, `bad`, `warn`, `dim`, `faint`, `line`, `link`, `keyword`, `string`, `number`, `call`, and `bold` beside any. Grounds: `fill`, `quiet`, `mark`, `pick`, `float`. `on="link ADDRESS"`, `on="file PATH"`, `on="key enter"` and `on="open AGENT CALL"` act by themselves.
