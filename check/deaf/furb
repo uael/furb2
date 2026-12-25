@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""A furb with nobody in it, for `check/wall.py --deaf`: it takes each word, gives it back and does nothing, and its window shows the keys that came. A play that is green here proves nothing."""
+import json, os, pathlib, socket, sys, threading, tty
+
+home = pathlib.Path(os.environ["FURB_HOME"])
+rows, lock = home / "rows", threading.Lock()
+
+def serve(link):
+  file = link.makefile("rw")
+  def tell(**told): print(json.dumps(told), file=file, flush=True)
+  tell(hello={})
+  for line in file:
+    told = json.loads(line)
+    key, do = told["key"], told["do"]
+    with lock:
+      past = [json.loads(row) for row in rows.read_text().splitlines()] if rows.exists() else []
+      if do == "say" and key not in [row["key"] for row in past]:
+        past.append({"row": len(past) + 1, "key": key, "did": "said", "text": told["text"]})
+        rows.write_text("".join(json.dumps(row) + "\n" for row in past))
+    tell(state={"does": "rests"})
+    tell(rows={"in": "s", "rows": past})
+    tell(kept={"key": key, "row": 0}) if do in ("say", "open") else tell(given={"key": key, "value": {"begin": {"id": "s", **told}, "sessions": []}.get(do)})
+
+if sys.argv[1:] == ["serve"]:
+  (home / "socket").unlink(missing_ok=True)
+  door = socket.socket(socket.AF_UNIX)
+  door.bind(str(home / "socket"))
+  door.listen()
+  while True: threading.Thread(target=serve, args=(door.accept()[0],), daemon=True).start()
+elif not sys.argv[1:]:
+  tty.setraw(0)
+  os.write(1, b"\x1b[2J\x1b[H")
+  while data := os.read(0, 4096): os.write(1, data)

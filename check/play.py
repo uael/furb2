@@ -1,0 +1,297 @@
+"""One play of a story on the real furb, in a home of its own: what a person types or presses, what the model writes, and what he then sees.
+
+uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.beside [--kills]    each step, and at a fault all that stood there
+
+A play is the lines below the head of a story in check/stories.toml. Each line is a step, and /9 behind its verb gives it 9 seconds in place of 5:
+  model CODE            the next reply of the model, with \n between its lines. A line `pause 2`, `thinks why` or `done cut: why` is no code. With none left it says "heard: " and the words
+  open [120x40]         a window of furb in the folder of the project, beside those that are open. `window 1` takes the first one again
+  type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, the TEXT under the pointer, `up 3`. `menu` is the right button, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
+  say, run, do          words, a program or {"do": ..} by a face with no window
+  $ COMMAND             in a shell of that folder
+  see, once, state, gone  TEXT stands there, stands there one time, stands in how it is now, or no more: on the screen, or in the rows and the state, or in what the command wrote, whichever acted last
+  raw REGEX, clip TEXT  the window wrote it, as \\x1b\\[\\?1049l, or it lies in the clipboard, by OSC 52 or pbcopy
+  holds COMMAND         a command of a shell ends well, tried until it does
+  name REGEX            the same, and $1 is its group in all later steps
+  read, unread          what the model was given with its last request has TEXT, or has it not
+  file PATH TEXT, wait 1, kill daemon, kill window, kill all as a machine that goes down, kills 9 of the daemon by chance while the play goes on
+$P is the folder of the project and $R that of furb. The play of a number runs there, with the home of who runs it.
+"""
+import base64, fcntl, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
+
+root = pathlib.Path(__file__).resolve().parents[1]
+FURB = pathlib.Path(os.environ.get("FURB") or root / "target/debug/furb")
+MODEL = r"""
+import json, pathlib, re, time
+here, took = pathlib.Path(__file__).parent, pathlib.Path("took.py")
+def reply(ask):
+  (here / f"ask{time.time_ns()}.json").write_text(json.dumps(ask))
+  if not took.exists():
+    for one in sorted(here.glob("next*")):
+      try: one.rename(took)
+      except FileNotFoundError: continue
+      break
+  if took.exists():
+    for row in took.read_text().splitlines(True):
+      word, _, rest = row.strip().partition(" ")
+      yield float(rest) if word == "pause" else {word: rest} if word in ("done", "thinks") else row
+    return
+  turns = [n for n, (name, _) in enumerate(ask["history"]) if name == "turn"]
+  new = [(name.split()[0], text) for name, text in ask["history"][turns[-2] if turns[1:] else 0:] if re.match(r"@|ask\d", name)]
+  yield "".join(f"answer({'heard: ' + text!r}, {name!r})\n" if name[0] != "@" else f"say({'heard: ' + text!r})\n" for name, text in new) or "pass\n"
+"""
+KEYS = {"enter": "\r", "esc": "\x1b", "tab": "\t", "shift+tab": "\x1b[Z", "space": " ", "backspace": "\x7f", "up": "\x1b[A", "down": "\x1b[B", "right": "\x1b[C", "left": "\x1b[D", "home": "\x1b[H", "end": "\x1b[F",
+  "pageup": "\x1b[5~", "pagedown": "\x1b[6~", "delete": "\x1b[3~", "shift+enter": "\x1b[13;2u", "alt+enter": "\x1b\r", "alt+left": "\x1b[1;3D", "alt+right": "\x1b[1;3C", "alt+up": "\x1b[1;3A", "alt+down": "\x1b[1;3B", "f7": "\x1b[18~", "blur": "\x1b[O", "focus": "\x1b[I"}
+
+class Red(Exception):
+  """What did not come, for the owner of the story."""
+
+def flat(value):
+  if isinstance(value, dict): value = [*value.values()]
+  return " ".join(map(flat, value)) if isinstance(value, list) else str(value)
+
+class Link:
+  """A face with no window. After a cut it links again, goes on after its last row, and says again what has no answer, as the contract asks."""
+  def __init__(self, world):
+    self.world, self.session, self.rows, self.state, self.open, self.got, self.link, self.over = world, "", {}, {}, {}, {}, None, False
+    threading.Thread(target=self.hear, daemon=True).start()
+    if not (those := self.ask("sessions", folder=str(world.folder))): those = [self.ask("begin", folder=str(world.folder))]
+    self.session = those[0]["id"]
+    self.ask("open", most=1000)
+  def hear(self):
+    while not self.over:
+      try:
+        self.link = self.world.join()
+        if self.session: self.put({"key": "again", "in": self.session, "do": "open", "after": max(self.rows, default=0), "most": 1000})
+        for line in [*self.open.values()]: self.put(line)
+        for line in self.link.makefile(): self.take(*json.loads(line).items())
+      except (OSError, ValueError): pass
+      time.sleep(0.02)
+  def put(self, line): self.link.sendall((json.dumps(line) + "\n").encode())
+  def take(self, told):
+    kind, what = told
+    if kind == "rows": self.rows |= {row["row"]: row for row in what["rows"]}
+    if kind == "state": self.state = what
+    if kind in ("kept", "given", "refused") and self.open.pop(what["key"], None): self.got[what["key"]] = kind, what.get("value", what.get("why", what.get("row")))
+  def ask(self, do, **words):
+    key = f"{random.getrandbits(64):x}"
+    line = self.open[key] = {"key": key, "in": self.session, "do": do, **words}
+    try: self.put(line)
+    except (OSError, AttributeError): pass  # it goes again with the next link
+    self.world.until(lambda: key in self.got, 20, f"no answer to {do}")
+    kind, value = self.got[key]
+    if kind == "refused": raise Red(f"{do} is refused: {value}")
+    self.last = value
+    return value
+  def text(self): return flat([self.rows, self.state, getattr(self, "last", "")])
+  def now(self): return flat(self.state)
+  def once(self, text): return sum(text in flat([row.get("text"), row.get("words")]) for row in [*self.rows.values()] if row["did"] == "said" or row["did"] == "call" and row["kind"] != "say")
+
+class Window:
+  """furb in a terminal of its own."""
+  def __init__(self, world, size="120x40"):
+    import pyte
+    self.world, (self.wide, self.high), self.rest, self.wrote = world, map(int, size.split("x")), b"", b""
+    self.screen = pyte.Screen(self.wide, self.high)
+    self.stream = pyte.ByteStream(self.screen)
+    self.fd, inner = os.openpty()
+    self.sized()
+    self.process = subprocess.Popen([FURB], cwd=world.folder, env=world.env, stdin=inner, stdout=inner, stderr=inner, start_new_session=True, preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+    os.close(inner)
+    threading.Thread(target=self.hear, daemon=True).start()
+  def sized(self): fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", self.high, self.wide, 0, 0))
+  def size(self, size):
+    self.wide, self.high = map(int, size.split("x"))
+    self.screen.resize(self.high, self.wide)
+    self.sized()
+  def hear(self):
+    while True:
+      try: data = self.rest + os.read(self.fd, 65536)
+      except OSError: return
+      self.wrote += data[len(self.rest):]
+      cut = re.search(rb"\x1b(\[[0-?]*[ -/]*|[\]P_][^\x07\x1b]*\x1b?)?$", data)
+      data, self.rest = (data[:cut.start()], data[cut.start():]) if cut else (data, b"")
+      for asks, says in ((rb"\x1b\[0?c", "\x1b[?62;22c"), (rb"\x1b\[6n", f"\x1b[{self.screen.cursor.y + 1};{self.screen.cursor.x + 1}R"), (rb"\x1b\[\?u", "\x1b[?0u"), (rb"\x1b\]11;\?", "\x1b]11;rgb:1010/1010/1010\x1b\\")):
+        if re.search(asks, data): self.put(says)
+      try: self.stream.feed(re.sub(rb"\x1b[\]P_][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[<>=?][\d;]*[um]", b"", data))
+      except Exception as fault: self.world.told.append(f"the screen could not read {data[:80]}: {fault}")
+  def put(self, text): os.write(self.fd, text.encode())
+  def key(self, name):
+    if name in KEYS: return self.put(KEYS[name])
+    kind, _, letter = name.rpartition("+")
+    self.put({"": letter, "ctrl": chr(ord(letter) & 31), "alt": "\x1b" + letter}[kind])
+  def at(self, text):
+    for y, row in enumerate(self.screen.display, 1):
+      if text in row: return row.index(text) + 1 + len(text) // 2, y
+  def text(self): return "\n".join(row.rstrip() for row in self.screen.display)
+  now = text
+  def once(self, text): return " ".join(self.text().split()).count(text)
+
+class World:
+  """A person, his home and one project, with nothing of who runs this."""
+  def __init__(self, counts=False):
+    self.at = pathlib.Path(tempfile.mkdtemp(prefix="fp", dir="/tmp"))
+    self.home, self.folder, self.model = self.at / "h", self.at / "p", self.at / "m"
+    for one in (self.home, self.folder, self.model, self.at / "u"): one.mkdir()
+    for name, code in {"pbcopy": f"cat > {self.at}/clip", "editor": """printf ' and more' >> "$1" """}.items():
+      (self.at / name).write_text(f"#!/bin/sh\n{code}\n")
+      (self.at / name).chmod(0o755)
+    self.env = {"PATH": f"{self.at}:{FURB.parent}:{os.environ['PATH']}", "EDITOR": str(self.at / "editor"), "SSH_TTY": "/dev/null", "HOME": str(self.at / "u"), "FURB_HOME": str(self.home), "FURB_ROOT": str(root), "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8", "SHELL": "/bin/sh"}
+    (self.model / "model.py").write_text(MODEL)
+    (self.home / "furb.toml").write_text(f'model = "scripted/{self.model}/model.py"\n')
+    (self.folder / "a.py").write_text("x = 1\ny = 2\n")
+    subprocess.run("git init -qb main && git add a.py && git -c user.name=a -c user.email=a@b commit -qm one", shell=True, cwd=self.folder, check=True)
+    self.told, self.names, self.windows, self.face, self.link_, self.programs, self.daemon = [], [], [], None, None, 0, None
+    self.lock = threading.Lock()
+    if counts: self.folder, self.env = root, {**os.environ}
+  @property
+  def link(self):
+    if not self.link_: self.link_ = Link(self)
+    return self.link_
+  def join(self):
+    """A link to the daemon, which begins when none serves."""
+    link = socket.socket(socket.AF_UNIX)
+    try: link.connect(str(self.home / "socket"))
+    except OSError:
+      with self.lock:
+        if not self.daemon or self.daemon.poll() is not None:
+          if not FURB.exists(): raise SystemExit(f"{FURB} is not built")
+          self.daemon = subprocess.Popen([FURB, "serve"], cwd=self.home, env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(self.home / "faults", "a"), start_new_session=True)
+      raise
+    return link
+  def serves(self):
+    """The process of the daemon, by who holds the other end of its socket."""
+    with socket.socket(socket.AF_UNIX) as link:
+      try: link.connect(str(self.home / "socket"))
+      except OSError: return 0
+      return struct.unpack("i", link.getsockopt(0, 2, 4))[0] if sys.platform == "darwin" else struct.unpack("3i", link.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
+  def kill(self, what="daemon"):
+    if what == "window": return self.windows.pop().process.kill()
+    if what == "all": return self.sweep()
+    if pid := self.serves(): os.kill(pid, signal.SIGKILL)
+  def kills(self, times):
+    """The daemon dies so often, each time at a moment of chance."""
+    def go():
+      for _ in range(times):
+        time.sleep(random.random() * 0.6)
+        self.kill()
+    self.killer = threading.Thread(target=go, daemon=True)
+    self.killer.start()
+  def until(self, holds, seconds, why):
+    end = time.monotonic() + seconds
+    while not (got := holds()):
+      if time.monotonic() > end: raise Red(why)
+      time.sleep(0.02)
+    return got
+  def asks(self): return [json.loads(one.read_text()) for one in sorted(self.model.glob("ask*.json"))[-1:]]
+  def given(self): return " ".join(" ".join(text for _, text in ask["history"]).split()) if (ask := next(iter(self.asks()), None)) else ""
+  def clip(self):
+    got = [base64.b64decode(one).decode(errors="replace") for one in re.findall(rb"\x1b\]52;c?;([A-Za-z0-9+/=]+)", self.face.wrote)]
+    return " ".join([*got, (self.at / "clip").read_text() if (self.at / "clip").exists() else ""])
+  def step(self, line):
+    for n, name in [*enumerate(self.names, 1), ("P", str(self.folder)), ("R", str(root))]: line = line.replace(f"${n}", name)
+    verb, _, rest = line.partition(" ")
+    verb, _, seconds = verb.partition("/")
+    seconds, shows = float(seconds or 5), lambda: " ".join(self.face.text().split())
+    match verb:
+      case "model":
+        self.programs += 1
+        (self.model / f"next{self.programs:03}").write_text(rest.replace("\\n", "\n") + "\n")
+      case "open":
+        self.face = Window(self, *rest.split())
+        self.windows.append(self.face)
+      case "window": self.face = self.windows[int(rest) - 1]
+      case "type": self.windows[-1:] and self.face.put(rest)
+      case "paste": self.face.put(f"\x1b[200~{rest}\x1b[201~")
+      case "key":
+        for name in rest.split(): self.face.key(name)
+      case "press" | "menu" | "drag":
+        x, y = self.until(lambda: self.face.at(rest), seconds, f"nothing to press: {rest}")
+        by, half = 2 * (verb == "menu"), len(rest) // 2
+        if verb == "drag": self.face.put(f"\x1b[<0;{x - half};{y}M\x1b[<32;{x};{y}M\x1b[<32;{x - half + len(rest) - 1};{y}M\x1b[<0;{x - half + len(rest) - 1};{y}m")
+        else: self.face.put(f"\x1b[<{by};{x};{y}M\x1b[<{by};{x};{y}m")
+      case "wheel":
+        way, times = rest.split()
+        self.face.put(f"\x1b[<{64 + (way == 'down')};{self.face.wide // 3};{self.face.high // 2}M" * int(times))
+      case "size": self.face.size(rest)
+      case "say" | "run" | "do":
+        self.face = self.link
+        words = json.loads(rest) if verb == "do" else {"do": verb, {"say": "text", "run": "code"}[verb]: rest.replace("\\n", "\n")}
+        self.link.ask(**words)
+      case "$":
+        got = subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, capture_output=True, text=True, timeout=60)
+        wrote = f"{got.stdout}{got.stderr}\nexit {got.returncode}"
+        self.face = type("Shell", (), {"text": lambda _: wrote, "now": lambda _: wrote, "once": lambda _, text: wrote.count(text)})()
+      case "holds": self.until(lambda: not subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, capture_output=True, timeout=60).returncode, seconds, f"it never holds: {rest}")
+      case "clip": self.until(lambda: rest in self.clip(), seconds, f"it lies in no clipboard: {rest}")
+      case "raw": self.until(lambda: re.search(rest.encode(), self.face.wrote), seconds, f"the window never writes {rest}")
+      case "state": self.until(lambda: rest in " ".join(self.face.now().split()), seconds, f"it is not so now: {rest}")
+      case "see": self.until(lambda: rest in shows(), seconds, f"it never shows: {rest}")
+      case "gone": self.until(lambda: rest not in " ".join(self.face.now().split()), seconds, f"it still shows: {rest}")
+      case "once":
+        self.until(lambda: rest in shows(), seconds, f"it never shows: {rest}")
+        time.sleep(0.5)
+        if (n := self.face.once(rest)) != 1: raise Red(f"it shows {n} times: {rest}")
+      case "name": self.names.append(self.until(lambda: re.search(rest, shows()), seconds, f"nothing is named {rest}")[1])
+      case "read": self.until(lambda: rest in self.given(), seconds, f"the model never reads: {rest}")
+      case "unread":
+        if rest in self.given(): raise Red(f"the model reads: {rest}")
+      case "file":
+        (at := self.folder / rest.split()[0]).parent.mkdir(parents=True, exist_ok=True)
+        at.write_text(rest.partition(" ")[2].replace("\\n", "\n"))
+      case "kill": self.kill(rest or "daemon")
+      case "kills": self.kills(int(rest))
+      case "wait": time.sleep(float(rest))
+      case _: raise Red(f"no such step: {line}")
+  def end(self):
+    """Nothing of it stays: neither a process nor a file."""
+    if self.link_: self.link_.over = True
+    for one in self.windows: one.process.kill()
+    self.kill()
+    self.sweep()
+    shutil.rmtree(self.at, ignore_errors=True)
+  def sweep(self):
+    self.kill()
+    for row in subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
+      if str(self.at) in row and int(row.split()[0]) != os.getpid():
+        try: os.kill(int(row.split()[0]), signal.SIGKILL)
+        except OSError: pass
+
+class Story:
+  """One line of check/stories.toml: `owner way hour | what he has`, and its play below it."""
+  def __init__(self, name, text):
+    head, *steps = text.strip().split("\n")
+    (self.who, self.way, hour), self.says = head.split(" | ")[0].split(), head.split(" | ", 1)[1]
+    self.name, self.hour, self.steps = name, int(hour), [one.strip() for one in steps if one.strip() and one.strip()[0] != "#"]
+    verbs = [re.split(r"[ /]", one)[0] for one in self.steps]
+    if "gone" in verbs and not {"see", "state", "read"} & {*verbs[:verbs.index("gone")]}: raise SystemExit(f"{name}: a fault shows nothing either, so something has to `see` before it says `gone`")
+
+def stories():
+  """All of them, in the order in which he meets them."""
+  those = tomllib.loads((root / "check/stories.toml").read_text())
+  return sorted((Story(f"{part}.{key}", text) for part, rows in those.items() for key, text in rows.items()), key=lambda one: one.hour)
+
+def play(story, kills=0, tell=lambda line: None):
+  """Why it is red, or nothing."""
+  world, line = World(story.way == "count"), ""
+  try:
+    if kills:
+      world.link
+      world.kills(kills)
+    for line in story.steps:
+      tell(line)
+      world.step(line)
+  except (Red, SystemExit, OSError, subprocess.TimeoutExpired, AttributeError, IndexError) as fault:
+    shown = world.face.text() if world.face else ""
+    faults = (world.home / "faults").read_text()[-600:] if (world.home / "faults").exists() else ""
+    return f"at `{line}`: {fault}", "\n".join([shown[-4000:], faults, *world.told])
+  finally: world.end()
+
+if __name__ == "__main__":
+  asked, bad = [one for one in sys.argv[1:] if one[0] != "-"], 0
+  for story in stories():
+    if any(story.name.startswith(one) for one in asked) and story.steps:
+      print(f"{story.name}: {story.says}")
+      why = play(story, 5 if "--kills" in sys.argv else 0, lambda line: print("  " + line, flush=True))
+      print(f"RED {why[0]}\n{why[1]}" if why else "green")
+      bad += bool(why)
+  sys.exit(bool(bad))
