@@ -68,6 +68,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | strain | While the processors are full, the side says which agent and which of its commands takes the most of them. | on |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
 | transcript | /export copies all that was said in a view as Markdown, with who said what and each program. | on |
+| visuals | An answer can hold a chart, a table that you sort by a press on its head, and buttons. What you press goes to the agent as your answer | on |
 | [voice](#voice) | Talk with a session from your phone: a page in your Tailscale network hears you, and one voice answers while the work goes on. | off |
 | [web](#web) | The web: a search, and a page, a PDF or what is said in a video as Markdown. It needs no key. | on |
 | [wishes](#wishes) | A list of what is wanted, in the words of whoever wants it, which ends each wish only by a proof. | on |
