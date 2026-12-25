@@ -1388,7 +1388,7 @@ def word():
     near = len(before) - 1100  # a path has 1,024 letters at most, and a search through all of a long draft costs each key 100 ms
     m = re.compile(r'(?:^|(?<=\s))(@)"([^"\n]*)$').search(before, near)
     m = m or re.compile(rf"(?:^|(?<=\s))([{re.escape(''.join(s for s in sorts('complete') if len(s) == 1))}])([^\s]*)$").search(before, near)
-    if not m or m[1] == "/" and m.start(): return None
+    if not m or m[1] == "/" and m.start() or show("as typed"): return None  # a kit says so when the draft is for another program
     sign = m[1]
   return None if sign + m[2] == now.shut or draft.python and not turned() else (sign, m[2], m.end(1) if sign == "@" else m.start(2))
 

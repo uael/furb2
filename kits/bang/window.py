@@ -12,8 +12,8 @@ def _(below, said):
   if "say" not in now_ or not (line := line_of(now_["say"])): return below
   return {**{k: v for k, v in now_.items() if k != "say"}, "command": f"/run await bash({line!r}, ok=None, show=span())"}
 
-@wrap("found")
-def _(below): return [] if line_of(draft.text) else below  # `$HOME` and `@scope/name` are words of the shell behind it, so no list opens
+@widget("as typed")
+def _(): return bool(line_of(draft.text))  # `$HOME` and `@scope/name` are words of the shell behind it, so no list opens
 
 @wrap("input")
 def _(below):

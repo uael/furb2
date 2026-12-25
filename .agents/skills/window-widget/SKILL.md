@@ -112,6 +112,7 @@ if key != cache.key: cache.key, cache.rows = key, sorted(...)
 
 ## A wrap meets other kits
 
+- A wrap changes only what is asked by `show()`. `found()` and others are called by their name in the files of furb, so a `@wrap("found")` hid the list while enter still took a skill for `$HOME`, and the scenario held since no skill fitted its letters. Behind a sign of your kit whose words are for another program, `@widget("as typed")` gives true, as `kits/bang/window.py`.
 - `below` can be `None`, and another kit can have made it something else. Look at `below[0]` before you go into it, and give it back untouched when it is not what you know.
 - The foot is a `row` of keys, and one `text` only while the pointer tells something. Its last cell is the free one, and who adds at the right takes that away: end a foot of your own with `text("")`, or its last key goes, such as `esc`. The foot shows its keys in order as long as they fit, so an offer that matters goes before `below`. What `@wrap("counts")` adds goes first of all: at 66 columns it is gone as soon as something runs, so a word about work stands in `top` there. What you add at its right is a `text(..., w=...)` of its own after a `text("", grow=True)`, since `right` of a cell in a row gets only what that cell has. Seek its words in the real window.
 - To change a node inside, search it by its kind and its value, as the node `"e"` whose value is the draft, and never by its place: a new frame around the input hid the words of a kit that counted places.
