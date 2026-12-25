@@ -20,7 +20,8 @@ python3 xtask/check/night.py 28800
 python3 -B xtask/check/breaks.py misspelled torn
 uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py
 uv run -q --no-project -p 3.14 python -B xtask/check/better.py
-uv run -q --no-project xtask/check/better.py systems""",
+uv run -q --no-project xtask/check/better.py systems
+uv run -q --no-project xtask/check/paint.py $TMPDIR/shots 2>&1 | tail -3""",
   "goes": """cargo xtask try HEAD -- cargo xtask check dictation:line
 cargo xtask try crates/furb-log -- cargo nextest run -p furb-log
 export PYTHONUNBUFFERED=1; mkdir -p $TMPDIR/soon; ( FURB_SCREENS=$TMPDIR/shots python3 xtask/check/window.py side edits ) > $TMPDIR/soon/a.txt 2>&1
