@@ -793,13 +793,14 @@ impl Host {
     if let Some((_, agent)) = self.went.iter().find(|(went, agent)| *went == key && self.agents.contains_key(&**agent)) {
       return Ok(Rc::clone(agent));
     }
-    for session in self.agents.values() {
+    let chosen = self.people.chose(who).first().and_then(|agent| self.agents.get(agent)).filter(|session| !session.ended());
+    let agent = chosen.map_or_else(|| self.first(), |session| Rc::clone(&session.id));
+    // The one that gets it asks its own log as it hears it, so only the others are asked here.
+    for session in self.agents.values().filter(|session| session.id != agent) {
       if session.log.place(&key, |_, _| ())?.is_some() {
         return Ok(Rc::clone(&session.id));
       }
     }
-    let chosen = self.people.chose(who).first().and_then(|agent| self.agents.get(agent)).filter(|session| !session.ended());
-    let agent = chosen.map_or_else(|| self.first(), |session| Rc::clone(&session.id));
     self.went.truncate(WENT - 1);
     self.went.push_front((key, Rc::clone(&agent)));
     Ok(agent)
