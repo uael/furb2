@@ -678,7 +678,7 @@ way = [
 lines = [
   { says = "His draft goes with him: what he began to write in one client stands in the next one within a second, and nobody else in the session reads it.", run = "hands + window:goes_along", at = "crates/furb-protocol" },
   { says = "What he can do in one client he can do in each, and the command line offers the same acts as words.", at = "crates/furb" },
-  { says = "One command opens a client, speaks with a session and starts its daemon.", at = "crates/furb" },
+  { says = "One command opens a client, speaks with a session and starts its daemon.", run = "window:once + usage", at = "crates/furb" },
   { says = "A widget or a kit says what stands there and what a press does, and never counts on a terminal, so each client that shows parts draws the same one.", at = "crates/furb-window/widgets" },
   { says = "A new widget that only a terminal can draw is refused, with what to say in its place.", at = "xtask/check", run = "faces" },
   { says = "A client with more, such as touch, a finer picture or smooth motion, uses it, and the terminal stands behind none in what he can reach.", at = "crates/furb-window" },
@@ -719,7 +719,7 @@ lines = [
   { says = "At the first start he connects his accounts and learns what is on by using the real window, and leaves whenever he likes.", at = "kits" },
   { says = "One command says what does not work here, such as a login or a missing program, and repairs it by a press.", run = "window:doctor_repairs", at = "kits/starters" },
   { says = "One command reads a project that was used with another program, proposes kits, skills with code and settings for it, asks him along the way, and can be taken back.", run = "window:import_takes + kit:starters", at = "kits/starters" },
-  { says = "A stranger makes a kit, tries it and gives it to others within minutes, and a skill that comes with furb shows how.", at = "kits/store" },
+  { says = "A stranger makes a kit, tries it and gives it to others within minutes, and a skill that comes with furb shows how.", at = "kits/store", run = "window:publishes" },
   { says = "What the published measures of furb use is what a person gets from the start.", at = "xtask/bench" },
 ]
 
@@ -734,11 +734,11 @@ way = [
   "It changes that by itself, also who works and how, and he reads what changed and what it gave.",
 ]
 lines = [
-  { says = "One command gives a project an agent that looks over all others at why a thing took many tries, and changes the cause with no yes from anybody.", at = "kits" },
+  { says = "One command gives a project an agent that looks over all others at why a thing took many tries, and changes the cause with no yes from anybody.", at = "kits/learn" },
   { says = "It may pause agents, begin them anew with other skills or cut the work of one in two, and nothing that one of them held is lost.", at = "kits/team" },
-  { says = "Each change names the number that it shall lower, and one that lowers nothing goes away again.", at = "kits" },
-  { says = "He sees in four numbers whether the work gets better: rounds until he takes a thing, repairs of what had landed, minutes until its maker sees a fault, and how often he said a thing twice.", at = "kits" },
-  { says = "Where nothing needs many tries it costs nothing.", at = "kits" },
+  { says = "Each change names the number that it shall lower, and one that lowers nothing goes away again.", at = "kits/learn" },
+  { says = "He sees in four numbers whether the work gets better: rounds until he takes a thing, repairs of what had landed, minutes until its maker sees a fault, and how often he said a thing twice.", at = "kits/learn" },
+  { says = "Where nothing needs many tries it costs nothing.", at = "kits/learn" },
 ]
 
 [[story]]
