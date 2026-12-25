@@ -7,7 +7,7 @@ Each law is played with a planted fault too, in the lines of the widgets, and mu
 # requires-python = "==3.15.*"
 # [tool.furb.hands]
 # when = "commit"
-# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/git/window.py", "kits/headroom", "kits/preferences/window.py", "kits/projects/window.py"]
+# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/git/window.py", "kits/headroom", "kits/preferences/window.py", "kits/projects/window.py", "xtask/check/hands"]
 # ///
 import builtins, functools, json, os, pathlib, re, statistics, sys, time, types
 
@@ -314,6 +314,12 @@ def vast(change, kits):
   assert first < 90 * alone and max(folded, open_) < 9 * alone, f"the first rows take {first * 1000:.0f} ms, a turn of the wheel {folded * 1000:.1f} folded and {open_ * 1000:.1f} open, and a key in the talk {alone * 1000:.1f}"
 
 LAWS += [(vast, ("git",), {"kits/git/window.py": [("own.sums.get(path, (0, 0))\n    written", "[sum(x[0] == s for x in own.rows if x[3] == path) for s in '+-']\n    written")]})]
+
+sys.modules["hands"] = sys.modules[__name__]
+for path in sorted((ROOT / "xtask/check/hands").glob("*.py")):  # a law in a file of its own, so two that are made at once never meet in this one
+  own = {}
+  exec(compile(path.read_text(), str(path), "exec"), own)
+  LAWS += own["LAWS"]
 
 def main(names):
   bad = []

@@ -38,10 +38,14 @@ def waited(agent):
 
 def does_(how): return "".join(s for s, *_ in pieces(how[3]))  # what an agent does, for each list that names it
 
+rested = {}  # since when each agent that rests does so
 @once
 def ordered():
   """The agents with how each stands: main, those that he keeps at the top, who needs him, who works, waits and rests."""
   those = [(name, stands(name)) for name in living()]
+  for n, (name, how) in enumerate(those):  # what a kit notes of one at rest is no work of his: his row and his time stay until he works again, or a press meets another one
+    if how[0] != 3 or not me.whole: rested.pop(name, None)
+    else: those[n] = name, (*how[:2], rested.setdefault(name, how[2]), *how[3:])
   kept_ = show("kept") or {}  # what a kit knows of the places that he chose: those at the top begin with 0, those of a group with 2
   return sorted(those, key=lambda c: (c[0] != me.first, kept_.get(c[0], (1,)), c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))
 

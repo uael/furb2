@@ -380,6 +380,7 @@ def in_group(i):
   if told and more: more = [(", ", "dim"), (more[0][0][:1].lower() + more[0][0][1:], *more[0][1:]), *more[1:]]
   names_ = [*dict.fromkeys(m.to if m.who == view.agent else m.who for m in words)]
   if len(words) > 1: more += [(", " if told or more else "", "dim"), (f"{many(len(words), 'message')} with ", ""), *whom(names_[:3]), (f" and {many(len(names_) - 3, 'other')}" * (len(names_) > 3), "")]
+  failed = [a for a in failed if not mended(a, acts)]
   at_ = len(failed) == 1 and culprit(acts, fell(failed[0]))  # one that failed is named
   if failed: more += [(f", {tool(str(at_.words[0])) if at_ and at_.kind == 'bash' else len(failed)} failed", "")]
   if len(words) == 1: more += [(", " * bool(told or more) + f"{words[0].who} to {words[0].to}  {gist(words[0].text)}", "dim")]
@@ -979,6 +980,12 @@ def ran_as(run):
   return re.sub(r"^\s*(?:(?:uv run|python[\d.]*)(?:\s+-\S+)*\s+)+(?=[\w./~$])", "", left).strip() or bare(run)
 SEEKS = re.compile(r"\s*(?:grep|egrep|fgrep|rg|pgrep|git grep|git diff|git merge-base|diff|cmp|test|\[|which|command -v)\b|\s*\[")
 ENDS_AS = {124: "ran out of time", 126: "may not be run", 127: "no such command", 130: "interrupted", 137: "killed", 139: "crashed", 143: "ended from outside"}
+def mended(a, acts):
+  """Whether the command at which a program failed ran well later in that row, so that nothing of it is left to tell: the same words, or the same script."""
+  if not (bad := culprit(programs.get((a.agent, a.name), []), fell(a))) or bad.kind != "bash": return False
+  run, name = str(bad.words[0]), tool(str(bad.words[0]))
+  return any(b.kind == "bash" and b.at > bad.at and b.value and b.value[0] == 0 and (str(b.words[0]) == run or "." in name and tool(str(b.words[0])) == name) for b in acts)
+
 def fault_of(b):
   """What was wrong with the end of a command, in words, or nothing: a search that found nothing and a pipe that closed early are none."""
   code = b.value[0] if b.kind == "bash" and b.value else 0
