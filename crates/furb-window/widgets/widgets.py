@@ -51,9 +51,10 @@ def screen():
     last = max((n for n, i in enumerate(items) if i.key in had), default=len(items))
     room = [*room[:2], room[2] + [[i.key, node] for i in [*items[last + 1:], *unsent()] if (node := kept_node(i))]]
   if fresh(): return opening(works_, said)
+  far = lambda x: behind_it(x, over_page())
   page = room[2] if room and room[0] == "c" else [room]  # a view of a kit: its middle("") takes what is free, so the foot stays down
   # what is told ends on the empty row under the room, and more of it lies over the room, so nothing moves
-  return column(paged(show("top") if late() else held("top")), "", *page, *([paged(said, lift=True), paged(works_)] if works_ else ["", paged(said, lift=True)]), paged(held("questions")), paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
+  return column(far(paged(show("top") if late() else held("top"))), "", *map(far, page), *([paged(said, lift=True), far(paged(works_))] if works_ else ["", paged(said, lift=True)]), far(paged(held("questions"))), paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
 
 def leveled(model):
   """A model without its effort, and that effort, which is the end of its name."""
@@ -528,9 +529,12 @@ def healed(a):
 def said_of(code):
   return {n: r.strip()[1:].strip() for n, r in enumerate(code.split("\n"), 1) if r.strip()[:1] == "#"}
 def noted_(code, hot):
-  """The first words that an agent wrote over a line that did something, which say best what its program is for."""
-  notes = said_of(code)
-  return next((notes[n - 1] for n in sorted(hot) if n - 1 in notes), "")
+  """The words that an agent wrote over the lines that did something, in their order, which say best what its program is for."""
+  notes, said = said_of(code), {}
+  for n in sorted(hot):
+    of = [notes[m] for m in range(n - 1, 0, -1) if all(k in notes for k in range(m, n))][::-1]
+    if of: said[" ".join(of).rstrip(". ")] = 1
+  return ", then ".join(one if not n or one[1:2].isupper() else one[:1].lower() + one[1:] for n, one in enumerate(said))
 
 
 def version(a):

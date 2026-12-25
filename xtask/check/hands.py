@@ -9,7 +9,7 @@ Each law is played with a planted fault too, in the lines of the widgets, and mu
 # when = "commit"
 # reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/preferences/window.py"]
 # ///
-import json, os, pathlib, re, sys, types
+import json, os, pathlib, re, statistics, sys, time, types
 
 ROOT = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parents[2])
 WIDGETS = ROOT / "crates/furb-window/widgets"
@@ -19,7 +19,7 @@ OFFERS = 'typing.Literal["Postgres", "SQLite"]'
 class Hand:
   """A window of 120 by 40 on a session with one agent, whose clock moves with each step."""
   def __init__(self, change=None, kits=(), closed=None):
-    self.change, self.now, self.out, self.row = change or {}, [1.8e9, 0], [], 0
+    self.change, self.now, self.out, self.row, self.page = change or {}, [1.8e9, 0], [], 0, "null"
     sys.modules["_furb"] = types.SimpleNamespace(library=lambda name: None)
     for name in "kernel", "window": sys.modules.pop(name, None)
     sys.modules["kernel"] = kernel = types.ModuleType("kernel")
@@ -43,7 +43,8 @@ class Hand:
     return said
   def step(self, *events, far=0.12):
     self.now[:] = self.now[0] + far, self.now[1] + 1
-    self.out += json.loads(self.kernel.step(json.dumps([*self.now, events])))["calls"]
+    said = json.loads(self.kernel.step(json.dumps([*self.now, events])))
+    self.out += said["calls"]; self.page = json.dumps(said["waits"] or json.loads(self.page), ensure_ascii=False)
   def line(self, **said): self.step(["line", said])
   def entry(self, *said, cause="room"): self.row += 1; self.line(entry={"agent": "main", "row": self.row, "cause": cause, "at": self.now[0], "said": [*said]}); return self.row
   def key(self, *names):
@@ -200,6 +201,35 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
 def fault(law, kits, change):
   try: law(change, *[kits] * (kits is not None))
   except AssertionError as why: return str(why) or "it does not hold"
+
+def fades(change):
+  """Behind the list of ctrl+p and behind a dialog the page is drawn darker, the list itself is not, and it is bright again with the last esc."""
+  h = Hand(change); h.entry("say", "room", "", "", "a red door"); h.step(); assert "dimmed" not in h.page and "red door" in h.page, h.page[:900]
+  h.key("ctrl+p"); h.step(); part = next((x for x in json.loads(h.page)[2][0][2] if "Search" in json.dumps(x) or "Take another model" in json.dumps(x)), None)
+  assert "dimmed" in h.page and part and "dimmed" not in json.dumps(part), h.page[:900]
+  h.key("esc"); h.step(); assert "dimmed" not in h.page, h.page[:900]
+
+def notes(change):
+  """The row of a program says each thing that its agent wrote over a line that did something, a remark of two lines as one, and no other remark."""
+  h = Hand(change); said = h.own["noted_"]("# Build the crate\nawait bash('a')\n# a detail\nx = 1\n# Play the scenes\n# of the side.\nawait bash('b')\n", {2, 7})
+  assert said == "Build the crate, then play the scenes of the side", said
+
+def hundreds(change):
+  """Two hundred commands that began at once stand in the order in which they began, also while they end in another one, and a key costs hardly more beside them."""
+  h = Hand(change); far = lambda n: n * 77 % 200
+  def key(): at = time.process_time(); h.step(["type", "a"]); return time.process_time() - at
+  alone = statistics.median(key() for _ in range(9))
+  reply = h.entry("reply", "room", "opus/high", 0, [], []); h.entry("done", f"reply{reply}", ['await asyncio.gather(*[bash(f"echo row{n}") for n in range(200)])', 100, {}], None, cause="")
+  rows = [h.entry("bash", f"reply{reply}", f"echo row{n}", "", 600, "/home/ada/room") for n in range(200)]
+  for n in range(120): h.entry("done", f"bash{rows[far(n)]}", [0, "ok"], None, cause="")
+  h.step(["click", re.search(r'"(line main reply\d+ 1)"', h.page)[1]]); h.step(far=1); shown = [int(n) for n in re.findall(r"echo row(\d+)", h.page)]
+  assert len(shown) > 99 and shown == sorted(shown), f"the rows stand as {shown[:30]}"
+  assert (beside := statistics.median(key() for _ in range(9))) < 15 * alone, f"a key takes {beside * 1000:.1f} ms, and {alone * 1000:.1f} with nothing beside it"
+
+LAWS += [
+  (notes, None, {W: [('of = [notes[m] for', 'of = not said and [notes[m] for')]}), (fades, None, {K: [("isinstance(d, Dialog) and d.on for d in dialogs", "False for d in dialogs")]}),
+  (hundreds, None, {W: [("programs.get((a.agent, a.name), []), key=lambda b: b.row)", "programs.get((a.agent, a.name), []), key=lambda b: -b.row)")]}), (hundreds, None, {W: [("def foot():\n", "def foot():\n  [1 for a in running() for b in calls.values() for _ in range(19)]\n")]}),
+]
 
 def main(names):
   bad = []

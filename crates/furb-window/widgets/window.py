@@ -76,6 +76,9 @@ def edge():
 def paged(x, **o):
   """A widget between the two sides of the page. The room brings its own sides, and any other place of the screen has them."""
   return x and box(x, edge="none", left=edge(), inset=edge(), **o)
+def behind_it(x, on=True):
+  """A part of the page as it stands behind a list or a dialog: each cell in its place, half as bright."""
+  return [x[0], {**x[1], "fill": f"{x[1].get('fill', '')} dimmed".strip()}, *x[2:]] if on and x else x
 def plate(x, fill="quiet", soft=True, **o):
   """A widget on a paper of its own, as a message or a program stands on one."""
   return (aired if soft else box)(x, **{"edge": "none" if fill == "float" else "level", "pad": 2, "fill": fill, **o})  # level: its paper begins where that of a box with a bar does
@@ -1356,6 +1359,9 @@ def draw():
       return tree
     again(me.began + 1 - me.now)  # after a kill nothing of the last page stands here, so the first one comes with what its parts ask for
   finally: me.frame, me.then, me.drawn = None, me.due, me.now
+def over_page():
+  """Whether a dialog that has the keys, or the list of all that he can do, stands over the page."""
+  return any(isinstance(d, Dialog) and d.on for d in dialogs)
 def drawn():
   notices[:] = [n for n in notices if n[2] > me.now]
   if me.tip: tipped()
@@ -1367,7 +1373,7 @@ def drawn():
   me.beside = wide < me.wide
   tree = show("screen") or text("no widget draws the screen")
   if painted: forgets()
-  if side: tree = row([tree[0], {**tree[1], "grow": True}, *tree[2:]], side)
+  if side: tree = row([tree[0], {**tree[1], "grow": True}, *tree[2:]], behind_it(side, over_page()))
   if (theme := show("theme")) != me.theme:
     me.theme = theme
     do("theme", {**theme, **{f"{name}-air": look[3:] for name, look in theme.items() if look[:3] == "on:"}})  # a paper as an ink
