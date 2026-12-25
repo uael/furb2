@@ -164,9 +164,9 @@ pub(crate) fn about(db: &Connection) -> Result<Value> {
 
 pub(crate) fn first(db: &Connection, after: i64) -> Result<Option<(String, Option<String>)>> {
   let who = "json_extract(said, iif(kind = 'message', '$[1]', '$[5]'))";
-  let first = |of: &str| format!("(select row from log where kind in ('message', 'ask') and row > ?1 and cause = 0 {of} order by row limit 1)");
-  // Its key says whose a word is. An agent to whom no person spoke had each of its questions read whole at each start.
-  let (person, any) = (first(&format!("and coalesce(key, (select {who} from entry where row = log.row), '@') glob '@*'")), first(""));
+  let word = "row > ?1 and cause = 0 and +kind in ('message', 'ask')";
+  // The key of a person's word begins with his name. An agent to whom no person spoke had each of its questions read whole at each start.
+  let (person, any) = (format!("(select min(row) from log where key >= '@' and key < 'A' and {word})"), format!("(select row from log where {word} order by row limit 1)"));
   let ask = format!("select cast(json_extract(said, iif(kind = 'message', '$[4]', '$[3]')) as text), {who} from entry where row = coalesce({person}, {any})");
   Ok(db.prepare_cached(&ask)?.query_row([after], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
 }
@@ -209,7 +209,7 @@ mod tests {
     db.execute_batch(r#"
       insert into log(row, cause, at, kind, key, said) values(1, 0, 0, 'ask', 'ask4', '["ask","ask1","str","do it",[],"main"]'), (2, 0, 0, 'message', 'say9', 'broken');"#).unwrap();
     assert_eq!(first(&db, 0).unwrap(), Some(("do it".to_owned(), Some("main".to_owned()))));
-    db.execute(r#"insert into log(row, cause, at, kind, said) values(3, 0, 0, 'message', '["message","@ann","","","one"]')"#, []).unwrap();
+    db.execute(r#"insert into log(row, cause, at, kind, key, said) values(3, 0, 0, 'message', '@ann 7', '["message","@ann","","","one"]')"#, []).unwrap();
     db.execute(r#"insert into log(row, cause, at, kind, key, said) values(4, 0, 0, 'message', '@bob 1', '["message","@bob","","","two"]')"#, []).unwrap();
     assert_eq!(first(&db, 0).unwrap(), Some(("one".to_owned(), Some("@ann".to_owned()))));
     assert_eq!(first(&db, 3).unwrap(), Some(("two".to_owned(), Some("@bob".to_owned()))));
