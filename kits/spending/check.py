@@ -200,13 +200,14 @@ def alike(w):
   w.resize(150, 40); w.until(r"recipes-qa-images +in greenhouse +━+ .*\$4\.00"); w.shown("alikewide")
 
 def kits_cost(w):
-  """What each kit cost since it began stands in a tab of its own: a kit whose service told no price for one use says so, and with none a line says what would stand there."""
+  """What each kit cost since it began stands in a tab of its own: a kit whose service told no price for one use says so, and while all agents that kits began cost nothing a line says so."""
   import json, sqlite3, time
-  w.until("to main +script"); w.type("/spending kit\r"); w.until("No kit has begun an agent or paid a service yet"); w.type("\x1b"); w.until(_gone("Spending  "))
   _fill(w, ("shop", "voice", 4, "opus", "work", 0), ("shop", "judge", 1, "opus", "work", 0))
-  for agent, kit, usd in ("voice", "voice", 4), ("judge", "learn", 1):
-    db = sqlite3.connect(str(w.base / "home/sessions/shop" / agent / "log"))
-    db.execute("update log set at = ?, said = ? where key = 'born'", (time.time(), json.dumps(["created", agent, "opus", {"by": "main", "kit": kit}]))); db.execute("insert into spent(model, replies, read, written, new, out, usd, priced, plan) values('opus', 3, 0, 0, 0, 0, ?, 3, 3)", [usd]); db.commit(); db.close()
+  def logs(does):
+    for agent, kit, usd in ("voice", "voice", 4), ("judge", "learn", 1): db = sqlite3.connect(str(w.base / "home/sessions/shop" / agent / "log")); does(db, agent, kit, usd); db.commit(); db.close()
+  logs(lambda db, agent, kit, usd: db.execute("update log set at = ?, said = ? where key = 'born'", (time.time(), json.dumps(["created", agent, "opus", {"by": "main", "kit": kit}]))))
+  w.until("to main +script"); w.type("/spending kit\r"); w.until("No kit has cost anything yet"); w.shown("kits_none"); w.type("\x1b"); w.until(_gone("Spending  "))
+  logs(lambda db, agent, kit, usd: db.execute("insert into spent(model, replies, read, written, new, out, usd, priced, plan) values('opus', 3, 0, 0, 0, 0, ?, 3, 3)", [usd]))
   (w.base / "home/state/paid").mkdir(parents=True, exist_ok=True)
   (w.base / "home/state/paid/dictation.jsonl").write_text("".join(json.dumps({"at": time.time(), "model": "x", "usd": usd}) + "\n" for usd in (.25, None)))
   w.kill(); w.open(); w.until("to main +script"); w.type("/spending\r"); w.until(r"\$5\.00 covered by"); w.press(*w.find("Kits"))

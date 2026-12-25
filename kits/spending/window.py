@@ -180,7 +180,7 @@ class Costs(View):
     return super().__call__(key, *x)
 
 def empty():
-  if own.by == "kit": return "No kit has begun an agent or paid a service yet."
+  if own.by == "kit": return "No kit has cost anything yet. The agents that a kit begins and the services that it pays stand here once they do."
   if own.by == "wish": return f"No wish was finished {'in the last 7 days' if own.week else 'today yet. Press t for the last 7 days'}. /wishes shows what is open."
   if own.by == "limit" or own.only and own.only[0][0] == "limit": return "No limit is known yet. Limits show after the first reply of a subscription."
   return "No model replied in the last 7 days." if own.week else "No model has replied yet today. Press t for the last 7 days."

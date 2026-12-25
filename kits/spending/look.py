@@ -230,7 +230,7 @@ def came_true(got, today, days):
 def paid(rows):
   """What each kit cost, one in a line."""
   day = lambda at: time.strftime("%d %b", time.localtime(at))
-  return "\n".join(["Each kit since it began, at list price. What a kit asks the agent itself counts as that agent's." if rows else "No kit began an agent or paid a service yet."] + ["%s, since %s: %s" % (kit, day(at), priced(uses, *more, "use")) for kit, at, uses, *more in rows])
+  return "\n".join(["Each kit since it began, at list price. What a kit asks the agent itself counts as that agent's." if rows else "No kit has cost anything yet, in an agent that it began or a service that it paid."] + ["%s, since %s: %s" % (kit, day(at), priced(uses, *more, "use")) for kit, at, uses, *more in rows])
 
 def priced(count, covered, pays, unknown, what="repl"):
   parts = ["%s on a subscription" % money(covered)] * bool(covered) + ["%s to pay" % money(pays)] * bool(pays) + ["%d with no known price" % unknown] * bool(unknown)
