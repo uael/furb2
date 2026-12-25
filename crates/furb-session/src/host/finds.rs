@@ -105,7 +105,8 @@ impl Host {
     let places = Arc::clone(&self.home.places);
     let found = async move {
       let (listed, why) = if let Some(known) = known { known } else { (Arc::new(Listed::read(folder.clone(), true).await?), String::new()) };
-      apart(move || Ok(paths::find(&seek, &folder, &places.home, &listed).or(why))).await
+      let found = apart(move || Ok(paths::find(&seek, &folder, &places.home, &listed))).await;
+      found.map(|found| if found.fault.is_empty() { Found { fault: why, ..found } } else { found })
     };
     self.jobs.push(rare(found, move |host, got| host.sought(client, &key, got)));
   }

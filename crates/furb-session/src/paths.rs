@@ -56,16 +56,6 @@ pub(crate) struct Found {
   pub(crate) fault: String,
 }
 
-impl Found {
-  /// Why the list itself is an old one, when nothing else is wrong.
-  pub(crate) fn or(mut self, why: String) -> Self {
-    if self.fault.is_empty() {
-      self.fault = why;
-    }
-    self
-  }
-}
-
 impl Listed {
   /// Reads what stands in a folder. With `whole` it holds also what git does not know yet and what changed since the last commit, which takes far
   /// longer.

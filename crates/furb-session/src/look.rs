@@ -191,16 +191,10 @@ pub(crate) fn begins(places: &Places, config: &Config, model: &str) -> Outcome<S
   let kit = config.takes(&model)?;
   let all = models(places, config);
   let said = |one: &Value, what: &str| one.get(what).and_then(Value::as_str).map(str::to_owned);
-  let mut all = all.as_array().into_iter().flatten().filter_map(|one| Some((said(one, "kit")?, said(one, "name")?, said(one, "why"))));
-  let (mut lacks, mut can) = (None, Vec::new());
-  for (by, name, why) in &mut all {
-    match why {
-      None => can.push(name),
-      Some(why) if by == kit.name && names(&name, kit.split(&model).0) => lacks = Some(why),
-      Some(_) => {}
-    }
-  }
-  match lacks {
+  let all: Vec<_> = all.as_array().into_iter().flatten().filter_map(|one| Some((said(one, "kit")?, said(one, "name")?, said(one, "why")))).collect();
+  let can: Vec<&str> = all.iter().filter(|(.., why)| why.is_none()).map(|(_, name, _)| name.as_str()).collect();
+  // The first pattern that names a model says it, as for each other look at who is ready.
+  match all.iter().find(|(by, name, _)| *by == kit.name && names(name, kit.split(&model).0)).and_then(|(.., why)| why.as_ref()) {
     Some(why) if !can.is_empty() => Err(format!("{model} cannot answer: {}. These can: {}", why.trim_end_matches('.'), can.join(", "))),
     _ => Ok(model),
   }
