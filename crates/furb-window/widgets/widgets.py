@@ -1552,9 +1552,12 @@ def names(so):
     changed = touched_last() if agents.get(view.agent, {}).get("folder", ".") == "." else []
     got = [*dict.fromkeys([*[*changed, *(p for p in got if p not in inside)][:3], *inside])]
   rows = [[p, "", "", "folder" if p[-1:] == "/" else "file"] for p in got]
-  if not so:  # those in sight hold each kind in turn
-    top = [k[n] for n in range(8) for kind in SORT_SIGNS if (k := [one for one in [*rows, *who] if one[3] == kind])[n:]][:8]
-    return sorted([*rows, *who], key=lambda one: one not in top)
+  if not so:  # those in sight hold who asks him, then each kind in turn
+    asks_ = {a.agent for a in asked_here() if not posture(a.words)}
+    first = [one for one in who if one[0] in asks_ and one[3] == "agent"][:3]  # he answers them, or names them in what he answers
+    rest = [one for one in [*rows, *who] if one not in first]
+    top = [k[n] for n in range(8) for kind in SORT_SIGNS if (k := [one for one in rest if one[3] == kind])[n:]][:8 - len(first)]
+    return first + sorted(rest, key=lambda one: one not in top)
   part = lambda one: 0 if one[0].lower() == low else 1 if one[0].lower().startswith(low) else 2 if low in one[0].lower() else 3
   return [*(w for w in who if part(w) == 0), *rows[:3], *(w for w in who if part(w) == 1), *rows[3:], *(w for w in who if part(w) == 2)]
 names.sorts = True
@@ -1655,7 +1658,6 @@ def lettered(name, so, room, look, folder):
   cuts = [0, *(n for n in range(1, len(shown)) if inks[n] != inks[n - 1]), len(shown)]
   return [(shown[a:b], inks[a]) for a, b in zip(cuts, cuts[1:])]
 
-def sorted_(got): return ", ".join(many(n, k).replace("persons", "people") for k in SORT_SIGNS if (n := sum(g[3:] == [k] for g in got)))
 def named_row(i, name, about, kind, so):
   """A row of the list behind `@`: the sign of its kind, then its name, with its last part bright and the letters that he typed marked."""
   lit = i == now.pick
@@ -1750,7 +1752,7 @@ def listed():
   rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else worded_row(i, of, name, about, kit, at[1], wide, at[0] == "/model") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
   on_row.tall = max(len(rows), 8 * bool(late and not at[1]), on_row.tall if "since" in one and ("came" not in one or me.now - on_row.first >= 0.3) else 0)  # what comes later moves no row, since the list stands on the input
-  on_row.drawn = plate(column(*rows, *[""] * (on_row.tall - len(rows)), text(("" if late else f"{now.pick + 1} of {len(got)}" + ": " * bool(got[0][3:]) + sorted_(got) + "   type to find more" * bool(more), "faint"), *([("   ", ""), *shine("looking for more")] if late else []), lead="  ") if len(got) > 8 or more or "since" in one else None, *whole_), "fill", pad=0)
+  on_row.drawn = plate(column(*rows, *[""] * (on_row.tall - len(rows)), text(("" if late else (f"{len(got)} names" if got[0][3:] else f"{now.pick + 1} of {len(got)}") + "   type to find more" * bool(more or got[0][3:] and not at[1]), "faint"), *([("   ", ""), *shine("looking for more")] if late else []), lead="  ") if len(got) > 8 or more or "since" in one else None, *whole_), "fill", pad=0)
   return on_row.drawn
 
 @widget("steers")

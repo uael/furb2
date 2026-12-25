@@ -8,7 +8,7 @@ pass
 size = "120x40"
 steps = [
   "keys=go<enter>",
-  "until=weight 82",
+  "until=weight of 100",
   "press=2  Postgres",
   "keys=<enter>",
   "until=The rows live in Postgres",

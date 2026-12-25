@@ -2,7 +2,7 @@
 the work. alt+pageup and alt+pagedown go from one message of a person to the next, ctrl+l opens what the last command wrote, /keys shows what each key does, a draft of one window stands in his next one, and /help on
 one screen what he does most and what each sign says."""
 import ast, itertools, unicodedata
-ICONS["edit"] = "↑", "faint"
+ICONS["edit"], ICONS["enters"] = ("↑", "faint"), ("›", "accent")
 view, folds, places, draft, sent = state("view"), state("folds"), state("places"), state("draft", text="", caret=0, start=None, back=0, held="", python=False, other=""), state("sent")
 aim = types.SimpleNamespace(key="", tries=0, step=0)  # the message that goes to the top, how often it was put there, and the way when an older page is asked for
 own = state("shortcuts", open="", was=None)  # the program and the line whose output ctrl+l opened, and how that program was folded before
@@ -369,7 +369,8 @@ known_as("keys", "hotkeys", "keybindings", "shortcuts")
 
 # The help: what he does most, by what he wants, and what each sign says.
 
-SIGNS = (SPIN[0], "accent", "Runs now"), ("?", "warn", "Needs you"), ("‖", "warn", "Paused"), ("✗", "bad", "Failed"), ("■", "bad", "Cannot go on"), ("●", "", "Done, and not seen yet"), ("◆", "", "Wrote to you, not read yet")
+SIGNS = {"": "Runs now", "asks": "Asks you", "paused": "Paused", "failed": "Failed", "stuck": "Cannot go on", "stop": "Press it to stop the work", "new done": "Done: the dot until you saw it", "unread": "Wrote to you, not read yet",
+         "folded open": "Press it to open or fold a row", "enters": "The row that enter takes", "swaps": "Another one is used from now on", "close": "Press it to close"}  # by the names of ICONS, so each stands here as it stands on the page
 SHOWN = {"Write": "enter shift+enter up ctrl+r ctrl+y / @ $", "Look back": "pageup alt+pageup ctrl+end ctrl+f ctrl+l", "Go": "ctrl+p shift+tab alt+left ctrl+n ctrl+b", "Steer the work": "f2 f3 f4 f6 esc"}
 TYPED = {"/": "Give a command", "@": "Name a file or an agent", "$": "Name a skill", "esc": "Go back. Twice stops the work"}
 reads = state("help", first=0)  # the first row that shows, in a window too low for all
@@ -387,9 +388,9 @@ class Help(View):
     return {group: [one for one in those.split() if one in said] for group, those in SHOWN.items()}, said
   def sheet(self):
     those, said = self.groups()
-    line = lambda sign_, words, **o: row(text(sign_, w=13), text((words, "dim"), cut=True, grow=True), **o)
-    parts = [[text((group, "bold")), *[line(keyed(one), said[one], on="" if one[-5:] == "enter" else f"helps {one}") for one in ones]] for group, ones in those.items()]
-    parts.append([text(("Signs", "bold")), *[line((sign_, look_), words) for sign_, look_, words in SIGNS]])
+    line = lambda sign_, words, **o: row(text(*sign_, w=13), text((words, "dim"), cut=True, grow=True), **o)
+    parts = [[text((group, "bold")), *[line([keyed(one)], said[one], on="" if one[-5:] == "enter" else f"helps {one}") for one in ones]] for group, ones in those.items()]
+    parts.append([text(("Signs", "bold")), *[line([icon(one) for one in those_.split()] or [(SPIN[0], "accent")], words) for those_, words in SIGNS.items()]])
     under = lambda some: [x for part in some for x in ["", *part]][1:]
     rows, wide, high = under(parts), (me.width - 2 * edge() - 7) // 2, max(3, me.height - 11)
     if me.width >= 90: rows = [row(column(left, w=wide), text("", w=3), column(right, w=wide)) for left, right in itertools.zip_longest(under(parts[:2]), under(parts[2:]), fillvalue="")]

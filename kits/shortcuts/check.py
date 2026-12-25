@@ -153,11 +153,11 @@ def all_keys(w):
 
 def helped(w):
   """/help shows on 40 rows what he does most and what each sign says. A key that stands there does its act from there, a press too, and what stands there still does nothing."""
-  w.resize(140, 40); w.until("to main +script"); w.type("begin\r"); w.until("All is said"); w.until("Done"); w.type("/help\r"); w.until("Write +Go"); w.until("Begin a new line"); w.until("\\? +Needs you"); w.until("\u25c6 +Wrote to you"); w.until("esc +Go back. Twice stops the work"); assert "rows 1 to" not in w.text(), w.text()
-  w.press(*w.find("Begin a new line")); w.type("\x06"); w.until("Find in this session"); w.until(r"(?s)\A(?!.*Needs you)"); w.type("\x1b"); w.until("Message main")
-  w.type("\x1bOP"); w.until("Needs you"); w.press(*w.find("Show or hide the sidebar")); w.until(r"(?s)\A(?!.*(Needs you|Context \u25b8))"); w.type("\x02"); w.until("Context \u25b8")
-  w.type("\x1bOP"); w.until("Needs you"); w.type("\x1bOP"); w.until(r"(?s)\A(?!.*Needs you)")
-  w.type("/help\r"); w.until("Needs you"); w.type("k"); w.until("Search keys"); w.type("\x1b"); w.until("Message main")
+  w.resize(140, 40); w.until("to main +script"); w.type("begin\r"); w.until("All is said"); w.until("Done"); w.type("/help\r"); w.until("Write +Go"); w.until("Begin a new line"); w.until("\\? +Asks you"); w.until("● ✓ +Done"); w.until("■ +Press it to stop"); w.until("\u25c6 +Wrote to you"); w.until("esc +Go back. Twice stops the work"); assert "rows 1 to" not in w.text(), w.text()
+  w.press(*w.find("Begin a new line")); w.type("\x06"); w.until("Find in this session"); w.until(r"(?s)\A(?!.*Asks you)"); w.type("\x1b"); w.until("Message main")
+  w.type("\x1bOP"); w.until("Asks you"); w.press(*w.find("Show or hide the sidebar")); w.until(r"(?s)\A(?!.*(Asks you|Context \u25b8))"); w.type("\x02"); w.until("Context \u25b8")
+  w.type("\x1bOP"); w.until("Asks you"); w.type("\x1bOP"); w.until(r"(?s)\A(?!.*Asks you)")
+  w.type("/help\r"); w.until("Asks you"); w.type("k"); w.until("Search keys"); w.type("\x1b"); w.until("Message main")
   w.resize(60, 24); w.type("/help\r"); w.until("rows 1 to"); w.type("\x1b[6~" * 9); w.until("Wrote to you")
 
 def goes_along(w):

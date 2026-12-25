@@ -6,7 +6,7 @@ say(f"The rows live in {got}.")
 size = "120x40"
 steps = [
   "keys=go<enter>",
-  "until=weight 82",
+  "until=weight of 100",
   "until=The rows live in SQLite",
   "press=nobody answered",
   "wait=1",

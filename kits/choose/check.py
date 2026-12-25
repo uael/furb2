@@ -329,7 +329,7 @@ def picks(w):
 def runs_out(w):
   """The card says what holds when nobody answers, and then the room does."""
   w.until("to main +script"); w.type("Go\r")
-  w.until("yes is chosen in"); w.until("nobody answered in time, so yes"); w.until("got yes"); w.rest(0.3)
+  w.until("yes is taken in \\d"); w.until("nobody answered in time, so yes"); w.until("got yes"); w.rest(0.3)
   assert "tab or click" not in w.text(), w.text()
 
 TWO = """those = [choose("Which **store** should a session have?", {"SQLite": ["one file, and no server", "```sql\\nselect 1\\n```"], "Postgres": ["many writers at once", "A SERVER OF ITS OWN"]}, best="SQLite"),
@@ -347,8 +347,8 @@ def typed(w):
 def weighs(w):
   """At each answer of a choice stands its weight and what speaks for and against it, all in sight, before he moves."""
   w.resize(100, 40); w.until("to main +script"); w.type("Go\r"); w.until("┃ Which store")
-  for said in "SQLite  recommended  one file, but one writer .*weight 82", "Postgres  many writers, but a server to keep .*weight 71", "Files  nothing to learn, but no search .* weight 9": w.until(said)
-  w.resize(60, 24); w.until("(?s)weight 82.*weight 71.* weight 9.*Type your own answer")  # a low window cuts what is said of an answer, and no answer
+  for said in "weight of 100", "SQLite  recommended  one file, but one writer .* 82\\b", "Postgres  many writers, but a server to keep .* 71\\b", "Files  nothing to learn, but no search .* 9\\b": w.until(said)
+  w.resize(60, 24); w.until("(?s)weight of 100.* 82\\b.* 71\\b.* 9\\b.*Type your own answer")  # a low window cuts what is said of an answer, and no answer
 
 def plain(w):
   """Each other question to people stands in the same card, and its answer has the answer_type that was asked for. A program shows its questions while it is written, so the bar of the card is what tells that one is asked."""
@@ -373,7 +373,7 @@ def reads_on(w):
   ink = lambda seek: next(w.screen.buffer[y][line.index(seek)].fg for y, line in enumerate(w.screen.display) if seek in line)
   w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("1 to .* of 67 lines"); w.until("2  Leave it"); w.until("3  Type your own")
   assert len({ink("-  old(row)"), ink("+  new(row)"), ink("  def keep(row)")}) == 3, "a change has no colors of its own"
-  row_ = next(y for y, line in enumerate(w.screen.display) if "Shall it stand" in line); heavy = lambda y, x: w.screen.buffer[y][x].bold
+  row_ = next(y for y, line in enumerate(w.screen.display) if "Shall it stand" in line and "join" not in line); heavy = lambda y, x: w.screen.buffer[y][x].bold
   bold_ = heavy(row_, w.screen.display[row_].index("Shall")), heavy(row_ + 2, w.screen.display[row_ + 2].index("def"))
   assert bold_ == (True, False), f"what asks is bold, and what is known below it: {bold_}"
   w.type("\t"); w.until("enter +answer"); stood = w.find("2  Leave it")
@@ -396,7 +396,7 @@ def reads_low(w):
 def asks_long(w):
   """A question with a table, a list and a file that it links to: on a wide and on a narrow window its answers stand whole, no empty rows part them from the text, and the whole file is read where he answers."""
   def whole():
-    w.until("Type your own answer"); w.until("weight 70"); w.until("weight 40"); w.until("to .* of .* lines +with plan.md"); w.until("Kept +12"); w.rest(0.4)
+    w.until("Type your own answer"); w.until("weight of 100"); w.until("Sort them.* 70\\b"); w.until("Leave them.* 40\\b"); w.until("to .* of .* lines +with plan.md"); w.until("Kept +12"); w.rest(0.4)
     rows = w.text().split("\n"); card = rows[next(n for n, row in enumerate(rows) if "main asks" in row):next(n for n, row in enumerate(rows) if "Type your own answer" in row)]
     assert "more rows" not in w.text(), w.text()
     assert not any(all(not row[:60].strip(" ▕┃▐") for row in card[n:n + 3]) for n in range(len(card) - 2)), "empty rows in the card\n" + w.text()
@@ -423,16 +423,16 @@ def asks_back(w):
 def puts_off(w):
   """A question that he puts off leaves the card and stays in one row, over a restart too, and a press there brings it back with the keys."""
   w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Which store"); w.type("\t"); w.until("⌃L later")
-  w.type("\x0c"); w.until("for later  Which store"); w.until(r"2  \[ \] door"); assert "Postgres  many" not in w.text(), w.text()
+  w.type("\x0c"); w.until("for later  Which store"); w.until(r"2  \[ \] door"); assert "many writers" not in w.text(), w.text()
   w.type("\x1b"); w.until("/ commands"); w.rest(1.5); w.kill(); w.daemon(); w.open()
   w.until("for later  Which store"); w.until("Press enter to answer"); x, y = w.find("for later  Which"); w.press(x + 10, y)
-  w.until("Postgres  many"); w.until("enter answer")
+  w.until("many writers"); w.until("enter answer")
   w.type("2\r"); w.until(r"2  \[ \] door"); w.rest(0.6); w.type("\r"); w.until(r"got \['Postgres', \['log'\]\]")
 
 def keeps(w):
   """In a narrow window the card at rest says what his silence decides and when, whole. A question that he answered with one of his own comes back under its number, and the other one keeps its own. The words that say click take the press."""
   w.resize(66, 55); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Where shall.* 2 Which col")
-  w.until("SQLite is chosen in 5[89]m [0-9]+s"); w.press(*w.find("1 Where shall")); w.until("enter answer")  # a letter begins a message until he turned to the card
+  w.until("SQLite is taken at \\d\\d:\\d\\d"); w.press(*w.find("1 Where shall")); w.until("enter answer")  # a letter begins a message until he turned to the card
   w.type("Does it need a server?\r"); w.until("asked main back"); w.until("it is asked again")
   w.until("1 Where shall.* 2 Which col"); w.type("\x1b"); w.until("/ commands"); w.until("1 Where shall"); w.press(*w.find("1 Where shall")); w.until("It needs none"); w.until("enter answer")
   w.type("\x0c"); w.until("for later  Where shall"); w.point(60, 2); w.type("\x1b"); w.until("/ commands"); w.press(*w.find("click to take it up")); w.until("It needs none"); w.until("enter answer")
@@ -469,11 +469,29 @@ LONG = """change = "\\n".join(["Shall it stand?", "```diff", " def keep(row):", 
 got = await choose(change, {"Take it": "it runs at once", "Leave it": ["it stays", "\\n\\n".join(f"REASONS {n}" for n in range(1, 41))]}, best="Take it")
 say(f"got {got}")"""
 
-def compares(w):
-  """Two images to compare have one height and stand on the same rows, whatever the shape of each."""
+def drawn(wide, high):
+  """An image of one color and of this size."""
   import struct, zlib
   part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-  drawn = lambda wide, high: b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((b"\0" + b"\xff\x80\x10" * wide) * high)) + part(b"IEND", b"")
+  return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((b"\0" + b"\xff\x80\x10" * wide) * high)) + part(b"IEND", b"")
+
+def shares(w):
+  """A list that opens below a question takes the room of its image and of what speaks for each answer, and never an answer: each name stands whole, the last row of the card is in sight, and one row in place of the image opens it. With room for all of it the image is whole."""
+  (w.room / "app.png").write_bytes(drawn(900, 500))
+  w.until("to main +script"); w.kill(); w.size, w.raw, w.terminal = (68, 55), b"", "kitty(0.41.1)"; w.open(); w.until("to main +script"); w.type("go\r"); w.until("┃ May the app"); w.until("Type your own answer")
+  seats = lambda: sum(any(cell.data[0] == PLACE for cell in row.values() if cell.data) for row in w.screen.buffer.values())
+  names = ("Yes: the old bound stays, and the app gets", "bound of its own  recommended", "Yes, and the part that both share gets", "more room\n", "No, the app waits", "Type your own answer")
+  def stands():
+    for one in names: w.until(re.escape(one))
+    w.until("weight of 100"); w.until("the new app +press to see it"); w.rest(0.4); assert not seats(), f"a strip of {seats()} rows of the image:\n{w.text()}"
+  stands(); w.until("It keeps its meaning"); w.type("/"); w.until("type to find more"); stands(); w.until("what speaks for each"); assert "It keeps its meaning" not in w.text(), w.text(); w.shown("shares")
+  w.type("\x7f"); w.until("It keeps its meaning"); stands(); w.press(*w.find("press to see it")); w.rest(0.5); w.shown("shares_open"); w.type("\x1b")
+  w.resize(110, 80); w.until("May the app"); end = time.monotonic() + 20
+  while seats() < 6: assert time.monotonic() < end, f"{seats()} rows of the image:\n{w.text()}"; w.rest(0.3)
+  w.shown("shares_whole")
+
+def compares(w):
+  """Two images to compare have one height and stand on the same rows, whatever the shape of each."""
   those = {name: drawn(*size) for name, size in (("desk", (900, 200)), ("phone", (400, 1200)))}
   for name, png in those.items(): (w.room / f"{name}.png").write_bytes(png)
   w.until("to main +script"); w.kill(); w.size, w.raw, w.terminal = (140, 44), b"", "kitty(0.41.1)"; w.open(); w.until("to main +script"); w.type("go\r"); w.until("Which page")
@@ -495,23 +513,23 @@ def led(w):
   w.press(*w.find("took SQLite")); w.until("Asked a question +▾"); w.rest(0.3); w.press(*w.find("took SQLite")); w.until("take another way. /decisions has")
   w.type("/decisions\r"); w.until("SQLite +Where do the rows.*it led clearly"); w.rest(2)  # the logs come after what the window knows itself, and told another hour
   hours = [time.strftime("%H:%M", time.localtime(time.time() - back)) for back in range(0, 180, 60)]
-  w.until(f"it led clearly +({'|'.join(hours)})"); w.type("\r"); w.until("It led clearly"); w.until("Postgres +weight 35")
+  w.until(f"it led clearly +({'|'.join(hours)})"); w.type("\r"); w.until("It led clearly"); w.until("weight of 100"); w.until("Postgres +35")
 def decided(w):
   """What was decided with nobody there shows the other ways at a press on its line, a second press on another way tells its agent once, and /decisions lists each one, also those of a task that asked nobody."""
   w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.press(*w.find("nobody answered")); w.until("n = globals"); w.press(*w.find("nobody answered")); w.until("many writers, but a server.*weight 71")
-  w.press(*w.find("Postgres  many")); w.until("Nobody answered"); w.until("SQLite +holds.*weight 82")
-  w.press(*w.find("Postgres +weight")); w.until("enter +take Postgres")  # one press takes nothing
-  w.press(*w.find("Postgres +weight")); w.until("take Postgres in place of SQLite"); w.until("I take Postgres")
+  w.press(*w.find("Postgres  many")); w.until("Nobody answered"); w.until("SQLite +holds.* 82")
+  w.press(*w.find("Postgres +71")); w.until("enter +take Postgres")  # one press takes nothing
+  w.press(*w.find("Postgres +71")); w.until("take Postgres in place of SQLite"); w.until("I take Postgres")
   w.type("/away paint it\r"); w.until("I asked nobody and took 1 decision"); w.until("Which color.?: +red")
   assert "answers it" not in w.text(), f"he is asked all the same:\n{w.text()}"
   w.type("/decisions\r"); w.until("Decisions +2"); w.until("red +Which color.*nobody was asked"); w.type("\x1b[A\r"); w.until("SQLite +holds")
   w.type("\x1b"); w.until("Decisions +2"); w.type("\x1b"); w.until("Message main")
 def one_row(w):
   """While a view is open a question is one row that covers none of its rows, a press on it opens the card whole, and esc leads back to the view."""
-  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.until("blue.*weight 60"); w.type("/decisions\r"); w.until("Decisions +1"); w.until("main asks you +Which color.* click to answer")
-  assert "weight 60" not in w.text(), f"the card stands below the view:\n{w.text()}"
-  w.press(*w.find("asks you +Which color")); w.until("blue.*weight 60"); wide = w.size; w.resize(66, 40); w.until("later   esc back|esc back")  # the card has the keys, so no sheet lies over it and its foot tells the way out
-  w.resize(*wide); w.type("\x1b"); w.until("Decisions +1"); w.until("click to answer"); w.type("\x1b"); w.until("Message main"); w.until("blue.*weight 60")
+  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.until("blue.* 60\\b"); w.type("/decisions\r"); w.until("Decisions +1"); w.until("main asks you +Which color.* click to answer")
+  assert "weight of 100" not in w.text(), f"the card stands below the view:\n{w.text()}"
+  w.press(*w.find("asks you +Which color")); w.until("blue.* 60\\b"); wide = w.size; w.resize(66, 40); w.until("later   esc back|esc back")  # the card has the keys, so no sheet lies over it and its foot tells the way out
+  w.resize(*wide); w.type("\x1b"); w.until("Decisions +1"); w.until("click to answer"); w.type("\x1b"); w.until("Message main"); w.until("blue.* 60\\b")
 def overtaken(w):
   """What he types to a question that another window answers first is no order when he presses enter: it goes to nobody unasked."""
   two = type(w)(w.base)
@@ -559,7 +577,7 @@ def folded(w):
 
 def tells_heard(w):
   """The row of a question that he answered says that the answer is queued while its agent is paused, and that the agent read it and goes on once it does."""
-  w.resize(110, 44); w.until("to main +script"); w.type("go\r"); w.until("weight 82"); w.until("(?m)^ +I go on until")
+  w.resize(110, 44); w.until("to main +script"); w.type("go\r"); w.until("weight of 100"); w.until("(?m)^ +I go on until")
   w.type("/pause\r"); w.until("paused"); w.rest(1.2); w.type("\t"); w.rest(0.3); w.type("\r"); w.until("rows live\\? +SQLite +queued")
   w.type("/wake\r"); w.until("Which color"); w.until("rows live\\? +SQLite"); assert "queued" not in w.text(), w.text()
   w.rest(1.2); w.type("\r"); w.until("sleep 60"); w.until("Red +(main read it and goes on|read)")
@@ -574,6 +592,7 @@ await bash("sleep 60")""", tells_heard),
   begun = True
   say("The rows live in " + await choose("Where do the rows live?", {"SQLite": [82, "one file"], "Postgres": [71, "many writers"]}, within=1) + ".")
   say("It is " + await choose("Which color?", {"red": [70, "warm"], "blue": [60, "cold"]}))""", one_row),
+  "shares": ("""if globals().get("n") is None: n = 1; say("It is " + await choose("May the app have a bound of its own?\\n\\nYou set the bound of all before the app was wanted. The window below is drawn by the real widgets through the parts of the system, and that is a trial of some 500 lines.\\n\\nWith menus, images and several windows it needs about three times as much. All of it is 86 lines over the bound today, so these go in any case.\\n\\n![the new app](app.png)", {"Yes: the old bound stays, and the app gets a bound of its own": [74, "It keeps its meaning for all that runs today, and nothing is taken away from the terminal to pay for the app. The app can only draw, since its room is small, and the phone gets a question of its own once its size is known."], "Yes, and the part that both share gets a little more room": [58, "It is for what all share, and spares the work of making room first. But the bound then rises for the first time, and what rose once rises again, so the next app asks for more too."], "No, the app waits": [20, "Nothing changes, and nobody sees the app before the spring comes, while others show theirs already."]}) + ".")""", shares),
   "compares": ("""if globals().get("n") is None: n = 1; say("It is " + await choose("Which page?", {"wide": [55, "all at once", "![desk](desk.png)"], "tall": [50, "one hand", "![phone](phone.png)"]}))""", compares),
   "folded": ("""said = [t for w, t in history if w[0] == "@"]
 if said and "make" in said[-1]:
@@ -641,7 +660,7 @@ WINDOW_PLANTS = {
   "tells_heard": ('b.known["heard"] = min(later)', 'b.known["heard"] = 0.0'),
   "one_row": ("  if seen_ or elsewhere(a):", "  if elsewhere(a):"),
   "asks_long": ("  return column(*made)", "  return made[0]"), "above_input": ('plated = lies("sheet")', "plated = None"),
-  "compares": ("if len(sizes) > 1 else {}", "if 0 else {}"),
+  "compares": ("if sizes else {}", "if 0 else {}"), "shares": ("  return tall(column(show(\"list\")), me.width)", "  return 0"),
   "folded": ("return a and a.end is None and not takes.on and view.agent", "return False and view.agent"),
   "card_edits": ("case _ if got := edited(key, s.text, s.caret):", "case _ if 0 and (got := edited(key, s.text, s.caret)):"), "kept_words": ("and k[7:] == which.at)]: saves(k); ", "and k[7:] == which.at)]: del kept[k]; "),
   "overtaken": ('return leave(a) if key in ("enter",', 'return (leave(a), press(key))[1] if key in ("enter",'),
@@ -656,4 +675,4 @@ WINDOW_PLANTS = {
   "asks_back": ("back = words and ", "back = not words and "), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),
   "keeps": ("before if before and before not in held_ else max(", "max("),
   "puts_off": ('late.append(text(("for later  "', 'late.append(text(("put away  "'),
-  "reads_on": ("if count <= high: return", "if 1: return"), "reads_low": ("if small := low(", "if small := 0 and low(")}
+  "reads_on": ("  if count <= high: return column(", "  if 1: return column("), "reads_low": ("if small := low(", "if small := 0 and low(")}

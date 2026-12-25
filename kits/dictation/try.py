@@ -131,7 +131,7 @@ def case_hold(w, fake):
   w.type("  "); hold(w, 3); end = time.monotonic() + 20  # the first repeat can come with the press
   while "BRAVO" not in w.text() and time.monotonic() < end: bar(w, 0.2)
   assert re.search(r"before ALPHA .*BRAVO.* after", input_(w)), w.text()
-  assert "let go to end" in w.text() and "●" in w.text(), w.text()
+  assert "let go to end" in w.text() and "♪" in w.text(), w.text()
   w.type(UP); done(w)
   text = input_(w)
   all_(text, 4)
@@ -142,9 +142,9 @@ def case_hold(w, fake):
 def case_types(w, fake):
   """A space that is typed is a space, also twice, also when the next key goes down before it went up. Nothing is heard then."""
   ready(w)
-  keys(w, "slow"); w.until("slow"); w.type(" "); w.rest(0.8); assert "● 0:" not in w.text(), "a space whose release comes late was heard\n" + w.text(); w.type(UP); w.type("space"); w.until("slow space"); w.type("\x15"); w.rest(0.1)  # its release comes late, as on a busy machine
+  keys(w, "slow"); w.until("slow"); w.type(" "); w.rest(0.8); assert "♪ 0:" not in w.text(), "a space whose release comes late was heard\n" + w.text(); w.type(UP); w.type("space"); w.until("slow space"); w.type("\x15"); w.rest(0.1)  # its release comes late, as on a busy machine
   for word in "one", "two", "", "three": word and keys(w, word); w.until(word); w.type(" "); w.rest(0.07); w.type(UP); w.rest(0.03)
-  keys(w, "four"); w.until("four"); w.type(" "); w.rest(0.05); keys(w, "five"); w.rest(1.2); assert "● 0:" not in w.text(), "a bar that he typed over was heard\n" + w.text(); w.type(UP); w.rest(0.5)
+  keys(w, "four"); w.until("four"); w.type(" "); w.rest(0.05); keys(w, "five"); w.rest(1.2); assert "♪ 0:" not in w.text(), "a bar that he typed over was heard\n" + w.text(); w.type(UP); w.rest(0.5)
   w.type(" "); w.rest(0.05); w.type(FOCUS); w.rest(1.2); w.type("\x1b[Isix\r"); w.until("heard")
   assert w.said()[-1] == "one two  three four five six", w.said()
   assert not fake.asked and not list(w.base.glob("home/state/dictation/takes/*.pcm")), fake.asked
@@ -249,7 +249,7 @@ def case_turn(w, fake):
   """A terminal that tells no release: one press starts, the next one ends. What he types on stands after his words."""
   w.kill(); w.releases = False; w.open(); w.until("to main +script", 60); w.until("⌃space dictates")
   w.type("   "); w.rest(1); w.type("\x15")  # longer than a hold, so a bar that is taken for one shows
-  assert not re.search(r"● \d", w.text()) and not fake.asked, w.text()
+  assert not re.search(r"♪ \d", w.text()) and not fake.asked, w.text()
   w.type("a \x00"); w.until("enter or ⌃space ends"); w.until("ALPHA BRAVO"); w.type(" and b"); w.until("and b")
   w.type("\r"); done(w)
   text = input_(w)
@@ -386,47 +386,47 @@ def case_views(w, fake):
   git("init"); (w.base / "room/one.txt").write_text("one\n"); git("add", "."); git("commit", "-m", "one"); (w.base / "room/one.txt").write_text("two\n")
   ready(w)
   for keys, mark in VIEWS:
-    w.type(keys); w.until(mark); hold(w, 2.5); w.until("● 0:0\\d.*in English"); w.shown("view" + re.sub(r"\W", "", keys))
+    w.type(keys); w.until(mark); hold(w, 2.5); w.until("♪ 0:0\\d.*in English"); w.shown("view" + re.sub(r"\W", "", keys))
     assert re.search(mark, w.text()), f"the view went at {keys!r}\n{w.text()}"
     w.type(UP)
     if keys[:4] in ("/cha", "/spe", "/con") and keys != "/context\r": w.until("in your input: ALPHA BRAVO")  # the palette has no room for it
     assert re.search(mark, w.text()), f"the view went after {keys!r}\n{w.text()}"
     w.type("\x1b" if keys != "/context\r" else ""); w.until("┃ +ALPHA BRAVO"); done(w); all_(input_(w), 2); w.type("\x15"); w.rest(0.3)
   w.type("\x10"); w.until("Change the model"); w.type("the"); w.until("› the"); w.type(" "); w.rest(0.08); w.type(UP); w.type("model"); w.until("› the model")
-  hold(w, 1); w.until("● 0:0"); w.type("\x1b"); w.until("enter run"); assert "● 0:" not in w.text() and "› the model" in w.text(), "esc closed the view and not the take\n" + w.text()
+  hold(w, 1); w.until("♪ 0:0"); w.type("\x1b"); w.until("enter run"); assert "♪ 0:" not in w.text() and "› the model" in w.text(), "esc closed the view and not the take\n" + w.text()
 
 def case_goes(w, fake):
   """The window is killed while he speaks and the bar stays down: the next one writes what he said and hears on, with no new press."""
   ready(w); hold(w, 1.6); w.kill(); w.open(); end = time.monotonic() + 60  # the bar repeats from the first moment on, before anything hears it
-  while not re.search("● \\d:\\d\\d", w.text()): assert time.monotonic() < end, "it does not hear on\n" + w.text(); bar(w, 0.1)
+  while not re.search("♪ \\d:\\d\\d", w.text()): assert time.monotonic() < end, "it does not hear on\n" + w.text(); bar(w, 0.1)
   bar(w, 1.6); w.type(UP); done(w)
   while not re.search("ALPHA.*ALPHA BRAVO", input_(w)): assert time.monotonic() < end + 30, "what he said after the kill is lost\n" + w.text(); w.rest(0.1)
   assert not re.search("(?:[A-Z]{2} {2,}|┃ {3,})[A-Z]{2}", w.text()), "the spaces of the bar stand between his words\n" + w.text()
 
 def case_takes(w, fake):
   """A newer furb waits until he ended it, and no word is lost. No key goes down meanwhile, since the window waits for one by itself."""
-  ready(w); w.type("\x00"); w.until("● \\d"); took = newer(w); w.rest(9)
-  assert re.search("● \\d:\\d\\d", w.text()) and not took(), "the newer furb ended what he says\n" + w.text()
+  ready(w); w.type("\x00"); w.until("♪ \\d"); took = newer(w); w.rest(9)
+  assert re.search("♪ \\d:\\d\\d", w.text()) and not took(), "the newer furb ended what he says\n" + w.text()
   w.type("\x00"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 6)
   while not took(): w.rest(0.1)
   w.until("ALPHA BRAVO")
 
 def case_left(w, fake):
   """One press leaves it on, also while he types, with a sign in the foot all that time, and a press on that sign ends it."""
-  ready(w); w.type("\x00"); w.until("● \\d")
+  ready(w); w.type("\x00"); w.until("♪ \\d")
   for n in range(8):
-    w.rest(0.5); assert re.search("● \\d:\\d\\d", w.text()), f"no sign after {n / 2} s\n{w.text()}"
+    w.rest(0.5); assert re.search("♪ \\d:\\d\\d", w.text()), f"no sign after {n / 2} s\n{w.text()}"
     if n == 3: w.type("typed")
-  w.press(*w.find("● 0:")); w.until("dictates"); assert not re.search("● \\d:\\d\\d", w.text()), w.text()
+  w.press(*w.find("♪ 0:")); w.until("dictates"); assert not re.search("♪ \\d:\\d\\d", w.text()), w.text()
   done(w); w.until("ALPHA"); assert "typed" in input_(w), w.text(); all_(input_(w).replace("typed", ""), 4)
 
 def case_tongue(w, fake):
   """While he speaks the foot names the language in which his words will stand. A press on it changes that, also for what he says just then."""
   asks = lambda: [body["messages"][0]["content"] for _, body in fake.asked if "messages" in body]
-  ready(w); w.type("\x00"); w.until("● 0:0.*in English"); w.until("ALPHA"); w.press(*w.find("in English")); w.until("In which language"); w.shown("tongue")
-  w.type("Fren\r"); w.until("● 0:.*in French"); w.type("\x00"); done(w); w.until("ALPHA BRAVO")
+  ready(w); w.type("\x00"); w.until("♪ 0:0.*in English"); w.until("ALPHA"); w.press(*w.find("in English")); w.until("In which language"); w.shown("tongue")
+  w.type("Fren\r"); w.until("♪ 0:.*in French"); w.type("\x00"); done(w); w.until("ALPHA BRAVO")
   assert "in English" in asks()[0] and "in French" in asks()[-1], asks()
-  w.type("\x00"); w.until("● 0:.*in French"); w.press(*w.find("in French")); w.until("In which language"); w.type("as you\r"); w.until("● 0:.*as you speak"); w.rest(1); w.type("\x00"); w.until("ALPHA.*ALPHA"); done(w)
+  w.type("\x00"); w.until("♪ 0:.*in French"); w.press(*w.find("in French")); w.until("In which language"); w.type("as you\r"); w.until("♪ 0:.*as you speak"); w.rest(1); w.type("\x00"); w.until("ALPHA.*ALPHA"); done(w)
   assert "that he speaks" in asks()[-1], [one[150:260] for one in asks()]
 
 def case_pays(w, fake):

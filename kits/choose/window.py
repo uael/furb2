@@ -54,6 +54,16 @@ def waiting():
 def name(a): return f"{a.agent} {a.name}"
 def asker(a): return (a.agent, "bold warn")
 def width(): return me.width - 2 * edge() - 4
+@once
+def under():
+  """How many rows above the input a list hides, one that stands open behind `/` or `@`. The card ends above them, and leaves these rows empty, so the page stands as high as before."""
+  return tall(column(show("list")), me.width)
+def room_(): return me.height - under()
+def spare(n): return room_() - n - (me.width < 88)  # the rows that n others leave: the keys at the foot take a second one there
+def reach(f): return width() * 2 // 5 if width() >= 82 and any(look[1] for look in f.looks.values()) else width()  # how wide an answer is: a preview has the rest
+def stacked(f):
+  """Whether what is said of an answer stands below its name: one that has no room beside it puts all of them there, so they read alike."""
+  return any(said and 9 + 4 * bool(f.many) + len(label + said) + 13 * (label in f.best) + 6 * (label in f.weights) > reach(f) for label, (said, *_) in f.looks.items())
 
 def current(those):
   """The question of the card. One that ended under the hands of this person stays until he goes on, so what he types then goes nowhere else."""
@@ -267,15 +277,15 @@ def wanted_word(f):
   """What the empty field asks for: a number is wanted before he typed a word, and not after."""
   return "Type your own answer" if f.values or f.answer_type == "str" else f"Type {SORTS.get(f.answer_type) or f'an answer, as {f.answer_type}'}"
 
-def one(i, f, s, on):
-  """An answer: its number, its name, whether the agent recommends it, what speaks for and against it, and its weight at the right, below those of the others."""
+def one(i, f, s, on, how=2):
+  """An answer: its number, its name, whether the agent recommends it, what speaks for and against it, and its weight at the right, below those of the others. With how=1 it has its name alone, and with 0 one row."""
   here, label = on and s.at == i, f.names[i]
   ink = "bold warn" if here else "good" if i in s.marks else "dim"
-  about, best, side = f.looks.get(label, ["", ""])[0], "  recommended" if label in f.best else "", f"  {weight(f, label)} " * (label in f.weights)
+  about, best, side = f.looks.get(label, ["", ""])[0], "  recommended" if label in f.best else "", f"  {f.weights.get(label, 0):g} " * (label in f.weights)
   name_, lead_ = re.sub(rf"^{i + 1}[.)] ", "", label), 5 + 4 * bool(f.many)
-  below_ = about and lead_ + len(name_ + best + about + side) + 4 > width()  # what does not fit beside the name stands under it, so the names are read at one look
-  first_ = text((name_, "bold"), (best, "accent"), *[("  ", ""), *map(tuple, inline(about, "dim"))] * bool(about and not below_), lead=[(f"{'›' if here else ' '} {i + 1}  ", ink), *[icon("ticked" if i in s.marks else "unticked", ink)] * bool(f.many)], right=(side, "dim"))
-  return column(first_, *[row(text("", w=lead_), text(*map(tuple, inline(about, "dim")), grow=True))] * bool(below_), fill="mark" if here else "fill", on=f"choice pick {i}")  # its ground is that of the card, so the whole of its rows lights under the pointer
+  below_ = about and stacked(f)
+  first_ = text((name_, "bold"), (best, "accent"), *[("  ", ""), *map(tuple, inline(about, "dim"))] * bool(about and not below_), lead=[(f"{'›' if here else ' '} {i + 1}  ", ink), *[icon("ticked" if i in s.marks else "unticked", ink)] * bool(f.many)], right=(side, "dim"), cut=not how)
+  return column(first_, *[row(text("", w=lead_), text(*map(tuple, inline(about, "dim")), grow=True))] * bool(below_ and how > 1), fill="mark" if here else "fill", on=f"choice pick {i}")  # its ground is that of the card, so the whole of its rows lights under the pointer
 
 rows_at = {}  # how many rows a part takes at a width, as [part, rows]: the parts of a text stay the same from frame to frame
 def tall(node, wide):
@@ -351,9 +361,19 @@ def _(those, wide): return [tall(one, wide) for one in those]  # how many rows e
 def _(node, wide, lo, hi): return between(node, wide, lo, hi)
 
 cuts = {}  # what of the card did not fit in this frame, and which of its rows stand there
+def folded(node):
+  """This part with one row in place of each image. That row opens it: an image that is cut to a strip shows nothing."""
+  kind, how, inside, *more = node
+  if kind not in ("c", "r", "b"): return node
+  if kind == "b": return [kind, how, folded(inside), *more]
+  if kind == "c" and len(inside) > 1 and inside[0][0] == inside[-1][0] == "t" and inside[0][2] and inside[0][2][0][1][:1] == "#":
+    return text(tuple(inside[-1][2][0]), ("   press to see it", "faint", *inside[-1][2][0][2:]), cut=True)
+  return [kind, how, [folded(one) for one in inside], *more]
+
 def fitted(what, node, first, wide, high):
   """What has its own height in the card, and the words that say how to read the rest of it. It never takes more, or it would push the answers off the screen."""
   count = tall(node, wide)
+  if count > high and me.cell and shots: node = folded(node); count = tall(node, wide)
   if count <= high: return column(node, most=high), None
   last = count - high
   first = min(first, last)
@@ -391,39 +411,46 @@ def _(rows):
   a = current(waiting())
   if not a or a.end is not None or not reads(held(a, form(a)), rows): press("wheeldown" if rows > 0 else "wheelup")
 
-def choices(f, s, on):
-  """The answers, as many as a third of the window holds, and the place for his own."""
+def choices(f, s, on, how=2):
+  """The answers, as many as a third of the window holds, and the place for his own. The row above them says what the numbers at their right are, and how to read what stands in none of them."""
   n = len(f.names)
-  fit = max(2, me.height // 3)
+  fit = max(2, room_() // 3)
   first = max(0, min(min(s.at, n - 1) - fit // 2, n - fit))
-  rows = [one(i, f, s, on) for i in range(first, min(first + fit, n))]
-  if me.height >= 40 and n <= fit and any(len(one_[2]) > 1 for one_ in rows): rows = [x for one_ in rows for x in (one_, text(""))]  # names with a text below each are told apart by air
+  rows = [one(i, f, s, on, how) for i in range(first, min(first + fit, n))]
+  if how > 1 and room_() >= 40 and n <= fit and any(len(one_[2]) > 1 for one_ in rows): rows = [x for one_ in rows for x in (one_, text(""))]  # names with a text below each are told apart by air
   if n > fit: rows.append(text((f"{first + 1} to {min(first + fit, n)} of {n}", "faint"), lead="     "))
   if f.own and on and s.at == n: rows.append(edit(s.text, s.caret, hint=wanted_word(f), most=max(3, me.height // 4), lead=pieces((f"› {f'{n + 1}  ' * bool(n)}", "bold warn"))))
   elif f.own: rows.append(text((short(s.text) or wanted_word(f), "" if s.text else "faint"), lead=(f"  {f'{n + 1}  ' * bool(n)}", "dim"), cut=True, fill="fill", on=f"choice pick {n}"))
-  return rows
+  more = how < 2 and not on and any(look[0] for look in f.looks.values())
+  return [text((f"{keyed('pagedown')} what speaks for each" if more else "", "dim", "choice key pagedown"), right=("  weight of 100 " if f.weights else "", "faint"), lead="     " if more else None, cut=True), *rows]
 
 def low(a, f, s, rows, room):
-  """The card of a window that is too low for all of it: the answers first, and pagedown reads what asks and the preview in their place. None where all has room."""
+  """The card of a window that is too low for all of it, or in which a list takes the place. The names of all answers stand first, then as much of what asks as fits. What speaks for each answer and the
+  preview give way, and pagedown reads them there. None where all has room."""
   shown = f.looks.get(f.names[s.at], ["", ""])[1] if s.at < len(f.names) else ""
-  asks, picks = tall(asked(a), width()), sum(tall(one, width()) for one in rows)
-  if min(asks, 5) + picks + 6 * any(look[1] for look in f.looks.values()) <= room: return
-  if not shown and asks + picks <= room: return
-  short_ = picks + 2 > room  # then each answer has one row, and pagedown reads what speaks for and against all of them
+  size = lambda those: sum(tall(one, width()) for one in those)
+  asks, picks = tall(asked(a), width()), size(rows)
+  if min(asks, 5) + picks + 6 * any(look[1] for look in f.looks.values()) <= room or not shown and asks + picks <= room: return
+  if min(asks, 5) + picks > room and size(names := choices(f, s, takes.on, 1)) < picks: rows = names
+  if size(rows) >= room: rows = choices(f, s, takes.on, 0)
+  short_ = size(rows) < picks
   if s.open:
     answers = [f"**{name}**  {f.looks[name][0]}" for name in f.names if short_ and f.looks.get(name, [""])[0]]
-    said, more = fitted("all", column(asked(a), *[x for one in [*answers, *[shown] * bool(shown)] for x in ("", markdown(one, width()))]), s.all, width(), max(3, room - 2))
+    said, more = fitted("all", column(asked(a), *[x for one in [*answers, *[shown] * bool(shown)] for x in ("", markdown(one, width()))]), s.all, width(), max(3, room - 1))
     cuts.setdefault("all", (0, 0, 0))
     return [said, text(*(more or [(" end of the text", "faint")]), cut=True)]
+  left = room - size(rows)
+  said, more = fitted("shut", asked(a), 0, width(), max(1, left))
+  if more and left < 5: said, more = text(*inline(next((line for line in a.words[2].split("\n") if line.strip()), "")), cut=True), None
+  elif more: said, more = fitted("shut", asked(a), 0, width(), left - 1)
   cuts["shut"] = 0, 1, 1
-  title = next((line for line in a.words[2].split("\n") if line.strip()), "")
-  if short_: rows = [[*one[:2], [[one[2][0][0], {**one[2][0][1], "cut": True}, one[2][0][2]]]] if one[0] == "c" else one for one in rows]
-  return [*([asked(a)] if asks + picks < room else [text(*inline(title), cut=True)]), "", *rows]
+  return [said, *([text(*more, cut=True)] if more else []), *[""] * (left > tall(said, width()) + bool(more)), *rows]
 
-def evened(looks, wide):
-  """How wide the image of each preview is, so that all have one height: he compares them, whatever the shape of each."""
+def evened(looks, wide, most):
+  """How wide the image of each preview is, so that all have one height: he compares them, whatever the shape of each. It leaves room for the words beside an image, since one that is cut shows nothing."""
   sizes = {label: tuple(shot.size) for label, said in looks.items() if me.cell and (m := re.search(r"^\s*!\[[^\]]*\]\(([^)\s]+)\)", said, re.M)) and (shot := shots.get(m[1])) and shot.size}
-  return {**dict.fromkeys(looks, wide), **(dict(zip(sizes, alike(tuple(sizes.values()), wide, max(4, me.height // 3 - 2), tuple(me.cell)))) if len(sizes) > 1 else {})}
+  most -= max((1 + tall(markdown(re.sub(r"(?m)^\s*!\[[^\]]*\]\([^)]+\)\s*$", "", looks[label]), wide), wide) for label in sizes), default=0)
+  return {**dict.fromkeys(looks, wide), **(dict(zip(sizes, alike(tuple(sizes.values()), wide, max(4, min(most, me.height // 3 - 2)), tuple(me.cell)))) if sizes else {})}
 
 @functools.lru_cache(20)
 def alike(sizes, wide, most, cell):
@@ -435,12 +462,12 @@ def alike(sizes, wide, most, cell):
 def body(a, f, s, rows, used):
   """The answers with the preview of the one that he stands on: beside them where the window is wide, else below."""
   n = len(f.names)
-  narrow, beside = width() < 82, width() * 2 // 5
-  inner_, free = (width() if narrow else width() - beside - 2) - 5, me.height - 21 - used - (sum(tall(one, width()) for one in rows) if narrow else 0)
-  most = max(4, min(me.height // 2, free - min(tall(markdown(a.words[2], width()), width()), free // 2)))
+  narrow, beside = width() < 82, reach(f)
+  inner_, free = (width() if narrow else width() - beside - 2) - 5, spare(21) - used - (sum(tall(one, width()) for one in rows) if narrow else 0)
+  most = max(4, min(room_() // 2, free - min(tall(markdown(a.words[2], width()), width()), free // 2)))
   looks = {label: look[1] for label, look in f.looks.items() if look[1]}
   if not looks: return rows
-  drawn = evened(looks, inner_)
+  drawn = evened(looks, inner_, most)
   high = min(most, max(tall(markdown(one, drawn[label]), inner_) for label, one in looks.items()))
   shown = looks.get(f.names[s.at]) if s.at < n else None
   # The tallest preview gives the card its height, so no answer moves away under a second press.
@@ -448,8 +475,8 @@ def body(a, f, s, rows, used):
   else:
     seen, more = fitted("look", markdown(shown, drawn.get(f.names[s.at], 0) or inner_), s.look[1] if s.look[0] == s.at else 0, inner_, high)
     shown = box(seen if more else level(seen, high), title=(f" {short(f.names[s.at], 40)} ", "dim"), foot=more, edge="round", style="line")
-  if narrow: return [*rows, shown]
-  return [row(column(*rows, w=beside), text(" ", w=2), column(shown, grow=True))]
+  if narrow: return [*rows, text(""), shown]
+  return [row(column(*rows, w=beside), text(" ", w=2), column("", shown, grow=True))]
 
 def asks_first(said):
   """What asks stands bold in the first line, and what is known below it, unless that line has marks of its own or is a whole paragraph."""
@@ -476,7 +503,8 @@ def cards():
   again(1 - me.now % 1)
   f, on = form(a), takes.on
   # What his silence decides stands whole at the right. How he answers gets the room that is left, in the head, so the card keeps its height when it takes the keys.
-  ends = (f"{short(told(f.best), 24)} is chosen in {seconds(int(f.until - me.now))}", "warn") if f.until and f.until > me.now else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")
+  left = (f.until or 0) - me.now
+  ends = (f"{short(told(f.best), 24)} is taken {time.strftime('at %H:%M', time.localtime(f.until + me.offset)) if left >= 60 else f'in {seconds(int(left))}'}", "warn") if left > 0 else (f"waits {seconds(int(a.lasted))}" if a.lasted >= 1 else "", "dim")
   plated = lies("sheet")
   seen_ = not on and dialogs[1:] and (plated or (me.shown.get("room") or " ")[0] in "cm")  # a view is open
   over = seen_ and taker()  # it has the place of his input too. One that an agent opened leaves the input to him, and then the row stands above that
@@ -486,7 +514,8 @@ def cards():
     fits = lambda how: how if len(title(a, 400)) + len(how) + 3 <= room else ""  # the question goes before the way to answer it
     line = lambda how, **look: text(asker(a), (" asks you  ", "dim"), title(a, max(12, room - len(fits(how)))), (more, "dim"), right=[(f"  {fits(how)}   ", "faint"), ends, "  " * bool(over)], cut=True, **look)
     # one row over the free ones of the view, so that it keeps all of its own. A sheet carries it on its head
-    if over and not plated: return column(*late, above(edge(), me.height - 3, line("click to answer", lead=("? ", "warn"), on=f"choice turn {name(a)}"), me.width - 2 * edge()))
+    foot_ = over.foot() if isinstance(over, View) else None
+    if over and not plated: return column(*late, above(edge(), me.height - 1 - max(2, len(foot_[2]) if foot_ and foot_[0] == "c" else 1), line("click to answer", lead=("? ", "warn"), on=f"choice turn {name(a)}"), me.width - 2 * edge()))
     return column(*late, plate(line("click to answer" if seen_ else "tab or click to answer"), "fill", edge="bar", style="warn", on=f"choice turn {name(a)}"), *[""] * (me.height >= 30 and not plated))  # apart from the input, which is a box of its own
   if on: which.at = name(a)
   if a.end is not None:
@@ -502,14 +531,15 @@ def cards():
   parts = [text((f"{part}  ", "dim"), told(s.given[part]), lead="  ", cut=True, on=f"choice step {i}") for i, part in enumerate(f.parts[:f.step])]
   if f.parts: parts.append(text((f.parts[f.step], "bold"), (f"  {f.step + 1} of {len(f.parts)}", "faint"), lead="  "))
   cuts.clear()
-  head = lambda *inside: column(*late, "", plate(column(row(text(asker(a), (" asks", "dim"), (f"  {title(a, 60)}" if cuts.get("read", (0,))[0] else "", "bold"), cut=True, grow=True), text((how, "faint"), ends, cut=True, w=max(1, len(how + ends[0])))), *tabs, *inside, *[""] * on), "fill", edge="bar", style="warn", on="tell choice on"), *[""] * (not on))  # apart from the input until its keys answer it, and as high then
+  head = lambda *inside: column(*late, "", plate(column(row(text(asker(a), (" asks", "dim"), (f"  {title(a, 60)}" if cuts.get("read", (0,))[0] else "", "bold"), cut=True, grow=True), text((how, "faint"), ends, cut=True, w=max(1, len(how + ends[0])))), *tabs, *inside, *[""] * on), "fill", edge="bar", style="warn", on="tell choice on"), *[""] * ((not on) + under()))  # apart from the input until its keys answer it, and as high then
   used, rows = len(late) + sum(tall(one, width()) for one in nodes([*tabs, *parts])), choices(f, s, on)
-  if small := low(a, f, s, rows, me.height - 19 - used): return head(*parts, *small)
+  if small := low(a, f, s, rows, room_() - 19 - used): return head(*parts, *small)
+  used += bool(parts)
   answers = body(a, f, s, rows, used)
-  # What asks can be longer than the screen, and its answers stand in sight all the same.
-  said, more = fitted("read", asked(a), s.read, width(), max(4, me.height - 21 - used - sum(tall(one, width()) for one in answers)))
+  # What asks can be longer than the screen, and its answers stand in sight all the same: the page leaves a card `spare(13)` rows, and of these 7 are its air, its head, and the row that counts.
+  said, more = fitted("read", asked(a), s.read, width(), max(4, spare(20) - used - sum(tall(one, width()) for one in answers)))
   if more and (texts := linked(a)): more.insert(1, (f"with {short(', '.join(name_ for name_, _ in texts), 40)}   ", "dim"))
-  return head(said, *(["", text(*more, cut=True)] if more else []), "", *parts, *answers)
+  return head(said, *(["", text(*more, cut=True)] if more else []), *["", *parts] * bool(parts), *answers)
 
 @wrap("talk")
 def quiet(below, i):
@@ -580,7 +610,6 @@ def its(a):
 def by(one): return {"": "nobody was asked", "led": "it led clearly", "late": "nobody answered"}.get(one.who, f"{one.who.strip('@')} chose")
 def named_by(one): return f"{one.agent} {one.id}"
 def stands(rows): return next((n for n, one in enumerate(rows) if named_by(one) == own.on), len(rows) - 1)
-def weight(one, way): return f"weight {one.weights[way]:g}" if way in one.weights else ""
 
 def in_row(one, on):
   """What was asked, then what holds. Who took it stands at the right, since one that nobody was asked for is what he looks for."""
@@ -591,12 +620,12 @@ def in_row(one, on):
 def of_one(one, high):
   """The question whole, then each way with its weight, the heaviest first, and what speaks for and against it."""
   order = [*[x for x in one.taken if x in one.looks], *sorted((x for x in one.looks if x not in one.taken), key=lambda x: -one.weights.get(x, 0))]
-  head = [text((by(one)[:1].upper() + by(one)[1:], "dim"), ("" if one.over is None else f", and {one.agent} {'has done' if one.over else 'still does'} the task that needed it", "dim"), right=(time.strftime("%H:%M", time.localtime(one.at + me.offset)), "faint"), cut=True), "", markdown(one.asked), ""]
+  head = [text((by(one)[:1].upper() + by(one)[1:], "dim"), ("" if one.over is None else f", and {one.agent} {'has done' if one.over else 'still does'} the task that needed it", "dim"), right=(time.strftime("%H:%M", time.localtime(one.at + me.offset)), "faint"), cut=True), "", markdown(one.asked), text("", right=("  weight of 100  " if one.weights else "", "faint"))]
   rows = [text((x, "bold"), lead=("› ", "dim")) for x in one.taken if x not in one.looks]
   for way in order:
     said, preview = [*one.looks[way], "", ""][:2]
     held_ = way in one.taken
-    rows.append(column(text((way, "bold" if held_ else ""), ("   holds" if held_ else "", "dim"), lead="  ", right=(f"{weight(one, way)}  ", "" if held_ else "dim"), cut=True), *([text((said, "dim"), lead="  ")] if said else []), *([markdown(preview)] if preview and own.way == way else []), fill="mark" if own.way == way else "", on=f"way {way}"))
+    rows.append(column(text((way, "bold" if held_ else ""), ("   holds" if held_ else "", "dim"), lead="  ", right=(f"  {one.weights[way]:g}  " if way in one.weights else "", "" if held_ else "dim"), cut=True), *([text((said, "dim"), lead="  ")] if said else []), *([markdown(preview)] if preview and own.way == way else []), fill="mark" if own.way == way else "", on=f"way {way}"))
     rows.append("")
   return column(*head, *rows[:-1], most=high)
 
@@ -657,7 +686,7 @@ def was_choice(below, a, named=False, whole=False):
   if a.end is None or a.words[0][:1] != "@" or not first_programs(a).get("looks") or not its(a): return below
   one = types.SimpleNamespace(weights=first_programs(a).get("weights") or {})
   held_ = its(a)
-  others = [text((way, "bold" if way in held_ else ""), ("  holds" if way in held_ else "", "dim"), (f"  {short(said[0], 200)}", "dim"), lead="  ", right=("  " + weight(one, way), "dim"), cut=True) for way, said in sorted(first_programs(a)["looks"].items(), key=lambda x: -one.weights.get(x[0], 0))]
+  others = [text((way, "bold" if way in held_ else ""), ("  holds" if way in held_ else "", "dim"), (f"  {short(said[0], 200)}", "dim"), lead="  ", right=(f"  weight {one.weights[way]:g}" * (way in one.weights), "dim"), cut=True) for way, said in sorted(first_programs(a)["looks"].items(), key=lambda x: -one.weights.get(x[0], 0))]
   return column(below, *others, text(("Press here to take another way. /decisions has all of them", "faint"), lead="  "), on=f"decision {name(a)}")
 
 @widget("heard")
