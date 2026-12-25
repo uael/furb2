@@ -1,7 +1,7 @@
 """suite.py: the whole suite on each push to main, played at GitHub, and its verdict to who can repair it. .github/workflows/suite.yml is the other half.
 
   plan          there: the checks that no run proved yet on these files, in groups that end together, for the matrix of the workflow
-  play NAME..   there: plays them, and each red one once more by itself, since a busy machine breaks some. Each verdict goes to origin as soon as its group ends
+  play NAME..   there: plays them, and each red one that met no bound once more by itself, since a busy machine breaks some. Each verdict goes to origin as soon as its group ends
   end           there: how each job of the run ended
   watch         here: what became red since the last look, as [name of an agent, text] in JSON. A run that goes on is read too, group by group
   held NAME..   here: ends with 0 when these checks held there on the files that they read now, and else says which did not
@@ -79,7 +79,7 @@ def play(names):
   found |= {name: {"held": False, "head": "gave no verdict", "said": []} for name in names if name not in found}
   until = time.monotonic() + AGAIN
   for name in sorted((name for name, one in found.items() if not one["held"]), key=door.cost):
-    if time.monotonic() > until: found[name]["once more"] = False; continue
+    if time.monotonic() > until or "stopped" in found[name]["head"]: found[name]["once more"] = False; continue  # one that met its bound would hold the machine for four minutes more
     again = runs(name).get(name, found[name])
     found[name] = again | {"once": found[name]["said"][:3] or [found[name]["head"]]} if again["held"] else again
   for name, one in found.items(): one |= {"places": checks[name]["places"], "file": checks[name].get("file", "crates"), "on": checks[name].get("on") or ""}
