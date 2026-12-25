@@ -19,7 +19,7 @@ print("whole", len(held))"""
 # The guard with the memory of the test in place of that of the machine, and with a clock of two seconds for each look.
 GUARD = """import os, pathlib, sys, time, types
 sys.path.insert(0, sys.argv.pop(1)); import headroom as h
-room, most, look, h.HEAVY, h.LIGHT, h.LARGE = pathlib.Path(sys.argv.pop(1)), int(sys.argv.pop(1)), h.processes, 30 << 10, 1, 30 << 10 if os.environ.get("LARGE") else 1e9; h.TURN = 12
+room, most, look, h.HEAVY, h.LIGHT, h.LARGE = pathlib.Path(sys.argv.pop(1)), int(sys.argv.pop(1)), h.processes, 30 << 10, 1, 30 << 10 if os.environ.get("LARGE") else 1e9; h.TURN = 12; h.LEFT = 4
 def memory():
   sizes = {int(one.name): int(one.read_text()) for one in (room / "sizes").iterdir() if not one.suffix}
   all_ = {pid: (*row[:2], sizes.get(pid, row[2]), *row[3:]) for pid, row in look().items()}; h.processes = lambda: all_
@@ -27,7 +27,8 @@ def memory():
   with open(room / "free", "a") as file: file.write(f"{free:.0f}\\n")
   return free, False
 h.time = types.SimpleNamespace(time=lambda: 2 * len((room / "free").read_bytes().split()) if (room / "free").exists() else 0, sleep=lambda _: time.sleep(.1))
-h.memory, h.load = memory, lambda: float((room / "load").read_text())
+h.memory, h.load, left = memory, lambda: float((room / "load").read_text()), h.left
+h.left = lambda all_, sessions: left({one: row for one, row in all_.items() if str(room) in row[4] or row[4].endswith("systemd --user")}, sessions)  # a planted fault ends nothing of the real machine
 h.main(*sys.argv[1:])"""
 
 class Room:
@@ -117,6 +118,28 @@ def lines(room):
   if not until(lambda: all("whole" in wrote(one) for one in others)): return f"one stands for good: {[*map(wrote, others)]}, {room.now()}"
   (room.at / "end0").touch()
 
+def sweeps(room):
+  """What a check left behind ends once its folder is gone, with what it began. What works in a folder that stands goes on, and so does what is of no session."""
+  work = "import signal, subprocess, sys, time; signal.alarm(500); subprocess.Popen([sys.executable, '-c', 'import signal, time; signal.alarm(500); time.sleep(400)']) if len(sys.argv) > 2 else 0; print('ready', flush=True); time.sleep(400)"
+  with tempfile.TemporaryDirectory(dir="/tmp") as other:
+    gone, stands, far = room.at / "home/sessions/one/main/tmp/gone", room.at / "home/sessions/one/main/tmp/stands", pathlib.Path(other).resolve() / "gone"
+    def leaves(folder, *more):
+      folder.mkdir(parents=True)
+      return int(subprocess.run(["sh", "-c", 'out=$1; shift; "$@" > "$out" 2>&1 & echo $!', "sh", str(room.at / f"said-{folder.name}-{len(folder.parts)}"), sys.executable, "-c", work, str(room.at), *more], cwd=folder, stdout=subprocess.PIPE).stdout)
+    those = lost, stays, his = leaves(gone, "child"), leaves(stands), leaves(far)
+    if not until(lambda: sum("ready" in one.read_text() for one in room.at.glob("said-*")) == 3): return "nothing begins"  # one that begins in a folder that is gone ends by itself
+    below = until(lambda: subprocess.run(["pgrep", "-P", str(lost)], stdout=subprocess.PIPE).stdout.split())
+    lives = lambda pid: subprocess.run(["ps", "-o", "state=", "-p", str(pid)], stdout=subprocess.PIPE).stdout.strip()[:1] not in (b"", b"Z")
+    room.job("others", 0, "import time; time.sleep(400)")  # beside a command that runs
+    try:
+      gone.rmdir(); far.rmdir(); room.guard(500, "ours")
+      if not until(lambda: room.now().get("at", 0) > 14): return "the guard does not look"
+      if lives(lost) or lives(int(below[0])): return "what was left behind lives on"
+      if not lives(stays): return "what works in a folder that stands is ended"
+      if not lives(his): return "what is of no session is ended"
+    finally:
+      for one in (*those, *map(int, below or [])): subprocess.run(["kill", "-9", str(one)], stderr=subprocess.DEVNULL)
+
 def sees(room):
   """What the system says of a real command: how much it holds and how long it computed."""
   one = room.job("others", 0, "import os, time\nheld = bytearray(os.urandom(60_000_000))\nwhile time.process_time() < 2: pass\nprint('ready', flush=True)\nwhile True: sum(held[::4096]); time.sleep(.05)")
@@ -179,6 +202,10 @@ PLANTS = [
   ("lines", "all large ones work at once", "elif n and short and", "elif False and"),
   ("lines", "one keeps its turn for ever", "now - self.since >= TURN", "False"),
   ("lines", "the next never goes on", "(n == 0 or not short)", "not short"),
+  ("sweeps", "nothing that was left behind ends", "      send(those, signal.SIGKILL)\n", ""),
+  ("sweeps", "what it began lives on", "todo += under[last]", "todo += []"),
+  ("sweeps", "what still has its folder is ended", " and not os.path.exists(folder)", ""),
+  ("sweeps", "what is of no session is ended", 'folder.startswith(sessions + "/") and ', ""),
   ("sees", "a command holds nothing", "self.size = sum(all_[one][2]", "self.size = sum(0"),
   ("slowed", "nothing is slowed", "0x1000 if slow else 0", "0"),
   ("slowed", "the first project is slowed too", "if self.full and self.other(job)", "if self.full"),
@@ -188,7 +215,7 @@ PLANTS = [
   ("alike", "all are slowed when nobody goes first", "0 < len(self.first) == ", "len(self.first) == "),
   ("once", "two work at once", "    fcntl.flock(lock, fcntl.LOCK_EX)", "    pass"),
 ]
-if sys.platform != "darwin": PLANTS[9] = (*PLANTS[9][:2], "os.SCHED_IDLE if slow else os.SCHED_OTHER", "os.SCHED_OTHER")
+if sys.platform != "darwin": PLANTS[13] = (*PLANTS[13][:2], "os.SCHED_IDLE if slow else os.SCHED_OTHER", "os.SCHED_OTHER")
 PLANTS.pop()  # once(): two that work are no fault that it sees
 
 def play(case, text):
@@ -198,7 +225,7 @@ def play(case, text):
     finally: room.end()
 
 def main():
-  cases, text, red = [one for one in (runs_out, killed, ends, lines, sees, slowed, alike, once) if not sys.argv[1:] or one.__name__ in sys.argv[1:]], (HERE / "headroom.py").read_text(), 0
+  cases, text, red = [one for one in (runs_out, killed, ends, lines, sweeps, sees, slowed, alike, once) if not sys.argv[1:] or one.__name__ in sys.argv[1:]], (HERE / "headroom.py").read_text(), 0
   names = {one.__name__: one for one in cases}
   plants = [one for one in PLANTS if one[0] in names]
   for name, what, old, _ in plants:

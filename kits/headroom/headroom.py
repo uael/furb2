@@ -5,6 +5,7 @@ A command of a session is `furb keep SESSIONS/ID/AGENT/jobs/bashN` with all that
 Slowed: while the processor is full, what the other projects run gets the slow cores and the disk last once it has computed for some seconds, and it is taken back once there is room. On a machine that is full for hours that alone is a standstill, so a third of these commands goes at full pace at each look, in turn.
 In line: while the processor is full or the memory begins to fill, one large command of the other projects works at a time and the next stands still, since two type checks of 5 GB that push each other out of the memory take longer than one after the other.
 Held: while less than RESERVE percent of the memory is free, or soon will be, the heaviest command of the last project stands still (SIGSTOP), one more at each look, and goes on by itself. Those of the first projects are held only when it is critical, and one heavy command always goes on, so the work never stands.
+Ended: what a command or a check left behind, once nothing that began it lives and the folder of the sessions in which it works is gone.
 now.json in the state folder says what holds now, for the window and for who begins commands. It is also what the next one goes on from after a kill."""
 import collections, contextlib, ctypes, fcntl, json, os, pathlib, re, signal, subprocess, sys, time
 
@@ -19,6 +20,7 @@ SHORT, LINE = "memory is short", "one large command at a time"
 FULL, FREE = 1.5, .8  # the load for each core over which others are slowed, and under which they are not
 LIGHT = 30  # seconds of the processor that a command has at full pace, since a short one helps nobody by standing, and can hold a lock
 LOCKS = re.compile(r"\bgit\b[^;|&\n]*\b(commit|push|pull|merge|rebase|cherry-pick)\b")  # and what changes a repository holds one for as long as it runs
+LEFT = 60  # seconds between two looks at what was left behind. It ends when both find it
 SERVER = 12 * 3600  # a command that may take so many seconds is meant to stay, as a server
 STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME") or pathlib.Path.home() / ".local/state") / "furb/headroom"
 MAC = sys.platform == "darwin"
@@ -78,6 +80,21 @@ def jobs(sessions, all_):
     if got and re.fullmatch(r"/[^/]+/[^/]+/jobs/bash\d+", got[1][len(sessions):]) and got[1].startswith(sessions): found[got[1]] = Job(got[1], one, all_, under)
   return {folder: job for folder, job in found.items() if told(folder)[1] < SERVER}
 
+def left(all_, sessions):
+  """What nobody began that still lives, and that works in a folder of the sessions that is gone: no one can read what it makes."""
+  alone = [one for one, row in all_.items() if row[0] == 1 and not row[4].startswith(("/System/", "/usr/libexec/", "/usr/sbin/")) or row[0] in all_ and all_[row[0]][4].endswith("systemd --user")]
+  if MAC:
+    rows = subprocess.run(["lsof", "-a", "-d", "cwd", "-Fpn", "-p", ",".join(map(str, alone)) or "0"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode(errors="replace").splitlines()
+    at, one = {}, 0
+    for row in rows:
+      if row[0] == "p": one = int(row[1:])
+      elif row[0] == "n": at[one] = row[1:]
+  else:
+    at = {}
+    for one in alone:
+      with contextlib.suppress(OSError): at[one] = os.readlink(f"/proc/{one}/cwd").replace(" (deleted)", "")
+  return {one: all_[one][4] for one, folder in at.items() if folder.startswith(sessions + "/") and not os.path.exists(folder)}
+
 def rank(job, first):
   """Its place among the projects: 0 goes before all, and one that nobody named is the last."""
   of = told(job.folder)[0]
@@ -100,6 +117,7 @@ class Guard:
     self.sessions, self.reserve, self.first = sessions, reserve, first
     self.slowed, self.held, self.seen, self.changed, self.full, self.turn, self.used = {}, {}, collections.deque(), 0, False, 0, {}
     self.most, self.line, self.since = {}, [], 0  # the most that each command held, the large ones in their order, and since when the first of them has its turn
+    self.left, self.looked, self.ended = {}, 0, []  # what was found left behind at the last look at it, when that was, and what was ended
     with contextlib.suppress(OSError, ValueError):  # what one left that was killed
       was = json.loads((STATE / "now.json").read_text())
       self.held, self.slowed = was["held"], {folder: [] for folder in was["slowed"]}
@@ -112,11 +130,13 @@ class Guard:
     low, critical = ahead < self.reserve or critical, critical or ahead < self.reserve / 2
     busy = load()
     self.full = busy > (FREE if self.full else FULL)
-    all_ = jobs(self.sessions, processes())
+    every = processes()
+    all_ = jobs(self.sessions, every)
     theirs = self.slows(all_)
     self.lines(all_, now, self.full or free < 2 * self.reserve)
     self.holds(all_, now, free, low, critical)
-    keep(STATE / "now.json", {"at": now, "free": free, "low": low, "critical": critical, "load": round(busy, 2), "held": self.held, "slowed": theirs})
+    if now - self.looked >= LEFT and not low: self.sweeps(every); self.looked = now
+    keep(STATE / "now.json", {"at": now, "ended": self.ended, "free": free, "low": low, "critical": critical, "load": round(busy, 2), "held": self.held, "slowed": theirs})
     return EACH if low or self.held or self.full or free < 2 * self.reserve else CALM
 
   def other(self, job):
@@ -136,6 +156,17 @@ class Guard:
     for folder in [*self.slowed]:
       if folder not in all_: del self.slowed[folder]
     return theirs
+
+  def sweeps(self, all_):
+    found, under = left(all_, self.sessions), collections.defaultdict(list)
+    for one, row in all_.items(): under[row[0]].append(one)
+    for one, command in found.items():
+      if self.left.get(one) != command: continue  # one more look, since it can be about to end by itself
+      todo, those = [one], []
+      while todo: last = todo.pop(); those.append(last); todo += under[last]
+      send(those, signal.SIGKILL)
+      self.ended = [*self.ended, command[:200]][-20:]
+    self.left = found
 
   def lines(self, all_, now, short):
     self.most = {folder: max(self.most.get(folder, 0), job.size) for folder, job in all_.items()}
