@@ -36,4 +36,4 @@
 - `hub.py` runs once for each act, and only while he looks at the list (90), by `gh` and its sign-in (88; a token in the settings 40). It asks for the 100 to which he pushed last, and any other is found by its `owner/name` (80).
 - A repository goes beside most of his projects and in their form, as `github.com/owner/name`, and the row says so before the press (90). What stands there with another origin is never touched. A fetch is moved to its place at its end, so a kill leaves no half.
 - What was fetched waits in a row above the input, and a press begins the session (82; by itself 50: that needs a key of his, and a fetch outlasts the ten seconds of a promise).
-- Who makes the name of a session stands in the skill `design-people`.
+- Who makes the name of a session stands in the skill `design-people`. A model that gives no name in 28 s, as at its limit, is not asked again in that session: the one that answers him takes its place (88; to ask it again at each message 0: four agents waited above his input). It is an `errand`, begun with `bare=True` by a kit, so no row of the window shows it.

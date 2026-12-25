@@ -525,7 +525,9 @@ PROGRAMS = ["await rename_session('Red door')"]
 COMMANDS = ["/rename_session Red door"]
 LINES = {"/rename_session Red door": {"name": "Red door"}}
 PLANTS = [
-  ("a name is asked of the model that does the hard work", 'start_agent("naming", settings["name_model"]', 'start_agent("naming", ""'),
+  ("a name is asked of the model that does the hard work", 'now.get("model") or settings["name_model"], ', ""),
+  ("a model at its limit leaves the session with no name", ', re.sub("/(max|xhigh|high|medium)$", "/low", me.model)]', "]"),
+  ("a model at its limit is asked again at each message", 'now.get("model") or settings', "settings"),
   ("a name that he gives ends with a line end", "(await _writes(name)).strip()", "await _writes(name)"),
   ("an agent names the session by its words", 'who[:1] != "@" or ', ""),
   ("what people say to each other names it", 'to[:1] == "@" or ', ""),
@@ -540,7 +542,7 @@ PLANTS = [
   ("a sentence is a name", "len(name) <= 48 and len(name.split()) <= 4 and ", ""),
   ("a number is a name", ' and re.search(r"[^\\W\\d_]", name)', ""),
   ("a model that fails is told as a fault", "except (Refused, TimeoutError)", "except TimeoutError"),
-  ("a model that never answers holds it for good", "timeout(55)", "timeout(90000)"),
+  ("a model that never answers holds it for good", "timeout(28)", "timeout(90000)"),
   ("a bad name is asked again with no word of why", "more + _BRIEF", "_BRIEF"),
   ("a bad name is the end of it", 'for more in "", "The last answer was no title of two to four words. ":', 'for more in [""]:'),
 ]
@@ -601,11 +603,14 @@ def others(texts, Walk):
   if _asks(w): return f"an agent that another one began opens {_asks(w)}"
 
 def wrong(texts, Walk):
-  """What is no title of two to four words is asked once more, and a model that fails is not."""
+  """What is no title of two to four words is asked once more, and for a model that fails the one that answers him is asked."""
   for name, error in ("The person wants to repair the login of the tracker", None), ("Repair the big tracker login", None), ("42", None), (None, "no model answers"):
     w = _begun(texts, Walk, "Repair the login"); _, made = _answers(w, name, error)
     if made or _reads(w): return f"{name or error} is written by {made}, and the agent reads {_reads(w)}"
-    if bool(_open(w, "talk")) == bool(error): return f"after {name or error} there is open {_asks(w)}"
+    if not _open(w, "talk"): return f"after {name or error} there is open {_asks(w)}"
+    if error:
+      if (one := w.open[_open(w, "talk")[0]][2][1]["begin"]["model"]) != "script": return f"after {error} {one} is asked"
+      if len(_answers(w, "Tracker login")[1]) != 1: return "the model that answers him names nothing"
     if name == "42":
       asked, made = _answers(w, "Tracker login")
       if "no title of two to four words" not in asked or len(made) != 1: return f"after a number it is asked {asked!r}, and the name is written by {made}"
@@ -619,8 +624,17 @@ def unasked(texts, Walk):
   if not any("sessions rename \"" in w.open[one][2][0] for one in _open(w, "bash")): return f"his own name opens {w.open}"
 
 def slow(texts, Walk):
-  w = _begun(texts, Walk, "Repair the login"); w.give(_open(w, "talk")[0], "naming"); w.now += 56; w.step("tick")
-  if _open(w, "ask") or not _open(w, "talk"): return f"after 56 s there is open {_asks(w)}"
+  """One that never answers, as at its limit, has half a minute, and so has the model that answers him. The next words begin with that one."""
+  w = _begun(texts, Walk, "Repair the login")
+  for model in "cheap", "script":
+    if [w.open[one][2][1]["begin"]["model"] for one in _open(w, "talk") if "begin" in w.open[one][2][1]] != [model]: return f"{model} is not asked: {_asks(w)}"
+    for one in _open(w, "talk"): w.give(one, "naming")
+    w.now += 29; w.step("tick")
+    if _open(w, "ask"): return f"after 29 s of {model} there is open {_asks(w)}"
+    for one in [one for one in _open(w, "talk") if "end" in w.open[one][2][1]]: w.give(one, True)
+  if _asks(w): return f"after both there is open {_asks(w)}"
+  _hears(w, "and the logout"); w.give(_open(w, "bash")[0], [1, ""])
+  if '"model": "script"' not in (one := json.dumps(w.open[_open(w, "talk")[0]][2])): return f"the next words ask {one}"
 
 def given(texts, Walk):
   """A person asks for a name: it is written as his, and the agent reads what the session is called now."""
@@ -632,16 +646,21 @@ def given(texts, Walk):
 
 SCENES = {"a person gives the name": given, "the first work of a person names the session": names, "a greeting names nothing": greeted, "who else speaks names nothing": others, "a model that names badly": wrong, "a model that never answers": slow, "no names wanted": unasked}
 
-def unnamed(w):
-  """A model that never answers, and one that fails, give no name, and nothing of them stands in his talk or stops the reply to him."""
+def _asked_by(w, does):
+  """The session names itself by a script that does this. Gives how one changes what it does, and how many were asked."""
   toml, script = w.base / "home/furb.toml", w.base / "home/kits/script/script.py"
   w.until("to main +script"); w.kill()
   toml.write_text(toml.read_text().replace('kits.projects.names = false\n', "") + 'kits.projects.name_model = "script"\n')
   code = script.read_text(); assert code.count("print(json.dumps") > 2 and code.count("words = open(") == 1
   plays = lambda does: script.write_text(code.replace("words = open(", f'if "you are naming" in str(ask["history"]): {does}\nwords = open('))
-  plays('print(json.dumps({"text": "print(1)"})); print(json.dumps({"done": {"used": 1000}})); sys.exit()'); w.daemon(); w.open()
+  plays(does); w.daemon(); w.open()
   asked = lambda: len([*w.base.glob("home/sessions/*/naming*/log")])
   w.until("to main +script"); w.type("/run [await asyncio.sleep(0.1) for _ in iter(lambda: kits['projects'].settings['name_model'] == 'scr' + 'ipt', True)]; print('It is', 'there')\r"); w.until("It is there")  # a kit hears no words from before it came
+  return plays, asked
+
+def unnamed(w):
+  """A model that never answers, and one that fails, give no name, and nothing of them stands in his talk or stops the reply to him."""
+  plays, asked = _asked_by(w, 'print(json.dumps({"text": "print(1)"})); print(json.dumps({"done": {"used": 1000}})); sys.exit()')
   for says in "Repair the login", "Now the logout":
     before, end = asked(), time.monotonic() + 60
     w.type(says + "\r"); w.until(f"(?s){says}.*You are welcome")
@@ -649,12 +668,22 @@ def unnamed(w):
     w.rest(15); w.shown("unnamed"); assert not re.search("naming|stopped|Stopped|cannot go on", w.text()), w.text()
     plays('raise KeyError("no name")')
 
+def limited(w):
+  """The model that names a session is at its limit for days: he reads nothing of it, and nobody counts as working."""
+  _, asked = _asked_by(w, 'print(json.dumps({"waits": "limit: the week is used up", "until": __import__("time").time() + 370000, "down": 9000000000}), flush=True); __import__("time").sleep(90)')
+  end = time.monotonic() + 60
+  w.type("Repair the login\r"); w.until("(?s)Repair the login.*You are welcome")
+  while not asked(): assert time.monotonic() < end, "no model is asked for a name"; w.rest(0.2)
+  for _ in range(20): w.rest(0.5); assert not re.search("naming|the week is used up|1 working", w.text()), w.text()
+  w.shown("limited")
+
 WINDOWS = {
   "lists_far": ('say("You are welcome.")', lists_far),
   "leads_far": ('say("You are welcome.")', leads_far),
   "on_machine": ('say("You are welcome.")', on_machine, {".ssh/config": "Host mini asleep\n  HostName 10.0.0.7\nHost *.corp\n  User ada\nHost github.com\n  User git\n"}),
   "fetches": ('say("Begun.")', fetches),
   "unnamed": ('say("You are welcome.")', unnamed),
+  "limited": ('say("You are welcome.")', limited),
   "logo": ('say("You are welcome.")', logo),
   "differ": ('say("You are welcome.")', differ),
   "arranges": ('say("You are welcome.")', arranges),
@@ -680,7 +709,8 @@ WINDOW_PLANTS = {
   "leads_far": ("if machine in led else [*SSH", "if False else [*SSH", "watch.py"),
   "on_machine": ('if rest == "git":', "if False:", "hosts.py"),
   "fetches": ("if name.lower() in stand: continue", "if False: continue", "hub.py"),
-  "unnamed": ('settings["name_model"], [_ALONE], bare=True', 'settings["name_model"], bare=True', "agent.py"),
+  "unnamed": ('model, [_ALONE], bare=True', 'model, bare=True', "agent.py"),
+  "limited": ('model, [_ALONE], bare=True', 'model, [_ALONE]', "agent.py"),
   "logo": ("titled(path) == title), None) if me.cell", "titled(path) == title), None) if False"),
   "differ": ("elif sign_: lead = icon(sign_, look_)", "elif sign_: pass"),
   "asides": ("def apart(agent, rank): return rank != 0 and", "def apart(agent, rank): return False and"),

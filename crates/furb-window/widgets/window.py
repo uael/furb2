@@ -922,7 +922,7 @@ def unfold(agent, row):
   me.dirty = True
   refill()
 
-def living(): return {name: one for name, one in agents.items() if "model" in one or name == me.first}
+def living(): return {name: one for name, one in agents.items() if "model" in one and not one.get("errand") or name == me.first}
 def ends(name):
   """An agent is gone. What it did stays, for who looks at it."""
   for k in ("model", "used", "window"): agents.get(name, {}).pop(k, None)

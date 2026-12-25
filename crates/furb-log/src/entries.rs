@@ -140,7 +140,7 @@ const WORKS: &str = "
       ) where model != '' order by row desc limit 1),
       'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'), 'who', json_extract(last, '$[2].who'),
       'usd', (select iif(sum(priced), sum(usd), null) from spent), 'plan', json(iif((select sum(plan) from spent), 'true', 'false')), 'rests', (select since from rest),
-      'folder', ?1)
+      'errand', (select first ->> '$[3].bare' and first ->> '$[3].kit' != '' from life), 'folder', ?1)
     from (select (select json_extract(done.said, '$[2]') from log as call join log as ended on ended.key = 'done reply' || call.row join entry as done on done.row = ended.row
       where call.kind = 'reply' and call.cause > 0 and json_type(done.said, '$[2]') = 'array' and done.row > coalesce(
         (select max(row) from log where kind = 'back' and cause = 0 and undone is null), 0) order by call.row desc limit 1) as last)";

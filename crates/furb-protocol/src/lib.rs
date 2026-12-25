@@ -30,7 +30,7 @@
 //! - `{"flow": [agent, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
 //! - `{"halted": [[agent, why]], "plays": [[agent, percent]]}` names each agent that cannot go on, and how far each one is that plays its past from the log.
 //! - `{"agents": {name: {"model": m, "used": n, "window": w, "folder": path}}}` says at each change what model each agent has, how many tokens its last reply
-//!   read, how many that model can read, and where its last command ran, as `.` for the folder of the session. It says null for one that has ended.
+//!   read, how many that model can read, and where its last command ran, as `.` for the folder of the session. `errand` marks one that a kit made for itself. It says null for one that has ended.
 //!
 //! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "models": true}`, `{"look": k, "people": true}` and `{"look": k, "agents": true}` ask for what
 //! no log holds, and `{"seen": k, "files": [[path, text]]}`, or the other word in its place, answers once. Of each model it gives `name`, `kit`, `efforts`,

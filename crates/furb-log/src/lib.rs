@@ -541,7 +541,8 @@ impl Log {
   /// Its model as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens its last
   /// reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told one, and
   /// `plan` says whether a subscription covers some of them. `rests` is when it came to rest.
-  /// `folder` is where its last command ran, as the agent wrote it, or null before the first one.
+  /// `folder` is where its last command ran, as the agent wrote it, or null before the first one. `errand` says that a kit made it for itself
+  /// and it answers one question, so it is no agent that a person has.
   pub fn works(&self) -> Result<String> { entries::works(self.db()?) }
 
   /// More of the agent as JSON: of which one it is a copy as `source`, for whom it was made as `by`, the time of its last row as `at`, its

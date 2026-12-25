@@ -42,20 +42,23 @@ async def _names(now):
     if (await bash('cat "$TMPDIR"/../../named.*', ok=None, timeout=60)).code == 0: now["tries"] = TRIES  # somebody named it already
     while now["tries"] < TRIES:
       now["tries"] += 1
-      if name := await _asks(text := now["last"]):
+      if name := await _asks(text := now["last"], now):
         await _writes(name, "--made")  # it takes the place of no name that a person gave meanwhile
         now["tries"] = TRIES
       elif now["last"] == text: return
   finally: now["asks"] = False
 
-async def _asks(text):
-  """The name that a model gives within a minute, or none: when his words name no work, when it fails or is slow, and when it writes no title twice."""
+async def _asks(text, now):
+  """The name that a model gives within a minute, or none: when his words name no work, and when it writes no title twice. One that fails or gives no answer, as at its limit, is not asked again here: the model that answers him takes its place."""
   if not (own := kits.get("agents")): return ""
-  try:
-    async with asyncio.timeout(55):
-      for more in "", "The last answer was no title of two to four words. ":
-        one = await own.start_agent("naming", settings["name_model"], [_ALONE], bare=True)
-        name = " ".join(str(await own.consult(str, more + _BRIEF + shorten(text, 4000), one)).split()).strip("\"'`*#.- ")
-        if not name and not more or len(name) <= 48 and len(name.split()) <= 4 and re.search(r"[^\W\d_]", name): return name
-  except (Refused, TimeoutError): pass
+  for model in dict.fromkeys([now.get("model") or settings["name_model"], re.sub("/(max|xhigh|high|medium)$", "/low", me.model)]):
+    now["model"] = model
+    try:
+      async with asyncio.timeout(28):
+        for more in "", "The last answer was no title of two to four words. ":
+          one = await own.start_agent("naming", model, [_ALONE], bare=True)
+          name = " ".join(str(await own.consult(str, more + _BRIEF + shorten(text, 4000), one)).split()).strip("\"'`*#.- ")
+          if not name and not more or len(name) <= 48 and len(name.split()) <= 4 and re.search(r"[^\W\d_]", name): return name
+        return ""
+    except (Refused, TimeoutError): pass
   return ""
