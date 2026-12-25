@@ -1,0 +1,351 @@
+"""The engine in a small world. Each law has a scene and a fault that breaks it, and random walks mix them all.
+It writes engine.min.py too, which a model reads and an agent runs: engine.py without its comments. The walks play that one.
+uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py [walks]"""
+import json, linecache, pathlib, random, sys, time, types
+HOME = pathlib.Path(__file__).parent.parent / "crates/furb-agent"
+TEXTS, LAWS = [(HOME / "text/engine.py").read_text(), (HOME / "interpreter/kernel.py").read_text()], []
+KITS = {"web": """'web: pages.'
+COMMANDS = {"page": "Read a page"}
+def page(url: str, show=None):
+  "Read a page."
+  return call("page", url)
+@on("say")
+def _hear(who, text, *wants): print("web heard " + text)
+""", "rules": """'rules: of the folder.'
+FIRST = ["1/0", "await bash('rules', show=span())"]
+"""}
+KITS["watch"] = (HOME.parent.parent / "kits/README.md").read_text().split("kits/watch/agent.py`")[1].split("```python\n")[1].split("```")[0]  # as it stands there
+sys.modules["_furb"] = types.SimpleNamespace(library=lambda name: b"")
+sys.unraisablehook = lambda what: None  # an old heap goes with its programs
+
+def heap():
+  linecache.clearcache()
+  one = sys.modules["kernel"] = types.ModuleType("kernel")
+  exec(compile(TEXTS[1], "kernel", "exec"), vars(one))
+  one.begin(TEXTS[0])
+  return one
+
+class World:
+  """The host of one agent: it keeps the log, does what is called for, and begins a new heap when the agent says so."""
+  def __init__(self):
+    self.log, self.open, self.read, self.said, self.now, self.row, self.file = [], {}, "", [], 0, 0, "x = 1\ny = 2\n"
+    self.born()
+  def born(self, *state):
+    self.heap, self.sent = heap(), []
+    self.log.append(None)
+    self.step("set", "me.name = 'main'")
+    for name in KITS: self.load(name, KITS[name])
+    self.step("begin", *state)
+  def load(self, name, code=""): self.step("set", f"load({name!r}, {code!r})")
+  def step(self, *event):
+    self.row += 1
+    data = json.dumps([self.now, self.row, event])
+    self.log.append([data, self.heap.step(data)])
+    self.state = json.loads(self.log[-1][1])
+    new = [[f"{kind}{self.row + n}", kind, *words] for n, (kind, by, *words) in enumerate(self.state["calls"], 1)]
+    self.row += len(new)
+    for id, kind, *words in new:
+      if kind == "stop": self.open.pop(words[0], None)
+      if kind not in ("say", "answer", "stop", "pause", "resume", "told", "commands", "begin"): self.open[id] = [kind, *words]
+      if kind == "say": self.said.append(words[2])
+      if kind == "reply":
+        same, rows = words[1:]
+        assert same == len(self.sent) or not same and "past" in [name for name, _ in rows], "the past grows only at its end"
+        self.sent = self.sent[:same] + rows
+        self.read += self.past("", rows)
+        assert self.sent == self.heap.furb.history[:len(self.sent)] and "" not in self.state["held"] and self.replies() < 3
+    for id, kind, *words in sorted(new, key=lambda one: one[1] != "begin"):
+      if kind == "begin": self.born(*words)
+      if kind == "stop" and words[0] in self.state["asks"]: self.step("run", f"stop({words[0]!r})")
+      if kind == "answer" and words[0] in self.open: self.end(*words)
+      if kind == "run" and id in self.open: self.wrote(id, words[0])
+      if kind == "ask" and id in self.open and words[0] == "main": self.step("say", id, words[2], words[1])
+  def past(self, name="", rows=None): return "".join(f"{text}\n" for who, text in rows or self.heap.furb.history if name in who)
+  def replies(self): return len(self.all("reply"))
+  def all(self, kind): return [words[1] for words in self.open.values() if words[0] == kind]
+  def done(self, kind="bash"): self.end(self.last(kind))
+  def say(self, text, who="@ada", *wants): self.step("say", who, text, *wants)
+  def last(self, kind="reply"): return [id for id in self.open if id.startswith(kind)][-1]
+  def end(self, id, value=None, error=None):
+    kind, what, *rest = self.open.pop(id)
+    if value is None and not error:
+      if kind == "bash": value = [f"$ {what}, exit 0", what + " ran\n", 0]
+      if kind == "read": value = [what, rest[1] or self.file]
+      if kind == "write":
+        value = [what, rest[0]]
+        if what[:4] == "furb": self.step("set", f"define({what!r}, {rest[0]!r}, names)")
+        elif rest[2] == self.file: self.file = rest[0]
+        else: value, error = None, "somebody changed it"
+    self.step("done", id, value, error)
+  def part(self, id, text): self.step("wrote", id, text + "pass\n")  # a statement is whole once the next one begins
+  def wrote(self, id, text=""):
+    self.step("wrote", id, text)
+    if id in self.open: self.end(id)
+  def reply(self, text): self.wrote(self.last(), text)
+
+def start(*replies):
+  w = World()
+  w.done()
+  w.say("Hello")
+  for text in replies: w.reply(text)
+  return w, w.replies() and w.last()
+
+def law(text, old, new): return lambda scene: LAWS.append([text, scene, old, new])
+
+@law("A statement runs as soon as it is whole, in a module that never ends", "default=0) if text", "default=0) * 0 if text")
+def _():
+  w, id = start()
+  w.step("wrote", id, "x = 4\nprint('is', x)\nif x:\n  y = 5\nelse: y")
+  assert "is 4" in w.past(id)
+  w.wrote(id, " = 6\n")
+  w.reply("x + y\n")
+  assert "\n9\n" in w.past()
+
+@law("A reply that breaks off is told and asked for again", 'None if error else ""', '""')
+def _():
+  w, id = start()
+  w.part(id, "print('one')\n")
+  w.step("wrote", id, "print('tw")
+  w.end(id, None, "cut: the maker left")
+  assert "one\n" in w.read and "cut: the maker left" in w.read and "SyntaxError" not in w.read and w.replies()
+
+@law("A call that nobody awaits wakes the agent at its end", "if (by or who)[:5]", "if who[:5]")
+def _():
+  w, _ = start("a, b = bash('one'), bash('two')\n")
+  assert w.all("bash") == ["one", "two"] and not w.replies()
+  w.done()
+  assert w.replies() and "two ran" in w.past()
+
+@law("A call that somebody awaits is not told", "a.heard |= bool(a._callbacks)", "pass")
+def _():
+  w, id = start()
+  w.part(id, "got = await asyncio.gather(bash('one'), bash('two'))\n")
+  for _ in "ab": w.done()
+  w.wrote(id)
+  assert "ran" not in w.past(id) and not w.replies()
+
+@law("A write shows what the program does not spell, and changes no other text", " and row not in code", "")
+def _():
+  w, id = start()
+  w.part(id, "t = await read('a.py', grep('y'))\n")
+  w.done("read")
+  assert "@2\ny = 2" in w.past(id) and "x = 1" not in w.past(id)
+  w.part(id, "u = await write(t.replace('x = 1', 'x = 1' * 2).edit(2, 2, 'y = 3'))\n")
+  w.done("write")
+  assert "1 of 2 lines\nx = 1x = 1\n" in w.past(id) and w.file == "x = 1x = 1\ny = 3\n"
+  w.file = "z\n"
+  w.part(id, "try: await write(u.append('w'))\nexcept Refused as x: print('so', x)\n")
+  w.done("write")
+  w.wrote(id, "t.replace('y = 7', '')\n")
+  assert "so somebody changed it" in w.past(id) and "0 times: 'y = 7'. The nearest lines: ['y = 2'" in w.past(id)
+
+@law("An answer has the type of its ask, and a debt is asked for again", "or not fits(value, asks[id])", "")
+def _():
+  w, _ = start("got = await ask(list[{'a': int}], 'Which?')\nprint('got', got)\n")
+  id = w.last("ask")
+  w.reply(f"answer([{{'a': 'x'}}], '{id}')\n")
+  assert "is no answer to" in w.past() and w.replies() == 1
+  w.reply(f"answer([{{'a': 1}}], '{id}')\n")
+  assert "got [{'a': 1}]" in w.past() and not w.state["asks"]
+  w.part(w.last(), "v = ask(bool, 'Or?')\n")
+  assert w.state["asks"]
+  w.wrote(w.last(), "v.cancel()\nawait ask(bool, 'Well?', 'judge')\n")
+  assert not w.state["asks"]
+  w.end(w.last("ask"), None, "He left")
+  assert "Refused: He left" in w.past()
+
+@law("A person is answered beside a reply, and what came of it is read at once", '"@|reply"', '"@"')
+def _():
+  w, old = start()
+  w.part(old, "a = bash('long')\n")
+  w.say("And now?")
+  w.reply("print('quick')\n")
+  assert "quick" in w.read and "And now?" in w.read and old in w.open and w.replies() == 2
+  w.say("Now?")
+  assert "Now?" not in w.read
+
+@law("A kit brings verbs and hooks, and takes all back", "if f.__module__ != name]", "]")
+def _():
+  w, _ = start("page\n")
+  assert "<function page" in w.past() and "def page(url: str, show=None):\n  \"\"\"Read a page.\"\"\"" in w.past("first") and "web heard Hello" in w.past()
+  w.step("run", "page('b')")
+  assert w.all("page") == ["b"]
+  w.load("web", KITS["web"].replace("heard", "HEARD"))
+  w.say("Again")
+  assert "web HEARD Again" in w.past() and "web heard Again" not in w.past()
+  w.load("web")
+  w.reply("page\n")
+  assert "NameError" in w.past() and "It is off" in w.past("kit web")
+
+@law("What is bound and what is unread crosses into the next heap", "*asks, *news,", "*asks,")
+def _():
+  w, _ = start("def two(x):\n  'Twice.'\n  return x * 2\nclass C: pass\nc, t, N = C(), [Text('p', 'q'), two], 4\nme.web, me.c = {'at': 2.5}, c\ndef eight(x=N): return t[1](x)\nprint('old')\nlong = bash('long')\n")
+  w.reply("say('Hi')\nforget([], 'Ada came.')\n")
+  assert "print('old')" not in w.past() and "Hello\nAda came.\nThese names could not cross: C, c, me.c\n" in w.past() and "Twice." in w.past("first")
+  w.done()
+  one = w.past("first")
+  w.say("Go on")
+  id = w.last()
+  w.part(id, "print(eight(), me.web['at'], t[0].path, inspect.getsource(two)[:7])\n(await long).code\n")
+  w.done()
+  assert "8 2.5 p def two\n0\n" in w.past(id)
+  w.wrote(id, "print('unread')\nstart(forget)\n")
+  w.done()
+  assert w.log.count(None) == 3 and "unread" in w.read and w.past("", w.sent).startswith(one)
+
+@law("While a program runs a cut stays in its heap", '"first", *keep', "*keep")
+def _():
+  w, id = start()
+  w.wrote(id, "await bash('long')\n")
+  w.say("Cut")
+  w.reply("forget()\n")
+  assert w.log.count(None) == 1 and "Read a page." in w.past("first")
+  w.done()
+  assert w.log.count(None) == 2
+
+@law("A model is asked after the first programs and once somebody spoke", ' or "first" in "".join(running)', "")
+def _():
+  w = World()
+  w.say("Early")
+  assert not w.replies()
+  w.done()
+  assert "rules ran" in w.past("first") and "ZeroDivisionError" in w.past("first") and w.replies() and w.sent[0][0] == "program first"
+  w = World()
+  w.done()
+  assert not w.replies()
+
+@law("A fault shows its lines, and its statement began nothing", "if row == loop.row:", "if 0:")
+def _():
+  w, _ = start("a = bash('stays')\ndef f(): return [bash('goes'), Text('p').edit(5, 5, '')]\n\nf()\n")
+  assert "line 4, in <module>\n    f()" in w.past() and ", in f\n" in w.past() and 'File "furb"' not in w.past() and w.all("bash") == ["stays"]
+  w.reply("Here is prose.\n")
+  assert "SyntaxError" in w.past()
+
+@law("Replies with nothing new end in a question", "me.idle % 4 == 0", "0")
+def _():
+  w, _ = start()
+  w.say("Do it", "ask0", "bool")
+  for _ in range(9): w.replies() and w.reply("print('same')\n")
+  assert w.all("ask") == ["@people"] and not w.replies()
+  w.end(w.last("ask"), "Try b")
+  assert w.replies()
+
+@law("A wait for nothing is told, and a sleep is none", "{*asks, *running} - held", "asks")
+def _():
+  w, _ = start("await asyncio.Event().wait()\n")
+  assert w.replies()
+  w, _ = start("await asyncio.sleep(9)\nprint('awake')\n")
+  assert not w.replies() and w.state["clock"] == 9
+  w.now = 9
+  w.step("clock")
+  assert "\nawake\n" in w.past()
+
+@law("A pause holds a program, an ask and the agent", "or None) in furb.held", "or None) in ()")
+def _():
+  w, id = start("for n in 'ab':\n  await bash('job ' + n)\nprint('through')\n")
+  id = w.state["running"][0]
+  w.step("run", f"pause('{id}')")
+  w.done()
+  assert not w.all("bash") and w.state["held"] == [id]
+  w.step("run", f"resume('{id}')")
+  w.step("run", f"pause('{id}')\nstop('{id}')")
+  assert "stopped by run" in w.past(id) and id not in w.state["running"] and not w.state["held"]
+  w.replies() and w.reply("say('done')\n")
+  w.step("run", "pause()")
+  w.say("Wait")
+  assert not w.replies()
+  w.step("run", "resume()\npause('ask0')")
+  w.say("Do it", "ask0", "bool")
+  assert "Wait" in w.read
+  while w.replies(): w.reply("say('later')\n")
+  w.step("run", "resume('ask0')")
+  assert w.replies()
+
+@law("The kit of kits/README.md lives through a pause, a compact and a stop", "for f in hooks[kind]: start(f, *words)", "pass")
+def _():
+  w, _ = start("_ = watch('date', 5)\n")
+  def later(text):
+    w.now += 5
+    w.step("clock")
+    if w.all("bash"): w.end(w.last("bash"), ["$ date", text, 0])
+  later("one")
+  assert not w.replies()
+  later("two")
+  assert "date says now:\ntwo" in w.past("watch1")
+  w.reply("pause('watch1')\n")
+  later("three")
+  assert "three" not in w.past()
+  w.say("Cut")
+  w.reply("resume('watch1')\nforget()\n")
+  w.end([id for id, one in w.open.items() if one[1] == "rules"][0])
+  assert w.log.count(None) == 2 and "{'watch1': ('date', 5)}" in w.past("first")
+  later("four")
+  later("five")
+  assert "five" in w.past("watch1")
+  w.reply("stop('watch1')\n")
+  later("six")
+  assert not w.all("bash") and w.state["clock"] is None
+
+DUTY = "for id in [*asks]: answer(True, id)\n"
+PROGRAMS = [DUTY, "x = await bash('a')\nprint(x)\n", "bash('slow')\nsay('ok')\n", "n = globals().get('n', 0) + 1\nprint('round', 'ab' * n)\n", "1/0\n", "await asyncio.gather(bash('a'), read('a.py', grep('x')))\n",
+  "t = await read('a.py')\nawait write(t.append('z = 1'))\n", "for i in range(2): await asyncio.sleep(5)\n", "forget([], 'so far')\n", "v = await ask(bool, 'Is it?')\nprint(v)\n", "stop()\n", "def f():\n  'Mine.'\n\nprint(f())\n"]
+
+def walk(seed, moment=-1):
+  """What came is read, what is owed is answered, and the log makes the same agent again."""
+  dice, w, words = random.Random(seed), World(), []
+  def speak():
+    words.append(f"word {len(words)};")
+    w.say(words[-1])
+  for n in range(40):
+    if n == moment: speak()
+    ids = [id for id in w.open if id[:5] != "reply"]
+    match dice.choice(["say", "end", "end", "write", "write", "write", "kit", "control", "clock"]):
+      case "say": speak()
+      case "end" if ids: w.end(id := dice.choice(ids), *(True,) if id[:3] == "ask" else dice.choice([(), (), (None, "broke")]))
+      case "write" if w.replies():
+        code, id = dice.choice(PROGRAMS), w.last()
+        cut = dice.randrange(len(code))
+        w.step("wrote", id, code[:cut])
+        if dice.random() < 0.3: speak()
+        w.wrote(id, code[cut:])
+      case "kit": w.load("web", KITS["web"] * dice.randrange(2))
+      case "control": w.step("run", dice.choice(["pause({0!r})", "stop({0!r})"]).format(dice.choice(["", *w.state["running"], *ids])))
+      case "clock": w.now += 5; w.step("clock")
+  for _ in range(99):
+    for name in w.state["held"]: w.step("run", f"resume({name!r})")
+    for id in [*w.open]:
+      if id in w.open: w.reply(DUTY) if id[:5] == "reply" else w.end(id, *[True] * (id[:3] == "ask"))
+    w.now += 5
+    w.step("clock")
+    if not (w.open or w.state["running"] or w.state["asks"] or w.state["held"]): break
+  else: assert 0, "it comes to no end"
+  assert all(word in w.read for word in words), "words that nobody read"
+  for one in w.log:
+    if one: assert it.step(one[0]) == one[1], "the same events make the same agent"
+    else: it = heap()
+
+def many(): return [walk(seed) for seed in range(20)]
+law("The past grows only at its end", "  me.sent = len(history)\n", "  me.sent = len(history) - 1\n")(many)
+law("The same events make the same agent", "loop.time()", "time.time_ns() % 1e9")(many)
+law("A person is heard at each moment", "news.clear()", "news.clear(); history[:] = [t for t in history if t[1] != 'word 1;']")(lambda: [walk(3, moment) for moment in range(40)])
+
+if __name__ == "__main__":
+  for text, scene, old, new in LAWS:
+    scene()
+    right = TEXTS[:]
+    assert old in "".join(right), old
+    TEXTS[:] = [t.replace(old, new) for t in right]
+    try: scene(); seen = "BLIND"
+    except Exception: seen = "holds"
+    TEXTS[:] = right
+    sys.stdout.write(f"{seen}: {text}\n")
+  from python_minifier import minify
+  less = HOME / "text/engine.min.py"
+  TEXTS[0] = LESS = minify(TEXTS[0], remove_literal_statements=False, rename_globals=False, hoist_literals=False)
+  for text, scene, *_ in LAWS: scene()
+  begun, walks = time.perf_counter(), int((sys.argv[1:] or [300])[0])
+  for seed in range(walks): walk(seed)
+  sys.stdout.write(f"{walks} walks held, in {time.perf_counter() - begun:.0f} s\n")
+  if not less.exists() or less.read_text() != LESS:
+    less.write_text(LESS)
+    sys.exit("engine.min.py is new: commit it too")

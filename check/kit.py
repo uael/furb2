@@ -1,0 +1,92 @@
+"""A kit for real, with no furb and no build: its agent side runs under the engine, and its commands, its files and its look.py on this machine.
+uv run -q --no-project -p 3.14 python -B check/kit.py kits/watch 'watch("date", 5)' +60 '/watch("ls")' '@Is it on?'
+Each step is a program of the agent, +60 for a minute that goes by, /name(..) for a command of a person, @words of his, or =value for his answer. It prints all that the agent reads, in a new folder that it names.
+In a test of yours: from kit import prove, then prove("kits/watch", {law: (old, new)}), where law(w) does w.go("watch('date')") and looks for words in w.read, w.said, w.asked or w.past()."""
+import json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, tomllib
+import engine
+
+LOOK = "import json, sys; folder, name, words = json.load(sys.stdin); sys.path.insert(0, folder); import look; print(json.dumps(getattr(look, name)(*words)))"
+
+class Kit(engine.World):
+  """One agent with these kits. furb is a function from a line of a face to its answer, since no daemon is here."""
+  def __init__(self, *folders, model="scripted/echo", furb=None, files={}, plant=()):
+    self.folder, self.furb, self.asked, self.waits = pathlib.Path(tempfile.mkdtemp()), furb, [], set()
+    self.kits = {pathlib.Path(one).name: pathlib.Path(shutil.copytree(one, self.folder / "home/kits" / pathlib.Path(one).name)).resolve() for one in folders}
+    for path, text in files.items(): self.put(path, text)
+    if plant:
+      [file] = [file for one in self.kits.values() for file in one.glob("*.py") if plant[0] in file.read_text()]
+      file.write_text(file.read_text().replace(*plant))
+    engine.KITS = {name: (folder / "agent.py").read_text() for name, folder in self.kits.items()}
+    super().__init__()
+    self.step("set", f"me.model = {model!r}")
+    self.settle()
+  def load(self, name, code="", **settings):
+    about = tomllib.loads((self.kits[name] / "kit.toml").read_text())
+    values = {k: one.get("default") for k, one in about.get("settings", {}).items()} | settings
+    self.step("set", f"load({name!r}, {code!r}, settings={values!r}, folder={str(self.kits[name])!r})")
+  def put(self, path, text):
+    path = self.folder / path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+  def end(self, id, value=None, error=None):
+    kind, *words = self.open[id]
+    if value is None and not error and (do := getattr(self, "do_" + kind, None)):
+      if not (got := do(id, *words)): return self.waits.add(id)
+      value, error = got
+    if id in self.open: super().end(id, value, error)
+  def do_bash(self, id, command, stdin, timeout, cwd, ok):
+    one = subprocess.Popen(["bash", "-o", "pipefail", "-c", command], cwd=self.folder / cwd, stdin=-1, stdout=-1, stderr=-2, text=True, start_new_session=True)
+    try: text, _ = one.communicate(stdin, timeout=10)
+    except subprocess.TimeoutExpired: return os.killpg(one.pid, signal.SIGKILL)  # it stays open, as a long command does
+    if ok is None or one.returncode in ok or one.returncode == 1 and not text: return [f"$ {command[:80]}" + f", exit {one.returncode}" * bool(one.returncode), text, one.returncode], None
+    return None, f"exit {one.returncode}: {command[:200]}\n{text[-4000:]}"
+  def do_read(self, id, what, cwd, code):
+    path = self.folder / cwd / what
+    if code: return [what, code], None
+    if path.is_dir(): return [what, "".join(f"{one.name}{'/' * one.is_dir()}\n" for one in sorted(path.iterdir()))], None
+    return ([what, path.read_text()], None) if path.exists() else (None, f"No file stands at {what}")
+  def do_write(self, id, what, text, cwd, before):
+    path = self.folder / cwd / what
+    if (path.read_text() if path.exists() else "") != before: return None, f"{what} holds another text than the one that you changed: read it again"
+    self.put(path, text)
+    return [what, text], None
+  def do_ask(self, id, to, kind, message):
+    if to != "main": self.asked.append([to, kind, message])
+  def do_look(self, id, kit, name, words):
+    got = subprocess.run([sys.executable, "-c", LOOK], input=json.dumps([str(self.kits[kit]), name, words]), cwd=self.folder, capture_output=True, text=True, timeout=10, env=os.environ | {"HOME": str(self.folder / "home")})
+    return (json.loads(got.stdout), None) if not got.returncode else (None, got.stderr[-2000:])
+  def do_furb(self, id, line):
+    try: return (self.furb(line), None) if self.furb else (None, "No daemon is here")
+    except Exception as x: return None, str(x)
+  def settle(self):
+    """Until nothing here goes on without a model, a person or the clock."""
+    while ids := [id for id in self.open if id[:5] != "reply" and id not in self.waits]: self.end(ids[0])
+  def go(self, step):
+    """One step, for what the agent reads of it."""
+    before, heap = len(self.heap.furb.history), self.heap
+    if re.fullmatch(r"\+\d+", step):
+      until = self.now + int(step)
+      while self.state["clock"] and self.state["clock"] <= until: self.now = max(self.now, self.state["clock"]); self.step("clock"); self.settle()
+      self.now = until
+    elif step[0] == "/": self.step("run", step[1:])
+    elif step[0] == "@": self.say(step[1:])
+    elif step[0] == "=": self.end(next(id for id in self.open if id[:3] == "ask"), json.loads(step[1:]))
+    else:
+      if not self.replies(): self.say("Go on"); self.settle()
+      self.reply(step + "\n")
+    self.settle()
+    return "\n\n".join(f"#{who}\n{text}" for who, text in self.heap.furb.history[before * (heap is self.heap):])
+
+def prove(kits, laws, **words):
+  """Each law holds on the kit as it stands, and breaks with its planted fault: (old, new) in a file of that kit."""
+  for law, plant in laws.items():
+    law(Kit(*kits.split(), **words))
+    try: law(Kit(*kits.split(), plant=plant, **words))
+    except Exception: print(f"holds {law.__doc__}")
+    else: sys.exit(f"BROKEN: {law.__doc__}: it holds with {plant[1]!r} too")
+
+if __name__ == "__main__":
+  w = Kit(*sys.argv[1].split())
+  print(f"In {w.folder}\n\n" + "\n\n".join(f"#{who}\n{text}" for who, text in w.heap.furb.history))
+  for step in sys.argv[2:]: print(f"\n===== {step}\n{w.go(step)}")
+  if w.said: print("\n===== said\n" + "\n".join(w.said))
