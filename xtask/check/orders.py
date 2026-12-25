@@ -1275,6 +1275,16 @@ def begun_beside(texts, Walk):
   if one("reply"): return "its answer is given, and it is asked again while its build runs"
 PLANTS += [("an ask with first programs waits for older work", 'x.last[:5] == "first" and x.last == program.get()', 'False and x.last == program.get()')]
 
+@own("a new agent that nobody asked anything")
+def quiet_start(texts, Walk):
+  """The setup of a new agent ended with its own answer, and a model was asked at once, though nobody had said a word: each new session paid for a reply."""
+  w = Walk(texts, []); one = lambda kind: next((n for n, a in w.open.items() if a[0] == kind), None); ran = 0
+  w.step("created", "kid", "script", {"first_programs": ["ready = 1"]}, ["/session", "/furb"])
+  while name := one("first_programs"): w.give(name, [w.open[name][2][0], 0]); ran += 1
+  if "setup" in w.furb.asks or not ran: return f"the setup did not end after {ran} programs, so this scene proves nothing"
+  if one("reply"): return "its setup is over, nobody said a word, and a model is asked"
+PLANTS += [("a new agent asks a model before anybody speaks", 'x.id not in ("setup", "room")', 'x.id != "setup"')]
+
 @own("a new agent and its maker ask each other")
 def setup_asks(texts, Walk):
   """A program of the setup asked the maker something, and he asked back before he answered. The new agent waited for the rest of its setup, and he for the new agent."""

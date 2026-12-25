@@ -722,7 +722,7 @@ def _awaits(a):
 
 def _wake(p):
   """A call that ended is told once the program that began it is over, for that one may still await it. An ask whose first programs are over is told too, for its model has not answered it."""
-  if any(x.last[:5] == "first" and x.last == program.get() and not x.first_programs and x.id != "setup" for x in asks.values()): p.unread = True
+  if any(x.last[:5] == "first" and x.last == program.get() and not x.first_programs and x.id not in ("setup", "room") for x in asks.values()): p.unread = True
   for a in [a for a in p.ended if a.heard or a.program not in running]:
     p.ended.remove(a)
     if a.heard: continue
