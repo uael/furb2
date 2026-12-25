@@ -843,6 +843,13 @@ def silent(path, began):
   return since
 
 
+def for_long(until, kit):
+  """A limit that ends only hours later is one cause for all that wait on it: the window shows one row for the same `down`, and who asked such an agent is told. Two answers of a host name its end a second apart."""
+  if until - time.time() < 900:
+    return '', {}
+  return ', until %s, and another model goes on meanwhile once /config kits.%s.fallback names it' % (time.strftime('%a %H:%M', time.localtime(until)), kit), {'down': round(until / 600) * 600}
+
+
 def main():
   ask = json.load(open('ask.json'))
   given, called = {'services': [], 'hosts': [], 'quiet': 30, 'stall': 600, 'at_once': 0}, 'OpenRouter' if ask['model'].startswith('openrouter/') else 'the server of ' + ask['model']
@@ -865,9 +872,10 @@ def main():
       sys.exit('limit: %s [%d %s]' % (why, until, (ask.get('settings') or {})['fallback']))  # the kit patience takes that model until then
     to_inbox(again=True)  # what came goes, also of a thought
     until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
+    more, long = for_long(until if kind == 'limit' else 0, 'openai')
     until = min(until, time.time() + 1800)  # a limit can be lifted before its reset
     down = silent(path, down or time.time()) if kind in DOWN else None
-    to_inbox(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {}, **{'down': down} if down else {})
+    to_inbox(waits='%s: %s%s. Nothing is lost: try %d comes at %s' % (kind, why, more, tries + 1, time.strftime('%H:%M:%S', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {}, **{'down': down} if down else long)
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(2, max(0.05, until - time.time())))
       if os.getppid() != PARENT:

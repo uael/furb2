@@ -293,6 +293,12 @@ def lifted(run):
   assert waits[0]['waits'].endswith(', or a minute after the limit is lifted') and 5 < asked[1][0] - asked[0][0] < 60, (waits, asked)
 
 
+def hours(run):
+  """All that wait for the same end say the same moment, whatever second the host names, and how another model goes on."""
+  waits = whole(run, (TURN, TURN))
+  assert waits[0]['down'] % 600 == 0 and abs(waits[0]['down'] - waits[0]['until']) <= 300 and '/config kits.codex.fallback names it. Nothing is lost' in waits[0]['waits'], waits
+
+
 def at_once(token):
   def check(run):
     whole(run, (TURN, TURN))
@@ -398,6 +404,7 @@ def ended(run):
 
 
 LATE = {'access': access(0, hours=-1), 'refresh': 'r', 'expires': 1000, 'account': 'a'}
+FULL_LONG = (429, {}, {'error': {'type': 'usage_limit_reached', 'message': 'The usage limit has been reached', 'resets_in_seconds': 40000}})
 FULL = (429, {}, {'error': {'type': 'usage_limit_reached', 'message': 'The usage limit has been reached', 'resets_in_seconds': 400}})
 CODE = [(200, {}, {'device_auth_id': 'd', 'user_code': 'AB-CD', 'interval': '1'}), (200, {}, {'authorization_code': 'c1', 'code_verifier': 'v'})]
 CASES = {
@@ -421,6 +428,7 @@ CASES = {
   'a limit with a fallback': (refused(' local/x]'), [(429, {}, {'error': {'type': 'usage_limit_reached', 'message': 'The usage limit has been reached', 'resets_in_seconds': 400}})], {'fallback': 'local/x'}),
   'a limit with a reset': (limit, [(429, {}, {'error': {'type': 'usage_limit_reached', 'message': 'The usage limit has been reached', 'resets_in_seconds': 4}}), OK], {}),
   'a limit that is lifted': (lifted, [FULL, OK], {}),
+  'a limit of hours': (hours, [FULL_LONG, OK], {}),
   'a limit and another sign-in': (at_once(SECOND), [FULL, OK], {'during': signs_anew}),
   'a limit that another ask saw end': (at_once(FIRST), [FULL, OK], {'during': answered}),
   'no room for a new token': (renewed((TOKEN, TURN)), [GIVEN, OK], {'held': LATE, 'ready': shuts, 'during': opens}),
@@ -471,6 +479,7 @@ PLANTED = [
   ('a thought', "'\\n\\n' if kind", "'' if kind"),
   ('a limit with a fallback', "until, settings['fallback']))", "until, ''))"),
   ('a limit with a reset', "{'tries': failed} if kind != 'limit' else {}", "{'tries': failed}"),
+  ('a limit of hours', 'round(until / 600) * 600', 'until'),
   ('a limit and another sign-in', "max(touched(login), touched(ANSWERED))", "touched(ANSWERED)"),
   ('a limit that another ask saw end', "max(touched(login), touched(ANSWERED))", "touched(login)"),
   ('a limit that is lifted', "      mine and touch(TRIED)\n      return mine", "      return False"),
@@ -478,7 +487,7 @@ PLANTED = [
   ('a sign-in into the file of the program codex', "if 'access' in theirs or not", "if theirs or not"),
   ('a sign-in with no list of models', "    print('Signed in. OpenAI does not say now which models it has')", "    raise"),
   ('a sign-in beside a silent connection', "Door(socketserver.ThreadingTCPServer)", "Door(socketserver.TCPServer)"),
-  ('a host that is down says which try comes', 'why, tries + 1, time', 'why, tries, time'),
+  ('a host that is down says which try comes', 'why, more, tries + 1, time', 'why, more, tries, time'),
   ('an outage', "< 120 else began", "< 0 else began"),
   ('an outage', "if kind in DOWN else None", "if kind != 'limit' else None"),
   ('a reply', "'input': [{'type': 'message', 'role': 'developer'", "'instructions': ask['system'], 'input': [{'type': 'message', 'role': 'user'"),

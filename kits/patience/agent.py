@@ -1,4 +1,5 @@
 """patience: asks you about a long wait."""
+import json
 
 # What follows is in no text that you read at your start. await read("furb://kits/patience/agent.py", span()) shows it.
 
@@ -10,7 +11,8 @@ def _next():
   """The time at which a wait is asked about, sooner while you owe what nothing runs for, and the command that is shown then. A wait on a person or on another agent is theirs, and one that nothing can end is not armed, since furb ends it. A timer counts only when a program of yours sleeps by it: that of a kit had agents asked every 15 minutes about a wait on another one.
   Or the time at which a model that gave way is open again, while no reply runs whose end would bring it back."""
   p, found = asks.get("room"), [] if any(a.id.startswith("reply") for a in calls.values()) else [(one[1] + 1, "opens") for one in vars(me).get("gave_way", []) if one[1]]
-  if not p or p.state not in ("works", "waits"): return min(found, default=None)
+  found += [(a.since + 60 * settings["look"], a) for a in calls.values() if settings["look"] > 0 and a.id.startswith("reply") and a.by and not hasattr(a, "seen")]
+  if not p or p.state not in ("works", "waits"): return min(found, key=lambda one: one[0], default=None)
   on = [a for a in calls.values() if a.by is p]
   if not any(a.before_reply for a in on) and (any(a.what[0] != "ask" for a in on) or any(one[2].get_context().get(program) in running and not one[2].cancelled() for one in loop().timers)):
     found.append((getattr(p, "asked", loop().time()) + 60 * settings["minutes"] * 2 ** min(max(p.idle - 1, 0), 3) / (5 if _idle() else 1), None))
@@ -33,7 +35,7 @@ async def _watch(*_):
     if due[0] > loop().time(): await asyncio.sleep(due[0] - loop().time()); continue
     if due[1] == "opens": return _back()
     if a := due[1]:
-      a.seen = start(_shows_long, a)
+      a.seen = start(_tells_limit if a.id.startswith("reply") else _shows_long, a)
       continue
     p, now, idle = asks["room"], loop().time(), _idle()
     runs = [f"{x.id} ({(now - x.since) / 60:.0f} min{': ' + _runs(x) if hasattr(x, 'what') and x.what[1] else ''})" for x in (calls | running).values() if x.by is p]
@@ -44,6 +46,13 @@ async def _watch(*_):
 _USED = r'''export LC_ALL=C; ps -wwaxo pid=,ppid=,time=,command= | awk -v id=%s -v load="$(uptime | sed 's/.*averages*: *//; s/[, ].*//')" -v cores="$(getconf _NPROCESSORS_ONLN)" '
   { n = split($3, t, /[-:]/); s = 0; for (i = 1; i <= n; i++) s = s * (i == 2 && $3 ~ /-/ ? 24 : 60) + t[i]; up[$1] = $2; took[$1] = s; if ($0 ~ "/jobs/" id "$") top = $1 }
   END { if (top) { for (p in up) { for (q = p; q in up && q != top; q = up[q]); if (q == top && p != top) all += took[p] } printf "%%d %%s %%s", all, load, cores } }' '''  # the time of all that its supervisor started and that still runs
+
+async def _tells_limit(a):
+  """Six agents waited for a limit that ended four days later, and who waited for them saw them at work. Its provider marks such a wait by `down`, and each agent that asked this one hears it once for this reply."""
+  said = (await bash(f'tail -n 1 "$TMPDIR/../jobs/{a.id}/out"', ok=None)).strip()
+  one = json.loads(said) if said[:1] == "{" and said[-1:] == "}" else {}
+  if a.id not in calls or not one.get("down") or not one.get("waits", "").startswith("limit"): return
+  for who in sorted({p.asker for p in asks.values() if p.asker and "@" not in p.asker and p.asker != me.name}): send("say", who, "", f"{me.name} cannot go on with what you asked of it: {one['waits']}. Another model for it alone: talk({me.name!r}, command=\"/model NAME\")")
 
 async def _shows_long(a):
   """A test of four minutes held the work where others read and wrote on meanwhile: its agent gets one turn with what it wrote so far."""

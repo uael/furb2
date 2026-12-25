@@ -504,6 +504,13 @@ def keep(ask):
   say(done=used)
 
 
+def for_long(until):
+  """A limit that ends only hours later is one cause for all that wait on it: the window shows one row for the same `down`, and who asked such an agent is told. Two answers of a host name its end a second apart."""
+  if until - time.time() < 900:
+    return '', {}
+  return ', and another model goes on meanwhile once /config kits.claude.fallback names it', {'down': round(until / 600) * 600}
+
+
 def main():
   ask = load('ask.json')
   if ask['history'][-1:] == [['keep', '']]:
@@ -527,7 +534,8 @@ def main():
       if settings.get('fallback') and resets and min(resets) > time.time() + 60:
         sys.exit('limit: %s [%d %s]' % (why, min(resets), settings['fallback']))  # the kit patience takes that model until then
       opens = [accounts.opens(one) for one in states]
-      wait('%s: %s. It goes on by itself then, or a minute after a limit is lifted' % (kind, why), until, lambda: accounts.pick(full=True), None if None in opens else min(opens))
+      more, long = for_long(0 if None in opens or not resets else min(opens))
+      wait('%s: %s%s. It goes on by itself then, or a minute after a limit is lifted' % (kind, why, more), until, lambda: accounts.pick(full=True), None if None in opens else min(opens), **long)
       continue
     name, session, child, keeps, begun, since = account['name'], str(uuid.uuid4()), None, None, lambda came: None, time.time()
     if before not in (None, name):

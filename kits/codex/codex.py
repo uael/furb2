@@ -591,6 +591,13 @@ def silent(began):
   return since
 
 
+def for_long(until, kit):
+  """A limit that ends only hours later is one cause for all that wait on it: the window shows one row for the same `down`, and who asked such an agent is told. Two answers of a host name its end a second apart."""
+  if until - time.time() < 900:
+    return '', {}
+  return ', until %s, and another model goes on meanwhile once /config kits.%s.fallback names it' % (time.strftime('%a %H:%M', time.localtime(until)), kit), {'down': round(until / 600) * 600}
+
+
 def main():
   if sys.argv[1:2] == ['who']:
     return who()
@@ -624,7 +631,8 @@ def main():
     kind == 'limit' and tidy(lambda: touch(TRIED))
     until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
     down = silent(down or time.time()) if kind in DOWN else None
-    say(waits='%s: %s. Nothing is lost: try %d comes at %s%s' % (kind, why, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until)), ', or a minute after the limit is lifted' * (kind == 'limit' and until > began + SOON)), until=until, **{'tries': failed} if kind != 'limit' else {}, **{'down': down} if down else {})
+    more, long = for_long(until if kind == 'limit' else 0, 'codex')
+    say(waits='%s: %s%s. Nothing is lost: try %d comes at %s%s' % (kind, why, more, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until)), ', or a minute after the limit is lifted' * (kind == 'limit' and until > began + SOON)), until=until, **{'tries': failed} if kind != 'limit' else {}, **{'down': down} if down else long)
     while time.time() < until and not (kind == 'limit' and lifted(began, place)):  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(2, max(0.05, until - time.time())))
       if os.getppid() != PARENT:

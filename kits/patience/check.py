@@ -1,4 +1,5 @@
 """A wait on what runs is asked about after a while, each time later, and a wait on a person never."""
+import json
 PROGRAMS = ["await bash('a listener')", "await asyncio.sleep(9000)"]
 PLANTS = [
   ("while the one that goes on lacks a login, the model before stays away", "return _back()\n", "return\n"),
@@ -22,6 +23,8 @@ PLANTS = [
   ("a tail that holds back the output is not named", "if held else", "if 0 else"),
   ("a silent command says nothing of what it used", " if used else \"\")", " if 0 else \"\")"),
   ("a command that no program awaits is told", 'a.by.state == "works" and ', ""),
+  ("who asked an agent whose model is full hears nothing", 'send("say", who, ""', 'str((who, ""'),
+  ("a host that fails for a minute is told as a limit", 'or not one.get("waits", "").startswith("limit")', ""),
   ("two calls at once leave two timers", "  old, me.watch = getattr(me, \"watch\", None), asyncio.current_task()", "  old = getattr(me, \"watch\", None); await asyncio.sleep(0); me.watch = asyncio.current_task()"),
 ]
 
@@ -80,6 +83,22 @@ def person(texts, Walk):
   while w.clock is not None and w.clock - began < 8000: w.tick()
   if any(a[0] == "reply" for a in w.open.values()): return f"who waits for another agent is asked after {w.now - began} s, since a kit sleeps"
 
+def full(texts, Walk):
+  """A model at its limit for days: each agent that asked this one hears it once, a person not, and of a host that fails nobody hears here."""
+  def told(line):
+    w = Walk(texts, ["patience"]); said, step = [], w.kernel.step
+    def hears(data): got = step(data); said.extend((c[2], c[4]) for c in json.loads(got)["calls"] if c[0] == "say"); return got
+    w.kernel.step = hears
+    w.step("ask", "ask8", "int", "of a person", []); w.step("ask", "ask9", "int", "work", [], "boss"); w.step("ask", "ask10", "int", "more", [], "boss"); began = w.now
+    while w.clock is not None and w.now - began < 600:
+      w.tick()
+      for name in [n for n, a in w.open.items() if a[0] == "bash"]: w.give(name, [0, line])
+    return [one for one in said if one[0]]
+  got = told('{"waits": "limit: full until Tue 23:13", "until": 9e9, "down": 9e9}\n')
+  if [one[0] for one in got] != ["boss"] or "full until Tue 23:13" not in got[0][1]: return f"of a limit of days these hear: {got}"
+  for line in '{"waits": "busy: 529", "until": 9e9, "down": 5}\n', '{"waits": "limit: a minute", "until": 9}\n', '{"text": "x = 1"', "":
+    if got := told(line): return f"after {line} these hear: {got}"
+
 def single(texts, Walk):
   """A timer that nobody cancels keeps furb from ending a program that nothing can wake."""
   w = Walk(texts, ["patience"]); w.step("ask", "ask9", "int", "work", [])
@@ -121,4 +140,4 @@ def lacks(texts, Walk):
   if not reply() or w.open[reply()][2][0] != "script" or not 500 < w.now < 510: return f"at {w.now} s nobody asks the model whose limit was over at 500, and there stand {w.open}"
   if any(a[0] == "ask" and a[1] == "@people" for a in w.open.values()) or "signed out" in str([a for a in w.open.values() if a[0] == "ask"]): return f"it still says that a login is missing: {w.open}"
 
-SCENES = {"a limit moves the work on": gives_way, "the model that goes on lacks a login": lacks, "a listener": waits, "a person thinks": person, "a command of minutes": looks, "two calls at once": single, "an ask that nothing runs for": unworked}
+SCENES = {"a limit of days": full, "a limit moves the work on": gives_way, "the model that goes on lacks a login": lacks, "a listener": waits, "a person thinks": person, "a command of minutes": looks, "two calls at once": single, "an ask that nothing runs for": unworked}
