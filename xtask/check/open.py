@@ -21,12 +21,13 @@ from breaks import Broken, Play
 AGENTS, REPLIES, SECONDS, MEGABYTES = 315, 29, 15, 500
 STOP = 6000  # megabytes, past which the daemon is ended, since the machine has other work
 WORK = f"""n = globals().get("n", 0) + 1
-got = await asyncio.gather(*(read(f"text{{n % 7}}-{{k}}.txt") for k in range(6)))
-out = await bash(f"head -c 18000 /dev/urandom | base64; echo {{n}}")
-print(got[0][:4000], out[-4000:])
-if n % 2: await write(f"made{{n}}.txt", out)
-if n == {REPLIES}: answer(n)
-if n > {REPLIES} + 1: await bash("sleep 600")"""
+if n > {REPLIES}: await bash("sleep 600")
+else:
+  got = await asyncio.gather(*(read(f"text{{n % 7}}-{{k}}.txt") for k in range(6)))
+  out = await bash(f"head -c 18000 /dev/urandom | base64; echo {{n}}")
+  if n == {REPLIES}: answer(n)  # and prints nothing, or its model is asked once more
+  else: print(got[0][:4000], out[-4000:])
+  if n % 2 and n < {REPLIES}: await write(f"made{{n}}.txt", out)"""
 
 class Large(Play):
   words = WORK
