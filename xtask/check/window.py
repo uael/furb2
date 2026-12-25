@@ -658,8 +658,8 @@ def pi(w):
   w.until("RENDERED"); w.until("WORKING"); w.until("TOOL echo hi")
 
 def people(w):
-  """Two people on two machines: each sees who said what, talk between them wakes no model, a right that is taken away calls at once, and each
-  window of a person keeps a draft of its own."""
+  """Two people on two machines: each sees who said what, talk between them wakes no model, a right that is taken away calls at once, and a
+  draft goes along to each window of who began it, also after a restart, and to nobody else."""
   w.until("to main +script")
   link = Link(w.base)
   (key, his), (_, other) = link.person("bob"), link.person("eve")
@@ -684,8 +684,7 @@ def people(w):
     bob.type("@every"); bob.until("◉ everyone +all who are here"); bob.type("\t"); bob.until("┃ ◉everyone\n"); bob.type("lunch?"); bob.until("to @everyone"); bob.type("\r")
     w.until("bob to everyone"); w.until("lunch\\?")
     w.type("@bo"); w.until("◉ bob +guest, here"); w.type("\x15")
-    w.type("mine"); two.type("second"); bob.type("his")
-    w.until("┃ mine"); two.until("┃ second"); bob.until("┃ his")
+    w.type("mine"); bob.type("his"); two.until("┃ mine"); two.type(" too"); w.until("┃ mine too"); bob.until("┃ his")
     for one in w, two, bob: one.rest(0.8)
     assert "heard" not in w.text() and not woke(), f"talk between people woke {woke()}:\n{w.text()}"
     bob.type("\x15@reader read this\r"); w.until("read this")
@@ -697,7 +696,7 @@ def people(w):
     bob.type("\x15his"); bob.until("┃ his"); bob.rest(0.8)
     for one in w, two, bob: one.kill()
     w.open(); w.until("to main +script"); two.open(); two.until("to main +script"); bob.open(); bob.until("┃ his")
-    assert sorted(re.findall("┃ (mine|second)", w.text() + two.text())) == ["mine", "second"], w.text() + two.text()
+    w.until("┃ mine too"); two.until("┃ mine too"); assert "mine" not in bob.text(), bob.text()
     bob.until("to main +script")
     bob.type("\x15hello\r")
     w.until("bob +\\d"); w.until("heard"); bob.until("heard")
@@ -1104,7 +1103,7 @@ def colors(w):
 
 def agent(w):
   """`furb --agent` opens one more window of a session on the work of an agent: by its folder, by the words that a widget gets, and from another
-  machine. Each keeps its own draft and view, also under a newer build and once it opens again, and a name that does not live is told."""
+  machine. Each keeps its view, and the draft of who writes there, also under a newer build and once it opens again, and a name that does not live is told."""
   w.until("to main +script"); w.type("/start_agent writer\r"); w.until("2 agents")
   kit = w.base / "home/kits/more"; kit.mkdir()
   (kit / "kit.toml").write_text('about = "more windows"\ndefault = true\n')
@@ -1122,8 +1121,8 @@ def agent(w):
   for one in here, far, named: one.until("heard")
   assert [json.loads(line)[4] for line in w.rows("select said from entry where kind = 'message'", "writer")] == ["hello"], "a message did not go out once"
   named.type("\x1b[Z"); named.until("back to writer")                          # shift+tab shows the next agent
-  here.type("first"); here.until("┃ first"); named.type("second"); named.until("┃ second"); far.type("third"); far.until("┃ third")
-  each = {w: "plain", here: "first", named: "second", far: "third"}
+  here.type("first"); here.until("┃ first"); named.until("┃ first"); far.type("third"); far.until("┃ third")  # both on this agent are his, and the one on main has a draft of its own
+  each = {w: "plain", here: "first", named: "first", far: "third"}
   for one in each: one.rest(0.8)
   before = {one: one.raw.count(b"\x1b[>3u") for one in each}
   new = w.base / "new"; shutil.copy2(FURB, new); os.utime(new, (time.time() - 5,) * 2); new.replace(w.base / "furb")
@@ -1143,7 +1142,7 @@ def agent(w):
   for one in here, w: one.kill()
   w.open(); w.until("┃ plain"); here.open(); here.until("┃ first")
   assert "writer" not in w.text().split("\n")[0] and "  writer  " in here.text().split("\n")[0], w.text() + here.text()
-  here.until("to writer +script"); w.until("2 agents"); w.type("\x15/retire writer\r")
+  here.until("to writer +script"); w.until("2 agents"); here.type(" of all"); named.until("┃ first of all"); w.type("\x15/retire writer\r")  # what he types reaches his other window once this one is linked: before that its page is the one of before
   for one in here, far: one.until("writer has finished. Its work stays here"); one.until("back to main")
 
 def model(w):
