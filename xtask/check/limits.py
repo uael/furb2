@@ -54,7 +54,8 @@ class Limits(Night):
   def __init__(self, seed, plant):
     super().__init__(seed, False)
     home, claude = self.folder / "h/furb.toml", self.folder / "root/kits/claude/claude.py"
-    home.write_text(home.read_text().replace(str(pathlib.Path(__file__).with_name("night.py").resolve()), os.path.abspath(__file__)))
+    home.write_text(home.read_text().replace(str(self.folder / "night.py"), os.path.abspath(__file__)).replace("minutes = 0.2", "minutes = 0"))
+    assert os.path.abspath(__file__) in home.read_text(), "the stand-in of night.py stands under another name"
     (self.folder / "clear").mkdir(); (self.folder / "clear/sky").write_text('"clear"'); (self.folder / "tries").touch()
     if plant:
       text = claude.read_text(); wrong = text.replace("if account and not accounts.takes(account['name']):", "if False:")

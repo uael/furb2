@@ -85,7 +85,7 @@ minutes = 0.2
 """)
     self.env |= {"XDG_STATE_HOME": str(self.folder / "state"), "NIGHT_A": "a", "NIGHT_B": "b", "ANTHROPIC_BASE_URL": "http://127.0.0.1:9"}
     self.lines, self.items, self.killed, self.asked = [], {}, collections.Counter(), set()
-    self.skies = ["hang"] if plant else SKIES
+    self.skies, self.strikes = ["hang"] if plant else SKIES, not plant  # a kill would end the planted silence before it is one
     self.sky("clear")
 
   def sky(self, kind):
@@ -164,16 +164,16 @@ minutes = 0.2
     self.until("agents", 60, lambda: len(self.of_all("select 1 from entry where kind = 'created' and cause = 0")) == 3)
     while (now := time.monotonic() - began) < seconds and not self.wrong:
       if now > sky: self.sky(self.chance.choice(self.skies)); sky = now + self.chance.uniform(0.3, 2.5)
-      if now > blow: self.strike(); blow = now + self.chance.uniform(0.3, 3)
+      if now > blow and self.strikes: self.strike(); blow = now + self.chance.uniform(0.3, 3)
       self.more(agents); self.person(20); self.look()
       time.sleep(0.1)
 
   def person(self, after=0):
-    """A person answers what was asked of him so many seconds ago."""
+    """A person answers what was asked of him so many seconds ago. A question names an item, an ask that the agent gave itself, or the agent."""
     for agent, name, age, call in self.open():
       if call[0] != "ask" or call[2] != "@people" or age < after or (agent, name) in self.asked: continue
       self.asked.add((agent, name))
-      if not any(of == agent and f"{item} cannot go on: " in call[4] for of, item in self.answers()[1]): self.wrong.append(f"a question names no item: {call}")
+      if not re.match(r"(I|ask\d+) cannot go on: ", call[4]): self.wrong.append(f"a question names no item: {call}")
       self.send(key=f"yes {agent} {name}", to=agent, answer=name, value="Go on.")
 
   def morning(self):
