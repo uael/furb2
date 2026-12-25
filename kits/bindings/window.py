@@ -2,7 +2,7 @@
 
 NAME = re.compile(r"[^\W\d]\w*")
 HOLE = re.compile(r"(?<=(?<!\{)\{)[^\W\d]\w*")  # a name in an f-string
-BINDS = re.compile(r"\s*(?:(?:async )?(?:def|class) (\w+)|(?:async )?(?:for|with|import|from)\b(.*)|([\w, *()]+?) *(?::[^=\n]+)?(?:[-+*/|&%@]|//|\*\*)?=(?!=)|(.*:=.*))")
+BINDS = re.compile(r"\s*+(?:(?:async )?(?:def|class) (\w+)|(?:async )?(?:for|with|import|from)\b(.*)|([\w, *()]+?)(?::[^=\n]+)?(?:[-+*/|&%@]|//|\*\*)?=(?!=)|(.*:=.*))")
 DEFS = ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef
 known = {}  # an agent to each name that its programs bound, with when that was first
 cache = types.SimpleNamespace(many=0, left=[], given=None, verbs={}, newest=0, turn=0)  # turn counts what came in older than the rest, which can bind a name of a line that was drawn
