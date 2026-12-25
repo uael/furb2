@@ -38,3 +38,20 @@ def guards(texts, Walk):
   if w.runs() or w.clock is not None: return "it comes again in a run"
 
 SCENES = {"the program that looks after the machine runs once": guards}
+
+def says_why(w):
+  """A command that stands still or is slowed for the sake of the machine says so where it runs, with the reason, and nothing of it once it goes on."""
+  import fcntl, json, time
+  settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + "kits.headroom.on = true\n")
+  (state := w.base / "person/.local/state/furb/headroom").mkdir(parents=True)
+  def says(**now): (state / "new").write_text(json.dumps({"at": time.time() + 600, "held": {}, "slowed": [], **now})); (state / "new").replace(state / "now.json")
+  with open(state / "lock", "w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)  # so no real guard writes there
+    says(); w.until("to main +script"); w.rest(1); w.type("go\r"); w.until("Running")
+    mine = next(str(one.parent) for one in (w.base / "home/sessions").glob("*/main/jobs/*/job.json") if "until test" in one.read_text())
+    for now, words in ({"held": {mine: {"why": "memory is short"}}}, "Standing still while memory is short"), ({"held": {mine: {"why": "one large command at a time"}}}, "Waiting for another large command"), ({"slowed": [mine]}, "Making room for another project"), ({}, "Running"):
+      says(**now); w.until(words)
+  (w.room / "end").touch(); w.until("It is done")
+
+WINDOWS = {"says_why": ('await bash("until test -e end; do sleep .1; done")\nsay("It is " + "done")', says_why, {".keep": ""})}
+WINDOW_PLANTS = {"says_why": ("def _stands(below, b):", "def _stands(below, b):\n  return below")}

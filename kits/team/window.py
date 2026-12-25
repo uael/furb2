@@ -12,11 +12,11 @@ def _placed(said):
     was = max((b for b in calls.values() if b.agent == a.agent and b.kind == "bash" and b.words[0] == a.words[0] and not getattr(b, "heavy", False) and b.row < f["row"]), key=lambda b: b.row, default=None)
     if was: was.replaced, a.line = True, was.line
 
-@widget("queued")
-def _queued(b):
+@wrap("queued")
+def _queued(below, b):
   """Whether a heavy command has no place yet: then the head of its program says that it waits, and not that it runs."""
   flow = live.get((b.agent, b.name))
-  return bool(getattr(b, "heavy", False) and flow and flow.text.startswith("[waits for a place") and "\n[has its place]" not in flow.text)
+  return below or getattr(b, "heavy", False) and flow and flow.text.startswith("[waits for a place") and "\n[has its place]" not in flow.text and "waiting for a place"
 
 @once
 def _owns(): return {one["name"]: one.get("owns", []) for k in me.config["keys"] if k["key"] == "kits.team.experts" for one in k["value"] or []}

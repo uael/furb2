@@ -1043,8 +1043,8 @@ def summed(those, bad, alone):
     if runs := sum(b.end is None for b in of):  # what still runs is told as it is now, with how many of its kind are done
       at = next((n for n in range(first, len(made)) if made[n][0].strip(", ")), None)
       word = at is not None and next((w for w in NOW if made[at][0].startswith(w)), "")
-      queued_ = k == "bash" and all(show("queued", b) for b in of if b.end is None)  # a kit knows that a command has not begun
-      if word: made[at] = ("waiting for a place," if queued_ else NOW[word]) + made[at][0][len(word):], *made[at][1:]
+      waits = {show("queued", b) for b in of if b.end is None} if k == "bash" else {}  # a kit says in two or three words why it does not run
+      if word: made[at] = (f"{waits.pop()}," if len(waits) == 1 and all(waits) else NOW[word]) + made[at][0][len(word):], *made[at][1:]
       lost = sum(bool(b.error) and b.error != "stopped" for b in of if b.end is not None)
       if word: made += [(f", {n} {how}", "dim") for n, how in ((len(of) - runs - lost, "done"), (lost, "failed")) if n]
       if word or k == "ask": said_ += runs
