@@ -132,12 +132,12 @@ class Place:
     for one in self.editors:
       one.child.kill()
       one.child.wait()
-    until = time.time() + 20
+    until = time.time() + 2 * LIMIT  # a busy machine takes seconds for each look
     while left := self.runs():
       assert time.time() < until, 'these still run: %s' % left
       for pid in left:
         try:
-          os.kill(pid, signal.SIGTERM if time.time() < until - 15 else signal.SIGKILL)
+          os.kill(pid, signal.SIGTERM if time.time() < until - 2 * LIMIT + 5 else signal.SIGKILL)
         except ProcessLookupError:
           pass
       time.sleep(0.2)
@@ -701,7 +701,7 @@ PLANTED = [  # the case that sees it, what stands in editor.py, and what stands 
   (delete, '"end": "delete"', '"end": "keep"'), (delete, 'if "refused" in line: raise Wrong(-32603, line["why"])\n      if "kept" in line: break', 'break'), (delete, 'if name in self.sessions: self.sessions.pop(name).leave()', ''),
   (delete, ' or not os.path.exists(os.path.join(folder, agent, "log")): return', ': return'), (delete, 'os.remove(os.path.join(folder, f"{agent}.mcp.json"))', 'pass'),
   (landed, 'os.path.realpath if os.path.islink(__file__) else os.path.abspath', 'os.path.realpath'),
-  (asleep, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}, "last": 0})'), (killed, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}})'),
+  (asleep, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {name: row + 99 for name, row in self.rows.items()}})'), (killed, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}})'),
   (cut, 'if line[-1:] == b"\\n": yield', 'yield'),
 ]
 

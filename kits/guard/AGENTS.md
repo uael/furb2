@@ -18,3 +18,5 @@ A person needs a harness that he can trust with his machine and that waits for n
 | furb inside a sandbox of somebody else | macOS begins none in another one, so no command of such an agent runs, and it reads that in place of a hint to a folder | 90. Run it with no wall (10): nobody knows what the outer one holds |
 | What a rule that asks does there | It refuses. A judge that waits for a person holds up who asked him | 80 |
 | What it does not hold | The network: `git push` sends, and only a rule stops it. On Linux no wall stands, so each command of such an agent is refused with that reason | Open: `bwrap` for Linux, once a run there can show it |
+
+A here-document of bash 3.2 needs a wall that lets it write the folder `/private/var/tmp` itself, beside the file: else bash asks, hears no, and tries the folder of the work. A pattern for the file alone did nothing, and only a text `cat <<E` played inside of the wall showed it.

@@ -87,7 +87,7 @@ PLANTS = [
   ("a wish that comes while it is proved is done with no proof", '  r = _named(_all(), id)\n', '  r = next((r for r in _all() if r["id"] == _id(id)), None)\n  if not r: return await _set(id, "done")\n'),
   ("an agent makes a wish up", "who = _person() or _speaker(words, text)", "who = _person() or '@ada'"),
   ("a command of a person is taken for one of an agent", 'getattr(asking.get(), "who", "")', 'getattr(running.get(program.get()), "who", "")'),
-  ("an agent drops a wish by itself", 'why=why if _person() or _speaker(why) else ""', "why=why"),
+  ("an agent drops a wish by itself", "    try: _speaker(why)\n", "    try: pass\n"),
   ("a wish is done though its command failed", "(await _proof(command, cwd)).strip()", "str((await asyncio.gather(_proof(command, cwd), return_exceptions=True))[0])"),
   ("a test that fails and says nothing proves a wish", "(got := await run).code:", "(got := await run).code not in (0, 1):"),
   ("a command that was cut proves a wish", "(got := await run).code:", "(got := await run).code not in (0, 141):"),
