@@ -249,8 +249,8 @@ def _(*_):
   if me.shown.get("fresh"):
     if not notes.new and alone_(): notes.new = True
   elif notes.now:
-    if any(getattr(i, "mine", False) and not getattr(i, "plain", False) and i.at > notes.since for i in items[-20:]): note_goes(); me.dirty = True
-  elif len(noted_()) < len(NOTES) and (name := next_note()): notes.now, notes.since, me.dirty = name, me.now, True
+    if any(getattr(i, "mine", False) and not getattr(i, "plain", False) and i.at > notes.since for i in items[-20:]): note_goes(); me.dirty = True; again(0)
+  elif len(noted_()) < len(NOTES) and (name := next_note()): notes.now, notes.since, me.dirty = name, me.now, True; again(0)
 
 @wrap("notices")
 def _(below):
