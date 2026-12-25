@@ -1,0 +1,6 @@
+walks_all-1: holds (56.5 s, 72 of processor)
+reload_sees_more: holds (66.6 s, 39 of processor)
+limited: holds (21.0 s, 7 of processor)
+lessons: holds (1.0 s, 1 of processor)
+reload_texts: holds (41.3 s, 35 of processor)
+breaks-4: holds (102.5 s, 157 of processor)
