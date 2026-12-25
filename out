@@ -1,0 +1,45 @@
+plants-1: holds (26.7 s, 78 of processor)
+apart: holds (2.0 s, 2 of processor)
+shows: holds (1.4 s, 1 of processor)
+run: holds (11.9 s, 8 of processor)
+walks-2: holds (6.9 s, 18 of processor)
+handover: holds (52.5 s, 19 of processor)
+states: fails (102.2 s, 21 of processor)
+  asks: 'Which database' did not come in 80 s:
+    furb  ~/room   ≈ 7.3k
+    ▕ Which ways are there?   06:58
+     keep writes a row with no line end, so two rows of a day stand on one line.
+     Way   What changes   Old files
+     A line end behind each row  one line   their last row joins the next
+     A file for each row   the reader too  must be moved
+     1. Write row.text + "\n", since each reader splits there.
+     2. Mend the old files once:
+     1  for path in folder.glob("*.log"):   python
+     2   path.write_text(path.read_text() + "\n")
+     See the manual. The others wait.
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+  agents: 'tester asks' did not come in 80 s:
+    furb  ~/room
+     Loading the session 78s
+    ▕ Describe a task, or ask anything
+    ▕   Prompt   Python   ⌃Y   to main
+     / commands   @ files   ⌃P palette
+  limited: 'limit until' did not come in 80 s:
+    ~/room
+     ▄▀▀   █
+     █▀▀ █  █ █▀▀ █▀▀█
+     █   █▄▄█ █   █▄▄█
+     What shall we do in room?
+     ▕ Describe a task, or ask anything
+     ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+     Or begin with   ↓
+     Make something new here:
+     Work continues after you close this window.
+    came and went: ┃   Prompt    Python   ⌃Y      to main
+    came and went: ┃   Prompt    Python   ⌃Y      to main   script
+  18 states, each twice, 3 at fault, 101.8 s
+
+states: holds, and failed before on the same files: chance or a busy machine breaks it (29.0 s, 9 of processor)
