@@ -1,0 +1,7 @@
+door: holds (40.8 s, 39 of processor)
+reload: holds (52.0 s, 29 of processor)
+settings: holds (31.3 s, 13 of processor)
+plants-3: holds (126.1 s, 168 of processor)
+faces: holds (0.8 s, 0 of processor)
+drives-4: holds (7.6 s, 1 of processor)
+breaks-3: holds (136.4 s, 226 of processor)
