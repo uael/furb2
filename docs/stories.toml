@@ -270,6 +270,25 @@ lines = [
 ]
 
 [[story]]
+name = "mac-window"
+when = "now"
+ruled = 2026-12-25
+wants = "I open furb as a real application on my Mac, and it is the same furb as in my terminal."
+way = [
+  "He opens the application and stands in the session that runs in his terminal, at the same place.",
+  "He reads, writes, answers and presses there as he does in the terminal.",
+  "He changes a widget or turns on a kit, and both show it.",
+]
+lines = [
+  { says = "A window of macOS shows a running session, and what he writes in it stands in the terminal at once, and the other way round.", at = "crates/furb-window" },
+  { says = "Each widget and each kit is written once and shows in both, with no line of it in the code of either.", at = "crates/furb-window" },
+  { says = "Layout, line breaks, scrolling, selection and motion are one code for both, and each of the two only measures text, paints and passes on keys and presses.", at = "crates/furb-window" },
+  { says = "Text, input methods, dictation, the menu bar, notifications and VoiceOver are those of macOS.", at = "crates/furb-window" },
+  { says = "His theme and the light or dark of the system hold in it as in the terminal.", at = "crates/furb-window" },
+  { says = "A long talk of days scrolls in it with no frame lost.", at = "crates/furb-window" },
+]
+
+[[story]]
 name = "remembers"
 when = "now"
 ruled = 2026-12-23
