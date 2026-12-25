@@ -55,7 +55,7 @@ pub struct Said<'a> {
   /// The calls that the agent asks for: a JSON array with one array for each, which begins with its kind.
   #[serde(borrow)]
   pub calls: &'a RawValue,
-  /// What each open ask of the agent waits for, as JSON.
+  /// What each open ask of the agent waits for, as JSON: the names of calls, and `clock` for a sleep, or `clock 1766646000` with its end.
   #[serde(borrow)]
   pub waits: &'a RawValue,
   /// The program and its line that asked for each call, such as `reply3:12`: a JSON array in the order of `calls`. A snapshot from an older

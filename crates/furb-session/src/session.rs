@@ -1126,7 +1126,7 @@ impl Session {
     let waits: BTreeMap<Word, Vec<Word>> = serde_json::from_str(said.waits.get()).map_err(raised)?;
     let new = |name: &str| calls.iter().zip(step.row + 1..).any(|(call, row)| name.strip_prefix(kind(call.get())).is_some_and(|n| n.parse() == Ok(row)));
     let open = |name: &str| self.open.contains_key(name) && !step.event.settles.iter().any(|call| call == name);
-    let comes = |Word(name): &Word| name == "clock" && said.clock.is_some() || new(name) || open(name);
+    let comes = |Word(name): &Word| name.split(' ').next() == Some("clock") && said.clock.is_some() || new(name) || open(name);
     if let Some((Word(ask), names)) = waits.iter().find(|(_, names)| names.is_empty() || !names.iter().all(comes)) {
       let names: Vec<&str> = names.iter().map(|Word(name)| &**name).collect();
       return Err(Stopped::Raised(format!("{ask} would wait for ever, since nothing that is open brings {names:?}")));

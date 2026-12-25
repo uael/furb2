@@ -111,8 +111,8 @@ class Judge:
     for agent, open_ in waits.items():
       for id, names in open_.items():
         self.law(names, "named", agent, id, "waits on nothing")
-        for name in names: self.law(name == "clock" or (agent, name) in calls, "named", agent, id, "names", name, "and that is over")
-        self.seen[f"a request that waits on {'a timer' if names == ['clock'] else ' and '.join(sorted({n.rstrip('0123456789') for n in names}))}"] += 1
+        for name in names: self.law(name[:5] == "clock" or (agent, name) in calls, "named", agent, id, "names", name, "and that is over")
+        self.seen[f"a request that waits on {'a timer' if [n[:5] for n in names] == ['clock'] else ' and '.join(sorted({n.rstrip('0123456789') for n in names}))}"] += 1
     for (agent, name), (said, how, at) in calls.items():
       kind, words, who, key = said[0], said[2:], "the daemon", f"{agent}.{name}"
       self.law(0 < at <= now + 1, "since", key, "began at", at)

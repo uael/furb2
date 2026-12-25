@@ -527,7 +527,7 @@ class Walk:
     furb = self.furb; asks = [p.id for p in [furb.asks.get("room")] if p and p.state == "asks"]
     self.law({*got["waits"]} - {"room"} == set(self.answer_types), "waits", "the open asks are", [*self.answer_types], "and it names", got["waits"])
     for id, names in got["waits"].items():
-      alive = [n for n in names if n in self.open or n == "clock" and self.clock is not None]
+      alive = [n for n in names if n in self.open or n[:5] == "clock" and self.clock is not None]
       self.law(names and alive == names and id not in names, "waits", id, "names", names, "and open is", [*self.open])
     self.law(not self.kernel.untied(), "ring", "programs wait for each other", [*furb.running])
     noise = [t for t in furb.history + furb.inbox if t[0] == "furb" and "no step" not in t[1] and "woke itself 30 times" not in t[1]]; self.law(not noise, "noise", noise)

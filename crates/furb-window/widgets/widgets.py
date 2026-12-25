@@ -1232,7 +1232,7 @@ def seen_running(): return [a for a in running() if not hidden_(a)]  # each agen
 def works(): return going() or requests()  # between two replies nothing is running for a moment, and the request is still open
 
 def named(agent, name):
-  if name == "clock": return "a timer"
+  if name[:5] == "clock": return "a timer" + f" until {clock(float(name[6:]))}" * bool(name[6:])
   return short("".join(s for s, _ in pieces(label(calls[agent, name]))), 40) if (agent, name) in calls else name
 
 def doing(agent):
