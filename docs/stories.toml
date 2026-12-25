@@ -91,7 +91,7 @@ lines = [
   { says = "What runs and what waits for him stands last, where he looks, with no scroll.", run = "flows:last", at = "crates/furb-window/widgets" },
   { says = "A program shows each act in one line with what came of it beside it, the one that runs is lit, and each opens to all of it.", run = "flows:opens", at = "crates/furb-window/widgets" },
   { says = "He takes back a message that he just sent, changes a word and sends it again, and only the new one counts.", run = "flows:recalls", at = "kits/rewind" },
-  { says = "With an empty input the key up brings the last message that still waits into the input, and it stays sent until he sends it changed or takes it back.", run = "flows:keyup", at = "crates/furb-window/widgets" },
+  { says = "With an empty input the key up, or a press on its mark, brings a message that still waits back into the input, and no agent reads it before he sends it again.", run = "flows:keyup + window:unqueues", at = "crates/furb-window/widgets" },
   { says = "By one key or one word at the input he asks for thinking and an answer alone: no file changes and no command runs until he takes it back, and the input shows it.", run = "flows:plan + breaks:plans", at = "kits/plan" },
   { says = "When an agent waits for one that waits itself, its row names what holds it up at the end of that chain, and a press leads there.", run = "flows:chain", at = "crates/furb-window/widgets" },
   { says = "While the machine is loaded he sees which agent, and which command of it, loads it.", run = "window:full", at = "kits/strain" },

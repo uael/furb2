@@ -88,6 +88,19 @@ def _(below, i):
 def late(line, said):
   if line[:7] == "/unsay " and said[:8] == "Too late": notice("too late to take it back, so what you send now is a new message", "warn")
 
+@widget("unqueues")
+def _(i):
+  """The mark of his message that no agent read yet. A press on it does what the arrow up does."""
+  return [("queued ✕", "dim", f"unqueue {i.key}"), ("  ", "")] if i.who == "@" + me.who and i.text[:1] != "/" and can(i.agent) else None
+
+@click("unqueue")
+def _(key):
+  i = next((i for i in every if i.key == key), None)
+  if draft.text: return notice("send or save what you write first", "warn", 4)
+  if i and show("called back", i): emit("fill", f"@{i.agent} " * (i.agent != state("view").agent) + i.text)
+@tip("unqueue")
+def _(key): return "Nobody read it yet. Click or press ↑ to take it back into the input"
+
 @wrap("hides")
 def keeps(below, a):
   """The kit keeps the files for nobody in particular, so that is no news for him, however long it takes."""

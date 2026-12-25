@@ -405,7 +405,7 @@ def talked(i):
   soon = hasattr(i, "got") and i.at + SOON - me.now  # what is confirmed at once says nothing of the way
   if soon and soon > 0: again(soon)
   mark = [] if soon and soon > 0 else shine("sending", "dim" if me.now - i.at < 5 else "warn") if not got else [("✓ received", "dim")] if hasattr(i, "got") else [(clock(i.at), "faint", f"tell when {i.at}")]
-  if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and queued(i): mark = [("queued  ", "dim"), *mark]  # nobody read it yet
+  if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and queued(i): mark = [*(show("unqueues", i) or [("queued  ", "dim")]), *mark]  # nobody read it yet, and a kit can take it back
   if getattr(i, "answers", False) and getattr(i, "failed", False) and i.text.startswith("it was stopped"): return column("", text(("Stopped ", "dim"), (i.about, "dim"), lead=("■ ", "dim"), left=2, cut=True))  # that somebody stops his command is no fault of it
   if getattr(i, "answers", False) and getattr(i, "failed", False): return column("", text(plain(i.text), lead=("✗ ", "bad"), left=2))
   if getattr(i, "answers", False): return column("", box(markdown(i.text), edge="none", left=2, inset=2))
