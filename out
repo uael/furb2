@@ -1,0 +1,7 @@
+builds: holds (56.1 s, 96 of processor)
+plants-7: holds (79.9 s, 94 of processor)
+plants-6: holds (82.4 s, 98 of processor)
+reload_daemon: holds (14.6 s, 11 of processor)
+lessons: holds (1.1 s, 1 of processor)
+settings: holds (19.0 s, 9 of processor)
+plants-8: holds (47.2 s, 93 of processor)
