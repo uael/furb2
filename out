@@ -1,0 +1,6 @@
+drives-5: holds (25.7 s, 1 of processor)
+kills: holds (25.6 s, 42 of processor)
+builds: holds (52.0 s, 85 of processor)
+control: holds (6.9 s, 5 of processor)
+breaks-8: holds (60.7 s, 78 of processor)
+limited: holds (15.1 s, 4 of processor)
