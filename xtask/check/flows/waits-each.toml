@@ -1,0 +1,21 @@
+goal = "An agent waits for several others: its row names each one, a press on a name opens the work of that agent, and esc leads back."
+model = '''
+if me.name == "main":
+  those = [await start_agent(name) for name in ("ann", "bob")]
+  first = ask(str, "how many doors?", those[0])
+  await bash("sleep 1")
+  say(" and ".join(await asyncio.gather(first, ask(str, "how many windows?", those[1]))))
+else:
+  await bash(f"echo {me.name} counts; sleep 100")
+  answer("three")
+'''
+steps = [
+  "size=160x40",
+  "keys=count them<enter>",
+  "until=main +waiting for ann, bob",
+  "press=(?<=waiting for ann, )bob",
+  "until=← bob",
+  "until=bob counts",
+  "keys=<esc>",
+  "until=(?s)to main .*script",
+]

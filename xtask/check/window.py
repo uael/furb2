@@ -707,7 +707,7 @@ def side(w):
   w.resize(130, 34)
   w.until("to main +script")
   w.type("go\r"); w.until("review asks"); w.until("tests +sleep 66 .*\\ds"); w.until("docs +(idle +)?(now|\\d+[ms])")
-  w.until("main +waiting for tes"); w.until("Agents.* 1 working"); w.rest(0.3)  # who only waits for another one, or for a person, does not work
+  w.until("main +(waiting )?for tes"); w.until("Agents.* 1 working"); w.rest(0.3)  # who only waits for another one, or for a person, does not work
   rows = {name: next(n for n, line in enumerate(w.text().split("\n"), 1) if re.search(rf"^. ?. {name}\b", line[97:])) for name in ("main", "review", "tests", "docs")}
   assert [*rows.values()] == sorted(rows.values()), rows
   inks = {name: set() for name in rows}

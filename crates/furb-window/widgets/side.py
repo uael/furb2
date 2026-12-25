@@ -24,9 +24,21 @@ def stands(agent):
     coming = min((a.at for a in running() if a.kind == "ask" and a.agent != agent and a.words[0] == agent and f"{a.agent}.{a.name}" not in waits.get(agent, {})), default=me.now)  # it was asked and has not begun, as on a full machine
     return (2, ("  ", ""), coming, [("starting", "dim")]) if me.now - coming >= 1 else (3, ("  ", ""), agents.get(agent, {}).get("at"), [("idle", "faint")])
   if works or open_ and me.now - did_last.get(agent, (0,))[0] < 1: return 1, ("  ", ""), *did_last[agent][1:]
-  names_ = [name for a in on for name in holds_up(a.words[0].lstrip("@"))] or [named(agent, name) for those in waits.get(agent, {}).values() for name in those]
-  return 2, ("  ", ""), max(min([a.at for a in on] or open_), getattr(calls.get((agent, agents.get(agent, {}).get("last"))), "at", 0)), [("waiting for ", "dim"), ", ".join(dict.fromkeys(names_))] if names_ else [("waiting", "dim")]
+  began = max(min([a.at for a in on] or open_), getattr(calls.get((agent, agents.get(agent, {}).get("last"))), "at", 0))
+  each_ = {name: since(me.now - at) for name, at in waited(agent).items()}
+  names_ = [p for name, ago in each_.items() for p in ((", ", "dim"), (name, "dim", *[f"agent {name}"] * (name in agents)), (f" {ago}" * (len(each_) > 1 and ago != since(me.now - began)), "faint"))][1:]  # who has no time of his own has that at the right
+  return 2, ("  ", ""), began, [("waiting for ", "dim"), *names_] if names_ else [("waiting", "dim")]
 
+def waited(agent):
+  """Whom or what an agent waits for, as {name: since when}, the longest wait first."""
+  on, got = sorted((a for a in running(agent) if a.kind == "ask" and not posture(a.words)), key=lambda a: a.at), {}
+  for a in on:
+    for name in holds_up(a.words[0].lstrip("@")): got.setdefault(name, a.at)
+  return got or {named(agent, name): getattr(calls.get((agent, name)), "at", me.now) for those in waits.get(agent, {}).values() for name in those}
+
+def does_(how): return "".join(s for s, *_ in pieces(how[3]))  # what an agent does, for each list that names it
+
+@once
 def ordered():
   """The agents with how each stands: main, those that he keeps at the top, who needs him, who works, waits and rests."""
   those = [(name, stands(name)) for name in living()]
@@ -51,6 +63,7 @@ def card(agent, how):
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
   if rank == 1 and on: first_, *more_ = pieces(says); says = [*shine(first_[0], "dim"), *more_]  # light on what he looks at alone, not work
   called = short(agent, max(12, breadth() - 21)) if says else agent  # what it does or asks keeps its place beside a long name
+  if says[:1] == [("waiting for ", "dim")] and sum(len(p[0]) for p in says) > breadth() - 9 - len(over.deep + time_) - max(len(called), over.names * me.beside): says = [("for ", "dim"), *says[1:]]  # the names matter more
   if says and me.beside: called = called.ljust(over.names)  # what each one does begins in one column
   return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1]), right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
 
@@ -235,7 +248,7 @@ def _(name):
 @tip("agent")
 def _(name):
   one = agents.get(name, {})
-  still = [p for p in told_state(name) if len(p) < 3]  # how it stands is cut in its row, and why too
+  still = [p for p in told_state(name) if len(p) < 3] or [p[:2] for p in pieces(stands(name)[3])] * bool(waited(name))  # how it stands is cut in its row, and why too
   return [(f"{name}  ", "bold"), *still, ("   " * bool(still), ""), (one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   said something that you have not read" * (name in not_looked()), ""), ("   click to open it" if name != view.agent else "", "faint")]
 
 @widget("list open")

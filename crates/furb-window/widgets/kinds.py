@@ -26,15 +26,11 @@ def answers_for(w):
 
 def agents_by_work():
   """Each agent that lives with how it stands: those at work first, then those that wait, then those at rest."""
-  does = {}
-  for a in going(): does.setdefault(a.agent, a)
-  rows = []
-  for name in living():
-    how, a = states(name), does.get(name)
+  rows, busy = [], {a.agent for a in going()}
+  for name, stands_ in ordered():
+    how = states(name)
     if how: rows.append((3, name, "paused") if any(one["state"] == "paused" for one, *_ in how) else (4, name, "cannot go on"))
-    elif a: rows.append((0, name, "working: " + short("".join(p if isinstance(p, str) else p[0] for p in label(a)), max(60, me.width))))
-    elif waits.get(name): rows.append((1, name, "waiting for an answer"))
-    else: rows.append((2, name, "idle"))
+    else: rows.append((0 if name in busy else 1 if waits.get(name) else 2, name, does_(stands_)))
   return sorted(rows, key=lambda r: (r[0], r[1] != view.agent))
 
 @complete("agent")

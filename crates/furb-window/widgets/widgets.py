@@ -40,7 +40,7 @@ def looks_on(paper):
 
 @widget("screen")
 def screen():
-  works_, said, room = held("runs"), show("notices"), held("room")  # a notice takes the empty row under the room, so it moves nothing
+  works_, said, room = held("runs"), show("notices"), held("room")
   if room and room[0] == "f" and room is me.held.get("room") and where.at is None:  # what came since stands under it, so his message stays
     had = {key_ for key_, _ in room[2]}
     last = max((n for n, i in enumerate(items) if i.key in had), default=len(items))
@@ -48,7 +48,8 @@ def screen():
   if fresh(): return opening(works_, said)
   page = [paged(held("settings")), middle("")] if now.form else [room]
   if not now.form and room and room[0] == "c": page = room[2]  # a view of a kit: its middle("") takes what is free, so the foot stays down
-  return column(paged(show("top") if late() else held("top")), "", *page, paged(works_ or said) or "", paged(held("questions")), paged(said) if works_ else None, paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
+  # what is told ends on the empty row under the room, and more of it lies over the room, so nothing moves
+  return column(paged(show("top") if late() else held("top")), "", *page, *([paged(said, lift=True), paged(works_)] if works_ else ["", paged(said, lift=True)]), paged(held("questions")), paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
 
 def leveled(model):
   """A model without its effort, and that effort, which is the end of its name."""
@@ -1409,7 +1410,7 @@ def asked_paths(so):
 def names(so):
   """What he can name in a message. With no letter the three files that changed last, then what stands in the folder, then who can answer. Else the files and the folders that the session
   finds, best first, with a name of an agent or a person before them when it is the whole word, and behind three of them when it begins so."""
-  who = [*([m, f"agent, {s.get('model') or 'no model'}", "", "agent"] for m, s in living().items()), *([p["name"][1:], f"{'owner' if p['owner'] else 'guest'}, {'here' if p['here'] else 'away'}", "", "person"] for p in others())]
+  who = [*([m, f"agent, {does_(how)}", "", "agent"] for m, how in ordered()), *([p["name"][1:], f"{'owner' if p['owner'] else 'guest'}, {'here' if p['here'] else 'away'}", "", "person"] for p in others())]
   if others(): who.append(["everyone", "all who are here, and no agent", "", "person"])
   low = so.lower()
   def fits(name): rest = iter(name.lower()); return all(sign in rest for sign in low)  # what came for the word before stands until then
@@ -1644,10 +1645,9 @@ def standing():
     return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_)), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
   if rank == 2:
     again(1 - me.now % 1)
-    said = "".join(p[0] for p in pieces(says))
-    if all(map(told_state, said.removeprefix("waiting for ").split(", "))): said = said.replace("waiting for ", "waiting for paused ")
-    if said.count(", ") > 1:  # a row of names is longer than the foot, and the list of agents has them
-      those = said.removeprefix("waiting for ").split(", ")
+    those = [*waited(view.agent)]
+    said = "waiting for " + "paused " * all(map(told_state, those)) + ", ".join(those) if those else "waiting"
+    if len(those) > 2:  # a row of names is longer than the foot, and the list of agents has them
       busy = sum(name in agents and stands(name)[0] == 1 for name in those)
       said = f"waiting, {busy} of {len(those)} agents work" if busy < len(those) else f"waiting, {busy} agents work"
     return [("  ", ""), (short(said, 40).capitalize(), "warn" if " paused " in said else "dim"), (f" {seconds(int(me.now - at))}" if at and me.width >= 80 else "", "faint")]  # in a narrow window the signs of the input need the place more
