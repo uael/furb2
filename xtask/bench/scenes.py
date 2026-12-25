@@ -116,6 +116,6 @@ SCENES |= {
 }
 PAST = [step for step in SCENES["rest"]["us"][:-1]] + ["wait=1"]
 SCENES |= {
- "reads": {**SCENES["rest"], "us": [*PAST, "keys=/context<enter>", "wait=1", "press=■ Said", "wait=1::context-turns", "keys=<esc>", "wait=0.8", "keys=/context<enter>", "wait=1", "press=■ Engine", "wait=1::context-engine"], "them": [*PAST, "keys=/context<enter>", "wait=1", "press=■ Turns", "wait=1::context-turns", "keys=<esc>", "wait=0.8", "press=■ Engine", "wait=1::context-engine"]},
+ "reads": {**SCENES["rest"], "us": [*PAST, "keys=/context<enter>", "wait=1", "press=■ Talk", "wait=1::context-turns", "keys=<esc>", "wait=0.8", "keys=/context<enter>", "wait=1", "press=■ Engine", "wait=1::context-engine"], "them": [*PAST, "keys=/context<enter>", "wait=1", "press=■ Turns", "wait=1::context-turns", "keys=<esc>", "wait=0.8", "press=■ Engine", "wait=1::context-engine"]},
  "past": {**SCENES["rest"], "us": [*PAST, "press=Changed src/log.py", "wait=0.8::past-open", "press=Revert log.py", "wait=1::undo"], "them": [*PAST, "press=src/log.py  .1", "wait=0.8::past-open", "keys=<esc>", "wait=0.8", "press=Revert log.py", "wait=1::undo"]},
 }

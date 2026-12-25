@@ -58,23 +58,25 @@ def looked(codes):
   trees = [ast.parse(code) for code in codes if teach.python(code)]
   return sorted({one.id for tree in trees for one in ast.walk(tree) if isinstance(one, ast.Name) and one.id in LOOKS})
 
-def misused(place):
-  """How many replies the log of a session holds, and why some were refused for a wrong use. `furb run` ends its session with the answer, and the reply that answered then has no row of its end, so the asks for a reply count: but for one that keeps a past in the cache, which names no ask, and one that gave no words."""
-  count, why = 0, []
+def misused(place, model=""):
+  """How many replies the log of a session holds, and why some were refused for a wrong use. With a model, those of that one alone: a case takes its session to another model, or begins agents on others. `furb run` ends its session with the answer, and the reply that answered then has no row of its end, so the asks for a reply count: but for one that keeps a past in the cache, which names no ask, and one that gave no words."""
+  count, why, its = 0, [], {}  # its: whether the last reply of an agent was of that model. What refused it stands in the next one
   try:
-    for _, _, kind, words in teach.entries(place):
-      count += (kind == "reply" and bool(words[1])) - (kind == "done" and str(words[1]).startswith("reply") and not words[2])
-      if kind == "reply": why += [found[0] for _, text in words[4] if "Traceback (most" in str(text) and (found := MISUSE.findall(str(text)))]
+    for agent, _, kind, words in teach.entries(place):
+      was = its.get(agent, True)
+      if kind == "reply": its[agent] = not model or str(words[2]).split("/")[0] == model
+      count += (kind == "reply" and bool(words[1]) and its[agent]) - (kind == "done" and str(words[1]).startswith("reply") and not words[2] and was)
+      if kind == "reply" and was: why += [found[0] for _, text in words[4] if "Traceback (most" in str(text) and (found := MISUSE.findall(str(text)))]
   except sqlite3.OperationalError as fault: return 0, [f"its log cannot be read: {fault}"]
   return count, why
 
 def played():
-  """What misused() says of a session that furb writes now, without a model: its first reply uses a name that nothing binds, and its second one answers while it still writes, as a real one does."""
+  """What misused() says, of all its replies and of those of another model alone, of a session that furb writes now, without a model: its first reply uses a name that nothing binds, and its second one answers while it still writes, as a real one does."""
   play = breaks.Play("aware")
   try:
     (play.folder / "h/kits/scripted/words").write_text("no_such_name\n---\nanswer('2')\n\f")
     subprocess.run([play.program, "run", "Say how many replies you took"], cwd=play.work, env=play.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
-    return misused(play.folder)
+    return misused(play.folder), misused(play.folder, "another")
   finally: play.daemon.kill(); play.daemon.wait(); shutil.rmtree(play.folder, ignore_errors=True)
 
 def one(model, session):
@@ -97,7 +99,7 @@ def control():
     "no answer is no right one": len(judged(1, "I do not know")) == len(QUESTIONS),
     "a look at the source is seen": looked(["answer('{}')", "print(await read('furb://crates/furb-agent/text/engine.py'))"]) == ["read"],
     "a wrong use is seen, and a failed command is none": [len(MISUSE.findall(text)) for text in ("Traceback\nfurb.Refused: nothing named x runs", "Traceback\nNameError: name 'y'", "Traceback\nfurb.Refused: exit 1: make")] == [1, 1, 0],
-    "a log of now gives its replies and the wrong one": played() == (2, ["NameError: name 'no_such_name' is not defined"]),
+    "a log of now gives its replies and the wrong one, and none of them to another model": played() == ((2, ["NameError: name 'no_such_name' is not defined"]), (0, [])),
     "20 questions of four choices": len(QUESTIONS) == 20 and all(len(one["choices"]) == 4 for one in QUESTIONS),
   }
   read = (TEXT / "crates/furb-agent/text/engine.py").read_text() + (TEXT / "crates/furb-agent/text/instructions.md").read_text() + "".join(path.read_text() for path in (TEXT / "kits").glob("*/agent.py"))
@@ -116,8 +118,8 @@ def main():
       if why or len(wrong) > len(QUESTIONS) - RIGHT: faults.append(f"{place.name}: {why or f'only {len(QUESTIONS) - len(wrong)} right'}")
       for one_, said in wrong or (): print(f"  {one_['name']}: it said: {said}\n    it reads at its start: {one_['text'] or 'nothing of it'}")
     runs = [json.loads(row) for row in (teach.PLACE / "runs.jsonl").read_text().splitlines()] if (teach.PLACE / "runs.jsonl").exists() else []
-    same = sorted({pathlib.Path(run["place"]) for run in {run["place"]: run for run in runs}.values() if run["digest"] == teach.digest(TEXT)})  # each place holds its last run alone
-    counts = {place: misused(place) for place in [place for place, *_ in done] + same}
+    same = sorted({pathlib.Path(run["place"]) for run in {run["place"]: run for run in runs}.values() if run["digest"] == teach.digest(TEXT) and run["model"] == model})  # each place holds its last run alone
+    counts = {place: misused(place, model) for place in [place for place, *_ in done] + same}
     replies, refused = sum(n for n, _ in counts.values()), [f"{place.name}: {why}" for place, (_, whys) in counts.items() for why in whys]
     print(f"{len(refused)} of {replies} replies were refused for a wrong use", *refused[:20], sep="\n  ")
     if replies < ENOUGH: faults.append(f"only {replies} replies: run xtask/check/teach.py too, since {ENOUGH} are the least that show {WRONG:.0%}")
