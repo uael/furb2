@@ -201,7 +201,7 @@ unit = "faults"
 better = "less"
 old = { value = 2, at = 2026-12-24, revision = "987c7b83c", by = "two causes seen: with a login of ChatGPT and no codex.models.json it waited over 180 s in 3 of 3 runs and said nothing, and after three empty replies `prompt` said nothing in 2 runs" }
 new = "python3 -B xtask/check/silent.py"
-last = { value = 1, at = 2026-12-24, revision = "ab502607f", load = 219 }
+last = { value = 0, at = 2026-12-25, revision = "20e7d8126", load = 159 }
 owner = "sessions"
 
 [night]
