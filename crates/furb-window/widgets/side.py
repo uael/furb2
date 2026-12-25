@@ -14,7 +14,7 @@ def stands(agent):
   if asks: return 0, ("? ", "warn"), asks[0].at, [("asks you", "warn")]
   open_ = [asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked]
   works = [a for a in going() if a.agent == agent] or [a for a in running(agent) if a.kind == "reply"]
-  on = [a for a in running(agent) if a.kind == "ask" and not posture(a.words)]
+  on = [a for a in running(agent) if a.kind == "ask" and a.by and not posture(a.words)]
   if still := told_state(agent):  # what it began before runs on, and one step of it may think now
     if any(a.kind == "reply" for a in works): return 1, ("  ", ""), min(a.at for a in works), [*still[:4], ("  ", ""), *doing(agent)[0]]
     if states(agent)[0][0]["state"] == "stuck": return 0, ("■ ", "warn"), states(agent)[0][1], still
@@ -31,7 +31,7 @@ def stands(agent):
 
 def waited(agent):
   """Whom or what an agent waits for, as {name: since when}, the longest wait first."""
-  on, got = sorted((a for a in running(agent) if a.kind == "ask" and not posture(a.words)), key=lambda a: a.at), {}
+  on, got = sorted((a for a in running(agent) if a.kind == "ask" and a.by and not posture(a.words)), key=lambda a: a.at), {}
   for a in on:
     for name in holds_up(a.words[0].lstrip("@")): got.setdefault(name, a.at)
   return got or {named(agent, name): getattr(calls.get((agent, name)), "at", me.now) for those in waits.get(agent, {}).values() for name in those}
@@ -149,7 +149,7 @@ def clip_front(path, room):
 
 def holds_up(agent, seen=()):
   """Whom an agent waits for at the end of the chain: one that itself only waits for others leads on to these."""
-  on = [str(a.words[0]) for a in running(agent) if a.kind == "ask" and not posture(a.words)]
+  on = [str(a.words[0]) for a in running(agent) if a.kind == "ask" and a.by and not posture(a.words)]
   if agent in seen or not on or any(to[:1] == "@" for to in on) or any(a.agent == agent for a in going()): return [agent]
   return [*dict.fromkeys(name for to in on for name in holds_up(to, (*seen, agent)))]
 

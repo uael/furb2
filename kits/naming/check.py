@@ -101,7 +101,7 @@ def unnamed(w):
   plays = lambda does: script.write_text(code.replace("words = open(", f'if "you are naming" in str(ask["history"]): {does}\nwords = open('))
   plays('print(json.dumps({"text": "print(1)"})); print(json.dumps({"done": {"used": 1000}})); sys.exit()'); w.daemon(); w.open()
   asked = lambda: len([*w.base.glob("home/sessions/*/naming*/log")])
-  w.until("to main +script")
+  w.until("to main +script"); w.type("/run [await asyncio.sleep(0.1) for _ in iter(lambda: 'nam' + 'ing' in kits, True)]; print('It is', 'there')\r"); w.until("It is there")  # a kit that was just turned on hears no words from before it came
   for says in "Repair the login", "Now the logout":
     before, end = asked(), time.monotonic() + 60
     w.type(says + "\r"); w.until(f"(?s){says}.*You are welcome")
