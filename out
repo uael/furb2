@@ -1,0 +1,88 @@
+laws-2: holds (66.9 s, 34 of processor)
+plants-8: holds (91.4 s, 103 of processor)
+drives-6: holds (18.6 s, 12 of processor)
+changes: holds (43.2 s, 28 of processor)
+usage: holds (5.2 s, 2 of processor)
+placed: fails (198.7 s, 123 of processor)
+  FAULT a draft ended with 1: nothing moved: kits/rex/agent.py has 1,559 tokens and may hold 1,000: take out as much as you add
+  FAULT not seen: what others save while a landing writes is lost: a draft ended with 1: nothing moved: kits/rex/agent.py has 1,559 tokens and may hold 1,000: take out as much as you add
+  seen: each look goes over all files: a kit alone is not looked at by itself: main is 712996e test: Landing alone
+  target/ready takes it once it held real sessions, now. A fault there goes to who broke 
+  seen: a text that is too long grows on: a text over its bound that grows ended with 0: main is 1c75712 test: Landing grows
+  target/ready takes it once it held real sessions, now. A fault there goes to 
+  seen: nobody can shorten a text in steps: a text that gets shorter is refused: nothing moved: xtask/check/AGENTS.md has 2,050 tokens and may hold 2,000: take out as much as you add
+  It took commit 0 s
+  
+  seen: a text that breaks its check lands: a text that breaks its check ended with 0: main is 3eb9dfd test: Landing breaks
+  target/ready takes it once it held real sessions, now. A fault there goes to w
+  seen: what main breaks stops all texts: what main breaks already stops another: nothing moved: a check of texts holds on main and not with this
+  tells: planted: it is wrong
+  It took commit 0 s
+  
+  seen: a check that is red already hides a new fault: a check that is red hides a new fault, and the landing ended with 0: main is 362776c test: Landing worse
+  target/ready takes it once it held real se
+  seen: no text may grow: a text that grows below its bound is refused: nothing moved: xtask/check/AGENTS.md has 1,950 tokens and may hold 2,000: take out as much as you add
+  It took commit 0 s
+  
+  seen: each landing is a new program: a landing of a text alone gives the program another time, so each open window begins again
+  seen: a program that is linked anew is a new one: a landing of a text alone gives the program another time, so each open window begins again
+  seen: what others save while a landing writes is lost: a draft ended with 1: nothing moved: kits/rex/agent.py has 1,559 tokens and may hold 1,000: take out as much as you add
+  It took commit 0 s
+  
+  seen: a link that is still holds a build back: a link that is still holds a build back, or nobody hears of it, 9: it waits for ever: main is 025e8f7 test: Landing still
+  target/ready takes it once it h
+  seen: nobody learns what origin has: nobody hears what origin has and main lacks, 0: main is 2c1ce55 test: Landing ahead
+  target/ready takes it once it held real sessions, now. A fault there goes to wh
+  seen: who broke a check lands on: who broke a check lands something else, with 0: main is 72921a7 test: Landing more
+  target/ready takes it once it held real sessions, now. A fault there goes to who br
+  seen: a copy of who broke it lands on: a copy of who broke a check lands something else, with 0: main is eb9348a test: Landing more
+  target/ready takes it once it held real sessions, now. A fault there
+  seen: one copy answers for another: kits-b, who broke nothing, gets 1, and main names who landed so: land make: nothing moved: the check `tells` is red on main, and by its fault you broke it: planted:
+  seen: a repair frees for good: a check that is red again with its repair stops nobody: 0: main is cdf2ad9 test: Landing again
+  target/ready takes it once it held real sessions, now. A fault there goes 
+  seen: a repair frees nobody: who broke it gets this after his repair: 1: nothing moved: the check `tells` is red on main, and by its fault you broke it: planted: it fell
+  Its repair comes before anythi
+  seen: a guess holds who broke nothing: one of whom it is only a guess that he broke it gets 1: nothing moved: the check `tells` is red on main, and by its fault you broke it: planted: it fell
+  Its repa
+
+placed: fails (153.8 s, 108 of processor)
+  FAULT a draft ended with 1: nothing moved: kits/rex/agent.py has 1,559 tokens and may hold 1,000: take out as much as you add
+  FAULT not seen: what others save while a landing writes is lost: a draft ended with 1: nothing moved: kits/rex/agent.py has 1,559 tokens and may hold 1,000: take out as much as you add
+  seen: each look goes over all files: a kit alone is not looked at by itself: main is a7f6897 test: Landing alone
+  target/ready takes it once it held real sessions, now. A fault there goes to who broke 
+  seen: a text that is too long grows on: a text over its bound that grows ended with 0: main is 8e6dc54 test: Landing grows
+  target/ready takes it once it held real sessions, now. A fault there goes to 
+  seen: nobody can shorten a text in steps: a text that gets shorter is refused: nothing moved: xtask/check/AGENTS.md has 2,050 tokens and may hold 2,000: take out as much as you add
+  It took commit 0 s
+  
+  seen: a text that breaks its check lands: a text that breaks its check ended with 0: main is eb086e0 test: Landing breaks
+  target/ready takes it once it held real sessions, now. A fault there goes to w
+  seen: what main breaks stops all texts: what main breaks already stops another: nothing moved: a check of texts holds on main and not with this
+  tells: planted: it is wrong
+  It took commit 0 s
+  
+  seen: a check that is red already hides a new fault: a check that is red hides a new fault, and the landing ended with 0: main is 6922f6a test: Landing worse
+  target/ready takes it once it held real se
+  seen: no text may grow: a text that grows below its bound is refused: nothing moved: xtask/check/AGENTS.md has 1,950 tokens and may hold 2,000: take out as much as you add
+  It took commit 0 s
+  
+  seen: each landing is a new program: a landing of a text alone gives the program another time, so each open window begins again
+  seen: a program that is linked anew is a new one: a landing of a text alone gives the program another time, so each open window begins again
+  seen: what others save while a landing writes is lost: a draft ended with 1: nothing moved: kits/rex/agent.py has 1,559 tokens and may hold 1,000: take out as much as you add
+  It took commit 0 s
+  
+  seen: a link that is still holds a build back: a link that is still holds a build back, or nobody hears of it, 9: it waits for ever: main is 0858fc3 test: Landing still
+  target/ready takes it once it h
+  seen: nobody learns what origin has: nobody hears what origin has and main lacks, 0: main is a53ab1a test: Landing ahead
+  target/ready takes it once it held real sessions, now. A fault there goes to wh
+  seen: who broke a check lands on: who broke a check lands something else, with 0: main is 7b24f30 test: Landing more
+  target/ready takes it once it held real sessions, now. A fault there goes to who br
+  seen: a copy of who broke it lands on: a copy of who broke a check lands something else, with 0: main is 0f8b430 test: Landing more
+  target/ready takes it once it held real sessions, now. A fault there
+  seen: one copy answers for another: kits-b, who broke nothing, gets 1, and main names who landed so: land make: nothing moved: the check `tells` is red on main, and by its fault you broke it: planted:
+  seen: a repair frees for good: a check that is red again with its repair stops nobody: 0: main is 088e7d4 test: Landing again
+  target/ready takes it once it held real sessions, now. A fault there goes 
+  seen: a repair frees nobody: who broke it gets this after his repair: 1: nothing moved: the check `tells` is red on main, and by its fault you broke it: planted: it fell
+  Its repair comes before anythi
+  seen: a guess holds who broke nothing: one of whom it is only a guess that he broke it gets 1: nothing moved: the check `tells` is red on main, and by its fault you broke it: planted: it fell
+  Its repa
