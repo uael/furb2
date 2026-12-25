@@ -11,8 +11,10 @@ is a fault. A run of 1,000 messages lets no other one be late, on a machine that
 times longer than its own seconds of the processor a short piece of work takes, since others compute too. On a full machine the bound of each message is that
 many times longer, as the probe saw it in the seconds of that message, and two starts of furb with their syncs come on top, since a daemon that begins again and
 the word that starts it are two. One bound for a whole run of eight minutes was wrong: 39 of 477 were late by it at a load that went from 100 to 350. There, and in a shorter run, which plays after each landing, half of them may be late, for either reason, and none by more
-than two bounds, which is still less than one wait too many. A wait for a word on
+than 20 s: at a load of 300 one of 114 took 11 s and the middle one 1.7 s, which says nothing of furb. A wait for a word on
 the screen ends after a minute, so it finds what never comes and judges no time: one of 10 s ended 1.3 s before the word, on a machine that took twenty times as long. Then two people each give a command at one time, to two agents that number it alike, and each must read the answer to his own.
+Last, forty messages go into a session where ten agents run commands and get replies one after the other: the middle one shows as received within that bound,
+and the control, a message that is handed on only once an agent has its next reply, is late.
 
   uv run --no-project --with pyte python -B xtask/check/sent.py [messages] [seed]
   uv run --no-project --with pyte python -B xtask/check/sent.py --plant    the control alone, which one more window plays at each run: a proxy that loses one message and answers for the door must be seen"""
@@ -73,12 +75,13 @@ class Proxy:
       try:
         now = link.stat().st_ino
         if now != self.mine:
+          with socket.socket(socket.AF_UNIX) as one: one.connect(str(link))  # the door of a daemon that was killed stays: who came there was held here for five seconds, where that door itself refuses him at once
           real.unlink(missing_ok=True); os.link(link, real)
           new.unlink(missing_ok=True)
           server = socket.socket(socket.AF_UNIX); server.bind(str(new)); server.listen(16)
           self.server, self.mine = server, new.stat().st_ino; os.rename(new, link); self.note("stands at a new door")
           threading.Thread(target=self.serve, args=(server, real), daemon=True).start()
-      except FileNotFoundError: pass
+      except (FileNotFoundError, ConnectionRefusedError): pass
       time.sleep(0.002)
 
   def leave(self):
@@ -161,15 +164,19 @@ def crash(w, proxy):
   proxy.leave()
   subprocess.run(["pkill", "-KILL", "-f", f"furb serve {w.room}"])
 
+def furnished(base, words):
+  """A window on a session of its own, whose model says these words at each reply."""
+  kit = base / "home/kits/script"; kit.mkdir(parents=True); (base / "room").mkdir()
+  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.naming.on = false\n')
+  (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
+  (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text(words)
+  return Window(base)
+
 def scene(number, many, seed, plant):
   """One session with one window and one command line, which say so many things together. It gives what is wrong, the times and what was met."""
   chance, met, took, wrong = random.Random(f"{seed}-{number}"), collections.Counter(), [], []
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-sent-", dir="/tmp")).resolve())
-  kit = base / "home/kits/script"; kit.mkdir(parents=True); (base / "room").mkdir()
-  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.naming.on = false\n')
-  (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
-  (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text("pass")
-  w = Window(base)
+  w = furnished(base, "pass")
   typed, said, unsaid, storm = [], [], [], number == WINDOWS - 1 and not plant
   try:
     w.until("to main +script", 60)
@@ -195,7 +202,7 @@ def scene(number, many, seed, plant):
       if n % 16 == 3:
         w.until(f"typed {n} end", 60); w.kill(); w.open(); w.until("to main", 60); met["the window dies after it shows a message"] += 1  # an enter before its first page is no key of the input
       if storm: w.rest(chance.uniform(0, 0.3)); continue
-      try: w.until(rf"to everyone\s+(✓ received|\d\d:\d\d)[^\n]*\n[^\n]*typed {n} end", 5 if plant else 60)
+      try: w.until(rf"to everyone\s+(✓ received|\d\d:\d\d)[^\n]*\n[^\n]*typed {n} end", 5 if plant and n == 2 else 60)
       except AssertionError as why:
         wrong.append(f"message {n} does not show as received. {len(serving(w.room))} daemons run, {sorted(p.name for p in w.session().iterdir())}, {(w.session() / 'daemon.log').read_text()[-300:]!r}, {time.monotonic() % 1000:.3f} {list(proxy.links)}: {str(why)[:300]}\n{w.text()}"); break
       if n: took.append((began, time.time(), n))  # the first one waits for what took the window to the proxy
@@ -233,6 +240,37 @@ def scene(number, many, seed, plant):
     if not wrong: shutil.rmtree(base, ignore_errors=True)
   return {"wrong": [f"{one} (in {base})" for one in wrong], "took": took, "met": met, "count": len(typed) + len(said)}
 
+def busy(plant=0):
+  """How long a message takes in a session where ten agents run commands and get replies. The control hands a message on only once a reply of an agent ended, which takes so many seconds."""
+  base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-sent-", dir="/tmp")).resolve())
+  w, took = furnished(base, f"""await bash("seq 400; sleep " + ("{plant or 1}" if me.name == "kid0" else "0.5"))
+print(random.random())"""), []
+  def replies(agent):
+    with contextlib.closing(sqlite3.connect(f"file:{w.session() / agent / 'log'}?mode=ro", uri=True)) as db: return db.execute("select count(*) from entry where kind = 'reply'").fetchone()[0]
+  try:
+    w.until("to main +script", 60)
+    w.type("/run for n in range(10): ask(str, 'go', await start_agent(f'kid{n}'))\r")
+    for n in range(10):
+      end = time.monotonic() + 120
+      while not (w.session() / f"kid{n}/log").exists() or replies(f"kid{n}") < 2:
+        if time.monotonic() > end: raise AssertionError(f"kid{n} got no second reply in 120 s:\n{w.text()}")
+        w.rest(0.2)
+    before = sum(replies(f"kid{n}") for n in range(10))
+    for n in range(3 if plant else 40):
+      began = time.time()
+      if plant:
+        had = replies("kid0")
+        while replies("kid0") == had: time.sleep(0.02)
+      w.type(f"@people busy {n} end\r"); w.until(rf"to everyone\s+(✓ received|\d\d:\d\d)[^\n]*\n[^\n]*busy {n} end", 60)
+      took.append((began, time.time())); w.rest(0.1)
+    after = sum(replies(f"kid{n}") for n in range(10))
+    if after - before < 10: raise AssertionError(f"the ten agents got {after - before} replies meanwhile, so this says nothing")
+  finally:
+    try: w.kill()
+    except OSError: pass
+    subprocess.run(["pkill", "-KILL", "-f", f"furb serve {base}/room"]); shutil.rmtree(base, ignore_errors=True)
+  return {"took": took, "replies": after - before}
+
 def answers():
   """What is wrong when two commands of one number run at once, one in each of two agents."""
   s = None
@@ -257,11 +295,18 @@ def answers():
   finally:
     if s: s.daemon.kill(); s.daemon.wait(); shutil.rmtree(s.folder, ignore_errors=True)
 
+def warms():
+  """The first session on a machine makes the interpreter ready, which takes a small one over a minute. So one does it alone, before six ask for it at once and none has it in time."""
+  base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-sent-", dir="/tmp")).resolve()); w = furnished(base, "pass")
+  try: w.until("to main +script", 240)
+  finally: w.kill(); subprocess.run(["pkill", "-KILL", "-f", f"furb serve {base}/room"]); shutil.rmtree(base, ignore_errors=True)
+
 def main():
   words = [word for word in sys.argv[1:] if word != "--plant"]
   if words[:1] == ["scene"]:
     print(json.dumps(scene(int(words[1]), int(words[2]), words[3], "--plant" in sys.argv))); return 0
   plant = "--plant" in sys.argv
+  warms()
   many, seed = int(words[0]) if words else 100 if plant else 1000, words[1] if words[1:] else str(int(time.time()))
   each = [subprocess.Popen([sys.executable, "-B", __file__, "scene", str(n), str(many // (WINDOWS + 1) * (1 + (n == WINDOWS - 1))), seed, *["--plant"] * plant], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for n in range(WINDOWS)]
   begun = time.time()
@@ -274,20 +319,29 @@ def main():
     try: got = json.loads(out)
     except ValueError: wrong.append(f"a scene broke: {err[-900:]}"); continue
     wrong += got["wrong"]; spans += got["took"]; met.update(got["met"]); count += got["count"]
-  probe.over = True
   slow = max(1, statistics.mean(n for _, n in probe.shares))  # others that compute take the processor for a while each, so the middle one of these says nothing
   strict, begins = many >= 1000 and slow < 1.5, statistics.median(b - a for a, b in probe.took)
   bound = WITHIN * slow + (0 if strict else 2 * begins)
   took = sorted(b - a for a, b, _ in spans)
   late = [(round(b - a, 2), round(probe.stalls(a, b), 2), n, round(own, 2)) for a, b, n in spans if b - a > (own := probe.bound(a, b, strict))]
   ours = [one for one in late if one[0] - one[1] > one[3]]
-  if ours and (strict or took[len(took) // 2] > bound or any(one[0] > 3 * one[3] for one in ours)): wrong.append(f"{len(ours)} of {len(took)} showed as received later than the machine let them, as (seconds, of them it stood still, number of the message, its bound): {sorted(ours, key=lambda one: -one[0] / one[3])[:6]}")
+  if ours and (strict or took[len(took) // 2] > bound or any(one[0] > 20 + one[3] for one in ours)): wrong.append(f"{len(ours)} of {len(took)} showed as received later than the machine let them, as (seconds, of them it stood still, number of the message, its bound): {sorted(ours, key=lambda one: -one[0] / one[3])[:6]}")
   if len(late) - len(ours) > len(took) / (10 if strict else 2): wrong.append(f"the machine stood still at {len(late) - len(ours)} messages, so this says nothing: {late[:6]}")
   if plant:
     seen = any("lost" in one for one in wrong)
+    probe.over = True
     print("the control is seen" if seen else f"FAULT the control is not seen: {wrong[:3]}")
     return not seen
   wrong += commands.result()
+  middle = lambda got: (statistics.median(b - a for a, b in got["took"]), statistics.median(probe.bound(a, b, False) for a, b in got["took"]))
+  try:
+    beside, most = middle(ten := busy())
+    seen, least = middle(busy(4 + 3 * most))  # longer than the machine lets a message take by then
+    if beside > most: wrong.append(f"while ten agents worked the middle message showed as received after {beside:.2f} s, and the machine let it in {most:.2f} s")
+    if seen <= least: wrong.append(f"the control is not seen, a session that takes a message only after the reply of an agent: {seen:.2f} s of {least:.2f} s")
+    print(f"while ten agents got {ten['replies']} replies, {len(ten['took'])} messages showed as received after {beside:.2f} s for the middle one, of {most:.2f} s that the machine let it have, and after {seen:.2f} s where a message waits for a reply")
+  except (AssertionError, OSError, sqlite3.Error) as why: wrong.append(f"the session with ten agents: {str(why)[:900]}")
+  probe.over = True
   if "are lost" not in (said := control.communicate()[0]): wrong.append(f"the control is not seen, a proxy that loses one message and answers for the door: {said[-300:]!r}")
   if min(met.values(), default=0) < 1 or len(met) < 6: wrong.append(f"not each kind of cut was met: {dict(met)}")
   print(f"seed {seed}: {count} messages. {dict(met)}. Received after {took[len(took) // 2]:.2f} s at the median, {took[len(took) * 99 // 100]:.2f} s at 99 of 100 and {took[-1]:.2f} s at most, on a machine that takes {slow:.1f} times as long as alone, and {begins:.2f} s for a program that ends at once and a sync. The middle one took " + ", ".join(f"{statistics.median(those):.2f} s {what}" for what, kinds in (("where the daemon died", (1, 2)), ("where the link was cut or the window died", (0, 3))) if (those := [b - a for a, b, n in spans if n % 4 in kinds])) if took else "nothing was typed")
