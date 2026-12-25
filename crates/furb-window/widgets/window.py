@@ -66,8 +66,8 @@ def row(*x, **o):
   return ["r", o, nodes(x)]
 def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
   """A frame around a widget: edge is round, bar, level or none, and pad is the air inside of all but the first."""
-  side = lambda sign: [[sign, style + " aside"]]  # ▕ touches the plate, where ┃ lets the page show between
-  if edge == "bar": return ["b", {**o, "before": [["▕", f"{style} on:none aside"], [" ", "aside"]], "after": side(" " * pad)}, *nodes([x])]
+  side = lambda sign, on="": [[sign, style + on + " aside"]]  # ▕ touches the plate, where ┃ lets the page show between
+  if edge == "bar": return ["b", {**o, "before": side("▕", " on:none" * ("fill" in o)) + side(" "), "after": side(" " * pad)}, *nodes([x])]
   if edge != "round": return ["b", {**o, "before": [[" ", "on:none aside"], *side(" " * (pad - 1))] if edge == "level" else side(" " * pad), "after": side(" " * pad)}, *nodes([x])]
   rule = lambda start, said, end: text(*pieces(said), lead=(start, style), right=(end, style), rest=("─", style), cut=True)
   return column(rule("╭─", title, "╮"), ["b", {"before": side("│ "), "after": side(" │")}, *nodes([x])], rule("╰─", foot, "╯"), **o)
@@ -707,7 +707,7 @@ def edit_by(said, at, *key):
   lo, hi, new = edits(said, at, *key) or (at, at, "")
   return said[:lo] + new + said[hi:], lo + len(new)
 
-STEPS = {"up": -1, "wheelup": -1, "pageup": -5, "down": 1, "wheeldown": 1, "pagedown": 5}
+STEPS = {"up": -1, "k": -1, "wheelup": -1, "pageup": -5, "down": 1, "j": 1, "wheeldown": 1, "pagedown": 5}
 class View:
   """What lies over the page, with its keys. A kit writes one class at the top of its file: sheet() stands over the page, room() in its place, foot() gives its keys, open() puts it up and end() takes it away. What it knows stands in state(), so it comes back over a new version of its file, a restart and a kill."""
   lasts, room, sheet, dims, back = True, None, None, True, "close"  # dims: a sheet darkens the page behind it. back: what esc does
@@ -719,18 +719,18 @@ class View:
   def end(self):
     if self in dialogs: dialogs.remove(self)
   def keys(self):
-    """Each key that does something now: its name, its word in the foot, and what it does."""
+    """Each key that does something now: its name, its word, or none to stay out of the foot, and what it does."""
     return []
   def move(self, by): """What the arrows, the wheel and the keys of a page do, as so many steps."""
   def input(self):
     said = state("draft").text
     return text(("your message waits  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
-  def foot(self): return hints(*[(key_, word, does and (key_ if len(key_) > 1 else f"type {key_}")) for key_, word, does in self.keys()], last=[("esc", self.back, "esc")])
+  def foot(self): return hints(*[(key_, word, does and (key_ if len(key_) > 1 else f"type {key_}")) for key_, word, does in self.keys() if word], last=[("esc", self.back, "esc")])
   def __call__(self, name, *x):
-    if name == "type": name = x[0][:1]  # one that is held comes as several at once
+    if name == "type": name = x[0][:1].replace(" ", "space")  # one that is held comes as several at once
     if name in ("esc", "ctrl+c"): return self.end()
-    if name in STEPS: return self.move(STEPS[name])
     if does := next((does for key_, _, does in self.keys() if key_ == name), None): return does()
+    return self.end() if name == "q" else self.move(STEPS[name]) if name in STEPS else None
 
 half = state("half", texts={})  # what he wrote in a dialog of several rows and did not give yet
 class Dialog(View):
@@ -750,7 +750,7 @@ class Dialog(View):
     elif self.of in half.texts: notice("What you wrote is kept, and stands there when you open this again")
     if not self.done.done(): self.done.set_result(value)
   def found(self): return [o for o in self.options if self.value.lower() in str(o).lower()]
-  def foot(self): return hints(*[("up down", "move", "")] * bool(self.options and len(self.found()) > 1), ("enter", "select" if self.options else "save", "enter"), *[("shift+enter" if me.releases else "ctrl+j", "new line", "")] * self.lines, ("esc", "close", "esc"))
+  def foot(self): return hints(*[MOVES] * bool(self.options and len(self.found()) > 1), ("enter", "select" if self.options else "save", "enter"), *[("shift+enter" if me.releases else "ctrl+j", "new line", "")] * self.lines, ("esc", "close", "esc"))
   def sheet(self):
     those, fit = self.found() if self.options else [], max(1, min(9, me.height - 13))  # the chosen one stays on a screen of any height
     at = self.pick % max(1, len(those))

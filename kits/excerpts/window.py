@@ -32,10 +32,7 @@ class Quote(View):
   def move(self, by): own.on = max(0, min(own.on + by, many_() - 1))
   def keys(self):
     if not many_(): return []
-    return [("space", "tick", lambda: ticks(own.on)), ("enter", "quote", puts), *[("left right", "answers", lambda: turns(-1))] * (len(answers()) > 1), MOVES, ("a", "all", all_)]
-  def __call__(self, name, *x):
-    if name in ("left", "right"): return turns(-1 if name == "left" else 1)
-    super().__call__("space" if name == "type" and x[0][:1] == " " else name, *x)
+    return [("space", "tick", lambda: ticks(own.on)), ("enter", "quote", puts), *[("left right", "answers", lambda: turns(-1))] * (len(answers()) > 1), MOVES, ("a", "all", all_), ("left", "", lambda: turns(-1)), ("right", "", lambda: turns(1))]
 
 def many_(): return len(points(i.text)) if (i := answer_()) else 0
 def all_():
