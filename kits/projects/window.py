@@ -367,11 +367,15 @@ def _(below):
     p.heads = getattr(p, "heads", None) or {}  # a row keeps its place while he looks
     if not p.value.strip(): a.under = "Archived" if one["archived"] else p.heads.setdefault(a.thing, "Waits for you" if new_ or one.get("asks") or state_ in ("asks", "halted") else "Working" if state_ == "works" else "Idle")
   if not p or p.value.strip(): return below
+  by = getattr(p, "by", "state")
+  def turns(): p.by, p.kept, p.saw, p.pick = {"state": "time", "time": "name", "name": "state"}[by], None, None, 0
   place = {id: n for n, id in enumerate(order_())}  # those at work keep their place while they work
   rank = lambda a, one: (bool(one["archived"]), {"asks": 0, "works": 1}.get(one.get("state"), 2), place.get(one["id"], -1) if one.get("state") == "works" else -(one.get("at") or 0))
   mine.sort(key=lambda a: (["Waits for you", "Working", "Idle", "Archived"].index(a.under), rank(a, rows[a.thing])))
   mine = [a for a in mine if a.under == "Waits for you" or not of_agent(rows[a.thing]["id"])]  # the other agents of a session are found by a word
   mine, aside = [a for a in mine if a.under != "Archived"], [a for a in mine if a.under == "Archived"]
+  if by != "state": mine.sort(key=lambda a: a.name.lower() if by == "name" else -(rows[a.thing].get("at") or 0))
+  for a in mine: a.under, a.also, a.says = {"time": "Latest first", "name": "By name"}.get(by, a.under), turns, ("open", {"state": "sort by time", "time": "sort by name", "name": "sort by state"}[by])
   if aside and not getattr(p, "aside", False):  # one row until he opens it
     more = deed(f"{len(aside)} archived", lambda: setattr(p, "aside", True), group="Sessions", stays=True, says=("show", ""), tells=("", "", ""), thing="archived")
     more.under, aside = mine[-1].under if mine else "Archived", [more]

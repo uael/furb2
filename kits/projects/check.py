@@ -60,13 +60,23 @@ def lists_all(w):
   furb("sessions", "archive", ids["Mend the roof"])
   subprocess.Popen([w.furb, "--in", ids["Saw the wood"], "say", "/run await bash('sleep 300')"], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
   try:
-    w.until("Saw the wood +working"); w.until(r"(?s)\A(?!.*Mend the roof)"); w.until("furb +▪ room"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions")
+    w.until("Saw the wood +working"); w.until(r"(?s)\A(?!.*Mend the roof)"); w.until(r"furb +▪ (\S*/)?room"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions")
     w.until(r"(?s)Working\b.*\n +Saw the wood +shop +running a command +(now|\dm).*\n +Idle\b.*(Paint the door +shop|Feed the cat +barn) .*\n +1 archived"); assert "Mend the roof" not in w.text(), w.text(); w.shown("lists_all")
     w.press(*w.find("1 archived")); w.until(r"Archived\b.*\n +Mend the roof +barn"); w.shown("lists_all_archived")
     w.type("cat"); w.until(r"Sessions +1 +esc ×"); w.until(r"(?m)^ +Feed the cat +barn"); w.shown("lists_all_found"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)"); w.resize(68, 50); w.type("/sessions\r"); w.until(r"Working(.*\n)+ +Saw the wood"); w.shown("lists_all_narrow"); w.press(*w.find("esc ×")); w.until(r"(?s)\A(?!.*Search sessions)")
     new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(w.base / "barn")))); new.until("(?s)Or go on with.*▪ Saw the wood"); new.shown("lists_all_first"); new.kill()
     w.resize(198, 50); shutil.rmtree(w.base / "barn"); w.until("Feed the cat +folder gone"); w.press(*w.find("Feed the cat +folder gone")); w.until("Feed the cat cannot open: its folder is gone from"); w.shown("lists_all_gone")  # the window stays
   finally: furb("--in", ids["Saw the wood"], "stop")  # what runs there holds the end of this play
+
+
+def sorts_all(w):
+  """tab sorts /sessions by the time, then by the name, then by the state again, and its heading and its foot say so. Each opening begins by the state."""
+  w.resize(150, 45); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome"); (shop := w.base / "shop").mkdir()
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  for says in ("Paint the door", "Feed the cat", "Saw the wood"): furb("sessions", "rename", id := furb("sessions", "new", str(shop)), says); furb("--in", id, "say", says); w.until(rf"(?m) {says} +(now|\dm)"); w.rest(1.1)
+  w.point(9, 9); w.type("/sessions\r"); w.until("(?s)Idle\\b.*tab sort by time"); w.type("\t"); w.until("(?s)Latest first.*Saw the wood.*Feed the cat.*Paint the door.*tab sort by name"); w.shown("sorts_all_time")
+  w.type("\t"); w.until("(?s)By name.*Feed the cat.*Paint the door.*Saw the wood.*tab sort by state"); w.shown("sorts_all_name"); w.type("\t"); w.until("(?s)Idle\\b.*tab sort by time")
+  w.type("\t"); w.until("Latest first"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)"); w.resize(62, 40); w.type("/sessions\r"); w.until("(?s)Idle\\b.*tab sort by time"); w.shown("sorts_all_narrow")
 
 
 def seeks(w):
@@ -359,6 +369,7 @@ WINDOWS = {
   "holds_all": ('say("You are welcome.")', holds_all),
   "trashes": ('say("You are welcome.")', trashes),
   "lists_all": ('say("You are welcome.")', lists_all),
+  "sorts_all": ('say("You are welcome.")', sorts_all),
   "seeks": ('say("You are welcome.")', seeks),
   "unread": ('await bash("sleep 2")\nsay("You are welcome.")', unread),
   "new_talk": ('say("You are welcome.")', new_talk),
@@ -375,6 +386,7 @@ WINDOW_PLANTS = {
   "seeks": ('@key("ctrl+r")', '@key("alt+f9")'),
   "holds_all": ('one.get("state") == "asks" or one["id"] ==', 'one["id"] =='),
   "lists_all": ('"bash": "running a command"', '"bash": ""'),
+  "sorts_all": ('a.name.lower() if by == "name" else', '0 if by == "name" else'),
   "trashes": ("'its files go along'}\"): does", "'its files go along'}\") and not id: does"),
   "nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'),
   "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'),
