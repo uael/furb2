@@ -14,7 +14,7 @@ nothing itself. A kit sees its names alone."""
 import ast, base64, bisect, collections, difflib, functools, inspect, itertools, json, re, sys, time, traceback, types
 
 me = types.SimpleNamespace(who="", may="command", people=[], home="", root="", folder="", offset=0, id="", opens="", begins=None, width=80, wide=80, height=24, room=18, now=0.0, due=None, linked=False, why="", since=0.0, began=0.0,
-  near=0.0, drawn=0.0, saved=0.0, focused=True, paper="#16161c", cell=None, releases=False, count=0, late=None, seq=0, did=0.0, dirty=False, acting=False, rests="", rests_at=(0, 0), rows=[0], skip=0, hits=0, laid={}, theme=None,
+  near=0.0, drawn=0.0, saved=0.0, told=0.0, focused=True, paper="#16161c", cell=None, releases=False, count=0, late=None, seq=0, did=0.0, dirty=False, acting=False, rests="", rests_at=(0, 0), rows=[0], skip=0, hits=0, laid={}, theme=None,
   status=None, asked="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="")
 out, made, doors, notices = [], [], {}, []
 loading, files = "furb", {"furb"}  # whose code is read now, and the names of the code that a fault can name
@@ -378,6 +378,13 @@ def load(name, code, **given):
   for one_ in sorted(made, key=lambda m: m[0] != "furb"): doors.setdefault(one_[1:3], []).append((one_[0], *one_[3:]))
 
 FAILED = object()
+loaded = {}  # what each kit was loaded from
+def takes_kit(name, code, settings):
+  """Load a kit when its code or its settings changed, and at no other line of the daemon. The programs that it ran beside the window end then, since its new code begins its own."""
+  if loaded.get(name) == [code, settings]: return
+  loaded[name] = [code, settings]
+  for one_ in [p for p in beside_it.values() if p.kit == name]: one_.end(); del beside_it[one_.name]
+  load(name, code, settings=settings)
 def guarded(kit, name, f, *x):
   """Run a function of furb or of a kit. What it raises shows as one line."""
   try: return f(*x)
@@ -391,7 +398,8 @@ class Program:
   why, ends = "", False
   def __init__(self, file, heard, *words):
     kit = heard.__globals__["__name__"]
-    self.name, self.kit, self.heard = f"{kit} {file} {len(beside_it) + 1}", kit, heard
+    me.count += 1  # a name comes once, or the end of an old one would be taken for that of a new one
+    self.name, self.kit, self.heard = f"{kit} {file} {me.count}", kit, heard
     beside_it[self.name] = self
     do("start", self.name, ["python3", "-B", f"{me.kits.get(kit, {}).get('folder') or me.root + '/kits/' + kit}/{file}", *map(str, words)])
   def say(self, **line): do("give", self.name, line)
@@ -633,6 +641,7 @@ class Sheet(Page):
     one_ = self.here(those)
     at = next((n for n, i in enumerate(those) if i is one_), 0)
     under = [*((one_.below() if callable(one_.below) else one_.below) or []), *([self.drawn_field()] if self.field else [])] if one_ else []
+    if one_ and measured(one_.left) + measured(one_.right) > me.width - 8: under.insert(0, text((one_.left[-1][0].strip(), "dim")))  # what is cut in the row where he stands is whole below it
     lo, hi, left = at, at + 1, me.height - 7 - self.heads - sum(1 + measured(x[2]) // max(1, me.width - 12) if x and x[0] == "t" else 9 * bool(x) for x in under)
     while left > 0 and (lo > 0 or hi < len(those)):  # as many rows as there is room for around the one where he stands
       if hi == len(those) or lo > 0 and at - lo < hi - at: lo -= 1; left -= 2 - bool(those[lo].name)
@@ -732,13 +741,15 @@ class Talk:
     if s := sent.get(r.get("key")):
       s.row = row
       if s.line["do"] == "say": del sent[r["key"]]
-    if did == "said": self.log.append(Said(self, row, at, r["who"], r["text"], about=r.get("about", ""), ask=r.get("ask", ""), left=r.get("left", 0)))
+    if did == "said": self.log.append(Said(self, row, at, r["who"], re.sub(r"\n\[[^\n]* asks[^\n]*\]\Z", "", r["text"]) if r.get("ask") else r["text"], about=r.get("about", ""), ask=r.get("ask", ""), left=r.get("left", 0)))  # without what tells the model how to answer
     elif did == "call": self.calls(r)
     elif did == "cut": self.log.append(Said(self, row, at, "", "The past was cut, and the agent goes on with what it kept", sort="note", more=r["text"]))
     elif did == "back": self.away.append((r["to"], row)); self.log.append(Said(self, row, at, "", "Went back, and what stood here since then is no part of the past any more", sort="note", sign="back"))
     elif a := self.acts.get(r["name"]): self.goes(a, r)
     elif did != "told" or re.match(r"(reply|run)\d+$", r["name"]): self.loose[r["name"]].append(r)
-    elif r["name"] != "first" and r["name"][:4] != "kit " and r["name"][:1] != "@": self.log.append(Said(self, row, at, "", f"{r['name']}: {short(r['text'], 160)}", sort="note", sign="failed" if r["name"] == "fault" else "came", more=r["text"] if len(r["text"]) > 160 else ""))
+    elif r["name"] != "first" and r["name"][:4] != "kit " and r["name"][:1] != "@": 
+      file = r["name"][:1] == "/"  # of a file its name says enough, and a press shows it
+      self.log.append(Said(self, row, at, "", f"Read {inside(r['name'])}" if file else f"{r['name']}: {short(r['text'], 160)}", sort="note", sign="failed" if r["name"] == "fault" else "came", more=r["text"] if file or len(r["text"]) > 160 else ""))
   def calls(self, r):
     kind, w, row, at, by = r["kind"], r["words"], r["row"], r["at"], r["by"]
     if kind == "say" and w[1] == "/":  # an agent gives a command to the window that is open on it. What only a person can do is refused there
@@ -800,7 +811,7 @@ view = types.SimpleNamespace(id="", talk=None, was=[])  # the session in view, a
 view.talk = Talk("")
 seen = {}  # what the daemon gave last to each thing that this window asked
 sent = {}  # what was said to the daemon and has no answer yet, by its key
-SPEAKS = {"say", "ask", "answer", "run", "back", "name", "end", "remove", "set", "allow", "restart"}
+SPEAKS = {"say", "ask", "answer", "run", "back", "end", "remove", "set", "allow", "restart"}
 
 def told(value):
   """An answer in words."""
@@ -866,7 +877,7 @@ def pages(page_):
   t.stand()
 
 def running(t=None): return [a for a in map((t or view.talk).acts.get, (t or view.talk).open) if a and a.end is None]
-def shown(a): return bool(a.by)  # with no by it is what a kit does for itself
+def shown(a): return (a.by or "")[:5] not in ("", "first")  # all else is what furb and its kits do for themselves, and nobody asked for it
 def whole_code(a):
   """The code of a program. A row holds 8 kB of it, and what is left out is asked for once he sees it."""
   for part_ in a.parts:
@@ -946,7 +957,7 @@ def hears(said):
     case "people": me.people, me.may = x, next((p["may"] for p in x if p["name"] == me.who), me.may)
     case "accounts": me.accounts = x
     case "kits":
-      for one_ in x: me.kits[one_["name"]] = one_; load(one_["name"], one_.get("window", "") if one_["on"] and not me.cuts else "", settings=one_.get("settings") or {})
+      for one_ in x: me.kits[one_["name"]] = one_; takes_kit(one_["name"], one_.get("window", "") if one_["on"] and not me.cuts else "", one_.get("settings") or {})
     case "newer": me.newer = x
     case "removed":
       stands.pop(x, None); talks.pop(x, None); view.was[:] = [id for id in view.was if id != x]
@@ -1052,5 +1063,8 @@ def draw():
   if me.dirty and me.linked:
     if me.now - me.saved >= 0.3: keeps_state()
     else: again(0.3)
+  if me.linked and me.focused:  # somebody looks, and the daemon counts him as gone 35 seconds after this line
+    if me.now - me.told >= 25: me.told = me.now; send("here", "")
+    again(me.told + 25 - me.now)
   me.drawn = me.now
   return tree

@@ -116,7 +116,7 @@ def values(w, low):
   """What a word of a command can be, each as [what he writes, what it is]."""
   if w.get("choices"): return [[str(one_), ""] for one_ in w["choices"]]
   match kind := w.get("type", "").strip("'\""):
-    case "run": return [[a.name, worded(a, 60) if a.by else "a program"] for a in reversed(running()) if shown(a) or a.kind == "reply"]
+    case "run": return [[a.name, worded(a, 60) if shown(a) else "a program"] for a in reversed(running()) if shown(a) or a.kind == "reply"]
     case "held": return [[name, ""] for name in view.talk.state.get("held", []) if name]
     case "session": return [[s["name"], s.get("first", "")] for s in stands.values() if s["id"] != view.id]
     case "path" | "folder": return [[path, "folder" if path[-1:] == "/" else "file"] for path in given("paths", word=low, folders=kind == "folder") or []]
@@ -433,6 +433,7 @@ def standing(below):
   if does == "ended": return [("ended", "dim"), ago(s.get("since"))]
   if asked_here(): again(1 - me.now % 1); return [("Waits for you", "warn"), ago(asked_here().at)]
   if begun is None: return []
+  if does == "asks": again(1 - me.now % 1); return [("Waiting", "dim"), ago(begun), ("  for an answer that you put off", "dim")]
   if end is not None: return [("Done", "dim"), (f" {seconds(end - begun)}", "faint"), (f"  {clock(end)}", "faint")]
   again(1 - me.now % 1)
   if does == "waits": return [("Waiting", "dim"), ago(begun), (f"  for {why}" if why else "", "dim")]
@@ -567,6 +568,7 @@ class Closing(View):
   def stands(self): return keys.on == self.name
   def draw(self):
     those = works_here()
+    if not those: return closes()  # the work ended while he thought about it, so nothing is left to ask
     head = text(("Before this window closes: ", "bold"), (", ".join(called(s) for s in those[:4]) + f" and {len(those) - 4} more" * (len(those) > 4), ""), (" still work" + "s" * (len(those) == 1), "dim"), cut=True)
     return column(plate(column(head, "", *[text((f"{n + 1}  ", "faint"), (what, "bold" if n == self.pick else ""), fill="mark" if n == self.pick else "", on=f"closes {n}") for n, (what, _) in enumerate(self.ways)]), "quiet", edge="bar", style="warn"), "")
   def keys(self):

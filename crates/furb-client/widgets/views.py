@@ -40,7 +40,7 @@ def sign(s):
   return "  ", ""
 def doing(s):
   """What a session does, in a few words."""
-  if s["does"] == "waits": return next((worded(a, 60) for a in running(talks.get(s["id"])) if a.by), "") if s["id"] in talks else short(s.get("why", ""), 60)
+  if s["does"] == "waits": return next((worded(a, 60) for a in running(talks.get(s["id"])) if shown(a)), "") if s["id"] in talks else short(s.get("why", ""), 60)
   return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(s.get("why", ""), 60) if s["does"] == "halted" else ""
 QUIET = 1200  # seconds with no row, from which on what works has a mark
 def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > QUIET else "" if not s.get("since") else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks") and me.now - s["since"] < 86400 else clock(s.get("last") or s["since"])
@@ -67,7 +67,9 @@ def _(below, wide):
   """What this session changed, each file once. A kit puts its own under it."""
   files_ = {}
   for a in view.talk.acts.values():
-    if a.kind == "write" and a.end and not a.error and a.words: (now_ := files_.setdefault(str(a.words[0]), [0, 0, 0]))[:] = now_[0] + (a.lines or 0), now_[1] + (a.gone or 0), a.row
+    if a.kind != "write" or not a.end or a.error or not a.words: continue
+    more, less, _ = files_.get(str(a.words[0]), (0, 0, 0))
+    files_[str(a.words[0])] = more + (a.lines or 0), less + (a.gone or 0), a.row
   if not files_: return None
   last = sorted(files_, key=lambda path: -files_[path][2])
   counts = lambda path: [("  ", ""), (f"+{files_[path][0]}", "good"), (f" −{files_[path][1]}" * bool(files_[path][1]), "bad")]
@@ -85,7 +87,7 @@ def _(below):
   """What stands at the right of a wide window."""
   if not (wide := breadth()): return None
   s, inner = view.talk.state, breadth() - 4
-  used, whole_ = s.get("used", 0), s.get("window", 0)
+  used, whole_ = sum(filling()[1].values()), s.get("window", 0)
   return column(show("sessions", inner), show("work", inner), column(grow=True), show("accounts", inner),
     text(("Context", "bold"), (" ▸", "faint"), right=[(size(used), "dim"), (f" of {size(whole_)}" if whole_ else "", "faint")], on="view context"), text(*context_bar(inner), on="view context"),
     text((f"${s.get('cost', 0):,.2f}" if s.get("cost") else "", "faint"), right=(s.get("model", ""), "faint", "view model"), cut=True), w=wide, left=2, inset=2)
@@ -171,8 +173,11 @@ class Model(Sheet):
     for m in sorted(those, key=lambda m: (m["name"] != now_, bool(m.get("why")))):
       group = "In use" if m["name"] == now_ else "Not ready" if m.get("why") else "Ready"
       if group != of: made.append(item("", (group, "bold"))); of = group
-      made.append(item(m["name"], [(f"{m['name']:<24}", "dim" if m.get("why") else "bold" if m["name"] == now_ else ""), (f"  {size(m['window'])} tokens" * bool(m.get("window")), "faint"), (f"  {m.get('why') or m['kit']}", "faint")],
-        [] if m.get("why") else [x for one_ in m["efforts"] for x in ((f" {one_} ", "bold mark" if one_ == self.level(m) else "faint", f"model {m['name']} {one_}"),)], self.does(m), find=m["kit"]))
+      of_ = m.get("version") or m.get("by") or m["kit"]
+      efforts_ = [] if m.get("why") else [(f" {one_} ", "bold mark" if one_ == self.level(m) else "faint", f"model {m['name']} {one_}") for one_ in m["efforts"]]
+      wide = me.width >= 100  # else the efforts stand below the one row where he is
+      made.append(item(m["name"], [(f"{m['name']:<{24 if wide else 16}}", "dim" if m.get("why") else "bold" if m["name"] == now_ else ""), (f"  {size(m['window'])} tokens" * bool(m.get("window")), "faint"), (f"  {m.get('why') or of_}", "faint")],
+        efforts_ if wide else [], self.does(m), [text(*efforts_)] if efforts_ and not wide else None, find=f"{of_} {m.get('by', '')}"))
     return made
   def does(self, m):
     if m.get("why"): return [("enter", "make it ready", lambda: self.readies(m))]
@@ -279,7 +284,9 @@ def in_words(k, value):
   if k["type"] == "secret": return "set" if value else "none"
   if isinstance(value, list): return ", ".join(told(v) for v in value) or "none"
   if type(value) is int and value >= 10_000 and not value % 1000: return size(value)
-  return {None: "none", "": "none", True: "yes", False: "no"}.get(value, f"{value} seconds" if k["type"] == "seconds" else str(value)) if not isinstance(value, dict) else told(value) or "none"
+  if isinstance(value, dict): return told(value) or "none"
+  if type(value) is bool: return "yes" if value else "no"
+  return "none" if value in (None, "") else f"{value} seconds" if k["type"] == "seconds" else str(value)
 def ended_(said, most):
   """A value cut to its row. A path or a model tells more by its end."""
   return short(said, most) if "/" not in said or ", " in said or len(said) <= most else "…" + said[1 - most:]

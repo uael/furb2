@@ -1,6 +1,6 @@
 """choose in the window: what speaks for each answer, its weight and how it looks, the questions that he puts off, and what was decided without him."""
-card = state("card", key="", read=0)  # the question that he turned to, and how far he read in what an answer shows
-reach = types.SimpleNamespace(last=0)  # how far one can read there
+card = state("card", key="", of="", read=0)  # the question that he turned to, the answer of which he reads what it shows, and how far he read
+parts = {}  # what of the card can be longer than its place, by name, and how high that place is
 
 def ways(b): return b.words[3]["options"] if b.kind == "ask" and b.words[3:] and isinstance(b.words[3], dict) and b.words[3].get("options") else []
 def led(b): return bool(ways(b)) and b.words[3].get("led", False)
@@ -20,21 +20,22 @@ def _(below, those):
 
 # The card.
 
+def last_of(name): return max(0, me.laid.get(name, 0) - parts[name])  # the row from which its end shows
 def reads(by):
-  if not reach.last: return False
-  card.read = max(0, min(card.read + by, reach.last))
+  last = max(map(last_of, parts), default=0) if questions() else 0
+  if not last: return False
+  card.read = max(0, min(card.read + by, last))
 key("pagedown")(lambda: reads(me.height // 4))
 key("pageup")(lambda: reads(-(me.height // 4)))
 def long_(name, node, high):
   """What is longer than its place in the card shows from the row to which he read. pgdn reads on."""
-  last = max(0, me.laid.get(name, 0) - high)
-  if last: reach.last = last
-  return column(node, most=high, named=name, **{"from": min(card.read, last)})
+  parts[name] = high
+  return column(node, most=high, named=name, **{"from": min(card.read, last_of(name))})
 press("reads", tip="click to read on")(lambda _: reads(me.height // 4))
 
 @draws("asked")
 def _(below, q):
-  reach.last = 0
+  parts.clear()
   return long_(f"asked {q.key}", below(), max(4, me.height // 3))
 @draws("choices")
 def _(below, q):
@@ -44,6 +45,7 @@ def _(below, q):
   mine_, several, final = q.talk.id == view.id, q.form["kind"] == "many", q.form.get("final")
   at = now_.at if mine_ and now_.of == q.key else -1 if final else 0
   shown_ = those[at].get("shows") if 0 <= at < len(those) else ""
+  if shown_ and card.of != f"{q.key} {at}": card.of, card.read = f"{q.key} {at}", 0
   wide = me.width - 2 * edge() - 6
   beside_ = any(o.get("shows") for o in those) and wide >= 82
   def way(n, o):
@@ -97,14 +99,14 @@ class Later(View):
   """The questions that he put off, in one row over the input."""
   def those(self): return [(t, a) for t in talks.values() for a in t.state.get("asks", ()) if f"{t.id} {a['name']}" in off()]
   def stands(self): return bool(self.those())
-  def draw(self): return text(("for later  ", "faint"), *[(short(unmarked(a["text"]), 40) + "    ", "dim", f"takeup {t.id} {a['name']}") for t, a in self.those()], right=("  click to take it up", "faint"), lead="  ", cut=True)
+  def draw(self): return text(("for later  ", "faint"), *[(short(unmarked(a["text"]), 40) + "    ", "dim", f"takeup {t.id} {a['name']}") for t, a in self.those()], right=("  click to take it up", "faint"), lead="  ", cut=True, on=f"takeup {self.those()[0][0].id} {self.those()[0][1]['name']}")
 
 # What is over.
 
 @draws("gave ask")
 def _(below, b):
   """What was taken, and by how much it led. After an answer of his: whether its agent has read it."""
-  if led(b): return [(", ".join(taken(b)), ""), (f"  taken for you with {ways(b)[0]['weight']:g}" + (f", the next has {ways(b)[1]['weight']:g}" if ways(b)[1:] else ""), "dim")]
+  if led(b): return [(", ".join(taken(b)), ""), ("  taken for you by " + " to ".join(f"{o['weight']:g}" for o in ways(b)[:2]), "dim")]
   if str(b.words[0])[:1] != "@" or b.end is None or b.error: return None
   return [(short(told(b.value), 60), ""), ("  read" if b.talk.last > b.last else "  sent", "faint")]
 @draws("call ask")
