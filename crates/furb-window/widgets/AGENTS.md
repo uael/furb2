@@ -4,7 +4,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 
 | File | It holds |
 |---|---|
-| `kernel.py` | the step of the sandbox of a window, after `crates/furb-agent/interpreter/kernel.py` |
+| `kernel.py` | the step of the sandbox, after `crates/furb-agent/interpreter/kernel.py` |
 | `window.py` | the doors, the nodes, the state, what comes from the session and what goes out. It draws nothing |
 | `widgets.py` | the widgets of the page. `screen` puts them in their order, from `top` to `foot` |
 | `side.py` | the column at the right: `work`, which a kit gives, the agents, a place for `accounts`, and one for the context |
@@ -26,26 +26,27 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - A place that can be pressed may have no call behind it: ask first whether `calls_at()` is empty.
 - What shuts a list that a press opened stands below its rows that scroll, as `show fewer` in `idles.py`.
 - Between two things of a row `me.rests` is empty for 0.2 s: what stands only under the pointer stays half a second longer, as `pointed()` in `kits/projects/window.py`.
-- `again()` holds for the next frame alone: ask for it in the widget that waits, at each draw. A time that shows minutes asks for the next minute, since each draw is that of the whole page. A part that can be missing for a moment goes through `held(name)`.
+- `again()` holds for the next frame alone: ask for it in the widget that waits, at each draw. A time that shows minutes asks for the next minute. A part that can be missing for a moment: `held(name)`.
 - `where.skip` counts the empty rows under an end that got shorter. `me.laid` and `me.room` do not.
 - What `do()` gets is written at the end of the step: give it a copy. What `state()` holds, and what a `Program` prints, comes back with its keys sorted as texts: sort by a value, or send a list.
-- `look()` asks again only when something draws, each ten seconds at most. Before its first answer a list has no rows: a key meant for them asks for `came` in `seen` first, as `early()`. Rows of another word never stand for the one that he types now.
-- What the session has not told yet is unknown and never none: "ended" only once `me.known` is set, and `a.value` only once it is there. Of other agents `calls` holds only what came since this window opened: their past comes from the logs, by `look.py` of a kit.
+- `look()` asks again only when something draws, each ten seconds at most. Before its first answer a list has no rows: a key meant for them asks for `came` in `seen` first, as `early()`. Until it comes, rows of the word before that still fit stand, and `stay()` keeps each that he saw at its place.
+- What the session has not told yet is unknown and never none: "ended" only once `me.known` is set, and `a.value` only once it is there. Of other agents `calls` holds only what came since this window opened: their past comes by `look.py` of a kit.
 - A write that a kit held once leaves a stopped call at its line: `calls_at()` leaves it out.
 - A call with no `by` is work of a kit for itself: what counts, stops or words the work of a person takes `his_work()`.
 - Nothing tells that a program ended: the `end` of its `reply` is that of the writing. Which line made a call is asked of `verbs()`.
 - An ask to people with `{"state": ...}` is no question: `states(agent)` gives it. Search the readers of `stands(agent)` before you change a word in it.
 - `home()` is where `esc` leads, and `me.first` the first agent, which can have any name. A table by the name of an agent joins the list in `takes_name()`.
-- A row that stands for a call inside of a program bears the name of its line, `line AGENT PROGRAM N`: `open AGENT CALL` folds what no line draws, so the press did nothing.
+- A row that stands for a call inside of a program bears the name of its line, `line AGENT PROGRAM N`: `open AGENT CALL` folds what no line draws.
 - `choose()` finds an option by any letters in it, so no option holds the first word of another one.
 - What a word of a command can be stands beside it, as `resume.words = {..}`, and goes before the `WORDS` of a kit. A kind that can be empty says so in `none`.
 - What comes into the draft in one step does not stand in `draft.text` yet: `beside` of `taken()`.
-- `kits/choose` is on by default and has keys of its own for a question: play what `faced()`, `types_()` or `enter()` does with one with that kit and without it.
+- `kits/choose` is on by default and has keys of its own for a question: play `faced()`, `types_()` and `enter()` with it and without.
 - A list made anew at each draw holds its lit row by name, as `rows()` of `palette.py`. What puts words into the input asks first whether a draft stands there.
-- A file is read once, into a snapshot that each window with the same texts begins from: no session, no size and no state stand then, and `me.now` is 0. So nothing at its top is worked out from `kept`, and what needs them waits for `@on("open")`, which a kit that is read into an open window calls once by itself. What must outlive a kill is kept as it changes, by `@on("drawn")`, since `goes` comes only to a window that ends well.
+- A file is read once, into a snapshot that each window with the same texts begins from: no session, no size and no state stand then, and `me.now` is 0. So nothing at its top is worked out from `kept`, and what needs them waits for `@on("open")`, which a kit that is read into an open window calls once by itself. What must outlive a kill is kept as it changes, by `@on("drawn")`, since `goes` comes only at a good end.
 - Of a view that takes the keys a restart brings back only that it is open and its `on`: what else it knows of the keys stands in `state()`.
-- Main may hold no more lines of Python here than it does, and a line over 140 signs counts twice: `python3 -B xtask/check/lines.py` tells it. So what is new in the look goes into a kit.
-- What is worked out from a text of the session has a bound by its size and is kept beside its rows, as `amount()`. Lines go through `aligned()`.
+- Python here may hold 8,000 lines or as many as main, and a line over 140 signs counts twice: count your commit by `lines.held("HEAD", ".")` of `xtask/check/lines.py`. What is new goes into a kit, and a small file here that takes only names of `window.py` can move into one whole, its scenes into its `check.py`.
+- What is worked out from a text of the session has a bound by its size and is kept, as `amount()`. Lines go through `aligned()`.
+- A walk over the rows of an agent by their numbers has a bound of its own: `calls` holds nothing of an agent whose page is not open.
 
 ## See and prove it
 
