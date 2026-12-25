@@ -155,7 +155,7 @@ def changes(path, now):
     due, after = row["at"] + row["hours"] * 3600, row["after"]
     if after is None: told = time.strftime("looks again %d %b %H:%M", time.localtime(due)) if now < due + 3600 else "could not be counted"
     else: told = "%g, %s" % (after, "so it stays" if after < row["before"] else "taken away" if row.get("gone") else "to be taken away")
-    lines.append("| %s | %s | %g | %s |" % (plain(row["what"]), NAMES.get(row["number"]) or "`%s`" % plain(row["number"])[:60], row["before"], told))
+    lines.append("| %s | %s | %g | %s |" % (plain(row["what"]), NAMES.get(row["number"]) or plain(row["called"]), row["before"], told))
   return "\n".join(lines)
 
 def main():

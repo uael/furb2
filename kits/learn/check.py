@@ -269,11 +269,13 @@ def judges(texts, Walk):
       else: w.give(name, [0, "".join(json.dumps(row) + "\n" for row in kept)])
   reply = lambda program: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [program, 100])
   reply(code + """
-print(await try_change('one', 'count doors', 'git revert 1'))
+print(await try_change('one', 'count doors', 'git revert 1', called='Doors that stick'))
 print(await try_change('two', 'repaired', 'git revert 2', after='1d'))
-print('three', await try_change('three', 'count none', 'x'))"""); runs("12 lines\n9", "40.0", "0")
+for more in {}, {'called': 'none'}:
+  try: await try_change('three', 'count none', 'x', **more)
+  except Refused as why: print(why)"""); runs("12 lines\n9", "40.0", "0")
   if [(row["what"], row["hours"], row["before"], row["after"]) for row in kept] != [("one", 48, 9, None), ("two", 24, 40, None)]: return f"it keeps {kept}: {told()[-900:]}"
-  if "nothing can lower it" not in told(): return "a number that is zero is taken"
+  if "nothing can lower it" not in told() or "in up to six words for people" not in told(): return f"a number that is zero, or one that no person can read, is taken: {told()[-900:]}"
   w.now += 86401; w.step("tick"); runs("41.5")
   if "This change lowered nothing: two. repaired was 40 and is 41.5. Take it away now: git revert 2." not in told(): return f"its agent reads {told()[-900:]}"
   if not any(a[0] == "reply" for a in w.open.values()): return "nobody is woken"

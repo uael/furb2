@@ -9,18 +9,21 @@ def where_time_goes(hours=4):
   """What all agents of this session did with their time in the last hours, in half a minute: how long a model worked, how long they waited with nothing else to do, and for which commands, the most first. You read it with no print. Begin with it: a cause that you remember is seldom the largest."""
   return bash(f"python3 - {hours:g}", _SPENDS, show=span(), ok=None, timeout=1200)
 
-async def try_change(what, number, undo, after="2d"):
+async def try_change(what, number, undo, after="2d", called=""):
   """Write down a change of how all work, before you make it, with the number that it shall lower. Nobody else has to look: it is counted now over as long a time as after says, and again once that time is over, with no model. When it is lower the change stays and you hear nothing. Else you are woken with undo, your words on how to take it away. /trend shows people each change with both numbers.
-  number is "repaired", the commits of 100 that a fix followed within 6 hours, "minutes" until that fix, "rounds" until a person takes a thing, "again", the things of 100 that he came back to, or a command whose last line is a number and which finds in $HOURS how many hours it shall count."""
+  number is "repaired", the commits of 100 that a fix followed within 6 hours, "minutes" until that fix, "rounds" until a person takes a thing, "again", the things of 100 that he came back to, or a command whose last line is a number and which finds in $HOURS how many hours it shall count. called says what a command counts, in up to six words that people read."""
+  if number not in FOUR and not called: raise Refused("called has to say what this command counts, in up to six words for people")
   if "schedule" not in kits: await kit("schedule")
   hours = kits["schedule"]._span(after) / 3600
   before = await _counted(number, hours)
   if before <= 0: raise Refused(f"{number} is {before:g} now, so nothing can lower it. Name the number that made you want this change")
-  row = {"what": what, "number": number, "undo": undo, "hours": hours, "at": int(loop().time()), "before": before, "after": None}
+  row = {"what": what, "number": number, "called": called, "undo": undo, "hours": hours, "at": int(loop().time()), "before": before, "after": None}
   await _noted(row)
   async def looks(): return await _judged(row)
   looks.__doc__ = f"See whether this change helped: {what}"
   return f"{number} is {before:g} before the change. {await kits['schedule'].schedule(looks, after=after)}"
+
+FOUR = "repaired", "minutes", "rounds", "again"
 
 async def took_away(what):
   """Say that a change which lowered nothing is gone, by the words that try_change() had."""
@@ -33,10 +36,10 @@ async def _judged(row):
   try: after = await _counted(row["number"], row["hours"])
   except Refused as why: return f"Nobody can say whether this change helped: {row['what']}. {why}\nCount it by another number with try_change(), or: {goes}"
   await _noted({**row, "after": after})
-  return "" if after < row["before"] else f"This change lowered nothing: {row['what']}. {row['number']} was {row['before']:g} and is {after:g}. {goes}"
+  return "" if after < row["before"] else f"This change lowered nothing: {row['what']}. {row['called'] or row['number']} was {row['before']:g} and is {after:g}. {goes}"
 
 async def _counted(number, hours):
-  said = await (kits["learn"]._look(number, f"{hours:g}") if number in ("repaired", "minutes", "rounds", "again") else bash(f"export HOURS={hours:g}; {number}"))
+  said = await (kits["learn"]._look(number, f"{hours:g}") if number in FOUR else bash(f"export HOURS={hours:g}; {number}"))
   last = (said.strip().splitlines() or [""])[-1]
   if len(found := _re.findall(r"-?\d+(?:\.\d+)?", last)) != 1: raise Refused(f"the last line has to hold one number, and it is: {last[:200]!r}")
   return float(found[0])

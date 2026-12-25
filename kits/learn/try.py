@@ -134,10 +134,10 @@ def changed(program, now):
   got = [count(program, *words) for words in (("repaired", 24), ("repaired", 90), ("minutes", 24), ("rounds", 24, [[now - 9, 4, 0], [now - 9, 1, 2], [t - 9 * HOUR, 9, 9]]), ("again", 24, [[now - 9, 4, 0], [now - 9, 1, 2]]), ("rounds", 24), ("minutes", 2), ("repaired", 2))]
   assert got == ["50.0", "33.3", "60.0", "2.5", "50.0", "Nothing of this kind was counted in the last 24 hours.", *["Nothing of this kind was counted in the last 2 hours."] * 2], got
   row = lambda what, after, at, **more: json.dumps(dict({"what": what, "number": "repaired", "undo": "u", "hours": 48, "at": at, "before": 30, "after": after}, **more)) + "\n"
-  pathlib.Path("../changes").write_text(row("a | b", None, now - 60) + row("c", None, 9) + row("d", None, 9) + row("d", 12.5, 9) + row("e", 30, 9) + row("f", 31, 9, gone=True, number="count `x`"))
+  pathlib.Path("../changes").write_text(row("a | b", None, now - 60) + row("c", None, 9) + row("d", None, 9) + row("d", 12.5, 9) + row("e", 30, 9) + row("f", 31, 9, gone=True, number="count `x`", called="Doors | that stick"))
   look(program); rows = look.here[0]
   due = time.strftime("looks again %d %b %H:%M", time.localtime(now - 60 + 48 * HOUR))
-  assert [[one[0], *one[2:]] for one in rows[-5:]] == [["a b", "30", due], ["c", "30", "could not be counted"], ["d", "30", "12.5, so it stays"], ["e", "30", "30, to be taken away"], ["f", "30", "31, taken away"]] and [one[1] for one in rows[-2:]] == ["Commits repaired, of 100", "`count x`"], rows
+  assert [[one[0], *one[2:]] for one in rows[-5:]] == [["a b", "30", due], ["c", "30", "could not be counted"], ["d", "30", "12.5, so it stays"], ["e", "30", "30, to be taken away"], ["f", "30", "31, taken away"]] and [one[1] for one in rows[-2:]] == ["Commits repaired, of 100", "Doors that stick"], rows
 
 CASES = commits, answers, grows, everybody, busy, changed
 def played(case, text):
