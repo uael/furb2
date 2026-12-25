@@ -11,7 +11,7 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - An agent keeps the text of furb with which it began, and a value is told once: the case in the engine lands before an event gets a new word. A closed set of words is an enum.
 - The words of a call in the log are `[kind, ask, ..]`, with null for work of a kit. Take them by a pattern that names each place.
 - Each folder of a session that holds something named `log` is opened as an agent, so what else stands there has a dot in its name and no `log` right below it. `main.write41` is a name in every session: name what stands outside by the path of its job.
-- A question to the log at each event, and a look at a file for each job and client in each round, cost with all of them. Ask after the events that can change the answer, by an index. What only others read, as the file `stands`, is made at a look (`looks` in `due`), and `rest` wakes for it: at each row it took half of the work of a message. What the line `agents` tells is asked again by `know()` alone, so a new field of `works()` needs its event in `stepped`.
+- A question to the log at each event, and a look at a file for each job and client in each round, cost with all of them. Ask after the events that can change the answer, by an index. What only others read, as the file `stands`, is made at a look (`looks` in `due`), and `rest` wakes for it. What the line `agents` tells is asked again by `know()` alone, so a new field of `works()` needs its event in `stepped`.
 - An error that goes up by `?` out of a look or a help for later ends the daemon, and the next one at the next look: `note` it and go on.
 - A client has eight looks and 1 MB unread at most (`LOOKS`, `UNREAD` in `src/client.rs`), and is heard all the same. A page of the past is a look (`deaf`). macOS gives a socket 8 KB at a time and each part waits for a round, so `ROOM` holds a whole page (`onepage`).
 - An agent has no `life` until something comes to it, and none again after `STAYS`, also while its reply or command is open, so who must know what it has wakes it. A changed text of furb reaches it as it wakes, and what is said before stands in front of that text (`doubt` in `src/host/change.rs`).
@@ -42,8 +42,9 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - 12 sandboxes stay open (`OPEN`, 88; 32 60), together a part of the machine, and an idle one goes after 10 s (`STAYS`). Each way to open one goes through `waits_for_place`, or it holds gigabytes.
 - The words of a person open an agent that ended, and it plays its past (88, 72). An agent, a question and a command open nothing.
 - An agent has no future of its own (84; 48), and its call is a client with the number `CALL` (88).
+- Where an agent stands say `stand`, `halted` and `life` (80; one enum 40; a table of what came and has no step yet 50).
 - A way back opens the old moment first and stops what came later once that stands (92). Meanwhile no save, sleep or tick, as `way` says.
 - Kept at a cut of code: `lose` (90), the four forms of `again` (80), and a second supervisor for a command whose own was killed (80).
 - Behind `@` `nucleo-matcher` seeks in a list that stands in memory (88). A kit in the window (0) takes 94 ms for a key. What can do without the list goes to `opens`, since a new daemon has none for seconds.
 
-How to find a fault, such as a silent socket, a window that loads for long, a large memory or a log that grows, stands in `src/AGENTS.md`.
+How to find a fault of a session stands in `src/AGENTS.md`.
