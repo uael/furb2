@@ -14,6 +14,7 @@ import pathlib, re, sys, tomllib
 TEAM = tomllib.loads((pathlib.Path(__file__).resolve().parents[2] / ".furb/furb.toml").read_text())["kits"]["team"]
 CASES = {
   "at once": """cargo xtask land 'perf: cargo xtask check is faster' kits/web
+uv run -q --no-project -p 3.14 python -B xtask/check/orders.py --walk 256 '1 b'
 git log --grep 'cargo build'
 python3 xtask/check/window.py side
 python3 xtask/check/night.py 28800
