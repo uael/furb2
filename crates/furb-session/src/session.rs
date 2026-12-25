@@ -1238,7 +1238,7 @@ impl Session {
     let Some(life) = self.life.as_mut().filter(|life| !self.saves && matches!(life.sandbox, Place::Rests(_))) else { return };
     if let Place::Rests(sandbox) = mem::replace(&mut life.sandbox, Place::Copies) {
       (life.since, self.saves) = (0, true);
-      self.steps.push(Task::Copy { log: self.folder.join("log"), sandbox, prints: mem::take(&mut life.prints), row: self.row, at: self.at, by: self.home.interpreter.name().to_owned() });
+      self.steps.push(Task::Copy { sandbox, prints: mem::take(&mut life.prints), row: self.row, at: self.at, by: self.home.interpreter.name().to_owned() });
     }
   }
 

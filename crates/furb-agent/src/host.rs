@@ -138,7 +138,8 @@ impl Interpreter {
   async fn boot(&self, texts: &str) -> Result<Sandbox> {
     let (kernel, ..): (String, IgnoredAny, IgnoredAny) = serde_json::from_str(texts).map_err(interpreter)?;
     let imports = kernel.lines().filter(|line| line.starts_with("import ") || line.starts_with("from ")).chain([IMPORTS]).collect::<Vec<_>>().join("\n");
-    let name = format!("{}.{}", digest(imports.as_bytes()), self.name);
+    // With the version in its name furbs of two versions do not take the place from each other at each start.
+    let name = format!("{}.{}.{}", digest(imports.as_bytes()), self.name, SNAPSHOT.version);
     let [shipped, path] = self.imports.each_ref().map(|folder| folder.join(&name));
     let bare = serde_json::to_string(&(&imports, "", [(); 0])).map_err(interpreter)?;
     let make = async || took(self.fresh().await?, |it| it.boot.clone(), &bare).await;

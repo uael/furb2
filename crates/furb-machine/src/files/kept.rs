@@ -27,7 +27,8 @@ pub(crate) fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> {
     let note = rest.split(|byte| *byte == b'\n').next().unwrap_or_default();
     return Ok(Some(Kept { note: String::from_utf8_lossy(note).into_owned(), file, size }));
   }
-  aside(path, path)?;
+  // A second furb that begins at the same moment can have set it aside already.
+  there(aside(path, path))?;
   Ok(None)
 }
 

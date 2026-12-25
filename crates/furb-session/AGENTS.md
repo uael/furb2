@@ -4,7 +4,7 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 
 ## What must hold
 
-- One thread runs everything here. What waits for the disk, a lock or a process goes to another thread or a supervisor. A mapped file is the disk too: to read a saved memory through its map held each word back for 8.6 s.
+- One thread runs everything here. What waits for the disk, a lock or a process goes to another thread or a supervisor. A mapped file is the disk too, so a wake reads a saved memory whole on another thread first: without that each word waited 8 s, twice.
 - Between what the log keeps and what acts on it a kill can come. For each new effect name what stands then and what the next start makes of it, and stop the process there in a case of `breaks.py`. A take-over (`yields` in `src/host/over.rs`) cuts other threads as a kill does. What stands in memory alone, such as `queue`, a start has to find again.
 - A line of a client can come again hours late. What it changes outside of a log notes its key in the same file and step, also when it changed nothing (`turn` in `src/people.rs`, `nomain`).
 - `src/call.rs` answers each kind of call. Play each new kind once on the real program: `kit.py` plays a kit well with one that nobody answers.
@@ -38,7 +38,7 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - A session that nobody needs ends its process after ten minutes, the setting `close` (85). `needs_nothing` says what needs it, and in `src/host.rs` each client does. A paused agent does not. What a command left behind goes on.
 - `"end": "rest"` lets the sandbox go and keeps all else (91). What wakes it stands in `uses`.
 - What a start asks of each log it asks in `opened` of `src/host.rs` first, on 16 threads: on a cold disk the loop alone took 30 s.
-- A save asks the system which pages were written (`written` of furb-machine, 90), and a wake takes the prints beside the file (`told` in `src/work.rs`, 88): to hash whole memories read 250 MB/s for 60 agents.
+- A save asks the system which pages were written (`written`, 90).
 - 12 sandboxes stay open (`OPEN`, 88; 32 60), together a part of the machine, and an idle one goes after 10 s (`STAYS`). Each way to open one goes through `waits_for_place`, or it holds gigabytes.
 - The words of a person open an agent that ended, and it plays its past (88, 72). An agent, a question and a command open nothing.
 - An agent has no future of its own (84; 48), and its call is a client with the number `CALL` (88).
