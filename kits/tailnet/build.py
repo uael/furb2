@@ -13,12 +13,15 @@ def digest():
   return now.hexdigest()
 def tags():
   with open(os.path.join(HERE, "tags")) as file: return file.read().strip()
+def version():
+  """The Go that builds the node, on each machine the same: a newer one gives other bytes, so the sha256 of a release would change with the machines of GitHub."""
+  with open(os.path.join(HERE, "go.mod")) as file: return "go" + re.search(r"(?m)^go (\S+)", file.read())[1]
 def go():
-  """The Go of this machine, or None. A program that a window starts has a short PATH, and macOS at GitHub keeps Go outside of it. An older one brings the version that go.mod names."""
+  """The Go of this machine, or None. A program that a window starts has a short PATH, and macOS at GitHub keeps Go outside of it. Whichever it is, it fetches the version that go.mod names."""
   kept = sorted(glob.glob(os.path.join(os.environ.get("RUNNER_TOOL_CACHE") or os.path.expanduser("~/hostedtoolcache"), "go/*/*/bin/go")), key=lambda one: [int(n) for n in re.findall(r"\d+", one.split(os.sep)[-4])])
   return shutil.which("go") or next((one for one in ("/opt/homebrew/bin/go", "/usr/local/go/bin/go", "/usr/local/bin/go", *kept[-1:]) if os.path.exists(one)), None)
 def ran(*words, **env):
-  return subprocess.run([go() or sys.exit("No Go stands on this machine, and it is needed once. On a Mac: brew install go. Elsewhere: https://go.dev/dl"), *words], cwd=HERE, env=dict(os.environ, CGO_ENABLED="0", GOFLAGS="", GOWORK="off", **env), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+  return subprocess.run([go() or sys.exit("No Go stands on this machine, and it is needed once. On a Mac: brew install go. Elsewhere: https://go.dev/dl"), *words], cwd=HERE, env=dict(os.environ, CGO_ENABLED="0", GOFLAGS="", GOWORK="off", GOTOOLCHAIN=version(), **env), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
 def built(to, **env): return ran("build", "-buildvcs=false", "-tags", tags(), "-trimpath", "-ldflags", "-s -w", "-o", to, ".", **env)
 
 def notices(**env):

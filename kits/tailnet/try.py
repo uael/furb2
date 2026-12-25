@@ -10,11 +10,13 @@ servers of Tailscale is the one with which Tailscale tests itself, in node/stand
 # builds = true
 # reads = ["kits/tailnet", "kits/invite"]
 # ///
-import contextlib, gzip, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import concurrent.futures, contextlib, gzip, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, threading, time
 import build
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = next((one for one in HERE.parents if (one / "Cargo.toml").exists()), None)
+sys.path.insert(1, str(ROOT / "xtask/check"))
+import kills
 FURB = os.environ.get("FURB_BIN") or str(ROOT / "target/ready/furb")
 # In place of launchctl: it runs what the file of the service says, as the system does.
 LAUNCHCTL = """#!/usr/bin/env python3
@@ -85,6 +87,7 @@ class Machine:
     self.world, self.name = world, name
     self.at = world.base / name; self.home = self.at / "furb"; self.room = self.at / "room"
     for one in self.home, self.room: one.mkdir(parents=True)
+    (self.at / ".cache").mkdir(); (self.at / ".cache/furb-v2").symlink_to(world.ready)  # what a first start makes, once for all homes
     (self.home / "furb").symlink_to(FURB); (self.home / "tailnet").mkdir(mode=0o700)
     self.node = str(self.home / "tailnet/node"); shutil.copy2(world.node, self.node)
     (self.home / "tailnet/node.of").write_text(world.digest)
@@ -105,7 +108,7 @@ class World:
   def __init__(self, base, built):
     self.base, self.tools = base, base / "tools"; self.tools.mkdir()
     self.node, stand = str(built / "node"), str(built / "stand")
-    self.digest = build.digest()
+    self.digest, self.ready = build.digest(), built / "ready"
     (self.tools / "launchctl").write_text(LAUNCHCTL); (self.tools / "launchctl").chmod(0o755)
     self.program, self.stand, self.all, self.kids = stand, Stand(base, stand), {}, []
   def machine(self, name): self.all[name] = one = Machine(self, name); return one
@@ -116,7 +119,7 @@ class World:
       if one.run: one.run.kill()
       with contextlib.suppress(OSError, ValueError): os.kill(int((one.at / "pid").read_text()), signal.SIGKILL)
     self.stand.run.kill()
-    until(lambda: subprocess.run(["pkill", "-KILL", "-f", self.base.name]).returncode)  # a job that outlives its daemon still writes into the folder that goes now
+    kills.after.over([str(self.base)], True)  # a command can outlive its daemon, name neither and still write into the folder
 
 ROOM = {"open": "~/room"}
 def pair(w):
@@ -183,7 +186,10 @@ def comes_back(w):
   mini, mac = pair(w)
   link = Link(mac, "mini", ROOM); link.hears('"opened"'); link.says({"key": "k1", "to": "main", "say": "Wash the car"}); link.hears('"kept": ?"k1"')
   mini.run.kill(); mini.run.wait(); mini.serves().runs()
-  again = until(lambda: (lambda one: one.hears('"opened"', 5) and one)(Link(mac, "mini", ROOM)), 60)
+  def opens():
+    """a stream to the node that began again"""
+    with contextlib.suppress(AssertionError): return (one := Link(mac, "mini", ROOM)).hears('"opened"', 5) and one  # what goes to the one that was killed is lost, so a client tries anew
+  again = until(opens, 60)
   again.says({"key": "k1", "to": "main", "say": "Wash the car"}); again.hears('"kept": ?"k1"')
 
 def turned_on(w):
@@ -227,16 +233,18 @@ def brought_along(w):
 
 CASES = lets_in, refuses, ends_one, comes_back, turned_on, ends_soon, brought_along
 def main():
-  bad, built = 0, pathlib.Path(tempfile.mkdtemp(prefix="tn"))
+  built = pathlib.Path(tempfile.mkdtemp(prefix="tn"))
   for got in build.built(built / "node"), build.ran("test", "-c", "-o", built / "stand", "."):
     if got.returncode: sys.exit(got.stdout)
-  for case in CASES:
-    if sys.argv[1:] and case.__name__ not in sys.argv[1:]: continue
-    with tempfile.TemporaryDirectory(dir="/tmp", prefix="tn") as at:
-      world, begun = World(pathlib.Path(at).resolve(), built), time.monotonic()
-      try: case(world); print(f"{case.__name__}: holds, {time.monotonic() - begun:.0f} s", flush=True)
-      except Exception as why: bad += 1; print(f"{case.__name__}: FAULT {type(why).__name__} {str(why)[:1500]}", flush=True)
-      finally: world.ends()
+  (built / "ready").mkdir()
+  def plays(case):
+    """Each case has a tailnet, homes and sessions of its own, so they play beside each other."""
+    world, begun = World(kills.goes(pathlib.Path(tempfile.mkdtemp(dir="/tmp", prefix="furb-tn")).resolve()), built), time.monotonic()
+    try: case(world); print(f"{case.__name__}: holds, {time.monotonic() - begun:.0f} s", flush=True)
+    except Exception as why: print(f"{case.__name__}: FAULT {type(why).__name__} {str(why)[:1500]}", flush=True); return 1
+    finally: world.ends()
+    return 0
+  with concurrent.futures.ThreadPoolExecutor(4) as beside: bad = sum(beside.map(plays, [case for case in CASES if not sys.argv[1:] or case.__name__ in sys.argv[1:]]))
   shutil.rmtree(built)
   print(f"{len(sys.argv[1:]) or len(CASES)} cases, {bad} faults"); sys.exit(bool(bad))
 main()
