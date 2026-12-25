@@ -1,0 +1,16 @@
+patterns: holds (43.8 s, 17 of processor)
+size: holds (9.2 s, 1 of processor)
+reload_memory: fails (71.1 s, 17 of processor)
+    kill_woken: 330 turns, 40 up, 250 things, 0.22 s of a processor, the page after 0.80 s, 9 frames
+  kill_woken: holds
+    kill_torn: 330 turns, 0 up, 249 things, 1.00 s of a processor, the page after 0.45 s, 39 frames
+      stands: 35 of 39 frames show another page. Row 4 was '1  def f328(a, b):                                                                                                                    python' and is 'The harbor of day 328 is told here with some words and code328.py, long enough that it takes a second row in the window of a person who reads'. The rows above and at the foot were ['furb /tmp/furb-client-v5botukw/room Agents 1 asks you ⌃B', 'THINGS 249 ? main asks you 23s', 'tests idle now',
+  kill_torn: FAULT stands: 35 of 39 frames show another page. Row 4 was '1  def f328(a, b):                                                                                                                    python' and is 'The harbor of day 328 is told here with some words and code328.py, long enough that it takes a second row in the window of a person who reads'. The rows above and at the foot were ['furb /tmp/furb-client-v5botukw/room Agents 1 asks you ⌃B', 'THINGS 249 ? main asks you 23s', 'tes
+    kill_texts: 40 turns, 0 up, 44 things, 0.92 s of a processor, the page after 0.17 s, 62 frames
+  kill_texts: holds
+  3 plays, 1 faults
+unplayed: holds (83.2 s, 72 of processor)
+drives-6: holds (12.3 s, 11 of processor)
+editor: holds (109.5 s, 25 of processor)
+
+reload_memory: holds, and failed before on the same files: chance or a busy machine breaks it (23.5 s, 12 of processor)
