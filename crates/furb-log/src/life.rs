@@ -118,7 +118,7 @@ pub(crate) fn changes(db: &Connection, before: Option<i64>) -> Result<(Option<St
 }
 
 pub(crate) fn keep_texts(db: &Connection, texts: &str) -> Result<()> {
-  db.execute("insert or replace into stood select 1, max(row), ? from log having count(*) > 0", [texts])?;
+  db.execute("insert or replace into stood select 1, row, ? from log order by row desc limit 1", [texts])?;
   Ok(())
 }
 

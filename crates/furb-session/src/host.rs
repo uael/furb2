@@ -24,7 +24,7 @@ use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, MAIN, May, Stage, Stand
 use futures_util::{FutureExt as _, select_biased};
 use rustix::net::sockopt::set_socket_send_buffer_size;
 use serde_json::{Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs::{self, File}, future::pending, io, iter::{self, Peekable}, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::{Drain, IntoIter}};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs::{self, File}, future::pending, io, iter::{self, Peekable}, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::{Drain, IntoIter}};
 
 mod asks;
 mod change;
@@ -201,7 +201,12 @@ pub(crate) fn reads(session: &Path) -> Result<()> {
   let logs: Vec<_> = fs::read_dir(session).into_iter().flatten().flatten().map(|one| one.path().join("log")).filter(|log| log.is_file()).collect();
   // The first time takes seconds, in which agents go on. Each further one meets those alone, so few are left for the moment at which all wait.
   let changed = iter::repeat_n(logs, 3).flatten().filter_map(|log| Log::begins(&log).ok()).filter(|(log, _)| log.is_open());
-  changed.map(|(mut log, _)| log.leaves().and(log.close())).reduce(Result::and).unwrap_or(Ok(()))
+  let live = changed.map(|(mut log, _)| log.leaves().and(log.close()).map(|()| log.path().to_owned())).collect::<Result<BTreeSet<_>>>()?;
+  // What a wake and a window ask next of an agent at work. The loop of the furb that begins waited 4 s for these pages, which stay in memory for seconds.
+  live.iter().filter_map(|log| Log::begins(log).ok()).try_for_each(|(mut log, _)| {
+    drop((log.changes(None), log.commands(), log.shows((0, i64::MAX), false, FEW), log.open_entries(Out { also: "", to: &mut Vec::new() })));
+    log.close()
+  })
 }
 
 /// Do this with a log, and once more on its spare when the log proves to be damaged. It gives nothing where none stands, also when a damaged one
@@ -471,7 +476,7 @@ impl Host {
     self.crowded = self.agents.values().any(|session| session.waits_for_place(now)).then(|| self.crowded.unwrap_or(now));
     let first = self.first();
     self.agents.values_mut().filter(|session| goes(session, stays(session, &first, self.crowded.is_some()))).for_each(|session| session.leaves_place(&mut self.ran));
-    while self.agents.values().filter(|session| session.saves).count() < SAVES && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe()) && session.ripe().is_some() {
+    while !self.build.comes() && self.agents.values().filter(|session| session.saves).count() < SAVES && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe()) && session.ripe().is_some() {
       session.save();
     }
     Ok(())

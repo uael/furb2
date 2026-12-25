@@ -7,9 +7,10 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 
 impl Host {
-  /// Whether no step begins now, since a newer furb takes over.
+  /// Whether no step begins now, since a newer furb takes over. While a memory goes to the disk all goes on, and no other one is saved: an `exec` waits
+  /// until each thread has left the system, and the end of one such file held a whole session for 5 to 20 s.
   pub(super) fn holds(&self) -> bool {
-    self.full.is_some() || self.build.comes()
+    self.full.is_some() || self.build.comes() && !self.agents.values().any(|one| one.saves)
   }
 
   /// Once no step runs, this process goes on as the furb that is ready. A new one plays the last events again from the log.
@@ -24,7 +25,7 @@ impl Host {
     if !self.agents.values().any(Session::opens) && eldest(&self.agents).is_some_and(|first| first.halted.is_none()) {
       self.build.opened()?;
     }
-    if self.build.comes() && self.agents.values().all(Session::rests) {
+    if self.build.comes() && self.agents.values().all(|one| one.rests() && !one.saves) {
       // What the next furb asks of each log is known here in a moment, and there only after the disk, while everybody waits.
       self.agents.values().filter(|one| one.log.is_open() && one.late.is_none() && one.synced == one.row).for_each(Session::leaves);
       self.build.over()?;
