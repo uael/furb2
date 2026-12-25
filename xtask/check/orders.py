@@ -2084,6 +2084,16 @@ def tells(texts, Walk):
   w.undone(name)
   if [a[:2] for a in w.open.values()] != [("reply", "room")]: return f"after it there runs {w.open}"
 
+@own("a program sleeps and nobody is told until when")
+def sleeps(texts, Walk):
+  """What waits only for an hour names it, so a person reads it and need not ask. A timer of a kit, a timeout and a sleep that was stopped are no hour of the work."""
+  w = Walk(texts, []); w.step("kit", "ticks", "async def _ticks(): await asyncio.sleep(90)\nstart(_ticks)", {}); w.step("ask", "ask9", "int", "work", []); [name] = w.open; began, seen, holds = w.now, [], w.holds
+  w.holds = lambda got: (seen.append(got["waits"]["ask9"]), holds(got))
+  w.give(name, ["async def late():\n  try: await asyncio.wait_for(asyncio.Event().wait(), 1800)\n  except TimeoutError: pass\nt = asyncio.create_task(asyncio.sleep(900)); u = asyncio.create_task(late()); await asyncio.sleep(0); t.cancel()\nawait asyncio.sleep(3600); answer(1)", 100])
+  named = seen[-1]
+  if not (len(named) == 1 and named[0][:6] == "clock " and 3590 < float(named[0][6:]) - began < 3700): return f"it waits for {named} since {began}"
+PLANTS += [("a sleep does not say until when", '["clock" + f" {far:.0f}" * (far - loop().time() > 60)]', '["clock"]'), ("the timer of a kit stands as the hour of the work", "h._context.get(program) in running and ", ""), ("a timeout stands as the hour of the work", ' and "_set_r" in repr(h._callback)', "")]
+
 @own("an event with more words than a hook takes")
 def grows(texts, Walk):
   """An event gets one word more in a later furb. A kit that was written before takes those that it knows, and one that takes all gets each."""

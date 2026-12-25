@@ -579,7 +579,8 @@ def outside():
 
 def waits(p):
   """What can wake you: each call that the world ends, and the clock."""
-  return [a.id for a in outside()] + ["clock"] * bool(running and loop().timers)
+  far = min((at for at, _, h in loop().timers if h._context.get(program) in running and "_set_r" in repr(h._callback)), default=0)
+  return [a.id for a in outside()] + ["clock" + f" {far:.0f}" * (far - loop().time() > 60)] * bool(running and loop().timers)
 
 def _run_reply(a, code, used, *_):
   me.used = used or me.used
@@ -727,8 +728,7 @@ def _wake(p):
     p.ended.remove(a)
     if a.heard: continue
     p.unread, p.now = True, p.now or a.ask is not p.on
-    got = a.exception() or a.result()
-    told = _came_of(a, got)
+    told = _came_of(a, a.exception() or a.result())
     if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)
     if p.who: a.space.run(send, "say", p.who, p.id, shorten(f"{a.id}: {told}".strip()))
 

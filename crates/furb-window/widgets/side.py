@@ -20,11 +20,11 @@ def stands(agent):
     if states(agent)[0][0]["state"] == "stuck": return 0, ("■ ", "warn"), states(agent)[0][1], still
     return 3, ("‖ ", "warn"), states(agent)[0][1], still
   if works: did_last[agent] = me.now, min(open_ or [a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("working", "dim")]
-  if not (open_ or works or on):
+  if not (open_ or works or on or any(n[:6] == "clock " for n in waits.get(agent, {}).get("room", ()))):  # it can sleep for you
     coming = min((a.at for a in running() if a.kind == "ask" and a.agent != agent and a.words[0] == agent and me.now - a.at < 600 and f"{a.agent}.{a.name}" not in waits.get(agent, {})), default=me.now)  # it was asked and has not begun, as on a full machine. Later it sleeps: the session has not read its past since it began
     return (2, ("  ", ""), coming, [("starting", "dim")]) if me.now - coming >= 1 else (3, ("  ", ""), agents.get(agent, {}).get("at"), [("idle", "faint")])
   if works or open_ and me.now - did_last.get(agent, (0,))[0] < 1: return 1, ("  ", ""), *did_last[agent][1:]
-  began = max(min([a.at for a in on] or open_), getattr(calls.get((agent, agents.get(agent, {}).get("last"))), "at", 0))
+  began = max(min([a.at for a in on] or open_ or [0]), getattr(calls.get((agent, agents.get(agent, {}).get("last"))), "at", 0))
   each_ = {name: since(me.now - at) for name, at in waited(agent).items()}
   names_ = [p for name, ago in each_.items() for p in ((", ", "dim"), (name, "dim", *[f"agent {name}"] * (name in agents)), (f" {ago}" * (len(each_) > 1 and ago != since(me.now - began)), "faint"))][1:]  # who has no time of his own has that at the right
   return 2, ("  ", ""), began, [("waiting for ", "dim"), *names_] if names_ else [("waiting", "dim")]

@@ -405,7 +405,7 @@ def cancel(s):
   word = "try: got = await ask(str, 'Q', {to}, first_programs=[\"await asyncio.sleep(60); answer('A')\"])\nexcept Refused as why: got = f'refused: {{why}}'\nanswer(got)"
   for key, to, agent, kill in ("a", "await start_agent('kid')", "kid", True), ("b", "''", "main", False):
     id = s.ask(key, word.format(to=to))
-    name = s.until("sleep", 20, lambda: [name for said, in s.rows("select waits from life", agent) for name, names in json.loads(said).items() if names == ["clock"] and name != id])[0]
+    name = s.until("sleep", 20, lambda: [name for said, in s.rows("select waits from life", agent) for name, names in json.loads(said).items() if [n[:5] for n in names] == ["clock"] and name != id])[0]
     s.send({"key": f"stop {key}", "to": agent, "stop": name})
     if kill: s.again()
     law(str(s.answer(id, most=10)).startswith("refused: "), "the asker got", s.said("answer"))
@@ -1628,7 +1628,7 @@ def asked_back(s):
   """An agent went back to before a question of another one, which waited for its answer for ever."""
   s.answer(s.ask("a", "answer(await start_agent('kid'))"))
   s.answer(here := s.ask("b", "answer(1)", to="kid"), "kid")
-  id = s.ask("c", "try: got = await ask(str, 'Q', 'kid', first_programs=['await asyncio.sleep(60)'])\nexcept Refused as why: got = f'refused: {why}'\nanswer(got)")
+  id = s.ask("c", "try: got = await ask(str, 'Q', 'kid', first_programs=['await asyncio.sleep(90)'])\nexcept Refused as why: got = f'refused: {why}'\nanswer(got)")
   s.until("sleep", 20, lambda: "clock" in str(s.rows("select waits from life", "kid")))
   s.send({"key": "back", "to": "kid", "command": f"/rewind {here[3:]}"})
   law(str(s.answer(id, most=20)).startswith("refused: "), "the asker got", s.said("answer"))
