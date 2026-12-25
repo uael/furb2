@@ -207,12 +207,12 @@ def takes_one(w):
   import time
   link, settings = w.base / "home/kits/pocket", w.base / "home/furb.toml"
   w.resize(120, 40); hub = _hub(w, True); was = settings.read_text()
-  w.type("/kits\r"); w.until(r"Kits +\d+ on "); w.until("2 kits on GitHub"); w.type("\r"); w.until(r"Subtitles +by maker, who makes furb +★ 41"); w.until(r"Pocket +by someone +★ 7 .*5mo"); w.shown("takes_one")
-  assert "furb-old" not in w.text() and w.text().count("★ 41") == 1, "one that came with furb stands among those to fetch:\n" + w.text()
+  w.type("/kits\r"); w.until(r"Kits +\d+ on "); w.until("2 kits on GitHub"); w.type("\r"); w.until(r"Subtitles +by maker, who makes furb +✶ 41"); w.until(r"Pocket +by someone +✶ 7 .*5mo"); w.shown("takes_one")
+  assert "furb-old" not in w.text() and w.text().count("✶ 41") == 1, "one that came with furb stands among those to fetch:\n" + w.text()
   w.type("phone"); w.until(r"Kits +\d+ found"); w.press(*w.find("Pocket +by someone")); w.until("It adds +/pocket, a line at the top"); w.until("Version +\\w{7} of " + time.strftime("%-d %B %Y", time.localtime(time.time() - 150 * 86400))); w.until("esc all kits.*\n(?s:.*)enter install"); w.until("the program pocket.js and commands of the shell"); w.until("all that you can do on this machine"); w.until("Your first kit from someone"); w.shown("takes_one_page")
   assert not link.exists() and not any("info/refs" in path for path in hub.asked), "it came before he said so"
   w.type("\r"); w.until("POCKET stands"); w.until(r"Pocket +on +by someone"); w.until(r"enter settings +o turn off +x remove"); w.until("It came from +someone/furb-pocket"); assert (link / "pocket.js").is_file(); w.shown("takes_one_on")
-  w.type("\x1b"); w.until(r"Kits +\d+ found"); w.until(r"Pocket +by someone +on"); w.type("\t"); w.until("x remove"); w.press(*w.find("x remove")); w.until(r"Kits +\d+ found"); w.until(r"(?s)\A(?!.*POCKET stands)"); w.until("Pocket +by someone +★ 7")
+  w.type("\x1b"); w.until(r"Kits +\d+ found"); w.until(r"Pocket +by someone +on"); w.type("\t"); w.until("x remove"); w.press(*w.find("x remove")); w.until(r"Kits +\d+ found"); w.until(r"(?s)\A(?!.*POCKET stands)"); w.until("Pocket +by someone +✶ 7")
   assert not link.is_symlink() and [line for line in settings.read_text().split("\n") if line and line[0] != "["] == [line for line in was.split("\n") if line and line[0] != "["], settings.read_text()
   w.type("\x1b"); w.until(r"(?s)\A(?!.*Kits +\d+ found)"); assert "Could not read furb.toml" not in w.text(), w.text()
 
