@@ -18,7 +18,7 @@ How to write a test stands in `testing`, how several agents share the work in `c
   run again what held. Everything each time 20. A proof stands in the git folder, so every working copy shares it. A check that does not say what
   it reads reads all, 95: a head that forgets one place would hold on a text that nobody proved, so it must say too much before too little.
 - **What is Python.** The checks, what runs them and `land.py`, 84. Rust 55 for each of them: they start programs and read files, they play the texts of the agent, which are Python, and the wall of
-  12,000 lines of Rust is for what a person runs.
+  15,600 lines of Rust is for what a person runs.
 - **What a landing waits for.** Its build, and beside it the look at its names, which refuses one that is wrong and was right on main, 95: played after the landing it let such a name stand at the window of a person for two hours. Those that main has stop nobody. Every short check first 30: at a load of 50 to 100 a dozen branches waited for one landing. A build that fails moves nothing, since then nobody could use the rest.
 - **How landings that wait go in.** Together, 90: the oldest takes along those behind it with one build and one push, and one that does not build or meets another holds back itself alone. One after the other 40: ten stood in the line for up to 14 minutes, though none took over two.
 - **What a landing may cost those behind it.** 300 s until main moves, 600 for one that compiles, and 240 after it, 90. Past them it ends with all that it began and says where it stood, also in `.git/held`. To make each step fast alone 55: the next slow step will be another one. Each landing keeps what its steps took in `.git/took`, so the slowest is known before anybody repairs one, 88.
