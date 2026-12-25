@@ -41,7 +41,7 @@ def looks_on(paper):
 @widget("screen")
 def screen():
   works_, said, room = held("runs"), show("notices"), held("room")
-  if room and room[0] == "f" and room is me.held.get("room") and where.at is None:  # what came since stands under it, so his message stays
+  if room and room[0] == "f" and room is me.held.get("room") and not places.get(view.agent):  # what came since stands under the end of it, so his message stays
     had = {key_ for key_, _ in room[2]}
     last = max((n for n, i in enumerate(items) if i.key in had), default=len(items))
     room = [*room[:2], room[2] + [[i.key, node] for i in [*items[last + 1:], *unsent()] if (node := kept_node(i))]]
