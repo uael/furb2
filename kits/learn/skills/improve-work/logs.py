@@ -2,7 +2,7 @@
 import shlex as _shlex
 
 def search_logs(pattern, who="", kinds="ask,answer,message,say", most=60):
-  """Find a regular expression in the logs of all agents of this session, also of those that ended, the newest rows last: await search_logs("red door|blue gate"). who takes some of them by their folders, as "main,tests": a folder keeps the first name of its agent. kinds="wrote,done" finds in their programs and in what came of them, which is long."""
+  """Find a regular expression in the logs of all agents of this session, also of those that ended, the newest rows last. You read them with no print: await search_logs("red door|blue gate"). who takes some of them by their folders, as "main,tests": a folder keeps the first name of its agent. kinds="wrote,done" finds in their programs and in what came of them, which is long."""
   return bash(f'python3 - {_shlex.join([pattern, who, kinds, str(most)])}', _FINDS, show=span(), ok=None)
 
 _FINDS = r"""
