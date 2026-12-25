@@ -21,7 +21,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/close_pane` | Close this pane of Rex. The session goes on, and so does all that runs in it | rex |
 | `/codex_login` | Sign in to ChatGPT | codex |
 | `/compact` | Compact the context. The agent chooses what stays of its past, and the rest goes | compact |
-| `/config` | Show every setting and change it in its place, or change one: /config key value |  |
+| `/config` | Show every setting and change it in its place, or change one: /config key value | preferences |
 | `/context` | See what fills the context. f4 does the same | gauge |
 | `/copies` | See where sessions are copied | copies |
 | `/copy` | Copy the last thing that an agent said. A drag of the mouse copies any part |  |
@@ -61,6 +61,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/skills` | List or search the skills. Which are on, or all that is said of those that a word finds | skills |
 | `/spending` | See what all sessions cost. Today or in the last days, at list price | spending |
 | `/stop` | End what runs: one call by its name, all that an agent does, or everything |  |
+| `/theme` | Choose the colors of the window. Each set shows on the page as you move to it, enter keeps it and esc goes back | skins |
 | `/trend` | See whether the agent gets better. The time and the tokens of each commit, and how many needed a repair soon after | learn |
 | `/unsay` | Take back your last message. As long as no reply has begun on it, nobody reads it | rewind |
 | `/voice` | Talk with it from a phone. The camera of the phone opens the page by a code | voice |

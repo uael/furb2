@@ -53,6 +53,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [openai](#openai) | Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough. | on |
 | [patience](#patience) | Asks an agent that waits long on what runs whether that is right, so that no work stands still in silence. | on |
 | plan | By ctrl+t or /plan the agent that you talk to only thinks and answers: no file changes and no command runs until you take it back. | on |
+| preferences | Shows every setting on one page, with its value and where it comes from, and changes it in its place. | on |
 | projects | The side lists your sessions under their projects, with the branch and the state of each. A right click on a session or an agent renames, groups, pauses or stops it, or keeps it at the top. | on |
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
@@ -60,7 +61,9 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | shortcuts | /keys shows what each key does. alt+pageup and alt+pagedown go from message to message, and ctrl+l opens what the last command wrote. | on |
 | sight | Images: a screenshot, a photo or a drawing, as you see it. | on |
 | [skills](#skills) | Offers your skills to each agent, which loads one when a task needs it. | on |
+| [skins](#skins) | /theme shows sets of colors, each on the page as you move through them. Every one is for dark and light terminals. | on |
 | spending | What the replies of all sessions cost today and in the last seven days: by agent, session, account, model and hour, and who uses up each limit. | on |
+| starters | The first page of a session offers what stands open in the folder, such as changes with no commit. A click or ↓ puts one into the input, where you change it before you send it. | on |
 | store | Brings kits from repositories, updates them and takes them away. | on |
 | strain | While the processors are full, the side says which agent and which of its commands takes the most of them. | on |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
@@ -226,6 +229,12 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Setting | What it does | At the start |
 |---|---|---|
 | `kits.skills.without` | Skills that no agent is offered, each by its name. * stands for any part of a name, as in "old-*". A project can have its own list | `[]` |
+
+### skins
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.skins.colors` | The set of colors of each window. /theme shows them on the page before you choose. Each follows the paper of your terminal, dark or light, and is made to be read there. two-hues keeps blue and orange apart from each other for eyes that mix up red and green | `"furb"` |
 
 ### team
 
