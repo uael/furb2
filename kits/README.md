@@ -102,7 +102,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | `ask` | id, answer_type, text, first_programs, who | it is asked |
 | `call`, `done` | kind and its words; id, value, error | a call begins, and one ended, also a question by its answer |
 | `say` | to, about, text | the agent speaks |
-| `stop` | id | something was stopped |
+| `stop` | id, and who when a person sent it | something was stopped |
 | `command` | who, line | a person typed a command, which has begun |
 | `rest` | | the last thing that ran for an ask ended |
 | `tick` | | a time came for which something waits |
