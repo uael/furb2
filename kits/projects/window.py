@@ -9,9 +9,10 @@ HUES = "you", "accent", "keyword", "good", "rose", "number"
 siblings = types.SimpleNamespace(rows=None, wrong=[], said={}, at=0.0, runs=None)
 HOW = {"asks": ("asks", "asks you", "warn"), "works": ("", "working", "dim"), "silent": ("", "not answering", "warn"), "halted": ("stuck", "cannot go on", "bad"), "paused": ("paused", "paused", "warn"), "rests": ("", "idle", ""), "ended": ("", "closed", "")}  # the signs and inks of an agent that stands so
 
-def at_it(one): return sum(t.get("state") == "works" for t in one.get("talks") or []) * ("/" not in one["id"])  # how many of its agents work
+def of_agent(id): return "/" in id.partition(" ")[0]  # it names an agent beside the first one of its session. The id of one on another machine has a folder behind its blank
+def at_it(one): return sum(t.get("state") == "works" for t in one.get("talks") or []) * (not of_agent(one["id"]))  # how many of its agents work
 
-def has_row(one): return "/" not in one["id"] or one.get("state") == "asks" or one["id"] in {*chose("pinned", []), *told.chosen.get("groups", {})}  # an agent of another session while it asks him or where he put it: 37 of one project left no room for the rest
+def has_row(one): return not of_agent(one["id"]) or one.get("state") == "asks" or one["id"] in {*chose("pinned", []), *told.chosen.get("groups", {})}  # an agent of another session while it asks him or where he put it: 37 of one project left no room for the rest
 
 def talks_of(one):
   """The rows of a session: itself, then each other agent with which a person talks in it, as session/agent. Those of this session stand below it as its agents."""
@@ -90,7 +91,7 @@ def nearby(every=5):
   if not siblings.runs and me.now - siblings.at >= every: asks_near()
   again(every)
   rank = {"asks": 0, "works": 1}
-  return siblings.rows and sorted((one for one in rows_of() if one["id"] != me.session and one["name"]), key=lambda one: ("/" in one["id"] and one.get("state") != "asks", rank.get(one.get("state"), 2), -(one.get("at") or 0)))  # a session goes before its agents
+  return siblings.rows and sorted((one for one in rows_of() if one["id"] != me.session and one["name"]), key=lambda one: (of_agent(one["id"]) and one.get("state") != "asks", rank.get(one.get("state"), 2), -(one.get("at") or 0)))  # a session goes before its agents
 
 def headed(one):
   """What a session is called. One with no name of its own has the last part of its folder, or its first words."""
@@ -369,7 +370,7 @@ def _(below):
   place = {id: n for n, id in enumerate(order_())}  # those at work keep their place while they work
   rank = lambda a, one: (bool(one["archived"]), {"asks": 0, "works": 1}.get(one.get("state"), 2), place.get(one["id"], -1) if one.get("state") == "works" else -(one.get("at") or 0))
   mine.sort(key=lambda a: (["Waits for you", "Working", "Idle", "Archived"].index(a.under), rank(a, rows[a.thing])))
-  mine = [a for a in mine if a.under == "Waits for you" or "/" not in rows[a.thing]["id"]]  # the other agents of a session are found by a word
+  mine = [a for a in mine if a.under == "Waits for you" or not of_agent(rows[a.thing]["id"])]  # the other agents of a session are found by a word
   mine, aside = [a for a in mine if a.under != "Archived"], [a for a in mine if a.under == "Archived"]
   if aside and not getattr(p, "aside", False):  # one row until he opens it
     more = deed(f"{len(aside)} archived", lambda: setattr(p, "aside", True), group="Sessions", stays=True, says=("show", ""), tells=("", "", ""), thing="archived")
