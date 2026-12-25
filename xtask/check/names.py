@@ -1,4 +1,4 @@
-"""names: each name in the Python of this repository is bound somewhere and used, no def hides another one, and each call gives what its function takes. No short check runs a try.py or a
+"""names: each name in the Python of this repository is bound somewhere and used, no def hides another one, each call gives what its function takes, and somebody calls each function of a kit and a widget. No short check runs a try.py or a
 branch that only a fault takes, so a name or a call that a change left behind there breaks long after it. A kit runs under the names of furb, and its part of the window
 under those of crates/furb-window/widgets/window.py alone.
 
@@ -9,7 +9,7 @@ under those of crates/furb-window/widgets/window.py alone.
 # [tool.furb.names]
 # when = "commit"
 # ///
-import ast, concurrent.futures, json, pathlib, re, subprocess, sys, tempfile
+import ast, collections, concurrent.futures, json, pathlib, re, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RULES = "F401", "F811", "F821", "F823", "F841"
@@ -77,6 +77,30 @@ def hollow(root):
   for path in sorted(root.glob("kits/*/kit.toml")):
     if not any((path.parent / one).exists() for one in ("agent.py", "window.py", "skills")) and not re.search(r"(?m)^program *=", path.read_text()): yield f"{path.relative_to(root)}:1:1: this kit has no agent.py, window.py, skills or program, so every session says that it could not be read"
 
+def idle(root):
+  """Each Python function of a kit or a widget that nobody calls, as Rust tells one of its own. What furb calls by itself counts as called: what stands under a decorator such as @on, a verb of an agent.py and each method of what a verb gives, and a door that Rust or a text names."""
+  plain, defs, uses = {"property", "staticmethod", "classmethod", "cache", "lru_cache", "contextmanager", "asynccontextmanager"}, [], collections.Counter()
+  own = (ast.FunctionDef, ast.AsyncFunctionDef)
+  def words(tree):
+    """The names that a piece of code uses. A text counts, since a door is taken by its name, and what says what a function does calls nothing."""
+    told = {id(n.body[0].value) for n in ast.walk(tree) if isinstance(n, (*own, ast.ClassDef, ast.Module)) and n.body and isinstance(n.body[0], ast.Expr)}
+    for n in ast.walk(tree):
+      if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load): yield n.id
+      elif isinstance(n, ast.Attribute): yield n.attr
+      elif isinstance(n, ast.alias): yield n.name
+      elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in told: yield from {*re.findall(r"[A-Za-z_]\w+", n.value)}
+  for path in sorted([*root.glob("kits/**/*.py"), *root.glob("crates/**/*.py")]):
+    if path.name.startswith("try") or path.name == "check.py": continue  # what a proof alone calls is used by nobody
+    tree = ast.parse(path.read_text()); uses.update(words(tree))
+    if path.parts[-3] != "kits" and path.parent.name != "widgets": continue
+    for n in tree.body:
+      for one in [n] if isinstance(n, own) else n.body if isinstance(n, ast.ClassDef) and not n.bases else []:
+        by = {ast.unparse(d).partition("(")[0].rpartition(".")[2] for d in getattr(one, "decorator_list", [])}
+        if isinstance(one, own) and by <= plain and one.name[:2] != "__" and not (path.name == "agent.py" and n.name[0] != "_" and one.name[0] != "_"): defs.append((path, one))
+  for path in root.glob("crates/**/*.rs"): uses.update({*re.findall(r"[A-Za-z_]\w+", path.read_text())})
+  for path, one in defs:
+    if uses[one.name] < 9 and uses[one.name] <= collections.Counter(words(one))[one.name]: yield f"{path.relative_to(root)}:{one.lineno}:1: nobody calls {one.name}()"
+
 def wider(files, few):
   """The kinds of files in which one of these can have broken a name, and which files of them to look at: these, each that imports one, and all that run under one."""
   words = "|".join(re.escape(path.stem) for path in few if path.parent == ROOT / "xtask/check")
@@ -90,6 +114,7 @@ def main():
   files, faults, few = {}, [*hollow(ROOT)], {ROOT / name for name in sys.argv[2:]}
   for path in subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split():
     if (ROOT / path).is_file(): files.setdefault(under(ROOT / path), []).append(ROOT / path)
+  if not few or any(path.is_relative_to(ROOT / one) for path in few for one in ("kits", "crates")): faults += idle(ROOT)
   if few: files, few = wider(files, few)
   else:  # what breaks a name far from the file that changed, as xtask/check/parts.py for land.py, must be among what a landing looks at
     for one, other, no in ("xtask/check/parts.py", "xtask/check/land.py", "kits/web/agent.py"), ("crates/furb-window/widgets/window.py", "kits/choose/window.py", "xtask/check/land.py"), ("crates/furb-agent/text/engine.py", "kits/web/agent.py", "kits/choose/window.py"):
@@ -98,6 +123,8 @@ def main():
   with tempfile.TemporaryDirectory() as at, concurrent.futures.ThreadPoolExecutor() as pool:
     (planted := pathlib.Path(at) / "hollow/kits/planted").mkdir(parents=True); (planted / "kit.toml").write_text('about = "Nothing"\n')
     if not [*hollow(pathlib.Path(at) / "hollow")]: faults.append("a kit that brings its kit.toml alone was not seen")
+    (planted / "agent.py").write_text("def verb(): return _used()\ndef _used(): pass\ndef _nobody(): return _nobody()\n@on('say')\ndef _hook(): pass\nclass Given:\n  def step(self): pass\n  def _left(self): pass\n")
+    if (found := [line.rpartition(" ")[2] for line in idle(pathlib.Path(at) / "hollow")]) != ["_nobody()", "_left()"]: faults.append(f"of planted functions these count as called by nobody: {found}, and not _nobody() and _left()")
     for kind, said in zip(files, pool.map(lambda kind: [*look(kind, files[kind], pathlib.Path(at).resolve() / kind, few)], files)):
       planted = [line for line in said if line.startswith("planted/")]
       faults += [line for line in said if line not in planted and not ("F401" in line and line.startswith(tuple(f"{folder}/" for folder in GIVES)))]
