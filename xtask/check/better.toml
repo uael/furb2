@@ -210,6 +210,7 @@ unit = "faults"
 better = "less"
 old = { value = 1, at = 2026-12-22, revision = "815078e8f", by = "xtask/check/lessons.toml: a limit paused the work of a night" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/night.py 28800"
+last = { value = 1, at = 2026-12-25, revision = "b2b10f1ba with 01e085b04", by = "two hours, seed 27: answers of a person got lost after some 200 lines" }
 long = "it plays a night"
 owner = "providers"
 
@@ -377,7 +378,7 @@ about = "Systems that it runs on"
 unit = "systems"
 better = "more"
 old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "crates/xtask/src/scope.rs:21: Linux, macOS and Windows" }
-new = '''id=$(gh run list -w installs -b main -s completed -L 1 --json databaseId --jq '.[0].databaseId') && gh run view "$id" --json jobs --jq '[.jobs[] | select(.conclusion == "success" and (.name | IN("linux", "mac", "windows")))] | length | "\(.) systems"''''
+new = '''id=$(gh run list -w release -b main -s completed -L 1 --json databaseId --jq '.[0].databaseId') && gh run view "$id" --json jobs --jq '[.jobs[] | select(.conclusion == "success" and (.name | IN("linux", "mac", "windows")))] | length | "\(.) systems"''''
 find = '(\d+) systems'
 note = "each installs furb by the line of the README, opens a window, takes a newer furb and removes it. Windows by WSL 2 alone: the old one also ran on Windows itself"
 last = { value = 3, at = 2026-12-24, revision = "530b32220", load = 249 }
