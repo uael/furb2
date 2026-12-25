@@ -7,5 +7,5 @@ steps = [
   "size=160x40",
   "keys=copy it for me<enter>",
   "until=Walrus text",
-  "until=copied \\d+ character",
+  "until=copied 11 characters: Walrus text",
 ]

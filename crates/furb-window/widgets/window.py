@@ -511,7 +511,7 @@ def again(wait):
 def copy(text):
   """Put a text on the clipboard of this person, also over ssh."""
   do("copy", base64.b64encode(text.encode()).decode()); now.marked = text
-  notice(f"copied {len(text):,} character{'s' * (len(text) != 1)}", "", 3)
+  notice(f"copied {len(text):,} character{'s' * (len(text) != 1)}: {short(text[:999].strip().split(chr(10))[0], 40)}", "", 3)
 
 def notice(said, style="dim", stay=8):
   """Say something to this person alone, for some seconds."""

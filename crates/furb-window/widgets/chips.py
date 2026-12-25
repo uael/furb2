@@ -150,7 +150,7 @@ def chipped(box_):
   """Each chip of the draft on its own ground."""
   those = [[lo, hi, f"chip-{chips.held[label][0]}"] for lo, hi, label in spots(draft.text)]
   if not draft.python: those += [[m.start(), m.end(), "chip-skill" if m[0][0] == "$" else "chip-file"] for m in NAMED.finditer(draft.text[:20000]) if not m.start() <= draft.caret <= m.end() and m[0][1:] not in agents and not any(lo <= m.start() < hi for lo, hi, _ in those)]
-  if not those: return box_
+  if draft.back and (so := draft.held.strip()): those += [[*m.span(), "bold accent"] for m in re.finditer(re.escape(so), draft.text, re.I)]
   def put(x):
     if not isinstance(x, list): return x
     if len(x) == 4 and x[0] == "e" and x[2] == draft.text: return ["e", {**x[1], "inks": those}, *x[2:]]
