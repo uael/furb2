@@ -1,0 +1,69 @@
+kits/headroom/try.py: fails
+  kits/headroom/try.py does not say what it is. Begin it with a head as xtask/check/size.py has, or with an empty [tool.furb] when it is no check
+what furb rests on is new here, so all is built first, and no check pays for that
+tests: fails (0.0 s, 0 of processor)
+  error[E0063]: missing field `feed` in initializer of `furb_client::face::Page<'_>`
+     --> crates/furb-tui/src/term.rs:518:70
+      |
+  518 |     let mut round = || pages.iter().for_each(|cells| screen.changes(&Page { cells, rows: &rows, wide, high, signs: &signs }));
+      |                                                                      ^^^^ missing `feed`
+  
+  For more information about this error, try `rustc --explain E0063`.
+  error: could not compile `furb-tui` (lib test) due to 1 previous error
+lint: fails (3.4 s, 3 of processor)
+  crates/furb-tui/src/term.rs:518: error[E0063]: missing field `feed` in initializer of `furb_client::face::Page<'_>`: missing `feed`
+    let mut round = || pages.iter().for_each(|cells| screen.changes(&Page { cells, rows: &rows, wide, high, signs: &signs }));
+agents: holds (3.6 s, 8 of processor)
+choose: holds (3.6 s, 2 of processor)
+schedule: holds (0.8 s, 1 of processor)
+browser: holds (4.8 s, 2 of processor)
+copies: holds (9.7 s, 4 of processor)
+rex: holds (10.8 s, 17 of processor)
+web: holds (2.3 s, 8 of processor)
+accept: holds (1.4 s, 0 of processor)
+backends: holds (0.1 s, 0 of processor)
+apart: holds (2.2 s, 2 of processor)
+clouds: holds (4.8 s, 0 of processor)
+contracts: holds (1.6 s, 1 of processor)
+counts: fails (0.0 s, 0 of processor)
+  error[E0063]: missing field `feed` in initializer of `furb_client::face::Page<'_>`
+     --> crates/furb-tui/src/term.rs:518:70
+      |
+  518 |     let mut round = || pages.iter().for_each(|cells| screen.changes(&Page { cells, rows: &rows, wide, high, signs: &signs }));
+      |                                                                      ^^^^ missing `feed`
+  
+  For more information about this error, try `rustc --explain E0063`.
+  error: could not compile `furb-tui` (lib test) due to 1 previous error
+deaf: holds (0.5 s, 0 of processor)
+sight: holds (26.1 s, 4 of processor)
+faces: holds (0.5 s, 0 of processor)
+commands: holds (20.6 s, 31 of processor)
+inks: holds (1.5 s, 2 of processor)
+example: holds (3.0 s, 3 of processor)
+lessons: holds (0.7 s, 1 of processor)
+licenses: holds (1.1 s, 1 of processor)
+spending: holds (43.5 s, 11 of processor)
+names: holds (5.8 s, 10 of processor)
+outside: holds (0.2 s, 0 of processor)
+pages: holds (1.3 s, 1 of processor)
+hands: fails (20.9 s, 19 of processor)
+  FAULT begins_first: While the kits of an agent begin their work, before its model reads his first words, the foot says that it works and since when. It offered to stop what it did not name. rt  t/ commands   t@ files   t⌃P palette   t
+  109 laws of the hand, each with its planted fault, 1 faults
+onename: holds (5.1 s, 4 of processor)
+paint: holds (5.6 s, 3 of processor)
+places: holds (5.0 s, 3 of processor)
+public: holds (0.9 s, 0 of processor)
+patterns: holds (7.7 s, 19 of processor)
+shows: holds (2.0 s, 2 of processor)
+replies: holds (2.4 s, 2 of processor)
+starts: holds (0.1 s, 0 of processor)
+size: holds (1.4 s, 1 of processor)
+skills: holds (0.9 s, 1 of processor)
+trees: holds (0.2 s, 0 of processor)
+waits: holds (0.1 s, 0 of processor)
+door: holds (41.3 s, 32 of processor)
+stories: holds (7.9 s, 2 of processor)
+walks-2: holds (15.2 s, 24 of processor)
+walks-1: holds (20.3 s, 32 of processor)
+tries: holds (26.8 s, 32 of processor)
+walks-3: holds (6.4 s, 21 of processor)
