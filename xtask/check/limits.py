@@ -31,7 +31,7 @@ def play(folder):
   import night
   sys.argv = words
   account, sky = os.environ["CLAUDE_CODE_OAUTH_TOKEN"], json.loads((folder / "sky").read_text())
-  with open(folder / "tries", "a") as tries: tries.write(f"{account}\n")
+  with open(folder / "tries", "a") as tries: tries.write(f"{account} {time.time():.2f} {os.getppid()} {' '.join(sys.argv)[-160:]!r}\n")
   tell = lambda **event: print(json.dumps(event), flush=True)
   how, ends = sky.get(account, ("", 0))
   if not how:
@@ -66,7 +66,7 @@ class Limits(Night):
   def law(self, holds, *why):
     if not holds: raise AssertionError(" ".join(map(str, why)))
 
-  def tries(self): return (self.folder / "tries").read_text().split()
+  def tries(self): return [row.split()[0] for row in (self.folder / "tries").read_text().splitlines()]
   def replies(self): return len(self.of_all("select 1 from entry where kind = 'reply'"))
   def waiting(self): return [name for _, name, _, call in self.open() if call[0] == "reply"]
 
@@ -144,6 +144,7 @@ def main():
     s.daemon.kill(); s.daemon.wait()
     subprocess.run(["pkill", "-KILL", "-f", str(s.folder)])
   print(f"{len(s.items)} items in 3 agents, {len(s.tries())} asks of the model")
+  if s.wrong and not plant: s.wrong.append("The asks, each with its account, its time, who began it and its words: " + (s.folder / "tries").read_text())
   if plant: s.wrong = [] if (seen := [why for why in s.wrong if why.startswith("minute")]) else [f"NOT SEEN: each agent tries a full account by itself. {s.wrong[:2]}"]
   print(*(s.wrong[:8] or [f"the control is seen: {seen[0]}" if plant else "no fault"]), sep="\n")
   if not s.wrong: shutil.rmtree(s.folder)
