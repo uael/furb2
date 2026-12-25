@@ -258,7 +258,7 @@ async def _keep(kind, place="", row=0, hold=0):
   except Refused as why: b["dirty"], b["off"][place], kept[4:] = True, [f"{why}", loop().time() + max(60, 20 * (loop().time() - began)), *[works] * f"{why}".startswith("no git")], [f"{why}"]
   else:
     b["off"].pop(place, None)
-    if (took := loop().time() - began) > 1: b["next"] = loop().time() + 20 * took  # on a busy machine fifteen agents in one folder read all of it at each reply, five at a time
+    b["next"] = loop().time() + 20 * took if (took := loop().time() - began) > 1 else 0  # on a busy machine fifteen agents in one folder read all of it at each reply, five at a time
     b["base"] = [place, got[-4], kind, row, works_on or works != b["works"]]
     if a.before_reply or works == b["works"]: kept[:] = [*got[-4:-1], place, got[-5]]
     else: b["dirty"], kept[4:] = True, ["work began before all of them were read", got[-4]]  # so what was read is of no moment
@@ -414,7 +414,8 @@ async def _said(who, to, about, *text):
     for old in [*new][:-9]: del new[old]
   b["said"].append([loop().row, who, " ".join((text[0] if text and isinstance(text[0], str) else about).split())[:200]])
   b["dirty"] = True
-  await _keep("ask" if who[0] == "@" else "reply", hold=int(len(b["off"].get(me.cwd, "yes")) > 2))  # a repository that takes longer is read beside the reply, and counts when that is done before the first work
+  by = who if len(text) == 1 else text[-1]  # an ask names itself first and who asks last
+  await _keep("ask" if by[:1] == "@" else "reply", hold=int(len(b["off"].get(me.cwd, "yes")) > 2))  # a repository that takes longer is read beside the reply, and counts when that is done before the first work
 
 @on("call")
 async def _did(kind, *words):

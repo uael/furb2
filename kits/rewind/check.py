@@ -34,9 +34,11 @@ PLANTS = [
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
   ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),
   ("the model is asked before the files of a message are kept", ', hold=int(len(b["off"].get(me.cwd, "yes")) > 2))', ')'),
-  ("files that take long to read are read again at each reply", "> 1: b[\"next\"] =", "> 99: b[\"next\"] ="),
+  ("files that take long to read are read again at each reply", "- began) > 1 else 0", "- began) > 99 else 0"),
+  ("one slow look has the files read seldom also once they are read at once again", "- began) > 1 else 0", '- began) > 1 else b.get("next", 0)'),
   ("the files of a word of a person are not kept, since they were read a short time before", 'if kind != "ask" and began', 'if began'),
-  ("a message of an agent has the files read at once, however long that takes", '"ask" if who[0] == "@" else "reply"', '"ask"'),
+  ("a message of an agent has the files read at once, however long that takes", '"ask" if by[:1] == "@" else "reply"', '"ask"'),
+  ("the files of an ask of a person are not kept, since it is taken for one of an agent", "by = who if len(text) == 1 else text[-1]", "by = who"),
   ("the first answer waits until all files are read", "loop().call_later(hold,", "loop().call_later(99,"),
   ("files that were read while a program worked count for the moment before it", 'if a.before_reply or works == b["works"]:', "if True:"),
   ("a command that a kit runs for itself counts as work", "if a.by and a.what == (kind, words)), None)", "if a.what == (kind, words)), None)"),
@@ -120,8 +122,16 @@ def spares(texts, Walk):
   if len(w.furb.me.rewind["marks"][-1][2]) < 5 or w.furb.me.rewind["marks"][-1][2][0]: return "a moment whose files nobody read has the files of another one"
   w.say("")
   if len(looks()) != 1: return "the files of a word of a person are not kept"
-  read(0.2); w.now += 300; answers(); w.step("message", "judge", "", "", "news")
+  read(0.2); w.step("message", "judge", "", "", "news")
+  if not looks(): return "the files that are read at once again are read seldom, since one look before took long"
+  while looks(): read()
+  w.now += 300; answers(); w.step("message", "judge", "", "", "news")
   if not looks(): return "the files are never read again for the work of the agent"
+  while looks(): read()
+  w.step("ask", "ask900", "str", "the work", [], "judge")
+  if looks(): return "an ask of another agent reads the files again right after a look that took ten seconds"
+  w.step("ask", "ask901", "str", "the work", [], "@ada")
+  if len(looks()) != 1: return "the files of an ask of a person are not kept"
 
 def comes(texts, Walk):
   """The agent comes to rest while its files go back. What went back is no change of another hand, so to bring back what was left brings the files too."""
