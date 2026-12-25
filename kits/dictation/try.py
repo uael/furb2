@@ -153,17 +153,17 @@ def case_types(w, fake):
 
 def case_lost(w, fake):
   """A terminal that tells releases loses one, as a phone does. No take that he does not see holds his message, and one that opened by itself goes as soon as he types or sends. Words that never come hold it for some seconds alone."""
-  def sends(text):
+  def sends(text, late="on their way|no voice was heard"):
     w.type("\r"); end, once = time.monotonic() + 20, True
     while (w.said() or [""])[-1].split() != text.split():
       assert time.monotonic() < end, (f"{text!r} was not sent", w.said(), w.text()); w.read(0.05)
-      if once and re.search("on their way|no voice was heard", w.text()): w.rest(1); once = False; (w.said() or [""])[-1].split() != text.split() and w.type("\r")  # on a machine that stood still he saw a take, whose end takes the first enter
+      if once and re.search(late, w.text()): w.rest(1); once = False; (w.said() or [""])[-1].split() != text.split() and w.type("\r")  # on a machine that stood still he saw a take, whose end takes the first enter
   write(w.base / "speech.wav", quiet(8)); ready(w); w.resize(60, 30)
   keys(w, "one"); w.until("one"); w.type(" "); w.rest(0.3); w.type("two"); w.until("one two"); w.rest(0.3); sends("one two")
-  keys(w, "three"); w.until("three"); w.type(" "); w.rest(0.05); w.type("  "); w.rest(0.1); sends("three")  # it repeated twice, so the microphone is open and he sees nothing of it yet
+  keys(w, "three"); w.until("three"); w.type(" "); w.rest(0.05); w.type("  "); w.rest(0.1); sends("three", "no voice was heard")  # it repeated twice, so the microphone is open and he sees nothing of it yet: a word that enter must wait is the fault
   keys(w, "four"); w.until("four"); hold(w, 0.8); w.until("let go"); w.type("five"); w.until("four five"); assert "let go" not in w.text(), w.text(); sends("four five")
   keys(w, "seven"); w.until("seven"); w.type(" "); w.rest(1.6); assert not list(w.base.glob("home/state/dictation/takes/*.pcm")), "it hears on after a release that was lost"
-  w.type(" "); w.type(UP); keys(w, "eight"); w.until("eight"); sends("seven  eight")
+  w.type(" "); w.type(UP); keys(w, "eight"); w.until("seven  eight"); sends("seven  eight")  # both spaces stand, and sends() counts none
   assert not fake.asked, "a space was sent as speech"
   speech(w.base / "speech.wav"); fake.delays = [60, 60]
   hold(w, 2); w.type(UP); w.until("writing"); w.type("six"); w.type("\r"); w.until("your last words are on their way"); w.rest(9.5); sends("six"); w.until("went without it")
@@ -575,7 +575,7 @@ FAULTS = [
   ("turn", "window.py", "if not me.releases or not its.ready:", "if not its.ready:"),
   ("click", "window.py", "if not here: let_go()", "pass"),
   ("parts", "hear.py", "self.parts.append(Part(at))", "self.parts.append(Part(at + 30))"),
-  ("kill", "hear.py", "      self.store()\n", "      pass\n"),
+  ("kill", "hear.py", "      self.sound += sound\n      self.store()\n", "      self.sound += sound\n"),
   ("pays", "hear.py", 'usage.get("cost")', 'usage.get("price")'),
   ("back", "window.py", "for name in names: ask(\"text\", name)", "ask(\"text\", names[-1])"),
   ("full", "hear.py", "    except OSError as why:\n      self.full = why.strerror", "    except ZeroDivisionError as why:\n      self.full = why.strerror"),

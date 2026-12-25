@@ -2,7 +2,7 @@
 
   uv run -q --no-project xtask/check/places.py
 
-It plays nothing. It reads the planted faults of hands.py, of orders.py and of each check.py of a kit, for its agent and for its window, and the lines on which the questions of aware.toml rest, and says which place stands no more, or more than once, and which fault only leaves words that no Python reads, so that its check is red for another reason.
+It plays nothing. It reads the planted faults of hands.py, of orders.py and of each check.py and try.py of a kit, for its agent and for its window, and the lines on which the questions of aware.toml rest, and says which place stands no more, or more than once, and which fault only leaves words that no Python reads, so that its check is red for another reason.
 Its control reads every file as empty and then twice, and must miss each place both times, and it puts an open bracket at some places."""
 # /// script
 # requires-python = "==3.15.*"
@@ -11,7 +11,7 @@ Its control reads every file as empty and then twice, and must miss each place b
 # reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets", "kits", "xtask/check/hands", "xtask/check/hands.py", "xtask/check/orders.py", "xtask/check/aware.toml"]
 # lands = ["crates/furb-agent/*.py", "crates/furb-client/widgets/*.py", "kits/*.py", "xtask/check/hands/*.py", "xtask/check/hands.py", "xtask/check/orders.py", "xtask/check/aware.toml"]
 # ///
-import ast, functools, pathlib, sys, tomllib
+import ast, functools, pathlib, re, sys, tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "xtask/check"))
@@ -27,6 +27,10 @@ def places():
   for kit, check in orders.CHECKS.items():
     for name, old, new in getattr(check, "PLANTS", []): yield f"the agent of {kit}", name, kit, old, new
     for name, plant in getattr(check, "WINDOW_PLANTS", {}).items(): yield f"the window of {kit}", name, f"kits/{kit}/{(*plant, 'window.py')[2]}", plant[0], plant[1]
+  for path in sorted((ROOT / "kits").glob("*/try.py")):  # (case, file beside it, old, new). It is read and never run, since it wants packages of its own
+    for node in ast.walk(ast.parse(path.read_text())):
+      match node:
+        case ast.Tuple([who, ast.Constant(str(file)), ast.Constant(str(old)), ast.Constant(str(new))]) if re.fullmatch(r"[\w/]+\.\w+", file) and not re.fullmatch(r"[\w/]+\.\w+", old): yield f"try.py of {path.parent.name}", ast.unparse(who), f"kits/{path.parent.name}/{file}", old, new
 
 @functools.cache
 def text(place): return orders.KERNEL if place == "kernel" else orders.TEXTS[place] if place in orders.TEXTS else (ROOT / place).read_text()
@@ -57,7 +61,7 @@ def main():
   many, wrong = [*places()], lost(); wrong += [*torn(many), *unasked(lambda path: (ROOT / path).read_text())]
   if len(unasked(lambda path: "")) < 9: wrong.append("the control is not seen: no question misses its cause in empty files")
   if len([*torn([(*one[:4], "(") for one in many[:9]])]) != 9: wrong.append("the control is not seen: an open bracket is a program")
-  if len(kinds := {who.split(" of ")[0] for who, *_ in many}) != 4: wrong.append(f"it read the planted faults of {sorted(kinds)} alone")
+  if len(kinds := {who.split(" of ")[0] for who, *_ in many}) != 5: wrong.append(f"it read the planted faults of {sorted(kinds)} alone")
   for how, reads in ("empty", lambda place: ""), ("twice", lambda place: text(place) * 2):
     if len(lost(reads)) != len(many): wrong.append(f"the control is not seen: with each file {how} it misses {len(lost(reads))} of {len(many)} places")
   print(*(f"FAULT {one}" for one in wrong), f"{len(many)} places of planted faults, {len(wrong)} faults", sep="\n")
