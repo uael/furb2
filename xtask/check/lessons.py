@@ -101,6 +101,7 @@ def main():
     laws = [(f"{one['name']}: {law['law']}", law) for _, one in every for law in one.get("held", []) if "instead" in law and (not words or hit(one, law))]
     copy = TMP / "furb-v2-lessons-plant"
     shutil.rmtree(copy, ignore_errors=True)
+    TMP.mkdir(exist_ok=True)  # a machine at GitHub has none yet, and a copy that fails says nothing
     cloned(ROOT, copy)
     try:
       if (got := built(copy)).returncode: sys.exit(f"this tree does not build: {got.stderr[-400:]}")
