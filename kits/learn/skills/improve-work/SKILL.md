@@ -14,7 +14,7 @@ You stand back from the work and repair nothing of the product. You find why a t
 Take the things that needed the most tries, up to 12, and never those that you remember. One that was given to you needs no choice. A try is each time that somebody called it done or landed it, and it was not right.
 - What a person said again: `print(await wishes(every=True))` and `print(await search_messages("red door|blue gate"))`.
 - Files that several commits changed for one purpose within days, and repairs soon after: `git log`.
-- How long a change took: `print(await trend())`, and `print(await pace())` where several work in one folder.
+- How many rounds a thing took, and how many commits were repaired: `print(await trend())`. How long a change took: `print(await pace())` where several work in one folder.
 
 These come from the kits wishes, learn and team, and `schedule()` below from the kit schedule. Where one is off, `await kit("wishes")` brings it to you alone. What was said before that stands in the logs: `await search_logs("red door|blue gate")` finds it in all of them, and `print(await agents(ended=True))` names all who worked here.
 
@@ -55,7 +55,7 @@ You may change instructions, skills and tools, pause, end, split or begin agents
 
 ## 5. Go on
 
-Keep four numbers that anybody understands, taken by a def that asks no model: tries until a thing is right, how often he said something again, how many changes repair one of before, and the minutes from a change until its maker sees whether it is right. `await schedule(numbers, every="day", at="08:00")` runs it, and wakes you only when it returns words: let it do so when a number got worse or a day of yours to look again has come.
+`print(await trend())` begins with four numbers of all work, by the day or the week, and asks no model: the rounds until a person takes a thing, how often he came back to one, how many commits were repaired soon, and the minutes until then. Put a def of yours around it, and `await schedule(numbers, every="day", at="08:00")` runs it and wakes you only when it returns words: let it do so when a number got worse or a day of yours to look again has come.
 Keep them, the causes and the changes in one file, `$TMPDIR/../work.md`, and tell people only what changed for them.
 
 With one agent and little work there is nothing to stand back from: read the one thing that came back, change what let it happen, and end.

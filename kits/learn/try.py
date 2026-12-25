@@ -5,7 +5,7 @@
 # when = "after"
 # reads = ["kits/learn", "crates/furb-log/src/tables.sql", "crates/furb-log/src/entry.sql"]
 # ///
-import json, os, pathlib, sqlite3, subprocess, sys, tempfile, time
+import contextlib, io, json, os, pathlib, sqlite3, subprocess, sys, tempfile, time, types
 
 HERE = pathlib.Path(__file__).resolve().parent
 TABLES = "".join((HERE.parents[1] / "crates/furb-log/src" / name).read_text() for name in ("tables.sql", "entry.sql"))
@@ -35,10 +35,13 @@ def commit(at, title, **files):
   subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@b.c", "-c", "commit.gpgsign=false", "commit", "-qm", title], check=True, env=dict(os.environ, GIT_COMMITTER_DATE="@%d +0000" % at, GIT_AUTHOR_DATE="@%d +0000" % at))
   return subprocess.run(["git", "rev-parse", "HEAD"], check=True, stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
 
-def look(program):
-  got = subprocess.run([sys.executable, "-B", str(program), "log"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+def look(program, things=()):
+  got = subprocess.run([sys.executable, "-B", str(program), "log"], input=json.dumps(things), stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
   assert not got.returncode, got.stderr[-400:]
-  return got.stdout, [[cell.strip() for cell in line.strip("|").split("|")][1:] for line in got.stdout.split("\n") if line[:2] == "| "][1:]
+  here, _, own = got.stdout.rpartition("**This agent**\n\n")
+  table = lambda text: [[cell.strip() for cell in line.strip("|").split("|")] for line in text.split("\n") if line[:2] == "| "]
+  look.here = table(here), here
+  return own, [row[1:] for row in table(own)][1:]
 
 def commits(program, now):
   """A copy leaves out what its source did, a commit that a command only lists is of nobody, and a fix counts for the commit whose lines it takes away."""
@@ -59,6 +62,23 @@ def commits(program, now):
   text, rows = look(program)
   assert rows == [["2", "15k", "1", "1 of 2", "`a.md`, `b.md`"], ["1", "0k", "3", "0 of 1", ""], ["1", "8k", "1", "", ""]], rows
   assert text.startswith("One commit took 15k tokens and 1 minutes in the first context, and 8k and 1 in the last. Of the commits that are 6 hours old, a fix came that soon to 1 of the first 1 and to 0 of the next 2."), text[:300]
+
+def everybody(program, now):
+  """The four numbers of all work, each on the day of its commit or of the thing that he took. After two weeks they are told by the week."""
+  subprocess.run(["git", "init", "-q"], check=True)
+  noon = time.mktime(time.strptime(time.strftime("%Y-%m-%d", time.localtime(now)), "%Y-%m-%d")) + 12 * HOUR
+  log = Log("log"); log.put(now - 900, "created", "born", "me", "opus"); log.reply(now - 890, 60, 1000); log.born("born")
+  t, y = noon - 48 * HOUR, noon - 24 * HOUR
+  commit(t, "feat: one", a="the first line of it\n"); commit(t + 60, "feat: two", b="another line of it\n"); commit(t + HOUR, "fix: One holds", a="the first line is right\n"); commit(t + 2 * HOUR, "fix: One holds well", a="the first line is right at last\n")
+  commit(y, "feat: three", c="a line that nobody repairs\n"); commit(now - 60, "feat: young", d="a line that is young\n")
+  look(program); (days, *rows), text = look.here
+  day = lambda at: time.strftime("%d %b", time.localtime(at))
+  assert (days, rows) == (["", day(t), day(y), day(noon)], [["Commits repaired within 6 hours", "2 of 4", "0 of 1", ""], ["Minutes until that repair, the median", "60", "", ""]]), look.here
+  assert "comes here with the first one that ends" in text, text
+  look(program, [[t, 1, 0], [t + 9, 4, 2], [y, 2, 1]]); (_, *rows), text = look.here
+  assert rows[:2] == [["Rounds until a thing is taken", "2.5", "2.0", ""], ["Things that he came back to", "1 of 2", "1 of 1", ""]] and "comes here" not in text, look.here
+  look(program, [[noon - 20 * 24 * HOUR, 3, 0], [y, 1, 0]]); (weeks, *rows), text = look.here
+  assert weeks == [""] + ["%s to %s" % (day(noon - (7 * n - 1) * 24 * HOUR), day(noon - 7 * (n - 1) * 24 * HOUR)) for n in (3, 2, 1)] and rows[0][1:] == ["3.0", "", "1.0"], look.here
 
 def answers(program, now):
   """An agent with no commit is measured by the asks of others and the messages of people that it answered, and one context alone is compared with nothing."""
@@ -82,7 +102,25 @@ def grows(program, now):
   except KeyError as why: got = "KeyError: %s" % why
   assert more and got == [(1, 1000)], got
 
-CASES = commits, answers, grows
+def busy(program, now):
+  """Where git takes too long, the answer says so and leaves the repairs out: it never says that none was needed."""
+  subprocess.run(["git", "init", "-q"], check=True)
+  t, log = int(now) - 40 * HOUR, Log("log"); log.put(t, "created", "born", "me", "opus")
+  one = commit(t + 100, "feat: one", a="the first line of it\n"); log.ran("bash", t + 90, 30, [0, one]); log.put(t + 200, "forget", None, None, [])
+  fix = commit(t + 900, "fix: One holds", a="the first line is right\n"); log.ran("bash", t + 890, 30, [0, fix]); log.born("born")
+  def run(words, **how):
+    if "-p" in words: raise subprocess.TimeoutExpired(words, how["timeout"])
+    return subprocess.run(words, **how)
+  held, out, before = {"__name__": "look"}, io.StringIO(), (sys.argv, sys.stdin); exec(compile(program.read_text(), str(program), "exec"), held)
+  held["subprocess"] = types.SimpleNamespace(run=run, PIPE=subprocess.PIPE, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired)
+  sys.argv, sys.stdin = ["look.py", "log"], io.StringIO("[]")
+  try:
+    with contextlib.redirect_stdout(out): held["main"]()
+  finally: sys.argv, sys.stdin = before
+  text = out.getvalue()
+  assert text.startswith("This machine is too busy") and "0 of" not in text and "Fixed soon" not in text and "| Commits | Tokens each | Minutes each | Changed" in text, text
+
+CASES = commits, answers, grows, everybody, busy
 def played(case, text):
   with tempfile.TemporaryDirectory() as room:
     here, program = os.getcwd(), pathlib.Path(room) / "look.py"
@@ -94,13 +132,18 @@ PLANTS = [
   (commits, "the past of the source counts", "where key = (select made from life)), 0)\").fetchone()[0]  # a copy", "where key = 'none'), 0)\").fetchone()[0]  # a copy"),
   (commits, "a commit that a command lists counts for it", "began - 1 <= when <= at[row] + 1", "True"),
   (commits, "a late fix counts", " and when[one] - when[wrote[line]] <= SOON", ""),
-  (commits, "each change of a line is a fix", "if MEND.search(title): ", ""),
+  (commits, "each change of a line is a fix", " if MEND.search(title) else ()", ""),
+  (everybody, "a commit that is young counts as one that held", "in when.items() if now - at >= SOON}", "in when.items()}"),
+  (everybody, "the last repair counts and not the first", "found.setdefault(wrote[line], when[one] - when[wrote[line]])", "found[wrote[line]] = 9999"),
+  (everybody, "what is over is counted on each day", "if begin <= at < begin + long * DAY]", "if begin <= at]"),
+  (everybody, "a month is told by its last four days", "7 if now - first > 14 * DAY else 1", "1"),
   (commits, "a feature that names a fix is one", "^(?!\\w+(\\([^)]*\\))?!?: ).*", ""),
   (commits, "a young commit is judged", "for one in those for c in one[\"commits\"] if now - when[c] >= SOON", "for one in those for c in one[\"commits\"]"),
   (commits, "the answer to any question is a change of how it works", 'own["ask%d" % row] = False', 'own["ask%d" % row] = True'),
   (commits, "two things at once count twice", "ended - max(began, end)", "ended - began + 60"),
   (answers, "a question of a kit is a piece of work", " and words[2] not in own", ""),
   (grows, "a row that came while the log was read breaks the look", 'db.execute("begin")', "pass"),
+  (busy, "a git that took too long counts as no repair", "except OSError: return", "except (OSError, subprocess.TimeoutExpired): return"),
   (answers, "one context is compared with itself", "if len(every) < 2:", "if False:"),
 ]
 

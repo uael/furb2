@@ -5,6 +5,9 @@ PLANTS = [
   ("a second one begins to improve the same work", 'if any(one["name"] == IMPROVER for one in await own.agents()): name = IMPROVER', "if False: pass"),
   ("who improves the work ends once he answered", '"me.kept = True", ', ""),
   ("a person who asked for it hears nothing", 'return await a if getattr(asking.get(), "who", "") else', "return"),
+  ("a thing that nobody counted has one round", ' and "rounds" in r]', "]"),
+  ("what is still open counts as taken", 'if r.get("state") == "done" and "rounds" in r', 'if "rounds" in r'),
+  ("what stands on the list of tasks is not counted", 'if "tasks" in kits: rows', "if 0: rows"),
   ("the skill that says how is not brought", "  if brings: await own.skill(name)\n", ""),
   ("the skill that says how stays after the question", "    if brings and name in own._on(): own._let_go(name)", "    if False: own._let_go(name)"),
   ("a skill that was on before the question goes with it", "has and name not in own._on()\n", "has\n"),
@@ -238,7 +241,21 @@ def seeks(texts, Walk):
     if got.returncode or "2 rows of 3 logs" not in got.stdout or "copy 2 say: a Red door shut" not in got.stdout or "not read: torn" not in got.stdout: return f"two agents said it once each, and it finds {got.stdout or got.stderr}"
     if "1 rows of 1 logs" not in (one := said("red door", "main", "ask", "60").stdout): return f"in the log of one agent it finds {one}"
 
-SCENES = {"a word in the logs": seeks, "one who improves the work": improves, "an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
+def numbered(texts, Walk):
+  """What a person took goes to the program that counts, from both lists. One from before they counted, one that is open and one that he dropped are left out."""
+  w = Walk(texts, ["learn"]); w.step("ask", "ask9", "int", "work", []); first = lambda kind: next((n for n, a in w.open.items() if a[0] == kind), None)
+  w.give(first("reply"), ["""class Wishes:
+  def _all(): return [{"state": "done", "ended": 7, "rounds": 3, "again": 1}, {"state": "done", "ended": 8}, {"state": "open", "rounds": 2}, {"state": "dropped", "ended": 9, "rounds": 1}]
+class Tasks:
+  async def _load(): return [{"state": "done", "ended": 11, "rounds": 1}]
+kits["wishes"], kits["tasks"] = Wishes, Tasks
+print(await trend())""", 100])
+  asked = [a[2] for a in w.open.values() if a[0] == "bash"]
+  if [(one[1], "look.py" in one[0]) for one in asked] != [("[[7, 3, 1], [11, 1, 0]]", True)]: return f"the program gets {asked}"
+  w.give(first("bash"), [0, "**All work here**"])
+  if "**All work here**" not in str(w.furb.inbox + w.furb.history): return "the agent does not read the numbers"
+
+SCENES = {"the numbers of all work": numbered, "a word in the logs": seeks, "one who improves the work": improves, "an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
 
 def steps_back(w):
   """A look at what slows the work is one row that says what the agent did, and a press names the files."""

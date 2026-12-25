@@ -1,13 +1,16 @@
 """learn: before your past shrinks you are asked what it taught the next agent, and what cost you the most."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/learn/agent.py", span()) shows it.
-COMMANDS = {"learn": "", "review_efficiency": "", "trend": "See whether the agent gets better. The time and the tokens of each commit, and how many needed a repair soon after", "step_back": "/review_efficiency", "improve_work": "Improve how the work is done. An agent finds why things take many tries, changes what causes it, and goes on by itself each day"}
+COMMANDS = {"learn": "", "review_efficiency": "", "trend": "See whether the work gets better. Rounds until a thing is taken, how often it came back, repairs, and what each commit cost the agent", "step_back": "/review_efficiency", "improve_work": "Improve how the work is done. An agent finds why things take many tries, changes what causes it, and goes on by itself each day"}
 WORDS = {"improve_work": {"goal": ""}}
-import shlex as _shlex
+import json as _json, shlex as _shlex
 
 async def trend() -> str:
-  """Whether you get better from one compaction to the next: the tokens and the minutes of each commit, how many a fix had to follow soon, and what you changed in how you work."""
-  return (await bash(f"python3 -B {_shlex.quote(settings['folder'] + '/look.py')} \"$TMPDIR/../log\"", timeout=60)).strip()
+  """Whether the work here gets better, in four numbers for each day or week: the rounds until a person takes a thing, how often he came back to one, how many commits a fix had to follow soon, and the minutes until then. Below it whether you do from one compaction to the next: the tokens and the minutes of each commit, and what you changed in how you work."""
+  rows = kits["wishes"]._all() if "wishes" in kits else []
+  if "tasks" in kits: rows = rows + await kits["tasks"]._load()
+  things = [[r.get("ended", r.get("changed")), r["rounds"], r.get("again", 0)] for r in rows if r.get("state") == "done" and "rounds" in r]  # one from before those kits counted has none
+  return (await bash(f"python3 -B {_shlex.quote(settings['folder'] + '/look.py')} \"$TMPDIR/../log\"", _json.dumps(things), timeout=240)).strip()
 
 async def learn() -> str:
   """Ask yourself what the work taught since the last time that stands in no text yet, and write it there. It starts by itself before your past shrinks."""
