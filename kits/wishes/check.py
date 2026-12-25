@@ -765,7 +765,7 @@ def beside(texts, Walk):
 def lost(texts, Walk):
   """The first agent hears once of each open wish whose holder ended, and of none whose holder rests, since he was asked himself, and never before somebody spoke in the session."""
   w = _begun(texts, Walk, "agents"); one = lambda name, **asks: {"name": name, "asks": asks}
-  w.living = [one("agent1"), one("look"), one("text", ask5=["bash6"])]
+  w.living = [one("agent1"), one("look"), one("text", ask5={"text": "Do it", "who": "agent1", "waits": ["bash6"]})]  # as asks of crates/furb-session gives one
   w.disk = {PATH: _put(*[{"id": f"wish{n}", "agent": agent, "words": f"the thing with number {n}"} for n, agent in enumerate(("look", "text", "gone"), 1)])}; w.settle()
   if w.replies_open(): return "a session in which nobody spoke goes on by itself"
   told = lambda: [text for name, text in w.furb.history + w.furb.inbox if name == "wishes" and "Nobody works on these" in text]

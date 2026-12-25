@@ -47,6 +47,12 @@ def _begun(texts, Walk, code, **given):
 def _open(w, kind): return [n for n, a in w.open.items() if a[0] == kind]
 def _says(w, value): name = _open(w, "ask")[0]; w.answer(name, w.open[name][2][1], value)
 def _reads(w): return "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+def _wall(w, room):
+  """What the command that went out asks macOS to hold. A stand-in has the place of sandbox-exec, so any machine tells it."""
+  import os, pathlib, subprocess
+  stand = pathlib.Path(room, "sandbox-exec"); stand.write_text('#!/bin/sh\nprintf %s "$2"\n'); stand.chmod(0o755)
+  line = w.open[_open(w, "bash")[0]][2][0].replace("/usr/bin/sandbox-exec", str(stand))
+  return subprocess.run(["bash", "-o", "pipefail", "-c", line], cwd=f"{room}/furb/images/work", capture_output=True, text=True, env={**os.environ, "TMPDIR": f"{room}/own", "XDG_STATE_HOME": room}).stdout
 def _runs(w): return [w.open[n][2][0].partition("\n# in place of")[0] for n in _open(w, "bash")]
 
 def asks(texts, Walk):
@@ -151,6 +157,25 @@ def reads(texts, Walk):
   w = _begun(texts, Walk, "read_only()"); w.command("/read_only no")
   if w.furb.me.read_only: return "a person cannot end it"
 
+def encloses(texts, Walk):
+  """The project of one who changes no file is shut also where it lies in a folder that is open to him, as this one in that of the images. The last rule that means a path decides."""
+  import os, re, tempfile
+  with tempfile.TemporaryDirectory() as room:
+    room = os.path.realpath(room); os.makedirs(f"{room}/furb/images/work")
+    w = _begun(texts, Walk, "read_only()"); w.say(""); w.give(_open(w, "reply")[0], ["await bash('ls')", 100])
+    wall = _wall(w, room); rules = re.findall(r"\((allow|deny) file-write\*((?: \([^()]*\))*)\)", wall)
+    def may(path): return [do for do, those in rules if not those or any(f"{room}/{path}/".startswith(f"{one}/") for one in re.findall(r'subpath "([^"]*)"', those))][-1:] == ["allow"]
+    if (got := [may(path) for path in ("furb/images/a", "own/a", "furb/images/work/a", "a")]) != [True, True, False, False]: return f"open are the images, his own folder, the project and what lies beside: {got}, by the wall {wall!r}"
+
+def shuts(texts, Walk):
+  """A command goes out behind a wall that names what a person keeps, also when nothing else holds it."""
+  import os, pathlib, re, tempfile
+  with tempfile.TemporaryDirectory() as room:
+    room = os.path.realpath(room); os.makedirs(work := f"{room}/furb/images/work")
+    wall = _wall(_begun(texts, Walk, "await bash('ls')", keeps=[".env"], folder=str(pathlib.Path(shuts.__code__.co_filename).resolve().parent)), room)
+    shut = [path for path in (".env", "b") if any(re.search(one, f"{work}/{path}") for one in re.findall(r'deny file-read-data file-write\* \(regex #"([^"]*)"', wall))]
+    if shut != [".env"]: return f"of .env, which he keeps, and b the wall shuts {shut}: {wall!r}"
+
 def keeps(texts, Walk):
   """What furb keeps for a person is no file of his work: his words go on his list, also after he said that no file may change. The agent itself writes there no more than elsewhere, and a kit no code."""
   w = Walk(texts, ["guard", "wishes"]); w.disk[".furb/wishes/.gitignore"] = "*\n"; w.step("kit", "notes", "async def note(path): await call('write', path, 'x', '.', None)", {})
@@ -213,7 +238,7 @@ def inside(texts, Walk):
       hints = [one for one in ("no command can run here", "what starts one itself cannot run here", "name a folder there") if one in _reads(w)]
       if hints != [want] * bool(want): return f"after {wrote!r} the agent reads {hints} and should read {want!r}: {_reads(w)[-500:]}"
 
-SCENES = {"what a person keeps from agents": secret, "what is kept for a person": keeps, "furb inside a sandbox": inside, "one who changes no file": reads, "a command waits for a yes": asks, "the usual ways to write a command": usual, "a command is refused": refuses, "a yes for all of a kind": always, "a command that waits is stopped": stops, "a wall around the folders": walls}
+SCENES = {"what a person keeps from agents": secret, "what is kept for a person": keeps, "furb inside a sandbox": inside, "one who changes no file": reads, "a command waits for a yes": asks, "the usual ways to write a command": usual, "a command is refused": refuses, "a yes for all of a kind": always, "a command that waits is stopped": stops, "a wall around the folders": walls, "a project in an open folder": encloses, "a wall before what he keeps": shuts}
 
 def says_yes(w):
   """The command stands in the card, a key lets it run, and its program goes on."""
