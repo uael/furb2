@@ -2,7 +2,7 @@
 draft, held = state("draft", text="", caret=0), state("aside")
 moments, backs, firsts = {}, {}, {}  # what people said, by agent and row, each going back of an agent, and the first item of what was left
 changed_by = {}  # what the commands of an agent changed between two of its replies, by its row, as the kit told it when it kept the files
-pressed = types.SimpleNamespace(at=0.0, put=None, row=None)  # when esc was pressed, the message that went back into the input, and what a press in a folded row takes back
+pressed = types.SimpleNamespace(at=0.0, row=None)  # when esc was pressed, and what a press in a folded row takes back
 
 @on("line")
 def heard(said):
@@ -108,7 +108,7 @@ def opened(name):
   if what == "undo":
     agent, undo = which.split()
     send(command=f"/rewind {undo}", to=agent)
-    if draft.text == pressed.put: draft.text, draft.caret = "", 0  # the message stands in the page again
+    if draft.text == stays_.put: draft.text, draft.caret = "", 0  # the message stands in the page again
     return True
   if what != "undone": return False  # the draft that waits has a press named aside
   held[which] = not held.get(which)
@@ -182,7 +182,7 @@ def _(below, agent, names):
   press = () if at is not None or left > 0 else (f"reverts {agent} {line}",)
   return [("reverted   ", "faint"), ("bring back", "dim", *press)] if gone else [(f"revert {short(files, 24)}", "dim", *press)]
 
-stays_ = state("stays", why={})  # why a change was not taken back, by its agent and name
+stays_ = state("stays", why={}, put=None)  # why a change was not taken back, by its agent and name, and the message that went back into the input: a window that begins anew keeps both
 @on("told")
 def refused(line, said):
   """Why a change stays, with no name that he never saw."""
@@ -242,7 +242,7 @@ async def rewind(line=""):
   send(command=f"/rewind {one.row}{words}", to=one.agent)
   if one.mine and words != " talk=no" and not draft.text:
     draft.text = (to or f"@{one.agent} " * (one.agent != me.first)) + one.text
-    draft.caret, pressed.put = len(draft.text), draft.text
+    draft.caret, stays_.put = len(draft.text), draft.text
 
 @wrap("foot")
 def hint(below):

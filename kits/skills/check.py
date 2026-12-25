@@ -12,7 +12,8 @@ PLANTS = [
   ("a skill that a message named is lost when its agent goes back meanwhile", '@on("back")\nasync def _bring', "async def _bring"),
   ("a compaction loses the list", '"created", "forget", "back")\nasync def listed', '"created", "back")\nasync def listed'),
   ("each kit of a landing brings a look", '  if name == "skills" or not hasattr(me, "skills"): return await listed()', "  return await listed()"),
-  ("a slow look after a landing holds the words of a person", '  if hasattr(me, "skills"):\n    late', '  if False:\n    late'),
+  ("a slow look after a landing holds the words of a person", '  if hasattr(me, "skills") and (', '  if False and ('),
+  ("a copy that begins before its source read the list is asked without one", ' and (in_history("skills") or not me.skills or me.given.get("bare")):', ":"),
   ("the code of a skill does not run", "  for path, text in code:", "  for path, text in ():"),
   ("a skill whose code is gone comes on in silence", '[-1] != "/" and not code: to_inbox(', '[-1] != "/" and False: to_inbox('),
   ("the code of a project runs with no yes", "    if path in waits: to_inbox(", "    if False: to_inbox("),
@@ -192,6 +193,20 @@ def landing(texts, Walk):
   if not any(a[0] == "reply" for n, a in w.open.items() if n not in was): return f"a person speaks, and no model is asked while there wait {[a[0] for a in w.open.values()]}"
   w.settle(); w.step("tick")
   if len(w.reads("skills")) != 1: return f"the list stands {len(w.reads('skills'))} times"
+
+def unread(texts, Walk):
+  """A copy begins when the list of its source came and nobody read it yet. On a busy disk it is asked for no reply before it has a list of its own."""
+  w = Walk(texts, []); w.has = w.disk = two(); w.config = "kits.none.on = false"
+  one = lambda: next(((n, a) for n, a in w.open.items() if a[0] != "reply" and "@people" not in a[2][:1]), None)
+  def ends():
+    while found := one(): name, (kind, _, words) = found; w.give(name, w.config if kind == "config" else dict.fromkeys(words[0], "") if kind == "trusts" else w.good(kind, words))
+  w.kits["skills"] = ["skills", texts["skills"], {"folder": "/kits/skills"}]; w.on.add("skills"); w.step("kit", *w.kits["skills"]); ends()
+  if not any(t[0] == "skills" for t in w.furb.inbox): return "the first look brought no list, so this scene proves nothing"
+  w.open.clear(); w.step("created", "agent2", "script", {}, ("", "")); w.step("ask", "ask9", "int", "work", [])
+  w.now += 3; w.step("tick")
+  if any(a[0] == "reply" for a in w.open.values()): return "a copy with no list of skills is asked for a reply"
+  ends()
+  if not any(a[0] == "reply" for a in w.open.values()) or not any(t[0] == "skills" for t in w.furb.history): return "the look of a copy ended, and it is not asked with its list"
 
 def bounded(texts, Walk):
   """However many skills there are the list is short, each name stands there, the nearest ones keep what is said of them, and it says that it was cut."""
@@ -388,7 +403,7 @@ def trusted(texts, Walk):
     w.give(name, *([None, "no such call"] if kind == "trusts" else [w.config if kind == "config" else w.good(kind, words)]))
   if runs("more") or not w.reads("skill a") or "no such call" not in str(w.reads("code of a")): return f"a furb that cannot ask runs the code, or says nothing: {w.reads('code of a')}"
 
-SCENES = {"a machine with no plugins": plain, "a landing gives all kits again on a busy disk": landing, "a skill that is broken": torn, "a skill of a kit of this session": made_here, "code that came with a project": trusted, "the window offers what the agent has": offers, "an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+SCENES = {"a machine with no plugins": plain, "a landing gives all kits again on a busy disk": landing, "a copy begins before anybody read the list": unread, "a skill that is broken": torn, "a skill of a kit of this session": made_here, "code that came with a project": trusted, "the window offers what the agent has": offers, "an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
 
 def lists_skills(w):
   """/skills lists each skill with where it comes from. A word of what one is for finds it, enter turns it on and off while the list stays, tab puts it into the message, and $ finds it by the same word."""

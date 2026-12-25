@@ -27,8 +27,8 @@ NEEDS = "~/.claude/plugins/installed_plugins.json", "~/.codex/config.toml", "$TM
 
 def _files(paths, known=None, most=0): return _holds(call("files", paths, known or {}, most, ".", before_reply=True))
 def _holds(a):
-  """A look holds the next reply. Once this agent has its list that ends after two seconds: on a busy disk a person waited minutes for a word, and what the look finds is told with the turn after."""
-  if hasattr(me, "skills"):
+  """A look holds the next reply. Once this agent has its list that ends after two seconds: on a busy disk a person waited minutes for a word, and what the look finds is told with the turn after. A copy that begins before its source read the list has none."""
+  if hasattr(me, "skills") and (in_history("skills") or not me.skills or me.given.get("bare")):
     late = loop().call_later(2, lambda: (setattr(a, "before_reply", False), _offer()))
     a.add_done_callback(lambda _: late.cancel())
   return a

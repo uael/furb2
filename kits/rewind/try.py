@@ -34,6 +34,7 @@ PLANTS = [
   ("a file that is gone shifts the times of the others", "|| echo 0; done", "|| true; done"),
   ("a git that ended early is told as no change", "ended() {", "ended() { return 0; } # {"),
   ("a file that nobody can read fails the look", "|| [ $? -lt 128 ] || ended\nbig=", "|| ended\nbig="),
+  ("two first looks at once in a folder without git lose one", "until git init -q --template= >/dev/null 2>&1 || [ $n = 50 ]; do n=$((n + 1)); sleep 0.1; done", "git init -q --template= >/dev/null 2>&1"),
   ("a large file that furb writes for a moment is named", "--exclude-standard -- . ''' + _OURS + ''' >", "--exclude-standard >"),
 ]
 
@@ -175,6 +176,13 @@ def bare(at):
   for n in range(2001): (kept / f"f{n}").touch()
   code, out = at.run("_KEEP"); assert code and "2,000 files" in out, (code, out)
 
+def both(at):
+  """Several looks begin at once in a folder with no git that was never kept, as when a message and the first command of its agent come together: each of them keeps it."""
+  for n in range(6):
+    at.work = at.base / f"both{n}"; (at.work / "deep").mkdir(parents=True); (at.work / "deep/list.csv").write_text("a\n")
+    with concurrent.futures.ThreadPoolExecutor(4) as looks: got = [*looks.map(lambda _: at.run("_KEEP"), range(4))]
+    assert all(not code and out.split("\n")[-4] == got[0][1].split("\n")[-4] for code, out in got), got
+
 def stuck(at):
   """A file that git may not read is passed over. When git ends early, as at a filter that is not there, the look fails with the words of git, and an older tree is never told as that of now."""
   was, _ = at.keep(); (at.work / "a").write_text("two\n"); (at.work / "shut").write_text("x\n"); (at.work / "shut").chmod(0)
@@ -186,7 +194,7 @@ def stuck(at):
     assert code and "could not read them: fatal" in out and "gone" in out, (code, out)
 
 PLANTS = [one for one in PLANTS if not sys.argv[1:] or any(words in one[0] for words in sys.argv[1:])]  # all of them take over two minutes, so name yours while you repair
-CASES = above, bare, clean, one_change, times, told, weeks, large, inside, stuck
+CASES = above, bare, both, clean, one_change, times, told, weeks, large, inside, stuck
 
 def fault(case, text):
   with tempfile.TemporaryDirectory(prefix="furb-rewind-") as base:

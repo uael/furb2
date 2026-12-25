@@ -22,7 +22,7 @@ import kills
 from kills import ROOT, fresh
 FURB = pathlib.Path(os.environ.get("FURB_BIN", kills.FURB))
 ME = getpass.getuser()
-LAST = 15 if sys.argv[-1][-1:] == "!" else int(os.environ.get("TRY_LAST", 90))  # seconds that a wait may take before it is a fault. TRY_LAST=15 while you mend a scene
+LAST = int(os.environ.get("TRY_LAST", 15 if sys.argv[-1][-1:] == "!" else 90))  # seconds that a wait may take before it is a fault. TRY_LAST=15 while you mend a scene
 STILL = 300  # seconds that a whole scenario may take, since a call that blocks meets no bound of a wait
 FREE = os.getloadavg()[0] < os.cpu_count()  # a time is judged only where a core is free, and told everywhere
 SCRIPT = '''#!/usr/bin/env python3

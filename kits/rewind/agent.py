@@ -124,7 +124,9 @@ case "$(cd; pwd -P)/" in "${here%/}"/*) echo "no git repository holds them, and 
 each() { find . \\( -name node_modules -o -name .venv -o -name __pycache__ -o -name .DS_Store \\) -prune -o "$@" 2>/dev/null || true; }
 [ "$(each -print | head -n 2001 | wc -l)" -le 2000 ] && [ "$(each -type f -print0 | xargs -0 -r du -k -- 2>/dev/null | awk '$1 <= 20000 { sum += $1 } END { print sum + 0 }' || true)" -le 50000 ] ||
   { echo "no git repository holds them, and without one furb keeps no more than 2,000 files and 50 MB"; exit 1; }
-[ -e "$shelf/HEAD" ] || { mkdir -p "$shelf/info"; printf '%s\\n' node_modules/ .venv/ __pycache__/ .DS_Store > "$shelf/info/exclude"; git init -q --template= >/dev/null 2>&1; }
+[ -e "$shelf/made" ] || { mkdir -p "$shelf/info"; printf '%s\\n' node_modules/ .venv/ __pycache__/ .DS_Store > "$shelf/info/exclude"; n=0
+# Two first looks at once meet at the lock of its settings, where git ends with 128 for one of them: that one waits and tries again
+until git init -q --template= >/dev/null 2>&1 || [ $n = 50 ]; do n=$((n + 1)); sleep 0.1; done; touch "$shelf/made"; }
 fi
 '''
 _STORE = '''export GIT_OBJECT_DIRECTORY="$all/furb/$week" GIT_ALTERNATE_OBJECT_DIRECTORIES="$all/objects" GIT_INDEX_FILE="$own/furb.index.$$"
