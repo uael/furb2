@@ -123,7 +123,7 @@ def _(_):
     tries = says == "work again" and any(a.kind == "reply" and a.agent in who and me.now - a.at < 10 for a in running())
     if not gone or me.now - gone < 2 or tries or not me.focused: again(2); continue
     whom = f"{who[0]} {says.replace('work ', 'works ')}" if len(who) == 1 else f"{many(len(who), 'agent') if len(who) > 3 else ' and '.join([', '.join(who[:-1]), who[-1]])} {says}"
-    notice(f"{whom} after {seconds(gone - at)}. What was wrong: {short(re.split(r'[.] ', why)[0], 160).rstrip('.')}", stay=30)
+    if gone - at >= 1: notice(f"{whom} after {seconds(gone - at)}. What was wrong: {short(re.split(r'[.] ', why)[0], 160).rstrip('.')}", stay=30)
     del those[key]
   if those != faults.those: faults.those = those
 @key("f7", over=True)

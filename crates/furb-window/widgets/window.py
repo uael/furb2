@@ -395,6 +395,14 @@ def fault(why):
   line = next((f" at line {t.lineno} of {t.filename}" for t in reversed(where) if t.filename in files), "")
   return f"{type(why).__name__}: {why}{line}"
 
+def owned(kit, below, made_):
+  """What a kit adds to the foot opens the settings of that kit by a press, where it names no act of its own."""
+  if not isinstance(made_, list) or made_ is below or made_[0] not in "cr": return made_
+  old = [below, *(below[2] if isinstance(below, list) and below[0] in "cr" else [])]
+  for one in made_[2]:
+    if one not in old and one[0] == "t" and "on" not in one[1] and any(p[0].strip() for p in one[2]) and all(len(p) < 3 for p in one[2]): one[1]["on"] = f"kit {kit}"
+  return made_
+
 def show(name, *x):
   """What a widget shows now, through each kit that wraps it. A widget that fails says so once, and the one below it stands in."""
   layers = brought.get(("widget", name), [])
@@ -404,7 +412,7 @@ def show(name, *x):
     kit, _, _, f, wraps = layers[i]
     below = at(i - 1) if wraps else None
     if kit != "furb": blame(kit)
-    try: return f(below, *x) if wraps else f(*x)
+    try: return owned(kit, below, f(below)) if name == "foot" and wraps and kit != "furb" else f(below, *x) if wraps else f(*x)
     except Exception as why:
       notice(f"{name} of {kit} failed: {fault(why)}", "bad")
       return below if wraps else at(i - 1)
@@ -859,7 +867,8 @@ def breadth():
 def spent(agent=""):
   """What an agent cost so far, or all of them, over each compaction, at list price."""
   those = [m["usd"] for name, m in agents.items() if m.get("usd") is not None and agent in ("", name)]
-  return f"${sum(those):,.2f}" if those else ""
+  if not those: return "no price known" if any(m.get("used") and agent in ("", name) for name, m in agents.items()) else ""
+  return "less than a cent" if 0 < sum(those) < 0.01 else f"${sum(those):,.2f}"
 missed_models = set()  # each is asked for once
 def ready(model):
   """What the kit of a model says of it: whether it is ready, and who answers for it."""
@@ -1177,7 +1186,7 @@ def line(said):
     case {"config": now}: me.config = now
     case {"seen": key, "bytes": dict(got)}: arrives(shots.get(key.partition(" ")[2]) or types.SimpleNamespace(size=None), **got)
     case {"seen": key, "paths": paths, **more}: me.quiet = 0; seen[key].update(got=paths, came=True, fault=more.get("fault")); seen["paths"] = paths
-    case {"seen": key, **got}:
+    case {"seen": key, **got} if key in seen:  # a kit can ask by itself, as for an image that got lost
       if not got: seen[key]["at"] = 0  # a newer word came before it, so it is asked again when he comes back to it
       for kind, value in got.items():
         if "came" not in seen[key] or seen[key]["got"] != value: me.quiet = 0

@@ -9,7 +9,7 @@ steps = [
   "keys=/run await start_agent('tide', first_programs=['await bash(\"sleep 90\")'])<enter>",
   "until=tide",
   "keys=/pause ",
-  "until=(?m)^ {1,8}tide +working: sleep 90",
+  "until=(?m)^ {1,8}tide +running sleep 90",
   "gone=(?m)^ {1,8}helper",
   "keys=<enter><enter>",
   "until=tide +paused",
