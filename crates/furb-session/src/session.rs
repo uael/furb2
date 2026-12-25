@@ -1452,9 +1452,9 @@ impl Session {
     vec![(BY.to_owned(), format!("{}@{session}", self.name))]
   }
 
-  /// Whether it is called so, or was once.
+  /// Whether it is called so, or was once, in letters of any case: the disk of a Mac takes both for one name, so no session has both.
   pub(crate) fn is(&self, name: &str) -> bool {
-    self.names.iter().any(|one| **one == *name)
+    self.names.iter().any(|one| one.chars().flat_map(char::to_lowercase).eq(name.chars().flat_map(char::to_lowercase)))
   }
 
   /// People and agents call it so from here on. The entry that says it comes, and what a call said before it stays under the name of then.
