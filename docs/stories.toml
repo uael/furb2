@@ -1006,7 +1006,7 @@ lines = [
   { says = "One command starts a server of MCP anew, so an agent has its changed tools at once.", run = "mcp", at = "kits/mcp" },
   { says = "It knows from its start in which folder it works, which model with which effort it is, and which models it can ask.", run = "paid: teach:knows", at = "crates/furb-agent/text" },
   { says = "It takes the output and the errors of a command apart, each with what it wants to read of it, also while the command still runs.", run = "breaks:daily + breaks:sofar + breaks:streams", at = "crates/furb-agent/text" },
-  { says = "Names, functions and values go to an agent of another session too.", run = "breaks:across", at = "kits/agents" },
+  { says = "An agent works with one of another session as with one of its own: it asks, gives names, functions and values, and stops what it asked.", run = "breaks:across,abroad", at = "kits/agents" },
   { says = "After a text went into the clipboard one line says what lies there now.", run = "flows:clip", at = "crates/furb-window/widgets" },
 ]
 
