@@ -1,0 +1,6 @@
+reload_sees: holds (88.0 s, 22 of processor)
+changes: holds (99.1 s, 39 of processor)
+awarely: holds (1.5 s, 2 of processor)
+run: holds (13.3 s, 9 of processor)
+handover: holds (110.1 s, 22 of processor)
+editor: holds (125.6 s, 34 of processor)
