@@ -210,7 +210,7 @@ unit = "faults"
 better = "less"
 old = { value = 1, at = 2026-12-22, revision = "815078e8f", by = "xtask/check/lessons.toml: a limit paused the work of a night" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/night.py 28800"
-last = { value = 0, at = 2026-12-25, revision = "31ec9ddf9", by = "two hours each, seeds 101 and 102 at GitHub: 3,472 items and 7,404 kills, no fault" }
+last = { value = 0, at = 2026-12-25, revision = "31ec9ddf9", by = "two hours each, seeds 101, 102, 103 and 104 at GitHub: 6,492 items and 14,889 kills, no fault" }
 long = "it plays a night"
 owner = "providers"
 
