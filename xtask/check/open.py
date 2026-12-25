@@ -3,7 +3,8 @@
 That one had 315 agents, 9,079 replies, 56,246 reads, 9,441 commands and 1 GB of results on 22 December 2026. One agent does real work of
 that type here, through the door and with a script in place of a model. Then the store gets so many agents like it, each with its own bytes
 in its log and with the saved memory of the first. The daemon starts on that, and a person asks the main agent: the time runs until he has the answer.
-It plays that twice. At rest nobody has open work. At work the machine went down while each agent waited for a command, so all of them go on at once.
+It plays that twice. At rest nobody has open work. At work the machine went down while each agent waited for a command, so all of them go on at once,
+and the main agent looks at something for a second before it answers: the end of that look comes before the work of all others.
 
   python3 xtask/check/open.py [agents] [rest|work]      the control is one agent that must compute again and that holds 150 MB: both must show"""
 # /// script
@@ -31,6 +32,7 @@ else:
 
 class Large(Play):
   words = WORK
+  cut = None  # the folder of the job that a machine that went down has cut
   def __init__(self, name):
     super().__init__(name)
     for n in range(7):
@@ -45,14 +47,15 @@ class Large(Play):
     db = sqlite3.connect(self.place / "main/log"); db.execute("pragma wal_checkpoint(truncate)"); db.close()
 
   def busy(self):
-    """Leave the main agent in the middle of a command, as a machine that goes down does. After the start that command ends at once, and its model is asked again."""
+    """Leave the main agent in the middle of a command, as a machine that goes down does: the folder of the job stays, so the command is told as cut and nothing runs it again. Its model is asked again."""
     self.start(); self.until("socket", 60, self.open)
-    self.ask("more", "print(await bash('echo > begun; cat go || sleep 600'))")
+    sleep = f"sleep 600.{os.getpid()}"  # a number of its own, since others sleep on this machine too
+    self.ask("more", f"print(await bash('echo > begun; {sleep}'))")
     self.until("the command", 60, lambda: self.file("begun")); self.daemon.kill(); self.daemon.wait()
-    subprocess.run(["pkill", "-9", "-f", f"{self.place}[/]"])
-    for job in (self.place / "main/jobs").glob("bash*"): shutil.rmtree(job)
+    for words in f"{self.place}[/]", f"^{sleep}$": subprocess.run(["pkill", "-9", "-f", words])
+    self.cut = max((self.place / "main/jobs").glob("bash*"), key=lambda one: int(one.name[4:]))
+    os.utime(self.cut / "job.json", (1e9, 1e9))  # long before this machine started
     self.folds()
-    (self.work / "go").write_text("it goes on")
 
   def peak(self):
     """The most memory of the daemon, sampled until it ends."""
@@ -70,14 +73,14 @@ class Large(Play):
     self.behind = [name for name in self.behind if not self.rows(f"select 1 from log where kind = 'reply' and row > {self.kept}", name)]
     return not self.behind
 
-  def opens(self, key, work=False):
+  def opens(self, key, work=False, said="answer(n)"):
     """The seconds from the start of the daemon to the answer of the main agent, and its most memory until each agent went on and 3 s after that."""
     self.behind, [(self.kept,)] = self.agents(), self.rows("select max(row) from log")
     began = time.monotonic()
     self.start(); self.peak()
     try:
       self.until("socket", 300, self.open)
-      asked = self.ask(key, "answer(n)")
+      asked = self.ask(key, said)
       self.answer(asked, most=300)
       took = time.monotonic() - began
       *hours, minutes, seconds = subprocess.run(["ps", "-o", "time=", "-p", str(self.daemon.pid)], capture_output=True, text=True).stdout.strip().split(":")
@@ -107,6 +110,7 @@ class Large(Play):
     with pages.open("rb") as file: saved = int(file.read(200).split(b"\n")[1].split()[0])
     for n in range(1, agents):
       log = self.place / f"agent{n}/log"; log.parent.mkdir(); shutil.copy(self.place / "main/log", log); os.link(pages, log.with_name("pages"))
+      if self.cut: shutil.copytree(self.cut, log.parent / "jobs" / self.cut.name)
       db = sqlite3.connect(log); db.execute("pragma synchronous = off")
       for row, digest, said in db.execute("select row, long, long.said from log join long on digest = long where kind = 'done' and row <= ?", [saved]).fetchall():
         said = said[:-1] + f',"agent{n} {row}"]'
@@ -127,7 +131,7 @@ def main():
       s.works()
       if how == "at work": s.busy()
       rows, size = s.grow(agents)
-      took, most = s.opens("first", how == "at work")
+      took, most = s.opens("first", how == "at work", "answer(n)" if how == "at rest" else "await bash('sleep 1')\nanswer(n)")  # what it waits for ends once its sandbox went to another agent
       print(f"{agents} agents {how}, {rows} rows and {size} MB in the store: open after {took:.1f} s, with {most} MB", flush=True)
       spent = f"its threads had the processor for {s.spent:.1f} s in all, with a load of {os.getloadavg()[0]:.0f} on {os.cpu_count()} cores"
       if took > SECONDS > s.spent: spent += ". So it waited for a place or the disk, and this says nothing of furb: play it on a machine at rest"
@@ -143,7 +147,7 @@ def main():
     alone.answer(alone.ask("c", "kept = b'x' * 150_000_000\nanswer(1)"), most=60)
     for part in range(4): alone.answer(alone.ask(f"e{part}", "total = 0\nfor i in range(1_000_000): total += i\nanswer(1)"), most=60)  # one step of 4,000,000 is cut, since it computes too long
     alone.end()
-    slow, heavy = alone.opens("d")
+    slow, heavy = alone.opens("d", said="answer(len(kept.swapcase()))")  # a wake reads no page that nobody asks for
     seen = slow > plain + 0.3 and heavy > small + 100
     print(f"the control: one agent opens in {plain:.2f} s, and in {slow:.2f} s when it must compute again. It takes {small} MB, and {heavy} MB with 150 MB more in its sandbox")
   finally:

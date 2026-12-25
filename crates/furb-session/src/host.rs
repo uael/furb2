@@ -17,7 +17,7 @@ use crate::{
 };
 use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
 use furb_agent::Interpreter;
-use furb_config::{Config, Shipped, TRUST, Wish, lists};
+use furb_config::{Config, Shipped, TRUST, Texts, Wish, lists};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places, digest, there}, now};
 use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, MAIN, May, Stage, Stands, What, Whom, Words};
@@ -138,6 +138,8 @@ pub(crate) struct Host {
   /// Which furb serves this.
   build: Build,
   agents: BTreeMap<String, Session>,
+  /// What the last agent ran on that gave its place away.
+  ran: Rc<Texts>,
   clients: BTreeMap<u64, Client>,
   /// What kits are asked to show now, each with the clients that wait for it and their keys.
   shows: BTreeMap<String, Vec<(u64, String)>>,
@@ -270,7 +272,7 @@ impl Host {
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
     let stood = fs::read(folder.join(Stands::FILE)).ok().and_then(|said| serde_json::from_slice(&said).ok()).unwrap_or_default();
-    let mut host = Self { people, keeps: keeps::Keeps::new(folder.join("keeps.json")), went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, crowded: None, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), flowed: 0.0, used: now(), jobs: Vec::new(), asks: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), stood) };
+    let mut host = Self { people, keeps: keeps::Keeps::new(folder.join("keeps.json")), went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, crowded: None, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), ran: Rc::default(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), flowed: 0.0, used: now(), jobs: Vec::new(), asks: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), stood) };
     // A file stands in the place of one that was deleted, and the others go on without it. A kill can leave that file to be made here.
     for one in fs::read_dir(host.folder.join(GONE)).into_iter().flatten().flatten() {
       host.jobs.push(bury(&host.folder, one.path())?);
@@ -439,19 +441,20 @@ impl Host {
     Ok(())
   }
 
-  /// A step of each agent that has something to hear. Each open sandbox takes some 25 MB, so past [`OPEN`] one waits for the place of another: who heard
-  /// nothing for the longest time comes next, and who is idle the longest goes. After [`TURN`] with no idle one, one that works goes between two steps.
+  /// A step of each agent that has something to hear. Each open sandbox takes some 25 MB, so past [`OPEN`] one waits for the place of another: who owes a
+  /// person a word comes next, then who heard nothing for the longest time, and who is idle the longest goes. After [`TURN`] with no idle one, one that works goes between two steps.
   fn steps(&mut self, now: f64) -> Result<()> {
     for session in self.agents.values_mut().filter(|session| !session.waits_for_place(now)) {
       session.due(now)?;
     }
     let goes = |session: &Session, stays: f64| matches!(session.next(stays), (at, Act::Leaves) if at <= now);
     let longest = |one: &&mut Session, other: &&mut Session| one.at.total_cmp(&other.at);
+    let comes = |one: &&mut Session, other: &&mut Session| other.owes().cmp(&one.owes()).then(longest(one, other));
     let most = furb_machine::share(self.home.config.memory() / PARTS);
     let (mut open, mut held) = self.agents.values().filter(|session| session.wakes()).fold((0, 0), |(open, held), session| (open + 1, held + session.holds()));
     while self.agents.values().any(|session| session.waits_for_place(now)) {
       if open == 0 || open < OPEN && held < most {
-        let Some(session) = self.agents.values_mut().filter(|session| session.waits_for_place(now)).min_by(longest) else { break };
+        let Some(session) = self.agents.values_mut().filter(|session| session.waits_for_place(now)).min_by(comes) else { break };
         session.due(now)?;
         if !session.wakes() {
           break;
@@ -462,12 +465,12 @@ impl Host {
         let stays = if self.crowded.is_some_and(|since| since + TURN <= now) { 0.0 } else { WARM };
         let Some(session) = self.agents.values_mut().filter(|session| goes(session, stays)).min_by(longest) else { break };
         (open, held) = (open - 1, held - session.holds());
-        session.leaves_place();
+        session.leaves_place(&mut self.ran);
       }
     }
     self.crowded = self.agents.values().any(|session| session.waits_for_place(now)).then(|| self.crowded.unwrap_or(now));
     let first = self.first();
-    self.agents.values_mut().filter(|session| goes(session, stays(session, &first, self.crowded.is_some()))).for_each(Session::leaves_place);
+    self.agents.values_mut().filter(|session| goes(session, stays(session, &first, self.crowded.is_some()))).for_each(|session| session.leaves_place(&mut self.ran));
     while self.agents.values().filter(|session| session.saves).count() < SAVES && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe()) && session.ripe().is_some() {
       session.save();
     }

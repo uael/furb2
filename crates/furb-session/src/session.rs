@@ -175,8 +175,7 @@ pub(crate) struct Session {
   tails: BTreeMap<String, job::Tail>,
   life: Option<Life>,
   /// What it ran on as it gave its place away, so its wake asks the log for none of it: from a cold disk that held the loop for up to 0.2 s.
-  /// One that rests keeps none, since it can do so for days and there can be hundreds.
-  texts: Option<Texts>,
+  texts: Option<Rc<Texts>>,
   /// The name and the length of each turn of the request in this row. A window asks again and again how full an agent is, and its some 200 requests
   /// come from as many places of the disk, up to a second for the loop.
   sizes: (i64, Vec<(String, usize)>),
@@ -186,6 +185,8 @@ pub(crate) struct Session {
   /// The state of the rights by which [`Self::lose`] looked last. A start does not know it, so it looks.
   pub(crate) judged: u64,
   pub(crate) at: f64,
+  /// When a person last spoke to it, since this start.
+  called: Option<f64>,
   /// When it last said something to people or gave one of them an answer, since this start.
   pub(crate) said: Option<f64>,
   clock: Option<f64>,
@@ -337,7 +338,7 @@ impl Session {
     let mut session = Self {
       names, also: also(&name), name, id, known: known(&begins.settings)?, works: News::new(begins.works), commands: 1, writes: BTreeMap::new(), news: 1,
       born: life.born, log, home, places, held: Held::new(folder.join("log")), size: Memory::size(&folder.join("log")), folder, row, at, streams: BTreeMap::new(), tails: BTreeMap::new(),
-      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: begins.rests, last: None, said: None, first, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, long: None, life: None, texts: None, sizes: (0, Vec::new()), queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
+      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: begins.rests, last: None, said: None, called: None, first, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, long: None, life: None, texts: None, sizes: (0, Vec::new()), queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     if session.ended() {
       session.last = Some((row, session.asked(begins.about)?, begins.people));
@@ -382,7 +383,7 @@ impl Session {
 
   /// Open the sandbox, for the first event since a start or after a step that was cut, or as it was before the event in a row.
   pub(crate) fn wake(&mut self, before: Option<i64>) -> Result<()> {
-    let texts = self.texts.take().filter(|_| before.is_none()).map_or_else(|| ran(&self.log, before), Ok);
+    let texts = self.texts.take().filter(|_| before.is_none()).map_or_else(|| ran(&self.log, before), |one| Ok(Rc::unwrap_or_clone(one)));
     let (life, texts) = match self.log.life().and_then(|life| Ok((life, texts?))) {
       Err(why) if *self.id != *MAIN => {
         self.wants.push(Want::Unopened(why.to_string()));
@@ -484,7 +485,7 @@ impl Session {
 
   /// The texts that the agent runs on.
   pub(crate) fn texts(&self) -> Result<Cow<'_, Texts>> {
-    self.life.as_ref().map(|life| &life.texts).or(self.texts.as_ref()).map_or_else(|| ran(&self.log, None).map(Cow::Owned), |texts| Ok(Cow::Borrowed(texts)))
+    self.life.as_ref().map(|life| &life.texts).or(self.texts.as_deref()).map_or_else(|| ran(&self.log, None).map(Cow::Owned), |texts| Ok(Cow::Borrowed(texts)))
   }
 
   /// Whether the agent is open and still has to hear a text.
@@ -859,6 +860,7 @@ impl Session {
       None if self.hears() <= now => (said(&["tick"]), 0),
       None => return Ok(()),
     };
+    self.called = if event.key.as_ref().is_some_and(|key| key.starts_with('@')) { Some(now) } else { self.called };
     // The first row of a log that began anew comes after each one of the log that was lost.
     let far = if self.row == 0 || event.key.as_ref().is_some_and(|key| key.starts_with("log.lost")) { self.log.gap()?.max(1) } else { 1 };
     let (row, at) = (self.row + far, now.max(self.at));
@@ -872,10 +874,13 @@ impl Session {
     Ok(())
   }
 
-  /// Let the sandbox go, so another agent can have its place. The next event opens it and plays the little that the disk lacks.
-  pub(crate) fn leaves_place(&mut self) {
+  /// Let the sandbox go, so another agent can have its place. The next event opens it and plays the little that the disk lacks. `ran` is what the last
+  /// one ran on that did so: those with the same texts hold them once, since 315 copies of half a megabyte took 160 MB. After a kill the next start asks no
+  /// log of one at rest.
+  pub(crate) fn leaves_place(&mut self, ran: &mut Rc<Texts>) {
+    if self.needs_nothing() { self.leaves(); }
     self.log.idles();
-    self.texts = self.life.take().filter(|_| self.asleep.is_none()).map(|life| life.texts);
+    self.texts = self.life.take().map(|life| { if **ran != life.texts { *ran = Rc::new(life.texts); } Rc::clone(ran) });
   }
 
   /// The work that its memory on the disk lacks, once that is so much that it should go there. On a way back this is the memory of a moment that is
@@ -911,6 +916,9 @@ impl Session {
   pub(crate) fn replying(&self) -> impl Iterator<Item = (&str, String)> {
     self.open.iter().filter_map(|(id, said)| if let Ok(Call::Reply(one)) = Call::of(said) { Some((id.as_str(), one.model)) } else { None })
   }
+
+  /// Whether a person spoke to it who has no word of it since.
+  pub(crate) fn owes(&self) -> bool { self.called > self.said }
 
   /// Whether a model still answers it.
   pub(crate) fn replies(&self) -> bool { self.open.values().any(|said| kind(said) == "reply") }
