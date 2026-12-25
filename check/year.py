@@ -1,13 +1,15 @@
 """A year of one agent in one run, under the real engine with no furb. The time is a value of each event, so a year takes minutes.
-Each day a person speaks some twelve times. The model works in programs that bind names, commands end late or fail, a kit watches by the clock, and the agent forgets once its past is long.
+Each day a person speaks some twelve times. The model works in programs that bind names, commands end late or fail, a kit watches by the clock, and the kit compact cuts the past once it is long.
 A bound holds on every day, so what grows with the days breaks one: each line shows its worst in every quarter.
 uv run -q --no-project -p 3.14 python -B check/year.py [days] [seed]"""
-import collections, json, random, resource, sys, time
+import collections, gc, json, random, resource, sys, time, tomllib
 import engine
 
-DAY, LONG = 86400, 400_000  # of its past, in characters, before it forgets
+DAY, KIT = 86400, engine.HOME.parent.parent / "kits/compact"
+SETTINGS = {name: one["default"] for name, one in tomllib.loads((KIT / "kit.toml").read_text())["settings"].items()}
+engine.KITS = {"watch": engine.KITS["watch"], "compact": (KIT / "agent.py").read_text()}
 BOUNDS = {  # the worst that a day may show, in this Python: that of the closed box takes some three times as long
-  "past after a forget, characters": 150_000,
+  "past after a compact, characters": 60_000,
   "what crosses into a new memory, bytes": 4_000_000,
   "log that a start plays, bytes": 12_000_000,
   "steps that a start plays": 6_000,
@@ -31,12 +33,14 @@ class Year(engine.World):
       return one
     engine.heap = heap
     super().__init__()
+  def load(self, name, code=""): self.step("set", f"load({name!r}, {code!r}, settings={SETTINGS if name == 'compact' else {}!r})")
   def sees(self, what, much): self.worst[what][self.day] = max(self.worst[what][self.day], much)
   def born(self, *state):
     self.log.clear()
     if state: self.sees("what crosses into a new memory, bytes", len(json.dumps(state)))
     super().born(*state)
-    if state: self.sees("past after a forget, characters", self.long())
+    if state: self.sees("past after a compact, characters", self.long())
+    gc.collect()  # the heap before: that of the closed box goes whole
   def long(self): return sum(len(text) for _, text in self.heap.furb.history)
   def end(self, id, value=None, error=None):
     kind, what, *_ = self.open[id]
@@ -49,8 +53,9 @@ class Year(engine.World):
     """What the model writes: each kind of work once in a while, half of it under a name that is new."""
     self.count += 1
     n = self.count
-    if self.long() > LONG: return f"forget((), 'Until day {self.day}: {'what was decided. ' * 200}')\n"
-    owed = "".join(f"answer(True, {id!r})\n" for id in self.state["asks"])
+    self.step("set", f"me.used, me.window = {self.long() * 2 // 5}, 1000000")  # as the daemon tells it with each reply
+    text = f"Until day {self.day}: {'what was decided. ' * 200}"
+    owed = "".join(f"answer({dict(keep=[], text=text) if 'keep' in str(self.heap.furb.asks[id]) else True!r}, {id!r})\n" for id in self.state["asks"])
     return owed + self.chance.choice([
       f"out{n} = await bash('make part{n}')\nprint(out{n})\n",
       f"out = await bash('make part{n}')\nprint(out[-2000:])\nsay('Part {n} is made')\n",
