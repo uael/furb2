@@ -263,7 +263,7 @@ class Story:
     (self.who, self.way, hour), self.says = head.split(" | ")[0].split(), head.split(" | ", 1)[1]
     self.name, self.hour, self.steps = name, int(hour), [one.strip() for one in steps if one.strip() and one.strip()[0] != "#"]
     verbs = [re.split(r"[ /]", one)[0] for one in self.steps]
-    if "gone" in verbs and not {"see", "state", "read"} & {*verbs[:verbs.index("gone")]}: raise SystemExit(f"{name}: a fault shows nothing either, so something has to `see` before it says `gone`")
+    if "gone" in verbs and not {"see", "state", "read"} & {*verbs[:verbs.index("gone")]}: self.steps = ["blind, since a fault shows nothing either: let it `see` something before it says `gone`"]
 
 def stories():
   """All of them, in the order in which he meets them."""

@@ -901,6 +901,7 @@ see heard: Hello'''
 stash = '''tui window 2 | ctrl+s puts the draft away with its files and brings it back whole, and one that he let go comes back by the key up
 open
 type put this away
+see put this away
 key ctrl+s
 gone put this away
 key ctrl+s
