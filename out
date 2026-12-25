@@ -1,0 +1,7 @@
+laws-6: holds (41.2 s, 16 of processor)
+plants-10: holds (45.6 s, 79 of processor)
+commands: holds (16.4 s, 25 of processor)
+reload_daemon: holds (13.0 s, 8 of processor)
+breaks-7: holds (58.8 s, 77 of processor)
+replies: holds (1.8 s, 2 of processor)
+drives-2: holds (7.5 s, 0 of processor)
