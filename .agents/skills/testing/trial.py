@@ -263,6 +263,7 @@ def main():
   ask = argparse.ArgumentParser(usage=__doc__)
   ask.add_argument("words", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--over"); ask.add_argument("--since"); ask.add_argument("--cloud", action="store_true"); ask.add_argument("--mac", action="store_true"); ask.add_argument("--new", action="store_true")
   given, command = ask.parse_intermixed_args(sys.argv[1:cut]), sys.argv[cut + 1:]
+  if " " in command[0] and "--" in command: sys.exit("nothing was played: one `--` stands before all commands, each as one quoted word: -- 'COMMAND' 'COMMAND'")  # what stood behind a second one never ran, and the try ended with 0
   commands = said(command)
   sent = os.environ.pop("TRY_CLOUD", "")  # cloud.py asks for it, and reads there why nothing ran
   if given.cloud or sent:

@@ -100,6 +100,7 @@ def ends(room):
   if (got := room.tries("mine", "--", "cat", "mine", "target/x"))[:2] != (0, "twobuilt"): return f"what is left of a copy that git lost stops the next, or its build is gone: {got}"
   if (got := room.tries("mine", "--", "sh", "-c", "exit 0", "--and", "sh", "-c", "echo no; exit 4"))[0] != 4 or "== exit 4: sh -c echo no; exit 4\nno" not in got[1]: return f"the exit code of one of several: {got}"
   if (got := room.tries("mine", "--", "cargo", "--version", "--and", "sh", "-c", 'test -n "$FURB"'))[0]: return f"beside cargo another command does not know which furb it plays: {got}"
+  if (got := room.tries("mine", "--", "cat mine", "--", "echo no; exit 4"))[0] != 1 or "nothing was played" not in got[2]: return f"a second -- among the commands: {got}"
   if (got := room.tries("mine", "--", "cat mine", "echo no; exit 4"))[0] != 4 or "== exit 0: cat mine\ntwo" not in got[1]: return f"commands that are one word each, as --cloud takes them: {got}"
   sent = subprocess.run([sys.executable, "-B", "-c", "import trial; print(trial.lines(['python3', '-B', 'a b.py', '--and', 'ls']), trial.lines(['ls -l', 'cat a | wc']))"], cwd=room.program.parent, env={**os.environ, "PYTHONPATH": f"{room.program.parents[3]}/xtask/check"}, capture_output=True, text=True)
   if sent.stdout.strip() != """["python3 -B 'a b.py'", 'ls'] ['ls -l', 'cat a | wc']""": return f"what goes to GitHub are other commands than those that play here: {sent.stdout} {sent.stderr[-300:]}"
@@ -189,6 +190,7 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("a line of cargo alone", ends, 'begun <= {"cargo", *READS}', "True"),
   ("a line of cargo alone", ends, 'return "cargo" in begun', "return False"),
   ("commands that are one word each", ends, 'if all(" " in word for word in words) else', "if [] else"),
+  ("a second -- among the commands", ends, 'if " " in command[0] and "--" in command:', "if []:"),
   ("what goes to GitHub", ends, "for part in parted(words)]\n\ndef said", "for part in [[word] for word in words]]\n\ndef said"),
   ("the exit code", ends, "return max(codes, key=abs)", "return 0"),
   ("the copy of the same files", pair, "mark(one).read_text() != key", "False"),
