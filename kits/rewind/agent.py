@@ -265,7 +265,11 @@ def _stays(n): return f"{n} command{'s' * (n != 1)} ran since. What {'they' if n
 def _few(paths): return ", ".join([*paths][:12]) + f" and {len(paths) - 12} more" * (len(paths) > 12)
 
 DONE = "The files stay so: this work is done, though you know nothing of it. Look at these files before you go on, and do none of it again."
-_coming = asyncio.Lock()  # held while files come back
+_coming = asyncio.Lock()  # held while files come back, and one that the source of a copy holds is let go by nobody
+@on("created")
+def _anew(*_):
+  global _coming
+  _coming = asyncio.Lock()
 async def _restored(to, undo, put=True):
   try:
     async with _coming:

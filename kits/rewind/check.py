@@ -14,6 +14,7 @@ def waits_(who, row=4):
   return row
 waits_("@ada", 3)"""  # a change to take back, and words that nobody read
 PLANTS = [
+  ("a copy waits for a lock that its source holds", "  _coming = asyncio.Lock()\n", "  pass\n"),
   ("the files are read again at each program with which furb begins an agent", 'kind == "first_programs" and words[0] not in (*_START, "answer()")', 'kind == "first_programs"'),
   ("words that he took back are read", "if t is not turn and t[0] != program.get()]", "if t[0] != program.get()]"),
   ("words that a reply answers are taken back", "elif a and not a.parts:", "elif a:"),
@@ -192,6 +193,14 @@ def stays(texts, Walk):
     wants = ("in /top since then: a, made (new), old (deleted).", "HEAD was head of t1 then and is head of t2", "this work is done", "1 command ran since") if changed else ("none changed since then",)
     if not all(one in told for one in wants) or not changed and "work is done" in told: return f"the agent reads {told}"
 
+def copied_back(texts, Walk):
+  """A copy that is made while the files of its source go back keeps files of its own all the same."""
+  w = Walk(texts, ["rewind"]); w.say(""); w.open.clear(); row = w.rows; w.rows += 9; kept = lambda tree: [tree, "head", "/top", w.furb.me.cwd, ""]
+  w.step("back", row, "script", [], {"to": row, "undo": w.rows, "note": "", "files": True, "marks": [[row, "ask", kept("t1")], [row + 1, "rest", kept("t2")]], "ran": [], "who": "", "about": "", "by": "room"})
+  if not any(a[0] == "bash" for a in w.open.values()): return "no file goes back, so this proves nothing"
+  w.copy(); before = w.rows; w.step("rest")
+  while one := next(((n, a[2][0]) for n, a in w.open.items() if a[0] == "bash"), None): w.give(one[0], [0, "\n\nt3\nhead\n/top\n" if "keep.sh keep" in one[1] else ""])
+  if not any(kind == "rest" and row > before for row, kind, _ in w.furb.me.rewind["marks"]): return f"the copy waits for ever for what its source holds: {w.furb.me.rewind['marks']}"
 def copies(texts, Walk):
   """An agent begins a copy of itself at a moment, and stays where it is."""
   w = Walk(texts, ["rewind"]); row = w.rows + 1; w.step("ask", f"ask{row}", "str", "work", [])
@@ -396,7 +405,7 @@ def counted(texts, Walk):
     step()
     if (seen := got["commanded"]()) != want: return f"it counts {seen} and not {want}"
 
-SCENES = {"an agent begins where files take long to read": quick, "files that take long to read are read seldom": spares, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins, "files of which no copy could be made go back": unkept}
+SCENES = {"an agent begins where files take long to read": quick, "files that take long to read are read seldom": spares, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a copy begins while the files go back": copied_back, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins, "files of which no copy could be made go back": unkept}
 
 def wrote(w, file):
   """Until the agent wrote the file."""
