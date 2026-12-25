@@ -45,7 +45,7 @@ def folded(below, i):
   """What was left stands as one line, which a click opens. Each way inside has a line of its own."""
   if i.sort == "talk" and str(i.about if getattr(i, "answers", False) else i.text).startswith(("/revert ", "/unsay ")): return None  # the change itself says it, where he pressed
   if i.sort == "talk" and i.key in unsaid(): me.laid[i.key] = 0; return None
-  of = lambda i: aside(i.key.rpartition(".")[0], int(i.key.rpartition(".")[2]))
+  of = lambda i: aside(m[1], int(m[2])) if (m := re.match(r"(.+)\.(\d+)(\.\D+)?$", i.key)) else []  # a kit names what it puts beside a row by a word after it
   ways, heads = of(i), []
   if not ways or ways[0][3] in cleared.get(ways[0][0], ()): return below  # /clear is of the window itself
   if i.sort == "talk" and not getattr(i, "answers", False) and str(i.text)[:8] == "/rewind ": below = None  # the press by which he left this way, with a row that he never saw
