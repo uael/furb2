@@ -1,0 +1,17 @@
+reload_sees_more: holds (50.5 s, 32 of processor)
+states: fails (105.2 s, 22 of processor)
+  asks: 'Which database' did not come in 80 s:
+    furb  ~/room   ≈ 7.3k
+    ▕ Is the sum right?   06:57
+     ▸ Ran test.py   2 tests OK  45s
+     The sum is right: both tests hold.
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     Done 3h ago   / commands   @ files   ⌃P palette
+    came and went: ┃ Describe a task, or ask anything
+    came and went: furb  ~/room                                                                 loading the session
+  18 states, each twice, 1 at fault, 104.7 s
+reload_memory: holds (57.8 s, 22 of processor)
+shows: holds (4.6 s, 2 of processor)
+states_seen: holds (11.7 s, 14 of processor)
+breaks-5: holds, and failed before on the same files: chance or a busy machine breaks it (117.5 s, 306 of processor)
