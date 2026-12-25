@@ -269,7 +269,7 @@ def late(s, wrong):
 def gone(s, wrong):
   """The folder of a build goes while the session names it: the one before, the one that serves, and one that a session at rest ran on last."""
   s.start(); s.answers("first"); s.until("build at work", 60, lambda: s.note().get("good"))
-  id = s.put(rare); s.runs(id); s.answers("on the second"); shutil.rmtree(s.folder / "app1")
+  id = s.put(rare); s.runs(id); s.answers("on the second"); shutil.rmtree(s.folder / "app1/crates")  # its program still stands, as when a delete is under way
   s.says("bad", "PLANTED")
   s.until("step that is undone", 60, lambda: s.rows("select 1 from entry where said like '%PLANTED%' and undone is not null"))
   s.answers("with no way back")
