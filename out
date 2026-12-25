@@ -1,0 +1,16 @@
+reload_memory: fails (73.8 s, 18 of processor)
+    kill_woken: 330 turns, 40 up, 250 things, 0.17 s of a processor, the page after 0.64 s, 8 frames
+      rests: what was due after 1 s came 1.6 s late
+  kill_woken: FAULT rests: what was due after 1 s came 1.6 s late
+    kill_torn: 330 turns, 0 up, 249 things, 0.77 s of a processor, the page after 0.42 s, 66 frames
+  kill_torn: holds
+    kill_texts: 40 turns, 0 up, 44 things, 0.76 s of a processor, the page after 0.20 s, 67 frames
+  kill_texts: holds
+  3 plays, 1 faults
+plants-8: holds (104.1 s, 96 of processor)
+walks_all-1: holds (33.1 s, 51 of processor)
+drives-4: holds (3.5 s, 1 of processor)
+drives-3: holds (12.1 s, 10 of processor)
+editor: holds (119.7 s, 32 of processor)
+
+reload_memory: holds, and failed before on the same files: chance or a busy machine breaks it (23.9 s, 11 of processor)
