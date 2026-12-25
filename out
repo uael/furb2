@@ -1,0 +1,6 @@
+reload_sees: holds (47.9 s, 14 of processor)
+limited: holds (13.9 s, 4 of processor)
+claude: holds (75.7 s, 101 of processor)
+walks-1: holds (7.2 s, 22 of processor)
+states_seen: holds (107.9 s, 13 of processor)
+states: holds (130.8 s, 12 of processor)
