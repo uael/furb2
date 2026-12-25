@@ -1,0 +1,7 @@
+plants-9: holds (96.3 s, 112 of processor)
+plants-6: holds (101.8 s, 122 of processor)
+patterns: holds (10.9 s, 27 of processor)
+inks: holds (1.9 s, 2 of processor)
+nightly: holds (23.3 s, 5 of processor)
+control: holds (5.0 s, 6 of processor)
+breaks-2: holds (120.4 s, 163 of processor)
