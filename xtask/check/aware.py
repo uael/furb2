@@ -12,7 +12,8 @@ since its answer may be another one now. Of the replies in the logs of these ses
 # when = "asked"
 # builds = true
 # [tool.furb.awarely]
-# when = "commit"
+# when = "after"
+# builds = true
 # reads = ["xtask/check", "xtask/bench/bench.py", "crates/furb-agent/text", "crates/*.rs", "crates/*/Cargo.toml", "xtask/src"]
 # args = ["--control"]
 # ///
@@ -20,7 +21,7 @@ import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
 import ast, concurrent.futures, json, os, pathlib, random, re, shutil, sqlite3, subprocess, sys, tomllib
 sys.dont_write_bytecode = True
-import kills, lessons, teach
+import breaks, kills, lessons, teach
 
 QUESTIONS, TEXT = tomllib.loads((kills.ROOT / "xtask/check/aware.toml").read_text())["question"], pathlib.Path(os.environ.get("FURB_ROOT", kills.ROOT)).resolve()
 RIGHT, WRONG, ENOUGH = 18, 0.02, 50  # right answers of 20, the most replies that are refused, and how many replies show that share
@@ -58,14 +59,23 @@ def looked(codes):
   return sorted({one.id for tree in trees for one in ast.walk(tree) if isinstance(one, ast.Name) and one.id in LOOKS})
 
 def misused(place):
-  """How many replies the log of a session holds, and why some were refused for a wrong use."""
+  """How many replies the log of a session holds, and why some were refused for a wrong use. `furb run` ends its session with the answer, and the reply that answered then has no row of its end, so the asks for a reply count: but for one that keeps a past in the cache, which names no ask, and one that gave no words."""
   count, why = 0, []
   try:
     for _, _, kind, words in teach.entries(place):
-      count += kind == "done" and str(words[1]).startswith("reply") and bool(words[2])
+      count += (kind == "reply" and bool(words[1])) - (kind == "done" and str(words[1]).startswith("reply") and not words[2])
       if kind == "reply": why += [found[0] for _, text in words[4] if "Traceback (most" in str(text) and (found := MISUSE.findall(str(text)))]
-  except sqlite3.OperationalError: return 0, []  # a log of an older build, whose replies had another text to read
+  except sqlite3.OperationalError as fault: return 0, [f"its log cannot be read: {fault}"]
   return count, why
+
+def played():
+  """What misused() says of a session that furb writes now, without a model: its first reply uses a name that nothing binds, and its second one answers while it still writes, as a real one does."""
+  play = breaks.Play("aware")
+  try:
+    (play.folder / "h/kits/scripted/words").write_text("no_such_name\n---\nanswer('2')\n\f")
+    subprocess.run([play.program, "run", "Say how many replies you took"], cwd=play.work, env=play.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+    return misused(play.folder)
+  finally: play.daemon.kill(); play.daemon.wait(); shutil.rmtree(play.folder, ignore_errors=True)
 
 def one(model, session):
   """What one session got wrong, and where its log stands."""
@@ -87,6 +97,7 @@ def control():
     "no answer is no right one": len(judged(1, "I do not know")) == len(QUESTIONS),
     "a look at the source is seen": looked(["answer('{}')", "print(await read('furb://crates/furb-agent/text/engine.py'))"]) == ["read"],
     "a wrong use is seen, and a failed command is none": [len(MISUSE.findall(text)) for text in ("Traceback\nfurb.Refused: nothing named x runs", "Traceback\nNameError: name 'y'", "Traceback\nfurb.Refused: exit 1: make")] == [1, 1, 0],
+    "a log of now gives its replies and the wrong one": played() == (2, ["NameError: name 'no_such_name' is not defined"]),
     "20 questions of four choices": len(QUESTIONS) == 20 and all(len(one["choices"]) == 4 for one in QUESTIONS),
   }
   read = (TEXT / "crates/furb-agent/text/engine.py").read_text() + (TEXT / "crates/furb-agent/text/instructions.md").read_text() + "".join(path.read_text() for path in (TEXT / "kits").glob("*/agent.py"))
