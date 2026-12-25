@@ -245,6 +245,28 @@ def both(s, wrong):
   s.runs(id); s.answers("after it"); time.sleep(1)
   if s.note()["good"] != id or s.bad()[0]: wrong.append(f"after an event that no build takes the session runs on {s.note()}")
 
+def much(s, wrong):
+  """One event with which one agent computed too long threw the session back to the furb before, three times in six minutes, though no furb was to blame. A furb that cuts a second agent too is."""
+  def endless(app):
+    engine = app / NEWER[""]; was = engine.read_text()
+    if was.count(HEAD) != 1: raise ValueError("the engine holds this line no more, so no fault is planted")
+    engine.write_text(was.replace(HEAD, f'  zeros = bytes(10 ** 7)\n  while "PLANTED" in str(words): zeros.count(1)\n{HEAD}'))
+  s.start(); s.answers("first"); good = s.until("build at work", 60, lambda: s.note().get("good"))
+  with contextlib.suppress(OSError): to_inbox(s, "ada", {"key": "kid", "to": "kid", "begin": {"model": "", "given": {}}})
+  s.until("second agent", 20, lambda: (s.place / "kid/log").exists())
+  id = s.put(endless); s.runs(id); s.answers("on the endless one")
+  # All fuel of a step is some half a minute of a free core, and more where other cases play.
+  to_inbox(s, "ada", {"key": "bad", "say": "PLANTED"})
+  s.until("step that is undone", 200, lambda: s.rows("select 1 from entry where said like '%PLANTED%' and undone is not null"))
+  s.answers("after it")
+  if s.note()["good"] != id or s.bad()[0]: wrong.append(f"after one agent computed too long the session runs on {s.note()}")
+  def tells(key, word):
+    with contextlib.suppress(OSError): to_inbox(s, "ada", {"key": key, "to": "kid", "say": word})
+  # What an agent at rest hears first is played on the engine that it had, so it wakes before the word that counts.
+  s.until("endless engine in the second agent", 60, lambda: tells("wake", "wake") or s.rows("select 1 from entry where kind = 'furb' and said like '%PLANTED%' and undone is null", "kid"))
+  s.until("furb before", 200, lambda: tells("worse", "PLANTED") or s.note()["good"] == good)
+  if "kid" not in s.bad()[1]: wrong.append(f"the way back does not say whose step it was: {s.bad()}")
+
 def twice(s, wrong):
   """Two builds within a second: the last one serves, and the way back leads to one in which the session was open."""
   s.start(); s.answers("first"); first = s.until("build at work", 60, lambda: s.note().get("good"))
@@ -364,7 +386,7 @@ def run(case, *plant):
   return [f"{case.__name__}: {w}" for w in wrong]
 
 if __name__ == "__main__":
-  cases = {f.__name__: f for f in (history, moves, soon, worse, whole, both, twice, late, gone, within, crash, hand, reaped)}
+  cases = {f.__name__: f for f in (history, moves, soon, worse, whole, both, much, twice, late, gone, within, crash, hand, reaped)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
   plays = [(case,) for case in picked] + [(history, plant) for plant in CUTS if history in picked]

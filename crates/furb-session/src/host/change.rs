@@ -46,6 +46,8 @@ pub(super) struct Running {
   waits: String,
   /// The same as the last look saw it.
   found: String,
+  /// The first agent of which a step computed too long in this furb.
+  cut: Option<String>,
 }
 
 /// Whether texts run in an agent that lived nothing. Those that come together fit each other, so they are tried so first, and then one after the other.
@@ -230,8 +232,10 @@ impl Host {
     let (kit, runs) = brings.as_ref().map_or(("", &has.engine), |(kit, text)| (kit, text));
     let program = brings.is_none() && matches!(&why, Stopped::Cut { program, .. } if !program.is_empty());
     let runs = self.home.texts.get(kit) == Some(runs);
-    if runs && !program && self.ours(kit) {
-      self.goes_back((agent, &step.event.said), Some(self.running.path(kit).to_owned()), &why.to_string())?;
+    // One agent alone that computes too long was given too much. A furb that is to blame cuts a second one too, or the only one that lives.
+    let much = brings.is_none() && matches!(&why, Stopped::Cut { .. }) && self.agents.iter().any(|(name, one)| name != agent && !one.ended()) && self.running.cut.get_or_insert_with(|| agent.to_owned()) == agent;
+    if runs && !program && !much && self.ours(kit) {
+      self.goes_back((agent, &step.event.said), Some(self.running.path(kit).to_owned()), &format!("a step of {agent}: {why}"))?;
     }
     let Some(session) = self.agents.get_mut(agent) else { return Ok(()) };
     let Some((kit, text)) = brings else { return session.undo(step, why) };
