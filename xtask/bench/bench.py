@@ -16,7 +16,7 @@
   bench.py parts <run>..                                what the last request of a run holds, in tokens: its rules, its tools, what the model wrote, what it read
   bench.py turns <run> [turn]..                         each turn of that request with its tokens and how many stood there already, or these turns whole
 
-Options: --model haiku|sonnet|opus|astra|luna|luna-xhigh|flash, --tasks five|ten|a,b, --at-once 6, --furb <program>, --root <the tree of that program>, --label <word>, --token <file>, --login <file>,
+Options: --model haiku|sonnet|opus|astra|luna|luna-xhigh|flash, --tasks five|ten|a,b, --at-once 6, --furb <program>, --root <the tree of that program>, --label <word>, --alone yes to count no run of another label for any harness, --token <file>, --login <file>,
 --again "<words>" says these to furb in the same session once its work is judged, and judges it a second time: what one more sentence is worth, on the same runs
 
 flash is DeepSeek V4.1 Flash at low effort through OpenRouter: every harness asks the meter of this program, which sets the model, the effort and the
@@ -139,8 +139,8 @@ def played(task, patch, at):
     path.write_text(text, errors="surrogateescape")
   (at / "logs/artifacts/model.patch").write_bytes(patch)
   env = near(task, at / "home", at / "tmp", at / "app") | {"APP_DIR": str(at / "app"), "TESTS_DIR": str(at / "tests"), "VERIFIER_DIR": str(at / "logs/verifier"), "ARTIFACTS_DIR": str(at / "logs/artifacts")}
-  try: said = subprocess.run(["nice", "bash", str(at / "tests/test.sh")], cwd=at / "app", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200).stdout
-  except subprocess.TimeoutExpired as slow: said = (slow.stdout or b"") + b"\nthe judge took more than 1200 s"
+  try: said = subprocess.run(["bash", str(at / "tests/test.sh")], cwd=at / "app", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=3600).stdout
+  except subprocess.TimeoutExpired as slow: said = (slow.stdout or b"") + b"\nthe judge took more than 3600 s"
   (at / "said.txt").write_bytes(said)
   got = at / "logs/verifier/reward.json"
   if not got.exists(): raise RuntimeError(f"the judge of {task} gave no verdict: {said[-600:].decode(errors='replace')}")
@@ -640,13 +640,18 @@ def blame(run, defect):
 
 
 def rejudge(count, *runs):
-  """The hidden tests again on what each run left, in turn, by the rule of judge(): a test that held at one play, the first one among them, is not lost, and the line of the run says so."""
-  tasks = {row["run"]: row["task"] for row in lines(RUNS)}
+  """The hidden tests again on what each run left, in turn, by the rule of judge(): a test that held at one play, the first one among them, is not lost, and the line of the run says so.
+  A run whose judge gave no verdict has no line yet: it gets the one that waited, so nothing is paid twice."""
+  tasks, waits = {row["run"]: row["task"] for row in lines(RUNS)}, {row["run"]: row for row in lines(STORE / "unjudged.jsonl")}
   for turn in range(int(count)):
     for run in runs:
-      at, kept = ROOMS / "judge" / f"{run}-again{turn}", STORE / "runs" / run; played(tasks[run], (kept / "model.patch").read_bytes(), at)
+      at, kept = ROOMS / "judge" / f"{run}-again{turn}", STORE / "runs" / run
+      if run not in tasks:
+        got = judge(waits[run]["task"], (kept / "model.patch").read_bytes(), at); shutil.copy(at / "said.txt", kept / "judge.txt"); shutil.rmtree(at, ignore_errors=True); tasks[run] = waits[run]["task"]
+        row = waits[run] | {key: got[key] for key in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total", "plays") if key in got}; note(RUNS, row); print(json.dumps(row), flush=True); continue
+      played(tasks[run], (kept / "model.patch").read_bytes(), at)
       said = (kept / "judge.txt").read_text(errors="replace") + AGAIN + (at / "said.txt").read_text(errors="replace"); (kept / "judge.txt").write_text(said); shutil.rmtree(at, ignore_errors=True)
-      row = amended(run, lambda row: settled(row, said)); print(run, {key: row.get(key) for key in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total", "plays")}, sorted(lost(said) or ()), flush=True)
+      row = amended(run, lambda row: settled(row, said)); print(run, {key: row.get(key) for key in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total", "plays")}, *(gone := sorted(lost(said) or ()))[:5], f"and {len(gone) - 5} more" * (len(gone) > 5), flush=True)
 
 
 def clock(*names):
@@ -803,7 +808,7 @@ def play(rounds, harnesses):
   names, tasks, cannot = harnesses.split(","), asked(), CANNOT.get(given["model"], {}); had = collections.Counter((row["harness"], row["task"]) for row in shown(tasks)); todo = [(name, task) for n in range(int(rounds)) for task in tasks for name in names if had[name, task] <= n]; cost, paid = dearest([name for name, _ in todo]), spent()
   if never := [f"{name}: {cannot[name]}" for name in names if name in cannot]: sys.exit(f"no run on {given['model']} of " + "; ".join(never))
   if paid + cost > BOUND: sys.exit(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent: play fewer, or let BENCH_BOUND name another bound")
-  print(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent", flush=True); os.nice(19); port = served(names)  # a round of hours gives way to who builds here
+  print(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent", flush=True); os.nice(int(os.environ.get("BENCH_NICE", 19))); port = served(names)  # a round of hours gives way to who builds here. At a load of 290 it gave way so far that tests stood still, tasks ended at their limit and a judge at his: one that somebody waits for takes 0
   held = threading.Event(); signal.signal(signal.SIGUSR1, lambda *_: held.set())
   def one(pair):
     try:
@@ -831,7 +836,7 @@ def board(results):
   put(BOARD, {"from": "https://huggingface.co/spaces/harness-hub/harness-leaderboard, Apache-2.0", "release": release, "whole": whole, "tasks": tasks})
 
 
-def shown(tasks): return [row for row in lines(RUNS) if row.get("closed") and not row.get("broken") and row["task"] in tasks and row["model"] == given["model"] and (row["harness"] not in OURS or not given["label"] or row["label"] == given["label"])]
+def shown(tasks): return [row for row in lines(RUNS) if row.get("closed") and not row.get("broken") and row["task"] in tasks and row["model"] == given["model"] and (row["harness"] not in OURS and not given["alone"] or not given["label"] or row["label"] == given["label"])]
 
 
 def lower(rows, tasks):
@@ -1021,7 +1026,7 @@ def chosen(option, known):
   return names
 
 
-given = {"model": "sonnet", "tasks": "", "at-once": "6", "furb": str(STORE / "bin/furb"), "root": "", "label": "", "again": "", "token": "~/.config/furb/main.token", "login": "~/.config/furb/auth/codex.json"}
+given = {"model": "sonnet", "tasks": "", "at-once": "6", "furb": str(STORE / "bin/furb"), "root": "", "label": "", "alone": "", "again": "", "token": "~/.config/furb/main.token", "login": "~/.config/furb/auth/codex.json"}
 if __name__ == "__main__":
   for kind in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(kind, stopped)
   words, todo = [], sys.argv[1:]
