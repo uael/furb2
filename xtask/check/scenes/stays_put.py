@@ -14,7 +14,8 @@ def stays_put(w):
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   (shop := w.base / "shop").mkdir(); ids = {}
   for name in ("Paint", "Saw", "Mend"): ids[name] = furb("sessions", "new", str(shop)); furb("sessions", "rename", ids[name], f"{name} it"); furb("--in", ids[name], "say", f"{name} it"); w.rest(1.5)
-  row = lambda name: w.find(f"{name} it +(idle|working|\\? asks you) +\\d")[1]  # the side names them too
+  of = lambda name, how: rf"(?m)^ {{3,9}}{name} it +{how} +(now|\d)"  # the side names them too, further right
+  row = lambda name: w.find(of(name, r"(idle|working|\? asks you)"))[1]
   w.type("/sessions\r"); w.until("it +idle.*\\n.*it +idle.*\\n.*it +idle"); w.type("\x1b[B"); w.until("2 of 3"); was = {name: row(name) for name in ids}
-  last = max(ids, key=was.get); furb("--in", ids[last], "say", "again"); w.until(f"{last} it +\\? asks you +\\d"); w.shown("stays_put"); assert {name: row(name) for name in ids} == was, w.text()
-  w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)"); w.type("/sessions\r"); w.until(f"{last} it +\\? asks you +\\d.*\\n.*it +idle"); w.type("\r"); w.until("Which color")
+  last = max(ids, key=was.get); furb("--in", ids[last], "say", "again"); w.until(of(last, r"\? asks you")); w.shown("stays_put"); assert {name: row(name) for name in ids} == was, w.text()
+  w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)"); w.type("/sessions\r"); w.until(of(last, r"\? asks you") + r".*\n.*it +idle"); w.type("\r"); w.until("Which color")
