@@ -818,12 +818,19 @@ impl<'a> Frame<'_, 'a> {
     let inner = measure.saturating_sub(indent).max(2);
     let right = clip(&right, wide / 2);
     let first = if right.is_empty() { inner } else { inner.min(wide.saturating_sub(indent + span(right) + 1)).max(2) };
-    let mut more = None;
+    let mut more = self.list();
     let found = if opts.get("cut").yes() {
       let mut line = body.split(|cell| cell.glyph == NEWLINE).next().unwrap_or_default();
       if span(line) > first {
-        line = clip(line, first - 1);
-        more = Some(line.last().map_or_default(|cell| cell.style));
+        // of code and output the hidden signs are counted, since 3 and 3,000 look alike
+        let signs = |line: &[Cell]| line.iter().filter(|cell| cell.glyph != HALF).count();
+        let (whole, counts) = (signs(line), opts.get("char").yes() && first > 24);
+        line = clip(line, first - if counts { text!(self.arena, "…+{whole}").chars().count() } else { 1 });
+        if counts {
+          more = self.said(text!(self.arena, "…+{}", whole - signs(line)), "faint aside");
+        } else {
+          self.push(&mut more, "…", line.last().map_or_default(|cell| cell.style));
+        }
       }
       self.all(once(0..line.len()))
     } else {
@@ -833,9 +840,7 @@ impl<'a> Frame<'_, 'a> {
     for (at, part) in found.iter().enumerate() {
       let mut row = if at == 0 { lead.clone() } else { blanks(self.arena, indent) };
       row.extend_from_slice(body.get(part.clone()).unwrap_or_default());
-      if let Some(style) = more {
-        self.push(&mut row, "…", style);
-      }
+      row.extend_from_slice(&more);
       // the last cell says how its text goes on in the next row
       if let (false, Some(next), Some(last)) = (part.is_empty(), found.get(at + 1), row.last_mut()) {
         let gap = body.get(part.end..next.start).unwrap_or_default();
@@ -1306,6 +1311,18 @@ mod tests {
     let ten = json!(["t", {}, [["1\n2\n3\n4\n5\n6\n7\n8\n9\n10", ""]]]);
     let (_, rows) = drawn(&json!(["c", {}, [["f", {}, [["a", ["t", {}, [["said", ""]]]]]], ten, ["e", {"most": 3}, "me", 2]]]), 20, 8);
     assert_eq!(rows, ["said", "", "", "1", "2", "3", "… 7 more rows", "me"]);
+  }
+
+  /// In a cut line of code or output 3 hidden signs and 3,000 looked alike.
+  #[test]
+  fn a_cut_line_of_code_says_how_many_signs_it_hides() {
+    let row = |opts: Value, wide: usize| drawn(&json!(["t", opts, [["ab日cdefghij".repeat(10), ""]]]), wide, 1).1.remove(0);
+    let (code, name) = (row(json!({"cut": true, "char": true, "right": [["9 s", ""]]}), 40), row(json!({"cut": true}), 40));
+    let (stands, hidden) = code.split_once("…+").unwrap();
+    let hidden: usize = hidden.split_whitespace().next().unwrap().parse().unwrap();
+    assert_eq!(stands.chars().count() + hidden, 110, "{code}");
+    assert!(code.ends_with(" 9 s") && name.ends_with('…'), "{code} {name}");
+    assert!(row(json!({"cut": true, "char": true}), 12).ends_with('…'), "a narrow cell keeps its words");
   }
 
   /// A drag that went past the end of a short talk marked nothing, and one that began there marked what stood above the pointer.

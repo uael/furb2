@@ -124,6 +124,7 @@ class Window:
   def shown(self, name):
     """Keep the screen for who looks at it, when a folder is named for that."""
     if place := os.environ.get("FURB_SCREENS"):
+      os.makedirs(place, exist_ok=True)
       look = lambda c: [c.data, c.fg, c.bg, c.bold, c.reverse]
       pathlib.Path(place, f"{name}.json").write_text(json.dumps([[look(self.screen.buffer[y][x]) for x in range(self.screen.columns)] for y in range(self.screen.lines)]))
   def text(self): return "\n".join(line.rstrip().replace("▕", "┃") for line in self.screen.display)  # a scene names the bar of a box by a sign that is easy to see
