@@ -120,9 +120,11 @@ The first page of another session waits for what that session itself answers, up
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| Where the border to another face goes | At the tree of the widgets, typed inside of one program and JSON only at the edge of another client. The true widgets, played by `xtask/check/hands.py`, came out right as a web page of some 60 lines, and none was changed | 90. Each client writes its own views on the socket (30): `kits/voice` did, and shows no widget and no kit |
-| The first one | A web page in a kit, whose widgets run in a program beside the session | 88. gpui (62): no phone, and before its 1.0 |
-| Names | This crate stays what all faces share, and `furb-tui` will take `draw.rs` and `term.rs` | 84. `furb-client` (78): the protocol calls everybody so who connects |
+| Where the border to another face goes | Below the layout: a page of cells whose widths count in units of the face, which measures a text, draws a page and passes on keys, presses and the clipboard. Layout, wraps, scrolling, hover, selection and motion stand once | 90. At the tree of the widgets (60): a web page of 60 lines drew it right, but each face would write all of these anew. Each client with its own views on the socket (20): `kits/voice` did, and shows no widget and no kit |
+| The next ones | A native window of macOS, then of iPhone and iPad, both on that border. A web page comes after them | 90. The web page first (60): it needs no border here, so it proves none |
+| Names | `furb-client` holds all that is shared, in two layers: what each client needs, the command line too, and above it what a client with widgets needs. `furb-tui`, `furb-macos` and `furb-ios` are its faces | 88. This crate keeps its name beside `furb-tui` (60): a face of macOS would then stand on a window |
+| What draws the one of macOS | AppKit with CoreText, by objc2: each row a layer that is painted once and then only moves | 84. gpui 0.3.0 (66): the same page, half of the processor time and of the lines, but six times the memory, 291 crates for 31, a fifth of its public functions changed in one release, a fall of the process at an allowed call of an input method, and no VoiceOver on an iPhone. Paint of new rows over 5 ms on a calm Mac opens this again |
+| Which part of the Mac waits | The main thread is of AppKit, and the loop of the window runs beside it: the newest page in a slot that is replaced, inputs in a queue with one end of a socket pair, and an input method answered at once from the last page | 88. The loop as a source of the run loop (55): two shapes of one loop |
 
 ### Several windows of one person on one session
 
