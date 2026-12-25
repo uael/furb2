@@ -130,7 +130,7 @@ def room():
   ends_at()
   if now.aim: again(1); now.aim, now.hit = (now.aim, now.hit) if me.now < now.aim[1] else (None, None)
   asks_, now.asks = getattr(now, "asks", 0), len(questions())
-  full, now.full = now.full or now.asks < asks_, False  # what is opened, led to its end or answered has no empty rows under it
+  full, now.full = now.full or now.asks < asks_, bool(me.back) and not me.held and me.now - me.began < 1  # what is opened, led to its end or answered has no empty rows under it, also when draw() held this frame back
   sending[:] = sent = unsent()
   if not me.whole and not items and not sent: return middle(text(*shine("Loading the session", "dim"), (f" {int(me.now - (me.since or me.began))}s", "faint")) if late() and view.agent not in dict(halted) else "")
   if not begun() and not behind(): return middle(show("welcome") if me.known and not dialogs else "")  # a list covers it

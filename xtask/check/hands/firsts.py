@@ -24,4 +24,4 @@ def moved(change):
   h.line(seen=asked, paths=["docks/"]); h.step(far=1)
   assert [one[0] for one in h.own["found"]()] == ["docks/"], h.own["found"]()
 
-LAWS = [(moved, None, {W: [("  if (here := (at, agents.get(view.agent, {}).get(\"folder\"))) != on_row.of", "  if (here := at) != on_row.of")]}), (moved, None, {HOME + "window.py": [('seen["paths"] = []; seen.update({', '({')]}), (firsts, None, {W: [("return first + sorted(rest, key=lambda one: one not in top)", "return [*first, *who, *rows]")]}), (firsts, None, {W: [("][:3]  # he answers", "][:0]  # he answers")]})]
+LAWS = [(moved, None, {W: [("  if (here := (at, agents.get(view.agent, {}).get(\"folder\"))) != on_row.of", "  if (here := at) != on_row.of")]}), (moved, None, {HOME + "window.py": [('last_seen["paths"] = []; seen.update({', '({')]}), (firsts, None, {W: [("return first + sorted(rest, key=lambda one: one not in top)", "return [*first, *who, *rows]")]}), (firsts, None, {W: [("][:3]  # he answers", "][:0]  # he answers")]})]
