@@ -1,0 +1,6 @@
+laws-6: holds (57.8 s, 26 of processor)
+laws-7: holds (59.3 s, 27 of processor)
+walks-3: holds (16.7 s, 28 of processor)
+taught: holds (21.2 s, 41 of processor)
+bypath: holds (82.2 s, 67 of processor)
+states_seen: holds (16.8 s, 18 of processor)
