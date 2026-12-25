@@ -2,11 +2,11 @@
 
   cargo xtask release [OUT]    OUT is target/dist when none is named
 
-OUT gets furb-<system>.tar.gz for each one, the same folder open beside it, and install.sh with their sha256. It publishes nothing.
+OUT gets furb-<system>.tar.gz for each one, the same folder open beside it, install.sh with their sha256, and the packages for pip, npm and cargo. It publishes nothing, and its last lines are the commands that do.
 It builds on a Mac on arm64, as the interpreter does, with zig for the C of the dependencies on Linux. It takes the last commit alone, in a clone below target,
 which stays for the next release: the first one takes some half an hour, and each later one builds only what changed."""
 import gzip, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request
-import notices
+import notices, packages
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PARTS = "crates/furb-agent/text", "crates/furb-window/widgets", "kits", "crates/furb-agent/interpreter/kernel.py"
@@ -137,7 +137,11 @@ def main():
     laid(out / target, files | modules[target] | {"furb": built(target)})
     sums[target] = packed(out / target, out / f"furb-{target}.tar.gz", int(when))
     print(f"{out / f'furb-{target}.tar.gz'}: {(out / f'furb-{target}.tar.gz').stat().st_size / 1e6:.1f} MB", flush=True)
-  (out / "install.sh").write_text(script(sums, f"{version}-{commit}", f"https://github.com/{address[1]}/releases/latest/download", pythons()))
-  print(f"{out / 'install.sh'}: installs {version} of {commit}")
+  name, page, bring = f"{version}-{commit}", f"https://github.com/{address[1]}/releases", pythons()
+  (out / "install.sh").write_text(script(sums, name, f"{page}/latest/download", bring))
+  wheel, npm, crate = packages.made(out, script(sums, name, f"{page}/download/v{version}", bring), name, address[1], int(when))  # a package takes its own release for good, and never the archives of a later one
+  print(f"{out / 'install.sh'}: installs {version} of {commit}. To give it to all, first the release, since the packages fetch from it:",
+    f"  gh release create v{version} --target {ran('git', 'rev-parse', 'HEAD').strip()} --title v{version} --generate-notes --latest {' '.join(str(out / f'furb-{target}.tar.gz') for target in TARGETS)} {out / 'install.sh'}",
+    f"  uv publish {wheel}", f"  npm publish --access public {npm}", f"  cargo publish --manifest-path {crate / 'Cargo.toml'}", sep="\n")
 
 if __name__ == "__main__": main()

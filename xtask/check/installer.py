@@ -7,14 +7,14 @@ xtask/check/installs.py plays it with the real furb."""
 # [tool.furb.installer]
 # when = "after"
 # on = "mac"
-# reads = ["xtask/dist.py", "xtask/install.sh"]
+# reads = ["xtask/dist.py", "xtask/install.sh", "xtask/packages.py"]
 # ///
-import functools, gzip, http.server, json, os, platform, shutil, subprocess, sys, threading
+import functools, gzip, http.server, json, os, platform, shutil, subprocess, sys, threading, zipfile
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP, goes
 sys.path.insert(0, str(ROOT / "xtask"))
-import dist
+import dist, packages
 
 HERE = next(target for target in dist.TARGETS if target.startswith({"arm64": "aarch64", "aarch64": "aarch64", "x86_64": "x86_64"}[platform.machine()]) and ("apple" in target) == (sys.platform == "darwin"))
 ENGINE = "crates/furb-agent/text/engine.py"
@@ -160,6 +160,28 @@ def stub(base, text):
   code, said = he.run(f"PATH={tool(base, 'xcode-select', 'exit 2')}:$PATH; curl -fsSL {he.at}/install.sh | sh")
   if code or "or bring one by  xcode-select --install" not in said: return "a stub", said
 
+def package(base, text):
+  """The same for the command that a package of pip, npm or cargo gives him, beside the one of the script."""
+  he, stand_in = stands_in(base)
+  own = base / "tools/furb"; own.parent.mkdir()
+  he.link.parent.mkdir(parents=True); he.link.write_text("of others")  # as uv puts the command of a package there
+  def comes(n):
+    he.offer(n, stand_in, text); (out := base / f"out{n}").mkdir()
+    wheel, _, crate = packages.made(out, (he.site / "install.sh").read_text(), NAMES[n], "ada/furb", 1_700_000_000)
+    with zipfile.ZipFile(wheel) as zipped: words, = [zipped.read(one).decode() for one in zipped.namelist() if one.endswith("scripts/furb")]
+    if words != (out / "npm/package/furb").read_text() or words != (crate / "src/furb.sh").read_text(): raise ValueError("the packages are not the same")
+    own.write_text(words); own.chmod(0o755)
+  comes(1); code, said = he.run(f"{own} hello")
+  if code or "a stand-in" not in said or he.link.read_text() != "of others" or he.file.exists(): return "a package", said
+  (he.site / f"furb-{HERE}.tar.gz").unlink(); code, said = he.run(str(own))
+  if code or said != "a stand-in\n": return "its second start", said
+  comes(2); code, said = he.run(str(own))
+  if code or NAMES[2] not in os.readlink(he.data / ".bin/furb"): return "a newer package", said
+  he.link.unlink(); he.offer(3, stand_in, text); code, said = he.line()
+  if code or he.stands() != [".bin", NAMES[2], NAMES[3]]: return "the furb of a package", (said, he.stands())
+  code, said = he.line("--remove")
+  if code or he.data.exists(): return "a package goes", said
+
 def tool(base, name, text):
   """A folder with one program, for the front of a PATH."""
   (at := base / f"with-{name}").mkdir(exist_ok=True); (at / name).write_text(f"#!/bin/sh\n{text}\n"); (at / name).chmod(0o755)
@@ -180,7 +202,7 @@ PLANTS = {  # each play, and what it must see: its law, and the edit of xtask/in
   script: [
     ('a wrong archive', '= "$wanted" ] || fail', '= "$wanted" ] || true || fail'),
     ('a furb of others', '"$DATA"/*) ;; *) fail', '*) ;; none) fail'),
-    ('another system', '*) target=none ;;', '*) target=aarch64-apple-darwin ;;'),
+    ('another system', '*) target=none ;;', f'*) target={HERE} ;;'),
     ('a shell of Windows', 'case $on in MINGW*', 'case $on in none*'),
     ('his shell', '[ -z "$(tail -c 1 "$file" 2>/dev/null)" ] || echo', 'true || echo'),
     ('the same again', 'if ! grep -qsF "$MARK" "$file"; then', 'if true; then'),
@@ -208,6 +230,11 @@ PLANTS = {  # each play, and what it must see: its law, and the edit of xtask/in
   login: [
     ('his login', 'for one in .bash_profile .bash_login .profile; do', 'for one in .bash_profile; do'),
     ('his login goes', ' "$HOME/.profile" "$HOME/.bashrc"', ' "$HOME/.bashrc"'),
+  ],
+  package: [
+    ('a package', '[ "$BIN" = "$DATA/.bin" ] || case ":$PATH:" in', 'case ":$PATH:" in'),
+    ('the furb of a package', 'readlink "$DATA/.bin/furb" "$HOME/.local/bin/furb" 2>/dev/null || :; ', ''),
+    ('a package goes', ' "$DATA/.bin"; rmdir', '; rmdir'),
   ],
   stub: [
     ('a stub', '|| xcode-select -p >/dev/null 2>&1; }', '|| true; }'),

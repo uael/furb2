@@ -67,8 +67,8 @@ needs_python() {
 # The folders of furb that stand here, one in a line. Only what holds its engine is one.
 stand() { for one in "$DATA"/*/crates/furb-agent/text/engine.py; do [ ! -f "$one" ] || printf '%s\n' "${one%/crates/furb-agent/text/engine.py}"; done; }
 
-# What a session reads: the folder of its texts, and the one with which it begins again.
-needed() { for one in "$KEPT"/sessions/*; do [ ! -L "$one/.build" ] || readlink "$one/.build"; [ ! -f "$one/build.json" ] || { cat "$one/build.json"; echo; }; done; }
+# What a session reads: the folder of its texts, and the one with which it begins again. And what a command starts, by the link of a package or by that of this script.
+needed() { readlink "$DATA/.bin/furb" "$HOME/.local/bin/furb" 2>/dev/null || :; for one in "$KEPT"/sessions/*; do [ ! -L "$one/.build" ] || readlink "$one/.build"; [ ! -f "$one/build.json" ] || { cat "$one/build.json"; echo; }; done; }
 
 # Takes away each older furb that no session reads. The one of a moment ago stays.
 sweep() {
@@ -137,7 +137,7 @@ install() {
   if [ "$before" = "$DATA/$NEW" ]; then echo "furb ${NEW%-*} stands here already, and it is the newest"
   elif [ -n "$before" ]; then echo "furb ${NEW%-*} is here. What is open takes it by itself"; news "${before##*-}" || :
   else echo "furb ${NEW%-*} is here, in $(near "$DATA")"; fi
-  case ":$PATH:" in
+  [ "$BIN" = "$DATA/.bin" ] || case ":$PATH:" in  # a package of pip, npm or cargo has a command of its own
     *":$BIN:"*)
       other=$(command -v furb || :)
       [ "$other" = "$LINK" ] || echo "Another furb comes first in your PATH: $other. This one is $(near "$LINK")"
@@ -186,7 +186,7 @@ remove() {
   [ -n "$(stand)" ] || [ -L "$LINK" ] || { echo "no furb stands here that this script brought"; exit; }
   case "$(readlink "$LINK" 2>/dev/null || :)" in "$DATA"/*) rm -f "$LINK" ;; esac
   stand | while read -r one; do rm -rf "$one"; done
-  rm -rf "$DATA"/.new.* "$DATA"/python-*; rmdir "$DATA" 2>/dev/null || :
+  rm -rf "$DATA"/.new.* "$DATA"/python-* "$DATA/.bin"; rmdir "$DATA" 2>/dev/null || :
   rm -rf "$HOME/.cache/furb-v2/compiled" "$HOME/.cache/furb-v2/imports"; rmdir "$HOME/.cache/furb-v2" 2>/dev/null || :
   case "$(readlink "$KEPT/furb" 2>/dev/null || :)" in "$DATA"/*) rm -f "$KEPT/furb" ;; esac
   for file in "${ZDOTDIR:-$HOME}/.zshrc" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile" "$HOME/.bashrc" "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/furb.fish"; do
@@ -202,7 +202,7 @@ main() {
   [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || fail "run it without sudo: it goes into your own folders and needs no right of root"
   DATA=${XDG_DATA_HOME:-$HOME/.local/share}/furb BIN=$HOME/.local/bin KEPT=${FURB_HOME:-$HOME/.furb}; LINK=$BIN/furb
   PATH=$(printf %s "$PATH" | tr : '\n' | grep -v "^$DATA/.*/python/" | paste -sd : -)  # an agent can run this too, and finds the Python of furb there
-  case "$*" in "") install ;; --remove) remove ;; *) fail "it takes no word but --remove" ;; esac
+  case "$*" in "") install ;; --remove) remove ;; --package) BIN=$DATA/.bin LINK=$DATA/.bin/furb; install ;; *) fail "it takes no word but --remove" ;; esac
 }
 
 main "$@"  # last, so half a script that came does nothing
