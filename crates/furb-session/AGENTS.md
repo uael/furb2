@@ -34,14 +34,16 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - `held` of `furb-machine` gives nobody a lock whose last signer lives, since an `exec` lets go of it (90; a wait in who looks 45).
 - Who deletes a furb leaves each folder that a `build.json` or a `.build` names: `clear` in `land.py`, `sweep` in `install.sh`. With none before, the failed step is undone. A landing of texts alone keeps the build (92).
 - A text outside of that folder, or changed in place, is tried in an agent that lived nothing, then given to all (84). One that fails is left out until its file changes.
-- Of a new text an agent reads the lines that changed, as a turn, so the cache holds (90). A name that went stays in an open agent (80). A new field of what stays needs a value on its class, since `__init__` runs no second time (82).
+- Of a new text an agent reads the lines that changed, as a turn, so the cache holds (90). A new field of what stays needs a value on its class, since `__init__` runs no second time (82).
 - A session that nobody needs ends its process after ten minutes, the setting `close` (85). `needs_nothing` says what needs it, and in `src/host.rs` each client does. A paused agent does not. What a command left behind goes on.
 - `"end": "rest"` lets the sandbox go and keeps all else (91). What wakes it stands in `uses`.
-- 12 sandboxes stay open (`OPEN`, 88; 32 60, none 30), and an idle one goes after 10 s (`STAYS`), and together a part of the machine, since one holds 25 to 400 MB. Each way to open one goes through `waits_for_place`: each that passed it held gigabytes.
+- What a start asks of each log it asks in `opened` of `src/host.rs` first, on 16 threads: on a cold disk the loop alone took 30 s.
+- A save asks the system which pages were written (`written` of furb-machine, 90), and a wake takes the prints beside the file (`told` in `src/work.rs`, 88): to hash whole memories read 250 MB/s for 60 agents.
+- 12 sandboxes stay open (`OPEN`, 88; 32 60), together a part of the machine, and an idle one goes after 10 s (`STAYS`). Each way to open one goes through `waits_for_place`, or it holds gigabytes.
 - The words of a person open an agent that ended, and it plays its past (88, 72). An agent, a question and a command open nothing.
 - An agent has no future of its own (84; 48), and its call is a client with the number `CALL` (88).
 - A way back opens the old moment first and stops what came later once that stands (92). Meanwhile no save, sleep or tick, as `way` says.
-- Long, and kept at a cut: who loses a right loses what he began (`lose`, 90), a step comes again in four forms (`again`, 80), and a supervisor watches a command whose own was killed (80).
-- Behind `@` `nucleo-matcher` seeks in a list that stands in memory (88). A kit in the window (0) takes 94 ms for a key at 65,075 names. What can do without the list goes to `opens`, since a new daemon has none for seconds.
+- Kept at a cut of code: `lose` (90), the four forms of `again` (80), and a second supervisor for a command whose own was killed (80).
+- Behind `@` `nucleo-matcher` seeks in a list that stands in memory (88). A kit in the window (0) takes 94 ms for a key. What can do without the list goes to `opens`, since a new daemon has none for seconds.
 
 How to find a fault, such as a silent socket, a window that loads for long, a large memory or a log that grows, stands in `src/AGENTS.md`.

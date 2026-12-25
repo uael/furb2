@@ -4,8 +4,7 @@
 
 use compio::runtime::Runtime;
 use furb_agent::{Interpreter, Start, Stopped, compile};
-use furb_machine::files::replace;
-use furb_machine::files::{Kind, keep, kept};
+use furb_machine::files::{Kind, keep, kept, replace, written};
 use std::{env, fs, os::unix::fs::{MetadataExt as _, symlink}, path::Path, process, thread, time::Duration};
 
 /// Enough for a start on a machine with nothing prepared and a step of this test, and soon used up by a loop.
@@ -76,6 +75,8 @@ fn one_compiles_and_the_others_take_it() {
   fs::remove_dir_all(&folder).unwrap();
 }
 
+/// What a save writes at once.
+const PAGE: usize = 4096;
 const ASKED: &str = r#"["ask","ask2","int","How many?",[],"@ada"]"#;
 
 #[test]
@@ -107,6 +108,13 @@ fn a_sandbox_goes_on_from_its_snapshot_and_a_loop_is_cut_with_its_name() {
     two.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
     two.step(3.0, 4, answer.as_bytes()).await.unwrap();
     assert!(one.memory() == two.memory(), "the same events gave another memory");
+
+    let own = written(two.memory(), PAGE);
+    let same = |(at, page): (usize, &[u8])| snapshot.get(at * PAGE..at * PAGE + page.len()).map_or_else(|| page.iter().all(|byte| *byte == 0), |old| old == page);
+    let lost: Vec<usize> = two.memory().chunks(PAGE).enumerate().filter(|one| !own[one.0] && !same(*one)).map(|(at, _)| at).collect();
+    assert!(lost.is_empty(), "a save would miss what the agent wrote at these pages: {lost:?}");
+    let (reads, other) = (own.iter().filter(|own| **own).count(), two.memory().chunks(PAGE).enumerate().filter(|one| !same(*one)).count());
+    assert!(reads * 4 < own.len() * 3, "a save reads {reads} of {} pages, and the agent wrote {other}", own.len());
 
     let mut late = open(Some(&snapshot)).await;
     late.step(2.0, 2, ASKED.as_bytes()).await.unwrap();

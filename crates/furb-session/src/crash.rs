@@ -15,8 +15,11 @@ const UP: ClockId = cfg_select! {
 const NAMED: usize = 6;
 
 /// How long ago the job of this folder was made, when the machine went down since. Its file `claim` is no sign: who takes a job over writes it anew.
-pub(crate) fn cut(folder: &Path) -> Option<f64> {
-  let began = fs::metadata(folder.join("job.json")).ok()?.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs_f64();
+pub(crate) fn cut(folder: &Path) -> Option<f64> { before(&folder.join("job.json")) }
+
+/// How long ago this file was written, when the machine went down since.
+pub(crate) fn before(path: &Path) -> Option<f64> {
+  let began = fs::metadata(path).ok()?.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs_f64();
   let (up, ago) = (Duration::try_from(clock_gettime(UP)).ok()?.as_secs_f64(), now() - began);
   (ago > up).then_some(ago)
 }

@@ -34,6 +34,7 @@ mod kept;
 mod place;
 mod texts;
 mod whole;
+mod written;
 
 /// What an agent gets, or why not, in words for the model that asked.
 pub type Outcome<T> = Result<T, String>;
@@ -128,6 +129,12 @@ impl Kept {
 
 /// Opens a file that furb keeps for itself, or gives nothing when none stands there. Something else, and a part of a text, gets another name.
 pub fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> { kept::kept(path, kind) }
+
+/// Whether this process wrote in each `part` bytes of a memory since a [`Kept`] was mapped to its begin.
+///
+/// Where it says no, the memory holds what the file gave, or zeros behind its end. It reads none of that memory, and says yes for all of it
+/// where the system does not tell. `memory` begins at a page of the machine, of which `part` is a whole one or a part.
+pub fn written(memory: &[u8], part: usize) -> Vec<bool> { written::written(memory, part) }
 
 /// Keeps `text` and one line about it at `path` for furb itself, as [`replace`] does. Something else that stands there is set aside first.
 pub fn keep(path: &Path, kind: Kind, note: &str, text: &[u8]) -> io::Result<()> { kept::keep(path, kind, note, text) }

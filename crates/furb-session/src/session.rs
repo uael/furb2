@@ -1224,13 +1224,13 @@ impl Session {
     Ok(())
   }
 
-  /// Send the pages of the sandbox that differ from those that stand to the disk. To find them takes a second for a memory of some
-  /// hundred MB, and to write them can take longer, so other threads do both. The agent hears nothing until they are found.
+  /// Send the pages of the sandbox that differ from those that stand to the disk. To find them can wait for the disk, and to write
+  /// them takes longer, so other threads do both. The agent hears nothing until they are found.
   pub(crate) fn save(&mut self) {
     let Some(life) = self.life.as_mut().filter(|life| !self.saves && matches!(life.sandbox, Place::Rests(_))) else { return };
     if let Place::Rests(sandbox) = mem::replace(&mut life.sandbox, Place::Copies) {
       (life.since, self.saves) = (0, true);
-      self.steps.push(Task::Copy { sandbox, prints: mem::take(&mut life.prints), row: self.row, at: self.at, by: self.home.interpreter.name().to_owned() });
+      self.steps.push(Task::Copy { log: self.folder.join("log"), sandbox, prints: mem::take(&mut life.prints), row: self.row, at: self.at, by: self.home.interpreter.name().to_owned() });
     }
   }
 

@@ -7,14 +7,14 @@ use furb_log::{Damage, Log, Memory, PAGE, Past, Spare, Step};
 use furb_machine::{files::{self, Basis, Change, FRONT, Got, Kept, Outcome}, job::{self, End, How, Output, Spec}, now};
 use memmap2::MmapMut;
 use serde_json::{Value, json, value::RawValue};
-use std::{cell::Cell, fs, hash::{BuildHasher as _, Hasher as _}, io, os::unix::fs::FileExt as _, path::{Path, PathBuf}, rc::Rc};
+use std::{cell::Cell, fs, hash::{BuildHasher as _, Hasher as _}, io, iter, os::unix::fs::FileExt as _, path::{Path, PathBuf}, rc::Rc};
 
 /// What an agent waits for.
 pub(crate) enum Task {
   Open(Box<Snapshot>),
   Step { sandbox: Box<Sandbox>, step: Step },
-  /// Find what changed in the memory since these prints, for a save. It reads all of that memory, so the agent lends it for that long.
-  Copy { sandbox: Box<Sandbox>, prints: Vec<u64>, row: i64, at: f64, by: String },
+  /// Find what changed in the memory since these prints, for a save. The agent lends its memory for that long.
+  Copy { log: PathBuf, sandbox: Box<Sandbox>, prints: Vec<u64>, row: i64, at: f64, by: String },
   /// What changed in the memory since the last save, for the file beside this log.
   Save { log: PathBuf, memory: Memory },
   Lay { call: String, folder: PathBuf, made: Made, work: Work },
@@ -79,20 +79,18 @@ pub(crate) struct Made {
   pub(crate) scratch: Option<PathBuf>,
 }
 
-/// A mark of each page, by which a save finds those that changed.
-fn prints(memory: &[u8]) -> Vec<u64> {
-  // Each save reads the whole memory here, and the hash of std took nine tenths of its time with 50 agents at work.
-  let state = FixedState::with_seed(0);
-  memory.chunks(PAGE).map(|page| {
-    let mut print = state.build_hasher();
-    print.write(page);
-    print.finish()
-  }).collect()
+/// A mark of a page, by which a save finds those that changed. The hash of std took nine tenths of the time of a save with 50 agents at work.
+fn print(page: &[u8]) -> u64 {
+  let mut print = FixedState::with_seed(0).build_hasher();
+  print.write(page);
+  print.finish()
 }
 
-/// The pages of a memory after this step that differ from those of `before`, with the prints of all.
+/// The pages of a memory after this step that differ from those of `before`, with the prints of all. `before` is of what this memory held since its
+/// file was mapped, so only what was written since is read.
 fn copied(whole: &[u8], before: &[u64], (row, at): (i64, f64), by: String) -> io::Result<(Vec<u64>, Memory)> {
-  let new = prints(whole);
+  let own = files::written(whole, PAGE).into_iter().zip(before.iter().map(Some).chain(iter::repeat(None)));
+  let new: Vec<u64> = whole.chunks(PAGE).zip(own).map(|(page, own)| if let (false, Some(old)) = own { *old } else { print(page) }).collect();
   let places: Vec<usize> = (0..new.len()).filter(|at| before.get(*at) != new.get(*at)).collect();
   // No `Vec`: macOS counts a large buffer that was freed as the process's own for good, 145 MB of them after 20 agents.
   let mut bytes = MmapMut::map_anon(places.len() * PAGE)?;
@@ -103,13 +101,13 @@ fn copied(whole: &[u8], before: &[u64], (row, at): (i64, f64), by: String) -> io
   Ok((new, Memory { row, at, by, size: whole.len(), sum, places, bytes }))
 }
 
-/// The [`prints`] of a memory that stands in a file.
+/// The [`print`] of each page of a memory that stands in a file.
 fn printed(file: &Kept) -> io::Result<Vec<u64>> {
   let (mut own, mut part) = (Vec::with_capacity(file.size().div_ceil(PAGE)), vec![0; PAGE << 8]);
   for at in (0..file.size()).step_by(part.len()) {
     part.truncate(file.size().saturating_sub(at));
     file.file().read_exact_at(&mut part, (FRONT + at) as u64)?;
-    own.append(&mut prints(&part));
+    own.extend(part.chunks(PAGE).map(print));
   }
   Ok(own)
 }
@@ -129,10 +127,11 @@ fn sum(prints: &[u64]) -> [u64; 2] {
   })
 }
 
-/// Whether a file with this note held other pages when it was saved. One of an older furb, or of another std, says nothing of them.
-fn damaged(note: &str, prints: &[u64]) -> bool {
+/// Whether a file with this note held the pages of these prints when it was saved. One of an older furb, or of another std, says nothing of them.
+fn holds(note: &str, prints: &[u64]) -> Option<bool> {
   let [by, own] = sum(prints).map(|sum| format!("{sum:x}"));
-  note.split(' ').nth(3).and_then(|told| told.split_once('.')).is_some_and(|(was, all)| was == by && all != own)
+  let (was, all) = note.split(' ').nth(3)?.split_once('.')?;
+  (was == by).then_some(all == own)
 }
 
 /// Run on another thread what blocks.
@@ -147,8 +146,9 @@ pub(crate) async fn run(task: Task) -> Done {
       let said = sandbox.step(step.at, step.row, step.event.said.as_bytes()).await;
       Done::Stepped { sandbox, step, said }
     }
-    Task::Copy { sandbox, prints, row, at, by } => Done::Copied(apart(move || {
+    Task::Copy { log, sandbox, prints, row, at, by } => Done::Copied(apart(move || {
       let (prints, memory) = copied(sandbox.memory(), &prints, (row, at), by).map_err(|why| why.to_string())?;
+      tell(&log, &prints);
       Ok((sandbox, prints, memory))
     }).await),
     Task::Save { log, memory } => Done::Saved(apart(move || memory.save(&log).map_err(|why| why.to_string())).await),
@@ -195,17 +195,37 @@ pub(crate) async fn run(task: Task) -> Done {
   }
 }
 
+/// Keeps the prints of a memory beside it, for [`told`]. They only spare a look at all of it, so a disk that takes none stops nothing.
+#[expect(clippy::disallowed_methods, reason = "a torn one does not hold against the note of the memory, and it comes at each save, so it waits for no disk")]
+fn tell(log: &Path, prints: &[u64]) {
+  let all: Vec<u8> = prints.iter().flat_map(|print| print.to_le_bytes()).collect();
+  if let Err(why) = fs::write(log.with_file_name("prints"), all) {
+    note(&format!("the prints of the memory beside {} are not kept: {why}", log.display()));
+  }
+}
+
+/// The prints that stand beside a log. To read each memory at each wake took 250 MB/s of the disk for 60 agents. Those from before the machine went
+/// down do not count, since a save can have reached the disk in part.
+fn told(log: &Path) -> Option<Vec<u64>> {
+  let path = log.with_file_name("prints");
+  if crash::before(&path).is_some() {
+    return None;
+  }
+  Some(fs::read(path).ok()?.as_chunks().0.iter().map(|print| u64::from_le_bytes(*print)).collect())
+}
+
 /// What the disk holds of an agent: its saved memory with the prints of its pages, and the events since.
 type Stood = (Option<(Kept, Vec<u64>)>, Vec<Past>);
 
-/// Finds that, or the whole past when the memory cannot be used. It reads all of that memory, which can
-/// have hundreds of MB, so another thread than that of the session does it. The sandbox maps the same file, and finds it read already.
+/// Finds that, or the whole past when the memory cannot be used. It can have to read all of that memory,
+/// which can have hundreds of MB, so another thread than that of the session does it.
 fn stood(log: &Path, by: &str, before: Option<i64>) -> Outcome<Stood> {
   let load = |by| Memory::load(log, by, before).map_err(|why| why.to_string());
   let (saved, past) = load(by)?;
   let Some(file) = saved else { return Ok((None, past)) };
-  match printed(&file) {
-    Ok(own) if !damaged(file.note(), &own) => Ok((Some((file, own)), past)),
+  let own = told(log).filter(|own| holds(file.note(), own) == Some(true)).map_or_else(|| printed(&file).inspect(|own| tell(log, own)), Ok);
+  match own {
+    Ok(own) if holds(file.note(), &own) != Some(false) => Ok((Some((file, own)), past)),
     got => {
       let why = got.err().map_or_else(|| "damaged".to_owned(), |why| format!("not to be read ({why})"));
       note(&format!("the memory that is saved beside {} is {why}, so its agent plays all of its past again", log.display()));

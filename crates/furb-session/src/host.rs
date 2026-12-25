@@ -173,7 +173,7 @@ async fn run(job: Job) -> Came {
     Job::Receive { client, stream, rest, most } => Came::Heard { client, lines: receive(&stream, rest, most).await },
     Job::Send { client, stream, bytes, last } => {
       let (well, bytes) = furb_protocol::send(&stream, bytes, last).await;
-      Came::Sent { client, well: well && !last, bytes }
+      if last { Came::Heard { client, lines: None } } else { Came::Sent { client, well, bytes } }
     }
     Job::Rare(work) => Came::Rare(work.await),
   }
@@ -188,8 +188,13 @@ const OPENERS: usize = 16;
 fn opened(folders: &[PathBuf]) -> Vec<(&Path, Result<Log>)> {
   let open = |folder: &Path| {
     let log = Log::open(&folder.join("log"))?;
-    log.life()?;
+    let life = log.life()?;
     log.works()?;
+    log.settings()?;
+    if !life.ended {
+      // The list of the sessions asks this of each agent that lives, before anybody is heard.
+      log.first(-1)?;
+    }
     if log.open_calls()?.iter().any(|call| kind(&call.said) == "reply") {
       log.sent(None)?;
     }
@@ -1079,7 +1084,9 @@ impl Host {
         }
       }
       Came::Heard { client, lines: Some((end, text)) } => self.heard(client, end, text)?,
-      Came::Heard { client, lines: None } | Came::Sent { client, well: false, .. } => drop(self.clients.remove(&client)),
+      Came::Heard { client, lines: None } => drop(self.clients.remove(&client)),
+      // He closed his end right after his words. Nothing more goes to him, and what he wrote is still heard up to its end.
+      Came::Sent { well: false, .. } => {}
       Came::Sent { client, well: true, bytes } => {
         if let Some(one) = self.clients.get_mut(&client) {
           one.sent(bytes);

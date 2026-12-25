@@ -71,6 +71,8 @@ pub(crate) fn copy(log: &Path, to: &Path) -> Result<()> {
 }
 
 pub(crate) fn remove(log: &Path) -> Result<()> {
+  // The session keeps it beside the memory, of which it says nothing any more.
+  gone(&log.with_file_name("prints"))?;
   gone(&log.with_file_name("pages"))?;
   gone(&log.with_file_name("pages.new"))
 }
