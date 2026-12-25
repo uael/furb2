@@ -1,0 +1,7 @@
+plants-7: holds (116.6 s, 120 of processor)
+breaks-3: holds (152.7 s, 223 of processor)
+breaks-4: holds (170.3 s, 168 of processor)
+plants-6: holds (61.3 s, 116 of processor)
+drives-1: holds (9.3 s, 0 of processor)
+commands: holds (28.0 s, 39 of processor)
+apart: holds (3.1 s, 3 of processor)
