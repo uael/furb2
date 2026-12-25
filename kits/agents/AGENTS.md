@@ -44,3 +44,4 @@ A filter of `fork(keep=..)` runs once, in the source, so its fault stands at the
 - `look.py` is asked while a machine is busy: no query goes over all rows of a log, whose one index beside its rows is `kind`, and what asks git goes side by side. One `min(at)` took a minute on a long session.
 - The table `call` of a log holds what is open. A question that somebody stopped has a row `stop` and none that says `done`.
 - The rows of a copy begin with the past of its source, up to the one that `made` of `life` names.
+- After a change of a verb here play `kit.py` of each kit that calls it, by `git grep -l 'kits\["agents"\]' kits`: `agents()` held in its own scenes, and broke on the stand-in of another kit.

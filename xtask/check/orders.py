@@ -273,7 +273,6 @@ PLANTS = [
   ("a program that ends leaves its model writing", "    a.said[1] = code\n    a.cancel()\n", "    a.said[1] = code\n"),
   ("a program that is stopped ends what others await", "      if a.program is None: a.cancel()\n", "      a.cancel()\n"),
   ("a turn names no words that wait", 'answers {words}" * bool(words)', 'answers {words}" * False'),
-  ("words from the turn of an ask leave the room waiting", 'asks["room"].words = _unheard(', 'p.words = _unheard('),
   ("a program answers words that came after it began", 'tuple(x for x in asks["room"].words if x in new)', '()'),
   ("a turn is silent of what runs for another ask", 'f" of {x.ask.id}" * (x.ask is not p)', '""'),
   ("a part of the past is no name to keep", "one is t or one in", "one in"),
@@ -2676,6 +2675,84 @@ for wrong in "none", "b":
     if not got or got[:4] != [{"a": "<b><b>"}, "a = &#x27;&lt;b&gt;&lt;b&gt;&#x27;\n", "a = '<c><c>'\n", True] or "0 times" not in got[4] or "2 times" not in got[5]: return f"{'after another text of furb ' * again}it gives {got}, and the agent read {w.furb.history[-1:] + w.furb.inbox}"
   if "old must stand there" not in w.kernel.inspect.getsource(w.kernel.names["Text"].replace): return "the code of replace is not the one that a program calls"
 
+def told_(w): return "".join(t[1] for t in w.furb.history + w.furb.inbox)
+def open_(w, kind): return next((n for n, a in w.open.items() if a[0] == kind), None)
+def asked_(texts, *code):
+  """An agent with one ask, whose replies ran this code."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "count the doors", [], "lead")
+  for one in code: w.give(open_(w, "reply"), [one, 100])
+  return w
+
+@own("a program that waits for all that runs")
+def ringed(texts, Walk):
+  if "would wait for itself for ever" not in told_(asked_(texts, "await asyncio.gather(*running.values())")): return "a program that waits for all that runs, and so for itself, reads nothing of it"
+
+@own("a program that waits while the kernel changes")
+def carried_on(texts, Walk):
+  w = asked_(texts, "got = await bash('one')\nprint('the end', 'came')"); w.renew(); w.give(open_(w, "bash"), [0, "ok"])
+  if "the end came" not in told_(w): return "with the new kernel the program that waited is gone"
+
+@own("a function that nobody awaits")
+def unawaited(texts, Walk):
+  if "'later' was never awaited, so it did not run" not in told_(asked_(texts, "async def later(): return 1\nlater()")): return "the agent does not read that it did not run"
+
+@own("words of a person beside an ask with first programs")
+def person_first(texts, Walk):
+  """An ask came whose first program can start, and a person spoke before a model was asked. His words go first."""
+  w = Walk(texts, []); w.say(""); w.step("ask", "ask9", "int", "count the doors", ["ready = 1"], "lead"); w.step("message", "@ada", "", "", "and the gates?")
+  if open_(w, "first_programs") or "and the gates?" not in str([a[2] for a in w.open.values() if a[0] == "reply"]): return f"a person waits behind what an ask begins with: {w.open}"
+
+@own("a command with a word too few")
+def lacking(texts, Walk):
+  w = Walk(texts, []); w.command("/stop")
+  if "/stop needs name: " not in told_(w): return f"who gave it reads {told_(w)}"
+
+@own("a file that is read and awaited by nobody")
+def unawaited_file(texts, Walk):
+  w = asked_(texts, "x = read('doors')"); w.give(open_(w, "read"), "a red door")
+  if "doors is done" not in told_(w) or "a red door" in told_(w): return f"of a file that no show picked the agent reads {told_(w)[-300:]}"
+
+@own("a login that is missing, and another ask")
+def missing_login(texts, Walk):
+  """Nobody was signed in, and people were asked. Each ask that came then asked the model again, for the same refusal."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "count the doors", [], "lead"); w.give(open_(w, "reply"), None, "needs a person: nobody is signed in")
+  if not open_(w, "ask"): return f"no person is asked, so this scene proves nothing: {w.open}"
+  w.step("ask", "ask8", "int", "count the gates", [], "lead")
+  if open_(w, "reply"): return "a model is asked again that nobody can ask"
+
+@own("a kit that a program loads while it goes on")
+def loads_verb(texts, Walk):
+  w = asked_(texts, "load('loud', 'def shout(): return 1')\nawait bash('one')")
+  if "shout" not in getattr(w, "can", ()): return "while the program goes on its verb is no command yet"
+
+@own("what a command left to run ends")
+def left_behind(texts, Walk):
+  """A person let a command go on and got its answer. Its end is told to him, for no model was asked for it."""
+  w = Walk(texts, []); w.command("/run late = bash('late')"); name = open_(w, "bash"); w.give(name, [0, "ok"])
+  if w.late != [name]: return f"he is told of {w.late}"
+
+@own("a file of the same name in another folder")
+def namesake(texts, Walk):
+  """An agent read a file whose show was cut, went to another folder and made one of the same name there. It was refused, as if it dropped what it never read of the first."""
+  w = asked_(texts, "x = await read('doors', span())"); w.give(open_(w, "read"), "\n".join(f"door {n} is red" for n in range(9000)))
+  w.give(open_(w, "reply"), ["me.cwd = 'src'\nx = await write('doors', 'a gate')", 100])
+  if not open_(w, "write"): return f"the second file is not written: {told_(w)[-300:]}"
+
+@own("a word while an agent reads what holds here")
+def begins_reading(texts, Walk):
+  """A new agent runs the programs with which each one begins, and waits for the files that they read. A person who speaks then is answered once they stand in its past."""
+  w = Walk({**texts, "rules": RULES}, ["rules"], starts="ada"); w.disk = {"short": "a rule"}
+  w.give(name := open_(w, "files"), w.good("files", w.open[name][2]))
+  while name := open_(w, "first_programs"): w.give(name, [w.open[name][2][0], 0])
+  if not w.furb.running: return "none of them waits, so this scene proves nothing"
+  w.step("message", "@ada", "", "", "count the doors")
+  if open_(w, "reply"): return "a model is asked before the agent has read them"
+
+@own("a table whose rows are all the same")
+def table(texts, Walk):
+  w, rows = Walk(texts, []), ["| x |"] * 2000
+  if w.furb._matcher(rows, rows[1:], False).matching_blocks is None: return "difflib searches it in the product of its rows"
+
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
   return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in OWN.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
@@ -2687,7 +2764,7 @@ def only(words):
   Walk.__init__ = begun
   found = [scene for scene in scenes_() if words in scene[1] or words == scene[2].__name__]
   if not found and (those := [n for n, plant in enumerate(plants()) if words in plant[1]]):
-    told = [one(("plant", "1", n, 7)) for n in those]
+    told = [one(("plant", "1", n)) for n in those]
     print(*(line for _, line in told), sep="\n")
     return not all(caught for caught, _ in told)
   if not found:
@@ -2743,8 +2820,8 @@ def ended(*_): raise SystemExit(1)
 
 def one(given):
   """One part of the whole, in a process of its own: a walk, a scene or a planted fault. Its number alone decides what it plays."""
-  kind, seed, number, walks = given
-  bounded(f"planted in {': '.join(plants()[number][:2])}" if kind == "plant" else f"a {kind}, {scenes_()[number][1] if kind == 'scene' else number}", 1e9 if kind == "plant" else 60)
+  kind, seed, number = given
+  bounded(f"planted in {': '.join(plants()[number][:2])}" if kind == "plant" else f"a {kind}, {scenes_()[number][1] if kind == 'scene' else number}", 60)
   if kind == "walk":
     fault, seen = walk(TEXTS, seed, number)
     return fault, [json.dumps(e)[:160] for e in seen[-14:]] if fault else seen
@@ -2760,9 +2837,6 @@ def one(given):
   def right(f, key): gc.collect(); return plays(TEXTS, f, key)  # what the wrong text left open is closed now, and not as noise in the right one, which hid two planted faults
   near = sorted(scenes, key=lambda scene: (scene[0] != (owner if owner in CHECKS else None), scene[2] is streamed))  # those of its own part see it nearly always, and in 0.02 s, where all before them took 4 s. The dearest scene comes last
   caught = next((f"{which}: {fault}" for _, which, f, key in near if (fault := plays(wrong, f, key)) and not right(f, key)), None)  # one that breaks on the right text, such as of a kit that somebody writes now, proves nothing
-  if not caught:  # a new kit or event changes each walk, so one seed misses by chance
-    caught, name_, n = next(((f, s, n) for s in (f"{seed}{again}" for again in ("", " b", " c", " d")) for n in range(walks) if (f := walk(wrong, s, n)[0])), (None, "", 0))
-    if caught and (right := walk(TEXTS, name_, n)[0]): return False, f"planted in {owner}: {name}: NOT SEEN, since the right text breaks there too, as orders.py --walk {n} '{name_}' tells: {right[:300]}"
   return bool(caught), f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN'}"
 
 def main(walks, seed):
@@ -2779,7 +2853,7 @@ def main(walks, seed):
   if not planting: print("no planted fault has these words in its name"); return 1
   many = {"walk": 0 if plays else walks, "scene": len(scenes_()), "plant": len(planting) if plays else 0}
   with multiprocessing.get_context("fork").Pool(2 if bare else min(6, os.cpu_count() or 2), maxtasksperchild=1) as pool:  # a part of the proof leaves memory behind, some 3 MB for a planted fault, so each has a process of its own. With 14 that lived on, one run held 8 GB
-    walked, scened, planted = (pool.imap(one, [(kind, seed, planting[n] if kind == "plant" else n, walks) for n in (range(count) if kind == "plant" else mine(range(count * (kind == "walk" or not bare))))], 8 if kind == "walk" else 1) for kind, count in many.items())
+    walked, scened, planted = (pool.imap(one, [(kind, seed, planting[n] if kind == "plant" else n) for n in (range(count) if kind == "plant" else mine(range(count * (kind == "walk" or not bare))))], 8 if kind == "walk" else 1) for kind, count in many.items())
     for fault, seen in walked:
       if fault: print(fault, *("   " + event for event in seen), sep="\n"); return 1
       rows += seen

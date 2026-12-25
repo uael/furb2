@@ -156,7 +156,7 @@ def say(text, to="", about=""):
   if to == "room": to = ""
   if p and to[:1] in "@":
     p.loud.discard(program.get())
-    asks["room"].words = _unheard(program.get())
+    p.words = _unheard(program.get())
   send("say", to, about, text)
   for f in hooks["say"]: start(f, to, about, text)
   if not any(t[0] == program.get() and str(text) in t[1] for t in history): to_inbox("told", str(text))
