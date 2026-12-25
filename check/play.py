@@ -3,9 +3,9 @@
 uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.beside [--kills]    each step, and at a fault all that stood there
 
 A play is the lines below the head of a story in check/stories.toml. Each line is a step, and /9 behind its verb gives it 9 seconds in place of 5:
-  model CODE            the next reply of the model, with \n between its lines. A line `pause 2`, `thinks why` or `done cut: why` is no code. With none left it says "heard: " and the words
+  model CODE            the next reply of the model, with \n between its lines. A line `pause 2`, `thinks why`, `waits why` as one that is held up, or `done cut: why` is no code. With none left it says "heard: " and the words
   open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again. `open 120x40 kitty(0.41.1)` is a terminal that draws images, as raw \\x1b_G sees, and `open 120x40 light` one with light paper
-  type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, the TEXT under the pointer, `up 3`. `menu` is the right button, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
+  type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, the TEXT under the pointer, `up 3`. `menu` is the right button, `point` none, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
   say, run, do          words, a program or {"do": ..} by a face with no window
   $ COMMAND             in a shell of that folder
   see, once, state, gone  TEXT stands there, stands there one time, stands in how it is now, or no more: on the screen, or in the rows and the state, or in what the command wrote, whichever acted last
@@ -34,7 +34,7 @@ def reply(ask):
   if took.exists():
     for row in took.read_text().splitlines(True):
       word, _, rest = row.strip().partition(" ")
-      yield float(rest) if word == "pause" else {word: rest} if word in ("done", "thinks") else row
+      yield float(rest) if word == "pause" else {word: rest} if word in ("done", "thinks", "waits") else row
     return
   turns = [n for n, (name, _) in enumerate(ask["history"]) if name == "turn"]
   new = [(name.split()[0], text) for name, text in ask["history"][turns[-2] if turns[1:] else 0:] if re.search(r"^@|ask\d+$", name)]
@@ -238,11 +238,11 @@ class World:
         for name in rest.split():
           self.face.key(name)
           if name == "esc": time.sleep(0.06)  # in one read with the next letter it is alt with that letter, which no hand does
-      case "press" | "menu" | "drag":
+      case "press" | "menu" | "drag" | "point":
         x, y = self.until(lambda: self.face.at(rest), seconds, f"nothing to press: {rest}")
         by, half = 2 * (verb == "menu"), len(rest) // 2
         if verb == "drag": self.face.put(f"\x1b[<0;{x - half};{y}M\x1b[<32;{x};{y}M\x1b[<32;{x - half + len(rest) - 1};{y}M\x1b[<0;{x - half + len(rest) - 1};{y}m")
-        else: self.face.put(f"\x1b[<{by};{x};{y}M\x1b[<{by};{x};{y}m")
+        else: self.face.put(f"\x1b[<35;{x};{y}M" if verb == "point" else f"\x1b[<{by};{x};{y}M\x1b[<{by};{x};{y}m")
       case "wheel":
         way, times = rest.split()
         self.face.put(f"\x1b[<{64 + (way == 'down')};{self.face.wide // 3};{self.face.high // 2}M" * int(times))
