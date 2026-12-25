@@ -16,7 +16,7 @@ each time, and so is a reply that was `cut` in the middle, whose text a line wit
 why: `too long`, `too much`, `refused`, and `needs a person`.
 
 `openai.py sign_in FILE` gets a key of OpenRouter for a person who allows it on a page of a browser."""
-import base64, contextlib, fcntl, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+import base64, contextlib, fcntl, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, socketserver, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 PARENT = os.getppid()  # what supervises this program: once it was killed nobody reads the answer, and one waited here for 15 hours
 
@@ -88,6 +88,8 @@ IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/
 def to_inbox(**line):
   print(json.dumps(line), flush=True)
 
+
+class Door(socketserver.ThreadingTCPServer): allow_reuse_address = daemon_threads = True  # HTTPServer asks DNS for the name of this machine, 30 s on a Mac that has none
 
 class Fault(Exception):
   """The class of what went wrong, then why, then when a limit ends, in seconds since the epoch."""
@@ -748,10 +750,10 @@ def allowed(given, site, proof, trade):
       self.wfile.write((PAGE % ('This is no answer to the sign-in that furb began.' if not right else 'furb has its answer. You can close this page.')).encode())
       right and found.put(words)
 
-  server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Back)  # a browser opens connections on which it says nothing
+  server = Door(('127.0.0.1', 0), Back)  # a browser opens connections on which it says nothing
   threading.Thread(target=server.serve_forever, daemon=True).start()
   asks = urllib.parse.urlencode({'code_challenge': base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b'=').decode(), 'code_challenge_method': 'S256', 'key_label': 'furb'})
-  here = '%s/auth?%s&%s' % (site, urllib.parse.urlencode({'callback_url': 'http://localhost:%d%s' % (server.server_port, back)}), asks)
+  here = '%s/auth?%s&%s' % (site, urllib.parse.urlencode({'callback_url': 'http://localhost:%d%s' % (server.server_address[1], back)}), asks)
   print('%s\n%s/auth?%s' % (here, site, asks), flush=True)
   sys.stdout = sys.stderr = os.fdopen(os.dup(1), 'w')
   for one in 1, 2:  # a browser that goes on holds these open, and what it says is not for him

@@ -14,7 +14,7 @@ that came before, so a past that a compaction changed finds none.
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
 each time, and so is a reply that was `cut` in the middle, whose text a line with `again` takes back. The others end the ask, and stderr says
 why: `too long`, `too much`, `refused`, and `needs a person`."""
-import base64, contextlib, datetime, fcntl, fnmatch, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+import base64, contextlib, datetime, fcntl, fnmatch, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, socketserver, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 PARENT = os.getppid()  # what supervises this program: once it was killed nobody reads the answer, and one waited here for 15 hours
 
@@ -40,6 +40,8 @@ STATUS = {401: 'needs a person', 402: 'needs a person', 403: 'needs a person', 4
 def say(**line):
   print(json.dumps(line), flush=True)
 
+
+class Door(socketserver.ThreadingTCPServer): allow_reuse_address = daemon_threads = True  # HTTPServer asks DNS for the name of this machine, 30 s on a Mac that has none
 
 class Fault(Exception):
   """The class of what went wrong, then why, then when a limit ends, in seconds since the epoch."""
@@ -178,7 +180,7 @@ def by_browser():
       right and found.put(words)
 
   try:
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), Back)  # a browser opens connections on which it says nothing
+    server = Door(('127.0.0.1', PORT), Back)  # a browser opens connections on which it says nothing
   except OSError:
     raise Fault('needs a person', 'another sign-in runs on port %d. End it, or say /codex_login device=yes' % PORT)
   challenge = base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b'=').decode()

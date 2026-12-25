@@ -477,7 +477,7 @@ PLANTED = [
   ('no room for a new token', "      file = os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w')", "      part = os.path.join('/tmp', os.path.basename(part)); file = os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w')"),
   ('a sign-in into the file of the program codex', "if 'access' in theirs or not", "if theirs or not"),
   ('a sign-in with no list of models', "    print('Signed in. OpenAI does not say now which models it has')", "    raise"),
-  ('a sign-in beside a silent connection', "http.server.ThreadingHTTPServer", "http.server.HTTPServer"),
+  ('a sign-in beside a silent connection', "Door(socketserver.ThreadingTCPServer)", "Door(socketserver.TCPServer)"),
   ('a host that is down says which try comes', 'why, tries + 1, time', 'why, tries, time'),
   ('an outage', "< 120 else began", "< 0 else began"),
   ('an outage', "if kind in DOWN else None", "if kind != 'limit' else None"),
