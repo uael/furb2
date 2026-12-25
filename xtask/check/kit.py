@@ -49,6 +49,12 @@ def bounded(what, f, *words):
   finally:
     for _, clock, _ in BOUNDS: signal.setitimer(clock, 0)
 
+def unnamed(check):
+  """Each scene that somebody wrote and did not name in SCENES. One that another function calls is a part of that one."""
+  those = [f for f in vars(check).values() if isinstance(f, types.FunctionType)]
+  plays = {*getattr(check, "SCENES", {}).values(), *(f for f in those if any(f.__name__ in one.__code__.co_names for one in those))}
+  return [k for k, f in vars(check).items() if k[0] != "_" and isinstance(f, types.FunctionType) and f.__module__ == check.__name__ and f.__code__.co_varnames[:f.__code__.co_argcount] == ("texts", "Walk") and f not in plays]
+
 def proved(name, walks, words):
   check, bad, faults = orders.CHECKS[name], 0, set()
   holds, scenes = {}, {one: f for one, f in getattr(check, "SCENES", {}).items() if words in one}
@@ -57,12 +63,14 @@ def proved(name, walks, words):
     else: holds[one] = f
   if bad: print(f"{bad} of {len(scenes)} scenes broke, so no planted fault and no walk was played: play these alone by --only, and the whole once they hold"); return True
   plants = [plant for plant in getattr(check, "PLANTS", []) if words in plant[0]]
+  missed = [f"SCENE {one}: it stands in no SCENES, so nothing plays it" for one in unnamed(check)]  # told last: one that stood above 126 that were seen was cut off by a `tail`, and the whole was played again for its name
   for fault, old, new in plants:
-    if (count := orders.TEXTS[name].count(old)) != 1: bad += 1; print(f"PLANT {fault}: its place stands {count} times in agent.py, and must stand once"); continue
+    if (count := orders.TEXTS[name].count(old)) != 1: missed.append(f"PLANT {fault}: its place stands {count} times in agent.py, and must stand once"); continue
     wrong = {**orders.TEXTS, name: orders.TEXTS[name].replace(old, new)}
     saw = next((one for one, f in holds.items() if bounded(f"the scene {one!r} with the planted fault {fault!r}", f, wrong, orders.Walk)), None)
     if saw: print(f"seen by {saw!r}: {fault}")
-    else: bad += 1; print(f"PLANT {fault}: no scene sees it")
+    else: missed.append(f"PLANT {fault}: no scene sees it")
+  bad += len(missed); print(*missed, sep="\n", end="\n" * bool(missed))
   broken = [fault for n in range(walks * (not words)) if n % 4 and (fault := bounded(f"walk {n}", walked, name, n))]
   for fault in broken[:3]: print(f"WALK {fault[:1500]}")
   print(f"{len(scenes)} scenes, {len(plants)} planted faults, {walks * (not words)} walks: {bad + len(broken)} faults")
