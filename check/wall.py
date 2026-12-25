@@ -41,6 +41,7 @@ def main():
   still = pathlib.Path(tempfile.mkdtemp(prefix="fw", dir="/tmp"))
   if built:  # the program and its texts as they stand now, whatever others write meanwhile
     for one in ("crates/furb-agent", "crates/furb-client/widgets", "kits"): shutil.copytree(play.root / one, still / one)
+    (still / "interpreter").symlink_to(pathlib.Path.home() / ".cache/furb/interpreter")  # where a release has it
     play.FURB = pathlib.Path(shutil.copy2(play.FURB, still / "furb"))
     os.environ |= {"FURB": str(play.FURB), "STILL": str(still)}
   atexit.register(shutil.rmtree, still, True)

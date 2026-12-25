@@ -54,7 +54,14 @@ key enter
 see/3 heard: Two
 gone stopped'''
 stands = '''core model 1 | With one word he hears where things stand, his last wish first and none left out'''
-closable = '''core real 9 | He asks whether a session can be closed, and reads yes, or what is open, not pushed or left on the disk'''
+closable = '''core real 9 | He asks whether a session can be closed, and reads yes, or what is open, not pushed or left on the disk
+do {"do": "begin", "folder": "$P", "name": "two"}
+model v = await ask(str, "Which color?", "@people")
+do {"do": "say", "in": "two", "text": "Go"}
+wait 1
+model print(await recap())
+say Can it be closed?
+read Which color?'''
 thin = '''daemon real 1 | A word goes in, a model writes a program, a command runs, and its answer stands there
 model got = await bash("echo from the shell")\nsay("it says " + got)
 say Hello
@@ -206,7 +213,7 @@ see through'''
 process = '''daemon real 3 | A command that is paused stands still, and so does its time limit
 model await bash("for i in 1 2 3 4; do echo $i >> ticks; sleep 0.5; done", timeout=4)\nsay("ticked")
 say Go
-name (bash\d+)
+name (bash\d+) bash reply
 run pause("$1")
 wait 5
 holds test $(wc -l < ticks) -lt 4
@@ -232,7 +239,16 @@ see While
 type /resume
 key enter
 see heard: While'''
-all = '''core real 3 | He pauses all agents of a project or all but one, lets one take a single step, and wakes all by one act'''
+all = '''core real 3 | He pauses all agents of a project or all but one, lets one take a single step, and wakes all by one act
+do {"do": "begin", "folder": "$P", "name": "two"}
+$ furb pause --project . && furb sessions
+see two
+see paused
+say Hi
+wait 1
+unread Hi
+$ furb resume --project .
+read Hi'''
 told = '''core real 3 | Who asks a paused agent reads so at once, and it costs no reply
 do {"do": "begin", "folder": "$P", "name": "two"}
 do {"do": "run", "in": "two", "code": "pause()"}
@@ -245,7 +261,7 @@ key = '''tui window 3 | One key holds the agent that he looks at and lets it go 
 only = '''daemon real 3 | A stop ends what he meant and nothing else, also when a kill comes in between
 model a, b = bash("sleep 71.3"), bash("sleep 3")\nawait b\nsay("b over")
 say Go
-name (bash\d+)
+name (bash\d+) bash reply
 run stop("$1")
 kill daemon
 holds ! pgrep -f "sleep 7[1].3"
@@ -323,6 +339,7 @@ see/9 heard: Hi
 gone sleep 64.9'''
 others = '''tui window 5 | A window shows which sessions work with no window, and one press opens any of them
 do {"do": "begin", "folder": "$P", "name": "blue moon"}
+do {"do": "say", "in": "blue moon", "text": "Hi"}
 open
 see blue moon
 press blue moon
@@ -361,17 +378,21 @@ raw \x07|\x1b\]9;|\x1b\]777;|\x1b\]99;'''
 back = '''tui window 7 | When he comes back what ended stands together, the large first, and what asks him waits at the input'''
 other = '''tui window 5 | A question or an end in another session shows its name within a second, and one press leads there
 do {"do": "begin", "folder": "$P", "name": "blue moon"}
-do {"do": "sessions", "folder": "$P"}
-name (\S+) blue moon
 open
 type Hello
 key enter
 see heard: Hello
 model await ask(str, "Which color?", "@people")
-do {"do": "say", "in": "$1", "text": "Go"}
+do {"do": "say", "in": "blue moon", "text": "Go"}
 window 1
 see/2 Which color?'''
-since = '''core real 9 | He asks by /recap what happened since a moment, here or on the whole machine, and gets a few rows'''
+since = '''core real 9 | He asks by /recap what happened since a moment, here or on the whole machine, and gets a few rows
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "say", "in": "two", "text": "The red door"}
+wait 1
+run recap("2h")
+see two
+see The red door'''
 mark = '''reader window 9 | A mark shows where he last looked, so he reads on from there'''
 unread = '''projects window 9 | A session whose answer he has not read bears a mark until he looks, in each window and after a restart'''
 tab = '''painter window 9 | The tab of the terminal says which session stands there and how many questions wait
@@ -407,7 +428,7 @@ open
 type Go
 key enter
 see red
-press blue
+press 2  blue
 see so blue'''
 clear = '''choose real 1 | An answer that leads clearly is taken by itself, he reads that it was, and can take another one
 model v = await choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]})\nsay("so " + v)
@@ -459,8 +480,12 @@ earlier = '''tui window 3 | From /context he goes to each earlier past of the ag
 better = '''knowledge model 9 | He sees whether an agent gets better from one compact to the next'''
 
 [past-fits]
-first = '''core year 3 | The first request after a compact holds 90,000 tokens at most, and an agent that passes this while it works is told'''
-when = '''core year 9 | An agent whose model reads a million tokens compacts between 200,000 and 300,000, and the limit can be set for a model and a session'''
+first = '''core count 3 | The first request after a compact holds 90,000 tokens at most, and an agent that passes this while it works is told
+$ uv run -q --no-project -p 3.14 python -B check/year.py 200
+see green past after a compact'''
+when = '''core count 9 | An agent whose model reads a million tokens compacts between 200,000 and 300,000, and the limit can be set for a model and a session
+$ grep -A3 "settings.limit.$" kits/compact/kit.toml
+see default = 250000'''
 kept = '''tui window 3 | Each compact shows what it kept, and the past that it closed can still be read
 open
 type Hello
@@ -620,8 +645,19 @@ ended = '''painter window 7 | It calls a session ended only once nothing of it r
 
 [light]
 bound = '''daemon real 9 | What an agent starts has a bound of memory that furb holds'''
-rest = '''daemon year 9 | At rest furb takes almost no processor and little memory, however many sessions stand, and holds no log of theirs open'''
-wakes = '''daemon real 9 | A session that nobody needs leaves the memory by itself, and his next word finds all as it was'''
+rest = '''daemon real 9 | At rest furb takes almost no processor and little memory, however many sessions stand, and holds no log of theirs open
+say Hello
+see heard: Hello
+wait 12
+holds/20 p=$(lsof -t "$FURB_HOME/socket" | head -1); a=$(ps -o cputime= -p $p); sleep 5; test "$a" = "$(ps -o cputime= -p $p)" && test $(ps -o rss= -p $p) -lt 200000'''
+wakes = '''daemon real 9 | A session that nobody needs leaves the memory by itself, and his next word finds all as it was
+model x = 41\nsay("one")
+say Hi
+see one
+wait 12
+model say(f"it is {x + 1}")
+say Go
+see it is 42'''
 disk = '''daemon year 9 | What agents leave on the disk has a bound and goes by itself, and who lives is told before'''
 told = '''daemon real 9 | When the disk gets full he is told once, long before anything has to stop'''
 
@@ -728,7 +764,7 @@ see A bold word.
 see x = 1
 gone ```'''
 newest = '''tui window 1 | Of a line that a command writes over and over he sees the newest state, and what it colored keeps inks that he can read
-model await bash("for i in 1 2 3; do printf 'step '$i'\\\\r'; sleep 0.3; done", show=span())\nsay("over")
+model await bash("for i in 1 2 3; do printf 'step '$i'\\r'; sleep 0.3; done", show=span())\nsay("over")
 open
 type Go
 key enter
@@ -780,7 +816,7 @@ trash = '''daemon real 5 | A session that he removes goes with all its files to 
 say Hello
 see heard: Hello
 do {"do": "remove"}
-do {"do": "sessions", "folder": "$P", "ended": true}
+do {"do": "sessions", "in": "", "ended": true}
 holds ! grep -rqs "Hello" ../h'''
 two = '''daemon real 5 | Two sessions in one folder stand beside each other, and a window on one touches no other
 say In one
@@ -836,12 +872,21 @@ say Hello
 see heard: Hello
 $ furb log main
 see heard: Hello'''
-code = '''daemon real 9 | He drives a session from Rust, Python or TypeScript in a few lines'''
+code = '''daemon real 9 | He drives a session from Rust, Python or TypeScript in a few lines
+say Hello
+see heard: Hello
+file ask.py import json, os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nlink.sendall(b'{"key": "1", "do": "sessions"}\\n')\nfor line in link.makefile():\n  told = json.loads(line)\n  if "given" in told: name = told["given"]["value"][0]["id"]; break\nlink.sendall(json.dumps({"key": "2", "in": name, "do": "ask", "text": "What is it?", "type": "str"}).encode() + b"\\n")\nfor line in link.makefile():\n  told = json.loads(line)\n  if told.get("given", {}).get("key") == "2": print("it says", told["given"]["value"]); break\n
+$ python3 ask.py
+see it says heard: What is it?'''
 acp = '''acp real 9 | An editor that speaks ACP drives furb'''
 
 [first-minutes]
 install = '''daemon real 9 | One command installs it from a release on a Mac or on Linux, and says what changed'''
-screen = '''tui window 1 | The first screen shows what furb can do, and the first useful thing'''
+screen = '''tui window 1 | The first screen shows what furb can do, and the first useful thing
+open
+see Say what you want
+press all commands
+see compact'''
 offers = '''starters window 9 | It offers what stands open in his folder, a press puts one into the input, and with no account one press plays a real piece of work'''
 doctor = '''starters window 9 | /doctor says what does not work here and repairs it by a press'''
 import = '''starters real 9 | /import takes over what another program holds in a project, a session of Claude Code too, and can be taken back'''
@@ -927,7 +972,14 @@ say Go
 kill daemon
 see/9 got heard: Which color?'''
 read = '''tui window 5 | A message to another session says at its row whether it was read there'''
-where = '''core real 9 | He asks in any session where a piece of work is done, and is told which one has it and since when'''
+where = '''core real 9 | He asks in any session where a piece of work is done, and is told which one has it and since when
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "say", "in": "two", "text": "The red door"}
+wait 1
+model print(await agents("red door"))
+say Who has the door?
+read two
+read heard: The red door'''
 panes = '''rex real 9 | An agent opens a session in a pane by its name, one key opens any agent beside his window, and a pane whose session handed its work on closes'''
 
 [writes]
@@ -1051,21 +1103,42 @@ see heard: Fresh
 unread Hello'''
 
 [many-agents]
-free = '''core real 5 | Long work goes to another agent, and the one that he talks with stays free'''
+free = '''core real 5 | Long work goes to another agent, and the one that he talks with stays free
+model await start_agent("long")\nbash("sleep 0")\nv = await ask(str, "A long work", "long")\nsay("it came: " + v)
+say Go
+say Are you there
+see heard: Are you there
+see it came: heard: A long work'''
 opens = '''tui window 5 | He presses an agent, sees its work alone, talks with it, and goes back'''
 uses = '''core model 9 | A real model uses other agents well with the text of furb alone'''
 rests = '''daemon year 9 | Agents that nobody uses leave the list by themselves after a time that he sets, their disk goes, and their words can still be read'''
 guard = '''guard real 9 | An agent can be made that changes no file, and a path can be kept from all agents'''
 most = '''daemon real 9 | He sets how many agents work at once, for all or for one model: one above it waits and goes on by itself
-do {"do": "set", "key": "agents.most", "value": 1, "place": "person"}
+do {"do": "set", "name": "agents.most", "value": 1, "place": "person"}
 do {"do": "begin", "folder": "$P", "name": "two"}
 model pause 3\nsay("first over")
 say Go
 see/9 first over'''
-aside = '''core window 9 | /btw asks something aside, and the answer neither turns the work nor stays in what the agent reads'''
+aside = '''core window 9 | /btw asks something aside, and the answer neither turns the work nor stays in what the agent reads
+open
+type Hello
+key enter
+see heard: Hello
+type /btw Which color?
+key enter
+see/9 Which color?
+type And now
+key enter
+see/9 heard: And now
+unread Which color?'''
 waits = '''tui window 5 | He sees who began an agent, whom it waits for, what each of 27 is for, and which one is paused'''
 copy = '''tui window 9 | The view of a copy shows the talk of its source and then its own work, each message once, with a mark where it begins'''
-graph = '''core window 5 | /agents shows them as a graph, nearer and farther, and he acts on what stands there'''
+graph = '''core window 5 | /agents shows them as a graph, nearer and farther, and he acts on what stands there
+do {"do": "begin", "folder": "$P", "name": "two"}
+open
+type /agents
+key enter
+see two'''
 answered = '''tui window 5 | The row of a program at rest says whom it asked and the first words of each answer
 do {"do": "begin", "folder": "$P", "name": "two"}
 model v = await ask(str, "Which color?", "two")\nsay("done")
@@ -1092,15 +1165,28 @@ see left it
 kill daemon
 wait 1
 holds pgrep -f "sleep 6[5].2"'''
-gives = '''core real 9 | It gives functions and values to another agent'''
+gives = '''core real 9 | It gives functions and values to another agent
+model def double(x):\n  "Twice."\n  return 2 * x\n\nn = 21\nawait start_agent("two")\nawait give("two", double=double, n=n)\nsay("given")
+say Go
+see given
+do {"do": "run", "in": "two", "code": "print(double(n))"}
+do {"do": "context", "in": "two"}
+wait 1
+model say("x")
+do {"do": "say", "in": "two", "text": "Go"}
+read 42'''
 clipboard = '''painter window 9 | It puts a text into the clipboard of the person, at home and over ssh, and one line says what lies there
-model await clipboard("for you")\nsay("done")
+model say("/copy for you", about="/")\nsay("done")
 open
 type Go
 key enter
 see done
 clip for you'''
-refused = '''core engine 9 | A wrong type is refused before anything of the statement ran, and says how to write it'''
+refused = '''core engine 9 | A wrong type is refused before anything of the statement ran, and says how to write it
+model bash("echo x >> ran", timeout="soon")\nsay("never")
+say Go
+read timeout
+holds test ! -e ran'''
 def = '''core engine 9 | It changes a function that it wrote by naming the words to change
 model def f(): return 1
 model await write((await read(f)).replace("1", "2"))\nsay(f"gives {f()}")
@@ -1150,7 +1236,7 @@ see another way'''
 off = '''daemon real 9 | A provider that he turns off writes nothing more from that moment
 model pause 2\nawait bash("echo x >> ran")
 say Go
-do {"do": "set", "key": "kits.scripted.on", "value": false, "place": "person"}
+do {"do": "set", "name": "kits.scripted.on", "value": false, "place": "person"}
 wait 4
 holds test ! -e ran'''
 loops = '''core real 9 | A reply that writes the same statement again and again is cut after a few of them'''
@@ -1187,7 +1273,15 @@ part = '''painter window 9 | A part of the window shows half a second after its 
 broken = '''painter window 9 | A part that is wrong, computes without end or asks to be drawn without end shows its fault in its place, and all else works'''
 pi = '''tui window 9 | A kit can do with the window what an extension of Pi can'''
 asks = '''tui model 9 | He asks for a part in his own words, and a real model makes it in the open window within a minute'''
-where = '''core real 9 | A kit can be for one session, a project or the person, from any folder, and a change of its file acts at once'''
+where = '''core real 9 | A kit can be for one session, a project or the person, from any folder, and a change of its file acts at once
+file ../h/kits/hi/kit.toml title = "Hi"\nabout = "Greets"\ndefault = true\n
+file ../h/kits/hi/agent.py def hi():\n  "Greets."\n  say("the first hello")\n
+run hi()
+see the first hello
+file ../h/kits/hi/agent.py def hi():\n  "Greets."\n  say("the second hello")\n
+wait 2
+run hi()
+see the second hello'''
 none = '''daemon window 4 | With every kit off furb works and / shows the 17 commands, and two kits that take one name are told
 $ cat $R/kits/*/kit.toml
 open
@@ -1197,7 +1291,7 @@ store = '''store window 9 | He finds the kits of others in one list, installs on
 
 [sets-it]
 each = '''daemon real 9 | Each setting can be changed by saying it, in the window, by /config and in its file, and acts within a second
-do {"do": "set", "key": "model", "value": "scripted/echo", "place": "person"}
+do {"do": "set", "name": "model", "value": "scripted/echo", "place": "person"}
 say Bare words
 see/9 say('Bare words')
 $ cat ../h/furb.toml
@@ -1210,14 +1304,27 @@ page = '''tui window 2 | /config is one page in groups with a search, each value
 open
 type /config
 key enter
-see model
+type shrinks
+see Tokens of a past before it shrinks
 key esc
-see >'''
+key esc
+see Describe a task'''
 forms = '''tui window 9 | A setting with parts is a form, a list has a row for each value, and what he did not save waits there'''
 codes = '''core real 9 | He says once which exit codes of a command are no failure'''
 not-ready = '''tui window 2 | A model that cannot answer yet says why in the list, and enter leads to what makes it ready'''
-skills = '''core window 2 | /skills has those that are on with their size and then each other one, found by a word and turned by a key'''
-first = '''daemon real 9 | At the first start his model and effort are those that he set in Claude Code or Codex'''
+skills = '''core window 2 | /skills has those that are on with their size and then each other one, found by a word and turned by a key
+file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
+open
+type /skills
+key enter
+see tone
+see How to sound'''
+first = '''daemon real 9 | At the first start his model and effort are those that he set in Claude Code or Codex
+file ../h/furb.toml \n
+file ../u/.claude/settings.json {"model": "opus"}\n
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "sessions"}
+see opus'''
 
 [own-tools]
 mcp = '''mcp real 9 | His servers of MCP work, those of Codex too, also one that asks him to sign in, and one list shows how each stands'''
@@ -1248,10 +1355,23 @@ remote = '''tailnet real 9 | /remote opens the way for his devices, a code on th
 voice = '''voice model 9 | He talks with a session from his phone, is answered at once, can cut in, and only his voice counts'''
 
 [strangers]
-yes = '''daemon real 9 | A kit, a setting, a server or the code of a skill that comes with a project counts only after he read it and said yes on this machine, and again after a change'''
+yes = '''daemon real 9 | A kit, a setting, a server or the code of a skill that comes with a project counts only after he read it and said yes on this machine, and again after a change
+file .furb/furb.toml model = "scripted/echo"\n
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "sessions"}
+see two
+gone scripted/echo
+do {"do": "set", "name": "trust", "value": true, "place": "project"}
+do {"do": "begin", "folder": "$P", "name": "three"}
+do {"do": "sessions"}
+see scripted/echo'''
 address = '''daemon real 9 | Before his yes no setting of a project sends a key of his anywhere'''
-keys = '''core real 9 | A key or a token that was seen in the work is left out of what a compact keeps'''
-windows = '''daemon count 9 | On Windows furb says that it does not run there, and names the way that works'''
+keys = '''core count 9 | A key or a token that was seen in the work is left out of what a compact keeps
+$ PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/compact/check.py
+see holds No key goes into what it keeps'''
+windows = '''daemon count 9 | On Windows furb says that it does not run there, and names the way that works
+$ cat README.md
+see on Windows in WSL'''
 
 [looks-inside]
 names = '''reader window 9 | A name in a program tells under the pointer its type, what it holds and who bound it, never a key, and a press opens its parts'''

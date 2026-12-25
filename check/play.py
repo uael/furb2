@@ -11,7 +11,7 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
   see, once, state, gone  TEXT stands there, stands there one time, stands in how it is now, or no more: on the screen, or in the rows and the state, or in what the command wrote, whichever acted last
   raw REGEX, clip TEXT  the window wrote it, as \\x1b\\[\\?1049l, or it lies in the clipboard, by OSC 52 or pbcopy
   holds COMMAND         a command of a shell ends well, tried until it does
-  name REGEX            the same, and $1 is its group in all later steps
+  name REGEX            the same, and $1 is its group in all later steps. It takes the first place, and a kit runs a command of its own at the start: `name (bash\\d+) bash reply` is one of a reply
   read, unread          what the model was given with its last request has TEXT, or has it not
   file PATH TEXT, wait 1, kill daemon, kill window, kill all as a machine that goes down, kills 9 of the daemon by chance while the play goes on
 $P is the folder of the project and $R that of furb. The play of a number runs there, with the home of who runs it.
@@ -36,8 +36,9 @@ def reply(ask):
       yield float(rest) if word == "pause" else {word: rest} if word in ("done", "thinks") else row
     return
   turns = [n for n, (name, _) in enumerate(ask["history"]) if name == "turn"]
-  new = [(name.split()[0], text) for name, text in ask["history"][turns[-2] if turns[1:] else 0:] if re.match(r"@|ask\d", name)]
-  yield "".join(f"answer({'heard: ' + text!r}, {name!r})\n" if re.search(r"ask\d+$", name) else f"say({'heard: ' + text!r})\n" for name, text in new) or "pass\n"
+  new = [(name.split()[0], text) for name, text in ask["history"][turns[-2] if turns[1:] else 0:] if re.search(r"^@|ask\d+$", name)]
+  kept = {"keep": [], "text": "What was so far"}
+  yield "".join(f"answer({kept if 'keep: the parts' in text else 'heard: ' + text!r}, {name!r})\n" if re.search(r"ask\d+$", name) else f"say({'heard: ' + text!r})\n" for name, text in new) or "pass\n"
 """
 KEYS = {"enter": "\r", "esc": "\x1b", "tab": "\t", "shift+tab": "\x1b[Z", "space": " ", "backspace": "\x7f", "up": "\x1b[A", "down": "\x1b[B", "right": "\x1b[C", "left": "\x1b[D", "home": "\x1b[H", "end": "\x1b[F",
   "pageup": "\x1b[5~", "pagedown": "\x1b[6~", "delete": "\x1b[3~", "shift+enter": "\x1b[13;2u", "alt+enter": "\x1b\r", "alt+left": "\x1b[1;3D", "alt+right": "\x1b[1;3C", "alt+up": "\x1b[1;3A", "alt+down": "\x1b[1;3B", "f1": "\x1bOP", "f2": "\x1bOQ", "f3": "\x1bOR", "f4": "\x1bOS", **{f"f{n}": f"\x1b[{n + 10 + (n > 5) + (n > 10)}~" for n in range(5, 13)}, "blur": "\x1b[O", "focus": "\x1b[I"}
@@ -86,6 +87,7 @@ class Link:
     return value
   def text(self): return flat([self.rows, self.state, getattr(self, "last", "")])
   def now(self): return flat(self.state)
+  def brief(self): return "\n".join([*(flat([row["row"], row["did"], row.get("name", ""), row.get("text") or row.get("words") or row.get("error") or ""])[:240].replace("\n", " ") for row in [*self.rows.values()][-16:]), f"so it stands: {self.now()[:300]}", f"the last answer: {flat(getattr(self, 'last', ''))[-600:]}"])
   def once(self, text): return sum(text in flat([row.get("text"), row.get("words")]) for row in [*self.rows.values()] if row["did"] == "said" or row["did"] == "call" and row["kind"] != "say")
 
 class Window:
@@ -127,6 +129,7 @@ class Window:
       if text in row: return row.index(text) + 1 + len(text) // 2, y
   def text(self): return "\n".join(row.rstrip() for row in self.screen.display)
   now = text
+  def brief(self): return "\n".join(re.sub(r" {4,}", "   ", row) for row in self.text().split("\n") if row.strip())
   def once(self, text): return " ".join(self.text().split()).count(text)
 
 class World:
@@ -213,7 +216,9 @@ class World:
       case "type": self.windows[-1:] and self.face.put(rest)
       case "paste": self.face.put(f"\x1b[200~{rest}\x1b[201~")
       case "key":
-        for name in rest.split(): self.face.key(name)
+        for name in rest.split():
+          self.face.key(name)
+          if name == "esc": time.sleep(0.06)  # in one read with the next letter it is alt with that letter, which no hand does
       case "press" | "menu" | "drag":
         x, y = self.until(lambda: self.face.at(rest), seconds, f"nothing to press: {rest}")
         by, half = 2 * (verb == "menu"), len(rest) // 2
@@ -291,7 +296,7 @@ def play(story, kills=0, tell=lambda line: None, kits=()):
       tell(line)
       world.step(line)
   except (Red, SystemExit, OSError, subprocess.TimeoutExpired, AttributeError, IndexError) as fault:
-    shown = world.face.text() if world.face else ""
+    shown = getattr(world.face, "brief", getattr(world.face, "text", str))()  # few tokens: the whole of it cost 20,000 for ten plays
     faults = (world.home / "faults").read_text()[-600:] if (world.home / "faults").exists() else ""
     return f"at `{line}`: {fault}", "\n".join([shown[-4000:], faults, *world.told])
   finally: world.end()
