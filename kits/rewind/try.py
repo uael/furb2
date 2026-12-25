@@ -21,7 +21,7 @@ PLANTS = [
   ("a large file is kept", "$1 > 20000", "$1 > 20000000"),
   ("a folder with work of its own takes the repository above it", '[ -n "$(git ls-files -- . | head -1)" ]', "true"),
   ("a folder without git keeps what a tool brought", "node_modules/ .venv/", ".venv/"),
-  ("a folder without git is kept whatever its size", "-le 2000 ]", "-le 2000000 ]"),
+  ("a folder without git is kept whatever its size", "NR > 2000 ", "NR > 2000000 "),
   ("a home is kept", 'in "${here%/}"/*)', 'in "none"/*)'),
   ("what was kept before a repository began is lost", ' "$shelf"/furb/2*', ""),
   ("a repository inside is walked", "grep -zv '/$'", "cat"),
@@ -47,7 +47,8 @@ class Place:
       if isinstance(one, ast.Assign) and one.targets[0].id in ("_MARK", "_TOP", "_FITS", "_STORE", "_OURS", "_ALL", "_KEEP", "_DIFF", "_TIMES", "_DROP", "_PUT"): exec(ast.unparse(one), names)
     self.scripts = names
     (base / "bin").mkdir(parents=True); (self.work / "deep").mkdir(parents=True); (base / "s/ada/tmp").mkdir(parents=True); (base / "home").mkdir()
-    (base / "bin/du").write_text(f'#!/bin/sh\n[ ! -e "{base}/moves" ] || mv "{base}/s" "{base}/away"\nfor one; do [ -d "$one" ] && echo "$one" >> "{base}/walked"; done\nexec /usr/bin/du "$@"\n'); (base / "bin/du").chmod(0o755)
+    (base / "bin/awk").write_text(f'#!/bin/sh\n[ ! -e "{base}/moves" ] || mv "{base}/s" "{base}/away"\nexec /usr/bin/awk "$@"\n'); (base / "bin/awk").chmod(0o755)
+    (base / "bin/du").write_text(f'#!/bin/sh\nfor one; do [ -d "$one" ] && echo "$one" >> "{base}/walked"; done\nexec /usr/bin/du "$@"\n'); (base / "bin/du").chmod(0o755)
     self.git("init", "-q"); (self.work / "a").write_text("one\n"); (self.work / ".gitignore").write_text("free\n"); (self.work / "deep/own").write_text("own\n")
     self.git("add", "."); self.git("-c", "user.name=ada", "-c", "user.email=ada@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "first")
 
@@ -136,6 +137,7 @@ def inside(at):
   for name in "in ner", "other":
     (at.work / name).mkdir(); (at.work / name / "x").write_text("x\n")
     for words in ("init", "-q"), ("add", "."), ("-c", "user.name=ada", "-c", "user.email=ada@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "its own"): subprocess.run(["git", *words], cwd=at.work / name, check=True)
+  assert at.keep()[1] == "0 2 /\t", "where nothing else is new"
   (at.work / "new").write_text("mine\n")
   tree, big = at.keep()
   assert big == "0 2 /\t", big

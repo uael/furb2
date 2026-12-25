@@ -134,7 +134,7 @@ command -v git >/dev/null || { echo "git is not installed here"; exit 1; }
 if [ -d /System/Library ] && [ ! -e /Library/Developer/CommandLineTools/usr/bin/git ] && [ ! -e /var/db/xcode_select_link ] && [ "$(command -v git)" = /usr/bin/git ]; then
 xcode-select -p >/dev/null 2>&1 || { echo "git is not installed here"; exit 1; }; fi
 cd -P .; here=$PWD; top= own= all= head= shelf=
-on_shelf() { shelf="$(cd "$TMPDIR/../.."; pwd)/.furb/rewind/$(printf %s "$here" | cksum | tr ' ' -)"; }
+on_shelf() { shelf="$(printf %s "$here" | cksum)"; shelf="$(cd "$TMPDIR/../.."; pwd)/.furb/rewind/${shelf// /-}"; }
 { IFS= read -r top && IFS= read -r own && IFS= read -r all && IFS= read -r head; } < <(git rev-parse --show-toplevel --absolute-git-dir --git-common-dir HEAD 2>/dev/null) || true
 case $all in /*) ;; *) all="$here/$all";; esac
 [ "$head" != HEAD ] || head=
@@ -145,7 +145,8 @@ cd "$top"
 _FITS = '''if [ -n "$shelf" ]; then
 case "$(cd; pwd -P)/" in "${here%/}"/*) echo "no git repository holds them, and all that stands in a home is too much to keep"; exit 1;; esac
 each() { find . \\( -name node_modules -o -name .venv -o -name __pycache__ -o -name .DS_Store \\) -prune -o "$@" 2>/dev/null || true; }
-[ "$(each -print | head -n 2001 | wc -l)" -le 2000 ] && [ "$(each -type f -print0 | xargs -0 -r du -k -- 2>/dev/null | awk '$1 <= 20000 { sum += $1 } END { print sum + 0 }' || true)" -le 50000 ] ||
+# One list of names and sizes, since a session of a test begins here each time. A name of a group can hold a space, so the size is the first number after it
+each -ls | awk '{ for (i = 7; i < NF && $i !~ /^[0-9]+$/;) i++ } NR > 2000 { much = 1; exit } $3 ~ /^-/ && $i <= 20480000 { sum += $i } END { exit much || !NR || sum > 51200000 }' ||
   { echo "no git repository holds them, and without one furb keeps no more than 2,000 files and 50 MB"; exit 1; }
 # From inside the folder of the session: by its whole path this would make that folder anew, once a person moved or deleted the session meanwhile
 [ -e "$shelf/made" ] || { (cd "$TMPDIR/../.." && mkdir -p ".furb/rewind/${shelf##*/}/info"); printf '%s\\n' node_modules/ .venv/ __pycache__/ .DS_Store > "$shelf/info/exclude"; n=0
@@ -162,17 +163,17 @@ _KEEP = _TOP + _FITS + _STORE + '''began="$GIT_OBJECT_DIRECTORY/began"; last= fo
 [ ! -e "$own/furb.look" ] || IFS= read -r last < "$own/furb.look" || true
 tree=${last#* }; held="$own/furb.index.at-$tree"
 if [ "${last%% *}" = "$week" ] && [ "$held" -nt "$began" ]; then
-found= whole=
-while IFS= read -r -d '' one; do found=1; case $one in "? "*/) whole=1;; "? "*) new+=("./${one#??}");; esac; done < <(GIT_INDEX_FILE="$held" git ls-files -zt -dmo --exclude-standard -- . ''' + _OURS + ''' || printf '? /\\0')
+found= whole= how=-dmo
+else held="$own/index"; whole= how=-o; fi
+while IFS= read -r -d '' one; do found=1; case $one in "? "*/) whole=1;; "? "*) new+=("./${one#??}");; esac; done < <(GIT_INDEX_FILE="$held" git ls-files -zt $how --exclude-standard -- . ''' + _OURS + ''' || printf '? /\\0')
 # What is large, nested or much is weighed file by file below, by thirty programs. All else is in one step of git: fifteen agents in one folder made a fifth of all processes of a machine
 [ ${#new[@]} = 0 ] || [ -n "$whole" ] || { [ ${#new[@]} -le 200 ] && [ -z "$(find "${new[@]}" -size +39000 -print -quit 2>/dev/null)" ]; } || whole=1
-else held="$own/index"; fi
 if [ -n "$found" ]; then
 trap 'rm -f "$GIT_INDEX_FILE" "$GIT_INDEX_FILE".*' EXIT
 # Each week has a store that needs no other one, so the oldest goes whole. The four last that had work stay.
 [ -e "$began" ] || { touch "$began"; ls -dr "$all"/furb/2* | tail -n +5 | tr '\\n' '\\0' | xargs -0 rm -rf --; find "$own" -maxdepth 1 -name 'furb.index*' -ctime +1 -delete; }
 # -p, since git reads a file again only when it is no older than the index
-cp -p "$held" "$GIT_INDEX_FILE" 2>/dev/null || whole=1  # another look can have taken it away, and an empty index with -u would be an empty tree
+cp -p "$held" "$GIT_INDEX_FILE" 2>/dev/null || { [ $how = -o ] && [ ! -e "$held" ] && how=-A; } || whole=1  # a repository with no index yet begins with none. Else another look can have taken it away, and an empty index with -u would be an empty tree
 # git add passes over a file that it cannot read and ends with 1. Past 127 it ended early, and the tree would be an older one that is told as that of now
 ended() { echo "git could not read them: $(printf '%s\\n' "$said" | grep '^fatal' | tail -n 1)"; exit 1; }
 if [ -n "$whole" ]; then
@@ -186,7 +187,7 @@ nested=$(tr '\\0' '\\n' < "$GIT_INDEX_FILE.new" | sed -n 's|/$||p')
 said=$({ cat "$GIT_INDEX_FILE.paths"; [ -z "$nested" ] || printf '%s\\n' "$nested" | sed 's/^/:(exclude,top,literal)/'; } | git add -A --ignore-errors --pathspec-from-file=- 2>&1 >/dev/null) || [ $? -lt 128 ] || ended
 big=$(sed -n 's/^:(exclude,top,literal)//p' "$GIT_INDEX_FILE.paths" | tr '\\n' '\\0' | xargs -0 -r sh -c 'stat -c "%Y %s %n" -- "$@" 2>/dev/null || stat -f "%m %z %N" -- "$@"' sh | tr '\\n' '\\t' || true)
 [ -z "$nested" ] || big="0 $(printf '%s\\n' "$nested" | wc -l | tr -d ' ') /	$big"
-else [ ${#new[@]} = 0 ] && all_=-u || all_=-A; said=$(git add $all_ --ignore-errors -- . ''' + _OURS + ''' 2>&1 >/dev/null) || [ $? -lt 128 ] || ended; fi
+else [ ${#new[@]} = 0 ] && [ $how != -A ] && all_=-u || all_=-A; said=$(git add $all_ --ignore-errors -- . ''' + _OURS + ''' 2>&1 >/dev/null) || [ $? -lt 128 ] || ended; fi
 tree=$(git write-tree)
 kept="$own/furb.index.at-$tree"
 mv "$GIT_INDEX_FILE" "$kept"; [ -n "$whole" ] || trap - EXIT
@@ -234,7 +235,7 @@ async def _keep(kind, place="", row=0, hold=0):
   """Keep the files as they are now, when they can have changed since they were kept. No model is asked before that for so many seconds. What takes long is not tried again at once, so it takes a small part of the time: only a word of a person and a going back wait for no time."""
   b, row, place, began = me.rewind, row or loop().row, place or me.cwd, loop().time()
   off = b["off"].get(place, ["", 0])
-  if off[1] > began and off[2:] in ([], [b["works"]]): return  # a command can have begun a repository or taken files away
+  if off[1] > began and (kind != "ask" or off[2:] in ([], [b["works"]])): return  # a command can have begun a repository or taken files away: the next word of a person sees it, since a look after each command cost twenty programs in a folder that is never kept
   last, works = b["marks"][-1] if b["marks"] else None, b["works"]
   if last and last[2][3] == place and not b["dirty"]:
     if last[1] != kind: b["marks"].append([row, kind, last[2]])

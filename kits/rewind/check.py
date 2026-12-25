@@ -54,7 +54,8 @@ PLANTS = [
   ("a large file that changed is named to nobody", "    if large: told", "    if 0: told"),
   ("who goes back does not read how many commands ran", '.append(loop().row)\n', '\n'),
   ("the commands that an agent went back from are forgotten", '"ran": ran,', ""),
-  ("a repository that a command began is seen a minute later", "off[1] > began and off[2:] in ([], [b[\"works\"]])", "off[1] > began"),
+  ("a repository that a command began is seen a minute later", 'off[1] > began and (kind != "ask" or off[2:] in ([], [b["works"]]))', "off[1] > began"),
+  ("a folder that is never kept is looked at after each command", '(kind != "ask" or off[2:] in', '(off[2:] in'),
   ("what a command changed is lost when the files were read too late for a moment", '    b["base"] = [', '    b["other"] = ['),
   ("what changed at rest is taken for work", '    if works == me.rewind["works"]: await _keep("rest")', "    pass"),
   ("what he sends while a look runs goes with what he left", "  if not past: await asyncio.gather", "  await asyncio.gather"),
@@ -363,7 +364,7 @@ def unkept(texts, Walk):
     if "Files restored" in said and (takes(to) and seen[-1]) != goes: return f"after {name} it goes back once more, and the files are {seen[-1]}"
 
 def begins(texts, Walk):
-  """A folder that is too much to keep is looked at again once the agent worked there, as after it began a repository, and with no minute to wait."""
+  """A folder that is too much to keep is looked at again once the agent worked there, as after it began a repository, with the next word of a person and no minute to wait."""
   w = Walk(texts, ["rewind"]); w.say(""); got = [1, "no git repository holds them, and it is large"]
   def git():
     kept = 0
@@ -374,6 +375,8 @@ def begins(texts, Walk):
   if git(): return "with no work since it looks again whether the files can be kept"
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print(await bash('git init'))", 100]); got = [0, "\n\ntree\n\n/room\n"]
   w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, ""])
+  if git(): return "it looks again after a command whether the files can be kept"
+  w.say("")
   if not (n := git()) or [m[2][0] for m in w.furb.me.rewind["marks"]][-1] != "tree": return f"after git init the files are kept {n} times, and the moments are {w.furb.me.rewind['marks']}"
   w.furb.me.rewind["marks"][-1][2][0] = ""  # as when the work began before all of them were read
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print(await bash('make'))", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, ""])
