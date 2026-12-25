@@ -77,6 +77,12 @@ def does(act, id, name):
       if name: keep("carry", said.split()[-1], name)  # an id, or machine:folder
       return tells(begun=said.strip())
     why = f"No session began{f' on {away[1]}' if away else ''}: " + why.removeprefix("furb: ")
+  elif act == "home":  # from another machine back to the session of this one that he left, or to a new one once that is gone
+    said, why = furb("sessions", "--json")
+    if not why and not any(one["id"] == id and not one.get("gone") for one in json.loads(said)["sessions"]): id, why = furb("sessions", "new")
+    if not why:
+      if name: keep("carry", id.strip(), name)
+      return tells(begun=id.strip())
   elif act == "remove":
     said, why = furb("sessions", "remove", "--json", id)
     why = why or json.loads(said).get("why", "")

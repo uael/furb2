@@ -133,7 +133,7 @@ def goes_to(id, back=False):
   if one and one.get("gone"): return notice(f"{headed(one)} cannot open: its folder is gone from {homed(one['folder'])}, also when another project stands there. Where it is now, furb move {id.partition('/')[0]} goes on with it", "bad")
   at, _, agent = id.partition("/") if " " not in id else (id, "", "")  # a talk beside others in its session
   if id in told.chosen.get("aside", []): tell(act="beside", id=id)
-  if not back: tell(act="came", id=at, name=me.session)
+  if not back: tell(act="came", id=at.split()[-1], name=left_here())
   notice(f"Opening {headed(one) if one else 'the session'}")  # this page stands until the other window has its own
   do("session", *([at, agent] if agent else [id]))
 @tip("switch")
@@ -428,13 +428,15 @@ def _(whose):
 def _(whose): return [(f"{titled(whose)}   ", ""), ("click to begin in it, with its sessions below", "faint")]
 
 def begins(folder):
-  """Go to a new session there, or with no folder to one in a place of its own. What he wrote before the first words of this one goes along, and a folder that is gone leaves him here. One on another machine is mini:~/shop, or mini: with no folder."""
-  if me.far: return notice("This session is on another machine, and a new one begins there by furb alone", "warn")
+  """Go to a new session there, or with no folder to one in a place of its own. What he wrote before the first words of this one goes along, and a folder that is gone leaves him here. One on another machine is mini:~/shop, or mini: with no folder, and : leads from there back to this one."""
+  if me.far and ":" not in folder: return notice("This session is on another machine: say on which one the new one begins, as mini:~/shop", "warn")
+  if folder == ":" and not me.far: return notice("You are on this machine already")
   if me.now - told.opens < 60: return  # one is under way
   told.opens, spare.carries = me.now, blank()
-  notice(f"Opening a new session in {homed(folder)}" if folder.partition(":")[2] or folder and ":" not in folder else f"Opening a new session{f' on {folder[:-1]}' if folder[:-1] else ' with no folder'}", "dim")
+  notice("Going back to this machine" if folder == ":" else f"Opening a new session in {homed(folder)}" if folder.partition(":")[2] or folder and ":" not in folder else f"Opening a new session{f' on {folder[:-1]}' if folder[:-1] else ' with no folder'}", "dim")
   keeps_right()
-  tell(act="begin", id=folder, name=draft.text * spare.carries)
+  tell(act="home" if folder == ":" else "begin", id=left_here() if folder == ":" else folder, name=draft.text * spare.carries)
+def left_here(): return told.chosen.get("came", {}).get(me.folder, ("", 0.0))[0] if me.far else me.session  # the session here from which he went to other machines
 def keeps_right():
   """Going to a session needs a key of his, and this one stands some seconds after it: so each key that he presses meanwhile promises it, for ten seconds."""
   if me.acting and told.opens: told.keyed = me.now; do("promise", {"key": "session"})
@@ -445,7 +447,8 @@ def goes_on():
   else: spare.id = told.to
   id, told.to, told.opens = told.to, "", 0.0
   if me.now - told.keyed < 9:
-    if not spare.carries: tell(act="came", id=id, name=me.session)
+    if " " in id: tell(act="came", id=id.split()[-1], name=left_here())
+    elif not spare.carries and not me.far: tell(act="came", id=id, name=me.session)
     do("session", id)
   else: notice("The new session stands. It took long, so go there from the list")
 @on("open")
@@ -455,7 +458,7 @@ def new_(project=""):
   """Begin a new talk in this folder, or in another project. From one with no word yet it leads back to the one before. ctrl+n does the same."""
   if project: return begins(next((folder for name, folder, _ in places() if name == project), project))
   rows = show("siblings") or []
-  if not blank(): return pressed(f"switch {spare.id}") if spare.id and all(one["id"] != spare.id for one in rows) else begins("" if loose() else me.folder)
+  if not blank(): return pressed(f"switch {spare.id}") if spare.id and all(one["id"] != spare.id for one in rows) else begins(f"{me.folder.partition(':')[0]}:" if me.far and loose() else "" if loose() else me.folder)
   pressed(f"switch {before['id']}") if (before := left_()) else notice("This one is new already: say what you want")
 command(new_)
 @key("ctrl+n")

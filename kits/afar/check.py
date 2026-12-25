@@ -28,7 +28,7 @@ def lists_far(w):
     asks = subprocess.Popen([w.furb, "say", "/run await ask(bool, 'May I wax it?', '@people')"], cwd=shop, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try: w.until("(?m)Clean car +shop.* asks")
     finally: asks.kill(); asks.wait()
-    w.type("/sessions\r"); w.until("Search sessions"); w.until("asleep.* away"); w.until(r"▪ mini *\n +(\? )?Clean car "); w.shown("lists_far_all"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
+    w.type("/sessions\r"); w.until("Search sessions"); w.until("asleep.* away"); w.until(r"\? Clean car +mini +May I wax it"); w.shown("lists_far_all"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
     w.press(*w.find("Clean car +shop")); w.until("Wash the car"); w.until("answers main"); w.type("\r"); w.until("to main +script"); w.type("And the wheels\r"); w.until("And the wheels")
     for _ in range(200):
       if any("And the wheels" in said for said in _said(mini, id)): break
@@ -38,7 +38,7 @@ def lists_far(w):
     subprocess.run(["pkill", "-KILL", "-f", f"serve {shop}"])
 
 def on_machine(w):
-  """Before the first words the row of the input says on which machine they go to work, and a press there lists those that his ssh knows and no host of git. One that sleeps leaves him where he is and says why. On mini a session begins with what he wrote, in no folder or in a project that he has there, and that machine stands in his list from then on."""
+  """Before the first words the row of the input says on which machine they go to work, and a press there lists those that his ssh knows and no host of git. One that sleeps leaves him where he is and says why. On mini a session begins with what he wrote, in no folder or in a project that he has there, the same press leads back to the session that he left, and that machine stands in his list from then on."""
   tools, there, mini, shop = (w.base / name for name in ("tools", "there", "mini", "shop"))
   w.until("to main +script"); w.kill(); w.daemon()
   for one in tools, there, shop: one.mkdir()
@@ -52,7 +52,7 @@ def on_machine(w):
     opens("here"); w.until("this machine +you are here"); w.until("(?m)^ +mini "); assert "github.com" not in w.text() and "corp" not in w.text(), w.text(); w.shown("on_machine")
     w.type("asleep\r"); w.until("No session began on asleep: Operation timed out", 30); w.until("┃ Paint it"); w.shown("on_machine_away")
     opens("here"); w.press(*w.find("(?<=  )mini(?= )")); w.until("to main +script.*   mini", 60); w.until("┃ Paint it"); w.shown("on_machine_there")
-    w.kill(); w.open(); w.until("to main +script.*   here", 60); w.type("Paint it"); w.until("┃ Paint it")
+    opens("mini"); w.until("mini +you are here"); w.shown("on_machine_back"); w.press(*w.find("this machine")); w.until("to main +script.*   here   ▪ " + w.room.name, 60); w.until("┃ Paint it")
     opens("here"); w.until("shop on mini +1 session", 60); w.shown("on_machine_places"); w.press(*w.find("shop on mini")); w.until("What shall we do in shop", 60); w.until("to main +script.*   mini"); w.until("┃ Paint it"); w.shown("on_machine_shop")
     w.type("\r"); w.until("You are welcome")
     assert "asleep" not in (w.base / "home/state/afar/been.json").read_text(), "one that he never reached stands in his list"
