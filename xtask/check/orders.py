@@ -1888,6 +1888,15 @@ def left(texts, Walk):
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   give("bash('left')\n" + HELD); w.say(""); w.copy(); w.say(""); give("globals().setdefault('box', asyncio.Queue()).put_nowait(1)"); w.say(""); give("pass")
 
+@own("what a copy left with its source is collected")
+def left_alone(texts, Walk):
+  """What a copy leaves is never closed there, or its cleanup runs a second time. The planted fault of it was seen by chance alone, when the collector came inside of a scene."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "work", [])
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["try: await bash('slow')\nfinally: bash('cleaned')", 100])
+  if not w.furb.running: return "nothing runs, so this proves nothing"
+  w.copy(); gc.collect(); w.step("tick")
+  if "cleaned" in str(w.open) or "destroyed" in str(w.furb.history + w.furb.inbox): return f"the cleanup of its source ran: {w.open}"
+
 @own("work that is large is no reason to give up")
 def gives_up(texts, Walk):
   """An agent of a small model read three files of a feature, answered that it is large and asked to split it or to confirm its scope, and the task was over in 40 s with no line of code. What blocks it in truth is taken the second time, and another agent, which can answer back, gets it at once."""
