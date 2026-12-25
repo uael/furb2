@@ -233,7 +233,7 @@ def _():
   over.open = False
 @key("shift+tab")
 def _():
-  those = [name for name, _ in ordered()]
+  those = [name for name, _ in ordered() if (show("kept") or {}).get(name, (1,))[0] != 3]  # 3: he archived it
   go(those[(those.index(view.agent) + 1) % len(those)] if view.agent in those else me.first)
 
 @click("idle")
@@ -254,7 +254,7 @@ def _(what): return sorts("tip")["file"](what) if what != "all" else [("click to
 def _(name): go(name); over.open = False
 @on("pressed")
 def _(name):
-  if name.split(" ")[0] not in "agent key tell idle altered do goes heading joins several archive".split(): over.open = False
+  if name.split(" ")[0] not in "agent key tell idle altered do goes heading joins several archive names".split(): over.open = False
 @tip("agent")
 def _(name):
   one = agents.get(name, {})

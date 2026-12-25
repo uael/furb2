@@ -28,7 +28,7 @@ def arranges(w):
     if not offers: break
   assert not offers, "one that ended offers a pause, which would begin its furb"
   w.resize(68, 50); w.type("\x02"); w.until("Cut( ★)? +blue"); w.shown("arranges_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("Paint the door( ★)? +red")
-  w.point(*w.find("Paint the door( ★)? +red")); w.until("Paint the door( ★)? +red +×"); w.shown("arranges_cross"); w.point(*w.find("×")); w.until("click to archive"); w.press(*w.find("×")); w.until("Paint the door is archived")
+  w.point(*w.find("Paint the door( ★)? +red")); w.until("Paint the door( ★)? +red +✎ ×"); w.shown("arranges_cross"); w.point(*w.find("×")); w.until("click to archive"); w.press(*w.find("×")); w.until("Paint the door is archived")
   w.point(9, 9); w.until(r"(?s)\A(?!.*Paint the door( ★)? +red)"); w.type("/sessions\r"); w.until("Search sessions"); w.until("Paint the door")
 
 
@@ -100,7 +100,7 @@ def holds_all(w):
   # each window that is open on a session tells of a new name there, and what he chose for that agent outlives the second word too
   (own := w.base / "chosen").mkdir(); new = {"act": "renamed", "id": "s/ash", "name": "s/oak"}
   said = subprocess.run([sys.executable, pathlib.Path(holds_all.__code__.co_filename).with_name("chosen.py"), "s"], cwd=own, input="".join(json.dumps(one) + "\n" for one in ({"act": "pin", "id": "s/ash"}, {"act": "group", "id": "s/ash", "name": "Trees"}, new, new)), capture_output=True, text=True, check=True).stdout
-  assert json.loads(said.splitlines()[-1])["chosen"] == {"pinned": ["s/oak"], "groups": {"s/oak": "Trees"}, "grouped": ["s/oak"]}, said
+  assert json.loads(said.splitlines()[-1])["chosen"] == {"pinned": ["s/oak"], "groups": {"s/oak": "Trees"}, "grouped": ["s/oak"], "aside": []}, said
 
 
 def trashes(w):
@@ -137,12 +137,12 @@ def tends(w):
   picks(" ash +idle", "rename it"); w.until("Name this agent"); w.type("\x15yew\r"); w.until(r"(?s) Trees.*\n.* yew +idle"); w.shown("tends")
   w.press(*w.find("show fewer")); w.until(r"\d more idle"); w.point(9, 9)
   w.until("(?s) oak ★ +idle.* Trees.* yew +idle.* birch +idle")
-  picks(" yew +idle", "choose several"); w.until("1 chosen"); w.press(*w.find(" birch +idle")); w.until("2 chosen"); w.shown("tends_several"); w.resize(68, 50); w.type("\x02"); w.until("2  pause  stop  retire  ×"); w.shown("tends_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("2 chosen"); w.press(*w.find("pause +stop +retire")); w.point(9, 9)
+  picks(" yew +idle", "choose several"); w.until("1 chosen"); w.press(*w.find(" birch +idle")); w.until("2 chosen"); w.shown("tends_several"); w.resize(68, 50); w.type("\x02"); w.until("pause  stop  archive  retire"); w.shown("tends_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("2 chosen"); w.press(*w.find("pause +stop +archive +retire")); w.point(9, 9)
   w.until(" yew +paused"); w.until(" birch +paused"); assert "chosen" not in w.text(), w.text()
   w.type("\x10"); w.until("Search commands"); w.type("birch"); w.until("Go to birch"); w.type("\x1b"); w.until("Message main")  # what a paused agent offers in its row broke the list of ctrl+p
   # over the room of a narrow window the list stays while he arranges it, and those that are all paused go on by one press
-  w.resize(68, 50); w.type("\x02"); w.until("⌃B"); picks(" yew +paused", "choose several"); w.until("1  resume  stop"); w.press(*w.find(" birch +paused")); w.until("2  resume  stop  retire  ×"); w.shown("tends_resume")
-  w.press(*w.find("resume  stop")); w.until(" yew +idle"); w.until(" birch +idle"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until(" yew +idle")
+  w.resize(68, 50); w.type("\x02"); w.until("⌃B"); picks(" yew +paused", "choose several"); w.until("go on  stop"); w.press(*w.find(" birch +paused")); w.until("2 chosen"); w.until("go on  stop  archive  retire"); w.shown("tends_resume")
+  w.press(*w.find("go on  stop")); w.until(" yew +idle"); w.until(" birch +idle"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until(" yew +idle")
   w.rest(1); w.press(*w.find("Trees")); w.point(9, 9); w.until(r" Trees +2 ▸"); w.shown("tends_folded"); w.press(*w.find(" Trees")); w.until(" yew +idle")
   picks(" birch +idle", "retire it"); w.until("Retire birch"); w.type("\r"); w.until(r"(?s)\A(?!.* birch +idle)"); w.until(" yew +idle")
 
@@ -198,10 +198,30 @@ def new_talk(w):
   w.type(" the door\r"); w.until("┃ Paint the door"); w.until("You are welcome"); w.resize(68, 50); w.type("/new\r"); w.until("What shall we do in shop"); w.shown("new_talk_narrow")
 
 
+def asides(w):
+  """While he points at an agent a sign for a new name and one to archive it stand at the end of its row. The second asks nothing, and the work goes on. It stands in a folded row below the others, the key to the next agent goes past it, and a press on it opens it and brings it back. Several go at once, the menu brings one back, and one that asks him shows all the same."""
+  w.resize(198, 50); w.until("to main +script"); w.type("go\r"); w.until("It is said")
+  for name in ("ash", "birch", "cedar"): w.type(f"/start_agent {name}\r"); w.until(f"(?m) {name} +idle")
+  def picks(row, act): w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)
+  w.point(*w.find("ash +idle")); w.until("ash +idle +✎ ×"); w.shown("asides_cross"); w.press(*w.find("✎ ×")); w.until("Name this agent"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Name this agent)"); w.point(9, 9); w.point(*w.find("ash +idle")); w.until("ash +idle +✎ ×"); w.press(*w.find("×")); w.until("ash is archived"); w.until(r"Archived +1 ▸"); w.until(r"(?s)\A(?!.*ash +idle)")
+  w.press(*w.find("Archived +1")); w.until(r"Archived *\n.* ash +idle"); w.point(9, 9); w.shown("asides")
+  for name in ("cedar", "birch", "main"): w.type("\x1b[Z"); w.until(f"to {name} +")
+  w.until(r"Archived *\n.* ash +idle"); w.press(*w.find("ash +idle")); w.until("to ash +"); w.until(r"(?s)\A(?!.*Archived)")
+  picks("ash +idle", "archive it"); w.until("to main +script"); w.until(r"Archived *\n.* ash +idle"); w.press(*w.find("Archived")); w.until(r"Archived +1 ▸")
+  picks("birch +idle", "choose several"); w.until("1 chosen"); w.press(*w.find("cedar +idle")); w.until("2 chosen"); w.press(*w.find("all  cancel")); w.until("3 chosen"); w.shown("asides_several"); w.press(*w.find("archive +retire")); w.point(9, 9); w.until(r"Archived +3 ▸"); w.shown("asides_folded")
+  w.press(*w.find("Archived")); w.until("birch +idle"); picks("birch +idle", "bring it back"); w.until(r"(?s) birch +idle.*Archived"); w.press(*w.find("Archived")); w.until(r"Archived +2 ▸")
+  env = {**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}
+  id = json.loads(subprocess.run([w.furb, "sessions", "--json"], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout)["sessions"][0]["id"]
+  asks = subprocess.Popen([w.furb, "--in", id, "say", """/run talk('cedar', command="/run await ask(bool, 'May I paint it red?', '@people')")"""], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+  try: w.until(r"(?s) cedar +asks you.*Archived +1 ▸"); w.shown("asides_asks")
+  finally: subprocess.run([w.furb, "--in", id, "stop"], env=env, stdin=subprocess.DEVNULL, capture_output=True); asks.wait()
+
+
 WINDOWS = {
   "arranges": ('say("You are welcome.")', arranges),
   "nowhere": ('say("You are welcome.")', nowhere),
   "tends": ('say("It is said.")', tends),
+  "asides": ('say("It is said.")', asides),
   "holds_all": ('say("You are welcome.")', holds_all),
   "trashes": ('say("You are welcome.")', trashes),
   "lists_all": ('say("You are welcome.")', lists_all),
@@ -211,6 +231,7 @@ WINDOWS = {
   "asks_there": ('say("You are welcome.")', asks_there),
 }
 WINDOW_PLANTS = {
+  "asides": ("def apart(agent, rank): return rank != 0 and", "def apart(agent, rank): return False and"),
   "seeks": ('@key("ctrl+r")', '@key("alt+f9")'),
   "holds_all": ("asks(one)) for one in unfolded(name", "False) for one in unfolded(name"),
   "lists_all": ('    a.sign = signed(one)', '    a.sign = ("  ", "")'),

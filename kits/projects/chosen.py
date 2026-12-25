@@ -2,7 +2,7 @@
 """chosen: what this person chose for his sessions and agents. It runs beside a window, where he sits, and all his windows share what it keeps.
 
 It reads lines of JSON and answers each with one. {} asks alone. {"act": word, "id": id, "name": text} does one thing before that, where id is a session, or an agent as
-session/name. pin, unpin, group, renamed, carry, order and seen write into chosen.json, and all others ask furb about a session: those of one session go one after the other, and none waits for
+session/name. pin, unpin, group, aside, beside, renamed, carry, order and seen write into chosen.json, and all others ask furb about a session: those of one session go one after the other, and none waits for
 another session. The answer is {"chosen": {"pinned": [ids], "groups": {id: name}, "grouped": [ids]}}, where grouped has the ids of groups in the order in which he put them there, with why when the act failed, with begun, the id of a session that began in the folder id, or in none, and what stands in "carried" for it is the draft that goes along, and with gone, the name that came with the act, once a session is in the trash."""
 import concurrent.futures, fcntl, json, os, subprocess, sys, threading, time
 
@@ -18,15 +18,16 @@ def keep(act, id, name):
   with open("chosen.lock", "w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     now = chosen()
-    pinned, groups = now.get("pinned", []), now.get("groups", {})
+    pinned, groups, away = now.get("pinned", []), now.get("groups", {}), now.get("aside", [])  # away: the agents that he archived
     if act in ("pin", "unpin"): pinned = [one for one in pinned if one != id] + [id] * (act == "pin")
     if act == "group": groups = {**{one: said for one, said in groups.items() if one != id}, **({id: name} if name else {})}
+    if act in ("aside", "beside", "pin", "group"): away = [one for one in away if one != id] + [id] * (act == "aside")  # who gives one a place wants to see it
     if act == "order": now["order"] = [*(one for one in name if one not in now.get("order", [])), *now.get("order", [])][:1000]
     if act == "carry": now["carried"] = {**{one: said for one, said in now.get("carried", {}).items() if one != id}, **({id: name} if name else {})}
     if act == "seen": now["seen"] = dict([*((one, at) for one, at in now.get("seen", {}).items() if one != id), (id, time.time())][-1000:])
     # Each window that is open there tells of a new name, so all but the first find nothing to do.
-    if act == "renamed" and (id in pinned or id in groups): pinned, groups = [name if one == id else one for one in pinned if one != name], {name if one == id else one: said for one, said in groups.items() if one != name}
-    with open("chosen.new", "w") as file: json.dump({**now, "pinned": pinned, "groups": groups}, file)
+    if act == "renamed" and (id in pinned or id in groups or id in away): pinned, away, groups = *([name if one == id else one for one in those if one != name] for those in (pinned, away)), {name if one == id else one: said for one, said in groups.items() if one != name}
+    with open("chosen.new", "w") as file: json.dump({**now, "pinned": pinned, "groups": groups, "aside": away}, file)
     os.replace("chosen.new", "chosen.json")
 
 
@@ -60,7 +61,7 @@ def does(act, id, name):
   tells(**({"why": why} if why else {}))
 
 
-WRITES = "pin", "unpin", "group", "renamed", "carry", "order", "seen"
+WRITES = "pin", "unpin", "group", "aside", "beside", "renamed", "carry", "order", "seen"
 speaks, lines = threading.Lock(), {}
 for line in sys.stdin:
   said = json.loads(line)
