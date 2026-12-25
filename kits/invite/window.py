@@ -3,7 +3,7 @@
 @complete("/invite")
 def guests(so):
   name, space, _ = so.partition(" ")
-  return [[f"{name} github:{name}", "with the public keys of a GitHub user"], [f"{name} ssh-ed25519 ", "with a public key"]] if name and space else []
+  return [[f"{name} github:{name}", "with the public keys of a GitHub user"], [f"{name} tailnet:", "with the login of a Tailscale user"], [f"{name} ssh-ed25519 ", "with a public key"]] if name and space else []
 
 RIGHTS = {"read": "can read", "speak": "can write messages", "command": "can run commands"}
 

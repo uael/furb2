@@ -1,0 +1,3 @@
+title = "Your phone and other machines"
+about = "Reach the sessions of this machine from your phone and your other machines, through your own Tailscale network. Nothing of it runs until you turn it on, and no port of this machine opens."
+default = true  # whether each agent runs it from its start

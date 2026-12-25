@@ -1,10 +1,10 @@
-"""invite: a person lets somebody in through ssh, as /invite bob github:bob."""
+"""invite: a person lets somebody in, as /invite bob github:bob."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/invite/agent.py", span()) shows it.
-COMMANDS = {"invite": "Invite a guest. He comes in through ssh, by his name on GitHub or his public key"}
+COMMANDS = {"invite": "Invite a guest. By his name on GitHub or his public key through ssh, or by his login at Tailscale"}
 WORDS = {"invite": {"may": ["read", "speak", "command"]}}
 async def invite(who, *, may="speak"):
-  """Let somebody in from his own machine: his name, then github:<name there> or his public key. may: read, speak or command."""
+  """Let somebody in from his own machine: his name, then github:<name there>, his public key, or tailnet:<his login at Tailscale>. may: read, speak or command."""
   name, _, key = who.partition(" ")
   key = await _keys(name, key, False)
   await allow(name, may)
@@ -63,8 +63,35 @@ def replace(text):
   if os.path.exists(file): os.chmod(path, os.stat(file).st_mode & 0o777)
   os.replace(path, file)
 
+def tailnet(name, login, lets):
+  """Bind a login of Tailscale to the name of a guest, for the node of this machine, which asks Tailscale who comes."""
+  login, at = login.strip().lower(), home + "/tailnet"
+  if not re.fullmatch(r"[^\s@]+@[^\s@]+", login): sys.exit(f"{login!r} is no login of Tailscale. One looks like bob@example.com or bob@github, and stands at the top of its app")
+  with open(home + "/keys.lock", "a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    try:
+      with open(at + "/guests.json") as file: guests = json.load(file)
+    except FileNotFoundError: guests = {}
+    if guests.get(login, name) != name: sys.exit(f"this login is that of {guests[login]} already, and a login names one person")
+    if not lets: return print("tailnet:" + login)
+    os.makedirs(at, 0o700, exist_ok=True)
+    fd, path = tempfile.mkstemp(dir=at)
+    with os.fdopen(fd, "w") as new: json.dump({**{one: guest for one, guest in guests.items() if guest == name or wanted(guest)}, login: name}, new)
+    os.replace(path, at + "/guests.json")
+  try: node = json.loads(subprocess.run([at + "/node", "ask", home, '{"status": true}'], capture_output=True, text=True).stdout)["name"]
+  except (OSError, ValueError, KeyError): node = ""
+  if node: print(f"{name} comes in from the furb of his phone, or of a machine where /tailnet is on, with:\n    furb {node}:{place()}\nIs he not in your tailnet? Then share {node.split('.')[0]} with him first, at https://login.tailscale.com/admin/machines")
+  else: print(f"{name} comes in once this machine is in your tailnet: /tailnet on")
+  print(READS)
+
+def place():
+  folder = os.getcwd()
+  return "~" + folder[len(user):] if (folder + "/").startswith(user + "/") else folder
+READS = "He reads all that was said here. An agent does what it is asked with your files and commands, so let only somebody speak whom you trust with them."
+
 def main(name, given, lets):
   given, keys = given.strip(), {}
+  if given.startswith("tailnet:"): return tailnet(name, given[8:], lets)
   if given.startswith("github:"): given = github(given[7:])
   for line in filter(str.strip, given.split("\n")):
     key = re.match(rf"\s*{KIND}\s+([A-Za-z0-9+/=]{{41,}})(?:\s|$)", line)
@@ -81,16 +108,15 @@ def main(name, given, lets):
       if not at: new.append(f'restrict,command="{opens(name)}" {key} furb:{name}')
       elif not guest: sys.exit(f"this key opens your whole account already, at {file}:{at}, so who holds it comes in as you. Take that line out first, or take another key of {name}")
       elif guest != name: sys.exit(f"this key is that of {guest} already, and a key names one person")
-    if not keys and all(held(row)[1] != name for row in rows): sys.exit(f"give his public key as well: /invite {name} github:<his name there>, or /invite {name} ssh-ed25519 AAAA...")
+    if not keys and all(held(row)[1] != name for row in rows): sys.exit(f"give his public key as well: /invite {name} github:<his name there>, /invite {name} tailnet:<his login at Tailscale>, or /invite {name} ssh-ed25519 AAAA...")
     if not lets: return print(*keys.values(), sep="\n")
     stays = {guest: guest == name or wanted(guest) for guest in {held(row)[1] for row in rows} - {None}}
     text = "\n".join([row for row in rows if stays.get(held(row)[1], True)] + new) + "\n"
     if text != old: replace(text)
-  host, folder = socket.gethostname(), os.getcwd()
+  host = socket.gethostname()
   once = os.environ.get("FURB_BY", "").rpartition("@")[2].partition("-")[2]  # a session beside the first one of its folder
-  if (folder + "/").startswith(user + "/"): folder = "~" + folder[len(user):]
-  print(f"{name} comes in with:\n    furb {f'--in {once} ' * bool(once)}{pwd.getpwuid(os.getuid()).pw_name}@{host}:{folder}\n{host} is what this machine calls itself: any name or address by which his machine reaches it works too.")
-  print("He reads all that was said here. An agent does what it is asked with your files and commands, so let only somebody speak whom you trust with them.")
+  print(f"{name} comes in with:\n    furb {f'--in {once} ' * bool(once)}{pwd.getpwuid(os.getuid()).pw_name}@{host}:{place()}\n{host} is what this machine calls itself: any name or address by which his machine reaches it works too.")
+  print(READS)
   try: socket.create_connection(("127.0.0.1", 22), 1).close()
   except OSError: print("This machine takes no ssh yet. On a Mac: System Settings, General, Sharing, Remote Login. On Linux: sudo systemctl enable --now ssh")
 '''
