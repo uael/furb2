@@ -4,7 +4,7 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.besi
 
 A play is the lines below the head of a story in check/stories.toml. Each line is a step, and /9 behind its verb gives it 9 seconds in place of 5:
   model CODE            the next reply of the model, with \n between its lines. A line `pause 2`, `thinks why` or `done cut: why` is no code. With none left it says "heard: " and the words
-  open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again
+  open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again. `open 120x40 kitty(0.41.1)` is a terminal that draws images, as raw \\x1b_G sees
   type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, the TEXT under the pointer, `up 3`. `menu` is the right button, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
   say, run, do          words, a program or {"do": ..} by a face with no window
   $ COMMAND             in a shell of that folder
@@ -90,9 +90,9 @@ class Link:
 
 class Window:
   """furb in a terminal of its own."""
-  def __init__(self, world, size="120x40"):
+  def __init__(self, world, size="120x40", brand=""):
     import pyte
-    self.world, (self.wide, self.high), self.rest, self.wrote = world, map(int, size.split("x")), b"", b""
+    self.world, (self.wide, self.high), self.brand, self.rest, self.wrote = world, map(int, size.split("x")), brand, b"", b""
     self.screen = pyte.Screen(self.wide, self.high)
     self.stream = pyte.ByteStream(self.screen)
     self.fd, inner = os.openpty()
@@ -100,7 +100,7 @@ class Window:
     self.process = subprocess.Popen([FURB], cwd=world.folder, env=world.env, stdin=inner, stdout=inner, stderr=inner, start_new_session=True, preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
     os.close(inner)
     threading.Thread(target=self.hear, daemon=True).start()
-  def sized(self): fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", self.high, self.wide, 0, 0))
+  def sized(self): fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", self.high, self.wide, *((self.wide * 10, self.high * 20) if self.brand else (0, 0))))
   def size(self, size):
     self.wide, self.high = map(int, size.split("x"))
     self.screen.resize(self.high, self.wide)
@@ -114,6 +114,7 @@ class Window:
       data, self.rest = (data[:cut.start()], data[cut.start():]) if cut else (data, b"")
       for asks, says in ((rb"\x1b\[0?c", "\x1b[?62;22c"), (rb"\x1b\[6n", f"\x1b[{self.screen.cursor.y + 1};{self.screen.cursor.x + 1}R"), (rb"\x1b\[\?u", "\x1b[?0u"), (rb"\x1b\]11;\?", "\x1b]11;rgb:1010/1010/1010\x1b\\")):
         if re.search(asks, data): self.put(says)
+      if self.brand and re.search(rb"\x1b\[>0?q", data): self.put(f"\x1bP>|{self.brand}\x1b\\")
       try: self.stream.feed(re.sub(rb"\x1b[\]P_][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[<>=?][\d;]*[um]", b"", data))
       except Exception as fault: self.world.told.append(f"the screen could not read {data[:80]}: {fault}")
   def put(self, text): os.write(self.fd, text.encode())
