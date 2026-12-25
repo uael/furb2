@@ -16,6 +16,8 @@ CASES = {
   "at once": """cargo xtask land 'perf: cargo xtask check is faster' kits/web
 uv run -q --no-project -p 3.14 python -B xtask/check/orders.py --walk 256 '1 b'
 git log --grep 'cargo build'
+uptime; git grep -n 'cargo test' -- .github | head
+python3 xtask/check/cloud.py | tail -1
 ps -axo pid,command | grep -E 'land\.py|xtask land|cargo build|rustc ' | cut -c1-200
 python3 xtask/check/window.py side
 python3 xtask/check/night.py 28800
