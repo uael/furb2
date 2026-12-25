@@ -56,7 +56,9 @@ pub struct Here<'a> {
   /// Makes the command that joins its stdin and stdout to the socket of the session, such as `furb socket`, at home or through ssh. The word
   /// says whether it may ask the person for something, as ssh asks for a passphrase.
   pub link: &'a dyn Fn(bool) -> Command,
-  /// The first line that this command reads: it says which session is meant. Its first line back holds `opened`, or `why` it stays shut.
+  /// The first line that this command reads: it says which session is meant. Its first line back holds `opened` and
+  /// `session`, or `why` it stays shut. A link that begins again puts that id before it as `stood`: a session of that name that was removed is made
+  /// anew by no window, since that one would hold nothing of the work.
   pub open: &'a str,
   /// What a person calls the session, when it is on another machine.
   pub far: Option<&'a str>,

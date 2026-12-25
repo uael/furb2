@@ -396,7 +396,7 @@ fn rows(home: &Path, All { rows, wrong }: &All, silent: &HashSet<String>) -> Val
     let asks: Vec<_> = agents.iter().flat_map(|one| one.asks.iter().map(move |(call, line)| (&one.name, call, line))).collect();
     let named = one.by.map_or(json!("folder"), |by| json!(by));
     let ((branch, project), archived) = (in_git(&one.folder), archived(&home.join("sessions").join(&one.id)));
-    json!({"id": one.id, "name": one.name(), "named": named, "first": one.stands.first, "folder": one.folder, "gone": !one.folder.is_dir(), "project": project, "branch": branch, "archived": archived, "at": one.stands.at, "state": state.get("state"), "why": state.get("why"), "by": one.stands.by, "does": does, "size": one.stands.size, "texts": one.stands.texts, "asks": asks, "talks": talks})
+    json!({"id": one.id, "name": one.name(), "named": named, "first": one.stands.first, "folder": one.folder, "gone": !Here::find(&one.folder, one.id.split_once('-').map(|(_, once)| once)).is_ok_and(|here| here.site.session.ends_with(&one.id)), "project": project, "branch": branch, "archived": archived, "at": one.stands.at, "state": state.get("state"), "why": state.get("why"), "by": one.stands.by, "does": does, "size": one.stands.size, "texts": one.stands.texts, "asks": asks, "talks": talks})
   }).collect();
   json!({"sessions": rows, "wrong": wrong})
 }

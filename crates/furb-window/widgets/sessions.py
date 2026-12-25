@@ -106,7 +106,7 @@ def _(_): return [("click to find one of them", "faint")]
 def goes_to(id):
   news.rows.pop(id, None)
   gone = next((one for one in siblings.rows or [] if one["id"] == id and one.get("gone")), None)
-  notice(f"{headed(gone)} cannot open, since its folder is gone: {homed(gone['folder'])}. Where it stands now, furb move {id} goes on with it", "bad") if gone else do("session", id)
+  notice(f"{headed(gone)} cannot open: its folder is gone from {homed(gone['folder'])}, also when another project stands there. Where it is now, furb move {id} goes on with it", "bad") if gone else do("session", id)
 @click("switch")
 def _(id): goes_to(id)
 @tip("switch")

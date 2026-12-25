@@ -82,7 +82,7 @@ def over(folder, at, env):
       if base != now and (text := merged(mine, base, now)) is None: torn.append(name); text = mine
     blob = git("hash-object", "-w", "--stdin", given=text).decode().strip()
     git("update-index", "--add", "--cacheinfo", f"{mode},{blob},{name}")
-  if torn: sys.exit(f"nothing moved: main changed the same lines since you made {folder.name}, in {' '.join(torn)}. Take what `git log -p --since=@{int(made)} -- {torn[0]}` shows into your file, then call this again")
+  if torn: sys.exit(f"nothing moved: main changed the same lines since you made {folder.name}, in {' '.join(torn)}. Take what `git log -p --since=@{int(made)} -- {torn[0]}` shows into your files, and call this on a new copy of the folder, since its age tells from which text of main yours came")
 
 def put(words, at, env):
   """Takes these paths as they stand in a tree into the index that env names, and touches no file there."""

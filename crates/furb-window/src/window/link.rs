@@ -21,6 +21,8 @@ pub(super) struct Link {
   /// The first command may ask the person, since no window stands yet.
   asked: bool,
   missed: usize,
+  /// The id of the session that it stood in last, so that the other side joins no other one and makes none anew.
+  stood: Value,
   next: f64,
   why: String,
 }
@@ -36,7 +38,7 @@ impl Link {
       return Ok(());
     }
     match Program::start((here.link)(!mem::replace(&mut self.asked, true))) {
-      Ok(program) => self.program.insert(program).give(here.open),
+      Ok(program) => self.program.insert(program).give(&format!("{{\"stood\":{},{}", self.stood, here.open.trim_start_matches('{'))),
       Err(why) => self.lost(why.to_string(), events, now)?,
     }
     Ok(())
@@ -101,6 +103,7 @@ impl Link {
           if opened {
             // The widgets write `~` for the home of the machine of the session, so they know it before its first line.
             events.add(&("home", said.get("home")))?;
+            (self.ping, self.stood) = (Some(now + PING), said.get("session").cloned().unwrap_or_default());
             events.add(&["linked"])?;
           } else { shut = said.get("why").and_then(Value::as_str).map(str::to_owned);
           }
@@ -110,9 +113,6 @@ impl Link {
       }
       Ok(())
     })?;
-    if opened && self.ping.is_none() {
-      self.ping = Some(now + PING);
-    }
     if gone || torn || shut.is_some() {
       let why = program.ended();
       self.lost(shut.unwrap_or(why), events, now)?;

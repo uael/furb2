@@ -36,6 +36,13 @@ def removed(s):
     time.sleep(3)
     law(not s.place.exists() and rows() == [other], "the window that was open made it anew:", [str(one) for one in s.place.parent.iterdir()])
     law((bin / id / "main/log").exists(), "it does not lie in", bin)
+    def far(**asks):  # what a window on another machine says first, and what it hears back
+      link = subprocess.Popen([s.program, "socket"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+      try: link.stdin.write(json.dumps({"open": str(s.work), "session": None, **asks}) + "\n"); link.stdin.flush(); return json.loads(link.stdout.readline())
+      finally: link.kill(); link.wait()
+    law((said := far()).get("session") == id, "a link to the first session of the folder, which is", id, "says", said)
+    subprocess.run(["pkill", "-KILL", "-f", f"serve .*{s.folder.name}"]); shutil.rmtree(s.place)
+    law(id in far(stood=id).get("why", "") and not s.place.exists(), "a link that stood in it before makes it anew")
   finally:
     window.kill(); window.wait(); shutil.rmtree(bin / id, ignore_errors=True)
     subprocess.run(["pkill", "-KILL", "-f", f"serve .*{s.folder.name}"])

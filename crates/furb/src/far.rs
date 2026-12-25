@@ -2,7 +2,7 @@
 //! machine. ssh brings the login, the keys and the encryption.
 use crate::Here;
 use furb_machine::{Fault, Result, files::there};
-use furb_protocol::{STANDS, person};
+use furb_protocol::person;
 use serde_json::{Value, json};
 use std::{env, fs, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::{fs::symlink, net::UnixStream}, path::Path, process::{Command, id}, thread};
 
@@ -45,12 +45,12 @@ impl<'a> Far<'a> {
 pub(crate) fn socket(guest: Option<&str>) -> Result<()> {
   let mut from = BufReader::new(io::stdin());
   let got = open(guest, &mut from);
-  let told = got.as_ref().map_or_else(|why| json!({"refused": "", "why": why.to_string()}), |(_, folder)| json!({"opened": folder, "home": env::home_dir().map(|home| home.display().to_string())}));
+  let told = got.as_ref().map_or_else(|why| json!({"refused": "", "why": why.to_string()}), |(_, folder, id)| json!({"opened": folder, "session": id, "home": env::home_dir().map(|home| home.display().to_string())}));
   writeln!(io::stdout(), "{told}").and_then(|()| io::stdout().flush()).map_err(Fault::at("the link"))?;
   pump(from, got?.0).map_err(Fault::at("the link"))
 }
 
-fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<UnixStream>, String)> {
+fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<UnixStream>, String, String)> {
   let mut line = String::new();
   from.read_line(&mut line).map_err(Fault::at("the link"))?;
   let asked: Value = serde_json::from_str(&line)?;
@@ -67,8 +67,8 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
     }
   }
   let here = Here::find(&path, once)?;
-  if let Some(once) = once && env::var_os(STANDS).is_none() && !here.site.session.exists() {
-    return Err(Fault(format!("no session {once} stands in {folder}: it was removed, or its id is another one")));
+  if let Some(once) = word("stood").or(once) && !(here.site.session.exists() && here.site.session.ends_with(once)) {
+    return Err(Fault(format!("the session {once} was removed, or has another id: it does not stand in {folder}")));
   }
   let here = here.made()?;
   let mut stream = here.daemon().join()?;
@@ -81,7 +81,7 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
       return Err(Fault(why.as_str().unwrap_or_default().to_owned()));
     }
   }
-  Ok((lines, folder))
+  Ok((lines, folder, here.site.session.file_name().unwrap_or_default().to_string_lossy().into_owned()))
 }
 
 /// Carry each side to the other until the session ends. It ends when the login does, and when a window says nothing for long.

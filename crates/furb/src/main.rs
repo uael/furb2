@@ -165,7 +165,7 @@ impl Here {
     }
     let link = |asks| far.map_or_else(|| {
       let mut near = process::Command::new(&program);
-      near.arg("socket").env(STANDS, &self.site.session);
+      near.arg("socket");
       near
     }, |far| far.ssh(asks));
     let (places, interpreter, cache) = (self.places(), self.interpreter()?, self.cache());
