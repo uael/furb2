@@ -179,7 +179,7 @@ for name_, one_ in KEYS.items(): by_key(name_, one_)
 
 @on("pressed")
 def _(name):
-  if (p := palette_()) and name and name.split(" ")[0] not in ("choose", "key", "tell", "do"): p.end(None)
+  if (p := palette_()) and name and name.split(" ")[0] not in ("choose", "level", "key", "tell", "do"): p.end(None)
 
 @wrap("list")
 def listed_deeds(below):

@@ -473,6 +473,7 @@ def effort(w):
   w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default"); w.until("┃ half a message")
   w.type("\x15/effort default\r"); w.until(r"to main +script +default effort"); w.press(*w.find("default effort")); w.until("default +current +Chosen by script")
   w.type("\x1b"); w.until("Search commands"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search commands)"); w.press(*w.find("(?<=to main   )script")); w.type("scrip"); w.until("← default effort →"); w.until("← → effort"); w.type("\x1b[C\x1b[C"); w.until("← high →"); w.shown("levels")  # one list settles both
+  w.press(*w.find("←(?= high)")); w.until("← low →"); w.press(*w.find("(?<=low )→")); w.until("← high →")
   w.type("\r"); w.until("to main +script +high")
   w.type("/model scrip"); w.until("← high →"); w.press(*w.find("←(?= high)")); w.until("← low →"); w.type("\r"); w.until("/model script/low"); w.type("\r"); w.until("to main +script +low")
 
