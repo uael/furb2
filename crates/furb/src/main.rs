@@ -109,13 +109,12 @@ impl Here {
   fn interpreter(&self) -> Result<PathBuf> {
     let own = self.shipped.root.join("crates/furb-agent/interpreter");
     let folders = env::var_os("FURB_INTERPRETER").map_or_else(|| vec![own.clone(), self.cache().join("interpreter")], |named| vec![named.into()]);
-    let (mut lacks, build) = (Vec::new(), own.join("build.sh"));
-    for folder in &folders {
-      let Some(gone) = ["interpreter.wasm", "library.json"].map(|name| folder.join(name)).into_iter().find(|file| !file.is_file()) else { return Ok(folder.clone()) };
-      lacks.push(gone.display().to_string());
+    if let Some(whole) = folders.iter().find(|folder| ["interpreter.wasm", "library.json"].iter().all(|name| folder.join(name).is_file())) {
+      return Ok(whole.clone());
     }
+    let (sought, build) = (folders.iter().map(|folder| folder.display().to_string()).collect::<Vec<_>>().join(" and "), own.join("build.sh"));
     let way = if build.is_file() { format!("Make it with {} {}", build.display(), folders.last().unwrap_or(&own).display()) } else { "Copy the folder of furb here again, whole".to_owned() };
-    Err(Fault(format!("the Python that furb runs its agents in is missing: there is no {}. {way}, or name in FURB_INTERPRETER a folder that holds interpreter.wasm and library.json", lacks.join(" and no "))))
+    Err(Fault(format!("the Python that furb runs its agents in is missing: no interpreter.wasm with its library.json stands in {sought}. {way}, or name a folder with both in FURB_INTERPRETER")))
   }
 
   /// The Python in which the agents run.
@@ -196,12 +195,10 @@ fn serve(mut here: Here) -> Result<()> {
   let lock = soon(HELD, || site.lock().transpose()).ok_or_else(|| Fault("another daemon serves this session".to_owned()))??;
   furb_machine::sign(&lock).map_err(Fault::at("the lock of the session"))?;
   let build = Build::begin(&site.session, &here.shipped.root)?;
-  build.root().clone_into(&mut here.shipped.root);
-  let shipped = Shipped { root: build.texts(), ..here.shipped.clone() };
+  here.shipped.root = build.texts();
   let served = runtime.block_on(async {
-    let places = Places { furb: shipped.root.clone(), ..here.places() };
     let interpreter = Rc::new(here.python()?);
-    let session = Session::new(places, shipped, interpreter, build)?;
+    let session = Session::new(here.places(), here.shipped.clone(), interpreter, build)?;
     let socket = site.socket();
     if fs::symlink_metadata(&socket).is_ok_and(|found| !found.file_type().is_socket()) {
       return Err(Fault(format!("{} is no socket, and furb changed nothing. Move it away, then start furb again", socket.display())));
@@ -434,7 +431,7 @@ fn misfit(why: &clap::Error) -> Fault {
   Fault(format!("{}\n{}", told.trim_start_matches("error: ").trim_end(), example.unwrap_or_default()))
 }
 
-/// Words that clap takes and their command does not.
+/// Words that clap takes and the command of this name does not, or furb itself with no name.
 fn wrong(name: &str, why: &str) -> Fault {
   let mut cli = Cli::command();
   cli.build();
@@ -529,9 +526,9 @@ fn call(cli: Cli) -> Result<()> {
   match cli.command {
     None if cli.version => print(&version()?),
     None => here(at)?.open(None, agent),
-    Some(Command::At(_) | Command::Alone(_)) if agent.is_some() => Err(misfit(&Cli::command().error(ErrorKind::ArgumentConflict, "--agent goes with the window, and with no command"))),
+    Some(Command::At(_) | Command::Alone(_)) if agent.is_some() => Err(wrong("", "--agent goes with the window, and with no command")),
     Some(Command::At(command)) => command.call(at),
-    Some(Command::Alone(_)) if named => Err(misfit(&Cli::command().error(ErrorKind::ArgumentConflict, "it takes no --in, since it needs no session that runs"))),
+    Some(Command::Alone(_)) if named => Err(wrong("", "it takes no --in, since it needs no session that runs")),
     Some(Command::Alone(command)) => command.call(),
     // What follows a machine comes as it was typed, so it is read as if the machine were the program.
     Some(Command::Other(words)) => match (Far::of(words.first().map_or("", String::as_str), at), Cli::try_parse_from(&words)) {

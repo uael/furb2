@@ -122,10 +122,10 @@ except Refused as why: answer(f"blue, since {str(why)[:15]}")""")
 
   work = case(base, "broken", 'answer("never")')
   got = where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_INTERPRETER": "/nowhere"})
-  holds(work, got, 1, err="there is no /nowhere/interpreter.wasm. " + ("Copy the folder" if where.box else "Make it with"))
+  holds(work, got, 1, err="library.json stands in /nowhere. " + ("Copy the folder" if where.box else "Make it with"))
   if not where.box:  # a home where nobody made the interpreter yet
     got = where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"HOME": str(work)})
-    holds(work, got, 1, err=f"interpreter/interpreter.wasm and no {work}/.cache/furb-v2/interpreter/interpreter.wasm. Make it with")
+    holds(work, got, 1, err=f"interpreter and {work}/.cache/furb-v2/interpreter. Make it with")
 
   # What a command left behind is no job and stays, which shows too that a late write would be seen.
   left = case(base, "left", f'await bash("(sleep 1; echo > kept) > /dev/null 2>&1 &")\nbash("echo > began; {LATE}")\nawait bash("while [ ! -f began ]; do sleep 0.1; done")\nanswer("early")')

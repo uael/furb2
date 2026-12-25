@@ -32,7 +32,7 @@ use furb_machine::{Fault, Result, files::{self, Places}, job, now, signer_lives}
 use furb_protocol::{ARCHIVED, MAIN, Site, Stands, State, Talk, key, talk};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{cmp::Reverse, collections::{BTreeMap, HashSet}, env, ffi::OsString, fmt::Write as _, fs, io::{self, ErrorKind, Read as _, Write as _}, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, panic::resume_unwind, path::{Path, PathBuf}, slice, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, UNIX_EPOCH}};
+use std::{cmp::Reverse, collections::{BTreeMap, HashSet}, env, ffi::OsString, fmt::Write as _, fs, io::{self, ErrorKind, Read as _, Write as _}, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, path::{Path, PathBuf}, slice, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, UNIX_EPOCH}};
 #[cfg(target_os = "macos")]
 use trash::macos::{DeleteMethod, TrashContextExtMacos as _};
 
@@ -362,25 +362,22 @@ fn told(all: &[&One], places: &Places) -> String {
   told.trim_end().to_owned()
 }
 
-/// Whether the daemon of a session says a word within [`SILENT`].
-fn answers(session: &Path) -> bool {
-  let ask = || {
-    let mut link = UnixStream::connect(session.join("socket"))?;
-    link.set_read_timeout(Some(SILENT))?;
+/// Which of these sessions run and say no word within [`SILENT`]. All are asked before the first one is waited for, so they hold up the list once. What
+/// came meanwhile is read also when that time is over.
+#[expect(clippy::needless_collect, reason = "each one is asked before the first one is waited for")]
+fn silent<'a>(home: &Path, all: impl Iterator<Item = &'a One>) -> HashSet<String> {
+  let ask = |one: &One| {
+    let mut link = UnixStream::connect(home.join("sessions").join(&one.id).join("socket"))?;
     writeln!(link, "{}", json!({"look": "stands", "agents": true}))?;
+    io::Result::Ok(link)
+  };
+  let asked: Vec<_> = all.filter(|one| one.runs).map(|one| (&one.id, ask(one))).collect();
+  let over = now() + SILENT.as_secs_f64();
+  let hears = |mut link: UnixStream| {
+    link.set_read_timeout(Some(Duration::from_secs_f64((over - now()).max(0.001))))?;
     link.read_exact(&mut [0])
   };
-  ask().is_ok()
-}
-
-/// Which of these sessions run and are silent. All are asked at the same time, so they hold up the list once.
-#[expect(clippy::disallowed_methods, reason = "this process prints the list and has nothing else to do")]
-#[expect(clippy::needless_collect, reason = "each thread begins before the first one is waited for")]
-fn silent<'a>(home: &Path, all: impl Iterator<Item = &'a One>) -> HashSet<String> {
-  thread::scope(|scope| {
-    let asked: Vec<_> = all.filter(|one| one.runs).map(|one| scope.spawn(|| (!answers(&home.join("sessions").join(&one.id))).then(|| one.id.clone()))).collect();
-    asked.into_iter().filter_map(|one| one.join().unwrap_or_else(|panic| resume_unwind(panic))).collect()
-  })
+  asked.into_iter().filter_map(|(id, link)| link.and_then(hears).is_err().then(|| id.clone())).collect()
 }
 
 /// Each session as JSON, with how it stands.

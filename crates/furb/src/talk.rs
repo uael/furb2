@@ -205,10 +205,9 @@ pub(crate) fn stop_jobs(session: &Path) -> io::Result<()> {
   let mut got = Ok(());
   for agent in fs::read_dir(session)? {
     let agent = agent?.path();
-    let jobs = agent.join("jobs");
     // A link is a name that an agent had before, and its folder of now stands here too.
-    if jobs.is_dir() && !agent.is_symlink() {
-      got = got.and(job::stop_all(&jobs, &supervisor));
+    if !agent.is_symlink() {
+      got = got.and(job::stop_all(&agent.join("jobs"), &supervisor));
     }
   }
   got

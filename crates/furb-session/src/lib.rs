@@ -100,9 +100,6 @@ impl Build {
   /// nothing gives each agent all of its kits again.
   pub fn texts(&self) -> PathBuf { self.0.texts() }
 
-  /// The folder of the furb that serves the session.
-  pub fn root(&self) -> &Path { self.0.root() }
-
   /// The session in `place` ended with this fault. When it was not open yet, this process becomes the furb before.
   pub fn failed(place: &Path, why: &str) -> Result<()> { build::failed(place, why) }
 

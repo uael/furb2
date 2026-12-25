@@ -1,5 +1,5 @@
 //! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
-use crate::{Asked, Begin, Caller, End, KEPT, Look, May, Refused, Stage, What, Whom};
+use crate::{Asked, Begin, Caller, End, KEPT, Look, May, Stage, What, Whom, Words};
 use compio::{BufResult, io::{AsyncReadExt as _, AsyncWrite as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Value, json, value::RawValue};
@@ -18,7 +18,7 @@ fn said(words: &impl Serialize) -> String {
 /// A text of a line, which stands in it as it is unless a sign of it is escaped.
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
-struct Word<'a>(#[serde(borrow)] Cow<'a, str>);
+pub(crate) struct Word<'a>(#[serde(borrow)] Cow<'a, str>);
 
 /// A line of a client: what it asks, and the words that go with it.
 #[derive(Default, Deserialize)]
@@ -125,52 +125,39 @@ fn front(text: &str) -> Option<(&str, &str)> {
   fits.then_some((name, rest))
 }
 
-pub(crate) struct Words<'a> {
-  reader: Cow<'a, str>,
-  about: Cow<'a, str>,
-  text: Cow<'a, str>,
-  /// The type of the answer and the first programs, when it is an ask.
-  asks: Option<(Cow<'a, str>, Vec<Word<'a>>)>,
+pub(crate) fn names<'a>(words: &'a Words) -> Option<(&'a str, Option<&'a str>)> {
+  let (name, rest) = front(&words.text).filter(|_| words.reader.is_empty())?;
+  Some((name, front(rest).map(|(next, _)| next)))
 }
 
-impl Words<'_> {
-  pub(crate) fn names(&self) -> Option<(&str, Option<&str>)> {
-    let (name, rest) = front(&self.text).filter(|_| self.reader.is_empty())?;
-    Some((name, front(rest).map(|(next, _)| next)))
-  }
-
-  pub(crate) const fn asks(&self) -> bool {
-    self.asks.is_some()
-  }
-
-  pub(crate) fn event(&self, who: &str, whom: Whom) -> String {
-    let (reader, text) = match (whom, front(&self.text)) {
-      (Whom::Agent, Some((_, rest))) => (Cow::Borrowed(""), rest),
-      (Whom::Person, Some(("everyone", rest))) => (Cow::Borrowed("@people"), rest),
-      (Whom::Person, Some((name, rest))) => (Cow::Owned(format!("@{name}")), rest),
-      _ => (Cow::Borrowed(&*self.reader), &*self.text),
-    };
-    match &self.asks {
-      None => said(&("message", who, reader, &self.about, text)),
-      Some((answer_type, first_programs)) => said(&("ask", (), if answer_type.is_empty() { "str" } else { answer_type }, text, first_programs, who)),
-    }
+pub(crate) fn event(words: &Words, who: &str, whom: Whom) -> String {
+  let (reader, text) = match (whom, front(&words.text)) {
+    (Whom::Agent, Some((_, rest))) => (Cow::Borrowed(""), rest),
+    (Whom::Person, Some(("everyone", rest))) => (Cow::Borrowed("@people"), rest),
+    (Whom::Person, Some((name, rest))) => (Cow::Owned(format!("@{name}")), rest),
+    _ => (Cow::Borrowed(&*words.reader), &*words.text),
+  };
+  match &words.asks {
+    None => said(&("message", who, reader, &words.about, text)),
+    Some((answer_type, first_programs)) => said(&("ask", (), if answer_type.is_empty() { "str" } else { answer_type }, text, first_programs, who)),
   }
 }
 
 impl Caller {
-  pub(crate) fn read<'a>(&mut self, text: &'a str, may: May, owner: &str) -> Result<Asked<'a>, Refused<'a>> {
-    let mut line: Line = serde_json::from_str(text).map_err(|why| {
-      // Who waits for a key hears of it also when another word of its line does not fit.
-      let whole: Value = serde_json::from_str(text).unwrap_or_default();
-      let named = |name: &str| whole.get(name).and_then(Value::as_str);
-      Refused { key: named("look").or_else(|| named("key")).unwrap_or_default().to_owned().into(), why: why.to_string() }
-    })?;
+  pub(crate) fn read<'a>(&mut self, text: &'a str, may: May, owner: &str) -> (Cow<'a, str>, Result<Asked<'a>, String>) {
+    let mut line: Line = match serde_json::from_str(text) {
+      Ok(line) => line,
+      Err(why) => {
+        // Who waits for a key hears of it also when another word of its line does not fit.
+        let whole: Value = serde_json::from_str(text).unwrap_or_default();
+        let named = |name: &str| whole.get(name).and_then(Value::as_str);
+        return (named("look").or_else(|| named("key")).unwrap_or_default().to_owned().into(), Err(why.to_string()));
+      }
+    };
     let (Word(key), Word(to)) = (line.look.as_ref().unwrap_or(&line.key).clone(), line.to.clone());
     let by = line.by.take().map(|Word(by)| by);
-    match self.what(line, text, (by.as_deref(), may, owner)) {
-      Ok(what) => Ok(Asked { key, to: Some(to).filter(|to| !to.is_empty()), by, what }),
-      Err(why) => Err(Refused { key, why }),
-    }
+    let what = self.what(line, text, (by.as_deref(), may, owner));
+    (key, what.map(|what| Asked { to: Some(to).filter(|to| !to.is_empty()), by, what }))
   }
 
   /// A window that begins hears of its past once it has its place in each agent.
@@ -224,8 +211,8 @@ impl Caller {
       Some(Act::People(_)) => What::People,
       Some(Act::Context(part)) => What::Context(part.as_str().map(str::to_owned)),
       Some(Act::Kit(kit)) => What::Show(kit, line.said),
-      Some(Act::Say(Word(text))) => What::Said(crate::Words(Words { reader: line.reader.0, about: line.about.0, text, asks: None })),
-      Some(Act::Ask(Word(text))) => What::Said(crate::Words(Words { reader: "".into(), about: "".into(), text, asks: Some((line.answer_type.0, line.first_programs)) })),
+      Some(Act::Say(Word(text))) => What::Said(Words { reader: line.reader.0, about: line.about.0, text, asks: None }),
+      Some(Act::Ask(Word(text))) => What::Said(Words { reader: "".into(), about: "".into(), text, asks: Some((line.answer_type.0, line.first_programs)) }),
       Some(Act::Command(Word(text))) => {
         // `/furb:allow` is `/allow`: who acts on a command before its agent does meets one form of it.
         let short = text.strip_prefix("/furb:").map(|rest| format!("/{rest}"));

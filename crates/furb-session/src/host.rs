@@ -20,7 +20,7 @@ use furb_agent::Interpreter;
 use furb_config::{Config, Shipped, TRUST, Wish, lists};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places, digest, there}, now};
-use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, MAIN, May, Refused, Stage, Stands, What, Whom, Words};
+use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, MAIN, May, Stage, Stands, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::net::sockopt::set_socket_send_buffer_size;
 use serde_json::{Value, json, value::RawValue};
@@ -624,7 +624,7 @@ impl Host {
   fn hear(&mut self, client: u64, line: &str) -> Result<()> {
     let Some(one) = self.clients.get_mut(&client).filter(|one| one.caller.stage != Stage::Ends) else { return Ok(()) };
     let reads = one.caller.from.is_some();
-    let asked = one.caller.asked(line, self.people.may(&one.caller.who), self.people.owner());
+    let (key, asked) = one.caller.asked(line, self.people.may(&one.caller.who), self.people.owner());
     // He names agents as he knew them, so one can come by two names. From here on its place stands by its first one, at the later row.
     for (was, row) in one.caller.from.as_mut().filter(|_| !reads).map_or_default(mem::take) {
       let session = find(&self.agents, &was);
@@ -643,22 +643,18 @@ impl Host {
       return Ok(());
     }
     let who = one.caller.who.clone();
-    self.asks(client, &who, asked)
+    self.asks(client, &who, (key, asked))
   }
 
   /// Do what `who` asks as this client, and tell what comes of it at once.
-  fn asks(&mut self, client: u64, who: &str, asked: Result<Asked, Refused>) -> Result<()> {
-    let (key, told) = match asked {
-      Ok(asked) => (asked.key.clone(), self.does(client, who, asked)?),
-      Err(Refused { key, why }) => (key, Err(why)),
-    };
-    match told {
+  fn asks(&mut self, client: u64, who: &str, (key, asked): (Cow<str>, Outcome<Asked>)) -> Result<()> {
+    match asked.map_or_else(|why| Ok(Err(why)), |asked| self.does(client, who, (key.clone(), asked)))? {
       Ok(line) => line.map_or(Ok(()), |line| self.put(client, &line.to_string())),
       Err(why) => self.put(client, &refused(&key, &why)),
     }
   }
 
-  fn does(&mut self, client: u64, who: &str, Asked { key, to, by, what }: Asked) -> Result<Told> {
+  fn does(&mut self, client: u64, who: &str, (key, Asked { to, by, what }): (Cow<str>, Asked)) -> Result<Told> {
     let none = |to: &str| format!("no agent is named {to}");
     let who = by.as_deref().unwrap_or(who);
     let own;

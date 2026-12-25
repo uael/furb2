@@ -9,17 +9,13 @@ const WAIT: Duration = Duration::from_millis(50);
 /// So many tries at most wait for the socket, which is ten minutes.
 const TRIES: u32 = 12_000;
 /// So often at most this process starts a daemon, so one that ends at once is told and not started for ever.
-const STARTS: u32 = 3;
+pub(crate) const STARTS: u32 = 3;
 /// So many tries wait for a daemon that was told to end, which is ten seconds.
 const GOES: u32 = 200;
 /// After so long a start says what it waits for.
 const FIRST: Duration = Duration::from_secs(2);
 /// After so long with no word of the daemon a person reads what helps.
 const SILENT: Duration = Duration::from_secs(5);
-
-pub(crate) fn daemon(site: &Site, starts: bool) -> Daemon<'_> {
-  Daemon { site, child: None, starts: if starts { STARTS } else { 0 } }
-}
 
 /// `first` stands before a python3 of the person that is too old for the kits, and `bin` behind all that are his.
 pub(crate) fn path(login: Option<&str>, program: &Path) -> Option<String> {
@@ -72,8 +68,7 @@ pub(crate) fn end_daemon(site: &Site) -> Result<bool> {
     thread::sleep(WAIT);
   }
   let name = path.display();
-  Err(Fault(if ended.is_some() { format!("the daemon was told to end and is still there, as one that waits for a disk. It holds {name}") }
-  else { format!("a process holds {name} and does not say who it is, as the daemon of an older furb. `lsof {name}` gives its number") }))
+  Err(Fault(format!("the daemon holds {name} and does not go, as one that waits for a disk. `lsof {name}` gives its number")))
 }
 
 #[expect(clippy::disallowed_methods, reason = "its caller has nothing else to do while it waits")]

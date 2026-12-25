@@ -4,7 +4,7 @@ use crate::{Here, sessions::named};
 use furb_machine::{Fault, Result, files::there};
 use furb_protocol::person;
 use serde_json::{Value, json};
-use std::{env, fs, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::{fs::symlink, net::UnixStream}, path::Path, process::{Command, id}, thread};
+use std::{env, fs, io::{self, BufReader, Write as _}, net::Shutdown, os::unix::{fs::symlink, net::UnixStream}, path::Path, process::{Command, id}, thread};
 
 /// What a login that is no guest runs. It has no PATH of a person, so the link that each daemon keeps stands in.
 const REMOTE: &str = r#"exec sh -c 'f=$(command -v furb) || f=${FURB_HOME:-$HOME/.furb}/furb; [ -x "$f" ] || { echo "no furb ran on that machine yet: install it there and start it once" >&2; exit 127; }; exec "$f" socket'"#;
@@ -51,19 +51,15 @@ pub(crate) fn socket(guest: Option<&str>) -> Result<()> {
   pump(from, got?.0).map_err(Fault::at("the link"))
 }
 
-fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<UnixStream>, String, String)> {
+fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(UnixStream, String, String)> {
   let mut line = String::new();
   from.read_line(&mut line).map_err(Fault::at("the link"))?;
   let asked: Value = serde_json::from_str(&line)?;
   let word = |name: &str| asked.get(name).and_then(Value::as_str);
-  let id = |here: &Here| here.site.session.file_name().unwrap_or_default().to_string_lossy().into_owned();
   // An agent of this machine names a session as `furb --in` does.
-  if let (None, None, Some(name)) = (guest, word("open"), word("session")) {
-    let here = named(name)?;
-    let stream = here.daemon().join()?;
-    return Ok((BufReader::new(stream), here.site.folder.display().to_string(), id(&here)));
-  }
-  let (folder, once) = (word("open").unwrap_or("~").to_owned(), word("session"));
+  let own = if let (None, None, Some(name)) = (guest, word("open"), word("session")) { Some(named(name)?.site) } else { None };
+  let folder = own.as_ref().map_or_else(|| word("open").unwrap_or("~").to_owned(), |own| own.folder.display().to_string());
+  let once = own.as_ref().map_or_else(|| word("session"), |own| own.beside.as_deref());
   let path = env::home_dir().unwrap_or_default().join(folder.strip_prefix('~').map_or(&*folder, |rest| rest.trim_start_matches('/')));
   // Its first session has an id with no end, so that names it too.
   let once = once.filter(|once| !Here::find(&path, None).is_ok_and(|first| first.site.session.ends_with(once)));
@@ -80,22 +76,16 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
   }
   let here = here.made()?;
   let mut stream = here.daemon().join()?;
-  let mut lines = BufReader::new(stream.try_clone().map_err(Fault::at("the link"))?);
   if let Some(name) = guest {
     writeln!(stream, "{}", json!({"login": name})).map_err(Fault::at("the link"))?;
-    line.clear();
-    lines.read_line(&mut line).map_err(Fault::at("the link"))?;
-    if let Some(why) = serde_json::from_str::<Value>(&line)?.get("why") {
-      return Err(Fault(why.as_str().unwrap_or_default().to_owned()));
-    }
   }
-  Ok((lines, folder, id(&here)))
+  Ok((stream, folder, here.site.session.file_name().unwrap_or_default().display().to_string()))
 }
 
 /// Carry each side to the other until the session ends. It ends when the login does, and when a window says nothing for long.
 #[expect(clippy::disallowed_methods, reason = "one thread for each way, and this process ends with the session")]
-fn pump(mut from: BufReader<io::Stdin>, mut session: BufReader<UnixStream>) -> io::Result<()> {
-  let mut to = session.get_ref().try_clone()?;
+fn pump(mut from: BufReader<io::Stdin>, mut session: UnixStream) -> io::Result<()> {
+  let mut to = session.try_clone()?;
   thread::spawn(move || io::copy(&mut from, &mut to).and_then(|_| to.shutdown(Shutdown::Write)));
   io::copy(&mut session, &mut io::stdout()).map(drop)
 }

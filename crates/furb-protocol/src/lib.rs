@@ -284,10 +284,8 @@ pub enum Stage {
   Ends,
 }
 
-/// A line of a client. It borrows from the line, so what is refused or known already takes no memory.
+/// What a line of a client asks and for whom. It borrows from the line, so what is refused or known already takes no memory.
 pub struct Asked<'a> {
-  /// What the client calls it: an event counts once by this key, and the answer to a look names it.
-  pub key: Cow<'a, str>,
   /// The agent that it is for, or what a new one should be called. Without it the session finds who hears what is said.
   pub to: Option<Cow<'a, str>>,
   /// The agent of a session that says it through this client, or nothing when the client speaks for himself.
@@ -384,7 +382,13 @@ pub enum End {
 }
 
 /// What a message or an ask says, with the names in front of it still there.
-pub struct Words<'a>(socket::Words<'a>);
+pub struct Words<'a> {
+  reader: Cow<'a, str>,
+  about: Cow<'a, str>,
+  text: Cow<'a, str>,
+  /// The type of the answer and the first programs, when it is an ask.
+  asks: Option<(Cow<'a, str>, Vec<socket::Word<'a>>)>,
+}
 
 /// Whom a name in front of a message means.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -413,14 +417,6 @@ pub struct Begin {
   pub before: i64,
 }
 
-/// A line that cannot be, or that asks for nothing.
-pub struct Refused<'a> {
-  /// The key that it gives, or nothing.
-  pub key: Cow<'a, str>,
-  /// Why, in words for who wrote the client.
-  pub why: String,
-}
-
 /// What a client can ask to see and no log holds.
 pub enum Look {
   /// The files that fit these patterns, such as `src/*.rs`, each with its text, up to so many bytes.
@@ -447,7 +443,7 @@ impl Site {
 
 impl<'site> Daemon<'site> {
   /// None yet. `starts` says whether one may be started: who asks what only a daemon that runs can answer starts none.
-  pub fn new(site: &'site Site, starts: bool) -> Self { site::daemon(site, starts) }
+  pub fn new(site: &'site Site, starts: bool) -> Self { Self { site, child: None, starts: u32::from(starts).saturating_mul(site::STARTS) } }
 
   /// A connection to the daemon of the session. One is started when none holds the session and this may start one. It outlives this process,
   /// unless the session is that of one run: that one ends when its stdin does, so also when this process is killed.
@@ -512,24 +508,24 @@ impl Caller {
   /// Who comes through the socket. It opens to the account of the machine alone, so he is `owner` until a login says else.
   pub fn new(owner: &str) -> Self { Self { who: owner.to_owned(), from: None, last: None, view: None, stage: Stage::Fresh } }
 
-  /// Reads one line of this client, who holds the right `may` now, or gives the key of that line and why it cannot be. `owner` is who can
-  /// give him more.
+  /// Reads one line of this client, who holds the right `may` now: its key, and what it asks, or why that cannot be in words for who wrote the
+  /// client. An event counts once by its key, and the answer to a look names it. It is empty when the line gives none. `owner` is who can give him more.
   ///
   /// A line can also say from which rows the client reads, or that it is a window. That changes `from`, `last` and `stage` here, and when the
   /// line asks for nothing else it is [`What::Nothing`]. No line changes `who`: a login comes back as [`What::Login`], and the session decides.
-  pub fn asked<'a>(&mut self, line: &'a str, may: May, owner: &str) -> result::Result<Asked<'a>, Refused<'a>> { self.read(line, may, owner) }
+  pub fn asked<'a>(&mut self, line: &'a str, may: May, owner: &str) -> (Cow<'a, str>, result::Result<Asked<'a>, String>) { self.read(line, may, owner) }
 }
 
 /// Finding who is meant.
 impl Words<'_> {
   /// The name in front and one more right behind it, or nothing when the line names people as its readers or when no name stands in front.
-  pub fn names(&self) -> Option<(&str, Option<&str>)> { self.0.names() }
+  pub fn names(&self) -> Option<(&str, Option<&str>)> { socket::names(self) }
 
   /// Whether it waits for an answer, which only an agent gives.
-  pub const fn asks(&self) -> bool { self.0.asks() }
+  pub const fn asks(&self) -> bool { self.asks.is_some() }
 
   /// The event as JSON, such as `["message", "@ada", "", "", "hello"]`, that `who` says when the name in front means `whom`.
-  pub fn event(&self, who: &str, whom: Whom) -> String { self.0.event(who, whom) }
+  pub fn event(&self, who: &str, whom: Whom) -> String { socket::event(self, who, whom) }
 }
 
 /// What a client wrote after `rest`, with where its last whole line ends, or nothing once he left.
