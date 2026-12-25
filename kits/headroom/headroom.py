@@ -3,10 +3,10 @@
 
 A command of a session is `furb keep SESSIONS/ID/AGENT/jobs/bashN` with all that it started, so it is seen from outside, whatever the project. FIRST are the folders that go first, in this order. Programs that ask a model, daemons, windows and servers are never touched.
 Slowed: while the processor is full, what the other projects run gets the slow cores and the disk last once it has computed for some seconds, and it is taken back once there is room. On a machine that is full for hours that alone is a standstill, so a third of these commands goes at full pace at each look, in turn.
-In line: while the processor is full or the memory begins to fill, one large command of the other projects works at a time and the next stands still, since two type checks of 5 GB that push each other out of the memory take longer than one after the other.
+In line: while the processor is full or the memory begins to fill, one large command of the other projects works at a time and the next stands still, since two type checks of 5 GB that push each other out of the memory take longer than one after the other. While the system fetches back what it had pressed together, each heavy one waits in that line, but for a server.
 Held: while less than RESERVE percent of the memory is free, or soon will be, the heaviest command of the last project stands still (SIGSTOP), one more at each look, and goes on by itself. Those of the first projects are held only when it is critical, and one heavy command always goes on, so the work never stands.
 Ended: what a command or a check left behind, once nothing that began it lives and the folder of the sessions in which it works is gone.
-now.json in the state folder says what holds now, for the window and for who begins commands. It is also what the next one goes on from after a kill."""
+now.json in the state folder says what holds now, for the window and for who begins commands. It is also what the next one goes on from after a kill. said.jsonl says when each command was held and let go, with the numbers of that moment."""
 import collections, contextlib, ctypes, fcntl, json, os, pathlib, re, signal, subprocess, sys, time
 
 EACH, CALM = 2, 6  # seconds between two looks, and between those at a machine with much room
@@ -15,6 +15,7 @@ AHEAD = 10  # seconds: what fell in so many is taken to fall again
 ROOM, REST = 5, 10  # what goes on needs so many percent over the reserve, for so many seconds since the last change
 ALONE = 60  # seconds after which one goes on all the same when nothing heavy runs, since what fills the memory is then no command
 LARGE = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 1024 // 16  # KB from which a command of another project waits for the one before it
+BACK = os.sysconf("SC_PHYS_PAGES") // 400  # pages that a second fetches back from swap or from what was pressed together, over which the memory holds more than it can. Under a quarter of it there is room again
 TURN = 600  # seconds after which the next one has its turn all the same, since one can be a watch that never ends
 SHORT, LINE = "memory is short", "one large command at a time"
 FULL, FREE = 1.5, .8  # the load for each core over which others are slowed, and under which they are not
@@ -34,6 +35,11 @@ def memory():
     return int(free), level == "4"
   rows = dict(re.findall(r"(\w+):\s+(\d+)", pathlib.Path("/proc/meminfo").read_text()))
   return 100 * int(rows["MemAvailable"]) // int(rows["MemTotal"]), False
+
+def fetched():
+  """How many pages were fetched back since the machine began. The share that is free does not tell it: macOS says 57 % while 36 GB stand pressed into 11 and each window waits for its own."""
+  if MAC: return sum(map(int, re.findall(r"(?:Decompressions|Swapins):\s+(\d+)", subprocess.run(["vm_stat"], stdout=subprocess.PIPE, universal_newlines=True).stdout)))
+  return int((re.search(r"(?m)^pswpin (\d+)", pathlib.Path("/proc/vmstat").read_text()) or [0, 0])[1])
 
 def load(): return os.getloadavg()[0] / (os.cpu_count() or 1)
 
@@ -112,11 +118,22 @@ def pace(pids, slow):
       with contextlib.suppress(OSError): os.sched_setscheduler(one, os.SCHED_IDLE if slow else os.SCHED_OTHER, os.sched_param(0))
 _c = ctypes.CDLL(None)
 
+def listens(pids):
+  """Whether one of these processes waits at a port: a server, whose page somebody has open."""
+  if MAC: return bool(subprocess.run(["lsof", "-a", "-nP", "-iTCP", "-sTCP:LISTEN", "-t", "-p", ",".join(map(str, pids))], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.strip())
+  with contextlib.suppress(OSError):
+    open_ = {f"socket:[{row.split()[9]}]" for name in ("tcp", "tcp6") for row in pathlib.Path("/proc/net", name).read_text().splitlines()[1:] if row.split()[3] == "0A"}
+    for one in pids:
+      with contextlib.suppress(OSError):
+        if any(os.readlink(at) in open_ for at in pathlib.Path(f"/proc/{one}/fd").iterdir()): return True
+  return False
+
 class Guard:
   def __init__(self, sessions, reserve, first):
     self.sessions, self.reserve, self.first = sessions, reserve, first
     self.slowed, self.held, self.seen, self.changed, self.full, self.turn, self.used = {}, {}, collections.deque(), 0, False, 0, {}
     self.most, self.line, self.since = {}, [], 0  # the most that each command held, the large ones in their order, and since when the first of them has its turn
+    self.tight, self.back, self.numbers = False, collections.deque(), {}
     self.left, self.looked, self.ended = {}, 0, []  # what was found left behind at the last look at it, when that was, and what was ended
     with contextlib.suppress(OSError, ValueError):  # what one left that was killed
       was = json.loads((STATE / "now.json").read_text())
@@ -130,18 +147,23 @@ class Guard:
     low, critical = ahead < self.reserve or critical, critical or ahead < self.reserve / 2
     busy = load()
     self.full = busy > (FREE if self.full else FULL)
+    self.back.append((now, fetched()))
+    while len(self.back) > 2 and self.back[1][0] <= now - AHEAD: self.back.popleft()
+    rate = (self.back[-1][1] - self.back[0][1]) / max(now - self.back[0][0], 1)
+    self.tight = rate > (BACK / 4 if self.tight else BACK)
+    self.numbers = {"free": free, "back": round(rate), "load": round(busy, 2)}
     every = processes()
     all_ = jobs(self.sessions, every)
     theirs = self.slows(all_)
-    self.lines(all_, now, self.full or free < 2 * self.reserve)
+    self.lines(all_, now, self.full or self.tight or free < 2 * self.reserve)
     self.holds(all_, now, free, low, critical)
     if now - self.looked >= LEFT and not low: self.sweeps(every); self.looked = now
-    keep(STATE / "now.json", {"at": now, "ended": self.ended, "free": free, "low": low, "critical": critical, "load": round(busy, 2), "held": self.held, "slowed": theirs})
-    return EACH if low or self.held or self.full or free < 2 * self.reserve else CALM
+    keep(STATE / "now.json", {"at": now, "ended": self.ended, "low": low, "critical": critical, "tight": self.tight, **self.numbers, "held": self.held, "slowed": theirs})
+    return EACH if low or self.held or self.full or self.tight or free < 2 * self.reserve else CALM
 
   def other(self, job):
-    """Whether it is of a project that he did not name, while he named one."""
-    return 0 < len(self.first) == rank(job, self.first)
+    """Whether it is of a project that he did not name, while he named one. One for which a person waits goes as those that he named."""
+    return 0 < len(self.first) == rank(job, self.first) and not (pathlib.Path(job.folder) / "ahead").exists()
 
   def slows(self, all_):
     self.used = {folder: {**self.used.get(folder, {}), **job.used} for folder, job in all_.items()}  # with what its processes used that ended
@@ -171,14 +193,17 @@ class Guard:
   def lines(self, all_, now, short):
     self.most = {folder: max(self.most.get(folder, 0), job.size) for folder, job in all_.items()}
     waits = {folder for folder, how in self.held.items() if how["why"] == LINE}
-    large = [folder for folder, job in all_.items() if folder in waits or self.other(job) and self.most[folder] >= LARGE and not told(folder)[2]]
+    large = [folder for folder, job in all_.items() if self.other(job) and self.most[folder] >= (HEAVY if self.tight else LARGE) and not told(folder)[2] and (folder in waits or self.most[folder] >= LARGE or not listens(job.pids))]
     was, self.line = self.line[:1], [one for one in self.line if one in large] + [one for one in sorted(large, key=lambda one: one in waits) if one not in self.line]
-    if was and self.line[:1] == was and now - self.since >= TURN: self.line.append(self.line.pop(0))
+    if was and self.line[:1] == was and now - self.since >= (TURN / 5 if self.tight else TURN):  # they are smaller, and more of them wait
+      self.line.append(self.line.pop(0))
     if self.line[:1] != was: self.since = now
+    for folder in waits & {*all_} - {*self.line}: self.goes(folder, all_[folder].pids)
     for n, folder in enumerate(self.line):
       if folder in waits and (n == 0 or not short): self.goes(folder, all_[folder].pids)
       elif n and short and folder not in self.held:
         self.held[folder] = {"since": now, "why": LINE, "size": all_[folder].size}
+        self.notes(folder, "held")
         self.stops(folder, all_[folder])
 
   def holds(self, all_, now, free, low, critical):
@@ -190,6 +215,7 @@ class Guard:
     if low and last and len(runs) > 1:
       job = max(last, key=lambda job: (rank(job, self.first), job.size))
       self.held[job.folder] = {"since": now, "why": SHORT, "size": job.size}
+      self.notes(job.folder, "held")
       self.stops(job.folder, job)
       self.changed = now
     elif (short := [one for one, how in self.held.items() if how["why"] == SHORT]) and (not low and free >= self.reserve + ROOM and now - self.changed >= REST or not runs and now - self.changed >= ALONE):
@@ -202,7 +228,11 @@ class Guard:
     with contextlib.suppress(OSError): (pathlib.Path(folder) / "held").write_text(self.held[folder]["why"])  # before it stands still, so its time does too
     send({*job.pids} - {*job.stands}, signal.SIGSTOP)
 
+  def notes(self, folder, what):
+    with contextlib.suppress(OSError), open(STATE / "said.jsonl", "a") as file: file.write(json.dumps({"at": round(time.time()), "what": what, "command": folder, **{k: v for k, v in self.held[folder].items() if k != "pids"}, **self.numbers}) + "\n")
+
   def goes(self, folder, pids):
+    self.notes(folder, "goes on")
     send(reversed(pids), signal.SIGCONT)
     with contextlib.suppress(OSError): (pathlib.Path(folder) / "held").unlink()
     del self.held[folder]
@@ -222,6 +252,7 @@ def main(sessions, reserve, *first):
   STATE.mkdir(parents=True, exist_ok=True)
   with open(STATE / "lock", "w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)  # the system frees it when its holder dies
+    with contextlib.suppress(OSError): said = STATE / "said.jsonl"; said.write_text("".join(said.read_text().splitlines(True)[-2000:]))
     guard = Guard(os.path.realpath(sessions), float(reserve), [os.path.realpath(os.path.expanduser(one)) for one in first])
     for one in signal.SIGTERM, signal.SIGINT, signal.SIGHUP: signal.signal(one, lambda *_: sys.exit(1))
     try:

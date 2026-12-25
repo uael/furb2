@@ -16,6 +16,8 @@ for _ in range(8):
   last = at; held.append(20 << 10); size.with_suffix(".new").write_text(str(sum(held))); size.with_suffix(".new").replace(size)
 while not pathlib.Path("../held").exists(): time.sleep(.02)
 print("whole", len(held))"""
+GROWS_NOT = """import os, pathlib, signal, time
+signal.alarm(500); (pathlib.Path.cwd().parent / "sizes" / str(os.getpid())).write_text(str(40 << 10)); time.sleep(400)"""
 # The guard with the memory of the test in place of that of the machine, and with a clock of two seconds for each look.
 GUARD = """import os, pathlib, sys, time, types
 sys.path.insert(0, sys.argv.pop(1)); import headroom as h
@@ -27,6 +29,7 @@ def memory():
   with open(room / "free", "a") as file: file.write(f"{free:.0f}\\n")
   return free, False
 h.time = types.SimpleNamespace(time=lambda: 2 * len((room / "free").read_bytes().split()) if (room / "free").exists() else 0, sleep=lambda _: time.sleep(.1))
+h.fetched = lambda: int((room / "back").read_text()) * h.time.time()
 h.memory, h.load, left = memory, lambda: float((room / "load").read_text()), h.left
 h.left = lambda all_, sessions: left({one: row for one, row in all_.items() if str(room) in row[4] or row[4].endswith("systemd --user")}, sessions)  # a planted fault ends nothing of the real machine
 h.main(*sys.argv[1:])"""
@@ -35,7 +38,7 @@ class Room:
   def __init__(self, at, text):
     self.at, self.runs = at, []
     (at / "kit").mkdir(); (at / "kit/headroom.py").write_text(text)
-    (at / "load").write_text("0"); (at / "sizes").mkdir()
+    (at / "load").write_text("0"); (at / "back").write_text("0"); (at / "sizes").mkdir()
     self.env = {**os.environ, "XDG_STATE_HOME": str(at / "state")}
   def job(self, project, n, program, timeout=600):
     """A command of a session in this project, as the daemon begins one."""
@@ -83,6 +86,20 @@ def runs_out(room):
   if not until(lambda: all("whole 8" in wrote(one) for one in others)): return f"a command that was held is lost: {[*map(wrote, others)]}, {room.now()}"
   if (least := room.least()) <= 0: return f"the memory ran out: {least} % was free"
   if left := [str(one) for one in (room.at / "home").rglob("held")]: return f"a mark stays behind: {left}"
+
+def fetches(room):
+  """Half of the memory is free by the word of the system, and each page is fetched back again and again: of two heavy commands of the others one stands still, and that of the first project and a server go on. With room again both go on, and a file says when and why."""
+  folders = [room.job(project, n, "import socket; at = socket.create_server(('127.0.0.1', 0))\n" * (project == "serves") + GROWS_NOT) for n, project in enumerate(("ours", "serves", "others", "others2"))]
+  if not until(lambda: len([*room.at.glob("sizes/*")]) == 4): return "nothing begins"
+  (room.at / "back").write_text(str(10 ** 9)); room.guard(500, "ours")
+  if not until(lambda: room.now()["held"]): return "no command of the others stands still"
+  if not until(lambda: room.now().get("at", 0) > 10): return "the guard does not look"
+  held = room.now()["held"]
+  if len(held) != 1 or {*map(str, folders[:2])} & {*held}: return f"these stand still: {[*held]}"
+  (room.at / "back").write_text("0")
+  if not until(lambda: not room.now()["held"]): return "what stood still never goes on"
+  said = [json.loads(row) for row in (room.at / "state/furb/headroom/said.jsonl").read_text().splitlines()]
+  if [one["what"] for one in said][:1] != ["held"] or said[-1]["what"] != "goes on" or not said[0]["back"]: return f"the file does not say what was done: {said}"
 
 def killed(room):
   """What a guard held that got KILL goes on by the next one."""
@@ -170,6 +187,8 @@ def slowed(room):
   if ever(ours): return "what goes first is slowed"
   if ever(locks): return "what holds the lock of a repository is slowed"
   if room.now()["slowed"] != [os.path.realpath(other)]: return f"nobody reads that it is slowed: {room.now()}"
+  (other / "ahead").touch(); looks()
+  if ever(other): return "one for which a person waits is slowed"
   (room.at / "load").write_text("0.1"); looks()
   if state(other): return "it stays slow with nothing to do"
 
@@ -197,10 +216,13 @@ PLANTS = [
   ("runs_out", "nothing is held", "    if low and last and len(runs) > 1:", "    if False:"),
   ("runs_out", "the first project waits for the others", "if critical or self.other(job)]", "if critical or not self.other(job)]"),
   ("runs_out", "what is held never goes on", "    send(reversed(pids), signal.SIGCONT)\n", ""),
+  ("fetches", "what is fetched back counts for nothing", "self.tight = rate >", "self.tight = False and rate >"),
+  ("fetches", "a server stands still", "or not listens(job.pids)", "or True"),
+  ("fetches", "a heavy one that is not large works beside the other", "(HEAVY if self.tight else LARGE)", "LARGE"),
   ("killed", "the next guard knows nothing of what stands still", 'self.held, self.slowed = was["held"]', 'self.held, self.slowed = {}'),
   ("ends", "a guard that ends leaves all as it stands", "    finally: guard.ends()", "    finally: pass"),
   ("lines", "all large ones work at once", "elif n and short and", "elif False and"),
-  ("lines", "one keeps its turn for ever", "now - self.since >= TURN", "False"),
+  ("lines", "one keeps its turn for ever", "now - self.since >= (TURN / 5 if self.tight else TURN)", "False"),
   ("lines", "the next never goes on", "(n == 0 or not short)", "not short"),
   ("sweeps", "nothing that was left behind ends", "      send(those, signal.SIGKILL)\n", ""),
   ("sweeps", "what it began lives on", "todo += under[last]", "todo += []"),
@@ -210,6 +232,7 @@ PLANTS = [
   ("slowed", "nothing is slowed", "0x1000 if slow else 0", "0"),
   ("slowed", "the first project is slowed too", "if self.full and self.other(job)", "if self.full"),
   ("slowed", "a command of a moment is slowed", " and sum(self.used[folder].values()) > LIGHT", ""),
+  ("slowed", "one for which a person waits counts as any other", ' and not (pathlib.Path(job.folder) / "ahead").exists()', ""),
   ("slowed", "a commit is slowed", "> LIGHT and not told(folder)[2]", "> LIGHT"),
   ("slowed", "the others stand as long as it is full", "theirs[self.turn % 3::3]", "[]"),
   ("alike", "all are slowed when nobody goes first", "0 < len(self.first) == ", "len(self.first) == "),
@@ -225,7 +248,7 @@ def play(case, text):
     finally: room.end()
 
 def main():
-  cases, text, red = [one for one in (runs_out, killed, ends, lines, sweeps, sees, slowed, alike, once) if not sys.argv[1:] or one.__name__ in sys.argv[1:]], (HERE / "headroom.py").read_text(), 0
+  cases, text, red = [one for one in (runs_out, fetches, killed, ends, lines, sweeps, sees, slowed, alike, once) if not sys.argv[1:] or one.__name__ in sys.argv[1:]], (HERE / "headroom.py").read_text(), 0
   names = {one.__name__: one for one in cases}
   plants = [one for one in PLANTS if one[0] in names]
   for name, what, old, _ in plants:

@@ -1,4 +1,11 @@
-"""headroom: this machine stays usable. A command of yours can stand still while memory is short, and goes on by itself."""
+"""headroom: this machine stays usable. A command of yours can be slow or stand still while it is full, and goes on by itself."""
+
+COMMANDS = {"full_pace": ""}
+
+def full_pace(name):
+  """Let a running command of yours, such as bash12, go before other work of this machine: only while a person waits for its result."""
+  return bash(f'touch "$TMPDIR/../jobs/{getattr(name, "id", name)}/ahead"')
+
 # What follows is in no text that a model reads: it runs all the same.
 import shlex
 
