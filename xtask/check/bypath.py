@@ -1,6 +1,6 @@
 """bypath: can eight owners land from one folder at once, each with his own paths and nothing of the others?
 
-  xtask/check/bypath.py [PART]..  race, words, drafted, overs, beside or walls
+  xtask/check/bypath.py [PART]..  race, killed, words, laws, drafted, overs, beside or walls
 
 It plays in a copy of this repository whose build is a program that fails on the word BROKEN. The others hold a file half written, one staged and a new one, and another git takes
 the index of the folder again and again. Each planted fault is one in land.py or in the hook, and a law of the same run must see it."""
@@ -76,14 +76,24 @@ def race(box, plant=None):
   try:
     with ThreadPoolExecutor(owners) as pool: bad = [*filter(None, pool.map(owner, range(owners)))]
   finally: over.set(); other.join()
-  if bad: return bad[0]
   rows = [part.split("\n", 1) for part in git("log", "--format=%x00%s", "--name-only", f"{start}..main", at=main).split("\0")[1:]]
   for title, names in rows:
     if names.split() != [f"kits/owner{title.split()[1].split('.')[0]}/agent.py"]: return f"{title} holds more than its path: {names.split()}"
+  if bad: return bad[0]
   if len(rows) != owners * times: return f"{len(rows)} commits of {owners * times} stand"
   if (now := git("status", "--porcelain", at=main)) != open_: return f"open were {open_}, and are {now}"
   if git("rev-parse", "main", at=box / "origin") != git("rev-parse", "main", at=main): return "origin has another main"
   if (main / "crates/furb-agent/text/engine.py").read_text() != "def half(\n": return "the open edit of another is gone"
+
+def killed(box, plant=None):
+  """What is wrong when a git was killed while it held the index: its lock goes, and that of one that lives stays."""
+  main, _, _, land = laid(box, plant); lock = main / ".git/index.lock"
+  lives = open(lock, "w"); os.utime(lock, (time.time() - 999,) * 2)
+  said = subprocess.run([sys.executable, "-B", "-c", "import land; land.freed()"], cwd=main / "xtask/check", env={**os.environ, "PYTHONPATH": str(main / "xtask/check")}, capture_output=True, text=True).stderr
+  if said or not lock.exists(): return f"the lock of a git that lives was taken away. {said}"
+  lives.close(); (main / "kits/web/agent.py").write_text("# killed\n")
+  code, said = land("fix: One line", "kits/web")
+  if code or lock.exists() or "took away" not in said: return f"behind the lock of a killed git a landing gave {code}: {said[-600:]}"
 
 def words(box, plant=None):
   """What is wrong with what is refused: a commit by hand, but for one in a copy, a build that fails, a path outside, and what origin has that meets an open edit."""
@@ -232,7 +242,9 @@ def walls(box, plant=None):
 
 PLANTS = [  # what stands there, what takes its place, the law that must see it, and the part that holds this law
   ("a landing takes what others have open", "parts.put(names, ROOT", 'parts.put(["."], ROOT', "holds more than its path", race),
-  ("another git stops a landing", "range(600)", "range(1)", "did not land", race),
+  ("another git stops a landing", "began > 60: break", "began > 0: break", "did not land", race),
+  ("the lock of a killed git holds up all", "freed(); time.sleep(0.1)", "time.sleep(0.1)", "behind the lock of a killed git", killed),
+  ("the lock of a git that lives is taken away", 'and not subprocess.run(["lsof"', 'and "" != subprocess.run(["lsof"', "of a git that lives", killed),
   ("the folder keeps the index of before", 'must("git", "reset", "-q", "--no-refresh", now', 'must("git", "rev-parse", now', "open were", race),
   ("an open edit is met with no word", 'if code: sys.exit(f"nothing moved: these files', 'if []: sys.exit(f"nothing moved: these files', "is not told", words),
   ("a branch begins", '"refs/heads/main "*|', '"refs/heads/"*|', "a branch began", words),
@@ -254,14 +266,14 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("a height of long ago gives room", 'f"--since={ROOM} hours ago"', '"--since=9 hours ago"', "above the wall gave", walls),
   ("a change of the window waits for each build", 'program, fault = (last / "furb", "") if same', 'program, fault = (last / "furb", "") if []', "waits for the build", beside),
   ("a window is given to all before it was looked at", 'fault = looked(at, last, said.append)', 'stand(at, ready); fault = looked(at, last, said.append)', "a window that is slower", beside),
-  ("a build lands on the main from which it began", 'if not brings and on == must(', 'if not brings or on == must(', "that text had moved", beside),
+  ("a build lands on the main from which it began", 'if not brings and on == made(', 'if not brings or on == made(', "that text had moved", beside),
   ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside", words),
 ]
 
 def main():
   base = goes(TMP / f"furb-bypath/{os.getpid()}"); sweep(base.parent)
   try:
-    parts = [part for part in (race, words, laws, drafted, overs, beside, walls) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    parts = [part for part in (race, killed, words, laws, drafted, overs, beside, walls) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
     plants = [plant for plant in PLANTS if plant[4] in parts]
     plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]

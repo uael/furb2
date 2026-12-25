@@ -384,7 +384,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("a stale lock lands with what a try built", "if one.exists() and not anew:", "if one.exists():", "lands with no build", reuses),
   ("nobody learns whose it is", '"--format=  %h %an: %s"', '"--format=  %h"', "does not name its owner", judges),
   ("a conflict is told at the end of the line", "if seen != (seen := main", "if seen is None and 1 != (seen := main", "in conflict waits on", hears),
-  ("main waits for the trial of another", 'lock := grabs("main")', 'lock := grabs("ready")', "waits for the trial", together),
+  ("main waits for the trial of another", 'lock = grabs("main"', 'lock = grabs("ready"', "waits for the trial", together),
   ("Rust that does not build lands", "    if fault: sys.exit", "    if []: sys.exit", "or moved main", together),
   ("one that hangs holds the line", 'holds(HOLD, "built")', 'holds(10 ** 6, "built")', "did not land", stands),
   ("what a landing began outlives it", "try: os.kill(pid, 15)", "try: pass", "still runs", stands),

@@ -9,7 +9,7 @@ No branch lands, since all work stands in one folder. `origin/main` brings in wh
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
 # ///
-import atexit, collections, faulthandler, fcntl, filecmp, io, itertools, json, os, pathlib, re, subprocess, sys, tempfile, threading, time, tomllib
+import atexit, collections, faulthandler, fcntl, filecmp, functools, io, itertools, json, os, pathlib, re, subprocess, sys, tempfile, threading, time, tomllib
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import lines, parts, public
@@ -24,25 +24,38 @@ TREE, READY = TMP / "furb-v2-land", TMP / "furb-v2-ready"  # where one landing a
 def ran(*command, at=ROOT, **env):
   """The exit code and the output of a command. While another git holds the index of a folder that many use, it waits for a minute."""
   began = time.monotonic()
-  for _ in range(600):
+  while True:
     got = subprocess.run(command, cwd=at, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **env})
-    if not got.returncode or not re.search("index.lock': File exists|temporary file: Invalid argument", got.stdout): break
-    time.sleep(0.1)
+    if not got.returncode or not re.search("index.lock': File exists|temporary file: Invalid argument", got.stdout) or time.monotonic() - began > 60: break
+    freed(); time.sleep(0.1)
   CALLS.append((round(time.monotonic() - began, 1), " ".join(map(str, command))[:80]))
   return got.returncode, got.stdout
+
+def freed():
+  """Takes away the lock of the index that a git left when it was killed, since no git does. One held main for 28 minutes with 40 landings behind it. A git that lives has the empty file open."""
+  one = ROOT / ".git/index.lock"
+  if one.exists() and time.time() - one.stat().st_mtime > DEAD and (lock := grabs("freed")):
+    with lock:
+      if one.exists() and time.time() - one.stat().st_mtime > DEAD and not one.stat().st_size and not subprocess.run(["lsof", "-t", one], stdout=subprocess.PIPE).stdout.strip(): one.unlink(); print("took away .git/index.lock, which a git that was killed had left", flush=True)
 
 def must(*command, at=ROOT, **env):
   code, out = ran(*command, at=at, **env)
   if code: sys.exit(f"{' '.join(map(str, command))}: {out.strip()}")
   return out.strip()
 
-def head(): return must("git", "rev-parse", "main")
+def head():
+  """The commit of main, with no git where one can do without: at a load of 270 each call took a second, and all who land wait for those that one makes while it moves main."""
+  one = ROOT / ".git/refs/heads/main"
+  return one.read_text().strip() if one.exists() else must("git", "rev-parse", "main")
 
-def grabs(name):
-  """The lock .git/NAME.lock, which ends with this program or once it is closed, or None while another holds it."""
+def grabs(name, what=""):
+  """The lock .git/NAME.lock, which ends with this program or once it is closed, or None while another holds it. With what it says for what it waits, and gets it in its turn: one that only asked again and again stood for ten minutes behind all who came later."""
   lock = open(ROOT / f".git/{name}.lock", "a")
   try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB); return lock
-  except BlockingIOError: lock.close()
+  except BlockingIOError:
+    if not what: return lock.close()
+  print(f"waits for {what}", flush=True)
+  fcntl.flock(lock, fcntl.LOCK_EX); return lock
 
 def rests(what):
   """One moment of a wait, of which the first says for what."""
@@ -152,6 +165,7 @@ def laid(now, puts=False):
 
 LOOK = 60  # seconds for a look at the names. It takes 5, and one that waited for 300 held main for all
 PUSH = 30  # seconds for a push from its begin, and for the look at what refused it
+DEAD = 120  # seconds after which an empty lock of the index that no process has open is one that a killed git left
 HOLD, REST = 600, 240  # seconds that a landing may build, and that it may take to try a build, while others wait for either
 UNTIL, WAITS = [], set()
 CALLS = []  # each command that it started, by its seconds
@@ -184,12 +198,15 @@ def ends():
     except ProcessLookupError: pass
   os._exit(1)
 
+@functools.cache
+def made(own): return must("git", "log", "-1", "--format=%P%x00%B", own).split("\0")
+
 def joined(own, on, brings=False):
   """The commit that brings this one onto that main: itself when it was made there, as most are. A SystemExit names the files in which both changed the same lines."""
-  if not brings and on == must("git", "rev-parse", f"{own}^"): return own
+  if not brings and on == made(own)[0]: return own
   code, out = ran("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", *[f"--merge-base={own}^"] * (not brings), on, own)
   if code: sys.exit(f"nothing moved: origin/main does not merge into main. Land its lines of these files first, as `git show origin/main:FILE` has them, then call this again: {' '.join(out.split()[1:])}" if brings else f"nothing moved: main changed the same lines meanwhile, in {' '.join(out.split()[1:])}")
-  return must("git", "commit-tree", out.strip(), "-p", on, *["-p", own] * brings, "-m", "Merge remote-tracking branch 'origin/main'" if brings else must("git", "log", "-1", "--format=%B", own))
+  return must("git", "commit-tree", out.strip(), "-p", on, *["-p", own] * brings, "-m", "Merge remote-tracking branch 'origin/main'" if brings else made(own)[1])
 
 def swells(before, now):
   """Each AGENTS.md and each skill that these commits make longer than it may be, or longer still. Told alone, eight of them grew on for an afternoon, and each agent that changes something there reads all of it."""
@@ -250,16 +267,16 @@ def compiled(at, anew=False):
 
 def moves(own, brings, draft):
   """Moves main to this commit in the second for which it holds main.lock, and gives main before and after. What it refuses moved nothing."""
-  while not (lock := grabs("main")): time.sleep(0.05)
+  lock = grabs("main", "the landing that moves main now"); step("wait for main"); holds(REST, "held main")
   before = head(); now = joined(own, before, brings)
-  if not brings and len({*must("git", "rev-parse", f"{before}^{{tree}}", f"{now}^{{tree}}").split()}) == 1: print("main holds it already"); sys.exit()
+  if not brings and not (names := differ("diff", "--name-only", "--no-renames", before, now)): print("main holds it already"); sys.exit()
   if draft: laid(now, puts=True)
   if brings: code, out = ran("git", "merge", "-q", "--ff-only", now)
   else:  # the files stand there already, and what came into them since stays open. A merge looks at each file of the folder again, 30 s at a load of 300
-    must("git", "reset", "-q", "--no-refresh", now, "--", *differ("diff", "--name-only", "--no-renames", before, now))
+    must("git", "reset", "-q", "--no-refresh", now, "--", *names)
     code, out = ran("git", "update-ref", "-m", "land", "refs/heads/main", now, before)
   if code: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there:\n{out.strip()}")
-  lock.close()
+  lock.close(); holds(float("inf"))
   return before, now
 
 def land(own, brings=False, draft=False):
