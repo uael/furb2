@@ -31,7 +31,7 @@ A person judges furb by its window alone. The bar is a screen that somebody who 
 - Air says what belongs together: none between the acts of one turn, one empty row between a plate and prose. Above equals below, left equals right.
 - Nothing covers another thing but a list, a menu or a tip that he opened. A question grows up from the input, and the page behind it keeps its place.
 - What is cut is what he can guess: the front of a path, the end of a command. How much is hidden stands at the end of the same row, and the whole comes under the pointer. An answer, a price, a name of an agent and the reason of a failure are never cut.
-- Draw 140 columns first, then 60 and 200. At 60 it is enough that nothing breaks.
+- Draw 140 columns first, then 60 and 200. At 60 it is enough that nothing breaks. A phone has 70 columns by 55 rows, and by 28 with its keyboard open: a question has to show each of its answers there.
 
 ## Color, signs, words
 
