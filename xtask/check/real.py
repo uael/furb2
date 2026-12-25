@@ -4,7 +4,7 @@
 
 Each program runs in a pty by the steps of eye.py, with the stand-ins of beside.py for the models, and each byte that it writes goes to one window of Ghostty at once.
 A step can end with `::NAME`, and then OUT/PROGRAM-NAME.png is that window right after it, at full size. `::NAME::SECONDS` films it from before the step on: OUT/PROGRAM-NAME/ gets each new
-frame with its time in its name, and the line of the step tells how many came and how far apart. `roll=110` turns the wheel up 110 times at 120 a second, `roll=-60` down.
+frame with its time in its name, and the line of the step tells how many came and how far apart. OUT/PROGRAM-NAME/key holds the ms from the first frame to the step. `roll=110` turns the wheel up 110 times at 120 a second, `roll=-60` down.
 LONG=1 gives an answer of 120 parts, for a scroll. FURB_ROOT names another tree. The window stays open for the next run, for 20 minutes at most, and `real.py end` closes it.
 It begins behind the other programs. The images hold only that window, also while others cover it."""
 # /// script
@@ -57,7 +57,7 @@ print("films"); fflush(stdout)
 try await Task.sleep(for: .seconds(Double(args[2])!))
 try await stream.stopCapture()
 let gaps = zip(out.times.dropFirst(), out.times).map { ($0 - $1) * 1000 }.sorted()
-print("\\(out.times.count) frames" + (gaps.isEmpty ? "" : String(format: ", %.1f ms apart at the median, %.1f at most", gaps[gaps.count / 2], gaps.last!)))
+print("\\(out.times.count) frames" + (gaps.isEmpty ? "" : String(format: ", %.1f ms apart at the median, %.1f at most", gaps[gaps.count / 2], gaps.last!)) + (out.times.first.map { String(format: ", from %.4f", $0) } ?? ""))
 """
 
 def window():
@@ -129,7 +129,7 @@ def main(out, words):
       w.until(ready, 40); hand.rest(0.3, 2)
       for one in steps:
         step, kept, seconds = (one.split("::") + ["", ""])[:3]
-        films = film(out / f"{name}-{kept}", seconds) if seconds else None
+        films, pressed = film(out / f"{name}-{kept}", seconds) if seconds else None, time.monotonic()  # a frame bears its time on the same clock
         if step[:5] == "roll=":
           began, turns = time.monotonic(), int(step[5:])
           for n in range(abs(turns)):
@@ -139,8 +139,15 @@ def main(out, words):
         else: hand.play([step])
         if films:
           while films.poll() is None: w.read(0.03)
-          print(f"{name}: {step}: {films.stdout.read().strip()}")
-        if kept: time.sleep(0.25); subprocess.run(["screencapture", "-x", "-o", "-l", str(window()), str(out / f"{name}-{kept}.png")], check=True)
+          said, _, first = films.stdout.read().strip().partition(", from ")
+          if first: (out / f"{name}-{kept}/key").write_text(f"{(pressed - float(first)) * 1000:.0f}")  # without it a judge took a film that began later for a slower answer
+          print(f"{name}: {step}: {said}")
+        if kept:
+          time.sleep(0.25)
+          for _ in range(20):  # on a busy machine it now and then says "could not create image from window", and holds a moment later
+            if not subprocess.run(["screencapture", "-x", "-o", "-l", str(window()), str(out / f"{name}-{kept}.png")]).returncode: break
+            time.sleep(0.5)
+          else: raise OSError("screencapture gave no picture of the window in 20 tries")
       print(f"{name}: {len(steps)} steps")
     except (AssertionError, ValueError, OSError) as why: print(f"{name}: failed at {step}: {str(why)[:700]}")
     finally: w.over()
