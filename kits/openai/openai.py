@@ -21,6 +21,7 @@ import base64, contextlib, fcntl, hashlib, http.client, http.server, itertools, 
 PARENT = os.getppid()  # what supervises this program: once it was killed nobody reads the answer, and one waited here for 15 hours
 
 AGAIN = 'limit', 'busy', 'no network', 'hangs', 'cut'  # what a later try can cure
+DOWN = 'busy', 'no network', 'hangs'  # then the service gives no answer at all
 STATUS = {401: 'needs a person', 402: 'needs a person', 404: 'needs a person', 413: 'too long',
   **dict.fromkeys((408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529), 'busy')}
 # A service that began to answer says in a word what it would say by a status before.
@@ -832,10 +833,19 @@ def sign_in(given):
   print('Signed in to OpenRouter' + '. No credit was bought there yet, so only its free models answer' * bool(free))
 
 
+def silent(path, began):
+  """Since when a service gives no answer, for an ask that got none since `began`. Each ask of this machine says the same moment, so a window shows one cause once."""
+  known = load(path)
+  since = known['since'] if time.time() - known.get('last', 0) < 120 else began  # two waits
+  tidy(lambda: save(path, {'since': since, 'last': time.time()}))
+  return since
+
+
 def main():
   ask = json.load(open('ask.json'))
   given, called = {'services': [], 'hosts': [], 'quiet': 30, 'stall': 600, 'at_once': 0}, 'OpenRouter' if ask['model'].startswith('openrouter/') else 'the server of ' + ask['model']
   failed = 0  # how often a host failed: `furb run` ends by it, and never for a limit, whose end is known
+  down, path = None, os.path.join(STATE, 'silent', re.sub(r'\W', '_', ask['model'].partition('/')[0]) + '.json')
   for tries in itertools.count(1):
     try:
       done, keep = attempt(ask, dict(given, **ask.get('settings') or {}))
@@ -854,13 +864,14 @@ def main():
     to_inbox(again=True)  # what came goes, also of a thought
     until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
     until = min(until, time.time() + 1800)  # a limit can be lifted before its reset
-    to_inbox(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {})
+    down = silent(path, down or time.time()) if kind in DOWN else None
+    to_inbox(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {}, **{'down': down} if down else {})
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(2, max(0.05, until - time.time())))
       if os.getppid() != PARENT:
         sys.exit('who asked is gone')
   to_inbox(done=done)
-  tidy(keep)
+  tidy(keep, lambda: os.path.exists(path) and os.remove(path))
 
 
 if __name__ == '__main__':

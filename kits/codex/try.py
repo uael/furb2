@@ -192,6 +192,18 @@ def waited(word, kind=''):
   return check
 
 
+def outage(run):
+  """A host that is down is one cause, whose moment another ask had told. A reply that was cut began, so no window tells an outage of it."""
+  assert [one.get('down') for one in whole(run, [TURN] * 3)] == [5, None], run
+
+
+def silent(login):
+  path = os.path.join(os.path.dirname(os.path.dirname(login)), 'state/furb/codex/silent.json')
+  os.makedirs(os.path.dirname(path), exist_ok=True)
+  with open(path, 'w') as file:
+    json.dump({'since': 5, 'last': time.time()}, file)
+
+
 def thought(run):
   waits = whole(run, [TURN] * 2)
   assert [one['waits'] for one in waits if 'thinks' in one['waits']] == ['The model thinks'] * 2 and run[5]['thought'] == 'hm\n\nhm', (waits, run[5]['thought'])
@@ -420,6 +432,7 @@ CASES = {
   'a host that is down says which try comes': (waited('Nothing is lost: try 2 comes at ', 'busy: '), [(503, {}, 'no'), OK], {}),
   'an overload in the stream': (waited('overloaded', 'busy: '), [(200, {}, [{'type': 'response.failed', 'response': {'error': {'code': 'server_is_overloaded', 'message': 'It is overloaded'}}}]), OK], {}),
   'a server that is gone': (waited('cannot be reached', 'no network: '), [(0, {}, None), OK], {}),
+  'an outage': (outage, [(503, {}, 'no'), (200, {}, text('print(1')), OK], {'ready': silent}),
   'a cut before the text': (waited('left before', 'busy: '), [(200, {}, [{'type': 'response.created'}]), OK], {}),
   'a cut in the text': (waited('left before', 'cut: '), [(200, {}, text('print(1')), OK], {}),
   'a reply longer than the model may write': (too_much, [(200, {}, text('print(1') + [{'type': 'response.incomplete', 'response': {'incomplete_details': {'reason': 'max_output_tokens'}}}])], {}),
@@ -466,6 +479,8 @@ PLANTED = [
   ('a sign-in with no list of models', "    print('Signed in. OpenAI does not say now which models it has')", "    raise"),
   ('a sign-in beside a silent connection', "http.server.ThreadingHTTPServer", "http.server.HTTPServer"),
   ('a host that is down says which try comes', 'why, tries + 1, time', 'why, tries, time'),
+  ('an outage', "< 120 else began", "< 0 else began"),
+  ('an outage', "if kind in DOWN else None", "if kind != 'limit' else None"),
   ('a reply', "'input': [{'type': 'message', 'role': 'developer'", "'instructions': ask['system'], 'input': [{'type': 'message', 'role': 'user'"),
   ('a reply', "(ask['system'] or '').encode()", "json.dumps([ask['system'], ask['history'][:1]]).encode()"),
   ('a result that it makes up', "      if reply.over:", "      if False:"),

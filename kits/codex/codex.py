@@ -22,8 +22,10 @@ STAND_IN = os.environ.get('FURB_OPENAI_URL')
 API, AUTH = (STAND_IN or 'https://chatgpt.com') + '/backend-api/codex', STAND_IN or 'https://auth.openai.com'
 CLIENT, VERSION, PORT = 'app_EMoamEEZ73f0CkXaXp7hrann', '0.179.0', 1455  # those that OpenAI gave to the program codex
 AGAIN = 'limit', 'busy', 'no network', 'hangs', 'cut'  # what a later try can cure
+DOWN = 'busy', 'no network', 'hangs'  # then OpenAI gives no answer at all
 FURB = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb')
 STATE = os.path.join(FURB, 'codex')
+SILENT = os.path.join(STATE, 'silent.json')
 TRIED, ANSWERED = os.path.join(STATE, 'tried'), os.path.join(STATE, 'answered')  # when an ask was last refused by a limit, and when one was last answered
 SOON = 60  # a limit can be lifted before its reset, so one ask of all that wait tries again after so many seconds
 # A line that names an image which the kit sight kept, or one that a person gave with his message. The image goes to the model after its line.
@@ -579,6 +581,14 @@ def awaits(path, since):
     time.sleep(1)
 
 
+def silent(began):
+  """Since when OpenAI gives no answer, for an ask that got none since `began`. Each ask of this machine says the same moment, so a window shows one cause once."""
+  known = load(SILENT)
+  since = known['since'] if time.time() - known.get('last', 0) < 120 else began  # two waits
+  tidy(lambda: save(SILENT, {'since': since, 'last': time.time()}))
+  return since
+
+
 def main():
   if sys.argv[1:2] == ['who']:
     return who()
@@ -593,12 +603,12 @@ def main():
     return awaits(os.path.expanduser(sys.argv[2]), float(sys.argv[3]))
   ask = load('ask.json')
   settings = dict({'login': {'file': '~/.config/furb/auth/codex.json'}, 'quiet': 30, 'stall': 600}, **ask.get('settings') or {})
-  failed = 0  # how often a host failed: `furb run` ends by it, and never for a limit, whose end is known
+  failed, down = 0, None  # how often a host failed: `furb run` ends by it, and never for a limit, whose end is known
   for tries in itertools.count(1):
     try:
       done, held = attempt(ask, settings)
       say(done=done)
-      return tidy(lambda: resets(held))
+      return tidy(lambda: os.path.exists(SILENT) and os.remove(SILENT), lambda: resets(held))
     except Fault as no:
       kind, why, until = (*no.args, 0)[:3]
     except (OSError, http.client.HTTPException) as no:
@@ -611,7 +621,8 @@ def main():
     began, place = time.time(), os.path.expanduser(settings['login']['file'])
     kind == 'limit' and tidy(lambda: touch(TRIED))
     until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
-    say(waits='%s: %s. Nothing is lost: try %d comes at %s%s' % (kind, why, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until)), ', or a minute after the limit is lifted' * (kind == 'limit' and until > began + SOON)), until=until, **{'tries': failed} if kind != 'limit' else {})
+    down = silent(down or time.time()) if kind in DOWN else None
+    say(waits='%s: %s. Nothing is lost: try %d comes at %s%s' % (kind, why, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until)), ', or a minute after the limit is lifted' * (kind == 'limit' and until > began + SOON)), until=until, **{'tries': failed} if kind != 'limit' else {}, **{'down': down} if down else {})
     while time.time() < until and not (kind == 'limit' and lifted(began, place)):  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(2, max(0.05, until - time.time())))
       if os.getppid() != PARENT:

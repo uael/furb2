@@ -149,6 +149,12 @@ def limit(run):
   assert len(waits) == 1 and 'tries' not in waits[0] and asked[1][0] - asked[0][0] >= 4 and waits[0]['until'] >= asked[0][0] + 4, (waits, asked)
 
 
+def outage(run):
+  """A host that is down is one cause, whose moment each wait says. A reply that was cut began, so no window tells an outage of it."""
+  waits = whole(run)
+  assert [one.get('down') for one in waits] == [waits[0]['down']] * 2 + [None] and waits[0]['down'] <= waits[0]['until'], waits
+
+
 def split(run):
   assert run[0] == 'print("\U0001f600")\nx = 1' and run[3] == 0, run
 
@@ -286,6 +292,7 @@ CASES = {
   'a limit counts no try': (limit, [(429, {'Retry-After': '4'}, []), (200, {}, WHOLE)], {}),
   'a limit with a reset': (limit, [(429, {'Retry-After': '4'}, []), (200, {}, WHOLE)], {}),
   'a host that is down': (waited('503', 'busy: '), [(503, {}, []), (200, {}, WHOLE)], {}),
+  'an outage': (outage, [(503, {}, []), (0, {}, []), (200, {}, called('{"program": "print(1')[:1]), (200, {}, WHOLE)], {}),
   'a cut before the text': (waited('left before', 'busy: '), [(200, {}, []), (200, {}, WHOLE)], {}),
   'a cut in the text': (waited('left before', 'cut: '), [(200, {}, called('{"program": "print(1')[:1]), (200, {}, WHOLE)], {}),
   'an error in the stream': (waited('busy', 'busy: '), [(200, {}, [{'error': {'code': 502, 'message': 'busy'}}]), (200, {}, WHOLE)], {}),
@@ -331,6 +338,7 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = {
+  'an outage': ("if kind in DOWN else None", "if kind != 'limit' else None"),
   'a quota that is used up': ("status == 429 and 'insufficient_quota' in said", "False"),
   'a quota of a minute': ("'insufficient_quota' in said", "'quota' in said"),
   'a limit with a fallback': ("(ask.get('settings') or {})['fallback']))", "''))"),
@@ -840,7 +848,15 @@ def each_named(program, folder):
 
 
 # What a model of his own machine, or of a service that a key is enough for, must do, each with the faults to plant.
+def one_moment(program, folder):
+  """Two asks that fail say the same moment, and one that fails long after says its own."""
+  env = dict(os.environ, XDG_STATE_HOME=folder)
+  said = subprocess.check_output([sys.executable, '-c', "import openai, os, time\np = os.path.join(openai.STATE, 'x.json')\nprint(openai.silent(p, 5), openai.silent(p, 6))\nopenai.save(p, {'since': 5, 'last': time.time() - 200})\nprint(openai.silent(p, 7))"], cwd=os.path.dirname(program), env=env, text=True)
+  assert said.split() == ['5', '5', '7'], said
+
+
 OWN = {
+  one_moment: [("< 120 else began", "< 0 else began"), ("< 120 else began", "< 999 else began")],
   by_itself: [("ProxyHandler({})", "ProxyHandler()"), ("ProxyHandler({}), Stays)", "ProxyHandler({}))"), (" if 'embed' not in one['id'].lower()", ""), ("one.join(max(0, until - time.time()))", "one.join()"), ("(now if url in answered else off).setdefault(name, one)", "(now if url in answered else off)[name] = one")],
   none_here: [("answered[url][1] if url in answered else kept[url])", "answered[url][1] if answered.get(url, ('', {}))[1] else kept[url])"), ("      tidy(lambda path=path", "      0 and tidy(lambda path=path")],
   others_look: [("'%d.json' % port", "'one.json'")],
