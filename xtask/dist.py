@@ -39,7 +39,7 @@ def imported(furb, interpreter):
     with open(home / "said", "wb") as said: daemon = subprocess.Popen([str(furb), "serve", str(home / "room")], stdin=subprocess.PIPE, stdout=said, stderr=said, env=env)
     try:
       until = time.monotonic() + 120
-      while not (found := [one for one in home.glob(".cache/furb-v2/imports/*") if re.fullmatch(r"[0-9a-f]{64}\.[0-9a-f]{12}", one.name)]):
+      while not (found := [*home.glob(".cache/furb-v2/imports/[!.]*")]):  # one that is not whole yet begins with a point
         if daemon.poll() is not None or time.monotonic() > until: sys.exit(f"furb made no memory of the modules: {(home / 'said').read_text(errors='replace')[-2000:]}")
         time.sleep(0.1)
     finally: daemon.kill(); daemon.wait()
