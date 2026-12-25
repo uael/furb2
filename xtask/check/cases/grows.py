@@ -33,6 +33,7 @@ answer([len(parts), *[len(await files([at], *how)) for how in [(named(parts), 10
   link.close()
   most = {}
   for line in got.split(b"\n"): most[line[:60]] = most.get(line[:60], 0) + len(line)
-  law(len(got) < 600_000 and b'"left":' in got, "a window that opens reads", len(got), "bytes for its last 400 rows, most of them in", sorted(most.items(), key=lambda one: -one[1])[:6])
+  print("bytes of a window that opens:", len(got))
+  law(len(got) < 210_000 and b'"left":' in got, "a window that opens reads", len(got), "bytes for its last 400 rows, most of them in", sorted(most.items(), key=lambda one: -one[1])[:6])
   [row] = s.rows("select max(row) from log where key glob 'done files*' and long is not null")[0]
   law(len(json.dumps(s.send({"look": "whole", "to": "main", "past": row}))) > 1000, "a look at a row that came short gives", s.send({"look": "whole", "to": "main", "past": row}))
