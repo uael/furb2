@@ -13,8 +13,10 @@ answer(30)"""), most=60)
     [(row,)] = s.rows(first, kid); cut[kid] = row
     step = s.rows(f"select row, kind from log where row >= {row} and cause = (select cause from log where row = {row}) order by row", kid)  # a kit can keep the files beside the reply
     db = sqlite3.connect(s.place / kid / "log")
+    # What was still open then ended later: without it the agent waits for what nothing brings, as on a quick machine that asked the model sooner.
+    left = [(name, n) for name, in db.execute("select substr(key, 6) from log where key glob 'done *' and row > ?", (step[-1][0],)) if (n := int(name.lstrip("abcdefghijklmnopqrstuvwxyz_") or 0)) and n < row]
     with db:
-      db.execute("delete from log where row > ?", (step[-1][0],)); db.execute("delete from system"); db.execute("delete from call"); db.executemany("insert into call(name, row) values(?, ?)", [(f"{kind}{n}", n) for n, kind in step])
+      db.execute("delete from log where row > ?", (step[-1][0],)); db.execute("delete from system"); db.execute("delete from call"); db.executemany("insert into call(name, row) values(?, ?)", [*left, *((f"{kind}{n}", n) for n, kind in step)])
     db.close(); (s.place / kid / "pages").unlink(missing_ok=True); shutil.rmtree(s.place / kid / "jobs", ignore_errors=True)
   s.begin_again()
   def replied():

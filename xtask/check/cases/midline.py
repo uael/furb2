@@ -1,4 +1,4 @@
-import socket, subprocess, threading
+import contextlib, socket, subprocess, threading
 
 def midline(s):
   """A daemon that died in the middle of a line left `furb ask` with half of it, which no JSON is, so the ask ended and its answer was lost."""
@@ -18,7 +18,9 @@ def midline(s):
         client.sendall(line[:len(line) // 2] if half else line)
         if half: cuts.append(line); break
     except OSError: pass
-    for one in client, behind: one.close()
+    for one in client, behind:
+      with contextlib.suppress(OSError): one.shutdown(socket.SHUT_RDWR)  # on Linux a close alone tells the other side nothing while a thread still reads here
+      one.close()
   def stands():
     while True:
       try: client, _ = server.accept()
