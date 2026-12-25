@@ -383,7 +383,7 @@ async def _bounds(*_):
   big = sorted((row for row in rows if row[2] not in gone), key=lambda row: -int(row[0]))[:5]
   me.large = (f"$TMPDIR holds {left / 1048576:.1f} GB and may hold {settings['scratch']}: " + ", ".join(f"{name} {int(size) / 1048576:.1f}" for size, _, name in big) + ". Delete what you need no more. A day from now what nobody touched since goes, the oldest first.")
 
-_SIZES = """cd "$TMPDIR" && ls -Atr | while IFS= read -r one; do echo "$(du -sk "./$one" 2>/dev/null | cut -f1) $(find "./$one" -mtime -1 2>/dev/null | head -1 | grep -c .) $one"; done"""
+_SIZES = """cd "$TMPDIR" && ls -Atr | while IFS= read -r one; do size=$(du -sk "./$one" 2>/dev/null | cut -f1); [ -z "$size" ] || echo "$size $(find "./$one" -mtime -1 2>/dev/null | head -1 | grep -c .) $one"; done"""
 
 @on("message", "ask", "done")
 async def _sweeps(*_):

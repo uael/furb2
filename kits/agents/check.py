@@ -87,6 +87,7 @@ PLANTS = [
   ("the bound counts labels and no agents", "me.begun.update({a.result(): True})", "me.begun.update({label: True})"),
   ("a scratch folder is emptied with no word before", "  if told:\n    for size", "  if True:\n    for size"),
   ("what is in use goes from a scratch folder", ' and used == "0": gone', ": gone"),
+  ("a name that goes while a scratch folder is looked at ends the look", '[ -z "$size" ] || ', ""),
   ("a build that nobody uses stays on the disk", '"$one"\ndone', '"$one.none"\ndone'),
   ("a cache that is in use goes", " -o -type f -amin -360", ""),
   ("the caches are looked for at each word", "  me.swept = now\n", ""),
@@ -501,6 +502,7 @@ def early(texts, Walk):
 
 def bounded(texts, Walk):
   """The scratch folder of an agent that lives has a bound: it reads what is large there, and a day later the oldest that nobody touched goes, until the folder is under it."""
+  import os, pathlib, subprocess, tempfile
   w, day, big = Walk(texts, ["agents"]), 86400, 1024 * 1024
   w.step("created", "main", "haiku", {}); w.say("")
   looks = lambda: [(name, words[0]) for name, words in waiting(w, "bash") if "du -sk" in words[0] or "rm -rf -- " in words[0]]
@@ -509,6 +511,10 @@ def bounded(texts, Walk):
   rows = f"{big} 0 old\n{big} 1 in use\n{big} 0 a b\n{big} 0 new\n"
   w.now += day + 1; w.say("")
   if len(looks()) != 1: return f"after a day it looks {len(looks())} times"
+  with tempfile.TemporaryDirectory() as room:
+    for name in "a b", "two\nlines": (pathlib.Path(room) / name).write_text("x")  # one that goes during the look has no size, as this name
+    said = subprocess.run(["bash", "-c", looks()[0][1]], env={**os.environ, "TMPDIR": room}, capture_output=True, text=True).stdout.splitlines()
+  if [row.split(" ", 2)[1:] for row in said] != [["1", "a b"]] or not said[0].split()[0].isdigit(): return f"of a folder with a name that has no size it is told {said}"
   w.give(looks()[0][0], [0, rows])
   if looks(): return f"this goes before a word of it: {looks()}"
   w.now += 3 * day; w.say("")
@@ -768,7 +774,7 @@ def crowd_told(w):
   w.type("go\r")
   w.until(r"\d more, \d working"); w.rest(1)
   w.press(*w.find(r"\d more, \d working")); w.until(r"rose +Water the beds"); w.until(r"hand2 +sleep 66 +\d+s"); w.until(r"hand8 +sleep 66 +\d+s")
-  w.type("\x10"); w.until("esc"); w.type("lawn"); w.until("Go to hand8.*Mow the lawn")
+  w.type("\x10"); w.until("esc"); w.type("lawn"); w.until("Go to hand8"); w.until("Mow the lawn")
   w.type("\r"); w.until("to hand8 +script")
 
 def graph(w):
