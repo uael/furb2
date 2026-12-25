@@ -17,6 +17,7 @@ def send(kind, *words):
   """Say an effect. Its name is its kind and the row that it takes in the log, so no two effects of a session share one.
   A Refused as the last word goes as no value and its reason, in the form in which a call ends."""
   p = furb.asking.get()
+  if kind in ("ask", "talk") and words and not isinstance(words[0], str): raise furb.Refused(f"to takes the name of an agent, or \"@people\", and not {words[0]!r:.100}. ask(answer_type, message, to) takes no time: asyncio.wait_for(ask(..), seconds) bounds a wait")
   if words and isinstance(words[-1], furb.Refused): words = *words[:-1], None, str(words[-1]) or "it gave no reason"
   out.append(plain([kind, p and p.id, *words])); lines.append(line()); loop.deep = 0
   return f"{kind}{loop.row + len(out)}"
@@ -56,7 +57,7 @@ def loosed(t):
   return new
 
 def turn(self):
-  """The hash of what can be awaited: its turn among those that were hashed. By its address, as Python has it, a set of calls gives another order in each memory, and a past that plays again on one made anew makes other calls."""
+  """The hash of what can be awaited: its turn among those that were hashed. By its address, as Python has it, a set of calls gives another order in each interpreter, and a past that plays again on one made anew makes other calls."""
   if not hasattr(self, "turn"): loop.made += 1; self.turn = loop.made
   return self.turn
 

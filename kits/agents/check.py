@@ -43,12 +43,13 @@ PLANTS = [
   ("one that answered counts as one that works", "to in me.begun: me.begun[to] = False", "to in me.begun: pass"),
   ("one that is asked again counts as one that answered", "if fresh or name in asked]", "if fresh]"),
   ("an agent goes to rest over a clock of its own", " and not any(h._context.get(asking) for _, _, h in loop().timers if not h.cancelled())", ""),
-  ("an agent at rest is let go again and again", "  me.idle = me.idle[0], None", "  me.idle = None"),
+  ("an agent at rest is let go again and again", "me.idle = since, None; start(_rests)", "me.idle = None; start(_rests)"),
+  ("an ask in the moment in which an agent goes to rest is told as a fault", "me.idle = since, None; start(_rests)", "start(_rests); start(lambda: setattr(me, 'idle', (me.idle[0], None)))"),
   ("each event begins the time without work again", "since = loop().time() if since is None else since", "since = loop().time()"),
   ("a pause is told as a question", '. /resume goes on", [how], before_reply=True)', '. /resume goes on", [], before_reply=True)'),
   ("a reason is taken for the name of an agent", "if known else _pause(\"\", what, f\"{name} {why}\", minutes)", "if True else None"),
   ("a pause has no end", "loop().call_later(max(0, until", "loop().call_later(1e9 + max(0, until"),
-  ("each agent is printed with all that is known of it", "return _All(_One(one)", "return list(_One(one)"),
+  ("each agent is printed with all that is known of it", "    rows, rest = [], {", "    return list.__repr__(self)\n    rows, rest = [], {"),
   ("a paused agent keeps what a person says to itself", '    a.cancel()\n    me.step = None\n', ""),
   ("what an agent began goes on while it is paused", "  start(_below, how)\n", ""),
   ("what was held with an agent stays so after its end", '  if what == "resume": start(_below)\n', ""),
@@ -336,6 +337,8 @@ def together(texts, Walk):
   give("got = await agents(); print(got, len(got[0]['asks']['ask9']['text']))"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "model": "haiku", "used": 41000, "asks": {"ask9": {"text": "a word " * 90}}}, {"name": "helper", "asks": {}}, *({"name": f"judge{n}", "rests": True, "asks": {}} for n in range(150))])
   read_ = next((t[1] for t in w.furb.history + w.furb.inbox if "main  at work  haiku  41k  a word" in t[1]), "")
   if not read_.endswith("... 630") or "\nIdle, 1: helper\nAt rest until a word comes, 150: judge0, judge1" not in read_ or len(read_) > 900: return f"a list of agents is printed as {read_ or w.furb.inbox[-1:]}"
+  give("print(await agents())"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "open": 1, "asks": {}}, *({"name": f"old{n}", "ended": 5.0} for n in range(7))])
+  if not any("Ended, 7: await agents(ended=True) tells them" in t[1] and "old1" not in t[1] for t in w.furb.history + w.furb.inbox): return f"a list of those that live hides that seven ended: {w.furb.inbox[-1:]}"
   give("print(await agents())"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "open": 3, "asks": {}}, {"name": "pump", "open": 1, "asks": {"ask9": {"text": "look at the beds", "who": "main"}}}, {"name": "beds", "asks": {"ask8": {"text": "count " * 30, "who": "door"}}}, {"name": "door", "open": 1, "asks": {}}])
   if (read_ := next((t[1] for t in w.furb.history + w.furb.inbox if t[0][:5] == "from " and "look at the beds" in t[1]), "").strip().split("\n")) != ["main  at work    0k  " + ("2" if w.furb.me.name == "main" else "3") + " calls", "pump  at work    0k  look at the beds", "beds  at work    0k  " + "count " * 9 + "count …", "door  waits for beds    0k"]: return f"who works and who waits is told as {read_}"
   give("print((await agents())[0])"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "asks": {"ask9": {"text": "a word " * 90}}}])
@@ -371,6 +374,10 @@ def unused(texts, Walk):
   w, give = begins(made, rest=0); asked(w); give("answer(1)"); w.tick(); looks(w); w.give(waiting(w, "end")[0][0], None, "judge works, so it does not rest now")
   if w.clock is None: return "after a rest that an ask met no clock runs"
   if any("does not rest" in t[1] for t in w.furb.history + w.furb.inbox): return "an ask that came meanwhile is told as a fault of the rest"
+  w, give = begins(made, rest=0); w.step("kit", "hears", "@on('ask')\nasync def _hears(*_): bash('look')", {}); asked(w); give("answer(1)")
+  for name, _ in waiting(w, "bash"): w.give(name, [0, ""])
+  w.now = 6.0; asked(w); looks(w)
+  if any("Traceback" in t[1] for t in w.furb.history + w.furb.inbox): return "an ask in the moment in which it goes to rest is a fault"
   w, give = begins(made); asked(w); w.now = 500.0; give("await bash('make')")
   if w.clock is not None: return f"while it works a clock runs to {w.clock}"
   [(job, _)] = waiting(w, "bash"); w.give(job, [0, "made"]); w.now = 1000.0; give("answer(1)")

@@ -52,10 +52,14 @@ async def _handover(label, keep):
 
 async def agents(ended=False):
   """Each agent of the session: who made it, its model, what it read and spent, and what each of its asks waits for. With ended also those whose past alone stands."""
-  return _All(_One(one) for one in await talk("", look="", agents=True) if ended or not one.get("ended"))
+  every = [_One(one) for one in await talk("", look="", agents=True)]
+  shown = _All(one for one in every if ended or not one.get("ended"))
+  shown.left = len(every) - len(shown)
+  return shown
 
 class _All(list):
-  """The list of agents. Printed, one line says how each one stands that owes something or stands still, and the others are names: whole it was 18,000 tokens, and who printed it wanted a name. The value has all."""
+  """The list of agents, with how many ended ones it leaves out. Printed, one line says how each one stands that owes something or stands still, and the others are names: whole it was 18,000 tokens, and who printed it wanted a name. The value has all."""
+  left = 0
   def __repr__(self):
     rows, rest = [], {"Idle": [], "At rest until a word comes": [], "Ended": []}
     asked = [(ask.get("who"), other["name"]) for other in self for ask in (other.get("asks") or {}).values()]
@@ -65,7 +69,7 @@ class _All(list):
       state = "ended" if one.get("ended") else "rests" if one.get("rests") else "stands still" if one.get("halted") else f"waits for {', '.join(dict.fromkeys(on))}" if on and runs <= len(on) else "at work" if owes or runs > 0 else "idle"
       if state not in ("idle", "rests", "ended"): rows.append(_short(f"{one['name']}  {state}  {one.get('model') or ''}  {(one.get('used') or 0) // 1000}k  {one.get('halted') or owes or ('' if state[:5] == 'waits' else f"{runs} call{'s' * (runs != 1)}")}".rstrip(), 240))
       else: rest[{"idle": "Idle", "rests": "At rest until a word comes", "ended": "Ended"}[state]].append(one["name"])
-    more = [f"{state}, {len(names)}: {', '.join(names)}" for state, names in rest.items() if names]
+    more = [f"{state}, {len(names)}: {', '.join(names)}" for state, names in rest.items() if names] + [f"Ended, {self.left}: await agents(ended=True) tells them"] * bool(self.left)
     return "\n".join([*rows, *(row if len(row) <= 600 else f"{row[:600]} ..." for row in more)])
   __str__ = __repr__
 
@@ -318,12 +322,12 @@ def _quiet(*_):
   if settings["rest"] < 0 or not _idle(): me.idle = None; return
   if since is not None and not clock: return  # it is at rest until somebody uses it
   since = loop().time() if since is None else since
-  me.idle = since, loop().call_later(max(0, since + (60 * settings["rest"] or 5) - loop().time()), lambda: start(_rests))
+  def rings(): me.idle = since, None; start(_rests)  # both in one step: an ask that came before the first line of _rests() had taken the time away
+  me.idle = since, loop().call_later(max(0, since + (60 * settings["rest"] or 5) - loop().time()), rings)
 
 async def _rests():
   """The daemon lets the sandbox go and keeps all else, so a word, an ask, the end of a call or a copy finds this agent as it was."""
   asking.set(None)  # what comes of it wakes nobody
-  me.idle = me.idle[0], None
   if any("rests" in one for one in await talk("", look="", agents=True)):  # an older daemon takes each word for an end
     try: await talk(me.name, end="rest")
     except Refused as why:

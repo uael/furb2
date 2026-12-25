@@ -38,14 +38,16 @@ def taken(kit):
   if (folder / "check.py").is_file(): exec(compile((folder / "check.py").read_text(), str(folder / "check.py"), "exec"), check.__dict__)
   return name
 
+BOUNDS = (signal.SIGPROF, signal.ITIMER_PROF, 30), (signal.SIGALRM, signal.ITIMER_REAL, 300)
 def bounded(what, f, *words):
-  """What f gives, or the fault that it raises. One with no end in 30 s is named with the place where it stands, and ends the run."""
-  def hangs(_, frame): print(f"{what} has no end. After 30 s it stands at:\n{''.join(traceback.format_stack(frame)[-6:])}", flush=True); os._exit(1)
-  signal.signal(signal.SIGALRM, hangs); signal.alarm(30)
+  """What f gives, or the fault that it raises. One with no end after 30 s of its processor, or 5 minutes, is named with the place where it stands, and ends the run: on a full machine a good walk took over 30 s by the clock."""
+  def hangs(_, frame): print(f"{what} has no end. After 30 s of work or 5 minutes it stands at:\n{''.join(traceback.format_stack(frame)[-6:])}", flush=True); os._exit(1)
+  for sign, clock, most in BOUNDS: signal.signal(sign, hangs); signal.setitimer(clock, most)
   try: return f(*words)
   except orders.Broken as x: return f"{x}"  # a law says all that is wrong, and its place is always the same
   except Exception as x: return "".join(line for line in traceback.format_exception(x, limit=-3) if line.strip(" ~^\n"))
-  finally: signal.alarm(0)
+  finally:
+    for _, clock, _ in BOUNDS: signal.setitimer(clock, 0)
 
 def proved(name, walks, words):
   check, bad, faults = orders.CHECKS[name], 0, set()
