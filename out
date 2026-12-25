@@ -1,0 +1,7 @@
+laws-7: holds (38.8 s, 20 of processor)
+breaks-6: holds (44.6 s, 64 of processor)
+commands: holds (21.2 s, 32 of processor)
+lives: holds (66.5 s, 15 of processor)
+faces: holds (0.2 s, 0 of processor)
+drives-1: holds (7.1 s, 0 of processor)
+breaks-4: holds (49.0 s, 100 of processor)
