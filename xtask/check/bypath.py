@@ -10,7 +10,7 @@ the index of the folder again and again. Each planted fault is one in land.py or
 # when = "after"
 # reads = ["xtask/check/land.py", "xtask/check/parts.py", "xtask/check/lines.py", "xtask/check/kills.py", "xtask/check/all.py"]
 # ///
-import os, re, shutil, subprocess, sys, threading, time
+import itertools, os, re, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP, goes, sweep
@@ -191,10 +191,10 @@ def walls(box, plant=None):
   """What is wrong when a landing brings Rust: above the wall it is refused unless it takes out as many lines as it adds, and documentation and tests count for none."""
   main, _, _, land = laid(box, plant)
   count, rust = main / "xtask/check/lines.py", main / "crates/furb-wall/src/lib.rs"
-  whole = count.read_text(); rust.parent.mkdir(parents=True)
+  whole, fresh = count.read_text(), itertools.count(); rust.parent.mkdir(parents=True)
   def wall(n, kind="Rust"): count.write_text(re.sub(rf'(?m)^(ALLOWED = .*"{kind}": )[\d_]+', rf"\g<1>{n}", whole))
-  def holds(n): rust.write_text("fn a() {}\n" * n)
-  holds(4); git("add", rust, at=main); git("commit", "-qm", "feat: Four lines, long ago", "--", rust, at=main, GIT_COMMITTER_DATE=f"{int(time.time()) - 5 * 3600} +0000")
+  def holds(n): rust.write_text("".join(f"fn a{next(fresh)}() {{}}\n" for _ in range(n)))  # new ones each time, since a line that comes back as it was is one that a landing took out by mistake
+  for n, ago in (9, 6), (4, 5): holds(n); git("add", rust, at=main); git("commit", "-qm", f"feat: {n} lines, {ago} hours ago", "--", rust, at=main, GIT_COMMITTER_DATE=f"{int(time.time()) - ago * 3600} +0000")
   wall(1); holds(8); stands = git("rev-parse", "main", at=main); code, said = land("feat: Four lines", "crates/furb-wall")
   if not code or "adds 4 lines of Rust" not in said or "0 stood free" not in said or git("rev-parse", "main", at=main) != stands: return f"four lines above the wall gave {code}: {said}"
   holds(1); code, said = land("chore: A cut", "crates/furb-wall")
@@ -205,6 +205,10 @@ def walls(box, plant=None):
   if not code or "1 stood free" not in said: return f"three lines where one stood free gave {code}: {said}"
   wall(12_000); holds(8); code, said = land("feat: Below the wall", "crates/furb-wall")
   if code: return f"five lines below the wall gave {code}: {said}"
+  wall(1); holds(2); code, said = land("chore: Another cut", "crates/furb-wall")
+  if code: return f"a second cut gave {code}: {said}"
+  holds(8); code, said = land("feat: What stood a moment ago", "crates/furb-wall")
+  if code: return f"six lines that a cut had just taken out gave {code}: {said}"
   wall(1); rust.write_text("//! What it is.\n" * 9 + "fn b() {}\n" * 8 + "#[cfg(test)]\nmod tests {\n  fn c() {}\n}\n")
   code, said = land("fix: As many lines as go", "crates/furb-wall")
   if code: return f"as many lines as go, with a test and words, gave {code}: {said}"
@@ -262,6 +266,8 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("Rust grows above the wall", "if free < 0", "if free < -10 ** 9", "above the wall gave", walls),
   ("Rust below the wall is refused", "if free < 0", "if free < 10 ** 6", "had made room gave", walls),
   ("a cut gives no room to others", 'f"--before={ROOM} hours ago", ', "", "had made room gave", walls),
+  ("a cut gives no room when main rose since", "*since})]", "})]", "had just taken out gave", walls),
+  ("a height of long ago gives room", 'f"--since={ROOM} hours ago"', '"--since=9 hours ago"', "above the wall gave", walls),
   ("Python has no wall", '"crates/*.rs", "crates/*.py")', '"crates/*.rs")', "from one language into the other", walls),
   ("a change of the window stands in the line of the builds", 'lane = "text" if all(', 'lane = "land" if all(', "waits for the build", beside),
   ("a window is given to all before it was looked at", 'fault = looks(tell) if looks else ""', 'stand(at, ready); fault = looks(tell) if looks else ""', "a window that is slower", beside),

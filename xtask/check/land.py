@@ -111,7 +111,7 @@ def takes_back(base, now):
 ROOM = 3  # hours for which a cut of lines is room for others
 
 def fattens(before, now):
-  """What to say when these commits add more lines that ship than they take out, of Rust or of the Python outside of the kits, and the tree then stands above the wall of lines.py and above what main holds, now or ROOM hours ago: so a cut is room for others until then, and for nobody after. The wall alone was red after each landing, stopped none, and was passed by 5,000 lines in 17 hours before the owner saw it."""
+  """What to say when these commits add more lines that ship than they take out, of Rust or of the Python outside of the kits, and the tree then stands above the wall of lines.py and above the most that main held in the last ROOM hours: so a cut is room for others until then, and for nobody after. The wall alone was red after each landing, stopped none, and was passed by 5,000 lines in 17 hours before the owner saw it."""
   def ships(commit, name): code, text = ran("git", "show", f"{commit}:{name}", at=ROOT); return {} if code else lines.ships(name, text)
   counted, came = ("--", "crates/*.rs", "crates/*.py"), {kind: {} for kind in lines.ALLOWED}
   for name in must("git", "diff", "--name-only", "--no-renames", before, now, *counted, at=ROOT).splitlines():
@@ -120,7 +120,9 @@ def fattens(before, now):
   more = {kind: sum(files.values()) for kind, files in came.items() if sum(files.values()) > 0}
   if not more: return ""
   whole = lines.held(now, ROOT)
-  stood = [lines.held(commit, ROOT) for commit in {before, ran("git", "rev-list", "-1", f"--before={ROOM} hours ago", before, at=ROOT)[1].strip() or before}]
+  since = ran("git", "rev-list", f"--since={ROOM} hours ago", before, *counted, at=ROOT)[1].split()
+  old = ran("git", "rev-list", "-1", f"--before={ROOM} hours ago", before, at=ROOT)[1].strip()
+  with ThreadPoolExecutor(8) as pool: stood = [*pool.map(lambda commit: lines.held(commit, ROOT), {before, old or before, *since})]
   for kind, n in more.items():
     wall = max(lines.ALLOWED[kind], *(one[kind] for one in stood)); free = wall - whole[kind]
     if free < 0: return f"nothing moved: this adds {n} lines of {kind} that ship, and then main holds {whole[kind]:,}, where it may hold {wall:,} now and the owner allows {lines.ALLOWED[kind]:,}. {max(0, free + n):,} stood free. Find the simpler idea that needs fewer, or wait for a cut that lands: {', '.join(f'{name} {n:+}' for name, n in sorted(came[kind].items(), key=lambda one: -one[1]) if n)}"
