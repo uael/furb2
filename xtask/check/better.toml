@@ -36,7 +36,7 @@ long = "it opens three windows, one after the other"
 old = { value = 0.01, at = 2026-12-24, revision = "987c7b83c", by = "xtask/bench/duo.py switch 3, a thread of the same folder: 0.01 each time at a load of 46" }
 new = "uv run -q --no-project xtask/bench/duo.py switch 3 furb"
 find = 'furb: another session stands ([\d.]+) s'
-last = { value = 0.43, at = 2026-12-24, revision = "5e3c0e3ad", load = 131, by = "0.38, 0.29, 1.33, 0.75 and 0.43, no page empty any more, beside 0.03 of furb-land in turn" }
+last = { value = 0.72, at = 2026-12-25, revision = "06d9ffcd3", load = 80, by = "0.73, 0.46, 0.69, 0.78, 1.16 and 0.70, no page empty, beside 0.02 of furb-land in turn. The first play with the kit projects on, which has the list of sessions since daf53174a" }
 owner = "terminal"
 
 [rest]
@@ -153,8 +153,8 @@ owner = "window"
 about = "Moments of a day at which two judges who do not know which is which both take its window, at 66 by 55"
 unit = "of 31 moments"
 better = "more"
-old = { value = 2, at = 2026-12-25, revision = "987c7b83c", by = "images of a real terminal by xtask/bench/duo.py, for two judges in turned order: fails, sessions-other. They parted on 1 more, pressed-stop. In the first round it won 9 of 27, and ours 17" }
-last = { value = 28, at = 2026-12-25, revision = "553b29380", by = "all 31 moments on one build, at a load of 160 to 320. Both took furb-land at a failed command, whose false word 7c1b04c5f took away, and on the way to another session, which stood 3.3 s after enter" }
+old = { value = 0, at = 2026-12-25, revision = "987c7b83c", by = "images of a real terminal by xtask/bench/duo.py, for two judges in turned order. They parted on 1, the view of the context. In the first round it won 9 of 27, and ours 17" }
+last = { value = 30, at = 2026-12-25, revision = "06d9ffcd3", by = "all 31 moments on one build, at a load of 80 to 300: one judge took ours in 31, the other in 30. Lost by one is the view of the context, which lies over the talk where theirs wraps the talk anew" }
 owner = "window"
 
 [motion]
