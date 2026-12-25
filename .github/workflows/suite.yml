@@ -3,7 +3,7 @@ name: suite
 on:
   push: { branches: [main] }
   schedule: [{ cron: "40 4,10,16,22 * * *" }]  # the checks whose head says `when = "rare"`: they took half of the machines of each push
-  workflow_dispatch:
+  workflow_dispatch: { inputs: { checks: { description: "the names of some checks, in place of each whose head says rare", default: "" } } }
 permissions: { contents: read }
 concurrency: { group: "suite-${{ github.event_name }}", cancel-in-progress: false }  # the run under way ends, and of those that wait GitHub keeps the newest
 jobs:
@@ -23,6 +23,7 @@ jobs:
         with: { path: .git/xtask, key: proofs-none, restore-keys: proofs- }
       - run: curl -LsSf https://astral.sh/uv/install.sh | sh
       - id: plan
+        env: { NAMED: "${{ inputs.checks }}" }
         run: uv run -q --no-project -p 3.14 python xtask/check/suite.py plan >> "$GITHUB_OUTPUT"
       - id: built
         uses: actions/cache/restore@v6
@@ -78,6 +79,8 @@ jobs:
         run: uv run -q --no-project -p 3.14 python -B xtask/check/lives.py "$PWD/target/ready/furb"
       - if: contains(matrix.group.checks, 'drives')  # one of them builds a program of Rust with no net
         run: cargo fetch -q
+      - if: runner.os == 'Linux' && (contains(matrix.group.checks, 'sight') || contains(matrix.group.checks, 'uses'))  # both play images, which no program there changes
+        run: sudo apt-get install -y -qq imagemagick > /dev/null
       - name: play
         env: { CHECKS: "${{ matrix.group.checks }}", GROUP: "${{ strategy.job-index }}", TERM: xterm-256color, LANG: C.UTF-8 }
         run: |

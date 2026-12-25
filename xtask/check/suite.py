@@ -29,7 +29,9 @@ def due():
   files = door.tree("plan")
   checks = door.found(files)
   wanted = ["commit", "change", "after"] if os.environ.get("GITHUB_EVENT_NAME") == "push" else ["rare"]
-  return [(name, check) for name, check in checks.items() if check["when"] in wanted and check.get("on") != "here" and not door.proof(name, door.number(files, check["places"])).exists()]
+  named = os.environ.get("NAMED", "").split()  # by hand: `gh workflow run suite.yml -f checks='uses-1 uses-2'`
+  if unknown := [name for name in named if name not in checks]: sys.exit(f"no check has the name {' or '.join(unknown)}")
+  return [(name, check) for name, check in checks.items() if (name in named if named else check["when"] in wanted) and check.get("on") != "here" and not door.proof(name, door.number(files, check["places"])).exists()]
 
 def grouped(rows, machine, most):
   """Checks in groups of like length: the longest first, each to the group that has the least."""
