@@ -683,3 +683,10 @@ def queued_(b):
   if left <= 0 or not any(a.agent == b.agent and a.by and a.kind != "ask" for a in running()): return []
   again(left)
   return [(f"  {b.agent} read it and goes on" if me.width >= 90 else "  read", "dim")]
+
+@complete("question")
+def offered_(_):
+  """The questions to people of the agent that he looks at, those that are put off last, since only /later on=no wants them."""
+  rows = [(a not in questions(), a) for a in asked_here() if a.agent == view.agent and not posture(a.words)]
+  return [[a.name, "put off: " * off + short(str(a.words[2]).split("\n")[0], 70)] for off, a in sorted(rows, key=lambda r: r[0])]
+offered_.none = "No question is open"

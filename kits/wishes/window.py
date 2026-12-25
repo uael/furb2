@@ -315,6 +315,8 @@ def tells(i):
   return column("", box(column(*rows), edge="none", left=2, inset=2), *[""] * bool(plate_))
 
 def of_id(id): return next((r for r in those() if r["id"] == id), None)
+@widget("titled")
+def _(name): return f"“{short(name_(r), 36)}”" if (r := of_id(name)) else None
 
 @click("ended")
 def _(id):

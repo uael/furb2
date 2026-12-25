@@ -157,7 +157,7 @@ def context(wide):
   says = ("empty" * bool(me.known), "dim") if not used else (f"{mark}{share:.0%}", full(share)) if window else (f"{mark}{thousands(used)}", "")
   counts, mark_ = f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used), None if of.get("upto") else shrinks_at(model, window)
   sums = [text(("Context", "dim"), (" ▾" if fills.open else " ▸", "faint"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds, mark_) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
-    text((f"{spent(view.agent)} by {view.agent}" if spent(view.agent) and spent() != spent(view.agent) else spent(view.agent), "dim"), (f"   all {spent()}" if spent() != spent(view.agent) else "", "faint"), right=("  " + counts if not fills.open and not spent() else "", "faint"), cut=True, on="context")]
+    text((spent(view.agent) + f" by {view.agent}" * bool(spent(view.agent) and spent() != spent(view.agent) and len(f"{spent(view.agent)} by {view.agent}   all {spent()}") <= wide), "dim"), (f"   all {spent()}" if spent() != spent(view.agent) else "", "faint"), right=("  " + counts if not fills.open and not spent() else "", "faint"), cut=True, on="context")]
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
 @widget("brief")

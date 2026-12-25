@@ -14,13 +14,13 @@ def stands(agent):
   if why: return 0, ("■ ", "bad"), agents[agent].get("at"), [(failed_at(why)[0], "bad")]
   if asks: return 0, ("? ", "warn"), asks[0].at, [("asks you", "warn")]
   open_ = [asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked]
-  works = [a for a in going() if a.agent == agent] or [a for a in running(agent) if a.kind == "reply"]
+  works = [a for a in going() if a.agent == agent] or [a for a in running(agent) if a.kind == "reply"] or [a for those in waits.get(agent, {}).values() for n in those if (a := calls.get((agent, n))) and a.kind == "reply"]  # who waits for his own reply works
   on = [a for a in running(agent) if a.kind == "ask" and a.by and not posture(a.words)]
   if still := told_state(agent):  # what it began before runs on, and one step of it may think now
     if any(a.kind == "reply" for a in works): return 1, ("  ", ""), min(a.at for a in works), [*still[:4], ("  ", ""), *doing(agent)[0]]
     if states(agent)[0][0]["state"] == "stuck": return 0, ("■ ", "warn"), states(agent)[0][1], still
     return 3, ("‖ ", "warn"), states(agent)[0][1], still
-  if works: did_last[agent] = me.now, min(open_ or [a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("working", "dim")]
+  if works: did_last[agent] = me.now, min(open_ or [getattr(calls.get((agent, getattr(a, "under", ""))), "end", None) or a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("working", "dim")]
   if not (open_ or works or on or any(n[:6] == "clock " for n in waits.get(agent, {}).get("room", ()))):  # it can sleep for you
     coming = min((a.at for a in running() if a.kind == "ask" and a.agent != agent and a.words[0] == agent and me.now - a.at < 600 and f"{a.agent}.{a.name}" not in waits.get(agent, {})), default=me.now)  # it was asked and has not begun, as on a full machine. Later it sleeps: the session has not read its past since it began
     return (2, ("  ", ""), coming, [("starting", "dim")]) if me.now - coming >= 1 else (3, ("  ", ""), agents.get(agent, {}).get("at"), [("idle", "faint")])
@@ -65,6 +65,7 @@ def card(agent, how):
     if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does
     else: time_ = f"no result {since(dry)}"
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
+  ran_ = "".join(p[0] for p in pieces(says))
   if rank == 1 and on: first_, *more_ = pieces(says); says = [*shine(first_[0], "dim"), *more_]  # light on what he looks at alone, not work
   ago_, time_ = time_, "" if (for_ := over.rest and rank == 3 and agent != me.first and show("purpose", agent)) else time_  # who opens the whole list seeks what one that rests is for, and what each other one does now
   if for_: says = [(for_, "faint")]
@@ -73,7 +74,8 @@ def card(agent, how):
   called = agent if len(agent) <= most_ else "…" + agent[1 - most_:]  # agents of one family differ at the end
   left_, long_ = room_ - max(len(called), column_) - len(time_) - 3, lambda: sum(len(p[0]) for p in pieces(says))
   if says[:1] == [("waiting for ", "dim")] and long_() > left_: says = [("for ", "dim"), *says[1:]]  # the names matter more
-  if long_() > left_ < 12: says, time_ = [], ago_  # a scrap says nothing: the tip has all of it, and the time still tells who works
+  if long_() > left_ < 12 and len(ran_) > 12 and len(tool(ran_)) <= left_: says = [(tool(ran_), "")]  # its program alone
+  if long_() > left_ < 12: says, time_ = [("working", "dim")] * (rank == 1 and left_ > 6), ago_  # a scrap says nothing: the tip has all of it, and the time still tells since when
   if says: called = called.ljust(column_)
   return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1], *[f"how {agent}"] * bool(sign[0].strip())), right=(time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
 
@@ -215,7 +217,7 @@ def side():
   under = len(rows) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)
   heads = [*(own_ or [("Agents", "dim")]), *(show("needs_you", [how for _, how in cards]) or []), (f"  {busy} working" if busy and len(cards) > 1 else "", "faint")]
-  hides_ = ("⌃B", "faint")
+  hides_ = ("close  " * (me.wide < 80) + "⌃B", "faint")
   if near_: head = [box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2), *before_, box(text(*heads, cut=True), edge="none", pad=2, fill="fill" if len(cards) == 1 else "", on=f"own {me.session}")]
   else: head = [box(text(*heads, right=hides_ if sum(len(said) for said, *_ in heads) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2)]
   team_ = len(cards) > 1 or not under_

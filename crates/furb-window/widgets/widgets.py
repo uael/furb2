@@ -432,7 +432,8 @@ def talked(i):
   person = i.who[:1] == "@" or mine
   # a name stands where it tells something: when several people or several agents speak
   named = to or about or (crowd() if person else i.who != view.agent)
-  head = text(("you" if mine else i.who, "bold you" if mine else "bold"), *to, *about, right=mark, cut=True) if named else None
+  who_ = [("you" if mine else i.who, "bold you" if mine else "bold")] if to or person or i.who != view.agent else []  # the agent of the page speaks with no name, here too
+  head = text(*who_, *to, *(about if who_ else [("About" + about[0][0][6:], "dim")] * bool(about)), right=mark, cut=True) if named else None
   if not person and i.to and i.to != "@" + me.who and i.to[:1] != "@":  # what agents say to each other is a row alone, and a click opens it
     under, many_ = shared()
     if view.agent not in (i.who, i.to) or i.key in under and not folds.get(under[i.key]): return None
@@ -589,6 +590,7 @@ def program(i):
   lasted = ends - min([b.at for b in those] + [a.end])  # a step runs while the reply is still written, and no part takes longer than the whole
   took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 and not (how != "shut" and live_ and max(b.lasted for b in live_) >= lasted - 1) else ""  # the line that runs says the same
   told = [(one[0], "dim" if one[1] == "bad" and mended else one[1], *one[2:]) for one in summed(those, bad, how == "shut")]
+  if how == "shut" and told == [("Computed", "")] and (r_ := unsaid(a, those)): told = [("Printed ", ""), (short(r_[-1].strip(), 90), "")]
   why = plain(str(bad[1])).strip() if bad and not mended and how == "shut" and not re.match(r"exit \d+: ", str(bad[1])) else ""  # a fault says why at once
   if bad and how == "shut" and (at_ := culprit(those, bad)) and at_.kind == "bash": told = [("Ran ", ""), (short(ran_as(at_.words[0]), 90), "")]
   if odd and how == "shut" and not bad and (at_ := next((b for b in those[::-1] if b.kind == "bash" and fault_of(b)), None)):  # what failed goes first
@@ -646,7 +648,7 @@ def came_of(b):
     count, last, *_ = wrote(b)
     if wrong := fault_of(b): return few(wrong, "warn")
     if b.value and b.value[0] == 1 and not count and re.search(r"grep|\brg\b", str(b.words[0])): return few("found nothing")
-    says = "" if re.fullmatch(r"[\d.]+ ?m?s|True|False|None", last) else last  # a word that says nothing alone, and a time beside the time
+    says = "" if re.fullmatch(r"[\d.]+ ?m?s|True|False|None" + r"|[\d.,]+" * (b.end is None), last) else last  # a word that says nothing alone, and a time beside the time
     return [[*one] for one in few(says if says and len(says) <= 48 else many(count, "line") if says or count > 1 else "")]  # as it was printed
   if b.end is None or b.kind == "talk": return []
   if b.kind == "write":
@@ -819,8 +821,9 @@ def coded(a, code, those, bad, shown, whole, key):
     for b in runs_: lit_at.setdefault((b.agent, b.name), me.now)
     lit_ = bool(runs_) or any(me.now - lit_at.get((b.agent, b.name), 0) < 0.3 for b in here)  # what ends a moment after it showed keeps its ground that long, or the line flashes
     if lit_ and not runs_: again(0.3)
-    lead = [(" " * (wide - 1) + (s := sign(max(runs_, key=on_him)))[0] + " ", s[1], *[f"whole {key}"] * (not whole))] if runs_ else [(" " * (wide - 1) + "✗  ", "bad aside")] if fails else [(f"{n:>{wide}}  ", "faint aside")]
-    got = came_of(here[0]) if len(here) == 1 and not (runs_ and here[0].kind == "bash") else overdue(here[0]) if len(here) == 1 else (len(runs_) == 1 and runs_[0].kind == "bash" and overdue(runs_[0]) or [(f"  {len(here) - len(runs_)} of {len(here)}", "dim")]) if runs_ and len(here) > 1 else came_of(here[-1]) if here and not runs_ else []
+    num_ = f"{n:>{wide}}"
+    lead = [(num_ + (s := sign(max(runs_, key=on_him)))[0], s[1], *[f"whole {key}"] * (not whole))] if runs_ else [(num_ + "✗ ", "bad aside")] if fails else [(num_ + "  ", "faint aside")]
+    got = came_of(here[0]) if len(here) == 1 and not (runs_ and here[0].kind == "bash") else overdue(here[0]) if len(here) == 1 else (overdue(runs_[0]) if len(runs_) == 1 and runs_[0].kind == "bash" else [(f"  {len(runs_)} running", "dim")] * (len(runs_) > 1)) if runs_ and len(here) > 1 else came_of(here[-1]) if here and not runs_ else []
     took = (seconds(int(lasted) if runs_ else lasted)) if lasted >= 1 else ""
     beside_ = open_ and len(here) == 1 and here[0].kind == "write" and not here[0].error
     if beside_: got = []  # the change below it says how much
@@ -1000,7 +1003,7 @@ def file_as(path):
 def near_end(path): return clip_front(homed(str(path)), max(me.width // 2 - 6, 24))
 def about_what(name):
   """What a message is about, by the words of that command and not by its name in the log."""
-  said = next((said for (_, id), said in orders.items() if id == name), "") or next(("".join(s for s, *_ in pieces(label(a))) for (_, id), a in calls.items() if id == name), "")
+  said = show("titled", name) or next((said for (_, id), said in orders.items() if id == name), "") or next(("".join(s for s, *_ in pieces(label(a))) for (_, id), a in calls.items() if id == name), "")
   return short(said, 40) or name
 PREPARES = {"mkdir", "echo", "cd", "cat", "ls", "touch", "sleep", "true", "pwd", "exit", "export", "set", "printf", "rm", "cp", "test", "[", "until", "while", "for", "if", "do", "done", "then", "else", "fi", "uptime", "date", "basename", "dirname", "readlink"}  # beside another command these say nothing of what came out
 def culprit(those, bad):
@@ -1257,8 +1260,10 @@ def doing(agent):
   if len(rest) == 1:
     said = "".join(s for s, _ in pieces(label(rest[0])))
     return [("running ", "dim"), (short(said if rest[0].kind != "bash" or len(said) <= 24 else tool(str(rest[0].words[0])), 60), "")], rest[0].at
-  kind = "call" if len({a.kind for a in rest}) > 1 else rest[0].kind
-  return [("starting " if kind == "agent" else "running ", "dim"), many(len(rest), {"bash": "command", "files": "file list", "call": "task"}.get(kind, kind))], min(a.at for a in rest)
+  kind = "bash" if any(a.kind == "bash" for a in rest) else rest[0].kind  # of several kinds the one that a person knows best
+  rest = [a for a in rest if a.kind == kind]
+  if kind in ("read", "files"): return [("reading files", "dim")], min(a.at for a in rest)
+  return [("starting " if kind == "agent" else "running ", "dim"), many(len(rest), {"bash": "command", "call": "task"}.get(kind, kind))], min(a.at for a in rest)
 
 @widget("requests")
 def open_():
@@ -1811,8 +1816,10 @@ def foot():
   if now.quit > me.now: again(now.quit - me.now); return text(("Press ctrl+c again to close. Work continues in the background.", "warn"), lead="  ")
   if now.halt > me.now: again(now.halt - me.now); return text((f"Press esc again to stop {stops_what(view.agent)}", "warn"), lead="  ", cut=True)
   if me.tip:  # what has no room goes whole, and the way back stands beside it
-    tip, way = pieces(me.tip), [("   esc", "", "key esc"), (f" back to {home()}", "dim", "key esc")] * (view.agent != home())
-    while len(tip) > 1 and sum(len(one[0]) for one in tip + pieces(way)) > me.width - 2 * edge() - 2: tip.pop()
+    tip, does_, way = pieces(me.tip), standing()[1:] if works() else [], [("   esc", "", "key esc"), (f" back to {home()}", "dim", "key esc")] * (view.agent != home())
+    long_ = lambda *way: sum(len(one[0]) for one in [*does_, *tip, *way]) > me.width - 2 * edge() - 5
+    while len(tip) > 1 and long_(*pieces(way)): tip.pop()
+    if does_: way = way[:1] if long_(*pieces(way)) else way; tip = [*does_, ("   ", ""), *tip]  # what it does now keeps its place
     return text(tip, lead="  ", right=way, cut=True)
   if asks_keys(): return hints(("tab", "use this view", "tab"), *[("enter", "send", "enter")] * bool(draft.text))
   if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "close", "esc"), right=shine("searching further back", "warn")[0] if now.looks else (now.none, "warn"))

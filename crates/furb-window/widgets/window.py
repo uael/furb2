@@ -956,7 +956,7 @@ def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 1
 def homeless(folder, id): return not folder or folder.endswith(f"/{id}/files") or ":" in folder and bool(re.search(r"/sessions/[^/]+/files$", folder))  # it began with no folder, so it works in a place of its own
 def breadth():
   """How wide the list of agents and the context are, which stand in one column."""
-  return min(48 if me.wide >= 180 else 40 if me.wide >= 140 else 34, me.wide - 4)
+  return 48 if me.wide >= 180 else 40 if me.wide >= 140 else 34 if me.wide >= 80 else me.wide  # beside it a phone has no room
 def spent(agent=""):
   """What an agent cost so far, or all of them, over each compaction, at list price."""
   those = [m["usd"] for name, m in agents.items() if m.get("usd") is not None and agent in ("", name)]
@@ -1025,7 +1025,7 @@ def made_by(a, line, row):
   name, _, at = (line or "").partition(":")
   a.line, a.row = int(at or 0), row
   if not name: name = agents.setdefault(a.agent, State()).get("last", "")
-  if name: programs.setdefault((a.agent, name), []).append(a)
+  if name: a.under = name; programs.setdefault((a.agent, name), []).append(a)
 
 def ending(wrote, most=400):
   """The last rows of what a command wrote, all that is ever shown, since the whole can be millions of letters."""

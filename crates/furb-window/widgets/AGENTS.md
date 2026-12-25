@@ -19,7 +19,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - `hints()` puts `show("standing")` at the left of each foot and keeps the last key, the one that closes. At rest the foot shows the offers before `ctrl+p` of `offers` alone.
 - `show("side")` runs first and sets `me.width`. Each screen shows `top`, `input` and `foot`, since kits wrap these.
 - A `@wrap` gets a value that is worked out already, so `below()` raises. What shall not stand is left out before `show()`. One that raises gives what was below it and says nothing where a list takes it.
-- `[words(x)] * bool(x)` works `words(x)` out also when nothing is there: write `*(words(x) for _ in [0] if x)`.
+- `[words(x)] * bool(x)` works `words(x)` out also when nothing is there: write `*(words(x) for _ in [0] if x)`. So does `f"{hour(x)}" * bool(x)`, which raised for an empty `x` and took the whole side away: write `f".." if x else ""`.
 - A piece of a row has two parts or three: `for s, look_, *on_ in pieces(x)`. One with no press gives it to the row below it. `short()` takes the blanks in front away.
 - A row that is one choice gets a `fill`, and lights whole. A ground that takes a press and has named rows in it gives them `on="tell NAME"`.
 - A place that can be pressed may have no call behind it: ask first whether `calls_at()` is empty.

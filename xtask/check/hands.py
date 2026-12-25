@@ -282,7 +282,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (presses, None, {W: [('def _(_): opens_list("model")', 'def _(_): fill("/model ")')]}), (lit, None, {P: [("self.pick = names_.index(self.saw[1])", "pass")]}),
   (levels, None, {"crates/furb-window/widgets/recall.py": [("  if leveler(1): return\n", "")]}), (levels, None, {P: [('"level", "key"', '"key"')]}), (levels, None, {W: [("on_row.levels[name] = (all_[", "on_row.levels.clear(); on_row.levels[name] = (all_[")]}),
   (first, None, {P: [("(self.pick or not self.value and not self.of) and self.saw and", "self.saw and")]}),
-  (opened, ("preferences",), {K: [("d.on, d.asks = me.acting, not me.acting", "pass")]}), (fields, ("preferences",), {PREFER: [("and form.edit is None: form.update(", ": form.update(")]}),
+  (opened, ("preferences",), {K: [("d.on, d.asks = me.acting, not me.acting", "d.on, d.asks = True, False")]}), (fields, ("preferences",), {PREFER: [("and form.edit is None: form.update(", ": form.update(")]}),
   (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
   (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
   (stacked, ("preferences", "schedule"), {K: [("else self.index(over)", "else len(self)")]}), (stacked, ("preferences", "schedule"), {K: [("return None if taker() else next(", "return next(")]}),
