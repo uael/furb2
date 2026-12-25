@@ -2,7 +2,7 @@
 import functools, itertools
 PATH, THREADS = ".furb/git/changes.diff", ".furb/git/threads.jsonl"  # as in agent.py
 KEY = json.dumps({"files": [PATH, THREADS]})
-own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, mates={}, sides={}, kinds={}, was={}, sums={}, laid=(None, [], {}), box=None, boxed="", base="", prefix="", talks=None, stood=None, first=0, leaps=False)
+own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, files={}, known={}, kinds={}, sums={}, laid=(None, [], {}), shown=(None, [], []), heads=0, box=None, boxed="", base="", prefix="", talks=None, stood=None, first=0, leaps=False)
 view = state("changes", pick=0, shut=[], notes={}, mark=None, knew=[])
 FEW = 10  # so many files stand open. Of more each is one row, which a click or enter opens
 
@@ -65,6 +65,11 @@ def sides_of(rows):
       found.update({name(one): (said, at) for at, one in enumerate(side)})
     old, new = [], []
   return found
+
+def of_file(path):
+  """The mates, the older numbers and the sides of the lines of a file, worked out when the first of them shows: of 200 files most stay folded."""
+  if path not in own.known: rows = own.files.get(path, []); own.known[path] = mated(rows), numbers_before(rows), sides_of(rows)
+  return own.known[path]
 
 def begun(said, lang):
   """What opened the comment or the text in whose middle a hunk begins: its end stands there with no beginning."""
@@ -137,12 +142,11 @@ def those():
     cwd = f"{cwd}/".removeprefix(f"{me.folder}/").removeprefix("./")
     own.base = cwd
     own.plain = parsed(diff)
-    own.mates, own.kinds, own.was, own.sides = mated(own.plain), kinds_of(diff), numbers_before(own.plain), sides_of(own.plain)
+    own.kinds, own.files, own.known = kinds_of(diff), {}, {}
+    for r in own.plain: own.files.setdefault(r[3], []).append(r)
     if len(own.kinds) > FEW: view.shut = [*view.shut, *(path for path in own.kinds if path not in view.knew)]  # what he opened stays open
     elif len(view.knew) > FEW: view.shut = []
-    view.knew, own.sums = [*own.kinds], {}
-    for r in own.plain:
-      if r[0] in "+-": own.sums[r[3]] = tuple(had + (r[0] == sign) for had, sign in zip(own.sums.get(r[3], (0, 0)), "+-"))
+    view.knew, own.sums = [*own.kinds], {path: tuple(sum(r[0] == sign for r in rows) for sign in "+-") for path, rows in own.files.items()}
   own.text, own.stood, own.rows, own.threads = now, (now, own.talks), [*own.plain], {}
   for one in map(json.loads, filter(None, now[1].split("\n"))): own.threads.setdefault(one["at"], []).append(one)
   known = {name(r) for r in own.rows}
@@ -157,6 +161,7 @@ def those():
     known.add(f"{path}:{n}")
     if n and any(r[3] == path for r in own.rows): between_rows(["…", n, line, path])
     elif not n and (first := next((k for k, r in enumerate(own.rows) if r[0] == "f" and r[3].startswith(path + "/")), None)) is not None: own.rows.insert(first, ["d", 0, path, path])
+  own.heads = sum(r[0] == "f" for r in own.rows)
   if chosen: view.pick = next((k for k, r in enumerate(shown_of(own.rows)) if name(r) == chosen), view.pick)
   return own.rows
 
@@ -174,7 +179,11 @@ def here(path):
 def there(path): return own.base + path.removeprefix(own.prefix)
 
 def since(): return "the last commit" if own.since == "HEAD" else own.since
-def shown_of(rows): return [r for r in rows if r[0] in "fd" or r[3] not in view.shut]
+def shown_of(rows):
+  """The rows that no folded file hides, worked out once for each list and what is folded there."""
+  key = id(rows), len(rows), tuple(view.shut)
+  if own.shown[0] != key: shut = {*view.shut}; own.shown = key, rows, [r for r in rows if r[0] in "fd" or r[3] not in shut]  # it holds the list, so no other one gets its id
+  return own.shown[2]
 def seen_rows(): return shown_of(those())
 def name(r): return f"{r[3]}:{r[1]}" + " before" * (r[0] == "-") + "/" * (r[0] == "d") + " gap" * (r[0] == "…" and not r[1])
 
@@ -246,10 +255,11 @@ def code_line(n, r, lit, number, wide, **more):
   """A line of the code with its number, which takes a comment at once."""
   sign, _, said, path = r
   on = n == view.pick
-  whole_, at = own.sides.get(name(r), (said, 0))
+  mates, _, sides = of_file(path)
+  whole_, at = sides.get(name(r), (said, 0))
   pieces = in_lines(whole_, path.rpartition(".")[2])[at] or [[said, ""]]
   look_ = {"+": "good", "-": "bad"}.get(sign, "dim")
-  mate = own.mates.get(name(r)) if sign in "+-" else None
+  mate = mates.get(name(r)) if sign in "+-" else None
   new = None if mate is None else changed(said, mate)
   inks = part([[p, s or "dim"] for p, s in pieces] if sign == " " else inked(pieces, look_, new), new, (wide - 8) * (max(3, me.height // 4) if on else 1))
   return text(*inks, lead=[(f"{number or '':>5} ", "accent aside" if on or lit else "faint aside", f"noting {n}"), ({"-": "−", "…": "┆"}.get(sign, sign) + " ", look_ + " aside")], char=True, cut=not on, fill="mark" if on or lit else {"+": "plus", "-": "minus"}.get(sign, ""), on=f"change {n}", **more)
@@ -260,8 +270,7 @@ def drawn(n, r, wide, lit):
   on = n == view.pick
   if sign == "d": return column(text(("◧ " + path, "bold"), ("  all of the folder", "faint"), lead=("  ", ""), cut=True, fill="mark" if on else "", on=f"change {n}"), *talked(r))
   if sign == "f":
-    rows, shut = [x for x in own.rows if x[3] == path], path in view.shut
-    more, less = sum(x[0] == "+" for x in rows), sum(x[0] == "-" for x in rows)
+    shut, (more, less) = path in view.shut, own.sums.get(path, (0, 0))
     written, open_ = sum(last_line(k).startswith(path + ":") for k in view.notes), sum(here(x[0]) == path for x in own.talks or []) + sum(last_line(k).startswith(path + ":") for k in own.threads)
     folder, _, file = path.rpartition("/") if said == path else ("", "", said)
     counts = [(f"  {many(open_, 'discussion')}", "dim")] * bool(open_ and shut) + [(f"  {many(written, 'comment')}", "warn")] * bool(written)
@@ -276,7 +285,7 @@ def beside(line, rows, wide, marked):
   for n, old in zip(line * 2 if len(line) == 1 else line, (True, False)):
     if n is None: sides.append(text("", w=half)); continue
     r = rows[n]
-    sides.append(code_line(n, r, name(r) in marked, own.was.get(name(r), "") if old and r[0] == " " else r[1], half, w=half))
+    sides.append(code_line(n, r, name(r) in marked, of_file(r[3])[1].get(name(r), "") if old and r[0] == " " else r[1], half, w=half))
   return column(row(sides[0], text("", w=2), sides[1]), *[one for n in dict.fromkeys(line) if n is not None for one in talked(rows[n])])
 
 def all_files(rows, high):
@@ -390,8 +399,8 @@ def whole(room):
   while own.first and sum(map(size, range(own.first - 1, min(len(lines), own.first + high)))) <= high: own.first -= 1  # and nothing stays empty below the last one
   shown, left, n = [], high, own.first
   while n < len(lines) and left > 0: shown.append(node(n)); left -= size(n); n += 1
-  files_, more, less = (sum(r[0] == s for r in own.rows) for s in "f+-")
-  head = text(("Changes  ", "bold"), (many(files_, "file"), "dim"), (f"  +{more}", "good"), (f"  −{less}", "bad"), (f"  since {since()}", "faint"), right=[*shine("refreshing"), "  "] if own.waits else [(f"{view.pick + 1} of {len(rows)}  ", "faint")], lead="  ", cut=True)
+  more, less = (sum(two[n] for two in own.sums.values()) for n in (0, 1))
+  head = text(("Changes  ", "bold"), (many(own.heads, "file"), "dim"), (f"  +{more}", "good"), (f"  −{less}", "bad"), (f"  since {since()}", "faint"), right=[*shine("refreshing"), "  "] if own.waits else [(f"{view.pick + 1} of {len(rows)}  ", "faint")], lead="  ", cut=True)
   named = [text((f"#{pull['number']}  ", "dim", f"link {pull['url']}"), (pull["title"], "", f"link {pull['url']}"), lead="  ", right=pieces(checked(pull)), cut=True)] if "title" in pull else []
   body = row(all_files(rows, high), text("", w=2), column(*shown, grow=True)) if listed() else column(*shown)
   return column(paged(column(head, *named, "", body)), middle(""))

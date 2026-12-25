@@ -12,7 +12,7 @@ def failed():
 
 def room_():
   """How many rows are free below the keys. The page of `opening` begins at two fifths of what it leaves."""
-  low, others = 14 if me.height >= 22 else 9, min(3, len([one for one in show("siblings") or [] if one["id"] != me.session and one["name"]]))
+  low, others = 15 if me.height >= 24 else 9, min(3, len([one for one in show("siblings") or [] if one["id"] != me.session and one["name"]]))
   return me.height - 1 - max(1, (me.height - low) * 2 // 5) - low - (2 + others) * bool(others) - 2
 
 def offered():

@@ -54,7 +54,7 @@ def screen():
   far = lambda x: behind_it(x, over_page())
   page = room[2] if room and room[0] == "c" else [room]  # a view of a kit: its middle("") takes what is free, so the foot stays down
   # what is told ends on the empty row under the room, and more of it lies over the room, so nothing moves
-  return column(far(paged(show("top") if late() else held("top"))), "", *map(far, page), *([paged(said, lift=True), far(paged(works_))] if works_ else ["", paged(said, lift=True)]), far(paged(held("questions"))), paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
+  return column(far(paged(show("top") if late() else held("top"))), "", *map(far, page), *([paged(said, lift=True), far(paged(works_))] if works_ else ["", paged(said, lift=True)]), far(paged(held("questions"))), paged(show("list"), lift=True), paged(show("dialog")), paged(put := show("input")), *[""] * bool(put and len(page) == 1 and me.height >= 24), paged(show("foot")), show("menu"))
 
 def leveled(model):
   """A model without its effort, and that effort, which is the end of its name."""
@@ -216,9 +216,9 @@ def opening(works_, said):
   """The first screen: what to do here, the place to say it and its keys, as one thing. It goes to the foot with the first message."""
   wide, me.width = me.width, min(me.width, 84)
   try:
-    shown = [held("welcome"), "", show("input"), show("list"), show("foot")]
-    low = 14 if me.height >= 22 else 9
-    page = column(*[text((r, "accent"), lead="  ") for r in marked_()] * (low == 14), "" if low == 14 else None, *shown, works_ or said or "", text(("Work continues after you close this window.", "faint"), lead="  "))
+    low = 15 if me.height >= 24 else 9
+    shown = [held("welcome"), "", show("input"), show("list"), *[""] * (low == 15), show("foot")]
+    page = column(*[text((r, "accent"), lead="  ") for r in marked_()] * (low == 15), "" if low == 15 else None, *shown, works_ or said or "", text(("Work continues after you close this window.", "faint"), lead="  "))
     side = (wide - me.width) // 2 + edge()
   finally: me.width = wide
   return column(paged(show("top") if late() else held("top")), *[""] * max(1, (me.height - low) * 2 // 5), box(page, edge="none", left=side, inset=side), middle(""), show("menu"))

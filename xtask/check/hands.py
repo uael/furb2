@@ -7,7 +7,7 @@ Each law is played with a planted fault too, in the lines of the widgets, and mu
 # requires-python = "==3.15.*"
 # [tool.furb.hands]
 # when = "commit"
-# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/preferences/window.py", "kits/projects/window.py"]
+# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/git/window.py", "kits/preferences/window.py", "kits/projects/window.py"]
 # ///
 import json, os, pathlib, re, statistics, sys, time, types
 
@@ -278,6 +278,20 @@ LAWS += [
   (notes, None, {W: [('of = [notes[m] for', 'of = not said and [notes[m] for')]}), (fades, None, {K: [("isinstance(d, Dialog) and d.on for d in dialogs", "False for d in dialogs")]}),
   (hundreds, None, {W: [("programs.get((a.agent, a.name), []), key=lambda b: b.row)", "programs.get((a.agent, a.name), []), key=lambda b: -b.row)")]}), (hundreds, None, {W: [("def foot():\n", "def foot():\n  [1 for a in running() for b in calls.values() for _ in range(19)]\n")]}),
 ]
+
+def vast(change, kits):
+  """The changes of 200 files with 10,000 lines stand at once, and the wheel over them, folded and open, costs hardly more than a key in the talk."""
+  h = Hand(change, kits); asks = [".furb/git/changes.diff", ".furb/git/threads.jsonl"]
+  def took(*event): at = time.process_time(); h.step([*event]); return time.process_time() - at
+  alone = statistics.median(took("type", "a") for _ in range(9)); h.key(*["backspace"] * 9); h.types("/changes"); h.key("enter")
+  lines = [f"diff --git a/part{n // 20}/file{n}.py b/part{n // 20}/file{n}.py\n" + "\n".join(f"@@ -{at},9 +{at},9 @@\n" + "\n".join([f"   kept = {k}" for k in range(4)] + [f"{sign}  value{k} = call({k}, '{sign}')" for sign in "-+" for k in range(5)]) for at in range(1, 201, 40)) for n in range(200)]
+  first = took("line", {"seen": json.dumps({"files": asks}), "files": [[asks[0], 'HEAD 1\n["/home/ada/room", ""]\n' + "\n".join(lines)], [asks[1], ""]]})
+  assert "200 files" in h.page and "+5000" in h.page, "the changes do not show"
+  own = next(m[3].__globals__ for m in h.furb.made if m[0] == kits[0]); folded = statistics.median(took("key", "wheeldown") for _ in range(9))
+  own["view"].shut = []; took("key", "home"); open_ = statistics.median(took("key", "wheeldown") for _ in range(9))
+  assert first < 90 * alone and max(folded, open_) < 9 * alone, f"the first rows take {first * 1000:.0f} ms, a turn of the wheel {folded * 1000:.1f} folded and {open_ * 1000:.1f} open, and a key in the talk {alone * 1000:.1f}"
+
+LAWS += [(vast, ("git",), {"kits/git/window.py": [("own.sums.get(path, (0, 0))\n    written", "[sum(x[0] == s for x in own.rows if x[3] == path) for s in '+-']\n    written")]})]
 
 def main(names):
   bad = []
