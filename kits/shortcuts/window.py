@@ -1,4 +1,5 @@
-"""shortcuts in the window: /keys shows what each key does, alt+pageup and alt+pagedown go from one message of a person to the next, and ctrl+l opens what the last command wrote."""
+"""shortcuts in the window: /help shows on one screen what he does most and what each sign says, /keys shows what each key does, alt+pageup and alt+pagedown go from one message of a person to the next, and ctrl+l opens what the last command wrote."""
+import itertools
 view, folds, places, draft = state("view"), state("folds"), state("places"), state("draft", text="", caret=0)
 aim = types.SimpleNamespace(key="", tries=0, step=0)  # the message that goes to the top, how often it was put there, and the way when an older page is asked for
 own = state("shortcuts", open="", was=None)  # the program and the line whose output ctrl+l opened, and how that program was folded before
@@ -84,7 +85,7 @@ def opens():
 KEYS = {
   "Write": {"enter": "Send. Or take the lit row", "shift+enter": "Begin a new line", "up": "Your message before. Or the row above", "tab": "Take what is offered. Or go to the question", "ctrl+r": "Search what you sent. Enter puts it into the input", "ctrl+y": "Write Python. The same key goes back to words", "ctrl+s": "Save the draft. The same key brings it back", "ctrl+g": "Write in your own editor"},
   "Read": {"pageup": "Half a screen up", "pagedown": "Half a screen down", "alt+pageup": "", "alt+pagedown": "", "ctrl+end": "Go to the newest row", "ctrl+f": "Find in this session", "ctrl+l": ""},
-  "Go": {"ctrl+p": "Find all that you can do", "f1": "See what you can do here", "f2": "Choose the model", "f3": "Choose the effort", "f4": "Show what fills the context", "f6": "Change the settings", "ctrl+b": "Show or hide the sidebar", "shift+tab": "Go to the next agent", "f8": "", "ctrl+n": "Begin a new talk. From an empty one, back to the one before", "alt+left": "Go to the view before. In a draft one word back", "alt+right": "Go to the view after. In a draft one word on", "f7": "Begin this window anew. Your draft stays"},
+  "Go": {"ctrl+p": "Find all that you can do", "f1": "See what you do most, and what each sign says", "f2": "Choose the model", "f3": "Choose the effort", "f4": "Show what fills the context", "f6": "Change the settings", "ctrl+b": "Show or hide the sidebar", "shift+tab": "Go to the next agent", "f8": "", "ctrl+n": "Begin a new talk. From an empty one, back to the one before", "alt+left": "Go to the view before. In a draft one word back", "alt+right": "Go to the view after. In a draft one word on", "f7": "Begin this window anew. Your draft stays"},
   "Stop": {"esc": "Go one step back. Twice stops the work, or rewinds at rest", "ctrl+c": "Empty the input. Or close what is open", "ctrl+d": "Close the window. Work goes on"},
   "Edit": {"left": "One character back", "right": "One character on. Or take the grey rest", "home": "To the start of the row", "end": "To the end of the row. While you write nothing to the newest row", "ctrl+e": "To the end of the row", "backspace": "Delete the character before", "delete": "Delete the character behind", "alt+backspace": "Delete the word before", "alt+delete": "Delete the word behind", "ctrl+u": "Delete to the start of the row", "ctrl+k": "Delete to the end of the row", "shift+left": "Select with the arrows", "ctrl+x": "Cut what is selected"},
 }
@@ -126,6 +127,46 @@ def keys():
   """Show what each key does, find one by its words, and press it."""
   show("lists", "Keys", "Search keys")
 known_as("keys", "hotkeys", "keybindings", "shortcuts")
+
+# The help: what he does most, by what he wants, and what each sign says.
+
+SIGNS = (SPIN[0], "accent", "Runs now"), ("?", "warn", "Needs you"), ("‖", "warn", "Paused"), ("✗", "bad", "Failed"), ("■", "bad", "Cannot go on"), ("●", "", "Done, and not seen yet"), ("◆", "", "Wrote to you, not read yet")
+SHOWN = {"Write": "enter shift+enter up ctrl+r ctrl+y / @ $", "Look back": "pageup alt+pageup ctrl+end ctrl+f ctrl+l", "Go": "ctrl+p shift+tab alt+left ctrl+n ctrl+b", "Steer the work": "f2 f3 f4 f6 esc"}
+TYPED = {"/": "Give a command", "@": "Name a file or an agent", "$": "Name a skill", "esc": "Go back. Twice stops the work"}
+reads = state("help", first=0)  # the first row that shows, in a window too low for all
+
+def helps(key_):
+  """What a key of the help does, once the help is gone."""
+  Help.shown().end()
+  press("type", key_) if len(key_) == 1 else press(key_, over=True)
+click("helps")(helps)
+
+class Help(View):
+  """What he does most, on one screen. A key that stands there does its act from there too."""
+  def groups(self):
+    said = {one: words.partition(". ")[0] for _, one, _, words in keys_()} | TYPED
+    return {group: [one for one in those.split() if one in said] for group, those in SHOWN.items()}, said
+  def sheet(self):
+    those, said = self.groups()
+    line = lambda sign_, words, **o: row(text(sign_, w=13), text((words, "dim"), cut=True, grow=True), **o)
+    parts = [[text((group, "bold")), *[line(keyed(one), said[one], on="" if one[-5:] == "enter" else f"helps {one}") for one in ones]] for group, ones in those.items()]
+    parts.append([text(("Signs", "bold")), *[line((sign_, look_), words) for sign_, look_, words in SIGNS]])
+    under = lambda some: [x for part in some for x in ["", *part]][1:]
+    rows, wide, high = under(parts), (me.width - 2 * edge() - 7) // 2, max(3, me.height - 11)
+    if me.width >= 90: rows = [row(column(left, w=wide), text("", w=3), column(right, w=wide)) for left, right in itertools.zip_longest(under(parts[:2]), under(parts[2:]), fillvalue="")]
+    reads.first = max(0, min(reads.first, len(rows) - high))
+    return sheet("Help", *rows[reads.first:reads.first + high], told=f"rows {reads.first + 1} to {reads.first + high} of {len(rows)}" if len(rows) > high else "")
+  def move(self, by): reads.first += by
+  def keys(self): return [("k", "all keys", lambda: (self.end(), keys())), ("ctrl+p", "all commands", lambda: helps("ctrl+p"))]
+  def __call__(self, name, *x):
+    one = x[0][:1] if name == "type" else name
+    if one == "f1": return self.end()
+    return helps(one) if one not in ("esc", "up", "pageup", "enter") and any(one in ones for ones in self.groups()[0].values()) else super().__call__(name, *x)
+
+@command
+def help():
+  """See what you do most, with its key, and what each sign says."""
+  if not Help.shown(): reads.first = 0; Help.open()
 
 @wrap("offers")
 def _(below):
