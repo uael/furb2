@@ -1304,11 +1304,11 @@ def line(said):
     case {"entry": f}: entry(**f)
     case {"you": who, "may": may, "people": all_}: gathered(who, may, all_)
     case {"open": entries}:
-      ends = {f["said"][1] for f in entries if f["said"][0] == "done"}  # what runs stands at the end, however far back it began
+      closed = {f["said"][1] for f in entries if f["said"][0] == "done"}  # what runs stands at the end, however far back it began
       for f in entries:
         kind, name, own = f["said"][0], f"{f['said'][0]}{f['row']}", agents.setdefault(f["agent"], State())
-        if {kind, name, (f.get("line") or "").partition(":")[0]} & {"done", *ends}: was = own.get("last", ""); entry(**f); own["last"] = was
-        if kind == "done" or name in ends or not (a := begins(f["agent"], name, kind, f["said"][1], f["said"][2:], f["at"])).guess: continue
+        if {kind, name, (f.get("line") or "").partition(":")[0]} & {"done", *closed}: was = own.get("last", ""); entry(**f); own["last"] = was
+        if kind == "done" or name in closed or not (a := begins(f["agent"], name, kind, f["said"][1], f["said"][2:], f["at"])).guess: continue
         a.end = a.guess = None; touched.add(a); unended[:] = [*(b for b in unended if b is not a), a]  # it came in one step with the past
     case {"first": name}: me.first = name
     case {"past": entries, "view": name, "before": before, **more_}:
@@ -1336,7 +1336,7 @@ def line(said):
         if about is None: ends(name)
         else:
           if (was := agents.setdefault(name, State()).get("folder", ".")) != about.get("folder", was):  # what it found there is elsewhere
-            seen["paths"] = []; seen.update({key: {"at": 0, "got": []} for key in seen if key[:9] == '{"paths":' and json.loads(key).get("to") == name})
+            last_seen["paths"] = []; seen.update({key: {"at": 0, "got": []} for key in seen if key[:9] == '{"paths":' and json.loads(key).get("to") == name})
           agents[name].update(about); me.anew = me.anew and name != me.opened
     case {"commands": now}: me.commands = {**me.commands, **now}
     case {"config": now}: me.config = now
