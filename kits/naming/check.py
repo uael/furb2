@@ -5,6 +5,7 @@ COMMANDS = ["/rename_session Red door"]
 LINES = {"/rename_session Red door": {"name": "Red door"}}
 PLANTS = [
   ("a name is asked of the model that does the hard work", 'start_agent("naming", settings["model"]', 'start_agent("naming", ""'),
+  ("a name that he gives ends with a line end", "(await _writes(name)).strip()", "await _writes(name)"),
   ("an agent names the session by its words", 'who[:1] != "@" or ', ""),
   ("what people say to each other names it", 'to[:1] == "@" or ', ""),
   ("each agent names the session", ' or "by" in getattr(me, "given", {})', ""),
@@ -92,7 +93,15 @@ def slow(texts, Walk):
   w = _begun(texts, Walk, "Repair the login"); w.give(_open(w, "talk")[0], "naming"); w.now += 56; w.step("tick")
   if _open(w, "ask") or not _open(w, "talk"): return f"after 56 s there is open {_asks(w)}"
 
-SCENES = {"the first work of a person names the session": names, "a greeting names nothing": greeted, "who else speaks names nothing": others, "a model that names badly": wrong, "a model that never answers": slow}
+def given(texts, Walk):
+  """A person asks for a name: it is written as his, and the agent reads what the session is called now."""
+  w = _begun(texts, Walk, "Call this Red door", named=0)
+  w.give(_open(w, "reply")[0], ["print([await rename_session('Red door')])", 100])
+  if (made := [w.open[one][2][0] for one in _open(w, "bash")]) != ["furb sessions rename \"${FURB_BY#*@}\" 'Red door'"]: return f"the name is written by {made}"
+  w.give(_open(w, "bash")[0], [0, "Red door\n"])
+  if not any("['Red door']" in t[1] for t in _reads(w)): return f"the agent reads {_reads(w)}"
+
+SCENES = {"a person gives the name": given, "the first work of a person names the session": names, "a greeting names nothing": greeted, "who else speaks names nothing": others, "a model that names badly": wrong, "a model that never answers": slow}
 
 def unnamed(w):
   """A model that never answers, and one that fails, give no name, and nothing of them stands in his talk or stops the reply to him."""
