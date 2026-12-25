@@ -1,0 +1,6 @@
+plants-11: holds (28.6 s, 77 of processor)
+states: holds (41.9 s, 14 of processor)
+faces: holds (0.2 s, 0 of processor)
+settings: holds (15.8 s, 7 of processor)
+reload_sees: holds (44.6 s, 14 of processor)
+reload_kills: holds (26.4 s, 14 of processor)
