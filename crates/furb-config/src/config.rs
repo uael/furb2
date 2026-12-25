@@ -49,13 +49,13 @@ struct Key {
   value: Value,
   /// The file and the line that give the value, or nothing when the default holds.
   from: Option<(String, usize)>,
-  /// The place of the table that gives it. A later one wins, also over one that names the model.
+  /// The place of the table that gives it.
   rank: Layer,
 }
 
-/// Where a value stands. A later one wins, and of the parts of the file of the person that are for this folder the one with the longer path.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Layer { Default, Mine, Project, Part(usize), Own }
+/// Where a value stands. They are read in this order and the last one wins, and of the parts of the file of the person that are for this folder the one with the longer path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Layer { Default, Mine, Project, Part, Own }
 
 /// What a file says that cannot be, for one key or, with none, as a whole. Each other line of it holds.
 #[derive(Clone, Debug, Serialize)]
@@ -116,7 +116,7 @@ fn machine(places: &Places) -> String {
   format!("{} {}{lacks}{zone}, in {}", env::consts::OS, env::consts::ARCH, places.short(&places.folder))
 }
 
-/// Keep a text in the home of furb.
+/// Keep a text at a place, whole.
 fn kept(path: &Path, text: &[u8]) -> Outcome<()> {
   path.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| files::replace(path, text)).map_err(|why| format!("{}: {why}", path.display()))
 }
@@ -368,28 +368,24 @@ impl Config {
 
     let shared = if all.counts() { all.parsed(&all.shared(), true) } else { all.before() };
     let own = all.parsed(&all.shipped.own.clone(), true);
-    let whole = [(&mine, Layer::Mine), (&shared, Layer::Project), (&own, Layer::Own)];
-    let [of_mine, of_all, of_own] = whole.map(|(source, rank)| source.as_ref().map(|source| (source, source.doc.as_table() as &dyn TableLike, rank)));
-    let mut tables: Vec<_> = of_mine.into_iter().chain(of_all).collect();
+    if let Some(mine) = &mine { all.walk(mine, mine.doc.as_table(), ("", Layer::Mine)); }
+    if let Some(shared) = &shared { all.walk(shared, shared.doc.as_table(), ("", Layer::Project)); }
     if let Some((mine, all_parts)) = mine.as_ref().and_then(|mine| Some((mine, mine.doc.get("project")?.as_table_like()?))) {
       for (path, _) in all_parts.iter().filter(|(_, part)| !part.is_table_like()) {
         all.refuse((mine.file.clone(), mine.line(all_parts, path)), "project", format!("what counts in {path} alone is a table"));
       }
       let mut here: Vec<_> = all_parts.iter().filter_map(|(path, part)| Some((all.covers(path)?, path, part.as_table_like()?))).collect();
       here.sort_by_key(|(near, ..)| *near);
-      for (rank, (_, path, table)) in (0..).map(Layer::Part).zip(here) {
+      for (_, path, table) in here {
         if table.contains_key(TRUST) && !all.exact(path) {
           all.refuse((mine.file.clone(), mine.line(table, TRUST)), TRUST, ELSEWHERE.to_owned());
         }
-        tables.push((mine, table, rank));
+        all.walk(mine, table, ("", Layer::Part));
       }
     }
-    tables.extend(of_own);
-    for (source, table, rank) in tables {
-      all.walk(source, table, ("", rank));
-    }
+    if let Some(own) = &own { all.walk(own, own.doc.as_table(), ("", Layer::Own)); }
     if let (Some(from), Ok(one)) = (all.trust.from.clone(), all.setting(TRUST)) {
-      all.give(one, all.trust.value(), (from, Layer::Part(0)));
+      all.give(one, all.trust.value(), (from, Layer::Part));
     }
     if let Some((_, why)) = all.waits() {
       all.refuse((all.places.short(&all.places.folder), 0), TRUST, why);
@@ -551,7 +547,7 @@ impl Config {
       let (line, value) = (source.line(table, name), given::<Value>(Some(item)));
       if key == TRUST {
         // His parts are read before all else, and tell there what is wrong.
-        if !matches!(rank, Layer::Part(_)) {
+        if rank != Layer::Part {
           self.refuse((source.file.clone(), line), TRUST, ELSEWHERE.to_owned());
         }
         continue;
@@ -566,7 +562,7 @@ impl Config {
 
   fn give(&mut self, one: Setting, value: Value, (from, rank): ((String, usize), Layer)) {
     let key = Key { one, value, from: Some(from), rank };
-    if let Some(old) = self.keys.iter_mut().find(|old| old.one.key == key.one.key && old.rank <= rank) { *old = key }
+    if let Some(old) = self.keys.iter_mut().find(|old| old.one.key == key.one.key) { *old = key }
   }
 }
 
@@ -754,7 +750,7 @@ impl Config {
   pub(crate) fn trusts(&self, name: &str) -> Outcome<&Kit> {
     let kit = self.wanted(name)?;
     let made = self.shipped.own.parent().is_some_and(|session| kit.folder.starts_with(session.join(".furb/kits")));
-    if !made || self.turns(name).is_some_and(|key| matches!(key.rank, Layer::Part(_))) {
+    if !made || self.turns(name).is_some_and(|key| key.rank == Layer::Part) {
       return Ok(kit);
     }
     Err(format!("the kit {name} was made in this session, so it starts no program on your machine until you turn it on for this folder: /config kits.{name}.on true place=here"))
@@ -942,19 +938,17 @@ impl Config {
 
   /// Change a file of settings as it stands now. Hold the lock.
   fn change(&self, path: &Path, change: impl FnOnce(&mut DocumentMut) -> Outcome<()>) -> Outcome<()> {
-    let fault = |why: io::Error| format!("{}: {why}", path.display());
     let (head, text) = match fs::read_to_string(path) {
       Err(why) if why.kind() == io::ErrorKind::NotFound => (HEAD, String::new()),
       // The settings of before hold, so the change goes into those.
       Ok(text) if text.is_empty() => ("", fs::read_to_string(self.whole(path)).unwrap_or_default()),
-      got => ("", got.map_err(fault)?),
+      got => ("", got.map_err(|why| format!("{}: {why}", path.display()))?),
     };
     let mend = |(line, why)| format!("{}:{line}: mend this first: {why}", self.places.short(path));
     let mut doc: DocumentMut = text.parse().map_err(|why| mend(torn(&text, &why)))?;
     change(&mut doc).map_err(|why| format!("{}: {why}", self.places.short(path)))?;
     let text = format!("{head}{}", commented(&text, doc.to_string()));
-    let kept = if text.is_empty() { b"\n" } else { text.as_bytes() }; // an empty file counts as torn
-    path.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| files::replace(path, kept)).map_err(fault)
+    kept(path, if text.is_empty() { b"\n" } else { text.as_bytes() }) // an empty file counts as torn
   }
 
   /// The part of the file of the person for this folder, by the name that it has there.

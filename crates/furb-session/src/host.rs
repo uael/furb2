@@ -1242,7 +1242,6 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
     first.clone_into(&mut client.first);
   }
   let live = |session: &Session| !session.ended() && session.born.is_some();
-  let mut lists = BTreeMap::<&str, Value>::new();
   for session in agents.values().filter(|session| live(session)) {
     let agent = &*session.name;
     let heard = client.heard.get(&*session.id).copied().unwrap_or(0);
@@ -1250,9 +1249,9 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
       if session.waits.n > heard {
         client.put(&One("waits", One(agent, serde_json::from_str::<&RawValue>(&session.waits.now)?)));
       }
-      if session.commands > heard && let orders = session.orders()? && !orders.is_null() {
-        let same = lists.iter().find(|(_, one)| **one == orders).map(|(name, _)| json!(name));
-        lists.insert(agent, same.unwrap_or(orders));
+      let sees = client.caller.stage != Stage::Window || client.sees == *session.id;
+      if sees && session.commands > heard && let orders = session.orders()? && !orders.is_null() {
+        client.put(&One("commands", One(agent, orders)));
       }
       if session.works.n > heard {
         client.put(&One("agents", One(agent, serde_json::from_str::<&RawValue>(&session.works.now)?)));
@@ -1266,9 +1265,6 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
         client.put(&One("flow", (agent, call, text)));
       }
     }
-  }
-  if !lists.is_empty() {
-    client.put(&One("commands", lists));
   }
   client.flows.retain(|(agent, call), _| agents.get(agent).is_some_and(|session| session.open.contains_key(call)));
   let gone: Vec<String> = client.heard.keys().filter(|agent| !agents.get(*agent).is_some_and(live)).cloned().collect();
@@ -1298,6 +1294,12 @@ fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (befo
   let mut sides = Vec::new();
   let own = find(agents, of).map(|one| &one.id);
   let all = own.is_some() && own == eldest(agents).map(|first| &first.id);
+  if let Some(one) = find(agents, of).filter(|one| client.caller.stage == Stage::Window && client.sees != *one.id) {
+    client.sees = one.id.to_string();
+    let orders = one.orders()?;
+    if !orders.is_null() { client.put(&One("commands", One(&one.name, orders))); }
+  }
+  if most == 0 { return Ok(()) }
   for session in agents.values().filter(|session| all || Some(&session.id) == own) {
     let upto = before.map_or(Some(session.synced + 1), |before| before.iter().find(|(name, _)| session.is(name)).map(|(_, row)| *row));
     sides.extend(session.born.zip(upto).map(|(born, upto)| (session, born, upto, None::<Peekable<IntoIter<(i64, f64)>>>)));

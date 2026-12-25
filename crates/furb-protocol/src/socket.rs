@@ -175,7 +175,7 @@ impl Caller {
 
   /// A window that begins hears of its past once it has its place in each agent.
   fn view<'a>(&mut self, of: Cow<'a, str>, (before, most): (Option<&RawValue>, Option<i64>), begins: bool) -> Result<What<'a>, String> {
-    let most = most.and_then(|most| usize::try_from(most).ok()).unwrap_or(300).clamp(1, 4000);
+    let most = most.and_then(|most| usize::try_from(most).ok()).unwrap_or(300).min(4000);
     if begins {
       (self.from, self.last, self.view, self.stage) = (Some(BTreeMap::new()), Some(0), Some((of.into_owned(), most)), Stage::Window);
       return Ok(What::Nothing);

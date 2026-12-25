@@ -55,7 +55,7 @@ class Open(Session):
     for line in map(json.loads, lines):
       self.seen.append(line)
       if "config" in line: self.config = {one["key"]: one for one in line["config"]["keys"]}; self.wrong_ = line["config"]["wrong"]
-      if "main" in (now := line.get("commands", {})): self.can = [one["name"] for one in (now[now["main"]] if isinstance(now["main"], str) else now["main"])]
+      if "main" in (now := line.get("commands", {})): self.can = [one["name"] for one in now["main"]]
 
   def wait(self, what, most, check):
     began = time.monotonic()

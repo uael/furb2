@@ -118,7 +118,8 @@
 //! takes all in their order. `kit` is the kit that gives it, or `furb`. `label` is its name in a list for people: empty for one meant for agents,
 //! which a person can give too, and missing when its kit does not say for whom it is. `of` in a word says what it names, as `"agent"`, or lists its
 //! few values. `now` stands at an older name, for that of today. A command can have its kit in front, as `/git:commit`. Of two kits with one name the
-//! last to begin has the bare name, and the other one is listed so. The name of another agent in place of a list stands for its list in this line.
+//! last to begin has the bare name, and the other one is listed so.
+//! A window hears this of the agent alone whose view it asked for last. `{"view": agent, "most": 0}` says that it looks at that one and gives no past.
 //!
 //! # Settings
 //!

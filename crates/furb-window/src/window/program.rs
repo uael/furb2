@@ -79,12 +79,13 @@ impl Program {
   /// one that closed what it writes has ended.
   pub(super) fn receive(&mut self, mut each: impl FnMut(Option<&RawValue>) -> Result<()>) -> Result<bool> {
     self.send();
+    let had = self.rest.len();
     // It ends before so many bytes only when the other side is gone, or with the fault that says that nothing more is there now.
     let lost = match (&self.stream).take(MOST).read_to_end(&mut self.rest) {
       Ok(size) => (size as u64) < MOST,
       Err(why) => why.kind() != ErrorKind::WouldBlock,
     };
-    let end = self.rest.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
+    let end = self.rest.iter().skip(had).rposition(|byte| *byte == b'\n').map_or(0, |at| had + at + 1);
     for line in self.rest.get(..end).unwrap_or_default().split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
       let said = serde_json::from_slice::<&RawValue>(line).ok();
       if said.is_none() {

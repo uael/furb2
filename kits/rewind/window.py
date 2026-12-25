@@ -167,7 +167,7 @@ def quieter(x):
   if "lead" in o: o["lead"] = [[p, "faint" + " aside" * ("aside" in style), *rest] for p, style, *rest in o["lead"]]
   return ["t", o, [[p, "dim", *rest] for p, _, *rest in x[2]]]
 
-def can(agent): return me.may == "command" and any(one["name"] == "revert" for one in me.commands.get(agent, []))
+def can(agent): return me.may == "command" and any(one["name"] == "revert" for one in me.commands.get(state("view").agent, []))
 def sent_at(agent, line):
   """When he sent this command, while its end has not come."""
   return next((p["at"] for p in state("sent").values() if p["line"].get("to") == agent and p["line"].get("command") == line), None)

@@ -1300,7 +1300,7 @@ def line(said):
       for name, about in now.items():
         if about is None: ends(name)
         else: agents.setdefault(name, State()).update(about); me.anew = me.anew and name != me.opened
-    case {"commands": now}: me.commands = {**me.commands, **{name: now[its] if isinstance(its, str) else its for name, its in now.items()}}  # a name stands for the same list as that agent has in this line
+    case {"commands": now}: me.commands = {**me.commands, **now}
     case {"config": now}: me.config = now
     case {"seen": key, "bytes": dict(got)}: arrives(shots.get(key.partition(" ")[2]) or types.SimpleNamespace(size=None), **got)
     case {"seen": key, "paths": paths, **more}: me.quiet = 0; seen[key].update(got=paths, came=True, fault=more.get("fault")); seen["paths"] = paths
@@ -1388,7 +1388,7 @@ def receive(kind, *x):
     case ["home", path]:
       if (path := (path or "").rstrip("/")) != me.home: me.home = path; marked.cache_clear()
     case ["linked"]:
-      me.linked, me.why, me.tied = True, "", me.now
+      me.linked, me.why, me.tied, me.sees = True, "", me.now, None
       live.clear()
       for key, one in seen.items():
         if key[:1] == "{": one["at"] = 0
@@ -1455,6 +1455,7 @@ def leaves():
 
 def draw():
   gap, me.quiet = me.quiet, None
+  if me.linked and me.sees != view.agent: me.sees = view.agent; do("send", {"view": view.agent, "most": 0})  # the session tells the commands of this one alone
   next_ = max(me.drawn + (me.now - max(me.near, me.began) > 60), min(me.then or 1e300, me.drawn + (gap or 0)))  # what others write shows with the next frame, and with nobody at the keys for a minute it draws once a second
   if me.near != me.now > 0 and not me.dirty and me.now < next_: me.due = min(me.due or 1e300, next_); return None
   me.frame, opens = {}, not me.whole and me.now - me.began < 1

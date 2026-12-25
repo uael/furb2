@@ -1,6 +1,6 @@
 # furb-session: the loop of a session
 
-Its `lib.rs` says how a session goes on. The decisions behind it stand in the skills `design-log` and `design-people`, and in `crates/furb-machine/AGENTS.md` for commands and a full disk.
+Its `lib.rs` says how a session goes on. The decisions behind it stand in the skills `design-log` and `design-people`, for commands and a full disk in `crates/furb-machine/AGENTS.md`. `src/AGENTS.md` finds faults.
 
 ## What must hold
 
@@ -26,7 +26,7 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 ## What was decided
 
 - What an agent was given names no build, or each landing gives it all kits again. A kit is told its folder below `.build` (90), and all sessions share one first snapshot (90).
-- A window gets the last rows of what it shows (88), in the call that sets its place in each log, so no row is lost or twice.
+- A window gets the last rows of what it shows (88), in the call that sets its place in each log, so none is lost or twice, and the commands of that agent alone.
 - With no `TERM` the daemon asks the login shell for its PATH, once, on the thread that lays the first job (84; always 70).
 - A furb is one folder, program and texts, and `build.json` names the one that serves and the one before (93). A newer one begins by `exec` between two steps. When an agent does not open in it, or its own text fails at a step, the session goes back, whole, says why once and takes it no more. To open a copy of each agent first (30) took 15 to 35 minutes.
 - The one to go back to is 1 to 2 hours old, whatever landed since (88), and `later` is next in its place. The last one before (60) had the fault too in 88 of 100 plays.
@@ -46,5 +46,3 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - A way back opens the old moment first and stops what came later once that stands (92). Meanwhile no save, sleep or tick, as `way` says.
 - Kept at a cut of code: `lose` (90), the four forms of `again` (80), and a second supervisor for a command whose own was killed (80).
 - Behind `@` `nucleo-matcher` seeks in a list that stands in memory (88). A kit in the window (0) takes 94 ms for a key. What can do without the list goes to `opens`, since a new daemon has none for seconds.
-
-How to find a fault of a session stands in `src/AGENTS.md`.

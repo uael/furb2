@@ -31,6 +31,8 @@ pub(crate) struct Client {
   pub(crate) stands: Stands,
   /// Which agent hears what names none, as it was told last.
   pub(crate) first: String,
+  /// The agent that a window looks at, by its id: it hears the commands of that one alone.
+  pub(crate) sees: String,
   /// How much it was told of each agent that no row holds: each `News` of that agent with a higher number is new to it.
   pub(crate) heard: BTreeMap<String, u64>,
   /// At which change of the settings it was last told of them.
@@ -102,7 +104,7 @@ pub(crate) async fn receive(stream: &UnixStream, rest: Vec<u8>, most: Option<Dur
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>, caller: Caller) -> Self {
-    Self { stream, sending: false, said: Vec::new(), ends: Vec::new(), caller, stands: (Vec::new(), Vec::new()), first: String::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), keeps: None, people: 0, looks: 0, searches: Searches::default(), held: String::new() }
+    Self { stream, sending: false, said: Vec::new(), ends: Vec::new(), caller, stands: (Vec::new(), Vec::new()), first: String::new(), sees: String::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), keeps: None, people: 0, looks: 0, searches: Searches::default(), held: String::new() }
   }
 
   /// How long it may say nothing. The machine of a window that is silent for longer is gone, and so is who does not read that it ends.
