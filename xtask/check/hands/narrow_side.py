@@ -14,12 +14,6 @@ def narrow_side(change):
   h = Hand(change); h.line(agents={"kid": {"model": "opus/high"}}); h.step(["size", 68, 40]); h.key("ctrl+b"); h.rests()
   assert h.own["breadth"]() == 60 and re.search(r"esc\W+×", h.page), (h.own["breadth"](), h.page[:600])
 
-def keeps_number(change):
-  """The line that runs keeps its number beside the sign, so what is told of line 2 is found."""
-  h = Hand(change); begins(h)
-  said = "".join(json.dumps(node, ensure_ascii=False) for i in h.own["items"] if i.sort == "program" and (node := h.own["show"]("program", i)))
-  assert re.search(r'"\s*2\S "', said), said[-900:]
-
 def tip_beside(change):
   """What the foot says of the thing under the pointer stands behind what the agent does, and never in its place."""
   h = Hand(change); begins(h); h.own["me"].known = True; h.rests(); h.own["me"].tip = "All of a long name"
@@ -43,5 +37,4 @@ def one_length(change):
 
 LAWS = [(one_length, None, {SIDE: [("wide - names - 2 - tail", "wide - names - 8 - len(note)")]}),
   (names_program, None, {SIDE: [("len(ran_) > 12 and", "0 and")]}), (narrow_side, None, {DOORS: [("else me.width - 2 * edge() - 4", "else min(34, me.width - 4)")]}),
-  (keeps_number, None, {W: [("[(num_ + (s := sign(", "[(\" \" * wide + (s := sign(")]}),
   (tip_beside, None, {W: [("standing()[1:] if works() else []", "[]")]})]

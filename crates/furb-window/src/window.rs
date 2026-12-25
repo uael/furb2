@@ -55,7 +55,7 @@ const STILL: f64 = 0.06;
 const FUEL: u64 = 10_000_000_000;
 /// Names to the window that takes the place of this one the page that stands on the screen, so another session with no page of its own begins below it.
 const UNDER: &str = "FURB_LEFT";
-const PAGE: Kind = Kind { name: "window-page", version: 1 };
+const PAGE: Kind = Kind { name: "window-page", version: 2 };
 /// After so many faults of its sandbox in a row, a window ends and says why.
 const FAULTS: u32 = 3;
 /// A fault that comes this many seconds after another one is of the same row.
@@ -353,13 +353,11 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   // One that stays is tried again by his next word there.
   if !slot.mine { let _none = fs::remove_file(here.site.session.join(furb_protocol::ARCHIVED)); }
   let edit = edited(&slot, &mut next)?;
-  let left: Option<((usize, usize), String, String)> = [Some(slot.file("left")), env::var_os(UNDER).map(PathBuf::from)].into_iter().flatten().find_map(|path| slot::read(&path, PAGE).ok()?);
-  let (parts, shown) = left.filter(|(size, ..)| *size == (room.wide, room.high)).map_or_default(|(_, parts, shown)| (parts, shown));
+  let left: Option<((usize, usize), String, String, usize)> = [Some(slot.file("left")), env::var_os(UNDER).map(PathBuf::from)].into_iter().flatten().find_map(|path| slot::read(&path, PAGE).ok()?);
+  let (parts, shown, empty) = left.filter(|(size, ..)| *size == (room.wide, room.high)).map_or_default(|(_, parts, shown, empty)| (parts, shown, empty));
   face.begins(&shown)?;
-  if shown.is_empty() {
-    // Where the widgets say it too. To make the first sandbox of a new build takes seconds, and a screen with nothing on it reads as a crash.
-    face.does(Act::Waits("Loading the session"))?;
-  }
+  // Where the widgets say it too. To make the first sandbox of a new build takes seconds, and a screen with nothing on it reads as a crash.
+  if shown.is_empty() { face.does(Act::Waits("Loading the session"))?; }
   // The kits that agents took stand in what the widgets kept, so a window that goes on has them from its start.
   let taken = old.pointer("/taken/names").and_then(|names| BTreeSet::deserialize(names).ok()).unwrap_or_default();
   let (stands, mut texts) = Stands::comes(|| Stands::now(&(here.runs)(), &here.shipped.root, &config, &taken), &mut *face)?;
@@ -373,6 +371,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), later: None, news: None, redraw: false, picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, slot, sent,
     goes: Goes::On, wrong: String::new(), taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, stands: Some(stands), newer: Newer::Out,
   };
+  window.painter.empty = empty;
   let done = window.begin(&to_raw_value(&old)?, others).and_then(|()| window.keep(f64::INFINITY));
   if done.is_ok() && window.refused().is_none() && let Some(edit) = edit {
     drop(fs::remove_file(edit));
@@ -934,7 +933,7 @@ impl Window<'_> {
   /// Write what must outlive this window once its time came, and with no end of the time all of it before this returns.
   fn keep(&mut self, now: f64) -> Result<()> {
     if self.page.due.is_finite() && now >= self.page.due {
-      self.page.text = json!([[self.room.wide, self.room.high], self.parts, self.face.leaves(&self.painter.page())]).to_string();
+      self.page.text = json!([[self.room.wide, self.room.high], self.parts, self.face.leaves(&self.painter.page()), self.painter.empty]).to_string();
     }
     // Nobody misses a page that the disk refuses: the next window begins on an empty one.
     let _refused = self.page.keep(now);

@@ -1221,12 +1221,12 @@ def past(entries, name, before):
     if a.end is None: a.guess, a.end = True, a.at; touched.add(a)
   arranges()
   me.empty = 0 if len(items) > many else me.empty + bool(asked)
+  emit("grown", 0, 0)
   if not me.paged and name == view.agent:
     me.pages += 1
     key = (places.get(view.agent) or [""])[0]
     if behind() and me.pages < 10 and (view.agent not in me.past or key and not any(i.key == key for i in items)): more()  # he read further up, so the page holds until that is here
     else: me.paged = True; stands_whole()
-  emit("grown", 0, 0)
 
 def stands_whole():
   """The page shows by itself once its past is here and who lives is known, since the side and the input tell that."""
@@ -1300,9 +1300,12 @@ def line(said):
     case {"entry": f}: entry(**f)
     case {"you": who, "may": may, "people": all_}: gathered(who, may, all_)
     case {"open": entries}:
+      ends = {f["said"][1] for f in entries if f["said"][0] == "done"}  # what runs stands at the end, however far back it began
       for f in entries:
-        a = begins(f["agent"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"])
-        if a.guess: a.end = a.guess = None; touched.add(a); unended[:] = [*(b for b in unended if b is not a), a]  # it came in one step with the past
+        kind, name, own = f["said"][0], f"{f['said'][0]}{f['row']}", agents.setdefault(f["agent"], State())
+        if {kind, name, (f.get("line") or "").partition(":")[0]} & {"done", *ends}: was = own.get("last", ""); entry(**f); own["last"] = was
+        if kind == "done" or name in ends or not (a := begins(f["agent"], name, kind, f["said"][1], f["said"][2:], f["at"])).guess: continue
+        a.end = a.guess = None; touched.add(a); unended[:] = [*(b for b in unended if b is not a), a]  # it came in one step with the past
     case {"first": name}: me.first = name
     case {"past": entries, "view": name, "before": before, **more_}:
       if not me.whole and view.agent == me.asking and name == me.first: view.agent = name  # the one that this window was left on is gone

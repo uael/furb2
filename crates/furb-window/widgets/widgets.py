@@ -160,7 +160,7 @@ def _(a): view.read or setattr(places, a, [items[where.at].key, where.skip] if w
 @on("shows")
 def _(agent):
   key, skip = places.get(agent) or ("", 0)
-  now.full = True
+  now.full = not me.held  # the page of the window before stands on with the empty rows that it had
   where.at, where.skip = next((n for n, i in enumerate(items) if i.key == key), None), skip
   if where.at is not None and not me.held: stand(where.at, skip)  # a held page is as large as it was, and no height is known yet
 
@@ -168,7 +168,7 @@ def _(agent):
 def grown(many, place):
   """So many things came at this place. None says that all of a past that was asked for is here."""
   if where.at is not None and place <= where.at: where.at += many
-  if not many and where.at is None: now.full = True  # the past of a page that was nearly empty takes the rows that stood free under it
+  if not many and where.at is None and sum(me.laid.get(key, 0) for key in me.at) < me.room: now.full = True  # a page that was not full
   if not many and now.seek and now.looks: find(1)
 
 @widget("hold")
@@ -610,7 +610,7 @@ def program(i):
   told = [(one[0], "dim" if one[1] == "bad" and mended else one[1], *one[2:]) for one in summed(live_ if live_ and how == "shut" else those, bad, how == "shut")]
   if how == "shut" and told == [("Computed", "")] and (r_ := unsaid(a, those)): told = [("Printed ", ""), (short(next((r for r in reversed(r_) if re.search(r"\w", r)), r_[-1]).strip(), 90), "")]
   why = plain(str(bad[1])).strip() if bad and not mended and how == "shut" and not re.match(r"exit \d+: ", str(bad[1])) else ""  # a fault says why at once
-  if bad and how == "shut" and (at_ := culprit(those, bad)) and at_.kind == "bash": told = [("Ran ", ""), (short(ran_as(at_.words[0]), 90), "")]
+  if bad and how == "shut" and (b := culprit(those, bad)) and b.kind == "bash": told = [("Ran ", ""), (short(ran_as(b.words[0]), 90), "")]
   if odd and how == "shut" and not bad and (at_ := next((b for b in those[::-1] if b.kind == "bash" and fault_of(b)), None)):  # what failed goes first
     rest_ = summed([b for b in those if b is not at_], None, True) if those[1:] else []
     told = [("Ran ", ""), (short(ran_as(at_.words[0]), 60), ""), *([(", ", "dim"), (rest_[0][0][:1].lower() + rest_[0][0][1:], *rest_[0][1:]), *rest_[1:]] if rest_ else [])]
@@ -838,8 +838,8 @@ def coded(a, code, those, bad, shown, whole, key):
     for b in runs_: lit_at.setdefault((b.agent, b.name), me.now)
     lit_ = bool(runs_) or any(me.now - lit_at.get((b.agent, b.name), 0) < 0.3 for b in here)  # what ends a moment after it showed keeps its ground that long, or the line flashes
     if lit_ and not runs_: again(0.3)
-    num_ = f"{n:>{wide}}"
-    lead = [(num_ + (s := sign(max(runs_, key=on_him)))[0], s[1], *[f"whole {key}"] * (not whole))] if runs_ else [(num_ + icon("failed")[0], "bad aside")] if fails else [(num_ + "  ", "faint aside")]
+    sign_ = sign(max(runs_, key=on_him)) if runs_ else (icon("failed")[0], "bad aside") if fails else (str(n), "faint aside")  # one sign alone
+    lead = [(f"{sign_[0].strip():>{wide}}  ", sign_[1], *[f"whole {key}"] * (bool(runs_) and not whole))]
     got = came_of(here[0]) if len(here) == 1 and not (runs_ and here[0].kind == "bash") else overdue(here[0]) if len(here) == 1 else (overdue(runs_[0]) if len(runs_) == 1 and runs_[0].kind == "bash" else [(f"  {len(runs_)} running", "dim")] * (len(runs_) > 1)) if runs_ and len(here) > 1 else came_of(here[-1]) if here and not runs_ else []
     took = (seconds(int(lasted) if runs_ else lasted)) if lasted >= 1 else ""
     beside_ = open_ and len(here) == 1 and here[0].kind == "write" and not here[0].error
@@ -848,7 +848,7 @@ def coded(a, code, those, bad, shown, whole, key):
     long_ = [(f"  … +{longs[n]}", "faint", f"whole {key}")] if n in longs and not whole else []
     made.append(text(*([[rows[n - 1], "faint"]] if n > never else (not runs_ and show("named", colored[n - 1], a, n) or colored[n - 1]) if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_ or beside_, role="code", fill="live" if lit_ else "", on=f"line {at}" if here or len(rows[n - 1]) + sum(len(p[0]) for p in long_) > (me.width - 2 * edge() - 6 - wide) // (1 if rows[n - 1].isascii() else 2) else ""))  # a line that stands whole has nothing to open
     under = [box(x, edge="none", left=wide + 2) for x in (came(here, rows[n - 1], True, key) if open_ else [] if runs_ else below_(here, at) or (folds.get(key) or fails) and ends_with(here, at) or ())]
-    if runs_ and not open_: tail += [["b", {"before": [[f"{n if len({b.line for b in those if b.end is None}) > 1 else '':>{wide}}└ " if not k else " " * (wide + 2), "faint aside"]]}, *nodes([x])] for k, x in enumerate(below_(here, at))]  # what comes and goes while it runs stands at the foot with the number of its line, so no line of the program moves
+    if runs_ and not open_: tail += [["b", {"before": [[f"{'':>{wide}}└ " if not k else " " * (wide + 2), "faint aside"]]}, *nodes([x])] for k, x in enumerate(below_(here, at, f"  output of line {n}" if tail or any(map(str.strip, rows[n:])) else ""))]  # what comes and goes while it runs stands at the foot, so no line of the program moves, and says whose it is once other lines stand between
     else: made += under
     made += [box(x, edge="none", left=wide + 2) for x in show("under", a, n) or []]
     if fails and not any(b.error for b in here) and not (under and here[0].kind == "bash" and here[0].value and str(bad[1]).strip() in plain(str(here[0].value[1]))): made.append(text((bad[1], "bad"), lead=(" " * (wide + 2), "aside"), most=6))
@@ -908,7 +908,7 @@ def overdue(a):
 
 lit_at = {}  # a command to when its line first showed that it runs
 began_out = {}  # a command to when its first output came
-def below_(here, at):
+def below_(here, at, whose=""):
   """What stands under a line that nobody opened: what a running command writes, several calls that run or failed, and what a kit draws."""
   if len(here) == 1:
     b, (count, _, _, rows) = here[0], wrote(here[0]) if here[0].kind == "bash" and here[0].end is None else (0, "", 0, [])
@@ -916,7 +916,7 @@ def below_(here, at):
     if count and (wait := began_out.setdefault((b.agent, b.name), me.now) + 0.12 - me.now) > 0: again(wait); return []  # or the page jumps
     look = "call " + b.kind if has("call " + b.kind) else "call"
     if any(kit != "furb" and not wraps for kit, *_, wraps in brought["widget", look]): return [x for x in [show(look, b, True, False)] if x]
-    return [text(*in_inks(b, [r_]), cut=True, role="code", on=f"line {at}") for r_ in [r for r in rows if r.strip()][-3:]] if count else []
+    return [text(*in_inks(b, [r_]), cut=True, role="code", on=f"line {at}", right=(whose, "faint aside") if whose and not k else None) for k, r_ in enumerate([r for r in rows if r.strip()][-3:])] if count else []
   those = [b for b in here if b.end is None] + [b for b in here if b.error and b.error != "stopped"]
   made = [text(*called(b), lead=sign(b) if len(those) > 1 or b.end is not None else "", right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")] * (len(those) > 1), cut=True, role="code", on=f"line {at} {b.name}") for b in those[-5:]]
   return [text((f"… {len(those) - 5} more", "faint"))] * (len(those) > 5) + made

@@ -49,7 +49,7 @@ pub(crate) fn entry(db: &Connection, row: i64, Out { also, to }: Out) -> Result<
 }
 
 pub(crate) fn open_entries(db: &Connection, Out { also, to }: Out) -> Result<()> {
-  put(db, concat!("select string_agg('{' || ?1 || entry, ',' order by row) from ", shown!(), " where row in (select row from call)"), [also], to)
+  put(db, concat!("select string_agg('{' || ?1 || entry, ',' order by row) from ", shown!(), " where row in (", include_str!("open.sql"), ")"), [also], to)
 }
 
 /// Write the one text that a question gives, when it gives one.

@@ -66,6 +66,8 @@ pub(crate) struct Painter {
   ids: Vec<Id>,
   before: Vec<Id>,
   rest: Rest,
+  /// How many empty rows stand under the end of the feed. A window that begins anew has them from the one before, or its page would fall by so many rows.
+  pub(crate) empty: usize,
   top: usize,
   /// How many columns the feed has. What stands beside it is no part of a mark that goes over the feed.
   across: usize,
@@ -85,9 +87,7 @@ type Id = (u64, usize);
 /// How the feed stood when its end was last on the screen.
 #[derive(Default)]
 struct Rest {
-  /// The last item, and how many empty rows stood under it.
   last: u64,
-  free: usize,
   /// The item that the frame before ended with and how many of its rows stood below the screen, then how tall each item was.
   stood: (u64, usize),
   tall: Vec<(u64, usize)>,
@@ -482,7 +482,7 @@ impl Painter {
     let Frame { laid, skip, hits, rows, bar, floats, .. } = frame;
     self.news.clear();
     // The empty rows under an end that got shorter hold none of the list, and `skip` counts them, so the way up to its first row is longer by them.
-    serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows, hits, self.ids.len().saturating_sub(self.rest.free)))?;
+    serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows, hits, self.ids.len().saturating_sub(self.empty)))?;
     self.wide = wide;
     let mut same = self.before.iter().enumerate().filter(|(_, id)| id.0 != 0);
     self.moved = same.find_map(|(y, id)| Some(self.ids.iter().position(|one| one == id)? != y)).unwrap_or(false);
@@ -860,15 +860,15 @@ impl<'a> Frame<'_, 'a> {
     let high = high.min(lines.len().max(if high < usize::MAX / 4 { high } else { 0 }));
     let (last, held) = (node.at(2).list().last().map_or(0, |one| item(one.at(0).text())), opts.get("hold").text());
     let sought = self.sought(&mut lines, opts.get("seek").text(), hit).filter(|_| to).map(usize::cast_signed);
-    let Painter { ids, before, rest, .. } = &mut *self.painter;
+    let Painter { ids, before, rest, empty, wide: had, .. } = &mut *self.painter;
     let place = |(y, id): (usize, &Id)| Some(ids.iter().position(|one| one == id)?.cast_signed() - y.cast_signed());
     // The first row that both frames have, or the first one of the item that a person pressed: how far it stood above its place in the list.
     let up = before.iter().enumerate().filter(|(_, id)| if held.is_empty() { id.0 != 0 } else { id.0 == item(held) }).find_map(place);
     // What a person reads stays while he does not scroll: a row of an item that is as tall as it was, since one that grows can stand above it.
     let still = before.iter().enumerate().filter(|(_, id)| was.iter().any(|one| one.0 == id.0 && rest.tall.contains(one))).find_map(place).or(up);
     // Another page has none of the empty rows that stood under the one before, and those under a list that was shorter than the screen fill as soon as more of it comes.
-    rest.free *= usize::from((skip == 0 || up.is_some()) && was.iter().map(|one| one.1).sum::<usize>() >= high);
-    let [most, hidden, free] = [lines.len().cast_signed() - high.cast_signed(), skip.cast_signed(), rest.free.cast_signed()];
+    *empty *= usize::from(*had == 0 || (skip == 0 || up.is_some()) && was.iter().map(|one| one.1).sum::<usize>() >= high);
+    let [most, hidden, free] = [lines.len().cast_signed() - high.cast_signed(), skip.cast_signed(), empty.cast_signed()];
     // An item that opened is seen whole, or from its first row on when it is taller than the screen.
     let own = |id: &Id| id.0 == item(held);
     let whole = ids.iter().rposition(own).map_or(0, |end| ids.len() - end - 1).cast_signed().max(most - ids.iter().position(own).unwrap_or(0).cast_signed());
@@ -883,12 +883,12 @@ impl<'a> Frame<'_, 'a> {
       Some(up) if !held.is_empty() => (most - up).min(whole),
       _ if let Some(up) = still && opts.get("stay").yes() && rest.stood == (last, skip) => (most - up).max(-free),
       Some(up) if skip == 0 && rest.stood.1 == 0 => (most - up).min(0),
-      _ if skip > 0 || rest.stood.1 > 0 && rest.last == last => hidden - free,
+      _ if skip > 0 || *had == 0 || rest.stood.1 > 0 && rest.last == last => hidden - free,
       _ => 0,
     }.max(floor).min(most);
     let ends = skip == 0 || !held.is_empty() || sought.is_some();
     self.skip = usize::try_from(if ends { below } else { below + free }).unwrap_or(0);
-    (rest.last, rest.free) = if ends { (last, usize::try_from(-below).unwrap_or(0)) } else { (rest.last, rest.free) };
+    (rest.last, *empty) = if ends { (last, usize::try_from(-below).unwrap_or(0)) } else { (rest.last, *empty) };
     rest.stood = (last, self.skip);
     self.bar = if most > 0 || skip > 0 { opts.get("bar").list() } else { &[] };
     lines.truncate(lines.len() - usize::try_from(below).unwrap_or(0));
@@ -1213,6 +1213,12 @@ mod tests {
     let stands = |empty, room| (empty, json!(room));
     let ways = [free(false, 9), free(false, 7), free(false, 1), free(false, 1), free(true, 1)];
     assert_eq!(ways, [stands(0, 9), stands(2, 7), stands(3, 6), stands(3, 6), stands(0, 9)], "the room for the list is told without its empty rows");
+    let mut anew = Painter { empty: 2, ..Painter::default() };
+    let rows = [false, false, true].map(|full| {
+      framed(&mut anew, &feed(full, 7), 9, 9);
+      shown(&anew).iter().rev().take_while(|row| row.is_empty()).count()
+    });
+    assert_eq!(rows, [2, 2, 0], "a window that begins anew keeps the empty rows of the one before");
   }
 
   /// The first frame after a tall block shrank has too few items, since their number was chosen by the heights of the frame before.

@@ -65,7 +65,7 @@ def card(agent, how):
   if rank < 3: again(1 - me.now % 1 if gone_ < 60 else 60 - gone_ % 60)  # an hour needs no seconds, and each draws the page
   if sign == ("  ", "") and agent in (show("unread") or ()): sign = icon("unread")
   time_ = since(gone_) + " ago" * (rank == 3) if gone_ >= 60 else "now" * bool(at) if rank == 3 else f"{int(gone_)}s" if gone_ >= 1 else ""
-  owed_ = min((asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked), default=at)  # a step is short where the work is long
+  owed_ = min((asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked), default=at)  # a step is short, the work long
   if rank == 1 and owed_ and me.now - owed_ >= no_result.after and (last := show("gave", agent)) is not None and (dry := me.now - max(owed_, last)) >= no_result.after:
     if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does
     else: time_ = f"no result {since(dry)}"

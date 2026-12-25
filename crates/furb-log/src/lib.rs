@@ -518,7 +518,7 @@ impl Log {
   /// Writes the entry of one row.
   pub fn entry(&self, row: i64, out: Out) -> Result<()> { entries::entry(self.db()?, row, out) }
 
-  /// Writes the row of each call that is still open, in order, with commas between.
+  /// Writes the row of each call that is still open, and the reply that began it with its end, in order, with commas between.
   pub fn open_entries(&self, out: Out) -> Result<()> { entries::open_entries(self.db()?, out) }
 
   /// The text of a question that the agent was asked, by its name, and who asked it.

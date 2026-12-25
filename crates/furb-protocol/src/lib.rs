@@ -11,7 +11,7 @@
 //! comes, as `{"entry": {"agent": a, "row": r, "cause": c, "at": t, "said": [..], "undone": why}}`. A long look at files or at the settings comes without what
 //! it found, and `"left": n` beside it says how many bytes that is, for a look at that row. An agent that it does not name is read from its creation on, and so
 //! is each new one. With `"last": m` those that work begin at most m rows before their end and those that rest at their end, but the first one always gives
-//! its last rows. Then `{"open": [entries], "rows": {agent: row}}` comes once, before the first entry: the row of each open call, and after which row each
+//! its last rows. Then `{"open": [entries], "rows": {agent: row}}` comes once, before the first entry: each open call with the reply that began it, and after which row each
 //! agent is read. What is said after that line is answered in the sight of the client. Who comes back names these rows with no `last`, so an agent that is new since comes whole.
 //!
 //! A window begins with `{"window": true, "view": agent, "most": m}`. It gets no past row but by one line, after all that follows here: `{"past": [entries],
