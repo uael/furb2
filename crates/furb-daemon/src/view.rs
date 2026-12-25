@@ -3,6 +3,7 @@
 use furb_log::{Entry, Log, Result, row_of};
 use furb_protocol::{Did, Failed, Row};
 use serde_json::Value;
+use std::collections::HashMap;
 
 /// So much of a text a face gets with its row, in bytes.
 const MOST: usize = 8 << 10;
@@ -56,6 +57,10 @@ pub(crate) fn row(entry: &Entry, whole: bool, call: impl Fn(i64) -> Option<Entry
       let text = entry.text(2);
       Did::Told { name: owned(1), text: cut(text, true, &mut left, most), fault: failed(text) }
     }
+    (Some(by), "run") => {
+      let (who, code) = entry.text(1).strip_prefix("# ").and_then(|code| code.split_once('\n')).unwrap_or(("", entry.text(1)));
+      Did::Call { name: entry.name(), kind: "run".to_owned(), by: by.clone(), line: entry.line, words: vec![who.into(), cut(code, false, &mut left, most).into()] }
+    }
     (Some(by), kind) => {
       let words = entry.said.get(1..).unwrap_or_default();
       // The rows that a reply sends are what [`furb_protocol::What::Context`] gives.
@@ -89,16 +94,19 @@ fn ended(entry: &Entry, call: Option<&Entry>, left: &mut u64, most: usize) -> Di
     Some("reply") => Value::Null,
     _ => short(value, left, most),
   };
-  Did::Ended { name: entry.text(1).to_owned(), error: cut(entry.text(3), false, left, most), value, code, lines, gone }
+  let who = match call.filter(|call| call.kind() == "ask") {
+    Some(call) => entry.key.as_deref().and_then(|key| key.split_once(' ')).map_or("", |(who, _)| if who.starts_with('@') { who } else { call.text(1) }).to_owned(),
+    None => String::new(),
+  };
+  Did::Ended { who, name: entry.text(1).to_owned(), error: cut(entry.text(3), false, left, most), value, code, lines, gone }
 }
 
 /// How many lines a text has that another one has not, and the other way round.
 fn differ(old: &str, new: &str) -> (u64, u64) {
-  let mut count = std::collections::HashMap::<&str, i64>::new();
+  let mut count = HashMap::<&str, i64>::new();
   new.lines().for_each(|line| *count.entry(line).or_default() += 1);
   old.lines().for_each(|line| *count.entry(line).or_default() -= 1);
   let (mut added, mut gone) = (0, 0);
-  #[expect(clippy::iter_over_hash_type, reason = "a sum has no order")]
   for n in count.into_values() {
     if n > 0 { added += n.unsigned_abs() } else { gone += n.unsigned_abs() }
   }

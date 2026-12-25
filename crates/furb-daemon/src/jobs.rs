@@ -1,13 +1,13 @@
 //! What a session has running outside: commands, replies and files. Each has a thread that waits for it and says what comes of it.
 
 use crate::{core::Happened, site::{Info, Site}, work::Came};
-use compio::runtime::Runtime;
+use compio::{runtime::Runtime, time::sleep};
 use furb_log::{Entry, Log, Result};
-use furb_machine::{Fault, files::{self, Basis, Places, digest}, job::{self, End, How, Output, Spec, Supervisor, Tail}};
+use furb_machine::{Fault, files::{self, Basis, Places, digest, there}, job::{self, End, How, Output, Spec, Supervisor, Tail}};
 use furb_protocol::Stuck;
 use futures_util::{FutureExt as _, pin_mut, select};
 use serde_json::{Value, json};
-use std::{env, fs, path::PathBuf, sync::{Arc, mpsc::Sender}, thread, time::Duration};
+use std::{env, fs, io, path::{Path, PathBuf}, sync::{Arc, PoisonError, mpsc::Sender}, thread, time::Duration};
 
 /// One call at work.
 pub(crate) struct Job {
@@ -17,16 +17,35 @@ pub(crate) struct Job {
   pub(crate) says: Sender<Happened>,
 }
 
+/// So often a program that asks a model begins again when it is gone with no word.
+const TRIES: usize = 3;
+
 pub(crate) fn place(site: &Site, id: &str, name: &str) -> PathBuf { site.folder(id).join("jobs").join(name) }
+
+/// Stops a job. One that has no folder yet gets an empty one, so its thread finds it stopped. With `anew` a reply begins again, with that model.
+pub(crate) fn stop(site: &Site, id: &str, name: &str, anew: Option<&str>) -> io::Result<()> {
+  if !name.starts_with("bash") && !name.starts_with("reply") {
+    return Ok(());
+  }
+  let (folder, _alone) = (place(site, id, name), site.jobs.lock().unwrap_or_else(PoisonError::into_inner));
+  job::make(&folder, &Spec { program: vec!["true".to_owned()], cwd: site.home.0.clone(), env: Vec::new(), timeout: None, memory: None, apart: false }, &[])?;
+  match anew {
+    Some(model) => fs::write(folder.join(ANEW), model)?,
+    None => drop(there(fs::remove_file(folder.join(ANEW)))?),
+  }
+  job::stop(&folder)
+}
+
+/// In the folder of a reply: the model with which it begins again once its program ended.
+const ANEW: &str = "anew";
 
 impl Job {
   /// Does it on a thread of its own.
-  pub(crate) fn start(self) -> std::io::Result<()> { thread::Builder::new().name("job".to_owned()).stack_size(1 << 20).spawn(move || self.run()).map(drop) }
+  pub(crate) fn start(self) -> io::Result<()> { thread::Builder::new().name("job".to_owned()).stack_size(1 << 20).spawn(move || self.run()).map(drop) }
 
   fn say(&self, came: Value) { self.tell(Happened::Came { id: self.info.id.clone(), came: Came::new(came) }); }
 
-  #[expect(clippy::let_underscore_must_use, reason = "with no daemon left, nobody hears it, and the next one asks again")]
-  fn tell(&self, happened: Happened) { let _ = self.says.send(happened); }
+  fn tell(&self, happened: Happened) { drop(self.says.send(happened)); }
 
   fn run(&self) {
     let entry = Log::reads(&self.site.folder(&self.info.id).join("log")).and_then(|log| Ok((log.entry(self.row)?.ok_or_else(|| Fault(format!("no row {}", self.row)))?, log)));
@@ -36,11 +55,12 @@ impl Job {
         "bash" => self.bash(&entry),
         "read" => self.read(&entry),
         "write" => self.write(&entry),
-        "reply" => self.reply(&entry, &log),
+        "reply" => self.reply(&entry, &log).map(|(used, why)| json!([used, why])),
         kind => Err(Fault(format!("nothing here knows the call {kind}"))),
       }),
     };
     self.say(match got {
+      Ok(Value::Array(both)) if name.starts_with("reply") => json!(["done", name, both.first(), both.get(1)]),
       Ok(value) => json!(["done", name, value, null]),
       Err(why) => json!(["done", name, null, why.0]),
     });
@@ -78,13 +98,13 @@ impl Job {
   }
 
   /// Runs a job to its end, and looks again and again at what it writes, until `look` says that this is enough.
-  fn watch(&self, folder: &std::path::Path, every: Duration, mut look: impl FnMut() -> bool) -> Result<Option<End>> {
+  fn watch(&self, folder: &Path, every: Duration, mut look: impl FnMut() -> bool) -> Result<Option<End>> {
     let supervisor = Supervisor(self.site.program.clone());
     Runtime::new()?.block_on(async {
       let run = job::run(folder, &supervisor).fuse();
       pin_mut!(run);
       loop {
-        let wait = compio::time::sleep(every).fuse();
+        let wait = sleep(every).fuse();
         pin_mut!(wait);
         select! {
           end = run => {
@@ -122,35 +142,67 @@ impl Job {
     Ok(json!([path, text]))
   }
 
-  /// Asks a model by the program of a kit, which writes one JSON object to a line. `kits/PROVIDER.md` says what they hold.
-  fn reply(&self, call: &Entry, log: &Log) -> Result<Value> {
-    let (name, model) = (call.name(), call.text(1));
-    let folder = place(&self.site, &self.info.id, &name);
-    if !folder.exists() {
-      let (kit, program, settings) = self.site.provider(&self.info, model)?;
-      let born = log.born(call.row)?.ok_or_else(|| Fault("its log has no begin".to_owned()))?;
-      let ask = json!({"agent": self.info.id, "model": model, "system": log.text(born.text(2))?, "history": log.sent(call.row)?, "settings": settings, "images": self.site.home.0.join("images")});
-      let program = ["python3", "-B", &kit.join(program).display().to_string()].map(str::to_owned).to_vec();
-      let spec = Spec { program, cwd: folder.clone(), env: self.env(), timeout: None, memory: Some(0.5), apart: true };
-      job::make(&folder, &spec, &[("ask.json", &serde_json::to_vec(&ask)?)]).map_err(Fault::at(&folder))?;
+  /// Makes the folder in which a program of a kit asks a model, unless it stands.
+  fn asks(&self, call: &Entry, log: &Log, folder: &Path, model: &str) -> Result<()> {
+    if folder.exists() {
+      return Ok(());
     }
+    let (kit, program, settings) = self.site.provider(&self.info, model)?;
+    let born = log.born(call.row)?.ok_or_else(|| Fault("its log has no begin".to_owned()))?;
+    let ask = json!({"agent": self.info.id, "model": model, "system": log.text(born.text(2))?, "history": log.sent(call.row)?, "settings": settings, "images": self.site.home.0.join("images")});
+    let program = ["python3", "-B", &kit.join(program).display().to_string()].map(str::to_owned).to_vec();
+    let spec = Spec { program, cwd: folder.to_owned(), env: self.env(), timeout: None, memory: Some(0.5), apart: true };
+    job::make(folder, &spec, &[("ask.json", &serde_json::to_vec(&ask)?)]).map_err(Fault::at(folder))
+  }
+
+  /// Asks a model by the program of a kit, which writes one JSON object to a line. `kits/PROVIDER.md` says what they hold. It gives what that used, and why
+  /// the reply broke off, or null.
+  fn reply(&self, call: &Entry, log: &Log) -> Result<(Value, Value)> {
+    let (name, mut model, mut tries) = (call.name(), call.text(1).to_owned(), 0);
+    let folder = place(&self.site, &self.info.id, &name);
+    self.asks(call, log, &folder, &model)?;
     // After a start of the daemon the program may have written more than its agent heard.
-    let mut heard = log.wrote(&name)?.len();
-    let (mut at, mut used, mut done, mut tail, mut rest) = (0, Value::Null, None, None, String::new());
-    let end = self.watch(&folder, Duration::from_millis(30), || {
+    let heard = log.wrote(&name)?.len();
+    loop {
+      let (Writes { at, used, done, .. }, end) = self.writes(&name, &folder, heard)?;
+      if let Some(why) = done {
+        return Ok((used, if why.is_empty() { Value::Null } else { Value::String(why) }));
+      }
+      let alone = self.site.jobs.lock().unwrap_or_else(PoisonError::into_inner);
+      let anew = fs::read_to_string(folder.join(ANEW)).ok();
+      let stopped = end.is_some_and(|end| end.how == How::Stopped);
+      if at > 0 || stopped && anew.is_none() || tries == TRIES {
+        let told = fs::read_to_string(folder.join("err")).unwrap_or_default();
+        return Ok((used, if stopped { "it was stopped".into() } else { format!("cut: the program stopped. {}", told.trim()).trim().into() }));
+      }
+      // Nothing came of it yet, so it begins again and nobody hears a word twice.
+      tries += usize::from(anew.is_none());
+      model = anew.unwrap_or(model);
+      job::clear(&folder).map_err(Fault::at(&folder))?;
+      self.asks(call, log, &folder, &model)?;
+      drop(alone);
+      self.tell(Happened::Stuck { id: self.info.id.clone(), name: name.clone(), stuck: None });
+    }
+  }
+
+  /// Hears what the program of a reply writes, to the line `done` or to its end.
+  fn writes(&self, name: &str, folder: &Path, mut heard: usize) -> Result<(Writes, Option<End>)> {
+    let (mut all, mut from, mut tail, mut rest) = (Writes::default(), 0, None, String::new());
+    let end = self.watch(folder, Duration::from_millis(30), || {
       let path = folder.join("out");
       tail = tail.take().or_else(|| Tail::open(&path));
       let Some(tail) = tail.as_mut() else { return true };
       tail.look();
       let (mut text, mut thinks) = (String::new(), String::new());
-      while let Some((more, next)) = tail.more(at) {
-        at = next;
+      while let Some((more, next)) = tail.more(from) {
+        from = next;
         rest.push_str(&more);
       }
       while let Some((line, _)) = rest.split_once('\n') {
         let said: Value = serde_json::from_str(line).unwrap_or(Value::Null);
         rest.drain(..=line.len());
         if let Some(more) = said.get("text").and_then(Value::as_str) {
+          all.at += more.len();
           let skip = heard.min(more.len());
           heard -= skip;
           text.push_str(more.get(skip..).unwrap_or_default());
@@ -158,29 +210,33 @@ impl Job {
         thinks.extend(said.get("thinks").and_then(Value::as_str));
         if let Some(why) = said.get("waits").and_then(Value::as_str) {
           let stuck = (!why.is_empty()).then(|| Stuck { why: why.to_owned(), until: said.get("until").and_then(Value::as_f64), tries: 0 });
-          self.tell(Happened::Stuck { id: self.info.id.clone(), name: name.clone(), stuck });
+          self.tell(Happened::Stuck { id: self.info.id.clone(), name: name.to_owned(), stuck });
         }
-        used = said.get("used").cloned().unwrap_or(used.take());
-        done = said.get("done").and_then(Value::as_str).map(str::to_owned).or(done.take());
+        all.used = said.get("used").cloned().unwrap_or(all.used.take());
+        all.done = said.get("done").and_then(Value::as_str).map(str::to_owned).or(all.done.take());
       }
       if !thinks.is_empty() {
-        self.tell(Happened::Grows { id: self.info.id.clone(), name: name.clone(), thinks: true, from: 0, text: thinks });
+        self.tell(Happened::Grows { id: self.info.id.clone(), name: name.to_owned(), thinks: true, from: all.thought, text: thinks.clone() });
+        all.thought += thinks.len() as u64;
       }
       if !text.is_empty() {
         self.say(json!(["wrote", name, text]));
       }
-      done.is_none()
+      all.done.is_none()
     })?;
-    match (done, end) {
-      (Some(why), _) if why.is_empty() => Ok(used),
-      (Some(why), _) => Err(Fault(why)),
-      (None, end) => {
-        let told = fs::read_to_string(folder.join("err")).unwrap_or_default();
-        let why = if end.is_some_and(|end| end.how == How::Stopped) { "it was stopped".to_owned() } else { format!("cut: the program that asks the model ended with no word. {}", told.trim()) };
-        Err(Fault(why))
-      }
-    }
+    Ok((all, end))
   }
+}
+
+/// What the program of a reply wrote.
+#[derive(Default)]
+struct Writes {
+  /// The bytes of its text.
+  at: usize,
+  /// The bytes of what it thought.
+  thought: u64,
+  used: Value,
+  done: Option<String>,
 }
 
 /// A search that finds nothing ends with 1, and that is no failure.
@@ -190,14 +246,14 @@ fn unfound(command: &str, code: i32, out: &str) -> bool {
 }
 
 /// What the end of a command gives its program, or why it raises there.
-fn judged(call: &Entry, end: End, folder: &std::path::Path) -> Result<Value> {
+fn judged(call: &Entry, end: End, folder: &Path) -> Result<Value> {
   let command = call.text(1);
   // Its own program set this limit, so it may go on, with the code by which the command `timeout` says the same.
   let code = if end.how == How::Late { 124 } else { end.code.get() };
   let place = folder.join("out");
   let Output { text: mut out, cut } = job::output(&place);
   if cut {
-    out.push_str(&format!("\n[This holds both ends. All of it stands in {}]", place.display()));
+    out = [out, format!("\n[This holds both ends. All of it stands in {}]", place.display())].concat();
   }
   if end.left {
     out.push_str("\n[A part of it still runs after its end]");

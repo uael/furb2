@@ -15,14 +15,13 @@ pub(crate) struct Mouth {
 }
 
 impl Mouth {
-  #[expect(clippy::let_underscore_must_use, reason = "a face that is gone says so by the thread that reads it")]
   pub(crate) fn say(&self, told: &Told) {
     let Ok(mut line) = serde_json::to_vec(told) else { return };
     line.push(b'\n');
     if self.unread.fetch_add(line.len(), Ordering::Relaxed) > UNREAD {
-      let _ = self.link.shutdown(Shutdown::Both);
+      drop(self.link.shutdown(Shutdown::Both));
     }
-    let _ = self.lines.send(line);
+    drop(self.lines.send(line));
   }
 }
 
@@ -36,7 +35,6 @@ pub(crate) fn listen(socket: &UnixListener, site: &Arc<Site>, owner: &str, says:
   }
 }
 
-#[expect(clippy::let_underscore_must_use, reason = "with no daemon left, nobody hears it")]
 fn serve(face: u64, stream: UnixStream, site: &Site, who: String, says: &Sender<Happened>, joins: &Sender<(u64, Mouth)>) {
   let (Ok(own), Ok(mut out)) = (stream.try_clone(), stream.try_clone()) else { return };
   let (lines, rest) = mpsc::channel::<Vec<u8>>();
@@ -54,7 +52,7 @@ fn serve(face: u64, stream: UnixStream, site: &Site, who: String, says: &Sender<
     return;
   }
   let notes = site.index().and_then(|index| index.notes(&who)).unwrap_or_default();
-  let _ = says.send(Happened::Joined { face, who, notes });
+  drop(says.send(Happened::Joined { face, who, notes }));
   let mut reads = BufReader::new(stream);
   let mut line = Vec::new();
   while reads.read_until(b'\n', &mut line).is_ok_and(|size| size > 0) {
@@ -62,10 +60,10 @@ fn serve(face: u64, stream: UnixStream, site: &Site, who: String, says: &Sender<
       Ok(line) => drop(says.send(Happened::Line { whom: Whom::Face(face), line })),
       Err(why) => {
         let key = serde_json::from_slice::<serde_json::Value>(&line).ok().and_then(|line| Some(line.get("key")?.as_str()?.to_owned())).unwrap_or_default();
-        let _ = says.send(Happened::Answered { whom: Whom::Face(face), told: Told::Refused { key, why: format!("this line says nothing that furb knows: {why}") } });
+        drop(says.send(Happened::Answered { whom: Whom::Face(face), told: Told::Refused { key, why: format!("this line says nothing that furb knows: {why}") } }));
       }
     }
     line.clear();
   }
-  let _ = says.send(Happened::Left { face });
+  drop(says.send(Happened::Left { face }));
 }

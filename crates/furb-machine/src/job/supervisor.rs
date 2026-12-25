@@ -144,6 +144,10 @@ async fn started(folder: &Path, claim: &File, spec: &Spec) -> io::Result<End> {
     }
   };
   let leader = known(claim).await?;
+  // Who paused it before the claim named it could halt nobody.
+  if folder.join("held").exists() && let Some(leader) = leader {
+    Kin::hold(leader, true);
+  }
   let (how, status) = bounded(leader, due(folder, claim, (spec, spec.timeout), leader), child.wait()).await?;
   Ok(End { how, left: stays(folder).await?, code: status.map_or(0, |one| one.code().unwrap_or_else(|| 128 + one.signal().unwrap_or(0))).into() })
 }

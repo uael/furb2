@@ -6,7 +6,7 @@
 use crate::{site::{Info, Site}, stand::Stand, view};
 use furb_agent::{Sandbox, Said, Start};
 use furb_log::{Entry, Fault, Log, Result, Step};
-use furb_machine::{files::{Kind, digest, keep, kept}, now};
+use furb_machine::{files::{Kind, digest, keep, kept}};
 use furb_protocol::Row;
 use serde_json::{Value, json};
 use std::{collections::VecDeque, fs, mem};
@@ -41,6 +41,8 @@ pub(crate) struct Body {
   spent: u64,
   /// The time of its last event, which never goes back.
   now: f64,
+  /// The version of the settings and the kits that it has.
+  version: u64,
 }
 
 /// What a step gives.
@@ -51,6 +53,10 @@ pub(crate) struct Stepped {
   pub(crate) rows: Vec<Row>,
   /// The key and the row of what has its place in the log, and whether it had it before.
   pub(crate) kept: Vec<(String, i64, bool)>,
+  /// The key of what cannot be, and why.
+  pub(crate) refused: Vec<(String, String)>,
+  /// Whether it went back, so what it began since then is to be stopped.
+  pub(crate) back: bool,
   /// The calls that others have to hear.
   pub(crate) todo: Vec<Entry>,
   /// What has no place in the log, since it could not be written.
@@ -62,10 +68,10 @@ pub(crate) struct Stepped {
 }
 
 /// Lets a session hear what came. Without a body it is opened first, and one that has no log is born.
-pub(crate) fn step(site: &Site, info: &Info, body: Option<Body>, stand: Stand, came: Vec<Came>) -> (Option<Body>, Stepped) {
+pub(crate) fn step(site: &Site, info: &Info, body: Option<Body>, stand: Stand, came: Vec<Came>, now: f64) -> (Option<Body>, Stepped) {
   let mut gives = Stepped { stand, ..Stepped::default() };
   let mut queue = VecDeque::from(came);
-  match hears(site, info, body, &mut gives, &mut queue) {
+  match hears((site, info, now), body, &mut gives, &mut queue) {
     Ok(body) => (Some(body), gives),
     Err(why) => {
       gives.halted = Some(why.0);
@@ -75,30 +81,48 @@ pub(crate) fn step(site: &Site, info: &Info, body: Option<Body>, stand: Stand, c
   }
 }
 
-fn hears(site: &Site, info: &Info, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
+fn hears((site, info, now): (&Site, &Info, f64), body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
   let mut body = match body {
     Some(body) => body,
     None => open(site, info, gives, queue)?,
   };
   let (mut steps, mut stand, mut taken) = (Vec::<Step>::new(), gives.stand.clone(), Vec::new());
+  let mut told = false;
+  if body.version != site.version() {
+    body.version = site.version();
+    loads(site, info, &mut stand).into_iter().rev().for_each(|came| queue.push_front(came));
+  }
   while let Some(came) = queue.pop_front() {
+    if let Some(key) = &came.key && let Some(old) = body.log.holds(key)? {
+      gives.kept.push((key.clone(), old.row, true));
+      continue;
+    }
     // What ended is over: a job that was stopped can still say something.
     if matches!(came.kind(), "done" | "wrote") && !furb_log::row_of(came.text(1)).is_some_and(|row| stand.open.contains_key(&row)) {
       gives.kept.extend(came.key.map(|key| (key, 0, true)));
       continue;
     }
-    if let Some(key) = &came.key && let Some(old) = body.log.holds(key)? {
-      gives.kept.push((key.clone(), old.row, true));
+    if came.kind() == "back" {
+      commit(&mut body, gives, &mut steps, &stand, &mut taken)?;
+      body = goes_back(site, body, gives, came, now, queue)?;
+      stand = gives.stand.clone();
       continue;
     }
+    // How much it reads and may read stands there before it goes on.
+    if came.kind() == "done" && came.text(1).starts_with("reply") && let Some(set) = came.said.get(2).and_then(used) && !mem::replace(&mut told, true) {
+      queue.push_front(came);
+      queue.push_front(Came::new(json!(["set", set])));
+      continue;
+    }
+    told = false;
     taken.push(came.clone());
     let row = stand.row + 1;
-    body.now = now().max(body.now);
+    body.now = now.max(body.now);
     if came.kind() == "born" {
       body.sandbox = fresh(site, &body.log, &came.said)?;
       (body.born, body.spent) = (row, 0);
     }
-    let heard = if matches!(came.kind(), "born" | "back") { Ok(Said { me: Value::Null, ..Said::default() }) } else { body.sandbox.step(body.now, row, &heard(&came.said)) };
+    let heard = if came.kind() == "born" { Ok(Said { me: Value::Null, ..Said::default() }) } else { body.sandbox.step(body.now, row, &heard(&came.said)) };
     let said = match heard {
       Ok(said) => said,
       Err(why) => {
@@ -124,6 +148,33 @@ fn hears(site: &Site, info: &Info, body: Option<Body>, gives: &mut Stepped, queu
   }
   commit(&mut body, gives, &mut steps, &stand, &mut taken).inspect_err(|_| taken.drain(..).rev().for_each(|came| queue.push_front(came)))?;
   Ok(body)
+}
+
+/// Takes the session back to before the step of a row. One that cannot be played stays where it is, and says why.
+fn goes_back(site: &Site, body: Body, gives: &mut Stepped, came: Came, now: f64, queue: &mut VecDeque<Came>) -> Result<Body> {
+  let (path, row) = (body.log.path().to_owned(), gives.stand.row + 1);
+  let to = body.log.entry(came.said.get(1).and_then(Value::as_i64).unwrap_or(0))?.map_or(0, |one| one.cause);
+  match as_it_was(site, Log::open(&path)?, to - 1) {
+    Err(why) => {
+      gives.refused.extend(came.key.map(|key| (key, format!("it cannot go back there: {why}"))));
+      Ok(body)
+    }
+    Ok((mut body, mut stand, ends)) => {
+      (stand.row, stand.at) = (row, now);
+      let event = Entry { row, at: now, cause: row, key: came.key, by: None, line: None, said: vec!["back".into(), to.into()] };
+      gives.back = true;
+      commit(&mut body, gives, &mut vec![Step { event, calls: Vec::new() }], &stand, &mut Vec::new())?;
+      ends.into_iter().rev().for_each(|came| queue.push_front(came));
+      Ok(body)
+    }
+  }
+}
+
+/// What tells an agent how much its reply read and how much it can read.
+fn used(used: &Value) -> Option<String> {
+  let number = |key: &str| used.get(key).and_then(Value::as_u64).unwrap_or(0);
+  let read = number("read") + number("written") + number("new");
+  (read > 0).then(|| format!("me.used, me.window = {read}, {}", number("reads")))
 }
 
 /// An event as the agent hears it. What a reply used stands in the log alone.
@@ -180,6 +231,7 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
         let told = match site.kit(info, call.text(1)) {
           Ok(load) => {
             stand.kits.insert(call.text(1).to_owned());
+            stand.loaded.insert(call.text(1).to_owned(), digest(load.as_bytes()));
             next.push(Came::new(json!(["set", load])));
             json!(["done", name, format!("{} is on", call.text(1)), null])
           }
@@ -199,12 +251,28 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
   Ok(())
 }
 
+/// What brings the kits of a session to what stands on the disk: those that are new or changed, and those that went.
+fn loads(site: &Site, info: &Info, stand: &mut Stand) -> Vec<Came> {
+  let on = site.kits_on(info, &stand.kits);
+  let gone: Vec<String> = stand.loaded.keys().filter(|name| !on.contains_key(*name)).cloned().collect();
+  let mut all: Vec<Came> = gone.iter().map(|name| Came::new(json!(["set", format!("load({})", json!(name))]))).collect();
+  stand.loaded.retain(|name, _| !gone.contains(name));
+  for (name, load) in on {
+    let now = digest(load.as_bytes());
+    if stand.loaded.insert(name, now.clone()) != Some(now) {
+      all.push(Came::new(json!(["set", load])));
+    }
+  }
+  all
+}
+
 /// What a new memory hears first, with the newest engine and kits.
-fn beginning(site: &Site, info: &Info, log: &Log, stand: &Stand, state: &[Value]) -> Result<Vec<Came>> {
+fn beginning(site: &Site, info: &Info, log: &Log, stand: &mut Stand, state: &[Value]) -> Result<Vec<Came>> {
   let [kernel, engine] = site.texts()?;
   let born = json!(["born", log.keep(&kernel)?, log.keep(&engine)?, site.interpreter.name(), info.chance()]);
-  let mut all = vec![Came::new(born), Came::new(json!(["set", format!("me.name, me.model, me.cwd = {}, {}, '.'", json!(info.name), json!(info.model))]))];
-  all.extend(site.kits_on(info, &stand.kits).into_iter().map(|load| Came::new(json!(["set", load]))));
+  let mut all = vec![Came::new(born), Came::new(json!(["set", format!("me.name, me.model, me.cwd = {}, {}, {}", json!(info.name), json!(info.model), json!(info.folder))]))];
+  stand.loaded.clear();
+  all.extend(loads(site, info, stand));
   all.push(Came::new(json!(["begin"].into_iter().map(Value::from).chain(state.iter().cloned()).collect::<Vec<_>>())));
   Ok(all)
 }
@@ -213,7 +281,7 @@ fn beginning(site: &Site, info: &Info, log: &Log, stand: &Stand, state: &[Value]
 fn blame(came: &Came, stand: &Stand, why: &str, queue: &mut VecDeque<Came>) {
   let program = |name: &str| furb_log::row_of(name).and_then(|row| stand.open.get(&row)).map(|open| open.by.clone());
   let (what, stops) = match came.kind() {
-    "set" => ("furb could not put something in place".to_owned(), None),
+    "set" => (came.text(1).strip_prefix("load(\"").and_then(|kit| kit.split_once('"')).map_or_else(|| "furb could not put something in place".to_owned(), |(kit, _)| format!("the kit {kit} is off, since it could not be loaded")), None),
     "wrote" => (format!("{} was stopped", came.text(1)), Some(came.text(1).to_owned())),
     "done" => (format!("the end of {} could not be heard", came.text(1)), Some(program(came.text(1)).unwrap_or_default())),
     kind => (format!("furb could not hear {kind}"), Some(String::new())),
@@ -238,17 +306,29 @@ fn open(site: &Site, info: &Info, gives: &mut Stepped, queue: &mut VecDeque<Came
     gives.commands = log.entry(gives.stand.commands)?.and_then(|one| one.said.get(1).cloned());
     return opened(site, info, log);
   }
-  let first = beginning(site, info, &log, &gives.stand, &[])?;
+  if log.last()? > 0 {
+    let last = log.last()?;
+    let (body, stand, _) = as_it_was(site, log, last)?;
+    let of = &info.by;
+    for (row, open) in stand.open.iter().rev() {
+      queue.push_front(Came::new(json!(["done", format!("{}{row}", open.kind), null, format!("it runs in {} alone, of which you are a copy", stand.name)])));
+    }
+    queue.push_front(Came::new(json!(["set", format!("me.name, me.model = {}, {}", json!(info.name), json!(if info.model.is_empty() { &stand.model } else { &info.model }))])));
+    queue.push_back(Came::new(json!(["run", format!("# furb\nasks.clear()\nprint({})", json!(format!("You are {}, a copy of {} from here on, made by {of}. What ran there goes on there", info.name, stand.name)))])));
+    gives.stand = stand;
+    return Ok(body);
+  }
+  let first = beginning(site, info, &log, &mut gives.stand, &[])?;
   let sandbox = fresh(site, &log, &first.first().map_or_default(|born| born.said.clone()))?;
   first.into_iter().rev().for_each(|came| queue.push_front(came));
-  Ok(Body { sandbox, log, born: 1, spent: 0, now: now() })
+  Ok(Body { sandbox, log, born: 1, spent: 0, now: 0.0, version: site.version() })
 }
 
 /// A memory that has heard nothing, of the texts that a row `born` names.
 fn fresh(site: &Site, log: &Log, born: &[Value]) -> Result<Sandbox> {
   let text = |at: usize| born.get(at).and_then(Value::as_str).unwrap_or_default();
   let (kernel, engine) = (log.text(text(1))?, log.text(text(2))?);
-  let snapshot = site.cache().join(format!("{}.{}", digest(format!("{kernel}\0{engine}").as_bytes()), site.interpreter.name()));
+  let snapshot = site.cache.join(format!("{}.{}", digest(format!("{kernel}\0{engine}").as_bytes()), site.interpreter.name()));
   site.interpreter.open(&Start { memory: None, snapshot: &snapshot, kernel: &kernel, engine: &engine, chance: born.get(4).and_then(Value::as_i64).unwrap_or(0) })
 }
 
@@ -268,17 +348,55 @@ fn opened(site: &Site, info: &Info, log: Log) -> Result<Body> {
   let mut body = Body { sandbox: match &saved {
     Some((_, memory)) => site.interpreter.open(&Start { memory: Some(memory), snapshot: &heap, kernel: "", engine: "", chance: born.said.get(4).and_then(Value::as_i64).unwrap_or(0) })?,
     None => fresh(site, &log, &born.said)?,
-  }, log, born: born.row, spent: 0, now: now() };
-  for event in events.into_iter().filter(|one| one.row > from && one.kind() != "back") {
-    let (row, kinds) = (event.row, body.log.calls(event.row)?);
-    let said = body.sandbox.step(event.at, row, &heard(&event.said)).map_err(|why| Fault(format!("row {row} of its past does not play: {why}")))?;
-    if !said.calls.iter().map(|call| call.first().and_then(Value::as_str).unwrap_or_default()).eq(kinds.iter().map(String::as_str)) {
-      return Err(Fault(format!("row {row} of its past plays otherwise than it was")));
-    }
-    body.spent += body.sandbox.spent();
-    body.now = event.at.max(body.now);
+  }, log, born: born.row, spent: 0, now: born.at, version: 0 };
+  for event in events.into_iter().filter(|one| one.row > from) {
+    plays(&mut body, event)?;
   }
   Ok(body)
+}
+
+/// Lets a memory hear an event of its past once more. It has to say the same.
+fn plays(body: &mut Body, event: Entry) -> Result<(Step, Said)> {
+  let (row, calls) = (event.row, body.log.calls(event.row)?);
+  let said = body.sandbox.step(event.at, row, &heard(&event.said)).map_err(|why| Fault(format!("row {row} of its past does not play: {why}")))?;
+  if !said.calls.iter().map(|call| call.first().and_then(Value::as_str).unwrap_or_default()).eq(calls.iter().map(Entry::kind)) {
+    return Err(Fault(format!("row {row} of its past plays otherwise than it was")));
+  }
+  body.spent += body.sandbox.spent();
+  body.now = event.at.max(body.now);
+  Ok((Step { event, calls }, said))
+}
+
+/// The session as it was after a row, worked out from its log alone, and what its open calls came to since.
+fn as_it_was(site: &Site, log: Log, top: i64) -> Result<(Body, Stand, Vec<Came>)> {
+  let (Some(born), events) = log.past(top)? else { return Err(Fault("it had not begun by then".to_owned())) };
+  let mut stand = Stand::default();
+  for span in log.line(top)? {
+    let mut row = *span.start();
+    while row <= *span.end() && row <= born.row && let Some(event) = log.entry(row)? {
+      let calls = log.calls(row)?;
+      row = calls.last().unwrap_or(&event).row + 1;
+      stand.hears(&Step { event, calls }, &Said::default());
+    }
+  }
+  let mut body = Body { sandbox: fresh(site, &log, &born.said)?, born: born.row, spent: 0, now: born.at, version: 0, log };
+  for event in events {
+    let (step, said) = plays(&mut body, event)?;
+    stand.hears(&step, &said);
+  }
+  // Whoever had to hear something did so then.
+  stand.outbox.clear();
+  stand.row = body.log.last()?;
+  let mut ends = Vec::new();
+  for (row, open) in &stand.open {
+    let name = format!("{}{row}", open.kind);
+    if let Some(end) = body.log.end(&name)?.filter(|_| open.kind != "reply") {
+      ends.push(Came { key: None, said: end.said });
+    } else if open.kind == "reply" {
+      ends.push(Came::new(json!(["done", name, null, "cut: the agent went back to this moment"])));
+    }
+  }
+  Ok((body, stand, ends))
 }
 
 /// Lets the living part go. Its memory is saved when to play it again would take long.

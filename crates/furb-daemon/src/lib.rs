@@ -8,7 +8,7 @@
 
 use crate::{core::{Act, Core, Happened}, faces::Mouth, site::Site, work::Stepped};
 use furb_machine::{Fault, Result, held, job, now, opens_many, sign};
-use furb_protocol::{Hello, Place};
+use furb_protocol::{Hello, Place, Told};
 use std::{collections::BTreeMap, env, fs, os::unix::{fs::PermissionsExt as _, net::UnixListener}, panic::{AssertUnwindSafe, catch_unwind}, sync::{Arc, Mutex, PoisonError, mpsc::{self, RecvTimeoutError, Sender}}, thread, time::Duration};
 
 mod core;
@@ -17,9 +17,12 @@ mod jobs;
 mod looks;
 mod settings;
 mod site;
+mod solo;
 mod stand;
 mod view;
 mod work;
+
+pub use solo::Solo;
 
 type Work = Box<dyn FnOnce() + Send>;
 
@@ -40,7 +43,7 @@ fn pool(name: &str, many: usize) -> Result<Sender<Work>> {
 
 /// Serves until [`furb_protocol::What::Restart`] or a kill. It gives nothing back when another daemon serves this home already.
 pub fn serve(place: Place) -> Result<()> {
-  let Place { home, root, program, interpreter } = place;
+  let Place { home, root, program, interpreter, cache } = place;
   fs::create_dir_all(&home.0).map_err(Fault::at(&home.0))?;
   fs::set_permissions(&home.0, fs::Permissions::from_mode(0o700)).map_err(Fault::at(&home.0))?;
   let Some(lock) = held(&home.lock()).map_err(Fault::at(home.lock()))? else { return Ok(()) };
@@ -50,7 +53,8 @@ pub fn serve(place: Place) -> Result<()> {
   let owner = format!("@{}", env::var("USER").unwrap_or_else(|_| "owner".to_owned()));
   let hello = Hello { you: owner.clone(), owner: true, build: env!("CARGO_PKG_VERSION").to_owned(), root: root.clone(), home: env::home_dir().unwrap_or_default(), now: now(), zone: 0 };
   let socket = home.socket();
-  let site = Arc::new(Site::new(home, root, program, &interpreter)?);
+  let site = Arc::new(Site::new(home, root, program, (&interpreter, cache))?);
+  site.sweep()?;
   let (sessions, projects, people) = {
     let index = site.index()?;
     (index.all()?, index.projects()?, index.people()?)
@@ -116,7 +120,7 @@ impl Shell {
           let (page, commands) = looks::opened(&site, &info, after, most, row, commands);
           say(Happened::Opened { face, id: info.id, page, commands });
         }
-        Act::Look { whom, line, info, row } => say(Happened::Answered { whom, told: looks::look(&site, line, info, row) }),
+        Act::Look { whom, line, info, row } => say(Happened::Answered { whom, told: looks::look(&site, &line, info, row) }),
         _ => {}
       })).map_err(gone);
     }
@@ -125,7 +129,7 @@ impl Shell {
         let id = info.id.clone();
         let before = stand.clone();
         // One session whose step breaks furb itself is set aside, and all others go on.
-        let done = catch_unwind(AssertUnwindSafe(|| work::step(&site, &info, body.map(|body| *body), stand, came)));
+        let done = catch_unwind(AssertUnwindSafe(|| work::step(&site, &info, body.map(|body| *body), stand, came, now())));
         let (body, stepped) = done.unwrap_or_else(|_| (None, Stepped { stand: before, halted: Some("furb itself failed at it".to_owned()), ..Stepped::default() }));
         say(Happened::Stepped { id, body: body.map(Box::new), stepped: Box::new(stepped) });
       })).map_err(gone),
@@ -136,25 +140,26 @@ impl Shell {
         say(Happened::Rested { id: info.id });
       })).map_err(gone),
       Act::Start { info, row } => Ok(jobs::Job { site, info, row, says: self.says.clone() }.start()?),
-      Act::Stop { id, name } => Ok(job::stop(&jobs::place(&site, &id, &name))?),
+      Act::Stop { id, name, anew } => Ok(jobs::stop(&site, &id, &name, anew.as_deref())?),
+      Act::Watch(infos) => self.reads.send(Box::new(move || if site.changed(&infos) {
+        say(Happened::Changed);
+      })).map_err(gone),
+      Act::Remove { info, whom, key } => Ok(thread::Builder::new().name("remove".to_owned()).spawn(move || {
+        say(Happened::Answered { whom, told: match site.remove(&info) {
+          Ok(()) => Told::Kept { key, row: 0 },
+          Err(why) => Told::Refused { key, why: why.0 },
+        } });
+      }).map(drop)?),
       Act::Hold { id, name, on } => self.steps.send(Box::new(move || {
         if let Err(why) = job::hold(&jobs::place(&site, &id, &name), on) {
           note(&format!("{name} of {id} could not be held: {why}"));
         }
       })).map_err(gone),
-      Act::Begin { whom, key, mut info } => self.steps.send(Box::new(move || {
-        let made = site.index().and_then(|index| {
-          let (id, folder) = index.project(&info.folder)?;
-          info.project = id;
-          if info.model.is_empty() {
-            info.model = site.settings(&info).get("model").and_then(|one| one.as_str().map(str::to_owned)).unwrap_or_else(|| "scripted/echo".to_owned());
-          }
-          index.put(&info)?;
-          Ok(folder)
-        });
+      Act::Begin { whom, key, mut info, copy } => self.steps.send(Box::new(move || {
+        let made = site.begin(&mut info, copy);
         say(match made {
           Ok(project) => Happened::Begun { whom, key, info, project },
-          Err(why) => Happened::Answered { whom, told: furb_protocol::Told::Refused { key, why: why.0 } },
+          Err(why) => Happened::Answered { whom, told: Told::Refused { key, why: why.0 } },
         });
       })).map_err(gone),
       Act::Put(info) => site.index()?.put(&info),

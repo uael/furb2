@@ -20,10 +20,10 @@ pub(crate) fn opened(site: &Site, info: &Info, after: Option<i64>, most: usize, 
   read().unwrap_or_else(|_| (Page { session: info.id.clone(), rows: Vec::new(), first: true }, None))
 }
 
-pub(crate) fn look(site: &Site, line: Line, info: Option<Info>, row: i64) -> Told {
+pub(crate) fn look(site: &Site, line: &Line, info: Option<Info>, row: i64) -> Told {
   let key = line.key.clone();
   let Some(info) = info else { return Told::Refused { key, why: "say which session, by `in`".to_owned() } };
-  match asked(site, &info, &line, row) {
+  match asked(site, &info, line, row) {
     Ok(value) => Told::Given { key, value },
     Err(why) => Told::Refused { key, why: why.0 },
   }

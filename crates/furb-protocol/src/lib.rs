@@ -23,7 +23,7 @@ pub use furb_machine::{Fault, Result};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeMap, env, fs::{self, File}, hash::{BuildHasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Stdio}, thread, time::{Duration, Instant}};
+use std::{collections::BTreeMap, env, fs::{self, File}, hash::{BuildHasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Child, Stdio}, thread, time::{Duration, Instant}};
 
 /// One line of a face.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -594,6 +594,9 @@ pub enum Did {
     /// How many lines a write took away.
     #[serde(default)]
     gone: u64,
+    /// Who answered an ask.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    who: String,
   },
   /// The model reads nothing more of what stands before this row: the agent began anew, with this text in its place.
   Cut {
@@ -792,9 +795,6 @@ impl Home {
 
   /// What the daemon wrote about its own faults.
   pub fn faults(&self) -> PathBuf { self.0.join("faults") }
-
-  /// What can be made again: the compiled interpreter and the snapshots. The daemon takes away what nobody opened for a month.
-  pub fn cache(&self) -> PathBuf { self.0.join("cache") }
 }
 
 /// Where furb finds what it runs with.
@@ -808,6 +808,8 @@ pub struct Place {
   pub program: PathBuf,
   /// The folder of the interpreter: `interpreter.wasm` and `library.json`.
   pub interpreter: PathBuf,
+  /// What can be made again: the compiled interpreter and the snapshots. All homes on a machine share it, since the name of each file says what it was made from.
+  pub cache: PathBuf,
 }
 
 impl Place {
@@ -818,7 +820,8 @@ impl Place {
     let above = || fs::canonicalize(&program).ok()?.ancestors().find(|one| one.join("crates/furb-agent/text/engine.py").exists()).map(Path::to_owned);
     let root = named("FURB_ROOT").or_else(above).ok_or_else(|| Fault(format!("no folder above {} holds the texts of furb: name it in FURB_ROOT", program.display())))?;
     let interpreter = named("FURB_INTERPRETER").unwrap_or_else(|| root.join("interpreter"));
-    Ok(Self { home, root, program, interpreter })
+    let cache = env::home_dir().unwrap_or_else(|| home.0.clone()).join(".cache/furb/made");
+    Ok(Self { home, root, program, interpreter, cache })
   }
 }
 
@@ -832,24 +835,33 @@ pub struct Ears(BufReader<UnixStream>);
 
 /// Links a face with the daemon, and starts one by `program serve` when none serves.
 ///
-/// It waits up to 20 seconds for it. The fault then holds what the daemon wrote last.
+/// A daemon that fails at its start ends the wait at once, with what it wrote last.
 pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
-  let (begun, mut started) = (Instant::now(), false);
+  let (begun, mut started) = (Instant::now(), None::<Child>);
   loop {
-    match UnixStream::connect(home.socket()) {
+    let why = match UnixStream::connect(home.socket()) {
       Ok(link) => return Ok((Mouth(link.try_clone()?), Ears(BufReader::new(link)))),
-      Err(why) if begun.elapsed() > Duration::from_secs(20) => {
-        let told = fs::read_to_string(home.faults()).unwrap_or_default();
-        let from = told.lines().count().saturating_sub(5);
-        return Err(Fault(format!("no daemon serves {}: {why}\n{}", home.0.display(), told.lines().skip(from).collect::<Vec<_>>().join("\n"))));
-      }
-      Err(_) if started => thread::sleep(Duration::from_millis(10)),
-      Err(_) => {
-        fs::create_dir_all(&home.0).map_err(Fault::at(&home.0))?;
-        let faults = File::options().create(true).append(true).open(home.faults()).map_err(Fault::at(home.faults()))?;
-        process::Command::new(program).arg("serve").env("FURB_HOME", &home.0).current_dir(&home.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(faults).process_group(0).spawn().map_err(Fault::at(program))?;
-        started = true;
-      }
+      Err(why) => why,
+    };
+    let Some(daemon) = &mut started else {
+      fs::create_dir_all(&home.0).map_err(Fault::at(&home.0))?;
+      let faults = File::options().create(true).append(true).open(home.faults()).map_err(Fault::at(home.faults()))?;
+      let mut serve = process::Command::new(program);
+      serve.arg("serve").env("FURB_HOME", &home.0).current_dir(&home.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(faults).process_group(0);
+      started = Some(serve.spawn().map_err(Fault::at(program))?);
+      continue;
+    };
+    let ended = daemon.try_wait()?;
+    // A new build of furb compiles its interpreter once, which takes a loaded machine most of a minute.
+    if ended.is_some_and(|end| !end.success()) || begun.elapsed() > Duration::from_mins(2) {
+      let told = fs::read_to_string(home.faults()).unwrap_or_default();
+      let from = told.lines().count().saturating_sub(5);
+      return Err(Fault(format!("no daemon serves {}: {why}\n{}", home.0.display(), told.lines().skip(from).collect::<Vec<_>>().join("\n"))));
+    }
+    thread::sleep(Duration::from_millis(10));
+    if ended.is_some() {
+      // Another one held the lock at that moment. It serves, or it was just about to end.
+      started = None;
     }
   }
 }
@@ -857,6 +869,9 @@ pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
 impl Mouth {
   /// Says one line.
   pub fn say(&mut self, line: &Line) -> io::Result<()> { self.text(&serde_json::to_string(line)?) }
+
+  /// Ends the link, so its ears hear no more. What was said before still arrives.
+  pub fn end(self) { drop(self.0.shutdown(Shutdown::Both)); }
 
   /// Says a line that is JSON already.
   pub fn text(&mut self, line: &str) -> io::Result<()> { self.0.write_all(format!("{line}\n").as_bytes()) }

@@ -22,7 +22,8 @@ pub(crate) struct Stand {
   pub(crate) name: String,
   pub(crate) model: String,
   pub(crate) cwd: String,
-  pub(crate) running: Vec<String>,
+  /// Each program that runs, since when.
+  pub(crate) running: BTreeMap<String, f64>,
   pub(crate) owes: Vec<String>,
   pub(crate) held: Vec<String>,
   pub(crate) clock: Option<f64>,
@@ -34,6 +35,10 @@ pub(crate) struct Stand {
   pub(crate) asked: BTreeMap<String, String>,
   /// The kits that it loaded by itself.
   pub(crate) kits: BTreeSet<String>,
+  /// Each kit that it has, with the digest of what loaded it.
+  pub(crate) loaded: BTreeMap<String, String>,
+  /// The last reply, whose program can live on after its end.
+  pub(crate) reply: String,
   /// The row of its last `commands`.
   pub(crate) commands: i64,
   pub(crate) first: String,
@@ -55,8 +60,11 @@ pub(crate) struct Open {
   pub(crate) since: f64,
   pub(crate) text: String,
   pub(crate) to: String,
+  /// What an answer to it is, or the line of a face that it stands for.
   pub(crate) form: Value,
   pub(crate) limit: Option<f64>,
+  /// Whether something of a reply came.
+  pub(crate) began: bool,
 }
 
 /// The first line of a text, at most so many characters.
@@ -69,6 +77,12 @@ impl Open {
       _ => (call.text(1), ""),
     };
     let whole = call.kind() == "ask";
+    let form = match call.kind() {
+      "ask" => call.said.get(4).filter(|form| form.is_object()).cloned().unwrap_or_else(|| form(call.text(2))),
+      "furb" => call.said.get(1).cloned().unwrap_or_default(),
+      "look" => json!({"do": "look", "kit": call.text(1), "name": call.text(2), "words": call.said.get(3)}),
+      _ => Value::Null,
+    };
     Self {
       kind: call.kind().to_owned(),
       by: call.by.clone().unwrap_or_default(),
@@ -76,7 +90,8 @@ impl Open {
       since: call.at,
       text: if whole { text.to_owned() } else { line(text, 200) },
       to: to.to_owned(),
-      form: if whole { call.said.get(4).filter(|form| form.is_object()).cloned().unwrap_or_else(|| form(call.text(2))) } else { Value::Null },
+      form,
+      began: false,
       limit: (call.kind() == "bash").then(|| call.said.get(3).and_then(Value::as_f64)).flatten(),
     }
   }
@@ -119,6 +134,11 @@ impl Stand {
         self.speaks(who, event.text(2), event.at);
       }
       "say" if event.said.len() > 3 => self.asked.extend(event.key.clone().map(|key| (event.text(1).to_owned(), key))),
+      "wrote" => {
+        if let Some(open) = row_of(event.text(1)).and_then(|row| self.open.get_mut(&row)) {
+          open.began = true;
+        }
+      }
       "done" => {
         if let Some(open) = row_of(event.text(1)).and_then(|row| self.open.remove(&row)) && open.kind == "reply" {
           self.costs(event.said.get(2));
@@ -137,7 +157,7 @@ impl Stand {
         kind if TOLD.contains(&kind) => {}
         kind => {
           if kind == "reply" {
-            self.read = event.row;
+            (self.read, self.reply) = (event.row, call.name());
           }
           self.open.insert(call.row, Open::new(call));
         }
@@ -147,7 +167,11 @@ impl Stand {
       let text = |key: &str| me.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
       (self.name, self.model, self.cwd) = (text("name"), text("model"), text("cwd"));
     }
-    (self.running, self.owes, self.held, self.clock) = (said.running.clone(), said.asks.clone(), said.held.clone(), said.clock);
+    self.running = said.running.iter().map(|name| {
+      let begun = row_of(name).and_then(|row| self.open.get(&row)).map(|one| one.since);
+      (name.clone(), self.running.get(name).copied().or(begun).unwrap_or(event.at))
+    }).collect();
+    (self.owes, self.held, self.clock) = (said.asks.clone(), said.held.clone(), said.clock);
     if self.does() != was || self.since == 0.0 {
       self.since = event.at;
     }
@@ -186,11 +210,14 @@ impl Stand {
   /// Whether nothing of it waits, so a start of the daemon has nothing to do for it but to look at its clock.
   pub(crate) fn rests(&self) -> bool { self.open.is_empty() && self.outbox.is_empty() }
 
+  /// Each call that is open, and each program whose text is whole and that still runs.
   pub(crate) fn runs(&self) -> Vec<Runs> {
-    let name = |row: &i64, one: &Open| format!("{}{row}", one.kind);
-    self.open.iter().filter(|(_, one)| one.kind != "run").map(|(row, one)| Runs {
-      name: name(row, one), by: one.by.clone(), since: one.since, line: one.line, text: line(&one.text, 200), to: one.to.clone(), limit: one.limit, usual: None, stuck: None,
-    }).collect()
+    let quiet = Runs { name: String::new(), by: String::new(), since: 0.0, line: None, text: String::new(), to: String::new(), limit: None, usual: None, stuck: None };
+    let calls = self.open.iter().map(|(row, one)| Runs { name: format!("{}{row}", one.kind), by: one.by.clone(), since: one.since, line: one.line, text: line(&one.text, 200), to: one.to.clone(), limit: one.limit, ..quiet.clone() });
+    let programs = self.running.iter().filter(|(name, _)| row_of(name).is_some_and(|row| !self.open.contains_key(&row)));
+    let mut all: Vec<Runs> = calls.chain(programs.map(|(name, since)| Runs { name: name.clone(), since: *since, ..quiet.clone() })).collect();
+    all.sort_by(|one, other| one.since.total_cmp(&other.since));
+    all
   }
 
   /// The questions to people that are open.

@@ -189,7 +189,7 @@ fn main() {
 }
 
 fn does(furb: Furb) -> Result<()> {
-  let Some(command) = furb.command else { return Err(Fault("the window is not built yet. `furb --help` tells what is".to_owned())) };
+  let Some(command) = furb.command else { return furb_tui::open(&Place::found()?, furb.name.as_deref().unwrap_or_default()) };
   match command {
     Command::Serve => return furb_daemon::serve(Place::found()?),
     Command::Keep { folder } => return Runtime::new()?.block_on(job::keep(&folder)).map_err(Fault::at(&folder)),

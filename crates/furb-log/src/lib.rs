@@ -180,19 +180,20 @@ impl Log {
     Ok((born, events))
   }
 
-  /// The kinds of the calls that came of an event, to hold a play against.
-  pub fn calls(&self, cause: i64) -> Result<Vec<String>> {
+  /// The calls that came of an event.
+  pub fn calls(&self, event: i64) -> Result<Vec<Entry>> {
     // A step has its rows behind its event, so the first event after it ends the look.
-    let mut look = self.db.prepare_cached("select kind, by is null from log where row > ? order by row")?;
-    let mut rows = look.query([cause])?;
-    let mut kinds = Vec::new();
+    let mut look = self.db.prepare_cached(&format!("select {FIELDS} from log where row > ? order by row"))?;
+    let mut rows = look.query([event])?;
+    let mut calls = Vec::new();
     while let Some(row) = rows.next()? {
-      if row.get(1)? {
+      let one = entry(row)?;
+      if one.by.is_none() {
         break;
       }
-      kinds.push(row.get(0)?);
+      calls.push(one);
     }
-    Ok(kinds)
+    Ok(calls)
   }
 
   /// All that the model read at its last request up to the row `top`: a name and a text for each part.
@@ -259,7 +260,8 @@ impl Log {
     self.db.query_row("select text from text where sha = ?", [sha], |r| r.get(0)).optional()?.ok_or_else(|| Fault(format!("{} lacks the text {sha}", self.path.display())))
   }
 
-  /// Copies the log as it is after a row to a place where nothing stands. The copy has none of the keys, so what is said to one is not taken for said to the other.
+  /// Copies the log up to a row to a place where nothing stands. The copy has none of the keys, so what is said to one is not taken for said to the other, and
+  /// it does not say how it stands: who opens it plays it.
   pub fn copy(&self, to: &Path, row: i64) -> Result<()> {
     let new = to.with_extension("new");
     there(fs::remove_file(&new)).map_err(Fault::at(&new))?;
@@ -268,6 +270,7 @@ impl Log {
     let cut = db.transaction()?;
     cut.execute("delete from log where row > ?", [row])?;
     cut.execute("update log set key = null", [])?;
+    cut.execute("delete from stands", [])?;
     cut.commit()?;
     db.close().map_err(|(_, why)| why)?;
     fs::rename(&new, to).map_err(Fault::at(to))

@@ -2,11 +2,30 @@
 
 use crate::{settings::{self, Joined}, stand::Stand};
 use furb_agent::Interpreter;
-use furb_machine::{Fault, Result, files::digest};
+use furb_log::Log;
+use furb_machine::{Fault, Result, files::digest, job::{self, Supervisor}};
 use furb_protocol::{Home, May};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, fs, path::{Path, PathBuf}, sync::{Mutex, MutexGuard, PoisonError}};
+use std::{collections::{BTreeMap, BTreeSet}, fs, path::{Path, PathBuf}, sync::{Mutex, MutexGuard, PoisonError, atomic::{AtomicU64, Ordering}}, time::SystemTime};
+use trash::Error;
+#[cfg(not(target_os = "macos"))]
+use trash::delete;
+#[cfg(target_os = "macos")]
+use trash::{TrashContext, macos::{DeleteMethod, TrashContextExtMacos as _}};
+
+/// The end of the name of a folder that goes into the trash.
+const GONE: &str = ".gone";
+
+/// Without a word of Finder, which would ask a person for his yes.
+#[cfg(target_os = "macos")]
+fn trash(path: &Path) -> Result<(), Error> {
+  let mut way = TrashContext::new();
+  way.set_delete_method(DeleteMethod::NsFileManager);
+  way.delete(path)
+}
+#[cfg(not(target_os = "macos"))]
+fn trash(path: &Path) -> Result<(), Error> { delete(path) }
 
 /// What never follows from the log of a session.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -33,24 +52,77 @@ pub(crate) struct Site {
   /// The program of furb, which supervises each job.
   pub(crate) program: PathBuf,
   pub(crate) interpreter: Interpreter,
+  /// What can be made again.
+  pub(crate) cache: PathBuf,
   index: Mutex<Index>,
+  /// Grows whenever a setting or a text of a kit changed.
+  version: AtomicU64,
+  /// The time and the size of each file that somebody looked at for a change.
+  seen: Mutex<BTreeMap<PathBuf, Option<(SystemTime, u64)>>>,
+  /// Who holds it alone begins, ends or removes the folder of a job.
+  pub(crate) jobs: Mutex<()>,
 }
 
 impl Site {
-  pub(crate) fn new(home: Home, root: PathBuf, program: PathBuf, interpreter: &Path) -> Result<Self> {
-    ["sessions", "projects", "cache"].iter().try_for_each(|name| fs::create_dir_all(home.0.join(name))).map_err(Fault::at(&home.0))?;
+  pub(crate) fn new(home: Home, root: PathBuf, program: PathBuf, (interpreter, cache): (&Path, PathBuf)) -> Result<Self> {
+    ["sessions", "projects"].iter().try_for_each(|name| fs::create_dir_all(home.0.join(name))).map_err(Fault::at(&home.0))?;
     let index = Mutex::new(Index::open(&home.0.join("index"))?);
-    let interpreter = Interpreter::new(interpreter, &home.cache())?;
-    Ok(Self { home, root, program, interpreter, index })
+    let interpreter = Interpreter::new(interpreter, &cache)?;
+    Ok(Self { home, root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), jobs: Mutex::default() })
   }
 
   /// The folder of a session: its log, its jobs, what is temporary.
   pub(crate) fn folder(&self, id: &str) -> PathBuf { self.home.0.join("sessions").join(id) }
   /// What the daemon holds for a project.
   pub(crate) fn private(&self, project: &str) -> PathBuf { self.home.0.join("projects").join(project) }
-  pub(crate) fn cache(&self) -> PathBuf { self.home.cache() }
   #[expect(clippy::unnecessary_wraps, reason = "who asks writes there")]
   pub(crate) fn index(&self) -> Result<MutexGuard<'_, Index>> { Ok(self.index.lock().unwrap_or_else(PoisonError::into_inner)) }
+
+  /// Finds the project of a new session, its model, and its past when it is a copy: that of another one up to the step of a row.
+  pub(crate) fn begin(&self, info: &mut Info, copy: Option<(String, Option<i64>)>) -> Result<PathBuf> {
+    let (id, folder) = self.index()?.project(&info.folder)?;
+    info.project = id;
+    if info.model.is_empty() {
+      info.model = self.settings(info).get("model").and_then(|one| one.as_str().map(str::to_owned)).unwrap_or_else(|| "scripted/echo".to_owned());
+    }
+    if let Some((of, row)) = copy {
+      let log = Log::reads(&self.folder(&of).join("log"))?;
+      let row = match row {
+        Some(row) => log.entry(row)?.ok_or_else(|| Fault(format!("no row {row}")))?.cause,
+        None => log.last()?,
+      };
+      let own = self.folder(&info.id);
+      fs::create_dir_all(&own).map_err(Fault::at(&own))?;
+      log.copy(&own.join("log"), log.calls(row)?.last().map_or(row, |call| call.row))?;
+    }
+    Ok(folder)
+  }
+
+  /// Ends all that runs for a session, and puts its files into the trash of the system.
+  pub(crate) fn remove(&self, info: &Info) -> Result<()> {
+    let own = self.folder(&info.id);
+    job::stop_all(&own.join("jobs"), &Supervisor(self.program.clone())).map_err(Fault::at(&own))?;
+    // Under this name no start of the daemon takes it for a session, and he knows it in his trash.
+    let gone = own.with_file_name(format!("furb {} {}{GONE}", info.name.replace('/', "-"), info.id));
+    if own.exists() {
+      fs::rename(&own, &gone).map_err(Fault::at(&own))?;
+    }
+    self.index()?.remove(&info.id)?;
+    self.sweep()
+  }
+
+  /// Brings each session that was removed into the trash, also when a kill came between.
+  pub(crate) fn sweep(&self) -> Result<()> {
+    let all = self.home.0.join("sessions");
+    for one in fs::read_dir(&all).map_err(Fault::at(&all))? {
+      let path = one?.path();
+      if let Some(name) = path.file_name().and_then(|name| name.to_str()).and_then(|name| name.strip_suffix(GONE)) {
+        self.index()?.remove(name.rsplit(' ').next().unwrap_or(name))?;
+        trash(&path).map_err(|why| Fault(format!("{} did not go into the trash: {why}", path.display())))?;
+      }
+    }
+    Ok(())
+  }
 
   /// The kernel and the engine as they stand on the disk now.
   pub(crate) fn texts(&self) -> Result<[String; 2]> {
@@ -60,7 +132,13 @@ impl Site {
 
   /// The settings of a session, joined from the four files.
   pub(crate) fn settings(&self, info: &Info) -> Joined {
-    settings::joined(&[self.home.0.join("furb.toml"), info.folder.join(".furb/furb.toml"), self.private(&info.project).join("furb.toml"), self.folder(&info.id).join("furb.toml")])
+    settings::joined(&self.files(info))
+  }
+
+  /// The four files of settings, the later one before the one above it. A session that is none yet has but the first.
+  pub(crate) fn files(&self, info: &Info) -> Vec<PathBuf> {
+    let own = [info.folder.join(".furb/furb.toml"), self.private(&info.project).join("furb.toml"), self.folder(&info.id).join("furb.toml")];
+    [self.home.0.join("furb.toml")].into_iter().chain(own.into_iter().filter(|_| !info.id.is_empty())).collect()
   }
 
   /// Each kit by its name with its folder: those of furb, then those of the person, which count before them.
@@ -75,22 +153,42 @@ impl Site {
   pub(crate) fn kit(&self, info: &Info, name: &str) -> Result<String> {
     let kits = self.kits();
     let folder = kits.get(name).ok_or_else(|| Fault(format!("no kit is named {name}. There are {}", kits.keys().cloned().collect::<Vec<_>>().join(", "))))?;
-    self.load(name, folder, &self.settings(info))
+    Self::load(name, folder, &self.settings(info))
   }
 
-  fn load(&self, name: &str, folder: &Path, joined: &Joined) -> Result<String> {
+  fn load(name: &str, folder: &Path, joined: &Joined) -> Result<String> {
     let code = fs::read_to_string(folder.join("agent.py")).map_err(Fault::at(folder.join("agent.py")))?;
     let given = settings::python(&joined.kit(name, &settings::table(&folder.join("kit.toml"))));
     Ok(format!("load({}, {}, settings={given}, folder={})", json!(name), json!(code), json!(folder)))
   }
 
-  /// The lines that load each kit that is on in a session. One that cannot be read is left out, and `/kits` names it.
-  pub(crate) fn kits_on(&self, info: &Info, own: &BTreeSet<String>) -> Vec<String> {
+  /// The line that loads each kit that is on in a session. One that cannot be read is left out, and the settings name it.
+  pub(crate) fn kits_on(&self, info: &Info, own: &BTreeSet<String>) -> BTreeMap<String, String> {
     let joined = self.settings(info);
-    self.kits().iter().filter(|(name, folder)| {
+    self.kits().into_iter().filter(|(name, folder)| {
       let on = joined.get(&format!("kits.{name}.on")).and_then(|on| on.as_bool());
-      folder.join("agent.py").exists() && on.unwrap_or_else(|| own.contains(*name) || settings::table(&folder.join("kit.toml")).get("default") == Some(&Value::Bool(true)))
-    }).filter_map(|(name, folder)| self.load(name, folder, &joined).ok()).collect()
+      folder.join("agent.py").exists() && on.unwrap_or_else(|| own.contains(name) || settings::table(&folder.join("kit.toml")).get("default") == Some(&Value::Bool(true)))
+    }).filter_map(|(name, folder)| Some((name.clone(), Self::load(&name, &folder, &joined).ok()?))).collect()
+  }
+
+  pub(crate) fn version(&self) -> u64 { self.version.load(Ordering::Relaxed) }
+
+  /// Looks at each file that these sessions read from, and says whether one changed since somebody looked at it.
+  pub(crate) fn changed(&self, infos: &[Info]) -> bool {
+    let mut files: BTreeSet<PathBuf> = infos.iter().flat_map(|info| self.files(info)).collect();
+    for folder in self.kits().into_values() {
+      files.extend(["kit.toml", "agent.py", "look.py", "window.py"].map(|name| folder.join(name)));
+    }
+    let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut changed = false;
+    for path in files {
+      let is = fs::metadata(&path).ok().and_then(|is| Some((is.modified().ok()?, is.len())));
+      changed |= seen.insert(path, is).is_some_and(|was| was != is);
+    }
+    if changed {
+      self.version.fetch_add(1, Ordering::Relaxed);
+    }
+    changed
   }
 
   /// The kit whose program asks a model: its folder, the name of the program and the settings that it reads.
@@ -135,6 +233,11 @@ impl Index {
   pub(crate) fn put(&self, info: &Info) -> Result<()> {
     self.0.execute("insert into session(id, name, model, project, folder, by, born, ended, busy) values(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0) on conflict(id) do update set name = ?2, project = ?4, folder = ?5, ended = ?8",
       params![info.id, info.name, info.model, info.project, info.folder.to_string_lossy(), info.by, info.born, info.ended])?;
+    Ok(())
+  }
+
+  pub(crate) fn remove(&self, id: &str) -> Result<()> {
+    self.0.execute("delete from session where id = ?", [id])?;
     Ok(())
   }
 
