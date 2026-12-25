@@ -24,9 +24,9 @@ grep -q BROKEN crates/furb-agent/interpreter/kernel.py && { echo "it is BROKEN";
 mkdir -p target/release; printf '#!/bin/sh\\nexit 0\\n' > target/release/furb; chmod +x target/release/furb
 """
 
-def git(*words, at, ok=True):
+def git(*words, at, ok=True, **env):
   for _ in range(300):
-    got = subprocess.run(["git", *words], cwd=at, capture_output=True, text=True)
+    got = subprocess.run(["git", *words], cwd=at, capture_output=True, text=True, env={**os.environ, **env})
     if "index.lock': File exists" not in got.stderr: break
     time.sleep(0.05)
   if got.returncode and ok: raise RuntimeError(f"git {' '.join(map(str, words))}: {got.stderr}")
@@ -192,31 +192,25 @@ def walls(box, plant=None):
   main, _, _, land = laid(box, plant)
   count, rust = main / "xtask/check/lines.py", main / "crates/furb-wall/src/lib.rs"
   whole = count.read_text(); rust.parent.mkdir(parents=True)
-  def wall(n, held=1, kind="Rust"): count.write_text(re.sub(rf'(?m)^(HELD = .*"{kind}": )[\d_]+', rf"\g<1>{held}", re.sub(rf'(?m)^(ALLOWED = .*"{kind}": )[\d_]+', rf"\g<1>{n}", whole)))
-  wall(1); rust.write_text("fn a() {}\n" * 4); stands = git("rev-parse", "main", at=main)
-  code, said = land("feat: Four lines", "crates/furb-wall")
-  if not code or "adds 4 lines of Rust" not in said or git("rev-parse", "main", at=main) != stands: return f"four lines above the wall gave {code}: {said}"
-  full = int(re.search(r"then main holds ([\d,]+)", said)[1].replace(",", ""))
-  wall(1, full - 1); code, said = land("feat: Four lines", "crates/furb-wall")
-  if not code or "3 stood free" not in said: return f"four lines where three stood free gave {code}: {said}"
-  wall(1, full); code, said = land("feat: Four lines", "crates/furb-wall")
-  if code: return f"four lines where a cut had made room gave {code}: {said}"
-  rust.write_text("fn a() {}\n" * 8)
-  wall(12_000); code, said = land("feat: Four more", "crates/furb-wall")
-  if code: return f"four lines below the wall gave {code}: {said}"
-  wall(1); rust.write_text("//! What it is.\n" * 9 + "fn b() {}\n" * 4 + "#[cfg(test)]\nmod tests {\n  fn c() {}\n}\n")
+  def wall(n, kind="Rust"): count.write_text(re.sub(rf'(?m)^(ALLOWED = .*"{kind}": )[\d_]+', rf"\g<1>{n}", whole))
+  def holds(n): rust.write_text("fn a() {}\n" * n)
+  holds(4); git("add", rust, at=main); git("commit", "-qm", "feat: Four lines, long ago", "--", rust, at=main, GIT_COMMITTER_DATE=f"{int(time.time()) - 5 * 3600} +0000")
+  wall(1); holds(8); stands = git("rev-parse", "main", at=main); code, said = land("feat: Four lines", "crates/furb-wall")
+  if not code or "adds 4 lines of Rust" not in said or "0 stood free" not in said or git("rev-parse", "main", at=main) != stands: return f"four lines above the wall gave {code}: {said}"
+  holds(1); code, said = land("chore: A cut", "crates/furb-wall")
+  if code: return f"a cut gave {code}: {said}"
+  holds(3); code, said = land("feat: Two lines", "crates/furb-wall")
+  if code: return f"two lines where a cut had made room gave {code}: {said}"
+  holds(6); code, said = land("feat: Three lines", "crates/furb-wall")
+  if not code or "1 stood free" not in said: return f"three lines where one stood free gave {code}: {said}"
+  wall(12_000); holds(8); code, said = land("feat: Below the wall", "crates/furb-wall")
+  if code: return f"five lines below the wall gave {code}: {said}"
+  wall(1); rust.write_text("//! What it is.\n" * 9 + "fn b() {}\n" * 8 + "#[cfg(test)]\nmod tests {\n  fn c() {}\n}\n")
   code, said = land("fix: As many lines as go", "crates/furb-wall")
   if code: return f"as many lines as go, with a test and words, gave {code}: {said}"
-  wall(1, 1); code, said = land("chore: Set too low", "xtask/check/lines.py")
-  if code: return f"a landing that lowers what main may hold gave {code}: {said}"
-  stands = int(re.search(r'"Rust": ([\d_]+)', subprocess.run([sys.executable, count], capture_output=True, text=True).stdout)[1].replace("_", ""))
-  wall(1, stands); code, said = land("fix: What main holds", "xtask/check/lines.py")
-  if code: return f"a wall that was set below what main holds stays there, {code}: {said}"
-  wall(1, kind="Python"); text = main / "crates/furb-wall/a.py"; text.write_text("# one\n"); rust.unlink()
+  wall(1, "Python"); text = main / "crates/furb-wall/a.py"; text.write_text("# one\n"); rust.unlink()
   code, said = land("refactor: From Rust to Python", "crates/furb-wall")
   if not code or "adds 1 lines of Python" not in said: return f"what goes from one language into the other gave {code}: {said}"
-  wall(1, 10 ** 6); code, said = land("feat: More room", "xtask/check/lines.py")
-  if not code or "only falls" not in said: return f"a landing that raises what main may hold gave {code}: {said}"
 
 def rounds(box, plant=None):
   """What is wrong with a round on main: a fault is told once a play of it alone shows it again, with what changed since it held, and one that was stopped is none."""
@@ -266,12 +260,9 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("nobody may take a commit back", "if old not in said.result()]", "]", "names what he takes back", overs),
   ("the marks of a conflict land", 'elif re.match(r"\\+(<{7}|>{7}) ", row)', "elif False", "marks of a conflict", words),
   ("Rust grows above the wall", "if free < 0", "if free < -10 ** 9", "above the wall gave", walls),
-  ("a wall that was set too low stays", "for kind in rises if new[kind] > stands[kind]]", "for kind in rises]", "stays there", walls),
   ("Rust below the wall is refused", "if free < 0", "if free < 10 ** 6", "had made room gave", walls),
-  ("a cut gives no room to others", "if free < 0", "if whole[kind] > lines.ALLOWED[kind]", "had made room gave", walls),
+  ("a cut gives no room to others", 'f"--before={ROOM} hours ago", ', "", "had made room gave", walls),
   ("Python has no wall", '"crates/*.rs", "crates/*.py")', '"crates/*.rs")', "from one language into the other", walls),
-  ("what main may hold rises", "if new[kind] > stands[kind]", "if new[kind] < 0", "that raises what main", walls),
-  ("who takes out as many lines is refused", "if sum(files.values()) > 0}", "if files}", "as go, with a test", walls),
   ("a change of the window stands in the line of the builds", 'lane = "text" if all(', 'lane = "land" if all(', "waits for the build", beside),
   ("a window is given to all before it was looked at", 'fault = looks(tell) if looks else ""', 'stand(at, ready); fault = looks(tell) if looks else ""', "a window that is slower", beside),
   ("a build lands on the main from which it began", 'if must("git", "rev-parse", "main") != base:', "if False:", "that text had moved", beside),

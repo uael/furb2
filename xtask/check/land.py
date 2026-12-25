@@ -23,7 +23,7 @@ TEXT = re.compile(r"kits/|crates/furb-agent/text/|crates/furb-window/widgets/|do
 QUIET = re.compile(r"crates/furb-window/widgets/|kits/[^/]+/window\.py$|xtask/|docs/|\.agents/|\.github/|(.*/)?(AGENTS|README)\.md$")  # what keeps no daemon from its start when it is wrong
 LANE = os.environ.get("LAND_LANE", "land")  # "text" for a landing of such files alone: a line, a lock and a tree of its own, so it waits for no build of others
 ROOT, TREE = pathlib.Path(__file__).resolve().parents[2], TMP / f"furb-v2-{LANE}"
-LINE = ROOT / ".git" / {"land": "line"}.get(LANE, f"line-{LANE}")  # the landings that wait
+LINE = ROOT / ".git" / {"land": "line"}.get(LANE, f"line-{LANE}")  # the landings that wait. It gets a new name when what says there that one lives changes: a landing of the program before would be taken for a dead one, and wait for ever
 
 def ran(*command, at=TREE, **env):
   """The exit code and the output of a command. While another git holds the index of a folder that many use, it waits for a minute."""
@@ -108,19 +108,21 @@ def takes_back(base, now):
       came, went = brought - gone, gone - brought - was
       if len(came) > 1 and came <= was and not came & new and went and went <= new: yield name, old
 
+ROOM = 3  # hours for which a cut of lines is room for others
+
 def fattens(before, now):
-  """What to say when these commits add more lines that ship than they take out, of Rust or of the Python outside of the kits, and the tree then stands above the wall of lines.py. A cut that landed before is room for it. The wall alone was red after each landing, stopped none, and was passed by 5,000 lines in 17 hours before the owner saw it."""
-  def ships(commit, name): code, text = ran("git", "show", f"{commit}:{name}"); return {} if code else lines.ships(name, text)
-  counted, came = ("--", "crates/*.rs", "crates/*.py"), {kind: {} for kind in lines.WALLS}
-  for name in must("git", "diff", "--name-only", "--no-renames", before, now, *counted).splitlines():
+  """What to say when these commits add more lines that ship than they take out, of Rust or of the Python outside of the kits, and the tree then stands above the wall of lines.py and above what main holds, now or ROOM hours ago: so a cut is room for others until then, and for nobody after. The wall alone was red after each landing, stopped none, and was passed by 5,000 lines in 17 hours before the owner saw it."""
+  def ships(commit, name): code, text = ran("git", "show", f"{commit}:{name}", at=ROOT); return {} if code else lines.ships(name, text)
+  counted, came = ("--", "crates/*.rs", "crates/*.py"), {kind: {} for kind in lines.ALLOWED}
+  for name in must("git", "diff", "--name-only", "--no-renames", before, now, *counted, at=ROOT).splitlines():
     was, new = ships(before, name), ships(now, name)
     for kind in {*was, *new}: came[kind][name] = new.get(kind, 0) - was.get(kind, 0)
   more = {kind: sum(files.values()) for kind, files in came.items() if sum(files.values()) > 0}
   if not more: return ""
-  whole = lines.total({name: (TREE / name).read_text() for name in must("git", "ls-files", *counted).splitlines()})  # it stands on these commits, and 130 calls of git took 30 s on a busy machine
+  whole = lines.held(now, ROOT)
+  stood = [lines.held(commit, ROOT) for commit in {before, ran("git", "rev-list", "-1", f"--before={ROOM} hours ago", before, at=ROOT)[1].strip() or before}]
   for kind, n in more.items():
-    wall, free = lines.WALLS[kind], lines.WALLS[kind] - whole[kind]
-    print(f"{kind} that ships: {whole[kind]:,} lines, and main may hold {wall:,}, so {max(0, free):,} stand free")
+    wall = max(lines.ALLOWED[kind], *(one[kind] for one in stood)); free = wall - whole[kind]
     if free < 0: return f"nothing moved: this adds {n} lines of {kind} that ship, and then main holds {whole[kind]:,}, where it may hold {wall:,} now and the owner allows {lines.ALLOWED[kind]:,}. {max(0, free + n):,} stood free. Find the simpler idea that needs fewer, or wait for a cut that lands: {', '.join(f'{name} {n:+}' for name, n in sorted(came[kind].items(), key=lambda one: -one[1]) if n)}"
   return ""
 
@@ -252,15 +254,8 @@ def sound(before):
   now = must("git", "rev-parse", "HEAD")
   with ThreadPoolExecutor(8) as pool:
     shown = pool.submit(public.faults, ROOT, f"{before}..{now}")
-    texts = pool.map(lambda commit: ran("git", "show", f"{commit}:xtask/check/lines.py")[1], (before, now))
     long = pool.submit(lambda: [*swells(before, now)])
     fat, marks, said, undone = pool.submit(fattens, before, now), pool.submit(torn, before, now), pool.submit(must, "git", "log", "--format=%B", f"{before}..{now}"), pool.submit(lambda: [*takes_back(before, now)])
-  held = [re.findall(r"(?m)^HELD = (\{.*?\})", text) for text in texts]
-  if all(held):
-    old, new = (json.loads(one[0].replace("_", "")) for one in held)
-    rises = [kind for kind, n in new.items() if n > old.get(kind, n)]
-    if rises: stands = lines.total({name: ran("git", "show", f"{before}:{name}")[1] for name in must("git", "ls-tree", "-r", "--name-only", before, "crates").split("\n") if name.endswith((".rs", ".py"))})  # one that was set too low held each landing back: it may go to what main holds, which gives no room
-    if rises := [kind for kind in rises if new[kind] > stands[kind]]: sys.exit(f"nothing moved: HELD of xtask/check/lines.py only falls, and this raises it for {' and '.join(rises)}")
   if shown := shown.result(): sys.exit(f"nothing moved: {public.refusal(shown)}")
   if fat := fat.result(): sys.exit(fat)
   if long := long.result(): sys.exit(f"nothing moved: {'. '.join(long)}")
@@ -557,6 +552,8 @@ def main():
   if not names or names != words[:at] + words[at + 2:] or (" " in names[0]) != bool(names[1:] or draft) and (draft or " " in names[0]): sys.exit(__doc__)
   if " " not in names[0]: return land(names)
   own = taken(names[0], names[1:], draft)
+  if fat := fattens(f"{own}^", own): sys.exit(fat)  # this and the next before the line, where one stood for 12 minutes to hear it
+  if long := [*swells(f"{own}^", own)]: sys.exit(f"nothing moved: {'. '.join(long)}")
   lane = "text" if all(map(TEXT.match, differ("diff", "--name-only", "--no-renames", f"{own}^", own))) else "land"
   if lane != LANE: os.environ["LAND_LANE"] = lane; os.execv(sys.executable, [sys.executable, "-B", __file__, *sys.argv[1:]])
   land([], own, draft)

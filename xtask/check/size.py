@@ -16,9 +16,11 @@ With a word it judges the texts alone, or the code alone: each is a criterion of
 # reads = ["crates/furb-agent/text", "kits", "crates/*.rs", "crates/*.py", "crates/*/Cargo.toml", "xtask/check/lines.py"]
 # ///
 import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib
-from lines import ALLOWED, WALLS, WIDE, split, total
+from lines import ALLOWED, WIDE, held, split, total
 
 root = pathlib.Path(__file__).resolve().parents[2]
+stood = held("HEAD", root)
+WALLS = {kind: max(most, stood[kind]) for kind, most in ALLOWED.items()}  # what the last commit holds is no fault of what is open here, and no landing adds to it
 TOKENS = {"instructions": (2000, ["crates/furb-agent/text/instructions.md"]), "engine with its kits": (6000, ["crates/furb-agent/text/engine.py", *sorted(str(p.relative_to(root)) for p in (root / "kits").glob("*/agent.py") if tomllib.loads((p.parent / "kit.toml").read_text())["default"])])}
 code = tiktoken.get_encoding("o200k_base")
 shown = lambda text: text.partition("\n# What follows is in no text")[0]  # the engine says there what a model does not read at its start
