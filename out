@@ -1,0 +1,38 @@
+laws-2: holds (41.3 s, 23 of processor)
+reload_sees: holds (46.5 s, 14 of processor)
+nightly: holds (21.1 s, 3 of processor)
+limits: holds (26.7 s, 7 of processor)
+drives-4: holds (3.8 s, 1 of processor)
+names: holds (4.7 s, 9 of processor)
+breaks-7: fails (79.3 s, 56 of processor)
+  goals: An agent said that it was done while the tests of a person failed. A goal goes on until its command ends well, with no word from him between, over a kill in the middle, and each round comes once.
+    TimeoutError: no the goal in 60 s, with the daemon alive. It wrote: . Open: ask128
+      134 18:17:17         ["done","bash132",[0,""],null]
+      135 18:17:17         ["say", "room", "", "", "I am done, after 4"]
+      136 18:17:17         ["bound", null, "reply129", {"tries": "int = 4"}]
+      137 18:17:17         ["files", null, ["$FURB_HOME/wishes/commands"], {}, 0, "."]
+      138 18:17:17         ["bash", null, "bash -o pipefail /home/runner/work/furb2/.tmp/furb-breaks/2553/goals/h/sessions/53b26e39c38d/.build/kits/rewind/keep.sh keep 2026-52  # furb kee
+      139 18:17:17         ["done","files137",[["$FURB_HOME/wishes/commands","a6e816e4b907d206b490d3687b31753dfece3738327417733bfd8de8c581b18e / "]],null]
+      140 18:17:17         ["bash", null, "grep 'try 5' door.txt", "", 120, "."]
+      142 18:17:17         ["files", null, ["*/AGENTS.md", "*/CLAUDE.md", "*/AGENTS.local.md", "*/CLAUDE.local.md", "*/*/AGENTS.md", "*/*/CLAUDE.md", "*/*/AGENTS.local.md", "*/*/CLAUDE.lo
+      143 18:17:17         ["files", null, ["./AGENTS.md*", "./CLAUDE.md*", "./AGENTS.local.md*", "./CLAUDE.local.md*", "~/.agents/AGENTS.md*", "~/.agents/CLAUDE.md*", "~/.agents/AGENTS.l
+      144 18:17:17         ["config", null, "kits", "", ""]
+      145 18:17:17         ["files", null, ["~/.codex/prompts/*.md", "~/.claude/commands/*.md", "../../../../../../../../../../../../.claude/commands/*.md", "../../../../../../../../../..
+      146 18:17:17         ["files", null, ["~/.claude/plugins/installed_plugins.json", "~/.codex/config.toml", "$TMPDIR/../../.furb/kits/*/skills/*/SKILL.md"], {}, 1, "."]
+      147 18:17:17         ["done","config144","kits.acp.on = false  (default) /     Other agents as models, such as acp/codex or acp/opencode/<its model>: each works in the folder of the 
+      148 18:17:17         ["done","bash140",[1,""],null]
+      149 18:17:17         ["done","files145",[["furb://kits/agents/skills/programs/SKILL.md","-"],["furb://kits/learn/skills/improve-work/SKILL.md","-"],["furb://kits/starters/skills/imp
+      150 18:17:17         ["done","files143",[],null]
+      151 18:17:17         ["done","files146",[],null]
+      152 18:17:17         ["files", null, ["furb://kits/agents/skills/programs/SKILL.md", "furb://kits/learn/skills/improve-work/SKILL.md", "furb://kits/starters/skills/import-project/SK
+      153 18:17:17         ["done","files142",[],null]
+      154 18:17:17         ["done","bash130",[0,"changed by commands / 1\t1\tdoor.txt / 2\t0\ttries /  /  / 9cc110ee7b6e8db26c11441bbf5e808c0f8465a0 /  / /home/runner/work/furb2/.tmp/furb-breaks
+      155 18:17:17         ["done","bash138",[0," /  / 9cc110ee7b6e8db26c11441bbf5e808c0f8465a0 /  / /home/runner/work/furb2/.tmp/furb-breaks/2553/goals/w / "],null]
+      156 18:17:17         ["done","files152",[],null]
+       open: ask128 of main, since 18:17:17, 60 s
+    == /home/runner/work/furb2/.tmp/furb-breaks/2553/goals/h/sessions/53b26e39c38d runs the build de0b6b3e2feca00-1acf4d8, which had it 0 s after it stood there
+    what it did: python3 xtask/check/log.py /home/runner/work/furb2/.tmp/furb-breaks/2553/goals
+  35 cases, 1 break, and these took longest: goals 61.5 s, needed 37.0 s, firsts 35.2 s, alarm 16.7 s, timed 13.4 s
+    goals: TimeoutError: no the goal in 60 s, with the daemon alive. It wrote: . Open: ask128
+
+breaks-7: holds, and failed before on the same files: chance or a busy machine breaks it (44.2 s, 40 of processor)
