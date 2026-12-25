@@ -284,6 +284,10 @@ class Yard:
       rows = db.execute("select said from entry where kind = ? and (cause > 0) = ? and undone is null order by row", [kind, cause])
       return [json.loads(said)[1:] for said, in rows]
 
+  def last(self, kind):
+    """The newest entry of a kind of the voice."""
+    with contextlib.closing(sqlite3.connect(f"file:{self.session / 'voice/log'}?mode=ro", uri=True)) as db:
+      return db.execute("select max(row) from entry where kind = ?", [kind]).fetchone()[0]
 
   def times(self, which):
     """When the entries of the voice came that a condition of SQL picks."""
@@ -428,6 +432,7 @@ async def answers(yard, phone):
   assert yard.services.heard[0]["seconds"] > len(said) / 32000 - 0.5, "a part of what he said is lost"
   await phone.speak(speech("And how many folders are there?"))
   await until("the second answer", lambda: len(phone.told("rests")) == 2)
+  await until("the server to know that he heard both", lambda: yard.told() >= yard.last("say"))
   await phone.drop()
   await yard.ends()
   await until("another server", yard.stands)
@@ -750,11 +755,13 @@ async def cut(yard, phone):
   """furb ends within a line that it sends, as when a newer build takes the session. The server of the page goes on, and hears the furb that comes then."""
   old, door, sent = processes(yard.base, "voice.py"), yard.session / "socket", asyncio.Event()
 
-  async def half(_, writer):
-    writer.write(b'{"entries": {"voice"')
-    await writer.drain()
+  async def half(reader, writer):
+    asks = await reader.readline()  # others come to this door too, such as a command of the kit: only the server of the page asks for the entries
+    if b'"entries"' in asks:
+      writer.write(b'{"entries": {"voice"')
+      await writer.drain()
+      sent.set()
     writer.close()
-    sent.set()
 
   while not sent.is_set():  # the server of the page can have started a furb just before, which takes the door
     kill(yard.base, " serve ")
