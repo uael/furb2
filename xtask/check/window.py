@@ -1218,7 +1218,7 @@ for path in sorted((ROOT / "xtask/check/scenes").glob("*.py")):  # a scenario in
   SCENARIOS[path.stem], WORDS[path.stem], PLANTS[path.stem], HOMES[path.stem] = own[path.stem], own["WORDS"], own["PLANT"], own.get("HOME", {})
   if own.get("BARE"): BARE.add(path.stem)
 OWN = os.environ.get("KIT")  # the folder of a kit from elsewhere, as its link in ~/.furb/kits. It runs in each window here, and its own check is played
-for path in [*sorted(ROOT.glob("kits/*/check.py")), *([pathlib.Path(OWN) / "check.py"] if OWN else [])]:  # what a kit shows is checked by its own
+for path in [*(one for one in sorted(ROOT.glob("kits/*/check.py")) if one.parent.name != pathlib.Path(OWN or "").name), *([pathlib.Path(OWN) / "check.py"] if OWN else [])]:  # what a kit shows is checked by its own. One from elsewhere takes the place of ours of its name
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
   assert not (twice := kit.get("WINDOWS", {}).keys() & SCENARIOS), f"{path} names a scenario that stands already: {twice}"  # the later one hid the other, and its planted fault passed
   for name, (words, f, *files) in kit.get("WINDOWS", {}).items(): WORDS[name], SCENARIOS[name], HOMES[name] = words, f, *(files or [{}])
