@@ -46,7 +46,7 @@ jobs:
     name: play ${{ strategy.job-index }}
     strategy: { fail-fast: false, matrix: { group: "${{ fromJSON(needs.plan.outputs.groups) }}" } }
     runs-on: ${{ matrix.group.machine }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ github.event_name == 'push' && inputs.part != 'mac' && 10 || 20 }}  # the longest group of a push took 7 minutes. One machine that said nothing for 25 held each push behind it
     permissions: { contents: write }  # its verdict goes to refs/verdicts/ of this repository. Only a push to main starts this, and never a pull request
     steps:
       - uses: actions/checkout@v7
