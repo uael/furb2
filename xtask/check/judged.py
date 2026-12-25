@@ -19,18 +19,18 @@ from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import FURB, ROOT, TMP, goes, sweep
 
-BOUNDS = {"rest": 300, "key": 200, "wheel": 200, "restart": 20000}  # millions of instructions. 200 is what a core does while a screen of 60 Hz shows one image
+BOUNDS = {"rest": 300, "key": 200, "wheel": 200, "restart": 7000}  # millions of instructions. 200 is what a core does while a screen of 60 Hz shows one image, and 7,000 are the half second in which a window that begins anew has the whole past of a session
 MORE, SAME = 1.25, 1.05  # past half of its bound a measure may grow by a quarter in one landing, and past the bound by no more than chance
 MUCH = 3000  # what no turn takes: past it the window is slow, and the rest of that turn says nothing more
 END, BASE = time.monotonic() + 90, TMP / f"judged/{os.getpid()}"  # a landing holds the others while it waits for this
 SIGN, FRAME = "judged-to-the-end", b"\x1b[?2026l"
-SHAPE = {"agents": 16, "open": 74, "programs": 239, "of": [[1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 61, 584], [4, 663, 3658], [5, 744, 9356], [2, 3681, 3627], [5, 60000, 465], [2, 14078, 4815], [5, 137589, 1066], [2, 18169, 18280], [4, 45997, 18403], [2, 836693, 60700]]}  # `of` samples the programs: how many calls, the letters that these gave, and those that it printed. The last is the dearest one of all, so one program alone is made of it
+SHAPE = {"agents": 35, "open": 195, "programs": 540, "of": [[1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 91, 82], [2, 401, 1427], [1, 1501, 1919], [4, 6268, 2282], [6, 40874, 1031], [9, 36802, 3533], [5, 44323, 13954], [2, 836693, 60700]]}  # `of` samples the programs: how many calls, the letters that these gave, and those that it printed. The last is the dearest one of all, so one program alone is made of it
 SAYS = {"rest": "a second at rest", "key": "a key", "wheel": "a turn of the wheel", "restart": "the first whole frame"}
 PLANTS = [  # what is wrong, the measure and the function that must be named, the file, what stands there and what takes its place
   ("a turn of the wheel reads each call", "wheel", "receive", "crates/furb-window/widgets/window.py", '    case ["wheel", name, on]:\n', '    case ["wheel", name, on]:\n      [json.dumps([a.words, a.value]) for a in calls.values()]\n'),
   ("a key reads each call", "key", "receive", "crates/furb-window/widgets/window.py", '    case ["type", said]: ', '    case ["type", said]:\n      [json.dumps([a.words, a.value]) for a in calls.values()]\n      '),
   ("a frame reads each call", "rest", "drawn", "crates/furb-window/widgets/window.py", "  if me.tip: tipped()\n", "  if me.tip: tipped()\n  [json.dumps([a.words, a.value]) for a in calls.values()]\n"),
-  ("each row that comes reads each call again", "restart", "entry", "crates/furb-window/widgets/window.py", '  own = agents.setdefault(agent, State())\n  own["at"]', '  [json.dumps(a.words) for a in calls.values()]\n  own = agents.setdefault(agent, State())\n  own["at"]'),
+  ("each row that comes reads each call again", "restart", "enters", "crates/furb-window/widgets/window.py", '  own = agents.setdefault(agent, State())\n  own["at"]', '  [json.dumps(a.words) for a in [*calls.values()][-100:]]\n  own = agents.setdefault(agent, State())\n  own["at"]'),
 ]
 
 class Unjudged(Exception):
@@ -126,7 +126,7 @@ class Made:
       tell(agent, "done", reply, ["\n".join([*(f"a{k} = await bash('echo {n} {k}')" for k in range(many)), f"print(a0, {n})"]), 100, {}], None)
       printed[agent] = reply, text(f"printed{n}", prints)
       tell(agent, "say", "", "", text(f"told{n}", 400), cause=1)  # rows enough for each turn of the wheel to bring some
-    for n in range(SHAPE["open"]): self.open.append(tell(names[n % len(names)], "bash", "room", f"sleep {n}", "", 600, ".", cause=1))
+    for n in range(min(SHAPE["open"], SHAPE["open"] * 2 // part)): self.open.append(tell(names[n % len(names)], "bash", "room", f"sleep {n}", "", 600, ".", cause=1))
   def answers(self, line):
     say = lambda *those: [json.dumps(one).encode() + b"\n" for one in those]
     most = line.get("most") or line.get("last") or 400
@@ -187,7 +187,7 @@ def serves(path, life):
   return door, asked
 
 def played(program, life, name, root=None, these=(*BOUNDS,)):
-  """What each of these costs a window of this program."""
+  """What each of these costs a window of this program. With none of them it only stands once, for as long as that takes."""
   box = BASE / name
   home, folder, cost = box / "h", box / "w", {}
   place = home / "sessions" / hashlib.sha256(os.fsencode(folder)).hexdigest()[:12]
@@ -206,7 +206,7 @@ def played(program, life, name, root=None, these=(*BOUNDS,)):
     nonlocal drawn
     if time.monotonic() > END: raise Unjudged("the time for it is over")
     if not select.select([screen], [], [], most)[0]: return b""
-    if not (got := os.read(screen, 1 << 20)): raise Unjudged("the window ended by itself")
+    if not (got := os.read(screen, 1 << 20)): raise OSError  # so macOS says that it ended
     drawn = drawn[-400000:] + got
     return got
   def turn(said=b""):
@@ -233,7 +233,7 @@ def played(program, life, name, root=None, these=(*BOUNDS,)):
     while SIGN not in re.sub(rb"\x1b\[[^a-zA-Z]*[a-zA-Z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)", b"", drawn).decode(errors="replace"):
       reads(.2)
       if life.cut: raise Unjudged("the session gave no 100 rows of its past in time, or did not come to their end")
-      if work(pid) > 6 * BOUNDS["restart"]: return {"restart": work(pid)}
+      if these and work(pid) > 6 * BOUNDS["restart"]: return {"restart": work(pid)}
       if time.monotonic() > end: raise Unjudged(f"the window did not show the end of the past in 45 s. It asked for: {'; '.join(asked)}")
     cost["restart"] = work(pid)
     many, since, most = 0, time.monotonic(), time.monotonic() + 15
@@ -247,7 +247,7 @@ def played(program, life, name, root=None, these=(*BOUNDS,)):
     if "key" in these: cost["key"] = paced(b"x", 15)
     if "wheel" in these: cost["wheel"] = sorted(turn(b"\x1b[<%d;60;20M" % (64 + n // 15 % 2)) for n in range(50))[45]  # up and down, so none turns at the first row, where nothing moves. One of ten may bring a page of the past
     return cost
-  except OSError: raise Unjudged(f"the window ended by itself. It drew last: {' '.join(re.sub(rb'\x1b\[[^a-zA-Z]*[a-zA-Z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)', b'', drawn).decode(errors='replace').split())[-600:]}")
+  except OSError: raise Unjudged(f"the window of the play `{name}` ended by itself. It drew last: {' '.join(re.sub(rb'\x1b\[[^a-zA-Z]*[a-zA-Z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)', b'', drawn).decode(errors='replace').split())[-600:]}")
   finally:
     door.close()
     os.kill(pid, signal.SIGKILL); os.waitpid(pid, 0); os.close(screen)
@@ -285,12 +285,14 @@ def named(what, life, new, before, repo=None):
 
 def verdict(new, before, life, where):
   """0 when the new window holds on this life, and 3 when it is too slow."""
-  for once in (True, False):  # what chance made does not come twice
+  ours, theirs, lowest = {}, {}, lambda kept, one: {what: min(kept.get(what, cost), cost) for what, cost in (kept | one).items()}
+  for n in range(4):  # chance only adds work, so the least of several plays counts: two starts in five took twice as much as the others
     try:
-      with ThreadPoolExecutor() as pool: ours, theirs = pool.map(lambda one: played(one[0], life, one[1]), [(new, "new"), (before, "before")])
+      with ThreadPoolExecutor() as pool: got = pool.map(lambda one: played(one[0], life, one[1]), [(new, "new"), (before, "before")])
+      ours, theirs = map(lowest, (ours, theirs), got)
     except Unjudged:
-      if once: raise
-      break  # the first time has the word
+      if not n: raise
+      break  # what was played has the word
     if not (bad := slow(ours, theirs)) or any(ours[what] > 3 * max(BOUNDS[what], theirs[what]) for what in bad): break  # chance makes no such number
   if not bad: print(f"the window on {where}, in millions of instructions: " + "; ".join(f"{SAYS[what]} {ours[what]:.0f} in place of {theirs[what]:.0f}" for what in ours if what in theirs))
   for what in bad:
@@ -335,8 +337,8 @@ def relayed(there, name):
   return None if life.cut else sum(said[:8] == b'{"entry"' for said in got)
 
 def control():
-  """The whole life is for this tree. The faults play on half of it, each for its own measure, since they prove the judge and not the window."""
-  whole, life, trees, bad = Made(), Made(2), BASE / "trees", 0
+  """The whole life is for this tree. The faults play on a quarter of its programs, since a fault on more takes all that one step may compute and the window ends, each for its own measure, since they prove the judge and not the window."""
+  whole, life, trees, bad = Made(), Made(4), BASE / "trees", 0
   ready = home() / "target/ready/furb"
   furb = str(ready.resolve()) if "FURB" not in os.environ and ready.exists() else FURB
   used = "/debug/" not in furb  # a program with no optimization takes 2 to 5 times as much, and the bounds are for the one that people use
@@ -352,22 +354,24 @@ def control():
     """On a busy Mac many rows come in one step, and a planted fault can take all that a step may compute. So it has a second try."""
     try: return played(furb, life, root.name, root, these)
     except Unjudged: return played(furb, life, root.name + "again", root, these)
-  roots = [tree("right"), *(tree(n, plant[3:]) for n, plant in enumerate(PLANTS))]
+  roots = [tree("right"), *(tree(n, plant[3:]) for n, plant in enumerate(PLANTS, 1))]
   try:
+    played(furb, Made(8), "first", roots[0], ())  # a machine on which it never ran compiles its interpreter here, and no measure below holds that
     with ThreadPoolExecutor() as pool:
       rows, none = pool.submit(relayed, life, "whole"), pool.submit(relayed, Mute(), "mute")
       names = [pool.submit(named, plant[1], life, root, roots[0]) for plant, root in zip(PLANTS, roots[1:])]
       own = pool.submit(played, furb, whole, "own", roots[0])
       right, *wrong = pool.map(twice, roots, [(*BOUNDS,), *((plant[1],) for plant in PLANTS)])
       own = own.result()
-    print("this tree, in millions of instructions: " + "; ".join(f"{SAYS[what]} {own[what]:.0f} of {BOUNDS[what]}" for what in BOUNDS) + ". This program has no optimization, so no bound holds for it" * (not used), flush=True)
+    print("this tree, in millions of instructions: " + "; ".join(f"{SAYS[what]} {own[what]:.0f} of {BOUNDS[what]}" for what in own) + ". This program has no optimization, so no bound holds for it" * (not used), flush=True)
     told = len([1 for said in life.answers({"entries": {}, "last": 400}) if said[:8] == b'{"entry"'])
     says = [name.result() if plant[1] in slow(cost, right) else "" for name, plant, cost in zip(names, PLANTS, wrong)]
     if (got := rows.result()) != told + 1 or none.result() is not None: bad += 1; print(f"FAULT the judge took {got} of {told + 1} rows from a session, and of one with no past {none.result()}")
-    if over := [what for what in BOUNDS if used and own[what] > BOUNDS[what]]: bad += 1; print(f"FAULT past its bound: {', '.join(SAYS[what] for what in over)}")
+    if len(own) < len(BOUNDS): bad += 1; print("FAULT the first whole frame took more than six times its bound, so nothing after it was measured")
+    if over := [what for what in own if used and own[what] > BOUNDS[what]]: bad += 1; print(f"FAULT past its bound: {', '.join(SAYS[what] for what in over)}")
     for (fault, what, name, *_), cost, said in zip(PLANTS, wrong, says):
       seen = said.startswith(f"{name} at "); bad += not seen
-      print(f"  {'seen' if seen else 'NOT SEEN'}: {fault}: {SAYS[what]} costs {cost.get(what, 0):.0f} in place of {right[what]:.0f}. {said}", flush=True)
+      print(f"  {'seen' if seen else 'NOT SEEN'}: {fault}: {SAYS[what]} costs {cost.get(what, 0):.0f} in place of {right.get(what, 0):.0f}. {said}", flush=True)
   except Unjudged as why: bad += 1; print(f"FAULT nothing was judged: {why}")
   return bool(bad)
 
