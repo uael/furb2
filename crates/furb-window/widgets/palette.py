@@ -52,9 +52,9 @@ class Palette(Dialog):
   """The list while open. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
   of = stem = had = only = ""
   asks = True  # one that an agent opened takes no key before tab or a click
-  first, saw, gives, kept = 0, None, None, None  # saw: the place of the lit row and what it is. gives: the list of a kit. kept: the things in the order in which he first saw them
+  first, saw, gives, kept, broad = 0, None, None, None, 0  # broad: the longest name that he saw. saw: the place of the lit row and what it is. gives: the list of a kit. kept: the things in the order in which he first saw them
   def sets(self, value): self.value, self.caret, self.pick, self.first, self.saw, self.kept = value, len(value), 0, 0, None, None
-  def goes(self, n): self.of, self.stem, self.had = n, "", self.value; self.sets("")
+  def goes(self, n): self.of, self.stem, self.had, self.broad = n, "", self.value, 0; self.sets("")
   def begins(self, n): return self.goes(n) if any(w["must"] for w in usage()[n][0]) else self.runs(f"/{n}")
   def runs(self, line):
     self.end(None)
@@ -110,7 +110,7 @@ class Palette(Dialog):
     place = lambda what: self.kept.setdefault(what, len(self.kept))
     those = self.found() if self.value or self.of else sorted(self.found(), key=lambda one: (place(str(one.under or one.group)), place(same(one))))
     names_ = [*map(same, those)]
-    if (self.pick or not self.value) and self.saw and self.saw[0] == self.pick and self.saw[1] in names_: self.pick = names_.index(self.saw[1])
+    if (self.pick or not self.value and not self.of) and self.saw and self.saw[0] == self.pick and self.saw[1] in names_: self.pick = names_.index(self.saw[1])
     if those: self.pick %= len(those); self.saw = self.pick, names_[self.pick]
     return those
   def does(self, one):
@@ -183,12 +183,13 @@ def listed_deeds(below):
   p.first = max(0, min(p.first, len(lines) - high))
   roomy = me.width >= 90 and not p.gives
   tells_, keys_ = (max((len(one.tells[k]) if one.tells else 14 for one in those), default=0) + 2 for k in (0, 1)) if p.only else (14, 9)  # a list of one group gives what its columns leave to what each is for
+  p.broad = max(p.broad, max(len(one.name) for one in those) + 4)
   def drawn_(one, n):
     if n is None: return text((one, "faint"), lead="  ") if isinstance(one, str) else text((one[0], "dim"), lead=[one[1]], cut=True)
     on_, look_ = n == p.pick, "bold" if n == p.pick else ""
     called_ = [(c, look_ if not one.lit else "bold accent" if k in one.lit else look_) for k, c in enumerate(one.name)] if one.lit else [(one.name, look_)]
     rest_ = text((one.now, "accent" if one.now == "now" else ""), ("  " if one.now and one.about else "", ""), (one.about, "" if on_ else "dim"), grow=True, cut=True)
-    name_ = text(*called_, cut=True, right="  " if roomy else None, **({"w": max(32, min(54, me.width * 3 // 10))} if roomy else {"w": min(32, me.width // 2)} if p.of else {"grow": True}))
+    name_ = text(*called_, cut=True, right="  " if roomy or p.of else None, **({"w": min(p.broad, 60, me.width - 22)} if p.of else {"w": max(32, min(54, me.width * 3 // 10))} if roomy else {"grow": True}))
     slash_, key_, *ink_ = one.tells or (one.slash, keyed(one.key))
     slash_ = [text((slash_, ink_ and ink_[0] or ("" if on_ else "faint")), w=tells_, cut=True)] * (not p.of)
     return row(text("  ", *[one.sign] * bool(one.sign and not one.under), w=4), name_, *slash_, *[rest_] * (roomy or bool(p.of)), *[text((f"{key_:>{keys_}}", "" if on_ else "dim"), w=keys_)] * (not p.of and keys_ > 2), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
