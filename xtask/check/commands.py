@@ -47,7 +47,7 @@ import inspect
 try:
   _got = {name}(**{words!r})
   if inspect.isawaitable(_got): _got = await _got
-  ended = ["ends", "" if _got is None else _got if isinstance(_got, str) else repr(_got)]
+  ended = ["ends", "" if _got is None or _got is True else _got if isinstance(_got, str) else repr(_got)]
 except furb.Refused as why: ended = ["refuses", str(why)]
 except Exception as why: ended = ["breaks", repr(why)]
 print("ended")
