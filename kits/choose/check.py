@@ -499,7 +499,21 @@ def kept_words(w):
     w.until(r"got \['blue', 'small', 'pine', 'Ann'\]"); w.until("a draft"); w.type("\x15"); w.rest(0.2); w.type("\x13"); w.until("of oak")
   finally: two.kill()
 
+def folded(w):
+  """On the page of another agent a question stands as one row, and a press opens it. Whole, it took half of the page of each agent."""
+  w.resize(140, 44); w.until("to main +script"); w.type("make\r"); w.until("(?m)^ +She is here"); w.until("ann +idle"); w.rest(1)
+  w.type("choose one\r"); w.until("it warms"); w.press(*w.find("ann +idle")); w.until("to ann +script"); w.until("main asks you +Which door"); w.rest(1.5)
+  assert "it warms" not in w.text(), "the whole question stands on the page of another agent:\n" + w.text()
+  w.press(*w.find("Which door")); w.until("it warms"); w.rest(0.6); w.type("\x1b"); w.until("main asks you +Which door")
+  w.press(*w.find("Which door")); w.until("it warms"); w.rest(1); w.type("\r"); w.until(r"(?s)\A(?!.*main asks)")
+
 WINDOWS = {
+  "folded": ("""said = [t for w, t in history if w[0] == "@"]
+if said and "make" in said[-1]:
+  await talk("ann", begin={"model": me.model, "given": {"by": me.name}, "source": "", "row": 0})
+  say("She is " + "here")
+elif said and "choose" in said[-1]: say("I took " + await choose("Which door?", {"red": [50, "it warms"], "blue": [45, "it cools"]}))
+else: say("again")""", folded),
   "pauses": ('say("heard")', pauses),
   "card_edits": (TWO, card_edits),
   "kept_words": ("""if "those" not in globals():
@@ -551,6 +565,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   say(f"got {won}")""", runs_out),
 }
 WINDOW_PLANTS = {
+  "folded": ("return a and a.end is None and not takes.on and view.agent", "return False and view.agent"),
   "card_edits": ("case _ if got := edited(key, s.text, s.caret):", "case _ if 0 and (got := edited(key, s.text, s.caret)):"), "kept_words": ("and k[7:] == which.at)]: saves(k); ", "and k[7:] == which.at)]: del kept[k]; "),
   "overtaken": ('return leave(a) if key in ("enter",', 'return (leave(a), press(key))[1] if key in ("enter",'),
   "led": (' if how.get("led") else f"nobody', ' if 0 else f"nobody'),

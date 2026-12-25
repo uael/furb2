@@ -89,9 +89,9 @@ def leave(a):
   turn(1, wrap=False)
 
 def shows(those):
-  """An empty input lends its keys to the first question of this page that he did not put aside. It waits a second, for who was about to press enter."""
+  """An empty input lends its keys to the first question of this page that he did not put aside, and takes them back when he goes to another page. It waits a second, for who was about to press enter."""
   gone = which.lent and calls.get(tuple(which.at.split(" ")))
-  if takes.on and which.lent and (not show("lends", takes) or gone and gone.end is not None and idle(gone)): takes.on = which.lent = False
+  if takes.on and which.lent and (not show("lends", takes) or gone and (gone.agent != view.agent or gone.end is not None and idle(gone))): takes.on = which.lent = False
   if takes.on or not show("lends", takes): return
   a = next((a for a in those if a.agent == view.agent and name(a) not in takes.aside), None)
   if a and a.lasted < 1: return again(1.02 - a.lasted)
@@ -151,11 +151,15 @@ def meant(a, said):
   if not f.own or f.answer_type not in ("str",) and not f.values: return None
   return [said] if f.many else said, False
 
+def elsewhere(a):
+  """Whether this page is that of another agent, so the question of `a` stands there as one row until he opens it: whole, it took half of the page of each agent."""
+  return a and a.end is None and not takes.on and view.agent != me.first and not any(b.agent == view.agent for b in waiting())
+
 def numbered(words):
   """The open questions that one message answers by their numbers, each with its value. Two at least, and one of them by an answer that it offers: a list of other things stays a message, and so does one with a blank in front."""
   of = numbers()
   those = {of[name(a)]: a for a in waiting()}
-  if len(those) < 2 or not words[:1].isdecimal(): return []
+  if len(those) < 2 or not words[:1].isdecimal() or elsewhere(current(waiting())): return []
   found = [re.fullmatch(r"(\d+)(?:\s*[.):=]\s*|\s+)(\S.*)", part.strip(), re.S) for part in re.split(r"(?:\n+|[,;.]\s+|\s+and\s+)(?=\d+\s*[.):=\s])", words)]
   if len(found) < 2 or not all(found) or len({m[1] for m in found}) < len(found) or not all(int(m[1]) in those for m in found): return []
   got = [(those[int(m[1])], meant(those[int(m[1])], m[2].strip())) for m in found]
@@ -395,6 +399,9 @@ def cards():
     if takes in dialogs: dialogs.remove(takes)
     return column(*late) if late else None
   again(1 - me.now % 1)
+  if elsewhere(a):
+    more = f"  and {len(those) - 1} more" * (len(those) > 1)
+    return column(*late, plate(text(asker(a), (" asks you  ", "dim"), title(a, max(12, width() - len(a.agent) - len(more) - 44)), (more, "dim"), right=(f"  tab or click to answer   {seconds(int(a.lasted))}", "faint"), cut=True), "fill", edge="bar", style="warn", on=f"choice turn {name(a)}"))
   f, on = form(a), takes.on
   if on: which.at = name(a)
   if a.end is not None:
