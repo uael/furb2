@@ -8,8 +8,8 @@ def recalls(w):
   w.type("rep"); w.until("→ accept"); w.until("┃ repair the sum"); w.type("\x1b[1;3C"); w.type("\x1b[CX"); w.until("repair the sumX")
   w.type("\x15THE"); w.type("\x1b[A"); w.until("1 of 2"); w.until("┃ count the words"); w.type("\x1b[A"); w.until("2 of 2")
   w.type("\x1b"); w.until("┃ THE"); w.type("\x15use"); w.rest(0.3); assert "accept" not in w.text(), w.text()
-  w.type("\x15/config\r"); w.until("Settings  type to filter"); w.type("\x1b"); w.until("to main"); w.rest(0.5)
-  w.type("\x1b[A"); w.until("┃ /config"); w.rest(0.5); w.type("\x1b[A"); w.until("2 of 3"); w.until("┃ count the words")  # its list of commands takes no arrow
+  w.type("\x15/members\r"); w.until("is here"); w.rest(0.5)
+  w.type("\x1b[A"); w.until("┃ /members"); w.rest(0.5); w.type("\x1b[A"); w.until("2 of 3"); w.until("┃ count the words")  # its list of commands takes no arrow
   w.type("\x15half a thought\x13"); w.until("draft saved")
   w.type("quick\r"); w.until("┃ half a thought"); assert "draft saved" not in w.text(), w.text()
   w.type("\x13"); w.until("draft saved"); w.rest(0.8)

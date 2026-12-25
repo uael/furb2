@@ -26,7 +26,7 @@ MARK = "\n# the copy of a stranger\n"
 MOST, LAST = 100, 45  # seconds of one play, and of one wait of a scenario: what holds there takes 60 s at most, and one that is red plays a second time before the 240 s of a part are over
 NEEDS = {"signs", "settings", "paid", "above", "source", "askedby",  # a skill, a key of a kit, cost() for each agent, which the kit agents gives in place of the one of the engine, the rules above a folder, the code of fork(), and a word to an agent of another session
   "contexts", "logins", "slashes", "sessions", "refusals", "window strays", "window tells", "window trial", "window begins", "window elsewhere", "window chips", "window versions", "window inherits", "window corrects", "window trails", "window files_once", "spare_kid"}  # the files of rules, the providers, a skill, the list beside the room, the words of a wrong answer, those of an image that is not there, the card of a question, a guest, the list of skills, the other sessions, a picture, the services of openai, what the kit projects reads of other sessions, the context beside the input, twice, and a copy of an agent, each of its kit
-FILE = {"ownfurb", "rollback", "kitgone", "inplace", "snapshot", "lent", "shuttake", "window lands", "window newer", "window trial", "window updates", "window lists_skills"}  # they ask what lies in the folder of a build, its program or its own kits, and in `strangers` a script stands there and no kit. `shuttake` and four of the window bring a newer build in place of that program, and `lists_skills` reads whose a skill is. `snapshot` takes one text for two homes, and there each has its own kits
+FILE = {"unlaid", "ownfurb", "rollback", "kitgone", "inplace", "snapshot", "lent", "shuttake", "window lands", "window newer", "window trial", "window updates", "window lists_skills"}  # thirty agents that each read all kits twice take longer than one play has, here as with the kits of furb, so that one plays in `none`. The others ask what lies in the folder of a build, its program or its own kits, and in `strangers` a script stands there and no kit. `shuttake` and four of the window bring a newer build in place of that program, and `lists_skills` reads whose a skill is. `snapshot` takes one text for two homes, and there each has its own kits
 CONTROL = {"none": ("slow", "stops"), "strangers": ("halfway", "young")}  # cases that need what is planted in that world: a command of a program, and a second agent
 READY = (ROOT / "target/ready").resolve()  # its program and its texts landed together. Those of the tree change while others work, and the program of one moment met the texts of another
 HOME = ROOT if os.environ.get("FURB") or not (READY / "furb").exists() else READY
@@ -37,8 +37,8 @@ def used(those, words={}):
   agents = [*(ROOT / "kits").glob("*/agent.py")]
   verbs = "|".join(sorted(set().union(*(public(a.read_text()) for a in agents)) - public((ROOT / "crates/furb-agent/text/engine.py").read_text())))
   kit = "|".join(sorted(a.parent.name for a in agents))
-  shown = "|".join(sorted({n.strip("_") for w in (ROOT / "kits").glob("*/window.py") for n in re.findall(r"(?m)^@command\ndef (\w+)", w.read_text())}))
-  find = re.compile(rf"(?<![.\w])(?<!def )(?:{verbs})\(|(?<![\w.])/(?:{verbs}|{shown})\b|\bkits[/.](?:{kit})\b|\bkit\(['\"]|['\"] in kits\b").search
+  shown = "".join(sorted({"|" + n.strip("_") for w in (ROOT / "kits").glob("*/window.py") for n in re.findall(r"(?m)^@command\ndef (\w+)", w.read_text())})) if words else ""  # a case speaks to the session, which has commands of the same name
+  find = re.compile(rf"(?<![.\w])(?<!def )(?:{verbs})\(|(?<![\w.])/(?:{verbs}{shown})\b|\bkits[/.](?:{kit})\b|\bkit\(['\"]|['\"] in kits\b").search
   return {n for n, f in those.items() if inspect.getsourcefile(f).startswith(f"{ROOT}/kits/") or find(inspect.getsource(f).replace(f.__doc__ or "\0", "") + words.get(n, ""))}
 
 def world(base, name, plant=False):
