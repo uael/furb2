@@ -1,6 +1,6 @@
 """real: the same moments of furb and of other programs as a real terminal shows them, for a comparison that no drawing of ours can give. macOS alone, with Ghostty.
 
-  uv run -q --no-project xtask/check/real.py OUT furb opencode claude pi [STEP...]
+  uv run -q --no-project xtask/check/real.py OUT furb opencode claude pi codex crush herdr [STEP...]
 
 Each program runs in a pty by the steps of eye.py, with the stand-ins of beside.py for the models, and each byte that it writes goes to one window of Ghostty at once.
 A step can end with `::NAME`, and then OUT/PROGRAM-NAME.png is that window right after it, at full size. `::NAME::SECONDS` films it from before the step on: OUT/PROGRAM-NAME/ gets each new
@@ -15,7 +15,7 @@ Its first start brings Ghostty before the other programs for a moment, so it ref
 import http.server, os, pathlib, pty, re, shutil, socket, subprocess, sys, tempfile, threading, time, types
 
 AT, HOME = "/tmp/furb-mirror.sock", pathlib.Path("/tmp/furb-mirror")
-STEPS = ["wait=0::start", "type=repair the sum::typed", "keys=<enter>", "until=I repair it now", "wait=2.5::works", "until=(?s)adds now.*others", "wait=1.5::answer", "type=/::commands"]
+STEPS = ["wait=0::start", "type=repair the sum::typed", "keys=<enter>", "until=The function subtracts", "wait=2.5::works", "until=(?s)adds now.*others", "wait=1.5::answer", "type=/::commands"]
 MIRROR = """import os, socket, sys, tty
 if os.path.exists(sys.argv[1]): os.unlink(sys.argv[1])
 tty.setraw(0)
@@ -123,6 +123,7 @@ def main(out, words):
     return got
   pty.fork, os.read = forked, taken
   for name in names:
+    if name in beside.RIVALS and not shutil.which(name): print(f"{name}: it is not on this machine"); continue
     mine.clear(); to.sendall(b"\x1b[<u\x1b[?1049l\x1bc")
     if name in beside.RIVALS:
       base = pathlib.Path(tempfile.mkdtemp(prefix="beside-", dir="/tmp")).resolve()

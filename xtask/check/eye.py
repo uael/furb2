@@ -19,7 +19,7 @@ Beyond one window, each with a new one for each try, three at once:
       each WHO [out=OUT.png] STEP...    presses each thing of the state after these steps: what it does, whether esc or the same press takes it back, which is dead
       states out=OUT.png NAME... [sizes=60x24,120x40]   the last screen of each of these flows as one panel, for the states of one view
       states out=OUT.png [WORD]...      each state of xtask/check/states.py with that word, or all: the first page, loading, empty, failed, asked, at work. No flow has to lead there
-      beside OUT.png [furb pi opencode claude TREE]... [STEP...]   the same steps in other programs, each with a stand-in for its model, or in another working copy
+      beside OUT.png [furb pi opencode claude codex crush herdr TREE]... [STEP...]   the same steps in other programs, each with a stand-in for its model, or in another working copy
       chaos SEEDS [steps=40] [but=flash,late] [out=FOLDER]   random walks from these seeds, as 1-20: the laws that broke, each with its shortest steps as a flow, and its film
 
 With no out= only what is wrong gets an image. Each image is at full size, on as many pages as that needs, OUT.png, OUT-2.png, ... small=1 gives one overview in their place, which
