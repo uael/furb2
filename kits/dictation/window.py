@@ -12,7 +12,7 @@ LATE = 8  # seconds after which words that did not come hold his message no more
 BARS = "▁▂▃▄▅▆▇█"
 LACKS = {"no key of OpenRouter": "dictation needs a key of OpenRouter", "OpenRouter refuses your key": "OpenRouter refuses your key"}  # what hear.py says, and what he reads
 kept, draft = state("dictation", takes={}, latest=None, dropped=[]), state("draft")
-its = types.SimpleNamespace(ear=None, rests=False, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, wrote=0.0, freed=0.0, over=False, spaces=0, beats=0, last=0.0, needs=0.0, lacks="", wants=0.0)
+its = types.SimpleNamespace(ear=None, rests=False, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, wrote=0.0, freed=0.0, over=False, beats=0, last=0.0, needs=0.0, lacks="", wants=0.0)
 
 def given(key, default=None): return next((k["value"] for k in me.config["keys"] if k["key"] == key), default)
 
@@ -150,11 +150,9 @@ def lets_go(names):
 @key("type", over=True)
 def space(said):
   """The bar. In a view it goes on to that view only once it went up, or it would do there what he does not mean."""
-  if said.strip(" "): its.wrote = me.now; went_up(); give_back(); its.down, its.spaces = 0.0, 0; return False
-  if not its.down: its.spaces *= me.now - its.last < 0.6  # it can be down since a moment in which nothing heard it, as a restart
+  if said.strip(" "): its.wrote = me.now; went_up(); give_back(); its.down = 0.0; return False
   its.last = me.now
   if not me.releases or not its.ready:  # a bar that is held types its spaces, and he reads what dictation needs
-    its.spaces += len(said)
     if me.releases and not its.down: its.down = me.now; loop.call_later(HELD, lambda since: its.down == since and keyless(its.why), me.now)
     return False
   if its.down:  # it is still down and repeats, or is typed once more on a keyboard that tells no release
@@ -163,7 +161,7 @@ def space(said):
     if its.beats >= BEATS and not its.take: start(True)  # before the bar counts as held, so the first word is whole
     held(its.down); return
   if its.take: return False
-  its.over, its.down, its.typed, its.spaces, its.beats, its.shown = bool(dialogs), me.now, len(said) + its.spaces, 0, len(said) - 1, False  # a window that was slow gets the first repeats with it
+  its.over, its.down, its.typed, its.beats, its.shown = bool(dialogs), me.now, len(said), len(said) - 1, False  # a window that was slow gets the first repeats with it
   loop.call_later(HELD, held, me.now); loop.call_later(SLOW, lapses, me.now)
   return its.over
 
@@ -185,7 +183,7 @@ def tells():
 def lapses(since):
   if its.down != since or its.shown: return
   if (left := its.last + SLOW - me.now) > 0.01: return loop.call_later(left, lapses, since)
-  give_back(); its.down, its.spaces = 0.0, 0
+  give_back(); its.down = 0.0
   if its.take and its.held: end(drop=True)
 
 def held(since):
@@ -193,8 +191,11 @@ def held(since):
   if its.down != since or its.shown or its.beats < BEATS or not tells() or me.now - since < HELD - 0.01: return
   if not its.take: start(True)
   if not its.take: return
-  start_ = draft.caret - its.typed
-  if not its.over and start_ >= 0 and not draft.text[start_:draft.caret].strip(" "): draft.text, draft.caret = draft.text[:start_] + draft.text[draft.caret:], start_
+  start_ = max(draft.caret - its.typed, 0)
+  if not its.over and not draft.text[start_:draft.caret].strip(" "):
+    word = draft.text[:start_].rstrip(" ")  # a bar that a busy machine heard late, or that was down before a restart, typed more than was counted: one space stays behind a word
+    left = word + (" " if len(word) < start_ and word[-1:] not in "\n" else "")
+    draft.text, draft.caret = left + draft.text[draft.caret:], len(left)
   kept.takes[its.take] = {"at": draft.caret, "seen": draft.text}
   its.shown = me.dirty = True
 
@@ -208,7 +209,7 @@ def away(here):
   if not here: let_go()  # its release goes to another window
 
 def let_go():
-  its.down, its.spaces = 0.0, 0
+  its.down = 0.0
   if its.take and its.held:
     if its.shown and not its.over and me.now - its.since < SHORT: kept.takes[its.take]["bar"] = True
     end(drop=not its.shown)

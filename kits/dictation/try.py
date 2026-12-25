@@ -128,6 +128,7 @@ def case_hold(w, fake):
   """The words come while he holds, stand at the caret, and what he typed stays before and after them."""
   ready(w)
   w.type("before after" + "\x1b[D" * 5); w.rest(0.1)
+  for _ in range(2): w.type("  "); w.rest(1.2)  # a bar that a busy machine heard with such gaps: furb took it for one that went up, so its spaces stood
   w.type("  "); hold(w, 3); end = time.monotonic() + 20  # the first repeat can come with the press
   while "BRAVO" not in w.text() and time.monotonic() < end: bar(w, 0.2)
   assert re.search(r"before ALPHA .*BRAVO.* after", input_(w)), w.text()
@@ -397,9 +398,11 @@ def case_views(w, fake):
 
 def case_goes(w, fake):
   """The window is killed while he speaks and the bar stays down: the next one writes what he said and hears on, with no new press."""
-  ready(w); hold(w, 1.6); w.kill(); w.open(); end = time.monotonic() + 60  # the bar repeats from the first moment on, before anything hears it
+  takes = lambda: {*w.base.glob("home/state/dictation/takes/*.pcm")}
+  ready(w); hold(w, 1.6); w.kill(); old = takes(); w.open(); end = time.monotonic() + 60  # the bar repeats from the first moment on, before anything hears it
   while not re.search("◎ \\d:\\d\\d", w.text()): assert time.monotonic() < end, "it does not hear on\n" + w.text(); bar(w, 0.1)
-  bar(w, 1.6); w.type(UP); done(w)
+  while not any(one.stat().st_size >= 1.6 * RATE * 2 for one in takes() - old): assert time.monotonic() < end, "it hears nothing\n" + w.text(); bar(w, 0.1)  # by the sound of the new take, since a busy machine hears late
+  w.type(UP); done(w)
   while not re.search("ALPHA.*ALPHA BRAVO", input_(w)): assert time.monotonic() < end + 30, "what he said after the kill is lost\n" + w.text(); w.rest(0.1)
   assert not re.search("(?:[A-Z]{2} {2,}|┃ {3,})[A-Z]{2}", w.text()), "the spaces of the bar stand between his words\n" + w.text()
 
@@ -553,7 +556,7 @@ CASES = {name[5:]: f for name, f in globals().items() if name.startswith("case_"
 FAULTS = [
   ("rests", "hear.py", "    os._exit(0)\n  if not settings", "    pass\n  if not settings"),
   ("rests", "hear.py", '    open(USED, "a").close()\n', ""),
-  ("hold", "window.py", "me.now, len(said)", "me.now, 1"),
+  ("hold", "window.py", 'word + (" " if len(word) < start_ and word[-1:] not in "\\n" else "")', "draft.text[:start_]"),
   ("hold", "window.py", "if draft.caret >= at: draft.caret += len(said if draft.caret > at else said.rstrip())", "pass"),
   ("lost", "window.py", 'went_up(); give_back()', "give_back()"),
   ("lost", "window.py", "if its.held and not its.shown and went_up()", "if False"),
@@ -568,7 +571,7 @@ FAULTS = [
   ("noise", "hear.py", "known = self.terms if self.spoken(lo, hi) else None", "known = self.terms"),
   ("noise", "hear.py", 'SOUNDS.sub(" ", text or "")', '(text or "")'),
   ("slow", "window.py", 'one.get("bar")', "False"),
-  ("line", "window.py", "give_back(); its.down, its.spaces = 0.0, 0; return False", "return False"),
+  ("line", "window.py", "give_back(); its.down = 0.0; return False", "return False"),
   ("turn", "window.py", "if not me.releases or not its.ready:", "if not its.ready:"),
   ("click", "window.py", "if not here: let_go()", "pass"),
   ("parts", "hear.py", "self.parts.append(Part(at))", "self.parts.append(Part(at + 30))"),
@@ -589,7 +592,7 @@ FAULTS = [
   ("views", "window.py", '@key("type", over=True)', '@key("type")'),
   ("views", "window.py", "give_back(); let_go()", "let_go()"),
   ("views", "window.py", "if not dialogs or not (now := going()): return below", "return below"),
-  ("goes", "window.py", "len(said) + its.spaces, 0", "len(said), 0"),
+  ("goes", "window.py", 'word + (" " if len(word) < start_ and word[-1:] not in "\\n" else "")', "draft.text[:start_]"),
   ("takes", "hear.py", "    emit(busy=now)\n", "    pass\n"),
   ("left", "window.py", '(bars + "  ", "bad"), on="dictate")', '(bars + "  ", "bad"))'),
   ("tongue", "hear.py", "    self.settings = settings\n", "    pass\n"),

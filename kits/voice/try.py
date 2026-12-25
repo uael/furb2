@@ -822,8 +822,9 @@ async def cut(yard, phone):
     asks = await reader.readline()  # others come to this door too, such as a command of the kit: only the server of the page asks for the entries
     if b'"entries"' in asks:
       writer.write(b'{"entries": {"voice"')
-      await writer.drain()
+      writer.write_eof()
       sent.set()
+      await reader.read()  # until that one closes too: what it writes to a door that is shut already ends its link before it reads the half line, so the planted fault was seen by chance
     writer.close()
 
   while not sent.is_set():  # the server of the page can have started a furb just before, which takes the door
