@@ -9,9 +9,10 @@ under those of crates/furb-window/widgets/window.py alone.
 # [tool.furb.names]
 # when = "commit"
 # ///
-import ast, collections, concurrent.futures, json, pathlib, re, subprocess, sys, tempfile
+import ast, collections, concurrent.futures, hashlib, json, os, pathlib, re, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+KEPT = pathlib.Path.home() / ".cache/furb-v2/words.json"  # what idle() read of each file, by its text: to parse them all takes 2 s of processor, and on a full machine that was 40 s of each landing
 RULES = "F401", "F811", "F821", "F823", "F841"
 CALLS = "missing-argument", "too-many-positional-arguments", "unknown-argument", "parameter-already-assigned", "positional-only-parameter-as-kwarg"  # its rules on types find some 500 lines that are right
 GIVES = "crates/furb-agent/text", "crates/furb-window/widgets", "crates/furb-agent/interpreter"  # what a file imports there is for those that run under it
@@ -79,7 +80,7 @@ def hollow(root):
 
 def idle(root):
   """Each Python function of a kit or a widget that nobody calls, as Rust tells one of its own. What furb calls by itself counts as called: what stands under a decorator such as @on, a verb of an agent.py and each method of what a verb gives, and a door that Rust or a text names."""
-  plain, defs, uses = {"property", "staticmethod", "classmethod", "cache", "lru_cache", "contextmanager", "asynccontextmanager"}, [], collections.Counter()
+  plain = {"property", "staticmethod", "classmethod", "cache", "lru_cache", "contextmanager", "asynccontextmanager"}
   own = (ast.FunctionDef, ast.AsyncFunctionDef)
   def words(tree):
     """The names that a piece of code uses. A text counts, since a door is taken by its name, and what says what a function does calls nothing."""
@@ -89,17 +90,25 @@ def idle(root):
       elif isinstance(n, ast.Attribute): yield n.attr
       elif isinstance(n, ast.alias): yield n.name
       elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in told: yield from {*re.findall(r"[A-Za-z_]\w+", n.value)}
-  for path in sorted([*root.glob("kits/**/*.py"), *root.glob("crates/**/*.py")]):
-    if path.name.startswith("try") or path.name == "check.py": continue  # what a proof alone calls is used by nobody
-    tree = ast.parse(path.read_text()); uses.update(words(tree))
-    if path.parts[-3] != "kits" and path.parent.name != "widgets": continue
-    for n in tree.body:
+  def one_of(path, text):
+    """The names that a file uses, and each function of it that somebody must call: its name, its line, and how often it names itself."""
+    tree, defs = ast.parse(text), []
+    for n in tree.body if path.parts[-3] == "kits" or path.parent.name == "widgets" else []:
       for one in [n] if isinstance(n, own) else n.body if isinstance(n, ast.ClassDef) and not n.bases else []:
         by = {ast.unparse(d).partition("(")[0].rpartition(".")[2] for d in getattr(one, "decorator_list", [])}
-        if isinstance(one, own) and by <= plain and one.name[:2] != "__" and not (path.name == "agent.py" and n.name[0] != "_" and one.name[0] != "_"): defs.append((path, one))
+        if isinstance(one, own) and by <= plain and one.name[:2] != "__" and not (path.name == "agent.py" and n.name[0] != "_" and one.name[0] != "_"): defs.append([one.name, one.lineno, collections.Counter(words(one))[one.name]])
+    return [collections.Counter(words(tree)), defs]
+  try: had = json.loads(KEPT.read_text())
+  except (OSError, ValueError): had = {}
+  now, uses, faults, rules = {}, collections.Counter(), [], pathlib.Path(__file__).read_text()
+  for path in sorted([*root.glob("kits/**/*.py"), *root.glob("crates/**/*.py")]):
+    if path.name.startswith("try") or path.name == "check.py": continue  # what a proof alone calls is used by nobody
+    text = path.read_text(); key = hashlib.sha256("\0".join((rules, *path.parts[-3:], text)).encode()).hexdigest()
+    now[key] = had.pop(key, None) or one_of(path, text); uses.update(now[key][0]); faults += [(path, *one) for one in now[key][1]]
   for path in root.glob("crates/**/*.rs"): uses.update({*re.findall(r"[A-Za-z_]\w+", path.read_text())})
-  for path, one in defs:
-    if uses[one.name] < 9 and uses[one.name] <= collections.Counter(words(one))[one.name]: yield f"{path.relative_to(root)}:{one.lineno}:1: nobody calls {one.name}()"
+  KEPT.parent.mkdir(parents=True, exist_ok=True); (part := KEPT.with_suffix(f".{os.getpid()}")).write_text(json.dumps(dict([*had.items(), *now.items()][-2000:]))); part.replace(KEPT)
+  for path, name, line, itself in faults:
+    if uses[name] < 9 and uses[name] <= itself: yield f"{path.relative_to(root)}:{line}:1: nobody calls {name}()"
 
 def windows(root):
   """Each command that only a window has, with the file that gives it."""
