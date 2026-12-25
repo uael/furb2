@@ -64,7 +64,7 @@ class Page:
       said.append(one)
     return said + [line for line in self.lines if "agents" not in line] * any("past" in one for one in said)
 
-@state("What shall we do")
+@state("(?s)What shall we do.*Or begin with")  # what he can begin with comes a moment after the rest
 def first(p): """The first page of a new session."""
 
 @state("room")

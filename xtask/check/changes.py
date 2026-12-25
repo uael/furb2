@@ -72,6 +72,11 @@ def to_inbox(s, who, event):
     link.settimeout(20)
     return bool(link.recv(1))
 
+def awake(s, *agents):
+  """Keep these agents awake, by a word in each three seconds: one that sleeps hears of an edit when it wakes, and a slow machine tries a text for longer than a sandbox stays open."""
+  for agent in agents: to_inbox(s, "check", {"to": agent, "key": f"up {agent} {time.monotonic() // 3:.0f}", "say": "a message"})
+  return True
+
 def change(wrong):
   s, got = session("change", CHANGE)
   root, all_ = s.folder / "root", dict(got)
@@ -88,9 +93,9 @@ def change(wrong):
   def taken(mark): return all(s.rows(f"select 1 from entry where said like '%{mark}%' and kind = 'kit' and undone is null", agent) for agent in ("main", "reader"))
   with socket.socket(socket.AF_UNIX) as window:  # while somebody is there, the files are looked at
     window.connect(str(s.place / "socket")); window.sendall(b'{"who": "check", "entries": {}}\n')
-    s.until("reader awake", 60, lambda: to_inbox(s, "check", {"to": "reader", "key": "up", "say": "a message"}))  # one that sleeps hears of an edit when it wakes
+    s.until("reader awake", 60, lambda: to_inbox(s, "check", {"to": "reader", "key": "up", "say": "a message"}))
     began = time.monotonic(); memory.write_text(text + "\n# by hand\n")
-    s.until("edit by hand in both agents", 30, lambda: taken("# by hand"))
+    s.until("edit by hand in both agents", 30, lambda: awake(s, "main", "reader") and taken("# by hand"))
     print(f"an edit by hand came after {time.monotonic() - began:.1f} s")
     memory.write_text("this is no python\n")
     s.until("word about the bad edit", 30, lambda: any("Error" in why for why in told()))
@@ -113,7 +118,7 @@ def rare(wrong):
   if bad == first: wrong.append("the engine has no such line, so no fault is planted"); return s
   with socket.socket(socket.AF_UNIX) as window:  # while somebody is there, the files are looked at
     window.connect(str(s.place / "socket")); window.sendall(b'{"who": "check", "entries": {}}\n')
-    engine.write_text(bad); s.until("engine in use", 30, lambda: s.held()[""] == bad)
+    engine.write_text(bad); s.until("engine in use", 30, lambda: awake(s, "main") and s.held()[""] == bad)
     to_inbox(s, "ada", {"key": "bad", "say": "PLANTED"})
     s.until("undone step", 30, lambda: s.rows("select 1 from log where undone like '%a rare fault%'"))
   to_inbox(s, "ada", {"key": "next", "ask": "are you there", "answer_type": "str"})

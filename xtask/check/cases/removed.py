@@ -43,7 +43,10 @@ def removed(s):
     law((said := far()).get("session") == id, "a link to the first session of the folder, which is", id, "says", said)
     beside = furb("new", str(s.work))
     law((said := far(session=beside.partition("-")[2])).get("session") == beside, "a link to", beside, "says", said)
-    subprocess.run(["pkill", "-KILL", "-f", f"serve .*{s.folder.name}"]); shutil.rmtree(s.place)
+    subprocess.run(["pkill", "-KILL", "-f", f"serve .*{s.folder.name}"])
+    end = time.monotonic() + 20  # one that was killed holds the lock for a moment
+    while subprocess.run(["pgrep", "-f", f"serve .*{s.folder.name}"], stdout=subprocess.DEVNULL).returncode == 0: law(time.monotonic() < end, "a session that was killed still runs"); time.sleep(0.05)
+    s.place.rename(s.folder / "deleted")  # by a new name, since what watches a command still writes there
     law(id in far(stood=id).get("why", "") and not s.place.exists(), "a link that stood in it before makes it anew")
   finally:
     window.kill(); window.wait(); shutil.rmtree(bin / id, ignore_errors=True)
