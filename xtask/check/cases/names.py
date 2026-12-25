@@ -9,7 +9,7 @@ else: answer('' if 'hello' in next(said for name, said in history if name == ask
   def row():
     got = subprocess.run([s.program, "sessions", "--json"], cwd=s.folder, env=s.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
     return next(one for one in json.loads(got.stdout)["sessions"] if one["id"] == s.place.name)
-  asked = lambda: [one for name in s.agents() if name != "main" for one in s.said("answer", name) if one[1]]
+  asked = lambda: [one for name in s.agents() if name != "main" for one in s.said("answer", name) if str(one[1])[:3] == "ask"]
   s.send({"key": "notice", "to": "main", "say": "speed brings kits.memory.without", "by": "main@1"})
   s.send({"key": "a", "to": "main", "say": "hello"})
   s.until("model that reads the greeting", 60, asked)
