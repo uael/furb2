@@ -266,6 +266,7 @@ lines = [
   { says = "Whatever a question holds, such as a table or a long list, its answers are in sight and take a press and a key, on a phone and on a wide screen, and its card has no run of empty rows.", run = "window:asks_long", at = "kits/choose" },
   { says = "When a question rests on a file, he reads that file whole in the card, by scrolling, with the answers still in sight.", run = "window:asks_long", at = "kits/choose" },
   { says = "A question that he left aside stands as one row above his input, which stays one box.", run = "window:above_input", at = "kits/choose" },
+  { says = "A link to a text that he presses anywhere, such as Markdown or code, opens whole in the window and never by itself in another program, and esc brings him back to where he was.", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
