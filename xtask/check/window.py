@@ -482,7 +482,7 @@ def effort(w):
   w.until("high +current +Thinks hard"); w.until("default +Chosen by script")
   w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default"); w.until("┃ half a message")
   w.type("\x15/effort default\r"); w.until(r"to main +script +default effort"); w.press(*w.find("default effort")); w.until("default +current +Chosen by script")
-  w.type("\x1b"); w.until("Search commands"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search commands)"); w.press(*w.find("(?<=to main   )script")); w.type("scrip"); w.until("default  low  high"); w.until("enter use script  .*← → effort"); w.type("\x1b[C\x1b[C"); w.until("enter use script/high"); w.shown("levels")  # one list settles both
+  w.type("\x1b"); w.until(r"(?s)\A(?!.*Type to filter)"); w.press(*w.find("(?<=to main   )script")); w.type("scrip"); w.until("default  low  high"); w.until("enter use script  .*← → effort"); w.type("\x1b[C\x1b[C"); w.until("enter use script/high"); w.shown("levels")  # one list settles both
   w.press(*w.find("low(?=  high)")); w.until("enter use script/low"); w.press(*w.find("(?<=low  )high")); w.until("enter use script/high")
   w.type("\r"); w.until("to main +script +high")
   w.type("/model scrip"); w.until("enter use script/high"); w.type("\x1b[D"); w.until("enter use script/low"); w.type("\r"); w.until("to main +script +low")
@@ -501,8 +501,8 @@ def paused(w):
 
 def versions(w):
   """The list of models says which version a name stands for and how much it reads, behind f2 below a head for each maker with whole names, a pattern opens to its models as he types, and the room says once when a name stands for another version."""
-  w.until("to main +script"); w.type("/model script"); w.until("script +script-1-0, 1M context +current")  # by its name: of the whole list the row that he saw first stays lit, which is the last one where the models come late
-  w.type("\x15/model local"); w.until("local/qwen3:8b +33k context.*Ollama on this ma")  # a few stand there by themselves, with no row for the pattern
+  w.until("to main +script"); w.type("/model script"); w.until("script +current +script-1-0, 1M context")  # by its name: of the whole list the row that he saw first stays lit, which is the last one where the models come late
+  w.type("\x15/model local"); w.until("local/qwen3:8b +33k context")  # a few stand there by themselves, with no row for the pattern
   w.type("\x15/model local/qwen3-c"); w.until(r"(?s)\A(?!.*qwen3:8b).*mlx-4bit +33k.*mlx-8bit +33k"); w.resize(76, 44); w.rest(1); w.until("(?s)mlx-4bit +33k.*mlx-8bit +33k"); w.shown("cuts"); w.resize(120, 44); w.rest(0.5)  # names that differ at their end alone
   w.type("\x15/model shut"); w.until("shut/ +not ready +enter to run /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
   for wide in 100, 120:

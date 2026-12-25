@@ -145,7 +145,7 @@ def room():
     if node := kept_node(i): drawn.append([i.key, node]); room_ -= me.laid.get(i.key) or most
     elif at < len(items) and heights[at]: laid([[i.key, 0]])
   if room_ > me.height // 2 and me.empty < 3: more()  # many things show nothing here, so their number says not whether the screen is full
-  old = [["old", text(*shine("loading more", "dim") if me.asking else [("… more above", "faint")], lead="  ")]] if not at and behind() else []
+  old = [["old", text(*shine("loading more", "dim") if me.asking else [("… more above", "faint")], lead="  ")]] * bool(not at and behind())
   (total, below), high = spanned(), max(me.room, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
   return feed(old + (show("since", drawn[::-1]) or drawn[::-1]), skip, seek=now.seek or (now.aim or [""])[0], hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, stay=where.at is not None, left=edge(), inset=edge(), **bar)
@@ -759,7 +759,7 @@ def planned(a, code, those, bad):
   for n in hot:
     while 1 < n <= len(rows) + 1 and rows[n - 2].lstrip()[:1] == "#": n -= 1; notes.add(n)
   code_ = [n for n in whole if n not in says and rows[n - 1].strip()]
-  plans[key] = {"hot": hot, "says": says, "rows": [n for n in whole if n in hot | notes and n <= len(rows)], "whole": whole, "of": len(code_)}
+  plans[key] = dict(hot=hot, says=says, rows=[n for n in whole if n in hot | notes and n <= len(rows)], whole=whole, of=len(code_))
   plans[key]["shown"] = len(plans[key]["rows"])
   return plans[key]
 
@@ -1253,7 +1253,7 @@ def doing(agent):
   rest = [a for a in those if a is not reply]
   if reply:
     flow = live.get((agent, reply.name))
-    if flow and flow.waits and "think" not in flow.waits.lower(): return [("no answer yet" if out_of(reply) else flow.waits, "warn")], reply.at
+    if flow and flow.waits and "hink" not in flow.waits: return [("no answer yet" if out_of(reply) else flow.waits, "warn")], reply.at
     return [("writing code" if flow and flow.text.strip() else "thinking", "dim")], reply.at
   if len(rest) == 1 and (said := says_itself(rest[0])): return [(said, "dim")], rest[0].at
   if len(rest) == 1:
@@ -1554,8 +1554,8 @@ def every_model():
     if of_all: what = f"{len(whole):,} model{'s' * (len(whole) > 1)}: type to filter" if whole else "any name that begins so"
     if m.get("kit") == "furb":  # a list of his, by its purpose, and the model of it that answers now
       purpose = re.match(r"The models (for [\w ]+)", next((k.get("about") or "" for k in me.config["keys"] if k["key"] == name), ""))
-      what = f"now {what}, {purpose[1]}" + f"   /config {name} sets it" * (me.width >= 90) if what and purpose else what
-    told = "   ".join(filter(None, [what, now_])) or "ready"
+      what = f"now {what}   {purpose[1]}" + f"   /config {name} sets it" * (me.width >= 90) if what and purpose else what
+    told = "   ".join(filter(None, [now_, what])) or "ready"
     rows.append((name, "" if of_all else " ".join(whole).lower(), told if m["ready"] else f"not ready   enter to run {way}   {m['why']}" if (way := show("mends", m)) else f"not ready: {m['why']}", False))
     seen.add(name)
     if of_all and m["ready"]: rows += [(v, "", "   ".join(filter(None, [reads(n)[2:], "current" * (v == has)])) or "ready", True) for v, n in whole.items() if v not in seen]
@@ -1656,6 +1656,7 @@ def model_foot(name, out):
   says = "select" if " " in name else f"run {way}" if (way := mending(name)) else "select" if name[-1:] == "/" else f"use {short(with_level(name)[0 if me.width >= 80 else name.rfind('/') + 1:], 30)}"
   more_ = [("left right", "effort", "")] * bool(levels_of(name)[0]) + [MOVES]
   return hints(("enter", says, "enter"), *more_, last=[("esc", out, "esc")], left=None if me.width >= 80 else [])
+def whole_parts(s, room): return s if len(s) <= room or (k := max(map(s.rfind, ("   ", ", ")))) < 1 else whole_parts(s[:k], room)
 def level_bar(i, name, lit, wide, taken, about):
   """The levels of a model at the end of its row, how wide its name is then, and what is said of it. A press lights an unlit one."""
   all_, has = levels_of(name)
@@ -1666,10 +1667,10 @@ def level_bar(i, name, lit, wide, taken, about):
     while len(bar) > 3 and len(name) - name.rfind("/") + 1 + 4 * (bar != whole_) + measured(bar) > room:  # those near the lit one stay
       bar = bar[:-1] if 2 * next(k for k, one in enumerate(bar) if one[1]) < len(bar) else bar[1:]
     bar = [("… ", "faint", "level -1")] * (bar[:1] != whole_[:1]) + bar + [("… ", "faint", "level 1")] * (bar[-1:] != whole_[-1:])
-    bar = bar or [("  no levels", "faint")] * (name in on_row.levels)
+    bar = [("  ", "")] * bool(bar and not pad) + bar or [("  no levels", "faint")] * (name in on_row.levels)
   else: bar = [("  " + (on_row.levels.get(name, has or "effort") or "default"), "dim", f"level {i}")] * bool(all_)
   left_ = room - wide - max(long_ := measured(bar), 9 * bool(bar))
-  if name and len(about) > left_: about = re.sub(r"^not ready\W+", "", about) * (left_ > 15)  # behind these words stands the way
+  if name and len(about) > left_: about = whole_parts(re.sub(r"^not ready\W+", "", about), left_) * (left_ > 15)  # the way stays
   if len(name) > wide or bar and not about: wide, about = (room - long_, "") if bar else (min(len(name) + 2, room), about)  # ends differ
   return [text(*bar, w=long_)] * bool(bar), wide, about
 def leveler(to):
@@ -1880,6 +1881,7 @@ def enter():
   if at and at[0] == "/model" and (way := mending(name or at[1])): fill(""); return order(way)
   if early(got, at): return
   if at and at[0] == "/" and (one := (show("asleep") or {}).get(name or at[1])): fill(""); return one[2]()
+  if at and at[0] == "/" and (name or at[1]) in ("model", "effort"): fill(""); return opens_list(name or at[1])
   if got and at[1] != (with_level(name) if at[0] == "/model" else name):
     if at[0] == "@" and row_[3:] == ["agent"] and draft.text.strip() == "@" + at[1]: go(name); return fill("")  # no word for it
     tab()

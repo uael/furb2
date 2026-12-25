@@ -67,7 +67,7 @@ def row(*x, **o):
 def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
   """A frame around a widget: edge is round, bar, level or none, and pad is the air inside of all but the first."""
   side = lambda sign, on="": [[sign, style + on + " aside"]]  # ▕ touches the plate, where ┃ lets the page show between
-  if edge == "bar": return ["b", {**o, "before": side("▕", " on:none" * ("fill" in o)) + side(" "), "after": side(" " * pad)}, *nodes([x])]
+  if edge == "bar": return ["b", dict(o, before=side("▕", " on:none" * ("fill" in o)) + side(" "), after=side(" " * pad)), *nodes([x])]
   if edge != "round": return ["b", {**o, "before": [[" ", "on:none aside"], *side(" " * (pad - 1))] if edge == "level" else side(" " * pad), "after": side(" " * pad)}, *nodes([x])]
   rule = lambda start, said, end: text(*pieces(said), lead=(start, style), right=(end, style), rest=("─", style), cut=True)
   return column(rule("╭─", title, "╮"), ["b", {"before": side("│ "), "after": side(" │")}, *nodes([x])], rule("╰─", foot, "╯"), **o)
@@ -114,10 +114,10 @@ def stopping(on, what=""): return [("  ", "", on), (*icon("stop"), on), (f"stop 
 def keyed(name):
   """A key as it stands on the keys."""
   if " " in name: return " ".join(map(keyed, name.split()))
-  if "+" not in name: return {"pageup": "pgup", "pagedown": "pgdn", "up": "↑", "down": "↓", "left": "←", "right": "→"}.get(name, name)
+  if "+" not in name: return dict(pageup="pgup", pagedown="pgdn", up="↑", down="↓", left="←", right="→").get(name, name)
   if name == "shift+enter": return name  # few fonts draw the signs of these two well
   *held, last = name.split("+")
-  return "".join({"ctrl": "⌃", "shift": "⇧", "alt": "⌥"}.get(k, k + "+") for k in held) + (last.upper() if len(last) == 1 else keyed(last))
+  return "".join(dict(ctrl="⌃", shift="⇧", alt="⌥").get(k, k + "+") for k in held) + (last.upper() if len(last) == 1 else keyed(last))
 
 MOVES, CLOSES = ("up down", "move", ""), ("esc", "close", "esc")  # what most lists tell
 def toggle(on, *ways, keyed_="", air=2):
@@ -563,8 +563,8 @@ def call(name, f, *x):
   return got
 
 def press(name, *x, over=False):
-  """Give a key to the newest dialog, else to each function that asked for it, the newest first, until one takes it. @key("*") gets each that
-  no other took, with its name. Those of @key(over=True) come before a dialog, and one that hands a key on by press() asks them no more."""
+  """Give a key to the newest dialog, else to each function that asked for it, the newest first, until one takes it. @key("*") gets each
+  that no other took, with its name. Those of @key(over=True) come before a dialog, one that hands a key on by press() asks them no more."""
   took = lambda sort, asked, *also: any(call(name, m[3], *also, *x) is not False for m in reversed(brought.get((sort, asked), [])))
   if over and (took("over", name) or took("over", "*", name)): return True
   if d := taker(): return call(name, d, name, *x)
@@ -614,8 +614,8 @@ def order(line):
 # Dialogs: what a command or a kit asks this person, as await choose("Which?", ["one", "two"]).
 
 def aligned(old, new):
-  """What two lists share, of lines or words: difflib gives the steps. What each holds once leads, and what lies between is searched only while
-  it is small, since difflib takes the product of all that comes again: one long file used up all that a window may compute."""
+  """What two lists share, of lines or words: difflib gives the steps. What each holds once leads, and what lies between is searched only
+  while it is small, since difflib takes the product of all that comes again: one long file used up all that a window may compute."""
   def many(rows):
     of = {}
     for row in rows: of[row] = of.get(row, 0) + 1
@@ -1095,7 +1095,7 @@ def enters(agent, row, cause, at, said, undone=None, line=None, **_):
   own = agents.setdefault(agent, State())
   own["at"] = max(at, own.get("at") or 0)
   key, (kind, *w) = f"{agent}.{row}", said
-  if undone: return put("note", at, key, agent, text=f"a step of {agent} was undone: {short(undone.strip().split(chr(10))[-1])}", style="bad")
+  if undone: return put("note", at, key, agent, text=f"a step of {agent} was undone: {short(undone.strip().split("\n")[-1])}", style="bad")
   if cause:
     a = begins(agent, f"{kind}{row}", kind, w[0], w[1:], at)
     if kind == "talk" and isinstance(w[2], dict) and "command" in w[2]: relays[w[1], w[2]["command"]] = at
@@ -1243,7 +1243,7 @@ class Flow:
 
 seen = {}
 def look(**what):
-  """What the session sees and no log holds: paths="word", files=[patterns] with most=n, or models=True. Until it answers, this gives what was
+  """What the session sees and no log has: paths="word", files=[patterns] with most=n, or models=True. Until it answers, this gives what was
   last seen of that kind, and then the window draws again. look(kit="git", said={...}) starts look.py of that kit where the session is, with
   said as JSON on its stdin, and gives the JSON that it prints: None at first, and {"why": ...} when it has none."""
   key, kind, kit = json.dumps(what), next(iter(what)), "kit" in what
