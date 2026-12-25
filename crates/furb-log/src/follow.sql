@@ -1,0 +1,6 @@
+begin immediate;
+insert into main.log select * from source.log where row > (select coalesce(max(row), 0) from main.log);
+insert into main.text select * from source.text where sha not in (select sha from main.text);
+insert or replace into main.stands select * from source.stands;
+insert or replace into main.named select * from source.named;
+commit;
