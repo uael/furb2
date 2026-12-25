@@ -1,0 +1,6 @@
+builds: holds (61.2 s, 135 of processor)
+lives: holds (72.8 s, 19 of processor)
+plants-5: holds (73.5 s, 108 of processor)
+lessons: holds (1.5 s, 1 of processor)
+patterns: holds (15.1 s, 27 of processor)
+walks_all-3: holds (14.0 s, 46 of processor)
