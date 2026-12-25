@@ -1,0 +1,50 @@
+alone-5: holds (56.5 s, 44 of processor)
+alone-17: holds (138.4 s, 54 of processor)
+window-19: holds (198.6 s, 109 of processor)
+window-23: holds (143.4 s, 120 of processor)
+alone-59: holds (60.6 s, 43 of processor)
+window-16: fails (148.4 s, 113 of processor)
+  opens: holds (5.2 s)
+  steps: holds (4.9 s)
+  first_page: holds (7.4 s)
+  reopens: FAULT 'Reopened: the hinge broke' did not come in 90 s:
+    furb  /tmp/furb-client-c1wm1_jg/room   1.0k  no price known
+    ▕ Make a red door.   22:46
+     ✓ Make a red door   22:46
+     Open it with one hand
+     ▸ Running sleep 600   1m 29s  ■ stop
+     Running 1 command   ■ stop ▾
+     1  if "begun" not in globals():
+     2   begun = True
+     3   await wish("Make a red door"); await wish("")
+     4   await prove_wish("wish1", "true", "Open it with one hand")
+     5   await bash("until [ -e go ]; do sleep .1; done")
+     6   await reopen_wish("wish1", "the hinge broke")
+     ⣸  await bash("sleep 600")   28s
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     Working 1m 30s   esc esc stop   / commands   @ files   ⌃P palette   1 wish
+    came and went: / commands   @ files   ⌃P palette                                    1 to review
+    came and went: / commands   @ files   ⌃P palette                                         1 wish
+    came and went: Working 9s      esc esc stop   / commands   @ files   ⌃P palette          1 wish
+    came and went: ⣦  await bash("sleep 600")                                                  9s
+    came and went: Working 59s     esc esc stop   / commands   @ files   ⌃P palette          1 wish
+    came and went: ⣦  await bash("sleep 600")                                              1m 00s
+  trial: sees what was planted: 'what\\s+is\\s+newer\\s+does\\s+not\\s+run,\\s+so\\s+this\\s+window\\s+stays(?s:.*)planted' did not come in 15 s:
+  browses: sees what was planted: ('/tmp/furb-client-0ge266i9/tools/named', '')
+  fulldisk: sees what was planted: 'not\\s+kept\\s+until\\s+the\\s+disk' did not come in 15 s:
+  letters: sees what was planted: '(?s)≡ config\\.rs\\W*\\n.*≡ a/config\\.rs\\W*\\n.*≡ a/b/config\\.rs\\W*\\n.*≡ a/b/c/config\\.rs' did not come in 15 s:
+  quiets: sees what was planted:     Working 4s      / commands   @ files   ⌃P palette
+  stays_put: sees what was planted:   furb  ▪ /tmp/furb-client-kv_5aqe4/room                                      Sessions                    ⌃B
+  utters: sees what was planted: the raw words stand there:
+  lapses: sees what was planted: 'Message main' did not come in 15 s:
+  shows_deep: sees what was planted: '− …[^\\n]*55\\.5[^\\n]*\\n[^\\n]*\\+ …[^\\n]*77\\.7' did not come in 15 s:
+  leads_far: sees what was planted: it is not archived there: {'archived': None, 'asks': [], 'at': 1798238861.0, 'branch': None, 'by': '@runner', 'does': No
+  colored: sees what was planted: two hues of the program have one ink: {'plain': '989797', 'red': '989797', 'yellow': '989797', 'green': '989797', 'blue'
+  helped: sees what was planted: '(?s)\\A(?!.*(Asks you|Context \\u25b8))' did not come in 15 s:
+  import_session: sees what was planted: '3 messages of yours' did not come in 15 s:
+  28 scenarios, 1 faults
+alone-19: holds (30.3 s, 24 of processor)
+alone-18: holds (32.4 s, 35 of processor)
+alone-36: holds (133.9 s, 56 of processor)
+alone-61: holds (71.4 s, 56 of processor)
