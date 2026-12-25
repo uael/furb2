@@ -1,0 +1,6 @@
+reload_places: holds (46.1 s, 35 of processor)
+plants-6: holds (60.1 s, 110 of processor)
+walks_all-3: holds (22.6 s, 44 of processor)
+reload_kills: holds (40.7 s, 22 of processor)
+walks-3: holds (10.5 s, 25 of processor)
+taken: holds (221.2 s, 186 of processor)
