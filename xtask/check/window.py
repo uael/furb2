@@ -10,7 +10,8 @@ Each scenario starts the real `furb` in a folder of its own, with a script in pl
 # requires-python = "==3.14.*"
 # dependencies = ["pyte"]
 # [tool.furb.window]
-# when = "after"
+# when = "rare"
+# split = 24
 # builds = true
 # ///
 import base64, concurrent.futures, contextlib, fcntl, getpass, glob, json, os, pathlib, pty, re, select, shutil, signal, sqlite3, struct, subprocess, sys, tempfile, termios, time, traceback
@@ -1277,9 +1278,10 @@ def main():
     warm = Window(stage(""))  # the sandboxes that the first start of a home builds, once for all of them
     warm.until("to main +script"); warm.kill()
     def one(name): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "SNAPSHOTS": str(warm.base / "home/snapshots")})
-    with concurrent.futures.ThreadPoolExecutor(max(2, os.cpu_count() // 2)) as pool: each = [*pool.map(one, names or [*SCENARIOS, *(f"{name}!" for name in PLANTS)])]
+    each = []
+    with concurrent.futures.ThreadPoolExecutor(max(3, os.cpu_count() // 2)) as pool:
+      for got in pool.map(one, names or kills.share([*SCENARIOS, *(f"{name}!" for name in PLANTS)])): each.append(got); print(got.stdout, end="", flush=True)  # what holds is told also when the rest is cut
     warm.over()
-    print("".join(one.stdout for one in each), end="")
     print(f"{len(each)} scenarios, {sum(one.returncode != 0 for one in each)} faults")
     return any(one.returncode for one in each)
   bad = 0
