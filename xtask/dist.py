@@ -65,7 +65,9 @@ def packed(folder, archive, when, tight=9):
 def pythons():
   """The newest Python 3.14 that stands anywhere: the beginning of its address, and the sha256 for each system. The installer brings it where a machine has none that fits,
   so no release holds one, and each release names the newest of its day. One for Linux with glibc runs on nearly each, and that with musl on Alpine."""
-  with urllib.request.urlopen("https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest", timeout=30) as said: files = json.load(said)["assets"]
+  token = os.environ.get("GH_TOKEN")  # without one all machines behind an address share 60 calls an hour, and those of GitHub share theirs with strangers
+  asked = urllib.request.Request("https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest", headers={"Authorization": f"Bearer {token}"} if token else {})
+  with urllib.request.urlopen(asked, timeout=30) as said: files = json.load(said)["assets"]
   sums, at = {}, ""
   for system in [MAC, *(f"{cpu}-unknown-linux-{libc}" for cpu in ("aarch64", "x86_64") for libc in ("gnu", "musl"))]:
     one, = [one for one in files if re.fullmatch(rf"cpython-3\.14\.\d+\+\d+-{system}-install_only_stripped\.tar\.gz", one["name"])]

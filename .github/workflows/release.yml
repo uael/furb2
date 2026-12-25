@@ -8,6 +8,7 @@ on:
     inputs:
       commit: { required: true, description: "The commit, all 40 characters of it. The scripts that build and prove it are those of main" }
 permissions: { contents: read }
+env: { GH_TOKEN: "${{ github.token }}" }
 concurrency: { group: "release-${{ inputs.commit }}" }
 defaults: { run: { shell: bash } }
 jobs:
@@ -21,7 +22,7 @@ jobs:
           - { target: aarch64-unknown-linux-musl, on: ubuntu-24.04-arm }
     runs-on: ${{ matrix.on }}
     timeout-minutes: 30
-    env: { GH_TOKEN: "${{ github.token }}", TARGET: "${{ matrix.target }}" }
+    env: { TARGET: "${{ matrix.target }}" }
     steps:
       - uses: actions/checkout@v7
         with: { ref: "${{ inputs.commit }}", fetch-depth: 0, filter: "blob:none" }
