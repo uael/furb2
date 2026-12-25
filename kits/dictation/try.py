@@ -246,7 +246,7 @@ def case_slow(w, fake):
 def case_turn(w, fake):
   """A terminal that tells no release: one press starts, the next one ends. What he types on stands after his words."""
   w.kill(); w.releases = False; w.open(); w.until("to main +script", 60); w.until("⌃space dictates")
-  w.type("   "); w.rest(0.4); w.type("\x15")
+  w.type("   "); w.rest(1); w.type("\x15")  # longer than a hold, so a bar that is taken for one shows
   assert not re.search(r"● \d", w.text()) and not fake.asked, w.text()
   w.type("a \x00"); w.until("enter or ⌃space ends"); w.until("ALPHA BRAVO"); w.type(" and b"); w.until("and b")
   w.type("\r"); done(w)
@@ -439,7 +439,7 @@ def case_back(w, fake):
   fake.fails = 503, {"error": {"message": "down"}}
   for name, at in ("alpha", 0), ("carla", 2), ("edgar", 4):
     write(w.base / "speech.wav", quiet(0.4) + tone(at) + quiet(GAP) + tone(at + 1)); hold(w, 1.6); w.type(UP); w.until("tries again")
-  w.type("\x1b"); w.until("dropped"); fake.fails = None
+  w.type("\x1b"); w.until(r"(?s)\A(?!.*tries again)"); w.until("dropped"); w.rest(0.3); fake.fails = None  # the word of the first time can still stand there, and a slash right behind the escape is one key with it
   w.type("/dictate back\r"); w.until("EDGAR FARGO"); done(w); assert input_(w) == "ALPHA BRAVO CARLA DELTA EDGAR FARGO", w.text()
   w.type("\x15"); w.rest(0.3); w.type("/dictate back\r"); w.until("ALPHA"); done(w); assert "CARLA" not in w.text(), w.text(); all_(input_(w), 1)
 
