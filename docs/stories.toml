@@ -316,6 +316,7 @@ lines = [
   { says = "Each session of a folder can be opened again by its name, also a run that is over, and one whose folder moved after the first session there was removed.", run = "breaks:orphaned + run", at = "crates/furb" },
   { says = "The largest session opens in 15 seconds with 500 MB at most.", run = "open-fast", at = "crates/furb-session" },
   { says = "The same events give the same session.", run = "no-drift", at = "crates/furb-agent/interpreter" },
+  { says = "The whole past of an agent plays to the same end also from a first memory that is made anew.", at = "crates/furb-agent/interpreter" },
   { says = "By a setting, sessions are copied to a second disk or machine while they work.", run = "breaks:secondcopy", at = "crates/furb-log" },
   { says = "When the files of the furb that runs go away under an open session, each kit goes on as it was, and one line says what is gone.", run = "breaks:unbuilt", at = "crates/furb-session" },
   { says = "When the folder of one kit goes away while furb runs, one line names the kit and how it comes back, and that line goes once the folder is there again.", run = "breaks:kitgone", at = "crates/furb-session" },
@@ -379,7 +380,7 @@ lines = [
   { says = "A session that an agent brings back for him opens in a pane with its name, where he can see it.", run = "kit:rex + window:one_name", at = "kits/rex" },
   { says = "After a fault of its own program the window stands there again by itself with the draft, and he never lands in the shell with an error from the inside.", run = "reload_texts", at = "crates/furb-window" },
   { says = "However the window ends, by a key, a fault or a signal, the shell after it gets each key, the pointer and the screen as they were before.", run = "window:signals", at = "crates/furb-window" },
-  { says = "A window that begins anew while the files of furb are away for a moment waits for them, and leaves nobody in the shell with an error.", at = "crates/furb-window/src" },
+  { says = "A window that begins anew while the files of furb are away for a moment waits for them, and leaves nobody in the shell with an error.", run = "window:awaits", at = "crates/furb-window/src" },
   { says = "A key reloads the window at once with the draft kept, and the palette shows that key beside the command.", run = "window:refreshes", at = "crates/furb-window/widgets" },
   { says = "The window calls a session ended only once nothing of it runs and no link to it can come back.", run = "breaks:outlived + window:elsewhere", at = "crates/furb-window/widgets" },
 ]
@@ -423,6 +424,7 @@ lines = [
   { says = "The process of a session that nobody needs ends by itself after some minutes, and his next word or window finds all as it was.", run = "breaks:atrest", at = "crates/furb-session" },
   { says = "A session at rest holds little memory, under a bound that a check holds.", run = "rest", at = "crates/furb-session" },
   { says = "What agents that ended leave on the disk goes by itself.", run = "walks:what is left on the disk + breaks:leftovers", at = "crates/furb-machine" },
+  { says = "An agent that ended holds no log open: in a session with 149 of them the six files of each took 35 MB of memory.", at = "crates/furb-log" },
   { says = "What an agent that lives leaves in its scratch folder has a bound, and it is told before anything goes.", run = "walks:a scratch folder over its bound", at = "crates/furb-machine" },
   { says = "When the disk gets full he is told once, long before anything has to stop.", run = "breaks:full", at = "crates/furb-session" },
 ]
