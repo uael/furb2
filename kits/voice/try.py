@@ -1113,7 +1113,7 @@ PLANTS = [
   (over, "voice.py", "    while (left := self.until - time.monotonic()) > 0:\n", "    while False:\n"),
   (over, "voice.py", "    return round(len(text) * min(max((whole", "    return len(text) or round(len(text) * min(max((whole"),
   (again, "voice.py", "        self.store[\"left\"] = now\n", "        pass\n"),
-  (ends, "voice.py", "        talk.anew()\n", ""),
+  (ends, "voice.py", "        talk.anew()\n", "        pass\n"),
   (ends, "voice.py", "if n not in self.queue else ()", ""),
   (echo, "voice.py", "other or self.echoes(text, piece)", "other"),
   (echo, "voice.py", "not self.behind and not asks and", "not self.behind and"),
