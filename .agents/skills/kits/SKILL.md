@@ -31,7 +31,7 @@ Look at what stands in `kits/` first. A verb more on a kit that has the subject 
 `kits/README.md` lists each file, key, door, event and part that a kit can have. Read it whole before you write one: it takes ten minutes, and nothing of it stands again here. This is what the craft adds to it:
 
 - The `title` of a setting is one to seven plain words, which the window shows in place of the key.
-- `look.py` changes nothing of the person. The session runs it, so it works for a guest too. `kits/git/look.py` is one. Neither it nor the program of a model needs a `chmod`.
+- `look.py` changes nothing of the person. The session runs it, so it works for a guest too. `kits/git/look.py` is one. Neither it nor the program of a model needs a `chmod`. One that a window starts by `Program()` does: without it the window tells `Permission denied`.
 - Before a `window.py` load the skill `window-widget` for its code, and `window` for how it looks.
 
 Beside what runs stand three files for who works on the kit:
