@@ -20,9 +20,9 @@ def shelved(tree):
   """Where the furb of the Rust in this working copy lies for an hour once a try built it: so a landing finds what the try before it built."""
   return pathlib.Path(tree).parent / "furbs" / rust(tree)
 def cloned(folder, to):
-  """A copy of a folder, which takes room on the disk only where one of the two changes. macOS makes it by one call: `cp -Rc` makes one for each file, and took over 3 minutes for a target of 134,000."""
+  """A copy of a folder, which takes room on the disk only where one of the two changes. macOS makes it by one call: `cp -Rc` makes one for each file, and took over 3 minutes for a target of 134,000. The times of the files go along, or cargo compiles all of it anew: 500 s of processor for a build of 6 s."""
   if sys.platform == "darwin" and not ctypes.CDLL(None).clonefile(os.fsencode(folder), os.fsencode(to), 0): return
-  subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", folder, to], check=not os.path.exists(folder), stderr=subprocess.DEVNULL)  # a build there may take a file away meanwhile
+  subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-Rp", folder, to], check=not os.path.exists(folder), stderr=subprocess.DEVNULL)  # a build there may take a file away meanwhile
 
 def detached(path, at, home):
   """Puts a commit of the repository `home` into a folder that our tools alone write, as a build writes its own, and in which nobody works. Its git folder stands in .git/tries, so it has each object and each ref, and no list of worktrees names it. What is left there of a run that was killed goes."""
