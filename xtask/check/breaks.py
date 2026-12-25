@@ -16,7 +16,7 @@ in what an agent read splits it in its own program, as 'holds all ' + 'of it', s
 # split = 8
 # reads = ["xtask/check/scripted", "xtask/check/cases", "xtask/check/log.py"]
 # ///
-import concurrent.futures, contextlib, fcntl, getpass, hashlib, inspect, json, os, re, shutil, signal, socket, sqlite3, stat, struct, subprocess, sys, time
+import concurrent.futures, contextlib, fcntl, getpass, hashlib, inspect, json, os, plistlib, re, shutil, signal, socket, sqlite3, stat, struct, subprocess, sys, time
 from kills import FURB, ROOT, TMP, Session, share
 
 CASES, ME = {}, getpass.getuser()
@@ -1140,6 +1140,10 @@ def moved(s):
 def full(s):
   """A command filled the disk, and that ended the daemon and lost how the command ended."""
   if not shutil.which("hdiutil"): return  # only macOS makes a small disk with no right of an administrator
+  for one in plistlib.loads(subprocess.run(["hdiutil", "info", "-plist"], capture_output=True, check=True).stdout)["images"]:
+    left = re.search(r"/furb-breaks/(\d+)/full/disk\.dmg$", one["image-path"])  # a play that was killed leaves its disk mounted
+    if left and subprocess.run(["ps", "-p", left[1]], capture_output=True).returncode:
+      subprocess.run(["hdiutil", "detach", "-quiet", "-force", one["system-entities"][0]["dev-entry"]])
   s.end(); disk, file, own = s.folder / "d", s.folder / "disk.dmg", (s.env, s.place)
   subprocess.run(["hdiutil", "create", "-quiet", "-size", "400m", "-fs", "APFS", "-volname", "furb-full", str(file)], check=True)
   subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", str(disk), str(file)], check=True)
