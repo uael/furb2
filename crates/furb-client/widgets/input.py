@@ -107,7 +107,7 @@ def all_commands():
   for (sort, name), those in doors.items():
     if sort != "command": continue
     f = those[-1][1]
-    own[name] = {"name": name, "about": (f.__doc__ or "").strip().split("\n")[0], "words": [{"name": p.name.strip("_"), "type": p.annotation if isinstance(p.annotation, str) else "", "must": p.default is p.empty} for p in inspect.signature(f).parameters.values()]}
+    own[name] = {"name": name, "about": (f.__doc__ or "").strip().split("\n")[0].rstrip("."), "words": [{"name": p.name.strip("_"), "type": p.annotation if isinstance(p.annotation, str) else "", "must": p.default is p.empty} for p in inspect.signature(f).parameters.values()]}
   return [*own.values(), *(c for c in commands() if c["name"] not in own)]
 def command_of(name): return next((c for c in all_commands() if c["name"] == name), None)
 def values(w, low):
@@ -123,7 +123,7 @@ def values(w, low):
     case "kit": return [[k["name"], k["about"]] for k in me.kits.values()]
   return [pair for kit_, f, _ in doors.get(("completes", kind), []) for got in [guarded(kit_, kind, f, low)] if got and got is not FAILED for pair in got]
 def efforts():
-  name = view.talk.state.get("model", "").partition("/")[0]
+  name, _ = model_now()
   return next((m["efforts"] for m in given("models", 60) or [] if m["name"] == name), [])
 
 def word():
@@ -479,26 +479,26 @@ def clear():
 @command
 def stop(name: "run" = ""):
   """Stop all that runs here, or one of it."""
-  run(f"stop({name!r})" if name else "stop()")
+  run("stop({name})", name=name) if name else run("stop()")
 @command
 def pause(name: "run" = ""):
   """Hold the agent, or one thing that runs. What it began may end, and nothing new begins."""
-  run(f"pause({name!r})" if name else "pause()")
+  run("pause({name})", name=name) if name else run("pause()")
 @command
 def resume(name: "held" = ""):
   """Let the agent go on, or one thing that you paused."""
   held_ = view.talk.state.get("held", [])
   if not held_: return notice("nothing is paused here", "warn")
   name = name or ("" if "" in held_ else held_[0])
-  run(f"resume({name!r})" if name else "resume()")
+  run("resume({name})", name=name) if name else run("resume()")
 @command
 def cd(folder: "folder"):
   """Work in another folder from here on."""
-  run(f"me.cwd = {folder!r}")
+  run("me.cwd = {folder}", folder=folder)
 @command
 def effort(level: "effort"):
   """How much the model thinks from its next reply on."""
-  run(f"me.model = {view.talk.state.get('model', '').partition('/')[0] + '/' + level!r}")
+  takes_model(model_now()[0], level)
 @command
 def reload():
   """Take the newest furb: this window begins anew, and what runs goes on."""

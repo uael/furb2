@@ -43,10 +43,11 @@ def screen(below):
   """The page. What stands over the input are the views that stand by the facts, such as the card of a question."""
   told_ = [text((said, look_), lead="  ", cut=True) for said, look_, _ in notices]
   those = [v for v in views() if v.name != "Input" and v.stands()]
-  whole_ = next((v for v in reversed(those) if v.room), None)
+  told_ += [node for v in those if v.floats for node in [guarded(v.kit, v.name, v.draw)] if node is not FAILED]
+  whole_ = next((v for v in reversed(those) if v.room), None) or next((under for v in those if v.floats and (under := one(v.was)) and under.room), None)
   middle_ = guarded(whole_.kit, whole_.name, whole_.draw) if whole_ else None
   if whole_ and middle_ is not FAILED: return column(paged(show("top")), "", middle_, paged(column(*told_)) if told_ else "", paged(show("foot")))
-  over_ = [guarded(v.kit, v.name, v.draw) for v in those if not v.room]
+  over_ = [guarded(v.kit, v.name, v.draw) for v in those if not v.room and not v.floats]
   return column(paged(show("top")), "", show("room"), paged(column(*told_)) if told_ else "", *[paged(node) for node in over_ if node and node is not FAILED], paged(show("input")), paged(show("foot")))
 
 @draws("top")
@@ -435,9 +436,9 @@ def controls(name):
   """The two presses at the row of what runs."""
   held_ = name in view.talk.state.get("held", [])
   return [("  ", ""), ("resume" if held_ else "pause", "faint", f"{'resume' if held_ else 'pause'} {name}"), *stopping(f"stop {name}")]
-press("stop", tip="click to stop it")(lambda name: run(f"stop({name!r})"))
-press("pause", tip="click to hold it until you resume it")(lambda name: run(f"pause({name!r})"))
-press("resume", tip="click to let it go on")(lambda name: run(f"resume({name!r})"))
+press("stop", tip="click to stop it")(lambda name: run("stop({name})", name=name))
+press("pause", tip="click to hold it until you resume it")(lambda name: run("pause({name})", name=name))
+press("resume", tip="click to let it go on")(lambda name: run("resume({name})", name=name))
 
 def lines_of(a, those, runs_, bad, whole):
   """The lines of a program, each with what came of its call at its right, and below it what he opened or what runs."""

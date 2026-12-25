@@ -392,7 +392,7 @@ class Program:
     kit = heard.__globals__["__name__"]
     self.name, self.kit, self.heard = f"{kit} {file} {len(beside_it) + 1}", kit, heard
     beside_it[self.name] = self
-    do("start", self.name, {"kit": kit, "file": file, "words": [*map(str, words)]})
+    do("start", self.name, ["python3", "-B", f"{me.kits.get(kit, {}).get('folder') or me.root + '/kits/' + kit}/{file}", *map(str, words)])
   def say(self, **line): do("give", self.name, line)
   def end(self): do("give", self.name)
 
@@ -553,7 +553,7 @@ folds = state("folds")  # each thing of the page that he opened or closed, by it
 
 class View:
   """What can have the keys. It is never opened or closed: stands() says from the facts whether it is there. Its rows stand over the input."""
-  name, kit, room = "", "furb", False  # room: it takes the place of the talk
+  name, kit, room, floats, was = "", "furb", False, False, ""  # room: it takes the place of the talk. floats: it stands over all where it says, and was is the view under it
   def __init_subclass__(cls):
     cls.name, cls.kit = cls.__name__, loading
     if cls.__module__ != "window": bring("view", cls.name)(cls())
@@ -572,7 +572,7 @@ class Page(View):
   room, title, skip = True, "", 0
   def stands(self): return keys.on == self.name
   def body(self): return []
-  def head(self): return text((self.title or self.name.lower(), "bold"), left=2)
+  def head(self): return text((self.title or self.name, "bold"), left=2)
   def draw(self):
     tall = me.laid.get(f"page {self.name}", 0)
     self.last = max(0, tall - me.room + 2)
@@ -589,49 +589,65 @@ def item(name, left, right="", does=(), below=None, find=""):
   return types.SimpleNamespace(name=name, left=pieces(left), right=pieces(right), does=[*does], below=below, find=f"{name} {find} {''.join(p[0] for p in pieces(left))}".lower())
 class Sheet(Page):
   """A list in the place of the talk: rows() gives its items. The arrows move, letters find, enter does the first thing of a row."""
-  at, sought, empty = "", "", "Nothing here"
+  at, sought, empty, field, heads = "", "", "Nothing here", None, 1  # heads: how many rows its head() has
   def rows(self): return []
+  def asks(self, said, then, text=None, those=(), pick=0):
+    """Ask something under the row where he stands: a text, one of those, each as (value, words), or with neither a yes by enter. then(value) takes it, and a ValueError of it says what is wrong."""
+    self.field = types.SimpleNamespace(said=said, then=then, text=text, those=[*those], pick=pick)
+  def takes(self, n=None):
+    f, self.field = self.field, None
+    try: f.then(f.those[f.pick if n is None else n][0] if f.those else f.text)
+    except ValueError as why: self.field = f; notice(f"not taken: {why}", "bad", 20)
+  def leaves(self): self.field = None
+  def drawn_field(self):
+    f, head = self.field, [text((self.field.said, "warn" if self.field.text is None else "dim"))] * bool(self.field.said)
+    lo = max(0, min(f.pick - 4, len(f.those) - 9))
+    if f.those: return column(*head, *[text((str(words_), "bold" if n == f.pick else ""), lead="  ", fill="mark" if n == f.pick else "", on=f"field {n}", cut=True) for n, (_, words_) in enumerate(f.those[lo:lo + 9], lo)])
+    return column(*head, plate(text(f.text, ("▏", "accent")), "fill", soft=False)) if f.text is not None else column(*head)
   def found(self):
     those = self.rows()
     for word_ in self.sought.lower().split(): those = [i for i in those if i.name and word_ in i.find]
     return those
-  def here(self):
-    those = [i for i in self.found() if i.name]
+  def here(self, those=None):
+    those = [i for i in (self.found() if those is None else those) if i.name]
     return next((i for i in those if i.name == self.at), those[0] if those else None)
   def moves(self, by):
     those = [i.name for i in self.found() if i.name]
     if those: self.at = those[max(0, min((those.index(self.at) if self.at in those else 0) + by, len(those) - 1))]
   def wheel(self, rows): self.moves(1 if rows > 0 else -1)
-  def head(self): return text((self.title or self.name.lower(), "bold"), ("   " + (self.sought or "type to find"), "" if self.sought else "faint"), *[("▏", "accent")] * bool(self.sought), left=2)
+  def head(self): return text((self.title or self.name, "bold"), ("   " + (self.sought or "type to find"), "" if self.sought else "faint"), *[("▏", "accent")] * bool(self.sought), left=2)
   def draw(self):
-    those, one_, fit = self.found(), self.here(), max(3, me.height - 14)
+    those, drawn = self.found(), []
+    one_ = self.here(those)
     at = next((n for n, i in enumerate(those) if i is one_), 0)
-    lo = max(0, min(at - fit // 2, len(those) - fit))
-    drawn = []
-    for i in those[lo:lo + fit]:
+    lo, hi, left = at, at + 1, me.height - 7 - self.heads - (me.height // 4 if one_ and (one_.below or self.field) else 0)
+    while left > 0 and (lo > 0 or hi < len(those)):  # as many rows as there is room for around the one where he stands
+      if hi == len(those) or lo > 0 and at - lo < hi - at: lo -= 1; left -= 2 - bool(those[lo].name)
+      else: hi += 1; left -= 2 - bool(those[hi - 1].name)
+    for i in those[lo:hi]:
       drawn += [""] * (not i.name and bool(drawn)) + [text(*i.left, right=[("  ", ""), *i.right], cut=True, lead="  " if i.name else "", fill="mark" if i is one_ else "", on=f"sheet {i.name}" if i.name else "")]
-      if i is one_ and i.below: drawn.append(box(column(*(i.below() if callable(i.below) else i.below), most=max(4, me.height // 2)), edge="none", left=4))
-    more = text((f"{lo + 1} to {min(lo + fit, len(those))} of {len(those)}", "faint"), left=2) if len(those) > fit else None
-    return column(paged(self.head()), "", paged(column(*drawn or [text((f"nothing holds “{self.sought}”" if self.sought else self.empty, "dim"), left=2)], more)), column(grow=True), grow=True)
+      if i is one_ and (i.below or self.field): drawn.append(box(column(*((i.below() if callable(i.below) else i.below) or []), self.field and self.drawn_field(), most=max(4, me.height // 2)), edge="none", left=4))
+    more = text((f"{lo + 1} to {hi} of {len(those)}", "faint"), left=2) if hi - lo < len(those) else None
+    return column(paged(self.head()), "", paged(column(*drawn or [text((f"nothing holds “{self.sought}”" if self.sought else self.empty, "dim"), left=2)], more)), grow=True)
   def keys(self):
-    i = self.here()
+    i, f = self.here(), self.field
+    if f:
+      steps = lambda by: setattr(f, "pick", (f.pick + by) % len(f.those))
+      return [("enter", "take it" if f.those else "yes" if f.text is None else "save", self.takes), *[("up", "", lambda: steps(-1)), ("down", "", lambda: steps(1))] * bool(f.those), ("esc", "leave it", self.leaves), ("ctrl+c", "", self.leaves)]
     return [(name, word_, f) for name, word_, f in (i.does if i else []) if len(name) > 1 or not self.sought] + [("up", "", lambda: self.moves(-1)), ("down", "", lambda: self.moves(1)), ("pageup", "", lambda: self.moves(-9)), ("pagedown", "", lambda: self.moves(9)),
       ("esc", "back" if not self.sought else "all", self.ends), ("ctrl+c", "", self.ends)]
-  def type(self, name, said): self.sought = edit_by(self.sought, len(self.sought), name, said)[0]
+  def type(self, name, said):
+    if not self.field: self.sought = edit_by(self.sought, len(self.sought), name, said)[0]
+    elif self.field.text is not None: self.field.text = edit_by(self.field.text, len(self.field.text), name, said)[0]
   def ends(self):
     if self.sought: self.sought = ""
     else: keys.on = ""
 def show_view(name, **more):
   """Open a Page or a Sheet by its name, with these of its attributes."""
   v = one(name)
-  v.skip, v.at, v.sought = 0, "", ""
+  v.skip, v.at, v.sought, v.field = 0, "", "", None
   vars(v).update(more)
   keys.on = name
-@press("sheet")
-def _(name):
-  v = holder()
-  if getattr(v, "at", None) == name and (i := v.here()) and i.does: i.does[0][2]()
-  else: v.at = name
 
 def views(): return [those[-1][1] for (sort, _), those in doors.items() if sort == "view"]
 def one(name): return next((v for v in views() if v.name == name), None)
@@ -773,9 +789,11 @@ def send(do_, to=None, then=None, **words_):
   line = {"key": f"{me.id}.{me.count}", "do": do_, **({"in": to} if (to := view.id if to is None else to) else {}), **words_}
   if do_ not in ("close", "here"): sent[line["key"]] = types.SimpleNamespace(line=line, at=me.now, got=False, row=0, then=then)
   if me.linked: do("send", line)
-def run(code, to=None, then=None):
-  """Run a program in the session, in the name of this person, as run("stop('bash12')")."""
-  send("run", to, then, code=code)
+def run(code, to=None, then=None, **values):
+  """Run a program in the session, in the name of this person. Each {name} of values becomes that value as Python writes it, and a tuple a command line with each word quoted:
+  run("await bash({line})", line=("git", "switch", branch)). So no text that somebody else wrote is ever code."""
+  written = lambda v: repr(" ".join("'" + str(w).replace("'", "'\\''") + "'" for w in v) if isinstance(v, tuple) else v)
+  send("run", to, then, code=re.sub(r"\{(\w+)\}", lambda m: written(values[m[1]]) if m[1] in values else m[0], code))
 def given(do_, every=10, **words_):
   """What the daemon answers to a line that reads: the last answer, or None before the first. It is asked again after so many seconds while it shows."""
   had = seen.setdefault(json.dumps([do_, view.id, words_]), {"at": -99, "got": None, "way": False, "why": ""})
@@ -904,6 +922,9 @@ def hears(said):
     case "kits":
       for one_ in x: me.kits[one_["name"]] = one_; load(one_["name"], one_.get("window", "") if one_["on"] and not me.cuts else "", settings=one_.get("settings") or {})
     case "newer": me.newer = x
+    case "removed":
+      stands.pop(x, None); talks.pop(x, None); view.was[:] = [id for id in view.was if id != x]
+      if x == view.id: view.id, view.talk, me.begins = "", Talk(""), None; view.was and goes_to(view.was.pop(), back=True) or send("sessions", "", then=listed_, folder=None, ended=False)
     case "notice": notice(x, "warn", 30)
     case "kept" if s := sent.get(x["key"]):
       s.got, s.row = True, x["row"]
@@ -987,7 +1008,10 @@ def draw():
   if (theme := show("theme")) != me.theme:
     me.theme = theme
     do("theme", {**theme, **{f"{name}-air": look_[3:] for name, look_ in theme.items() if look_[:3] == "on:"}})  # each paper is an ink too
+  side = show("side")
+  if (wide := me.wide - (side[1].get("w", 0) if side else 0)) != me.width: me.width = wide; me.laid.clear()
   tree = show("screen") or text("no widget draws the screen")
+  if side: tree[1]["grow"] = True; tree = row(tree, side)
   if painted: forgets()
   if (status := show("status")) and status[:2] != me.status:
     me.status = status[:2]

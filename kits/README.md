@@ -9,6 +9,8 @@ A kit is a folder with a little Python that adds one power. It gives the agents 
 | `look.py` | plain functions that run on the machine, outside of any agent |
 | `window.py` | runs in each open window |
 
+One of your own stands in `$FURB_HOME/kits/<name>`, for all projects. An open session takes it, and each change of it, by itself within seconds when `default = true`, and else by `/kits <name>`.
+
 # The side of the agent
 
 First read [`engine.py`](../crates/furb-agent/text/engine.py), all of it: each name there is a name of yours too, and so is each module that [`kernel.py`](../crates/furb-agent/interpreter/kernel.py) imports.
@@ -198,7 +200,7 @@ class Branches(Sheet):
 
 def goes(name):
   keys.on = ""
-  run(f"await bash('git switch {name}', show=span())")
+  run("await bash({line}, show=span())", line=("git", "switch", name))
 
 @command
 def branches(name: "branch" = ""):
@@ -258,7 +260,7 @@ A look is one or more of these words: `bold`, `dim`, `faint`, `accent`, `good`, 
 | `settings` | the values of your kit |
 | `look("branch", "branches", folder)` | what that function in your `look.py` gives, asked anew each 10 seconds while it shows. `None` before the first answer |
 | `given("paths", word="src")` | the same for each line of the protocol that reads |
-| `run("stop('bash12')")` | a program in the session in his name, only from a key or a press |
+| `run("stop({name})", name=x)` | a program in the session in his name, only from a key or a press. Each value stands there as Python writes it, and a tuple as a command line with each word quoted. Never build a program from a text yourself: the name of a branch or of a file can hold code |
 | `send("begin", "", folder=.., name=..)` | each other line. What your kit keeps for him: `send("note", name="branch.pins", value=[..])`, which every window then has in `me.notes` |
 | `Program("hear.py", heard, "word")` | a program of your kit where he sits, for what only that machine has, as a microphone. Each side writes one JSON to a line: `.say(at=1)`, `.end()`, and `heard(line)`, with `None` at its end and the reason in `.why` |
 | `state("mine", open=False)` | an object that stays with the view of this session, also after a restart |
