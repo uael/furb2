@@ -145,6 +145,8 @@ def refusal(called, status, said, headers):
   until = time.time() + int(after) if after.isdigit() else int(reset) / 1000 if reset.isdigit() else 0
   if status == 400 and re.search(r'(invalid|incorrect|pass a valid) api key', said, re.I):
     status = 401  # some services say it so
+  if status == 429 and 'insufficient_quota' in said:  # by this code alone: Gemini says of a limit of a minute too that the quota is over
+    status, until = 402, 0
   kind = 'too long' if LONG.search(said) else 'limit' if until else STATUS.get(status) or next((kind for known, kind in WORDS if re.search(known, str(status))), 'refused')
   why = words(said)
   if kind in AGAIN and status not in HINTS:

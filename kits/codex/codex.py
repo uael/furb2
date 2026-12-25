@@ -12,13 +12,14 @@ What the model thought before a reply goes back to it with that reply. It stands
 that came before, so a past that a compaction changed finds none.
 
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
-each time. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`."""
+each time, and so is a reply that was `cut` in the middle, whose text a line with `again` takes back. The others end the ask, and stderr says
+why: `too long`, `too much`, `refused`, and `needs a person`."""
 import base64, contextlib, datetime, fcntl, fnmatch, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 STAND_IN = os.environ.get('FURB_OPENAI_URL')
 API, AUTH = (STAND_IN or 'https://chatgpt.com') + '/backend-api/codex', STAND_IN or 'https://auth.openai.com'
 CLIENT, VERSION, PORT = 'app_EMoamEEZ73f0CkXaXp7hrann', '0.179.0', 1455  # those that OpenAI gave to the program codex
-AGAIN = 'limit', 'busy', 'no network', 'hangs'  # what a later try can cure
+AGAIN = 'limit', 'busy', 'no network', 'hangs', 'cut'  # what a later try can cure
 FURB = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb')
 STATE = os.path.join(FURB, 'codex')
 TRIED, ANSWERED = os.path.join(STATE, 'tried'), os.path.join(STATE, 'answered')  # when an ask was last refused by a limit, and when one was last answered
@@ -210,8 +211,10 @@ def by_device():
       got = posted('token', {'device_auth_id': given['device_auth_id'], 'user_code': code})
       return got['authorization_code'], got['code_verifier'], AUTH + '/deviceauth/callback'
     except urllib.error.HTTPError as no:
-      if no.code not in (403, 404):  # so OpenAI says that nobody entered it yet
-        raise
+      if no.code not in (403, 404, 408, 429) and no.code < 500:  # by the first two OpenAI says that nobody entered it yet
+        raise Fault('needs a person', 'OpenAI refuses the code (%d). Say /codex_login once more' % no.code)
+    except (OSError, http.client.HTTPException, ValueError):
+      pass  # the code serves for 15 minutes, also when a host or the network fails between two looks
     time.sleep(max(1, int(given.get('interval') or 5)))
   raise Fault('needs a person', 'nobody entered the code within 15 minutes')
 
@@ -483,7 +486,7 @@ def listen(request, quiet, stall):
       raise Fault('cut', no.args[1]) if reply.sent else no
     elif kind == 'response.incomplete':
       why = (answer.get('incomplete_details') or {}).get('reason')
-      raise Fault('cut' if reply.sent else 'refused', {'max_output_tokens': 'the reply was longer than the model may write'}.get(why, 'the reply stopped: %s' % why))
+      raise Fault('too much', 'the reply was longer than the model may write') if why == 'max_output_tokens' else Fault('refused', 'the reply stopped: %s' % why)
     elif kind in ('response.completed', 'response.done'):
       break
   reply.add('' if reply.sent or reply.kept else beside, last=True)
@@ -580,7 +583,10 @@ def main():
   if sys.argv[1:2] == ['first']:
     return first()
   if sys.argv[1:2] == ['login']:
-    return login(os.path.expanduser(sys.argv[2]), '--device' in sys.argv)
+    try:
+      return login(os.path.expanduser(sys.argv[2]), '--device' in sys.argv)
+    except (OSError, http.client.HTTPException) as no:
+      raise Fault('no network', 'OpenAI cannot be reached (%s). Say /codex_login once more' % (getattr(no, 'reason', None) or no))
   if sys.argv[1:2] == ['signed']:
     return awaits(os.path.expanduser(sys.argv[2]), float(sys.argv[3]))
   ask = load('ask.json')

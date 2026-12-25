@@ -291,6 +291,8 @@ CASES = {
   'an error in the stream': (waited('busy', 'busy: '), [(200, {}, [{'error': {'code': 502, 'message': 'busy'}}]), (200, {}, WHOLE)], {}),
   'a wrong key that is no 401': (refused('needs a person: OpenRouter refuses the key'), [(400, {}, 'Please pass a valid API key')], {}),
   'a wrong key': (refused('needs a person: OpenRouter refuses the key'), [(401, {}, [])], {}),
+  'a quota that is used up': (refused('needs a person: OpenRouter has no credit'), [(429, {}, {'error': {'message': 'You exceeded your current quota, please check your plan and billing details.', 'type': 'insufficient_quota', 'code': 'insufficient_quota'}})], {}),
+  'a quota of a minute': (waited('exceeded', 'busy: '), [(429, {}, {'error': {'message': 'You exceeded your current quota, please check your plan and billing details.', 'code': 429, 'status': 'RESOURCE_EXHAUSTED'}}), (200, {}, WHOLE)], {}),
   'no credit': (refused('needs a person: OpenRouter has no credit'), [(402, {}, [])], {}),
   'no key': (refused('needs a person: no key of OpenRouter. /openrouter_login signs you in'), [], {'key': ''}),
   'too long': (refused('too long: '), [(400, {}, "This endpoint's maximum context length is 64000 tokens. However, you requested about 70000 tokens.")], {}),
@@ -329,6 +331,8 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = {
+  'a quota that is used up': ("status == 429 and 'insufficient_quota' in said", "False"),
+  'a quota of a minute': ("'insufficient_quota' in said", "'quota' in said"),
   'a limit with a fallback': ("(ask.get('settings') or {})['fallback']))", "''))"),
   'an overload in the stream by its word': ("error.get('code') or error.get('type')", "error.get('code')"),
   'a rate limit in the stream by its word': ("'rate_limit|", "'"),

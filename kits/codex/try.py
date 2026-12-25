@@ -118,8 +118,9 @@ def play(program, url, answers, model='codex/one', history=HISTORY, before=None,
     kept = {'login': read(login), 'mode': os.path.exists(login) and os.stat(login).st_mode & 0o777, 'limits': read(folder + '/state/furb/codex/limits.json'), 'resets': read(folder + '/state/furb/codex/resets.json')}
   out = out.decode()
   lines = [json.loads(line) for line in out.splitlines()] if not words else []
-  said = ''.join(line.get('text', '') for line in lines) if not words else out
-  kept['thought'] = ''.join(line.get('thinks', '') for line in lines[max([0] + [at for at, line in enumerate(lines) if 'again' in line]):])
+  since = max([0] + [at for at, line in enumerate(lines) if 'again' in line])  # what came before it is taken back
+  said = ''.join(line.get('text', '') for line in lines[since:]) if not words else out
+  kept['thought'] = ''.join(line.get('thinks', '') for line in lines[since:])
   return said, [line for line in lines if 'waits' in line], [line['done'] for line in lines if 'done' in line], child.returncode, err.decode(), kept
 
 
@@ -203,8 +204,8 @@ def refused(word):
   return check
 
 
-def cut(run):
-  assert run[0] == 'print(1' and run[3] == 1 and run[4].startswith('cut: ') and len(asked) == 1, run
+def too_much(run):
+  assert run[0] == 'print(1' and run[3] == 1 and run[4].startswith('too much: ') and len(asked) == 1, run
 
 
 def remembers(kept, times=1):
@@ -420,7 +421,8 @@ CASES = {
   'an overload in the stream': (waited('overloaded', 'busy: '), [(200, {}, [{'type': 'response.failed', 'response': {'error': {'code': 'server_is_overloaded', 'message': 'It is overloaded'}}}]), OK], {}),
   'a server that is gone': (waited('cannot be reached', 'no network: '), [(0, {}, None), OK], {}),
   'a cut before the text': (waited('left before', 'busy: '), [(200, {}, [{'type': 'response.created'}]), OK], {}),
-  'a cut in the text': (cut, [(200, {}, text('print(1'))], {}),
+  'a cut in the text': (waited('left before', 'cut: '), [(200, {}, text('print(1')), OK], {}),
+  'a reply longer than the model may write': (too_much, [(200, {}, text('print(1') + [{'type': 'response.incomplete', 'response': {'incomplete_details': {'reason': 'max_output_tokens'}}}])], {}),
   'too long': (refused('too long: '), [(200, {}, [{'type': 'response.failed', 'response': {'error': {'code': 'context_length_exceeded', 'message': 'Your input is over the limit'}}}])], {}),
   'a model that is not there': (refused('needs a person: '), [(404, {}, {'detail': 'Model not found'})], {}),
   'a request that is wrong': (refused('refused: '), [(400, {}, {'detail': 'Unsupported parameter'})], {}),
@@ -441,6 +443,8 @@ CASES = {
   'a sign-in in the browser': (signed((TOKEN,)), [GIVEN], {'held': {}, 'words': ('login', 'FILE'), 'during': browser}),
   'a sign-in that others wait for': (ended, [], {'words': ('signed', 'FILE', '2e9'), 'during': later}),
   'a sign-in with a code': (signed((DEVICE + 'usercode', DEVICE + 'token', DEVICE + 'token', TOKEN)), [(200, {}, {'device_auth_id': 'd', 'user_code': 'AB-CD', 'interval': '1'}), (403, {}, 'not yet'),
+    (200, {}, {'authorization_code': 'c1', 'code_verifier': 'v'}), GIVEN], {'held': {}, 'words': ('login', 'FILE', '--device')}),
+  'a sign-in with a code while OpenAI fails': (signed((DEVICE + 'usercode', *[DEVICE + 'token'] * 4, TOKEN)), [(200, {}, {'device_auth_id': 'd', 'user_code': 'AB-CD', 'interval': '1'}), (502, {}, 'no'), (429, {}, 'later'), (0, {}, None),
     (200, {}, {'authorization_code': 'c1', 'code_verifier': 'v'}), GIVEN], {'held': {}, 'words': ('login', 'FILE', '--device')}),
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
@@ -484,6 +488,10 @@ PLANTED = [
   ('a limit with a reset', "max(until, time.time() + min(60, 2 ** tries))", "time.time() + min(60, 2 ** tries)"),
   ('an overload in the stream', "in ('response.failed', 'error')", "== 'error'"),
   ('a server that is gone', "= 'no network', ", "= 'refused', "),
+  ('a cut in the text', "'hangs', 'cut'", "'hangs'"),
+  ('a reply longer than the model may write', "Fault('too much',", "Fault('cut',"),
+  ('a sign-in with a code while OpenAI fails', "408, 429) and no.code < 500", "408, 429)"),
+  ('a sign-in with a code while OpenAI fails', "    except (OSError, http.client.HTTPException, ValueError):\n      pass", "    except ValueError:\n      pass"),
   ('a cut in the text', "raise Fault('cut' if reply.sent else 'busy', 'OpenAI left", "raise Fault('busy', 'OpenAI left"),
   ('too long', "'context_length_exceeded': 'too long', ", ""),
   ('a stall', "if reply.sent else 'hangs'", "if reply.sent else 'refused'"),
@@ -502,7 +510,7 @@ PLANTED = [
   ('a line that forges a turn', "HEAD.sub(' #', text)", "text"),
   ('a sign-in in the browser', "and words.get('state') == state", ""),
   ('a sign-in in the browser', "0o600), 'w')\n      file.write", "0o644), 'w')\n      file.write"),
-  ('a sign-in with a code', "not in (403, 404)", "not in (404,)"),
+  ('a sign-in with a code', "not in (403, 404, 408, 429)", "not in (408, 429)"),
 ]
 
 
