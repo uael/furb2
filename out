@@ -1,0 +1,63 @@
+alone-64: holds (90.8 s, 41 of processor)
+uses-2: holds (91.1 s, 220 of processor)
+alone-11: holds (91.8 s, 36 of processor)
+alone-21: holds (57.8 s, 46 of processor)
+alone-22: holds (102.1 s, 86 of processor)
+alone-13: holds (33.2 s, 33 of processor)
+alone-47: fails (146.8 s, 60 of processor)
+  none: left out are 112 of 280 cases and 232 of 357 scenarios, which are of a kit
+  none: breaks shown holds (0.8 s)
+  none: breaks notes holds (1.4 s)
+  none: window widget holds (6.0 s)
+  strangers: breaks keys holds (7.2 s)
+  strangers: breaks afterlife holds (19.6 s)
+  strangers: breaks keystays holds (4.9 s)
+  strangers: breaks renamed holds (2.6 s)
+  strangers: window keys holds (6.9 s)
+  none: window otherform is red, and plays again (49.0 s):   came and went: ┃   Prompt    Python   ⌃Y      to main
+  strangers: window finds holds (7.1 s)
+  strangers: window rewrites holds (3.7 s)
+  strangers: window puts_off holds (5.8 s)
+  strangers: window holds_all holds (12.4 s)
+  strangers: window import_takes holds (15.3 s)
+  none: window otherform: FAULT:   came and went: ┃   Prompt    Python   ⌃Y      to main   script
+  otherform: FAULT '[┃▕] half' did not come in 45 s:
+    /tmp/furb-client-nekp9lgz/room
+     ▄▀▀   █
+     █▀▀ █  █ █▀▀ █▀▀█
+     █   █▄▄█ █   █▄▄█
+     What shall we do in room?
+     ▕ Describe a task, or ask anything
+     ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+     ● this window lost what it kept: its file was torn, or of a furb that keeps it
+     in another form, and is kept beside
+     /tmp/furb-client-nekp9lgz/home/sessions/e999923ae32a/slot.1.json
+     Work continues after you close this window.
+    came and went: ┃   Prompt    Python   ⌃Y      to main   script
+  2 worlds, 14 plays, 1 faults
+alone-31: holds (36.4 s, 33 of processor)
+alone-60: holds (137.2 s, 70 of processor)
+doors: holds (53.6 s, 37 of processor)
+alone-56: holds (79.9 s, 37 of processor)
+
+alone-47: fails (142.8 s, 13 of processor)
+  none: left out are 112 of 280 cases and 232 of 357 scenarios, which are of a kit
+  13 of 14 held before on these very files
+  none: window otherform is red, and plays again (47.5 s):   came and went: ┃   Prompt    Python   ⌃Y      to main   script  default effort
+  none: window otherform: FAULT:   came and went: ┃   Prompt    Python   ⌃Y      to main   script  default effort
+  otherform: FAULT '[┃▕] half' did not come in 45 s:
+    /tmp/furb-client-8pe2ubvf/room
+     ▄▀▀   █
+     █▀▀ █  █ █▀▀ █▀▀█
+     █   █▄▄█ █   █▄▄█
+     What shall we do in room?
+     ▕ Describe a task, or ask anything
+     ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+     ● this window lost what it kept: its file was torn, or of a furb that keeps it
+     in another form, and is kept beside
+     /tmp/furb-client-8pe2ubvf/home/sessions/602f1406881c/slot.1.json
+     Work continues after you close this window.
+    came and went: ┃   Prompt    Python   ⌃Y      to main   script  default effort
+  2 worlds, 14 plays, 1 faults
