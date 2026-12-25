@@ -1,0 +1,66 @@
+# A program that asks a model
+
+A kit whose `kit.toml` has a `[provider]` asks models for every agent. `kits/models` is the one that furb brings: Claude, ChatGPT, and each service that speaks as OpenAI does. `kits/scripted` is the smallest one, costs nothing, and holds all that stands here, so a proof and the daemon can use it at once.
+
+```toml
+[provider]
+program = "ask.py"        # begun as `python3 -B <folder of the kit>/ask.py`: Python 3.9 or newer, nothing installed
+models = ["scripted/*"]   # the names that it answers. Of two kits that fit, the longer pattern wins, so "*" takes the rest
+```
+
+## A reply
+
+The host makes a folder for the reply, writes `ask.json` there, and begins the program in it as a process group of its own, with stdout to the file `out` and stderr to `err` beside it. So a daemon that ends cuts no reply: the next one reads `out` from where it stood.
+
+| `ask.json` | |
+|---|---|
+| `agent` | the id of the session, the same for its whole life |
+| `model` | what `me.model` holds, whole, as `opus/high`: the program alone knows its efforts |
+| `system` | the engine and the instructions |
+| `history` | the whole past, `[[name, text], ..]`: the first `same` rows of the call `reply` before, then its new ones. The last row is a `turn` |
+| `settings` | the table `kits.<name>` as it is now, with the defaults of `kit.toml` |
+| `images` | the folder in which a line `[image NAME]` of the past finds its picture |
+
+`FURB_HOME` stands in its environment, and what it keeps is in `$FURB_HOME/<name of the kit>`.
+
+`out` has one JSON object in each line:
+
+| Line | What it says | What the host does |
+|---|---|---|
+| `{"text": "x = 1\n"}` | the next whole lines of the program | `["wrote", id, text]` |
+| `{"thinks": "First"}` | the next words of a thought | shows them to people, and to no model |
+| `{"waits": "why", "until": 1766700000}` | why nothing comes, and when it goes on, or null. `down` beside it is one moment for all replies that wait for the same cause. `""` says that the wait is over | shows the last one until another line comes |
+| `{"used": {..}}` | what it cost so far. The last one counts, also of a reply that was stopped | keeps it |
+| `{"done": ""}` | the program is whole | `["wrote", id, ""]`, then `["done", id, used, null]` |
+| `{"done": "class: why"}` | it broke off, and what came stands | `["wrote", id, null]`, then `["done", id, used, "class: why"]` |
+
+The classes: `cut` (the maker left in the middle: what ran, ran, and the agent is asked again with that in its past), `too long` (the past), `too much` (the reply), `refused` (by a safety check). Nothing else ends a reply: **the program itself waits** for a limit, a busy host, a lost network and a missing sign-in, and goes on by itself. So text is never taken back, and no statement runs twice.
+
+`used`: the tokens `read` (from the cache), `written` (into it), `new` (neither), `out`, and `kept` (to keep it warm meanwhile). `usd`, what that costs by the list, or null when nobody knows. `plan`, whether a subscription covers it. `by`, the account that answered. `model`, its exact name, which can be another one than was asked while that is at its limit. `reads`, how many tokens it can read, or null. `limits`, by the name of each limit its used share and its end, as `{"5 h": [0.42, 1766700000]}`.
+
+What the host holds:
+
+1. **`done` ends the reply, and not the end of the process.** It can live on for some minutes to keep the cache warm. Leave it and its folder alone: it ends by itself, and at once when the next reply of the agent begins.
+2. **A process that is gone with no `done`** (a kill, a new start of the machine): with no `text` in `out` begin it again in the same folder, else take it as `cut: the program stopped`.
+3. **When the model or a setting of the kit changes before the first `text`,** stop it and begin it again with the new `ask.json`. So a person who takes another model or signs in ends each wait.
+4. **A stop** is SIGTERM to its group, and SIGKILL two seconds later.
+
+## Rows to messages
+
+Between two rows `turn` all rows `program ..` are the words of the model, joined, and all others are what it reads next, each as `#name` and its text. The same rows give the same bytes for ever, or nothing comes from the cache: the host changes no row that it sent, and adds none.
+
+## What there is
+
+`ask.py models` reads `{"settings": {..}}` from stdin and prints one object, within seconds, also with no network:
+
+```json
+{"first": "opus/high",
+ "models": {"opus": {"efforts": ["low", "high"], "reads": 1000000, "by": "second", "why": null}},
+ "accounts": [{"name": "second", "of": "claude", "who": "ada@example.com", "why": "at its weekly limit", "until": 1766700000, "limits": {"week": [1, 1766700000]}}]}
+```
+
+`by` is the account that would answer now, else null and `why`. `first` is the model of a person who chose none.
+
+## Sign in
+
+`ask.py login SERVICE [NAME]` reads the same object as the first line of stdin and talks in lines: `{"open": "https://..", "says": "Sign in on this page"}`, `{"asks": "The code that the page shows"}`, whose answer it takes as a line on stdin, `{"set": {"accounts": [..]}}`, settings of the kit that the host writes for this person, and at last `{"done": "", "says": "second is signed in"}` or `{"done": "why not"}`. No line ever holds a key or a token.
