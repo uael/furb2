@@ -2,7 +2,8 @@
 """try.py [CASE..]: do heavy commands of several agents take turns, and is what costs the most told? Real processes, no model. Each case has a planted fault.
 
 Each case names what must hold. With a planted fault in a copy of team.py the same case must break, or it proves nothing.
-Linux is played in a container with git and procps, since the ps of BusyBox knows no -a, below a program that takes orphans by prctl(36, 1) and is not the first process: so a runner of checks stands."""
+Linux is played in a container with git and procps, since the ps of BusyBox knows no -a, below a program that takes orphans by prctl(36, 1) and is not the first process: so a runner of checks stands. While the machines of GitHub are full, `python:3.10-slim` with git and procps plays it whole in a minute.
+A case that wants a place held computes until then, since one that sleeps gives its place back, on a quiet Linux at once. Each step waits by until() for the file that the step before leaves: after a fixed time two programs began in any order."""
 # /// script
 # [tool.furb.team]
 # when = "after"

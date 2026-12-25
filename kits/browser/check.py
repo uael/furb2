@@ -37,6 +37,14 @@ def again(texts, Walk):
     w.give(name, [1, gone])
     if want not in w.reads(): return f"of a page that is gone the agent reads {w.reads()[-600:]}"
 
+def steps(texts, Walk):
+  """A key, a wait and a way go to the page in the words of that server, and what opened no page says what came."""
+  for code, tool, given in ("press('Enter')", "press_key", {"key": "Enter", "includeSnapshot": True}), ("wait('Sent', 'Failed', seconds=2)", "wait_for", {"text": ["Sent", "Failed"], "timeout": 2000}), ("go('back')", "navigate_page", {"type": "back"}), ("go()", "navigate_page", {"type": "reload"}), ("go('a.b/c')", "navigate_page", {"type": "url", "url": "https://a.b/c"}):
+    w = _on(texts, Walk); w.does(f"await Page(4).{code}"); _, command, said = w.asked()
+    if not command.endswith(f" {tool}") or said["given"] != {"pageId": 4, **given}: return f"{code} is {command} with {said['given']}"
+  w = _on(texts, Walk); w.does("await browser('a.b')"); w.give(w.asked()[0], [0, "## Pages\nnone here\n"])
+  if "the browser did not open a.b" not in w.reads() or "none here" not in w.reads(): return f"of a page that did not open the agent reads {w.reads()[-600:]}"
+
 def fails(texts, Walk):
   """What cannot be says what helps: a page that is gone, a machine with no Node, a Chrome of the person that lets nobody in."""
   for code, why, want in ("await Page(4).read()", "No page found", "Open it again by browser(url)"), ("await browser('a.b')", "browser: npx does not start: No such file", "needs Node"), ("await browser('a.b', mine=True)", "Could not find DevToolsActivePort", "chrome://inspect/#remote-debugging"):
@@ -63,7 +71,7 @@ def sees(texts, Walk):
   w.give(name, [0, "Took a screenshot\n[image/png: /tmp/a.png] and more\n"])
   if not any(a[0] == "bash" and "see.py /tmp/a.png" in a[2][0] for a in w.open.values()): return f"nobody looks at the image: {w.open}"
 
-SCENES = {"a page is opened and worked on": opens, "a browser that began again": again, "what cannot be says what helps": fails, "the Chrome of the person": his, "a page is seen": sees}
+SCENES = {"a page is opened and worked on": opens, "a browser that began again": again, "a key, a wait and a way": steps, "what cannot be says what helps": fails, "the Chrome of the person": his, "a page is seen": sees}
 PLANTS = [
   ("a step names no process", '"process": page.process', '"process": "?"'),
   ("a page from the list names no process", '_SEEN.get(bool(mine), "?")', '"?"'),
@@ -76,6 +84,9 @@ PLANTS = [
   ("his Chrome is taken unasked", "_HOW[bool(mine)]", "_HOW[True]"),
   ("he never hears that his Chrome waits", "if mine and not (await", "if False and not (await"),
   ("a page that is gone says nothing of a way", "[Nn]o page found|", ""),
+  ("a wait ends after milliseconds", "int(seconds * 1000)", "int(seconds)"),
+  ("the way back is an address", '("back", "forward", "reload")', '("forward", "reload")'),
+  ("a page that did not open is told by no word", "if not found: raise", "if False: raise"),
   ("the image is seen by nobody", 'await kits["sight"].view_image(path[1])', "path[1]"),
   ("what comes is named by its command", "out.path, value = said,", "value ="),
 ]
