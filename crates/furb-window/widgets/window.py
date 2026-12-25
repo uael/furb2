@@ -272,8 +272,10 @@ def fenced(said, name, first=1):  # a line that is too long goes on below its ow
 def markdown(said, wide=0, base="", deep=0):
   """A text as people and models write it. A row that is ![name](shot.png) shows that image, and a press opens what stands in <details>."""
   if deep > 8: return text(("nested too deep to show", "faint"))
-  made, late = marked(said, base), {"picture": picture, "part": part, "quote": quoted}
-  return [*made[:2], [late[x[0]](*x[1:], wide, deep + 1) if x[0] in late else x for x in made[2]]] if "![" in said or ">" in said else made
+  made, late = marked(said, base), {"picture": picture, "part": part, "quote": quoted, "drawn": by_kit}
+  return [*made[:2], [late[x[0]](*x[1:], wide, deep + 1) if x[0] in late else x for x in made[2]]] if "![" in said or ">" in said or "```" in said or "|" in said else made
+def by_kit(name, said, below, above=0, more=0, wide=0, deep=0):  # a kit draws a fence of its name, and "rows" is each table
+  return column(*[""] * above, made, *[""] * more) if (made := show(f"fence {name}", said, wide)) else below
 def part(shown, head, body, wide=0, deep=0):
   key = f"part {shown:d} {head}"
   open_ = state("folds").get(key, shown)
@@ -297,7 +299,8 @@ def marked(said, base=""):
       if lines: lines.pop(0)
       while made and made[-1][0] == "t" and not made[-1][2]: made.pop()  # the plate brings its own air
       while lines and not lines[0].strip(): lines.pop(0)
-      made.append(aired(fenced("\n".join(inner), m[3], int(m[4] or 1)), "quiet", edge="none", pad=2))
+      said_ = "\n".join(inner)
+      made.append(["drawn", m[3], said_, aired(fenced(said_, m[3], int(m[4] or 1)), "quiet", edge="none", pad=2), bool(made and made[-1][0] != "drawn"), bool(lines)])
     elif m := re.match(r"\s*<details( open)?[^>]*>", line):
       body, level = [line[m.end():]], line.count("<details") - line.count("</details>")
       while lines and level > 0: body.append(lines.pop(0)); level += body[-1].count("<details") - body[-1].count("</details>")
@@ -320,11 +323,12 @@ def marked(said, base=""):
     elif re.match(r"\s*\|.*\|\s*$", line):
       rows = [line]
       while lines and re.match(r"\s*\|.*\|\s*$", lines[0]): rows.append(lines.pop(0))
+      raw = "\n".join(rows)
       rows = [[c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", r.strip().strip("|"))] for r in rows]
       ends = [("middle" if c[0] == ":" else "right") if c[-1:] == ":" else "" for c in rows[1]] if rows[1:] and all(re.fullmatch(":?-+:?", c) for c in rows[1]) else []
       rows = [r for r in rows if not all(re.fullmatch(":?-*:?", c) for c in r)]
       wide = max(map(len, rows)) if rows else 0
-      if rows: made.append(table([[inline(c, base) for c in r + [""] * (wide - len(r))] for r in rows], ends))
+      if rows: made.append(["drawn", "rows", raw, table([[inline(c, base) for c in r + [""] * (wide - len(r))] for r in rows], ends)])
     elif re.match(r"\s*([-*_])(\s*\1){2,}\s*$", line): made.append(text(rest=("─", "line")))
     else: made.append(text(*inline(line, base), measure=READS))
   return column(*made)
