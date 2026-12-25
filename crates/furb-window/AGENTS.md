@@ -18,6 +18,7 @@ Both sides of it change in one commit, since no type holds them together:
 
 ## What must stay true
 
+- **`face.rs` is the only way between a window and what draws it**, since a native window stands on the same one. A byte of a terminal, its signals and its size stay in `term.rs`, and what draws, hides, scrolls or marks stays above the border.
 - **A step that holds a key or a press holds no line of the session.** Only such a step may speak for the person, and `sent.rs` judges it. A pointer that moves, a wheel, a focus and a key that goes up are no act: `Window::said` says which is which.
 - **Nothing in the loop waits** but its one `poll`. What takes long runs as a program beside the window.
 - **Hover and selection are drawn here with no step of the widgets**, by the names that the last frame gave to its cells. So they stay fast in any session, and a widget can only choose the colors `over` and `mark`.
@@ -33,5 +34,5 @@ Both sides of it change in one commit, since no type holds them together:
 - After eight hours of use a window answers a key and the wheel as fast as a new one on that session, with at most 1.5 times its memory.
 - What only some terminals can do, such as an image or a light under the pointer, turns on by their name, and elsewhere words and keys give the same.
 - **What the session says goes to the widgets as it comes** (80). To gather it, for as long as the last step took, into one step (40) was built and measured with a fresh window on a session of 37 agents: the same time to the whole page and the same processor time, also for a window that got little of the processor, since the link brings many lines at once already.
-- No sign of control in a text reaches the terminal: `draw.rs` makes no cell of it, and `plain` in `window.rs` takes it out of a title, a copy and a status.
+- No sign of control in a text reaches the terminal: `draw.rs` makes no cell of it, and `plain` in `term.rs` takes it out of a title, a copy and a status.
 - A value of one step lives in the arena of that step. `KEY` in `counts.rs` bounds what a key takes from the allocator: `cargo xtask check counts` holds it, and `uv run xtask/check/counts.py key` names the lines that take most.

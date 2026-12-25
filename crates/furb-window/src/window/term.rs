@@ -1,10 +1,10 @@
 //! term: the terminal of the person. It is raw while the window is open and as it was afterwards, and its bytes become keys with names.
-use super::{UNDER, now};
+use super::{UNDER, face::{self, Act, BOLD, CLUSTERS, Cell, DIMMED, Face, HALF, ITALIC, Input, OPEN, Page, REVERSE, Room, STRIKE, Style, put}, now};
 use crate::{Fault, List, Result};
 use bumpalo::Bump;
 use rustix::{io::{self as calls, Errno}, termios::{self, InputModes, LocalModes, OptionalActions, OutputModes, Termios}};
-pub(super) use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM, SIGUSR1}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}, low_level::raise};
-use std::{borrow::Cow, collections::BTreeSet, env, fmt, io::{self, IsTerminal as _, Stdin, Stdout, Write as _}, mem, os::unix::net::UnixStream};
+use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}};
+use std::{collections::BTreeSet, env, fmt::{self, Display, Write as _}, io::{self, IsTerminal as _, Stdin, Stdout, Write as _}, os::{fd::{AsFd as _, BorrowedFd}, unix::net::UnixStream}};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
 /// their names and with their release, then its own name, and whether it reports by OSC 7501 what a program waits for.
@@ -16,6 +16,8 @@ const LEAVE: &str = "\x1b]2;\x07\x1b]22;\x1b\\\x1b]7501;state=clear\x1b\\\x1b[<u
 const ASKS: &str = "\x1b[?u\x1b]11;?\x1b\\";
 /// How each terminal names itself that draws an image in the place of the signs that stand for it. Another one that knows images shows these signs.
 const DRAWS: [&str; 3] = ["kitty(", "ghostty ", "rex "];
+/// Each mark that shows, with what a terminal calls it.
+const CODES: [(u16, u8); 6] = [(BOLD, 1), (DIMMED, 2), (ITALIC, 3), (face::UNDER, 4), (STRIKE, 9), (REVERSE, 7)];
 /// The bytes of an image that one sequence may hold.
 const PART: usize = 4096;
 const PASTE: &[u8] = b"\x1b[200~";
@@ -42,9 +44,17 @@ pub(crate) struct Term {
   /// Whether it tells the person itself what a program waits for, by OSC 7501.
   reports: bool,
   /// The images that it holds, by their numbers, when it draws them.
-  images: Option<BTreeSet<u32>>,
-  /// What goes before the next frame: a clear of the screen, once the page of the window before stands there.
-  clears: &'static str,
+  images: Option<BTreeSet<usize>>,
+  shown: Shown,
+}
+
+/// What stands on the terminal, and the bytes that bring it from there to the next page. It keeps its memory from one page to the next.
+#[derive(Default)]
+pub(super) struct Shown {
+  cells: Vec<Cell>,
+  wide: usize,
+  caret: Option<(usize, usize)>,
+  pub(super) out: String,
 }
 
 /// The bytes that are no whole input yet.
@@ -53,17 +63,6 @@ struct Rest {
   bytes: Vec<u8>,
   /// When the first of them came, or the last one of a paste.
   since: f64,
-}
-
-/// What came from the terminal.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Input<'a> {
-  /// `key`, `release` of a key where the terminal tells it, `type`, `paste`, `focused`, `paper` for its color, `draws` when it draws images, `releases` when it tells each `release`, `turned` when it went light or dark,
-  /// `resized`, or of the mouse `down`, `up`, `drag`, `move`, `menu`, `wheelup` or `wheeldown`. Bytes that say nothing to a window give no word.
-  pub(crate) what: &'static str,
-  pub(crate) text: &'a str,
-  /// The column and the row of the mouse.
-  pub(crate) at: (usize, usize),
 }
 
 fn input<'a>(what: &'static str, text: &'a str) -> Input<'a> {
@@ -87,11 +86,70 @@ pub(crate) fn gives_back() {
   }
 }
 
+/// A text with nothing in it that a terminal obeys.
+fn plain(text: &str) -> impl Display {
+  fmt::from_fn(move |to| text.chars().filter(|sign| !sign.is_control()).try_for_each(|sign| to.write_char(sign)))
+}
+
+/// Write how a cell looks, from how the one before it does.
+fn codes(style: Style, pen: Option<Style>, to: &mut String) {
+  // Where the ink alone is another one, as under a light, the rest stands already.
+  let ink = style.ink != 0 && pen.is_some_and(|pen| Style { ink: style.ink, ..pen } == style);
+  to.push_str(if ink { "\x1b[" } else { "\x1b[0" });
+  for (_, code) in CODES.iter().filter(|(bit, _)| !ink && style.marks & bit != 0) {
+    let _all = write!(to, ";{code}");
+  }
+  for (color, code) in [(style.ink, 38), (style.paper, 48)].into_iter().filter(|(color, code)| *color != 0 && *color != OPEN && !(ink && *code == 48)) {
+    let [_, red, green, blue] = color.to_be_bytes();
+    let _all = write!(to, "{}{code};2;{red};{green};{blue}", if ink { "" } else { ";" });
+  }
+  to.push('m');
+}
+
+impl Shown {
+  /// What changes the page that stands to this one, or nothing.
+  pub(super) fn changes(&mut self, page: &Page<'_>) {
+    if (self.wide, self.cells.len()) != (page.wide, page.cells.len()) {
+      self.cells.clear();
+    }
+    let (to, wide) = (&mut self.out, page.wide.max(1));
+    to.clear();
+    to.push_str("\x1b[?2026h\x1b[?25l");
+    let (start, mut pen, mut next) = (to.len(), None, usize::MAX);
+    for (at, cell) in page.cells.iter().enumerate().filter(|(_, cell)| cell.glyph != HALF) {
+      if self.cells.get(at).is_some_and(|was| was.glyph == cell.glyph && was.style == cell.style) {
+        continue;
+      }
+      if next != at || at % wide == 0 {
+        let _all = write!(to, "\x1b[{};{}H", at / wide + 1, at % wide + 1);
+      }
+      if pen != Some(cell.style) {
+        codes(cell.style, pen, to);
+        pen = Some(cell.style);
+      }
+      // Terminals differ on how far a sign of several characters goes.
+      next = if cell.glyph >= CLUSTERS { usize::MAX } else { at + usize::from(cell.wide) };
+      put(page.signs, to, cell.glyph);
+    }
+    if to.len() == start && page.caret == self.caret {
+      return to.clear();
+    }
+    (self.wide, self.caret) = (page.wide, page.caret);
+    self.cells.clear();
+    self.cells.extend_from_slice(page.cells);
+    to.push_str("\x1b[0m");
+    if let Some((x, y)) = page.caret {
+      let _all = write!(to, "\x1b[{};{}H\x1b[?25h", y + 1, x + 1);
+    }
+    to.push_str("\x1b[?2026l");
+  }
+}
+
 impl Term {
   pub(crate) fn enter() -> Result<Self> {
     let stdin = io::stdin();
     let (hears, tells) = UnixStream::pair().map_err(Fault::at("the signals"))?;
-    let ends = SignalDelivery::with_pipe(hears, tells, SignalOnly, [SIGHUP, SIGINT, SIGTERM, SIGUSR1]).map_err(Fault::at("the signals"))?;
+    let ends = SignalDelivery::with_pipe(hears, tells, SignalOnly, [SIGHUP, SIGINT, SIGTERM]).map_err(Fault::at("the signals"))?;
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
@@ -103,7 +161,7 @@ impl Term {
     }
     let mut raw = was.clone();
     raw.make_raw();
-    let mut term = Self { stdin, stdout: io::stdout(), ends, was, rest: Rest::default(), reports: false, images: None, clears: "" };
+    let term = Self { stdin, stdout: io::stdout(), ends, was, rest: Rest::default(), reports: false, images: None, shown: Shown::default() };
     termios::tcsetattr(&term.stdin, OptionalActions::Now, &raw).map_err(Fault::at("the terminal"))?;
     if !held || env::var_os(UNDER).is_none() {
       term.write(SCREEN)?;
@@ -112,35 +170,8 @@ impl Term {
     Ok(term)
   }
 
-  /// Ask for what each new sandbox must hear, which comes as inputs: whether it tells the release of a key, and the color of the paper.
-  pub(crate) fn ask(&mut self) -> Result<()> {
-    self.write(ASKS)
-  }
-
-  pub(crate) fn stdin(&self) -> &Stdin {
-    &self.stdin
-  }
-
-  /// It has something to read once a signal asks the window to end, or wakes it for a text that changed.
-  pub(crate) fn ends(&self) -> &UnixStream {
-    self.ends.get_read()
-  }
-
-  pub(crate) fn size(&self) -> (usize, usize) {
-    let size = termios::tcgetwinsize(&self.stdin);
-    size.ok().filter(|size| size.ws_col > 0).map_or((80, 24), |size| (usize::from(size.ws_col), usize::from(size.ws_row)))
-  }
-
-  /// The width and the height of a cell in pixels, for a terminal that draws images.
-  pub(crate) fn cell(&self) -> Option<(u16, u16)> {
-    self.images.as_ref()?;
-    let size = termios::tcgetwinsize(&self.stdin).ok()?;
-    let part = |pixels: u16, cells: u16, usual| pixels.checked_div(cells).filter(|part| *part > 0).unwrap_or(usual);
-    Some((part(size.ws_xpixel, size.ws_col, 8), part(size.ws_ypixel, size.ws_row, 16)))
-  }
-
   /// Give the terminal a PNG in base64, which it draws over so many columns and rows where the signs with this number stand. With no bytes it lets go of it.
-  pub(crate) fn image(&mut self, number: u32, (wide, high): (usize, usize), bytes: &str) -> Result<()> {
+  fn image(&mut self, [number, wide, high]: [usize; 3], bytes: &str) -> Result<()> {
     let Some(images) = &mut self.images else { return Ok(()) };
     if images.remove(&number) {
       self.write(&format!("\x1b_Ga=d,d=I,i={number},q=2\x1b\\"))?;
@@ -159,35 +190,37 @@ impl Term {
     Ok(())
   }
 
-  pub(crate) fn shows(&mut self, frame: &str) -> Result<()> {
-    if frame.is_empty() {
-      return Ok(());
-    }
-    let clears = mem::take(&mut self.clears);
-    self.write(clears)?;
-    self.write(frame)
-  }
-
-  /// Show the page that the window before left here, until the first frame of this one.
-  pub(crate) fn begins(&mut self, page: &str) -> Result<()> {
-    self.clears = "\x1b[?2026h\x1b[0m\x1b[2J";
-    self.write(page)
-  }
-
-  pub(crate) fn write(&mut self, text: &str) -> Result<()> {
+  fn write(&self, text: &str) -> Result<()> {
     let mut out = self.stdout.lock();
     out.write_all(text.as_bytes()).and_then(|()| out.flush()).map_err(Fault::at("the terminal"))
   }
+}
 
-  /// Call a person who looks elsewhere. A terminal that reports has his question by the status of the window already.
-  pub(crate) fn calls(&mut self, said: &str) -> Result<()> {
-    // The second bell reaches him where the terminal knows no notice.
-    if self.reports { Ok(()) } else { self.write(&format!("\x1b]9;{said}\x07\x07")) }
+impl Face for Term {
+  fn room(&self) -> Room {
+    let size = termios::tcgetwinsize(&self.stdin).ok().filter(|size| size.ws_col > 0);
+    let (wide, high) = size.map_or((80, 24), |size| (usize::from(size.ws_col), usize::from(size.ws_row)));
+    let part = |pixels: u16, cells: u16, usual| pixels.checked_div(cells).filter(|part| *part > 0).unwrap_or(usual);
+    let cell = size.filter(|_| self.images.is_some()).map(|size| (part(size.ws_xpixel, size.ws_col, 8), part(size.ws_ypixel, size.ws_row, 16)));
+    Room { wide, high, cell }
   }
 
-  /// What was typed, where `came` says that there is more to read. Nothing says that the terminal is gone, or that a signal ends the window.
-  pub(crate) fn read<'a>(&mut self, came: bool, arena: &'a Bump) -> Option<List<'a, Input<'a>>> {
-    if self.ends.pending().any(|one| one != SIGUSR1) {
+  fn shows(&mut self, page: &Page<'_>) -> Result<()> {
+    self.shown.changes(page);
+    self.write(&self.shown.out)
+  }
+
+  /// A signal ends the window by itself, as a person closes it, so the terminal is as before and his draft is kept.
+  fn waits(&self) -> [BorrowedFd<'_>; 2] {
+    [self.stdin.as_fd(), self.ends.get_read().as_fd()]
+  }
+
+  fn due(&self) -> Option<f64> {
+    self.rest.due()
+  }
+
+  fn read<'a>(&mut self, came: bool, arena: &'a Bump) -> Option<List<'a, Input<'a>>> {
+    if self.ends.pending().next().is_some() {
       return None;
     }
     let mut bytes = [0; 1 << 14];
@@ -197,25 +230,40 @@ impl Term {
       Some(_) => return None,
     };
     let mut got = self.rest.read(bytes.get(..size).unwrap_or_default(), now(), arena);
-    for input in &got {
-      match input.what {
-        "reports" => self.reports = true,
-        "draws" => drop(self.images.get_or_insert_default()),
-        _ => {}
-      }
-    }
+    self.images = self.images.take().or_else(|| got.iter().any(|input| input.what == "draws").then(BTreeSet::new));
+    self.reports |= got.iter().any(|input| input.what == "reports");
     got.retain(|input| input.what != "reports");
     Some(got)
   }
 
-  /// When [`Self::read`] has something to say though nothing more came.
-  pub(crate) fn due(&self) -> Option<f64> {
-    self.rest.due()
+  fn does(&mut self, act: Act<'_>) -> Result<()> {
+    match act {
+      Act::Asks => self.write(ASKS),
+      Act::Waits(said) => {
+        let Room { wide, high, .. } = self.room();
+        self.write(&format!("\x1b[{};{}H\x1b[0;2m\x1b[2K{said}\x1b[0m", (high / 2).max(1), (wide.saturating_sub(said.len()) / 2).max(1)))
+      }
+      Act::Asked("copy", said, _) => self.write(&format!("\x1b]52;c;{}\x07", plain(said.text()))),
+      Act::Asked("title", said, _) => self.write(&format!("\x1b]2;{}\x07", plain(said.text()))),
+      // A terminal that reports has his question by the status of the window already. The second bell reaches him where the terminal knows no notice.
+      Act::Asked("notify", said, _) => if self.reports { Ok(()) } else { self.write(&format!("\x1b]9;{}\x07\x07", plain(said.text()))) },
+      Act::Asked("status", state, said) => self.write(&format!("\x1b]7501;app=furb:state={}{}:msg={}\x07", plain(state.text()), if state.text() == "blocked" { ":kind=question" } else { "" }, plain(said.text()))),
+      Act::Pointer(shape) => self.write(&format!("\x1b]22;{shape}\x1b\\")),
+      Act::Asked("image", place, bytes) => self.image([0, 1, 2].map(|at| place.at(at).size()), bytes.text()),
+      Act::Asked(..) => Err(Fault("nothing here has that name".to_owned())),
+      // The last frame stays on the screen until the first one of the next window, and what he types meanwhile stays too.
+      Act::Over => { hands(&mut self.was, true); Ok(()) }
+    }
   }
 
-  /// The last frame stays on the screen until the first one of the next window, and what he types meanwhile stays too.
-  pub(crate) fn goes_over(&mut self) {
-    hands(&mut self.was, true);
+  fn leaves(&self, page: &Page<'_>) -> String {
+    let mut whole = Shown::default();
+    whole.changes(page);
+    whole.out
+  }
+
+  fn begins(&mut self, left: &str) -> Result<()> {
+    self.write(if left.is_empty() { "\x1b[2J" } else { left })
   }
 }
 
@@ -329,13 +377,13 @@ fn key(which: (u8, u32), held: u32, up: bool, arena: &Bump) -> Input<'_> {
   let name = match (named(which), char::from_u32(which.1)) {
     (Some(name), _) => name,
     (None, Some(sign)) if which.0 == b'u' && !('\u{e000}'..='\u{f8ff}').contains(&sign) => {
-      let name = if held == 1 { text!(arena, "{}", sign.to_uppercase()) } else { text!(arena, "{sign}") };
-      if held < 2 && !up {
-        return input("type", name);
-      }
-      let name = if sign == ' ' { "space" } else { name };
+      let name = match sign {
+        ' ' if up || held > 1 => "space",
+        _ if held == 1 => text!(arena, "{}", sign.to_uppercase()),
+        _ => text!(arena, "{sign}"),
+      };
       if held < 2 {
-        return input(what, name);
+        return input(if up { what } else { "type" }, name);
       }
       name
     }
@@ -360,10 +408,7 @@ fn sequence<'a>(bytes: &'a [u8], arena: &'a Bump) -> Option<(Input<'a>, usize)> 
     (b'~', 200) => {
       let text = bytes.get(size..)?;
       let end = text.windows(PASTE_ENDS.len()).position(|part| part == PASTE_ENDS)?;
-      let text = match String::from_utf8_lossy(text.get(..end)?) {
-        Cow::Borrowed(text) => text,
-        Cow::Owned(text) => arena.alloc_str(&text),
-      };
+      let text = arena.alloc_str(&String::from_utf8_lossy(text.get(..end)?));
       return Some((input("paste", text), size + end + PASTE_ENDS.len()));
     }
     (b'I', _) => input("focused", "yes"),
@@ -404,15 +449,13 @@ fn told<'a>(bytes: &'a [u8], arena: &'a Bump) -> Option<(Input<'a>, usize)> {
   let mark = bytes.windows(2).skip(1).position(|two| two == b"\x1b\\").map(|at| (at + 1, at + 3));
   let (end, size) = [bell, mark].into_iter().flatten().min()?;
   let said = str::from_utf8(bytes.get(..end)?).unwrap_or_default();
-  if said.starts_with("\x1b]7501;?") {
-    return Some((input("reports", ""), size));
-  }
-  if let Some(name) = said.strip_prefix("\x1bP>|") {
-    return Some((input(if DRAWS.iter().any(|one| name.to_ascii_lowercase().starts_with(one)) { "draws" } else { "" }, ""), size));
-  }
   let color = said.strip_prefix("\x1b]11;rgb:");
   let color = color.map(|color| text!(arena, "#{}", fmt::from_fn(|to| color.split('/').filter_map(|part| part.get(..2)).try_for_each(|part| to.write_str(part)))));
-  Some((color.filter(|color| color.len() == 7).map_or_default(|color| input("paper", color)), size))
+  Some((match said.strip_prefix("\x1bP>|") {
+    _ if said.starts_with("\x1b]7501;?") => input("reports", ""),
+    Some(name) if DRAWS.iter().any(|one| name.to_ascii_lowercase().starts_with(one)) => input("draws", ""),
+    _ => color.filter(|color| color.len() == 7).map_or_default(|color| input("paper", color)),
+  }, size))
 }
 
 #[cfg(test)]

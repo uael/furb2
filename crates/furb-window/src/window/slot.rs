@@ -6,7 +6,7 @@ use furb_machine::{files::{self, Kind}, held};
 use rustix::process::{Pid, getpid, test_kill_process};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
-use std::{fs, io::{self, BufReader, Read as _}, os::unix::fs::FileExt as _, path::{Path, PathBuf}, thread::{self, JoinHandle}};
+use std::{fs, io::{self, BufReader, Read as _}, mem, os::unix::fs::FileExt as _, path::{Path, PathBuf}, thread::{self, JoinHandle}};
 
 const STATE: Kind = Kind { name: "window", version: 1 };
 /// How long after a disk refused a text it is tried again.
@@ -27,13 +27,6 @@ pub(super) struct Stored {
 impl Stored {
   pub(super) fn new(path: PathBuf, kind: Kind) -> Self {
     Self { path, kind, text: String::new(), due: f64::INFINITY, writes: None, refused: None }
-  }
-
-  /// What the window before kept there, when it can be read.
-  pub(super) fn left(&self) -> Option<String> {
-    let kept = files::kept(&self.path, self.kind).ok()??;
-    let mut text = String::new();
-    BufReader::new(kept.file()).read_to_string(&mut text).ok().map(|_| text)
   }
 
   /// Write it once its time came, beside the window, since a disk that is busy takes as long as some frames. With no end of the time it was tried
@@ -78,15 +71,6 @@ pub(super) struct Slot {
   pub(super) state: Stored,
 }
 
-/// What a window finds as it opens.
-pub(super) struct Found {
-  pub(super) slot: Slot,
-  /// The state that it begins with.
-  pub(super) state: Value,
-  /// What each window kept that is closed now.
-  pub(super) others: Vec<Value>,
-}
-
 impl Slot {
   /// Take a slot that no other window holds. One whose window becomes a newer build at this moment is still its own.
   fn take(folder: &Path, name: &str) -> Result<Option<Self>> {
@@ -101,8 +85,8 @@ impl Slot {
   }
 
   /// The slot of a window that opens, on an agent or on none: the one that it left as the build before, else that of the window which closed last
-  /// and was opened so, else a new one beside those that are open.
-  pub(super) fn open(folder: &Path, agent: &str) -> Result<Found> {
+  /// and was opened so, else a new one beside those that are open. With it come the state that the window begins with, and what each one kept that is closed now.
+  pub(super) fn open(folder: &Path, agent: &str) -> Result<(Self, Value, Vec<Value>)> {
     if agent.contains('/') {
       return Err(Fault(format!("no agent has the name {agent}")));
     }
@@ -140,22 +124,18 @@ impl Slot {
       }
     }
     slot.lock.set_len(0).map_err(Fault::at(folder))?;
-    Ok(Found { slot, state, others })
+    Ok((slot, state, others))
   }
 
   /// Take over what the window of another slot never sent, and give the rest. A kill between the two writes leaves an event twice, and its key makes
   /// it count once.
   fn sends_for(&self, other: &Self, mut theirs: Value, state: &mut Value) -> Result<Value> {
-    let sent = match theirs.as_object_mut().and_then(|theirs| theirs.remove("sent")) {
-      Some(Value::Object(sent)) if !sent.is_empty() => sent,
-      _ => return Ok(theirs),
-    };
+    let sent = theirs.as_object_mut().and_then(|theirs| theirs.remove("sent")).filter(|sent| *sent != json!({}));
+    let Some(Value::Object(sent)) = sent else { return Ok(theirs) };
+    let mut both = state.get_mut("sent").and_then(Value::as_object_mut).map_or_default(mem::take);
+    both.extend(sent);
     let mut all = if let Value::Object(all) = state.take() { all } else { Map::new() };
-    if let Some(Value::Object(own)) = all.get_mut("sent") {
-      own.extend(sent);
-    } else {
-      all.insert("sent".to_owned(), sent.into());
-    }
+    all.insert("sent".to_owned(), both.into());
     *state = all.into();
     sent::joins(&self.file("sent"), &other.file("sent"))?;
     for (one, text) in [(self, &*state), (other, &theirs)] {

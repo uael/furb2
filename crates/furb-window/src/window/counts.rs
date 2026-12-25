@@ -10,6 +10,7 @@ const KEY: u64 = 13;
 struct Parts {
   sandbox: Sandbox,
   painter: Painter,
+  shown: term::Shown,
   row: i64,
   bump: Bump,
   next: Events,
@@ -34,11 +35,11 @@ impl Parts {
         self.painter.dress(Tree::of(one.get(), arena).unwrap());
       }
     }
-    let size = self.painter.frame(Tree::of(arena.alloc_str(said.waits.get()), arena).unwrap(), (100, 30), arena).unwrap().len();
+    self.shown.changes(&self.painter.frame(Tree::of(arena.alloc_str(said.waits.get()), arena).unwrap(), (100, 30), arena).unwrap());
     if let Some(news) = self.painter.news() {
       self.next.first(news);
     }
-    size
+    self.shown.out.len()
   }
 }
 
@@ -63,7 +64,7 @@ fn a_key() {
   let path = env::temp_dir().join(format!("furb-window-counts-{}", process::id()));
   let sandbox = block_on(interpreter.open(&Start { memory: None, snapshot: &path, texts: &base, chance: 0 })).unwrap();
   fs::remove_file(&path).unwrap();
-  let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
+  let mut parts = Parts { sandbox, painter: Painter::default(), shown: term::Shown::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
   parts.step("");
   for n in 1..=200 {

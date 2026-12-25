@@ -1,14 +1,12 @@
-//! draw: a tree of widgets becomes rows of cells, and what changed of them becomes the bytes for a terminal.
+//! draw: a tree of widgets becomes a page of cells, which a face shows.
 //! Only this knows how wide a text is, and `fit` and `feed` alone hide rows. `fit` says how many.
+use super::face::{BOLD, CARET, CLUSTERS, Cell, DIMMED, HALF, ITALIC, OPEN, Page, REVERSE, STRIKE, Signs, Style, UNDER, put};
 use crate::{List, tree::{DEEP, Tree}};
 use bumpalo::Bump;
-use indexmap::IndexSet;
-use std::{array, collections::HashMap, f64::consts::{PI, TAU}, fmt::Write as _, hash::{DefaultHasher, Hash as _, Hasher as _}, iter::{once, repeat_n}, mem, ops::{Range, RangeInclusive}};
+use std::{array, collections::HashMap, f64::consts::{PI, TAU}, hash::{DefaultHasher, Hash as _, Hasher as _}, iter::{once, repeat_n}, mem, ops::{Range, RangeInclusive}};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
 
-/// The caret stands on this cell.
-const CARET: u16 = 64;
 /// A mark beside a text, such as the number of its line. A copy leaves it out.
 const ASIDE: u16 = 128;
 /// The text of a row goes on in the next one: in the same word, or after a space.
@@ -29,42 +27,19 @@ const STAYS: f64 = 3.0 * ROUND;
 const QUIET: f64 = 0.3;
 /// The steps of a light between dark and bright. Cells beside each other share one, and most keep theirs from one picture to the next.
 const SHADES: f64 = 16.0;
-/// Each word of a style with its mark and with what a terminal calls it, if it shows.
-const MARKS: [(&str, u16, u8); 10] = [
-  ("bold", 1, 1), ("dimmed", 2, 2), ("italic", 4, 3), ("under", 8, 4), ("strike", 16, 9), ("reverse", 32, 7), ("aside", ASIDE, 0),
-  ("glow", GLOW, 0), ("glow-soft", GLOW | SOFT, 0), ("turns", TURNS, 0),
+/// Each word of a style with its mark.
+const MARKS: [(&str, u16); 10] = [
+  ("bold", BOLD), ("dimmed", DIMMED), ("italic", ITALIC), ("under", UNDER), ("strike", STRIKE), ("reverse", REVERSE), ("aside", ASIDE),
+  ("glow", GLOW), ("glow-soft", GLOW | SOFT), ("turns", TURNS),
 ];
 const NEWLINE: u32 = 10;
 const SPACE: u32 = 32;
-/// No ground at all, also inside of a box that has one: what the terminal has there shows, which can be a picture or a color that nobody told.
-const OPEN: u32 = 1 << 25;
 /// The bar beside the feed. It stands beside empty rows of a text too, so it says nothing of what a row is.
 const BAR: u32 = 0x2590;
 /// Lines, blocks and squares: their color says what they stand for, so the pointer leaves it as it is.
 const SIGNS: RangeInclusive<u32> = 0x2500..=0x25a1;
-/// The second half of a wide cell.
-const HALF: u32 = 0;
-/// A glyph from here on names a sign of several characters.
-const CLUSTERS: u32 = 0x11_0000;
 /// The least rows of the widget that takes the rest.
 const LEAST: usize = 3;
-
-/// A color is 0 for that of the terminal, else red, green and blue under a bit that says so.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Style {
-  ink: u32,
-  paper: u32,
-  marks: u16,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Cell {
-  glyph: u32,
-  style: Style,
-  /// Where the name stands that a press here has, or 0.
-  on: u32,
-  wide: u8,
-}
 
 const BLANK: Cell = Cell { glyph: SPACE, style: Style { ink: 0, paper: 0, marks: 0 }, on: 0, wide: 1 };
 
@@ -75,22 +50,18 @@ type Rows<'a> = List<'a, Line<'a>>;
 #[derive(Default)]
 pub(crate) struct Painter {
   theme: HashMap<String, Style>,
-  clusters: IndexSet<Box<str>>,
+  clusters: Signs,
   /// The names that a press can have, each with a zero before it, and where the last one stands.
   names: String,
   last: u32,
   /// What the last frame says of itself, and what of that was told.
   news: Vec<u8>,
   told: Vec<u8>,
-  /// The cells that stand on the terminal, row by row, and those that come.
-  old: Vec<Cell>,
+  /// The cells that stand on the screen, row by row.
   new: Vec<Cell>,
   /// The last frame without what the pointer adds to it.
   base: Vec<Cell>,
   wide: usize,
-  /// Where the caret stands on the terminal.
-  caret: Option<(usize, usize)>,
-  out: String,
   /// Which row of which item each row of the feed shows, now and in the frame before, and the row of the screen where the feed begins.
   ids: Vec<Id>,
   before: Vec<Id>,
@@ -101,7 +72,7 @@ pub(crate) struct Painter {
   /// Whether the last frame shows the rows of the feed at another place than the one before.
   pub(crate) moved: bool,
   /// The name under the pointer.
-  over: String,
+  pub(crate) over: String,
   drag: Option<Drag>,
   /// The cells of the last frame that change by themselves, each run of them in one row with what it asks for, and the moment for which they are drawn.
   alive: Vec<(u16, Range<usize>)>,
@@ -159,21 +130,7 @@ impl Style {
     if let Some(paper) = word.strip_prefix("on:") {
       return Self { paper: if paper == "none" { OPEN } else { color(paper) }, ..Self::default() };
     }
-    Self { ink: color(word), paper: 0, marks: MARKS.iter().find(|(name, ..)| *name == word).map_or(0, |(_, bit, _)| *bit) }
-  }
-
-  fn codes(self, pen: Option<Self>, to: &mut String) {
-    // Where the ink alone is another one, as under a light, the rest stands already.
-    let ink = self.ink != 0 && pen.is_some_and(|pen| Self { ink: self.ink, ..pen } == self);
-    to.push_str(if ink { "\x1b[" } else { "\x1b[0" });
-    for (_, _, code) in MARKS.iter().filter(|(_, bit, code)| !ink && self.marks & bit != 0 && *code > 0) {
-      let _all = write!(to, ";{code}");
-    }
-    for (color, code) in [(self.ink, 38), (self.paper, 48)].into_iter().filter(|(color, code)| *color != 0 && *color != OPEN && !(ink && *code == 48)) {
-      let [_, red, green, blue] = color.to_be_bytes();
-      let _all = write!(to, "{}{code};2;{red};{green};{blue}", if ink { "" } else { ";" });
-    }
-    to.push('m');
+    Self { ink: color(word), paper: 0, marks: MARKS.iter().find(|(name, ..)| *name == word).map_or(0, |(_, bit)| *bit) }
   }
 }
 
@@ -248,17 +205,8 @@ fn clip(line: &[Cell], wide: usize) -> &[Cell] {
   line.get(..end.unwrap_or(line.len())).unwrap_or_default()
 }
 
-/// The cells of a text for `breaks`, with no place within a chip where a row could end.
-fn unbroken<'a>(cells: &Line<'a>, places: &[usize], chip: impl Fn(usize) -> bool) -> Line<'a> {
-  let mut whole = cells.clone();
-  for (cell, _) in whole.iter_mut().zip(places).filter(|(cell, at)| cell.glyph == SPACE && chip(**at)) {
-    cell.glyph = u32::from('\u{a0}');
-  }
-  whole
-}
-
-/// Where a text breaks: after a space where it can, or anywhere when `any`. With `keep`, a space that no longer fits begins the next row.
-fn breaks<'a>(arena: &'a Bump, cells: &[Cell], (first, rest): (usize, usize), (any, keep): (bool, bool)) -> List<'a, Range<usize>> {
+/// Where a text breaks: after a space that is not `glued`, or anywhere in a row with none. With `keep`, a space that no longer fits begins the next row.
+fn breaks<'a>(arena: &'a Bump, cells: &[Cell], (first, rest): (usize, usize), (keep, glued): (bool, impl Fn(usize) -> bool)) -> List<'a, Range<usize>> {
   let (mut found, mut room) = (List::new_in(arena), first.max(2));
   let (mut start, mut used, mut space) = (0, 0, 0);
   for (at, cell) in cells.iter().enumerate() {
@@ -269,12 +217,12 @@ fn breaks<'a>(arena: &'a Bump, cells: &[Cell], (first, rest): (usize, usize), (a
       continue;
     }
     if used + wide > room {
-      let cut = if space > start && !any { space } else { at };
+      let cut = if space > start { space } else { at };
       found.push(start..cut);
       (start, used, room) = (cut, span(cells.get(cut..at).unwrap_or_default()), rest.max(2));
     }
     used += wide;
-    if cell.glyph == SPACE {
+    if cell.glyph == SPACE && !glued(at) {
       space = at + 1;
     }
   }
@@ -317,18 +265,11 @@ fn lay(row: &mut [Cell], line: &[Cell], from: usize) {
 
 /// Make a space of each half of a wide sign that stands alone, since a float covered the other one. The terminal cannot draw it.
 fn whole(row: &mut [Cell]) {
-  let (mut before, mut behind) = (false, false);
-  for cell in row.iter_mut() {
-    if cell.glyph == HALF && !before {
+  let mut cells = row.iter_mut().peekable();
+  while let Some(cell) = cells.next() {
+    if cell.glyph == HALF || cell.wide > 1 && cells.next_if(|next| next.glyph == HALF).is_none() {
       *cell = Cell { glyph: SPACE, wide: 1, ..*cell };
     }
-    before = cell.glyph != HALF && cell.wide > 1;
-  }
-  for cell in row.iter_mut().rev() {
-    if cell.glyph != HALF && cell.wide > 1 && !behind {
-      *cell = Cell { glyph: SPACE, wide: 1, ..*cell };
-    }
-    behind = cell.glyph == HALF;
   }
 }
 
@@ -339,24 +280,11 @@ fn item(key: &str) -> u64 {
   hash.finish() | 1
 }
 
-fn put(clusters: &IndexSet<Box<str>>, to: &mut String, glyph: u32) {
-  match glyph.checked_sub(CLUSTERS) {
-    Some(at) => to.push_str(usize::try_from(at).ok().and_then(|at| clusters.get_index(at)).map_or(" ", |sign| sign)),
-    None => to.push(char::from_u32(glyph).unwrap_or(' ')),
-  }
-}
-
 impl Painter {
   pub(crate) fn dress(&mut self, theme: Tree<'_>) {
     self.theme.clear();
     let looks: Vec<_> = theme.table().iter().map(|(name, said)| ((*name).to_owned(), self.look(said.text()))).collect();
     self.theme.extend(looks);
-    self.forget();
-  }
-
-  /// Forget what stands on the terminal and what the widgets heard, so the next frame writes each cell and tells all of itself.
-  pub(crate) fn forget(&mut self) {
-    self.old.clear();
     self.told.clear();
   }
 
@@ -392,11 +320,6 @@ impl Painter {
       self.over = name.to_owned();
     }
     new
-  }
-
-  /// The name under the pointer.
-  pub(crate) fn over(&self) -> &str {
-    &self.over
   }
 
   fn id(&self, y: usize) -> Id {
@@ -541,8 +464,8 @@ impl Painter {
     words.split(' ').fold(Style::default(), |all, one| all.with(self.theme.get(one).copied().unwrap_or_else(|| Style::word(one))))
   }
 
-  /// The text that brings the terminal from the last frame to this one.
-  pub(crate) fn frame(&mut self, tree: Tree<'_>, (wide, high): (usize, usize), arena: &Bump) -> serde_json::Result<&str> {
+  /// Lays a tree out in a room of so many columns and rows, and keeps in `news` where each part of it stands.
+  pub(crate) fn frame(&mut self, tree: Tree<'_>, (wide, high): (usize, usize), arena: &Bump) -> serde_json::Result<Page<'_>> {
     self.across = wide;
     self.names.clear();
     (self.last, self.top) = (0, 0);
@@ -551,6 +474,8 @@ impl Painter {
     if self.wide != wide || self.base.len() != wide * high {
       self.rest = Rest::default();
       self.before.clear();
+      // The widgets guess what a new size does to the last news, so they hear it again also when it is the same.
+      self.told.clear();
     }
     let mut frame = Frame { painter: self, arena, laid: List::new_in(arena), skip: 0, hits: 0, rows: &[], bar: &[], floats: List::new_in(arena) };
     let lines = frame.block(tree, wide, Some(high));
@@ -558,9 +483,6 @@ impl Painter {
     self.news.clear();
     // The empty rows under an end that got shorter hold none of the list, and `skip` counts them, so the way up to its first row is longer by them.
     serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows, hits, self.ids.len().saturating_sub(self.rest.free)))?;
-    if self.wide != wide {
-      self.forget();
-    }
     self.wide = wide;
     let mut same = self.before.iter().enumerate().filter(|(_, id)| id.0 != 0);
     self.moved = same.find_map(|(y, id)| Some(self.ids.iter().position(|one| one == id)? != y)).unwrap_or(false);
@@ -627,8 +549,8 @@ impl Painter {
     }
   }
 
-  /// The text for what the pointer or the time changed alone. No widget of the window runs for it.
-  pub(crate) fn again(&mut self) -> &str {
+  /// The last page with what the pointer or the time changed alone. No widget of the window runs for it.
+  pub(crate) fn again(&mut self) -> Page<'_> {
     let (mark, over, accent) = (self.look("mark"), self.look("over"), self.look("accent").ink);
     let mut new = mem::take(&mut self.new);
     new.clone_from(&self.base);
@@ -651,53 +573,14 @@ impl Painter {
         }
       }
     }
-    self.changes(&new);
-    self.new = mem::replace(&mut self.old, new);
-    &self.out
+    self.new = new;
+    self.page()
   }
 
-  /// The text of the whole page as it stands, for a terminal that shows none of it.
-  pub(crate) fn page(&mut self) -> &str {
-    let shown = mem::take(&mut self.old);
-    self.changes(&shown);
-    self.old = shown;
-    &self.out
-  }
-
-  fn changes(&mut self, new: &[Cell]) {
-    let (to, wide) = (&mut self.out, self.wide.max(1));
-    to.clear();
-    to.push_str("\x1b[?2026h\x1b[?25l");
-    let (start, mut pen, mut caret, mut next) = (to.len(), None, None, usize::MAX);
-    for (at, cell) in new.iter().enumerate().filter(|(_, cell)| cell.glyph != HALF) {
-      let (x, y) = (at % wide, at / wide);
-      if cell.style.marks & CARET != 0 {
-        caret = Some((x, y));
-      }
-      if self.old.get(at).is_some_and(|was| was.glyph == cell.glyph && was.style == cell.style) {
-        continue;
-      }
-      if next != at || x == 0 {
-        let _all = write!(to, "\x1b[{};{}H", y + 1, x + 1);
-      }
-      if pen != Some(cell.style) {
-        cell.style.codes(pen, to);
-        pen = Some(cell.style);
-      }
-      // Terminals differ on how far a sign of several characters goes.
-      next = if cell.glyph >= CLUSTERS { usize::MAX } else { at + usize::from(cell.wide) };
-      put(&self.clusters, to, cell.glyph);
-    }
-    if to.len() == start && caret == self.caret {
-      to.clear();
-      return;
-    }
-    self.caret = caret;
-    to.push_str("\x1b[0m");
-    if let Some((x, y)) = caret {
-      let _all = write!(to, "\x1b[{};{}H\x1b[?25h", y + 1, x + 1);
-    }
-    to.push_str("\x1b[?2026l");
+  /// The page as it stands.
+  pub(crate) fn page(&self) -> Page<'_> {
+    let caret = self.new.iter().rposition(|cell| cell.style.marks & CARET != 0).map(|at| (at % self.wide.max(1), at / self.wide.max(1)));
+    Page { cells: &self.new, wide: self.wide, signs: &self.clusters, caret }
   }
 }
 
@@ -834,7 +717,8 @@ impl<'a> Frame<'_, 'a> {
       }
       self.all(once(0..line.len()))
     } else {
-      breaks(self.arena, &body, (first, inner), (opts.get("char").yes(), false))
+      let any = opts.get("char").yes();
+      breaks(self.arena, &body, (first, inner), (false, |_| any))
     };
     let mut rows = self.list();
     for (at, part) in found.iter().enumerate() {
@@ -1071,7 +955,7 @@ impl<'a> Frame<'_, 'a> {
     }
     let inks = opts.get("inks").list();
     let ink = |at: usize| inks.iter().find(|one| (one.at(0).size()..one.at(1).size()).contains(&at));
-    let rows = breaks(self.arena, &unbroken(&cells, &places, |at| ink(at).is_some()), (inner, inner), (false, true));
+    let rows = breaks(self.arena, &cells, (inner, inner), (true, |at| places.get(at).is_some_and(|at| ink(*at).is_some())));
     self.rows = self.all(rows.iter().map(|row| places.get(row.start).copied().unwrap_or(at))).into_bump_slice();
     let most = opts.get("most").size().max(1);
     let stands = cells.iter().position(|cell| cell.style.marks & CARET != 0).and_then(|at| rows.iter().position(|row| row.contains(&at))).unwrap_or(0);
@@ -1134,12 +1018,18 @@ impl<'a> Frame<'_, 'a> {
 
 #[cfg(test)]
 mod tests {
-  use super::*;
+  use super::{*, super::term::Shown};
   use serde_json::{Value, json};
 
   fn framed(painter: &mut Painter, tree: &Value, wide: usize, high: usize) -> String {
+    written(painter, &mut Shown::default(), tree, (wide, high))
+  }
+
+  /// What a terminal gets that shows the page before already.
+  fn written(painter: &mut Painter, shown: &mut Shown, tree: &Value, room: (usize, usize)) -> String {
     let bump = Bump::new();
-    painter.frame(Tree::of(&tree.to_string(), &bump).unwrap(), (wide, high), &bump).unwrap().to_owned()
+    shown.changes(&painter.frame(Tree::of(&tree.to_string(), &bump).unwrap(), room, &bump).unwrap());
+    shown.out.clone()
   }
 
   fn drawn(tree: &Value, wide: usize, high: usize) -> (Painter, Vec<String>) {
@@ -1174,11 +1064,11 @@ mod tests {
   /// A menu that opened over half of a wide sign left a piece of itself there once it closed.
   #[test]
   fn a_wide_sign_that_is_half_covered_is_a_space_and_comes_back_whole() {
-    let mut painter = Painter::default();
+    let (mut painter, mut screen) = (Painter::default(), Shown::default());
     let mut step = |over: Option<usize>| {
       let page = json!(["t", {}, [["日本語ab", ""]]]);
       let page = over.map_or_else(|| page.clone(), |x| json!(["c", {}, [page, ["o", {"x": x, "w": 1}, ["t", {}, [["X", ""]]]]]]));
-      let text = framed(&mut painter, &page, 10, 1);
+      let text = written(&mut painter, &mut screen, &page, (10, 1));
       (shown(&painter).join(""), text)
     };
     assert_eq!(step(Some(1)).0, " X本語ab");
@@ -1209,7 +1099,7 @@ mod tests {
     let mut at = |time: f64| {
       painter.time = time;
       painter.again();
-      painter.old.iter().skip(2).take(9).map(|cell| cell.style.ink & 0xFF).collect::<Vec<_>>()
+      painter.new.iter().skip(2).take(9).map(|cell| cell.style.ink & 0xFF).collect::<Vec<_>>()
     };
     let (first, middle, last, back) = (at(0.0), at(ROUND * 0.25), at(ROUND * 0.5), at(ROUND * 0.75));
     assert!(first[0] > 200 && first[7] == 0 && last[7] > 200 && last[0] == 0, "{first:?} {last:?}");
@@ -1233,7 +1123,7 @@ mod tests {
       for n in 0_u32..72 {
         painter.time = f64::from(n) / 30.0;
         painter.again();
-        for (most, row) in most.iter_mut().zip(painter.old.chunks(8)) {
+        for (most, row) in most.iter_mut().zip(painter.new.chunks(8)) {
           *most = row.iter().map(|cell| cell.style.ink & 0xFF).fold(*most, u32::max);
         }
       }
@@ -1261,10 +1151,10 @@ mod tests {
   fn a_pointer_lights_words_and_leaves_the_color_of_a_square_and_the_number_of_an_image() {
     let mut painter = Painter { theme: HashMap::from([("over".to_owned(), Style::word("#ffffff"))]), ..Painter::default() };
     framed(&mut painter, &json!(["t", {"on": "kind"}, [["■ ", "#102030"], ["Kits", "#405060"], ["\u{10eeee}\u{305}", "#000007"]]]), 10, 1);
-    let (square, image) = (painter.old[0].style.ink, painter.old[6].style.ink);
+    let (square, image) = (painter.new[0].style.ink, painter.new[6].style.ink);
     assert!(painter.hover(Some((3, 0))));
     painter.again();
-    assert_eq!([0, 2, 6].map(|at| painter.old[at].style.ink), [square, Style::word("#ffffff").ink, image]);
+    assert_eq!([0, 2, 6].map(|at| painter.new[at].style.ink), [square, Style::word("#ffffff").ink, image]);
   }
 
   /// Over ssh each picture of a light wrote the whole style of each cell that it reached, some 5 KB in a window of a phone.
@@ -1272,12 +1162,13 @@ mod tests {
   fn a_light_writes_only_the_inks_that_it_changes() {
     let mut painter = Painter { theme: HashMap::from([("lit".to_owned(), Style::word("#ffffff")), ("dim".to_owned(), Style::word("#000000 on #202020 bold")), ("accent".to_owned(), Style::word("#e0935a"))]), ..Painter::default() };
     framed(&mut painter, &json!(["t", {}, [["it works on a word that is as long as a row", "dim glow"]]]), 68, 1);
-    let all = [0_u32, 1, 2, 3, 4, 5].map(|way| (0_u32..66).map(|n| { painter.time = f64::from(way).mul_add(STAYS, f64::from(n) / 30.0); painter.again().len() }).sum::<usize>());
+    let mut shown = Shown::default();
+    let all = [0_u32, 1, 2, 3, 4, 5].map(|way| (0_u32..66).map(|n| { painter.time = f64::from(way).mul_add(STAYS, f64::from(n) / 30.0); shown.changes(&painter.again()); shown.out.len() }).sum::<usize>());
     assert!(all.iter().all(|bytes| *bytes < 26_000), "{all:?}");
   }
 
   fn shown_now(painter: &Painter) -> String {
-    painter.old.iter().filter_map(|cell| char::from_u32(cell.glyph)).collect::<String>().trim_end().to_owned()
+    painter.new.iter().filter_map(|cell| char::from_u32(cell.glyph)).collect::<String>().trim_end().to_owned()
   }
 
   #[test]
@@ -1437,9 +1328,11 @@ mod tests {
 
   #[test]
   fn the_second_frame_writes_only_what_changed() {
-    let mut painter = Painter::default();
-    framed(&mut painter, &json!(["t", {}, [["one two", ""]]]), 30, 2);
-    let text = framed(&mut painter, &json!(["t", {}, [["one six", ""]]]), 30, 2);
-    assert_eq!(text, "\x1b[?2026h\x1b[?25l\x1b[1;5H\x1b[0msix\x1b[0m\x1b[?2026l");
+    let (mut painter, mut all) = (Painter::default(), Shown::default());
+    for said in ["one two", "one six"] {
+      let (tree, bump) = (json!(["t", {}, [[said, ""]]]).to_string(), Bump::new());
+      all.changes(&painter.frame(Tree::of(&tree, &bump).unwrap(), (30, 2), &bump).unwrap());
+    }
+    assert_eq!(all.out, "\x1b[?2026h\x1b[?25l\x1b[1;5H\x1b[0msix\x1b[0m\x1b[?2026l");
   }
 }
