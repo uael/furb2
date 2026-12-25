@@ -135,9 +135,7 @@ if [ -d /System/Library ] && [ ! -e /Library/Developer/CommandLineTools/usr/bin/
 xcode-select -p >/dev/null 2>&1 || { echo "git is not installed here"; exit 1; }; fi
 cd -P .; here=$PWD; top= own= all= head= shelf=
 on_shelf() { shelf="$(cd "$TMPDIR/../.."; pwd)/.furb/rewind/$(printf %s "$here" | cksum | tr ' ' -)"; }
-{ IFS= read -r top && IFS= read -r own && IFS= read -r all && IFS= read -r head; } <<END || true
-$(git rev-parse --show-toplevel --absolute-git-dir --git-common-dir HEAD 2>/dev/null || true)
-END
+{ IFS= read -r top && IFS= read -r own && IFS= read -r all && IFS= read -r head; } < <(git rev-parse --show-toplevel --absolute-git-dir --git-common-dir HEAD 2>/dev/null) || true
 case $all in /*) ;; *) all="$here/$all";; esac
 [ "$head" != HEAD ] || head=
 # A folder in which no git tracks anything has a repository of its own on the shelf of this session, and none in itself
@@ -159,24 +157,25 @@ _STORE = '''export GIT_OBJECT_DIRECTORY="$all/furb/$week" GIT_ALTERNATE_OBJECT_D
 [ -d "$GIT_OBJECT_DIRECTORY" ] || { mkdir "$all/furb" 2>/dev/null || true; mkdir "$GIT_OBJECT_DIRECTORY" 2>/dev/null || [ -d "$GIT_OBJECT_DIRECTORY" ] || { echo "the folder in which furb keeps files is gone"; exit 1; }; }
 '''
 _OURS = " ".join(f"':(exclude,glob)**/.*{mark}'" for mark in ("[0-9a-f]" * 8 + ".part", "[0-9a-f]" * 8 + ".new", ".[0-9]*-[0-9]*.part"))  # what furb writes beside a file for a moment, as crates/furb-machine names it
-_KEEP = _TOP + _FITS + _STORE + '''began="$GIT_OBJECT_DIRECTORY/began"; last= found='? ' big=
+_KEEP = _TOP + _FITS + _STORE + '''began="$GIT_OBJECT_DIRECTORY/began"; last= found=1 whole=1 big= new=()
 # Most looks find what the last one kept, of whichever agent: then one step of git on its index says so, and nothing is written.
 [ ! -e "$own/furb.look" ] || IFS= read -r last < "$own/furb.look" || true
 tree=${last#* }; held="$own/furb.index.at-$tree"
 if [ "${last%% *}" = "$week" ] && [ "$held" -nt "$began" ]; then
-found=$(GIT_INDEX_FILE="$held" git ls-files -t -dmo --exclude-standard -- . ''' + _OURS + ''') || found='? '
+found= whole=
+while IFS= read -r -d '' one; do found=1; case $one in "? "*/) whole=1;; "? "*) new+=("./${one#??}");; esac; done < <(GIT_INDEX_FILE="$held" git ls-files -zt -dmo --exclude-standard -- . ''' + _OURS + ''' || printf '? /\\0')
+# What is large, nested or much is weighed file by file below, by thirty programs. All else is in one step of git: fifteen agents in one folder made a fifth of all processes of a machine
+[ ${#new[@]} = 0 ] || [ -n "$whole" ] || { [ ${#new[@]} -le 200 ] && [ -z "$(find "${new[@]}" -size +39000 -print -quit 2>/dev/null)" ]; } || whole=1
 else held="$own/index"; fi
 if [ -n "$found" ]; then
 trap 'rm -f "$GIT_INDEX_FILE" "$GIT_INDEX_FILE".*' EXIT
 # Each week has a store that needs no other one, so the oldest goes whole. The four last that had work stay.
 [ -e "$began" ] || { touch "$began"; ls -dr "$all"/furb/2* | tail -n +5 | tr '\\n' '\\0' | xargs -0 rm -rf --; find "$own" -maxdepth 1 -name 'furb.index*' -ctime +1 -delete; }
 # -p, since git reads a file again only when it is no older than the index
-cp -p "$held" "$GIT_INDEX_FILE" 2>/dev/null || true
+cp -p "$held" "$GIT_INDEX_FILE" 2>/dev/null || whole=1  # another look can have taken it away, and an empty index with -u would be an empty tree
 # git add passes over a file that it cannot read and ends with 1. Past 127 it ended early, and the tree would be an older one that is told as that of now
 ended() { echo "git could not read them: $(printf '%s\\n' "$said" | grep '^fatal' | tail -n 1)"; exit 1; }
-case "
-$found" in *"
-? "*)
+if [ -n "$whole" ]; then
 git ls-files -oz --exclude-standard -- . ''' + _OURS + ''' > "$GIT_INDEX_FILE.new"
 many=$(tr -dc '\\0' < "$GIT_INDEX_FILE.new" | wc -c | tr -d ' ')
 [ "$many" -le 20000 ] || { echo "$many files there are new to it. Name those that need no keeping in .gitignore"; exit 1; }
@@ -187,20 +186,19 @@ nested=$(tr '\\0' '\\n' < "$GIT_INDEX_FILE.new" | sed -n 's|/$||p')
 said=$({ cat "$GIT_INDEX_FILE.paths"; [ -z "$nested" ] || printf '%s\\n' "$nested" | sed 's/^/:(exclude,top,literal)/'; } | git add -A --ignore-errors --pathspec-from-file=- 2>&1 >/dev/null) || [ $? -lt 128 ] || ended
 big=$(sed -n 's/^:(exclude,top,literal)//p' "$GIT_INDEX_FILE.paths" | tr '\\n' '\\0' | xargs -0 -r sh -c 'stat -c "%Y %s %n" -- "$@" 2>/dev/null || stat -f "%m %z %N" -- "$@"' sh | tr '\\n' '\\t' || true)
 [ -z "$nested" ] || big="0 $(printf '%s\\n' "$nested" | wc -l | tr -d ' ') /	$big"
-;;
-*) said=$(git add -u --ignore-errors -- . ''' + _OURS + ''' 2>&1 >/dev/null) || [ $? -lt 128 ] || ended;;  # nothing is new to it, so no size is asked
-esac
+else [ ${#new[@]} = 0 ] && all_=-u || all_=-A; said=$(git add $all_ --ignore-errors -- . ''' + _OURS + ''' 2>&1 >/dev/null) || [ $? -lt 128 ] || ended; fi
 tree=$(git write-tree)
 kept="$own/furb.index.at-$tree"
-mv "$GIT_INDEX_FILE" "$kept"
+mv "$GIT_INDEX_FILE" "$kept"; [ -n "$whole" ] || trap - EXIT
 printf '%s %s\\n' "$week" "$tree" > "$own/furb.look"  # one that is read half written names no index, and that look reads all
 # Two looks at once leave an index that nothing names. It is older than the one from which this look began.
 for one in "$own"/furb.index.at-*; do if [ "$one" != "$kept" ] && { [ "$one" = "$held" ] || [ "$one" -ot "$held" ]; }; then rm -f "$one"; fi; done
 fi
 # What commands changed since the tree $1, for the window: more than 200 files are of another branch, or made by a tool.
-rows=
-[ "${1:-$tree}" = "$tree" ] || rows=$(git -c core.quotepath=off diff-tree -r --numstat --no-renames "${1:-$tree}" "$tree" -- . ':(exclude,glob)**/.furb/**' 2>/dev/null | head -n 201 || true)
-[ -z "$rows" ] || printf 'changed by commands\\n%s\\n' "$rows"
+rows= n=0
+[ "${1:-$tree}" = "$tree" ] || while [ $((n += 1)) -le 201 ] && IFS= read -r one; do rows="$rows
+$one"; done < <(git -c core.quotepath=off diff-tree -r --numstat --no-renames "$1" "$tree" -- . ':(exclude,glob)**/.furb/**' 2>/dev/null)
+[ -z "$rows" ] || printf 'changed by commands%s\\n' "$rows"
 printf '\\n%s\\n%s\\n%s\\n%s\\n' "$big" "$tree" "$head" "$PWD"
 '''
 _ALL = _TOP + _STORE + '''[ -n "$shelf" ] || on_shelf
