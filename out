@@ -1,0 +1,7 @@
+reload_places: holds (57.9 s, 29 of processor)
+breaks-5: holds (59.3 s, 66 of processor)
+agents: holds (5.4 s, 8 of processor)
+lessons: holds (0.6 s, 1 of processor)
+limited: holds (18.1 s, 5 of processor)
+bypath: holds (79.8 s, 53 of processor)
+reload_texts: holds (26.2 s, 19 of processor)
