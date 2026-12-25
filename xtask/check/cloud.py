@@ -71,13 +71,15 @@ def used(home):
   return total
 
 def going(home):
-  """How many machines our plays have now. The drafts that a play left which was killed go, and suite.py watch asks each minute, so they go also when nobody plays again."""
+  """How many machines our plays have now. The draft and the run of a play that was killed go, and suite.py watch asks each minute, so they go also when nobody plays again."""
   count, left = 0, []
   for path in shelf(home).glob("*.jobs"):
     with contextlib.suppress(FileNotFoundError):
-      n, branch = json.loads(path.read_text() or "[0, null]")
+      n, branch, *run = json.loads(path.read_text() or "[0, null]")
       try: os.kill(int(path.stem), 0); count += n
-      except ProcessLookupError: path.unlink(); left += [branch] * bool(branch)
+      except ProcessLookupError:
+        path.unlink(); left += [branch] * bool(branch)
+        for one in run: said("gh", "run", "cancel", one, at=home, ok=True)  # else it takes a machine there, and nobody reads it
   if left: said("git", "push", "-q", "origin", *(f":{DRAFTS}{branch}" for branch in left), at=home, ok=True)
   return count
 
@@ -122,11 +124,10 @@ def plays(at, tree, home, commands, mac=False, raw=False):
     while not run:
       if time.monotonic() > until: raise Nothing(f"GitHub began no run {name} in two minutes: gh run list -w prove")
       time.sleep(1); run = next((one["id"] for one in runs(home) if one["name"] == name), None)
+    mine.write_text(json.dumps([len(commands), None if lands else name, run]))
     told(f"{len(commands)} command{'s' * (len(commands) > 1)} on {at[:9]} at GitHub{'' if built else ', with a build of furb first'}: gh run view {run}")
-    until = time.monotonic() + 60 * (2 * EACH + 10)
-    while not over:
-      if time.monotonic() > until: raise Nothing(f"{run} did not end in {2 * EACH + 10} minutes, so it was stopped")
-      time.sleep(1); over = next((one["status"] for one in runs(home) if one["id"] == run), "completed") == "completed"
+    while not over:  # with no bound: each machine ends after EACH minutes, and who is stopped while he waits begins anew at the end of the line
+      time.sleep(1); over = (next((one["status"] for one in runs(home) if one["id"] == run), "") or json.loads(api(f"runs/{run}", home))["status"]) == "completed"  # the list lacks one at times that still waits
   finally:
     if run and not over: said("gh", "run", "cancel", run, at=home, ok=True)
     if not lands: said("git", "push", "-q", origin, f":{DRAFTS}{name}", at=tree, ok=True)
