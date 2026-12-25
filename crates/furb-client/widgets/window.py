@@ -15,7 +15,7 @@ import ast, base64, bisect, collections, difflib, functools, inspect, itertools,
 
 me = types.SimpleNamespace(who="", may="command", people=[], home="", root="", folder="", offset=0, id="", opens="", begins=None, width=80, wide=80, height=24, room=18, now=0.0, due=None, linked=False, why="", since=0.0, began=0.0,
   near=0.0, drawn=0.0, saved=0.0, focused=True, paper="#16161c", cell=None, releases=False, count=0, late=None, seq=0, did=0.0, dirty=False, acting=False, rests="", rests_at=(0, 0), rows=[0], skip=0, hits=0, laid={}, theme=None,
-  status=None, asked="", accounts=[], settings=[], wrong=[], kits={}, notes={}, newer="")
+  status=None, asked="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="")
 out, made, doors, notices = [], [], {}, []
 loading, files = "furb", {"furb"}  # whose code is read now, and the names of the code that a fault can name
 
@@ -431,7 +431,11 @@ def state(name, **first):
 def keeps_state():
   """Say what the view keeps to the daemon."""
   me.dirty, me.saved = False, me.now
-  if view.id: me.notes[f"window.{view.id}"] = now_ = json.loads(json.dumps({k: v for k, v in kept.items() if v != firsts.get(k, {})})); send("note", name=f"window.{view.id}", value=now_)
+  if view.id: me.notes[f"window.{view.id}"] = now_ = json.loads(json.dumps({k: v for k, v in kept.items() if v != firsts.get(k, {})})); send("note", name=f"window.{view.id}", value=now_, then=is_kept)
+def is_kept(got, why):
+  """While the disk refuses, one line says so and the window goes on."""
+  me.unkept = why
+  if why: notice(f"What you write here cannot be kept now: {why}", "bad", 30)
 def takes_state(first=False):
   """Put what is kept of the session in view in the place of what stands here. What he wrote before the first one stood goes on in it."""
   had = me.notes.get(f"window.{view.id}") or {}
@@ -694,7 +698,7 @@ def presses(name, *how):
 
 class Act:
   """What a session did or does: a program, whose kind is reply or run, or a call that one made. end is None while it runs."""
-  end = wrote = value = fault = exit = left = None
+  end = wrote = value = fault = exit = left = halted = None
   error = code = printed = out = thinks = who = ""
   known = lines = gone = cause = last = cut = 0  # known: so many letters of its code stand in rows. last: the row of its end. cut: what is left out of its words, as left is of its value
   def __init__(self, talk, name, kind, by, line, words, at, row):
@@ -765,6 +769,7 @@ class Talk:
         if a.code[at:a.known] != more: a.code = a.code[:at] + more
       case "told":
         a.printed += r["text"] + "\n"
+        a.halted = a.halted or r["text"][:7] == "stopped"
         a.fault = r.get("fault") or a.fault
       case "ended":
         a.error, a.value, a.exit, a.lines, a.gone, a.cause, a.last = r.get("error", ""), r.get("value"), r.get("code"), r.get("lines", 0), r.get("gone", 0), r["cause"], r["row"]
@@ -871,7 +876,7 @@ def questions():
   """Each question to this person in the sessions that he follows, that of the session in view first."""
   those = [types.SimpleNamespace(talk=t, key=f"{t.id} {q['name']}", **q) for t in talks.values() for q in t.state.get("asks", ()) if q["to"] in ("@people", me.who)]
   gone = {(s.line.get("in"), s.line.get("name")) for s in sent.values() if s.line["do"] == "answer"}
-  return sorted((q for q in those if (q.talk.id, q.name) not in gone), key=lambda q: (q.talk.id != view.id, q.at))
+  return show("questions", sorted((q for q in those if (q.talk.id, q.name) not in gone), key=lambda q: (q.talk.id != view.id, q.at))) or []
 
 def still(f):
   """Work something out once for as long as no word came and nothing else asked for the frame."""
@@ -1016,7 +1021,9 @@ def receive(kind, *x):
     case ["wheel", name, on_]:
       rows, v = -3 if name == "wheelup" else 3, holder()
       if not (v.room and v.wheel(rows) is not False) and not any(v.stands() and v.name == on_.removeprefix("tell ").split(" ")[0] and v.wheel(rows) is not False for v in views()): strikes(name)
-    case ["goes"]: keeps_state()
+    case ["goes"]:
+      keeps_state()
+      if (me.unkept or not me.linked) and (left := show("left")): do("act", {"leaves": left})  # it stands in his terminal then
     case ["line", name, value] if one_ := beside_it.get(name): guarded(one_.kit, name, one_.heard, value)
     case ["ended", name, why] if one_ := beside_it.get(name): one_.why, one_.ends = why, True; guarded(one_.kit, name, one_.heard, None)
   if kind != "told": emit(kind, *x)

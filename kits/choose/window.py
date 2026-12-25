@@ -1,0 +1,135 @@
+"""choose in the window: what speaks for each answer, its weight and how it looks, the questions that he puts off, and what was decided without him."""
+card = state("card", key="", read=0)  # the question that he turned to, and how far he read in what an answer shows
+reach = types.SimpleNamespace(last=0)  # how far one can read there
+
+def ways(b): return b.words[3]["options"] if b.kind == "ask" and b.words[3:] and isinstance(b.words[3], dict) and b.words[3].get("options") else []
+def led(b): return bool(ways(b)) and b.words[3].get("led", False)
+def taken(b):
+  """What was taken without him: the first way, or each one that weighed enough."""
+  those = ways(b)
+  return [o["label"] for o in those if b.words[3]["kind"] == "many" and o["weight"] >= min(those[0]["weight"], 70)] or [those[0]["label"]]
+def off(): return me.notes.get("later") or []
+def puts_off(keys_):
+  me.notes["later"] = [*keys_]
+  send("note", "", name="later", value=[*keys_])
+
+@draws("questions")
+def _(below, those):
+  """Those that he put off wait elsewhere, and the one that he turned to comes first."""
+  return sorted((q for q in below() if q.key not in off()), key=lambda q: q.key != card.key)
+
+# The card.
+
+def reads(by):
+  if not reach.last: return False
+  card.read = max(0, min(card.read + by, reach.last))
+key("pagedown")(lambda: reads(me.height // 4))
+key("pageup")(lambda: reads(-(me.height // 4)))
+def long_(name, node, high):
+  """What is longer than its place in the card shows from the row to which he read. pgdn reads on."""
+  last = max(0, me.laid.get(name, 0) - high)
+  if last: reach.last = last
+  return column(node, most=high, named=name, **{"from": min(card.read, last)})
+press("reads", tip="click to read on")(lambda _: reads(me.height // 4))
+
+@draws("asked")
+def _(below, q):
+  reach.last = 0
+  return long_(f"asked {q.key}", below(), max(4, me.height // 3))
+@draws("choices")
+def _(below, q):
+  """Each answer with what speaks for and against it, its weight and, beside them or above, what the one looks like on which he stands."""
+  those, now_ = q.form.get("options") or [], state("choice")
+  if not any("weight" in o for o in those): return below()
+  mine_, several, final = q.talk.id == view.id, q.form["kind"] == "many", q.form.get("final")
+  at = now_.at if mine_ and now_.of == q.key else -1 if final else 0
+  shown_ = those[at].get("shows") if 0 <= at < len(those) else ""
+  wide = me.width - 2 * edge() - 6
+  beside_ = any(o.get("shows") for o in those) and wide >= 82
+  def way(n, o):
+    ticked = [icon("ticked" if n in (now_.marks or []) and now_.of == q.key else "unticked")] * several
+    head = text(*map(tuple, inline(o["label"], "bold")), ("  recommended" * (not n and not final), "accent"), lead=[(f"{n + 1}  ", "bold warn" if n == at else "faint"), *ticked], right=(f"  {o['weight']:g}", "dim"), cut=True)
+    return column(head, box(markdown(o["said"], 0, "dim"), edge="none", left=3 + 4 * several) if o.get("said") else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
+  rows = [text((final, "warn"), lead=icon("notice", "warn")) if final else None, *[way(n, o) for n, o in enumerate(those)], text(("or write your own words below", "faint"), left=3) if q.form.get("free") else None]
+  image = box(long_(f"shows {q.key} {at}", markdown(shown_, wide * 3 // 5 - 6 if beside_ else wide - 6), max(4, me.height // 3)), title=(f" {short(those[at]['label'], 40)} ", "dim"), style="line") if shown_ else None
+  if beside_: return row(column(*rows, w=wide * 2 // 5), text(" ", w=2), column(image, grow=True))
+  return column(image, *rows)
+@draws("question")
+def _(below, q, n):
+  """The other questions stand by their numbers over the card: one message can answer several, as 1 red, 2 blue."""
+  those = numbers()
+  if len(those) < 2: return below()
+  return column(row(*[text((f"{k}  ", "warn" if one_.key == q.key else "faint"), (short(unmarked(one_.text), 24) + "    ", "bold" if one_.key == q.key else "dim"), on=f"turns {one_.key}") for k, one_ in those.items()]), "", below())
+def numbers(): return dict(enumerate(sorted(questions(), key=lambda q: (q.at, q.key)), 1))
+def turns(to):
+  card.key, card.read = to, 0
+  if (q := next((q for q in questions() if q.key == to), None)) and q.talk.id != view.id: goes_to(q.talk.id)
+press("turns", tip="click to see this question")(turns)
+@key("tab")
+def _():
+  """The next question."""
+  those = [*numbers().values()]
+  if len(those) < 2 or state("draft").text: return False
+  turns(those[(next((n for n, q in enumerate(those) if q.key == questions()[0].key), 0) + 1) % len(those)].key)
+@on("says")
+def _(said):
+  """One message that answers several questions by their numbers closes each of them."""
+  those = numbers()
+  got = [re.fullmatch(r"(\d+)\s*[.):=]?\s+(\S.*)", part_.strip(), re.S) for part_ in re.split(r"(?:\n+|[,;.]\s+|\s+and\s+)(?=\d+\s*[.):=\s])", said)] if len(those) > 1 else []
+  if len(got) < 2 or not all(got) or not {int(m[1]) for m in got} <= those.keys() or len({m[1] for m in got}) < len(got): return False
+  for m in got:
+    q, words_ = those[int(m[1])], m[2].strip()
+    hit = next((o["value"] for n, o in enumerate(q.form.get("options") or [], 1) if words_.lower().rstrip(".") in (str(n), str(o["label"]).lower())), {"yes": True, "no": False}.get(words_.lower(), words_) if q.form["kind"] == "yes" else words_)
+    send("answer", q.talk.id, name=q.name, value=[hit] if q.form["kind"] == "many" else hit)
+  return True
+
+# For later.
+
+@key("ctrl+l")
+def _():
+  """Put the question off. It waits over the input until you take it up."""
+  if those := questions(): puts_off([*off(), those[0].key])
+@press("takeup", tip="click to take it up")
+def _(key_):
+  puts_off([k for k in off() if k != key_])
+  turns(key_)
+class Later(View):
+  """The questions that he put off, in one row over the input."""
+  def those(self): return [(t, a) for t in talks.values() for a in t.state.get("asks", ()) if f"{t.id} {a['name']}" in off()]
+  def stands(self): return bool(self.those())
+  def draw(self): return text(("for later  ", "faint"), *[(short(unmarked(a["text"]), 40) + "    ", "dim", f"takeup {t.id} {a['name']}") for t, a in self.those()], right=("  click to take it up", "faint"), lead="  ", cut=True)
+
+# What is over.
+
+@draws("gave ask")
+def _(below, b):
+  """What was taken, and by how much it led. After an answer of his: whether its agent has read it."""
+  if led(b): return [(", ".join(taken(b)), ""), (f"  taken for you with {ways(b)[0]['weight']:g}" + (f", the next has {ways(b)[1]['weight']:g}" if ways(b)[1:] else ""), "dim")]
+  if str(b.words[0])[:1] != "@" or b.end is None or b.error: return None
+  return [(short(told(b.value), 60), ""), ("  read" if b.talk.last > b.last else "  sent", "faint")]
+@draws("call ask")
+def _(below, b):
+  """All that was asked, each way with what spoke for it, and what holds."""
+  if not ways(b): return None
+  held = taken(b) if led(b) else [str(v) for v in (b.value if isinstance(b.value, list) else [b.value])]
+  rows = [column(text((o["label"], "bold" if o["label"] in held else ""), ("  holds" * (o["label"] in held), "accent"), right=(f"  {o['weight']:g}", "dim"), cut=True), box(markdown(o["said"], 0, "dim"), edge="none", left=2)) for o in ways(b)]
+  own = [text((v, "bold"), ("  holds, in his own words", "accent")) for v in held if b.value is not None and v not in [o["label"] for o in ways(b)]]
+  return column(markdown(str(b.words[2])), "", *rows, *own)
+@draws("stop")
+def _(below, s): return None if (b := s.talk.acts.get(s.text)) and led(b) else below()
+
+class Decisions(Sheet):
+  """What was decided without him in this session, the newest first."""
+  empty = "Nothing was decided without you here"
+  def rows(self):
+    return [item(b.name, [(short(unmarked(str(b.words[2])), 80), "")], [(", ".join(taken(b)), "accent"), (f"  {ways(b)[0]['weight']:g}", "dim"), (f"  {clock(b.at)}", "faint")], [("enter", "take it back", lambda b=b: self.takes_back(b))], lambda b=b: self.told(b)) for b in sorted(view.talk.acts.values(), key=lambda b: -b.row) if led(b)]
+  def told(self, b): return [text((o["label"], "bold" if o["label"] in taken(b) else ""), (f"  {short(unmarked(o['said']), 160)}", "dim"), right=(f"  {o['weight']:g}", "dim"), cut=True) for o in ways(b)]
+  def takes_back(self, b):
+    def holds(to):
+      send("say", text=f"I take that back: {to}, and not {', '.join(taken(b))}", about=b.name)
+      keys.on = ""
+    self.asks("What holds instead?", holds, those=[(o["label"], o["label"]) for o in ways(b) if o["label"] not in taken(b)])
+@command
+def decisions():
+  """What was decided without you, with its ways and weights, and the way to take one back."""
+  show_view("Decisions")

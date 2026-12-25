@@ -252,6 +252,7 @@ def whole_of(row, left, said, pick):
 def talk(below, s):
   """A message: of a person on a plate, of the agent as it is, and between agents as one row."""
   mine, own, right = s.who == me.who, s.who == s.talk.name, marks(s)
+  if own and s.to and s.to[:1] != "@": right = [("not read yet  " if s.row in s.talk.state.get("unread", ()) else "read  ", "dim"), *right]
   said_ = whole_of(s.row, s.left, s.text, lambda r: r["text"] if r["did"] == "said" else told(r["words"][2 if r["kind"] == "say" else 1]))
   to = [(" to everyone" if s.to == "@people" else f" to {s.to}", "dim")] if s.to not in ("", me.who) else []
   about = [(f" about {short(s.about, 40)}", "dim")] if s.about else []
@@ -303,14 +304,15 @@ def fault_in(a):
   """The fault that ended a program, as its line and its reason, or None. What was stopped is no fault."""
   if a.fault and re.match(r"(Refused: )?(it was )?stopped", a.fault["why"]): return None
   return (a.fault.get("line") or next((b.line for b in reversed(a.acts) if b.error or b.exit), 0), re.sub(r"[.:] It wrote:$", "", a.fault["why"]).removeprefix("Refused: ")) if a.fault else None
-def stopped(b): return bool(re.match(r"(Refused: )?(it was )?stopped", b.error))
+def stopped(b): return bool(re.match(r"(Refused: )?(it was )?stopped", b.error)) and not (b.kind == "ask" and show("gave ask", b))  # one that a kit took for him is over
 def excused(b):
   """Whether the exit code of a command is one that its program expects: ok= names it, or a search found nothing."""
   ok = b.words[4] if b.words[4:] else [0]
   return ok is None or b.exit in (ok if isinstance(ok, list) else [ok]) or b.exit == 1 and not b.lines and bool(re.match(r"\s*(git grep|e?grep|rg|diff|cmp|test|\[)\b", str(b.words[0])))
 
 def gave(b, wide):
-  """What came of a call, for the right end of its row: (text, look)."""
+  """What came of a call, for the right end of its row: (text, look), or some of them."""
+  if made_ := show(f"gave {b.kind}", b): return made_
   if b.end is None: return short(next((r for r in reversed(plain(b.out[-2000:]).split("\n")) if r.strip()), ""), wide), "dim"
   if b.error: return ("stopped", "dim") if stopped(b) else (short(f"exit {b.exit}  " * bool(b.exit) + plain(b.error).strip().split("\n")[-1], wide), "bad")
   match b.kind:
@@ -354,6 +356,7 @@ def worded(b, most=90):
   if b.kind == "bash":  # what a command does, and not how it got there
     first = re.sub(r"^\s*(?:#[^\n]*\n|cd \S+ *(?:&&|;|\n) *|export \S+ *(?:&&|;|\n) *|\w+=\S* +)+", "", plain(first)) or first
     if script := re.match(r"(?s)((?:\S+/)?(?:python3?|node|bash|sh)\b[^\n]*?)(<<|-c\b)", first): first = f"{script[1].strip()} script"
+  if b.kind == "look": first = next((w for w in (b.words[2:3] or [[]])[0] or [] if isinstance(w, str) and w), " ".join(map(str, b.words[:2])))
   if b.kind == "ask": return f"{verb} {short(unmarked(str(b.words[2])), most)}" if first[:1] == "@" else f"{verb} {first}  {short(unmarked(str(b.words[2])), most)}"
   return f"{verb} {short(untemp(first) if b.kind == 'bash' else inside(untemp(first)), most)}"
 def summed(those, most=90):
@@ -368,7 +371,7 @@ def summed(those, most=90):
   return ", ".join([words_[0], *[w[:1].lower() + w[1:] for w in words_[1:]]]) if words_ else ""
 def wasted(a):
   """The lines that did not run, since one above them raised or was stopped."""
-  bad = (fault_in(a) or [0])[0] or a.end is not None and next((b.line for b in reversed(a.acts) if stopped(b)), 0)
+  bad = (fault_in(a) or [0])[0] or a.halted and next((b.line for b in reversed(a.acts) if stopped(b)), 0)
   if not bad: return set()
   try: top_ = next((node for node in ast.parse(a.code).body if node.lineno <= bad <= node.end_lineno), None)
   except SyntaxError: return set()
