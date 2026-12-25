@@ -123,6 +123,7 @@ if key != cache.key: cache.key, cache.rows = key, sorted(...)
 A kit holds what a person must be able to do in `WINDOWS` of its `check.py`: a name to the program of the model and a function that gets the window. `cargo xtask check window:<name>` plays it, and `window:<name>!` with its planted fault alone. Play both, since a scenario that is broken itself holds under `!`.
 Play `cargo xtask check names` before the first scenario, 3 s. A kit sees the names of `window.py` alone, so a name of `widgets.py`, such as `draft` for `state("draft")`, raises. When an agent gives the command, the row that says so is gone after 8 s, and the scenario tells only of words that did not come: that cost six runs.
 A new `@key`, also one that you split from another, gets a docstring or its words in `KEYS` of `kits/shortcuts/window.py`: `/keys` lists it as "It says nothing of itself" else, which three landings of one night did. `cargo xtask check window:all_keys` sees it.
+`@key("*")` gets a key only when no function that names it took it, and one that returns nothing took it. So a new use of a named key goes into the function of that name, or that one returns False: `← →` for the effort stood in `"*"`, and `@key("right")` of `recall.py` took each right while left worked. Play each key of a pair, in each view that shows its hint: the scenario had pressed right in the palette alone.
 
 ```python
 def ran(w):
