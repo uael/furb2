@@ -8,8 +8,8 @@ use furb_machine::files::replace;
 use furb_machine::files::{Kind, keep, kept};
 use std::{env, fs, os::unix::fs::{MetadataExt as _, symlink}, path::Path, process, thread, time::Duration};
 
-/// Enough for a start and a step of this test, and soon used up by a loop.
-const FUEL: u64 = 1_000_000_000;
+/// Enough for a start on a machine with nothing prepared and a step of this test, and soon used up by a loop.
+const FUEL: u64 = 10_000_000_000;
 
 fn texts() -> String {
   let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
