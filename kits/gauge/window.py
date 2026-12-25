@@ -463,7 +463,7 @@ def _(below):
 @wrap("foot")
 def _(below):
   if me.tip or draft.text or now.seek is not None or now.quit > me.now or now.halt > me.now or turned() or dialogs: return below
-  if show("list open"): return hints(("esc", "close the sidebar", "esc"))
+  if show("list open"): return hints(("esc", "close", "esc"))  # beside what the agent does more words are cut under the sidebar
   if not view.read: return below
   ways = [row - 1 for row, *_ in pasts()] + [0]
   at, (total, under) = ways.index(view.read["upto"]) if view.read["upto"] in ways else len(ways) - 1, spanned()

@@ -266,10 +266,10 @@ def comes(*_):
   now_ = own.text, me.focused, view.agent, items[0].key if items else "", len(agents)
   if own.at == now_: return
   own.at, all_ = now_, news()
-  if ends.placed is None: ends.placed = {k: {} for k, r in all_.items() if r["ended"] < me.began}  # the first look can come after the first end
+  if ends.placed is None: ends.placed = {k: {} for k, r in all_.items() if r["ended"] < int(me.began)}  # the first look can come after the first end, and that one is told in whole seconds
   if me.focused and items and (new := [k for k in all_ if k not in ends.placed]):
     late = [k for k in new if all_[k]["ended"] < (own.since or me.began) - 2]
-    placed = {k: {"at": {page: spot(page, me.now if k in late else all_[k]["ended"]) for page in {me.first, *doers(all_[k])} if page in agents}, "with": f"back {int(me.now)}" if k in late and len(late) > 1 else f"report {all_[k]['report']} {all_[k]['ended']}" if all_[k]["state"] == "refused" else k, "seen": False} for k in new}
+    placed = {k: {"at": {page: spot(page, me.now if k in late else min(me.now, all_[k]["ended"] + 1)) for page in {me.first, *doers(all_[k])} if page in agents}, "with": f"back {int(me.now)}" if k in late and len(late) > 1 else f"report {all_[k]['report']} {all_[k]['ended']}" if all_[k]["state"] == "refused" else k, "seen": False} for k in new}
     ends.placed = {k: v for k, v in {**ends.placed, **placed}.items() if k in all_}
   groups = {}
   for k, v in ends.placed.items():
