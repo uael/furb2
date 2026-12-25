@@ -114,7 +114,7 @@ SENT = {
 def sent(folder, case, fault=()):
   """What is wrong with the way of an image from the person to the session, with a fault in one program or none."""
   data, clip, changed, (key, want), _ = SENT[case]
-  for name in 'see.py', 'paste.py', 'look.py':
+  for name in 'see.py', 'paste.py', 'film.py', 'look.py':
     with open(os.path.join(HERE, name), encoding='utf-8') as file:
       text = file.read()
     if fault and fault[0] == name:
