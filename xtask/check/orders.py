@@ -2834,10 +2834,11 @@ def one(given):
     return (fault := plays(TEXTS, f, key)) and f"{name}: {fault}"
   owner, name, old, new = plants()[number]
   wrong = {**TEXTS, owner: TEXTS.get(owner, KERNEL).replace(old, new)}
-  def right(f, key): gc.collect(); return plays(TEXTS, f, key)  # what the wrong text left open is closed now, and not as noise in the right one, which hid two planted faults
+  hid = []
+  def right(which, f, key): gc.collect(); hid.extend(f"{which}: {fault}" for fault in [plays(TEXTS, f, key)] if fault); return hid and hid[-1].startswith(f"{which}: ")  # what the wrong text left open is closed now, and not as noise in the right one, which hid two planted faults
   near = sorted(scenes, key=lambda scene: (scene[0] != (owner if owner in CHECKS else None), scene[2] is streamed))  # those of its own part see it nearly always, and in 0.02 s, where all before them took 4 s. The dearest scene comes last
-  caught = next((f"{which}: {fault}" for _, which, f, key in near if (fault := plays(wrong, f, key)) and not right(f, key)), None)  # one that breaks on the right text, such as of a kit that somebody writes now, proves nothing
-  return bool(caught), f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN'}"
+  caught = next((f"{which}: {fault}" for _, which, f, key in near if (fault := plays(wrong, f, key)) and not right(which, f, key)), None)  # one that breaks on the right text, such as of a kit that somebody writes now, proves nothing
+  return bool(caught), f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN' + f'. This scene saw it and breaks on the right text too, so mend it first: {hid[0][:200]}' * bool(hid)}"
 
 def main(walks, seed):
   walk(TEXTS, seed, 1); gc.collect(); gc.freeze(); signal.signal(signal.SIGUSR1, ended)  # one walk with all kits first: each process of the pool then has their compiled texts, and compiles none again
