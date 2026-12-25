@@ -823,6 +823,7 @@ name = "furb-config"
 version = "0.1.0"
 dependencies = [
  "furb-machine",
+ "rustix",
  "serde",
  "serde_json",
  "strsim",

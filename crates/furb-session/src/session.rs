@@ -1,7 +1,7 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
 use crate::{Fault, Result, call::{self, Call, Forgets}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Plays, Snapshot, Task, Work, ended}};
-use furb_agent::{Interpreter, Said, Sandbox, Stopped};
+use furb_agent::{Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
 use furb_log::{Damage, Event, Log, Memory, Open, Rest, STOP, Step, kind};
 use furb_machine::{files::{self, Basis, Got, Outcome, Places, Wanted, digest}, job::{self, Spec}};
@@ -232,12 +232,12 @@ pub(crate) fn model(works: &str) -> Option<Cow<'_, str>> {
 }
 
 /// What brings an agent back from its log. With `before` it is as it was before the event in that row, whose timers nobody knows.
-pub(crate) fn snapshot(log: &Log, snapshots: &Path, interpreter: &Rc<Interpreter>, before: Option<i64>) -> Result<(Snapshot, Texts)> {
+pub(crate) fn snapshot(log: &Log, home: &Home, before: Option<i64>) -> Result<(Snapshot, Texts)> {
   let life = log.life()?;
   let from = Snapshot {
-    base: snapshots.join(format!("{}.{}", life.base, interpreter.name())),
+    base: home.base(&life.base),
     life,
-    interpreter: Rc::clone(interpreter),
+    interpreter: Rc::clone(&home.interpreter),
     log: log.path().to_owned(),
     before,
     saves: false,
@@ -374,7 +374,7 @@ impl Session {
 
   /// Open the sandbox, for the first event since a start or after a step that was cut, or as it was before the event in a row.
   pub(crate) fn wake(&mut self, before: Option<i64>) -> Result<()> {
-    let (mut from, texts) = match snapshot(&self.log, &self.home.snapshots(), &self.home.interpreter, before) {
+    let (mut from, texts) = match snapshot(&self.log, &self.home, before) {
       Err(why) if *self.id != *MAIN => {
         self.wants.push(Want::Unopened(why.to_string()));
         return Ok(());
@@ -1495,9 +1495,13 @@ impl Session {
     if self.ended() {
       return Ok(Vec::new());
     }
-    let busy: Vec<_> = self.busy()?.into_iter().map(|name| (format!("stop {name} by {by}"), name)).map(|(key, name)| (name, key)).collect();
+    let busy: Vec<_> = self.busy()?.into_iter().map(|name| { let key = format!("stop {name} by {by}"); (name, key) }).collect();
     if self.halted.is_some() {
       self.lets_go()?;
+      // An end that came while it could not hear it is all that comes of that call.
+      for (event, cuts) in mem::take(&mut self.queue) {
+        if event.settles.is_empty() { self.queue.push_back((event, cuts)) } else { self.misses(&event)? }
+      }
       return Ok(busy);
     }
     for (name, key) in &busy {
@@ -1728,7 +1732,7 @@ impl Session {
       // No sandbox opens for it: after a start hundreds of agents can have a reply that was not laid yet.
       let texts = match &self.life {
         Some(life) => Cow::Borrowed(&life.texts),
-        None => Cow::Owned(snapshot(&self.log, &home.snapshots(), &home.interpreter, None)?.1),
+        None => Cow::Owned(snapshot(&self.log, &home, None)?.1),
       };
       let system: String = home.config.parts(&home.instructions, &texts).into_iter().map(|(_, text)| text).collect();
       self.log.keep_system(&system)?;

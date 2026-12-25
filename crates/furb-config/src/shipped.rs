@@ -1,6 +1,7 @@
 //! shipped: what furb is made of beside this program: the texts that an agent runs on, of furb and of the kits that run.
 use crate::{Config, Fault, KERNEL, Result, Shipped, Source, Stamp, Texts, stamp};
 use furb_machine::files;
+use rustix::fs::{Access, access};
 use serde_json::{Value, json};
 use std::{fs, path::{Path, PathBuf}};
 
@@ -36,8 +37,9 @@ pub(crate) fn brought(said: &str) -> Result<Option<(String, Option<String>, Valu
   })
 }
 
+/// The folder of the furb when it has one and may write there. A package that belongs to the system, or a wall around the process, leaves the home.
 pub(crate) fn snapshots(furb: &Shipped) -> PathBuf {
-  [&furb.root, &furb.home].map(|at| at.join("snapshots")).into_iter().find(|at| at.is_dir()).unwrap_or_else(|| furb.home.join("snapshots"))
+  Some(furb.root.join("snapshots")).filter(|own| access(own, Access::WRITE_OK).is_ok()).unwrap_or_else(|| furb.home.join("snapshots"))
 }
 
 fn text(path: &Path) -> Result<String> {
@@ -78,23 +80,16 @@ pub(crate) fn of(said: &str) -> Result<Texts> {
 
 pub(crate) fn after(texts: &mut Texts, said: &str) -> Result<()> {
   match brought(said)? {
-    Some((kit, Some(text), given)) => put(texts, &kit, &text, given),
-    Some((kit, None, _)) => texts.kits.retain(|(known, ..)| *known != kit),
+    Some((kit, Some(text), _)) if kit.is_empty() => texts.engine = text,
+    Some((kit, Some(text), _)) if kit == KERNEL => texts.kernel = text,
+    Some((kit, text, given)) => match (text, texts.kits.iter_mut().find(|(known, ..)| *known == kit)) {
+      (Some(text), Some((_, old, was))) => (*old, *was) = (text, given),
+      (Some(text), None) => texts.kits.push((kit, text, given)),
+      (None, _) => texts.kits.retain(|(known, ..)| *known != kit),
+    },
     None => {}
   }
   Ok(())
-}
-
-fn put(texts: &mut Texts, kit: &str, text: &str, given: Value) {
-  if kit.is_empty() {
-    text.clone_into(&mut texts.engine);
-  } else if kit == KERNEL {
-    text.clone_into(&mut texts.kernel);
-  } else if let Some((_, old, was)) = texts.kits.iter_mut().find(|(known, ..)| known == kit) {
-    (*old, *was) = (text.to_owned(), given);
-  } else {
-    texts.kits.push((kit.to_owned(), text.to_owned(), given));
-  }
 }
 
 pub(crate) fn of_kit<'a>(texts: &'a Texts, kit: &str) -> Option<&'a String> {

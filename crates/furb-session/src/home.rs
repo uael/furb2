@@ -5,7 +5,7 @@ use furb_agent::{Interpreter, Start};
 use furb_config::{Config, KERNEL, Kit, Run, Shipped, Texts, event};
 use furb_machine::files::{Outcome, Places, digest};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs, path::PathBuf, rc::Rc, sync::Arc};
+use std::{collections::BTreeMap, path::PathBuf, rc::Rc, sync::Arc};
 
 #[derive(Clone)]
 pub(crate) struct Home {
@@ -26,12 +26,17 @@ pub(crate) async fn warm(places: Places, shipped: Shipped, interpreter: Rc<Inter
   let (instructions, sources, _) = config.sources()?;
   let texts = sources.into_iter().filter(|one| one.path.starts_with(&shipped.root)).map(|one| (one.kit, one.text)).collect();
   let home = Home { interpreter, shipped, places: Arc::new(places), config, texts, instructions };
-  fs::create_dir_all(home.snapshots()).map_err(Fault::at(home.snapshots()))?;
   home.boots(&home.all()).await.map_err(Fault)
 }
 
 impl Home {
-  pub(crate) fn snapshots(&self) -> PathBuf { self.shipped.snapshots() }
+  /// The file of a first memory. One that an older furb made stands in the home of the person and is taken as it is: the order of a set hangs on
+  /// where its objects lie, so the past of that agent plays on no memory that is made anew.
+  pub(crate) fn base(&self, texts: &str) -> PathBuf {
+    let name = format!("{texts}.{}", self.interpreter.name());
+    let [old, own] = [self.shipped.home.join("snapshots"), self.shipped.snapshots()].map(|at| at.join(&name));
+    if old.exists() { old } else { own }
+  }
 
   /// A kit as an agent runs it, unless it has no text that runs.
   pub(crate) fn run(&self, kit: &Kit) -> Option<Run> {
@@ -47,8 +52,7 @@ impl Home {
   /// Whether an agent that lived nothing runs these texts, or why not. Most of a boot is the start of Python and of its library, so that comes from a
   /// snapshot which other texts gave over the same kernel.
   pub(crate) async fn boots(&self, texts: &Texts) -> Outcome<()> {
-    let snapshot = self.snapshots().join(format!("{}.{}", digest(texts.kernel.as_bytes()), self.interpreter.name()));
-    let mut sandbox = self.interpreter.open(&Start { memory: None, snapshot: &snapshot, texts: &texts.said(), chance: 1 }).await.map_err(|why| why.to_string())?;
+    let mut sandbox = self.interpreter.open(&Start { memory: None, snapshot: &self.base(&digest(texts.kernel.as_bytes())), texts: &texts.said(), chance: 1 }).await.map_err(|why| why.to_string())?;
     for (row, said) in [json!(["begin", texts.engine, texts.kits]), json!(["created", "new", "model"])].iter().enumerate() {
       sandbox.step(0.0, i64::try_from(row).unwrap_or_default(), said.to_string().as_bytes()).await.map_err(|why| why.to_string())?;
     }
