@@ -5,7 +5,7 @@
 # when = "change"
 # reads = ["kits/choose", "crates/furb-log/src/tables.sql", "crates/furb-log/src/entry.sql"]
 # ///
-import json, os, pathlib, sqlite3, subprocess, sys, tempfile
+import json, os, pathlib, shutil, sqlite3, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 TABLES = "".join((HERE.parents[1] / "crates/furb-log/src" / name).read_text() for name in ("tables.sql", "entry.sql"))
@@ -49,8 +49,20 @@ def copied(home, program):
   if [(row[0], row[3]) for row in got["rows"]] != [("main", "one"), ("twin", "two")]: return "it tells %s" % got["rows"]
   if len(got["left"]) != 1 or got["left"][0][:5] != "torn:": return "not read is %s" % got["left"]
 
+def kept(home, program):
+  """What a look read of a log is kept, so the next one reads what came after. Another log at its place is read anew."""
+  def told(): return [(row[3], row[6]) for row in look(home, program)["rows"]]
+  place = home / "s1/main/log"
+  log(home, "main", [asks(1, "one")])
+  if told() != [("one", [])]: return "at first it tells %s" % told()
+  db = sqlite3.connect(str(place)); db.execute("insert into log(row, cause, at, kind, said) values(2, 1, 2, 'answered', ?)", (json.dumps(["answered", "@ada", "ask1", "b"]),)); db.commit(); db.close()
+  if told() != [("one", ["b"])]: return "after the answer it tells %s" % told()
+  log(home, "other", [asks(5, "two"), asks(6, "three"), asks(7, "four")]); os.replace(str(home / "s1/other/log"), str(place)); shutil.rmtree(str(home / "s1/other"))
+  if told() != [("two", []), ("three", []), ("four", [])]: return "of another log at its place it tells %s" % told()
+
 CASES = {
   ends: [(" or [x for those in off.values() for x in those if x == name_]", " or []"), ("off.pop(name_, None) or", ""), (' and x[:1] != "@"', ""), ('if how.get("until") and at >= how["until"]: how["until"] = None', 'how["until"] = None'), ('at >= how["until"]: one[2]', 'at < how["until"]: one[2]'), ('"" if how.get("alone") else "late"', '"late"'), ("one = asks[said[2]][2]; one[2] = at", "one = asks[said[2]][2]"), ('"led" if how.get("led") else ', '')],
+  kept: [("if had and had[0] == changed:", "if had:"), ("had[1] == mark and ", "")],
   copied: [("where row > ? and", "where ? >= 0 and"), ("except (OSError, ValueError, sqlite3.Error) as no: return", "except ZeroDivisionError as no: return")],
 }
 
