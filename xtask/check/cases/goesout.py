@@ -12,7 +12,7 @@ answer(1)""")) == 1, "it does not begin")
   law(not s.file("rang"), "its timer rang before it went, so this proves nothing")
   s.until("a timer that comes due meanwhile", 60, lambda: s.file("rang"))
   s.until("it goes once more", 60, lambda: held() < full - 30)
-  rows = lambda: s.rows("select max(row) from log")[0][0]
+  rows = lambda: s.rows("select row, kind, key from log order by row desc limit 1")[0]
   was = rows(); time.sleep(4)
   law((rows(), held() < full - 30) == (was, True), "it comes back by itself, from row", was, "to", rows(), "with", held(), "MB of", full)
   began = time.monotonic()
