@@ -31,12 +31,14 @@ impl Sent {
   }
 
   /// Whether a line may go to the session as this person. A line with no key is no event, and a session refuses one that would be. A login
-  /// would give him another name. One that begins here is due in the file before it goes.
+  /// would give him another name. One that begins here is due in the file before it goes. What he only began to write, a `keep` and no word more,
+  /// goes with no key of his: nobody but his own other clients reads it, and the next one stands for it when it is lost.
   pub(super) fn takes(&mut self, acting: bool, line: &Value, now: f64) -> bool {
     if line.get("login").is_some() {
       return false;
     }
-    if key(line).is_empty() || self.lines.contains(line) {
+    let begun = line.get("keep").is_some() && line.as_object().is_some_and(|line| line.keys().all(|word| matches!(&**word, "key" | "keep" | "value" | "was" | "until")));
+    if key(line).is_empty() || begun || self.lines.contains(line) {
       return true;
     }
     if !acting && self.promise.take_if(|(event, until)| now <= *until && fits(event, line)).is_none() {
@@ -44,7 +46,7 @@ impl Sent {
     }
     self.lines.push(line.clone());
     self.lines.drain(..self.lines.len().saturating_sub(MOST));
-    (self.file.text, self.file.due) = (text(&self.lines), 0.0);
+    (self.file.text, self.file.due) = (Value::from(&*self.lines).to_string(), 0.0);
     true
   }
 
@@ -70,14 +72,10 @@ impl Sent {
   }
 }
 
-fn text(lines: &[Value]) -> String {
-  Value::from(lines).to_string()
-}
-
 /// Let a window send again what another one that is closed said, and never got to its session.
 pub(super) fn joins(own: &Path, other: &Path) -> Result<()> {
   let lines = [read::<Vec<Value>>(other, LINES)?, read(own, LINES)?].concat();
-  files::keep(own, LINES, "", text(&lines).as_bytes()).map_err(Fault::at(own))
+  files::keep(own, LINES, "", Value::from(lines).to_string().as_bytes()).map_err(Fault::at(own))
 }
 
 /// Whether a line is the promised event with its words, and nothing else.
@@ -110,6 +108,8 @@ mod tests {
     assert!(!sent.takes(false, &other, 0.0), "a known key lets no other words through");
     assert!(sent.takes(false, &json!({"entries": 0}), 0.0));
     assert!(!sent.takes(true, &json!({"login": "bob"}), 0.0));
+    assert!(sent.takes(false, &json!({"key": "a.2", "keep": "draft", "value": {"text": "h"}, "was": 0, "until": "a.3"}), 0.0));
+    assert!(!sent.takes(false, &json!({"key": "a.2", "keep": "draft", "value": null, "say": "hi"}), 0.0), "a draft takes no word along");
     sent.keeps(r#"{"sent":{}}"#, &Bump::new()).unwrap();
     assert!(!sent.takes(false, &one, 0.0));
     fs::remove_file(path).unwrap();
