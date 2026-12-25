@@ -6,7 +6,7 @@ Each program runs in a pty by the steps of eye.py, with the stand-ins of beside.
 A step can end with `::NAME`, and then OUT/PROGRAM-NAME.png is that window right after it, at full size. `::NAME::SECONDS` films it from before the step on: OUT/PROGRAM-NAME/ gets each new
 frame with its time in its name, and the line of the step tells how many came and how far apart. `roll=110` turns the wheel up 110 times at 120 a second, `roll=-60` down.
 LONG=1 gives an answer of 120 parts, for a scroll. FURB_ROOT names another tree. The window stays open for the next run, for 20 minutes at most, and `real.py end` closes it.
-Its first start brings Ghostty before the other programs for a moment, so it refuses until nobody touched the machine for five minutes, and it gives the place back. The images hold only that window, also while others cover it."""
+It begins behind the other programs. The images hold only that window, also while others cover it."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["pyte", "pillow", "freetype-py", "uharfbuzz", "pyobjc-framework-Quartz"]
@@ -14,7 +14,7 @@ Its first start brings Ghostty before the other programs for a moment, so it ref
 # ///
 import http.server, os, pathlib, pty, re, shutil, socket, subprocess, sys, tempfile, threading, time, types
 
-AT, HOME = "/tmp/furb-mirror.sock", pathlib.Path("/tmp/furb-mirror")
+AT, HOME, TITLE = "/tmp/furb-mirror.sock", pathlib.Path("/tmp/furb-mirror"), "furb-eyes"
 STEPS = ["wait=0::start", "type=repair the sum::typed", "keys=<enter>", "until=The function subtracts", "wait=2.5::works", "until=(?s)adds now.*others", "wait=1.5::answer", "type=/::commands"]
 MIRROR = """import os, socket, sys, tty
 if os.path.exists(sys.argv[1]): os.unlink(sys.argv[1])
@@ -50,8 +50,9 @@ let config = SCStreamConfiguration()
 config.width = Int(window.frame.width); config.height = Int(window.frame.height)
 config.minimumFrameInterval = CMTime(value: 1, timescale: 120); config.queueDepth = 8; config.showsCursor = false
 let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window), configuration: config, delegate: nil)
-try stream.addStreamOutput(out, type: .screen, sampleHandlerQueue: DispatchQueue(label: "frames"))
+try stream.addStreamOutput(out, type: .screen, sampleHandlerQueue: DispatchQueue(label: "frames", qos: .userInteractive))
 try await stream.startCapture()
+for _ in 0..<1000 where out.times.isEmpty { try await Task.sleep(for: .milliseconds(10)) }  // on a busy machine the first frame came seconds after the start, so the step was over before the film began
 print("films"); fflush(stdout)
 try await Task.sleep(for: .seconds(Double(args[2])!))
 try await stream.stopCapture()
@@ -63,37 +64,26 @@ def window():
   import Quartz
   for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionAll, 0):
     at = w["kCGWindowBounds"]
-    if w.get("kCGWindowOwnerName") == "Ghostty" and w.get("kCGWindowName") == "furb-eyes" and at["Width"] > 300 and at["Height"] > 200: return w["kCGWindowNumber"]
-def front(name=""):
-  said = f'tell application "{name}" to activate' if name else 'tell application "System Events" to name of first process whose frontmost is true'
-  return subprocess.run(["osascript", "-e", said], capture_output=True, text=True).stdout.strip()
-def idle():
-  """The seconds since somebody last touched this machine."""
-  import Quartz
-  return Quartz.CGEventSourceSecondsSinceLastEventType(Quartz.kCGEventSourceStateHIDSystemState, Quartz.kCGAnyInputEventType)
+    if w.get("kCGWindowOwnerName") == "Ghostty" and w.get("kCGWindowName") == TITLE and at["Width"] > 300 and at["Height"] > 200: return w["kCGWindowNumber"]
 def mirror(size):
-  """The way into that window, which begins when none is open. An app that `open -g` starts has no window before it was active once, or before it gets a folder to open.
-  That can take the front for a moment, so it begins only when nobody touched the machine for five minutes. `open` by its whole path, since eye.py puts a stand-in of that name into PATH: for a day no window came."""
+  """The way into that window, which begins when none is open. It gets a folder to open with its start: an app that `open -g` starts with none has no window before it was active once, and a second `open` for it brought none in three starts of three.
+  So the program at the front stays there. `open` by its whole path, since eye.py puts a stand-in of that name into PATH: for a day no window came."""
   s = socket.socket(socket.AF_UNIX)
   try: s.connect(AT)
   except OSError:
     HOME.mkdir(exist_ok=True); (HOME / "mirror.py").write_text(MIRROR)
     if not os.path.exists("/Applications/Ghostty.app"): sys.exit("Ghostty is not in /Applications, and a comparison needs a real terminal")
-    if idle() < 300: sys.exit(f"somebody touched this machine {idle():.0f} s ago, and the first start of the window takes the front for a moment: call again after five minutes at rest")
-    was = front()
-    subprocess.run(["/usr/bin/open", "-g", "-n", "-a", "Ghostty", "--args", "--config-default-files=false", "--window-save-state=never", f"--window-width={size[0]}", f"--window-height={size[1]}", "--window-padding-x=0", "--window-padding-y=0",
-                    "--font-size=13", "--background=14191f", "--title=furb-eyes", "--confirm-close-surface=false", "--quit-after-last-window-closed=true", "--macos-titlebar-style=hidden", f"--command=/usr/bin/python3 {HOME}/mirror.py {AT}"], check=True)
-    time.sleep(2); subprocess.run(["/usr/bin/open", "-g", "-a", "Ghostty", str(HOME)], check=True)
+    subprocess.run(["/usr/bin/open", "-g", "-n", "-a", "Ghostty", str(HOME), "--args", "--config-default-files=false", "--window-save-state=never", f"--window-width={size[0]}", f"--window-height={size[1]}", "--window-padding-x=0", "--window-padding-y=0",
+                    "--font-size=13", "--background=14191f", f"--title={TITLE}", "--confirm-close-surface=false", "--quit-after-last-window-closed=true", "--macos-titlebar-style=hidden", f"--command=/usr/bin/python3 {HOME}/mirror.py {AT}"], check=True)
     for _ in range(600):  # at a load of 300 it came 30 s after its start
       time.sleep(0.1)
       try: s.connect(AT); break
       except OSError: s.close(); s = socket.socket(socket.AF_UNIX)
     else: sys.exit("no window of Ghostty came")
-    if front() != was: front(was)
   return s, tuple(map(int, s.recv(99).decode().split("x")))
 
 def film(path, seconds):
-  if not (HOME / "film").exists():
+  if not (HOME / "film").exists() or (HOME / "film.swift").read_text() != FILM:
     HOME.mkdir(exist_ok=True); (HOME / "film.swift").write_text(FILM)
     subprocess.run(["swiftc", "-O", str(HOME / "film.swift"), "-o", str(HOME / "film")], check=True, stderr=subprocess.DEVNULL)
   shutil.rmtree(path, ignore_errors=True)  # the frames of an older film stood among the new ones, and two judges would have read both as one

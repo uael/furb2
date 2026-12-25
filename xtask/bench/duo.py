@@ -126,22 +126,9 @@ elif sys.argv[1] == "text":
 else:
   if lacks := [f"{name}: no such scene" for name in sys.argv[3:] if name not in SCENES] + ["furb-land: no such program in PATH"] * (not shutil.which("furb-land")): sys.exit("\n".join(lacks))  # before a window opens, and in a line: nine calls once gave a traceback each
   out = pathlib.Path(sys.argv[2]).resolve(); out.mkdir(parents=True, exist_ok=True)
-  real.AT, real.HOME = f"/tmp/furb-mirror-{SIZE[0]}.sock", pathlib.Path(f"/tmp/furb-mirror-{SIZE[0]}")
-  title = f"furb-eyes-{SIZE[0]}x{SIZE[1]}"
-  def window():
-    import Quartz
-    for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionAll, 0):
-      at = w["kCGWindowBounds"]
-      if w.get("kCGWindowOwnerName") == "Ghostty" and w.get("kCGWindowName") == title and at["Width"] > 300 and at["Height"] > 200: return w["kCGWindowNumber"]
-  real.window, real.idle = window, lambda: 300  # its start gives the folder at once and leaves the front alone, as 40 looks at it showed, so it waits for no rest of the person
-  run_ = subprocess.run
-  def run(words, *a, **k):
-    if words[:3] == ["/usr/bin/open", "-g", "-n"]: words = [words[0], "-g", "-n", "-a", "Ghostty", str(real.HOME), *words[words.index("--args"):]]
-    elif words[:3] == ["/usr/bin/open", "-g", "-a"]: return None
-    return run_([w.replace("--title=furb-eyes", f"--title={title}") if isinstance(w, str) else w for w in words], *a, **k)
-  real.subprocess = type("P", (), {"run": staticmethod(run), "Popen": subprocess.Popen, "PIPE": subprocess.PIPE, "DEVNULL": subprocess.DEVNULL})
+  real.AT, real.HOME, real.TITLE = f"/tmp/furb-mirror-{SIZE[0]}.sock", pathlib.Path(f"/tmp/furb-mirror-{SIZE[0]}"), f"furb-eyes-{SIZE[0]}x{SIZE[1]}"
   to, size = real.mirror(SIZE)
-  print("size", size, "window", window())
+  print("size", size, "window", real.window())
   SIZE = size
   mine, fork, take = set(), pty.fork, os.read
   def forked():
@@ -156,7 +143,7 @@ else:
   def kept(w, side, name):
     for _ in range(20):  # macOS refused every photo for some minutes at a load of 220, and the scenes of that time were lost
       time.sleep(0.25)
-      if not subprocess.run(["screencapture", "-x", "-o", "-l", str(window()), str(out / f"{name}-{side}.png")]).returncode: return
+      if not subprocess.run(["screencapture", "-x", "-o", "-l", str(real.window()), str(out / f"{name}-{side}.png")]).returncode: return
       time.sleep(1)
     print(f"{side} {name}: failed, since macOS gives no photo", flush=True)
   def shelf(name):
