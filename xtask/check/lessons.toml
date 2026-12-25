@@ -82,6 +82,7 @@ held = [
   { law = "Who is let in at the door of a daemon that is gone, or whose link a newer build closes, is heard by the next one, once.", case = "xtask/check/breaks.py dead_door" },
   { law = "A line that does not fit is refused under its own key.", case = "xtask/check/breaks.py unfit", at = "crates/furb-protocol", line = "named(\"look\").or_else(|| named(\"key\"))", instead = "named(\"\")" },
   { law = "A guest reaches a session that went back to the furb of before.", case = "xtask/check/breaks.py rollback" },
+  { law = "A session goes back also to a furb that has other words for it.", case = "xtask/check/breaks.py rollback", at = "crates/furb", line = "text.contains(Build::ROLLED)", instead = "text == Build::ROLLED" },
   { law = "A session that stands goes on with its own furb or a newer one, and never with an older one or the texts of who opens a window there.", case = "xtask/check/breaks.py lent", at = "crates/furb-protocol", line = 'command.env_remove("FURB_ROOT");', instead = '' },
   { law = "A long text to a session that is busy arrives whole once that goes on.", case = "xtask/check/breaks.py longsaid", at = "crates/furb-protocol", line = 'sent = late(daemon.site, &session, &mut patience),', instead = '(sent, rest) = (late(daemon.site, &session, &mut patience), &[]),' },
   { law = "Who waits for an answer gets it, however often the session begins anew meanwhile.", case = "xtask/check/breaks.py outwaits", at = "crates/furb-protocol", line = 'daemon.starts = starts;', instead = '_ = starts;' },

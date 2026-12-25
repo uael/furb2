@@ -1,6 +1,6 @@
 def rollback(s):
   """A new furb that broke left a Python trace on the first screen, and no word of what helps. One command opens the session with the furb of before, also a session that the new one began."""
-  import hashlib, pathlib, shutil, subprocess
+  import hashlib, pathlib, shutil, subprocess, sys
   from kills import ROOT
   s.end(); (s.place / "build.json").unlink()  # or the way back finds the furb of this session
   text = pathlib.Path(os.environ.get("FURB_ROOT", ROOT))
@@ -11,6 +11,12 @@ def rollback(s):
     at = s.folder / name; at.mkdir()
     for part in "crates/furb-agent/interpreter", "crates/furb-agent/text", "crates/furb-window/widgets", "kits": shutil.copytree(text / part, at / part, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(s.program, at / "furb")
+    if name == "one":  # an older furb can say in other words that a session went back
+      program, words = (at / "furb").read_bytes(), b"This session went back to the furb before"
+      law(words in program, "the program no longer says", words)
+      (at / "furb").chmod(0o755)  # a landing leaves it for reading alone
+      (at / "furb").write_bytes(program.replace(words, b"That" + words[4:]))
+      if sys.platform == "darwin": subprocess.run(["codesign", "-f", "-s", "-", at / "furb"], check=True, capture_output=True)
     return at
   def furb(at, room, *words, most=60):
     got = subprocess.run([at / "furb", *words], cwd=room, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=most)

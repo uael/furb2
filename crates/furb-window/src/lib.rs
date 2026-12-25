@@ -71,4 +71,4 @@ pub struct Here<'a> {
 pub fn open(here: &Here<'_>) -> Result<()> { window::open(here) }
 
 /// Gives back a terminal that a window left for the next one, which then never opened. Say it before any word of furb to a person.
-pub fn gives_back() { window::gives_back(); }
+pub fn gives_back() { window::gives_back() }

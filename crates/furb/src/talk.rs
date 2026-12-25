@@ -160,7 +160,9 @@ pub(crate) fn rollback(here: &Here) -> Result<()> {
   // Its first agent reads that it went back, so it goes on, and one that cannot says why.
   talk(&mut here.daemon(), None, None, |line| match line.pointer("/halted/0") {
     Some(why) => Err(Fault(format!("an agent cannot go on: {why}"))),
-    None => Ok(line.pointer("/entry/said/4").is_some_and(|text| text == Build::ROLLED) && line.pointer("/entry/at").and_then(Value::as_f64) >= Some(begun)),
+    // A furb with other words for it tells those of this one as the reason.
+    None => Ok(line.pointer("/entry/said/4").and_then(Value::as_str).is_some_and(|text| text.contains(Build::ROLLED))
+      && line.pointer("/entry/at").and_then(Value::as_f64) >= Some(begun)),
   })?;
   let name = place.file_name().unwrap_or_default().display();
   print(&format!("{name} goes on with the furb before this one, and nothing of it is lost. A newer one comes by itself, and `furb --in {name} restart` tries this one again"))

@@ -86,6 +86,8 @@ async fn took(mut sandbox: Sandbox, export: fn(&Sandbox) -> Export, texts: &str)
 }
 
 impl Interpreter {
+  pub(crate) fn with_fuel(self, fuel: u64) -> Self { Self { fuel, ..self } }
+
   /// Compile the interpreter, or take what an earlier start compiled.
   pub(crate) fn new(folder: &Path, cache: &Path) -> Result<Self> {
     let engine = Engine::new(&config()).map_err(interpreter)?;

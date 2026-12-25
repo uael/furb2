@@ -96,10 +96,7 @@ impl Interpreter {
 
   /// The same interpreter with another limit for each step and each start of a sandbox, counted in its instructions.
   #[must_use]
-  pub fn with_fuel(mut self, fuel: u64) -> Self {
-    self.0.fuel = fuel;
-    self
-  }
+  pub fn with_fuel(self, fuel: u64) -> Self { Self(self.0.with_fuel(fuel)) }
 
   /// A short name that changes with each build of the interpreter. A snapshot fits only the interpreter that made it, so keep this name with it.
   pub fn name(&self) -> &str {
