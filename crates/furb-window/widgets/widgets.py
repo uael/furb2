@@ -1,6 +1,5 @@
 """The widgets of furb in its window. Each has a name that a kit can wrap, replace or hide, as window.py says."""
 
-def clock(at): return time.strftime("%H:%M", time.localtime(at + me.offset))
 
 def mix(one, two, share):
   """A color between two others, so each shade follows the paper of the terminal."""
@@ -51,15 +50,6 @@ def screen():
   if not now.form and room and room[0] == "c": page = room[2]  # a view of a kit: its middle("") takes what is free, so the foot stays down
   return column(paged(show("top") if late() else held("top")), "", *page, paged(works_ or said) or "", paged(held("questions")), paged(said) if works_ else None, paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
 
-missed_models = set()  # each is asked for once
-def ready(model):
-  """What the kit of a model says of it: whether it is ready, and who answers for it."""
-  every = look(models=True)
-  one = next((m for m in every if fnmatch.fnmatch(model, m["name"]) or model.startswith(m["name"] + "/")), None)
-  if every and model and one is None and model not in missed_models:  # its kit came after the last look, which else waits for its turn
-    missed_models.add(model); seen[json.dumps({"models": True})]["at"] = 0; look(models=True)
-  return one or {}
-
 def leveled(model):
   """A model without its effort, and that effort, which is the end of its name."""
   name, _, last = model.rpartition("/")
@@ -85,7 +75,7 @@ def top():
   if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:4]), ("   ", "")]
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
   if (fits_ := not right or me.width >= 80) and not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
-  if me.linked and fits_ and not me.beside and not fresh(): right += brief(view.agent)
+  if me.linked and fits_ and not me.beside and not fresh(): right += show("brief", view.agent) or []
   name = short(headed(own), max(20, min(40, me.width - 2 * edge() - 12 - min(len(last), 12) - sum(len(str(one[0])) for one in right)))) if (own := next((one for one in siblings.rows or [] if one["id"] == getattr(me, "session", None) and one.get("name")), None)) and not fresh() else ""  # which of his windows this is
   if name == last or name and view.agent != me.first and name != headed(own): name = ""  # beside an agent it stands whole or not at all
   most = min(me.width // 2, me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
@@ -95,12 +85,6 @@ def top():
 
 # The room.
 
-where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and how many of its rows are below, or None at the end
-
-def spent(agent=""):
-  """What an agent cost so far, or all of them, over each compaction, at list price."""
-  those = [m["usd"] for name, m in agents.items() if m.get("usd") is not None and agent in ("", name)]
-  return f"${sum(those):,.2f}" if those else ""
 
 def ends_at():
   """Where the view stands as the last frame shows it. The top of the room stops a scroll, and at its end it follows what comes."""
@@ -111,6 +95,7 @@ def ends_at():
   if now.hit: now.hit = now.hit[0], min(now.hit[1], max(me.hits - 1, 0))
   where.at, where.skip = (None, 0) if last and not skip else (at, skip)
 
+@widget("stand")
 def stand(at, skip):
   """Show the room up to an item, without so many rows at its end. What is shown fills the screen as long as the room has as much."""
   last, most = len(items) - 1, usual()
@@ -130,6 +115,7 @@ def unsent():
 sending = []  # what this person sent and no log holds yet, as the last frame showed it
 @widget("room")
 def room():
+  if view.read and not has("reads"): go(view.agent)  # the kit that showed it is off
   ends_at()
   if now.aim: again(1); now.aim, now.hit = (now.aim, now.hit) if me.now < now.aim[1] else (None, None)
   full, now.full = now.full, False  # what is opened or led to its end has no empty rows under it
@@ -709,6 +695,7 @@ def planned(a, code, those, bad):
 ROLLS = 7  # the rows of a longer program while it works, with the signs that more stands above and below
 
 @functools.lru_cache(200)
+@widget("inked")
 def inked(code):
   """Each line of a program as pieces: colored as one text, since a line inside of a long string says nothing of that by itself."""
   made = [[]]
@@ -1008,6 +995,7 @@ def says_itself(a):
   """What a command of a kit does, in the words of the comment that it begins with: its shell would tell him nothing."""
   return found[1].strip() if a.kind == "bash" and not a.by and (found := re.match(r"(?:set -- .*\n)?# ([^,\n]+)", a.words[0])) else ""
 
+@widget("label")
 def label(a):
   """A call in one line of words."""
   if said := says_itself(a): return [(said, "")]
@@ -1218,6 +1206,7 @@ def answer(a, value):
   now.answers, now.offers = None, (a.agent, a.name)  # his choice stays lit until the session took it
   if not me.linked: notice(f"your answer goes out once the session is back: {chosen(a, value)}", "warn")
 
+@widget("turned")
 def turned():
   """The question that the input answers now, or None."""
   return next((a for a in questions() if (a.agent, a.name) == now.answers), None)
@@ -1283,7 +1272,6 @@ def status():
 
 draft = state("draft", text="", caret=0, start=None, back=0, held="", python=False, other="")  # python: whether he writes Python, and other is what stands in the way that is not chosen. start: where a mark in it begins. back, held: how far back in his messages he is, and what he wrote before
 past = state("past", said=[])
-now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, aim=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
 @on("open")
 def _(*_): now.form = state("form") if kept.get("form") else None  # this file was read before any state was here
 
@@ -1316,6 +1304,7 @@ def word():
     sign = m[1]
   return None if sign + m[2] == now.shut or draft.python and not turned() else (sign, m[2], m.start(2))
 
+@widget("found")
 def found():
   """What completes that word: names or last parts that start with it, before those that hold it. One with sorts=True sorted them itself."""
   at = word()
@@ -1325,8 +1314,8 @@ def found():
   low = at[1].lower() if at else ""
   return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
 
-FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "context", "members", "allow", "help", "quit"  # in this order
-LABELS = {"clear": "Begin anew. As in a new session, with nothing of what was before. /clear back brings it again", "find": "Find in this session", "copy": "Copy the last answer", "context": "See what fills the context", "help": "See what you can do", "quit": "Close this window"}
+FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "members", "allow", "help", "quit"  # in this order
+LABELS = {"clear": "Begin anew. As in a new session, with nothing of what was before. /clear back brings it again", "find": "Find in this session", "copy": "Copy the last answer", "help": "See what you can do", "quit": "Close this window"}
 
 known_as("quit", "exit", "q")
 known_as("clear", "new", "reset")
@@ -1731,7 +1720,7 @@ def enter():
   if name is not None and (command_of(name) or not any(n == name for n, *_ in signed_names(name))):
     if not order(said): draft.text, draft.caret = stood; return
   else:
-    if view.read: to_talk()  # his words stand in the talk
+    if view.read: go(view.agent)  # his words stand in the talk
     where.at, where.skip = None, 0
     send(say=said, to=view.agent)
   keeps(said)
@@ -2164,6 +2153,7 @@ def _():
 @on("pull")
 def pulled(rows_): scroll(rows_)
 
+@widget("spanned")
 def spanned(at=None):
   """How many rows all of the room has, and how many of them are below the screen, or below the item at a place."""
   many = lambda of: sum(of) + of.count(-1) * (1 + usual())
@@ -2411,3 +2401,34 @@ def settings():
 @on("told")
 def settled(line, said):
   if now.form: notice(said, "", 6)
+
+# The way back and forward.
+
+def steps(from_, to):
+  """One view back or forward, as he left it. That of an agent that is gone is left out."""
+  while from_ and from_[-1][0] not in agents: from_.pop()
+  if not from_: return False
+  agent, read, *stood = from_.pop()  # a step within one view says where he stood in it
+  to.append([view.agent, view.read, *[places.get(view.agent)] * len(stood)])
+  trail.steps = True
+  try:
+    if agent != view.agent: go(agent)
+    if read: show("reads", read)
+    elif view.read: go(agent)
+    if stood: places[agent] = stood[0]; refill()
+  finally: trail.steps = False
+
+# The side buttons of a mouse go as in a browser, also over a draft, which stays in the input. What lies over the page is the last place where he went, so back shuts that first.
+@key("back", over=True)
+def _():
+  if dialogs or now.form or now.seek is not None: press("esc")
+  elif trail.was: steps(trail.was, trail.next)
+  elif view.agent != home(): go(home())
+@key("forward", over=True)
+def _():
+  if not dialogs and trail.next: steps(trail.next, trail.was)
+
+def moves_on(): return not (draft.text or dialogs or turned() or now.form or now.seek is not None)
+# In a draft these keys go by a word, and with none by a view.
+for name_, from_, to_ in ("alt+left", "was", "next"), ("alt+right", "next", "was"):
+  key(name_, over=True)(lambda one=from_, to=to_: steps(getattr(trail, one), getattr(trail, to)) if moves_on() else False)

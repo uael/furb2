@@ -1,0 +1,3 @@
+title = "Context"
+about = "Shows how full the context of an agent is and what fills it, and opens each part of what it reads in the place of the talk."
+default = true  # whether each agent runs it from its start

@@ -374,7 +374,7 @@ def load(name, code):
   for one in made:
     found = brought.setdefault(one[1:3], [])
     if one[1] == "widget" and one[0] == name != "furb" and not one[4] and (who := [m[0] for m in found if not m[4] and m[0] not in ("furb", name)]): notice(f"{name} shows {one[2]} in place of {who[-1]}", "warn")
-    found.append(one)
+    found.insert(0 if one[1] == "widget" and not one[4] and all(m[4] for m in found) else len(found), one)  # what a kit wraps can come after the wrap, as when it is read anew
 
 def fault(why):
   where = traceback.extract_tb(why.__traceback__)
@@ -783,6 +783,27 @@ def home():
   return me.opened if me.opened and not gone(me.opened) else me.first
 
 def opens(agent): return [*me.words, "--agent", agent] if me.words else []
+
+# What a kit needs of the page too.
+def clock(at): return time.strftime("%H:%M", time.localtime(at + me.offset))
+where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and how many of its rows are below, or None at the end
+now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, aim=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
+def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k" if n < 1_000_000 else f"{n / 1_000_000:.1f}M".replace(".0M", "M")
+def breadth():
+  """How wide the list of agents and the context are, which stand in one column."""
+  return min(48 if me.wide >= 180 else 40 if me.wide >= 140 else 34, me.wide - 4)
+def spent(agent=""):
+  """What an agent cost so far, or all of them, over each compaction, at list price."""
+  those = [m["usd"] for name, m in agents.items() if m.get("usd") is not None and agent in ("", name)]
+  return f"${sum(those):,.2f}" if those else ""
+missed_models = set()  # each is asked for once
+def ready(model):
+  """What the kit of a model says of it: whether it is ready, and who answers for it."""
+  every = look(models=True)
+  one = next((m for m in every if fnmatch.fnmatch(model, m["name"]) or model.startswith(m["name"] + "/")), None)
+  if every and model and one is None and model not in missed_models:  # its kit came after the last look, which else waits for its turn
+    missed_models.add(model); seen[json.dumps({"models": True})]["at"] = 0; look(models=True)
+  return one or {}
 
 trail = state("trail", was=[], next=[])  # the views that he came through, and those that he went back from, each as [agent, what of its context is read]
 trail.steps = False

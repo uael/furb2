@@ -1,7 +1,7 @@
 """palette: all that he can do, found by a few letters. ctrl+p opens it over the input, and enter or a press does the thing or goes on."""
 
 lately = state("deeds", used=[])  # what he did from here, the newest first
-KEYS = {"help": "f1", "model": "f2", "effort": "f3", "context": "f4", "config": "f6"}  # what he does each day. f5 and f9 belong to kits
+KEYS = {"help": "f1", "model": "f2", "effort": "f3", "config": "f6"}  # what he does each day. f4, f5 and f9 belong to kits
 HAS_KEY = {"quit": "ctrl+d", "stop": "esc esc", **KEYS}
 SAME = re.compile(r"((?:ctrl|alt|shift)\+\S+|esc esc|f\d+) does the same")
 

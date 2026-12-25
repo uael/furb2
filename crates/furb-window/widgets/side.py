@@ -76,6 +76,7 @@ def used_beside(wide, name, note, span, share, on, names, one_span):
   return text((name.ljust(names) + "  ", "bold" if name == payer(agents.get(view.agent, {})) else "dim"), ("━" * part, look_ or "dim"), ("━" * (room - part), "line"), (says, "faint"), right=(f"{share:>5.0%}", look_) if share is not None else ("  not used yet", "faint"), cut=True, on=on)
 def nears(note, share): return note if (share or 0) >= 0.75 else ""  # when it opens again matters once it comes near
 
+@widget("paid rows")
 def paid_rows(wide):
   """The accounts one under the other, or None."""
   own = show("accounts", wide) or []
@@ -159,6 +160,8 @@ def end_row(under, indent):
   more_ = (f"↓ {under} more" if under else "", "faint")
   return box(text(("show fewer", "dim"), lead=over.deep + "  ", right=[more_], cut=True), edge="none", pad=2, on="idle all") if over.rest else text(more_, lead=over.deep + indent)
 
+def tall(node): return len(node[2][2])  # of a box around a column alone, or what stands below in the side is cut
+
 @widget("side")
 def side():
   """The column at the right, from the top to the foot: who works once there are two, then the accounts, and the context on the rows of the input. In a narrow window the list stands over the room when a person asks for it."""
@@ -234,3 +237,6 @@ def _(name):
   one = agents.get(name, {})
   still = [p for p in told_state(name) if len(p) < 3]  # how it stands is cut in its row, and why too
   return [(f"{name}  ", "bold"), *still, ("   " * bool(still), ""), (one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   said something that you have not read" * (name in not_looked()), ""), ("   click to open it" if name != view.agent else "", "faint")]
+
+@widget("list open")
+def _(): return over.open  # whether the list stands over a narrow window, for a kit

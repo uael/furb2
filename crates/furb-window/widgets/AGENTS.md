@@ -7,9 +7,8 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `kernel.py` | the step of the sandbox of a window, after `crates/furb-agent/interpreter/kernel.py` |
 | `window.py` | the doors, the nodes, the state, what comes from the session and what goes out. It draws nothing |
 | `widgets.py` | the widgets of the page. `screen` puts them in their order, from `top` to `foot` |
-| `side.py`, `context.py` | the column at the right: the agents, a place for `accounts`, and what fills the context |
+| `side.py` | the column at the right: the agents, a place for `accounts`, and one for the context |
 | `work.py` | the list at the top of that column: what he asked for, how far each thing is, and why nobody works. A kit gives the rows by `@wrap("wanted")` |
-| `reads.py` | what an agent reads, in the place of the talk |
 | `palette.py` | what ctrl+p finds |
 | `sessions.py` | the other sessions of this machine, in ctrl+p, behind `/sessions` and on the first screen. `do("session", id)` at a key goes there in this terminal |
 | `stopped.py`, `heard.py` | what a stop ends, said before and after it, and whether an agent has read his answer |
