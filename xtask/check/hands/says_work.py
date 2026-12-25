@@ -25,8 +25,8 @@ def at_enter(change):
 
 def unasked(change):
   """On the first page what the kits begin is no work of his. A foot that says how long work takes keeps its keys in place as the number gets wider."""
-  h, foot, _ = opens(change); h.entry("reply", "room", "opus/high", 0, [], []); h.step(far=1.5); h.step(); assert "Working" not in foot() and "stop" not in foot(), foot()
+  h, foot, _ = opens(change); h.entry("bash", None, "git status", "", 600, "/home/ada/room", cause="created"); h.step(far=1.5); h.step(); h.step(far=9); h.step(); assert "Working" not in foot() and "stop" not in foot(), foot()
   h, foot, _ = opens(change, "Paint the door"); place = lambda: h.own["show"]("foot")[2][0][1]["w"]; h.entry("reply", "room", "opus/high", 0, [], []); h.step(far=2); h.step(far=2); h.step(far=2); one, at = foot(), place(); h.step(far=20); two, then = foot(), place()
   assert re.search(r"Working \ds ", one) and re.search(r"Working \d\ds ", two) and at == then > len("  Working 10s"), (one, two, at, then)
 
-LAWS = [(at_enter, None, {SIDE: [("if not (works or on) and agent in (new := spoken_to())", "if 0")]}), (unasked, None, {W: [('(5 if me.shown.get("fresh") else 1)', "0")]}), (unasked, None, {"crates/furb-client/widgets/window.py": [("(6 if me.width >= 80 else 3)", "0")]})]
+LAWS = [(at_enter, None, {SIDE: [("if not (works or on) and agent in (n := spoken_to())", "if 0")]}), (unasked, None, {W: [("not works() or not begun()", "not works()")]}), (unasked, None, {"crates/furb-client/widgets/window.py": [("(6 if me.width >= 80 else 3)", "0")]})]

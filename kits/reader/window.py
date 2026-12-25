@@ -675,9 +675,11 @@ def _():
   if dialogs or now.seek is not None: press("esc")
   elif trail.was: steps(trail.was, trail.next)
   elif view.agent != home(): go(home())
+  else: return False  # another kit can lead further back, to the session before
 @key("forward", over=True)
 def _():
-  if not dialogs and trail.next: steps(trail.next, trail.was)
+  if dialogs or not trail.next: return False
+  steps(trail.next, trail.was)
 
 # In a draft these keys go by a word, and with none by a view.
 for name_, from_, to_ in ("alt+left", "was", "next"), ("alt+right", "next", "was"):

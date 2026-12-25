@@ -11,6 +11,6 @@ def orphans(change):
   h.line(named={"was": "probe", "is": "other"}); h.step(far=1); assert "other" in h.page and "The usage limit" in h.page, "the row is lost with the older name"
   h.line(agents={"other": None}); h.step(far=1); assert "The usage limit" not in h.page, "an agent that ended still waits"
   h = Hand(change); waits(h); one = {"model": "opus/high", "used": 0, "window": 200000, "was": []}
-  h.furb.lives([{**one, "name": "main", "ended": False}, {**one, "name": "probe", "ended": True}]); h.step(far=1); assert "The usage limit" not in h.page, "an agent that ended before the link came back still waits"
+  h.furb.seen["all"] = {"at": 0, "got": []}; h.line(seen="all", agents=[{**one, "name": "main", "ended": False}, {**one, "name": "probe", "ended": True}]); h.step(far=1); assert "The usage limit" not in h.page, "an agent that ended before the link came back still waits"
 
 LAWS = [(orphans, None, {"crates/furb-client/widgets/trouble.py": [("a.agent in living() and (flow", "(flow")]})]

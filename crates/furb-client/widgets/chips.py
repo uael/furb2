@@ -1,7 +1,7 @@
 """chips: what he pastes or names stands as one thing in his draft, at its place, and as the same thing in his message: a picture, a file, a skill or a long text.
 The draft holds the words of a chip, `held` knows what is behind them, and what is sent holds that whole. So a message that comes back into the input has its chips again."""
 
-chips = state("chips", held={}, kinds={})  # by the words that stand in the draft: [kind, what is behind them], and what each name in it was last seen to be
+chips = state("chips", held={}, kinds={})  # by the words in the draft: [kind, what is behind them], and what each name was last seen to be
 was = types.SimpleNamespace(at=0, kinds={})  # where the caret stood before the last key, and the kinds of the last frame
 LINES, LETTERS = 6, 800  # a paste from there on is a chip
 IMAGE = re.compile(r"\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$", re.I)
@@ -25,7 +25,7 @@ def kind_of(word, here=False):
   got = look(paths=name, to=view.agent) if here or not asked_paths(name) else asked_paths(name)["got"]  # the very question of the list, so none waits for a second one. On the page once is enough
   if not me.whole or "came" not in asked_paths(name): return None
   return "folder" * any(p.startswith(name) for p in got) if folder else "file" * (name in got)
-def as_listed(word, kind): return SORT_SIGNS[kind][0] + word[1:]  # as long as it was, so each place in it stays, and a copy of it finds the way back
+def as_listed(word, kind): return SORT_SIGNS[kind][0] + word[1:]  # as long as it was, so each place in it stays
 
 def titled(what):
   """What a long text is, in a few words."""

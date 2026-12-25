@@ -32,7 +32,8 @@ def bears(w):
   for few, row, shown in (("@winn", "◇ winner", "◇winner"), ("@note.", r"≡ docs/note\.md", "≡docs/note.md"), ("@Makef", "≡ Makefile", "≡Makefile"), ("$pai", r"\$paint", "$paint")):
     w.type("see " + few + " now" + "\x1b[D" * 4); w.until(r"(?m)^ *" + row); w.rest(0.5)
     y, line = next((y, line) for y, line in enumerate(w.text().split("\n"), 1) if re.match(" *" + row, line))
-    assert (got := w.inks(y)[re.match(" *" + row, line).end() - 1]) == seen[shown], f"{shown} has the ink {got} in the list, and {seen[shown]} in the input"
+    got, was = w.inks(y)[re.match(" *" + row, line).end() - 1], seen[shown]  # the lit row has a lighter ground, so its ink can be a step lighter
+    assert all(abs(int(got[n:n + 2], 16) - int(was[n:n + 2], 16)) < 28 for n in (0, 2, 4)), f"{shown} has the ink {got} in the list, and {seen[shown]} in the input"
     w.type("\t"); w.until(r"(?m)┃ see " + re.escape(shown) + r" now$"); w.rest(0.3); assert ink(shown) == seen[shown], f"{shown} was picked and has the ink {ink(shown)}"; clear()
   w.type(ALL); whole("in a line"); w.shown("typed")
   w.type("\x1b[D" * 40); whole("with the caret at another place")

@@ -202,7 +202,7 @@ def unread(w):
   w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   id = furb("sessions", "new", str(w.base)); furb("sessions", "rename", id, "Paint the door"); furb("--in", id, "say", "Paint the door")
-  row, home = r"Paint the door +(now|\dm)", f"▪ {w.room.name}"
+  row, home = r"Paint the door( +\S+)? +(now|\dm)", f"▪ {w.room.name}"
   w.until(row); assert "● Paint" not in w.text(), "one that he never saw is told as unread"
   def looks():
     since = time.time()
@@ -314,7 +314,7 @@ def talks(w):
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   (shop := w.base / "shop").mkdir(); id = furb("sessions", "new", str(shop)); furb("sessions", "rename", id, "Paint the door")
   furb("--in", id, "say", "Paint the door"); furb("--in", id, "say", "/start_agent ash"); furb("--in", id, "say", "@ash saw the wood")
-  time = "( +(now|\\dm( ago)?|working|idle))* *$"; at = lambda name: "(?m)(?<=.{145}) " + name + time  # in the side alone, since the input names an agent too
+  time = "( +(shop|now|\\dm( ago)?|working|idle))* *$"; at = lambda name: "(?m)(?<=.{145}) " + name + time  # in the side alone, since the input names an agent too
   w.until(at("Paint the door")); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions"); w.type("ash"); w.until("ash .*(now|idle)", 60); w.shown("talks")
   assert not any("ash" in row[150:] for row in w.text().split("\n")), w.text()
 
@@ -329,8 +329,8 @@ def talks(w):
   w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script")
   picks(at("oak"), "Retire it"); w.until("Retire oak"); w.type("\r"); w.until(r"(?s)\A(?!.* oak )"); w.until(at("Paint the door"))
   for name in "elm", "fir": furb("--in", id, "say", f"/start_agent {name}"); furb("--in", id, "say", f"@{name} hello"); furb("--in", id, "say", f"""/run talk('{name}', command="/run await bash('sleep 99')")""")
-  w.until("Paint the door +2 at work"); w.point(9, 9); w.shown("talks_work")
-  new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(shop)))); new.until("(?s)Or go on with.*Paint the door +2 at work"); assert not re.search("(?m) (elm|fir) +(now|working|idle)", new.text()), new.text(); new.shown("talks_first"); new.kill()
+  w.until("Paint the door( +\\S+)? +2 (agents )?working"); w.point(9, 9); w.shown("talks_work")
+  new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(shop)))); new.until("(?s)Or go on with.*Paint the door( +\\S+)? +2 (agents )?working"); assert not re.search("(?m) (elm|fir) +(now|working|idle)", new.text()), new.text(); new.shown("talks_first"); new.kill()
   subprocess.Popen([w.furb, "--in", id, "say", """/run talk('elm', command="/run await ask(bool, 'May I paint it red?', '@people')")"""], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
   w.until("elm +asks you"); assert not re.search("(?m) fir +(now|working|idle)", w.text()), w.text(); w.shown("talks_asks")
 
@@ -339,9 +339,9 @@ def goes_back(w):
   w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   (shop := w.base / "shop").mkdir(); id = furb("sessions", "new", str(shop)); furb("sessions", "rename", id, "Paint the door"); furb("--in", id, "say", "Saw the wood")
-  row = r"(?m) Paint the door +(now|\dm|working)"
+  row = r"(?m) Paint the door( +\S+)? +(now|\dm|working)"
   def there(shows="back to"):
-    w.until(row); at = w.find(row); w.point(*at); w.until("Paint the door +¶"); w.press(*at)  # the page of before stands until this window has the list, and takes no press
+    w.until(row); at = w.find(row); w.point(*at); w.until("Paint the door( +\\S+)? +¶"); w.press(*at)  # the page of before stands until this window has the list, and takes no press
     w.until("(?s)┃ Saw the wood.*to main +script"); w.until(shows)
   def back(): w.until("(?s)┃ Wash the car.*┃ half a draft.*to main +script"); w.until(row)
   w.type("half a draft"); w.until("┃ half a draft"); there(); w.point(9, 9); w.shown("goes_back"); w.type("\x1b[1;3D"); back(); w.shown("goes_back_there")
@@ -385,9 +385,9 @@ def logo(w):
     (w.base / name / ".git").mkdir(parents=True); (w.base / name / ".git/HEAD").write_text("ref: refs/heads/red\n"); (w.base / name / "docs").mkdir()
     furb("sessions", "rename", furb("sessions", "new", str(w.base / name)), f"Paint the {name}")
   (w.base / "shop/docs/Logo.png").write_bytes(image)
-  w.until("▪ shop"); w.until("▪ barn"); assert not w.images(), w.images()
+  w.until("▪ Paint the shop"); w.until("▪ Paint the barn"); assert not w.images(), w.images()
   w.rest(1); w.kill(); w.size, w.raw, w.terminal = (198, 50), b"", "kitty(0.41.1)"; w.open()
-  w.until("(?m)\U0010eeee[^ \n]*\U0010eeee[^ \n]*shop"); w.until("▪ barn"); w.shown("logo")
+  w.until("(?m)\U0010eeee[^ \n]*\U0010eeee[^ \n]*Paint the shop"); w.until("▪ Paint the barn"); w.shown("logo")
   assert [one[:2] for one in w.images().values()] == [(2, 1)], w.images().keys()
 
 # Sessions of other machines.

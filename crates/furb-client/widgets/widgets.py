@@ -598,7 +598,7 @@ def program(i):
   """A program of an agent. One that only says something shows what it says, and no block."""
   a = i.call
   if not a.value and str(a.error or "").startswith(NEEDS) and (states(a.agent) or agents.get(a.agent, {}).get("last") != a.name): return None  # the row at the input says it, or it is over
-  if a.error == "stopped" and not a.value and (not stopper(a) or i.key in told_stop()): return None  # its agent cut it for newer words, and asks for another however late
+  if a.error == "stopped" and not a.value and (not stopper(a) or i.key in told_stop()): return None  # its agent cut it for newer words
   if a.error and not a.value: return column("", text((stopped_by(a) if a.error == "stopped" else f"{a.words[0]} did not answer: {plain(str(a.error))}", "bad" if a.error != "stopped" else "dim"), lead=icon("failed" if a.error != "stopped" else "stopped"), most=6, left=2))
   if a.end is None: return writes(a)
   if not a.value: return None  # a past came before the word whether it still runs, and that word comes next
@@ -625,9 +625,9 @@ def program(i):
   took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 and not (how != "shut" and live_ and max(b.lasted for b in live_) >= lasted - 1) else ""  # the line that runs says the same
   told = [(one[0], "dim" if one[1] == "bad" and mended else one[1], *one[2:]) for one in summed(live_ if live_ and how == "shut" else those, bad, how == "shut")]
   if how == "shut" and told == [("Computed", "")] and (r_ := unsaid(a, those)): told = [("Printed ", ""), (short(next((r for r in reversed(r_) if re.search(r"\w", r)), r_[-1]).strip(), 90), "")]
-  why = plain(str(bad[1])).strip() if bad and not mended and how == "shut" and not re.match(r"exit \d+: ", str(bad[1])) else ""  # a fault says why at once
+  why = plain(str(bad[1])).strip() if bad and not mended and how == "shut" and not re.match(r"exit \d+: ", str(bad[1])) else ""
   if bad and how == "shut" and (b := culprit(those, bad)) and b.kind == "bash": told = [("Ran ", ""), (short(ran_as(b.words[0]), 90), "")]
-  if odd and how == "shut" and not bad and (at_ := next((b for b in those[::-1] if b.kind == "bash" and fault_of(b)), None)):  # what failed goes first
+  if odd and how == "shut" and not bad and (at_ := next((b for b in those[::-1] if b.kind == "bash" and fault_of(b)), None)):
     rest_ = summed([b for b in those if b is not at_], None, True) if those[1:] else []
     told = [("Ran ", ""), (short(ran_as(at_.words[0]), 60), ""), *([(", ", "dim"), (rest_[0][0][:1].lower() + rest_[0][0][1:], *rest_[0][1:]), *rest_[1:]] if rest_ else [])]
   if note := noted_(code, plan["hot"]): told = [(note, ""), *[("   ", "")] * bool(told), *[(told[0][0][:1].lower() + told[0][0][1:], "dim"), *told[1:]]]
@@ -686,7 +686,7 @@ def came_of(b):
     if why := waits_for(b): return few(f"waits: {why}", "dim")
     if wrong := fault_of(b): return few(wrong, "warn")
     if b.value and b.value[0] == 1 and not count and re.search(r"grep|\brg\b", str(b.words[0])): return few("found nothing")
-    says = "" if re.fullmatch(r"[\d.]+ ?m?s|True|False|None" + r"|[\d.,]+" * (b.end is None), last) else last  # a word that says nothing alone, and a time beside the time
+    says = "" if re.fullmatch(r"[\d.]+ ?m?s|True|False|None" + r"|[\d.,]+" * (b.end is None), last) else last  # it says nothing alone
     return [[*one] for one in few(says if says and len(says) <= 48 else many(count, "line") if says or count > 1 else "")]  # as printed
   if b.end is None or b.kind == "talk": return []
   if b.kind == "write":
@@ -859,7 +859,7 @@ def coded(a, code, those, bad, shown, whole, key):
     for b in runs_: lit_at.setdefault((b.agent, b.name), me.now)
     lit_ = bool(runs_) or any(me.now - lit_at.get((b.agent, b.name), 0) < 0.3 for b in here)  # what ends a moment after it showed keeps its ground that long, or the line flashes
     if lit_ and not runs_: again(0.3)
-    sign_ = sign(max(runs_, key=on_him)) if runs_ else (icon("failed")[0], "bad aside") if fails else (str(n), "faint aside")  # one sign alone
+    sign_ = sign(max(runs_, key=on_him)) if runs_ else (icon("failed")[0], "bad aside") if fails else (str(n), "faint aside")  # one sign
     lead = [(f"{sign_[0].strip():>{wide}}  ", sign_[1], *[f"whole {key}"] * (bool(runs_) and not whole))]
     got = came_of(here[0]) if len(here) == 1 and not (runs_ and here[0].kind == "bash") else overdue(here[0]) if len(here) == 1 else (overdue(runs_[0]) if len(runs_) == 1 and runs_[0].kind == "bash" else [(f"  {len(runs_)} running", "dim")] * (len(runs_) > 1)) if runs_ and len(here) > 1 else came_of(here[-1]) if here and not runs_ else []
     took = (seconds(int(lasted) if runs_ else lasted)) if lasted >= 1 else ""
@@ -973,7 +973,7 @@ def told_value(v, most=200):
 def unsaid(a, those):
   """The lines that a program printed and that no call of it shows."""
   said = plain(a.printed[-MUCH:].split("Traceback (most recent call last)")[0]).strip("\n")
-  said = re.sub(r"(?m)^(\$ .*|[~\w./-]+), (?:\d+ of )?\d+ lines(\. .*|, since you printed none.*)?$\n?|^@\d+$\n?", "", said)  # the head of an output that a line above shows
+  said = re.sub(r"(?m)^(\$ .*|[~\w./-]+), (?:\d+ of )?\d+ lines(\. .*|, since you printed none.*)?$\n?|^@\d+$\n?", "", said)  # its head
   shown = "\n".join(plain(str(b.value[1] if b.kind == "bash" else b.value)[:MUCH * 8]) + " " + " ".join(str(w)[:MUCH] for w in b.words) for b in those if b.value) if said else ""
   whole, part, words_ = {r.strip() for r in shown.split("\n")}, shown[:MUCH * 4], {*shown.split()}
   rows = [r for r in said.split("\n") if r.strip() and r.strip() not in whole]
@@ -1120,7 +1120,7 @@ def summed(those, bad, alone):
     if runs := sum(b.end is None for b in of):  # what still runs is told as it is now, with how many of its kind are done
       at = next((n for n in range(first, len(made)) if made[n][0].strip(", ")), None)
       word = at is not None and next((w for w in NOW if made[at][0].startswith(w)), "")
-      waits = {(show("queued", b) or "").partition(":")[0] for b in of if b.end is None} if k == "bash" else {}  # a kit says why it does not run
+      waits = {(show("queued", b) or "").partition(":")[0] for b in of if b.end is None} if k == "bash" else {}  # a kit says why it waits
       if word: made[at] = (f"{waits.pop()}," if len(waits) == 1 and all(waits) else NOW[word]) + made[at][0][len(word):], *made[at][1:]
       lost = sum(bool(b.error) and b.error != "stopped" for b in of if b.end is not None)
       if word: made += [(f", {n} {how}", "dim") for n, how in ((len(of) - runs - lost, "done"), (lost, "failed")) if n]
@@ -1155,7 +1155,7 @@ def label(a):
     case "talk", [to, *_]: return [("talk to ", "dim"), to]
   return [(a.kind + " ", "dim"), short(" ".join(map(str, a.words)))]
 
-def on_him(a): return a.kind == "ask" and (str(a.words[0])[:1] == "@" or any(q.agent == a.words[0] for q in questions()))  # nothing goes on there until he answers
+def on_him(a): return a.kind == "ask" and (str(a.words[0])[:1] == "@" or any(q.agent == a.words[0] for q in questions()))  # it waits on him
 def sign(a):
   if a.end is None: return icon("asks") if on_him(a) else (spin() + " ", "accent aside turns")
   return icon("failed" if a.error and a.error != "stopped" else "came")
@@ -1311,7 +1311,7 @@ def doing(agent):
   if (his := orders.get((agent, rest[0].by), ""))[:1] == "/" and his[:5] != "/run ": return [(short(his, 60), "dim")], rest[0].at
   if len(rest) == 1:
     said = "".join(s for s, _ in pieces(label(rest[0])))
-    return [("running ", "dim"), (short(said if rest[0].kind != "bash" or len(said) <= 24 else tool(str(rest[0].words[0])), 60), "")], rest[0].at
+    return [("running ", "dim"), (short(said if (a := rest[0]).kind != "bash" or len(said) <= 24 else tool(str(a.words[0])), 60), "")], a.at
   kind = "bash" if any(a.kind == "bash" for a in rest) else rest[0].kind  # of several kinds the one that a person knows best
   rest = [a for a in rest if a.kind == kind]
   if kind in ("read", "files"): return [("reading files", "dim")], min(a.at for a in rest)
@@ -1460,7 +1460,7 @@ def found():
   f = at and (sorts("complete").get(at[0]) or (argued(draft.text[:draft.caret]) or [None])[0])
   got = f and call("complete", f, at[1]) or []
   rows = {g[0]: g for g in got}
-  return stay(got if not at or getattr(f, "sorts", False) else [rows[one] for one in nearest(rows, at[1])][:200], at)  # one with sorts filters and sorts by itself
+  return stay(got if not at or getattr(f, "sorts", False) else [rows[one] for one in nearest(rows, at[1])][:200], at)  # sorts: by itself
 
 def stay(got, at):
   """The rows of a word as he saw them, with what came since below those in sight, so none moves from under his finger."""
@@ -1531,7 +1531,7 @@ def commands(so):
     seek = re.compile("(?:^|_)" + ".*?".join(map(re.escape, low)))
     close = [(len(m[0]), n, label) for n, (_, _, _, label) in every.items() if label and (m := seek.search(n))]
     return [[n, label, "similar"] for _, n, label in sorted(close)[:5]]
-  if any(one[0].lower() == low for _, _, one in got): got = [g for g in got if g[0] < 1 or g[2][0].lower() == low]  # a name that stands there whole is no search
+  if any(one[0].lower() == low for _, _, one in got): got = [g for g in got if g[0] < 1 or g[2][0].lower() == low]  # a whole name
   return [one for _, _, one in sorted(got, key=lambda g: g[:2])]
 commands.sorts = True
 
@@ -1812,7 +1812,7 @@ def typed():
   goes = aimed(draft.text)
   if now.seek is not None and not asks_keys(): return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
   hint = "You can only read here" if me.may == "read" else f"{view.agent} has finished. A message to it opens it again" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Message {view.agent}" + (f" in {short(own_, 24)}" if (own_ := show("session name", "", True)) else "") if view.agent != me.first or begun() or me.back and not me.whole and not fresh() else "Describe a task, or ask anything"
-  soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("will be sent after your last words", "warn")) or quiet()
+  soon = (p := me.promised) and p[1] > me.now and (again(p[1] - me.now) or ("will be sent after your last words", "warn")) or quiet()
   return plate(column(edit(draft.text, draft.caret, hint=hint, rest=ghost(), most=max(3, me.height // 3), **({"from": draft.start} if picked() else {}), **({"code": [*([len(part), look_] for part, look_ in python(draft.text[:20000])), [0, ""]]} if draft.python else {})), *steered(goes if goes[:1] not in ("", "@") else view.agent, goes if goes[:1] == "@" else "", soon)), "fill", edge="bar", style="line" if not me.focused else "keyword" if draft.python else "accent")
 
 @widget("offers")
@@ -1893,8 +1893,8 @@ def foot():
   ways_, sends_, more_, twice = [one for one in offered_ if one[1] == "sessions"], [one for one in offered_ if one[0][-6:] == "+enter"], [one for one in offered_ if one[0] != "esc esc" and one[1] != "sessions" and one[0][-6:] != "+enter"], [one for one in offered_ if one[0] == "esc esc"]  # that key stands last, the way to other sessions goes before what is only typed, and another way to send beside enter
   if where.at is not None: return hints(*back, ("ctrl+end", "to the latest", "ctrl+end"), *sends_, *more_, ("pageup", "further back", "pageup"), ("ctrl+f", "find", "ctrl+f"))
   if view.agent in spoken_to(): now.works = now.works and min(now.works, me.now) or me.now  # he asked for it, so its very frame says so
-  elif not works(): now.works = 0.0
-  elif not now.works: now.works = me.now + (5 if me.shown.get("fresh") else 1)  # what ends in a moment is a flash, and on the first page the kits begin
+  elif not works() or not begun(): now.works = 0.0  # until the first word the kits begin, and he asked for nothing
+  elif not now.works: now.works = me.now + 1  # what ends in a moment is a flash
   if now.works > me.now: again(now.works - me.now)
   stop = [("esc esc", "stop", "")] * bool(0 < now.works <= me.now and not back and (view.agent in spoken_to() or any(stopper(a) != "you" for a in own_work(view.agent)) or any(agent == view.agent for agent, *_ in requests())))
   writes_ = [("enter", "run" if draft.python else "send", "enter"), (own_ := "shift+enter" if me.releases else "ctrl+j", "new line", own_)] if draft.text else [] if draft.python else [("/", "commands", "type /")]

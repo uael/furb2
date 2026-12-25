@@ -15,6 +15,6 @@ def sessions(w):
   assert time.monotonic() - began > 1 or b"Describe a task" not in w.raw[at:], "an empty page stood between the two sessions"  # after a second it says that it loads
   w.type("/sessions\r"); w.until("Search sessions"); w.until("Wash the car"); w.shown("sessions"); assert not re.search("Paint the door +(idle|work)", w.text()), w.text()  # the one that he is in is no choice
   w.type("\r"); w.until("┃ Wash the car"); w.until("┃ a draft")
-  w.resize(150, 50); w.until("Sessions +⌃B"); w.press(*w.find("Paint the door +\\S")); w.until("┃ Paint the door"); w.until("(?s)Sessions +⌃B.*Wash the car +(now|\\dm)"); w.rest(1); w.shown("sessions_side"); w.press(*w.find("Wash the car +\\S")); w.until("┃ a draft")
+  w.resize(150, 50); w.until("Sessions +⌃B"); w.press(*w.find("Paint the door +\\S")); w.until("┃ Paint the door"); w.until("(?s)Sessions +⌃B.*Wash the car( +\\S+)? +(now|\\dm)"); w.rest(1); w.shown("sessions_side"); w.press(*w.find("Wash the car +\\S")); w.until("┃ a draft")
   w.rest(2); w.type("\x10paint\r"); w.until("┃ Paint the door")  # with no wait between the letters and enter
   new = type(w)(w.base, 66, 45, words=("--in", empty)); new.until("(?s)Or go on with.*Wash the car"); new.shown("sessions_first"); new.press(*new.find("Paint the door")); new.until("┃ Paint the door")

@@ -16,6 +16,7 @@ def stays_put(w):
   for name in ("Paint", "Saw", "Mend"): ids[name] = furb("sessions", "new", str(shop)); furb("sessions", "rename", ids[name], f"{name} it"); furb("--in", ids[name], "say", f"{name} it"); w.rest(1.5)
   row = lambda name: w.find(rf"(?m)^ +([?●] )?{name} it +shop")[1]  # the side names them too, further right
   asks = lambda name: rf"(?m)^ +\? {name} it +shop +Which color"
-  w.type("/sessions\r"); w.until(r"(?s)Idle\b.*it +shop.*it +shop.*it +shop"); w.type("\x1b[B"); w.until("2 of 3"); was = {name: row(name) for name in ids}
+  for name in ids: w.until(rf"{name} it +(now|\dm)")  # one that works as the list opens keeps its place under Working
+  w.type("/sessions\r"); w.until(r"(?s)Idle\b.*it +shop.*it +shop.*it +shop"); w.type("\x1b[B"); w.rest(1); was = {name: row(name) for name in ids}
   last = max(ids, key=was.get); furb("--in", ids[last], "say", "again"); w.until(asks(last)); w.shown("stays_put"); assert {name: row(name) for name in ids} == was, w.text()
   w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)"); w.type("/sessions\r"); w.until(rf"Waits for you.*\n +\? {last} it"); w.type("\r"); w.until("Which color")

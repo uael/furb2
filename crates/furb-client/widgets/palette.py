@@ -203,7 +203,7 @@ def rows_of(p, those):
   p.more = sum(n is not None for _, n in lines[p.first + high:])
   room, beside = me.width - 2 * edge() - 4, lambda one: getattr(one, "beside", "")
   long = [len(one.name) + len(beside(one)) + 2 * bool(beside(one)) for one in those]
-  p.broad = max(p.broad, max([n for n in long if n <= (24 if room < 86 else 44)] or [22]) + 2)  # a longer one moves its own row alone
+  p.broad = max(p.broad, max([n for n in long if n <= (24 if room < 86 else 44)] or [22]) + 2)  # not a longer one
   keys_ = max(len(one.tells[1]) if one.tells else len(keyed(one.key)) for one in those) + 2
   slashes = 0 if p.of else (k := min(20 if room >= 86 else 15, max([len(d.tells[0] if d.tells else d.slash or "") for d in those], default=0) + 2)) * (k > 2)
   def drawn_(one, n):
@@ -213,7 +213,7 @@ def rows_of(p, those):
     bar, wide_, says_ = level_bar(n, one.name * (p.of == "model"), on_, min(p.broad, room * (12 if p.of else 9) // 20), 7 + keys_ + slashes, all_ := (f"{one.now}   " * (p.of == "model" and one.now > "") + re.sub(rf"^{re.escape(one.name)}(?![\w-])[ ,:]*", "", one.about)).strip())
     hid, lost, says_ = says_ != all_, bar and not says_ and one.now and len(one.name) + 9 <= wide_, says_.removeprefix(one.now).strip() if p.of == "model" else says_
     from_ = one.name.rfind("/") + 1 if bar and wide_ <= len(one.name) else len(one.under) + 1 if p.of == "model" and one.name.lower().startswith(f"{one.under or 0}/".lower()) and one.name[-1:] != "/" else 0  # beside its levels a long name keeps its last part
-    wide_ = len(one.name) - from_ + 2 if lost else wide_ if bar else max(wide_, min(len(one.name) - from_ + 2, room * 60 // 100))  # a longer one moves its own row alone
+    wide_ = len(one.name) - from_ + 2 if lost else wide_ if bar else max(wide_, min(len(one.name) - from_ + 2, room * 60 // 100))  # not a longer one
     called_ = [*([(c, "bold accent" if k in one.lit else look_) for k, c in enumerate(one.name) if k >= from_] if one.lit else [(one.name[from_:], look_)]), *[("  " + beside(one), "faint")] * bool(beside(one))]
     slash_, key_, *ink_ = one.tells or (one.slash, keyed(one.key))
     about_ = text((one.now + "  " * bool(one.now and says_), "accent" if one.now == "current" else ""), (says_, ink_[0] if ink_ and ink_[0] else "" if on_ else "dim"), grow=True, cut=True)

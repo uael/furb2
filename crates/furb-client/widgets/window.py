@@ -132,17 +132,17 @@ def toggle(on, *ways, keyed_="", air=2):
 
 def sheet(title, *rows, count="", told="", field=None, said=None, under=""):
   """A panel over the page, one plate that grows up from the input: its title, the way out, its rows, under them what the last one hides, then the field in which he types."""
-  head = text((title, "bold"), (f"  {told}" * bool(told), "dim"), (f"  {count}" * (count != ""), "faint"), right=[("      esc", "faint", "key esc"), (*(icon(" close") if (way := getattr(lies("sheet"), "back", "close")) == "close" else (f" {way}", "faint")), "key esc")])
-  return plate(column(head, row(text("", grow=True), text("", w=11, on="key esc")), *[*rows, under] * bool(rows), *[parted()] * bool(rows and field), *[field, said] * bool(field)), "fill", role="sheet", on="tell plate")
+  head = text(*(title if type(title) is list else [(title, "bold")]), (f"  {told}" * bool(told), "dim"), (f"  {count}" * (count != ""), "faint"), right=[("      esc", "faint", "key esc"), (*(icon(" close") if (way := getattr(lies("sheet"), "back", "close")) == "close" else (f" {way}", "faint")), "key esc")])
+  return plate(column(head, row(text("", grow=True), text("", w=11, on="key esc")), *rows, *[under] * (bool(rows) and under is not None), *[parted()] * bool(rows and field), *[field, said] * bool(field)), "fill", role="sheet", on="tell plate")
 def hints(*those, right=None, last=(), on="key", left=None):
   """The keys that do something now, as many as fit, each a button too. left stands before them, what the agent does now when none is given, its first piece in the column of signs."""
   size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
-  if left is None: left, those, last = show("standing") or [], those if last else those[:-1], last or those[-1:]  # of the keys of a view the last one is the way out
+  if left is None: left, those, last = show("standing") or [], those if last else those[:-1], last or those[-1:]  # the last is the way out
   if over_page() and me.width < 90: last = [one for one in last if one[0] != "esc"]  # the corner of the sheet has it
   long = lambda: measured(left) + 3 + next((max(0, (6 if me.width >= 80 else 3) - len(p[0])) for p in left if p[1] == "faint" and re.fullmatch(r"( \d[\w ]*)?", p[0])), 0) if left else 0  # the time has a place, so no key moves as its number grows
   room = lambda: me.width - 2 * edge() - long()
   if left and me.width < 80 and sum(map(size, [*those[:1], *last])) + 2 > room(): left = []  # what he can do goes first
-  if taker() and sum(map(size, (*those, *last))) > room() + 1:  # what the keys of a view do is never left out, so a narrow window has a second row of them
+  if taker() and sum(map(size, (*those, *last))) > room() + 1:  # never left out, so a narrow window has a second row
     n = next(n for n in range(len(those), -1, -1) if sum(map(size, those[:n])) < room())
     if 0 < n: return column(hints(*those[:n], on=on, left=left), *(below[2] if (below := hints(*those[n:], last=last, right=right, on=on, left=[]))[0] == "c" else [below]))
   shown, fixed = [], 2 + 2 * edge() + long() + measured(pieces(right or [])) + sum(map(size, last))
@@ -199,7 +199,7 @@ def inline(line, base="", on=None):  # what stands in bold, leaning and struck w
     else:
       said = said.translate(RAISED) if how == "note" else re.sub(r"^ (.*\S.*) $", r"\1", said)
       file = how == "code" and re.fullmatch(r"(?!\d)[\w./-]*\w\.\w{1,6}(:\d+)?", said)
-      name = how == "code" and re.fullmatch(r"(?=\d*[a-f])(?=[a-f]*\d)[0-9a-f]{7,40}|(?:bash|read|write|files|ask|reply)\d+", said)  # it opens nothing, so a press copies it
+      name = how == "code" and re.fullmatch(r"(?=\d*[a-f])(?=[a-f]*\d)[0-9a-f]{7,40}|(?:bash|read|write|files|ask|reply)\d+", said)  # copied
       made.append([homed(said), ink, on or (f"link {said}" if how == "bare" else f"file {said}" if file else f"clip {said}" if name else None)])
   return [p if p[-1] else p[:2] for p in [*made, [homed(line[at:]), base, on]] if p[0]]
 
@@ -815,7 +815,7 @@ class Program:
 
 class Call:
   """Something that an agent did or still does. end is the time of its end, or None."""
-  end = value = error = answered = guess = over = None  # guess: its end was not told, so an open one of that name takes it back. over: its end as a place on the page
+  end = value = error = answered = guess = over = None  # guess: its end was not told, an open one takes it back. over: its end there
   line = row = 0  # the line of the program that made it, and its row in the log of its agent
   under, item, parts = "", None, ()  # the program that made it, its row on the page, and the programs that worked on it when a kit asked it
   printed = ""  # what a program printed, or the fault that ended it, once its agent was told
@@ -832,7 +832,7 @@ every, items = [], []  # each thing of the session, and those of them that the v
 heights = []  # how many rows each of items takes, -1 for one never drawn. A sum over it costs nothing in any session
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands", "bound"  # what is done once the log holds it
 me.did = me.drawn = 0  # when a command or a write ended last, since a list of files of before can lack one, and when a frame was made
-me.quiet, me.then, me.seq = None, None, 0  # how long what came can wait for a frame, and when the last frame wanted the next one
+me.quiet, me.then, me.seq, me.news = None, None, 0, 0  # how long what came can wait for a frame, when the last frame wanted the next
 me.last, me.past, me.asking = {}, {}, None  # by agent the last row here, by view the place before which more stands, the view that waits
 here = set()  # each row that is here, since a view and that of main both bring what an agent told people
 me.empty = 0  # how many answers in a row brought nothing older to the view
@@ -927,6 +927,7 @@ def unfold(agent, row):
   me.dirty = True
   refill()
 
+@still
 def living(): return {name: one for name, one in agents.items() if "model" in one and not one.get("errand") or name == me.first}
 def ends(name):
   """An agent is gone. What it did stays, for who looks at it."""
@@ -1307,7 +1308,7 @@ def line(said):
       closed = {f["said"][1] for f in entries if f["said"][0] == "done"}  # what runs stands at the end, however far back it began
       for f in entries:
         kind, name, own = f["said"][0], f"{f['said'][0]}{f['row']}", agents.setdefault(f["agent"], State())
-        if {kind, name, (f.get("line") or "").partition(":")[0]} & {"done", *closed}: was = own.get("last", ""); entry(**f); own["last"] = was
+        if {kind, name, str(f.get("line")).partition(":")[0]} & {"done", *closed}: was = own.get("last", ""); entry(**f); own["last"] = was
         if kind == "done" or name in closed or not (a := begins(f["agent"], name, kind, f["said"][1], f["said"][2:], f["at"])).guess: continue
         a.end = a.guess = None; touched.add(a); unended[:] = [*(b for b in unended if b is not a), a]  # it came in one step with the past
     case {"first": name}: me.first = name
@@ -1407,6 +1408,7 @@ def receive(kind, *x):
   said = x[0] if kind == "line" else {}
   its = [said["entry"]["agent"]] if "entry" in said else said.get("flow", ())[:1] or [name for k in ("waits", "commands", "agents") for name in said.get(k, ())]
   me.seq += "flow" not in said  # what one frame worked out holds no more, also when the next one comes later
+  me.news += "flow" not in said and kind not in ("type", "wheel", "rest", "laid", "cell")  # what can change how an agent stands
   gap = (0.2 if view.agent in its else 1) if its else 1 if "seen" in said and "bytes" not in said else 0
   me.quiet = gap if me.quiet is None else min(me.quiet, gap)
   me.acting = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel"
@@ -1495,7 +1497,7 @@ def leaves():
 
 def draw():
   gap, me.quiet = me.quiet, None
-  if me.linked and me.sees != view.agent: me.sees = view.agent; do("send", {"view": view.agent, "most": 0})  # the session tells the commands of this one alone
+  if me.linked and me.sees != view.agent: me.sees = view.agent; do("send", {"view": view.agent, "most": 0})  # it tells the commands of this one
   next_ = max(me.drawn + (me.now - max(me.near, me.began) > 60), min(me.then or 1e300, me.drawn + (gap or 0)))  # what others write shows with the next frame, and with nobody at the keys for a minute it draws once a second
   if me.near != me.now > 0 and not me.dirty and me.now < next_: me.due = min(me.due or 1e300, next_); return None
   me.frame, opens = {}, not me.whole and me.now - me.began < 1

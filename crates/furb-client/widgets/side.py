@@ -1,7 +1,7 @@
 """side: who works in this session, one row for each agent, and a press on a card opens its work in the room."""
 
 aside = state("agents", show=None)  # False once a person shut the side of a wide window
-over = types.SimpleNamespace(first=0, rest=False, names=0, kept=set(), files=False, file=0, deep="", about="Sessions")  # the first card of the list, whether each agent has a row, which ones had one last, whether the files that changed do, the first of these, how far its rows are set in below the session, and which part stands over a narrow window
+over = types.SimpleNamespace(first=0, rest=False, names=0, kept=set(), files=False, file=0, deep="", about="Sessions", home="Sessions", under=0, at=None, cards=[])  # the first card of the list, whether each agent has a row, which ones had one last, whether the files that changed do, the first of these, how far its rows are set in below the session, which part stands over a narrow window and the name of its first one, how many agents stand below the last row, and the order with what it was worked out from
 
 def since(s): return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
 
@@ -27,7 +27,7 @@ def stands(agent):
     if any(a.kind == "reply" for a in works): return 1, ("  ", ""), doing(agent)[1], [*still[:4], ("  ", ""), *doing(agent)[0]]
     if states(agent)[0][0]["state"] == "stuck": return 0, icon("stuck"), states(agent)[0][1], still
     return 3, icon("paused"), states(agent)[0][1], still
-  if not (works or on) and agent in (new := spoken_to()): again(6 - me.now + new[agent]); return 1, ("  ", ""), new[agent], [("working", "dim")]
+  if not (works or on) and agent in (n := spoken_to()): again(6 - me.now + n[agent]); return 1, ("  ", ""), n[agent], [("working", "dim")]
   if works:
     says, at = doing(agent) if any(a.agent == agent for a in going()) else ([("working", "dim")], min(a.at for a in works))
     if says[0][0] == "limit ": return 2, ("  ", ""), at, says  # it does no work until then
@@ -55,12 +55,14 @@ rested = {}  # since when each agent that rests does so
 @once
 def ordered():
   """The agents with how each stands: main, those that he keeps at the top, who needs him, who works, waits and rests."""
+  if over.at == (at_ := (me.news, int(me.now), view.agent)): return over.cards  # with 90 agents it took half of a frame, for each letter
   those = [(name, stands(name)) for name in living()]
-  for n, (name, how) in enumerate(those):  # what a kit notes of one at rest is no work of his: his row and his time stay until he works again, or a press meets another one
+  for n, (name, how) in enumerate(those):  # what a kit notes of one at rest moves no row, or a press meets another one
     if how[0] != 3 or not me.whole: rested.pop(name, None)
     else: those[n] = name, (*how[:2], rested.setdefault(name, how[2]), *how[3:])
   kept_ = show("kept") or {}  # what a kit knows of the places that he chose: those at the top begin with 0, those of a group with 2
-  return sorted(those, key=lambda c: (c[0] != me.first, kept_.get(c[0], (1,)), c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))
+  over.at, over.cards = at_, sorted(those, key=lambda c: (c[0] != me.first, kept_.get(c[0], (1,)), c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))
+  return over.cards
 
 @widget("gave")
 def gave(agent):
@@ -72,7 +74,7 @@ def card(agent, how):
   on, gone_ = agent == view.agent, me.now - (at or me.now)
   if rank < 3: again(1 - me.now % 1 if gone_ < 60 else 60 - gone_ % 60)  # an hour needs no seconds, and each draws the page
   if sign == ("  ", "") and agent in (show("unread") or ()): sign = icon("unread")
-  time_ = since(gone_) + " ago" * (rank == 3) if gone_ >= 60 else "now" * bool(at) if rank == 3 else f"{int(gone_)}s" if gone_ >= 1 else ""
+  time_ = since(gone_) if gone_ >= 60 else "now" * bool(at) if rank == 3 else f"{int(gone_)}s" if gone_ >= 1 else ""
   owed_ = min((asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked), default=at)  # a step is short, the work long
   if rank == 1 and owed_ and me.now - owed_ >= no_result.after and (last := show("gave", agent)) is not None and (dry := me.now - max(owed_, last)) >= no_result.after:
     if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does
@@ -91,7 +93,7 @@ def card(agent, how):
   if long_() > left_ < 12 and len(ran_) > 12 and len(tool(ran_)) <= left_: says = [(tool(ran_), "")]  # its program alone
   if long_() > left_ < 12: says, time_ = [("working", "dim")] * (rank == 1 and left_ > 6), ago_  # a scrap says nothing: the tip has all of it, and the time still tells since when
   if says: called = called.ljust(column_)
-  return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1], *[f"how {agent}"] * bool(sign[0].strip())), right=(time_, "faint"), cut=True), edge="none", pad=2, fill=lit() if on else "", on=f"agent {agent}")
+  return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1], *[f"how {agent}"] * bool(sign[0].strip())), right=(time_, "faint"), cut=True), edge="none", pad=2, fill="fill" * on, on=f"agent {agent}")
 
 @widget("accounts")
 def paid_by(wide):
@@ -175,17 +177,31 @@ def side():
 
 class Side(View):
   """The parts as a sheet, flush with its title, for a window with no room beside the page: who works, or what is used up, one key apart."""
-  lasts = False
+  lasts, at, edge, those = False, "", 0, []  # at: the press of the lit row. edge: the end at which he goes on once they scrolled
   def sheet(self):
     if me.wide >= 110: return self.end()
-    (title, told), *rows = parts(me.height - 9, over.about)
-    return sheet(title, *([kind, {k: v for k, v in o.items() if k not in ("before", "after")}, *x] for kind, o, *x in rows), told=told)
-  def move(self, by): over.first += by
-  def keys(self): return [("tab", *(("usage", lambda: turns_to("Usage")) if over.about != "Usage" else ("sessions", lambda: turns_to("Sessions"))))] if show("accounts", 40) or show("context", 40) else []
+    title, *rows = parts(me.height - 9, over.about)
+    if title != "Usage": over.home = title
+    rows = [[kind, {k: v for k, v in o.items() if k not in ("before", "after")}, *x] for kind, o, *x in rows]
+    self.those = [o["on"] for _, o, *_ in rows if re.match(r"(agent|switch|idle|siblings)\b", o.get("on", ""))] * (title != "Usage")
+    if self.those and self.at not in self.those: self.at = next((on for on in self.those[::-self.edge or 1] if on[:6] == "agent " and (self.edge or on[6:] == view.agent)), self.those[0])
+    for one in rows * bool(self.those): one[1]["fill"] = "mark" * (one[1].get("on") == self.at)
+    ways = [(name, "bold") if name == title else (name, "dim", f"beside {name}") for name in (over.home, *["Usage"] * any(key_ == "tab" for key_, *_ in self.keys()))]
+    return sheet([ways[0], ("   ", ""), *ways[1:]], *(brighter(one) if one[1].get("fill") == "mark" else one for one in rows), under=None)
+  def move(self, by):
+    ends_ = [on for on in self.those if on[:6] == "agent "]
+    if by > 0 and over.under > 0 and self.at in ends_[-1:] or by < 0 and over.first and self.at in ends_[:1]: over.first += by; self.at, self.edge = "", 1 if by > 0 else -1
+    elif self.those: self.at = self.those[max(0, min(self.those.index(self.at) + by, len(self.those) - 1))]
+  def keys(self):
+    to = ("tab", "usage", lambda: turns_to("Usage")) if over.about != "Usage" else ("tab", "sessions", lambda: turns_to("Sessions"))
+    return [MOVES, ("enter", "open", lambda: pressed(self.at))] * any(self.those) + [to] * bool(show("accounts", 40) or show("context", 40))
   def __call__(self, name, *x): return (turns_to("Sessions") if over.about == "Usage" else self.end()) if name == "ctrl+b" else super().__call__(name, *x)
+def brighter(x):
+  """A row with the ink of the text for all that is dim in it."""
+  if type(x) is dict: return {k: v if type(v) is str else brighter(v) for k, v in x.items()}
+  return [y if n == 0 and type(y) is str else brighter(y) for n, y in enumerate(x)] if type(x) in (list, tuple) else "" if x in ("dim", "faint") else x
 def turns_to(about): over.about = about; Side.open()
 click("beside")(turns_to)
-def lit(): return "mark" if Side.shown() else "fill"
 
 def parts(height, alone=""):
   """The rows of the side within a height. alone: the one part that stands there, its title first."""
@@ -193,14 +209,14 @@ def parts(height, alone=""):
   cards = ordered()
   under_ = [n for n in (paid_rows(wide - 4), show("context", wide - 4)) if n and alone != "Sessions"]
   foot_ = [x for n in under_ for x in (blank, box(n, edge="none", pad=2))]  # the context ends on the last row of the window
-  if alone == "Usage": return [(alone, ""), *foot_[1:]]
+  if alone == "Usage": return [alone, *foot_[1:]]
   work_ = None if alone else show("work", wide - 4, (height - 20) // 4)
   work_ = work_ and box(work_, edge="none", pad=2)
   most = height - sum(tall(n) + 1 for n in under_) - 1 - (tall(work_) + 1 if work_ else 0)
   if work_ and most < min(len(cards), 7) + 5: most, work_ = most + tall(work_) + 1, None  # an opened context needs the height
   near_ = show("near", wide - 4, max(2, most - min(len(cards), 7) - 4))
   before_, own_, others = near_ or ([], [], [])  # its own row begins with what stands before the name
-  over.deep = " " * len(own_[0][0]) if own_ else ""
+  over.deep = "  " * bool(own_ and own_[0][0])  # a logo is as wide as the square
   picks_ = show("picks") or []  # what a kit offers for several of them at once
   most -= (len(before_) + len(others) + 1) * bool(near_) + len(picks_)
   shown_ = few_of(cards, max(4, height // 3) if alone else 4)
@@ -211,11 +227,11 @@ def parts(height, alone=""):
   high = max(1, min(len(rows), most - over.rest))
   over.names = min(max((len(c[0]) + 2 * (c[0] in (show("kept") or {})) for c in cards), default=0), 24)  # of all
   over.first = max(0, min(over.first, len(rows) - high))
-  under = len(rows) - over.first - high
+  over.under = under = len(rows) - over.first - high
   heads = [*(own_ or [("Agents", "dim")]), *(show("needs_you", [how for _, how in cards]) or [])]
   busy = (n := sum(how[0] == 1 for _, how in cards)) and len(cards) > 1 and f"  {n} working" or ""
   hides_ = (keyed("ctrl+b"), "faint")
-  if near_: head = [*[box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2)] * (not alone), *before_, box(text(*heads, right=(busy, "dim"), cut=True), edge="none", pad=2, fill=lit() if len(cards) == 1 else "", on=f"own {me.session}")]
+  if near_: head = [*[box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2)] * (not alone), *before_, box(text(*heads, right=(busy, "dim"), cut=True), edge="none", pad=2, fill="fill" * (len(cards) == 1), on=f"own {me.session}")]
   elif alone: head = []
   else: head = [box(text(*heads, (busy, "faint"), right=hides_ if sum(len(said) for said, *_ in heads) + len(busy) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2)]
   team_ = len(cards) > 1 or not under_
@@ -223,7 +239,7 @@ def parts(height, alone=""):
   if work_: list_ = [*list_, *[blank] * bool(list_), work_]
   high_ = lambda: sum(tall(n) if n[0] == "b" and n[2] and n[2][0] == "c" else 1 for n in list_) + sum(tall(n) + 1 for n in under_)
   if not alone and (it := show("changed", wide - 4, height - high_() - 1)): list_ += [*[blank]*bool(list_), box(it, edge="none", pad=2)]
-  return [("Sessions", "") if near_ else ("Agents", "".join(p[0] for p in heads[1:]).strip() + busy)] * bool(alone) + [*list_, *[blank] * (0 if alone else max(0, height - high_())), *foot_]
+  return ["Sessions" if near_ else "Agents"] * bool(alone) + [*list_, *[blank] * (0 if alone else max(0, height - high_())), *foot_]
 
 @wheel("side", "agent", "idle")
 def _(rows): over.first += 1 if rows > 0 else -1
