@@ -702,6 +702,7 @@ lines = [
   { says = "A list that an agent opens while he writes takes none of his keys before tab, and stands above his draft.", run = "hands", at = "crates/furb-window/widgets" },
   { says = "He takes single points of an answer into his input as quotes, writes below each, and the agent gets each reply with its point.", at = "crates/furb-window/widgets" },
   { says = "The list behind a slash holds what a person uses, grouped by kit, and a few letters find the rest.", run = "flows:commands", at = "crates/furb-window/widgets" },
+  { says = "Behind a slash a command tells its key, and letters that lie apart in a name find it as a guess, which the first enter only puts into the input.", run = "window:guesses", at = "crates/furb-window/widgets" },
   { says = "A message can wait until the work rests: he sees it stand there, and can change it or take it back.", at = "crates/furb-window/widgets" },
   { says = "An exclamation mark before a command runs it in the folder at once, as other harnesses do, and the agent knows what it gave.", at = "crates/furb-window/widgets" },
 ]

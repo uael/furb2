@@ -1398,17 +1398,21 @@ def wording(n):
 def commands(so):
   """What a person uses. Once letters stand there it is each command that fits, those for agents too, with its kit: a name that begins so, all of a kit that begins so, a name that holds it, then what it is for. git: gives those of that kit alone."""
   low, every = so.lower(), usage()
-  if not low: signed_names(""); return [[n, label] for n, (_, _, _, label) in every.items() if label]
+  if not low: signed_names(""); return [[n, label, keyed(HAS_KEY.get(n, ""))] for n, (_, _, _, label) in every.items() if label]
   kit, colon, name = low.rpartition(":")
   if colon: return sorted([[f"{of}:{n.rpartition(':')[2]}", label or about, ""] for n, (_, about, of, label) in every.items() if of.lower() == kit and name in n.rpartition(":")[2].lower()], key=lambda g: not g[0].lower().startswith(low))
   def rank(n, of, label): return 0 if n.lower().startswith(low) else 1 if of.lower().startswith(low) else 2 if low in n.lower() else 3 if low in label.lower() else None
   same = {}  # by the names of other programs and by older ones too: the one that he types stands at the right of the row
   for word, n in ({word: f() for word, f in sorts("as").items()} | older_names()).items():
     if word.startswith(low) and (n not in same or word == low): same[n] = word
-  got = [(fit, not label, [n, label or about, of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None and (fit < 1 or n not in same)]
+  got = [(fit, not label, [n, label or about, keyed(HAS_KEY.get(n, "")) or of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None and (fit < 1 or n not in same)]
   got += [(0.5 if same[n] == low else 2.5, not label, [n, label or about, f"/{same[n]}"]) for n, (_, about, _, label) in every.items() if n in same and not n.lower().startswith(low)]
   got += [(1.5 if n.startswith(low) else 2.2, False, [n, f"Off now. {about}", "turn on"]) for n, (_, about) in sleeping().items() if low in n]
   got += [(fit, False, [n, about, what.removesuffix("s")]) for n, about, what in signed_names(low) if n not in every and (fit := rank(n, "", about)) is not None and (fit < 3 or len(low) > 2)]
+  if not got and low[1:]:  # letters that lie apart are a guess, so enter only puts it in
+    seek = re.compile("(?:^|_)" + ".*?".join(map(re.escape, low)))
+    close = [(len(m[0]), n, label) for n, (_, _, _, label) in every.items() if label and (m := seek.search(n))]
+    return [[n, label, "similar"] for _, n, label in sorted(close)[:5]]
   return [one for _, _, one in sorted(got, key=lambda g: g[:2])]
 commands.sorts = True
 
@@ -1586,7 +1590,7 @@ def listed():
   long_ = sorted(len(g[0]) for g in got)  # the few longest of many names are cut, so that the words of all others have their room
   wide = min(long_[-1 if len(got) <= 8 or long_[-1] <= 24 else len(got) * 3 // 4] + 4, me.width // 2)
   all_, room_ = got[now.pick][1], me.width - 2 * edge() - 4
-  whole_ = [] if got[now.pick][2:] or 2 * sum(len(g[1]) > room_ - wide for g in got) < len(got) else ["", text((short(all_, 2 * room_ - 16), ""), lead="  "), *[""] * (len(all_) <= room_ - 2)]  # what the row of the chosen one cuts stands below, always as tall
+  whole_ = [] if got[now.pick][3:] or at[1] and got[now.pick][2:] or 2 * sum(len(g[1]) > room_ - wide for g in got) < len(got) else ["", text((short(all_, 2 * room_ - 16), ""), lead="  "), *[""] * (len(all_) <= room_ - 2)]  # what the row of the chosen one cuts stands below, always as tall
   rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
   on_row.drawn = plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + "   type to find more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None, *whole_, late), "fill", pad=0)
@@ -1698,7 +1702,7 @@ def foot():
   if got := found():
     at, name = word(), got[now.pick % len(got)][0]
     if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"run {way}", "enter"), *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"))
-    runs_ = at[0] == "/" and bool(one := command_of(name)) and not any(w["must"] for w in one[0])
+    runs_ = at[0] == "/" and got[now.pick % len(got)][2:] != ["similar"] and bool(one := command_of(name)) and not any(w["must"] for w in one[0])
     return hints(("enter", "run" if runs_ else "select" if at[1] != name else "send", "enter"), *[("tab", "insert", "tab")] * runs_, *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"), right=(f"for {view.agent} in this session", "faint") if at[0] in ("/model", "/effort") and not runs_ else ("", ""))
   back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
   offered_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
@@ -1747,8 +1751,9 @@ def enter():
   if got and at[1] != got[now.pick % len(got)][0]:
     name = got[now.pick % len(got)][0]
     if at[0] == "@" and got[now.pick % len(got)][3:] == ["agent"] and draft.text.strip() == "@" + at[1]: go(name); return fill("")  # one that he picks with no word for it is where he wants to go
+    guess = got[now.pick % len(got)][2:] == ["similar"]
     tab()
-    if at[0] != "/" or not (one := command_of(name)) or any(w["must"] for w in one[0]): return  # behind a skill words mostly follow
+    if at[0] != "/" or guess or not (one := command_of(name)) or any(w["must"] for w in one[0]): return  # behind a skill words mostly follow
   elif got and at[0] == "/" and any(w["must"] for w in (command_of(at[1]) or ([],))[0]): return change(draft.caret, draft.caret, " ")  # it needs a word more, so its choices open
   said = whole(draft.text).strip()
   if not said: return
