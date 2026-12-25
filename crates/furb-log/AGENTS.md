@@ -23,11 +23,12 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - A table that is worked out from rows keeps the last row that it counts and `made` of `life`, and is filled anew when either differs: an older furb adds rows without it, and its copy takes the table along and then deletes rows, so later ones pass that row again (85).
 - What a reply cost is what a provider says: from 0 to a trillion counts, all else is not told, since an error there comes again at each start.
 - `USE TEMP B-TREE` in `explain query plan` says that long texts are sorted on the disk: find the rows first and then the texts by `row in (..)`, as `CHANGES` in src/life.rs. `order by row` beside such a term walks the whole log: write `+row`.
-- Who reads by `entry` names `kind`, `row` and `key` before `said`, which joins `long`: with `key glob 'done reply*'` 8 s became 1. The keys alone answer `key >= 'done reply' and key < 'done replz'` from their index. No index holds `at`, and it costs a seek for each row: find the first row of a time by halves, as `before` in `xtask/check/cached.py`.
-- What is asked again and again asks after the last row that was looked at, as `first`, and keeps the one number that it needs of a long text, as `cuts` (else 400 MB a second with 500 agents).
+- Who reads by `entry` names `kind`, `row` and `key` before `said`, which joins `long`. The keys alone answer `key >= 'done reply' and key < 'done replz'` from their index. No index holds `at`, and it costs a seek for each row: find the first row of a time by halves.
+- What is asked again and again asks after the last row that was looked at, as `first`, and keeps the one number that it needs of a long text, as `cuts`.
 - To read the whole past is a seek for each long text: 950 MB took 137 s by reads of 4 KB, and 14 through `mmap_size`, as `load` in src/memory.rs.
+- A query of several lines stands in a `.sql` file, by `include_str!` inside `concat!`, as `open.sql`: play it on a real log with `mode=ro` before a build.
 - What cannot be read is no empty value: only what is not there counts as none. The one lenient place is the time of the last spare.
-- A save of `pages` changes a clone of the file. ext4 has none and copies the whole memory: 40 of 180 MB held each other up for 14 s at GitHub, of 80 MB for 1 s. Before you call a check with large memories red, look at `Dirty` in `/proc/meminfo`.
+- A save of `pages` changes a clone of the file. ext4 has none and copies the whole memory: 40 of 180 MB took 14 s at GitHub. Before you call a check with large memories red, look at `Dirty` in `/proc/meminfo`.
 - A test of a change starts from a log that the older build made. One changed byte in `pages` gives a wrong answer with no fault.
 
 ## From outside the daemon
