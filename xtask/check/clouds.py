@@ -25,6 +25,8 @@ FAULTS = {
   "a command that writes in its clone goes there": ("not all(re.fullmatch(STEP, step)", "not all(True"),
   "a command that names another place of this machine goes there": ("if re.search(HERE, bare) or", "if"),
   "another project goes there": ("or first(folder) != first(home)", ""),
+  "a play that only compiles builds a furb first": ('"none" if compiles(commands) else key', "key"),
+  "a play that runs a furb gets none": (" and not re.search(FURB, command)", ""),
   "a try goes there though no machine is free": ("many >= OURS[False] or here", "here"),
   "a machine whose commands ended counts yet": ("sum(any(n not in codes for n in group) for group in groups)", "len(groups)"),
   "one play takes all machines": ("return min(WIDE[mac], ", "return max(0, "),
@@ -99,6 +101,8 @@ def faults(text):
     six = [[0, 1], [2], [3], [4], [5], [6]]; counts = [cloud.holds(six, codes, mac) for codes, mac in (({0}, False), ({0, 1, 2, 3, 4, 5}, False), ({0}, True), (range(7), False))]
     if counts != [4, 1, 2, 0]: found.append(f"a play of six machines counts as {counts}")
     if f"&& {cloud.WIDE[True]} || {cloud.WIDE[False]} }}}}" not in (HERE.parents[1] / ".github/workflows/prove.yml").read_text(): found.append(f"prove.yml gives a play other machines than {cloud.WIDE}")
+    if (given := [cloud.compiles(commands) for commands in (["cargo test -p furb 2>&1 | tail"], ["cargo clippy -p a", "cargo xtask check b"], ["cargo test -p a; python3 b.py"])]) != [True, False, False]: found.append(f"of three plays these get no furb: {given}")
+    if '"none" if compiles(commands) else key(at, tree, mac)' not in text: found.append("a play that only compiles waits for a build of furb")
     if (split := cloud.machines(["a", "b # alone", "c", "d", "e"])) != [[1], [0, 2, 3], [4]]: found.append(f"five commands, one of them alone, go to {split}")
     cloud.subprocess, went = types.SimpleNamespace(run=lambda *_, **__: types.SimpleNamespace(returncode=0)), []
     for command, wait, many in (("cargo xtask try kits/a -- cargo xtask check a", 0, 0), ("cargo xtask try kits/a -- cargo xtask check a", 90, 0), ("cargo xtask try --over a -- 'cargo test -p a'", 0, 0), ("cargo xtask try --over a -- 'cargo test -p a'", 90, 14), ("cargo xtask check a", 90, 0)):

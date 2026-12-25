@@ -25,6 +25,7 @@ RUST = r"\bcargo (test|nextest|clippy|build)\b|\bcrates/"  # what compiles goes 
 HERE = r"""(?:^|[\s"'=(])(?:/|~)|\$\{?(?:HOME|TMPDIR)\b|\btarget/(?!ready\b)|macos|[<>`]|\$\("""  # another place of this machine, its system, or a file that somebody reads afterwards
 STEP = r"""(?x) \s* (?: (?: export | time | nice (?: (?:\ -n)?\ -?\d+ )? | timeout\ \d+ | \w+=[^\s$]* ) (?: \s+ | $ ) )*
   (?: (?: cargo\ (?: test | nextest | clippy | xtask\ check )\b (?! .* --fix ) | (?: uv\ run | python[\d.]* )\ .* \b (?: xtask/check | kits/\w+ )/\w+\.py | git\ (?: grep | log | show | diff )\b | (?: tail | head | grep | cut | sort | uniq | wc | echo | uptime )\b | sed\ (?! -i ) ) .* )? \s*"""  # proves or reads, and changes nothing where it runs
+CARGO, FURB = r"\bcargo (test|nextest|clippy)\b", r"\bxtask\b|\.(py|sh)\b|\bFURB|\btarget/|\bcargo (build|run)\b"  # a play that only compiles gets no furb: that build took 46 s of a machine for nothing
 NEXT = 5  # seconds until a play asks git again which of its commands ended
 LOOK = 15  # seconds between two looks at the list of runs. All who wait share one, since a person has 5,000 calls in an hour: at one look a second for each play that the list lacked they were gone in ten minutes, and every play broke
 TAIL = 25  # lines of each command that are told, and its whole output lies in a file
@@ -136,6 +137,10 @@ def machines(commands):
   rest = [n for n in range(len(commands)) if n not in own]
   return [[n] for n in own] + [rest[at:at + SIDE] for at in range(0, len(rest), SIDE)]
 
+def compiles(commands):
+  """Whether a play only compiles and tests crates, so nothing there runs a furb that is built first."""
+  return all(re.search(CARGO, command) and not re.search(FURB, command) for command in commands)
+
 def plays(at, tree, home, commands, mac=False, raw=False):
   """Plays these commands on a commit of this tree, tells what each said, and gives the highest exit code. home is the main folder, whose origin is at GitHub. With raw it writes what they wrote and nothing else."""
   told = lambda text: print(f"[{text}]", file=sys.stderr, flush=True)
@@ -161,8 +166,8 @@ def plays(at, tree, home, commands, mac=False, raw=False):
       time.sleep(NEXT); late += NEXT
       if late % 60 < NEXT: going(home)  # the file of a play that was killed goes
     if not lands: said("git", "push", "-q", origin, f"{at}:{DRAFTS}{name}", at=tree)
-    furb = key(at, tree, mac)
-    built = json.loads(api(f"caches?key={furb}&ref=refs/heads/main", home))["total_count"] > 0
+    furb = "none" if compiles(commands) else key(at, tree, mac)
+    built = furb == "none" or json.loads(api(f"caches?key={furb}&ref=refs/heads/main", home))["total_count"] > 0
     given = {"commit": at, "name": name, "commands": json.dumps([[f"{n} {commands[n]}" for n in group] for group in groups]), "key": furb, "machine": "macos-15" if mac else "ubuntu-latest"}
     said("gh", "workflow", "run", "prove", "--ref", "main", *[word for one in given.items() for word in ("-f", "=".join(one))], at=home)
     until = time.monotonic() + 120
