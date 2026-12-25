@@ -6,7 +6,7 @@ def unreads(w):
   import sys
   main = sys.modules["__main__"]
   w.until("to main +script"); w.type("half a thought"); w.until("┃ half a thought")
-  at = w.session() / "window.1.json"
+  at = w.session() / "slot.1.json"
   while not at.exists() or b"half a thought" not in at.read_bytes(): w.read(0.05)  # the bound of the check ends it
   w.kill(); at.chmod(0); w.raw = b""; w.open()
   while w.fd in main.OPEN and "What shall we do" not in w.text(): w.read(0.05)

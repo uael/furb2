@@ -11,5 +11,5 @@ def refuses(w):
     w.rest(1.5); assert "a later thought" in w.text(), "the window did not go on:\n" + w.brief()
   finally: folder.chmod(0o755)
   assert w.said() == ["one two three"], w.said()
-  while not any(b"a later thought" in at.read_bytes() for at in folder.glob("window.*.json")): w.read(0.05)  # the bound of the check ends it
+  while not any(b"a later thought" in at.read_bytes() for at in folder.glob("slot.*.json")): w.read(0.05)  # the bound of the check ends it
   w.kill(); w.open(); w.until("┃ a later thought")

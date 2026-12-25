@@ -5,7 +5,7 @@ def leaves(w):
   """The page that the last window left stands there at once, before a widget of the new one runs, also after a kill. He looked at an empty screen until its sandbox stood, which takes seconds after a landing."""
   import sys, time
   w.until("to main +script"); w.type("hello there\r"); w.until("(?m)^ +heard you"); late = time.monotonic() + sys.modules["__main__"].LAST
-  while not any(b"heard you" in one.read_bytes().rsplit(b'","', 1)[0].rsplit(b',["', 1)[-1] for one in w.base.rglob("window.*.json")): assert time.monotonic() < late, "no page is kept"; w.read(0.05)
+  while not any(b"heard you" in one.read_bytes().rsplit(b'","', 1)[0].rsplit(b',["', 1)[-1] for one in w.base.rglob("slot.*.json")): assert time.monotonic() < late, "no page is kept"; w.read(0.05)
   w.kill(); made = lambda: [*w.base.rglob("snapshots/*.window.*"), *w.base.rglob("*.past*")]
   assert made(), "nothing that makes a start fast stands where this looks"
   for one in made(): one.unlink()

@@ -4,10 +4,13 @@ use super::{PAUSE, now};
 use crate::{Fault, Result};
 use furb_machine::{files::{self, Kind}, held};
 use rustix::process::{Pid, getpid, test_kill_process};
-use serde_json::{Value, json};
-use std::{fs, io::{self, BufReader, Read as _}, os::unix::fs::FileExt as _, path::{Path, PathBuf}, thread::{self, JoinHandle}};
+use serde_json::{Map, Value, json};
+use std::{collections::BTreeMap, ffi::OsStr, fs, io::{self, BufReader, Read as _}, os::unix::fs::FileExt as _, path::{Path, PathBuf}, thread::{self, JoinHandle}};
 
-const STATE: Kind = Kind { name: "window", version: 1 };
+/// The form of [`Kept`]. Another form gets another name of its file: a furb of before, to which a session can go back, then has its own as it was.
+const KEPT: Kind = Kind { name: "slot", version: 1 };
+/// What a furb of before keeps, the state alone, in `window.NAME.json`.
+const OLDER: Kind = Kind { name: "window", version: 1 };
 /// How long after a disk refused a text it is tried again.
 const AGAIN: f64 = 1.0;
 
@@ -29,6 +32,8 @@ pub(super) struct Slot {
 /// What the widgets keep, each line that went out in the name of the person and may go again, and the page in its parts and as it was drawn, both in JSON.
 /// No sandbox sees the lines.
 type Kept = (Value, Vec<Value>, Left);
+/// What each widget keeps, by its name. The widgets can begin with no other form, so nothing else reaches them.
+type State = Option<BTreeMap<String, Map<String, Value>>>;
 
 /// The page that a window leaves: its parts and the page as the widgets gave it, both in JSON, and how many empty rows stood under the end of the feed.
 pub(super) type Left = (String, String, usize);
@@ -36,13 +41,14 @@ pub(super) type Left = (String, String, usize);
 impl Slot {
   /// Take a slot that no other window holds. One whose window becomes a newer build at this moment is still its own.
   fn take(folder: &Path, name: &str) -> Result<Option<Self>> {
+    // An older furb holds a slot by the same lock.
     let (path, mut left) = (folder.join(format!("window.{name}.lock")), String::new());
     let Some(mut lock) = held(&path).map_err(Fault::at(&path))? else { return Ok(None) };
     lock.read_to_string(&mut left).map_err(Fault::at(&path))?;
     let left = left.parse().ok().and_then(Pid::from_raw);
     let mine = left == Some(getpid());
     let comes = !mine && left.is_some_and(|pid| test_kill_process(pid).is_ok());
-    Ok((!comes).then(|| Self { name: name.to_owned(), path: path.with_extension("json"), lock, mine, due: f64::INFINITY, writes: None, refused: None }))
+    Ok((!comes).then(|| Self { name: name.to_owned(), path: folder.join(format!("slot.{name}.json")), lock, mine, due: f64::INFINITY, writes: None, refused: None }))
   }
 
   /// The slot of a window that opens, on an agent or on none: the one that it left as the build before, else that of the window which closed last
@@ -55,8 +61,8 @@ impl Slot {
     let door = folder.join("window.lock");
     let _door = fs::OpenOptions::new().write(true).create(true).truncate(false).open(&door).and_then(|file| file.lock().map(|()| file)).map_err(Fault::at(&door))?;
     let mut names: Vec<_> = fs::read_dir(folder).map_err(Fault::at(folder))?.flatten().filter_map(|one| {
-      let name = one.file_name().to_str()?.strip_prefix("window.")?.to_owned();
-      let name = name.strip_suffix(".json")?.to_owned();
+      let name = one.file_name().into_string().ok()?;
+      let name = name.strip_prefix("slot.").or_else(|| name.strip_prefix("window."))?.strip_suffix(".json")?.to_owned();
       Some((of(&name) == agent, one.metadata().and_then(|file| file.modified()).ok(), name))
     }).collect();
     names.sort_unstable_by(|one, two| two.cmp(one));
@@ -68,7 +74,7 @@ impl Slot {
       new.ok_or(why)?
     };
     let mut all = match names.first() {
-      Some((.., name)) if own.is_none() => (kept(&folder.join(format!("window.{name}.json")))?.0, Vec::new(), Left::default()),
+      Some((.., name)) if own.is_none() => (kept(&folder.join(format!("slot.{name}.json")))?.0, Vec::new(), Left::default()),
       _ => kept(&slot.path)?,
     };
     if own.is_none() && let Some(state) = all.0.as_object_mut() {
@@ -98,7 +104,7 @@ impl Slot {
     }
     own.splice(..0, lines);
     for (one, text) in [(self, json!([state, own, left])), (other, json!([theirs, [], page]))] {
-      files::keep(&one.path, STATE, "", text.to_string().as_bytes()).map_err(Fault::at(&one.path))?;
+      files::keep(&one.path, KEPT, "", text.to_string().as_bytes()).map_err(Fault::at(&one.path))?;
     }
     Ok(theirs)
   }
@@ -118,7 +124,7 @@ impl Slot {
     }
     let (path, state, lines, left) = (self.path.clone(), state.to_owned(), Value::from(lines), left.clone());
     self.due = f64::INFINITY;
-    self.writes = Some(thread::spawn(move || files::keep(&path, STATE, "", format!("[{state},{lines},{}]", json!(left)).as_bytes())));
+    self.writes = Some(thread::spawn(move || files::keep(&path, KEPT, "", format!("[{state},{lines},{}]", json!(left)).as_bytes())));
     let late = self.hears(whole);
     news.or(late)
   }
@@ -149,13 +155,18 @@ fn of(name: &str) -> &str {
   name.rsplit_once('@').map_or("", |(agent, _)| agent)
 }
 
-/// What a window kept, or nothing when no file stands there. One that gives nothing was torn: it is set aside, and the widgets tell their person of it. One
-/// of an older furb holds the state alone. One that the disk does not give is an error, since the next write would take its place.
+/// What a window kept, or nothing when no file stands there. One that was torn or has another form is set aside, and the widgets tell their person of it.
+/// What an older furb wrote there later is taken, and stays. One that the disk does not give is an error, since the next write would take its place.
 pub(super) fn kept(path: &Path) -> Result<Kept> {
+  let at = |path: &Path| fs::metadata(path).and_then(|file| file.modified()).ok();
+  let older = path.file_name().and_then(OsStr::to_str).and_then(|name| name.strip_prefix("slot.")).map(|name| path.with_file_name(format!("window.{name}")));
+  let older = older.filter(|older| at(older) > at(path));
+  let (path, kind) = older.as_deref().map_or((path, KEPT), |older| (older, OLDER));
   let stood = path.exists();
-  let read = files::kept(path, STATE).map_err(Fault::at(path))?.map(|kept| -> serde_json::Result<Kept> {
-    let all: Value = serde_json::from_reader(BufReader::new(kept.file()))?;
-    if all.is_array() { serde_json::from_value(all) } else { Ok((all, Vec::new(), Left::default())) }
+  let read = files::kept(path, kind).map_err(Fault::at(path))?.map(|kept| -> serde_json::Result<Kept> {
+    let file = BufReader::new(kept.file());
+    let (state, lines, left): (State, _, _) = if older.is_some() { (serde_json::from_reader(file)?, Vec::new(), Left::default()) } else { serde_json::from_reader(file)? };
+    Ok((json!(state), lines, left))
   });
   match read {
     Some(Ok(all)) => return Ok(all),
@@ -179,13 +190,37 @@ mod tests {
     assert!(serde_json::from_str::<Vec<Ask>>(&format!(r#"[["keep",{planted},null]]"#)).is_err(), "it ends its own value and begins another one");
     let folder = env::temp_dir().join(format!("furb-slot-{}", process::id()));
     fs::create_dir_all(&folder).unwrap();
-    let said = json!([["keep", planted, null]]).to_string();
+    let state = json!({"draft": {"text": planted}});
+    let said = json!([["keep", state, null]]).to_string();
     let asked: Vec<Ask> = serde_json::from_str(&said).unwrap();
     let mut slot = Slot::open(&folder, "").unwrap().0;
     slot.due = 0.0;
     let left = ("parts".to_owned(), "tree".to_owned(), 2);
     assert_eq!(slot.keep((asked[0].1.get(), &[json!({"key": "a"})], &left), f64::INFINITY), None);
-    assert_eq!(kept(&slot.path).unwrap(), (json!(planted), vec![json!({"key": "a"})], left));
+    assert_eq!(kept(&slot.path).unwrap(), (state, vec![json!({"key": "a"})], left));
+    fs::remove_dir_all(folder).unwrap();
+  }
+
+  /// A window of another build left its file in a form that this one did not know, and no window of that session opened any more.
+  #[test]
+  fn a_file_of_another_form_stops_no_window_and_that_of_an_older_furb_stays() {
+    let folder = env::temp_dir().join(format!("furb-form-{}", process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let (old, state) = (folder.join("window.1.json"), json!({"draft": {"text": "half"}}));
+    files::keep(&old, OLDER, "", state.to_string().as_bytes()).unwrap();
+    let mut slot = Slot::open(&folder, "").unwrap();
+    assert_eq!(slot.1.0, state);
+    slot.0.due = 0.0;
+    assert_eq!(slot.0.keep((r#"{"draft":{"text":"half more"}}"#, &[], &Left::default()), f64::INFINITY), None);
+    assert_eq!(serde_json::from_reader::<_, Value>(files::kept(&old, OLDER).unwrap().unwrap().file()).unwrap(), state, "it is there for a furb to which the session goes back");
+    assert_eq!(kept(&slot.0.path).unwrap().0, json!({"draft": {"text": "half more"}}));
+    for other in [json!([state, [], ["", "", 0]]), json!({"draft": []}), json!("half")] {
+      files::keep(&old, OLDER, "", other.to_string().as_bytes()).unwrap();
+      assert_eq!(kept(&slot.0.path).unwrap().0, json!({"torn": old}));
+      files::keep(&slot.0.path, KEPT, "", json!([other, [], ["", "", 0]]).to_string().as_bytes()).unwrap();
+      assert_eq!(kept(&slot.0.path).unwrap().0, json!({"torn": slot.0.path}));
+    }
+    assert_eq!(fs::read_dir(&folder).unwrap().flatten().filter(|one| one.file_name().to_string_lossy().contains("aside")).count(), 6);
     fs::remove_dir_all(folder).unwrap();
   }
 }

@@ -1473,7 +1473,7 @@ def receive(kind, *x):
 
 def _opens(about, old, others):
   """A window begins, and knows nothing of the session yet. The kits of its snapshot stand here, and what they said counts from now."""
-  for at in [one.pop("torn") for one in (old, *others) if "torn" in one]: notice(f"this window lost what it kept: its file was torn, and is kept beside {at}", "warn", 60)
+  for at in [one.pop("torn") for one in (old, *others) if "torn" in one]: notice(f"this window lost what it kept: its file was torn, or of a furb that keeps it in another form, and is kept beside {at}", "warn", 60)
   me.__dict__.update(about, wide=about["width"], began=me.now, back=bool(old or me.left))
   me.offset = int(about["zone"][:3] or 0) * 3600 + int(about["zone"][:1] + about["zone"][3:] or 0) * 60  # as `date` says it: +0530
   left = me.left

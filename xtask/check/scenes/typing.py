@@ -13,5 +13,5 @@ def typing(w):
       w.rest(0.05)
     else: raise AssertionError(f"{said!r} is not in the input:\n{w.brief()}")
     late = time.monotonic() + 5
-    while not any(f'{said}"'.encode() in one.read_bytes() for one in w.session().glob("window.*.json")): assert time.monotonic() < late, f"{said!r} is not kept"; w.rest(0.05)
+    while not any(f'{said}"'.encode() in one.read_bytes() for one in w.session().glob("slot.*.json")): assert time.monotonic() < late, f"{said!r} is not kept"; w.rest(0.05)
     w.kill(); w.open(); w.until("to main +script"); w.until("┃ " + said.rstrip())  # the page of before stands until the first one of this window

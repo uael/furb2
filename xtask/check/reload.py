@@ -157,7 +157,7 @@ def played(name, planted=""):
     for _ in range(up): w.type(UP); w.read(0.02)
     w.rest(1.5)
     late, stood = time.monotonic() + window.LAST, time.time()
-    while way in ("kill", "fault") and not any(one.stat().st_mtime > stood for one in w.session().glob("window.*.json")): w.read(0.05); assert time.monotonic() < late, "stands: no page was kept"  # it is kept each second, and later on a busy disk: neither a kill nor a fault can tell more
+    while way in ("kill", "fault") and not any(one.stat().st_mtime > stood for one in w.session().glob("slot.*.json")): w.read(0.05); assert time.monotonic() < late, "stands: no page was kept"  # it is kept each second, and later on a busy disk: neither a kill nor a fault can tell more
     film = motion.Film(w)
     was = page(film.frames[-1])
     had = w.raw.count(BEGINS)
@@ -255,7 +255,7 @@ def first(planted=""):
   try:
     w.kill()
     for path in snapshots(base): path.unlink()
-    for path in (base / "home/sessions").rglob("window.*.json"):
+    for path in (base / "home/sessions").rglob("slot.*.json"):
       if not planted: path.unlink(); continue
       before, shown = path.read_bytes().rsplit(b',"', 1); shown, after = shown.rsplit(b'"', 1)
       path.write_bytes(before + b',"' + re.sub(rb"(?s)(\\u001b\[[^a-zA-Z]*[a-zA-Z])|\\?.", lambda one: one[1] or planted.encode() * len(one[0]), shown) + b'"' + after)

@@ -6,7 +6,7 @@ def fulldisk(w):
   import os, signal, sys, time
   w.until("to main +script"); w.type("first"); w.until("┃ +first")
   late = time.monotonic() + sys.modules["__main__"].LAST
-  while not (those := [*w.session().glob("window.*.json")]): assert time.monotonic() < late, "no draft reached the disk"; w.rest(0.1)
+  while not (those := [*w.session().glob("slot.*.json")]): assert time.monotonic() < late, "no draft reached the disk"; w.rest(0.1)
   [state] = those; state.unlink(); state.mkdir(); (state / "x").touch()  # no text can take its place now
   w.type(" and an hour of words"); w.until(r"not\s+kept\s+until\s+the\s+disk")
   w.type("\x07"); w.until(r"this\s+window\s+stays"); w.until("┃ +first and an hour of words")
