@@ -18,6 +18,7 @@ PLANTS = [
   ("nobody tells it before the end", "MARKS = 0.5, 0.9", "MARKS = ()"),
   ("a bound for another agent becomes its own", 'if name not in ("", me.name): return', "if False: return"),
   ("it takes away the bound that a person gave", "if own and wider and", "if False and"),
+  ("what keeps the cache warm asks for a price", " and value[0].strip()", ""),
   ("its own bound holds for good", "me.bound_by_other = not own", "me.bound_by_other = True"),
 ]
 
@@ -39,6 +40,9 @@ def bound(texts, Walk):
   w = Walk(texts, ["ceiling"]); w.step("ask", "ask99", "int", "work", [])
   for code in "budget(tokens=1000)", "pass": w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code + "\nprint(1)", 100, {**spends, "new": 900}])
   if w.furb.me.spent != [0, 900]: return f"two replies, of which one set the ceiling, spent {w.furb.me.spent}"
+  k = Walk(texts, ["ceiling"]); k.step("ask", "ask99", "int", "work", [])
+  for code, usd in ("budget(5.0)\nprint(1)", 0.5), ("", None): k.give(_open(k, "reply")[0], [code, 100, {**spends, "out": 1, "usd": usd}])
+  if _open(k, "ask"): return f"a reply with no words, as one that keeps the past in the cache, asks a person for its price: {k.open}"
   w.copy()
   if w.furb.me.may != [0, 1000] or w.furb.me.spent != [0, 0]: return f"a copy may spend {w.furb.me.may} and spent {w.furb.me.spent}"
 

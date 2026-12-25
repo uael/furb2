@@ -56,7 +56,7 @@ def _spent(id, value=None, error=None):
   told, (usd, tokens) = (value[2:] or [{}])[0], me.may
   before, me.spent = me.spent, [me.spent[0] + (told.get("usd") or 0), me.spent[1] + sum(told.get(k) or 0 for k in ("new", "written", "out"))]
   _tell()
-  if usd and told.get("usd") is None: _hold(f"{me.name} may spend ${usd}, but its provider told no price. How many tokens may it spend instead?", "int", lambda n: budget(0, n))
+  if usd and told.get("usd") is None and value[0].strip(): _hold(f"{me.name} may spend ${usd}, but its provider told no price. How many tokens may it spend instead?", "int", lambda n: budget(0, n))
   elif not _over() and any(was < mark * may <= now for was, now, may in zip(before, me.spent, me.may) if may for mark in MARKS):
     used = [f"${me.spent[0]:.2f} of the ${usd:.2f}"] * bool(usd) + [f"{me.spent[1]:,} of the {tokens:,} tokens"] * bool(tokens)
     to_inbox("ceiling", f"You spent {' and '.join(used)} that you may. At its end you stand still until a person answers, so do first what matters most, and begin nothing that the rest does not pay for.")
