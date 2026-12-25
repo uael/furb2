@@ -68,5 +68,13 @@ def nowhere(texts, Walk):
   if _copies(w) or w.clock is not None: return f"with no place there runs {w.open}"
   if "No place is set" not in str(w.furb.history + w.furb.inbox): return "nobody reads that no place is set"
 
+def says(texts, Walk):
+  """The command is played by the program itself, and its agent reads what that says."""
+  w, _ = _begun(texts, Walk); w.give(_copies(w)[0], [0, ""]); w.say(""); w.give(_open(w, "reply")[0], ["print(await copies())", 100])
+  asked = [n for n in _copies(w) if "--say" in w.open[n][2][0]]
+  if len(asked) != 1: return f"for /copies there runs {w.open}"
+  w.give(asked[0], [0, "main was copied 3 minutes ago"])
+  if "main was copied 3 minutes ago" not in str(w.furb.history + w.furb.inbox): return "nobody reads what the program says of the copy"
+
 import json
-SCENES = {"a copy comes after work and at most so often": paces, "a copy that fails": fails, "a machine that cannot copy": unrun, "no place to copy to": nowhere}
+SCENES = {"how old the copy is": says, "a copy comes after work and at most so often": paces, "a copy that fails": fails, "a machine that cannot copy": unrun, "no place to copy to": nowhere}

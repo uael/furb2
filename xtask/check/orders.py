@@ -2230,6 +2230,15 @@ def told_once(texts, Walk):
     read_ = "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
     if "exit 2: make" not in read_ and not catches or [read_.count(row) for row in ("row one", "row two")] != [1, 1] or catches and "caught 29" not in read_: return f"with show={show} it reads {read_[-600:]}"
 
+@own("a definition or a section by its name")
+def headed(texts, Walk):
+  """defined() gives the first line of each, or a named one whole: in Markdown with the headings below it, where a fence of code holds none. A name that begins nothing comes back as itself, so somebody says it."""
+  w = Walk(texts, []); page = "# Top\n\nfirst\n## Two\nbody\n```sh\n# no heading\n```\n### Deep\nmore\n## Three\nend\n"; code = "def a():\n  1\n@x\ndef b():\n  2\n"
+  for path, text, names, want in (("a.md", page, (), {1, 4, 9, 11}), ("a.md", page, ("Two",), {*range(4, 11)}), ("a.md", page, ("Deep", "Three"), {9, 10, 11, 12}), ("a.md", page, ("Nine",), {"Nine"}), ("a.py", code, (), {1, 4}), ("a.py", code, ("b",), {3, 4, 5})):
+    if (got := {*w.furb.defined(*names)(w.furb.Text(path, text).lines)}) != want: return f"of {path} the names {names} give the lines {got}, and not {want}"
+
+PLANTS += [("a heading in a fence of code counts", "    elif head and not fence:", "    elif head:"), ("a section ends at the first heading below it", "      if len(head[1]) <= inner: inner = 0", "      inner = 0")]
+
 @own("a search that finds nothing behind other steps")
 def finds(texts, Walk):
   """Exit 1 of a search says that it found nothing, also when the steps before it wrote something. Where another step can have failed it is a fault: a failed `npm test -w app > /dev/null` passed for a search, since the word stood somewhere in it."""
