@@ -1,5 +1,5 @@
 """The sets of colors of the window: each one is tried on the page itself, and all of them can be read."""
-import sys
+import json, sys, time
 
 def skinned(w):
   """/theme lists the sets. Each step colors the page at once and leaves each word legible, esc brings the colors of before back, and enter keeps a set over a new window."""
@@ -27,5 +27,20 @@ def skinned(w):
   w.type("/theme\r"); w.until("Tokyo Night"); w.press(*w.find("Gruvbox")); w.until(r"(?s)\A(?!.*Tokyo Night)"); w.rest(6); new = ink(); assert new != was, "a press kept nothing"
   w.kill(); w.open(); w.until("(?m)^ +All is said"); w.rest(1.5); assert ink() == new, "a new window lost the colors"
 
-WINDOWS = {"skinned": ("await bash('echo one; false', ok=None)\nsay('All is said, with `code` in it.')", skinned)}
-WINDOW_PLANTS = {"skinned": ("panel in dialogs or me.now < own.until", "me.now < own.until")}
+def inked(w):
+  """Colors of his own in furb.toml lie over each set as he saves, one for dark and one for light paper. What is no color is named and left out."""
+  def ink(): x, y = w.find("furb  room"); return w.screen.buffer[y - 1][x - 1].fg
+  w.until("to main +script"); w.type("go\r"); w.until("(?m)^ +All is said"); w.until("Done")
+  held = w.base / "home/furb.toml"; had = held.read_text()
+  def saves(*own): held.write_text(had + f"\n[kits.skins]\ncolors = 'mono'\nown = {json.dumps(own)}\n")
+  def turns(to):
+    late = time.monotonic() + 60
+    while ink() != to: assert time.monotonic() < late, f"the name of furb is drawn in {ink()} and not in {to}:\n{w.text()}"; w.rest(0.3)
+  saves("accent=#12c4ab/#0b6a5c", "acent=#ff0000", "you=blue"); turns("12c4ab"); w.until("acent=#ff0000, you=blue: no color of yours")
+  w.type("/theme\r"); w.until("Your own, over each set +accent"); w.shown("inked_1"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Tokyo Night)")
+  w.kill(); w.paper = "#fdf6e3"; w.open(); w.until("(?m)^ +All is said"); turns("0b6a5c"); w.shown("inked_2")
+  saves(); turns("000000")
+
+SAYS = "await bash('echo one; false', ok=None)\nsay('All is said, with `code` in it.')"
+WINDOWS = {"inked": (SAYS, inked), "skinned": (SAYS, skinned)}
+WINDOW_PLANTS = {"inked": ("if m and m[1] in NAMES:", "if False:"), "skinned": ("panel in dialogs or me.now < own.until", "me.now < own.until")}

@@ -7,3 +7,9 @@ title = "Colors of the window"
 type = "furb or catppuccin or gruvbox or nord or rose-pine or tokyo-night or two-hues or mono"
 default = "furb"
 about = "The set of colors of each window. /theme shows them on the page before you choose. Each follows the paper of your terminal, dark or light, and is made to be read there. two-hues keeps blue and orange apart from each other for eyes that mix up red and green"
+
+[settings.own]
+title = "Your own colors"
+type = "list of texts"
+default = []
+about = "Colors of yours, laid over each set and seen as you save, such as [\"accent=#ff8800\", \"you=#9ab8f0/#2c5fb3\"], where the second one is for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link"

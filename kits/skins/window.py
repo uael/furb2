@@ -1,5 +1,5 @@
 """skins in the window: /theme lists the sets of colors. The lit one colors the page at once, enter keeps it for each window and esc goes back."""
-own = state("skins", lit="", until=0.0)  # the set that he tries, and until when it stands while the session writes down that he keeps it
+own = state("skins", lit="", until=0.0, told=[])  # the set that he tries, and until when it stands while the session writes down that he keeps it
 seen = types.SimpleNamespace(plain={}, dark=True)  # the colors of furb itself, for its row
 NAMES = "ink", "accent", "you", "good", "bad", "warn", "keyword", "string", "number", "call", "rose", "link"
 SETS = {  # its title, what it is like, and the colors by NAMES on dark and on light paper
@@ -16,11 +16,27 @@ SETS = {  # its title, what it is like, and the colors by NAMES on dark and on l
 def kept(): return next((k["value"] for k in me.config["keys"] if k["key"] == "kits.skins.colors" and k["value"] in SETS), "furb")
 def now_(): return own.lit if own.lit in SETS and (panel in dialogs or me.now < own.until) else kept()
 
+@once
+def his():
+  """The colors of his own by their names, each for dark and for light paper, and what he wrote that is none."""
+  good, wrong = {}, []
+  for one in next((k["value"] for k in me.config["keys"] if k["key"] == "kits.skins.own"), None) or []:
+    m = re.fullmatch(r"\s*(\w+)\s*=\s*(#[0-9a-fA-F]{6})(?:\s*/\s*(#[0-9a-fA-F]{6}))?\s*", one)
+    if m and m[1] in NAMES: good[m[1]] = m[2], m[3] or m[2]
+    else: wrong.append(one)
+  return good, wrong
+
 @wrap("inks")
 def _(below, dark):
   seen.plain, seen.dark = below, dark
   hexes = SETS[now_()][2 if dark else 3].split()
-  return dict(zip(NAMES, ("#" + one for one in hexes))) if hexes else below
+  return {**(dict(zip(NAMES, ("#" + one for one in hexes))) if hexes else below), **{name: two[not dark] for name, two in his()[0].items()}}
+
+@on("drawn")
+def _(*_):
+  if (wrong := his()[1]) == own.told: return
+  own.told = wrong
+  if wrong: notice(f"{', '.join(wrong)}: no color of yours. Write a name such as {NAMES[1]}, then = and # with six hex digits", "warn", 12)
 
 def keeps_(name):
   """Take a set for each window of his. It stands on until the session has written it down."""
@@ -61,7 +77,8 @@ def _(below):
     on_, those = name == now_(), hexes[not seen.dark].split() or [seen.plain[k][1:] for k in NAMES]
     return text((title_.ljust(14), "bold" if on_ else ""), (like_, "" if on_ else "dim"), *[("   now", "accent")] * (name == kept()), lead="    ", right=["  ", *[("██", "#" + those[k]) for k in (1, 2, 3, 5, 4, 6)], "  "], cut=True, fill="pick" if on_ else "", on=f"skin {name}")
   code_ = text(*python('for name in names: print(f"{name}: ", 42)'), ("   +12", "good"), (" −3", "bad"), ("   waits", "warn"), lead="    ", cut=True)
-  return plate(column(*map(one_, SETS), "", code_), "float", edge="level", pad=0)
+  mine_ = [text(("Your own, over each set", "dim"), *[(f"   {name} ██", name) for name in his()[0]], lead="    ", cut=True)] * bool(his()[0])
+  return plate(column(*map(one_, SETS), *mine_, "", code_), "float", edge="level", pad=0)
 
 @wrap("foot")
 def _(below):
