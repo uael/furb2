@@ -1,0 +1,7 @@
+reload_sees_more: holds (58.6 s, 34 of processor)
+breaks-3: holds (83.5 s, 101 of processor)
+walks_all-1: holds (46.8 s, 64 of processor)
+contracts: holds (2.8 s, 2 of processor)
+outside: holds (0.4 s, 0 of processor)
+walks_all-2: holds (28.3 s, 45 of processor)
+breaks-4: holds (117.4 s, 166 of processor)
