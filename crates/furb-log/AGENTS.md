@@ -7,7 +7,7 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - A commit waits for no disk, `synchronous = normal`. `Log::sync` brings it there on a thread of its own, and until then the session starts no call of it and tells nobody (88). `full` (20) held the loop for half of its time with 50 agents. One file for the commits of all (45) leaves no log whole by itself.
 - After a kill a start can read a commit that no disk has: `Log::unsynced` names each log once at first, so the sync comes before anything acts on it.
 - A checkpoint is a sync too: `Log::fold` makes it on another thread, and `wal_autocheckpoint = 0` keeps it out of a commit.
-- On macOS only `F_FULLFSYNC` reaches the disk: `File::sync_all` uses it, and SQLite with `pragma fullfsync = on`. Both are used (84; at checkpoints alone 72).
+- On macOS only `F_FULLFSYNC` reaches the disk: `File::sync_all` uses it, and SQLite with `pragma fullfsync = on`. Both are used (84).
 - What an open does, each start does for each agent: `max(at)` beside `max(row)` read the whole log, and a `pragma user_version` with the value that stands costs a full sync.
 - The files of a job are not synced, so a command has no safety from a loss of power.
 
@@ -25,7 +25,7 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - `USE TEMP B-TREE` in `explain query plan` says that long texts are sorted on the disk: find the rows first and then the texts by `row in (..)`, as `CHANGES` in src/life.rs. `order by row` beside such a term walks the whole log, 100 s for those of one session: write `+row`.
 - Who reads by `entry` names `kind`, `row` and `key` before `said`, which joins `long`: 169 answers of a model in 5,000 rows took 8 s without `key glob 'done reply*'`, and 1 s with it. The keys alone answer `key >= 'done reply' and key < 'done replz'` from their index, 121,000 of 304 logs in 1.8 s. No index holds `at`: it costs a seek for each row, 37 s for the talk of 140 logs and 8 without, so find the first row of a time by halves, as `before` in `xtask/check/cached.py`.
 - What is asked again and again asks after the last row that was looked at, as `first`, and keeps the one number that it needs of a long text, as `cuts`: without that a daemon of 500 agents read 400 MB a second.
-- To read the whole past is a seek for each long text: 105,000 rows with 950 MB took 137 s by reads of 4 KB, 71 with a cache of 64 MB, and 14 through `mmap_size`, which `load` in src/memory.rs sets for its own link alone.
+- To read the whole past is a seek for each long text: 950 MB took 137 s by reads of 4 KB, and 14 through `mmap_size`, as `load` in src/memory.rs.
 - What cannot be read is no empty value: only what is not there counts as none. The one lenient place is the time of the last spare.
 - A test of a change starts from a log that the older build made. One changed byte in `pages` gives a wrong answer with no fault.
 
@@ -34,10 +34,11 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - The daemon forks by a clone of the file right after `wal_checkpoint(truncate)`, since it alone writes there. Nobody else can count on that.
 - A copy has none of the keys of its source, or it takes a word to itself for one that the source heard. `inherited` says up to where no key counts (90; to take each away 15), and only `done <call>` stays. Ask the table `log` for a key by its index, and the view `entry` whether it counts. A new kind of key is decided in that view, and no agent has a name that begins as a key (`begin` in host.rs). `breaks.py inherited` holds both.
 - Copy a log with `vacuum into` or the backup API, since the last commits can stand in `log-wal` alone.
-- An open log takes 3 files and some 170 KB: 150 took 25 MB. `pragma shrink_memory` and a close give none of it back to macOS, so only a log that is not opened costs nothing. The last link that closes moves the WAL in with a full sync, unless `SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE` is set: then the next open reads it as after a kill. So `Log::close` lets go of a log whose agent has ended, and the next word to it opens it again (88; to close it for good 40, since people read on in it).
+- An open log takes 3 files and some 170 KB, which neither `pragma shrink_memory` nor a close gives back to macOS. The last link that closes moves the WAL in with a full sync, unless `SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE` is set: then the next open reads it as after a kill. So `Log::close` lets go of a log whose agent has ended, and the next word to it opens it again (88; for good 40, since people read on).
 - Inside the daemon open the path of an open log only through SQLite: a `File` that closes takes its locks away. `Log` holds one handle for its copies (85; `fs::copy` 45).
+- Who writes into the log of a living daemon from outside holds its lock under 5 s, or a commit of the daemon fails. A loaded machine stretched 256 KB to 8 s: take a step back after 0.8 s by `set_progress_handler`, and make one checkpoint, at the end: the commit after it waits for a full sync.
 - A check opens it with `mode=ro`: a read-write link that closes last moves the WAL into the file. With `log-wal` and `log-shm` both gone the SQLite of macOS refuses that: use `immutable=1`. `spares/<time>` reads by `mode=ro`.
-- What a person did: `kind in ('command', 'message', 'say', 'stop')` with `substr(said, 1, 150)`. A `like` over all kinds finds each file that somebody read.
+- What a person did: `kind in ('command', 'message', 'say', 'stop')` with `substr(said, 1, 150)`.
 
 ## When the log itself is lost
 
@@ -49,4 +50,4 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - With no log and no spare the main agent begins anew past each lost row, and reads where its last request, the words of people and its jobs stand (84; refuse 60). Another agent is gone, and people read once what is left of it.
 - What a person says stands in `words.jsonl` before the log keeps it (88; 30).
 - A deleted agent goes to `.gone` in one step, and is deleted there (90; in its place 15: it comes back after a kill).
-- Refused: a file of lines (58), with no transaction and no key. A digest in each row over the one before (38) alone finds a letter that changed in an old row: take it once somebody meets that.
+- Refused: a file of lines (58), with no transaction and no key. A digest in each row over the one before (38), until somebody meets a letter that changed in an old row.
