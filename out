@@ -1,0 +1,25 @@
+plants-2: holds (35.3 s, 63 of processor)
+reload_sees_more: holds (45.8 s, 21 of processor)
+onename: holds (3.9 s, 4 of processor)
+reload_memory: fails (26.5 s, 12 of processor)
+    kill_woken: 330 turns, 40 up, 250 things, 0.22 s of a processor, the page after 0.03 s, 7 frames
+  kill_woken: holds
+    kill_torn: 330 turns, 0 up, 250 things, 1.76 s of a processor, the page after 0.04 s, 76 frames
+      stands: 67 of 76 frames show another page. Row 4 was '• another thing of 328' and is 'The harbor of day 328 is told here with some words and code328.py, long enough that it takes a second row in the window of a person who reads'. The rows above and at the foot were ['furb /tmp/furb-client-9y1gv4nr/room Agents 1 asks you ⌃B', 'THINGS 250 ? main asks you 8s', 'tests idle', 'The harbor of day 328 is told here with some words and code3', '▕ Prompt Python ⌃Y to main script default effort', '▕ Con
+  kill_torn: FAULT stands: 67 of 76 frames show another page. Row 4 was '• another thing of 328' and is 'The harbor of day 328 is told here with some words and code328.py, long enough that it takes a second row in the window of a person who reads'. The rows above and at the foot were ['furb /tmp/furb-client-9y1gv4nr/room Agents 1 asks you ⌃B', 'THINGS 250 ? main asks you 8s', 'tests idle', 'The harbor of day 328 is told here with some words and code3', '▕ Prompt Python ⌃Y to main script default ef
+    kill_texts: 40 turns, 0 up, 44 things, 1.44 s of a processor, the page after 0.07 s, 75 frames
+      stands: 67 of 75 frames show another page. Row 4 was 'Part 39' and is 'The harbor of day 38 is told here with some words and code38.py, long enough that it takes a second row in the window of a person who reads it'. The rows above and at the foot were ['furb /tmp/furb-client-nkak8770/room Agents 1 asks you ⌃B', 'THINGS 44 ? main asks you 9s', 'tests idle now', 'The harbor of day 38 is told here with some words and code38', '▕ Prompt Python ⌃Y to main script default effort', '▕ Context ▸ 1.0k
+  kill_texts: FAULT stands: 67 of 75 frames show another page. Row 4 was 'Part 39' and is 'The harbor of day 38 is told here with some words and code38.py, long enough that it takes a second row in the window of a person who reads it'. The rows above and at the foot were ['furb /tmp/furb-client-nkak8770/room Agents 1 asks you ⌃B', 'THINGS 44 ? main asks you 9s', 'tests idle now', 'The harbor of day 38 is told here with some words and code38', '▕ Prompt Python ⌃Y to main script default effort', '▕ 
+  3 plays, 2 faults
+limits: holds (27.6 s, 8 of processor)
+install: holds (75.4 s, 65 of processor)
+
+reload_memory: fails (22.5 s, 10 of processor)
+    kill_woken: 330 turns, 40 up, 249 things, 0.34 s of a processor, the page after 0.03 s, 6 frames
+  kill_woken: holds
+    kill_torn: 330 turns, 0 up, 250 things, 0.83 s of a processor, the page after 0.02 s, 74 frames
+      stands: 66 of 74 frames show another page. Row 4 was '• another thing of 328' and is 'The harbor of day 328 is told here with some words and code328.py, long enough that it takes a second row in the window of a person who reads'. The rows above and at the foot were ['furb /tmp/furb-client-dbzv5ee3/room Agents 1 asks you ⌃B', 'THINGS 250 ? main asks you 8s', 'tests idle', 'The harbor of day 328 is told here with some words and code3', '▕ Prompt Python ⌃Y to main script default effort', '▕ Con
+  kill_torn: FAULT stands: 66 of 74 frames show another page. Row 4 was '• another thing of 328' and is 'The harbor of day 328 is told here with some words and code328.py, long enough that it takes a second row in the window of a person who reads'. The rows above and at the foot were ['furb /tmp/furb-client-dbzv5ee3/room Agents 1 asks you ⌃B', 'THINGS 250 ? main asks you 8s', 'tests idle', 'The harbor of day 328 is told here with some words and code3', '▕ Prompt Python ⌃Y to main script default ef
+    kill_texts: 40 turns, 0 up, 44 things, 1.38 s of a processor, the page after 0.02 s, 81 frames
+  kill_texts: holds
+  3 plays, 1 faults
