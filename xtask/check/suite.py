@@ -1,7 +1,7 @@
 """suite.py: the whole suite on each push to main, played at GitHub, and its verdict to who can repair it. .github/workflows/suite.yml is the other half.
 
   plan          there: the checks that no run proved yet on these files, in groups that end together, for the matrix of the workflow
-  play NAME..   there: plays them, and each red one that met no bound once more by itself, since a busy machine breaks some. Each verdict goes to origin as soon as its group ends
+  play NAME..   there: plays them, and each one that is red for the first time and met no bound once more by itself, since a busy machine breaks some. Each verdict goes to origin as soon as its group ends
   end           there: how each job of the run ended
   watch         here: what became red since the last look, as [name of an agent, text] in JSON. A run that goes on is read too, group by group
   held NAME..   here: ends with 0 when these checks held there on the files that they read now, and else says which did not
@@ -33,13 +33,15 @@ def due():
   if unknown := [name for name in named if name not in checks]: sys.exit(f"no check has the name {' or '.join(unknown)}")
   return [(name, check) for name, check in checks.items() if (name in named if named else check["when"] in wanted) and check.get("on") != "here" and not door.proof(name, door.number(files, check["places"])).exists()]
 
-def grouped(rows, machine, most):
-  """Checks in groups of like length: the longest first, each to the group that has the least."""
-  work = lambda name: max(1, math.prod(door.cost(name))) / CORES[machine]
-  many = min(most, len(rows), math.ceil(sum(work(name) for name, _ in rows) / GOAL))
+def spread(work, many):
+  """The names of work in groups of like length: the longest first, each to the group that has the least."""
   groups = [[0, []] for _ in range(many)]
-  for name, _ in sorted(rows, key=lambda row: -work(row[0])): (least := min(groups, key=lambda group: group[0]))[0] += work(name); least[1].append(name)
-  return [{"machine": machine, "cargo": "", "checks": " ".join(names)} for _, names in groups]
+  for name in sorted(work, key=lambda name: -work[name]): (least := min(groups, key=lambda group: group[0]))[0] += work[name]; least[1].append(name)
+  return [names for _, names in groups]
+
+def grouped(rows, machine, most):
+  work = {name: max(1, math.prod(door.cost(name))) / CORES[machine] for name, _ in rows}
+  return [{"machine": machine, "cargo": "", "checks": " ".join(names)} for names in spread(work, min(most, len(rows), math.ceil(sum(work.values()) / GOAL)))]
 
 def plan():
   rows = due()
@@ -70,6 +72,18 @@ def tells(kind, **files):
   made = git("-c", "user.name=suite", "-c", "user.email=suite@localhost", "commit-tree", git("mktree", input=rows), "-m", f"The suite on {os.environ['GITHUB_SHA'][:9]}")
   subprocess.run(["git", "push", "-q", "origin", f"{made}:{SHELF}{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}-{kind}"], cwd=door.ROOT, check=True)
 
+def last(names):
+  """What the newest run that played each of these checks said of it."""
+  git("fetch", "-q", "--no-tags", "origin", f"+{SHELF}*:{SHELF}*")
+  found, refs = {}, [ref for ref in git("for-each-ref", "--format=%(refname)", SHELF).split("\n") if ref and not ref.endswith("-end")]
+  refs.sort(key=lambda ref: -int(ref[len(SHELF):].split("-")[0]))
+  text = subprocess.run(["git", "cat-file", "--batch=%(objectsize)"], cwd=door.ROOT, input="".join(f"{ref}:verdicts\n" for ref in refs).encode(), stdout=subprocess.PIPE, check=True).stdout  # one git for all: with one for each a look took two minutes on a busy machine
+  while text:
+    size, _, text = text.partition(b"\n")
+    for name, one in json.loads(text[:int(size)])["found"].items(): found.setdefault(name, one)
+    text = text[int(size) + 1:]
+  return {name: found[name] for name in names if name in found}
+
 def play(names):
   texts = []
   def runs(*names):
@@ -79,9 +93,9 @@ def play(names):
   files = door.tree("play"); checks = door.found(files)
   found = runs(*names)
   found |= {name: {"held": False, "head": "gave no verdict", "said": []} for name in names if name not in found}
-  until = time.monotonic() + AGAIN
+  until, before = time.monotonic() + AGAIN, {name for name, one in last(reds).items() if not one["held"]} if (reds := {name for name, one in found.items() if not one["held"]}) else {}  # a second play of one that was red before says nothing new, and it took a third of the time of all machines
   for name in sorted((name for name, one in found.items() if not one["held"]), key=door.cost):
-    if time.monotonic() > until or "stopped" in found[name]["head"]: found[name]["once more"] = False; continue  # one that met its bound would hold the machine for four minutes more
+    if name in before or time.monotonic() > until or "stopped" in found[name]["head"]: found[name]["once more"] = False; continue  # one that met its bound would hold the machine for four minutes more
     again = runs(name).get(name, found[name])
     found[name] = again | {"once": found[name]["said"][:3] or [found[name]["head"]]} if again["held"] else again
   for name, one in found.items(): one |= {"places": checks[name]["places"], "file": checks[name].get("file", "crates"), "on": checks[name].get("on") or ""}

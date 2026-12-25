@@ -45,7 +45,7 @@ MOST = 60  # seconds by the clock for a check, and for a round of them. 52 check
 BUILD = 600 if os.environ.get("CI") else 300  # seconds for a build of what changed, and at GitHub for one from nothing
 BIG = 6  # GB that a check may hold with all that it started. One grew by more than one each second, and the watch of the machine that ended it at 8 said nothing of what it played
 CORES = os.cpu_count() or 4
-FREE = max(2, int(CORES - os.getloadavg()[0]))  # what others leave of this machine
+FREE = CORES if os.environ.get("CI") else max(2, int(CORES - os.getloadavg()[0]))  # what others leave of this machine. At GitHub there are none, and the load of what set it up let half of its cores rest
 HOOK = """#!/bin/sh
 # xtask/check/all.py writes this file, and calls a hook that stood here before. A working copy from before xtask/check/commit.py pushes alone. A copy for a try, whose origin is none or a folder, reaches nobody: what it holds is proved when it lands.
 [ ! -x "$0.own" ] || "$0.own" "$@"
@@ -149,6 +149,11 @@ def processes():
     if len(row := line.split(None, 9)) == 10: rows[int(row[0])] = int(row[1]), " ".join(row[4:9]), sum(float(part) * 60 ** n for n, part in enumerate(re.split("[:-]", row[3])[::-1])), row[9], int(row[2]) / 1e6
   return rows
 
+def weighs(pid, held):
+  """The GB of one process. On Linux ps counts what many share anew for each of them: the tests of Rust took 6.2 GB so, and 1.4 in truth."""
+  try: return int(re.search(r"(?m)^Pss: +(\d+)", pathlib.Path(f"/proc/{pid}/smaps_rollup").read_text())[1]) / 1e6
+  except (OSError, TypeError): return held
+
 class Run:
   """A check that runs, with all that it started, also what left its parent since."""
   def __init__(self, name, pid, file):
@@ -194,7 +199,7 @@ def watch():
     if not RUNS: continue
     if fresh := time.monotonic() >= look: began = time.monotonic(); rows = processes(); look = time.monotonic() + max(1, 10 * (time.monotonic() - began))
     for run in [*RUNS.values()]:
-      if fresh: run.held = sum(rows[pid][4] for pid in run.look(rows))
+      if fresh: run.held = sum(weighs(pid, rows[pid][4]) for pid in run.look(rows))
       held = run.held
       if (time.monotonic() - run.began > run.most or held > BIG) and run.name not in STOPPED:
         STOPPED[run.name] = []

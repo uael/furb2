@@ -150,7 +150,7 @@ def broken(names, **where):
   """Each short check that breaks, with what it says."""
   where["env"] = {**where["env"], "FURB_ALONE": "1"}  # nobody waits for this play, so a busy machine stops no check that ends
   code, out = ran("cargo", "xtask", "check", *names, **where)
-  found = {name: f"{name}: {said}" for name, said in re.findall(r"(?ms)^(\w+): (?=fails)(.*?)(?=^\w+: |\Z)", out)}
+  found = {name: f"{name}: {said}" for name, said in re.findall(r"(?ms)^([\w-]+): (?=fails)(.*?)(?=^[\w-]+: |\Z)", out)}
   return found or ({"": out} if code else {})
 
 def worse(now, before):
@@ -268,9 +268,9 @@ def control():
   tree = copied("furb-repair-", "--detach", git("rev-parse", "HEAD"))
   def put(tree, files):
     for path, text in files.items(): (tree / path).parent.mkdir(exist_ok=True); (tree / path).write_text(text)
-  def plays(name, files, says):
+  def plays(name, files, says):  # without the walks, which are a check of their own: they took a minute of the four that a machine at GitHub gives
     mine, began = copied("furb-repair-", "--detach", base), time.monotonic()
-    try: put(mine, files); why, kept = judged(mine, base, "undo", CHECKS if name == "a good repair" else ["names"])
+    try: put(mine, files); why, kept = judged(mine, base, "undo", CHECKS[1:] if name == "a good repair" else ["names"])
     finally: dropped(mine)
     seen = says in why and bool(kept) == (not says)
     print(f"{name}: {'taken' if kept else 'refused'} ({time.monotonic() - began:.0f} s){'' if seen else f', NOT AS IT MUST: {why[:600]}'}", flush=True)
