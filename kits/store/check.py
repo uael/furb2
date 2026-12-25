@@ -3,6 +3,8 @@ LINES = {"/make_kit tools on=no": {"name": "tools", "on": False}, "/make_kit too
 WORDS = {("make_kit", "place"): ("session", "session"), ("make_kit", "files"): ("{'a.txt':'x'}", {"a.txt": "x"})}
 PROGRAMS = ["def helps(): return 1\nprint(await make_kit('tools', helps))", "print(await make_kit('tools', on=False))", "print(await install('ada/furb-kit'))", "await upgrade()", "await uninstall('kit')", "await install('ada/kits', kit='one', version='v1')"]
 PLANTS = [
+  ("a kit that does not run is told as running", 'if why := await _refused(name): raise Refused(f"The kit {name} is there', 'if why := "": raise Refused(f"The kit {name} is there'),
+  ("a kit is gone and still on", '  await config(f"kits.{name}.on", "no")\n', ""),
   ("a kit of this session runs in each session of the folder", "default = false", "default = true"),
   ("another session of the folder writes over it", 'folder, key = f"{await _here()}/{name}"', 'folder, key = f".furb/kits/{name}"'),
   ("a kit that came with furb loses its place", "if name in kits and not there and not stands:", "if False:"),
@@ -105,7 +107,25 @@ def moves(texts, Walk):
   for code, why in ("'tools', place='user'", "session, project or mine"), ("'tools', 'x = 1', place='mine', to=['kid']", "stays in it"):
     if why not in (got := do(code)): return f"make_kit({code}) reads {got[-300:]}"
 
-SCENES = {"an agent makes a kit": makes, "a kit moves out of its session": moves}
+def comes(texts, Walk):
+  """A kit of a repository is turned on once it came, and what does not run says why, with the way out. One that goes is turned off before its folder is gone."""
+  w = Walk(texts, ["store"]); did = []
+  w.step("ask", "ask9", "int", "work", [])
+  def do(code, runs=True):
+    did.clear(); was = len(w.furb.history)
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"print(await {code})", 100])
+    while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None):
+      name, (kind, _, words) = found; ours = kind == "bash" and "store.py" in words[0]
+      did.append(" ".join(map(str, words[:2])) if kind == "config" else kind if not ours else "store " + next(one for one in ("uninstall", "install", "upgrade", "holds") if f" {one}" in words[0]))
+      w.give(name, [0, "cloned\nhails from ada/hails\n"] if ours else "taken" + "\nnot taken: the kit hails: NameError: x" * (not runs) if kind == "reload" else w.good(kind, words))
+    return "\n".join(text for _, text in (w.furb.history + w.furb.inbox)[was:])
+  for code, runs, says, acts in (
+    ("install('ada/hails')", True, "The kit hails runs from now on", ["store install", "kits.hails.on yes", "reload"]), ("install('ada/hails')", False, "/upgrade hails takes a repaired one", ["store install", "kits.hails.on yes", "reload"]),
+    ("upgrade('hails')", True, "What is new runs from now on", ["store upgrade", "reload"]), ("upgrade()", False, "the text before it runs on: the kit hails: NameError", ["store upgrade", "reload"]),
+    ("uninstall('hails')", True, "The kit hails is gone", ["store holds", "kits.hails.on no", "store uninstall"])):
+    if says not in (got := do(code, runs)) or did != acts: return f"{code} does {did} and not {acts}, and reads {got[-600:]}"
+
+SCENES = {"a kit of a repository comes and goes": comes, "an agent makes a kit": makes, "a kit moves out of its session": moves}
 
 def marks(w):
   """An agent adds a widget to the window of this session, changes it and takes it back, with no restart and with the draft in its place."""

@@ -110,8 +110,10 @@ def apart(s):
     law((got := check('xtask/check/window.py', name, KIT=str(link)))[0] == 0, 'its part of the window', *got)
   code = link / 'agent.py'
   right = code.read_text()
-  code.write_text(right.replace('min(settings["limit"], SHARE', 'min(settings["limit"] - 60_000, SHARE'))
-  law(code.read_text() != right and (got := scenes())[0], 'a fault in the clone is not seen, so another text was played')
+  old = '(getattr(me, "window", None) or 1e9)'  # as in the PLANTS of its check.py
+  law(old in right, 'the fault for the clone finds no place there any more:', old)
+  code.write_text(right.replace(old, '1e9'))
+  law(scenes()[0], 'a fault in the clone is not seen, so another text was played')
   code.write_text(right)
   law('compact is gone' in (got := s.command('/uninstall compact')), '/uninstall', got)
   s.wait('no verb after /uninstall', WITHIN, lambda: 'compact' not in s.can)
