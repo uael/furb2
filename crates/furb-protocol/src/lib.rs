@@ -113,13 +113,12 @@
 //! signed by `command<r>`, and `{"stop": "command<r>"}` ends it. The end of what it left to run is one more such entry each, as `bash7: ok`. An unknown name is refused.
 //!
 //! `{"commands": {agent: [{"name": "bash", "kit": "furb", "label": "", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name":
-//! "timeout", "type": "number", "must": false, "default": 600}]}]}}` says what an agent can be told so, at each change. Words that must be there come in their
-//! order and the last of them takes the rest of the line. The others are given as `timeout=60`, before or after those. A command where none must be there takes
-//! all in their order. `kit` is the kit that gives it, or `furb`. `label` is what a list for people calls it in a few words. It is empty for one that is meant
-//! for agents, which a person can give all the same, and it is missing when its kit does not say for whom it is. `of` in a word says what it names, as
-//! `"agent"`, or lists its few values. `now` stands at an older name, for that of today. A command has the name of its kit in front, as `/git:commit`, wherever
-//! it is given, and needs it only when two kits have one name: the kit that began last has the bare name, and the other one is listed as `git:commit`.
-//! Where the list of an agent is a name, as in `{"commands": {"a": [..], "b": "a"}}`, it is the same as that agent has in this line.
+//! "timeout", "type": "number", "must": false, "default": 600}]}]}}` says what an agent can be told so, at each change. Words that must be there come
+//! in their order, and the last takes the rest of the line. The others stand before or after those, as `timeout=60`. With none that must be there it
+//! takes all in their order. `kit` is the kit that gives it, or `furb`. `label` is its name in a list for people: empty for one meant for agents,
+//! which a person can give too, and missing when its kit does not say for whom it is. `of` in a word says what it names, as `"agent"`, or lists its
+//! few values. `now` stands at an older name, for that of today. A command can have its kit in front, as `/git:commit`. Of two kits with one name the
+//! last to begin has the bare name, and the other one is listed so. The name of another agent in place of a list stands for its list in this line.
 //!
 //! # Settings
 //!

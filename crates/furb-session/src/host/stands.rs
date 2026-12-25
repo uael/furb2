@@ -1,6 +1,6 @@
 //! stands: what a session says of itself in one file, for whoever lists the sessions.
 use super::{Host, age, rare};
-use crate::{Result, call, disk, work::apart};
+use crate::{Result, call, disk, session::Session, work::apart};
 use furb_log::kind;
 use furb_protocol::{Stands, State, Talk};
 use serde_json::Value;
@@ -18,6 +18,18 @@ fn put(path: &Path, mut stands: Stands) -> io::Result<()> {
   let new = path.with_extension("new");
   fs::write(&new, serde_json::to_vec(&stands)?)?;
   fs::rename(new, path)
+}
+
+/// Look for what a person said to an agent first. To read each question of it again and again kept the disk at work, so only what is new counts,
+/// and there a person alone.
+fn firsts(session: &mut Session) -> Result<()> {
+  let (seen, first, by) = &mut session.first;
+  let open = *seen != session.row && (first.is_empty() || by.as_ref().is_some_and(|by| !by.starts_with('@')));
+  if open && let Some((said, who)) = session.log.first(*seen)? && (first.is_empty() || who.as_deref().is_none_or(|who| who.starts_with('@'))) {
+    (*first, *by) = (said.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(Stands::LONGEST).collect(), who);
+  }
+  *seen = session.row;
+  Ok(())
 }
 
 impl Host {
@@ -39,13 +51,7 @@ impl Host {
     let mut now = Stands { texts: self.build.lent(), ..Stands::default() };
     for session in all {
       now.at = now.at.max(session.at.floor());
-      if session.first.0 != session.row && (session.first.1.is_empty() || session.first.2.as_ref().is_some_and(|by| !by.starts_with('@'))) {
-        // To look at each question of an agent again and again kept the disk at work, so only what is new counts, and there a person alone.
-        if let Some((first, by)) = session.log.first(session.first.0)? && (session.first.1.is_empty() || by.as_deref().is_none_or(|by| by.starts_with('@'))) {
-          (session.first.1, session.first.2) = (first.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(Stands::LONGEST).collect(), by);
-        }
-        session.first.0 = session.row;
-      }
+      firsts(session)?;
       let (_, first, by) = session.first.clone();
       if now.agents.is_empty() {
         (now.first, now.by) = (first.clone(), by.clone());

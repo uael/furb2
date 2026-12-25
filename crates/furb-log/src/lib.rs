@@ -48,7 +48,7 @@ use furb_machine::files::Kept;
 use memmap2::MmapMut;
 use rusqlite::Connection;
 use serde_json::{Value, value::RawValue};
-use std::{cell::RefCell, collections::BTreeMap, fs::File, path::{Path, PathBuf}, result, sync::{Arc, Weak}};
+use std::{collections::BTreeMap, fs::File, path::{Path, PathBuf}, result, sync::{Arc, Weak}};
 
 mod calls;
 mod entries;
@@ -80,7 +80,7 @@ pub struct Log {
   /// How many changes it had when [`Log::unsynced`] named it last.
   synced: Option<u64>,
   /// How large its past was each time that the agent let go of it, by its row.
-  cut: RefCell<BTreeMap<i64, i64>>,
+  cut: BTreeMap<i64, i64>,
 }
 
 /// A copy of a log that nobody has read yet.
@@ -481,7 +481,7 @@ impl Log {
 
   /// Each time that the agent let go of its past, the oldest first: the row, its time, and how many tokens the last reply that had ended had read,
   /// or 0 when the agent told none. What it left when it went back is not among them. [`Log::sent`] before such a row gives the past that it cut.
-  pub fn cuts(&self) -> Result<Vec<(i64, f64, i64)>> { entries::cuts(&self.db, &mut self.cut.borrow_mut()) }
+  pub fn cuts(&mut self) -> Result<Vec<(i64, f64, i64)>> { entries::cuts(&self.db, &mut self.cut) }
 
   /// What can be called in the agent as a command: the list that it last gave.
   pub fn commands(&self) -> Result<Option<Value>> { entries::commands(&self.db) }

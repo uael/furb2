@@ -1674,7 +1674,7 @@ impl Session {
 
   /// What its model reads, in bytes: each part that stands before its turns, then its turns by their names without the number at the end, and
   /// whether it let go of a part of them since its last reply. Then each time that it did so before.
-  pub(crate) fn context(&self) -> Result<Value> {
+  pub(crate) fn context(&mut self) -> Result<Value> {
     let sent = self.log.sent(None)?;
     let part = |turn: &RawValue| (serde_json::from_str::<(String, IgnoredAny)>(turn.get()).map_or_default(|(name, _)| name), turn.get().len());
     let (mut parts, mut cut) = (sent.iter().map(|turn| part(turn)).collect::<Vec<_>>(), false);

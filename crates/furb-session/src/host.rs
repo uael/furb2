@@ -691,7 +691,7 @@ impl Host {
       What::Show(kit, said) => return self.show((client, key.into_owned()), kit, said),
       What::Agents => return self.lists(client, &key),
       What::Context(part) => {
-        let line = self.agents.get(&*to).map_or_else(|| Ok(refused(&key, &none(&to))), |session| context(session, &key, part.as_deref()))?;
+        let line = self.agents.get_mut(&*to).map_or_else(|| Ok(refused(&key, &none(&to))), |session| context(session, &key, part.as_deref()))?;
         return self.put(client, &line);
       }
       What::People => return self.put(client, &json!({"seen": key, "people": self.people.all()}).to_string()),
@@ -1287,7 +1287,7 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
 }
 
 /// How much of what the model of an agent reads is what, or the text of one part before its turns.
-fn context(session: &Session, key: &str, part: Option<&str>) -> Result<String> {
+fn context(session: &mut Session, key: &str, part: Option<&str>) -> Result<String> {
   Ok(match part {
     None => json!({"seen": key, "context": session.context()?}).to_string(),
     Some(name) => session.part(name)?.map_or_else(|why| refused(key, &why), |text| json!({"seen": key, "part": text}).to_string()),
