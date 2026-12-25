@@ -171,7 +171,11 @@ class Hand:
     if light != self.light:
       self.light, self.w.paper = light, self.paint().PAPER[light]
       self.draws(lambda: self.w.type(f"\x1b[?997;{1 + light}n"))
-  def drawn(self, zoom=None, area=None): return self.paint().image(self.rows(), self.light, zoom or self.zoom, area or self.area, self.caret())
+  def drawn(self, zoom=None, area=None):
+    """An image is of a whole frame: one taken in its middle showed the page of one agent above that of another, which no person sees."""
+    end = time.monotonic() + 2
+    while self.w.raw.rfind(b"\x1b[?2026h") > self.w.raw.rfind(b"\x1b[?2026l") and time.monotonic() < end: self.w.read(0.01)
+    return self.paint().image(self.rows(), self.light, zoom or self.zoom, area or self.area, self.caret())
   def caret(self): return None if self.w.screen.cursor.hidden else (self.w.screen.cursor.x, self.w.screen.cursor.y)
   def keep(self): self.saw[self.w.size, self.light] = self.rows()
 

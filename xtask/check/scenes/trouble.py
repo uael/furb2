@@ -13,7 +13,7 @@ def trouble(w):
     at = root / change; at.write_text(at.read_text() + "\nraise ValueError('INSIDE')\n")
     return main.Window(base, env={"FURB_ROOT": str(root)}), at
   w.until("to main +script"); at = w.base / "home/furb.toml"; good = at.read_text()
-  at.write_text(good + "model = = 3\n"); w.until("Could not read furb.toml, line 3"); w.until("home/furb.toml:3")
+  at.write_text(good + "model = = 3\n"); last = len(good.splitlines()) + 1; w.until(f"Could not read furb.toml, line {last}"); w.until(f"home/furb.toml:{last}")
   assert "What shall we do" in w.text(), "this is no first screen, so it proves nothing"
   at.write_text(good); w.press(*w.find("click here to load it again")); w.until(r"furb\.toml can be read again after [\d.]+s\. What was wrong: "); assert "Could not read" not in w.text(), w.text()
   one, _ = beside("crates/furb-agent/text/engine.py")

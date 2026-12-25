@@ -1,6 +1,6 @@
 goal = "A reply that cost a fifth of a cent is told in words or as less than a cent, never as a price of zero."
 model = '''
-await bash("sed -i '' 's/\"used\": 1000/\"used\": 1000, \"usd\": 0.002, \"plan\": False/' $FURB_HOME/kits/script/script.py")
+await bash("sed -i.old 's/\"used\": 1000/\"used\": 1000, \"usd\": 0.002, \"plan\": False/' $FURB_HOME/kits/script/script.py")
 say("begun")
 ---
 say("it cost something")

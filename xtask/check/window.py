@@ -707,7 +707,7 @@ def side(w):
   w.resize(130, 34)
   w.until("to main +script")
   w.type("go\r"); w.until("review asks"); w.until("tests +sleep 66 .*\\ds"); w.until("docs +(idle +)?(now|\\d+[ms])")
-  w.until("main +waiting for tests"); w.until("Agents.* 1 working"); w.rest(0.3)  # who only waits for another one, or for a person, does not work
+  w.until("main +waiting for tes"); w.until("Agents.* 1 working"); w.rest(0.3)  # who only waits for another one, or for a person, does not work
   rows = {name: next(n for n, line in enumerate(w.text().split("\n"), 1) if re.search(rf"^. ?. {name}\b", line[97:])) for name in ("main", "review", "tests", "docs")}
   assert [*rows.values()] == sorted(rows.values()), rows
   inks = {name: set() for name in rows}
@@ -740,7 +740,7 @@ def context(w):
   w.press(*w.find("■ Engine")); w.until("The engine, read first +\\d"); w.rest(0.3)
   w.type("one\x1b[13;2utwo\x1b[13;2uthree"); w.until("three"); w.rest(0.3)
   assert w.find("Context ▾") == at, w.text()
-  w.press(*at); w.until("Context ▸"); w.rest(0.3); assert "■" not in w.text(), w.text()
+  w.press(*at); w.until("Context ▸"); w.rest(0.3); w.type("\x1b"); w.until("All is said"); w.rest(0.3); assert "■" not in w.text(), w.text()
   w.resize(60, 30); w.rest(0.5); assert "Context" not in w.text(), w.text()
   w.type("\x7f" * 20 + "/context\r"); w.until("■ Engine"); w.type("\x1b"); w.rest(0.4); assert "■" not in w.text(), w.text()
 

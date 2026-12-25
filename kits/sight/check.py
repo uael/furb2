@@ -118,7 +118,9 @@ def sees(w):
 
 def looked(w):
   """The agent looks at a screenshot and at a photo that is made smaller: both stand small below its program once he opens it."""
-  for name, wide, high in ("shot.png", 40, 20), ("photo.png", 1179, 2556): (w.base / "room" / name).write_bytes(drawn(wide, high))
+  import shutil
+  large = (1179, 2556) if any(map(shutil.which, ("sips", "magick", "convert"))) else (590, 1278)  # with none of them furb says that it cannot make one smaller
+  for name, wide, high in ("shot.png", 40, 20), ("photo.png", *large): (w.base / "room" / name).write_bytes(drawn(wide, high))
   w.until("to main +script"); w.rest(1); w.daemon(); w.kill(); w.size, w.raw, w.terminal, w.env = (100, 44), b"", "kitty(0.41.1)", {**w.env, "XDG_STATE_HOME": str(w.base / "state")}; w.open(); w.until("to main +script")  # the images stand where the machine of the session says
   w.type("go\r"); w.until("(?m)^ +I saw both[.]"); w.rest(1); assert not re.search(r"(?m)^ +photo[.]png", w.text()), "a folded program shows its pictures"
   w.press(*w.find("▸ ")); w.until(r"(?m)^ +photo[.]png *$"); w.until("(?m)^ +shot[.]png "); end = time.monotonic() + 60

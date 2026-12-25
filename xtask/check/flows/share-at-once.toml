@@ -1,6 +1,6 @@
 goal = "He takes a model that reads less, and the context shows at once how much of that one is full."
 model = '''
-await bash("""cd $FURB_HOME/kits && sed -i '' 's/"used": 1000/"used": 100000, "window": 1000000/' script/script.py && mkdir small && sed 's/"window": 1000000/"window": 200000/; s/"used": 100000/"used": 120000/; s/{"script": .*$/{"small": {"has": {"small-1": 200000}}})); sys.exit()/' script/script.py > small/script.py && cp script/words small/ && chmod +x small/script.py && printf 'about = "a small one"\\ndefault = true\\n[provider]\\nmodels = ["small"]\\nprogram = "script.py"\\nwho = true\\n' > small/kit.toml""")
+await bash("""cd $FURB_HOME/kits && sed -i.old 's/"used": 1000/"used": 100000, "window": 1000000/' script/script.py && mkdir small && sed 's/"window": 1000000/"window": 200000/; s/"used": 100000/"used": 120000/; s/{"script": .*$/{"small": {"has": {"small-1": 200000}}})); sys.exit()/' script/script.py > small/script.py && cp script/words small/ && chmod +x small/script.py && printf 'about = "a small one"\\ndefault = true\\n[provider]\\nmodels = ["small"]\\nprogram = "script.py"\\nwho = true\\n' > small/kit.toml""")
 say("begun")
 ---
 say("a large one")

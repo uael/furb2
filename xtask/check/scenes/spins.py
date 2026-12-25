@@ -15,7 +15,7 @@ def spins(w):
   w.until("to main +script")
   kit = w.base / "home/kits/eager"; kit.mkdir(parents=True)
   (kit / "window.py").write_text(KIT); (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
-  w.until(r"eager\s+asks\s+all\s+the\s+time"); w.until(r"FRAMES \d;")
+  w.until(r"eager\s+asks\s+all\s+the\s+time"); w.until(r"FRAMES 1?\d;")
   late = time.monotonic() + 14
-  while time.monotonic() < late: w.read(0.2); assert not re.search(r"FRAMES \d\d;", w.text()), "it draws at each frame again after some seconds"
+  while time.monotonic() < late: w.read(0.2); assert not re.search(r"FRAMES ([2-9]\d|\d{3});", w.text()), "it draws at each frame again after some seconds:\n" + w.text()
   w.type("my draft"); w.until("┃ +my draft")

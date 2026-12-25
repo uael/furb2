@@ -539,7 +539,7 @@ def program(i):
   i.how = how
   ends = max([b.end or me.now for b in those] + [a.end])
   if live_: again(1 - me.now % 1)
-  odd = [*dict.fromkeys(filter(None, map(fault_of, those)))]  # it stands at the right, where no width cuts it
+  odd = [*dict.fromkeys(wrong for b in those if (wrong := fault_of(b)) and not re.search(rf"\bok ?= ?[(\[{{][^)\]}}]*\b{b.value[0]}\b", code))]  # it stands at the right, where no width cuts it. A code that the program names in ok= is none
   sign = ("✗ ", "dim" if mended or not bad else "bad") if (bad or odd and not live_) and how == "shut" else ("  ", "") if live_ and how == "shut" else ("■ ", "dim") if how != "shut" and those and those[-1].error == "stopped" else ("  ", "")
   who = [] if a.agent == view.agent else [(a.agent + "  ", "bold")]
   lasted = ends - a.end
