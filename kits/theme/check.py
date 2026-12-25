@@ -4,7 +4,7 @@ import json, pathlib, re, shutil, sys, time
 def themed(w):
   """/theme lists the sets. Each step colors the page at once and leaves each word legible, esc brings the colors of before back, and enter keeps a set over a new window."""
   light, papers = sys.modules["__main__"].light, ("#101014", "#fdf6e3")
-  def ink(): x, y = w.find("furb  room"); return w.screen.buffer[y - 1][x - 1].fg
+  def ink(): x, y = w.find("furb  "); return w.screen.buffer[y - 1][x - 1].fg
   def worst():
     low = {}
     for y, line in enumerate(w.screen.display):
@@ -41,7 +41,7 @@ def themed(w):
 
 def inked(w):
   """Colors of his own in furb.toml lie over each set as he saves, one for dark and one for light paper. What is no color is named and left out."""
-  def ink(): x, y = w.find("furb  room"); return w.screen.buffer[y - 1][x - 1].fg
+  def ink(): x, y = w.find("furb  "); return w.screen.buffer[y - 1][x - 1].fg
   w.until("to main +script"); w.type("go\r"); w.until("(?m)^ +All is said"); w.until("Done")
   held = w.base / "home/furb.toml"; had = held.read_text()
   def saves(*own): held.write_text(had + f"\n[kits.theme]\ncolors = 'mono'\nown = {json.dumps(own)}\n")
@@ -69,7 +69,7 @@ def example():
 
 def added(w):
   """A kit of anybody adds a theme with a name and its colors alone, as kits/README.md shows it, and it goes away with its kit. A table in furb.toml adds one too. One that is wrong is named and changes nothing on the page."""
-  def ink(): x, y = w.find("furb  room"); return w.screen.buffer[y - 1][x - 1].fg
+  def ink(): x, y = w.find("furb  "); return w.screen.buffer[y - 1][x - 1].fg
   def turns(to, why):
     late = time.monotonic() + 60
     while ink() != to: assert time.monotonic() < late, f"{why}: the name of furb is drawn in {ink()} and not in {to}:\n{w.text()}"; w.rest(0.3)
