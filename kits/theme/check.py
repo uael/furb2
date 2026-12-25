@@ -67,7 +67,7 @@ def added(w):
   def there(name, yes=True): w.type("/theme\r"); w.until("Tokyo Night"); w.until(name if yes else rf"(?s)\A(?!.*{name})"); w.rest(0.3)
   def away(): w.type("\x1b"); w.until(r"(?s)\A(?!.*Tokyo Night)"); w.rest(0.3)
   w.until("to main +script"); w.type("go\r"); w.until("(?m)^ +All is said"); w.until("Done"); plain = ink()
-  kit, held, text = w.base / "home/kits/sunset", w.base / "home/furb.toml", example(); had = held.read_text()
+  kit, held, text = w.base / "home/kits/sunset", w.base / "home/furb.toml", example()
   accent = re.search(r"accent=#(\w+)", text)[1]
   kit.mkdir(); (kit / "kit.toml").write_text(text); w.rest(2)
   there("Sunset"); assert "does nothing" not in w.text(); w.type("\x1b[A"); turns(accent, "the page does not try it"); w.shown("added_1"); w.type("\r"); w.until(r"(?s)\A(?!.*Tokyo Night)")

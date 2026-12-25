@@ -14,11 +14,11 @@ SETS = {  # its title, what it is like, and the colors by NAMES on dark and on l
 }
 
 LIKE = {"accent": ("keyword", "you", "link", "call"), "you": ("link", "call"), "link": ("you", "call"), "call": ("you", "link"), "keyword": ("accent",), "rose": ("bad",)}  # whose color stands in for one that a set leaves out. Without it the one of furb does
-GROUNDS = ("dark", "#101014"), ("light", "#fdf6e3")
+GROUNDS = ("dark", 0.0053), ("light", 0.9234)  # how bright each paper is, from 0 to 1, since a theme is judged on both and only one of them is there
 
 def apart_(*two):
-  """How far two colors stand apart: 1 is no difference, and 4.5 is easy to read."""
-  low, high = sorted(sum(share * (v / 12.92 if (v := int(one[i:i + 2], 16) / 255) <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for i, share in ((1, 0.2126), (3, 0.7152), (5, 0.0722))) for one in two)
+  """How far two colors stand apart, where a number is how bright one is: 1 is no difference, and 4.5 is easy to read."""
+  low, high = sorted(one if isinstance(one, float) else sum(share * (v / 12.92 if (v := int(one[i:i + 2], 16) / 255) <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for i, share in ((1, 0.2126), (3, 0.7152), (5, 0.0722))) for one in two)
   return (high + 0.05) / (low + 0.05)
 
 def read_(rows):
