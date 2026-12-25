@@ -78,7 +78,26 @@ def comes_down(change):
   got = [sends(words) for words in ("/effort low", "Go on", "/find line")]
   assert got[:2] == [None, None] and got[2] is not None and "command" in h.sent[0], (got, h.sent)
 
-LAWS = [(comes_down, None, {W: [("  if me.count > sent_: where", "  if said[0] != '/': where")]}), (between_agents, None, {HOME + "window.py": [(' and to[:1] in ("", "@")', "")]}), (whole_name, None, {W: [("g[0] < 1 or g[2][0]", "g[0] < 9 or g[2][0]")]}),
+def cut_for_more(change):
+  """A reply that its agent cut for newer words, before it had written anything, leaves no word of a stop, however late the next one begins. One that a person stopped says so."""
+  h = Hand(change); h.own["me"].known = True; seen = []
+  for more in [], ["@ada"]:
+    h.entry("say", "@ada", "", "", "and more", True); name = h.entry("reply", "room", "opus/high", 0, [], []); h.entry("stop", f"reply{name}", *more, cause=""); h.step(far=9)
+    seen.append(plain([h.own["show"]("program", i) for i in h.own["items"] if i.sort == "program" and i.call.name == f"reply{name}"]) + plain(h.own["show"]("feed") or ""))
+  assert "stopped" not in seen[0] and "stopped" in seen[1], seen
+
+def begins_first(change):
+  """While the kits of an agent begin their work, before its model reads his first words, the foot says that it works and since when. It offered to stop what it did not name."""
+  h = Hand(change); h.own["me"].known = True; h.line(waits={"main": {"setup": []}})
+  for _ in range(4): h.step(far=2)
+  assert re.search(r"Working \ds.*esc esc stop", said := plain(h.own["show"]("foot"))), said
+
+def his_command(change):
+  """What an agent does for a command of his is told by that command, and not by the first word of the shell that does it, such as `unset`."""
+  h = Hand(change); row = h.entry("command", "@ada", "/cd docks", cause=""); h.entry("bash", f"command{row}", 'unset CDPATH; to=$(cat); cd -- "$to"', "docks", 600, ".", cause=f"command{row}"); h.step(far=3)
+  assert (said := plain(h.own["doing"]("main")[0])) == "/cd docks", said
+
+LAWS = [(his_command, None, {W: [('his[:5] != "/run "', 'his[:1] != "/"')]}), (cut_for_more, None, {W: [("(not stopper(a) or i.key", "(not stopper(a) and me.now - a.end < 1 or i.key")]}), (begins_first, None, {HOME + "side.py": [('"setup" in waits.get(agent, {})', '"never" in waits.get(agent, {})')]}), (comes_down, None, {W: [("  if me.count > sent_: where", "  if said[0] != '/': where")]}), (between_agents, None, {HOME + "window.py": [(' and to[:1] in ("", "@")', "")]}), (whole_name, None, {W: [("g[0] < 1 or g[2][0]", "g[0] < 9 or g[2][0]")]}),
   (one_form, None, {W: [(" or THINKS)", " or [])")]}), (long_path, None, {W: [("(clip_front(untemp(str(path)), max(me.width // 2 - 6, 24)),", "(untemp(str(path)),")]}),
   (clock_above, None, {W: [('text("", right=mark), said)', "ended(said, mark))")]}), (names_stops, None, {HOME + "inner.py": [('("  by itself", "faint")', '("", "")')]}),
   (names_matter, None, {"kits/wishes/window.py": [("short(r['title'], 36)", "short(name_(r), 36)"), (' if r.get("title") else "")', ")")]}),

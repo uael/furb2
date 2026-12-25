@@ -24,6 +24,7 @@ def stands(agent):
     says, at = doing(agent) if any(a.agent == agent for a in going()) else ([("working", "dim")], min(a.at for a in works))
     if says[0][0] == "limit ": return 2, ("  ", ""), at, says  # it does no work until then
     did_last[agent] = me.now, at, says
+  if not works and "setup" in waits.get(agent, {}): return 1, ("  ", ""), agents[agent].get("at"), [("starting", "dim")]  # its kits begin
   if not (open_ or works or on or any(n[:6] == "clock " for n in waits.get(agent, {}).get("room", ()))):  # it can sleep for you
     coming = min((a.at for a in running() if a.kind == "ask" and a.agent != agent and a.words[0] == agent and me.now - a.at < 600 and f"{a.agent}.{a.name}" not in waits.get(agent, {})), default=me.now)  # it was asked and has not begun, as on a full machine. Later it sleeps: the session has not read its past since it began
     return (2, ("  ", ""), coming, [("starting", "dim")]) if me.now - coming >= 1 else (3, ("  ", ""), agents.get(agent, {}).get("at"), [("idle", "faint")])

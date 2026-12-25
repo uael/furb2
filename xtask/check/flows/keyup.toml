@@ -15,7 +15,7 @@ steps = [
   "keys=go<enter>",
   "until=Part 1 ",
   "keys=and more<enter>",
-  "wait=1",
+  "until=Part 2",
   "keys=paint the dor<enter>",
   "until=paint the dor +queued",
   "keys=<up>",
@@ -23,6 +23,8 @@ steps = [
   "until=(?m)┃ paint the dor( |$)",
   "keys= in red<enter>",
   "until=paint the dor in red +queued",
+  "wait=10",
+  "wait=10",
   "until=Heard paint the dor in red",
   "gone=paint the dor(?! in red)",
 ]

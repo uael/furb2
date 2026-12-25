@@ -309,7 +309,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (floats, None, {"crates/furb-window/widgets/window.py": [('"shuts", lambda _: False)(what))): pressed', '"shuts", lambda _: False)(what)) or 1): pressed')]}),
   (stacked, ("theme", "schedule"), {K: [("else self.index(over)", "else len(self)")]}), (stacked, ("theme", "schedule"), {K: [("return None if taker() else next(", "return next(")]}),
   (signed_in, None, {W: [('(got[0][0][:1] != "/" or at[0] == "@")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
-  (apart, None, {W: [("if i.call.value else not i.call.error or i.call.error == \"stopped\" and anew(i.call))", "if i.call.value else 0)")]}),
+  (apart, None, {W: [("if i.call.value else not i.call.error or i.call.error == \"stopped\" and not stopper(i.call))", "if i.call.value else 0)")]}),
   (leads, ("projects",), {"kits/projects/window.py": [("notice(f\"Opening {headed(one)", "str(f\"Opening {headed(one)")]}),
   (calm, None, {K: [("me.began) > 60)", "me.began) > 6000)")]}),
   (comes, None, {K: [('("kit" if kit else "session")', '"session"')]}),
@@ -389,13 +389,12 @@ for path in sorted((ROOT / "xtask/check/hands").glob("*.py")):  # a law in a fil
   LAWS += own["LAWS"]
 
 def main(names):
-  bad = []
-  for law, kits, plant in LAWS:
-    if names and law.__name__ not in names: continue
+  bad, those = [], [one for one in LAWS if not names or one[0].__name__ in names]
+  for law, kits, plant in those:
     called = " with ".join([law.__name__, *(kits or ())])
     if why := fault(law, kits, None): bad.append(f"FAULT {called}: {law.__doc__} {why[:600]}")
     elif not fault(law, kits, plant): bad.append(f"NOT SEEN {called}: what was planted")
-  print(*bad, f"{len(LAWS)} laws of the hand, each with its planted fault, {len(bad)} faults", sep="\n")
-  sys.exit(bool(bad))
+  print(*bad, f"{len(those)} laws of the hand, each with its planted fault, {len(bad)} faults", sep="\n")
+  sys.exit(bool(bad) or not those)
 
 if __name__ == "__main__": main(sys.argv[1:])

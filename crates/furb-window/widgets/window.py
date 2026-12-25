@@ -1327,7 +1327,10 @@ def line(said):
       me.told, me.changed = me.told or look(agents=True) is not None, me.now  # so its commands are here before the model shows
       for name, about in now.items():
         if about is None: ends(name)
-        else: agents.setdefault(name, State()).update(about); me.anew = me.anew and name != me.opened
+        else:
+          if (was := agents.setdefault(name, State()).get("folder", ".")) != about.get("folder", was):  # what it found from there leads elsewhere
+            seen["paths"] = []; seen.update({key: {"at": 0, "got": []} for key in seen if key[:9] == '{"paths":' and json.loads(key).get("to") == name})
+          agents[name].update(about); me.anew = me.anew and name != me.opened
     case {"commands": now}: me.commands = {**me.commands, **now}
     case {"config": now}: me.config = now
     case {"seen": key, "bytes": dict(got)}: arrives(shots.get(key.partition(" ")[2]) or types.SimpleNamespace(size=None), **got)

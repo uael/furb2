@@ -297,7 +297,7 @@ def stacked():
     if own := inner_of(i):  # of a question that a kit asks its agent only its own row shows, unless it is open
       if i.sort == "talk" and i.text == own.words[2]: made.update([i.key] * was); was = was if nothing_(own) else own.end is not None and not opened(own)
       if not opened(own): continue
-    if i.sort == "program" and i.call.end is not None and not folds.get(i.key) and (acts_of(i.call) == [] and not said_last(i.call, [], None, False) if i.call.value else not i.call.error or i.call.error == "stopped" and anew(i.call)): continue  # it shows nothing, so the next row stands below what came before it
+    if i.sort == "program" and i.call.end is not None and not folds.get(i.key) and (acts_of(i.call) == [] and not said_last(i.call, [], None, False) if i.call.value else not i.call.error or i.call.error == "stopped" and not stopper(i.call)): continue  # it shows nothing, so the next row stands below what came before it
     is_ = i.sort == "program" and i.call.end is not None or between_(i)
     if i.key in gathers()[0]: was = True  # the row of its group stands above it
     if is_ and was: made.add(i.key)
@@ -327,7 +327,7 @@ def strung(rows, first, under, run, since):
     if own and (own.end is None or own.by or own.error): run = None; continue
     if own and own is not i and nothing_(own): continue
     acts, words = ([], []) if own else (acts_of(i.call), []) if i.sort == "program" else ([], [i]) if between_(i) else (None, [])
-    if not own and (between_(i) and view.agent not in (i.who, i.to) or i.sort == "program" and i.call.end is not None and not i.call.value and not (i.call.error == "stopped" and anew(i.call))): continue  # it shows nothing here
+    if not own and (between_(i) and view.agent not in (i.who, i.to) or i.sort == "program" and i.call.end is not None and not i.call.value and not (i.call.error == "stopped" and not stopper(i.call))): continue  # it shows nothing here
     if acts is None or run and run[0] and run[5] and i.place[0] > since and (acts or words): run = None
     if acts is None: continue
     printed = not own and not acts and not words and bool(i.call.value and (fell(i.call) or said_last(i.call, [], None, False)))  # what it only wrote for itself is a step of the work beside it
@@ -581,9 +581,8 @@ def newest():
 def program(i):
   """A program of an agent. One that only says something shows what it says, and no block."""
   a = i.call
-  if a.error == "stopped" and not a.value and me.now - a.end < 1 and not stopper(a) and not anew(a): return again(1 - me.now + a.end)  # the next one can begin in a moment
   if not a.value and str(a.error or "").startswith(NEEDS) and (states(a.agent) or agents.get(a.agent, {}).get("last") != a.name): return None  # the row at the input says it, or it is over
-  if a.error == "stopped" and not a.value and (anew(a) or i.key in told_stop()): return None  # what took its place stands below
+  if a.error == "stopped" and not a.value and (not stopper(a) or i.key in told_stop()): return None  # its agent cut it for newer words, and asks for another however late
   if a.error and not a.value: return column("", text((stopped_by(a) if a.error == "stopped" else f"{a.words[0]} did not answer: {plain(str(a.error))}", "bad" if a.error != "stopped" else "dim"), lead=icon("failed" if a.error != "stopped" else "stopped"), most=6, left=2))
   if a.end is None: return writes(a)
   if not a.value: return None  # a past came before the word whether it still runs, and that word comes next
@@ -1285,6 +1284,7 @@ def doing(agent):
     if flow and flow.waits and "hink" not in flow.waits: return [("no answer yet" if out_of(reply) else flow.waits, "warn")], reply.at
     return [("writing code" if flow and flow.text.strip() else "thinking", "dim")], reply.at
   if len(rest) == 1 and (said := says_itself(rest[0])): return [(said, "dim")], rest[0].at
+  if (his := orders.get((agent, rest[0].by), ""))[:1] == "/" and his[:5] != "/run ": return [(short(his, 60), "dim")], rest[0].at
   if len(rest) == 1:
     said = "".join(s for s, _ in pieces(label(rest[0])))
     return [("running ", "dim"), (short(said if rest[0].kind != "bash" or len(said) <= 24 else tool(str(rest[0].words[0])), 60), "")], rest[0].at
@@ -1440,7 +1440,7 @@ def found():
 
 def stay(got, at):
   """The rows of a word as he saw them, with what came since below those in sight, so none moves from under his finger."""
-  if at != on_row.of: on_row.of, on_row.first, on_row.stood = at, None, {}
+  if (here := (at, agents.get(view.agent, {}).get("folder"))) != on_row.of: on_row.of, on_row.first, on_row.stood = here, None, {}
   rows = {(g[0], *g[3:]): g for g in got}
   if on_row.stood and (now.pick or on_row.first and me.now - on_row.first >= 0.3): got = [*[rows.pop(one, 0) or (g if g[3:] or not got or not g[1] else [g[0], "no longer", *g[2:]]) for one, g in on_row.stood.items()], *rows.values()]
   elif got and on_row.first is None and (got[0][0][:1] != "/" or at[0] == "@"): on_row.first = me.now  # a sign-in gives way to a model
@@ -1820,7 +1820,7 @@ def standing():
     runs_, old_ = [a for a in going() if a.agent == view.agent], step_of(view.agent)[1]
     if runs_ and all(own_ := [says_itself(a) for a in runs_]): return [("  ", ""), (own_[0][:1].upper() + own_[0][1:], "dim"), (f" {seconds(int(max(a.lasted for a in runs_)))}", "faint")]  # a kit works for itself, and he asked for nothing
     halts_ = runs_ and all(stopper(a) == "you" for a in runs_)  # his press has an answer before the session has done it
-    return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_), soft=True), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint"), (left_on(old_) if me.width >= 100 else "", "faint")]
+    return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_), soft=True), (f" {seconds(int(me.now - (at or now.works)))}" if me.now - (at or now.works) >= 1 else "", "faint"), (left_on(old_) if me.width >= 100 else "", "faint")]
   if rank == 2:
     again(1 - me.now % 1)
     those = [*waited(view.agent)]
@@ -2058,12 +2058,6 @@ def stopped_by(a):
   who = stopper(a)
   if a.kind == "ask" and str(a.words[0])[:1] == "@" and who == "you": return "refused"
   return f"stopped by {who}" if who else "stopped"
-
-def anew(a):
-  """Whether another reply took the place of one that was stopped before it wrote anything, as after new words."""
-  if "anew" not in a.known and (later := [b.at for b in calls.values() if b.agent == a.agent and b.kind == "reply" and b is not a and b.at >= a.end]):
-    a.known["anew"] = min(later) - a.end < 1
-  return not stopper(a) and a.known.get("anew", False)
 
 def left(agent):
   """What he stopped in an agent and has not spoken of to it since."""
