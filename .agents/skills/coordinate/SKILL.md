@@ -52,6 +52,8 @@ How experts work in one tree stands in the skill `team`, who owns what in `.furb
 - `main` talks with people and gives no work: it brings `product` their words as they were said, and the pictures. `product` gives each wish to the one expert whose part it is, with those words and what was measured. What the person did not say, such as his device, stands in it as not known, and no line on when the work stands is added: a row that nobody wanted came so. Name no wish by its number where you speak of another subject. The expert decides what comes first in his part and tells the person himself. Between two wishes he takes the next line of `docs/stories.toml`.
 - What waits names an event that comes while all work. "Once nobody has an open edit" never comes with 15 experts: ask the one of the edit at once whether it is whole and who takes it on.
 
+**`loop` owns the way in which all of you work**, as the skill `team` says of that one. What he changes in your texts, your tools or who works with you stands without a yes. When it breaks something, show him the run.
+
 ## Say where it stands
 
 - `python3 xtask/check/stories.py` shows what a person can do and what is left. Only a run through what a person uses makes a line hold. An exit 0 proves nothing until you have read the output, and a check that fails can be wrong itself.

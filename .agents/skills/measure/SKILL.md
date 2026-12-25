@@ -88,6 +88,7 @@ For memory, on macOS `footprint <pid>` and never RSS, which misses the compresse
 
 ### Where agents use furb badly
 Begin with their short programs in the log of a real session, above all several in a row for one task: most often they are one longer program that nobody wrote. Let counts choose what you read, and judge from the programs with what they printed. It ends in a change of a text or of a verb.
+- Count only the rows above `upto` in the table `inherited` of a log: a copy of an agent holds each row of its source, so one act was found in three logs. Search the kinds `ask`, `answer` and `message` first. A search through `done` took 343 s for three logs and found mostly texts that agents had read, so there match what only the end of the command itself writes.
 
 ### The bench against other harnesses
 `xtask/bench/bench.py` plays the same real tasks in furb and in other harnesses, and `xtask/bench/runs.jsonl` holds each run. Its first lines say each command.

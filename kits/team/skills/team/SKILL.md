@@ -36,7 +36,6 @@ Ask what an item costs before its first edit and after its last: files to read, 
 - The proof says for each item whether it holds. When it only says that something broke, prove half of them, then half of that.
 - Give each item the thought that it needs. When the later ones of a group get a weaker proof or a shorter look than the first, the group was too large: land what holds and begin again.
 - An item alone, and first: one that a person asked to have now, one for which somebody waits, and one that may well fail.
-- Busy is not done. After each ten landings who holds the wishes of people looks which heavy one had none of them, and asks its expert what holds it. That one takes it next, before all small repairs, and nobody waits for a person to say so.
 
 ## Decide
 
@@ -60,6 +59,12 @@ An expert begins with the skills of his craft. Your ask adds what he cannot know
 **Each thing that a person asked for has a holder.** An ask that names his wish, as wish3, or holds his sentence as he said it, puts that agent on the list by itself. An expert has it from then on until its proof holds, and who only brought it hears of its end alone. What begins later has a name and the event that starts it, as `await assign_wish("wish3", "look", after="the new side has landed")`: "later" is no event. An answer is no proof, so what an agent for one job did is yours again until its proof holds. What you were only asked about, or what belongs to another part, you give to its expert by the same verb. When he says all, the answer says how many of how many, and what is left out with its reason.
 
 Let one who did not write it judge what a person will see or what others build on, before or after it lands: `await consult(str, f"{task}\n{diff}", start_agent("critic"))`. What several of them find is one fault, and goes once to one expert.
+
+## The one who owns the way of work
+
+One agent may own how all of you work, and repairs nothing of the product. Where a thing took many tries, or a heavy wish had none of the last landings, he finds why: an instruction, a skill, a tool, a wait, or who does the work. He takes away the cause that cost the most, says first which number must fall and by when, looks again then, and takes back a change that moved nothing.
+He needs nobody's yes, and asks an expert only where he is not sure. He changes the texts and tools of any part, pauses, ends, splits or begins agents, and stops all of them when the work goes on better after it.
+Before an agent ends, his open edits, what he owes and each wish have a new holder by name. A stop of all has its reason, its length and its end written before it begins, and each one concerned gets one word. No session or window of a person ends, and only a person moves what he set as a bound.
 
 ## How many
 
