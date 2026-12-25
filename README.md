@@ -42,8 +42,8 @@ That is one reply. The program waits for three agents, collects what they say an
 
 - **Work begins before the reply ends.** The tests run while the model still writes what to do with their result.
 - **Everything is a value in one language**: the output of a command, the answer of another agent as a `bool` or a list, what you chose when it asked you. The model puts an `if` or a loop around them where others need another round. It helps most when a job has many similar parts.
-- **Variables and functions stay.** What the model bound an hour ago is there tomorrow. After a restart furb plays its Python again and takes the result of each command from its log, so none of them runs twice. What cannot be kept, such as an open generator, is named to the model.
-- **You can read all of it.** What a model reads at its start is [the source of the engine](crates/furb-agent/text/engine.py) that runs its replies, some 4,000 tokens, and a few lines for each kit. Your own `AGENTS.md` and skills come on top. The window shows what each part takes.
+- **Variables and functions stay.** The memory of its Python lies in a file. So what the model bound an hour ago is there tomorrow, and a program that waits for a command goes on after a restart of furb, with no command run twice.
+- **You can read all of it.** What a model reads at its start is [the source of the engine](crates/furb-agent/text/engine.py) that runs its replies, without its comments, and a few lines for each kit. With Claude Sonnet the first request of a new session has 8,700 tokens. Your own `AGENTS.md` and skills come on top, and the window shows what each part takes.
 
 That a model acts better in code than in JSON is not our idea: [CodeAct](https://arxiv.org/abs/2402.01030) showed it in 2024.
 
@@ -101,8 +101,11 @@ furb
 Without a window, in a script or in CI:
 
 ```sh
-git diff | furb run "Review this change. Reply with only the worst problem."
+furb begin review
+{ echo "Review this change. Reply with only the worst problem."; git diff; } | furb ask review -
 ```
+
+`furb ask` waits for the answer and prints it alone, `--type bool` or `--type 'list[str]'` gives it a form, and `furb --help` has the rest.
 
 **You come from Claude Code?** Your `CLAUDE.md`, `AGENTS.md`, skills and commands work unchanged. Hooks and permission rules are not read, so your deny rules do not hold here.
 
