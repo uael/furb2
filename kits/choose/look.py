@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """look: each choice that the agents of this session put to people or took for them, for the view /decisions. It only reads.
 
-stdin: {}. stdout: {"rows": [[agent, name of the ask, when, question, {answer: weight}, {answer: [what it does, preview]}, [what was taken], who took it, whether its task is over]..], "left": logs that nobody could read}, the oldest first.
-Who took it is @ada, "" when nobody was asked, "led" when one answer led so far that he was not asked, or "late" when nobody answered in time. One that still waits has none taken. It runs on the python3 of the machine, 3.9 on macOS."""
+stdin: {}. stdout: {"rows": [[agent, name of the ask, when it was chosen, question, {answer: weight}, {answer: [what it does, preview]}, [what was taken], who took it, whether its task is over]..], "left": logs that nobody could read}, the oldest first.
+Who took it is @ada, "" when nobody was asked, "led" when one answer led so far that he was not asked, or "late" when nobody answered in time. One that still waits has none taken, and the time of the question. It runs on the python3 of the machine, 3.9 on macOS."""
 import json, os, pathlib, sqlite3, sys
 
 MOST = 400  # the newest of all agents
@@ -29,14 +29,14 @@ def taken(log):
       if "leaves" in how: off["ask%d" % row] = how["leaves"]
       elif how: asks["ask%d" % row] = [said[1], how, [name, "ask%d" % row, at, said[4], how.get("weights") or {}, how["looks"], [], "", False]]
     elif kind == "answer": over.add(said[2])
-    elif kind == "answered" and said[2] in asks: one = asks[said[2]][2]; one[6:8] = said[3] if isinstance(said[3], list) else [said[3]], said[1]
+    elif kind == "answered" and said[2] in asks: one = asks[said[2]][2]; one[2] = at; one[6:8] = said[3] if isinstance(said[3], list) else [said[3]], said[1]
     elif kind == "stop":
       for held in off.pop(said[-1], None) or [x for those in off.values() for x in those if x == said[-1]]:
         how = asks[held][1] if held in asks else {}
         if how.get("until") and at >= how["until"]: how["until"] = None  # its time passed while it was put off, so nothing was taken for him
       if said[-1] not in asks: continue
       _, how, one = asks[said[-1]]
-      if how.get("alone") or how.get("until") and at >= how["until"]: one[6:8] = how["best"], "led" if how.get("led") else "" if how.get("alone") else "late"
+      if how.get("alone") or how.get("until") and at >= how["until"]: one[2] = at; one[6:8] = how["best"], "led" if how.get("led") else "" if how.get("alone") else "late"
       else: del asks[said[-1]]  # its agent took it back
   for ask, _, one in asks.values(): one[8] = None if ask == "room" else ask in over  # what a message asks for has no end
   return [one for _, _, one in asks.values()]

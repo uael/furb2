@@ -482,7 +482,7 @@ def decided():
   rows = {f"{one[0]} {one[1]}": types.SimpleNamespace(**dict(zip(("agent", "id", "at", "asked", "weights", "looks", "taken", "who", "over"), one))) for one in got.get("rows", [])}
   for a in calls.values():
     if a.kind != "ask" or a.end is None or not (said := first_programs(a)).get("looks") or name(a) in rows and rows[name(a)].taken: continue
-    if taken := its(a): rows[name(a)] = types.SimpleNamespace(agent=a.agent, id=a.name, at=a.at, asked=str(a.words[2]), weights=said.get("weights") or {}, looks=said["looks"], taken=taken, who=a.answered or ("led" if said.get("led") else "" if said.get("alone") else "late"), over=None)
+    if taken := its(a): rows[name(a)] = types.SimpleNamespace(agent=a.agent, id=a.name, at=a.end, asked=str(a.words[2]), weights=said.get("weights") or {}, looks=said["looks"], taken=taken, who=a.answered or ("led" if said.get("led") else "" if said.get("alone") else "late"), over=None)
   return sorted((one for one in rows.values() if one.taken), key=lambda one: one.at), got.get("why") or ("" if got else "late")
 
 def its(a):

@@ -25,6 +25,7 @@ def _choose(question, options, best, many, within, to, his=False, again=""):
   if wrong := [x for x in best if x not in looks]: raise Refused(f"best is none of the options: {wrong}")
   if len(best) > 1 and not many: raise Refused("best is one option, or several with many=True")
   if weights and (wrong := [x for x in looks if not 0 <= weights.get(x, -1) <= 100]): raise Refused(f"each answer has a weight from 0 to 100, or none has one: {wrong}")
+  if weights: looks = dict(sorted(looks.items(), key=lambda one: -weights[one[0]]))  # the heaviest first, in each client
   if not best and (within or not (many and told)): raise Refused(f"best is missing: name the most correct answer, however much work it is, of {[*looks]}. When you cannot, weigh again before you ask" + ", or say best=[] when he may take none" * many)
   answer_type = f"typing.Literal[{', '.join(map(repr, looks))}] | str"
   alone = (gone := _gone()) and to in ("@people", gone.of)
