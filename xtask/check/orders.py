@@ -1892,7 +1892,7 @@ def left(texts, Walk):
 def left_alone(texts, Walk):
   """What a copy leaves is never closed there, or its cleanup runs a second time. The planted fault of it was seen by chance alone, when the collector came inside of a scene."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "work", [])
-  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["try: await bash('slow')\nfinally: bash('cleaned')", 100])
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["bash('left')\ntry: await asyncio.Event().wait()  # a timer would hold the program, and with no command it is stopped\nfinally: bash('cleaned')", 100])
   if not w.furb.running: return "nothing runs, so this proves nothing"
   w.copy(); gc.collect(); w.step("tick")
   if "cleaned" in str(w.open) or "destroyed" in str(w.furb.history + w.furb.inbox): return f"the cleanup of its source ran: {w.open}"
