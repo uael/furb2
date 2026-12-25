@@ -296,6 +296,11 @@ class Session:
     self.during["a shut socket"] += not link
     self.during["a build that begins"] += self.note().get("opened") is False
 
+  def meets(self):
+    """The kill of the control: while a command of the task runs, since 60 by chance took 240 s on a machine of 4 cores and met none that ended unheard."""
+    self.until("command of the task", 60, lambda: self.rows("select 1 from call join entry on entry.row = call.row where entry.kind = 'bash' and entry.said like '%>> out.txt%'"))
+    self.end()
+
   def plant(self):
     """Take away what says that a command of the task ran, once it ended and before the daemon heard of it. A kit runs commands of its own, and
     one that runs twice changes no line of out.txt."""
@@ -393,9 +398,10 @@ def run(folder, kills, seed, plant):
   try:
     s.begin()
     for _ in range(kills):
-      s.kill()
-      if plant and not s.planted: s.plant()
+      if plant: s.meets(); s.plant()
+      else: s.kill()
       s.start()
+      if plant and s.planted: break  # the control has what it needs
     s.finish()
     if plant: s.missed = s.seen()
   except Exception as why: s.wrong.append(f"{type(why).__name__}: {why}")
@@ -432,7 +438,7 @@ def main():
     all_ = list(pool.map(lambda i: run(base / str(i), kills // many, f"{seed}-{i}", plant), range(many)))
   with contextlib.suppress(OSError): base.rmdir()  # it stays when a session with a fault does
   during, wrong = sum((s.during for s in all_), collections.Counter()), [f"{s.folder}: {w}" for s in all_ for w in s.wrong]
-  print(f"{kills // many * many} kills in {many} sessions, {sum(getattr(s, 'n', 0) for s in all_)} rounds of work. Under way at the kill: {dict(during.most_common())}")
+  print(f"{'Up to ' * plant}{kills // many * many} kills in {many} sessions, {sum(getattr(s, 'n', 0) for s in all_)} rounds of work. Under way at the kill: {dict(during.most_common())}")
   again = f"Its moments again: python3 xtask/check/kills.py {'--plant ' * plant}{kills} {seed} {many}"
   # Each name is a kind of call of the engine. To begin an agent is a "talk" too, and the name that it had before could never be met.
   unseen = {"bash", "reply", "write", "read", "reload", "talk", "no call", "a shut socket", "a build that begins"} - {what for what, n in during.items() if n}
