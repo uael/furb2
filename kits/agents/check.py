@@ -25,7 +25,7 @@ PLANTS = [
   ("one that stands still is told as at work", '", stands still" * bool(one.get("halted"))', '""'),
   ("a recap of all sessions tells this one alone", '"everywhere": everywhere', '"everywhere": False'),
   ("a recap that broke is told as what happened", "json.dumps(given), timeout=60)", "json.dumps(given), timeout=60, ok=None)"),
-  ("a list of agents is printed whole", "  def __repr__(self): return repr(_cut(dict(self)))", "  pass"),
+  ("a list of agents is printed whole", "{_cut(dict(self))}", "{dict(self)}"),
   ("each agent thinks as long as who began it", 're.sub(r"/max$", "/high", me.model)', "me.model"),
   ("an error pauses its agent", "def _pause(name, what,", "@on('done')\ndef _erred(id, value, error): error and _pause('', 'pause', error)\n\ndef _pause(name, what,"),
   ("an agent that nobody uses stays in memory", 'await talk(me.name, end="rest")', "pass"),
@@ -88,6 +88,7 @@ PLANTS = [
   ("the past of an agent that is ended goes with it", '"delete" if delete else "keep"', '"delete"'),
   ("the cost is told of one agent alone", "for one in await agents(ended=True)}", "for one in (await agents(ended=True))[:1]}"),
   ("a reply with no price is told as one that cost nothing", " * (priced < replies)", " * 0"),
+  ("an agent of the list begins with no name", "return f\"{self.get('name')}  {_cut(dict(self))}\"", "return repr(_cut(dict(self)))"),
   ("an agent that has ended is told as one that works", ' if ended or not one.get("ended"))', ")"),
   ("a model that nobody can ask is told as ready", ' if one["ready"]}', "}"),
   ("an agent that was asked once stays", "  finally: created.add_done_callback(_ended)", "  finally: pass"),
@@ -353,6 +354,8 @@ def together(texts, Walk):
   if (read_ := next((t[1] for t in w.furb.history + w.furb.inbox if t[0][:5] == "from " and "look at the beds" in t[1]), "").strip().split("\n")) != ["main  at work    0k  " + ("2" if w.furb.me.name == "main" else "3") + " calls", "pump  at work    0k  look at the beds", "beds  at work    0k  " + "count " * 9 + "count …", "door  waits for beds    0k"]: return f"who works and who waits is told as {read_}"
   give("print((await agents())[0])"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "asks": {"ask9": {"text": "a word " * 90}}}])
   if not any(" ...'}}}" in t[1] and len(t[1]) < 300 for t in w.furb.history[-3:] + w.furb.inbox): return f"an agent of the list is printed whole: {w.furb.inbox[-1:]}"
+  give("print('first', str((await agents())[0]).split()[0])"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"at": 1.5, "name": "judge", "asks": {}}])
+  if not any("first judge" in t[1] for t in w.furb.inbox + w.furb.history[-3:]): return f"the first word of an agent of the list is not its name: {w.furb.inbox[-1:]}"
   give("print(await models())"); [(name, _)] = waiting(w, "models"); w.give(name, [{"name": "one/x", "efforts": ["low"], "ready": True}, {"name": "two", "efforts": [], "ready": False}])
   if not any("{'one/x': ['low']}" in t[1] for t in w.furb.history + w.furb.inbox): return "the models that can answer are not told"
   w, give = begun(texts, Walk); give("retire('a'); retire('b', delete=True)")

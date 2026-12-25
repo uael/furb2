@@ -90,6 +90,7 @@ def hearer(p):
 
 def call(kind, *words, made=None, show=None, before_reply=False):
   """Start something outside: each verb is one, and a kit makes its own. made turns the raw value into the result, and no model is asked while one with before_reply runs."""
+  _paths_fit(kind, *words)
   a, p = Call(), hearer(asking.get())
   a.id, a.by, a.made, a.show, a.space, a.before_reply, a.since = send(kind, *words), p, made, show, contextvars.copy_context(), before_reply, loop().time()
   a.what, a.kit, a.program, a.ask = (kind, words), _maker(), program.get(), asking.get()
@@ -117,9 +118,7 @@ def read(path, show=None):
   return call("read", path, me.cwd, made=_held(path, me.cwd), show=show)
 def write(path, text: str = None):
   """write(text) puts a changed Text in place, gives it as it stands then, and shows what changed, as numbers where your program spells it. write(path, text) makes a file. It replaces only what you wrote there or read() gave, and changes of others at other lines stay."""
-  at = me.cwd
-  if text is None: path, text, at = _pathed(path)
-  old, base = _origin(path, text, at)
+  path, text, at, old, base = _origin(path, text)
   return call("write", path, text, at, base, made=_held(path, at, text), show=None if old is text else _changes(old))
 
 def files(paths: list, known=None, most=0, before_reply=False):
@@ -200,7 +199,7 @@ def receive(kind, *words):
     case ["created", *how]: _created(*how)
     case ["ask", id, answer_type, text, first_programs, who]:
       p = asks[id] = Ask(id, eval(typed(answer_type), {"typing": typing}), first_programs, who)
-      p.first, p.row = _first(id), loop().row
+      p.first, p.row = id == "setup" or id in calls and bool(calls[id].ask and calls[id].ask.first), loop().row  # all else but a person waits for a setup, and for what one that is first asks of its own agent
       _comes()
       to_inbox(id, text if id == "setup" else f"{text}\n[{who} asks: answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
@@ -418,8 +417,6 @@ def _from(at):
   """From where a path was sought: an agent that moved me.cwd for one task took the folder of the other for empty."""
   return f", seen from me.cwd = {at!r}" if at != "." else ""
 
-def _sought(a, error): return f"{error}{_from(a.what[1][1])}" if a.what[0] == "read" and "no file stands there" in str(error) else error
-
 def _ended(old, text):
   """A text with the line ends of the file that takes it: a program writes each as \\n, and a file of Windows has \\r\\n."""
   return re.sub(r"(?<!\r)\n", "\r\n", text) if 0 < old.count("\n") == old.count("\r\n") else text
@@ -553,7 +550,7 @@ def finish(a, value, error=None):
   a.row = loop().row
   if a.what[0] == "write" and error and (_MOVED in error and a.what[1][3] and getattr(getattr(a.show, "old", None), "base", "") == a.what[1][3] or error.endswith("you never read it: read it first")): return a.space.run(loop().create_task, _rewrite(a, error)) and None
   try:
-    if error: raise Refused(_sought(a, error))
+    if error: raise Refused(f"{error}{_from(a.what[1][1])}" if a.what[0] == "read" and "no file stands there" in str(error) else error)
     seen = value = a.made(value) if a.made else value
     if isinstance(value, Text): value.told, value.call = a.what[0] == "write", a.id
     a.set_result(value)
@@ -579,10 +576,6 @@ def talk(to, made=None, **line):
 def outside():
   """The calls that the world ends, which an ask to yourself is not, nor what only tells how you stand."""
   return [a for a in calls.values() if a.id not in asks and not (a.what[0] == "ask" and a.what[1][3:] and any(isinstance(one, dict) and one.get("goes") for one in a.what[1][3]))]
-
-def _first(id):
-  """Whether all else but a person waits for the end of this ask: a setup, and what one that is first asks of its own agent."""
-  return id == "setup" or bool(id in calls and (p := calls[id].ask) and p.first)
 
 def waits(p):
   """What can wake you: each call that the world ends, and the clock."""
@@ -635,16 +628,18 @@ def _held(path, at, wrote=None):
     return text
   return made
 
-def _origin(path, text, at):
-  """The text that this one was made from, as a file last held it, with its digest."""
+def _origin(path, text):
+  """What a write takes: its path, its text and the folder of both, then the text that this one was made from, as a file last held it, with its digest."""
+  if text is None and not isinstance(path, Text): raise Refused("write(text) takes the Text that read() gave, as you changed it. A str knows no path: write(path, text)")
+  path, text, at = (path.path, path, path.at) if text is None else (path, text, me.cwd)
   old = text
   while not getattr(old, "base", "") and getattr(old, "before", None) is not None: old = old.before
   key = _place(path, at)
   own = isinstance(old, Text) and _place(old.path, old.at) == key and old.base
   if not own and key in _bases and (left := _unread.get(key)): raise Refused(f"{path}: you read a part of it alone, and {len(left)} lines from {min(left)} to {max(left)} never, so this text would drop what you do not know. Read them: await read({path!r}, span({min(left)}, {max(left)})). Or change what read() gave, or write(Text({path!r}, text, that))")
   who, since = _news.get(key, ("", 0))
-  if not own and program.get() in running and who != program.get() and since > running[program.get()].since: raise Refused(f"{path}: {who or 'another program'} brought a newer text of it while this program ran, which yours may not hold. Read it again: await read({path!r})")
-  return old, own or None  # a text that is no change of another one goes over what the log has seen there, or makes the file anew when that is gone
+  if (old is text or not own) and program.get() in running and who != program.get() and since > running[program.get()].since: raise Refused(f"{path}: {who or 'another program'} brought a newer text of it while this program ran, which yours may not hold. Read it again: await read({path!r})")
+  return path, text, at, old, None if old is text else own or None  # a text that is no change of another one, or an older one as it stood, goes over what the log has seen there, or makes the file anew when that is gone
 
 class _Lines(list):
   """The lines of a Text. They keep its path, which alone tells a heading of Markdown from a comment."""
@@ -726,7 +721,8 @@ def _awaits(a):
   return a.result()
 
 def _wake(p):
-  """A call that ended is told once the program that began it is over, for that one may still await it."""
+  """A call that ended is told once the program that began it is over, for that one may still await it. An ask whose first programs are over is told too, for its model has not answered it."""
+  if any(x.last[:5] == "first" and x.last == program.get() and not x.first_programs and x.id != "setup" for x in asks.values()): p.unread = True
   for a in [a for a in p.ended if a.heard or a.program not in running]:
     p.ended.remove(a)
     if a.heard: continue
@@ -819,7 +815,7 @@ def _on(p):
 
 def _begins_still(p):
   """Whether a program of the setup runs and others of it are left, which come before the next ask, but not before the words of a person."""
-  return not (p.called or p.words) and any(x.first_programs and x.last in running for x in _firsts()[-1:])
+  return not (p.called or p.words) and any(x.first_programs and x.last in running for x in _firsts()[-1:]) and _can_wake(p)
 
 def _firsts():
   """What comes before all but a person: the setup, and what it asks of its own agent."""
@@ -863,9 +859,10 @@ def _can_wake(p):
   never = lambda a: a.what[0] == "ask" and any(a.what[1][:1] == (one.asker,) != (me.name,) and one.row > int(re.sub(r"\D", "", a.id) or 0) for one in asks.values())  # he asked after you did, so his work stands and yours is next
   return any(a.by is p and a.id not in asks and not never(a) for a in calls.values()) or any(t.by is p and t.get_loop().timers for t in running.values())
 
-def _pathed(text):
-  if not isinstance(text, Text): raise Refused("write(text) takes the Text that read() gave, as you changed it. A str knows no path: write(path, text)")
-  return text.path, text, text.at
+def _paths_fit(kind, first="", *_):
+  """No disk takes a path of over 1,024 bytes. A text in the place of one went through each kit that looks at folders, until the step had no fuel left."""
+  for path in first if kind == "files" else [first] * (kind in ("read", "write")):
+    if (size := len(str(path).encode(errors="replace"))) > 1024: raise Refused(f"a text stands in the place of a path: it has {size} bytes, a path has 1024 at most, and it begins {str(path)[:80]!r}")
 
 def _printed(v):
   """A Text that was shown already. A short one stands there again, since a model took the note in its place for a text that is hidden from it. A list that holds one, as gather() gives it, prints each as by itself."""
@@ -973,8 +970,7 @@ def _lasts(t):
 
 def _beginning():
   """What each agent begins with, up to what came of the last program of furb. It outlives each forget(): then the past of all agents begins the same for good, and one that was cut still finds that in the cache."""
-  first = history[:50]
-  return first[:max((n + 2 for n, t in enumerate(first) if t[1] in _START), default=0)]
+  return history[:max((n + 2 for n, t in enumerate(history[:50]) if t[1] in _START), default=0)]
 
 def _leave(stay, text):
   """The one place where a past changes. What stands before the first part that goes is what a provider still has in its cache, so the text comes after it."""
@@ -1121,10 +1117,18 @@ def _source(name, code):
   _yours.add(name)
   linecache.cache[name] = len(code), None, code.splitlines(True), name
 
+class _Near(dict):
+  """What Python itself brings, behind the names of a program. A function of furb or of a kit that begins with _ is found there too, since the code that a model reads calls it."""
+  def __missing__(self, name):
+    one = next((f for those in (globals(), *map(vars, kits.values())) if name[:1] == "_" and callable(f := those.get(name))), None)
+    if one is None: raise KeyError(name)
+    return one
+
+names["__builtins__"] = _Near(vars(__import__("builtins")))
+
 def _fault(x):
   """A fault as you read it: the lines of your programs and of kits that led there, and the place itself, unless furb refused what they asked."""
   if getattr(x, "filename", "") == (program.get() or None): x.add_note("A reply is one Python program, with no prose" + ", and answer(value) ends your ask" * (len(asks) > 1))
-  if isinstance(x, NameError) and str(x.name)[:1] == "_" and (at := f"bash.__globals__[{x.name!r}]" if x.name in globals() else next((f"kits[{k!r}].{x.name}" for k, m in kits.items() if hasattr(m, x.name)), "")): x.add_note(f"It stands apart from your names: inspect.getsource({at}) gives its code")
   told = [traceback.TracebackException.from_exception(x)]
   for one in told:
     own = [f for f in one.stack if f.filename in _yours]
@@ -1259,8 +1263,7 @@ async def cd(folder=""):
   code, said, *_ = await call("bash", script, to, 30, ".", made=list)  # from the folder of the session, since that of now can be gone
   if code: raise Refused(f"{folder or 'the folder of the session'}: {said.strip().rpartition(': ')[2]}. This agent stays in {'the folder of the session' if me.cwd == '.' else me.cwd}")
   base, home, there = said.splitlines()
-  to = "." if there == base else there[len(base) + 1:] if there.startswith(base + "/") else "~" + there[len(home):] if f"{there}/".startswith(home + "/") else there
-  me.cwd = to
+  me.cwd = "." if there == base else there[len(base) + 1:] if there.startswith(base + "/") else "~" + there[len(home):] if f"{there}/".startswith(home + "/") else there
   await bash("pwd")  # the window shows where the last command ran
   return f"This agent works in {there} now, and so does each program of it that still runs"
 

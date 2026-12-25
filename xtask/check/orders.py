@@ -153,7 +153,7 @@ PLANTS = [
   ("a kit of before does not say what its words name", 'getattr(kits[kit], "WORDS", {}) if', "kits[kit].WORDS if"),
   ("an agent keeps its old name", "  was, me.name = me.name, new\n", "  was = me.name\n"),
   ("what a kit keeps for an agent is of nobody after a new name", 'one.get("of") == was: one["of"] = new', 'one.get("of") == was: pass'),
-  ("a path that is not there says nothing of where it was sought", "raise Refused(_sought(a, error))", "raise Refused(error)"),
+  ("a path that is not there says nothing of where it was sought", '"no file stands there" in str(error) else error)', 'False else error)'),
   ("a value that is there cannot be awaited", "got = await _ready(x)", "got = await x"),
   ("a value that is there cannot be awaited inside of a statement", "    if isinstance(one, ast.Await): one.value", "    if one is whole: one.value"),
   ("a reply that finds no end is paid to its end", "  if idle >= 20 or any(", "  if False and any("),
@@ -165,7 +165,7 @@ PLANTS = [
   ("a hook gets words that it does not take", "got = f(*x[:None if rest in takes else sum(k < rest for k in takes)])", "got = f(*x)"),
   ("a failed command tells twice what its show told", "if out and getattr(out, \"told\", 0)", "if False"),
   ("a kit that comes first holds a person", '_opens() or not p.called and _begins()', '_opens() or _begins()'),
-  ("what comes first waits for what it asks itself", '(p := calls[id].ask) and p.first)', 'False)'),
+  ("what comes first waits for what it asks itself", 'calls[id].ask and calls[id].ask.first)', 'False)'),
   ("a look that keeps a past runs what comes", "if id in calls and calls[id].by: _write", "if id in calls: _write"),
   ("a copy trusts what it never read", "  while any(id(part) not in held for part, _ in told):", "  while False:"),
   ("a text that stands is told again", "  if text != old:\n", "  if True:\n"),
@@ -278,7 +278,7 @@ PLANTS = [
   ("a program answers words that came after it began", 'tuple(x for x in asks["room"].words if x in new)', '()'),
   ("a turn is silent of what runs for another ask", 'f" of {x.ask.id}" * (x.ask is not p)', '""'),
   ("a part of the past is no name to keep", "one is t or one in", "one in"),
-  ("a str is written with no path", "if not isinstance(text, Text): raise", "if False: raise"),
+  ("a str is written with no path", "if text is None and not isinstance(path, Text): raise", "if False: raise"),
   ("a verb that is awaited looks like any other", "'await ' * inspect.iscoroutinefunction(v)", "''"),
   ("an agent goes on after a person stopped its room", 'p.words, p.unread, p.loud = (), False, set()', 'p.loud = set()'),
   ("what a program began and awaits outlives its stop", "      if a.program is None: a.cancel()\n", ""),
@@ -288,9 +288,9 @@ PLANTS = [
   ("the end of what a command left is told to nobody", '    if p.who: a.space.run(send, ', '    if False: a.space.run(send, '),
   ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is history[0] else 0\n"),
   ("a command has no answer", '  if said or "@" in who: send("say", who, own, said or "done", failed)', '  if False: send("say", who, own, said or "done", failed)'),
-  ("a text that is no change of a file that went is refused for good", "  return old, own or None", "  return old, own or _bases.get(key)"),
+  ("a text that is no change of a file that went is refused for good", "at, old, None if old is text else own or None", "at, old, own or _bases.get(key)"),
   ("a draft made with + forgets what it was made from", "Text.__add__ = lambda", "_no = lambda"),
-  ("a draft made by hand takes what another program just brought", "if not own and program.get() in running and who", "if False and who"),
+  ("a draft made by hand takes what another program just brought", "if (old is text or not own) and program.get() in running and who", "if False and who"),
   ("a file is known by its name alone", 'return path if at in ("", ".") or', "return path if True or"),
   ("a stop of the room leaves the programs of what was answered", 'if _owed(x) is p and not', 'if x.ask is p and not'),
   ("a name of the agent hides a helper of furb", 'ast.Name("fails by furb", ast.Load())', 'ast.Name("_fails", ast.Load())'),
@@ -1262,19 +1262,41 @@ PLANTS += [
   ("an ask comes before the rest of the setup", "return not (p.called or p.words) and any(x.first_programs and", "return False and any(x.first_programs and"),
 ]
 
+@own("an ask whose first programs are over while other work runs")
+def begun_beside(texts, Walk):
+  """An ask came with a first program while a build of older work ran. The program printed nothing, and the model read the ask only once the build had ended."""
+  w = Walk(texts, []); one = lambda kind: next((n for n, a in w.open.items() if a[0] == kind), None)
+  w.step("ask", "ask8", "int", "long work", [], "lead"); w.give(one("reply"), ["x = bash('build')", 100])
+  if one("reply"): return "it is asked while its build runs, so this scene proves nothing"
+  w.step("ask", "ask9", "int", "small work", ["me.cwd = 'src'", "ready = 1"], "lead")
+  for code in "me.cwd = 'src'", "ready = 1": w.give(one("first_programs"), [code, 0])
+  if not one("reply"): return f"its first programs are over, and it is not asked: {[a[0] for a in w.open.values()]} is open"
+  w.give(one("reply"), ["answer(1, 'ask9')", 100])
+  if one("reply"): return "its answer is given, and it is asked again while its build runs"
+PLANTS += [("an ask with first programs waits for older work", 'x.last[:5] == "first" and x.last == program.get()', 'False and x.last == program.get()')]
+
+@own("a new agent and its maker ask each other")
+def setup_asks(texts, Walk):
+  """A program of the setup asked the maker something, and he asked back before he answered. The new agent waited for the rest of its setup, and he for the new agent."""
+  w = Walk(texts, []); one = lambda kind: next((n for n, a in w.open.items() if a[0] == kind), None); first = "await ask(str, 'which version?', 'main')"
+  w.step("created", "kid", "script", {"first_programs": [first, "ready = 1"]}, ["/session", "/furb"]); w.give(one("first_programs"), [first, 0])
+  w.step("ask", "ask9", "str", "which platform?", [], "main")
+  if not one("reply"): return f"each waits for the other: {w.open}"
+  w.give(one("reply"), ["answer('linux', 'ask9')", 100]); w.give(one("ask"), "two")
+  if not one("first_programs"): return f"the setup does not go on: {w.open}"
+PLANTS += [("a new agent and its maker wait for each other", "for x in _firsts()[-1:]) and _can_wake(p)", "for x in _firsts()[-1:])")]
+
 @own("a name of furb that no program sees")
 def apart_names(texts, Walk):
   """The code that inspect.getsource() shows ends in a function of furb itself, and five models asked for that one by its bare name and read a NameError that led back to the start."""
   w = Walk(texts, []); w.step("kit", "deep", "def deep(): return _deeper()\ndef _deeper(): return 41 + 1", {})
   def reads(code): w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100]); return "".join(t[1] for t in w.furb.history + w.furb.inbox)
   for name, holds in (("_deeper", "return 41 + 1"), ("_changes", "What a write shows")):
-    way = re.search(r"It stands apart from your names: (inspect\.getsource\(.+?\)) gives", reads(f"print(inspect.getsource({name}))").rpartition("NameError")[2])
-    if not way: return f"who asks for {name} reads no way to it"
-    if holds not in reads(f"print({way[1]})"): return f"{way[1]} gives no code"
-  told = reads("_none").count("stands apart")
-  if reads("print(_nobody_has_it)").count("stands apart") != told: return "a name that nobody has is said to stand somewhere"
+    if holds not in reads(f"print(inspect.getsource({name}))"): return f"who asks for {name} by its name reads no code"
+  if "NameError" in reads("_deeper = 5\nprint('own', _deeper + 1)") or "own 6" not in reads("pass"): return "a name that a program gave leads to a function of a kit"
+  if "NameError" not in reads("print(_nobody_has_it)"): return "a name that nobody has is found"
 PLANTS += [
-  ("a name of furb leads nowhere", "gives its code\")\n", "gives its code\") if False else None\n"),
+  ("a name of furb leads nowhere", 'if name[:1] == "_" and callable(', "if False and callable("),
 ]
 
 @own("a reply that is empty")
@@ -1583,6 +1605,29 @@ def nobody_yet(texts, Walk):
   if not {"red", "blue"} <= {*w.can}: return f"once it is made, its commands are {w.can}"
 
 PLANTS += [("an agent that nobody made yet sends its commands for each kit", "  if not me.name or now == _offered: return", "  if now == _offered: return")]
+
+@own("a text stands where a path belongs")
+def text_as_path(texts, Walk):
+  """A program gave the text of a file to read(). Each kit that looks at folders took it apart, until the step had no fuel, and the refusal of the disk repeated all of it."""
+  w = Walk(texts, []); w.step("kit", "sees", "seen = []\n@on('call')\ndef looks(kind, *words):\n  if kind in ('read', 'write', 'files'): seen.append(kind)", {})
+  for code in "read(LONG)", "write(LONG, 'x')", "write(Text(LONG, 'x'))", "files(['a', LONG])":
+    w.say(""); had = len(w.furb.history)
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"LONG = 'a/' * 40000\n{code}", 100])
+    told = [t[1] for t in w.furb.history[had:] + w.furb.inbox if "in the place of a path" in t[1]]
+    if not told: return f"{code} is not refused: {[a[0] for a in w.open.values()]} is open"
+    if len(told[-1]) > 600: return f"the refusal of {code} has {len(told[-1])} characters"
+    if any(a[0] in ("read", "write") or a[0] == "files" and any(len(p) > 1024 for p in a[2][0]) for a in w.open.values()): return f"{code} went out"
+  if w.furb.kits["sees"].seen: return f"a kit hears of a path that is a text: {w.furb.kits['sees'].seen}"
+PLANTS += [("a text goes out as a path", "  _paths_fit(kind, *words)\n", "")]
+
+@own("a program takes its own try back")
+def takes_back(texts, Walk):
+  """A program tried a change of a file and then wrote the text back that it had read before. That was refused as made from an older text, though nobody else had touched the file."""
+  w = Walk(texts, []); one = lambda kind: next((n for n, a in w.open.items() if a[0] == kind), None); old = "row 1\nrow 2\n"
+  w.say(""); w.give(one("reply"), ["t = await read('f')\nawait write(t.replace('row 1', 'mine'))\nawait write('f', str(t))", 100]); w.give(one("read"), old); w.give(one("write"), True)
+  if not (back := one("write")) or w.open[back][2][1] != old: return f"the text of before is not written: {w.open}"
+  if w.open[back][2][3] is not None: return "the text of before is held against the one that the program itself wrote over it"
+PLANTS += [("a program cannot take its own try back", "at, old, None if old is text else own or None", "at, old, own or None")]
 
 @own("a file that changed at other lines")
 def joins(texts, Walk):

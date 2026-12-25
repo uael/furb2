@@ -74,8 +74,8 @@ class _All(list):
   __str__ = __repr__
 
 class _One(dict):
-  """An agent of the list. Printed, each long text is cut and what is empty is left out. The value has all."""
-  def __repr__(self): return repr(_cut(dict(self)))
+  """An agent of the list. Printed, its name comes first, each long text is cut and what is empty is left out. The value has all."""
+  def __repr__(self): return f"{self.get('name')}  {_cut(dict(self))}"
 
 def _short(text, most=60):
   """The first words of a text, with a sign where more follow."""
