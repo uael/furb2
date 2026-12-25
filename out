@@ -1,0 +1,49 @@
+plants-12: holds (37.8 s, 86 of processor)
+reload_places: holds (45.9 s, 33 of processor)
+older: holds (9.8 s, 21 of processor)
+size: holds (1.5 s, 1 of processor)
+hands: fails (27.4 s, 18 of processor)
+  FAULT begins_first: While the kits of an agent begin their work, before its model reads his first words, the foot says that it works and since when. It offered to stop what it did not name. rt  t/ commands   t@ files   t⌃P palette   t
+  113 laws of the hand, each with its planted fault, 1 faults
+tries: holds (27.6 s, 35 of processor)
+states_seen: fails (181.0 s, 22 of processor)
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      for one in map(json.loads, life.answers(asked)):
+                                 ~~~~~~~~~~~~^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 88, in answers
+      self.give(line)
+      ~~~~~~~~~^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 73, in give
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  judged.Unjudged: the session of this folder went while it was asked
+  Exception in thread Thread-11 (one):
+  Traceback (most recent call last):
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 72, in give
+      try: self.link.stdin.write(json.dumps(line).encode() + b"\n"); self.link.stdin.flush()
+                                                                     ~~~~~~~~~~~~~~~~~~~~~^^
+  BrokenPipeError: [Errno 32] Broken pipe
+  
+  During handling of the above exception, another exception occurred:
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.14/threading.py", line 1082, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "/usr/lib/python3.14/threading.py", line 1024, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/states.py", line 193, in one
+      for said in [{"opened": "states"}] * ("open" in asked) + page.answers(asked, life): file.write(json.dumps(said).encode() + b"\n")
+                                                               ~~~~~~~~~~~~^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/states.py", line 59, in answers
