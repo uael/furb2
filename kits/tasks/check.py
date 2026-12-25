@@ -7,6 +7,10 @@ WAKES = "/goal ",
 SAYS = ["the door is red"]
 LINES = {"/task Paint the red door": {"title": "Paint the red door"}, "/goal cargo test -p furb": {"command": "cargo test -p furb"}, "/add_to_task t1 with two coats": {"id": "t1", "words": "with two coats"},
   "/rename_task t1 Red door": {"id": "t1", "title": "Red door"}, "/drop_task t1 it is gone": {"id": "t1", "why": "it is gone"}, "/end_task t1": {"id": "t1"}, "/tasks yes": {"every": True}, "/move_wishes a.toml": {"path": "a.toml"}}
+WORDS = {**{(verb, "id"): ("t1", "t1") for verb in ("end_task", "drop_task", "add_to_task", "rename_task")}, ("move_wishes", "path"): ("older.toml", "older.toml")}
+HIS = {"end_task": ""}
+TELLS = {"end_task"}  # it says which one is done
+def files(walk): return {".git/furb/tasks.jsonl": _line("Red door"), "older.toml": '[[wish]]\nid = "wish3"\nstate = "done"\nwords = "an old thing"\n'}  # what each door of a verb names. Where git is no write of a walk stays, so nothing here is open
 PLANTS = [
   ("a proof that fails ends a task", "    if got[0] in (0, 141): return got[1]", "  if True: return got[1]"),
   ("a proof is never run", "    try: saw = _last(await _proof(proof, me.cwd))\n", "    try: saw = 'ok'\n"),
