@@ -145,7 +145,7 @@ def room():
   old = [["old", text(*shine("loading more", "dim") if me.asking else [("… more above", "faint")], lead="  ")]] if not at and behind() else []
   (total, below), high = spanned(), max(me.room, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
-  return feed(old + came_since(drawn[::-1]), skip, seek=now.seek or (now.aim or [""])[0], hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, stay=where.at is not None, left=edge(), inset=edge(), **bar)
+  return feed(old + (show("since", drawn[::-1]) or drawn[::-1]), skip, seek=now.seek or (now.aim or [""])[0], hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, stay=where.at is not None, left=edge(), inset=edge(), **bar)
 
 @on("drawn")
 def _(agent): view.read or setattr(places, agent, [items[where.at].key, where.skip] if where.at is not None and where.at < len(items) else None)
@@ -650,7 +650,7 @@ def came_of(b):
     signs = [r[0] for r in changes(b)]
     return [(f"  +{signs.count('+')}" if "+" in signs else "", "good"), (f" −{signs.count('-')}" if "-" in signs else "", "bad")]
   if b.kind == "read": return few(many(str(b.value).count("\n"), "line"))
-  return few(told_value(b.value, 160)) + heard(b) if b.value is not None else []
+  return few(told_value(b.value, 160)) + (show("heard", b) or []) if b.value is not None else []
 
 WAITS = re.compile(r"\s*(\w+ = )?await (\w*|asyncio\.\w*(\([^()]*)?)")
 @functools.lru_cache(500)
@@ -1055,7 +1055,7 @@ def summed(those, bad, alone):
       did = {}
       for b in of: did.setdefault(next((said for word, said in (("begin", "started"), ("end", "ended"), ("look", "looked at")) if word in b.words[1]), "talked to"), []).append(helper(b))
       for j, (said, names_) in enumerate(did.items()): made += [((", " if j else "") + said + " ", ""), *whom(names_)]
-    elif len(of) == 1 and alone and k == "ask" and str(of[0].words[0]) in ("people", "@people"): made += [("asked ", ""), (short(str(of[0].words[2]).strip().split("\n")[0], 48), "dim"), *([("  " + (stopped_by(of[0]) if of[0].error == "stopped" else plain(str(of[0].error or told_value(of[0].value)))), ""), *heard(of[0])] if of[0].end is not None else came_of(of[0]))]
+    elif len(of) == 1 and alone and k == "ask" and str(of[0].words[0]) in ("people", "@people"): made += [("asked ", ""), (short(str(of[0].words[2]).strip().split("\n")[0], 48), "dim"), *([("  " + (stopped_by(of[0]) if of[0].error == "stopped" else plain(str(of[0].error or told_value(of[0].value)))), ""), *(show("heard", of[0]) or [])] if of[0].end is not None else came_of(of[0]))]
     elif k == "ask" and all(str(b.words[0]) in ("people", "@people") for b in of): made.append(("waiting for you" if any(b.end is None for b in of) else "asked a question" if len(of) == 1 else f"asked {len(of)} questions", ""))
     elif k == "ask":  # up to three say at rest what they answered
       made.append(("asked ", "")); each = {str(b.words[0]).lstrip("@"): b for b in of}
@@ -1214,7 +1214,7 @@ def asking(i):
   if i.call.end is None: return None
   to, answer_type, asked, *_ = i.call.words
   who = (i.call.answered or "").strip("@") or "answered"
-  return column("", box(column(text(*inline(short(asked, 400)), lead=("? ", "bold dim"), right=(clock(i.at), "faint", f"tell when {i.at}")), text((f"{who}  " if not i.call.error else "", "bold"), chosen(i.call, i.call.value) if not i.call.error else (str(i.call.error), "dim"), *heard(i.call), lead="  ")), edge="none", left=2, inset=2))
+  return column("", box(column(text(*inline(short(asked, 400)), lead=("? ", "bold dim"), right=(clock(i.at), "faint", f"tell when {i.at}")), text((f"{who}  " if not i.call.error else "", "bold"), chosen(i.call, i.call.value) if not i.call.error else (str(i.call.error), "dim"), *(show("heard", i.call) or []), lead="  ")), edge="none", left=2, inset=2))
 
 @widget("note")
 def noted(i): return text((i.text, i.style), "  ", lead="  ", rest=("─", "line"), right=(f"  {clock(i.at)}", "faint")) if getattr(i, "parts", False) else column("", text((i.text, i.style), lead="  "))
@@ -1468,7 +1468,7 @@ commands.sorts = True
 def people(): return sorted({p["name"][1:] for p in others()})
 
 # Each kind of a row behind `@` has a sign and an ink of its own, so he tells them apart before he reads a word, in grey too.
-SORT_SIGNS = {"file": ("≡", "faint"), "folder": ("◧", "call"), "agent": ("◇", "keyword"), "person": ("◉", "you")}
+SORT_SIGNS = {"file": ("≡", "call"), "folder": ("◧", "number"), "agent": ("◇", "keyword"), "person": ("◉", "you")}  # the input and the page take them from here too
 def asked_paths(so):
   """What the window knows of the paths that fit a word behind `@`: when it asked, what came and why nothing did."""
   return seen.get(json.dumps({"paths": so, "to": view.agent}), {})
@@ -1604,7 +1604,7 @@ def lettered(name, so, room, look, folder):
 def named_row(i, name, about, kind, so):
   """A row of the list behind `@`: the sign of its kind, then its name, with its last part bright and the letters that he typed marked."""
   lit = i == now.pick
-  return row(text("  ", SORT_SIGNS[kind], w=4), text(*lettered(name, so, me.width - 10 - len(about), ("" if kind == "file" else SORT_SIGNS[kind][1]) + " bold" * lit, "dim"), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
+  return row(text("  ", SORT_SIGNS[kind], w=4), text(*lettered(name, so, me.width - 10 - len(about), SORT_SIGNS[kind][1] + " bold" * lit, "dim"), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
 
 on_row = types.SimpleNamespace(at=None, name="", late=False, since=0.0, drawn=None, takes=None, level=("", ""))  # the lit row of the list, whether files were still sought, since when that row is lit, and the list, as the last frame drew them. takes is the word of an enter that came before its list
 def lit_model():
@@ -1614,7 +1614,7 @@ def lit_model():
   return got[now.pick % len(got)][0] if got else ""
 def worded_row(i, sign, name, about, kit, so, wide, bar):
   """A row of any other list: a name of so many columns with the letters that he typed marked, then what it is for, and the key or the kit that it has."""
-  look, ink = ("bold", "") if i == now.pick else ("", "dim")
+  look, ink = dict(SORT_SIGNS.values()).get(sign, "") + " bold" * (i == now.pick), "dim" * (i != now.pick)
   own = [text((sign, look), *lettered(name, so, wide - 2 - len(sign), look, look), w=wide - 2, cut=True), text(" ", w=2), text((about.replace("**", ""), ink), grow=True, cut=True)] if about or kit else [text((sign, look), *lettered(name, so, me.width - 10, look, look), grow=True, cut=True)]
   return row(text(" ", w=2), *own, *[text((f"  {kit[0]}", ink and "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], *bar * (i == now.pick), text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}")
 
@@ -1824,7 +1824,6 @@ def types_(said):
 
 @key("enter")
 def enter():
-  comes.mark = ""
   if a := turned() or faced():
     if not draft.text and (now.pick < 0 or not picks(a) and a.words[1] != "None"): return notice("choose one first" if picks(a) else "type your answer first", "warn", 4)
     try: answer(a, picks(a)[now.pick][1] if picks(a) and not draft.text else meant(a, whole(draft.text)))
@@ -2063,7 +2062,8 @@ def marked(rows):
   for n, (row_, joins, _, start) in enumerate(rows):
     said += "\n" * (n > 0) + row_[max(edge_ - start, 0):] if joined is None else joined + row_.lstrip()
     joined = joins
-  copy(said)
+  signs = "".join(sign for sign, _ in SORT_SIGNS.values()).replace("$", "")
+  copy(re.sub(rf"[{signs}](?=[\w.~/\"])", "@", said))  # a name stands on the page with the sign of its kind
 @key("alt+c")
 def again_():
   """Copy again what you copied last."""

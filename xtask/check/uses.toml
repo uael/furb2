@@ -6,7 +6,7 @@
 
 person = [
   { use = "He writes to an agent while it works, and it hears him in the same task", n = 795, case = "xtask/check/orders.py a person speaks while the model works" },
-  { use = "He comes back to a talk, and sees what is new since he last looked", n = 276, case = "xtask/check/window.py returns" },
+  { use = "He comes back to a talk, and sees what is new since he last looked", n = 276, case = "kits/bookmark/check.py returns" },
   { use = "He speaks with a session by voice", n = 248, case = "kits/voice/try.py answers" },
   { use = "He opens a session again after its daemon, a window or the machine stopped, and it goes on", n = 81, case = "xtask/check/kills.py" },
   { use = "An agent asks him to choose or to write, and goes on with the answer", n = 39, case = "kits/choose/check.py a person chooses" },

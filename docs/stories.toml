@@ -222,7 +222,7 @@ lines = [
   { says = "When a session ends or stands still with work open while he looks elsewhere, his terminal and Rex tell him within a minute, with the time and the cause.", run = "flows:ends-away", at = "crates/furb-window/widgets" },
   { says = "He asks what happened since a moment that he names, in this session or in all of the machine, and gets it in a few rows.", run = "flows:recap", at = "kits/agents" },
   { says = "What he reads when he comes back puts the large results first and folds the small ones into one row with their count.", run = "flows:while-away", at = "kits/wishes" },
-  { says = "When he comes back a mark shows where he last looked, so he reads on from there.", run = "window:returns", at = "crates/furb-window/widgets" },
+  { says = "When he comes back a mark shows where he last looked, so he reads on from there.", run = "window:returns", at = "kits/bookmark" },
   { says = "A session or an agent whose answer he has not read bears a mark until he looks at it, in each window and also after a restart.", run = "window:unseen + window:unread", at = "kits/projects" },
   { says = "The name of the terminal tab says which session stands there and how many questions wait for him.", run = "window:unseen", at = "crates/furb-window/widgets" },
 ]
@@ -243,7 +243,7 @@ lines = [
   { says = "An agent can ask with an image or with a change of a file, and he sees the one and reads the other in its colors where he answers.", run = "flows:pictures + window:pictures + flows:changes + window:reads_on", at = "kits/choose" },
   { says = "An agent can ask for an answer of several parts, and he gives them one after another in the same card.", run = "window:fields", at = "kits/choose" },
   { says = "When he answers a question with one of his own, he gets a reply, and the first question then comes back with what he missed.", run = "window:asks_back", at = "kits/choose" },
-  { says = "After his answer the row of the question says that its agent has read it and goes on.", run = "window:heard", at = "crates/furb-window/widgets" },
+  { says = "After his answer the row of the question says that its agent has read it and goes on.", run = "window:tells_heard", at = "kits/choose" },
   { says = "An answered question opens and shows all that was asked, each choice with what it did, and the answer.", run = "flows:answered-opens", at = "crates/furb-window/widgets" },
   { says = "He can put a question off: it leaves the card, stays on the list of what is open, and nobody asks it again until he takes it up.", run = "window:puts_off", at = "kits/choose" },
   { says = "One message of his that answers several open questions by their numbers closes each of them.", run = "window:numbers", at = "kits/choose" },
@@ -829,7 +829,7 @@ lines = [
   { says = "A draft that he lets go of, or that waits in a window that closes, comes back with the arrow up as he wrote it, with what he pasted. A message that no link took comes back with the name of its agent.", run = "hands", at = "crates/furb-window/widgets" },
   { says = "A list that an agent opens while he writes takes none of his keys before tab, and stands above his draft.", run = "hands", at = "crates/furb-window/widgets" },
   { says = "He takes single points of an answer into his input as quotes, writes below each, and the agent gets each reply with its point.", run = "window:takes_points", at = "kits/excerpts" },
-  { says = "A message can wait until the work rests: he sees it stand there, and can change it or take it back.", at = "crates/furb-window/widgets" },
+  { says = "A message can wait until the work rests: he sees it stand there, and can change it or take it back.", run = "window:waits", at = "kits/followups" },
 ]
 
 [[story]]
@@ -845,6 +845,7 @@ way = [
 lines = [
   { says = "The list behind a slash holds what a person uses, grouped by kit, and a few letters find the rest.", run = "flows:commands", at = "crates/furb-window/widgets" },
   { says = "Behind a slash a command tells its key, and letters that lie apart in a name find it as a guess, which the first enter only puts into the input.", run = "window:guesses", at = "crates/furb-window/widgets" },
+  { says = "What he names in a message behind @ or $ has the sign and the color that its row in the list has, whether he picked or typed it: in the input, in a message that waits, and in the one that was sent.", run = "window:bears", at = "crates/furb-window/widgets" },
   { says = "The letters that he typed are lit in each row of the list, and a name that is too long keeps its end.", run = "window:slashes,versions", at = "crates/furb-window/widgets" },
   { says = "An exclamation mark before a command runs it in the folder at once, as other harnesses do, and the agent knows what it gave.", run = "window:runs_line", at = "kits/bang" },
 ]

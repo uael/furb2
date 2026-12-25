@@ -9,7 +9,7 @@ What a check needs that opens a window. All else stands in the folder above.
 - The plant takes away what the scene looks for, by a wrap on what stands below: `@wrap("notices")` over `def _(below): return None`. `notices.clear()` comes too late. A def of a widget is out of its reach: change `me` in a wrap. One that raises, or whose words stand elsewhere too, is `NOT SEEN`.
 - A fault in the window of a kit is planted into the lines of that kit: `WINDOWS` and `WINDOW_PLANTS` of its `check.py`.
 - `until()` takes a pattern and has a bound of its own. A loop of yours gets one, as `assert time.monotonic() < late` with `LAST` of `sys.modules["__main__"]`. That something went is `w.until(r"(?s)\A(?!.*its words)")`.
-- A sentence gets `\s+` between its words. The name in a chip follows a blank that never breaks: `▣\simage-1`. A time reads `0.3s`, `12s` or `1m 05s`.
+- A sentence gets `\s+` between its words. The name in a chip follows a blank that never breaks: `⊡\simage-1`. A time reads `0.3s`, `12s` or `1m 05s`.
 - An `assert "word" in w.text()` is met by the talk too. Ask for the word with its sign in the list, `◧ docs/`.
 - A race that lasts under 0.3 s shows in no scene at a load above 100. Prove what follows from it.
 - A new session is called by its folder: `furb sessions rename ID NAME` first, for one that a scene seeks by its words.

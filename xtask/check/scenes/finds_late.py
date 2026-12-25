@@ -16,5 +16,5 @@ def finds_late(w):
   w.type("@"); w.until("◇ main +agent"); w.until("looking for files")
   w.type("\x1b[A"); w.rest(0.3); assert "◧ docs/" not in w.text(), w.text()  # the last row, and that is main
   w.until(r"(?s)◧ docs/\n.*◇ main", 30); assert "looking for files" not in w.text(), w.text()
-  w.type("\t"); w.until(r"┃ @main\s")
+  w.type("\t"); w.until(r"┃ ◇main\s")
   w.type("\x15"); w.rest(0.3); (slow / "git.for").write_text("0.15"); w.type("@m"); w.until("◇ main"); assert "README.md" in w.text(), w.text()  # it comes whole, so the lit row stays

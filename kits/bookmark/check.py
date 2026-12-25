@@ -1,5 +1,4 @@
-WORDS = 'say("Now the wall is dry.") if len([one for one in history if one[0][:1] == "@"]) == 1 else say("The door too.")'
-PLANT = '@on("focused")\ndef _(_): state("since").least = 1e9\n'
+"""The check of the kit bookmark, in the real window."""
 
 def returns(w):
   """He looks elsewhere and comes back: a row says where the new things begin and since when. It is gone once he wrote something, and a short look elsewhere draws none."""
@@ -12,3 +11,6 @@ def returns(w):
   other = type(w)(w.base); other.until("Now the wall is dry"); w.type("\x1b[O"); other.type("and the door?\r"); other.until("(?m)^ +The door too"); w.rest(2.5); w.type("\x1b[I")
   w.until(r"(?s)Now the wall is dry.*New since \d\d:\d\d +─+.*and the door\?.*The door too")
   w.type("thanks\r"); w.until(r"(?s)\A(?!.*New since)")
+
+WINDOWS = {"returns": ('say("Now the wall is dry.") if len([one for one in history if one[0][:1] == "@"]) == 1 else say("The door too.")', returns)}
+WINDOW_PLANTS = {"returns": ("if not new: return drawn", "return drawn")}

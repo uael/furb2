@@ -13,6 +13,7 @@ def waits_for(agent):
   how = all_waits().get(agent) or ({} if me.whole else own.last.get(agent, {}))
   return [one for one in how.get("those", ()) if (agent, one["id"]) not in its.gone], how.get("held", False)
 
+def named(words): return [one[:2] for one in show("named", [plainly(words), ""]) or [[plainly(words), ""]]]  # each name by its sign and ink, and a press on the row edits it
 def plainly(words): return " ".join(re.sub(r"!\[([^\]\n]*)\]\([^)\n]*\)", r"\1", re.sub(r"(?s)<pasted lines=\"(\d+)\">.*?</pasted>", r"\1 pasted lines", words)).split())
 
 @key("alt+enter")
@@ -42,8 +43,8 @@ def stands(below):
   def one_(one):
     mine, on_ = one["who"] == he(), f"{agent} {one['id']}"
     ways = [("   ↑ edit", "faint", f"queue edit {on_}")] * (wide and one["id"] == last) + [("   send now", "faint", f"queue now {on_}")] * wide + [("   ✕", "faint", f"queue drop {on_}")] if mine and can(agent) else []
-    return text((plainly(one["text"]), ""), lead=[("queued  " if mine else f"queued by {one['who'][1:]}  ", "dim")], right=ways or None, cut=True, left=2, inset=2, **({"on": f"queue edit {on_}"} if mine and can(agent) else {}))
-  rows = [one_(one) for one in those] + [text((plainly(words), ""), lead=[("queued  ", "dim")], cut=True, left=2, inset=2) for words in fresh]
+    return text(*named(one["text"]), lead=[("queued  " if mine else f"queued by {one['who'][1:]}  ", "dim")], right=ways or None, cut=True, left=2, inset=2, **({"on": f"queue edit {on_}"} if mine and can(agent) else {}))
+  rows = [one_(one) for one in those] + [text(*named(words), lead=[("queued  ", "dim")], cut=True, left=2, inset=2) for words in fresh]
   more = [text((f"{len(rows) - 3} more", "faint"), lead="  ", left=2)] if len(rows) > 3 else []
   why = [text(("They wait for your next message, since you stopped the work" if len(rows) > 1 else "It waits for your next message, since you stopped the work", "faint"), cut=True, left=2, inset=2)] if held and those else []
   return column(*rows[-3:], *more, *why, "", below)

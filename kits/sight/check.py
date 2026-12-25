@@ -113,7 +113,7 @@ def many(w):
 def sees(w):
   """He names an image by @ behind the command: the list of files opens there, and the agent has the image once in its next turn."""
   (w.base / "room/shot.png").write_bytes(drawn(40, 20))
-  w.until("to main +script"); w.type("go\r"); w.until("(?m)^ +I got 0 images[.]"); w.type("/view_image @sho"); w.until("shot[.]png"); w.type("\t"); w.until("/view_image @shot[.]png"); w.type("\r"); w.until("40x20")
+  w.until("to main +script"); w.type("go\r"); w.until("(?m)^ +I got 0 images[.]"); w.type("/view_image @sho"); w.until("shot[.]png"); w.type("\t"); w.until("/view_image ≡shot[.]png"); w.type("\r"); w.until("40x20")
   w.type("/image sho"); w.until("shot[.]png"); w.type("\t\r"); w.until("⊡.image-1.png"); w.type("\x15")  # that of the window offers them too
   w.type("look\r"); w.until("(?m)^ +I got 1 image[.]")
 

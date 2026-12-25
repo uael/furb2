@@ -1,15 +1,31 @@
 """chips: what he pastes or names stands as one thing in his draft, at its place, and as the same thing in his message: a picture, a file, a skill or a long text.
 The draft holds the words of a chip, `held` knows what is behind them, and what is sent holds that whole. So a message that comes back into the input has its chips again."""
 
-chips = state("chips", held={})  # by the words that stand in the draft: [kind, what is behind them]
-was = types.SimpleNamespace(at=0)  # where the caret stood before the last key
+chips = state("chips", held={}, kinds={})  # by the words that stand in the draft: [kind, what is behind them], and what each name in it was last seen to be
+was = types.SimpleNamespace(at=0, kinds={})  # where the caret stood before the last key, and the kinds of the last frame
 LINES, LETTERS = 6, 800  # a paste from there on is a chip
 IMAGE = re.compile(r"\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$", re.I)
 BEHIND = re.compile(r'<pasted lines="(\d+)">\n|!\[([^\]\n]+)\]\(((?:[^()\n]|\([^()\n]*\))+)\)')
-NAMED = re.compile(r"(?<!\S)(?:@\"[^\"\n]*[/.][^\"\n]+\"|@[\w.~/-]*[/.][\w./-]*\w|\$[a-z][\w:-]{2,})(?![\w/-])")  # also one that was typed
+NAMED = re.compile(r"(?<![\w@$/.~-])(?:@\"[^\"\n]+\"|@[\w.~/-]*[\w/]|\$[a-z][\w:-]{2,})(?![\w/-])")  # also one that was typed
 
+SORT_SIGNS["skill"] = "$", "rose"
 @wrap("theme")
-def _(looks): return looks | {f"chip-{kind}": f"{seen_on(looks[hue], looks['mark'][3:], 4.5)} {looks['mark']}" for kind, hue in dict(picture="keyword", paste="number", file="call", skill="rose").items()}
+def _(looks): return looks | {f"chip-{kind}": f"{seen_on(looks[hue], looks['mark'][3:], 4.5)} {looks['mark']}" for kind, hue in {"picture": "keyword", "paste": "number", **{kind: hue for kind, (_, hue) in SORT_SIGNS.items()}}.items()}
+
+@once
+def signs_know(): return {sign: {g[0] for g in call("complete", sorts("complete")[sign], "") or []} for sign, _ in signed()}
+def kind_of(word, here=False):
+  """What a name in a message is, as its row in the list says, "" when nothing bears it, or None while that is not known yet. In the input a path has to be there, and on the page its form is enough, since it can be gone by now."""
+  name = word[1:].strip('"')
+  if word[0] != "@": return "skill" * (name in those) if (those := signs_know().get(word[0])) else None
+  if name in agents: return "agent"
+  if name in ("everyone", me.who, *people()): return "person"
+  folder = name[-1:] == "/"
+  if not here and re.search(r"[/.]", name): return "folder" if folder else "file"
+  got = look(paths=name, to=view.agent) if here or not asked_paths(name) else asked_paths(name)["got"]  # the very question of the list, so none waits for a second one. On the page once is enough
+  if not me.whole or "came" not in asked_paths(name): return None
+  return "folder" * any(p.startswith(name) for p in got) if folder else "file" * (name in got)
+def as_listed(word, kind): return SORT_SIGNS[kind][0] + word[1:]  # as long as it was, so each place in it stays, and a copy of it finds the way back
 
 def titled(what):
   """What a long text is, in a few words."""
@@ -81,10 +97,12 @@ fill = on("fill")(lambda text: puts_all(folded_in(text) if "<pasted lines=" in t
 @key("tab")
 def tab():
   """What was taken from the list of @ or $ is one thing from then on."""
-  at = word()
+  at, got = word(), found()
+  one = got[now.pick % len(got)] if got and at and at[0] in ("@", "$") else None
   completes()
-  label = at and at[0] in ("@", "$") and re.search(r"(@\"[^\"\n]+\"|\S+) $", draft.text[:draft.caret])
-  if label and (label[1][0] == "$" or NAMED.fullmatch(label[1]) and label[1][1:] not in living()): taken("skill" if label[1][0] == "$" else "file", label[1][1:].strip('"'), label[1])
+  if not one or at[0] == "@" and one[3:] != ["file"]: return
+  label = f'@"{one[0]}"' if at[0] == "@" and " " in one[0] else at[0] + one[0]
+  if draft.text[:draft.caret].rstrip(" ").endswith(label): taken("skill" if at[0] == "$" else "file", one[0], label)
 
 # A path with an ending, one below a folder that each machine has, or an image below the folder of the session, as git status names it: so /api/v1/users stays the words that it is.
 DROPS = re.compile(r"(~|/).*/?[^/]+\.\w{1,8}$|(~|/(Users|home|root|tmp|private|Volumes|mnt|media|opt|var|etc|srv|usr))/.*[^/]|(?i:[^\s:]+/[^/]+\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$)")
@@ -148,14 +166,21 @@ def _(at):
 @wrap("input")
 def chipped(box_):
   """Each chip of the draft on its own ground."""
-  those = [[lo, hi, f"chip-{chips.held[label][0]}"] for lo, hi, label in spots(draft.text)]
-  if not draft.python: those += [[m.start(), m.end(), "chip-skill" if m[0][0] == "$" else "chip-file"] for m in NAMED.finditer(draft.text[:20000]) if not m.start() <= draft.caret <= m.end() and m[0][1:] not in agents and not any(lo <= m.start() < hi for lo, hi, _ in those)]
-  if draft.back and (so := draft.held.strip()): those += [[*m.span(), "bold accent"] for m in re.finditer(re.escape(so), draft.text, re.I)]
+  those = [[lo, hi, chips.held[label][0]] for lo, hi, label in spots(draft.text)]
+  if not draft.python: those += [[m.start(), m.end(), kind] for m in [*NAMED.finditer(draft.text[:20000])][:40] if not any(lo <= m.start() < hi for lo, hi, _ in those) and (kind := chips.kinds.get(m[0]) if (k := kind_of(m[0], True)) is None else k)]
+  said, was.kinds = draft.text, {draft.text[lo:hi]: kind for lo, hi, kind in those}
+  for lo, hi, kind in those:
+    if said[lo] == "@": said = said[:lo] + as_listed(said[lo:hi], kind) + said[hi:]
+  sought_ = [[*m.span(), "bold accent"] for m in re.finditer(re.escape(so), draft.text, re.I)] if draft.back and (so := draft.held.strip()) else []
   def put(x):
     if not isinstance(x, list): return x
-    if len(x) == 4 and x[0] == "e" and x[2] == draft.text: return ["e", {**x[1], "inks": those}, *x[2:]]
+    if len(x) == 4 and x[0] == "e" and x[2] == draft.text: return ["e", {**x[1], "inks": [[lo, hi, f"chip-{kind}"] for lo, hi, kind in those] + sought_}, said, *x[3:]]
     return [put(y) for y in x]
   return put(box_)
+
+@on("drawn")
+def _(*_):
+  if was.kinds != chips.kinds: chips.kinds = was.kinds
 
 # The same chips in his message on the page.
 
@@ -168,21 +193,23 @@ def with_chips(said):
     made += one[3] if alone else one[0]
   return made
 
+@widget("named")
+def cells(piece, those={}, key=""):
+  """A piece of a text as pieces, with each name and chip in it by the sign and the ink that its row in the list has."""
+  said, look_, *on = piece
+  if on or look_ not in ("", "bold", "italic", "dim"): return [piece]
+  made, at = [], 0
+  for m in re.finditer("|".join([*map(re.escape, sorted(those, key=len, reverse=True)), NAMED.pattern]), said):
+    if m[0] in those: n, kind, what = those[m[0]]; shown, press_ = m[0], f"pasted {n} {key}" if kind == "paste" else f"file {what}"
+    elif kind := kind_of(m[0]): shown, press_ = as_listed(m[0], kind), f"{kind} " + m[0][1:].strip('"')
+    else: continue
+    made += [[said[at:m.start()], look_], [shown, f"chip-{kind}", *[press_.replace("folder ", "file ", 1)] * (kind != "person")]]
+    at = m.end()
+  return [p for p in [*made, [said[at:], look_]] if p[0]] if at else [piece]
+
 def dressed(node, i):
   those = {one[0]: (n, *one[1:3]) for n, one in enumerate(parted(i.text)) if not isinstance(one, str)}
-  if not those and not re.search(r"(?<!\S)[@$]\w", i.text): return node
-  seek = re.compile("|".join([*map(re.escape, sorted(those, key=len, reverse=True)), NAMED.pattern]))
-  def cells(piece):
-    said, look_, *on = piece
-    if on or look_ not in ("", "bold", "italic", "dim"): return [piece]
-    made, at = [], 0
-    for m in seek.finditer(said):
-      if m[0] in those: n, kind, what = those[m[0]]; press_ = f"pasted {n} {i.key}" if kind == "paste" else f"file {what}"
-      elif m[0][1:] in agents: continue
-      else: kind = "skill" if m[0][0] == "$" else "file"; press_ = f"skill {m[0][1:]}" if kind == "skill" else "file " + m[0][1:].strip('"')
-      made += [[said[at:m.start()], look_], [m[0], f"chip-{kind}", press_]]
-      at = m.end()
-    return [p for p in [*made, [said[at:], look_]] if p[0]] if at else [piece]
+  if not those and not NAMED.search(i.text): return node
   def walk(x):
     if x[0] == "c":
       made = []
@@ -194,7 +221,7 @@ def dressed(node, i):
             made.append(aired(text(*(changed(what) if piece[0][2:6] == "diff" else [[what, ""]]), char=True), "quiet", edge="none", pad=2))
       return [x[0], x[1], made]
     if x[0] in ("b", "r"): return [x[0], x[1], *([[walk(y) for y in x[2]]] if x[0] == "r" else map(walk, x[2:]))]
-    if x[0] == "t" and not x[1].get("char"): return [x[0], x[1], [p for piece in x[2] for p in cells(piece)], *x[3:]]
+    if x[0] == "t" and not x[1].get("char"): return [x[0], x[1], [p for piece in x[2] for p in cells(piece, those, i.key)], *x[3:]]
     return x
   return walk(node)
 

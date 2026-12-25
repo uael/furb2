@@ -91,7 +91,7 @@ SCENES = {"he goes back to before it": rewound, "two that wait": after, "an agen
 def waits(w):
   """alt+enter leaves a message for after the work: it stands above the input, also after a kill, the arrow up takes one back, and the other comes once the work is done."""
   go = w.base / "room/go"
-  w.until("to main +script"); w.type("begin\r"); w.until("Running 1 command"); w.type("paint the door\x1b\r"); w.until("(?m)^ *queued +paint the door")
+  w.until("to main +script"); w.type("begin\r"); w.until("Running 1 command"); w.type("paint the door @main\x1b\r"); w.until("(?m)^ *queued +paint the door ◇main")
   w.type("dry the wall\x1b\r"); w.until("(?m)^ *queued +dry the wall"); assert "/queue" not in w.text(), w.text()
   w.rest(1.5); w.kill(); w.open(); w.until("(?s)queued +paint the door.*queued +dry the wall")
   w.type("\x1b[A"); w.until(r"(?s)\A(?!.*queued +dry the wall)"); w.until("(?m)^\\W*dry the wall"); assert "queued  paint the door" in w.text(), w.text()

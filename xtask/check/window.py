@@ -580,7 +580,7 @@ def signs(w):
   w.type("\x15/nope\r"); w.until("unknown command /nope"); w.until("┃ /nope")
   w.type("\x15$kn"); w.until("knit +Knit")
   w.type("\t"); w.until(r"┃ \$knit")
-  w.type("\x15@some"); w.until("≡ some_file.txt"); w.type("\t"); w.until("┃ @some_file.txt")
+  w.type("\x15@some"); w.until("≡ some_file.txt"); w.type("\t"); w.until("┃ ≡some_file.txt")
 
 PI = '''
 """One use of each thing that the interface of an extension of Pi can do."""
@@ -675,7 +675,7 @@ def people(w):
       w.rest(0.1)
     else: raise AssertionError(f"no agent began:\n{w.text()}")
     before = replies()
-    bob.type("@every"); bob.until("◉ everyone +all who are here"); bob.type("\t"); bob.until("┃ @everyone\n"); bob.type("lunch?"); bob.until("to @everyone"); bob.type("\r")
+    bob.type("@every"); bob.until("◉ everyone +all who are here"); bob.type("\t"); bob.until("┃ ◉everyone\n"); bob.type("lunch?"); bob.until("to @everyone"); bob.type("\r")
     w.until("bob to everyone"); w.until("lunch\\?")
     w.type("@bo"); w.until("◉ bob +guest, here"); w.type("\x15")
     w.type("mine"); two.type("second"); bob.type("his")

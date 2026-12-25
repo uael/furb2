@@ -536,7 +536,19 @@ def folded(w):
   w.press(*w.find("Which door")); w.until("it warms"); w.rest(0.6); w.type("\x1b"); w.until("main asks you +Which door")
   w.press(*w.find("Which door")); w.until("it warms"); w.rest(1); w.type("\r"); w.until(r"(?s)\A(?!.*main asks)")
 
+def tells_heard(w):
+  """The row of a question that he answered says that the answer is queued while its agent is paused, and that the agent read it and goes on once it does."""
+  w.resize(110, 44); w.until("to main +script"); w.type("go\r"); w.until("weight 82"); w.until("(?m)^ +I go on until")
+  w.type("/pause\r"); w.until("paused"); w.rest(1.2); w.type("\t"); w.rest(0.3); w.type("\r"); w.until("rows live\\? +SQLite +queued")
+  w.type("/wake\r"); w.until("Which color"); w.until("rows live\\? +SQLite"); assert "queued" not in w.text(), w.text()
+  w.rest(1.2); w.type("\r"); w.until("sleep 60"); w.until("Red +(main read it and goes on|read)")
+
 WINDOWS = {
+  "tells_heard": ("""q = choose("Where do the rows live?", {"SQLite": [82, "one file"], "Postgres": [71, "many writers"]})
+say("I go on until you " + "answer.")
+---
+got = await choose("Which color?", {"Red": [82, "warm"], "Blue": [71, "cold"]})
+await bash("sleep 60")""", tells_heard),
   "one_row": ("""if "begun" not in globals():
   begun = True
   say("The rows live in " + await choose("Where do the rows live?", {"SQLite": [82, "one file"], "Postgres": [71, "many writers"]}, within=1) + ".")
@@ -599,6 +611,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   say(f"got {won}")""", runs_out),
 }
 WINDOW_PLANTS = {
+  "tells_heard": ('b.known["heard"] = min(later)', 'b.known["heard"] = 0.0'),
   "one_row": ("  if over or elsewhere(a):", "  if elsewhere(a):"),
   "compares": ("if len(sizes) > 1 else {}", "if 0 else {}"),
   "folded": ("return a and a.end is None and not takes.on and view.agent", "return False and view.agent"),

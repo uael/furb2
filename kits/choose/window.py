@@ -613,3 +613,19 @@ def was_choice(below, a, named=False, whole=False):
   held_ = its(a)
   others = [text((way, "bold" if way in held_ else ""), ("  holds" if way in held_ else "", "dim"), (f"  {short(said[0], 200)}", "dim"), lead="  ", right=("  " + weight(one, way), "dim"), cut=True) for way, said in sorted(first_programs(a)["looks"].items(), key=lambda x: -one.weights.get(x[0], 0))]
   return column(below, *others, text(("Press here to take another way. /decisions has all of them", "faint"), lead="  "), on=f"decision {name(a)}")
+
+@widget("heard")
+def queued_(b):
+  """Some words behind an answer that he gave, or none once they are no news. A program that waited for it shows that by the next thing that it does, and else the next reply of its agent reads it."""
+  if b.kind != "ask" or b.end is None or b.error or str(b.words[0])[:1] != "@": return []
+  if "heard" not in b.known:
+    made = next((those for (agent, _), those in programs.items() if agent == b.agent and b in those), [])
+    later = [a.at for a in calls.values() if a.agent == b.agent and a.at >= b.end and (a.kind == "reply" or a in made)]
+    if not later:  # nothing tells that a program came to its end, so only what stands in the way of the next reply is known
+      if (soon := b.end + 0.3 - me.now) > 0: again(soon); return []  # what is read at once was never queued
+      return [("  queued", "dim")] if states(b.agent) or any(a.kind == "reply" and a.agent == b.agent for a in running()) else []
+    b.known["heard"] = min(later)
+  left = b.known["heard"] + 20 - me.now
+  if left <= 0 or not any(a.agent == b.agent and a.by and a.kind != "ask" for a in running()): return []
+  again(left)
+  return [(f"  {b.agent} read it and goes on" if me.width >= 90 else "  read", "dim")]

@@ -1,0 +1,3 @@
+title = "Where you stopped reading"
+about = "When you come back to the window after a while, a quiet row stands above the first thing that came since you left."
+default = true  # whether each agent runs it from its start
