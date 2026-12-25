@@ -211,3 +211,6 @@ def named(below):
   for one_ in below or []:
     if one_.slash == "/mcp": one_.name = "MCP servers"
   return below
+
+@wrap("turn kinds")
+def _(below): return {**below, "mcp": ("Servers", "call", "the servers of MCP that it can use", "Servers of MCP")}

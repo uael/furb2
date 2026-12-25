@@ -1,6 +1,14 @@
 """compact in the window: that a context was compacted, by how much, and the summary that its agent works from."""
 def thousands(n): return f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k"
 
+@once
+def limits(): return {k["key"][13:]: k["value"] for k in me.config["keys"] if k["key"][:13] == "kits.compact."}
+@widget("compacts at")
+def _(model, window):
+  """At how many tokens an agent with this model compacts by itself, as _most() of agent.py reckons it."""
+  own = [one for one in limits().get("limits") or [] if one.get("limit") and any(fnmatch.fnmatchcase(model, one.get("name", "") + end) for end in ("", "/*"))]
+  return min(max(own, key=lambda one: len(one["name"]))["limit"] if own else limits().get("limit") or 250_000, 0.6 * window)
+
 @on("line")
 def _(said):
   """A past that was cut with no question, by the agent itself or since the model took no more of it."""

@@ -63,8 +63,8 @@ def card(agent, how):
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
   if rank == 1 and on: first_, *more_ = pieces(says); says = [*shine(first_[0], "dim"), *more_]  # light on what he looks at alone, not work
   called = short(agent, max(12, breadth() - 21)) if says else agent  # what it does or asks keeps its place beside a long name
-  if says[:1] == [("waiting for ", "dim")] and sum(len(p[0]) for p in says) > breadth() - 9 - len(over.deep + time_) - max(len(called), over.names * me.beside): says = [("for ", "dim"), *says[1:]]  # the names matter more
-  if says and me.beside: called = called.ljust(over.names)  # what each one does begins in one column
+  if says[:1] == [("waiting for ", "dim")] and sum(len(p[0]) for p in says) > breadth() - 9 - len(over.deep + time_) - max(len(called), over.names): says = [("for ", "dim"), *says[1:]]  # the names matter more
+  if says: called = called.ljust(over.names)  # what each one does begins in one column
   return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1]), right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
 
 @widget("accounts")
@@ -72,16 +72,10 @@ def paid_by(wide):
   """What is used up where the models are paid: (name, a note such as when it opens again, the span of its limit, the share of it, or None before its first use, the name of a press) for each account, which each kit adds for its own."""
   return []
 
-def used(wide, name, note, span, share, on):
-  """An account: its name, when it opens again, how much of its limit is used, and the same as a bar where the window has the height."""
-  look_, note, told = spent_ink(share), nears(note, share), "not used yet" if share is None else f"{share:>4.0%}"
-  part = min(wide, max(round(wide * share), 1)) if share is not None else 0
-  made = [text((name, ""), (f"  {note}" if note else "", "dim"), right=[(f"  {span} " if wide > 34 or not note else "  ", "faint"), (told, look_ or "faint" * (share is None)), (" used" * (wide > 34 and share is not None), "faint")], cut=True, on=on)]
-  return made + [text(("━" * part, look_ or "dim"), ("━" * (wide - part), "line"), cut=True, on=on)] * (me.height >= 36)
-
-def used_beside(wide, name, note, span, share, on, names, one_span):
-  """The same in one row beside the page: the one that answers now has the ink, and the head names the span that all of them share."""
+def used(wide, name, note, span, share, on, names, one_span):
+  """An account in one row: the one that answers now has the ink, and the head names the span that all of them share."""
   look_, note = spent_ink(share), nears(note, share)
+  while len(note) > wide - names - 10 and " " in note: note = note.partition(" ")[2]  # its end says when
   says = f"  {note}" if note else f"  {span}" * (not one_span and share is not None)
   room = wide - names - 2 - len(says) - (6 if share is not None else 16)
   room = room if room >= 4 else 0  # with a note no bar fits in a narrow side
@@ -92,12 +86,10 @@ def nears(note, share): return note if (share or 0) >= 0.75 else ""  # when it o
 @widget("paid rows")
 def paid_rows(wide):
   """The accounts one under the other, or None."""
-  own = show("accounts", wide) or []
-  if own and me.beside:
-    names, spans = min(max(len(x[0]) for x in own), 14), {x[2] for x in own}
-    head = text(("Accounts", "dim"), right=("used this week" if spans == {"week"} else "used", "faint"), cut=True, on=own[0][-1])
-    return box(column(head, *(used_beside(wide, short(name, 14), *more, names, spans == {"week"}) for name, *more in own)), edge="none")
-  return box(column(*[text(("Accounts", "dim"), on=own[0][-1])] * (len(own) > 1), *[x for one in own for x in used(wide, *one)]), edge="none") if own else None
+  if not (own := show("accounts", wide)): return None
+  names, spans = min(max(len(x[0]) for x in own), 14), {x[2] for x in own}
+  head = text(("Accounts", "dim"), right=("used this week" if spans == {"week"} else "used", "faint"), cut=True, on=own[0][-1])
+  return box(column(head, *(used(wide, short(name, 14), *more, names, spans == {"week"}) for name, *more in own)), edge="none")
 
 @widget("commanded")
 def commanded():
@@ -125,7 +117,7 @@ def files_changed(wide, most):
   if not altered.got or most < 3: return None
   each = [*reversed(altered.got.items())]
   more, less = (sum(n[i] for n in altered.got.values()) for i in (0, 1))
-  head = text(("Changed", "dim"), (f"  {many(len(each), 'file')}", "faint"), *[(" ▾" if over.files else " ▸", "faint")] * (len(each) > 3), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, **({"on": "altered all"} if len(each) > 3 else {}))
+  head = text(("Changed", "dim"), (f"  {many(len(each), 'file') if wide > 34 else len(each)}", "faint"), *[(" ▾" if over.files else " ▸", "faint")] * (len(each) > 3), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, **({"on": "altered all"} if len(each) > 3 else {}))
   if len(each) > 3 and not over.files: return column(head)
   fit = len(each) if len(each) <= most - 1 else most - 2
   over.file = max(0, min(over.file, len(each) - fit))
@@ -182,13 +174,13 @@ def tall(node): return len(node[2][2])  # of a box around a column alone, or wha
 
 @widget("side")
 def side():
-  """The column at the right, from the top to the foot: who works once there are two, then the accounts, and the context on the rows of the input. In a narrow window the list stands over the room when a person asks for it."""
+  """The column at the right, from the top to the foot: who works once there are two, then the accounts, and the context on the rows of the input. In a narrow window the very same column stands over the page when a person asks for it."""
   narrow = me.wide < 110
   if fresh() and not over.open: return None  # there is nothing to tell yet
   if not (over.open if narrow else aside.show is not False): return None
   wide, blank = breadth(), text(rest=(" ", ""))
   cards = ordered()
-  under_ = [] if narrow else [n for n in (paid_rows(wide - 4), show("context", wide - 4)) if n]
+  under_ = [n for n in (paid_rows(wide - 4), show("context", wide - 4)) if n]
   foot_ = [x for n in under_ for x in (blank, box(n, edge="none", pad=2))]  # the context ends on the last row of the window
   work_ = show("work", wide - 4, (me.height - 20) // 4)
   work_ = work_ and box(work_, edge="none", pad=2)
@@ -198,7 +190,7 @@ def side():
   over.deep = " " * len(own_[0][0]) if own_ else ""
   picks_ = show("picks") or []  # what a kit offers for several of them at once
   most -= (len(before_) + len(others) + 1) * bool(near_) + len(picks_)
-  shown_ = few_of(cards, 12 if narrow and not near_ else 4)
+  shown_ = few_of(cards, 4)
   rest_ = [c for c in cards if c not in shown_]
   over.rest = over.rest and bool(rest_)
   rows = cards if over.rest else [*shown_, *[None] * bool(rest_)]  # the last row stands for all others
@@ -211,13 +203,13 @@ def side():
   heads = [*(own_ or [("Agents", "dim")]), *(show("needs_you", [how for _, how in cards]) or []), (f"  {busy} working" if busy and len(cards) > 1 else "", "faint")]
   hides_ = ("⌃B", "faint")
   if near_: head = [box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2), *before_, box(text(*heads, cut=True), edge="none", pad=2, fill="fill" if len(cards) == 1 else "", on=f"own {me.session}")]
-  else: head = [box(text(*heads, right=hides_ if sum(len(said) for said, *_ in heads) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2), *[blank] * narrow]
-  team_ = narrow or len(cards) > 1
-  list_ = [*head * bool(near_ or team_), *[show("card", *c) if type(c) is tuple else c or rest_row(rest_) for c in rows[over.first:over.first + high] if team_], *[end_row(under, "  " if not narrow else "    ") for _ in [0] if team_ and (len(rows) > high or over.rest)], *picks_, *others]
+  else: head = [box(text(*heads, right=hides_ if sum(len(said) for said, *_ in heads) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2)]
+  team_ = len(cards) > 1 or not under_
+  list_ = [*head * bool(near_ or team_), *[show("card", *c) if type(c) is tuple else c or rest_row(rest_) for c in rows[over.first:over.first + high] if team_], *[end_row(under, "  ") for _ in [0] if team_ and (len(rows) > high or over.rest)], *picks_, *others]
   if work_: list_ = [*list_, *[blank] * bool(list_), work_]
   high_ = lambda: sum(tall(n) if n[0] == "b" and n[2] and n[2][0] == "c" else 1 for n in list_) + sum(tall(n) + 1 for n in under_)
-  if not narrow and (files_ := show("changed", wide - 4, me.height - high_() - 1)): list_ += [*[blank]*bool(list_), box(files_, edge="none", pad=2)]
-  rows_ = column(*list_, *[blank] * (0 if narrow else max(0, me.height - high_())), *foot_, on="tell side", w=wide, fill="float" if narrow else "")
+  if (files_ := show("changed", wide - 4, me.height - high_() - 1)): list_ += [*[blank]*bool(list_), box(files_, edge="none", pad=2)]
+  rows_ = column(*list_, *[blank] * max(0, me.height - high_()), *foot_, on="tell side", w=wide, fill="float" if narrow else "")
   return above(me.wide - wide, 0, rows_, wide) if narrow else rows_
 
 @wheel("side", "agent", "idle")
@@ -254,7 +246,7 @@ def _(what): return sorts("tip")["file"](what) if what != "all" else [("click to
 def _(name): go(name); over.open = False
 @on("pressed")
 def _(name):
-  if name.split(" ")[0] not in "agent key tell idle altered do goes heading joins several archive names".split(): over.open = False
+  if name.split(" ")[0] not in "agent key tell idle altered do goes heading joins several archive names context by pasts".split(): over.open = False
 @tip("agent")
 def _(name):
   one = agents.get(name, {})

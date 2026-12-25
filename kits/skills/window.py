@@ -102,4 +102,4 @@ def skills_(find=""):
   show("lists", "Skills", "Search skills by name or by what they are for", find)
 
 @wrap("turn kinds")
-def _(below): return {**below, **{word: ("Skills", "call", "how a kind of work is done, as its files say", "The skill {}") for word in ("skill", "skills")}}
+def _(below): return {**below, **{word: ("Skills", "keyword", "how a kind of work is done, as its files say", "The skill {}") for word in ("skill", "skills")}}
