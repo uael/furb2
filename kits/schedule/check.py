@@ -16,7 +16,8 @@ PLANTS = [
   ("runs that nobody read stand there twice", "was = next((t for t in inbox", "was = 0 and next((t for t in inbox"),
   ("what a def found is lost while the agent did not read the last", "if was and (not found or", "if was and (1 or"),
   ("the same finding stands there twice", ' or f"\\n{text}\\n" in f"\\n{was[1]}\\n")', ")"),
-  ("two jobs leave two timers", "  if old: old.cancel(); await asyncio.sleep(0)\n", ""),
+  ("two jobs leave two timers", "    for one in old: one.cancel()\n", ""),
+  ("the timer of an older text of the kit goes on", "    for one in old: one.cancel()\n", "    old, _tasks_[\"timer\"] = _tasks_.get(\"timer\"), asyncio.current_task()\n    if old: old.cancel()\n"),
   ("a def that found nothing wakes a model", "if got and (not raised or raised != was)", "if not raised or raised != was"),
   ("a def that fails in the same way wakes a model each time", "if got and (not raised or raised != was)", "if got"),
   ("a def begins again while it runs", "if (old := _tasks_.get(id)) and not old.done(): return", "pass"),
@@ -142,6 +143,16 @@ def ends(texts, Walk):
   if live() != 1: return "a kit that came back runs no job"
   w.command("/schedule off=job2")
   if live(): return "with no job a timer stays"
+
+def renewed(texts, Walk):
+  """The kit comes with a newer text, twice: the older timers end, so each run comes once, by the newest text."""
+  w = _begin(texts, Walk, "runs = []\ndef looks(): runs.append(1); return f'thing {len(runs)}'\nawait schedule(looks, every='20m')"); runs = w.kernel.names["runs"]
+  name, code, *given = w.kits["schedule"]
+  for n in 1, 2: w.step("kit", name, f"{code}\n# text {n}\n", *given)
+  if (live := sum(not one[2].cancelled() for one in w.kernel.loop.timers)) != 1: return f"after two newer texts {live} timers wait"
+  w.tick()
+  if len(runs) != 1 or len(_read(w, "thing")) != 1: return f"one time brings {len(runs)} runs, and the agent reads {_read(w, 'thing')}"
+  if said := [a for a in w.open.values() if a[0] == "say"]: return f"people read {said}"
 
 def unknown(texts, Walk):
   """The machine gives no time after a run: the agent hears it once, and the job is asked about again until it has one."""
@@ -269,7 +280,7 @@ for how in dict(), dict(every='month', at='9'), dict(every='day'), dict(every='2
 await schedule(quick, every='5s')""")
   if (got := w.kernel.names["told"]) or not w.furb.me.schedule["jobs"]: return f"these were taken: {got}"
 
-SCENES = {"each weekday at nine": days, "every 20 minutes": spans, "once in two hours": once, "runs that nobody read": unread, "a def with no model": defs, "a copy of an agent with jobs": copied, "jobs end": ends, "the machine gives no time": unknown, "he went back": went_back, "people hear of a job": told, "a job of the agent itself": own, "how a run ended": outcomes, "a job is paused and begun by hand": holds, "a def that looks each second": quiet, "refusals of schedule": refused}
+SCENES = {"each weekday at nine": days, "every 20 minutes": spans, "once in two hours": once, "runs that nobody read": unread, "a def with no model": defs, "a copy of an agent with jobs": copied, "jobs end": ends, "a newer text of the kit": renewed, "the machine gives no time": unknown, "he went back": went_back, "people hear of a job": told, "a job of the agent itself": own, "how a run ended": outcomes, "a job is paused and begun by hand": holds, "a def that looks each second": quiet, "refusals of schedule": refused}
 
 def ends_job(w):
   """In a narrow window two jobs begin with the same words: the chosen one shows all of its own. An end asks once more, and the foot then says the keys of that question."""

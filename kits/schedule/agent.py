@@ -6,7 +6,7 @@ WORDS = {"schedule": {"task": "", "every": ["day", "weekdays", "1h"], "at": "", 
 import datetime as _datetime, json, math
 
 _own = vars(me).setdefault("schedule", {"of": me.name, "count": 0, "jobs": {}})  # the jobs of this agent. Its copy has another name and none of them
-_tasks_ = {}  # the timer, and each def that runs
+_tasks_ = {}  # each def that runs
 _DAYS = "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
 _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 _FORMS = "every=weekdays at=09:00, every=mon,thu at=9, every=20m, at=17:30, at=2026-12-28T09:00 or after=20m"
@@ -141,11 +141,18 @@ async def _next(job):
   except ValueError: raise Refused(f"python3 gives no time: {got[:200]}")
   return due, text
 
+def _timers():
+  """Each task that waits as the timer of this agent. That of an older text of this kit is among them: it goes on beside the new one, with globals of its own, so no name here leads to it."""
+  def inner(at):
+    while at: yield getattr(at, "cr_code", None); at = getattr(at, "cr_await", None)
+  return {t for t in asyncio.all_tasks() if any(code and (code.co_filename, code.co_name) == (_watch.__code__.co_filename, "_watch") for code in inner(t.get_coro()))}
+
 @on("created", "kit", "undone")
 async def _watch(*_):
   """One timer, for the job that comes first. A job with no time is one whose run began: what ended before it got the next one, such as a stop, leaves it to this."""
-  old, _tasks_["timer"] = _tasks_.get("timer"), asyncio.current_task()
-  if old: old.cancel(); await asyncio.sleep(0)
+  if old := _timers() - {asyncio.current_task()}:
+    for one in old: one.cancel()
+    await asyncio.sleep(0)
   jobs = _mine()
   for id, job in jobs.items():  # a def goes with the kit that ran it
     if callable(job["what"]) and (run := job.get("run")) and run["end"] is None and (not (task := _tasks_.get(id)) or task.done()): run.update(end=loop().time(), said="stopped", bad=True)
