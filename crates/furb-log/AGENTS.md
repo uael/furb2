@@ -20,7 +20,7 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - `shown` leaves out what a look at files or settings found, and says `left` (90).
 - `stood` holds the texts of furb and its kits that stood at one row, so a wake reads only the changes after it. They are kept anew once more than 32 follow, and count only for a line that goes through that row (`changes` in src/life.rs), so a `back` needs no word there.
 - What a reply cost is what a provider says: from 0 to a trillion counts, all else is not told, since an error there comes again at each start.
-- Where `explain query plan` says `USE TEMP B-TREE`, long texts are sorted on the disk, a second for each agent that woke: find the rows first and then the texts by `row in (..)`, as `CHANGES` in src/life.rs.
+- Where `explain query plan` says `USE TEMP B-TREE`, long texts are sorted on the disk, a second for each agent that woke: find the rows first and then the texts by `row in (..)`, as `CHANGES` in src/life.rs. Who reads the log by `entry` names `kind`, `row` and `key` before he looks into `said`, which joins `long`: 169 answers of a model in 5,000 rows took 8 s without `key glob 'done reply*'`, and 1 s with it. `at` has no index, so find the first row of a time by halves, as `before` in `xtask/check/cached.py`.
 - What cannot be read is no empty value: only what is not there counts as none. The one lenient place is the time of the last spare.
 - A test of a change starts from a log that the older build made. One changed byte in `pages` gives a wrong answer with no fault.
 

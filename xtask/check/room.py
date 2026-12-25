@@ -25,16 +25,19 @@ def firsts(db, since):
     said, = db.execute("select said from entry where row = ?", (done,)).fetchone()
     if (row := int(json.loads(said)[1].removeprefix("reply"))) > (born or 0): own.append((row, at, used))  # by when it was asked, since a compaction can come before its end
   last, = db.execute("select row from entry where kind = 'reply' and row <= ? order by row desc limit 1", (cached.before(db, since),)).fetchone() or (0,)  # a compaction before it had its first request before the moment from which this looks
-  found = {next((one[0] for one in own if one[0] > cut), None): cut for cut, in db.execute("select row from entry where kind = 'forget' and row > ? order by row", (max(born or 0, last),))}
-  if own and not source and last <= (born or 0): found.setdefault(own[0][0], 0)
+  found = {}
+  for cut, said in db.execute("select row, said from entry where kind = 'forget' and row > ? order by row", (max(born or 0, last),)).fetchall():  # a first request that was stopped has no count, and the next one holds work already
+    found[db.execute("select min(row) from entry where kind = 'reply' and row > ?", (cut,)).fetchone()[0]] = cut, json.loads(said)[2]
+  if own and not source and last <= (born or 0): found.setdefault(own[0][0], (0, []))
   for row, at, used in own:
     if row not in found or at < since: continue
     said, = db.execute("select said from entry where row = ?", (row,)).fetchone()
-    parts = collections.Counter()
-    for name, text in json.loads(said)[4]: parts[name] += len(text)
-    last, = db.execute("select max(row) from entry where kind = 'reply' and row < ?", (found[row],)).fetchone()
-    later = parts.pop(f"from reply{last}", 0)  # the program that chose what stays went on after the cut, and nobody could weigh what it printed then
-    yield at, bool(found[row]), cached.size(used) - round(later / 2.2), parts.most_common(5)
+    (cut, kept), (_, _, _, same, turns), parts, later = found[row], json.loads(said), collections.Counter(), 0
+    stays = collections.Counter(kept[same:])
+    for name, text in turns:
+      if cut and name.startswith("from reply") and not stays[name]: later += len(text); continue  # a program that went on after the cut printed it, and nobody could weigh it then
+      stays[name] -= stays[name] > 0; parts[name] += len(text)
+    yield at, bool(cut), cached.size(used) - round(later / 2.2), parts.most_common(5)
 
 def kinds(name, text):
   """What a turn holds, each part with its kind, what it is and its tokens. Prose has 3.1 letters a token, and code and output 2.2."""
@@ -56,14 +59,15 @@ def judged(name, those):
   return [f"{name} {'after a compaction' if cut else 'at its start'} on {time.strftime('%d %b %H:%M', time.localtime(at))}: {size:,} tokens, and {BOUND:,} is the most. The heaviest: {', '.join(f'{part} {letters:,} letters' for part, letters in parts)}" for at, cut, size, parts in those if size > BOUND]
 
 def planted():
-  """The log of an agent with a start, a compaction that leaves too much, and one that holds."""
+  """The log of an agent with a start, a compaction that leaves too much, one that holds, one after which an older program printed, and one whose first request was stopped."""
   db = sqlite3.connect(":memory:")
   db.executescript("create table entry (row, at, kind, said, key); create table log (key, row); create table life (source, first, made); insert into log values ('made', 1); insert into life values (null, '', 'made')")
   row = 1
-  for size in 1000, BOUND + 900, None, BOUND + 1, BOUND + 2, None, BOUND, None, BOUND + 2000:
-    row += 1; last = f"from reply{row - 2}" if size == BOUND + 2000 else "ask1"
-    if size is None: db.execute("insert into entry values (?, 50, 'forget', '[]', null)", (row,)); continue
+  for size in 1000, BOUND + 900, ["from reply2"], BOUND + 1, BOUND + 2, [], BOUND, [], BOUND + 2000, [], None, BOUND + 3:
+    row += 1; last = "from reply2" if size in (BOUND + 1, BOUND + 2000) else "ask1"
+    if isinstance(size, list): db.execute("insert into entry values (?, 50, 'forget', ?, null)", (row, json.dumps(["forget", None, size, ""]))); continue
     db.execute("insert into entry values (?, 50, 'reply', ?, null)", (row, json.dumps(["reply", "ask1", "opus", 0, [["skill big", "x" * 90], [last, "x" * 4400]]])))
+    if size is None: continue
     db.execute("insert into entry values (?, 51, 'done', ?, ?)", (row + .5, json.dumps(["done", f"reply{row}", ["pass", size, {"read": size - 2, "written": 1, "new": 1}], None], separators=(",", ":")), f"done reply{row}"))
   return db
 

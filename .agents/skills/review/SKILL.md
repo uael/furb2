@@ -50,7 +50,7 @@ Take each piece of state that the change writes, and ask at each event what stan
 
 For each look, name the places in the change where it applies, then write one probe for each place: `.agents/skills/testing/probe.py` asks the real program with no build. Give each probe a control, or a broken probe reads as a finding. The best one is the revision before: what broke there too is no fault of this change.
 
-Under `read_only()` `uv run` fails, since it cannot write its cache: run a probe as `python3.14 -B -` with its text by `stdin=`.
+Under `read_only()` a probe is written by `bash('cat > "$TMPDIR/probe.py"', stdin=text)`, and `uv run` takes a cache of one's own: `UV_CACHE_DIR="$TMPDIR/uv" uv run -q --no-project -p 3.14 python -B "$TMPDIR/probe.py"`.
 
 ## Find the class, then search for it
 A fault that you found stands seldom alone. Say in one sentence what was believed and is false, such as "a pipe is well when its last part is". Then search for each other place that believes it, and report them as one finding with a list.
