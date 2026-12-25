@@ -468,7 +468,9 @@ def compares(w):
 
 def led(w):
   """One answer leads by far: it is taken with no card, its row says so, and /decisions has the other way."""
-  w.until("to main +script"); w.type("/later "); w.until("No question is open"); w.type("\x15")
+  w.until("to main +script"); w.type("/decisions\r"); w.until("(?m)No decision yet *$")
+  assert "the other ways" not in w.text(), f"the foot offers a key for no row:\n{w.text()}"
+  w.type("\x1b"); w.until("Describe a task"); w.type("/later "); w.until("No question is open"); w.type("\x15")
   w.type("go\r"); w.until("The rows live in SQLite"); w.until("took SQLite, 55 ahead of the next")
   assert "answers it" not in w.text() and "Press enter to answer" not in w.text(), f"he is asked all the same:\n{w.text()}"
   w.press(*w.find("took SQLite")); w.until("Asked a question +▾"); w.rest(0.3); w.press(*w.find("took SQLite")); w.until("take another way. /decisions has")

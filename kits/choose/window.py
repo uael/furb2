@@ -525,7 +525,7 @@ def weight(one, way): return f"weight {one.weights[way]:g}" if way in one.weight
 def decisions_(room):
   if ways not in dialogs: return room
   rows, why = decided()
-  if not rows: return middle(column(text(*shine("Looking for the decisions") if why == "late" else ("The decisions cannot be read" if why else "No decision yet", "bold")), "", text(("" if why == "late" else why or "What an agent weighs by choose() stands here, with the ways that it did not take.", "dim"))))
+  if not rows: return middle(column(text(*shine("Looking for the decisions") if why == "late" else [("The decisions cannot be read" if why else "No decision yet", "bold")]), "", text(("" if why == "late" else f"{why}. furb tries again every 10 seconds." if why else "What an agent weighs by choose() stands here, with the ways that it did not take.", "dim"))))
   here, high = stands(rows), max(3, me.height - 9)
   if own.open: return column(paged(of_one(rows[here], high)), middle(""))
   own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
@@ -560,7 +560,7 @@ def beside_ways(box):
 def ways_keys(foot):
   if ways not in dialogs or me.tip: return foot
   rows = decided()[0]
-  if not own.open: return hints(("↑ ↓", "move", ""), ("enter", "the other ways", "enter"), ("esc", "close", "esc"))
+  if not own.open: return hints(*[("↑ ↓", "move", ""), ("enter", "the other ways", "enter")] * bool(rows), ("esc", "close", "esc"))
   other = rows and own.way and own.way not in rows[stands(rows)].taken
   return hints(("↑ ↓", "choose a way", ""), *[("enter", f"take {short(own.way, 24)}", "enter")] * bool(other), ("esc", "all decisions", "esc"))
 
