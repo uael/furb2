@@ -1,0 +1,8 @@
+store: holds (52.0 s, 123 of processor)
+plants-10: holds (61.1 s, 74 of processor)
+walks_all-2: holds (10.4 s, 28 of processor)
+run: holds (11.2 s, 7 of processor)
+shows: holds (1.0 s, 1 of processor)
+starters: holds (1.1 s, 3 of processor)
+laws-7: holds (35.4 s, 15 of processor)
+openai: holds (89.7 s, 0 of processor)
