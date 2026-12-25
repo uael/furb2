@@ -1,0 +1,58 @@
+plants-6: holds (31.5 s, 105 of processor)
+drives-5: holds (36.5 s, 2 of processor)
+walks-3: holds (7.9 s, 23 of processor)
+apart: holds (1.9 s, 2 of processor)
+replies: holds (2.4 s, 2 of processor)
+accept: holds (1.1 s, 0 of processor)
+reload_sees_more: fails (37.0 s, 21 of processor)
+    kill_torn: 330 turns, 0 up, 334 things, 1.15 s of a processor, the page after 0.02 s, 73 frames
+      grows: it holds 334 things, and 300 are a page
+  grows: sees what was planted: grows: it holds 334 things, and 300 are a page
+  waits: sees what was planted: waits: the newer build took the window with a menu open
+    build: 40 turns, 0 up, 44 things, 0.31 s of a processor, the page after 0.00 s, 99 frames
+      rests: what was due after 1 s came 2.0 s late
+  rests: sees what was planted: rests: what was due after 1 s came 2.0 s late
+    first: it says 'Loading the session'
+  opens: NOT SEEN, what was planted. []
+  4 plays, 1 faults
+states: fails (212.8 s, 25 of processor)
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+                                 ~~~~~~~~~~~~^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 88, in answers
+      self.give(line)
+      ~~~~~~~~~^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 73, in give
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  judged.Unjudged: the session of this folder went while it was asked
+  Exception in thread Thread-11 (one):
+  Traceback (most recent call last):
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 72, in give
+      try: self.link.stdin.write(json.dumps(line).encode() + b"\n"); self.link.stdin.flush()
+                                                                     ~~~~~~~~~~~~~~~~~~~~~^^
+  BrokenPipeError: [Errno 32] Broken pipe
+  
+  During handling of the above exception, another exception occurred:
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.14/threading.py", line 1082, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "/usr/lib/python3.14/threading.py", line 1024, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/states.py", line 193, in one
+      for said in [{"opened": "states"}] * ("open" in asked) + page.answers(asked, life): file.write(json.dumps(said).encode() + b"\n")
+                                                               ~~~~~~~~~~~~^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/states.py", line 59, in answers
+      for one in map(json.loads, life.answers(asked)):
