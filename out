@@ -1,0 +1,7 @@
+builds: holds (100.8 s, 113 of processor)
+plants-9: holds (115.2 s, 87 of processor)
+drives-1: holds (6.8 s, 0 of processor)
+laws-5: holds (21.3 s, 16 of processor)
+size: holds (1.2 s, 1 of processor)
+apart: holds (1.8 s, 2 of processor)
+editor: holds (136.1 s, 31 of processor)
