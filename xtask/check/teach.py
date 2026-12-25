@@ -70,7 +70,7 @@ def helpers(place):
   found, ended = {}, set()
   for agent, at, kind, words in entries(place):
     if kind == "ask" and agent == "main" and isinstance(words[-1], list) and words[2] != "main" and words[2][:1] != "@": found.setdefault(words[2], [at, words[4], None, None])
-    if kind == "answer" and agent in found: found[agent][2:] = found[agent][2] or at, words[-1]  # one that is asked again for a better answer gives a better one
+    if kind == "answer" and agent in found and words[1] is not None: found[agent][2:] = found[agent][2] or at, words[-1]  # one that is asked again for a better answer gives a better one. What a kit asks as the agent ends has no program that answers it
     if kind == "talk" and "end" in words[3]: ended.add(words[2])
   first = min((one[2] for one in found.values() if one[2]), default=0)
   return found, {name: one for name, one in found.items() if one[0] <= first}, [f"{name} is left" for name in found if name not in ended]
@@ -569,7 +569,7 @@ def control():
   votes = lambda orders, more="": [("main", 10 + n, "ask", ["", "", f"j{n}", "str", more + "\n".join(lines[at] for at in order), []]) for n, order in enumerate(orders)] + [("main", 20, "talk", ["", "", f"{who}{n}", ["end"]]) for who in "wj" for n in range(3)]
   again = [("main", 3, "ask", ["", "", "w0", "str", "Write one", []]), ("w0", 4, "answer", ["", "", "", "One that was too long at first"])]
   spare = [("w0", 5, "answer", ["", "", "", "Counts " + "and counts " * 9]) if row[:1] == ("w0",) else row for row in wrote] + [("main", 8, "ask", ["", "", "w3", "str", "Write one", []]), ("w3", 9, "answer", ["", "", "", lines[0]]), ("main", 20, "talk", ["", "", "w3", ["end"]])]
-  for holds, what, rows, line in ((True, "three lines in three orders", wrote + votes(orders), lines[1]), (True, "a line that was too long, and one of a fourth in its place", spare + votes(orders), lines[1]), (True, "a line that was asked for twice", again + wrote + votes(orders), lines[0]), (False, "one order for all", wrote + votes(orders[:1] * 3), lines[1]),
+  for holds, what, rows, line in ((True, "three lines in three orders", wrote + votes(orders), lines[1]), (True, "a kit that asks each one as it ends", wrote + votes(orders) + [(f"w{n}", 30 + n, "answer", ["", None, "", []]) for n in range(3)], lines[1]), (True, "a line that was too long, and one of a fourth in its place", spare + votes(orders), lines[1]), (True, "a line that was asked for twice", again + wrote + votes(orders), lines[0]), (False, "one order for all", wrote + votes(orders[:1] * 3), lines[1]),
       (False, "a judge who reads who wrote", wrote + votes(orders, "w0 wrote the first\n"), lines[1]), (False, "a line of nobody in place", wrote + votes(orders), "Counts things."), (False, "an agent that is left", wrote + votes(orders)[:-1], lines[1])):
     log = Log(rows); log.text = f"about = {json.dumps(line)}"
     if holds != (not blind(log)): faults.append(f"blind() judges this wrong: {what}: {blind(log)}")
