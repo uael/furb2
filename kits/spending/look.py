@@ -11,9 +11,9 @@ here     the session that asks, by its folder. left are the logs that nobody cou
 With {"by": one of BY, "days": 1 to 7} beside it, it says in words what spending() tells an agent.
 A reply that was stopped stands in no log, so it is not in here: 1 % of the price in a day of work.
 The log of an agent is the one truth, and rows are only added to it. So the home of furb keeps what was read of each, and the next look reads what came after. The log of a copy begins with the past of its source, which counts there alone. A log is only read."""
-import concurrent.futures, hashlib, json, os, pathlib, re, sqlite3, statistics, sys, time
+import bisect, concurrent.futures, hashlib, json, os, pathlib, re, sqlite3, statistics, sys, time
 
-DAYS, MOST, SIDE, LONG = 7, 6, 8, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, how many logs are read side by side, and how long a limit runs, by how its name begins
+DAYS, MOST, SIDE, LONG = 7, 6, 32, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, how many logs are read side by side, and how long a limit runs, by how its name begins
 LIST = ".furb/wishes/list.toml"  # of the kit wishes, in a project that has one
 KEPT = "state/spending-1.db"  # in the home of furb. A new form of it takes a new name
 TABLES = """pragma synchronous = off;
@@ -22,8 +22,9 @@ TABLES = """pragma synchronous = off;
   create table if not exists share(log integer not null, row integer not null, kind text not null, asked real not null, who text not null, share real not null, ends real not null, primary key(log, row, kind)) without rowid;"""
 STEP = 100  # so many replies of a log at once, and a time that ends keeps each step before
 ENDS = "select row from log where key >= 'done reply' and key < 'done replz' and +row > ? order by +row"  # it reads the index of the key alone, and + keeps SQLite from a walk through the whole log
-ASK = """select done.row, ask.at, done.at, json_extract(ask.said, '$[2]'), json_extract(done.said, '$[2][2]') from entry as done join entry as ask on ask.row = cast(substr(done.key, 11) as integer)
-  where done.row in (select value from json_each(?)) and done.at >= ? and ask.kind = 'reply' and ask.row > ? and json_type(done.said, '$[2][2]') = 'object' order by done.row"""
+ASK = """select done.row, ask.row, ask.at, done.at, ask.said, iif(done.long is null, done.said, coalesce(done.said, '') || (select said from long where digest = done.long)) from log as done join log as ask on ask.row = cast(substr(done.key, 11) as integer)
+  where done.row in (select value from json_each(?)) and done.at >= ? and ask.kind = 'reply' and ask.row > ? order by done.row"""  # and no view entry, which brings all that the model read with each ask
+TURNS = "select row from log where kind in ('created', 'model', 'set', 'back') order by row"  # what gives an agent another model. From one to the next each reply has the same, so one ask tells it of all whose text stands elsewhere
 
 def logs(home):
   """The log of each agent and when it last changed, the newest first. What stands in a folder with a dot is a copy that furb makes of them."""
@@ -45,11 +46,15 @@ def replies(log, had, since, until):
         last, mark = db.execute("select coalesce(max(row), 0) from log").fetchone()[0], "%s %d" % (made, log.stat().st_ino)
         upto = had[1] if had[0] == mark and had[1] <= last else begins  # another log can stand at the same place
         db.set_progress_handler(lambda: time.time() > until, 200)
-        ends = [row for row, in db.execute(ENDS, [upto])]
+        ends, turns, models = [row for row, in db.execute(ENDS, [upto])], [row for row, in db.execute(TURNS)], {}
         for n in range(0, len(ends), STEP):
           if time.time() > until: return got, mark, upto, False
           some = ends[n:n + STEP]
-          got += db.execute(ASK, [json.dumps(some), since, begins]).fetchall()
+          for row, ask, asked, ended, short, said in db.execute(ASK, [json.dumps(some), since, begins]).fetchall():
+            value, at = json.loads(said)[2], bisect.bisect(turns, ask)
+            if not isinstance(value, list) or not isinstance((value + [0] * 3)[2], dict): continue
+            if short or at not in models: models[at] = json.loads(short or db.execute("select said from entry where row = ?", [ask]).fetchone()[0])[2]
+            got.append((row, asked, ended, models[at], value[2]))
           upto = some[-1]
         return got, mark, max(upto, last), True
       except sqlite3.OperationalError as no:
@@ -92,7 +97,6 @@ def every(home, since, until):
           if now != mark or last < upto:  # its first rows are no longer those that are kept
             for old in "reply", "share": db.execute("delete from %s where log = ?" % old, [id])
           for row, asked, ended, model, said in new:
-            said = json.loads(said)
             if said.get("usd") is None and not said.get("read") and not said.get("out") and not said.get("new"): continue  # nobody was asked
             who = (said.get("who") or "").split(" (")[0]  # the name of an organization is told only when the login names it
             db.execute("insert or replace into reply values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (id, row, asked, ended, model or "", who, said.get("usd"), bool(said.get("plan")), said.get("read") or 0, sum(said.get(part) or 0 for part in ("read", "written", "new", "out"))))
