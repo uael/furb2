@@ -328,9 +328,9 @@ def control():
   laws = {
     "two halves of a box meet": lambda: inked(drawn("──"), 0, my, 2 * wide, my + 1) == 1,
     "a frame closes at its corner": lambda: inked(drawn("╭─"), wide - 1, my, wide + 1, my + 1) == 1 and inked(drawn("╭"), mx, high - 1, mx + 1, high) == 1,
-    "a half block fills its half": lambda: inked(drawn("▄"), 0, high // 2, wide, high) == 1 and inked(drawn("▄"), 0, 0, wide, high // 2) == 0,
+    "a half block fills its half": lambda: inked(drawn("▄"), 0, round(high / 2), wide, high) == 1 and inked(drawn("▄"), 0, 0, wide, round(high / 2)) == 0,
     "a wide sign takes two cells": lambda: inked(drawn("日"), wide + 2, 0, 2 * wide, high) > 0.05,
-    "bold is heavier": lambda: inked(drawn("MMM", "\x1b[1m"), 0, 0, 3 * wide, high) > 1.05 * inked(drawn("MMM"), 0, 0, 3 * wide, high),
+    "bold is heavier": lambda: inked(drawn("nnn", "\x1b[1m"), 0, 0, 3 * wide, high) > 1.05 * inked(drawn("nnn"), 0, 0, 3 * wide, high),
     "a color of 24 bits is that color": lambda: drawn("█", "\x1b[38;2;10;200;30m").getpixel((3, 3)) == (10, 200, 30),
     "a faint text is fainter": lambda: max(drawn("█", "\x1b[2m").getpixel((3, 3))) < max(drawn("█").getpixel((3, 3))),
     "an underline stands under the text": lambda: inked(drawn("   ", "\x1b[4m"), 0, 0, 3 * wide, high) > 0,
