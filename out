@@ -1,0 +1,5 @@
+plants-8: holds (46.9 s, 78 of processor)
+reload_places: holds (50.9 s, 27 of processor)
+walks-2: holds (9.2 s, 18 of processor)
+names: holds (7.0 s, 11 of processor)
+taken: holds (175.2 s, 116 of processor)
