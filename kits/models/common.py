@@ -41,6 +41,14 @@ def save(path, value):
   os.replace(part, path)
 
 
+def stands(*place):
+  """The path of what is kept under these names."""
+  return os.path.join(HOME, *(re.sub(r"\W+", "_", one) for one in place)) + ".json"
+
+
+def far(who, no): return Fault("no network", "%s cannot be reached (%s)" % (who, getattr(no, "reason", None) or no))
+
+
 def touched(path):
   try: return os.path.getmtime(path)
   except OSError: return 0
@@ -115,17 +123,17 @@ def secret(place):
 
 def listed(service):
   """What is known of the models of a service by name: `reads`, `efforts`, `model`, its exact name, and `price`, dollars for a million tokens that are new, written by it, read from its cache and written there."""
-  return load(os.path.join(HOME, "lists", re.sub(r"\W", "_", service) + ".json"))
+  return load(stands("lists", service))
 
 
-def lists(service, models): save(os.path.join(HOME, "lists", re.sub(r"\W", "_", service) + ".json"), models)
+def lists(service, models): save(stands("lists", service), models)
 
 
 class Account:
   """One account, and what each reply of this person learned of it, in a file that all of them read."""
   def __init__(self, of, given):
     self.of, self.given, self.name = of, given, given["name"]
-    self.path = os.path.join(HOME, "accounts", re.sub(r"\W", "_", "%s %s" % (of, self.name)))
+    self.path = stands("accounts", "%s %s" % (of, self.name))[:-5]
     self.out = 0, 0, ""  # how often this reply found nobody signed in, when, and why. No other one hears of it: one process that could not reach the login once stopped them all
 
   def known(self): return load(self.path + ".json")

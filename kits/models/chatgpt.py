@@ -1,5 +1,6 @@
 """The models of a ChatGPT subscription, as codex/<model>. The source of truth for each address and field is the open program codex: github.com/openai/codex."""
 import base64, datetime, hashlib, json, os, re, time, urllib.error, urllib.parse, urllib.request
+from openai import priced, provider
 from common import HOME, LOST, Fault, by_page, got, listed, lists, load, locked, parted, refusal, stream, touched
 
 KEEPS = 0
@@ -7,8 +8,6 @@ STAND_IN = os.environ.get("FURB_OPENAI_URL")
 API, AUTH = (STAND_IN or "https://chatgpt.com") + "/backend-api", STAND_IN or "https://auth.openai.com"
 CLIENT, VERSION, PORT = "app_EMoamEEZ73f0CkXaXp7hrann", "0.179.0", 1455  # those that OpenAI gave to the program codex
 THEIRS = "~/.codex/auth.json"
-# Dollars for a million tokens, new, out, read and written: platform.openai.com/docs/pricing, 24 December 2026.
-PRICES = {"gpt-6.3-astra": (8, 40, .4), "gpt-6.2-astra": (8, 40, .4), "gpt-6-astra": (10, 50, 1), "gpt-6.2-sol": (2, 10, .1), "gpt-6.1-sol": (2, 10, .1), "gpt-6.1-terra": (1, 5, .05), "gpt-6-luna": (.1, .5, .01)}
 # These models are trained to act by a call. Asked for a program as text, 7 of 16 first replies of gpt-6-luna gave none, and as a call 1 of 16.
 TOOL = {"type": "custom", "name": "furb", "description": "Runs your reply: one Python program, as the instructions say. Each reply is one call of it."}
 
@@ -130,10 +129,14 @@ def limits(account, headers):
 
 def looks(account):
   """The models of the account, and until when each free reset stands that he has not used. A person alone uses one up."""
-  held = credential(account)
+  held, known, costs = credential(account), listed("codex"), {}
   said = got(API + "/codex/models?client_version=" + VERSION, heads=heads(held))["models"]
+  if any(not (known.get(one["slug"]) or {}).get("price") for one in said) and time.time() - account.known().get("priced", 0) > 86400:
+    try: costs = provider("openai")["models"]
+    except (*LOST, ValueError, KeyError): pass
+    with account.changes() as kept: kept.update(priced=time.time())
   lists("codex", {one["slug"]: {"reads": (one.get("context_window") or one.get("max_context_window") or 0) * (one.get("effective_context_window_percent") or 95) // 100 or None,
-    "efforts": [level["effort"] for level in one.get("supported_reasoning_levels") or []], "price": [*PRICES[one["slug"]], 0] if one["slug"] in PRICES else None} for one in said if one.get("visibility") == "list"})
+    "efforts": [level["effort"] for level in one.get("supported_reasoning_levels") or []], "price": priced(costs.get(one["slug"]) or {}) or (known.get(one["slug"]) or {}).get("price")} for one in said if one.get("visibility") == "list"})
   free = [one.get("expires_at") for one in got(API + "/wham/rate-limit-reset-credits", heads=heads(held)).get("credits") or [] if one["status"] == "available"]
   with account.changes() as known: known.update(looked=time.time(), who="your subscription", free=sorted(datetime.datetime.fromisoformat(end.replace("Z", "+00:00")).timestamp() for end in free if end))
 

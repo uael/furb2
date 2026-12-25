@@ -3,7 +3,7 @@ import hashlib, json, os, re, threading, time, urllib.parse, urllib.request
 from common import LOST, Fault, by_page, got, keyed, listed, lists, parted, refusal, secret, stream
 
 KEEPS = 0
-# The address of each, the variable of its key, and the page where a person makes one, as its own documents say.
+# The address of each, the variable of its key, and the page where a person makes one, as its own documents say. Here stand those whose address models.dev does not know: /login finds all others there.
 SERVICES = {name: more for name, *more in map(str.split, """
 openrouter https://openrouter.ai/api/v1 OPENROUTER_API_KEY openrouter.ai/settings/keys
 openai https://api.openai.com/v1 OPENAI_API_KEY platform.openai.com/api-keys
@@ -11,26 +11,14 @@ gemini https://generativelanguage.googleapis.com/v1beta/openai GEMINI_API_KEY ai
 groq https://api.groq.com/openai/v1 GROQ_API_KEY console.groq.com/keys
 xai https://api.grok.com/v1 XAI_API_KEY console.x.ai/team/default/api-keys
 mistral https://api.mistral.ai/v1 MISTRAL_API_KEY console.mistral.ai/api-keys
-deepseek https://api.deepseek.com DEEPSEEK_API_KEY platform.deepseek.com/api_keys
 together https://api.together.ai/v1 TOGETHER_API_KEY api.together.ai/settings/api-keys
-moonshot https://api.moonshot.ai/v1 MOONSHOT_API_KEY platform.kimi.ai/console/api-keys
 zai https://api.z.ai/api/paas/v4 ZAI_API_KEY z.ai/manage-apikey/apikey-list
-huggingface https://router.huggingface.co/v1 HF_TOKEN huggingface.co/settings/tokens
-xiaomi https://api.xiaomimimo.com/v1 MIMO_API_KEY platform.xiaomimimo.com/#/console/api-keys
 cerebras https://api.cerebras.ai/v1 CEREBRAS_API_KEY cloud.cerebras.ai
-fireworks https://api.fireworks.ai/inference/v1 FIREWORKS_API_KEY app.fireworks.ai/settings/users/api-keys
-nvidia https://integrate.api.nvidia.com/v1 NVIDIA_API_KEY build.nvidia.com/settings/api-keys
 deepinfra https://api.deepinfra.com/v1/openai DEEPINFRA_API_KEY deepinfra.com/dash/keys
-sambanova https://api.sambanova.ai/v1 SAMBANOVA_API_KEY cloud.sambanova.ai/apis
-nebius https://api.tokenfactory.nebius.com/v1 NEBIUS_API_KEY tokenfactory.nebius.com
-novita https://api.novita.ai/openai/v1 NOVITA_API_KEY novita.ai/settings/key-management
-siliconflow https://api.siliconflow.com/v1 SILICONFLOW_API_KEY cloud.siliconflow.com/account/ak
 minimax https://api.minimax.io/v1 MINIMAX_API_KEY platform.minimax.io/console/keys
 vercel https://ai-gateway.vercel.sh/v1 AI_GATEWAY_API_KEY vercel.com/dashboard/ai-gateway
-baseten https://inference.baseten.co/v1 BASETEN_API_KEY app.baseten.co/settings/api_keys
 cohere https://api.cohere.ai/compatibility/v1 COHERE_API_KEY dashboard.cohere.com/api-keys
 perplexity https://api.perplexity.ai PERPLEXITY_API_KEY console.perplexity.ai/project/keys
-ollama-cloud https://ollama.com/v1 OLLAMA_API_KEY ollama.com/settings/keys
 """.strip().splitlines())}
 NONSENSE = (*LOST, ValueError, KeyError, TypeError, AttributeError, IndexError)  # what a port with no server of models comes to
 LEAST = 16384  # tokens that an agent needs to begin and to go on
@@ -46,10 +34,10 @@ TOOL = {"type": "function", "function": {"name": "python", "description": "Runs 
 WHOLE = re.compile(r'(?:[^"\\]|\\[^u]|\\u(?![dD][89abAB])[0-9a-fA-F]{4}|\\u[dD][89abAB]..\\u[0-9a-fA-F]{4})*')
 
 
-def here(): return [name for name, (_, variable, _) in SERVICES.items() if os.environ.get(variable)] + ["openrouter"]
+def here(): return [name for name, (_, variable, _) in SERVICES.items() if os.environ.get(variable)] + ["local"]
 
 
-def accounts(service, settings): return [{"name": service}] if service in SERVICES or service == "local" else []
+def accounts(service, settings): return [{"name": service}] * (service in here())
 
 
 def where(account, settings, name=""):
@@ -178,14 +166,19 @@ def refuses(t, status, body, headers):
 
 def provider(service, url=""):
   """What the open list models.dev says of a service: its address, its variable, and of each model what it reads and costs."""
-  all_, variable = got("https://models.dev/api.json", timeout=60), (SERVICES.get(service) or ["", None])[1]
+  all_, variable = got((os.environ.get("FURB_OPENAI_URL") or "https://models.dev") + "/api.json", timeout=60), (SERVICES.get(service) or ["", None])[1]
   return next((one for one in all_.values() if url and (one.get("api") or "").rstrip("/") == url or variable in (one.get("env") or [])), None) or all_.get(service) or {}
 
 
+def priced(one):
+  """Its price as listed() has it."""
+  cost = one.get("cost") or {}
+  return [cost["input"], cost["output"], cost.get("cache_read", cost["input"]), cost.get("cache_write", cost["input"])] if "input" in cost and "output" in cost else None
+
+
 def most(one):
-  """How much a model reads, by the word that its service has for it. Of several hosts any can answer."""
-  hosts = [host["context_length"] for host in one.get("providers") or [] if isinstance(host, dict) and host.get("context_length")]
-  return next((one[word] for word in ("context_length", "max_model_len", "context_window", "max_context_length", "context_size") if one.get(word)), None) or (one.get("meta") or {}).get("n_ctx") or min(hosts, default=None)
+  """How much a model reads, by the word that its service has for it."""
+  return next((one[word] for word in ("context_length", "max_model_len", "context_window", "max_context_length", "context_size") if one.get(word)), None) or (one.get("meta") or {}).get("n_ctx")
 
 
 def looks(account, settings):
@@ -199,8 +192,7 @@ def looks(account, settings):
   for one in said if isinstance(said, list) else said.get("data") or []:
     name = re.sub("^models/", "", one["id"])
     more, thinks = known.get(name) or {}, one.get("supported_parameters")
-    cost = more.get("cost") or {}
-    found[name] = {"reads": most(one) or (more.get("limit") or {}).get("context"), "efforts": ["low", "medium", "high"] * ("reasoning" in thinks) if thinks else [], "price": [cost["input"], cost["output"], cost.get("cache_read", cost["input"]), cost.get("cache_write", cost["input"])] if "input" in cost and "output" in cost else None}
+    found[name] = {"reads": most(one) or (more.get("limit") or {}).get("context"), "efforts": ["low", "medium", "high"] * ("reasoning" in thinks) if thinks else [], "price": priced(more)}
   lists(account.of, found)
   with account.changes() as known: known.update(looked=time.time(), who="billed by use" if key else "")
 

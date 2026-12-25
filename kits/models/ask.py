@@ -12,12 +12,12 @@ import copy, sys
 sys.dont_write_bytecode = True
 import base64, hashlib, json, os, queue, re, threading, time, types, urllib.error
 import claude, chatgpt, openai
-from common import HOME, LOST, Account, Fault, listed, load, locked, save, say, seat, tidy, touched
+from common import HOME, LOST, Account, Fault, far, listed, load, locked, save, say, seat, stands, tidy, touched
 
 FINAL = "too long", "too much", "refused"  # what the same ask would only meet again
 EFFORTS = "none minimal low medium high xhigh max ultra persistent".split()
 START = "%d %f" % (os.getpid(), time.time())  # by which an agent knows its newest reply
-HEAD = re.compile(r"^#(?=@|(?:turn|past|fault|start)$|(?:kit|program) |[a-z_]+\d+$)", re.M)  # a line of a text that would stand there as a row of its own
+HEAD = re.compile(r"^#(?=@|(?:turn|past|fault|start)$|(?:kit|program) |[\w.-]*[a-z]\d+$)", re.M)  # a line of a text that would stand there as a row of its own
 IMAGE = re.compile(r"^\[image ([\w-]+\.(?:png|jpeg|jpg|gif|webp))\]$", re.M)
 MADE_UP = re.compile(r"#(?:(?:bash|read|write|ask|run|reply)\d+|turn|program \w+)\s*$|</?(?:antml:)?(?:function|tool)_(?:result|output)|(<(?:antml:)?invoke name=)")
 TEXTS = re.compile(r"""#[^\n]*|(\"\"\"|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'""", re.S)  # a comment, or a text of a program: the second group of a long one is empty while it is open
@@ -49,13 +49,13 @@ def ways(models, settings):
 
 def turns(history):
   """The past as [what the model wrote, what it read then], a pair for each row `turn`. The same rows give the same pairs for ever."""
-  made, words, read = [], "", []
+  made, words, read = [], {}, []
   for name, text in history:
-    if name.startswith("program "): words += text if text.endswith("\n") else text + "\n"
+    if name.startswith("program "): words[name] = words.get(name, "") + (text if text.endswith("\n") else text + "\n")  # two can be written side by side
     else: read.append((name, text))
     if name == "turn":
-      made.append((words or "pass\n" * bool(made), read))
-      words, read = "", []
+      made.append(("".join(words.values()) or "pass\n" * bool(made), read))
+      words, read = {}, []
   return made
 
 
@@ -67,7 +67,7 @@ class Try:
     self.places, sofar = [], hashlib.sha256(json.dumps([way.service, way.name, ask["system"]]).encode())
     for row in ask["history"]:
       sofar.update(json.dumps(row).encode())
-      if row[0] == "turn": self.places.append(os.path.join(HOME, "said", sofar.hexdigest()[:32] + ".json"))  # where stands what followed on this very past: who has it in the cache, and the thought
+      if row[0] == "turn": self.places.append(stands("said", sofar.hexdigest()[:32]))  # where stands what followed on this very past: who has it in the cache, and the thought
     warm = self.warm()
     self.model = warm.get("model") if warm.get("account") == self.account.name else None  # its whole name while the cache lasts, since a newer one behind a short name reads none of it
     self.used, self.thought, self.kept, self.since, self.heard, self.stop = {}, [], 0, time.time(), False, lambda: None
@@ -109,12 +109,12 @@ class Try:
   def cost(self):
     """The line `used`."""
     one, known, used = listed(self.way.service).get(self.name) or {}, self.account.known(), dict(dict.fromkeys(("read", "written", "new", "out"), 0), **self.used)
-    price, tokens = one.get("price"), [used["new"], used["out"], used["read"], used["written"]]
+    was, price, tokens = one.get("model"), one.get("price"), [used["new"], used["out"], used["read"], used["written"]]
     usd = used.pop("usd", None)
     if usd is None and price and None not in price: usd = (sum(map(lambda a, b: a * b, price, tokens)) + self.kept * price[0]) / 1e6
     who = known.get("who")
     return dict(used, kept=round(self.kept), usd=usd, plan="key" not in self.account.given and self.way.service in ("claude", "codex", "local") and not known.get("billed"),
-      by=self.account.name + (" (%s)" % who if who else ""), model=used.get("model") or self.name, reads=used.get("reads") or one.get("reads"), limits=known.get("limits") or {})
+      by=self.account.name + (" (%s)" % who if who else ""), model=used.get("model") or self.name, was=was if was != used.get("model") else None, reads=used.get("reads") or one.get("reads"), limits=known.get("limits") or {})
 
 
 class Program:
@@ -142,7 +142,9 @@ class Program:
         line = "raise Refused('You have no tools: write Python, such as await bash(command)')\n" if found[1] else "# furb ended this reply here: results come from the world alone\n" if self.text else "raise Refused('This reply began with a result, which the world alone gives: write a program')\n"
     self.text += line
     say(text=line)
-    if self.text.count("\n") % 40 == 0 and re.search(r"(.{20,400}?)\1{15}\Z", self.text[-7000:], re.S): raise Fault("cut", "the reply wrote the same again and again")
+    if self.text.count("\n") % 40 == 0 and re.search(r"(.{20,400}?)\1{15}\Z", self.text[-7000:], re.S):
+      self.over = "loop"
+      raise Fault("cut", "the reply wrote the same again and again")
 
 
 def patient(t):
@@ -173,7 +175,7 @@ def patient(t):
 
 def listen(t, program):
   """Say one reply as it comes, or raise why it did not."""
-  ended, over, down = False, threading.Event(), os.path.join(HOME, "down", t.way.service + ".json")
+  ended, over, down = False, threading.Event(), stands("down", t.way.service)
 
   def ends():
     save(t.places[-1], {"account": t.account.name, "model": t.used.get("model"), "thought": t.thought, "beside": t.beside(len(t.turns), *getattr(t, "context", ()))})
@@ -211,7 +213,7 @@ def listen(t, program):
 
 def keeps(t, left, over):
   """Read the past again just before its maker lets go of it: while a reply is written, and `left` times after it, until the agent asks anew. That costs a tenth of the input or less, and to write it again 1.25 times."""
-  agent = os.path.join(HOME, "agents", re.sub(r"\W", "_", t.agent) + ".json")
+  agent = stands("agents", t.agent)
   while left != 0:
     while time.time() < t.read + t.maker.KEEPS - 50:
       if over.is_set() or load(agent).get("ask") != START: return
@@ -220,7 +222,7 @@ def keeps(t, left, over):
     try: used = next(value for line in patient(again) for what, value in t.maker.hear(again, json.loads(line)) if what == "used")
     except (StopIteration, ValueError, Fault, *LOST) as no: return print("note: the past was not kept: %s" % no, file=sys.stderr)
     price = (listed(t.way.service).get(t.name) or {}).get("price") or [1, 5, 0.1, 1.25]
-    weight = (used["read"] * price[2] + used["written"] * price[3] + used["new"] * price[0]) / price[0]
+    weight = sum(used.get(word, 0) * price[at_] for word, at_ in (("new", 0), ("read", 2), ("written", 3))) / price[0]
     t.read, t.kept = at, t.kept + weight
     if left is not None:  # the next reply tells what this cost
       os.utime(t.places[-1], (at, at))
@@ -239,10 +241,10 @@ def wait(why, until, sooner, **more):
     time.sleep(0.5)
 
 
-def pick(all_, settings, ask):
-  """The first model that can answer, there the account that has this past in its cache, else the one of the list, or the one whose rest is lost first. One at its limit is tried each half hour, and each minute while nothing else answers."""
+def pick(all_, settings, ask, soonest):
+  """The first model that can answer, there the account that has this past in its cache, else the one of the list, or the one whose rest is lost first. One at its limit is tried each half hour, and after `soonest` while nothing else answers."""
   listing, warm = settings["order"] == "list", {way.model: Try(ask, way).warm().get("account") for way in {way.model: way for way in all_}.values()} if len(all_) > 1 else {}
-  for pause in 1800, 60:
+  for pause in 1800, soonest:
     able = [way for way in all_ if way.account.ready(way.name, pause)]
     for way in sorted(able, key=lambda way: (way.rank, not listing and (way.account.name != warm.get(way.model) or "key" in way.account.given), 0 if listing else way.account.lost())):
       if way.account.takes(way.name, pause): return way
@@ -250,19 +252,18 @@ def pick(all_, settings, ask):
 
 def main():
   with open("ask.json") as file: ask = json.load(file)
-  settings, agent = ask["settings"], os.path.join(HOME, "agents", re.sub(r"\W", "_", ask["agent"]) + ".json")
+  settings, agent = ask["settings"], stands("agents", ask["agent"])
   with locked(agent):
     kept = load(agent).get("kept") or 0
     save(agent, {"ask": START})
-  all_, tries, before, lost = [*ways([ask["model"], *settings["fallback"]], settings)], 0, None, None
+  all_, tries, before, lost, soonest = [*ways([ask["model"], *settings["fallback"]], settings)], 0, None, None, 10  # a person who lifted a limit says something, and that begins a new reply
   while True:
-    way = pick(all_, settings, ask)
+    way, soonest = pick(all_, settings, ask, soonest), 60
     if not way:
       whys = {one.account.name: "%s: %s" % (one.account.name, one.account.out[2] or one.account.known().get("why")) for one in all_}
       ends = [end for end in (one.account.ends(one.name) for one in all_) if end > time.time()]
-      far = ends and min(ends) > time.time() + 900
       wait("%s. %s" % ("; ".join(whys.values()) or "no account answers for %s: /login" % ask["model"], "It goes on by itself then, or a minute after the limit is lifted" + ", and kits.models.fallback names a model that goes on meanwhile" * (not settings["fallback"]) if ends else "It goes on once that is there"),
-        min(ends, default=None), lambda: any(one.account.ready(one.name, 60) for one in all_), **({"down": round(min(ends) / 600) * 600} if far else {}))
+        min(ends, default=None), lambda: any(one.account.ready(one.name, 60) for one in all_), **{"down": round(min(ends) / 600) * 600} if ends else {})
       continue
     if before and before is not way: say(waits="%s goes on with %s. %s: %s" % (way.account.name, way.model, before.account.name, lost), until=None)
     before, program, t = way, Program(), Try(ask, way)
@@ -277,7 +278,7 @@ def main():
       no = t.maker.refuses(t, answer.code, answer.read().decode(errors="replace"), answer.headers)
       if no is None: continue  # it is asked in another way at once
     except Fault as fault: no = fault
-    except LOST as fault: no = Fault("no network", "%s cannot be reached (%s)" % (way.account.name, getattr(fault, "reason", None) or fault))
+    except LOST as fault: no = far(way.account.name, fault)
     lost = str(no)
     if no.kind in ("limit", "person", "shut"): way.account.fails(no, way.name)
     if program.text or no.kind in FINAL:
@@ -285,12 +286,11 @@ def main():
       if no.kind == "refused" and not program.text and others:  # the same words would be stopped again, so a model that he named gives this one reply
         all_ = others
         continue
-      program.add("", last=False)
       say(used=t.cost())
       return say(done="%s: %s" % (no.kind if no.kind in FINAL else "cut", no))
     if no.kind in ("limit", "person", "shut"): continue
     tries += 1
-    until, path = time.time() + min(60, 2 ** tries), os.path.join(HOME, "down", way.service + ".json")
+    until, path = time.time() + min(60, 2 ** tries), stands("down", way.service)
     known = load(path)
     since = known["since"] if time.time() - known.get("last", 0) < 900 else t.since  # one moment for all that this host leaves alone
     tidy(lambda: save(path, {"since": since, "last": time.time()}))
@@ -315,14 +315,14 @@ def models():
     own, all_ = accounts(service, settings), {}
     for account in own:
       try: all_.update(maker(service).models(account, settings))
-      except (Fault, ValueError, KeyError, *LOST) as no: account.out = 1, time.time(), str(no) if isinstance(no, Fault) else "it cannot be reached (%s)" % (getattr(no, "reason", None) or no)
+      except (Fault, ValueError, KeyError, *LOST) as no: account.out = 1, time.time(), str(no if isinstance(no, Fault) else far(account.name, no))
       known, end = account.known(), account.ends("")
       rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or known.get("why") if account.out[0] or end > time.time() else None, "until": end if end > time.time() else None, "limits": known.get("limits") or {}, "free": known.get("free") or []})
     for name, one in (all_ or listed(service)).items():
       able = [account for account in own if account.ready(name, 1e9)]
       able.sort(key=lambda account: 0 if settings["order"] == "list" else account.lost())
       told[name if service == "claude" else "%s/%s" % (service, name)] = {"efforts": one.get("efforts") or [], "reads": one.get("reads"), "model": one.get("model"), "by": able[0].name if able else None, "why": None if able else "; ".join(account.out[2] or account.known().get("why") or "" for account in own)}
-  services = [*dict.fromkeys(["claude", "codex", *(one.get("of", one["name"]) for one in settings["accounts"]), *openai.here(), "local"])]
+  services = [*dict.fromkeys(["claude", "codex", *(one.get("of", one["name"]) for one in settings["accounts"]), *openai.here()])]
   work = [threading.Thread(target=look, args=(service,), daemon=True) for service in services]
   for one in work: one.start()
   until = time.time() + 15
@@ -335,12 +335,11 @@ def models():
 def login(service, name=""):
   """Sign in, or take a key, and say what the settings have to hold from then on."""
   settings = json.loads(sys.stdin.readline())["settings"]
-  own, others = [dict(one.given, of=service) for one in accounts(service, settings)] if maker(service).KEEPS or service == "codex" else [one for one in settings["accounts"] if one.get("of", one["name"]) == service], [one for one in settings["accounts"] if one.get("of", one["name"]) != service]
+  own, others = [dict(one.given, of=service) for one in accounts(service, settings)], [one for one in settings["accounts"] if one.get("of", one["name"]) != service]
   name = name or (own[0]["name"] if own else service)
   known = next((one for one in own if one["name"] == name), {"name": name, "of": service})
   try: given = maker(service).login(name, Account(service, known), settings)
-  except Fault as no: return say(done=str(no))
-  except LOST as no: return say(done="%s cannot be reached (%s)" % (service, getattr(no, "reason", None) or no))
+  except (Fault, *LOST) as no: return say(done=str(no if isinstance(no, Fault) else far(service, no)))
   own = [given if one is known else one for one in own] if known in own else own + [given]
   if own + others != settings["accounts"]: say(set={"accounts": own + others})
   lift(service, name)

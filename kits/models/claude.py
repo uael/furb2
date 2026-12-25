@@ -111,7 +111,7 @@ def streamed(t, event):
     yield "used", counted(event.get("usage") or {})
     why = delta.get("stop_reason")
     if why == "max_tokens": raise Fault("too much", "it was longer than Claude may write")
-    if why not in ("end_turn", "stop_sequence"): raise Fault("refused", "a safety check of Claude stopped it, and would stop the same words again" if why == "refusal" else str(why))
+    if why not in ("end_turn", "stop_sequence"): raise Fault("refused", "a safety check of Claude (%s) stopped it, and would stop the same words again" % ((delta.get("stop_details") or {}).get("category") or "unnamed") if why == "refusal" else str(why))
     if (listed("claude").get(t.name) or {}).get("price"):  # the first reply of a model waits 2 s for its price, and no other one does
       t.over = True
       yield "end", None
