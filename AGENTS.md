@@ -20,7 +20,7 @@ So the log is what is true. Every process may die between two steps, and the sam
 | `crates/furb-protocol/` | each line between the daemon and a face, with its right | `src/lib.rs` | daemon |
 | `crates/furb-daemon/`, `crates/furb/` | the sessions of a person on this machine, and the program `furb` | `src/lib.rs` | daemon |
 | `crates/furb-client/`, `crates/furb-tui/` | the views, in Python that Rust lays out, and the terminal that draws them | `src/lib.rs` | tui |
-| `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | core, models |
+| `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | `models/` and `scripted/` models, each `window.py` tui, all else core |
 | `check/` | the bounds, the stories, and what plays them | `check/stories.toml` | proofs |
 | `docs/`, `.agents/skills/`, each `AGENTS.md` | why furb is as it is, and how its parts are made | `docs/design.md` | knowledge |
 
@@ -28,7 +28,7 @@ What is not of a first start is a kit in a repository of its own, and its `check
 
 ## Make a change
 
-1. Find its story in `check/stories.toml`, or write it there first, as something that a person does and sees. It is red until its play ran on the real program.
+1. Find its story in `check/stories.toml`, or write it there first with its play, as something that a person does and sees: that one file each owner changes for his part. It is red until its play ran on the real program, and a play that never does what the story says is green for nothing.
 2. Read the contract of the part, which is the column above, and `docs/design.md` when you decide something. A weight there is out of 100 and stands beside the strongest other way, so bring a new fact before you weigh again.
 3. Change the files of the one owner. In a file of another owner you ask him: `await ask(str, "..", "daemon")`. A contract changes once both sides said yes, and in one commit with both sides.
 4. Play the story. Then commit your own paths, and push: `git commit -m 'fix: What is so now' -- <paths>`. A new file needs `git add` first. While another commit holds `.git/index.lock`, wait some seconds, and never take that file away. All work stands in this folder on `main`: no branch, no worktree, no copy.
