@@ -91,7 +91,7 @@ def top():
   most = min(max(me.width // 3, 12), me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
   if len(before) > most: before = clipped if most >= 10 and (clipped := clip_front(before, most)).strip("…/") else ""
   if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != me.first) - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it
-  return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "faint" if not away else "" if name or view.agent != me.first else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
+  return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "faint" if not away else "" if name or view.agent != me.first else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to if to != view.agent else "forward"}", "faint", "key alt+right") for to, read, *_ in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
 
 # The room.
 
@@ -131,6 +131,7 @@ sending = []  # what this person sent and no log holds yet, as the last frame sh
 @widget("room")
 def room():
   ends_at()
+  if now.aim: again(1); now.aim, now.hit = (now.aim, now.hit) if me.now < now.aim[1] else (None, None)
   full, now.full = now.full, False  # what is opened or led to its end has no empty rows under it
   sending[:] = sent = unsent()
   if not me.whole and not items and not sent: return middle(text(("Loading the session", "dim")) if late() and view.agent not in dict(halted) else "")
@@ -151,7 +152,7 @@ def room():
   old = [["old", text(("… loading more" if me.asking else "… more above", "faint"), lead="  ")]] if not at and behind() else []
   (total, below), high = spanned(), max(me.room, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
-  return feed(old + came_since(drawn[::-1]), skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, stay=where.at is not None, left=edge(), inset=edge(), **bar)
+  return feed(old + came_since(drawn[::-1]), skip, seek=now.seek or (now.aim or [""])[0], hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, stay=where.at is not None, left=edge(), inset=edge(), **bar)
 
 @on("drawn")
 def _(agent): view.read or setattr(places, agent, [items[where.at].key, where.skip] if where.at is not None and where.at < len(items) else None)
@@ -193,7 +194,7 @@ def scroll(rows):
 def _(*_):
   step = now.to
   ends_at()
-  if step and not me.hits: find(step)  # the words stand in the item, and not in what is drawn of it
+  if step and now.seek and not me.hits: find(step)  # the words stand in the item, and not in what is drawn of it
 
 @key("pageup")
 def _(): scroll(me.height // 2)
@@ -528,7 +529,7 @@ def program(i):
   if not those and not bad and (made or only_waits(code)): return None
   plan = planned(a, code, those, bad)
   if not plan["of"] and not bad: return None
-  if not those and not plan["rows"] and not bad and not said_last(a, those, bad, False): return None  # nothing of it can be seen
+  if not those and not plan["rows"] and not bad and folds.get(i.key) != "whole" and not said_last(a, those, bad, False): return None  # nothing of it can be seen
   live_ = [b for b in those if b.end is None]
   mute = not (plan["rows"] or bad or said_last(a, those, bad, False))  # none of its lines did anything that a person can see
   mended = bad and int(a.name.removeprefix("reply") or 0) < well().get(a.agent, 0)  # a later program went on, so nobody has to look at it
@@ -775,7 +776,7 @@ def coded(a, code, those, bad, shown, whole, key):
     if beside_: got = []  # the change below it says how much
     beside_ = beside_ and not folds.get(at)  # and what: its text would stand there twice
     long_ = [(f"  … +{longs[n]}", "faint", f"whole {key}")] if n in longs and not whole else []
-    made.append(text(*([[rows[n - 1], "faint"]] if n > never else colored[n - 1] if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_ or beside_, char=True, fill="live" if lit_ else "", on=f"line {at}" if here or len(rows[n - 1]) + sum(len(p[0]) for p in long_) > (me.width - 2 * edge() - 6 - wide) // (1 if rows[n - 1].isascii() else 2) else ""))  # a line that stands whole has nothing to open
+    made.append(text(*([[rows[n - 1], "faint"]] if n > never else (not runs_ and show("named", colored[n - 1], a, n) or colored[n - 1]) if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_ or beside_, char=True, fill="live" if lit_ else "", on=f"line {at}" if here or len(rows[n - 1]) + sum(len(p[0]) for p in long_) > (me.width - 2 * edge() - 6 - wide) // (1 if rows[n - 1].isascii() else 2) else ""))  # a line that stands whole has nothing to open
     under = [box(x, edge="none", left=wide + 2) for x in (came(here, rows[n - 1], True, key) if open_ else [] if runs_ else below_(here, at) or (folds.get(key) or fails) and ends_with(here, at) or ())]
     if runs_ and not open_: tail += [["b", {"before": [[f"{n if len({b.line for b in those if b.end is None}) > 1 else '':>{wide}}└ " if not k else " " * (wide + 2), "faint aside"]]}, *nodes([x])] for k, x in enumerate(below_(here, at))]  # what comes and goes while it runs stands at the foot with the number of its line, so no line of the program moves
     else: made += under
@@ -1282,7 +1283,7 @@ def status():
 
 draft = state("draft", text="", caret=0, start=None, back=0, held="", python=False, other="")  # python: whether he writes Python, and other is what stands in the way that is not chosen. start: where a mark in it begins. back, held: how far back in his messages he is, and what he wrote before
 past = state("past", said=[])
-now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
+now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, aim=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
 @on("open")
 def _(*_): now.form = state("form") if kept.get("form") else None  # this file was read before any state was here
 
@@ -2029,6 +2030,13 @@ def _(which):
   a = shown_as(key)[0].call
   folds[key] = "short"; folds[f"{a.agent} {a.name} {line}"] = True
   hold(key)
+
+@click("leads")
+def _(which):
+  """To words in an item, as KEY WORDS: it opens for them, and they are lit for a moment."""
+  key, _, said = which.partition(" ")
+  folds.update({key: "whole", "gather " + gathers()[1].get(key, key): True}); now.hit, now.aim = None, (said, me.now + 4)
+  if any(i.key == key for i in items): meets(key, 0, 1)
 
 def calls_at(which):
   agent, name, *line = which.split(" ")

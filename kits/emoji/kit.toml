@@ -1,0 +1,3 @@
+title = "Emoji"
+about = "A sign by its name in the input, as :rocket. Type a colon and two letters, and choose."
+default = true  # whether each agent runs it from its start

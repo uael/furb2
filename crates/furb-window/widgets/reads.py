@@ -253,13 +253,14 @@ def steps(from_, to):
   """One view back or forward, as he left it. That of an agent that is gone is left out."""
   while from_ and from_[-1][0] not in agents: from_.pop()
   if not from_: return False
-  to.append([view.agent, view.read])
-  agent, read = from_.pop()
+  agent, read, *stood = from_.pop()  # a step within one view says where he stood in it
+  to.append([view.agent, view.read, *[places.get(view.agent)] * len(stood)])
   trail.steps = True
   try:
     if agent != view.agent: go(agent)
     if read: read_open(read["kind"], read["at"], read["name"], read["upto"])
     elif view.read: to_talk()
+    if stood: places[agent] = stood[0]; refill()
   finally: trail.steps = False
 
 # The side buttons of a mouse go as in a browser, also over a draft, which stays in the input. What lies over the page is the last place where he went, so back shuts that first.

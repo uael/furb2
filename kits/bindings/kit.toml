@@ -1,0 +1,3 @@
+title = "Names in a program"
+about = "In a program that you open, the pointer on a name says how it was bound, and a press goes to the line that bound it. alt+left leads back."
+default = true  # whether each agent runs it from its start
