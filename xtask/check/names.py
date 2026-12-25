@@ -1,4 +1,4 @@
-"""names: each name in the Python of this repository is bound somewhere and used, no def hides another one, each call gives what its function takes, and somebody calls each function of a kit and a widget. No short check runs a try.py or a
+"""names: each name in the Python of this repository is bound somewhere and used, no def hides another one, each call gives what its function takes, somebody calls each function of a kit and a widget, and each command says what it does and has its play in xtask/check/doors.py. No short check runs a try.py or a
 branch that only a fault takes, so a name or a call that a change left behind there breaks long after it. A kit runs under the names of furb, and its part of the window
 under those of crates/furb-window/widgets/window.py alone.
 
@@ -101,6 +101,27 @@ def idle(root):
   for path, one in defs:
     if uses[one.name] < 9 and uses[one.name] <= collections.Counter(words(one))[one.name]: yield f"{path.relative_to(root)}:{one.lineno}:1: nobody calls {one.name}()"
 
+def windows(root):
+  """Each command that only a window has, with the file that gives it."""
+  for path in sorted([*root.glob("crates/furb-window/widgets/*.py"), *root.glob("kits/*/window.py")]):
+    for name in re.findall(r"(?m)^(?:@command\n(?:async )?def |command\()(\w+)", path.read_text()): yield name.rstrip("_"), path
+
+def wordy(says):
+  """Whether what a command says of itself is too long for a row of the list, or speaks to a model."""
+  first, _, rest = says.partition(". ")
+  return says[:1] not in ("", "/") and (len(first.split()) > 6 or not says[0].isupper() or says[-1] == "." or re.search(r"\byou\b", first) or re.search(r"[()]|(?<![/\w])\w+_", says) or len(rest.split()) > 20)
+
+def untold(root):
+  """Each new command that a check of minutes would refuse after it landed: three came to main in one night, and each turned two checks red there."""
+  played = {*re.findall(r'"(\w+)": \("/', (root / "xtask/check/doors.py").read_text())}
+  for name, path in windows(root):
+    if name not in played: yield f"{path.relative_to(root)}:1:1: /{name} of a window has no case in CASES of xtask/check/doors.py: say there what he then sees"
+  for path in sorted([*root.glob("kits/*/agent.py"), *root.glob("crates/furb-agent/text/engine.py")]):
+    for n in ast.parse(path.read_text()).body:
+      if not (isinstance(n, ast.Assign) and ast.unparse(n.targets[0]) in ("COMMANDS", "_COMMANDS")): continue
+      for name, says in [pair for one in ast.walk(n.value) if isinstance(one, ast.Dict) for pair in zip(one.keys, one.values)]:
+        if isinstance(says, ast.Constant) and wordy(says.value): yield f"{path.relative_to(root)}:{says.lineno}:1: /{ast.literal_eval(name)} says {says.value!r}: six words at most before its first point, the first with a capital, no name of a function and no `you`, and twenty words at most behind it"
+
 def wider(files, few):
   """The kinds of files in which one of these can have broken a name, and which files of them to look at: these, each that imports one, and all that run under one."""
   words = "|".join(re.escape(path.stem) for path in few if path.parent == ROOT / "xtask/check")
@@ -111,7 +132,7 @@ def wider(files, few):
   return {kind: files[kind] for kind, those in found.items() if those}, {path for those in found.values() for path in those}
 
 def main():
-  files, faults, few = {}, [*hollow(ROOT)], {ROOT / name for name in sys.argv[2:]}
+  files, faults, few = {}, [*hollow(ROOT), *untold(ROOT)], {ROOT / name for name in sys.argv[2:]}
   for path in subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split():
     if (ROOT / path).is_file(): files.setdefault(under(ROOT / path), []).append(ROOT / path)
   if not few or any(path.is_relative_to(ROOT / one) for path in few for one in ("kits", "crates")): faults += idle(ROOT)
@@ -125,6 +146,9 @@ def main():
     if not [*hollow(pathlib.Path(at) / "hollow")]: faults.append("a kit that brings its kit.toml alone was not seen")
     (planted / "agent.py").write_text("def verb(): return _used()\ndef _used(): pass\ndef _nobody(): return _nobody()\n@on('say')\ndef _hook(): pass\nclass Given:\n  def step(self): pass\n  def _left(self): pass\n")
     if (found := [line.rpartition(" ")[2] for line in idle(pathlib.Path(at) / "hollow")]) != ["_nobody()", "_left()"]: faults.append(f"of planted functions these count as called by nobody: {found}, and not _nobody() and _left()")
+    (planted / "window.py").write_text("@command\ndef unplayed(): pass\n"); (planted / "agent.py").write_text('COMMANDS = {"long": "Say in this row more than six words", "good": "Say it"}\n')
+    (doors := planted.parents[1] / "xtask/check/doors.py").parent.mkdir(parents=True); doors.write_text("CASES = {}\n")
+    if (found := [line.split()[1] for line in untold(planted.parents[1])]) != ["/unplayed", "/long"]: faults.append(f"of planted commands these count as wrong: {found}, and not /unplayed and /long")
     for kind, said in zip(files, pool.map(lambda kind: [*look(kind, files[kind], pathlib.Path(at).resolve() / kind, few)], files)):
       planted = [line for line in said if line.startswith("planted/")]
       faults += [line for line in said if line not in planted and not ("F401" in line and line.startswith(tuple(f"{folder}/" for folder in GIVES)))]

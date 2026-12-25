@@ -20,14 +20,15 @@ The controls: without the place where a window hears an agent the ways of an age
 import multiprocessing, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 from breaks import Play
 from kills import goes
+from names import windows
 from window import FURB, ROOT, SCRIPT, Window, around
 
-FILES = [*(ROOT / "crates/furb-window/widgets").glob("*.py"), *(ROOT / "kits").glob("*/window.py")]
-OWN = sorted({name.rstrip("_") for path in FILES for name in re.findall(r"(?m)^(?:@command\n(?:async )?def |command\()(\w+)", path.read_text())})
+OWN = sorted({name for name, _ in windows(ROOT)})
 HEARS = '      case "say", [to, "/", line]'
 # What is given, what the window then shows, and whether esc takes it away. COPIED is a text on the clipboard, and None the end of the window. One session plays them in this order:
 # /copy comes first, since it takes the last words of an agent and each command after it is answered with some,
-# and /claude_login stands near the end, since what an agent may not do for a person comes back into his input.
+# /claude_login stands near the end, since what an agent may not do for a person comes back into his input,
+# and /new right before the end, since the window then goes to that session. An agent begins it too, and only a key of his goes there.
 COPIED = "copied 1 line"
 ANEW = "the window begins anew"  # no word says so, and the page of before stays until the next one is there: the kit of this check says it in each sandbox
 BEGINS = b"]2;BEGAN"
@@ -38,9 +39,9 @@ CASES = {
   "openrouter_login": ("/openrouter_login", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "repair_furb": ("/repair_furb", "does not repair itself in this session", True), "config": ("/config", "Memory limit per command", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),
   "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "members": ("/members", "is here, can run commands, owner", False),
-  "mcp": ("/mcp", "No MCP server yet|all its tools", True), "login": ("/login", "Search providers", True), "skills": ("/skills", "Search skills by name", True), "history": ("/history", "Search what you sent in this project", True), "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "refresh": ("/refresh", ANEW, False), "quit": ("/quit", None, False),
+  "mcp": ("/mcp", "No MCP server yet|all its tools", True), "login": ("/login", "Search providers", True), "skills": ("/skills", "Search skills by name", True), "keys": ("/keys", "Search keys", True), "history": ("/history", "Search what you sent in this project", True), "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "refresh": ("/refresh", ANEW, False), "new": ("/new", "What shall we do in room", False), "quit": ("/quit", None, False),
 }
-HAND = {"find": "tab +use this view", "stop": "not done", "restart": "a press of yours restarts", "refresh": "a press of yours begins", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
+HAND = {"new": "The new session stands", "find": "tab +use this view", "stop": "not done", "restart": "a press of yours restarts", "refresh": "a press of yours begins", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
 
 def given(door, names, root):
@@ -155,7 +156,8 @@ def main(names=()):
     if not all(any("/members" in fault for fault in one) for one in deaf.get()): bad.append("the control is not seen")
     kinds, wrong = asked.get()
   out = once.communicate()[0]
-  if once.returncode: bad.append(f"commands: {out[-900:]}")
+  rows = out.strip().split("\n")
+  if once.returncode: bad += [f"commands: {row[:600]}" for row in (rows[1:] if " faults: " in rows[0] else rows[-9:])]  # a fault begins with the command that it means
   bad += wrong
   shutil.rmtree(base, ignore_errors=True)
   print(*(f"FAULT {one}" for one in bad), sep="\n", end="\n" * bool(bad))

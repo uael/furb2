@@ -1,6 +1,6 @@
 """followups: messages for after the work."""
 # What follows is in no text that you read at your start. await read("furb://kits/followups/agent.py", span()) shows it.
-COMMANDS = {"queue": "Leave a message for after the work. The agent gets it once nothing runs any more", "unqueue": ""}
+COMMANDS = {"queue": "Leave a message for later. The agent gets it once nothing runs any more", "unqueue": ""}
 WORDS = {"queue": {"message": ""}, "unqueue": {"id": ""}}
 
 # those wait, the oldest first. held is set from a stop until the next reply, since who stops an agent wants no more work of it at once

@@ -21,6 +21,7 @@ function with several words that has no such line is a fault."""
 # ///
 import functools, inspect, json, multiprocessing, os, pathlib, pickle, re, sys, typing
 from collections import Counter
+from names import windows, wordy
 from orders import quiet, CHECKS, LATER, TEXTS, Broken, Walk
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
@@ -173,14 +174,11 @@ def said(walk):
     yield from [f"{kit} does not say whom {name}() is for: give it a word in COMMANDS" for name in walk.furb._verbs(one) if name not in one.COMMANDS]
     yield from [f"COMMANDS of {kit} names {name}, which it does not give" for name, now in one.COMMANDS.items() if now[:1] != "/" and name not in walk.furb._verbs(one)]
   every = {name: now for one in walk.furb.kits.values() for name, now in one.COMMANDS.items()} | walk.furb._COMMANDS
-  short_ = lambda now: now.partition(". ")
-  yield from [f"/{name} says {now!r}: six words at most before its first point, the first with a capital, no name of a function and no `you`, and twenty words at most behind it" for name, now in every.items() if now[:1] not in ("", "/") and (len(short_(now)[0].split()) > 6 or not now[0].isupper() or now[-1] == "." or re.search(r"\byou\b", short_(now)[0]) or re.search(r"[()]|(?<![/\w])\w+_", now) or len(short_(now)[2].split()) > 20)]
+  yield from [f"/{name} says {now!r}: six words at most before its first point, the first with a capital, no name of a function and no `you`, and twenty words at most behind it" for name, now in every.items() if wordy(now)]
   means = {(name, kit, word): of for kit, one in walk.furb.kits.items() for name, words in one.WORDS.items() for word, of in words.items()} | {(name, "", word): of for name, words in walk.furb._WORDS.items() for word, of in words.items()}
   drawn = {path.relative_to(ROOT): path.read_text() for path in (*(ROOT / "crates/furb-window/widgets").glob("*.py"), *(ROOT / "kits").glob("*/window.py"))}
   brings = {kind for text in drawn.values() for kind in re.findall(r'complete\("([^"]+)"\)', text)}
-  own = {name.rstrip("_") for text in drawn.values() for name in re.findall(r"^(?:@command\n(?:async )?def |command\()(\w+)", text, re.M)}
-  yield from [f"/{name} of a window has no case in CASES of xtask/check/doors.py: say there what he then sees" for name in sorted(own - {*re.findall(r'"(\w+)": \("/', (ROOT / "xtask/check/doors.py").read_text())})]
-  commands = {"clear"} | {*walk.furb._actions()} - older(walk) | own
+  commands = {"clear"} | {*walk.furb._actions()} - older(walk) | {name for name, _ in windows(ROOT)}
   # /clear is of the session itself, so it stands with no kit too.
   yield from [f"{path}: known_as({name!r}) leads to no command of now" for path, text in drawn.items() for name in re.findall(r'^known_as\("([^"]+)"', text, re.M) if name not in commands]
   for kit, given in walk.furb._by_kit().items():
