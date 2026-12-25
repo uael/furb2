@@ -1,0 +1,92 @@
+"""agents: others beside you, each a session that people see. Do your own part yourself, and take one for a judgment, a large reading, or work that would hold you up. A new one knows only what you tell it, so it judges well. A copy knows all that you know. A long list goes to a few, each with a share: await asyncio.gather(*[consult(bool, q, fork()) for q in questions])."""
+COMMANDS = {"agents": "Who works here, on what and since when", "rename": "Give this session another name", "recap": "What happened since 2h, or who has a work, by words of it", "btw": "Ask something aside, while the work goes on"}
+vars(me).update({"began": [], "deep": 0, "by": "", "looked": 0} | vars(me))
+
+def _furb(do, who="", **words):
+  a = call("furb", {"do": do, "in": who, **words})
+  a.heard = True
+  return a
+
+async def start_agent(name, model="", first="", copy=False):
+  """Begin an agent, for its name: await ask(str, brief, await start_agent("judge", "cheap")). first is a program that runs there before, such as "me.cwd = 'crates/log'". It stays for more until retire(name)."""
+  if len(me.began) >= settings["most"] or me.deep >= settings["deep"]: raise Refused(f"No more agents may begin here. Ask or retire one of {me.began}, or do it yourself")
+  me.began.append(name)
+  try:
+    got = await _furb("begin", folder=me.cwd, name=name, model=model, copy=[me.name, None] if copy else None)
+    me.began.append(got["name"])
+    await _furb("run", got["name"], code=f"me.by, me.deep, me.began = {me.name!r}, {me.deep + 1}, []\n{first}\n")
+    return got["name"]
+  finally: me.began.remove(name)
+
+async def fork(name="", model="", first=""):
+  """Begin a copy of you as you stand, for its name."""
+  return await start_agent(name or f"{me.name}-{len(me.began) + 2}", model, first, True)
+
+async def consult(answer_type, message, who=""):
+  """The answer of one agent that ends then: a new one, fork() or start_agent("judge", "cheap")."""
+  who = await who if inspect.iscoroutine(who) else who or await start_agent(f"{me.name}-asks-{len(me.began) + 2}")
+  try: return await ask(answer_type, message, who)
+  finally: retire(who)
+
+def retire(name):
+  """End an agent that you began. A word to it opens it again, with all that it knew."""
+  if name in me.began: me.began.remove(name)
+  return _furb("end", name)
+
+def give(who, **values):
+  """Bind functions and plain values there: give("judge", weigh=weigh, cases=cases)."""
+  return _furb("run", who, code="\n".join(inspect.getsource(v) if inspect.isfunction(v) else f"{k} = {v!r}" for k, v in values.items()) + "\n")
+
+def step():
+  """Let one reply go while you are paused."""
+  resume()
+  loop.call_later(1, pause)
+
+def _ago(at):
+  n = max(0, loop.time() - at) / 60
+  return f"{n:.0f} min" if n < 90 else f"{n / 60:.0f} h" if n < 2880 else f"{n / 1440:.0f} days"
+
+def _told(rows): return "\n".join(f"{one['name']} {one['does']} for {_ago(one['since'])}{', begun by ' * bool(one['by']) + one['by']}, {one['model']}, ${one['cost']:.2f}: {one.get('question') or (one.get('said') or {}).get('text') or one.get('first', '')}" for one in rows)
+
+async def agents(find=""):
+  """Who works in this project. With words of a work, who has it, in every project."""
+  rows = await _furb("sessions", **({"ended": True} if find else {"folder": me.cwd}))
+  return _told(one for one in rows if all(word in json.dumps(one).lower() for word in find.lower().split())) or "None"
+
+def rename(name: str):
+  """Give this session another name, when a person wants it."""
+  return _furb("name", name=name)
+
+async def recap(since=""):
+  """What happened in all sessions since "2h", or since the last recap, and whether this one can be closed."""
+  n = re.fullmatch(r"(\d+) ?([mhd])\w*", since)
+  if since and not n: return await agents(since)
+  at, me.looked = loop.time() - int(n[1]) * {"m": 60, "h": 3600, "d": 86400}[n[2]] if n else me.looked, loop.time()
+  rows = [one for one in await _furb("sessions", ended=True) if one["last"] > at]
+  left = await bash("git status --short 2>/dev/null | head -20; git log --oneline @{u}.. 2>/dev/null | head -20", ok=None)
+  runs = [id for id, a in calls.items() if a.program not in ("", program.get()) and not a.done()] + [*asks]
+  return _told(sorted(rows, key=lambda one: one["does"] not in ("asks", "halted"))) + ("\nThis session is not done: " + "\n".join(filter(None, [", ".join(runs), f"{left}"])) if runs or left else "\nThis session can be closed")
+
+async def btw(question: str):
+  """Answer a person aside: a copy of you does it, and nothing of it stays here."""
+  say(await consult(str, question, fork()), "@people")
+
+@on("call")
+def _with(kind, name="", *_):
+  if kind in ("pause", "resume") and not name:
+    for one in me.began: _furb("run", one, code=f"{kind}()\n")
+
+async def _late():
+  """A command that runs long is told once, and an agent that nobody needs any more ends."""
+  told, sent, idle = [], me.sent, 0
+  while True:
+    await asyncio.sleep(900)
+    runs = [a.id for a in calls.values() if a.program and a.id[:4] == "bash" and not a.done()]
+    idle = 0 if me.sent != sent or runs or asks else idle + 900
+    if me.sent == sent and (new := [id for id in runs if id not in told]):
+      told += new
+      tell("agents", f"{', '.join(new)} has run for 15 minutes or more. $TMPDIR/../jobs/{new[0]}/out holds what it wrote so far. Stop what will not come, and do what needs none of it", "reply")
+    if me.by and idle >= settings["rest"]: _furb("end")
+    sent = me.sent
+
+start(_late)

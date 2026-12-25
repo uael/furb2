@@ -1,0 +1,105 @@
+"""The laws of the kit agents, each with its planted fault. PYTHONPATH=check python kits/agents/check.py"""
+from kit import Kit, prove
+
+class Furb:
+  """The daemon, as far as this kit knows it."""
+  def __init__(self): self.lines = []
+  def __call__(self, line):
+    self.lines.append(line)
+    row = {"name": "red", "does": "works", "since": 0, "last": 5, "by": "main", "model": "opus/high", "cost": 1.5, "first": "Paint the door", "said": None}
+    if line["do"] == "begin": return row | {"name": line["name"] or "new"}
+    if line["do"] == "sessions": return [row, row | {"name": "blue", "does": "asks", "question": "Which blue?", "last": 9000, "first": "Paint the wall"}]
+  def did(self, do): return [line for line in self.lines if line["do"] == do]
+
+def play(law):
+  def with_furb(w):
+    w.furb = Furb()
+    law(w)
+  with_furb.__doc__ = law.__doc__
+  return with_furb
+
+@play
+def consults(w):
+  """One that is consulted begins, answers and ends, and a copy knows its source"""
+  w.go("print(await consult(bool, 'Is it red?', fork()))")
+  [begun] = w.furb.did("begin")
+  assert begun["copy"] == ["main", None] and w.asked[0][2] == "Is it red?" and not w.furb.did("end")
+  assert "True" in w.go("=true") and w.furb.did("end")[0]["in"] == begun["name"] and not w.heap.furb.me.began
+
+@play
+def bounds(w):
+  """No agent begins more than twelve, also when it asks for all at once"""
+  got = w.go("await asyncio.gather(*[start_agent(f'a{n}') for n in range(20)], return_exceptions=True)")
+  assert len(w.furb.did("begin")) == 12 and "No more agents" in got, len(w.furb.did("begin"))
+
+@play
+def pauses(w):
+  """A pause of an agent holds those that it began, and its end lets them go on"""
+  w.go("await start_agent('judge')")
+  w.go("/pause()")
+  w.go("/resume()")
+  assert [line["code"] for line in w.furb.did("run")][1:] == ["pause()\n", "resume()\n"], w.furb.lines
+
+@play
+def steps(w):
+  """A paused agent makes one reply by step()"""
+  w.go("print('one', 'two')")
+  w.go("/pause()")
+  w.go("@Go")
+  before = len(w.sent)
+  w.go("/step()")
+  w.go("+2")
+  assert len(w.sent) > before and "" in w.state["held"]
+
+@play
+def seeks(w):
+  """Words of a work find who has it, and a recap says first who waits for a person, and what is open here"""
+  got = w.go("/agents('wall')")
+  assert "blue" in got and "red" not in got, got
+  w.put("a.txt", "x")
+  w.go("await bash('git init -q . && git add a.txt')")
+  got = w.go("/recap('1d')")
+  assert got.index("Which blue?") < got.index("Paint the door") and "A  a.txt" in got, got
+
+@play
+def aside(w):
+  """A question aside goes to a copy, and its answer to the people alone"""
+  w.go("/btw('What is red?')")
+  got = w.go('="A color"')
+  assert w.said == ["A color"] and "A color" not in w.past(), w.said
+
+@play
+def gives(w):
+  """Functions and values reach another agent as code"""
+  w.go("def twice(x): return x * 2\n\ncases = [1, 2]\ngive('judge', twice=twice, cases=cases)")
+  assert w.furb.did("run")[0]["code"] == "def twice(x): return x * 2\n\ncases = [1, 2]\n", w.furb.lines
+
+@play
+def late(w):
+  """A command that runs long is told once, with the place of what it wrote"""
+  w.do_bash = lambda *_: None
+  w.go("a = bash('sleep 9999')")
+  assert "jobs/bash" in w.go("+1000")
+  w.go("print('I wait', 'for it')")
+  assert "jobs/bash" not in w.go("+4000")
+
+@play
+def rests(w):
+  """One that an agent began ends after an hour with nothing to do, and one of a person stays"""
+  w.go("+9000")
+  assert not w.furb.did("end")
+  w.go("me.by = 'main'")
+  w.go("+9000")
+  assert w.furb.did("end")
+
+prove("kits/agents", {
+  consults: ("finally: retire(who)", "finally: pass"),
+  bounds: ("me.began.append(name)", "pass"),
+  pauses: ("and not name:", "and name:"),
+  steps: ("loop.call_later(1, pause)", "pass"),
+  seeks: ('not in ("asks", "halted")', 'in ("asks", "halted")'),
+  aside: ("say(await consult(str, question, fork()), \"@people\")", "return await consult(str, question, fork())"),
+  gives: ("inspect.getsource(v) if inspect.isfunction(v) else ", ""),
+  late: ("told += new", "pass"),
+  rests: ("if me.by and idle", "if idle"),
+})

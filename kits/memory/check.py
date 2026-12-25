@@ -1,0 +1,54 @@
+"""The laws of the kit memory, each with its planted fault. PYTHONPATH=check python kits/memory/check.py"""
+from kit import prove
+
+FILES = {"AGENTS.md": "Root rule @more.md", "more.md": "Imported rule", "CLAUDE.md": "@AGENTS.md", "deep/AGENTS.md": "Deep rule", "deep/er/AGENTS.md": "Deeper rule", "deep/er/a.txt": "one\ntwo\n"}
+
+def begins(w):
+  """The rules of the folder stand at the start with what they import, each once, and those below by name"""
+  past = w.past("first")
+  assert past.count("Root rule") == past.count("Imported rule") == 1 and "Deep rule" not in past and "deep/er/AGENTS.md" in past, past
+
+def refuses(w):
+  """The first write in a folder is refused once, with the rules of the nearest folder"""
+  got = w.go("await write('deep/er/b.txt', 'x')")
+  assert "Deeper rule" in got and "Deep rule" not in got and not (w.folder / "deep/er/b.txt").exists() and w.replies(), got
+  w.go("await write('deep/er/b.txt', 'x')")
+  assert (w.folder / "deep/er/b.txt").exists()
+
+def stays(w):
+  """After a compact the rules stand there as they are now, also of a folder where the agent wrote"""
+  refuses(w)
+  w.put("AGENTS.md", "New rule")
+  w.go("forget()")
+  past = w.past()
+  assert "New rule" in past and "Root rule" not in past and past.count("Deeper rule") == 1, past
+
+def changes(w):
+  """What others change in a file that the agent read comes with the next word, and its own change does not"""
+  w.go("t = await read('deep/er/a.txt', span())")
+  assert "It changed" not in w.go("@Hello")
+  w.put("deep/er/a.txt", "one\n2\n")
+  got = w.go("@Go on")
+  assert "+2" in got and "+one" not in got, got
+
+def rule(w):
+  """A rule that changes comes with the next word"""
+  w.put("more.md", "Other rule")
+  got = w.go("@Hello")
+  assert "+Other rule" in got and "Root rule" not in got, got
+
+def waits(w):
+  """No model is asked before the changes stand there"""
+  w.go("await read('deep/er/a.txt', span())")
+  w.put("deep/er/a.txt", "one\n2\n")
+  w.go("@Go on")
+  assert "+2" in w.sent[-2][1] or "+2" in w.sent[-1][1], w.sent[-3:]
+
+prove("kits/memory", {
+  begins: ("if not text or text in seen", "if not text"),
+  refuses: ("if not last:", "if not near:"),
+  stays: (" + wrote\n", "\n"),
+  changes: ("(_whole(value[0]), value[1])", "(value[0], '')"),
+  rule: ("known = me.had | me.rules", "known = me.had"),
+  waits: ('running["first memory"] =', "_ ="),
+}, files=FILES)

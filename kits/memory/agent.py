@@ -1,0 +1,40 @@
+"""memory: the AGENTS.md and CLAUDE.md of your folder and those above, and what others change in the files that you read."""
+import furb, hashlib, posixpath
+FIRST = ["await rules()"]
+vars(me).update({"rules": {}, "had": {}, "wrote": [], "below": []} | vars(me))
+
+async def rules():
+  """The rules that hold in me.cwd. Those of a folder below come with your first write there, which is refused once."""
+  me.rules = await _new({})
+  return "\n\n".join([f"{path}\n{text}" for path, text in me.rules.items()] + [f"Folders below have rules too: {', '.join(me.below)}"] * bool(me.below)) or None
+
+async def _new(known):
+  new, me.below = await call("look", "memory", "now", [me.cwd, me.wrote, settings["files"], {path: hashlib.sha256(text.encode()).hexdigest() for path, text in known.items()}])
+  return new
+
+def _whole(path): return path if path[:1] == "~" else posixpath.normpath(posixpath.join(me.cwd, path))
+
+def write(path, text=None):
+  at, whole = posixpath.dirname, _whole(getattr(path, "path", path))
+  near = [one for one in me.below + me.wrote if whole.startswith(at(one) + "/")]
+  last = [one for one in near if one in me.below and at(one) == max(map(at, near), key=len)]
+  if not last: return furb.write(path, text)
+  me.wrote = [*me.wrote, *last][-6:]
+  start(_changed)
+  raise Refused(f"Nothing is written: {', '.join(last)} says how to work there, and you read it now. Then write again")
+
+@on("done")
+def _reads(id, value, *_):
+  if value and getattr(calls.get(id), "made", 0) is Text and calls[id].show: me.had = dict([*me.had.items(), (_whole(value[0]), value[1])][-50:])
+
+@on("say")
+async def _changed(*_):
+  running["first memory"] = asyncio.current_task()  # so no model is asked before it
+  try:
+    known = me.had | me.rules
+    for path, new in (await _new(known)).items():
+      old = known.get(path)
+      (me.had if path in me.had else me.rules)[path] = new
+      if old is not None: new = "It changed:\n" + "\n".join([*difflib.unified_diff(old.split("\n"), new.split("\n"), lineterm="", n=0)][2:])
+      tell(path, shorten(new, 4000 if old else 40000), "reply" if path in me.wrote and old is None else "")
+  finally: running.pop("first memory", None)

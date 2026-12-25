@@ -1,0 +1,62 @@
+"""The laws of the kit compact, each with its planted fault. PYTHONPATH=check python kits/compact/check.py"""
+from kit import prove
+
+def chosen(w, keep="[]", text="The number is 42"):
+  [id] = [id for id in w.state["asks"]]
+  w.go(f"answer({{'keep': {keep}, 'text': {text!r}}}, {id!r})")
+
+def used(w, n):
+  w.step("set", f"me.used, me.window = {n}, 1000000")
+  w.go("print('work', 'done')")
+
+def begins(w):
+  """At the limit the agent is asked once, and what it chose stands in the place of its past"""
+  w.go("print('all', 'gone')")
+  used(w, 100)
+  assert not w.state["asks"]
+  used(w, 260000)
+  assert len(w.state["asks"]) == 1
+  used(w, 270000)
+  assert len(w.state["asks"]) == 1, w.state["asks"]
+  chosen(w)
+  past = w.past()
+  assert "The number is 42" in past and "all gone" not in past and not w.state["asks"] and w.log.count(None) == 2, past
+
+def keeps(w):
+  """A part that it names stays word for word, and what a person said must stay is in the question"""
+  w.go("print('all', 'here')")
+  part = [who for who, text in w.heap.furb.history if "all here" in text][-1]
+  w.go("/compact('the color')")
+  assert "This must stay: the color" in w.past("ask")
+  w.go("/compact('the size')")
+  chosen(w, repr([part]))
+  assert "all here" in w.past() and "Said after that: the size" in w.past(), w.past()
+
+def people(w):
+  """Of the words of people the newest stay, and a year of them fills no past"""
+  for n in range(40): w.go(f"@Word {n} " + "x" * 2000)
+  w.go("/compact()")
+  chosen(w)
+  assert "Word 39" in w.past() and "Word 1 " not in w.past() and len(w.past("@ada")) < 25000, len(w.past("@ada"))
+
+def long(w):
+  """A past that the model refuses as too long is cut without a question"""
+  w.go("print('x' * 30000)")
+  for n in range(12): w.go(f"print('{chr(97 + n)}' * 30000)")
+  w.end(w.last(), None, "too long: 1,200,000 tokens")
+  w.settle()
+  assert w.log.count(None) == 2 and "a" * 300 not in w.past() and "l" * 300 in w.past(), len(w.past())
+
+def key(w):
+  """No key goes into what it keeps"""
+  w.go("/compact()")
+  chosen(w, text="The key is sk-ant-1234567890abcdef")
+  assert "[a key]" in w.past("past") and "1234567890abcdef" not in w.past("past")
+
+prove("kits/compact", {
+  begins: ("or me.anew", ""),
+  keeps: ("stay.append(name)", "pass"),
+  people: ("if said < 0: history.remove(t)", "pass"),
+  long: ('[:8] == "too long"', '[:8] == "too"'),
+  key: ("_KEY.sub", '(lambda _, text: text)'),
+})

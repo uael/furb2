@@ -1,0 +1,46 @@
+"""The laws of the kit skills, each with its planted fault. PYTHONPATH=check python kits/skills/check.py"""
+from kit import prove
+
+def skill(name, about, text, more=""): return f"---\nname: {name}\ndescription: >\n  {about}\n  and more\n{more}---\n{text}\n"
+CODE = "metadata:\n  furb: tone.py\n"
+FILES = {".git/HEAD": "", ".agents/skills/tone/SKILL.md": skill("tone", "How to speak", "Speak low", CODE), ".agents/skills/tone/tone.py": "def low(text):\n  \"\"\"In small letters.\"\"\"\n  return text.lower()\n",
+  "home/.claude/skills/red/SKILL.md": skill("red", "About red", "Red is warm"), "home/.claude/skills/tone/SKILL.md": skill("tone", "Another", "Far away"),
+  "home/.claude/commands/ship.md": "Ship it well", "home/.claude/skills/torn/SKILL.md": "---\nname: torn\nText",
+  "home/.claude/settings.json": '{"enabledPlugins": {"plug@shop": true, "off@shop": false}}', "home/.claude/plugins/installed_plugins.json": '{"plugins": {"plug@shop": [{"installPath": "%s"}]}}' % "home/plug"}
+
+def lists(w):
+  """The list has the skills of the project, of the person and of his plugins, once each, and marks a broken one"""
+  past = w.past("first")
+  assert "tone: How to speak and more" in past and "Another" not in past and "red: About red" in past and "ship: Ship it well" in past, past
+  assert "torn: " in past and "broken: its head has no end" in past, past
+
+def turns(w):
+  """A skill that is on is read, its code runs after a yes, and both are there after a compact, as the file is by then"""
+  w.go("await skill('tone')")
+  assert w.asked and "low" not in w.heap.furb.kits.get("skill tone", {})
+  assert "Speak low" in w.go("=true")
+  w.go("print(low('ABC'))")
+  assert "abc" in w.past()
+  w.put(".agents/skills/tone/SKILL.md", skill("tone", "How to speak", "Speak high", CODE))
+  w.go("forget()")
+  past = w.past()
+  assert "Speak high" in past and "Speak low" not in past and "def low" in past and len(w.asked) == 1, past
+
+def ends(w):
+  """One that is off is gone after a compact, with its code"""
+  turns(w)
+  w.go("await skill('tone', False)")
+  w.go("forget()")
+  assert "Speak high" not in w.past() and "def low" not in w.past(), w.past()
+
+def says(w):
+  """One that a person names stands there before the model is asked"""
+  w.go("@Take $red for it, and /usr/bin/tone")
+  assert any("Red is warm" in text for _, text in w.sent[-3:]) and "tone" not in w.heap.furb.me.skills, w.sent[-3:]
+
+prove("kits/skills", {
+  lists: ("found.setdefault(", "found.__setitem__("),
+  turns: ("and foreign and", "and not foreign and"),
+  ends: ("me.skills.remove(name)", "pass"),
+  says: ('running["first skills"] =', "_ ="),
+}, files=FILES)
