@@ -222,3 +222,23 @@ fn an_input_that_cannot_be_read_is_told() {
   assert_eq!((end.how, end.code.get()), (How::Failed, 127));
   fs::remove_dir_all(folder).unwrap();
 }
+
+/// A second look cleared what the thread of the first one still deleted, made its lock anew in there, and wrote 29,000 lines of a folder that stays.
+#[test]
+fn folders_that_several_threads_clear_go_with_no_fault() {
+  let folder = place("cleared");
+  let jobs: Vec<PathBuf> = (0..200).map(|n| folder.join(format!("jobs/bash{n}"))).collect();
+  let spec = Spec { program: Vec::new(), cwd: folder.clone(), env: Vec::new(), timeout: None, memory: None, apart: false };
+  let files: Vec<String> = (0..20).map(|n| format!("file{n}")).collect();
+  let files: Vec<(&str, &[u8])> = files.iter().map(|name| (name.as_str(), b"text".as_slice())).collect();
+  for job in &jobs {
+    job::make(job, &spec, &files).unwrap();
+  }
+  let faults: Vec<String> = thread::scope(|all| {
+    let threads = [(); 4].map(|()| all.spawn(|| jobs.iter().filter_map(|job| job::clear(job).err().map(|why| why.to_string())).collect::<Vec<_>>()));
+    threads.into_iter().flat_map(|one| one.join().unwrap()).collect()
+  });
+  assert!(faults.is_empty(), "{} faults, first {:?}", faults.len(), faults.first());
+  assert_eq!(fs::read_dir(folder.join("jobs")).unwrap().count(), 0, "folders that stay");
+  fs::remove_dir_all(folder).unwrap();
+}

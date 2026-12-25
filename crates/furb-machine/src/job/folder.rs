@@ -86,16 +86,21 @@ pub(crate) fn stop(folder: &Path) -> io::Result<()> {
   there(open(folder, "stop")).map(drop)
 }
 
-pub(crate) fn clear(folder: &Path) -> io::Result<()> {
-  // The lock is held until the folder is gone, so no supervisor begins in it meanwhile.
-  let lock = held(&folder.join("lock"))?;
-  if lock.is_none() || left(folder)? {
-    return Ok(());
+/// What another thread cleared meanwhile is gone, as asked.
+pub(crate) fn clear(folder: &Path) -> io::Result<()> { there(cleared(folder)).map(|_| ()) }
+
+fn cleared(folder: &Path) -> io::Result<()> {
+  // Several threads can clear one folder. Under its own name it is whole until it is gone, so none of them makes a lock anew in what is half gone.
+  let gone = folder.with_extension("gone");
+  if folder != gone {
+    // The lock is held until that name is gone, so no supervisor begins in it meanwhile.
+    let lock = held(&folder.join("lock"))?;
+    if lock.is_none() || left(folder)? {
+      return Ok(());
+    }
+    fs::rename(folder, &gone)?;
   }
-  if stands(folder) {
-    fs::remove_file(folder.join("job.json"))?;
-  }
-  fs::remove_dir_all(folder)
+  fs::remove_dir_all(gone)
 }
 
 pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
@@ -104,8 +109,8 @@ pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
   }
   let at = |folder: &Path, why: &io::Error| io::Error::new(why.kind(), format!("{}: {why}", folder.display()));
   let mut folders = fs::read_dir(jobs)?.map(|one| one.map(|one| one.path())).collect::<io::Result<Vec<_>>>()?;
-  // One that a kill left half made never ran.
-  folders.retain(|one| stands(one) && one.extension().is_none_or(|end| end != "new"));
+  // One that a kill left half made never ran, and one that it left half gone is over.
+  folders.retain(|one| stands(one) && one.extension().is_none());
   let (mut asked, mut got) = (Vec::with_capacity(folders.len()), Ok(()));
   for folder in folders {
     match stop(&folder) {

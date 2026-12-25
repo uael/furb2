@@ -1344,7 +1344,7 @@ def line(said):
     case {"seen": key, "bytes": dict(got)}: arrives(shots.get(key.partition(" ")[2]) or types.SimpleNamespace(size=None), **got)
     case {"seen": key, "paths": paths, **more}: me.quiet = 0; seen[key].update(got=paths, came=True, fault=more.get("fault")); last_seen["paths"] = paths
     case {"seen": key, **got} if key in seen:  # a kit can ask by itself, as for an image that got lost
-      if not got: seen[key]["at"] = 0  # a newer word came before it, so it is asked again when he comes back to it
+      if not got: seen[key]["at"] = me.quiet = 0  # a newer word came first: a frame asks it again if he is back at it
       for kind, value in got.items():
         if "came" not in seen[key] or seen[key]["got"] != value: me.quiet = 0
         seen[key]["got"] = value; seen[key]["came"] = True
