@@ -199,7 +199,7 @@ def inline(line, base="", on=None):  # what stands in bold, leaning and struck w
     else:
       said = said.translate(RAISED) if how == "note" else re.sub(r"^ (.*\S.*) $", r"\1", said)
       file = how == "code" and re.fullmatch(r"(?!\d)[\w./-]*\w\.\w{1,6}(:\d+)?", said)
-      name = how == "code" and re.fullmatch(r"(?=\d*[a-f])(?=[a-f]*\d)[0-9a-f]{7,40}|(?:bash|read|write|files|ask|reply)\d+", said)  # copied
+      name = how == "code" and re.fullmatch(r"(?=\d*[a-f])(?=[a-f]*\d)[0-9a-f]{7,40}|(?:bash|read|write|files|ask|reply)\d+", said)
       made.append([homed(said), ink, on or (f"link {said}" if how == "bare" else f"file {said}" if file else f"clip {said}" if name else None)])
   return [p if p[-1] else p[:2] for p in [*made, [homed(line[at:]), base, on]] if p[0]]
 
@@ -1498,7 +1498,7 @@ def leaves():
 
 def draw():
   gap, me.quiet = me.quiet, None
-  if me.linked and me.sees != view.agent: me.sees = view.agent; do("send", {"view": view.agent, "most": 0})  # it tells the commands of this one
+  if me.linked and me.sees != view.agent: me.sees = view.agent; do("send", {"view": view.agent, "most": 0})  # for its commands
   next_ = max(me.drawn + (me.now - max(me.near, me.began) > 60), min(me.then or 1e300, me.drawn + (gap or 0)))  # what others write shows with the next frame, and with nobody at the keys for a minute it draws once a second
   if me.near != me.now > 0 and not me.dirty and me.now < next_: me.due = min(me.due or 1e300, next_); return None
   me.frame, opens = {}, not me.whole and me.now - me.began < 1

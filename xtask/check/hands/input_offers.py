@@ -27,7 +27,7 @@ def leaves_it_for_later(change):
   h = Hand(change, ("shortcuts",)); h.step(["size", 110, 38]); h.line(commands={"main": [{"name": "queue", "kit": "shortcuts", "label": "", "about": "Leave it.", "words": [{"name": "message", "type": "text", "must": True}]}]})
   reply = h.entry("reply", "room", "opus/high", 0, [], []); h.row += 1
   h.line(entry={"agent": "main", "row": h.row, "cause": f"reply{reply}", "at": h.now[0], "line": f"reply{reply}:1", "said": ["bash", "room", "sleep 40", "", 600, "."]}); h.types("Bring the umbrella"); h.rests()
-  foot = json.dumps(h.own["show"]("foot"), ensure_ascii=False); places = [foot.find(word) for word in ('" send', "after the work", "new line")]
+  foot = json.dumps(h.own["show"]("foot"), ensure_ascii=False); places = [foot.find(word) for word in ('" send', '" files', "after the work")]
   assert -1 not in places and places == sorted(places), foot
 
-LAWS = [(quotes_what_was_said, None, {KIT: [('not getattr(i, "answers", False) and i.to in', "i.to in")]}), (finds_each_picture, None, {KIT: [("range(0x20000)", "range(0x1f300, 0x20000)")]}), (leaves_it_for_later, None, {W: [("*sends_, *writes_[1:]", "*writes_[1:]")]})]
+LAWS = [(quotes_what_was_said, None, {KIT: [('not getattr(i, "answers", False) and i.to in', "i.to in")]}), (finds_each_picture, None, {KIT: [("range(0x20000)", "range(0x1f300, 0x20000)")]}), (leaves_it_for_later, None, {W: [("typed_ = [*sends_, ", "typed_ = [")]})]

@@ -1820,7 +1820,7 @@ def offered():
   """What else the keys do now, as (key, what, name of the key). A kit adds its own."""
   return []
 
-over_ = types.SimpleNamespace(key=None, got=None)
+over_ = types.SimpleNamespace(key=None, got=None, who="", since=0.0, last=0.0)
 def ended_now():
   """How the work ended that he asked for last: whether it was stopped, and how long it took."""
   key = view.agent, len(items), len(calls), len(running())
@@ -1844,8 +1844,10 @@ def standing():
     again(1 - me.now % 1)
     runs_, old_ = [a for a in going() if a.agent == view.agent], step_of(view.agent)[1]
     if runs_ and all(own_ := [says_itself(a) for a in runs_]): return [("  ", ""), (own_[0][:1].upper() + own_[0][1:], "dim"), (f" {seconds(int(max(a.lasted for a in runs_)))}", "faint")]  # a kit works for itself, and he asked for nothing
+    at = min(at or now.works, over_.since if over_.who == view.agent and me.now - over_.last < 3 else me.now)  # it only grows
+    over_.who, over_.since, over_.last = view.agent, at, me.now
     halts_ = runs_ and all(stopper(a) == "you" for a in runs_)  # his press has an answer before the session has done it
-    return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_), soft=True), (f" {seconds(int(me.now - (at or now.works)))}" if me.now - (at or now.works) >= 1 else "", "faint"), (left_on(old_) if me.width >= 100 else "", "faint")]
+    return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_), soft=True), (f" {seconds(int(me.now - at))}" if me.now - at >= 1 else "", "faint"), (left_on(old_) if me.width >= 100 else "", "faint")]
   if rank == 2:
     again(1 - me.now % 1)
     those = [*waited(view.agent)]
@@ -1860,7 +1862,7 @@ def standing():
   halted_, began, end = got
   if me.now - end < 1: again(1.05 - (me.now - end)); return []  # between two steps of one work nothing is running for a moment
   if halted_: return [("  ", ""), ("Stopped, waiting for you", "dim")]
-  over = me.now - end
+  over, over_.who = me.now - end, ""
   again(60 - over % 60)
   return [("  ", ""), ("Done", "dim"), (f" {seconds(int(over)).split(' ')[0]} ago" if over >= 60 else f" in {seconds(end - began)}" if end - began >= 1 else "", "faint")]  # who comes back later asks since when nothing moves
 
@@ -1884,26 +1886,28 @@ def foot():
   if a := turned(): return hints(*[MOVES] * bool(picks(a)), ("enter", "answer", "enter"), ("esc", "write a message instead", "esc"))
   if faced(): return hints(("enter", "answer", "enter"), MOVES, ("ctrl+c", "refuse", "ctrl+c"), ("esc", "write your own words", "esc"))
   if got := found():
-    at, name = word(), got[now.pick % len(got)][0]
+    at, (name, *more) = word(), got[now.pick % len(got)]
     if at[0] == "/model": return model_foot(name, "close")
-    runs_ = at[0] == "/" and got[now.pick % len(got)][2:] != ["similar"] and bool(one := command_of(name)) and not any(w["must"] for w in one[0])
+    runs_ = at[0] == "/" and more[1:] != ["similar"] and bool(one := command_of(name)) and not any(w["must"] for w in one[0])
     return hints(("enter", "run" if runs_ else "select" if at[1] != name else "send", "enter"), *[("tab", "insert", "tab")] * runs_, *[MOVES] * (len(got) > 1), CLOSES, right=(f"for {view.agent} in this session", "faint") if at[0] == "/effort" and not runs_ else ("", ""))
   back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
   offered_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
-  ways_, sends_, more_, twice = [one for one in offered_ if one[1] == "sessions"], [one for one in offered_ if one[0][-6:] == "+enter"], [one for one in offered_ if one[0] != "esc esc" and one[1] != "sessions" and one[0][-6:] != "+enter"], [one for one in offered_ if one[0] == "esc esc"]  # that key stands last, the way to other sessions goes before what is only typed, and another way to send beside enter
+  sends_, twice = [[one for one in offered_ if one[0].endswith(end)] for end in ("+enter", "esc esc")]
+  more_ = [one for one in offered_ if one not in [*sends_, *twice] and one[1] != "sessions"]
   if where.at is not None: return hints(*back, ("ctrl+end", "to the latest", "ctrl+end"), *sends_, *more_, ("pageup", "further back", "pageup"), ("ctrl+f", "find", "ctrl+f"))
   if view.agent in spoken_to(): now.works = now.works and min(now.works, me.now) or me.now  # he asked for it, so its very frame says so
   elif not works() or not begun(): now.works = 0.0  # until the first word the kits begin, and he asked for nothing
   elif not now.works: now.works = me.now + 1  # what ends in a moment is a flash
   if now.works > me.now: again(now.works - me.now)
   stop = [("esc esc", "stop", "")] * bool(0 < now.works <= me.now and not back and (view.agent in spoken_to() or any(stopper(a) != "you" for a in own_work(view.agent)) or any(agent == view.agent for agent, *_ in requests())))
-  writes_ = [("enter", "run" if draft.python else "send", "enter"), (own_ := "shift+enter" if me.releases else "ctrl+j", "new line", own_)] if draft.text else [] if draft.python else [("/", "commands", "type /")]
-  writes_, right_ = [*writes_[:1], *sends_, *writes_[1:], *ways_] if draft.text else [*ways_, *writes_], [one for one in show("counts") or [] if isinstance(one, (tuple, list))]
-  signs = [] if draft.python else [("@", "files", "type @")]
-  if right_ and 2 * edge() + 2 + sum(len(p[0]) for p in [*pieces(right_), *standing()]) + sum(len(keyed(one[0])) + len(one[1]) + 4 for one in [*stop, *back, *writes_, *signs]) > me.width: right_ = []  # what a person can do goes before what he may want to know
-  at = next((n for n, one in enumerate(offered_) if one[0] == "ctrl+p"), 0)  # what a kit puts before the palette is of this moment, and at rest the palette has all that stands behind it
-  if not (stop or draft.text): return hints(*back, *[*writes_[len(ways_):], *offered_[:at], *signs][:2], *offered_[at:at + 1], left=standing(), right=[*right_, ("  ", "")] if right_ else None)
-  return hints(*stop, *back, *writes_, *signs, *more_, *([] if draft.python else [(sign, what, f"type {sign}") for sign, what in signed()]), ("ctrl+f", "find", "ctrl+f"), last=[] if stop else twice, left=standing(), right=[*right_, ("  ", "")] if right_ else None)
+  first_, right_ = [("enter", "run" if draft.python else "send", "enter")] if draft.text else [] if draft.python else [("/", "commands", "type /")], [one for one in show("counts") or [] if isinstance(one, (tuple, list))]
+  signs, at = [] if draft.python else [("@", "files", "type @")], next((n for n, one in enumerate(offered_) if one[0] == "ctrl+p"), 99)
+  moment_, keeps_ = [one for one in offered_[:at] if one in more_], [*first_, *signs, *offered_[at:at + 1]]  # his first letter moves no key
+  typed_ = [*sends_, (own_ := "shift+enter" if me.releases else "ctrl+j", "new line", own_), *[one for one in more_ if one[0] == "ctrl+s"]] if draft.text else []
+  if right_ and 2 * edge() + 2 + sum(len(p[0]) for p in [*pieces(right_), *standing()]) + sum(len(keyed(one[0])) + len(one[1]) + 4 for one in [*stop, *back, *keeps_]) > me.width: right_ = []  # what a person can do goes before what he may want to know
+  if me.width < 100: keeps_, moment_, typed_ = ([*first_, *signs], [], [*typed_, *keeps_[-1:], *moment_]) if stop else ([*[*first_, *moment_, *signs][:2], *keeps_[-1:]], [], typed_)
+  others_ = [*[one for one in more_ if one not in [*typed_, *moment_, *keeps_]], *([] if draft.python else [(sign, what, f"type {sign}") for sign, what in signed()]), ("ctrl+f", "find", "ctrl+f")] if stop else []  # at rest the palette has them
+  return hints(*stop, *back, *keeps_, *moment_, *typed_, *others_, last=twice if draft.text and not stop else [], left=standing(), right=[*right_, ("  ", "")] if right_ else None)
 
 def rows():
   """The row of the caret, and where each row of the input begins, as they were last drawn."""

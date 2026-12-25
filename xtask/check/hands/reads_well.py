@@ -88,7 +88,7 @@ def cut_for_more(change):
 
 def begins_first(change):
   """While the kits of an agent begin their work, before its model reads his first words, the foot says that it works and since when. It offered to stop what it did not name."""
-  h = Hand(change); h.own["me"].known = True; h.line(waits={"main": {"setup": []}})
+  h = Hand(change); h.own["me"].known = True; h.entry("message", "@ada", "", "", "Paint the door", cause=""); h.line(waits={"main": {"setup": []}})
   for _ in range(4): h.step(far=2)
   assert re.search(r"Working \ds.*esc esc stop", said := plain(h.own["show"]("foot"))), said
 
