@@ -2694,7 +2694,7 @@ def carried_on(texts, Walk):
 
 @own("a function that nobody awaits")
 def unawaited(texts, Walk):
-  if "'later' was never awaited, so it did not run" not in told_(asked_(texts, "async def later(): return 1\nlater()")): return "the agent does not read that it did not run"
+  if "'counted' was never awaited, so it did not run" not in told_(asked_(texts, "async def counted(): return 1\ncounted()")): return "the agent does not read that it did not run"
 
 @own("words of a person beside an ask with first programs")
 def person_first(texts, Walk):

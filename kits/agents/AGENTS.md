@@ -7,6 +7,7 @@ No part of how agents work together leaks into the Rust: a session is one agent 
 | Decision | Weight, and the strongest other |
 |---|---|
 | A verb for each intent: `start_agent` fresh, `fork` a copy, `consult` one answer, `handover` my work goes on without me | 90. One `start_agent(label, source, model, keep, first_programs)` (64): half of the words fit only half of the calls |
+| Each agent reads `start_agent`, `fork` and `consult` alone. `models`, `handover`, `pause` and `resume` stand below the line of `agent.py`, as verbs and commands: a start prints who can answer | 80. All seven in the text (50): 167 tokens of each reply for what few agents do |
 | Ready filters such as `take()` or `quiet()` are none: one lambda over `history` says each | 88. A name for each (45): tokens in every agent |
 | Many at once is asyncio alone: a pipeline, a panel and a race are `gather`, `as_completed` and a loop over `consult()`, `start_agent()` and `fork()` | 90. A verb for each form (35): Sonnet wrote each right from the text. `xtask/check/teach.py` holds `pipeline`, `judges` and `race` |
 | `bare=True` for a judge: no instructions, no skills, nothing that a kit says at a start. Each kit sees `me.given["bare"]` | 87. For each fresh agent (35): one that works in a repository needs its rules |
