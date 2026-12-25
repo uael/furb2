@@ -425,7 +425,17 @@ skill-broken = '''core real 9 | A skill that is broken says so when it is turned
 file .agents/skills/bad/SKILL.md ---\nname: [\n
 say $bad Hello
 read bad/SKILL.md'''
-service = '''models window 9 | When a service answers nobody one row says since when and when it is asked again, however many agents wait'''
+service = '''models window 9 | When a service answers nobody one row says since when and when it is asked again, however many agents wait
+$ python3 -B $R/kits/models/try.py home 'a=status 503 busy\nstatus 503 busy\nstatus 503 busy\nstatus 503 busy\n'
+open
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "say", "in": "two", "text": "Also"}
+window 1
+type Go
+key enter
+see/9 No reply from a since
+see asked again at
+gone/40 asked again at'''
 
 [work-in-sight]
 parts = '''tasks window 4 | While long work goes on he sees which parts are done, in work and left, each subject in one row'''
@@ -597,7 +607,7 @@ see Which color?
 key ctrl+l
 see for later Which color?
 gone recommended
-press Which color?    
+press for later
 see recommended
 key enter
 see so red'''
@@ -824,7 +834,17 @@ key ctrl+u
 type Hello
 key enter
 see heard: Hello'''
-progress = '''painter window 9 | While a long session is read the window says at once that it opens and how far it is'''
+progress = '''painter window 9 | While a long session is read the window says at once that it opens and how far it is
+say Hello
+state heard: Hello
+$ kill -STOP $(lsof -t "$FURB_HOME/socket" | head -1) && echo held
+see held
+open
+see/3 Loading
+$ kill -CONT $(lsof -t "$FURB_HOME/socket" | head -1) && echo goes
+see goes
+window 1
+see heard: Hello'''
 shell = '''painter window 7 | However the window ends, by a key, a fault or a signal, the shell has its keys, pointer and screen as before
 open
 type Hello
@@ -1666,7 +1686,17 @@ see exit 0'''
 limit = '''models count 9 | He names what goes on while a model is at its limit, the first that is open again comes back by itself, and /agents says which limit and until when
 $ python3 -B $R/kits/models/try.py fallback models
 see exit 0'''
-adds = '''models window 9 | He adds a provider by its name alone, with its address, prices and sizes'''
+adds = '''models window 9 | He adds a provider by its name alone, with its address, prices and sizes
+$ python3 -B $R/kits/models/try.py home
+open
+type /login deepseek
+key enter
+see/30 Make a key on this page
+see platform.deepseek.com
+key esc
+see any other service
+$ python3 -B $R/kits/models/try.py login
+see exit 0'''
 kinds = '''daemon real 9 | He names a cheap model for small work, the next of his list when it is not there, and one for a project that each agent takes from its next reply on'''
 reads = '''core real 9 | The bound on what a model reads starts at what its maker gives and follows a change of the model at once
 say Hello
@@ -1802,7 +1832,25 @@ say $tone Hello
 read Say it softly.'''
 
 [while-away]
-night = '''proofs year 9 | Eight hours go by with nobody there, through limits, a lost network, hung replies and kills, and each item ends or names who must act'''
+night = '''proofs real 9 | Eight hours go by with nobody there, through limits, a lost network, hung replies and kills, and each item ends or names who must act
+$ python3 -B $R/kits/models/try.py home a="$(printf 'status 503 overloaded\npause 99\ntext await bash("sleep 3.1; echo one >> done"); say("one is over")\nlimit 6\ntext await bash("sleep 3.2; echo two >> done"); say("two is over")\nthinks so | cut\ntext await bash("echo three >> done"); say("three is over")\nstatus 401 invalid bearer token\nstatus 401 invalid bearer token')" && printf 'stall = 3\nquiet = 1\n' >> ../h/furb.toml
+say one
+state/30 sleep 3.1
+kill daemon
+holds/30 grep one done
+say two
+state/9 limit
+kill daemon
+state/30 sleep 3.2
+kill all
+holds/30 grep two done
+wait 2
+say three
+holds/30 grep three done
+wait 2
+say four
+state/30 a: invalid bearer token. It goes on once
+holds test "$(tr '\n' ' ' < done)" = "one two three "'''
 goal = '''tasks real 4 | He names a goal and the command that shows it, and the work goes on until that ends well or says why it cannot'''
 none = '''choose real 9 | /away begins a task that asks nobody: each choice takes what is recommended, and he reads which ones'''
 asks-itself = '''core count 9 | When what an agent began runs for 15 minutes without it, it asks itself whether that is right

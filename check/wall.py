@@ -6,7 +6,7 @@ It builds furb, plays all, and prints for each owner how many are green, red and
 goes once more with less beside it, so a loaded machine makes no red. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --red plays what was red there. --kills ends the daemon at moments of chance while each play goes on.
 --deaf plays them on a furb with nobody in it, where each play that is green is blind."""
 import atexit, concurrent.futures, collections, contextlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
-if "--deaf" in sys.argv: os.environ["FURB"] = str(pathlib.Path(__file__).resolve().parent / "deaf/furb")
+if "--deaf" in sys.argv: os.environ["FURB_PLAYED"] = str(pathlib.Path(__file__).resolve().parent / "deaf/furb")
 import play
 
 EXPERTS = "core", "daemon", "tui", "painter", "models", "knowledge", "proofs"
@@ -32,7 +32,7 @@ def main():
   last = json.loads(kept.read_text()) if (kept := play.root / "target/wall.json").exists() else {}
   if "--red" in sys.argv: asked = [*last]
   those = [one for one in play.stories() if not asked or any(word in (owner(one), one.who) or one.name.startswith(word) for word in asked)]
-  built = subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=play.root, env={**os.environ, "CARGO_BUILD_WARNINGS": "warn"}, capture_output=True, text=True) if "FURB" not in os.environ else None
+  built = subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=play.root, env={**os.environ, "CARGO_BUILD_WARNINGS": "warn"}, capture_output=True, text=True) if "FURB_PLAYED" not in os.environ else None
   if built and built.returncode: print("It does not build:", *re.findall(r"(?m)^error.*(?:\n +-->.*)?", built.stderr)[:3], sep="\n")
   plays, all_, why = [one for one in those if one.steps], {one.name: one for one in play.stories()}, {}
   if "--deaf" in sys.argv:
@@ -43,7 +43,7 @@ def main():
     for one in ("crates/furb-agent", "crates/furb-client/widgets", "kits"): shutil.copytree(play.root / one, still / one)
     (still / "interpreter").symlink_to(pathlib.Path.home() / ".cache/furb/interpreter")  # where a release has it
     play.FURB = pathlib.Path(shutil.copy2(play.FURB, still / "furb"))
-    os.environ |= {"FURB": str(play.FURB), "STILL": str(still)}
+    os.environ |= {"FURB_PLAYED": str(play.FURB), "STILL": str(still)}
   atexit.register(shutil.rmtree, still, True)
   dead = {way: got[0] for way, name in FIRST.items() if any(one.way == way for one in plays) and (got := judged(all_[name]) and judged(all_[name]))}
   dead |= {"window": dead["real"]} if "real" in dead else {}

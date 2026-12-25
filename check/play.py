@@ -20,7 +20,7 @@ $P is the folder of the project and $R that of furb. The play of a number runs t
 import base64, contextlib, difflib, fcntl, functools, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
 
 root = pathlib.Path(__file__).resolve().parents[1]
-FURB = pathlib.Path(os.environ.get("FURB") or root / "target/debug/furb")
+FURB = pathlib.Path(os.environ.get("FURB_PLAYED") or root / "target/debug/furb")  # not FURB, which each command of an agent has: that is the furb in which he works
 MODEL = r"""
 import json, pathlib, re, time
 here, took = pathlib.Path(__file__).parent, pathlib.Path("took.py")
@@ -161,7 +161,7 @@ class World:
     (self.model / "model.py").write_text(MODEL)
     outside = {named(kit): pathlib.Path(kit).expanduser().resolve() for kit in [*filter(None, os.environ.get("FURB_KITS", "").split(":")), *kits]}
     (self.home / "kits").mkdir()
-    for name, kit in outside.items(): (self.home / "kits" / name).symlink_to(kit)
+    for name, kit in outside.items(): shutil.copytree(kit, self.home / "kits" / name, symlinks=True, ignore=shutil.ignore_patterns(".git", "target"))  # a play that changes one changes its own
     (self.home / "furb.toml").write_text(f'model = "scripted/{self.model}/model.py"\n' + "".join(f"[kits.{name}]\non = true\n" for name in ["scripted", *outside]))
     (self.folder / "a.py").write_text("x = 1\ny = 2\n")
     subprocess.run("git init -qb main && git add a.py && git -c user.name=a -c user.email=a@b commit -qm one", shell=True, cwd=self.folder, check=True)
@@ -219,7 +219,7 @@ class World:
     got = [base64.b64decode(one).decode(errors="replace") for one in re.findall(rb"\x1b\]52;c?;([A-Za-z0-9+/=]+)", self.face.wrote)]
     return " ".join([*got, (self.at / "clip").read_text() if (self.at / "clip").exists() else ""])
   def step(self, line):
-    for n, name in [*enumerate(self.names, 1), ("P", str(self.folder)), ("R", str(root))]: line = line.replace(f"${n}", name)
+    for n, name in [*enumerate(self.names, 1), ("P", str(self.folder)), ("R", str(root))]: line = re.sub(rf"\${n}(?!\w)", lambda _: name, line)
     verb, _, rest = line.partition(" ")
     verb, _, seconds = verb.partition("/")
     seconds, shows = float(seconds or 5), lambda: " ".join(self.face.text().split())
@@ -292,6 +292,7 @@ class World:
     self.kill()
     self.sweep()
     shutil.rmtree(self.at, ignore_errors=True)
+    if self.at.exists(): subprocess.run(f"chmod -R u+w {self.at}; rm -rf {self.at}", shell=True)  # a play had shut a folder
   def sweep(self):
     self.kill()
     for row in subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
@@ -343,6 +344,7 @@ def prove(kit, laws):
 
 if __name__ == "__main__":
   asked, all_, bad = [one for one in sys.argv[1:] if one[0] != "-"], stories(), 0
+  if "FURB_PLAYED" in os.environ: print("played on", FURB)
   for word in asked or [""]:
     if not (those := [one for one in all_ if one.name.startswith(word)] if word else []): sys.exit(f"no story is named {word!r}. Near it: {', '.join(difflib.get_close_matches(word, [one.name for one in all_], 5, 0.3))}")
     for story in those:
