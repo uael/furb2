@@ -21,10 +21,15 @@ fn put(path: &Path, mut stands: Stands) -> io::Result<()> {
 }
 
 impl Host {
-  /// Write how this session stands once that is another way than its file says. One write is under way at a time, and what changed meanwhile follows it.
+  /// What moves with each change of how it stands: a row of a log, a halt, or the end of a call that was stopped.
+  pub(super) fn rows(&self) -> (i64, usize) {
+    (self.agents.values().map(|session| session.row * 2 + i64::from(session.halted.is_some())).sum(), self.agents.values().map(|session| session.open.len()).sum())
+  }
+
+  /// Write how this session stands once that is another way than its file says, at a look: at each row it took half of the work of a message. One
+  /// write is under way at a time, and what changed meanwhile follows it.
   pub(super) fn stands(&mut self) -> Result<()> {
-    // Each change brings a row to a log, but for a halt and the end of a call that was stopped.
-    let rows = (self.agents.values().map(|session| session.row * 2 + i64::from(session.halted.is_some())).sum(), self.agents.values().map(|session| session.open.len()).sum());
+    let rows = self.rows();
     let (Some(was), old) = &mut self.stood else { return Ok(()) };
     if *was == rows || self.full.is_some() {
       return Ok(());
@@ -35,8 +40,11 @@ impl Host {
     for session in all {
       now.at = now.at.max(session.at.floor());
       if session.first.0 != session.row && (session.first.1.is_empty() || session.first.2.as_ref().is_some_and(|by| !by.starts_with('@'))) {
-        let (first, by) = session.log.first()?.unwrap_or_default();
-        session.first = (session.row, first.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(Stands::LONGEST).collect(), by);
+        // To look at each question of an agent again and again kept the disk at work, so only what is new counts, and there a person alone.
+        if let Some((first, by)) = session.log.first(session.first.0)? && (session.first.1.is_empty() || by.as_deref().is_none_or(|by| by.starts_with('@'))) {
+          (session.first.1, session.first.2) = (first.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(Stands::LONGEST).collect(), by);
+        }
+        session.first.0 = session.row;
       }
       let (_, first, by) = session.first.clone();
       if now.agents.is_empty() {

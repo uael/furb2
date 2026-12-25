@@ -21,7 +21,8 @@ def lent(s):
     shutil.rmtree(s.place)
     law((now := says("/run 4", own, FURB_ROOT=str(other))) == str(other.resolve()), "a session that begins on the texts that its person named runs on", now)
     lists = lambda: subprocess.run([own / "furb", "sessions"], cwd=s.work, env=bare, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60).stdout
-    s.until("the furb of another folder in the list", 20, lambda: re.search(r"with the furb of \S*/other\b", lists()))
+    until = time.monotonic() + 20  # the file of how it stands is written twice a second at most, and s.until() gives up where the first daemon is gone
+    while not re.search(r"with the furb of \S*/other\b", now := lists()): law(time.monotonic() < until, "the list names no furb of another folder:", now); time.sleep(0.2)
   finally:
     ends(); shutil.rmtree(s.place, ignore_errors=True)
     s.start(); s.until("socket", 60, s.open)

@@ -18,7 +18,7 @@ The bar: a stranger reads the code once, finds nothing to take away, and can nam
 | A test of any of it | `testing` |
 
 `Cargo.toml`, `clippy.toml` and `.cargo/config.toml` hold each rule that a machine can hold, each with its reason: a warning fails `cargo clippy --workspace --all-targets`.
-When a lint is wrong in one place, put `#[expect(<lint>, reason = "<why it is safe here>")]` on the smallest item. Never pass it by another spelling: `drop(result)`, `_ = result` and `let _kept = result` hide an error as `let _ = result` does.
+When a lint is wrong in one place, put `#[expect(<lint>, reason = "<why it is safe here>")]` on the smallest item. Never pass it by another spelling: `drop(result)`, `_ = result` and `let _kept = result` hide an error as `let _ = result` does. That one needs both names, `#[expect(clippy::let_underscore_must_use, let_underscore_drop, reason = "..")]`, where its error owns memory.
 Nothing formats this code. Write as its neighbors do: two spaces, and a line that ends where a thought does, at most 140 signs long, since `xtask/check/size.py` counts a longer one as two.
 
 ## The order of the work
@@ -38,6 +38,7 @@ uv run .agents/skills/rust/case.py run /tmp/case.rs compio futures-util   # comp
 uv run .agents/skills/rust/case.py lints /tmp/case.rs                     # what clippy says by the rules of this workspace
 uv run .agents/skills/rust/api.py compio-io 'fn (read|write)'             # what a crate offers, in the version of Cargo.lock
 ```
+Before a draft waits for a place or a machine, hold its new lines against the names that `clippy.toml` forbids: a `Mutex` and an `Instant::now()` showed only after 25 minutes in the line, and so did a fifth argument, `self` among them, and a function of 64 lines where 60 may stand. Beside it play the contracts by `uv run -q --no-project xtask/check/contracts.py`, since the plain `python3` of a machine at GitHub lacks tree-sitter.
 A program of several files of your own, as for a measure, stands outside of this tree, where the default toolchain of the machine can lack `cargo`. Build it by `cargo +$(rustup show active-toolchain | cut -d' ' -f1)`, with the part in `$(..)` run here.
 
 ## Leave no place for a class of faults

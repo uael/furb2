@@ -82,6 +82,7 @@ Let `cargo xtask check` build, or join a build to its checks by `&&`: with `;` e
 - The faults that an author plants show what his check sees, never what it misses. `mutants.py` makes each single edit. For each one that survives, add the law that it lacks, or take the code away when no rule asks for it.
 
 ## 5. Keep it quick, and quiet on a busy machine
+- Your shell is no measure of the machine of a person: one here allows 1,048,576 open files, and a program that he starts from his desktop 256, so nobody saw that a session ended at its 36th agent. Set such a bound for the child alone, as `crowds` of `breaks.py`.
 - The bound of a wait is one that a busy machine never meets, such as 60 s for a session that begins. One close to the usual time breaks under load and says nothing of furb.
 - To prove that something does not wait for a limit, set that limit to a minute in the check, and never count tenths of a second.
 - Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`.

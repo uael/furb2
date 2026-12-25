@@ -180,18 +180,6 @@ fn asked(home: &Path, kit: &Kit, word: &str, about: &Value) -> Value {
   got.ok().and_then(|(printed, _)| serde_json::from_slice(&printed).ok()).unwrap_or_default()
 }
 
-/// Who answers for a model now, in words for a person.
-pub(crate) fn who(places: &Places, config: &Config, model: &str) -> String {
-  let all = models(places, config);
-  let one = all.as_array().into_iter().flatten().find(|one| one.get("name").and_then(Value::as_str).is_some_and(|name| names(name, model)));
-  let said = |what: &str| one?.get(what)?.as_str();
-  match (said("who"), said("why")) {
-    (Some(who), _) => format!("{model} answers now as {who}."),
-    (None, Some(why)) => format!("{model} cannot answer now: {why}"),
-    (None, None) => String::new(),
-  }
-}
-
 /// The model that a name stands for now, such as `cheap`.
 pub(crate) fn real(places: &Places, config: &Config, name: &str) -> String { config.real(name, |kit, about| asked(&places.home, kit, "who", about)) }
 

@@ -580,11 +580,11 @@ impl Session {
   fn asked(&self) -> Result<Value> {
     let waits: Map<String, Value> = serde_json::from_str(&self.waits.now)?;
     let mut asks = Map::new();
-    for (ask, on) in waits {
+    for (ask, on) in waits.into_iter().filter(|(ask, _)| ask != "room") {
       let (text, who) = self.log.heard(&ask)?.unwrap_or_default();
       asks.insert(ask, json!({"text": text.chars().take(SHORT).collect::<String>(), "who": who, "waits": on}));
     }
-    let mut all = json!({"name": &*self.name, "born": &*self.id, "asks": asks, "halted": self.halted, "spent": self.log.cost()?});
+    let mut all = json!({"name": &*self.name, "born": &*self.id, "asks": asks, "halted": self.halted});
     for more in [self.log.about()?, serde_json::from_str(&self.works.now)?] {
       if let (Some(all), Value::Object(more)) = (all.as_object_mut(), more) {
         all.extend(more);
@@ -1359,7 +1359,6 @@ impl Session {
         let config = Arc::clone(&home.config);
         Want::Do(Task::Apart { call, work: Box::new(move || config.hand(&one.things).map(|said| ended(json!(said)))) })
       }
-      Ok(Call::Cost(_)) => self.costs(call)?,
       Ok(Call::Reload(_)) => Want::Texts(call, None),
     };
     self.wants.push(want);
@@ -1393,13 +1392,6 @@ impl Session {
     }).collect();
     calls.sort_unstable_by_key(|(row, ..)| *row);
     calls.into_iter().map(|(_, call, one)| (call, one)).collect()
-  }
-
-  /// What the replies cost, and who answers for the model, which a program says.
-  fn costs(&self, call: String) -> Result<Want> {
-    let (told, home, model) = (self.log.cost()?, &self.home, self.model().into_owned());
-    let (places, config) = (Arc::clone(&home.places), Arc::clone(&home.config));
-    Ok(Want::Do(Task::Apart { call, work: Box::new(move || Ok(ended(json!(format!("{told}\n{}", look::who(&places, &config, &model)).trim_end())))) }))
   }
 
   /// The line of a call, said as a client named `who` does, with the key of the call.
@@ -1488,8 +1480,9 @@ impl Session {
   /// Each ask and each command of which something goes on here, by its name, and `room` for what the words of a person began.
   fn busy(&self) -> Result<BTreeSet<String>> {
     let waits: BTreeMap<String, &RawValue> = serde_json::from_str(&self.waits.now)?;
-    let by = self.open.values().filter_map(|said| call::by(said)).filter(|name| name.starts_with("command") || name.starts_with("ask") || name == "room");
-    Ok(waits.into_keys().chain(by).collect())
+    let by = self.open.values().filter_map(|said| call::by(said)).filter(|name| name.starts_with("command") || name.starts_with("ask"));
+    let words = self.queue.iter().any(|(event, _)| kind(&event.said) == "message" && event.key.as_deref().is_some_and(|key| key.starts_with('@')));
+    Ok(waits.into_keys().chain(by).chain(words.then(|| "room".to_owned())).collect())
   }
 
   /// End all that goes on here, and give the name of each with the key of its stop.
@@ -1537,9 +1530,12 @@ impl Session {
     }
     for name in self.busy()? {
       let row = placed(&name);
-      let Some(told) = self.log.said(row)? else { continue };
-      let by = if kind(&told) == "ask" { self.log.heard(&name)?.map(|(_, by)| by) } else { self.log.author(row)? };
-      if by.is_some_and(|by| may(&by) < needs(&told)) {
+      // The room works for who spoke last in it.
+      let (by, needs) = if name == "room" { (self.log.speaker()?, May::Speak) } else {
+        let Some(told) = self.log.said(row)? else { continue };
+        (if kind(&told) == "ask" { self.log.heard(&name)?.map(|(_, by)| by) } else { self.log.author(row)? }, needs(&told))
+      };
+      if by.is_some_and(|by| may(&by) < needs) {
         self.receive(said(&("stop", name)))?;
       }
     }

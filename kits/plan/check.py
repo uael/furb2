@@ -6,7 +6,7 @@ COMMANDS = ["/plan", "/plan no"]
 LINES = {"/plan": {}, "/plan no": {"on": False}, "/plan off": {"on": False}}
 PLANTS = [
   ("a command begins", '  if kind == "ask": return to[:1]', '  if kind == "bash": return True\n  if kind == "ask": return to[:1]'),
-  ("a file changes", '"cost"  # what', '"cost", "write"  # what'),
+  ("a file changes", '"first_programs"  # what', '"first_programs", "write"  # what'),
   ("another agent does it", 'or to == me.name', 'or to'),
   ("another agent is made", 'return "look" in said', "return True"),
   ("the agent lets itself out", "if who == me.name != a.of: raise", "if False: raise"),

@@ -64,6 +64,11 @@ pub(crate) fn left(db: &Connection, name: &str) -> Result<bool> {
   row(name).map_or(Ok(false), |row| Ok(!holds(db, None, row)?))
 }
 
+pub(crate) fn speaker(db: &Connection) -> Result<Option<String>> {
+  let last = "select json_extract(said, '$[1]') as who from entry where kind = 'message' and who glob '@*' and json_extract(said, '$[2]') not glob '@*' order by row desc limit 1";
+  Ok(db.prepare_cached(last)?.query_row([], |r| r.get(0)).optional()?)
+}
+
 pub(crate) fn author(db: &Connection, row: i64) -> Result<Option<String>> {
   Ok(db.prepare_cached("select json_extract(said, '$[1]') from entry where row = ? and kind = 'command'")?.query_row([row], |r| r.get(0)).optional()?)
 }

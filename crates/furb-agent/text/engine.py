@@ -999,10 +999,6 @@ def allow(who, may):
   """Change what somebody may do: read, speak, command, or nothing, which ends his invitation."""
   return talk("main", command=f"/allow {who} {may}")
 
-def cost():
-  """What you spent on each model, in tokens."""
-  return call("cost")
-
 _seen = set()
 
 def _new(p, *what):
@@ -1233,7 +1229,7 @@ people = members
 
 # Whom each function is for, here and as COMMANDS of a kit: what a person reads of it, "" when it is for agents alone, or "/new" at an older name, which leads there. One that nothing names shows with its first line.
 _COMMANDS = {"model": "Change the model", "effort": "Change how much it thinks", "config": "Change a setting", "cd": "Work in another folder", "stop": "Stop what runs", "members": "See who is here", "people": "/members", "allow": "Change what a person may do",
-  "cost": "See the tokens that were used", **dict.fromkeys("bash read write files ask answer say forget kit reload".split(), "")}
+  **dict.fromkeys("bash read write files ask answer say forget kit reload".split(), "")}
 
 async def cd(folder=""):
   """Work in another folder: a path from the one of now, also with ~ or .., and with none that of the session."""

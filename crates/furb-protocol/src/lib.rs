@@ -34,7 +34,7 @@
 //!
 //! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "models": true}`, `{"look": k, "people": true}` and `{"look": k, "agents": true}` ask for what
 //! no log holds, and `{"seen": k, "files": [[path, text]]}`, or the other word in its place, answers once. Of each model it gives `name`, `kit`, `efforts`,
-//! `ready`, `why` and `who`. Of each agent it gives `name`, `source`, `by`, `model`, `used`, `window`, `spent`, `at`, the time of its last row, `size` in
+//! `ready`, `why` and `who`. Of each agent it gives `name`, `source`, `by`, `model`, `used`, `window`, `spent` by model, `at`, the time of its last row, `size` in
 //! bytes, how many calls are `open`, `born` as its first name, `asks` as `{ask: {"text", "who", "waits"}}`, `halted` and `ended`. `{"look": k, "to": agent, "past": 0}` gives all that
 //! its model read and wrote, as `{"seen": k, "past": text}`. With the number of a row in the place of 0 it gives the longest text in that row, such as what a
 //! command wrote. With `"upto": row` beside the 0 it is the past as it stood at that row, with what the agent let go of since then. `{"look": k, "to": agent,
@@ -119,6 +119,7 @@
 //! for agents, which a person can give all the same, and it is missing when its kit does not say for whom it is. `of` in a word says what it names, as
 //! `"agent"`, or lists its few values. `now` stands at an older name, for that of today. A command has the name of its kit in front, as `/git:commit`, wherever
 //! it is given, and needs it only when two kits have one name: the kit that began last has the bare name, and the other one is listed as `git:commit`.
+//! Where the list of an agent is a name, as in `{"commands": {"a": [..], "b": "a"}}`, it is the same as that agent has in this line.
 //!
 //! # Settings
 //!

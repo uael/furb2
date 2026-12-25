@@ -74,9 +74,11 @@ let Some(lock) = held(&path)? else { return Ok(()) };
 ```
 
 - The lock is on the open file and not on its path. So nobody replaces or deletes a file that is locked, and who holds the lock keeps the `File`, not a flag.
+- `replace` and `keep` lock the folder that they write into, and two opens of one file are two holders, also in one process. So who holds a folder and writes there waits for itself for ever: 17 daemons did. A new turn is held on a file that nobody replaces, and its first test runs under `timeout 60`, before a longer play.
 - A child that inherits the file holds the lock too, and it is free once each holder is gone. So one that is held says that something of a command runs, also what left its group. A free one proves no death, since a program can close what it inherited: ask for its leader by number and birth. macOS frees the lock up to 50 ms after it told the end of the process, so look again before you say that something is left.
 - Hand a lock over, never give it back and hope: `waited` passes the lock to the supervisor as its stdin, so there is no moment when nobody holds it.
 - A process that becomes another program by `exec` lets its lock go until the new one takes it. Who waits for that one asks whether its process still lives, by number and birth, which `exec` keeps, and counts no seconds: three were too few at a load of 100, so a client started the build of before beside it. `held` asks so by itself for each file that its holder signed.
+- A child holds each file and socket of its parent until its own `exec`, those that close there too. So the listener of a daemon that was just killed can still let a client in, whom nobody hears, and his link closes with no word 50 ms later, or seconds later on a busy machine. Who meets a link that closes before its answer says the same word again with the same key.
 - To delete a folder that others open by name, hold each of its locks until it is gone, as `clear` does.
 - To look first and then act is a race, for a pid file, a socket and `exists()` alike. Do the act that fails when another one was first: `try_lock`, `create_new`, `rename`.
 - A name that another one replaces by `rename` always stands, and yet a `link` of it can end with `NotFound` on Linux: 1,060 of 3,200 did with eight threads, and none once the first file stayed. So make a file that others link once, by a `link` of the new one that passes over `AlreadyExists`, and never put a later copy over it.
@@ -98,6 +100,7 @@ let Some(lock) = held(&path)? else { return Ok(()) };
 - A message has a longest length, and its reader stops there, not after he took the memory. A line above it ends its connection.
 - A refusal carries the key of what it refuses, so the client knows which of his asks it was.
 - A write that ends by its timeout can leave half a line on the link, and the next one then reads as its end. So such a link is cut, and what was to be said goes whole over a new one.
+- To end a write that waits on a peer who reads nothing, shut both sides of the link down. `shutdown` of `compio` shuts the write side alone: that wakes the writer on macOS, and on Linux he waits for ever.
 - A bound on tries starts anew after each success, else a link that lives for days ends at its fifth short fault.
 - An answer can be lost, so a client sends the same key again. The log finds the event of that key, and gives the same receipt with no second effect. The same key with other words is refused.
 - A read or a write of `compio` takes its buffer by value and gives it back in a `BufResult`, also when it fails. Take it back and use it again. `&UnixStream` reads and writes, so one piece of work can read while another one writes.

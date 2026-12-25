@@ -48,7 +48,7 @@ use furb_machine::files::Kept;
 use memmap2::MmapMut;
 use rusqlite::Connection;
 use serde_json::{Value, value::RawValue};
-use std::{fs::File, path::{Path, PathBuf}, result, sync::{Arc, Weak}};
+use std::{cell::RefCell, collections::BTreeMap, fs::File, path::{Path, PathBuf}, result, sync::{Arc, Weak}};
 
 mod calls;
 mod entries;
@@ -79,6 +79,8 @@ pub struct Log {
   proof: Weak<()>,
   /// How many changes it had when [`Log::unsynced`] named it last.
   synced: Option<u64>,
+  /// How large its past was each time that the agent let go of it, by its row.
+  cut: RefCell<BTreeMap<i64, i64>>,
 }
 
 /// A copy of a log that nobody has read yet.
@@ -361,6 +363,9 @@ impl Log {
   /// Whether the agent went back to before a question or a command that it was given, by its name.
   pub fn left(&self, name: &str) -> Result<bool> { calls::left(&self.db, name) }
 
+  /// The person who spoke last to the agent in the room, for whom it works there.
+  pub fn speaker(&self) -> Result<Option<String>> { calls::speaker(&self.db) }
+
   /// The person who gave the command in this row.
   pub fn author(&self, row: i64) -> Result<Option<String>> { calls::author(&self.db, row) }
 }
@@ -476,7 +481,7 @@ impl Log {
 
   /// Each time that the agent let go of its past, the oldest first: the row, its time, and how many tokens the last reply that had ended had read,
   /// or 0 when the agent told none. What it left when it went back is not among them. [`Log::sent`] before such a row gives the past that it cut.
-  pub fn cuts(&self) -> Result<Vec<(i64, f64, i64)>> { entries::cuts(&self.db) }
+  pub fn cuts(&self) -> Result<Vec<(i64, f64, i64)>> { entries::cuts(&self.db, &mut self.cut.borrow_mut()) }
 
   /// What can be called in the agent as a command: the list that it last gave.
   pub fn commands(&self) -> Result<Option<Value>> { entries::commands(&self.db) }
@@ -500,9 +505,6 @@ impl Log {
   /// size in bytes as `size`, how many calls are `open`, and whether it has `ended`.
   pub fn about(&self) -> Result<Value> { entries::about(&self.db) }
 
-  /// What a person said to the agent first, or else anybody, and who that was. None while nobody said a word.
-  pub fn first(&self) -> Result<Option<(String, Option<String>)>> { entries::first(&self.db) }
-
-  /// What the agent spent on each model, in words for a person. A price that is unknown is said to be so.
-  pub fn cost(&self) -> Result<String> { entries::cost(&self.db) }
+  /// What a person said to the agent first after this row, or else anybody, and who that was. None while nobody said a word there.
+  pub fn first(&self, after: i64) -> Result<Option<(String, Option<String>)>> { entries::first(&self.db, after) }
 }

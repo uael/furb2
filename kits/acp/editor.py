@@ -329,6 +329,7 @@ class Session:
     elif "past" in line: self.until = max([one["row"] for one in line["past"]], default=0)
     elif line.get("seen") == "models": self.models = {one["name"]: one.get("efforts") or [] for one in line.get("models") or [] if one["ready"] and "*" not in one["name"]}
     elif "commands" in line:
+      line["commands"] = {name: line["commands"][its] if isinstance(its, str) else its for name, its in line["commands"].items()}  # a name stands for the same list as that agent has in this line
       self.commands.update(line["commands"])
       if not self.agent and any(one["name"] == "start_agent" for those in line["commands"].values() for one in those): self.seek()
       if self.agent in line["commands"]: self.offer_commands()

@@ -85,6 +85,7 @@ PLANTS = [
   ("nobody knows who made an agent", '"by": me.name, ', ""),
   ("the past of an agent that is ended goes with it", '"delete" if delete else "keep"', '"delete"'),
   ("the cost is told of one agent alone", "for one in await agents(ended=True)}", "for one in (await agents(ended=True))[:1]}"),
+  ("a reply with no price is told as one that cost nothing", " * (priced < replies)", " * 0"),
   ("an agent that has ended is told as one that works", ' if ended or not one.get("ended"))', ")"),
   ("a model that nobody can ask is told as ready", ' if one["ready"]}', "}"),
   ("an agent that was asked once stays", "  finally: created.add_done_callback(_ended)", "  finally: pass"),
@@ -326,8 +327,10 @@ def crafted(texts, Walk):
 def together(texts, Walk):
   """The cost is of all agents and the list of those that live, and an end keeps the past unless it says otherwise."""
   w, give = begun(texts, Walk); give("print(await cost())")
-  [(name, _)] = waiting(w, "agents"); w.give(name, all := [{"name": "main", "spent": {"a": 1}}, {"name": "judge", "spent": {"b": 2}, "ended": True}])
-  if not any("{'main': {'a': 1}, 'judge': {'b': 2}}" in t[1] for t in w.furb.history + w.furb.inbox): return "the cost is not of both"
+  none = dict.fromkeys(("replies", "read", "written", "new", "out", "usd", "priced", "plan"), 0)
+  [(name, _)] = waiting(w, "agents"); w.give(name, all := [{"name": "main", "spent": {"a": {**none, "replies": 2, "read": 3, "out": 2, "usd": .5, "priced": 1, "plan": 1}, "c": none}}, {"name": "judge", "spent": {"b": none}, "ended": True}])
+  read_ = next((t[1] for t in w.furb.history + w.furb.inbox if "'judge': 'b, 0 replies" in t[1]), "")
+  if any(part not in read_ for part in ("{'main': 'a, 2 replies: 3 tokens read from the cache, 0 written to it, 0 read beside it, 2 put out. 100% of the input came from the cache. $0.50 at list price, on a subscription, and 1 replies told no price.", "In all: $0.50", "No price is known.'}")): return f"the cost of both is told as {read_ or w.furb.inbox[-1:]}"
   give("print([one['name'] for one in await agents()])"); [(name, _)] = waiting(w, "agents"); w.give(name, all)
   if not any("['main']" in t[1] for t in w.furb.history + w.furb.inbox): return "one that has ended stands in the list"
   give("got = await agents(); print(got, len(got[0]['asks']['ask9']['text']))"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "model": "haiku", "used": 41000, "asks": {"ask9": {"text": "a word " * 90}}}, {"name": "helper", "asks": {}}, *({"name": f"judge{n}", "rests": True, "asks": {}} for n in range(150))])

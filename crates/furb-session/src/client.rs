@@ -1,8 +1,9 @@
 //! client: what a session keeps of one who speaks to it. What is told once is told again only when it changed.
 use crate::{host::Searches, people::People};
-use compio::{io::AsyncWrite as _, net::UnixStream, time::sleep};
+use compio::{net::UnixStream, time::sleep};
 use furb_protocol::{Caller, KEPT, May, Stage, person};
 use futures_util::{FutureExt as _, select_biased};
+use rustix::net::{Shutdown, shutdown};
 use serde::{Serialize, Serializer};
 use std::{collections::BTreeMap, mem, pin::pin, rc::Rc, time::Duration};
 
@@ -85,15 +86,15 @@ pub(crate) fn refused(key: &str, why: &str) -> String {
 }
 
 /// What a client writes, or nothing once he left or was silent for so long. Then what still goes to him ends too.
-pub(crate) async fn receive(mut stream: &UnixStream, rest: Vec<u8>, most: Option<Duration>) -> Option<(usize, Vec<u8>)> {
+pub(crate) async fn receive(stream: &UnixStream, rest: Vec<u8>, most: Option<Duration>) -> Option<(usize, Vec<u8>)> {
   let lines = furb_protocol::lines(stream, rest);
   let Some(most) = most else { return lines.await };
   select_biased! {
     lines = pin!(lines.fuse()) => return lines,
     () = pin!(sleep(most).fuse()) => {}
   }
-  // It fails only when he left just now, and that ends it all the same.
-  let _left = stream.shutdown().await;
+  // Both ways, since Linux wakes who waits to write only then. It fails only when he left just now, and that ends it all the same.
+  let _left = shutdown(stream, Shutdown::Both);
   None
 }
 

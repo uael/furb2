@@ -115,7 +115,7 @@ PROGRAMS = [
   "t = await read('a'); await write(t.replace('a', 'c').append('d'))", "write('new', 'x')", "print('seen'); forget([], 'in short')",
 ]
 COMMANDS = {  # each with its answer, or with nothing when that depends on the moment
-  "/model opus/high": "opus/high", "/effort low": "opus/low", "/cost": None, "/bash echo x  y": "ok", "/run print('p'); 1 + 1": "p\n2", "/run await bash('timed')": None, "/run late = bash('late')": "done", "/config kits.x.y some words": "told", "/say hello to=@ada": "done", "/read a": "a text",
+  "/model opus/high": "opus/high", "/effort low": "opus/low", "/bash echo x  y": "ok", "/run print('p'); 1 + 1": "p\n2", "/run await bash('timed')": None, "/run late = bash('late')": "done", "/config kits.x.y some words": "told", "/say hello to=@ada": "done", "/read a": "a text",
   "/stop none": "nothing named none runs", "/close": None, "/forget keep=[] in short": "done", "/bash": "/bash needs command", "/none x": "no command has the name /none", "/reload x": "/reload takes no more words, and not 'x'", "/bash x timeout=soon": "timeout takes number, and not 'soon'",
 }
 HELD = "box = globals().setdefault('box', asyncio.Queue())\nasync def held(own):\n  try: await box.get()\n  finally: bash(f'held {own}')\nawait held(me.name)"
@@ -523,7 +523,7 @@ class Walk:
 
   def holds(self, got):
     furb = self.furb; asks = [p.id for p in [furb.asks.get("room")] if p and p.state == "asks"]
-    self.law(set(got["waits"]) == set(self.answer_types), "waits", "the open asks are", [*self.answer_types], "and it names", got["waits"])
+    self.law({*got["waits"]} - {"room"} == set(self.answer_types), "waits", "the open asks are", [*self.answer_types], "and it names", got["waits"])
     for id, names in got["waits"].items():
       alive = [n for n in names if n in self.open or n == "clock" and self.clock is not None]
       self.law(names and alive == names and id not in names, "waits", id, "names", names, "and open is", [*self.open])
@@ -620,7 +620,7 @@ class Walk:
     match kind:
       case "first_programs": return [words[0], 0]
       case "model": return words[0] or f"opus/{words[1]}"
-      case "config" | "reload" | "cost": return "told"
+      case "config" | "reload": return "told"
       case "talk": return words[0] if "begin" in words[1] else [{"name": self.furb.me.name, "asks": {}, "spent": {}}] if "agents" in words[1] else [{"name": name, "may": may, "owner": may == "command", "here": may == "command", "gone": None} for name, may in (("@ada", "command"), ("@bob", "read"))] if "people" in words[1] else [{"name": "one", "efforts": [], "ready": True}] if "models" in words[1] else True
       case "bash": return [int(words[0] == "false"), "/w\n/home/a\n/w\n" if "pwd -P" in words[0] else next((text for c in self.checks for part, text in getattr(c, "WRITES", {}).items() if part in words[0]), "ok")]
       case "read": return self.files().get(words[0], f"{words[0]} text")

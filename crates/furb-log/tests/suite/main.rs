@@ -28,7 +28,7 @@ fn hears(log: &mut Log, row: i64, (key, said): (Option<&str>, &str), calls: &[&s
 /// A provider told its price as an object. The log took no such reply, so its session ended, and ended again at each start.
 #[test]
 fn a_reply_is_kept_whatever_its_provider_says_of_the_cost() {
-  let mut log = Log::open(&born("cost")).unwrap();
+  let mut log = Log::open(&born("spent")).unwrap();
   let odd = ["7.5", "\"7\"", "\"many\"", "null", "{}", "{\"total_cost\":0.2}", "[]", "[1]", "-1", "-7.5", "1e300", "1e308", "18446744073709551615", "9223372036854775807", "9223372036854775807"];
   let costs = odd.iter().flat_map(|odd| ["read", "written", "new", "out", "usd", "plan", "who"].map(|name| format!("{{\"{name}\":{odd}}}")));
   let mut row = 1;
@@ -40,9 +40,9 @@ fn a_reply_is_kept_whatever_its_provider_says_of_the_cost() {
     row += 3;
   }
   assert!(serde_json::from_str::<serde_json::Value>(&log.works().unwrap()).is_ok(), "{}", log.works().unwrap());
-  let cost = log.cost().unwrap();
-  assert!(cost.contains("m as ada, 1 replies: 3 tokens read from the cache, 0 written to it, 0 read beside it, 2 put out.") && cost.contains("$0.50 at list price, on a subscription"), "{cost}");
-  assert!(cost.contains(": 7 tokens read from the cache, 7 written to it, 7 read beside it, 7 put out."), "what is no number counts, or one is lost: {cost}");
+  let spent = log.about().unwrap()["spent"].take();
+  assert_eq!(spent["m as ada"], serde_json::json!({"replies": 1, "read": 3, "written": 0, "new": 0, "out": 2, "usd": 0.5, "priced": 1, "plan": 1}));
+  assert!(["read", "written", "new", "out"].iter().all(|what| spent["m"][what] == 7), "what is no number counts, or one is lost: {spent}");
 }
 
 /// The file under a part of the memory was gone, and the save said that all is well. No later one was whole either, so a start played all of the past.

@@ -758,7 +758,7 @@ def states(agent):
   return [(how, a.at) for a in asked_here() if a.agent == agent and (how := posture(a.words)) and not how.get("goes")]
 def requests():
   """Each open request as its agent, its name and the names that it waits on, as the session says them."""
-  return [(agent, id, on) for agent, those in waits.items() for id, on in those.items()]
+  return [(agent, id, on) for agent, those in waits.items() for id, on in those.items() if id != "room"]
 
 relays, relayed = {}, set()  # when an agent gave another one a command, as /pause, and those that came so: the room shows the one given
 def shows(i):

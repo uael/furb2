@@ -107,7 +107,6 @@ calls! {
   "model" Model { name: String, #[serde(default)] effort: Option<String> }
   "config" Setting { key: String, value: Value, place: String }
   "reload" Reload {}
-  "cost" Cost {}
   "trusts" Trusts { things: BTreeMap<String, Option<String>> }
 }
 

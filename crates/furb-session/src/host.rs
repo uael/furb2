@@ -411,7 +411,9 @@ impl Host {
     }
     self.yields()?;
     self.presence(now)?;
-    self.stands()?;
+    if looks {
+      self.stands()?;
+    }
     self.sends()?;
     Ok(self.jobs.drain(..))
   }
@@ -1127,24 +1129,24 @@ impl Host {
     if self.full.is_some() {
       return Duration::from_secs_f64(LOOK);
     }
-    // An agent that must not step now is late for nothing. With its time counted, this loop would never let what it waits for run.
+    // An agent that must not step now is late for nothing, and leaves no place. With its time counted, this loop would never let what it waits for run.
     let holds = self.holds();
     let due = self.agents.values().filter(|session| !holds && (!self.crowded || session.wakes())).filter_map(Session::clock).fold(self.people.due().min(self.closes()), f64::min);
     let first = self.first();
-    let goes = self.agents.values().filter(|session| session.idle(now()) && session.saved()).map(|session| leaves(session, &first));
+    let goes = self.agents.values().filter(|session| !holds && session.idle(now()) && session.saved()).map(|session| leaves(session, &first));
     let due = goes.fold(due, f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.agents.values().any(|session| session.open.values().any(|said| flows(said))));
     let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
     // What a question to the people waits for can come by a file, with nobody who looks on.
     let asks = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "ask"));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works || self.crowded || self.running.untold() { LOOK } else if asks { 5.0 } else { 60.0 }))
+    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works || self.crowded || self.running.untold() || self.stood.0.is_some_and(|was| was != self.rows()) { LOOK } else if asks { 5.0 } else { 60.0 }))
   }
 
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.
   fn sends(&mut self) -> Result<()> {
     self.pays()?;
     let halted = self.agents.values().filter_map(|session| self.full.as_ref().or(session.halted.as_ref()).map(|why| (session.name.to_string(), why.clone()))).collect();
-    let stands = (halted, self.agents.values().filter_map(|session| Some((session.name.to_string(), session.plays()?))).collect());
+    let stands = (halted, self.agents.values().filter_map(|session| session.plays().map(|one| (session.name.to_string(), one))).collect());
     let first = self.first();
     for (id, client) in &mut self.clients {
       if client.sending {
@@ -1243,6 +1245,7 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
     first.clone_into(&mut client.first);
   }
   let live = |session: &Session| !session.ended() && session.born.is_some();
+  let mut lists = BTreeMap::<&str, Value>::new();
   for session in agents.values().filter(|session| live(session)) {
     let agent = &*session.name;
     let heard = client.heard.get(&*session.id).copied().unwrap_or(0);
@@ -1251,7 +1254,8 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
         client.put(&One("waits", One(agent, serde_json::from_str::<&RawValue>(&session.waits.now)?)));
       }
       if session.commands > heard && let orders = session.orders()? && !orders.is_null() {
-        client.put(&One("commands", One(agent, orders)));
+        let same = lists.iter().find(|(_, one)| **one == orders).map(|(name, _)| json!(name));
+        lists.insert(agent, same.unwrap_or(orders));
       }
       if session.works.n > heard {
         client.put(&One("agents", One(agent, serde_json::from_str::<&RawValue>(&session.works.now)?)));
@@ -1265,6 +1269,9 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
         client.put(&One("flow", (agent, call, text)));
       }
     }
+  }
+  if !lists.is_empty() {
+    client.put(&One("commands", lists));
   }
   client.flows.retain(|(agent, call), _| agents.get(agent).is_some_and(|session| session.open.contains_key(call)));
   let gone: Vec<String> = client.heard.keys().filter(|agent| !agents.get(*agent).is_some_and(live)).cloned().collect();

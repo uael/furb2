@@ -336,7 +336,8 @@ def step(data):
     case _: furb.receive(*event)
   rest()
   while raised() or furb.ask_model() or rested(): loop.drain()
-  waits = {p.id: furb.waits(p) for p in furb.asks.values() if p.id != "room"}
+  busy = lambda p: p.id != "room" or p.unread or p.live(furb.running) or p.live(furb.calls)  # what the words of a person began goes on too
+  waits = {p.id: on for p in furb.asks.values() if busy(p) and ((on := furb.waits(p)) or p.id != "room")}
   asyncio._set_running_loop(None)
   text = json.dumps({"calls": out, "lines": lines, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})
   out.clear(); lines.clear(); gc.enable()

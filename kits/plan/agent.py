@@ -2,7 +2,7 @@
 # What follows is in no text that you read at your start. await read("furb://kits/plan/agent.py", span()) shows it.
 COMMANDS = {"plan": "Think first and change nothing. The agent only thinks and answers until /plan no"}
 # That it is on is one open call, so a restart keeps it, each window reads it, and nothing beside it can say something else. A copy has no calls of its source, so it begins free.
-_LOOKS = "read", "files", "reply", "first_programs", "cost"  # what only looks. Each other kind of call is refused, also one that a later kit brings
+_LOOKS = "read", "files", "reply", "first_programs"  # what only looks. Each other kind of call is refused, also one that a later kit brings
 
 def plan(on=True):
   """Only think and answer, for a person who wants to talk before anything is done: no file changes and no command runs until he takes it back by /plan no."""

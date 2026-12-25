@@ -3,7 +3,7 @@
 use crate::{Out, Result, calls, life::line, memory};
 use rusqlite::{Connection, OptionalExtension as _, Params, params};
 use serde_json::Value;
-use std::path::Path;
+use std::{collections::btree_map::{BTreeMap, Entry}, path::Path};
 
 /// A row as the JSON that a client reads. It stands in each question in place of a view of the connection, for which SQLite would keep some 100 kB for each log.
 macro_rules! shown {
@@ -15,9 +15,6 @@ macro_rules! shown {
       '"said":' || coalesce(said, 'null'))) as entry from entry) as shown"#
   };
 }
-
-/// What the replies of a row of `spent` cost, as SQL.
-const PRICE: &str = "iif(priced, printf(iif(usd < 0.01, ' $%.4f', ' $%.2f'), usd) || ' at list price' || iif(plan = 0, '', iif(plan = priced, ', on a subscription', ', of which ' || plan || ' replies on a subscription')) || iif(priced < replies, ', and ' || (replies - priced) || ' replies told no price', ''), ' No price is known') || '.'";
 
 /// Once an answer holds so many bytes it takes no more rows. The rest comes with the next one.
 const PART: usize = 4 << 20;
@@ -87,12 +84,21 @@ pub(crate) fn since(db: &Connection) -> Result<Vec<(i64, String)>> {
   Ok(told)
 }
 
-/// Each time that the agent let go of its past, on the line that it goes on from.
-pub(crate) fn cuts(db: &Connection) -> Result<Vec<(i64, f64, i64)>> {
-  let mut ask = db.prepare_cached("select row, at, coalesce(json_extract(said, '$[4]'), 0) from entry where row between ? and ? and undone is null and kind = 'forget' and cause > 0 order by row desc")?;
+/// Each time that the agent let go of its past, on the line that it goes on from. `sizes` keeps how large its past was at each, since that stands
+/// behind all that it kept, and a window asks again and again.
+pub(crate) fn cuts(db: &Connection, sizes: &mut BTreeMap<i64, i64>) -> Result<Vec<(i64, f64, i64)>> {
+  let mut ask = db.prepare_cached("select row, at from log where row between ? and ? and undone is null and kind = 'forget' and cause > 0 order by row desc")?;
+  let mut size = db.prepare_cached("select coalesce(json_extract(said, '$[4]'), 0) from entry where row = ?")?;
   let mut cuts = Vec::new();
   for part in line(db, None)? {
-    cuts.extend(ask.query_map(part, |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<Vec<_>>>()?);
+    for one in ask.query_map(part, |r| Ok((r.get(0)?, r.get(1)?)))? {
+      let (row, at) = one?;
+      let size = match sizes.entry(row) {
+        Entry::Occupied(one) => *one.get(),
+        Entry::Vacant(one) => *one.insert(size.query_row([row], |r| r.get(0))?),
+      };
+      cuts.push((row, at, size));
+    }
   }
   cuts.reverse();
   Ok(cuts)
@@ -128,7 +134,8 @@ const WORKS: &str = "
         union all select * from (select row, json_extract(said, '$[2]') as model from entry where kind = 'created' and json_extract(said, '$[2]') != '' order by row desc limit 1)
         union all select * from (select row, json_extract(said, '$[2]') as model from entry where kind = 'reply' and cause > 0 and json_type(said, '$[2]') = 'text' order by row desc limit 1)
         union all select * from (select row, json_extract(said, '$[2]') as model from entry
-          where kind = 'set' and cause = 0 and undone is null and json_extract(said, '$[1]') = 'model' order by row desc limit 1)
+          where kind = 'set' and cause = 0 and undone is null and json_extract(said, '$[1]') = 'model' and row > coalesce(
+            (select row from entry where kind = 'reply' and cause > 0 and json_type(said, '$[2]') = 'text' order by row desc limit 1), 0) order by row desc limit 1)
         union all select * from (select done.row, json_extract(done.said, '$[2]') as model from log as call join log as done on done.key = 'done model' || call.row
           where call.kind = 'model' and call.cause > 0 and json_type(done.said, '$[2]') = 'text' order by call.row desc limit 1)
       ) where model != '' order by row desc limit 1),
@@ -149,28 +156,17 @@ pub(crate) fn about(db: &Connection) -> Result<Value> {
   let pages = db.path().map_or(0, |log| memory::size(Path::new(log)));
   let mut ask = db.prepare_cached("
     select json_object('source', nullif(source, ''), 'by', json_extract(first, '$[3].by'), 'ended', json(iif(ended, 'true', 'false')), 'at', (select at from log order by row desc limit 1), 'open', (select count(*) from call),
-      'size', ?1 + (select page_count * page_size from pragma_page_count, pragma_page_size)) from life")?;
+      'spent', json((select json_group_object(model, json_object('replies', replies, 'read', read, 'written', written, 'new', new, 'out', out,
+        'usd', usd, 'priced', priced, 'plan', plan)) from spent)), 'size', ?1 + (select page_count * page_size from pragma_page_count, pragma_page_size)) from life")?;
   Ok(serde_json::from_str(&ask.query_row([i64::try_from(pages).unwrap_or(i64::MAX)], |r| r.get::<_, String>(0))?)?)
 }
 
-pub(crate) fn first(db: &Connection) -> Result<Option<(String, Option<String>)>> {
+pub(crate) fn first(db: &Connection, after: i64) -> Result<Option<(String, Option<String>)>> {
   let who = "json_extract(said, iif(kind = 'message', '$[1]', '$[5]'))";
-  let first = |of: &str| format!("(select row from entry where kind in ('message', 'ask') and cause = 0 {of} order by row limit 1)");
+  let first = |of: &str| format!("(select row from entry where kind in ('message', 'ask') and row > ?1 and cause = 0 {of} order by row limit 1)");
   let (person, any) = (first(&format!("and coalesce({who}, '@') glob '@*'")), first(""));
   let ask = format!("select cast(json_extract(said, iif(kind = 'message', '$[4]', '$[3]')) as text), {who} from entry where row = coalesce({person}, {any})");
-  Ok(db.prepare_cached(&ask)?.query_row([], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
-}
-
-pub(crate) fn cost(db: &Connection) -> Result<String> {
-  let mut ask = db.prepare_cached(&format!("
-    select model || ', ' || replies || ' replies: ' || printf('%,d', read) || ' tokens read from the cache, ' || printf('%,d', written) || ' written to it, ' || printf('%,d', new)
-      || ' read beside it, ' || printf('%,d', out) || ' put out. ' || cast(round(100.0 * read / max(read + written + new, 1)) as integer) || '% of the input came from the cache.' || {PRICE} from spent order by model"))?;
-  let mut lines = ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
-  if lines.len() > 1 {
-    let sums = "(select sum(usd) as usd, sum(priced) as priced, sum(plan) as plan, sum(replies) as replies from spent)";
-    lines.push(db.query_row(&format!("select 'In all:' || {PRICE} from {sums}"), [], |r| r.get(0))?);
-  }
-  Ok(if lines.is_empty() { "no model answered yet".to_owned() } else { lines.join("\n") })
+  Ok(db.prepare_cached(&ask)?.query_row([after], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
 }
 
 #[cfg(test)]
@@ -179,7 +175,7 @@ mod tests {
   use super::WORKS;
   use rusqlite::{Connection, StatementStatus};
 
-  /// What an agent works with is asked at each of its replies, so it must cost the same after ten answers as after ten thousand.
+  /// What an agent works with is asked at each of its replies, so it must cost the same after ten answers and settings as after ten thousand.
   #[test]
   fn what_it_works_with_costs_the_same_however_long_its_past() {
     let steps = |ends: usize| {
@@ -192,6 +188,7 @@ mod tests {
           (2, 1, 0, 'reply', null, '["reply","room","second",0,[]]'), (3, 0, 0, 'done', 'done reply2', '["done","reply2",["x",7,{"window":9}],null]');"#).unwrap();
       for row in 4..4 + ends {
         db.execute("insert into log(row, cause, at, kind, key, said) values(?1, 0, 0, 'done', 'done files' || ?1, '[\"done\",\"files\",[],null]')", [i64::try_from(row).unwrap()]).unwrap();
+        db.execute("insert into log(row, cause, at, kind, said) values(-?1, 0, 0, 'set', '[\"set\",\"other\",1]')", [i64::try_from(row).unwrap()]).unwrap();
       }
       let mut ask = db.prepare(WORKS).unwrap();
       let said: String = ask.query_row([""], |r| r.get(0)).unwrap();

@@ -96,7 +96,20 @@ def rename(name, new):
 
 async def cost():
   """What each agent of the session spent on each model, in tokens."""
-  return {one["name"]: one["spent"] for one in await agents(ended=True)}
+  return {one["name"]: _bill(one["spent"]) for one in await agents(ended=True)}
+
+def _bill(spent):
+  """What the replies on each model used and cost, and all of them when there are several. A price that no reply told is said to be unknown."""
+  def price(*rows):
+    replies, usd, priced, plan = (sum(one[what] for one in rows) for what in ("replies", "usd", "priced", "plan"))
+    if not priced: return "No price is known."
+    on = "" if not plan else ", on a subscription" if plan == priced else f", of which {plan} replies on a subscription"
+    return f"${usd:.{4 if usd < .01 else 2}f} at list price{on}" + f", and {replies - priced} replies told no price" * (priced < replies) + "."
+  lines = []
+  for model, one in spent.items():
+    share = one["read"] / max(one["read"] + one["written"] + one["new"], 1)
+    lines.append(f"{model}, {one['replies']} replies: {one['read']:,} tokens read from the cache, {one['written']:,} written to it, {one['new']:,} read beside it, {one['out']:,} put out. {share:.0%} of the input came from the cache. {price(one)}")
+  return "\n".join(lines + [f"In all: {price(*spent.values())}"] * (len(lines) > 1)) or "no model answered yet"
 
 async def recap(since="", everywhere=False) -> str:
   """Where things stand, for a person who asks, comes back, or wonders if the session can be closed: what came of his last wish, what waits for him, what each agent has in work, what ended, the commits, and what is still open. since is 2h, 09:00, yesterday or "monday 18:00", and without it the last time that he asked. everywhere=True takes all sessions of this machine. Any other words, as recap("red door"), say who has that work in whichever session and since when, or what came of it."""

@@ -3,7 +3,7 @@
 use crate::{Birth, Fault, Log, Result, events::digested, memory, spares};
 use furb_machine::files;
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension as _, params};
-use std::{fs, io::{self, Read as _, Write as _}, mem, path::{Path, PathBuf}, sync::Weak};
+use std::{cell::RefCell, fs, io::{self, Read as _, Write as _}, mem, path::{Path, PathBuf}, sync::Weak};
 
 /// The version of the tables, as `user_version` of the file. A log of another version is refused and stays as it is, so a new one leaves each log
 /// that stands behind. A new table needs none, since each start makes the tables that are missing, and neither does another view [`ENTRY`].
@@ -69,7 +69,7 @@ fn ready(path: &Path) -> Result<Log> {
   }
   to.commit()?;
   let file = fs::File::open(path).map_err(Fault::at(path))?;
-  Ok(Log { db, file: Some(file), path: path.to_owned(), spared: spares::last(path), proof: Weak::new(), synced: None })
+  Ok(Log { db, file: Some(file), path: path.to_owned(), spared: spares::last(path), proof: Weak::new(), synced: None, cut: RefCell::default() })
 }
 
 pub(crate) fn unsynced(log: &mut Log) -> Option<PathBuf> {
