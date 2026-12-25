@@ -810,6 +810,7 @@ def play(rounds, harnesses):
       for _ in range(2):
         if not online(held): return {"fault": "not begun"}
         if not (row := Run(*pair, given["model"], port).play()).get("broken"): break
+      if str(row.get("broken", "")).startswith("it asked no model"): held.set()  # twice, so its program does not start in this room and each later run would end so: eight did before somebody looked
     except Exception as fault: row = {"harness": pair[0], "task": pair[1], "fault": f"{type(fault).__name__}: {fault}"[:900]}
     print(json.dumps({k: v for k, v in row.items() if k not in ("t", "label", "model", "version")}), flush=True); return row
   with concurrent.futures.ThreadPoolExecutor(int(given["at-once"])) as side: rows = [*side.map(one, todo)]
