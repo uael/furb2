@@ -135,16 +135,20 @@ class Limits(Night):
 
 def main():
   plant = "--plant" in sys.argv
-  s = Limits(1, plant)
+  s, ends = Limits(1, plant), []
   try:
     s.all()
     if not plant: s.judge()
-  except Exception as why: s.wrong.append(f"{s.scene}: {why}")
+  except Exception as why:
+    s.wrong.append(f"{s.scene}: {why}")
+    # A run at GitHub keeps some 400 signs of each line, so each thing has its own
+    ends = [f"It ended at {time.time():.2f}", *(f"{path.parent.name}: {[(key, one) for key, one in json.loads(path.read_text()).items() if key in ('until', 'asked', 'tried')]}" for path in s.folder.glob("state/furb/claude/accounts/*/limits.json")),
+      *(f"it says {str(said)[-300:]}" for said in s.said()), *(row[:12] + row[-200:] for row in subprocess.run(["pgrep", "-lf", f"{s.folder}/h/sessions"], capture_output=True, text=True).stdout.splitlines())]
   finally:
     s.daemon.kill(); s.daemon.wait()
     subprocess.run(["pkill", "-KILL", "-f", str(s.folder)])
   print(f"{len(s.items)} items in 3 agents, {len(s.tries())} asks of the model")
-  if s.wrong and not plant: s.wrong.append("The asks, each with its account, its time, who began it and its words: " + (s.folder / "tries").read_text())
+  if s.wrong and not plant: s.wrong.append("\n".join(ends)); s.wrong.append("The asks, each with its account, its time, who began it and its words: " + (s.folder / "tries").read_text())
   if plant: s.wrong = [] if (seen := [why for why in s.wrong if why.startswith("minute")]) else [f"NOT SEEN: each agent tries a full account by itself. {s.wrong[:2]}"]
   print(*(s.wrong[:8] or [f"the control is seen: {seen[0]}" if plant else "no fault"]), sep="\n")
   if not s.wrong: shutil.rmtree(s.folder)
