@@ -2,7 +2,7 @@
 //! the widgets of a kit start others where the person sits: a microphone, a camera or a browser is there. The end of what it reads tells
 //! a program that nobody needs it any more, or that the window is gone, and it ends by itself, so it can bring to a good end what it does.
 use crate::{Fault, Result};
-use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::{Errno, retry_on_intr}, process::{Pid, WaitOptions, waitpid}};
+use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::{Errno, retry_on_intr}, net::sockopt::set_socket_send_buffer_size, process::{Pid, WaitOptions, waitpid}};
 use serde_json::value::RawValue;
 use std::{io::{self, ErrorKind, Read as _, Write as _}, mem, net::Shutdown, os::{fd::OwnedFd, unix::net::UnixStream}, process::{Child, Command}, thread};
 
@@ -43,6 +43,8 @@ impl Program {
   pub(super) fn start(mut command: Command) -> io::Result<Self> {
     let (stream, its) = UnixStream::pair()?;
     stream.set_nonblocking(true)?;
+    // macOS gives 8 KB, and for each part more both sides wait for a processor: a page of 2.5 MB took 0.47 s at a load of 90, and 0.20 s so. When it is refused, only that is so.
+    let _wide = set_socket_send_buffer_size(&its, 1 << 20);
     let (input, faults) = (OwnedFd::from(its.try_clone()?), OwnedFd::from(its.try_clone()?));
     let child = command.stdin(input).stdout(OwnedFd::from(its)).stderr(faults).spawn()?;
     Ok(Self { child, stream, rest: Vec::new(), out: Vec::new(), ends: false, why: String::new() })
