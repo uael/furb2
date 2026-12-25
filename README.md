@@ -4,7 +4,7 @@
 
 # furb
 
-**A coding agent for the terminal with no tool calls. Each reply of the model is a Python program, which runs while the model is still writing it. The same programs can change furb itself: ask for a new part of the window or a new habit of the agent, and it is there in the session that you have open.**
+**A coding agent with no tool calls. Each reply of the model is a Python program, which runs while the model is still writing it. The same programs can change furb itself: ask for a new part of the window or a new habit of the agent, and it is there in the session that you have open.**
 
 One reply can do what takes several rounds of tool calls elsewhere. With Claude Sonnet 5.6 a task cost about 40 percent less than in Claude Code: [what we measured](#measured).
 
