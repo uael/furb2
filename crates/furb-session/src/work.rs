@@ -6,6 +6,7 @@ use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_log::{Damage, Log, Memory, PAGE, Past, Spare, Step};
 use furb_machine::{files::{self, Basis, Change, FRONT, Got, Kept, Outcome}, job::{self, End, How, Output, Spec}, now};
 use memmap2::MmapMut;
+use rustix::param::page_size;
 use serde_json::{Value, json, value::RawValue};
 use std::{cell::Cell, fs, hash::{BuildHasher as _, Hasher as _}, io, iter, os::unix::fs::FileExt as _, path::{Path, PathBuf}, rc::Rc};
 
@@ -95,7 +96,7 @@ fn print(page: &[u8]) -> u64 {
 fn copied(whole: &[u8], before: &[u64], (row, at): (i64, f64), by: String) -> io::Result<(Vec<u64>, Memory)> {
   let own = files::written(whole, PAGE).into_iter().zip(before.iter().map(Some).chain(iter::repeat(None)));
   let new: Vec<u64> = whole.chunks(PAGE).zip(own).map(|(page, own)| if let (false, Some(old)) = own { *old } else { print(page) }).collect();
-  let places: Vec<usize> = (0..new.len()).filter(|at| before.get(*at) != new.get(*at)).collect();
+  let places = whole_pages(&new, before, page_size().div_ceil(PAGE));
   // No `Vec`: macOS counts a large buffer that was freed as the process's own for good, 145 MB of them after 20 agents.
   let mut bytes = MmapMut::map_anon(places.len() * PAGE)?;
   for (page, to) in places.iter().filter_map(|at| whole.chunks(PAGE).nth(*at)).zip(bytes.chunks_mut(PAGE)) {
@@ -103,6 +104,12 @@ fn copied(whole: &[u8], before: &[u64], (row, at): (i64, f64), by: String) -> io
   }
   let sum = sum(&new);
   Ok((new, Memory { row, at, by, size: whole.len(), sum, places, bytes }))
+}
+
+/// The places where the prints differ, with each other place of the same `part`, a page of the machine. A write of less than one reads the rest
+/// from the disk first, 16 KB for each 4 KB on macOS.
+fn whole_pages(new: &[u64], before: &[u64], part: usize) -> Vec<usize> {
+  (0..new.len()).filter(|at| (at - at % part..).take(part).any(|at| before.get(at) != new.get(at))).collect()
 }
 
 /// The [`print`] of each page of a memory that stands in a file.
@@ -305,6 +312,18 @@ mod tests {
   use compio::runtime::Runtime;
   use furb_machine::files::digest;
   use std::{env, process};
+
+  /// One part of a page of the machine is never written alone, and a page where nothing changed is not written.
+  #[test]
+  fn a_save_writes_whole_pages_of_the_machine() {
+    let before = [0; 12];
+    let mut new = before.to_vec();
+    new[6] = 1;
+    assert_eq!(whole_pages(&new, &before, 4), [4, 5, 6, 7]);
+    assert_eq!(whole_pages(&new, &before, 1), [6]);
+    new.extend([0, 0]);
+    assert_eq!(whole_pages(&new, &before, 4), [4, 5, 6, 7, 12, 13], "a memory that grew ends within a page");
+  }
 
   /// Who goes back deletes a file only when the end of its write says that nothing stood there, and after a kill nothing else tells it.
   #[test]

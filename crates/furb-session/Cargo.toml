@@ -20,6 +20,6 @@ compio = { workspace = true }
 memmap2 = { workspace = true }
 nucleo-matcher = { workspace = true }
 futures-util = { workspace = true, default-features = false, features = ["std", "async-await-macro"] }
-rustix = { workspace = true, features = ["net", "time"] }
+rustix = { workspace = true, features = ["net", "param", "time"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
