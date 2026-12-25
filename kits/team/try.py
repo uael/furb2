@@ -36,6 +36,12 @@ class Room:
     self.runs.append(run)
     return run
 
+def until(so):
+  """Wait for what a case rests on, 30 s at most: a fixed time is too short on a busy machine, and two that began at once then came in any order."""
+  for _ in range(300):
+    if so(): return
+    time.sleep(.1)
+
 def gone(room):
   """Another machine that gives no answer holds up one command, and not each: the next ones run here at once, and after a while one alone tries it again."""
   room.program.write_text(room.program.read_text().replace("SLOW, GONE = 20, 5 * 60", "SLOW, GONE = .5, 5 * 60"))
@@ -73,9 +79,11 @@ def got(run):
 def places(room):
   """Two places for five commands: two at once at most, a short one before the long ones that wait, and the wait is told."""
   log = room.at / "../log"
-  one = lambda name, most: room.begin("heavy", most, 2, who=name, command=f"echo +{name} >> {log}; seen=0; for n in $(seq 200); do case {name} in a|b) ;; *) break;; esac; [ $(ls .git/team/*.waits | wc -l) -ge 3 ] && seen=$((seen + 1)) || seen=0; [ $seen -ge 12 ] && break; sleep .1; done; echo -{name} >> {log}")  # the first two hold theirs until three have waited for a while
-  runs = [one("a", 600), one("b", 600)]; time.sleep(.3)
-  runs += [one("c", 600), one("d", 600)]; time.sleep(.3); runs += [one("short", 60)]
+  holds = "since=0; until [ $SECONDS -ge 40 ]; do set -- .git/team/*.waits; [ $# -ge 3 ] || since=$SECONDS; [ $((SECONDS - since)) -ge 3 ] && break; done"  # until three have waited for a while. It computes all the time, since one that sleeps gives its place back
+  one = lambda name, most, body=":": room.begin("heavy", most, 2, who=name, command=f"echo +{name} >> {log}; {body}; echo -{name} >> {log}")
+  waits = lambda many: until(lambda: len([*(room.at / ".git/team").glob("*.waits")]) >= many)
+  runs = [one("a", 600, holds), one("b", 600, holds)]; until(lambda: log.exists() and len(log.read_text().split()) == 2)
+  runs += [one("c", 600), one("d", 600)]; waits(2); runs += [one("short", 60)]
   [run.communicate(timeout=60) for run in runs]
   now, most, order = 0, 0, []
   for row in log.read_text().split():
@@ -98,7 +106,9 @@ def known(room):
   says = lambda name: f"echo {name} >> {log}"
   (own := room.at / ".git/team").mkdir(exist_ok=True)
   (own / "lines.jsonl").write_text("".join(json.dumps({"kind": "heavy", "at": 1, "who": "", "what": "", "like": f"echo {name} >> log", "seconds": took, "held": took, "code": 0}) + "\n" for name, took in (("slow", 90), ("quick", 2))))
-  runs = [room.begin("heavy", 60, 1, command="sleep 2.5")]; time.sleep(.4); runs += [room.begin("heavy", 60, 1, command="cd . && A='b c' " + says("slow"))]; time.sleep(.4); runs += [room.begin("heavy", 60, 1, command=says("quick"))]
+  waits = lambda many: until(lambda: len([*own.glob("*.waits")]) == many)
+  runs = [room.begin("heavy", 60, 1, command=f"touch {log}.on; until [ -e {log}.free ]; do sleep .1; done; sleep 1.5")]; until(pathlib.Path(f"{log}.on").exists)
+  runs += [room.begin("heavy", 60, 1, command="cd . && A='b c' " + says("slow"))]; waits(1); runs += [room.begin("heavy", 60, 1, command=says("quick"))]; waits(2); pathlib.Path(f"{log}.free").touch()
   said = [run.communicate(timeout=30)[0] for run in runs]
   if (order := log.read_text().split()) != ["quick", "slow"]: return f"they ran as {order}"
   if "and 2 wait: play it as several" not in said[0]: return f"the long one says {said[0]!r}"
@@ -132,7 +142,6 @@ def single(room):
 
 def short(room):
   """While memory is short, two places take one command at a time, and all of them still run."""
-  if sys.platform != "darwin": return
   room.says("sysctl", "2 24"); room.idle(90)
   log = room.at / "../log"
   for run in [room.begin("heavy", 600, 2, command=f"echo + >> {log}; sleep 1.5; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=20)
@@ -140,7 +149,6 @@ def short(room):
 
 def roomy(room):
   """macOS says that memory is short while more than half of it is free: three commands go side by side, and never four."""
-  if sys.platform != "darwin": return
   room.says("sysctl", "2 53"); room.idle(90)
   log, now, most = room.at / "../log", 0, 0
   for run in [room.begin("heavy", 600, 4, command=f"echo + >> {log}; sleep 1.5; echo - >> {log}") for _ in range(6)]: run.communicate(timeout=30)
@@ -229,7 +237,7 @@ BURN = "import time; t = time.time()\nwhile time.time() < t + 5: pass"
 def third(room, one):
   """Two of these hold both places, one more comes, and how many of the two had ended when it ran."""
   room.program.write_text(room.program.read_text().replace("LOOK, LOOKS = 2, 10", "LOOK, LOOKS = .1, 4")); log = room.at / "../log"
-  runs = [room.begin("heavy", 600, 2, command=f"{one}; echo ended >> {log}") for _ in range(2)]; time.sleep(.5)
+  runs = [room.begin("heavy", 600, 2, command=f"echo >> {log}.on; {one}; echo ended >> {log}") for _ in range(2)]; until(lambda: (on := pathlib.Path(f"{log}.on")).exists() and len(on.read_text()) == 2)
   room.begin("heavy", 600, 2, command=f"echo third >> {log}").communicate(timeout=60)
   said = log.read_text().split(); [run.kill() for run in runs if run.poll() is None]
   return said.index("third")
@@ -249,15 +257,16 @@ def leaves(room):
 
 def tells(room):
   """Who waits reads how many places there are and who holds them, and looks at the machine once in two seconds."""
-  room.says("sysctl", f"1 90\\n'; echo >> {room.at.parent}/$(basename $0) #"); room.says("iostat", f"us sy id 1m\\n9 9 0 1\\n9 9 0 1\\n'; sleep .2; echo >> {room.at.parent}/$(basename $0) #")
+  looks = ("sysctl", "iostat") if sys.platform == "darwin" else ("vmstat",)
+  room.says("sysctl", f"1 90\\n'; echo >> {room.at.parent}/$(basename $0) #"); room.says(looks[-1], f"us sy id 1m\\n9 9 0 1\\n9 9 0 1\\n'; sleep .2; echo >> {room.at.parent}/$(basename $0) #")
   for name in "ada", "bo": room.begin("heavy", 600, 2, who=name, command="sleep 6")
   for _ in range(100):
     if sorted(path.read_text() for path in room.at.glob(".git/team/place*")) == ["ada", "bo"]: break
     time.sleep(.1)
-  for name in "sysctl", "iostat": (room.at.parent / name).write_text("")
+  for name in looks: (room.at.parent / name).write_text("")
   out = room.begin("heavy", 600, 2, who="cy", command="echo ran").communicate(timeout=30)[0]
   if out.split("\n")[0] not in ("[waits for a place: 2 places, held by ada, bo]", "[waits for a place: 2 places, held by bo, ada]"): return f"who waits reads {out!r}"
-  if sys.platform == "darwin" and (looks := [len((room.at.parent / name).read_text()) for name in ("sysctl", "iostat")]) and max(looks) > int(re.search(r"waited (\d+) s", out)[1]) / 2 + 1.5: return f"it looked at the machine {looks} times: {out}"
+  if max(looks := [len((room.at.parent / name).read_text()) for name in looks]) > int(re.search(r"waited (\d+) s", out)[1]) / 2 + 1.5: return f"it looked at the machine {looks} times: {out}"
 
 def left(room):
   """A command is over once it ended, though what it left behind still holds its output open."""
@@ -336,7 +345,8 @@ def play(case, text):
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
   every = places, cut, away, gone, aged, known, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
-  if apart := {one[0].__name__ for one in PLANTS if one[0] not in every}: sys.exit(f"these cases stand in no list, so nobody plays them: {', '.join(apart)}")
+  if sys.platform != "darwin": every = [one for one in every if one not in (short, roomy)]; print("left out: short and roomy, since macOS alone says that memory is short")
+  elif apart := {one[0].__name__ for one in PLANTS if one[0] not in every}: sys.exit(f"these cases stand in no list, so nobody plays them: {', '.join(apart)}")
   cases = [one for one in every if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(10)  # each has a room of its own, and waits most of the time
   for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
