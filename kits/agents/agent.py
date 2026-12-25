@@ -32,7 +32,7 @@ def resume(name=""):
 # What follows is in no text that you read at your start. await read("furb://kits/agents/agent.py", span()) shows it.
 COMMANDS = {"agents": "See the agents and their work. Who works, who waits and for what, with the model of each", "models": "List the models. Those that can answer now, with the efforts of each", "cost": "See the tokens that were used. What each agent used on each model", "pause": "Pause the agent. It and those that it began ask no model until /resume or your next word", "resume": "Go on after a pause. The paused agent works again, and so do those that it began", "rename": "Rename an agent. It stays the same agent, with its past and its work", "recap": "See what happened since a moment. What was done, what is in work and what waits for you", "btw": "Ask something aside. A copy of the agent answers, and the work goes on", **dict.fromkeys("start_agent fork consult handover retire step".split(), ""), "wake": "/resume"}
 WORDS = {"pause": {"name": "agent that goes on", "why": ""}, "resume": {"name": "paused agent"}, "step": {"name": "paused agent"}, "retire": {"name": "agent"}, "recap": {"since": ["today", "2h", "yesterday"]}, "btw": {"question": ""}, "rename": {"name": "agent", "new": ""}, "fork": {"source": "agent", "model": "model"}, "consult": {"who": "agent"}, "start_agent": {"model": "model"}}
-import json, shlex as _shlex
+import json, shlex as _shlex, time as _time
 
 if (_asks := "# Who can answer beside you: ask() and start_agent() take these names\nprint(*await models())") not in _START: _START.append(_asks)
 
@@ -55,7 +55,17 @@ async def agents(ended=False):
   every = [_One(one) for one in await talk("", look="", agents=True)]
   shown = _All(one for one in every if ended or not one.get("ended"))
   shown.left = len(every) - len(shown)
+  await _limits(shown)
   return shown
+
+async def _limits(every):
+  """A model can be at its limit for days, and who waited 36 minutes for six such agents read that they are at work. The provider writes until when into its open reply. A wait of some minutes is usual, and nobody is told of it."""
+  of = {f"{one.get('born') or one['name']}/jobs/{name}/out": one for one in every for ask in (one.get("asks") or {}).values() for name in ask.get("waits") or () if name[:5] == "reply"}
+  if not of: return
+  at = None
+  for row in (await bash(f"""cd "$TMPDIR/../.." && for one in {_shlex.join(of)}; do echo "$one"; tail -n 20 "$one" | grep -E '"(waits|text|spent)":' | tail -n 1; done 2>/dev/null""", timeout=30, ok=None)).split("\n"):
+    at = of.get(row, at)
+    if row[:1] == "{" and at and (until := json.loads(row).get("until") or 0) > loop().time() + 600: at["limit"] = {"why": json.loads(row).get("waits"), "until": until}
 
 class _All(list):
   """The list of agents, with how many ended ones it leaves out. Printed, one line says how each one stands that owes something or stands still, and the others are names: whole it was 18,000 tokens, and who printed it wanted a name. The value has all."""
@@ -66,8 +76,8 @@ class _All(list):
     for one in self:
       owes = " | ".join(_short(ask.get("text") or "") for id, ask in (one.get("asks") or {}).items() if id not in ("room", "setup"))
       runs, on = (one.get("open") or 0) - (one["name"] == me.name), [to for who, to in asked if who == one["name"]]  # this look itself is one of your calls
-      state = "ended" if one.get("ended") else "rests" if one.get("rests") else "stands still" if one.get("halted") else f"waits for {', '.join(dict.fromkeys(on))}" if on and runs <= len(on) else "at work" if owes or runs > 0 else "idle"
-      if state not in ("idle", "rests", "ended"): rows.append(_short(f"{one['name']}  {state}  {one.get('model') or ''}  {(one.get('used') or 0) // 1000}k  {one.get('halted') or owes or ('' if state[:5] == 'waits' else f"{runs} call{'s' * (runs != 1)}")}".rstrip(), 240))
+      state = "ended" if one.get("ended") else "rests" if one.get("rests") else "stands still" if one.get("halted") else f"waits for its model until {_time.strftime('%a %d %b %H:%M', _time.gmtime(one['limit']['until']))} UTC" if one.get("limit") else f"waits for {', '.join(dict.fromkeys(on))}" if on and runs <= len(on) else "at work" if owes or runs > 0 else "idle"
+      if state not in ("idle", "rests", "ended"): rows.append(_short(f"{one['name']}  {state}  {one.get('model') or ''}  {(one.get('used') or 0) // 1000}k  {one.get('halted') or ' | '.join(filter(None, [one.get('limit', {}).get('why'), owes])) or ('' if state[:5] == 'waits' else f"{runs} call{'s' * (runs != 1)}")}".rstrip(), 240))
       else: rest[{"idle": "Idle", "rests": "At rest until a word comes", "ended": "Ended"}[state]].append(one["name"])
     more = [f"{state}, {len(names)}: {', '.join(names)}" for state, names in rest.items() if names] + [f"Ended, {self.left}: await agents(ended=True) tells them"] * bool(self.left)
     return "\n".join([*rows, *(row if len(row) <= 600 else f"{row[:600]} ..." for row in more)])

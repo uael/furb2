@@ -57,6 +57,8 @@ PLANTS = [
   ("who waits for a paused agent reads nothing", "  for p in [*asks.values()]: start(_waits_for, p, how)", "  pass"),
   ("the key of a person asks a model of each that waits", "  if asks_now: send", "  if True: send"),
   ("who paused it is named twice", '  if who[0] == "@": why = re.sub', '  if False: why = re.sub'),
+  ("one whose model is at its limit is told as at work", "  await _limits(shown)\n", ""),
+  ("a wait of a minute is told as a limit", "loop().time() + 600", "0"),
   ("one that runs a command is told as idle", "if owes or runs > 0 else", "if owes else"),
   ("one that waits for an agent is told as at work", "if on and runs <= len(on) else", "if False else"),
   ("a task is cut inside of a word", '(text[:most].rpartition(" ")[0] or text[:most])', "text[:most]"),
@@ -336,6 +338,17 @@ def crafted(texts, Walk):
     if not waiting(w, "reply"): return "the first message is not answered"
     if not given and not any(t[1].strip() == "42" for t in w.furb.history): return f"it does not read what its first programs printed: {w.furb.history}"
 
+def limited(texts, Walk):
+  """The model of an agent is at its limit until tomorrow, and the list says so. One that writes, and one that waits for some minutes, are at work."""
+  w, give = begun(texts, Walk); give("print(await agents())"); [(name, _)] = waiting(w, "agents")
+  owes = lambda n: {"ask9": {"text": "look at the beds", "who": "main", "waits": [f"reply{n}"]}}
+  w.give(name, [{"name": "pump", "born": "old pump", "open": 1, "asks": owes(7)}, {"name": "beds", "open": 1, "asks": owes(8)}, {"name": "door", "open": 1, "asks": owes(9)}])
+  [(name, words)] = waiting(w, "bash")
+  if "'old pump/jobs/reply7/out'" not in words[0]: return f"it looks for the reply with {words[0]}"
+  w.give(name, [0, 'old pump/jobs/reply7/out\n{"until": 90000, "waits": "limit: the week is used up"}\nbeds/jobs/reply8/out\n{"text": "print(1)"}\ndoor/jobs/reply9/out\n{"waits": "limit: too many at once", "until": 60}\n'])
+  read_ = next((t[1] for t in w.furb.history + w.furb.inbox if t[0][:5] == "from " and "look at the beds" in t[1]), "").strip().split("\n")
+  if read_ != ["pump  waits for its model until Fri 02 Jan 01:00 UTC    0k  limit: the week is used up | look at the beds", "beds  at work    0k  look at the beds", "door  at work    0k  look at the beds"]: return f"who waits for a model is told as {read_}"
+
 def together(texts, Walk):
   """The cost is of all agents and the list of those that live, and an end keeps the past unless it says otherwise."""
   w, give = begun(texts, Walk); give("print(await cost())")
@@ -546,7 +559,7 @@ def carried(texts, Walk):
   told = "\n".join(text for _, text in w.furb.history + w.furb.inbox)
   if "no session is named s 2" not in told: return f"the agent reads {told[-300:]}"
 
-SCENES = {"words to another session": carried, "a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "a copy that nobody names": called, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
+SCENES = {"words to another session": carried, "a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "a copy that nobody names": called, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "a model at its limit for a day": limited, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""
