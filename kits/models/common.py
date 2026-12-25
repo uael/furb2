@@ -46,7 +46,9 @@ def stands(*place):
   return os.path.join(HOME, *(re.sub(r"\W+", "_", one) for one in place)) + ".json"
 
 
-def far(who, no): return Fault("no network", "%s cannot be reached (%s)" % (who, getattr(no, "reason", None) or no))
+def far(who, no):
+  if isinstance(no, urllib.error.HTTPError): return refusal(no.code, no.read().decode(errors="replace"), no.headers)
+  return Fault("no network", "%s cannot be reached (%s)" % (who, getattr(no, "reason", None) or no))
 
 
 def touched(path):

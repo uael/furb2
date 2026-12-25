@@ -265,7 +265,7 @@ def main():
     if not way:
       whys = {one.account.name: "%s: %s" % (one.account.name, one.account.out[2] or one.account.known().get("why")) for one in all_}
       ends = [end for end in (one.account.ends(one.name) for one in all_) if end > time.time()]
-      wait("%s. %s" % ("; ".join(whys.values()) or "no account answers for %s: /login" % ask["model"], "It goes on by itself then, or a minute after the limit is lifted" + ", and kits.models.fallback names a model that goes on meanwhile" * (not settings["fallback"]) if ends else "It goes on once that is there"),
+      wait("%s. %s" % ("; ".join(whys.values()) or "no account answers for %s: /login" % ask["model"], "It goes on by itself then, or a minute after the limit is lifted" if ends else "It goes on once that is there"),
         min(ends, default=None), lambda: any(one.account.ready(one.name, 60) for one in all_), **{"down": round(min(ends) / 600) * 600} if ends else {})
       continue
     if before and before is not way: say(waits="%s goes on with %s. %s: %s" % (way.account.name, way.model, before.account.name, lost), until=None)
@@ -297,7 +297,7 @@ def main():
     known = load(path)
     since = known["since"] if time.time() - known.get("last", 0) < 900 else t.since  # one moment for all that this host leaves alone
     tidy(lambda: save(path, {"since": since, "last": time.time()}))
-    wait("No reply from %s since %s: %s. Nothing is lost: try %d comes at %s" % (way.account.name, CLOCK(since), no, tries + 1, time.strftime("%H:%M:%S", time.localtime(until))), until, lambda: time.time() >= until, down=round(since))
+    wait("No reply from %s since %s, asked again at %s: %s. Nothing is lost" % (way.account.name, CLOCK(since), time.strftime("%H:%M:%S", time.localtime(until)), no), until, lambda: time.time() >= until, down=round(since))
 
 
 def sweep():
@@ -344,8 +344,11 @@ def login(service, name=""):
   own, others = [dict(one.given, of=service) for one in accounts(service, settings)], [one for one in settings["accounts"] if one.get("of", one["name"]) != service]
   name = name or (own[0]["name"] if own else service)
   known = next((one for one in own if one["name"] == name), {"name": name, "of": service})
-  try: given = maker(service).login(name, Account(service, known), settings)
-  except (Fault, *LOST) as no: return say(done=str(no if isinstance(no, Fault) else far(service, no)))
+  try:
+    given = maker(service).login(name, Account(service, known), settings)
+    if maker(service) is openai: openai.looks(Account(service, given), settings)  # a key that is refused is no sign-in
+  except (Fault, *LOST) as no:
+    if getattr(no, "code", 0) != 404: return say(done=str(no if isinstance(no, Fault) else far(service, no)))
   own = [given if one is known else one for one in own] if known in own else own + [given]
   if own + others != settings["accounts"]: say(set={"accounts": own + others})
   with Account(service, given).changes() as kept: kept.update(signed=time.time(), full={}, shut=0, why="")
