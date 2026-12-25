@@ -24,8 +24,7 @@ import SwiftUI
     didSet {
       guard voice != oldValue else { return }
       UserDefaults.standard.set(voice, forKey: "voice")
-      line.voice = voice
-      line.tell(["voice": voice])
+      if !told { line.tell(["voice": voice]) }
       Task { await learns() }
     }
   }
@@ -57,7 +56,6 @@ import SwiftUI
   private struct Phrase: Codable { let rate: Double, packets: [Data] }
 
   init() {
-    line.voice = voice
     line.hears = { [weak self] in self?.takes($0) }
     line.sounds = { [weak self] data in
       guard let self, on else { return }
@@ -241,6 +239,12 @@ import SwiftUI
       away = 0
       if phrases.isEmpty { Task { await learns() } }
     case "life":
+      // He can ask for another one by speaking. One that he picked here and that is still on its way stays.
+      if let now = event.voice, !line.queue.contains(where: { $0.kind == .event }) {
+        told = true
+        voice = now
+        told = false
+      }
       down = event.down != nil
       let works = event.works == true && !down
       life = event.down.map { "furb is away: \($0)" } ?? (works ? event.why ?? "furb is working" : "")

@@ -333,7 +333,7 @@ function send() {
 function dial() {
   clearTimeout(line.timer);
   if (line.socket || !(call?.ready || line.queue.length)) return;
-  const words = new URLSearchParams({ client, page, voice: $("voice").value, ...(call && { call: 1, epoch: line.epoch, got: line.got }) });
+  const words = new URLSearchParams({ client, page, ...(call && { call: 1, epoch: line.epoch, got: line.got }) });
   const socket = line.socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${words}`);
   line.call = call;
   line.seen = Date.now();
@@ -400,6 +400,7 @@ function control(event) {
     line.owes = owes;
     line.works = event.works && !event.down;
     line.waits = event.waits;
+    if (event.voice !== $("voice").value && !line.queue.some(one => one.kind === EVENT)) { $("voice").value = event.voice; learn(); }  // he can ask for another one by speaking
     return;
   }
   if (event.is_ === "works") return call && soft(call, event.owes);
@@ -805,14 +806,8 @@ $("mute").onclick = () => {
   if (call.muted) { rest(call); still(call); } else cue(call, "listen");
   paint();
 };
-if ([...$("voice").options].some(one => one.value === localStorage.voice)) $("voice").value = localStorage.voice;
 $("only").onchange = () => tell({ all: !$("only").checked });
-$("voice").onchange = () => {
-  localStorage.voice = $("voice").value;
-  // With no call the next one takes it from the address.
-  if (call) tell({ voice: $("voice").value });
-  learn();
-};
+$("voice").onchange = () => { tell({ voice: $("voice").value }); learn(); };
 
 // What an earlier page left goes first.
 async function resume() {

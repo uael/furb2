@@ -8,6 +8,18 @@ type = "model"
 default = "opus/low"
 about = "The model that answers you. What counts is how soon its first sentence is there: it hands each longer work to the main agent"
 
+[settings.voice]
+title = "Voice"
+type = "Marie or Marie, happy or Marie, curious or Hélène or Camille or Chloé or Céleste"
+default = "Marie"
+about = "The voice that you hear. The page and the app choose it too, and so do your words in a call"
+
+[settings.pace]
+title = "Pace of the voice"
+type = "number"
+default = 1
+about = "How fast the voice speaks: 1.2 is a fifth faster and 0.9 a tenth slower, from 0.6 to 2. In a call you can just ask for it"
+
 [settings.port]
 title = "Page port"
 type = "number"

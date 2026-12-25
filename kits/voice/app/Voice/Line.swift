@@ -32,7 +32,6 @@ nonisolated struct Event: Decodable, Sendable {
   @ObservationIgnored var taken: () -> Void = {}
   /// The seconds of the voice that still wait to sound here: only the phone knows what he heard.
   @ObservationIgnored var left: () -> Double? = { nil }
-  @ObservationIgnored var voice = "Marie"
   /// Whether a call wants the line. With none it stands only while something waits to be sent.
   /// Of what sounded in a call before nothing is here, so a call that begins asks for the rest anew.
   @ObservationIgnored var calls = false { didSet { if calls { epoch = "" } } }
@@ -89,7 +88,7 @@ nonisolated struct Event: Decodable, Sendable {
     guard task == nil, calls || !queue.isEmpty, let address = Self.address, var parts = URLComponents(url: address, resolvingAgainstBaseURL: false) else { return }
     parts.scheme = parts.scheme == "http" ? "ws" : "wss"
     parts.path = "/live"
-    parts.queryItems = [.init(name: "client", value: client), .init(name: "page", value: page), .init(name: "voice", value: voice)]
+    parts.queryItems = [.init(name: "client", value: client), .init(name: "page", value: page)]
     if calls { parts.queryItems! += [.init(name: "call", value: "1"), .init(name: "epoch", value: epoch), .init(name: "got", value: String(got))] }
     guard let url = parts.url else { return }
     let task = URLSession.shared.webSocketTask(with: url)

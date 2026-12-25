@@ -69,6 +69,11 @@ class Room:
       self.store["call"] = now
       self.put(key="voice-" + secrets.token_hex(8), to=self.agent, command=f"/in_call {'yes' if now else 'no'}")
 
+  def sets(self, key, value):
+    """Set something in his name, as a command that he types. It holds here at once, so that no phone is told the old value meanwhile."""
+    self.config[key] = value
+    self.put(key="voice-" + secrets.token_hex(8), to=self.agent, command=f"/config {key} {value}")
+
   def flush(self):
     """Say what the log does not hold yet. A key counts once, so a line that is said again changes nothing."""
     for key, about, text in self.store.box():

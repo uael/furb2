@@ -332,10 +332,11 @@ class Phone:
     self.yard, self.client, self.queue, self.count, self.epoch, self.got = yard, uuid.uuid4().hex[:8], [], 0, "", 0
     self.events, self.states, self.seconds, self.socket, self.rate, self.still = [], [], 0, None, 24000, False
     self.left = None  # gives the seconds that still wait to sound, for a phone that says so
+    self.sound = array.array("h")  # all that the voice said
 
   async def call(self):
     self.http = aiohttp.ClientSession()
-    words = {"client": self.client, "page": "p", "voice": "Marie", "call": "1", "epoch": self.epoch, "got": str(self.got)}
+    words = {"client": self.client, "page": "p", "call": "1", "epoch": self.epoch, "got": str(self.got)}
     self.socket = await self.http.ws_connect(f"http://127.0.0.1:{self.yard.port}/live", params=words)
     self.reads = asyncio.ensure_future(self.read())
 
@@ -374,7 +375,8 @@ class Phone:
             self.events.append((time.monotonic(), event))
             self.rate = event.get("rate", self.rate)
           else:
-            self.seconds += len(sound.unpack(message.data[5:])) / self.rate
+            self.sound += (pcm := sound.unpack(message.data[5:]))
+            self.seconds += len(pcm) / self.rate
         await self.ack()
         continue
       state = message.json()
@@ -482,6 +484,31 @@ async def pays(yard, phone):
   told = lambda: {id for id in yard.services.priced if yard.services.priced.count(id) > 1} - {"answer 2"}  # with the phrases that the page keeps, once it has them
   await until("the price of the first answer", lambda: "answer 1" in told() and len(lines(0.0002)) >= len(told()))
   assert len(lines(0.0003)) == len(yard.services.heard) == 2 and lines(None) == [lines(0.0002)[0]], (yard.home / "state/paid/voice.jsonl").read_text()
+
+
+async def sounds(yard, phone):
+  """He asks for another voice and a faster one by speaking, and hears both in the next sentence, at the height that the voice had. The page shows that voice, and one that he picks there speaks next."""
+  page = await (await phone.http.get(f"http://127.0.0.1:{yard.port}/")).text()
+  names = re.findall("<option[^>]*>([^<]+)</option>", page)
+  assert f'type = "{" or ".join(names)}"' in (HERE / "kit.toml").read_text() and f"one of {'; '.join(names)}." in (HERE / "agent.py").read_text(), f"the page offers {names}, and the setting or the rules of the voice name others"
+  shown = lambda: [state["voice"] for _, state in phone.states if state.get("is_") == "life"][-1:]
+  height = lambda pcm: sum(a < 0 <= b for a, b in zip(pcm, pcm[1:])) / len(pcm)
+  await phone.speak(speech("Please count all the files of the project."))
+  await until("the voice", lambda: phone.told("rests"))
+  assert shown() == ["Marie"] and phone.seconds == 1, (shown(), phone.seconds)
+  await phone.speak(speech("Speak with another voice and a bit faster."))
+  await until("the other voice", lambda: len(phone.told("rests")) == 2)
+  first, second = phone.sound[:24000], phone.sound[24000:]
+  assert yard.services.read[-1] == ["Camille", "Is it better so?"] and shown() == ["Camille"], (yard.services.read, shown())
+  assert abs(len(second) / 24000 - 0.8) < 0.05, f"a second of sound, a quarter faster, lasts {len(second) / 24000} s"
+  assert abs(height(second) / height(first) - 1) < 0.02, f"the voice stands at {height(second) / height(first):.2f} of its height"
+  assert (least := min(max(second[at:at + 60]) for at in range(0, len(second) - 60, 60))) > 2900, f"where two pieces of the voice meet, {least} of 3000 are left"
+  await phone.tap(voice="Marie, curious")
+  await until("the voice that he picked", lambda: shown() == ["Marie, curious"])
+  await until("the setting that keeps it", lambda: any("Marie, curious" in one.read_text() for one in (yard.home / "furb.toml", *yard.home.glob("sessions/*/furb.toml"))))
+  await phone.speak(speech("And how many folders are there?"))
+  await until("the third answer", lambda: len(phone.told("rests")) == 3)
+  assert yard.services.read[-1][0] == "fr_marie_curious", yard.services.read
 
 
 async def pauses(yard, phone):
@@ -928,7 +955,7 @@ async def stranger(yard, phone):
   ):
     async with phone.http.get(f"http://127.0.0.1:{yard.port}/", headers=heads) as got:
       assert got.status == wants, f"{heads} gets {got.status}"
-  words = {"client": "far", "page": "far", "voice": "Marie", "call": "1", "epoch": "", "got": "0"}
+  words = {"client": "far", "page": "far", "call": "1", "epoch": "", "got": "0"}
   async with phone.http.ws_connect(f"http://127.0.0.1:{yard.port}/live", params=words, headers={**mine, "Tailscale-User-Login": "ada@example.com"}) as far:
     await far.receive()
     async with phone.http.ws_connect(f"http://127.0.0.1:{yard.port}/live", params={**words, "client": "near", "page": "near"}) as near:
@@ -1011,7 +1038,7 @@ async def off(yard, phone):
 FILES = ['say("There are forty two files.")']
 GIVE = 'got = await bash(re.search(r"curl [^\\"]+", [text for name, text in history if "about question" in name][-1])[0], "true")\n'
 CASES = {  # each with what is written down, and the programs of the agent that speaks and of the main one
-  answers: (["Count the files.", "And the folders?"], [*FILES, 'say("There are six folders.")']), quick: (["Count the files."], FILES), pays: (["Count the files.", "And the folders?"], [*FILES, 'say("There are six folders.")']), long: (["In the first months", "and in the last ones."], FILES), nods: (["Tell me the story.", "Oui, d'accord."], [f"say({STORY!r})"]),
+  answers: (["Count the files.", "And the folders?"], [*FILES, 'say("There are six folders.")']), quick: (["Count the files."], FILES), pays: (["Count the files.", "And the folders?"], [*FILES, 'say("There are six folders.")']), sounds: (["Count the files.", "Another voice, faster.", "And the folders?"], [*FILES, 'await config("kits.voice.voice", "Camille")\nawait config("kits.voice.pace", 1.25)\nsay("Is it better so?")', 'say("There are six folders.")']), long: (["In the first months", "and in the last ones."], FILES), nods: (["Tell me the story.", "Oui, d'accord."], [f"say({STORY!r})"]),
   beside: (["Count the files and", "run the tests and", "tell me.", "How are you?", "I got you."], ['say("It is done.")', 'say("Very well.")', 'say("Thank you.")']),
   **dict.fromkeys([behind, ready], (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', {"How are you?": ["answer", 'say("Very well.")'], "": ["result", 'say("There are forty two.")']}], ['answer("42")'])),
   pieces: (["Count the files.", "Run the tests."], [{"Run the tests.": ["both", 'say("Both are done.")'], "": ["one", 'say("The files are counted.")']}] * 3),
@@ -1057,6 +1084,11 @@ PLANTS = [
   (pauses, "voice.py", "return LONG - QUIET", "return SURE - QUIET"),
   (long, "ears.py", " + int(level[LONGEST * 2 // 3:].argmin()) + 3", " + int(level[LONGEST * 2 // 3:].argmax()) + 3"),
   (nods, "voice.py", "NODS.issuperset(said)", "False"),
+  (sounds, "voice.py", "      part = self.paces(part, last)\n", ""),
+  (sounds, "pace.py", "int((np.correlate(around, self.tail, \"valid\") / loud).argmax())", "0"),
+  (sounds, "voice.py", ", why=why, voice=self.voice)", ', why=why, voice="Marie")'),
+  (sounds, "voice.py", '      self.room.sets("kits.voice.voice", event["voice"])\n', "      pass\n"),
+  (sounds, "room.py", '    self.put(key="voice-" + secrets.token_hex(8), to=self.agent, command=f"/config {key} {value}")\n', ""),
   (pays, "voice.py", '.get("cost")', '.get("price")'),
   (pays, "voice.py", "if usd is None and time.time() - at < UNPRICED:", "if usd is None:"),
   (pays, "voice.py", "talk.speech.prices(), ", ""),
@@ -1264,6 +1296,10 @@ async def seen(yard, browser, talk, folder, webkit):
   played, whole = await page.evaluate("played"), len(yard.services.read)
   voice = sum(seconds for kind, seconds in played if kind == "voice")
   assert abs(voice - whole) < 0.05, f"{voice} s of the voice sound, and {whole} s were read"
+  await page.evaluate("() => { $('voice').value = 'Camille'; $('voice').onchange(); }")
+  await until("the voice that he picked", lambda: any('"Camille"' in one.read_text() for one in (yard.home / "furb.toml", *yard.home.glob("sessions/*/furb.toml"))))
+  await page.evaluate("() => { $('voice').value = 'Marie'; }")  # as a page that knows nothing yet of what he asked for by speaking
+  await page.wait_for_function("$('voice').value === 'Camille'", timeout=20000)
   assert not errors and not await page.query_selector("#feed .error"), errors or await page.text_content("#feed")
   network.server.close()
 

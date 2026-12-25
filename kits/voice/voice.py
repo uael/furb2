@@ -24,12 +24,13 @@ HERE = pathlib.Path(__file__).resolve().parent  # the text that runs, whole, als
 sys.path.insert(0, str(HERE))
 import sound, terms
 from ears import QUIET, Ears
+from pace import Pace
 from room import Room
 from turn import Turn
 from who import NOBODY, Who
 
 MARIE, INWORLD = "mistralai/voxtral-mini-tts-3-1", "inworld/inworld-tts-2-flash"
-# The page shows these, by name. The first one is the voice until he takes another.
+# The page shows these, by name, and so do the setting `voice` in kit.toml and the rules in agent.py, which `try.py sounds` holds equal.
 VOICES = {
   "Marie": (MARIE, "fr_marie_neutral"), "Marie, happy": (MARIE, "fr_marie_happy"), "Marie, curious": (MARIE, "fr_marie_curious"),
   "Hélène": (INWORLD, "Hélène"), "Camille": (INWORLD, "Camille"), "Chloé": (INWORLD, "Chloe"), "Céleste": (INWORLD, "Celeste"),
@@ -51,6 +52,7 @@ BEAT, GONE = 3, 12  # each side says that it is there once in so many seconds, a
 STILL = 15  # how long nobody has spoken before he is told of an answer that is late
 CALM = 1  # how long the voice waits once a phone is there again, since what he says at that moment comes only now
 LAST = 30  # so few letters at the end of an answer are not said again, and are no news to the agent
+SLOWEST, FASTEST = 0.6, 2  # the bounds of the pace, past which nobody can follow the words
 REST = 20  # a new text of this kit waits in a call until nobody has spoken for so long
 OLD = 3600  # the seconds for which an answer to words that he typed is still read to him when he calls. An older one only shows
 STUCK = 6  # how long the session may give no proof of its work before the page says so
@@ -250,11 +252,14 @@ class Piece:
 class Song:
   """The sound of one text on its way to the phone, in packets of 200 ms."""
 
-  def __init__(self, phone):
-    self.phone, self.held, self.index, self.begun, self.rate = phone, b"", 0, False, 24000
+  def __init__(self, phone, pace=1):
+    self.phone, self.held, self.index, self.begun, self.rate, self.pace, self.paces = phone, b"", 0, False, 24000, pace, None
 
   def add(self, part, rate, last=False):
     """Send what makes whole packets, and give its seconds."""
+    if self.pace != 1:
+      self.paces = self.paces or Pace(self.pace, rate)
+      part = self.paces(part, last)
     self.held += part
     # A rate above 24 kHz is halved, over a filter that takes out what the lower rate cannot hold.
     seconds, half = 0, 2 if rate > 24000 else 1
@@ -459,7 +464,7 @@ class Talk:
 
   @property
   def voice(self):
-    name = self.store["voice"]
+    name = self.room.config.get("kits.voice.voice")
     return name if name in VOICES else next(iter(VOICES))
 
   def said(self, who, text):
@@ -656,8 +661,8 @@ class Talk:
   def taps(self, event):
     """What he did on the page: another voice, an end of the answer that sounds, a word that he is done, whether each voice counts, or that he
     himself said what was taken for somebody beside him."""
-    if event.get("voice"):
-      self.store["voice"] = event["voice"]
+    if event.get("voice") in VOICES:
+      self.room.sets("kits.voice.voice", event["voice"])
     if event.get("stop") and (self.mouth or self.queue):
       self.broke = time.monotonic()
       self.hush()
@@ -726,7 +731,7 @@ class Talk:
 
   async def utter(self, text):
     """Read a text aloud, up to when he heard its end: the phone has the sound long before that."""
-    song = Song(self.phone)
+    song = Song(self.phone, min(max(self.room.config.get("kits.voice.pace") or 1, SLOWEST), FASTEST))
 
     def sings(seconds):
       self.rate = song.rate
@@ -752,7 +757,7 @@ class Talk:
       if self.phone.here:
         room.passes()
       why = next(iter(room.why.values()), None)
-      await self.phone.say(is_="life", down=room.ill, works=room.works, owes=room.asked and room.works, waits=len(self.store.box()), why=why)
+      await self.phone.say(is_="life", down=room.ill, works=room.works, owes=room.asked and room.works, waits=len(self.store.box()), why=why, voice=self.voice)
 
   async def late(self):
     """He need not ask whether his question went out: a small sound says that its answer is late and known, never into other talk. No model is asked for it."""
@@ -871,7 +876,7 @@ class Site:
     return str((self.holds / "page.html").stat().st_mtime_ns)
 
   async def page(self, _):
-    names = "".join(f"<option>{one}</option>" for one in VOICES)
+    names = "".join(f"<option{' selected' * (one == self.talk.voice)}>{one}</option>" for one in VOICES)
     text = (self.holds / "page.html").read_text().replace("{{version}}", self.version()).replace("{{voices}}", names).replace("{{only}}", "" if self.talk.store["all"] else "checked")
     return web.Response(text=text, content_type="text/html", headers={"Cache-Control": "no-store"})
 
@@ -897,7 +902,7 @@ class Site:
 
     To the phone in text, true for this moment alone, by "is_":
       ready  epoch, version of the page, got (the last packet that is here), voices, all (each voice counts, and not his alone)
-      life   down, works, owes (it works on what he asked), waits (messages that are not in the log yet), why
+      life   down, works, owes (it works on what he asked), waits (messages that are not in the log yet), why, voice (its name)
       works  owes: an agent works right now, so its sound may play. late: an answer takes long. stuck: furb gives no sign. beat. renews: a new server follows
       and {"ack": n} with no "is_"
     To the phone as an event:
@@ -922,7 +927,6 @@ class Site:
     if "call" in given:
       phone.far = far
       if given["epoch"] != phone.epoch:
-        talk.store["voice"] = given["voice"]
         talk.anew()
       phone.join(socket, given["page"], given["epoch"], int(given["got"]))
       talk.calm = time.monotonic() + CALM
