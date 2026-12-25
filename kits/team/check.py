@@ -14,6 +14,7 @@ PLANTS = [
   ("two agents of one part take the same line", "or not _rests() or (await _living(_me()))[:1] != [me.name]: return", "or not _rests(): return"),
   ("an hour with no end is seen by nobody", "< STOOD or any(", "< 9 * STOOD or any("),
   ("a landing ends nothing", "    _ends()\n    return said", "    return said"),
+  ("a landing by a command of his own ends nothing", "    if got[0] == 0: _ends()\n", ""),
   ("an answer ends nothing", 'if {*now["owed"]} - {*owed}: _ends()', "if False: _ends()"),
   ("a wait for a limit counts as work", "if at - a.since > 600: now", "if False: now"),
   ("rest counts as work", '  if over: now["at"] = None', "  if False: pass"),
@@ -248,12 +249,12 @@ def stands(texts, Walk):
     for n in _open(w, "bash"): w.give(n, [0, '{"loud": null}'])
   def begun(name="store"):
     w = _w(texts, Walk, name); _does(w, "say('I begin')"); w.step("ask", "ask99", "str", "work", []); return w
-  for how, name in ("nothing", "store"), ("landed", "store"), ("answered", "store"), ("nothing for others", "store"), ("limit", "store"), ("rested", "store"), ("no expert", "judge"):
+  for how, name in ("nothing", "store"), ("landed", "store"), ("landed by hand", "store"), ("answered", "store"), ("nothing for others", "store"), ("limit", "store"), ("rested", "store"), ("no expert", "judge"):
     w = begun(name)
     for n in range(6 if how == "limit" else 8):
       if n == 4 and how == "answered": w.step("ask", "ask98", "str", "more", [])
       if n == 4 and how == "nothing for others": w.step("ask", "ask98", "str", "a question of its own", [], "store")
-      code = "await land('a title', ['src/store'])" if n == 4 and how == "landed" else "answer('it holds', 'ask98')" if n == 5 and how in ("answered", "nothing for others") else "answer('it holds')" if n == 4 and how == "rested" else "await bash('ls')"
+      code = "await land('a title', ['src/store'])" if n == 4 and how == "landed" else "await bash('make land it src/store')" if n == 4 and how == "landed by hand" else "answer('it holds', 'ask98')" if n == 5 and how in ("answered", "nothing for others") else "answer('it holds')" if n == 4 and how == "rested" else "await bash('ls')"
       works(w, code, first=60 if n == 4 and how == "limit" else 0)
       if n == 4 and how == "rested": w.now += 7200; w.step("ask", "ask99", "str", "work", [])
       if asked(w): break

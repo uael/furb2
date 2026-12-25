@@ -225,6 +225,18 @@ def _ends():
   now["at"] = loop().time()
   if now["looked"]: now["looked"]["ended"] += 1
 
+@on("call")
+def _lands(kind, *words):
+  """A landing that he runs as a command of his own ends something too, as land() does."""
+  if kind != "bash" or not settings["land"] or settings["land"] not in words[0]: return
+  a = next((a for a in calls.values() if a.what == (kind, words) and a.kit != __name__ and not hasattr(a, "lands")), None)
+  if not a: return
+  made, a.lands = a.made, True
+  def ends(got):
+    if got[0] == 0: _ends()
+    return made(got) if made else got
+  a.made = ends
+
 @on("done", "rest")
 async def _stands(id="", *_):
   """An expert who worked for an hour with no landing and no answer seeks the cause at once and changes it. A person reads both. What came of the change only he reads: to a person its numbers say nothing. No timer runs, so who rests is asked nothing."""
