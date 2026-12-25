@@ -595,8 +595,8 @@ impl Window<'_> {
     typed.add(&(what, text)).map(|()| acts)
   }
 
-  /// A press that goes nowhere is a click. One that moves marks a text, and its end gives that text. The text that a person types is
-  /// the exception: there a press sets the caret, and its widgets mark what a drag went over.
+  /// A press that goes nowhere is a click on what it met, also when a hand slips by one cell. One that moves marks a text, and its end
+  /// gives that text. The text that a person types is the exception: there a press sets the caret, and its widgets mark what a drag went over.
   fn moused(&mut self, what: &str, (x, y): (usize, usize), typed: &mut Events) -> Result<bool> {
     if what != "wheelup" && what != "wheeldown" {
       self.pointer.still = None;
@@ -605,15 +605,15 @@ impl Window<'_> {
     let name = self.painter.at(x, y).to_owned();
     let caret = name.strip_prefix("caret ").and_then(|at| at.parse::<usize>().ok());
     let held = if what == "up" { self.held.take() } else { self.held.clone() };
+    let slips = self.presses.1.0 == y && self.presses.1.1.abs_diff(x) < 2;
     match (what, held.as_deref()) {
       ("down", _) => {
         let (many, place, at) = self.presses;
         let many = if place == (y, x) && now() - at < TWICE { many % 3 + 1 } else { 1 };
         self.presses = (many, (y, x), now());
+        self.painter.mark(None);
         if many > 1 && still(&name) {
           self.painter.take(y, x, many == 3);
-        } else {
-          self.painter.mark(caret.is_none().then_some((y, x)));
         }
         (self.held, self.redraw) = (Some(name), true);
         if let Some(at) = caret {
@@ -625,12 +625,11 @@ impl Window<'_> {
           typed.add(&("caret", at, "drag"))?;
         }
       }
-      ("drag" | "up", Some("bar")) => {
-        if let Some((at, of)) = self.painter.along(y) {
-          typed.add(&("bar", at, of))?;
+      ("drag" | "up", Some("bar")) if let Some((at, of)) = self.painter.along(y) => typed.add(&("bar", at, of))?,
+      ("drag", Some(_)) if !slips || self.painter.marked() => {
+        if !self.painter.marked() {
+          self.painter.mark(Some(self.presses.1));
         }
-      }
-      ("drag", Some(_)) => {
         let pull = self.painter.drag(y, x);
         self.later = (pull != 0).then(|| (json!(["pull", pull]), self.later.as_ref().map_or_else(now, |(_, at)| at.min(now() + PULL))));
         self.redraw = true;
@@ -640,7 +639,7 @@ impl Window<'_> {
         (self.later, self.redraw) = (None, true);
         if rows.iter().all(|(row, ..)| row.is_empty()) {
           self.painter.mark(None);
-          return typed.add(&("click", name, x, y)).map(|()| true);
+          return if slips { typed.add(&("click", from, x, y)).map(|()| true) } else { Ok(false) };
         }
         typed.add(&("marked", rows))?;
       }
