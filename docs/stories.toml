@@ -289,6 +289,28 @@ lines = [
 ]
 
 [[story]]
+name = "phone-app"
+when = "now"
+ruled = 2026-12-25
+wants = "I open furb as an application on my iPhone or iPad, and all my sessions at home are there."
+way = [
+  "On his Mac he turns the way from outside on, once, and a code stands on the screen.",
+  "He points his phone at it, and his sessions stand there.",
+  "On the way he reads one, answers its question and writes to it.",
+  "The phone sleeps and wakes in another network, and he goes on where he was.",
+]
+lines = [
+  { says = "He turns the way from outside on by one command and one sign-in to Tailscale, and it holds after a restart of the machine.", at = "crates/furb-protocol" },
+  { says = "A phone or another computer comes in by a code on the screen or a press in a list, and nobody types an address, a port or a key.", at = "crates/furb-protocol" },
+  { says = "The application lists the sessions of all his machines with what works and what asks him, and talks with each one, in the look of its system.", at = "crates/furb-protocol" },
+  { says = "Whoever is no device of his gets nothing until he gives a right, and no port of furb is open to the world or to the network of the house.", at = "crates/furb-protocol" },
+  { says = "After sleep or a change of the network it stands where he was, and nothing that he wrote is lost or sent twice.", at = "crates/furb-protocol" },
+  { says = "He sees which devices reach his sessions, and one press ends one at once.", at = "crates/furb-protocol" },
+  { says = "It is the code of the terminal and of the Mac: a widget or a kit is written once for all three.", at = "crates/furb-window" },
+  { says = "A finger, the keyboard on the screen, the turned phone and the reader for the blind are served as in the best applications of the phone.", at = "crates/furb-window" },
+]
+
+[[story]]
 name = "remembers"
 when = "now"
 ruled = 2026-12-23
@@ -1385,7 +1407,6 @@ way = [
 ]
 lines = [
   { says = "He begins and reaches a session on another machine.", run = "far", at = "crates/furb" },
-  { says = "He joins a session that runs on another machine of his from a native app on his phone, in the look of its system, which lists his sessions and talks with each one. It ships first after the first release.", at = "crates/furb-protocol" },
   { says = "A desktop app shows a session whole over the same protocol.", at = "crates/furb-protocol" },
   { says = "A session runs on a worker of a cloud.", at = "crates/furb-agent/interpreter" },
   { says = "One list holds his sessions on all his machines, each under the name of its machine, and a press opens any of them.", at = "crates/furb-window/widgets" },
