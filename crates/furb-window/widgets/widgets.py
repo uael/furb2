@@ -1913,7 +1913,7 @@ def find(step):
     folds[i.key] = was
   now.looks = step > 0 and bool(behind())
   if now.looks: now.past = items[0].key if items else ""; more()
-  else: now.none = f"nothing {'older' if step > 0 else 'newer'}" if now.hit else f"no match for “{short(now.seek, 18 if me.width < 90 else 40)}”"
+  else: now.none = f"nothing {'older' if step > 0 else 'newer'}" if now.hit else "it is not paused"
 
 def meets(key, n, step, was=None):
   """Bring what is sought into sight: the so many-th from the end of an item. A program opens for it, and folds again after."""

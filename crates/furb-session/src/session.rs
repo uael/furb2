@@ -1498,6 +1498,10 @@ impl Session {
     let busy: Vec<_> = self.busy()?.into_iter().map(|name| (format!("stop {name} by {by}"), name)).map(|(key, name)| (name, key)).collect();
     if self.halted.is_some() {
       self.lets_go()?;
+      // An end that came while it could not hear it is all that comes of that call.
+      for (event, cuts) in mem::take(&mut self.queue) {
+        if event.settles.is_empty() { self.queue.push_back((event, cuts)) } else { self.misses(&event)? }
+      }
       return Ok(busy);
     }
     for (name, key) in &busy {

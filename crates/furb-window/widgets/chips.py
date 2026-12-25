@@ -137,7 +137,7 @@ def _(at, how):
 def _(at):
   if not (one := under(at)): return None
   kind, what = chips.held[one[2]]
-  return [(short(what.strip().split("\n")[0], 90) if kind == "paste" else what, ""), ("   click to " + {"paste": "turn it back into text", "skill": "choose another"}.get(kind, "open"), "faint")]
+  return [(short(what.strip().split("\n")[0], 90) if kind == "paste" else what, ""), ("   click to " + {"paste": "back to text", "skill": "choose another"}.get(kind, "open"), "faint")]
 @menu("caret")
 def _(at):
   if not (one := under(at)): return []
