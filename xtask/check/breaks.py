@@ -75,19 +75,19 @@ class Play(Session):
     return True
 
   def send(self, *lines, who=None, most=60):
-    """Say lines, and give what the socket says to each key, in the order in which it answers. `who` is a guest, whom his login names."""
-    link, got, rest = socket.socket(socket.AF_UNIX), [], b""
-    lines = ({"login": who},) * bool(who) + lines
-    link.connect(str(self.place / "socket")); link.settimeout(most)
-    link.sendall("".join(json.dumps(line) + "\n" for line in lines).encode())
-    while len(got) < len(lines):
-      try: more = link.recv(65536)
-      except socket.timeout: break  # TimeoutError has this name only since Python 3.10
-      if not more: break
-      rest += more
-      *whole, rest = rest.split(b"\n")
-      got += [said for line in whole if not (said := json.loads(line)).keys() & {"answered", "ended"}]  # these come later, and the log has them too
-    link.close()
+    """Say lines, and give what the socket says to each key, in the order in which it answers. `who` is a guest, whom his login names.
+    A link that closes before the last answer is made again and all is said again, as each client of furb does: a daemon that becomes a newer furb closes it, and at a kill a command that is just being born holds the door of the dead one for a moment. Five in a row are a fault."""
+    lines, until = ({"login": who},) * bool(who) + lines, time.monotonic() + most
+    for _ in range(5):
+      link, got, rest, more = socket.socket(socket.AF_UNIX), [], b"", b""
+      with link, contextlib.suppress(socket.timeout, ConnectionResetError, BrokenPipeError):  # TimeoutError has the first name only since Python 3.10
+        link.connect(str(self.place / "socket")); link.settimeout(max(0.1, until - time.monotonic()))
+        link.sendall("".join(json.dumps(line) + "\n" for line in lines).encode())
+        while len(got) < len(lines) and (more := link.recv(65536)):
+          *whole, rest = (rest + more).split(b"\n")
+          got += [said for line in whole if not (said := json.loads(line)).keys() & {"answered", "ended"}]  # these come later, and the log has them too
+      if len(got) >= len(lines) or time.monotonic() > until or self.daemon.poll() is not None: break
+      self.until("socket", 60, self.open)
     law(len(got) == len(lines), "the socket answers", got, "to", lines)
     return got[bool(who):]
 

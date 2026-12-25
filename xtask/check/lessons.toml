@@ -79,6 +79,7 @@ held = [
   { law = "A program that waits for itself, or a ring of them, is told.", case = "xtask/check/breaks.py itself" },
   { law = "An agent that cannot go on tells who asked it.", case = "xtask/check/breaks.py halts" },
   { law = "A question to an agent that lives gets its answer while the main one stands still.", case = "xtask/check/breaks.py kidhelps" },
+  { law = "Who is let in at the door of a daemon that is gone, or whose link a newer build closes, is heard by the next one, once.", case = "xtask/check/breaks.py dead_door" },
   { law = "A line that does not fit is refused under its own key.", case = "xtask/check/breaks.py unfit", at = "crates/furb-protocol", line = "named(\"look\").or_else(|| named(\"key\"))", instead = "named(\"\")" },
   { law = "A guest reaches a session that went back to the furb of before.", case = "xtask/check/breaks.py rollback" },
   { law = "A session that stands goes on with its own furb or a newer one, and never with an older one or the texts of who opens a window there.", case = "xtask/check/breaks.py lent", at = "crates/furb-protocol", line = 'command.env_remove("FURB_ROOT");', instead = '' },
