@@ -60,22 +60,20 @@ impl Home {
     Ok(())
   }
 
-  /// The events that bring an agent from the texts that it has to those of now, each with the name of its text. A kit that it took
-  /// by itself stays, unless a person turned that one off or took it away.
-  pub(crate) fn lacks(&self, has: &Texts) -> Vec<(String, Value)> {
+  /// The events that bring an agent from the texts that it has to those of now. A kit that it took by itself stays, unless a person turned
+  /// that one off or took it away.
+  pub(crate) fn lacks(&self, has: &Texts) -> Vec<Value> {
     let kernel = self.texts.get(KERNEL).filter(|now| **now != has.kernel);
     // The engine comes again after another kernel, which it takes its verbs from.
     let engine = self.texts.get("").filter(|now| kernel.is_some() || **now != has.engine);
-    let mut events: Vec<(String, Value)> = [(KERNEL, kernel), ("", engine)].into_iter().filter_map(|(name, now)| Some((name.to_owned(), event(name, now?, &Value::Null)))).collect();
-    let gives = |(name, code, given): Run| (name.clone(), event(&name, &code, &given));
-    for old in &has.kits {
-      match self.config.wanted(&old.0).ok().and_then(|kit| self.run(kit)) {
-        Some(run) if run == *old => {}
-        Some(run) => events.push(gives(run)),
-        None => events.push((old.0.clone(), json!(["kit", old.0, null]))),
-      }
-    }
-    events.extend(self.config.running().filter(|kit| has.of_kit(&kit.name).is_none()).filter_map(|kit| self.run(kit)).map(gives));
-    events
+    let own = [(KERNEL, kernel), ("", engine)].into_iter().filter_map(|(name, now)| Some(event(name, now?, &Value::Null)));
+    let gives = |(name, code, given): Run| event(&name, &code, &given);
+    let kits = has.kits.iter().filter_map(|old| match self.config.wanted(&old.0).ok().and_then(|kit| self.run(kit)) {
+      Some(run) if run == *old => None,
+      Some(run) => Some(gives(run)),
+      None => Some(json!(["kit", old.0, null])),
+    });
+    let new = self.config.running().filter(|kit| has.of_kit(&kit.name).is_none()).filter_map(|kit| self.run(kit)).map(gives);
+    own.chain(kits).chain(new).collect()
   }
 }

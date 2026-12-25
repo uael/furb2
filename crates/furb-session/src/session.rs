@@ -466,7 +466,7 @@ impl Session {
   fn renew(&mut self) -> Result<()> {
     let home = Rc::clone(&self.home);
     let events = self.life.as_ref().map_or_else(Vec::new, |life| home.lacks(&life.next));
-    events.iter().try_for_each(|(_, words)| self.give(words))
+    events.iter().try_for_each(|words| self.give(words))
   }
 
   /// Give the agent these kits, but those that it has.
