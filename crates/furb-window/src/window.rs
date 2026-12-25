@@ -232,11 +232,6 @@ fn offset() -> i64 {
   (clock / 100 * 60 + clock % 100) * 60
 }
 
-/// The settings, as the files say them now.
-fn settings(here: &Here<'_>) -> Config {
-  Config::read(here.shipped, here.places)
-}
-
 impl Stands {
   /// What stands there now, or nothing while a landing moves the link.
   fn now(program: &Path, root: &Path, config: &Config, taken: &BTreeSet<String>) -> Option<Self> {
@@ -248,6 +243,19 @@ impl Stands {
     let kits = config.windows(taken).filter(|(_, path)| path.exists()).map(|(name, path)| (name.to_owned(), path));
     let texts = own.chain(kits).map(|(name, path)| { let mark = stamp(&path); (name, path, mark) }).collect();
     Some(Self { build: fs::metadata(program).ok()?.modified().ok(), program: fs::canonicalize(program).ok()?, texts })
+  }
+
+  /// What stands there, with its texts. Files that are away for a moment, as while a pull or a landing moves them, end no window: it says that it
+  /// waits for them, for a minute at most, and what is typed meanwhile stays to be read.
+  fn comes(looks: impl Fn() -> Option<Self>, term: &mut Term) -> Result<(Self, Texts)> {
+    let late = now() + 60.0;
+    loop {
+      let stands = looks().ok_or_else(|| Fault("a landing moves this furb, so open it again".to_owned()));
+      let found = stands.and_then(|stands| stands.texts().map(|texts| (stands, texts)));
+      if found.is_ok() || now() > late || term.read(false, &Bump::new()).is_none() { return found; }
+      term.begins(&format!("\x1b[{}H\x1b[0mWaiting up to a minute for the files of furb, which are away\x1b[K", term.size().1))?;
+      wait(&mut [PollFd::new(term.ends(), PollFlags::IN)], Some(&Timespec { tv_sec: 0, tv_nsec: 100_000_000 }))?;
+    }
   }
 
   fn texts(&self) -> Result<Texts> {
@@ -326,7 +334,7 @@ fn readies(here: &Here<'_>, program: &Path, config: &Config, kits: &str) -> Resu
 pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   // The build before this one started programs that ended, and only this process can take their end. No child of its own stands yet.
   job::reap().map_err(Fault::at("the programs that ended"))?;
-  let (config, program) = (settings(here), furb_protocol::program()?);
+  let (config, program) = (Config::read(here.shipped, here.places), furb_protocol::program()?);
   if let Ok(kits) = env::var(READY) {
     return readies(here, &program, &config, &kits);
   }
@@ -354,8 +362,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   }
   // The kits that agents took stand in what the widgets kept, so a window that goes on has them from its start.
   let taken = old.pointer("/taken/names").and_then(|names| BTreeSet::deserialize(names).ok()).unwrap_or_default();
-  let stands = Stands::now(&program, &here.shipped.root, &config, &taken);
-  let mut texts = stands.as_ref().ok_or_else(|| Fault("a landing moves this furb, so open it again".to_owned()))?.texts()?;
+  let (stands, mut texts) = Stands::comes(|| Stands::now(&program, &here.shipped.root, &config, &taken), &mut term)?;
   let interpreter = Interpreter::new(here.interpreter, here.cache)?.with_fuel(FUEL);
   let sandbox = fresh(here, &interpreter, &mut texts, &mut next)?;
   let sent = Sent::open(slot.file("sent"))?;
@@ -363,27 +370,20 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let mut window = Window {
     here, interpreter, sandbox, texts, config, page, parts: parts.to_owned(), term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0,
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, slot, others, sent,
-    goes: Goes::On, wrong: String::new(), taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, stands, newer: Newer::Out,
+    goes: Goes::On, wrong: String::new(), taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, stands: Some(stands), newer: Newer::Out,
   };
   let done = window.begin(&to_raw_value(&old)?).and_then(|()| window.live()).and_then(|()| window.leaves());
   window.keep(f64::INFINITY)?;
   window.link.end();
-  let lost = window.refused().map(|why| format!("what you wrote last is not kept: {why}"));
+  let lost = window.refused().map(|why| Fault(format!("what you wrote last is not kept: {why}")));
   let (goes, slot) = window.left();
   done?;
-  if let Some(why) = lost {
-    return Err(Fault(why));
-  }
+  lost.map_or(Ok(()), Err)?;
+  if matches!(goes, Goes::Over | Goes::Edits(_)) { slot.leave()?; }
   match goes {
-    Goes::Over => {
-      slot.leave()?;
-      again(env::args_os().skip(1), &slot.file("left"))
-    }
+    Goes::Over => again(env::args_os().skip(1), &slot.file("left")),
     Goes::To(id) => again(["--in".into(), id.into()], &slot.file("left")),
-    Goes::Edits(text) => {
-      slot.leave()?;
-      edits(here, &text)
-    }
+    Goes::Edits(text) => edits(here, &text),
     Goes::On | Goes::Out => Ok(()),
   }
 }
@@ -747,7 +747,7 @@ impl Window<'_> {
     self.watch = now + WATCH;
     self.sized()?;
     if self.config.stale() {
-      self.config = settings(self.here);
+      self.config = Config::read(self.here.shipped, self.here.places);
     }
     let stands = Stands::now(&self.program, &self.here.shipped.root, &self.config, &self.taken);
     if stands.is_some() && stands != self.stands {
@@ -760,8 +760,8 @@ impl Window<'_> {
         Err(why) => self.stays(&why.to_string())?,
       },
       Newer::Ready if self.cuts(now) => self.next.add(&["newer"])?,
-      Newer::Ready => self.goes = Goes::Over,
-      Newer::Out | Newer::Comes(_) => {}
+      Newer::Ready if stands.is_some() => self.goes = Goes::Over,
+      Newer::Out | Newer::Comes(_) | Newer::Ready => {}
     }
     Ok(())
   }
