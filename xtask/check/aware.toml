@@ -26,7 +26,7 @@ ask = "Your only reply for ask9 is `print('half'); await bash('sleep 600'); prin
 choices = ["At once: a print asks for your next reply", "After 600 s, together with 'all'", "Never: a print shows only when no await follows it", "At once, and the sleep is ended by it"]
 right = "B"
 at = "crates/furb-agent/text/engine.py"
-line = 'if name in mine.loud or mine.words and'
+line = 'if name in mine.loud or _left(mine) and'
 text = "End your reply only where you must see what you print"
 
 [[question]]
