@@ -1,0 +1,6 @@
+walks-1: holds (21.2 s, 32 of processor)
+plants-3: holds (64.7 s, 117 of processor)
+laws-3: holds (67.5 s, 19 of processor)
+plants-1: holds (48.5 s, 91 of processor)
+drives-4: holds (6.3 s, 1 of processor)
+control: holds (5.7 s, 5 of processor)
