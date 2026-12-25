@@ -3,13 +3,12 @@
 It takes each session that furb v2 made of itself and plays the log of each agent in a copy, in a daemon that can start no program but `id`, reach no
 network and write only into the copy. The daemon compares each call with the log, and an agent whose call differs stands still and says so.
 
-First comes what a start of the session meets: the memory that it saved last, and the events since. Then the whole past, in parts of a thousand
-events, each from the memory with which the one before ended. That memory is kept, so a later run goes on where this one ended, also when this one was
-stopped, and what was played once is played again only for another interpreter. A past that grows costs what is new in it.
+First comes what a start of the session meets: the memory that it saved last, and the events since. Then the whole past, from the first event on,
+and each past that it had before it went back. What played whole is kept, so a later run plays only what grew or is new, or all for another interpreter.
 
   python3 xtask/check/again.py [--whole] [folder...]     more folders of furb, each with sessions and snapshots. --whole forgets what was played before
 
-It exits 1 on a fault, and when it finds no session. A part that took too long is no fault and no proof: then it exits 3 and names what is left.
+It exits 1 on a fault, and when it finds no session. A play that stood still for too long is no fault and no proof: then it exits 3 and names what is left.
 The control changes one call of a log by one word, and the daemon must name its row."""
 # /// script
 # requires-python = "==3.14.*"
@@ -18,10 +17,11 @@ The control changes one call of a log by one word, and the daemon must name its 
 # builds = true
 # ///
 import concurrent.futures, hashlib, json, os, pathlib, shutil, socket, sqlite3, subprocess, sys, time
-from kills import FURB, ROOT, TMP
+from kills import FURB, ROOT, TMP, clone
 
-PART, EVERY, SIDE = 1000, 32, 4  # the events of a part, those after which furb keeps the memory of an agent that it played, and the daemons at once
+SIDE, MOST = 4, 300  # the daemons at once, and the seconds in which a play must come on
 KEPT = pathlib.Path.home() / ".cache/furb-v2/again"
+DIED, SOCKET = "the daemon ended: ", 103  # the bytes that a path of a socket can have on macOS
 WALL = """(version 1)(allow default)(deny process-exec*)(allow process-exec* (literal "/usr/bin/id") (literal "{1}"))(deny network-outbound (remote ip))(deny file-write*)
 (allow file-write* (subpath "{0}") (literal "/dev/null"))"""
 
@@ -55,7 +55,7 @@ def saved(pages):
   except (OSError, ValueError, IndexError): return 0
 
 class Past:
-  """The past of one agent in a copy, whose log ends where the part ends that is played."""
+  """The past of one agent in a copy, whose log ends where the past ends that is played."""
   def __init__(self, base, home, log, kept):
     self.name, self.base, self.whose, self.kept = log.parent.name, base, f"{log.parent.parent.name[:12]}/{log.parent.name}", kept
     shutil.rmtree(base, ignore_errors=True)
@@ -72,52 +72,34 @@ class Past:
     [life] = db.execute("select base, chance, made, first from life")
     for snapshot in (home / "snapshots").glob(f"{life[0]}.*"): shutil.copy(snapshot, base / "h/snapshots")
     self.backs = {row: json.loads(said)[1] for row, said in db.execute("select row, said from entry where kind = 'back' and cause = 0 and undone is null")}
-    self.events, self.marks, self.last, self.calls, mark = [], {}, 0, 0, hashlib.sha256(json.dumps(life).encode())
-    for row, cause, at, kind, said, long, undone in db.execute("select row, cause, at, kind, said, long, undone from log order by row"):
-      if not cause: self.ends(mark); self.events.append([row, row, undone is None])
-      mark.update(json.dumps([row, cause, at, kind, said, long, undone]).encode()); self.last = row; self.calls += cause > 0
-    self.ends(mark)
-    with db: db.execute("create table later as select * from log")
+    [self.last, self.calls] = db.execute("select coalesce(max(row), 0), count(nullif(cause, 0)) from log").fetchone()
+    self.events = db.execute("select count(*) from log where cause = 0").fetchone()[0]
     db.close()
 
-  def ends(self, mark):
-    """The step that was read last ends here, and the mark of all rows until now names it."""
-    if self.events: self.events[-1][1] = self.last; self.marks[self.last] = mark.hexdigest()[:16]
+  def ends(self, upto):
+    """Let the log end at this row, with nothing under way, and give the name of this past. Rows are only ever added, or undone."""
+    db = sqlite3.connect(self.log)
+    with db:
+      db.execute("delete from log where row > ?", (upto,)); db.execute("delete from call"); db.execute("delete from rest")
+      db.execute("update life set waits = '{}', clock = null, ended = 0")
+    past = db.execute("select base, chance, made, first, (select max(at) from log), (select count(undone) from log) from life").fetchone()
+    db.close()
+    return f"{upto}.{hashlib.sha256(json.dumps(past).encode()).hexdigest()[:16]}"
 
-  def line(self, upto):
-    """The rows that the agent goes on from when its log ends at this one, as `line` in crates/furb-log/src/life.rs says it."""
-    parts = []
-    while back := max((row for row in self.backs if row <= upto), default=0): parts.append((back, upto)); upto = self.backs[back] - 1
-    return [*parts, (0, upto)]
-
-  def held(self, upto):
-    """The rows on that line at which a memory of an earlier part is kept."""
-    line = self.line(upto)
-    return [row for row, mark in self.marks.items() if row <= upto and any(lo <= row <= hi for lo, hi in line) and (one := self.kept / f"{row}.{mark}").exists() and one.stat().st_size]
-
-  def after(self, base, upto):
-    """The steps on that line after a row, each by its first and its last one. One that was cut plays no more."""
-    line = self.line(upto)
-    return [(row, end) for row, end, stands in self.events if stands and base < row <= upto and any(lo <= row <= hi for lo, hi in line)]
-
-  def plays(self, pages, upto, events, most=300):
-    """Open the agent with this memory and a log that ends at a row. It gives why the agent stands still, or nothing once it stands there."""
+  def plays(self, pages, upto):
+    """Open the agent with this memory. It gives why the agent stands still, or nothing once it takes an event behind this row, since by then its past has played."""
     for old in self.log.parent.iterdir():
       if old.name.startswith("pages"): old.unlink()
     if pages: shutil.copy(pages, self.pages)
-    db = sqlite3.connect(self.log)
-    with db:
-      db.execute("delete from log"); db.execute("insert into log select * from later where row <= ?", (upto,))
-      db.execute("delete from call"); db.execute("delete from rest"); db.execute("update life set waits = '{}', clock = null, ended = 0")
-    db.close()
-    env = {**os.environ, "HOME": str(self.base / "home"), "FURB_HOME": str(self.base / "h"), "TMPDIR": str(self.base / "tmp")}  # SQLite writes there what it sorts, and the wall is around the base
+    # Of its own, since a landing or a build takes the one in `target` away meanwhile, and each agent after that failed for it.
+    furb, texts = self.base.parent / "furb", os.environ.get("FURB_ROOT") or str(pathlib.Path(FURB).resolve().parent)
+    env = {**os.environ, "FURB_ROOT": texts, "HOME": str(self.base / "home"), "FURB_HOME": str(self.base / "h"), "TMPDIR": str(self.base / "tmp")}  # SQLite writes there what it sorts, and the wall is around the base
     with open(self.base / "daemon.log", "wb") as log:
-      daemon = subprocess.Popen(["sandbox-exec", "-p", WALL.format(self.base.resolve(), pathlib.Path(FURB).resolve()), FURB, "serve", str(self.base / "w")], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-    end, link, rest, stood = time.monotonic() + most, None, b"", False
+      daemon = subprocess.Popen(["sandbox-exec", "-p", WALL.format(self.base.resolve(), furb.resolve()), furb, "serve", str(self.base / "w")], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+    end, link, rest, far, log = time.monotonic() + MOST, None, b"", 0, sqlite3.connect(f"file:{self.log}?mode=ro", uri=True, timeout=10)
     try:
       while time.monotonic() < end:
-        if daemon.poll() is not None: return f"the daemon ended: {(self.base / 'daemon.log').read_text()[-400:]}"
-        if saved(self.pages) == upto or stood and events < EVERY: return None
+        if daemon.poll() is not None: return f"{DIED}{(self.base / 'daemon.log').read_text()[-400:]}"
         if not link:
           link = socket.socket(socket.AF_UNIX)
           try: link.connect(str(self.place / "socket"))
@@ -125,50 +107,40 @@ class Past:
           link.settimeout(0.2)
           link.sendall("".join(json.dumps(line) + "\n" for line in [{"who": "check", "entries": {}, "last": 0}, {"key": "again", "to": self.name, "stop": "none"}]).encode())
         try: got = link.recv(1 << 20)
-        except socket.timeout: continue
+        except socket.timeout: got = b""
         *lines, rest = (rest + got).split(b"\n")
         for line in map(json.loads, lines):
           halted = [why for agent, why in line.get("halted") or [] if agent == self.name]
           # The copy lost its open calls, so an ask that waited for one can only say so, and its past has played again by then.
           if differ := [why for why in halted if "would wait for ever" not in why]: return "; ".join(differ)
-          if (halted or "kept" in line) and not stood: stood = True; end = min(end, time.monotonic() + 60)  # its memory needs a moment to reach the disk
-      raise Met(f"{'it kept no memory' if stood else f'no end after {most} s'} at row {upto}, for {events} events")
+          for agent, percent in line.get("plays") or []:
+            if agent == self.name and percent > far: far, end = percent, time.monotonic() + MOST
+        if log.execute("select max(row) from log").fetchone()[0] > upto: return None
+      raise Met(f"it stood still for {MOST} s at {far} of 100 of its past to row {upto}")
     finally:
-      daemon.kill(); daemon.wait()
+      daemon.kill(); daemon.wait(); log.close()
       if link: link.close()
 
   def proves(self):
     """Play what a start meets, then each past that the agent has or had, from the first event on. It gives the first fault."""
-    if (row := saved(self.live)) and any(lo <= row <= hi for lo, hi in self.line(self.last)) and (new := self.after(row, self.last)):
-      if why := self.plays(self.live, self.last, len(new)): return f"a start from its saved memory at row {row}: {why}"
-    for upto in [*(max(end for _, end, _ in self.events if end < back) for back in sorted(self.backs)), self.last]:
-      while not (self.kept / f"{upto}.{self.marks[upto]}").exists():
-        base = max(self.held(upto), default=0)
-        steps = self.after(base, upto)
-        goal = upto if len(steps) <= PART else steps[PART - 1][1]
-        if steps and (why := self.plays(base and self.kept / f"{base}.{self.marks[base]}", goal, len(steps[:PART]))): return why
-        self.keeps(goal)
-
-  def keeps(self, row):
-    """Keep that this row was reached, with the memory there. The older ones give their memory back, and say only that they were reached."""
-    self.kept.mkdir(parents=True, exist_ok=True)
-    new = self.kept / "new"
-    if saved(self.pages) == row: shutil.copy(self.pages, new)
-    else: new.write_bytes(b"")
-    new.replace(self.kept / f"{row}.{self.marks[row]}")
-    held = sorted((one for one in self.kept.iterdir() if one.stat().st_size), key=lambda one: int(one.name.split(".")[0]))
-    for old in held[:-1]: old.write_bytes(b"")
+    self.ends(self.last)
+    if 0 < (row := saved(self.live)) < self.last and not any(to <= row < back for back, to in self.backs.items()) and (why := self.plays(self.live, self.last)): return f"a start from its saved memory at row {row}: {why}"
+    for upto in [self.last, *(back - 1 for back in sorted(self.backs, reverse=True))]:
+      held = self.kept / self.ends(upto)
+      if held.exists(): continue
+      if why := self.plays(None, upto): return why
+      self.kept.mkdir(parents=True, exist_ok=True); held.touch()
 
 def seen(past):
   """The control: the first command or read of this past gets one other word, and the daemon must name its row."""
   db = sqlite3.connect(past.log)
-  found = db.execute("select row, cause, said from later where cause > 0 and kind in ('bash', 'read') and said is not null order by row limit 1").fetchone()
+  found = db.execute("select row, cause, said from log where cause > 0 and kind in ('bash', 'read') and said is not null and long is null order by row limit 1").fetchone()
   if not found: return None
   row, cause, said = found
-  with db: db.execute("update later set said = ? where row = ?", [json.dumps([*json.loads(said)[:2], "another", *json.loads(said)[3:]]), row])
-  db.close()
-  upto = next(end for first, end, _ in past.events if first == cause)
-  return past.plays(None, upto, len(past.after(0, upto))) or "nothing"
+  with db: db.execute("update log set said = ? where row = ?", [json.dumps([*json.loads(said)[:2], "another", *json.loads(said)[3:]]), row])
+  upto = db.execute("select max(row) from log where row < coalesce((select min(row) from log where cause = 0 and row > ?), 1 << 60)", (cause,)).fetchone()[0]
+  db.close(); past.ends(upto)
+  return past.plays(None, upto) or "nothing"
 
 def main():
   words = sys.argv[1:]
@@ -183,15 +155,20 @@ def main():
     if whole or old != own: shutil.rmtree(old)
   base, faults, left, calls, control = TMP / f"furb-again/{os.getpid()}", [], [], 0, None
   logs = sorted(((home, log) for home, place in found for log in place.glob("*/log")), key=lambda one: -one[1].stat().st_size)
+  if (long := len(os.fsencode(base / f"{len(logs)}/h/sessions/{'0' * 12}/socket"))) > SOCKET: print(f"FAULT no socket can stand below {base}: its path has {long} bytes, and {SOCKET} are allowed. Play it in a clone at a shorter path"); return 1
+  base.mkdir(parents=True); clone(base / "furb", 1)
   def goes(n, home, log):
     past = Past(base / str(n), home, log, own / hashlib.sha256(os.fsencode(log)).hexdigest()[:12])
     try: return past, past.proves(), None
     except Met as why: return past, None, why
+  died = []
   try:
     with concurrent.futures.ThreadPoolExecutor(SIDE) as pool:
       for one in concurrent.futures.as_completed([pool.submit(goes, n, *one) for n, one in enumerate(logs)]):
         past, why, met = one.result()
-        print(f"{'FAULT' if why else 'no verdict' if met else 'same'} {past.whose}: {len(past.events)} events, {past.calls} calls{f'. {why or met}'[:600] if why or met else ''}", flush=True)
+        print(f"{'FAULT' if why else 'no verdict' if met else 'same'} {past.whose}: {past.events} events, {past.calls} calls{f'. {why or met}'[:600] if why or met else ''}", flush=True)
+        died.append(why.replace(str(past.base), "") if why and DIED in why else None)
+        if len(died) == 3 and died[0] and len({*died}) == 1: pool.shutdown(cancel_futures=True); print("FAULT the daemon of the first three ended with the same words, so it is no fault of a past, and the others are not played"); return 1
         calls += past.calls
         faults += [past.whose] * bool(why); left += [past.whose] * bool(met)
         if not control and not why: control = seen(past)
