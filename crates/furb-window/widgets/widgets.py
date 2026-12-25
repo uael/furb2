@@ -286,7 +286,7 @@ def stacked():
     if own := inner_of(i):  # of a question that a kit asks its agent only its own row shows, unless it is open
       if i.sort == "talk" and i.text == own.words[2]: made.update([i.key] * was); was = was if nothing_(own) else own.end is not None and not opened(own)
       if not opened(own): continue
-    if i.sort == "program" and i.call.end is not None and i.call.value and not folds.get(i.key) and acts_of(i.call) == [] and not said_last(i.call, [], None, False): continue  # it shows nothing, so the next row stands below what came before it
+    if i.sort == "program" and i.call.end is not None and not folds.get(i.key) and (acts_of(i.call) == [] and not said_last(i.call, [], None, False) if i.call.value else not i.call.error or i.call.error == "stopped" and anew(i.call)): continue  # it shows nothing, so the next row stands below what came before it
     is_ = i.sort == "program" and i.call.end is not None or between_(i)
     if i.key in gathers()[0]: was = True  # the row of its group stands above it
     if is_ and was: made.add(i.key)

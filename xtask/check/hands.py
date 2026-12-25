@@ -7,7 +7,7 @@ Each law is played with a planted fault too, in the lines of the widgets, and mu
 # requires-python = "==3.15.*"
 # [tool.furb.hands]
 # when = "commit"
-# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/preferences/window.py"]
+# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/preferences/window.py", "kits/projects/window.py"]
 # ///
 import json, os, pathlib, re, statistics, sys, time, types
 
@@ -181,6 +181,18 @@ def ended(change):
   fell = lambda why: h.own["fell"](types.SimpleNamespace(agent="main", name="reply9", printed=f'Traceback (most recent call last):\n  File "reply9", line 7\nfurb.Refused: {why}', known={}, end=1))
   assert (fell(said[1]), fell("exit 1: make")) == (None, (7, "exit 1: make")), (fell(said[1]), fell("exit 1: make"))
 
+def apart(change):
+  """A program that shows nothing leaves no row, so what an agent says to another one stands right under no message to a person."""
+  h = Hand(change); h.line(agents={"kid": {"model": "opus/high"}}); said = lambda key, to: h.own["put"]("talk", h.now[0], key, "main", who="main", text="It stands.", to=to, about="")
+  said("first", ""); h.step(); h.entry("done", f"reply{h.entry('reply', 'room', 'opus/high', 0, [], [])}", None, None, cause=""); h.step(); said("then", "kid"); h.step()
+  assert "then" not in h.own["stacked"](), h.own["stacked"]()
+
+def leads(change, kits=()):
+  """A press on another session says at once that it opens, since this page stands until the other window has its own."""
+  h = Hand(change, kits); own = next(m[3].__globals__ for m in h.furb.made if m[0] == "projects")
+  own["siblings"].rows = [{"id": "v9", "name": "shop", "folder": "/home/ada/shop", "project": "/home/ada/shop"}]; h.out.clear(); h.step(["click", "switch v9"])
+  assert ["session", "v9"] in [c[:2] for c in h.out] and "Opening shop" in str(h.own["notices"]), (h.out, h.own["notices"])
+
 W, P, K = "crates/furb-window/widgets/widgets.py", "crates/furb-window/widgets/palette.py", "crates/furb-window/widgets/window.py"
 LAWS = [  # each with what it is played with, and the lines of its planted fault
   (twice, (), {W: [("  if me.now - now.since < 1:", "  if a.lasted < 1:")]}), (twice, ("choose",), {CHOOSE: [("and me.now - takes.since < 0.5: takes.since", "and 0: takes.since")]}),
@@ -192,6 +204,8 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
   (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
   (signed_in, None, {W: [('(now.pick or on_row.name[:1] != "/" or got[0][0][:1] == "/")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
+  (apart, None, {W: [("if i.call.value else not i.call.error or i.call.error == \"stopped\" and anew(i.call))", "if i.call.value else 0)")]}),
+  (leads, ("projects",), {"kits/projects/window.py": [("notice(f\"Opening {headed(one)", "str(f\"Opening {headed(one)")]}),
   (on_him, None, {W: [("if on_him(a) else (spin()", "if 0 else (spin()")]}),
   (waits, None, {"crates/furb-window/widgets/side.py": [("max(min([a.at for a in on] or open_), getattr(", "max(min([a.at for a in on] or open_), 0 and getattr(")]}),
   (starts, None, {"crates/furb-window/widgets/side.py": [("me.now - a.at < 600", "me.now - a.at < 60000")]}),

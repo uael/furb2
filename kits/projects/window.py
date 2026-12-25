@@ -112,8 +112,10 @@ def _(_): return [("click to find one of them", "faint")]
 @click("switch")
 def goes_to(id):
   news.rows.pop(id, None)
-  gone = next((one for one in siblings.rows or [] if one["id"] == id and one.get("gone")), None)
-  notice(f"{headed(gone)} cannot open: its folder is gone from {homed(gone['folder'])}, also when another project stands there. Where it is now, furb move {id} goes on with it", "bad") if gone else do("session", id)
+  one = next((one for one in siblings.rows or [] if one["id"] == id), None)
+  if one and one.get("gone"): return notice(f"{headed(one)} cannot open: its folder is gone from {homed(one['folder'])}, also when another project stands there. Where it is now, furb move {id} goes on with it", "bad")
+  notice(f"Opening {headed(one) if one else 'the session'}")  # this page stands until the other window has its own
+  do("session", id)
 @tip("switch")
 def _(id): return [(one["folder"], "") for one in siblings.rows or [] if one["id"] == id]
 
@@ -373,7 +375,7 @@ def new_(project=""):
   """Begin a new talk in this folder, or in another project. From one with no word yet it leads back to the one before. ctrl+n does the same."""
   if project: return begins(next((folder for name, folder, _ in places() if name == project), project))
   rows = show("siblings") or []
-  if not blank(): return do("session", spare.id) if spare.id and all(one["id"] != spare.id for one in rows) else begins("" if loose() else me.folder)
+  if not blank(): return pressed(f"switch {spare.id}") if spare.id and all(one["id"] != spare.id for one in rows) else begins("" if loose() else me.folder)
   pressed(f"switch {before['id']}") if (before := left_()) else notice("This one is new already: say what you want", "hint")
 command(new_)
 @key("ctrl+n")
