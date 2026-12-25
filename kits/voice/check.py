@@ -3,7 +3,7 @@ PROGRAMS = ["await voice()", "print(await voice())"]
 COMMANDS = ["/voice", "/tell_session shop are you done?", "/in_call no"]
 LINES = {"/tell_session shop are you done?": {"to": "shop", "words": "are you done?"}}
 PLANTS = [
-  ("no model waits ready while he speaks", '  for f in hooks["awaited"]: start(f)\n', ""),
+  ("no model waits ready while he speaks", '  for f in hooks["awaited"]: start(f, on)\n', "  pass\n"),
   ("an agent that speaks and cannot begin is told to nobody", '    to_inbox("voice", f"Nobody', '    lambda: ("voice", f"Nobody'),
   ("a first agent with a name of its own has no voice", 'if "by" in (getattr(me, "given", None) or {})', 'if me.name != "main"'),
   ("each new text of the kit makes one more agent that speaks", 'or getattr(me, "voice", None): return', "or False: return"),
@@ -82,7 +82,7 @@ def soon(texts, Walk):
 
 def awaited(texts, Walk):
   """While a call stands the provider of the model reads that a person waits for each answer, and at its end that nobody does."""
-  w = _begun(texts, Walk, "voice", {"voice": True}); w.step("kit", "model", "heard = []\n@on('awaited')\ndef _hears(*_): heard.append(me.awaited)", {})
+  w = _begun(texts, Walk, "voice", {"voice": True}); w.step("kit", "model", "heard = []\n@on('awaited')\ndef _hears(on): heard.append(on)", {})
   for one in "yes", "no": w.step("command", "@ada", f"/in_call {one}")
   if (got := w.furb.kits["model"].heard) != [True, False]: return f"the provider reads {got}"
 

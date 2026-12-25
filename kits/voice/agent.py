@@ -53,8 +53,7 @@ def tell_session(to: str, words: str, day=""):
 
 def in_call(on: bool = True):
   """The server of the page says when a call stands and when it is over: a model then waits ready for his next words, so its start of some seconds comes before none of them."""
-  me.awaited = on
-  for f in hooks["awaited"]: start(f)
+  for f in hooks["awaited"]: start(f, on)
 
 _voice = lambda: (getattr(me, "given", None) or {}).get("voice")
 

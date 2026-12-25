@@ -126,7 +126,7 @@ def keeps(texts, Walk):
 
 def stands(texts, Walk):
   """While somebody waits for each answer, a Claude Code stands ready once a reply ended with nothing to follow, and it goes with the next reply and with the talk."""
-  w = Walk(texts, ["claude"]); w.step("kit", "claude", texts["claude"], {"folder": "/k"}); w.step("kit", "call", "def talks(on):\n  me.awaited = on\n  for f in hooks['awaited']: start(f)", {})
+  w = Walk(texts, ["claude"]); w.step("kit", "claude", texts["claude"], {"folder": "/k"}); w.step("kit", "call", "def talks(on):\n  for f in hooks['awaited']: start(f, on)", {})
   w.step("set", "model", "opus", None, None, None); w.step("ask", "ask9", "int", "work", [])
   def after(code):
     """What stands ready once a reply gave this program."""

@@ -124,10 +124,15 @@ def _alone(*_): me.awaited, me.stands = False, ""  # a copy of an agent that a p
 
 def _awaited(): return getattr(me, "awaited", False) and re.match(_CLAUDE, me.model)
 
-@on("awaited", "done")
+@on("awaited")
+def _talks(on):
+  """A kit says for each provider alike that a person waits for each answer from now on: `for f in hooks["awaited"]: start(f, True)`, and at the end the same with False."""
+  me.awaited = on
+  start(_stands)
+
+@on("done")
 async def _stands(id="", *_):
-  """While a person waits for each answer of this agent, as in a talk by voice, a Claude Code stands ready for his next words, which saves its start of 1 to 5 s. It holds 100 MB, and ends by itself after ten minutes with no word.
-  A kit says so for each provider alike: `me.awaited = True`, then `for f in hooks["awaited"]: start(f)`, and at the end the same with False."""
+  """While a person waits for each answer of this agent, as in a talk by voice, a Claude Code stands ready for his next words, which saves its start of 1 to 5 s. It holds 100 MB, and ends by itself after ten minutes with no word."""
   if id and not id.startswith("reply"): return
   if one := calls.get(getattr(me, "stands", "")): one.cancel()  # it was taken, or stood for a past that is over
   if not _awaited(): return

@@ -712,7 +712,8 @@ async def asked(yard, phone):
   await phone.speak(speech("Yes, you can delete it now."))
   await until("what came of it", lambda: "It is gone." in phone.texts("furb"))
   assert [words[2] for words in yard.log("answered", agent="main")] == [True], yard.log("answered", agent="main")
-  assert "Not given" in yard.log("say", True)[2][3] and "His answer is given." in yard.log("say", True)[3][3], yard.log("say", True)
+  told = [words[3] for words in yard.log("say", True) if words[1:2] == ["main"]]
+  assert len(told) == 2 and "Not given" in told[0] and "His answer is given." in told[1], yard.log("say", True)
 
 
 async def chosen(yard, phone):
@@ -802,7 +803,7 @@ async def still(yard, phone):
   phone.still = False
   await phone.speak(speech("Please count all the files of the project."))
   await until("the voice", lambda: phone.told("rests"))
-  assert calls()[0] == calls()[-1] == "/in_call yes", calls()  # a machine that stood still for a second in between ended one more
+  assert calls()[0] == "/in_call yes" and calls().count("/in_call yes") > 1, calls()  # a machine that stood still for a second ended one more
   assert phone.texts("furb") == ["There are forty two files."], phone.texts("furb")
 
 
