@@ -1592,13 +1592,18 @@ def places_of(so, name):
     places.append(at)
   return places
 
+def lettered(name, so, room, look, folder):
+  """The pieces of a name in a list with the letters that he typed marked. One that is too long keeps its end. folder is the look of what stands before its last part."""
+  shown = clip_front(name, room)
+  end, found_ = shown[:-1].rfind("/") + 1, {n - len(name) + len(shown) for n in places_of(so, name)} - {0 if shown != name else -1}
+  inks = ["bold accent" if n in found_ else folder if n < end else look for n in range(len(shown))]
+  cuts = [0, *(n for n in range(1, len(shown)) if inks[n] != inks[n - 1]), len(shown)]
+  return [(shown[a:b], inks[a]) for a, b in zip(cuts, cuts[1:])]
+
 def named_row(i, name, about, kind, so):
   """A row of the list behind `@`: the sign of its kind, then its name, with its last part bright and the letters that he typed marked."""
-  shown = clip_front(name, me.width - 10 - len(about))
-  end, lit, found_ = shown[:-1].rfind("/") + 1, i == now.pick, {n - len(name) + len(shown) for n in places_of(so, name)} - {0 if shown != name else -1}
-  inks = ["bold accent" if n in found_ else "dim" if n < end else ("" if kind == "file" else SORT_SIGNS[kind][1]) + " bold" * lit for n in range(len(shown))]
-  cuts = [0, *(n for n in range(1, len(shown)) if inks[n] != inks[n - 1]), len(shown)]
-  return row(text("  ", SORT_SIGNS[kind], w=4), text(*((shown[a:b], inks[a]) for a, b in zip(cuts, cuts[1:])), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
+  lit = i == now.pick
+  return row(text("  ", SORT_SIGNS[kind], w=4), text(*lettered(name, so, me.width - 10 - len(about), ("" if kind == "file" else SORT_SIGNS[kind][1]) + " bold" * lit, "dim"), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
 
 on_row = types.SimpleNamespace(at=None, name="", late=False, since=0.0, drawn=None, takes=None, level=("", ""))  # the lit row of the list, whether files were still sought, since when that row is lit, and the list, as the last frame drew them. takes is the word of an enter that came before its list
 def lit_model():
@@ -1606,6 +1611,12 @@ def lit_model():
   if p := palette_(): return next((one.name for one in p.rows()[p.pick:p.pick + 1]), "") if p.of == "model" else ""
   got = found() if (word() or "?")[0] == "/model" else []
   return got[now.pick % len(got)][0] if got else ""
+def worded_row(i, sign, name, about, kit, so, wide, bar):
+  """A row of any other list: a name of so many columns with the letters that he typed marked, then what it is for, and the key or the kit that it has."""
+  look, ink = ("bold", "") if i == now.pick else ("", "dim")
+  own = [text((sign, look), *lettered(name, so, wide - 2 - len(sign), look, look), w=wide - 2, cut=True), text(" ", w=2), text((about.replace("**", ""), ink), grow=True, cut=True)] if about or kit else [text((sign, look), *lettered(name, so, me.width - 10, look, look), grow=True, cut=True)]
+  return row(text(" ", w=2), *own, *[text((f"  {kit[0]}", ink and "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], *bar * (i == now.pick), text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}")
+
 def levels_of(name):
   """How much a model can think, from what it chooses itself on, and which of it is lit: what he set with left and right, else what is in use."""
   if not name or name[-1:] == "/" or not (all_ := ready(name).get("efforts")): return [], ""
@@ -1662,7 +1673,7 @@ def listed():
   all_, room_ = got[now.pick][1].replace("**", ""), me.width - 2 * edge() - 4
   whole_ = [] if got[now.pick][3:] or at[1] and got[now.pick][2:] or 2 * sum(len(g[1]) > room_ - wide for g in got) < len(got) else ["", text((short(all_, 2 * room_ - 16), ""), lead="  "), *[""] * (len(all_) <= room_ - 2)]  # what the row of the chosen one cuts stands below, always as tall
   bar = level_bar(lit_model())
-  rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about.replace("**", ""), "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "" if i == now.pick else "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], *bar * (i == now.pick), text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
+  rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else worded_row(i, of, name, about, kit, at[1], wide, bar) for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
   on_row.drawn = plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + "   type to find more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None, *whole_, late), "fill", pad=0)
   return on_row.drawn

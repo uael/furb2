@@ -491,6 +491,7 @@ def versions(w):
   """The list of models says which version a name stands for and how much it reads, behind f2 below a head for each maker with whole names, a pattern opens to its models as he types, and the room says once when a name stands for another version."""
   w.until("to main +script"); w.type("/model script"); w.until("script +script-1-0, 1M context +current")  # by its name: of the whole list the row that he saw first stays lit, which is the last one where the models come late
   w.type("\x15/model local"); w.until("local/qwen3:8b +33k context.*Ollama on this ma")  # a few stand there by themselves, with no row for the pattern
+  w.type("\x15/model local/qwen3-c"); w.until(r"(?s)\A(?!.*qwen3:8b).*mlx-4bit +33k.*mlx-8bit +33k"); w.resize(76, 44); w.rest(1); w.until("(?s)mlx-4bit +33k.*mlx-8bit +33k"); w.shown("cuts"); w.resize(120, 44); w.rest(0.5)  # names that differ at their end alone
   w.type("\x15/model shut"); w.until("shut/ +not ready +enter to run /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
   for wide in 100, 120:
     w.resize(wide, 44); w.rest(0.5); w.type("\x1bOQ"); w.until("(?s)Script\n.*script +script-1-.*Yours\n +cheap"); w.shown(f"makers{wide}")
