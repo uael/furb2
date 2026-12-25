@@ -253,6 +253,22 @@ lines = [
 ]
 
 [[story]]
+name = "asks-in-sight"
+when = "now"
+ruled = 2026-12-25
+wants = "When an agent asks me something, I read all that it rests on and answer in the same place, however long it is."
+way = [
+  "A question with a table, a list and a file comes while he reads the talk.",
+  "He reads it whole, and the file too, by scrolling, and the answers stay where they are.",
+  "He leaves it aside, goes on in the talk, and one row above his input leads back to it.",
+]
+lines = [
+  { says = "Whatever a question holds, such as a table or a long list, its answers are in sight and take a press and a key, on a phone and on a wide screen, and its card has no run of empty rows.", at = "kits/choose" },
+  { says = "When a question rests on a file, he reads that file whole in the card, by scrolling, with the answers still in sight.", at = "kits/choose" },
+  { says = "A question that he left aside stands as one row above his input, which stays one box.", at = "kits/choose" },
+]
+
+[[story]]
 name = "remembers"
 when = "now"
 ruled = 2026-12-23

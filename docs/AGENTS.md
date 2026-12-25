@@ -31,16 +31,19 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 - Play a criterion at GitHub first, on what landed: `cargo xtask try main --cloud -- '<its check>'`. 1,000 kills took three minutes there on four machines. What is red there and holds here on the same commit is a fault of the check. What needs a session of his or macOS stays here.
 - One ask holds the whole share of an expert: he is asked for each open ask in turn, also where he cannot work yet.
 - Hold nothing because another session asks for a quiet machine: ask first for the word of the person behind it. Take what loads the machine to GitHub, and let the rest go on.
-- What ends a wait is asked each hour: a wish that begins "after" another one begins now, when its first step touches nothing of that one. A reading touches nothing.
+- What ends a wait is asked each hour: a wish that begins "after" another one begins now, when its first step touches nothing of that one.
+- When the window of a person gets slow, let those rest at once whom nobody waits for, by `pause(name, why, minutes)` with an end of its own, and see that the repair reaches the furb that he runs and not main alone.
+- A judge of images gets the names of the files by code that fails at none.
 - A check that only reads files plays on main and never in the tree, which holds the open edits of others: `git clone -q --shared --branch main . $TMPDIR/docs-try`, copy your files in, play it there.
 - The candidate is one commit, and what judges it plays at GitHub by its hash, so nobody holds still for it (85; a stop of all landings before the end 30).
-- An hour that a person names for a step of his own ends no work of ours: a reset at nine became a last landing for forty agents. Ask of each end that you set who needs it.
-- Before you tell a person a number of an expert, play it on the session that he uses: a page that came after 2 to 8 s stood empty for over 60 s an hour later, on a newer build, and he had read the first number. With a share say what the whole is: 198 of 225 weak points sounded like nine tenths of his words, and all 225 had been picked as weak before.
+- An hour that a person names for a step of his own ends no work of ours.
+- Before you tell a person a number of an expert, play it on the session that he uses: a page that came after 2 to 8 s took over 60 s an hour later, on a newer build. With a share say what the whole is: 198 of 225 were of points picked as weak before.
 - Tell a person what a command did only after you read that it did: a command that had ended nothing was once told as done.
 - Of many rows that a reader found, seek the one cause and send that, with the rows as examples.
-- A wish that became a rule of a skill is half done: ask in the same go which of them the product does not follow yet, with the place that has to change, and give these to builders at once. Of 243 rules taken in one night 91 were so, and a single agent had them behind all its other work.
-- A large reading: the best model reads whole, code counts that no row is missing, and a second reader of another maker judges with wrong places planted. When more than one of twenty is weak he reads all: 7 of 20 were, and of the other 154 rows 27 had lost a measure, a case or who begins it.
-- Before a candidate fresh readers go over what landed since the last review, one for each part, with leave to change nothing. After ten minutes one had a session that a newer furb left standing for ever, while every check held.
+- A wish that became a rule of a skill is half done: ask in the same go which of them the product does not follow yet, with the place that has to change, and give these to builders at once. Of 243 rules of one night 91 were so.
+- A large reading: the best model reads whole, code counts that no row is missing, and a second reader of another maker judges with wrong places planted. When more than one of twenty is weak he reads all: 7 of 20 were.
+- After you put a question to a person, look at its card in his own window by `rex capture`: one with a table hid all its answers, and he met it before you did.
+- Before a candidate fresh readers go over what landed since the last review, one for each part, with leave to change nothing. One soon had a session that stood for ever while every check held.
 
 ## Where furb goes
 
