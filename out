@@ -1,0 +1,8 @@
+plants-5: holds (26.5 s, 77 of processor)
+drives-6: holds (6.9 s, 9 of processor)
+walks_all-3: holds (9.2 s, 32 of processor)
+spending: holds (42.9 s, 10 of processor)
+contracts: holds (1.1 s, 1 of processor)
+stories: holds (1.2 s, 1 of processor)
+limited: holds (14.0 s, 4 of processor)
+codex: holds (78.4 s, 1 of processor)
