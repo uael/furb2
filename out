@@ -1,0 +1,7 @@
+reload_sees: holds (49.9 s, 21 of processor)
+plants-1: holds (73.2 s, 116 of processor)
+night: holds (36.9 s, 20 of processor)
+plants-3: holds (90.4 s, 153 of processor)
+stories: holds (1.6 s, 2 of processor)
+reload_daemon: holds (19.4 s, 16 of processor)
+control: holds (6.4 s, 7 of processor)
