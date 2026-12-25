@@ -44,7 +44,7 @@ def label_of(kind, what, there, name=""):
   return next(one for one in (said, *(f"{said}\u00a0·{n}" for n in range(2, 1000))) if one not in there or there[one][1] == what)
 
 @functools.lru_cache(200)
-def parted(said):
+def chips_in(said):
   """A message as its words and chips, in their order: a text, or [the words of the chip, its kind, what is behind it, how it was sent]."""
   made, there, at, seek = [], {}, 0, 0
   while m := BEHIND.search(said, seek):
@@ -84,7 +84,7 @@ def taken(kind, what, label="", beside=""):
 
 def folded_in(said):
   made = ""
-  for one in parted(said): made += one if isinstance(one, str) else taken(one[1], one[2], beside=made)
+  for one in chips_in(said): made += one if isinstance(one, str) else taken(one[1], one[2], beside=made)
   return made
 
 put_in, puts_all, completes = change, fill, tab
@@ -186,7 +186,7 @@ def _(*_):
 
 def with_chips(said):
   """A message with the words of its chips. A picture that stands alone in its row is drawn, where the terminal can."""
-  made, those = "", parted(said)
+  made, those = "", chips_in(said)
   for n, one in enumerate(those):
     if isinstance(one, str): made += one; continue
     alone = one[1] == "picture" and me.cell and "(" not in one[2] and (not made or made[-1] == "\n") and (n + 1 == len(those) or str(those[n + 1])[:1] == "\n")
@@ -208,7 +208,7 @@ def cells(piece, those={}, key=""):
   return [p for p in [*made, [said[at:], look_]] if p[0]] if at else [piece]
 
 def dressed(node, i):
-  those = {one[0]: (n, *one[1:3]) for n, one in enumerate(parted(i.text)) if not isinstance(one, str)}
+  those = {one[0]: (n, *one[1:3]) for n, one in enumerate(chips_in(i.text)) if not isinstance(one, str)}
   if not those and not NAMED.search(i.text): return node
   def walk(x):
     if x[0] == "c":
@@ -217,7 +217,7 @@ def dressed(node, i):
         made.append(walk(y))
         for piece in made[-1][2] if y[0] == "t" else ():
           if len(piece) > 2 and piece[2].startswith("pasted ") and folds.get(piece[2]):
-            what = parted(i.text)[int(piece[2].split(" ")[1])][2]
+            what = chips_in(i.text)[int(piece[2].split(" ")[1])][2]
             made.append(aired(text(*(changed(what) if piece[0][2:6] == "diff" else [[what, ""]]), char=True), "quiet", edge="none", pad=2))
       return [x[0], x[1], made]
     if x[0] in ("b", "r"): return [x[0], x[1], *([[walk(y) for y in x[2]]] if x[0] == "r" else map(walk, x[2:]))]
@@ -228,7 +228,7 @@ def dressed(node, i):
 def of_paste(which):
   n, _, key_ = which.partition(" ")
   item = next((i for i in items if i.key == key_), None)
-  return key_, parted(item.text)[int(n)][2] if item else ""
+  return key_, chips_in(item.text)[int(n)][2] if item else ""
 @click("pasted")
 def _(which): folds[f"pasted {which}"] = not folds.get(f"pasted {which}"); hold(of_paste(which)[0])
 @tip("pasted")
