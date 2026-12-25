@@ -1,5 +1,4 @@
 """choose in the window: what an agent asks people is a card with what each answer does and shows. While the input is empty its keys choose there, a first letter makes a message as always, and what is chosen or typed in it outlives a restart."""
-import textwrap
 
 which = state("choice", at="", lent=False)
 
@@ -271,50 +270,103 @@ def one(i, f, s, on):
   """An answer: its number, its name, whether the agent recommends it, what speaks for and against it, and its weight at the right, below those of the others."""
   here, label = on and s.at == i, f.names[i]
   mark = ("[✓] " if i in s.marks else "[ ] ") if f.many else ""
-  about = f.looks.get(label, ["", ""])[0]
-  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "accent"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), right=(f"  {weight(f, label)}" * (label in f.weights), "dim"), fill="mark" if here else "fill", on=f"choice pick {i}")  # its ground is that of the card, so the whole of its rows lights under the pointer
+  about, best, side = f.looks.get(label, ["", ""])[0], "  recommended" if label in f.best else "", f"  {weight(f, label)} " * (label in f.weights)
+  name_, lead_ = re.sub(rf"^{i + 1}[.)] ", "", label), 5 + len(mark)
+  below_ = about and lead_ + len(name_ + best + about + side) + 4 > width()  # what does not fit beside the name stands under it, so the names are read at one look
+  first_ = text((name_, "bold"), (best, "accent"), *[("  ", ""), *map(tuple, inline(about, "dim"))] * bool(about and not below_), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), right=(side, "dim"))
+  return column(first_, *[row(text("", w=lead_), text(*map(tuple, inline(about, "dim")), grow=True))] * bool(below_), fill="mark" if here else "fill", on=f"choice pick {i}")  # its ground is that of the card, so the whole of its rows lights under the pointer
 
+rows_at = {}  # how many rows a part takes at a width, as [part, rows]: the parts of a text stay the same from frame to frame
 def tall(node, wide):
-  """About how many rows a widget takes."""
+  """How many rows a widget takes, as the window lays it out."""
+  if (had := rows_at.get((id(node), wide))) and had[0] is node: return had[1]
+  if len(rows_at) > 6000: rows_at.clear()
   kind, how, inside, *_ = node
-  if kind == "e": return 1 + inside.count("\n")
-  if kind == "t":
-    wide = max(8, wide - sum(len(piece[0]) for side in ("lead", "right") for piece in pieces(how.get(side) or "")))
-    return 1 if how.get("cut") else sum(len(textwrap.wrap(line, wide)) if len(line) > wide else 1 for line in "".join(piece[0] for piece in inside).splitlines() or [""])
-  rows = [tall(one, wide) for one in (inside if kind in "cr" else [inside])]
-  return max(rows, default=0) if kind == "r" else sum(rows)
+  in_ = inner(how, wide)
+  match kind:
+    case "t": rows = len(broken(*lines_of(node, in_)))
+    case "c": rows = sum(tall(one, in_) for one in inside)
+    case "r": rows = max((tall(one, w) for one, w in zip(inside, widths(inside, in_))), default=0)
+    case "b" | "m": rows = tall(inside, in_)
+    case "e": rows = 1 + inside.count("\n")
+    case _: rows = 0
+  rows = min(rows, how.get("most") or rows)
+  rows_at[id(node), wide] = node, rows
+  return rows
 
-@functools.lru_cache(100)
-def part(said, first, wide, high, image):
-  """The lines of a Markdown text from the first on that fit in so many rows, as [text, first, end, last, count]. last is the furthest that the first can be, and a fence that was cut begins again."""
-  lines, fences, rows, fence, begun = said.split("\n"), [], [], "", 0
-  for n, line in enumerate(lines):
-    mark = line.lstrip()[:3] == "```"
-    fences.append("" if mark or not fence else re.sub(r"(?<=\w)$", f" {n - begun}", fence))  # where the numbers of its lines go on
-    if mark and not fence and rows and not lines[len(rows) - 1].strip(): rows[-1] = 0  # the plate brings its own air
-    rows.append(2 * (not fence) if mark else image if line.lstrip()[:2] == "![" else 1 + len(line) // max(8, wide - 13 if fence else min(wide, READS) - 8))
-    if mark: fence, begun = "" if fence else line.rstrip(), n
-  if sum(rows) <= high: return [said, 0, len(lines), 0, len(lines)]
-  fits = lambda k, end: sum(rows[k:end]) + 2 * bool(fences[k]) <= high
-  last = next((k for k in range(len(lines)) if fits(k, len(lines))), len(lines) - 1)
+def across(those): return sum(len(piece[0]) for piece in pieces(those or ""))
+def inner(how, wide): return max(1, wide - (how.get("left") or 0) - (how.get("inset") or 0) - across(how.get("before")) - across(how.get("after")))
+def widths(those, wide):
+  """How wide each widget of a row is. The widest gives first, and what grows takes the rest."""
+  has = [one[1].get("w") or 0 for one in those]
+  while sum(has) > max(wide, 4 * len(has)): has[has.index(max(has))] -= 1
+  grows = [bool(one[1].get("grow")) for one in those]
+  return [max(1, (wide - sum(has)) // sum(grows) if grow else w or wide) for w, grow in zip(has, grows)]
+def lines_of(node, wide):
+  """The words of a paragraph with the width of its first row and of the others."""
+  _, how, inside = node
+  most, right = max(2, min(how.get("measure") or wide, wide) - across(how.get("lead"))), min(across(how.get("right")), wide // 2)
+  return "".join(piece[0] for piece in inside) if not how.get("cut") else "", max(2, min(most, wide - across(how.get("lead")) - right - 1)) if right else most, most
+
+@functools.lru_cache(4000)
+def broken(said, first, others):
+  """The rows of a paragraph as the places where each begins and ends. A row ends after a space, and inside of a word that is longer than a row."""
+  rows, at, used, room = [], 0, 0, first
+  for m in re.finditer(r"\n| |[^ \n]+", said):
+    n = m.end() - m.start()
+    if m[0] == "\n" or m[0] == " " and used + 1 > room: rows.append((at, m.start())); at, used, room = m.end(), 0, others; continue
+    if used and used + n > room: rows.append((at, m.start())); at, used, room = m.start(), 0, others
+    while used + n > room: rows.append((at, at + room)); at += room; n -= room; room = others
+    used += n
+  return [*rows, (at, len(said))]
+
+def between(node, wide, lo, hi):
+  """A widget with its rows from lo to hi alone, so a text goes up row by row, also inside of a table or a plate."""
+  kind, how, inside, *more = node
+  in_ = inner(how, wide)
+  match kind:
+    case "c":
+      at, some = 0, []
+      for one in inside:
+        n = tall(one, in_)
+        if n and at < hi and at + n > lo: some.append(one if lo <= at and at + n <= hi else between(one, in_, lo - at, hi - at))
+        at += n
+      return [kind, how, some, *more]
+    case "r": return [kind, how, [between(one, w, lo, hi) for one, w in zip(inside, widths(inside, in_))], *more]
+    case "b": return [kind, how, between(inside, in_, lo, hi), *more]
+    case "t" if not how.get("cut"):
+      rows, indent = broken(*lines_of(node, in_))[max(0, lo):hi], across(how.get("lead"))
+      if not rows: return [kind, {k: v for k, v in how.items() if k == "w"}, []]
+      cut, at = [], 0
+      for piece in inside:
+        if said := piece[0][max(0, rows[0][0] - at):max(0, rows[-1][1] - at)]: cut.append([said, *piece[1:]])
+        at += len(piece[0])
+      return [kind, how if lo <= 0 else {**{k: v for k, v in how.items() if k not in ("lead", "right", "rest")}, "left": (how.get("left") or 0) + indent}, cut]
+  return node
+
+cuts = {}  # what of the card did not fit in this frame, and which of its rows stand there
+def fitted(what, node, first, wide, high):
+  """What has its own height in the card, and the words that say how to read the rest of it. It never takes more, or it would push the answers off the screen."""
+  count = tall(node, wide)
+  if count <= high: return column(node, most=high), None
+  last = count - high
   first = min(first, last)
-  end = next((n for n in range(len(lines), first, -1) if fits(first, n)), first + 1)
-  return ["\n".join([fences[first]] * bool(fences[first]) + lines[first:end]), first, end, last, len(lines)]
-
-cuts = {}  # what of the card did not fit in this frame, and which of its lines stand there
-def fitted(what, said, first, wide, high, drawn=0):
-  """A text that has its own height in the card, and the words that say how to read the rest of it. drawn is the most columns of its image."""
-  whole = said.split("\n")
-  said, first, end, last, count = part(said, first, wide, high, max(4, me.height // 3 - 2) + 1 if me.cell else 1)
-  if end - first == count: return markdown(said, drawn or wide), None
-  if "```" not in said:  # what was reckoned is a guess: the rows that are free take the lines that fit
-    while end < count and tall(markdown("\n".join(whole[first:end + 1]), wide), wide) <= high: end += 1
-    said = "\n".join(whole[first:end])
-  cuts[what] = first, last, end - first
-  way = [(f"{keyed(key)} {does}  ", "dim", f"choice key {key}") for key, does, more in (("pagedown", "more", first < last), ("pageup", "back", first)) if more]
-  return level(markdown(said, drawn or wide), high), [(f" {first + 1} to {end} of {count} lines   ", "faint"), *way]
+  cuts[what] = first, last, high
+  way = [(f"{keyed(key)} {does}  ", "dim", f"choice key {key}") for key, does, more in (("pagedown", "more", first < last and not takes.on), ("pageup", "back", first)) if more]  # the foot has the first one while the card has the keys
+  return level(between(node, wide, first, first + high), high), [(f"{first + 1} to {first + high} of {count} lines   ", "faint"), *way]
 
 def level(node, high): return row(column(node, most=high, grow=True), column(*[""] * high, w=1))
+
+LINKED = re.compile(r"(?<!!)\[([^\]]+)\]\((?:file://)?((?![a-z]+://)[^)\s]+\.(md|markdown|txt|diff|patch))(?::\d+)*\)")
+def linked(a):
+  """The texts that a question links to, as [name, text], so he reads them where he answers."""
+  those = {path: (name, kind) for name, path, kind in LINKED.findall(a.words[2])}
+  return [(name, f"```diff\n{got[0][1]}\n```" if kind in ("diff", "patch") else got[0][1]) for path, (name, kind) in those.items() if (got := look(files=[path], most=400_000)) and got[0][1].strip()]
+def asked(a):
+  """What asks, and below it each text that it links to, whole."""
+  made = [markdown(asks_first(a.words[2]), width())]
+  for name_, said in linked(a): made += ["", text((name_, "dim")), *([] if said.startswith("# ") else [parted()]), markdown(said, width())]  # a title has a line of its own
+  return column(*made)
 
 def reads(s, by):
   """Move what did not fit: the question first, then the preview, and back the other way. It says whether anything moved."""
@@ -339,6 +391,7 @@ def choices(f, s, on):
   fit = max(2, me.height // 3)
   first = max(0, min(min(s.at, n - 1) - fit // 2, n - fit))
   rows = [one(i, f, s, on) for i in range(first, min(first + fit, n))]
+  if me.height >= 40 and n <= fit and any(len(one_[2]) > 1 for one_ in rows): rows = [x for one_ in rows for x in (one_, text(""))]  # names with a text below each are told apart by air
   if n > fit: rows.append(text((f"{first + 1} to {min(first + fit, n)} of {n}", "faint"), lead="     "))
   if f.own and on and s.at == n: rows.append(edit(s.text, s.caret, hint=wanted_word(f), most=max(3, me.height // 4), lead=pieces((f"› {f'{n + 1}  ' * bool(n)}", "bold warn"))))
   elif f.own: rows.append(text((short(s.text) or wanted_word(f), "" if s.text else "faint"), lead=(f"  {f'{n + 1}  ' * bool(n)}", "dim"), cut=True, fill="fill", on=f"choice pick {n}"))
@@ -347,20 +400,19 @@ def choices(f, s, on):
 def low(a, f, s, rows, room):
   """The card of a window that is too low for all of it: the answers first, and pagedown reads what asks and the preview in their place. None where all has room."""
   shown = f.looks.get(f.names[s.at], ["", ""])[1] if s.at < len(f.names) else ""
-  wide = width() - 4  # a row wraps at a word, so it can need more than its letters do
-  asks, picks = tall(markdown(a.words[2], width()), wide), sum(tall(one, wide) for one in rows)
+  asks, picks = tall(asked(a), width()), sum(tall(one, width()) for one in rows)
   if min(asks, 5) + picks + 6 * any(look[1] for look in f.looks.values()) <= room: return
   if not shown and asks + picks <= room: return
   short_ = picks + 2 > room  # then each answer has one row, and pagedown reads what speaks for and against all of them
   if s.open:
     answers = [f"**{name}**  {f.looks[name][0]}" for name in f.names if short_ and f.looks.get(name, [""])[0]]
-    said, more = fitted("all", "\n\n".join([a.words[2], *answers, *[shown] * bool(shown)]), s.all, width(), max(3, room - 2))
+    said, more = fitted("all", column(asked(a), *[x for one in [*answers, *[shown] * bool(shown)] for x in ("", markdown(one, width()))]), s.all, width(), max(3, room - 2))
     cuts.setdefault("all", (0, 0, 0))
     return [said, text(*(more or [(" end of the text", "faint")]), cut=True)]
   cuts["shut"] = 0, 1, 1
   title = next((line for line in a.words[2].split("\n") if line.strip()), "")
-  if short_: rows = [[one[0], {**one[1], "cut": True}, *one[2:]] if one[0] == "t" else one for one in rows]
-  return [*([markdown(a.words[2], width())] if asks + picks < room else [text(*inline(title), cut=True)]), "", *rows]
+  if short_: rows = [[*one[:2], [[one[2][0][0], {**one[2][0][1], "cut": True}, one[2][0][2]]]] if one[0] == "c" else one for one in rows]
+  return [*([asked(a)] if asks + picks < room else [text(*inline(title), cut=True)]), "", *rows]
 
 def evened(looks, wide):
   """How wide the image of each preview is, so that all have one height: he compares them, whatever the shape of each."""
@@ -378,17 +430,17 @@ def body(a, f, s, rows, used):
   """The answers with the preview of the one that he stands on: beside them where the window is wide, else below."""
   n = len(f.names)
   narrow, beside = width() < 82, width() * 2 // 5
-  inner, free = (width() if narrow else width() - beside - 2) - 5, me.height - 20 - used - (sum(tall(one, width()) for one in rows) if narrow else 0)
-  most = max(4, min(me.height // 2, free - min(tall(markdown(a.words[2]), width()), free // 2)))
+  inner_, free = (width() if narrow else width() - beside - 2) - 5, me.height - 21 - used - (sum(tall(one, width()) for one in rows) if narrow else 0)
+  most = max(4, min(me.height // 2, free - min(tall(markdown(a.words[2], width()), width()), free // 2)))
   looks = {label: look[1] for label, look in f.looks.items() if look[1]}
   if not looks: return rows
-  drawn = evened(looks, inner)
-  high = min(most, max(tall(markdown(one, drawn[label]), inner) for label, one in looks.items()))
+  drawn = evened(looks, inner_)
+  high = min(most, max(tall(markdown(one, drawn[label]), inner_) for label, one in looks.items()))
   shown = looks.get(f.names[s.at]) if s.at < n else None
   # The tallest preview gives the card its height, so no answer moves away under a second press.
   if not shown: shown = column(*[""] * (high + 2))
   else:
-    seen, more = fitted("look", shown, s.look[1] if s.look[0] == s.at else 0, inner, high, drawn.get(f.names[s.at], 0))
+    seen, more = fitted("look", markdown(shown, drawn.get(f.names[s.at], 0) or inner_), s.look[1] if s.look[0] == s.at else 0, inner_, high)
     shown = box(seen if more else level(seen, high), title=(f" {short(f.names[s.at], 40)} ", "dim"), foot=more, edge="round", style="line")
   if narrow: return [*rows, shown]
   return [row(column(*rows, w=beside), text(" ", w=2), column(shown, grow=True))]
@@ -419,19 +471,20 @@ def cards():
   f, on = form(a), takes.on
   # What his silence decides stands whole at the right. How he answers gets the room that is left, in the head, so the card keeps its height when it takes the keys.
   ends = (f"{short(told(f.best), 24)} is chosen in {seconds(int(f.until - me.now))}", "warn") if f.until and f.until > me.now else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")
-  over = not on and (me.shown.get("room") or " ")[0] in "cm" and dialogs[1:]  # a view is open
-  if over or elsewhere(a):
+  seen_ = not on and dialogs[1:] and (me.shown.get("room") or " ")[0] in "cm"  # a view is open
+  over = seen_ and taker()  # it has the place of his input too. One that an agent opened leaves the input to him, and then the row stands above that
+  if seen_ or elsewhere(a):
     more = f"  and {len(those) - 1} more" * (len(those) > 1)
     room = width() - len(a.agent) - len(" asks you  ") - len(more) - len(ends[0]) - 4
     fits = lambda how: how if len(title(a, 400)) + len(how) + 3 <= room else ""  # the question goes before the way to answer it
     line = lambda how, **look: text(asker(a), (" asks you  ", "dim"), title(a, max(12, room - len(fits(how)))), (more, "dim"), right=[(f"  {fits(how)}   ", "faint"), ends, "  " * bool(over)], cut=True, **look)
     # one row over the free ones of the view, so that it keeps all of its own
     if over: return column(*late, above(edge(), me.height - 3, line("click to answer", lead=("? ", "warn"), on=f"choice turn {name(a)}"), me.width - 2 * edge()))
-    return column(*late, plate(line("tab or click to answer"), "fill", edge="bar", style="warn", on=f"choice turn {name(a)}"))
+    return column(*late, plate(line("click to answer" if seen_ else "tab or click to answer"), "fill", edge="bar", style="warn", on=f"choice turn {name(a)}"), *[""] * (me.height >= 30))  # apart from the input, which is a box of its own
   if on: which.at = name(a)
   if a.end is not None:
     why = f"{a.answered} answered first: {told(a.value)}" if a.answered else f"the question is closed: {a.error or told(a.value)}"
-    return column(*late, plate(column(text(asker(a), (" asked", "dim")), fitted("over", asks_first(a.words[2]), 0, width(), max(4, me.height - 18))[0], "", text((why, "dim"))), "fill", edge="bar", style="warn"))
+    return column(*late, plate(column(text(asker(a), (" asked", "dim")), fitted("over", markdown(asks_first(a.words[2]), width()), 0, width(), max(4, me.height - 18))[0], "", text((why, "dim"))), "fill", edge="bar", style="warn"))
   s = held(a, f)
   wide = max(6, min(24, width() // len(those) - 5))
   of = numbers()
@@ -443,12 +496,13 @@ def cards():
   if f.parts: parts.append(text((f.parts[f.step], "bold"), (f"  {f.step + 1} of {len(f.parts)}", "faint"), lead="  "))
   cuts.clear()
   head = lambda *inside: column(*late, "", plate(column(row(text(asker(a), (" asks", "dim"), (f"  {title(a, 60)}" if cuts.get("read", (0,))[0] else "", "bold"), cut=True, grow=True), text((how, "faint"), ends, cut=True, w=max(1, len(how + ends[0])))), *tabs, *inside, *[""] * on), "fill", edge="bar", style="warn", on="tell choice on"), *[""] * (not on))  # apart from the input until its keys answer it, and as high then
-  used, rows = sum(tall(one, width()) for one in nodes([*tabs, *parts])), choices(f, s, on)
-  if small := low(a, f, s, rows, me.height - 18 - used): return head(*parts, *small)
+  used, rows = len(late) + sum(tall(one, width()) for one in nodes([*tabs, *parts])), choices(f, s, on)
+  if small := low(a, f, s, rows, me.height - 19 - used): return head(*parts, *small)
   answers = body(a, f, s, rows, used)
   # What asks can be longer than the screen, and its answers stand in sight all the same.
-  said, more = fitted("read", asks_first(a.words[2]), s.read, width(), max(4, me.height - 19 - used - sum(tall(one, width()) for one in answers)))
-  return head(said, more and text(*more, cut=True), "", *parts, *answers)
+  said, more = fitted("read", asked(a), s.read, width(), max(4, me.height - 21 - used - sum(tall(one, width()) for one in answers)))
+  if more and (texts := linked(a)): more.insert(1, (f"with {short(', '.join(name_ for name_, _ in texts), 40)}   ", "dim"))
+  return head(said, *(["", text(*more, cut=True)] if more else []), "", *parts, *answers)
 
 @wrap("talk")
 def quiet(below, i):
@@ -476,7 +530,7 @@ def keys_wait(below):
   else:
     f = form(a)
     if held(a, f).open and "all" in cuts: return hints(("enter", "back to the answers", "enter"), *[("pagedown", "read on", "pagedown")] * (cuts["all"][0] < cuts["all"][1]), ("pageup", "back", "pageup"), on="choice key")
-    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+c", "refuse", "ctrl+c"), ("ctrl+l", "later", "ctrl+l"), ("esc", "write your own words" if which.lent else "back to your message", "esc")]
+    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+c", "refuse", "ctrl+c"), ("ctrl+l", "later", "ctrl+l"), ("esc", "write your own words" if which.lent else "back", "esc")]
   return hints(*keys, on="choice key")
 
 @on("refused")

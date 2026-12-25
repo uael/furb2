@@ -371,27 +371,46 @@ def fields(w):
 def reads_on(w):
   """A change of a file stands in its colors where he answers. When it is longer than its place, the answers stay in sight, and the keys and the wheel read the rest of it."""
   ink = lambda seek: next(w.screen.buffer[y][line.index(seek)].fg for y, line in enumerate(w.screen.display) if seek in line)
-  w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("1 to .* of 68 lines"); w.until("2  Leave it"); w.until("3  Type your own")
+  w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("1 to .* of 67 lines"); w.until("2  Leave it"); w.until("3  Type your own")
   assert len({ink("-  old(row)"), ink("+  new(row)"), ink("  def keep(row)")}) == 3, "a change has no colors of its own"
   row_ = next(y for y, line in enumerate(w.screen.display) if "Shall it stand" in line); heavy = lambda y, x: w.screen.buffer[y][x].bold
   bold_ = heavy(row_, w.screen.display[row_].index("Shall")), heavy(row_ + 2, w.screen.display[row_ + 2].index("def"))
   assert bold_ == (True, False), f"what asks is bold, and what is known below it: {bold_}"
   w.type("\t"); w.until("enter +answer"); stood = w.find("2  Leave it")
   for _ in range(9): w.type("\x1b[6~"); w.rest(0.15)
-  w.until("step 59"); w.until("to 68 of 68 lines"); assert w.find("2  Leave it") == stood, "the answers move while he reads"
+  w.until("step 59"); w.until("to 67 of 67 lines"); assert w.find("2  Leave it") == stood, "the answers move while he reads"
   x, y = w.find("step 59")
   for _ in range(40): w.type(f"\x1b[<64;{x};{y}M")
-  w.until("old.row"); w.until("1 to .* of 68 lines")
+  w.until("old.row"); w.until("1 to .* of 67 lines")
   w.type("\x1b[B"); w.until("REASONS 1$|REASONS 1 "); w.type("\x1b[6~" * 30); w.until("REASONS 40"); w.type("\r"); w.until("got Leave it")
 
 def reads_low(w):
   """In a window of 24 rows the answers stand whole, and pagedown reads the rest in their place. The key that ends the reading answers nothing."""
   w.resize(80, 24); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("2  Leave it"); w.until("3  Type your own")
   w.type("\t"); w.until("enter +answer"); w.until("pgdn read on")
-  w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.until("enter +back to the answers")
-  w.type("\x1b[6~" * 40); w.until("to 68 of 68 lines"); w.type("\r"); w.until("2  Leave it"); w.rest(0.3)
+  w.type("\x1b[6~"); w.until("1 to .* of 67 lines"); w.until("enter +back to the answers")
+  w.type("\x1b[6~" * 40); w.until("to 67 of 67 lines"); w.type("\r"); w.until("2  Leave it"); w.rest(0.3)
   assert "got Take it" not in w.text(), w.text()
-  w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.type("2"); w.until("› 2  Leave it"); w.type("\x1b[6~"); w.until("1 to .* of 14. lines"); w.type("\x1b[6~" * 150); w.until("REASONS 40"); w.type("\r"); w.until("› 2  Leave it"); w.type("\r"); w.until("got Leave it")
+  w.type("\x1b[6~"); w.until("1 to .* of 67 lines"); w.type("2"); w.until("› 2  Leave it"); w.type("\x1b[6~"); w.until("1 to .* of 14. lines"); w.type("\x1b[6~" * 150); w.until("REASONS 40"); w.type("\r"); w.until("› 2  Leave it"); w.type("\r"); w.until("got Leave it")
+
+def asks_long(w):
+  """A question with a table, a list and a file that it links to: on a wide and on a narrow window its answers stand whole, no empty rows part them from the text, and the whole file is read where he answers."""
+  def whole():
+    w.until("Type your own answer"); w.until("weight 70"); w.until("weight 40"); w.until("to .* of .* lines +with plan.md"); w.until("Kept +12"); w.rest(0.4)
+    rows = w.text().split("\n"); card = rows[next(n for n, row in enumerate(rows) if "main asks" in row):next(n for n, row in enumerate(rows) if "Type your own answer" in row)]
+    assert "more rows" not in w.text(), w.text()
+    assert not any(all(not row[:60].strip(" ▕┃▐") for row in card[n:n + 3]) for n in range(len(card) - 2)), "empty rows in the card\n" + w.text()
+  w.resize(200, 66); w.until("to main +script"); w.type("Go\r"); w.until("┃ May the parts be sorted"); w.until("enter answer"); whole()
+  stood = w.find("Leave them"); w.type("\x1b[6~" * 60); w.until("The last line of the plan"); assert w.find("Leave them") == stood, "the answers move while he reads"
+  w.type("\x1b[5~" * 60); w.resize(68, 56); whole()
+  w.type("\x1b[6~" * 90); w.until("The last line of the plan"); w.type("2"); w.until("› 2 +Leave them"); w.type("\r"); w.until("got Leave them")
+
+def above_input(w):
+  """A view that an agent opened leaves him the input, so the row of an open question stands above that input, and the input stays one box."""
+  w.resize(120, 44); w.until("to main +script"); w.type("Go\r"); w.until("asks you +Which store.*click to answer"); w.rest(0.4)
+  row, message, foot = w.find("asks you")[1], w.find("Message main")[1], w.find("Prompt")[1]
+  assert row < message and foot - message == 2, f"the row at {row} cuts the input at {message} to {foot}\n{w.text()}"
+  w.press(*w.find("click to answer")); w.until("enter answer"); w.type("1\r"); w.until("answered main: SQLite"); w.until("enter the other ways"); w.type("\x1b"); w.until("got SQLite")
 
 def asks_back(w):
   """He answers a question with one of his own. It is no choice, and the question comes back with his words and the answer to them."""
@@ -603,6 +622,12 @@ say(f"got {one} {two} {three}")""", plain),
 else:
   asked = choose("Which store?", ["SQLite", "Postgres"], best="SQLite")
   say(f"got {await asked}")""", typed),
+  "asks_long": ("""await write("plan.md", "# How the parts are sorted\\n\\n" + "\\n\\n".join(f"Step {n} of the plan moves one part." for n in range(90)) + "\\n\\nThe last line of the plan.\\n")
+got = await choose("May the parts be sorted this way?\\n\\nThe whole text is [plan.md](plan.md).\\n\\n| | Today | Proposed |\\n|---|--:|---|\\n| Kept | 12 | 7, into which the small ones that belong together are merged |\\n| Moved | 0 | 5: those that only few people need, each with a place of its own and a maker who looks after it |\\n\\n- **First**: nothing goes away for you.\\n- **Then** each part moves by itself.", {"Sort them": [70, "Less to look at, and each part keeps its maker."], "Leave them": [40, "Nothing changes."]}, his=True)
+say(f"got {got}")""", asks_long),
+  "above_input": ("""asked = choose("Which store?", ["SQLite", "Postgres"], best="SQLite")
+say("/decisions", about="/")
+say(f"got {await asked}")""", above_input),
   "weighs": ("""await choose("Which store?", {"SQLite": [82, "one file, but one writer"], "Postgres": [71, "many writers, but a server to keep"], "Files": [9, "nothing to learn, but no search"]}, best="SQLite")""", weighs),
   "picks": (TWO, picks), "grabs": (TWO, grabs),
   "runs_out": ("""try: won
@@ -612,7 +637,8 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
 }
 WINDOW_PLANTS = {
   "tells_heard": ('b.known["heard"] = min(later)', 'b.known["heard"] = 0.0'),
-  "one_row": ("  if over or elsewhere(a):", "  if elsewhere(a):"),
+  "one_row": ("  if seen_ or elsewhere(a):", "  if elsewhere(a):"),
+  "asks_long": ("  return column(*made)", "  return made[0]"), "above_input": ("over = seen_ and taker()", "over = seen_"),
   "compares": ("if len(sizes) > 1 else {}", "if 0 else {}"),
   "folded": ("return a and a.end is None and not takes.on and view.agent", "return False and view.agent"),
   "card_edits": ("case _ if got := edited(key, s.text, s.caret):", "case _ if 0 and (got := edited(key, s.text, s.caret)):"), "kept_words": ("and k[7:] == which.at)]: saves(k); ", "and k[7:] == which.at)]: del kept[k]; "),
@@ -624,8 +650,8 @@ WINDOW_PLANTS = {
   "lapses": ("return which.lent and not held", "return False and not held"),
   "decided": ('  if own.way == way: ways("enter")\n  own.way = way', '  own.way = way; ways("enter")'),
   "typed": ("dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]", "dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]; takes.on = True"),
-  "weighs": ('right=(f"  {weight(f, label)}"', 'right=(""'),
+  "weighs": ('right=(side, "dim")', 'right=("", "dim")'),
   "asks_back": ("back = words and ", "back = not words and "), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),
   "keeps": ("before if before and before not in held_ else max(", "max("),
   "puts_off": ('late.append(text(("for later  "', 'late.append(text(("put away  "'),
-  "reads_on": ("if sum(rows) <= high: return", "if 1: return"), "reads_low": ("if small := low(", "if small := 0 and low(")}
+  "reads_on": ("if count <= high: return", "if 1: return"), "reads_low": ("if small := low(", "if small := 0 and low(")}

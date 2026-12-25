@@ -297,7 +297,7 @@ def markdown(said, wide=0, base="", deep=0):
   if deep > 8: return text(("nested too deep to show", "faint"))
   made, late = marked(said, base), {"picture": picture, "part": part, "quote": quoted, "drawn": by_kit}
   return [*made[:2], [late[x[0]](*x[1:], wide, deep + 1) if x[0] in late else x for x in beside_(made[2], wide or me.width - 2 * edge() - 6)]] if "![" in said or ">" in said or "```" in said or "|" in said else made
-def by_kit(name, said, below, above=0, more=0, wide=0, deep=0):  # a kit draws a fence of its name, and "rows" is each table
+def by_kit(name, said, below, above, more, wide, deep):  # a kit draws a fence of its name, and "rows" is each table. All words are given
   return column(*[""] * above, made, *[""] * more) if (made := show(f"fence {name}", said, wide)) else below
 def beside_(those, wide):
   """Pictures with nothing but empty rows between them stand side by side, while each of them has 24 columns."""
@@ -362,7 +362,7 @@ def marked(said, base=""):
       ends = [("middle" if c[0] == ":" else "right") if c[-1:] == ":" else "" for c in rows[1]] if rows[1:] and all(re.fullmatch(":?-+:?", c) for c in rows[1]) else []
       rows = [r for r in rows if not all(re.fullmatch(":?-*:?", c) for c in r)]
       wide = max(map(len, rows)) if rows else 0
-      if rows: made.append(["drawn", "rows", raw, table([[inline(c, base) for c in r + [""] * (wide - len(r))] for r in rows], ends)])
+      if rows: made.append(["drawn", "rows", raw, table([[inline(c, base) for c in r + [""] * (wide - len(r))] for r in rows], ends), 0, 0])
     elif re.match(r"\s*([-*_])(\s*\1){2,}\s*$", line): made.append(parted())
     else: made.append(text(*inline(line, base), measure=READS))
   return column(*made)
