@@ -6,7 +6,7 @@
 //! What must outlive a kill stands in the log of its session before anything follows from it. A start opens each session that was at work, and begins its open
 //! calls again: a command or a reply that still runs is found by its folder, and none runs twice.
 
-use crate::{core::{Act, Core, Happened}, faces::Mouth, site::Site, work::Stepped};
+use crate::{core::{Act, Core, Happened, Whom}, faces::Mouth, site::Site, work::Stepped};
 use furb_machine::{Fault, Result, held, job, now, opens_many, sign, zone};
 use furb_protocol::{Hello, Place, Told, What};
 use rustix::process::setsid;
@@ -65,7 +65,8 @@ pub fn serve(place: Place) -> Result<()> {
     let index = site.index()?;
     (index.all()?, index.projects()?, index.people()?)
   };
-  let mut core = Core::new(hello, sessions, projects, people);
+  let seen = site.watch(&[], &projects);
+  let mut core = Core::new(hello, sessions, projects, people, seen);
   // The old socket goes once this one can serve, and nobody else can: the lock says so.
   if socket.exists() {
     fs::remove_file(&socket).map_err(Fault::at(&socket))?;
@@ -77,8 +78,13 @@ pub fn serve(place: Place) -> Result<()> {
     let (site, says) = (Arc::clone(&site), says.clone());
     move || faces::listen(&listener, &site, &owner, &says, &joins)
   })?;
+  // The shell of the person can take a second to say its folders, so it is asked before the first command waits for that.
+  thread::Builder::new().name("path".to_owned()).spawn({
+    let site = Arc::clone(&site);
+    move || site.path().len()
+  })?;
   let cores = thread::available_parallelism().map_or(4, usize::from);
-  let shell = Shell { site, says, steps: pool("step", cores.saturating_sub(2).max(2))?, reads: pool("look", 4)?, logins: Arc::default() };
+  let shell = Shell { site, says, steps: pool("step", cores.saturating_sub(2).max(2))?, reads: pool("look", 4)?, asks: pool("ask", 8)?, logins: Arc::default() };
   let mut mouths = BTreeMap::<u64, Mouth>::new();
   loop {
     for act in core.acts() {
@@ -93,7 +99,7 @@ pub fn serve(place: Place) -> Result<()> {
         act => shell.does(act)?,
       }
     }
-    let wait = core.next().map_or(60.0, |at| (at - now()).clamp(0.0, 60.0));
+    let wait = core.next(now()).map_or(60.0, |at| (at - now()).clamp(0.0, 60.0));
     let happened = match hears.recv_timeout(Duration::from_secs_f64(wait)) {
       Ok(happened) => happened,
       Err(RecvTimeoutError::Timeout) => Happened::Tick,
@@ -112,7 +118,10 @@ struct Shell {
   site: Arc<Site>,
   says: Sender<Happened>,
   steps: Sender<Work>,
+  /// What waits for the disk alone.
   reads: Sender<Work>,
+  /// What waits for a program of a kit.
+  asks: Sender<Work>,
   logins: Arc<login::Logins>,
 }
 
@@ -123,23 +132,30 @@ impl Shell {
     // With no loop left nobody hears it, and the next daemon asks the log.
     let say = move |happened| drop(says.send(happened));
     if looks::reads(&act) {
-      return self.reads.send(Box::new(move || match act {
+      let pool = if matches!(&act, Act::Offers) || matches!(&act, Act::Look { line, .. } if matches!(line.what, What::Models | What::Look { .. })) { &self.asks } else { &self.reads };
+      return pool.send(Box::new(move || match act {
         Act::Open { face, info, after, most, row, commands } => {
           let (page, commands) = looks::opened(&site, &info, after, most, row, commands);
           say(Happened::Opened { face, id: info.id, page, commands });
         }
         Act::Look { whom, line, of } => {
+          let looks = matches!((&whom, &line.what), (Whom::Face(_), What::Models));
           say(Happened::Answered { whom, told: looks::look(&site, &line, &of) });
+          if looks {
+            // A view of them that stays open asks again and again, and has the accounts of that moment too.
+            say(Happened::Accounts(site.renewed(9.0).accounts));
+          }
           if matches!(line.what, What::Set { .. }) {
             say(Happened::Due);
           }
         }
-        Act::Watch(infos) => {
-          let changed = site.changed(&infos);
-          say(Happened::Watched { changed, kits: site.kits(&infos), limits: site.limits() });
+        Act::Watch(infos, projects) => {
+          if let Some(seen) = site.watch(&infos, &projects) {
+            say(Happened::Watched(Box::new(seen)));
+          }
         }
         Act::Settings(info) => say(Happened::Settings { id: info.id.clone(), settings: looks::settings(&site, &info) }),
-        Act::Offers => say(Happened::Accounts(site.offers().accounts)),
+        Act::Offers => say(Happened::Accounts(site.renewed(0.0).accounts)),
         _ => {}
       })).map_err(gone);
     }
@@ -189,7 +205,7 @@ impl Shell {
       Act::Put(info) => site.index()?.put(&info),
       Act::Note { who, name, value } => site.index()?.note(&who, &name, &value),
       Act::Allow { who, project, may } => site.index()?.allow(&who, &project, may),
-      Act::Tell { .. } | Act::End | Act::Look { .. } | Act::Open { .. } | Act::Watch(_) | Act::Settings(_) | Act::Offers => Ok(()),
+      Act::Tell { .. } | Act::End | Act::Look { .. } | Act::Open { .. } | Act::Watch(..) | Act::Settings(_) | Act::Offers => Ok(()),
     }
   }
 }

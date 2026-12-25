@@ -51,6 +51,12 @@ pub(crate) struct Stand {
   pub(crate) cost: f64,
   /// Since when it does what it does.
   pub(crate) since: f64,
+  /// Each row at which it began anew with a shorter past, and when.
+  pub(crate) cuts: Vec<(i64, f64)>,
+  /// What other sessions said and no reply has read yet: the id of who said it, and the row that it has there.
+  pub(crate) words: Vec<(String, i64)>,
+  /// How many seconds its last long commands took, by their words.
+  pub(crate) took: Vec<(String, Vec<f64>)>,
 }
 
 /// A call that waits for its end.
@@ -143,11 +149,19 @@ impl Stand {
         }
       }
       "done" => {
-        if let Some(open) = row_of(event.text(1)).and_then(|row| self.open.remove(&row)) && open.kind == "reply" {
-          self.costs(event.said.get(2));
+        if let Some(open) = row_of(event.text(1)).and_then(|row| self.open.remove(&row)) {
+          match open.kind.as_str() {
+            "reply" => self.costs(event.said.get(2)),
+            "bash" if event.said.get(3).is_none_or(Value::is_null) => self.takes(open.text, event.at - open.since),
+            _ => {}
+          }
         }
       }
+      "begin" if event.said.len() > 1 => self.cuts.push((event.row, event.at)),
       _ => {}
+    }
+    if event.kind() == "say" && let Some((from, row)) = event.key.as_deref().and_then(|key| key.split_once(' ')) && let Ok(row) = row.parse() {
+      self.words.push((from.to_owned(), row));
     }
     for call in &step.calls {
       match call.kind() {
@@ -161,6 +175,7 @@ impl Stand {
         kind => {
           if kind == "reply" {
             (self.read, self.reply) = (event.row, call.name());
+            self.words.clear();
           }
           self.open.insert(call.row, Open::new(call));
         }
@@ -181,6 +196,24 @@ impl Stand {
   }
 
   fn speaks(&mut self, who: &str, text: &str, at: f64) { self.said = Some(Spoken { who: who.to_owned(), text: line(text, 200), at }); }
+
+  /// Keeps how long a command took, for the next one of the same words.
+  fn takes(&mut self, text: String, seconds: f64) {
+    if seconds < 2.0 {
+      return;
+    }
+    let mut all = self.took.iter().position(|(of, _)| *of == text).map_or_default(|at| self.took.remove(at).1);
+    all.push(seconds);
+    self.took.push((text, all.split_off(all.len().saturating_sub(5))));
+    self.took = self.took.split_off(self.took.len().saturating_sub(30));
+  }
+
+  /// How many seconds a command of these words takes in the middle.
+  fn usual(&self, text: &str) -> Option<f64> {
+    let mut all = self.took.iter().find(|(of, _)| of == text)?.1.clone();
+    all.sort_by(f64::total_cmp);
+    all.get(all.len() / 2).copied()
+  }
 
   /// What a reply says that it used.
   fn costs(&mut self, used: Option<&Value>) {
@@ -217,7 +250,7 @@ impl Stand {
   /// Each call that is open, and each program whose text is whole and that still runs.
   pub(crate) fn runs(&self) -> Vec<Runs> {
     let quiet = Runs { name: String::new(), by: String::new(), since: 0.0, line: None, text: String::new(), to: String::new(), limit: None, usual: None, stuck: None };
-    let calls = self.open.iter().map(|(row, one)| Runs { name: format!("{}{row}", one.kind), by: one.by.clone(), since: one.since, line: one.line, text: line(&one.text, 200), to: one.to.clone(), limit: one.limit, ..quiet.clone() });
+    let calls = self.open.iter().map(|(row, one)| Runs { name: format!("{}{row}", one.kind), by: one.by.clone(), since: one.since, line: one.line, text: line(&one.text, 200), to: one.to.clone(), limit: one.limit, usual: self.usual(&one.text), ..quiet.clone() });
     let programs = self.running.iter().filter(|(name, _)| row_of(name).is_some_and(|row| !self.open.contains_key(&row)));
     let mut all: Vec<Runs> = calls.chain(programs.map(|(name, since)| Runs { name: name.clone(), since: *since, ..quiet.clone() })).collect();
     all.sort_by(|one, other| one.since.total_cmp(&other.since));

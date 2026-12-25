@@ -147,6 +147,8 @@ impl Link {
             Told::Given { key, value } if key == line.key => return Ok(value),
             Told::Refused { key, why } if key == line.key => return Err(Fault(why)),
             Told::Kept { key, row } if key == line.key && !more => return Ok(json!(row)),
+            #[expect(clippy::print_stderr, reason = "what a command gives stands in stdout alone")]
+            Told::Notice(text) => eprintln!("furb: {text}"),
             _ => {}
           }
         }
@@ -175,12 +177,13 @@ impl Link {
 
 fn whole(folder: &Path) -> Result<PathBuf> { fs::canonicalize(folder).map_err(Fault::at(folder)) }
 
-/// The words of a command, or all of stdin for a dash.
+/// The words of a command, with all of stdin in the place of a dash at their end.
 fn words(words: &[String]) -> Result<String> {
-  if words == ["-"] || words.is_empty() && !io::stdin().is_terminal() {
+  let own = words.strip_suffix(&["-".to_owned()]);
+  if own.is_some() || words.is_empty() && !io::stdin().is_terminal() {
     let mut text = String::new();
     io::stdin().read_to_string(&mut text)?;
-    return Ok(text);
+    return Ok(own.filter(|own| !own.is_empty()).map_or_else(|| text.clone(), |own| format!("{}\n{text}", own.join(" "))));
   }
   if words.is_empty() { Err(Fault("the words are missing".to_owned())) } else { Ok(words.join(" ")) }
 }
@@ -192,7 +195,7 @@ fn main() {
     {
       eprintln!("furb: {why}");
     }
-    #[expect(clippy::exit, reason = "a script reads by this code that it failed")]
+    // A script reads by this code that it failed.
     process::exit(1);
   }
 }
@@ -260,7 +263,7 @@ fn does(furb: Furb) -> Result<()> {
 fn told(did: &Did) -> String {
   match did {
     Did::Said { who, about, text, ask } => format!("{who}{}{}: {text}", if about.is_empty() { String::new() } else { format!(" about {about}") }, if ask.is_empty() { String::new() } else { format!(" asks as {ask}") }),
-    Did::Call { name, by, line, words, .. } => format!("{by}{} began {name}: {}", line.map(|line| format!(":{line}")).unwrap_or_default(), words.iter().map(|word| word.as_str().map_or_else(|| word.to_string(), str::to_owned)).collect::<Vec<_>>().join(" | ")),
+    Did::Call { name, by, line, words, .. } => format!("{by}{} began {name}: {}", line.map_or_default(|line| format!(":{line}")), words.iter().map(|word| word.as_str().map_or_else(|| word.to_string(), str::to_owned)).collect::<Vec<_>>().join(" | ")),
     Did::Wrote { name, text } => format!("{name} wrote\n{}", text.as_deref().unwrap_or_default().trim_end()),
     Did::Told { name, text, .. } => format!("{name} told\n{}", text.trim_end()),
     Did::Ended { name, error, value, .. } if error.is_empty() => format!("{name} ended: {}", value.as_str().map_or_else(|| value.to_string(), str::to_owned)),

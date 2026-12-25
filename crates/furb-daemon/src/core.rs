@@ -16,8 +16,12 @@ const AGAIN: f64 = 15.0;
 const MOST: usize = 24;
 /// So many seconds pass between two looks at the settings and the kits, while somebody uses them.
 const WATCH: f64 = 1.0;
-/// For so many seconds the accounts count as they were.
+/// So many for a face that nobody looks at.
+const SELDOM: f64 = 15.0;
+/// For so many seconds the accounts count as they were when a face comes.
 const OFFERS: f64 = 60.0;
+/// So many while somebody stays there.
+const FRESH: f64 = 300.0;
 /// So many sessions of a project are asked what a person said there.
 const NEAR: usize = 40;
 /// After so many seconds with no word from his face a person counts as gone.
@@ -45,14 +49,25 @@ pub(crate) enum Happened {
   Opened { face: u64, id: String, page: Page, commands: Option<Value> },
   Begun { whom: Whom, key: String, info: Info, project: PathBuf },
   Answered { whom: Whom, told: Told },
-  /// What a look at the settings and the kits found, and whether something changed since the last one.
-  Watched { changed: bool, kits: Vec<Kit>, limits: Limits },
+  Watched(Box<Watched>),
   /// Somebody changed a setting, so a look is due.
   Due,
   /// All settings of a session, after a change.
   Settings { id: String, settings: Settings },
   Accounts(Vec<Account>),
   Tick,
+}
+
+/// What a look at the settings, the kits and the projects found.
+pub(crate) struct Watched {
+  /// Whether a setting or a kit is another one than at the last look.
+  pub(crate) changed: bool,
+  pub(crate) kits: Vec<Kit>,
+  pub(crate) limits: Limits,
+  /// Each line of the settings that counts as not there, for a person.
+  pub(crate) wrong: Vec<String>,
+  /// The projects whose folder has another name or place by now.
+  pub(crate) moved: Vec<(String, PathBuf)>,
 }
 
 pub(crate) enum Act {
@@ -71,8 +86,8 @@ pub(crate) enum Act {
   Begin { whom: Whom, key: String, info: Info, copy: Option<(String, Option<i64>)> },
   /// Puts all files of a session into the trash.
   Remove { info: Info, whom: Whom, key: String },
-  /// Looks whether a file changed that these sessions read from.
-  Watch(Vec<Info>),
+  /// Looks whether a file changed that these sessions read from, or one of these projects has another folder.
+  Watch(Vec<Info>, BTreeMap<String, PathBuf>),
   /// Reads the settings of a session for who follows it.
   Settings(Info),
   /// Asks the providers how their accounts stand.
@@ -115,6 +130,8 @@ struct Session {
   asks: i64,
   /// Who waits until it is removed.
   leaves: Option<(Whom, String)>,
+  /// The lines that came before anybody read its log since the start of the daemon: until then nobody knows how it stands.
+  later: Option<Vec<(Whom, Line)>>,
   shown: String,
 }
 
@@ -157,6 +174,8 @@ pub(crate) struct Core {
   kits: Vec<Kit>,
   accounts: Vec<Account>,
   limits: Limits,
+  /// Each line of the settings that counts as not there.
+  wrong: Vec<String>,
   /// When each person left his last face.
   gone: BTreeMap<String, f64>,
   /// The people as the faces know them.
@@ -166,7 +185,7 @@ pub(crate) struct Core {
 
 impl Session {
   fn new(info: Info, stand: Stand) -> Self {
-    Self { info, stand, phase: Phase::Away, inbox: Vec::new(), started: BTreeSet::new(), heard: BTreeSet::new(), faces: BTreeMap::new(), stuck: BTreeMap::new(), commands: Vec::new(), prints: BTreeMap::new(), asks: 0, leaves: None, shown: String::new() }
+    Self { info, stand, phase: Phase::Away, inbox: Vec::new(), started: BTreeSet::new(), heard: BTreeSet::new(), faces: BTreeMap::new(), stuck: BTreeMap::new(), commands: Vec::new(), prints: BTreeMap::new(), asks: 0, leaves: None, later: None, shown: String::new() }
   }
 
   fn stands(&self) -> Stands {
@@ -174,6 +193,9 @@ impl Session {
     let (mut does, mut why) = (stand.does(), String::new());
     if let Phase::Halted { why: halted, .. } = &self.phase {
       (does, why) = (Does::Halted, halted.clone());
+    } else if self.later.is_some() {
+      // It was at work, and its log is being read.
+      does = Does::Works;
     } else if self.info.ended {
       does = Does::Ended;
     } else if does == Does::Waits {
@@ -186,13 +208,13 @@ impl Session {
     }
   }
 
-  fn state(&self) -> State {
+  fn state(&self, unread: Vec<i64>) -> State {
     let mut runs = self.stand.runs();
     for one in &mut runs {
       one.stuck = self.stuck.get(&one.name).cloned();
     }
     let cwd = self.info.folder.join(if self.stand.cwd.is_empty() { "." } else { &self.stand.cwd });
-    State { stands: self.stands(), cwd, runs, asks: self.stand.asks(), owes: self.stand.owes.clone(), held: self.stand.held.clone(), clock: self.stand.clock, commands: self.commands.clone(), row: self.stand.row, read: self.stand.read }
+    State { stands: self.stands(), cwd, runs, asks: self.stand.asks(), owes: self.stand.owes.clone(), held: self.stand.held.clone(), clock: self.stand.clock, commands: self.commands.clone(), row: self.stand.row, read: self.stand.read, unread, cuts: self.stand.cuts.clone() }
   }
 
   /// Whether a change of a setting or a kit acts on it at once, and not when it wakes.
@@ -237,10 +259,13 @@ fn word(text: &str) -> Word {
 
 impl Core {
   /// The sessions as the index holds them. Those that were at work go on at once.
-  pub(crate) fn new(hello: Hello, sessions: Vec<(Info, Stand, bool)>, projects: BTreeMap<String, PathBuf>, people: Vec<(String, String, May)>) -> Self {
-    let busy: Vec<String> = sessions.iter().filter(|(.., busy)| *busy).map(|(info, ..)| info.id.clone()).collect();
-    let sessions = sessions.into_iter().map(|(info, stand, _)| (info.id.clone(), Session::new(info, stand))).collect();
-    let mut core = Self { hello, sessions, projects, people, faces: BTreeMap::new(), waits: BTreeMap::new(), looked: 0.0, offered: 0.0, kits: Vec::new(), accounts: Vec::new(), limits: Limits::default(), gone: BTreeMap::new(), shown: String::new(), acts: Vec::new() };
+  pub(crate) fn new(hello: Hello, sessions: Vec<(Info, Stand, bool)>, projects: BTreeMap<String, PathBuf>, people: Vec<(String, String, May)>, seen: Option<Watched>) -> Self {
+    let (now, busy): (f64, Vec<String>) = (hello.now, sessions.iter().filter(|(.., busy)| *busy).map(|(info, ..)| info.id.clone()).collect());
+    let sessions = sessions.into_iter().map(|(info, stand, busy)| (info.id.clone(), Session { later: busy.then(Vec::new), ..Session::new(info, stand) })).collect();
+    let mut core = Self { hello, sessions, projects, people, faces: BTreeMap::new(), waits: BTreeMap::new(), looked: now, offered: 0.0, kits: Vec::new(), accounts: Vec::new(), limits: Limits::default(), wrong: Vec::new(), gone: BTreeMap::new(), shown: String::new(), acts: Vec::new() };
+    if let Some(seen) = seen {
+      core.happens(Happened::Watched(Box::new(seen)), now);
+    }
     for id in busy {
       core.steps(&id, true);
     }
@@ -248,9 +273,15 @@ impl Core {
   }
 
   /// The next moment at which something comes due by itself.
-  pub(crate) fn next(&self) -> Option<f64> {
-    let watch = (!self.faces.is_empty() || self.sessions.values().any(Session::watched)).then_some(self.looked + WATCH);
+  pub(crate) fn next(&self, now: f64) -> Option<f64> {
+    let watch = self.watches(now).map(|every| self.looked + every);
     self.sessions.values().filter_map(Session::next).chain(watch).min_by(f64::total_cmp)
+  }
+
+  /// After how many seconds it looks again at the settings and the kits: soon while somebody is there or an agent is awake, and never when nobody would see it.
+  fn watches(&self, now: f64) -> Option<f64> {
+    let awake = self.sessions.values().any(|one| matches!(one.phase, Phase::Busy | Phase::Ready { .. })) || self.faces.values().any(|face| now < face.here + HERE);
+    if awake { Some(WATCH) } else { (!self.faces.is_empty()).then_some(SELDOM) }
   }
 
   pub(crate) fn acts(&mut self) -> Vec<Act> { mem::take(&mut self.acts) }
@@ -260,20 +291,21 @@ impl Core {
     match happened {
       Happened::Joined { face, who, notes } => {
         self.acts.push(Act::Tell { face, told: Told::Hello(Hello { you: who.clone(), owner: who == self.hello.you, now, ..self.hello.clone() }) });
-        for told in [Told::Notes(notes), Told::Kits(self.kits.clone()), Told::Accounts(self.accounts.clone()), Told::People(self.everybody(now))] {
+        let wrong = self.wrong.iter().filter(|_| who == self.hello.you).cloned().map(Told::Notice);
+        for told in [Told::Notes(notes), Told::Kits(self.kits.clone()), Told::Accounts(self.accounts.clone()), Told::People(self.everybody(now))].into_iter().chain(wrong) {
           self.acts.push(Act::Tell { face, told });
         }
         self.faces.insert(face, Face { who, here: 0.0, list: None });
-        if now > self.offered + OFFERS {
-          self.offered = now;
-          self.acts.push(Act::Offers);
-        }
+        self.offers(now, OFFERS);
       }
       Happened::Left { face } => {
         if let Some(face) = self.faces.remove(&face).filter(|face| face.here > 0.0) {
           self.gone.insert(face.who, now);
         }
-        self.sessions.values_mut().for_each(|one| drop(one.faces.remove(&face)));
+        for one in self.sessions.values_mut() {
+          one.faces.remove(&face);
+          one.later.iter_mut().for_each(|later| later.retain(|(whom, _)| *whom != Whom::Face(face)));
+        }
         self.waits.retain(|_, one| one.whom != Whom::Face(face));
       }
       Happened::Line { whom, line } => self.line(&whom, line, now),
@@ -288,6 +320,9 @@ impl Core {
       Happened::Came { id, came } => self.comes(&id, came),
       Happened::Grows { id, name, thinks, from, text } => self.follow(&id, &Told::Grows { session: id.clone(), name, thinks, from, text }),
       Happened::Stuck { id, name, stuck } => {
+        if stuck.is_some() {
+          self.offers(now, OFFERS);
+        }
         if let Some(one) = self.sessions.get_mut(&id) {
           match stuck {
             Some(stuck) => drop(one.stuck.insert(name, stuck)),
@@ -297,18 +332,19 @@ impl Core {
         self.show(&id);
       }
       Happened::Opened { face, id, page, commands: kits } => {
+        let unread = self.unread(&id);
         let Some(one) = self.sessions.get_mut(&id) else { return };
         if let Some(kits) = kits {
           one.commands = commands(&kits);
         }
         let Some(waits) = one.faces.get_mut(&face) else { return };
         let later = waits.take().unwrap_or_default();
-        let first = [Told::State(Box::new(one.state())), Told::Rows(page)];
+        let first = [Told::State(Box::new(one.state(unread))), Told::Rows(page)];
         self.acts.extend(first.into_iter().chain(later).map(|told| Act::Tell { face, told }));
       }
       Happened::Begun { whom, key, mut info, project } => {
         let id = info.id.clone();
-        self.projects.insert(info.project.clone(), project);
+        self.moves(&info.project, &project);
         if !self.sessions.contains_key(&id) {
           info.name = self.free(&info.name, &info.project);
           self.acts.push(Act::Put(info.clone()));
@@ -329,9 +365,18 @@ impl Core {
       }
       Happened::Settings { id, settings } => self.follow(&id, &Told::Settings(Box::new(settings))),
       Happened::Due => self.looked = 0.0,
-      Happened::Watched { changed, kits, limits } => {
+      Happened::Watched(seen) => {
+        let Watched { changed, kits, limits, wrong, moved } = *seen;
         self.watched(kits);
         self.limits = limits;
+        for line in wrong.iter().filter(|line| !self.wrong.contains(*line)) {
+          let own = self.faces.iter().filter(|(_, face)| face.who == self.hello.you).map(|(face, _)| Act::Tell { face: *face, told: Told::Notice(line.clone()) });
+          self.acts.extend(own);
+        }
+        self.wrong = wrong;
+        for (project, folder) in moved {
+          self.moves(&project, &folder);
+        }
         if !changed {
           return;
         }
@@ -347,10 +392,12 @@ impl Core {
       }
       Happened::Tick => self.tick(now),
     }
-    let watched: Vec<Info> = self.sessions.values().filter(|one| one.watched()).map(|one| one.info.clone()).collect();
-    if now >= self.looked + WATCH && !(watched.is_empty() && self.faces.is_empty()) {
+    if self.looked == 0.0 || self.watches(now).is_some_and(|every| now >= self.looked + every) {
       self.looked = now;
-      self.acts.push(Act::Watch(watched));
+      let watched: Vec<Info> = self.sessions.values().filter(|one| one.watched()).map(|one| one.info.clone()).collect();
+      let projects = watched.iter().filter_map(|info| self.projects.get_key_value(&info.project)).map(|(id, folder)| (id.clone(), folder.clone())).collect();
+      self.acts.push(Act::Watch(watched, projects));
+      self.offers(now, FRESH);
       let people = self.everybody(now);
       let shown = json!(people).to_string();
       if shown != self.shown {
@@ -358,6 +405,39 @@ impl Core {
         self.tells(&Told::People(people));
       }
     }
+  }
+
+  /// Asks the providers how their accounts stand when that is so many seconds old and somebody can see it.
+  fn offers(&mut self, now: f64, old: f64) {
+    if now > self.offered + old && !self.faces.is_empty() {
+      self.offered = now;
+      self.acts.push(Act::Offers);
+    }
+  }
+
+  /// From now on a project has this folder, with all that its sessions have there.
+  fn moves(&mut self, project: &str, to: &Path) {
+    let Some(from) = self.projects.insert(project.to_owned(), to.to_owned()).filter(|from| from != to) else { return };
+    let mut all = Vec::new();
+    for (id, one) in self.sessions.iter_mut().filter(|(_, one)| one.info.project == project) {
+      if let Ok(rest) = one.info.folder.strip_prefix(&from) {
+        one.info.folder = to.join(rest).components().collect();
+        self.acts.push(Act::Put(one.info.clone()));
+        all.push(id.clone());
+      }
+    }
+    let (from, to) = (json!(from), json!(to));
+    for id in all {
+      self.comes(&id, Came::new(json!(["set", format!("if f'{{me.cwd}}/'.startswith({from} + '/'): me.cwd = {to} + me.cwd[len({from}):]")])));
+      self.show(&id);
+    }
+  }
+
+  /// The rows of what a session said to others that they have not read yet.
+  fn unread(&self, id: &str) -> Vec<i64> {
+    let came = self.sessions.values().flat_map(|one| &one.stand.words).filter(|(from, _)| from == id).map(|(_, row)| *row);
+    let all: BTreeSet<i64> = came.chain(self.sessions.get(id).into_iter().flat_map(|one| one.stand.outbox.iter().copied())).collect();
+    all.into_iter().collect()
   }
 
   /// Says something to every face.
@@ -380,7 +460,10 @@ impl Core {
 
   /// Each one who has a right here.
   fn everybody(&self, now: f64) -> Vec<Person> {
-    let person = |name: &str, may: May| Person { name: name.to_owned(), may, here: self.faces.values().any(|face| face.who == name && now < face.here + HERE), gone: self.gone.get(name).copied().unwrap_or(0.0) };
+    let person = |name: &str, may: May| {
+      let faces = (0..).zip(self.faces.values().filter(|face| face.who == name && now < face.here + HERE)).last().map_or(0, |(before, _)| before + 1);
+      Person { name: name.to_owned(), may, here: faces > 0, faces, gone: self.gone.get(name).copied().unwrap_or(0.0) }
+    };
     let mut all = vec![person(&self.hello.you, May::Command)];
     for (name, _, may) in &self.people {
       match all.iter_mut().find(|one| one.name == *name) {
@@ -459,6 +542,8 @@ impl Core {
       self.holds(id, "stop", &name);
     }
     let Some(one) = self.sessions.get_mut(id) else { return };
+    let later = one.later.take();
+    let heard: BTreeSet<String> = one.stand.words.iter().filter(|word| !stand.words.contains(word)).chain(stand.words.iter().filter(|word| !one.stand.words.contains(word))).map(|(from, _)| from.clone()).collect();
     one.stand = stand;
     if let Some(kits) = kits {
       one.commands = commands(&kits);
@@ -501,11 +586,19 @@ impl Core {
     }
     if over {
       self.places();
+      // What it used is off the limit of its account.
+      self.offers(now, OFFERS);
     }
     if halted.is_none() {
       self.steps(id, false);
     }
     self.show(id);
+    for from in heard {
+      self.show(&from);
+    }
+    for (whom, line) in later.into_iter().flatten() {
+      self.line(&whom, line, now);
+    }
     self.leaves(id);
     let ready: Vec<(f64, String)> = self.sessions.iter().filter_map(|(id, one)| if let Phase::Ready { since, .. } = one.phase { Some((since, id.clone())) } else { None }).collect();
     if ready.len() > MOST && let Some((_, oldest)) = ready.into_iter().min_by(|one, other| one.0.total_cmp(&other.0)) {
@@ -579,8 +672,9 @@ impl Core {
 
   /// Shows how a session stands to each one who follows it or its list, when that changed.
   fn show(&mut self, id: &str) {
+    let unread = self.unread(id);
     let Some(one) = self.sessions.get_mut(id) else { return };
-    let state = one.state();
+    let state = one.state(unread);
     let text = serde_json::to_string(&state).unwrap_or_default();
     if text == one.shown {
       return;
@@ -810,6 +904,10 @@ impl Core {
     }
     let project = session.as_ref().and_then(|id| self.sessions.get(id)).map_or_default(|one| one.info.project.clone());
     self.may(&person, &project, &line.what)?;
+    if let Some(later) = session.as_ref().and_then(|id| self.sessions.get_mut(id)).and_then(|one| one.later.as_mut()) {
+      later.push((whom.clone(), line));
+      return Ok(());
+    }
     let key = line.key.clone();
     // A name can go to another session, and an id never does.
     let full = format!("{} {key}", if near.is_empty() { &person } else { &near });

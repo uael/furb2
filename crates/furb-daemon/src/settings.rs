@@ -7,12 +7,13 @@ use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
 use toml_edit::{Array, Document, DocumentMut, InlineTable, Item, Table, TableLike, value};
 
 /// The settings of furb itself: the key, its title, its type and what it does.
-const OWN: [(&str, &str, &str, &str); 5] = [
+const OWN: [(&str, &str, &str, &str); 6] = [
   ("model", "Model", "model", "Which model a new session takes, with its effort, as opus/high. With none it is the one of Claude Code or Codex on this machine"),
   ("agents.most", "Agents that work at once", "number", "One above it waits until another one has its reply. With 0 all work at once"),
   ("agents.limits", "The same for one model", "table", "Such as opus = 4, for each model whose name begins so"),
   ("agents.rest", "Days until an agent at rest leaves the list", "number", "What it said can still be read. With 0 each one stays"),
   ("spare", "Folder for second copies", "text", "Each session is copied there while it works, as to another disk"),
+  ("motion", "Motion", "yes or no", "A light over what works, and signs that turn. Without it nothing in the window moves by itself"),
 ];
 
 /// Each setting that there is, with its default: those of furb, and those that the `kit.toml` of a kit names.
@@ -21,20 +22,21 @@ pub(crate) fn known(kits: &BTreeMap<String, (PathBuf, Value)>) -> Vec<Setting> {
     let default = match kind {
       "number" => json!(0),
       "table" => json!({}),
+      "yes or no" => json!(true),
       _ => json!(""),
     };
-    Setting { key: key.to_owned(), title: title.to_owned(), value: default.clone(), default, about: about.to_owned(), kind: kind.to_owned(), words: json!({}), file: None }
+    Setting { key: key.to_owned(), title: title.to_owned(), value: default.clone(), default, about: about.to_owned(), kind: kind.to_owned(), words: json!({}), fields: Value::Null, file: None }
   });
   let mut all = own.to_vec();
   for (name, (folder, kit)) in kits {
     let text = |of: &Value, key: &str| of.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
     let on = json!(kit.get("default") == Some(&Value::Bool(true)));
-    let whole = Setting { key: format!("kits.{name}.on"), title: text(kit, "title"), value: on.clone(), default: on, about: text(kit, "about"), kind: "yes or no".to_owned(), words: json!({}), file: None };
+    let whole = Setting { key: format!("kits.{name}.on"), title: text(kit, "title"), value: on.clone(), default: on, about: text(kit, "about"), kind: "yes or no".to_owned(), words: json!({}), fields: Value::Null, file: None };
     let from = Setting { key: format!("kits.{name}.from"), title: "Its folder".to_owned(), value: json!(folder), default: Value::Null, about: String::new(), kind: "text".to_owned(), ..whole.clone() };
     all.extend([whole, from]);
     for (key, one) in kit.get("settings").and_then(Value::as_object).into_iter().flatten() {
       let default = one.get("default").cloned().unwrap_or(Value::Null);
-      all.push(Setting { key: format!("kits.{name}.{key}"), title: text(one, "title"), value: default.clone(), default, about: text(one, "about"), kind: text(one, "type"), words: one.get("words").cloned().unwrap_or_else(|| json!({})), file: None });
+      all.push(Setting { key: format!("kits.{name}.{key}"), title: text(one, "title"), value: default.clone(), default, about: text(one, "about"), kind: text(one, "type"), words: one.get("words").cloned().unwrap_or_else(|| json!({})), fields: one.get("fields").cloned().unwrap_or(Value::Null), file: None });
     }
   }
   all

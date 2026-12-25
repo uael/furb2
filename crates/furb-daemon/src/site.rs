@@ -1,13 +1,13 @@
 //! What all sessions of a person share: his folders, the texts of furb, his kits, and the index of his sessions.
 
-use crate::{core::Limits, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
+use crate::{core::{Limits, Watched}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
 use furb_agent::Interpreter;
 use furb_log::Log;
 use furb_machine::{Fault, Result, files::{Places, digest}, job::{self, Supervisor}};
 use furb_protocol::{Home, May, Setting};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, env, fs, path::{Path, PathBuf}, process::Command, sync::{Mutex, MutexGuard, OnceLock, PoisonError, atomic::{AtomicU64, Ordering}}, time::{Duration, SystemTime}};
+use std::{collections::{BTreeMap, BTreeSet}, env, fs, os::unix::fs::{DirEntryExt as _, MetadataExt as _}, path::{Path, PathBuf}, process::Command, sync::{Mutex, MutexGuard, OnceLock, PoisonError, atomic::{AtomicU64, Ordering}}, time::{Duration, SystemTime}};
 use trash::Error;
 #[cfg(not(target_os = "macos"))]
 use trash::delete;
@@ -16,6 +16,8 @@ use trash::{TrashContext, macos::{DeleteMethod, TrashContextExtMacos as _}};
 
 /// Who keeps in the notes what he said yes to: nobody else is named so.
 const TRUST: &str = "trust";
+/// Who keeps in the notes by which mark the disk knows the folder of each project.
+const PLACE: &str = "place";
 /// The end of the name of a folder that goes into the trash.
 const GONE: &str = ".gone";
 
@@ -28,6 +30,12 @@ fn trash(path: &Path) -> Result<(), Error> {
 }
 #[cfg(not(target_os = "macos"))]
 fn trash(path: &Path) -> Result<(), Error> { delete(path) }
+
+/// By what the disk knows a folder, whatever its name is: its number, and its birth, since a number is given again.
+fn mark(folder: &Path) -> Option<Value> {
+  let is = fs::metadata(folder).ok().filter(fs::Metadata::is_dir)?;
+  Some(json!([is.ino(), is.created().ok().and_then(|at| at.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0.0, |at| at.as_secs_f64())]))
+}
 
 /// What never follows from the log of a session.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -63,6 +71,8 @@ pub(crate) struct Site {
   seen: Mutex<BTreeMap<PathBuf, Option<(SystemTime, u64)>>>,
   /// What the providers offered last: when, by which version of the settings, and what.
   pub(crate) offers: Mutex<Option<(f64, u64, Offers)>>,
+  /// Who holds it asks them.
+  pub(crate) asking: Mutex<()>,
   path: OnceLock<String>,
   /// Who holds it alone begins, ends or removes the folder of a job.
   pub(crate) jobs: Mutex<()>,
@@ -73,7 +83,7 @@ impl Site {
     ["sessions", "projects"].iter().try_for_each(|name| fs::create_dir_all(home.0.join(name))).map_err(Fault::at(&home.0))?;
     let index = Mutex::new(Index::open(&home.0.join("index"))?);
     let interpreter = Interpreter::new(interpreter, &cache)?;
-    Ok(Self { home, root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), path: OnceLock::new(), jobs: Mutex::default() })
+    Ok(Self { home, root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), asking: Mutex::default(), path: OnceLock::new(), jobs: Mutex::default() })
   }
 
   /// The folder of a session: its log, its jobs, what is temporary.
@@ -234,8 +244,36 @@ impl Site {
   /// A number that grows whenever a setting or a text of a kit changed.
   pub(crate) fn version(&self) -> u64 { self.version.load(Ordering::Relaxed) }
 
-  /// Looks at each file that these sessions read from, and says whether one changed since somebody looked at it.
-  pub(crate) fn changed(&self, infos: &[Info]) -> bool {
+  /// What a face and the sessions need of the settings, the kits and the projects, when any of it is not as at the last look.
+  pub(crate) fn watch(&self, infos: &[Info], projects: &BTreeMap<String, PathBuf>) -> Option<Watched> {
+    let moved: Vec<(String, PathBuf)> = projects.iter().filter_map(|(id, folder)| Some((id.clone(), self.moved(id, folder).ok()??))).collect();
+    let changed = self.changed(infos);
+    if changed.is_none() && moved.is_empty() {
+      return None;
+    }
+    let wrong: BTreeSet<String> = infos.iter().chain([&Info::default()]).flat_map(|info| self.counts(info).joined.wrong).map(|(path, line, why)| format!("{}:{line} counts as not there: {why}", path.display())).collect();
+    Some(Watched { changed: changed == Some(true), kits: self.kits(infos), limits: self.limits(), wrong: wrong.into_iter().collect(), moved })
+  }
+
+  /// Where the folder of a project lies by now, when it has another name beside its old one.
+  fn moved(&self, id: &str, folder: &Path) -> Result<Option<PathBuf>> {
+    let (was, now) = (self.index()?.notes(PLACE)?.remove(id), mark(folder));
+    if was == now {
+      return Ok(None);
+    }
+    let beside = |was: &Value| fs::read_dir(folder.parent()?).ok()?.filter_map(|one| one.ok().filter(|one| was.get(0).and_then(Value::as_u64) == Some(one.ino())).map(|one| one.path())).find(|path| mark(path).as_ref() == Some(was));
+    let new = was.as_ref().and_then(beside);
+    match (&new, now) {
+      (Some(new), _) => self.index()?.moves(id, new)?,
+      // It was made anew, as by a clone.
+      (None, Some(now)) => self.index()?.note(PLACE, id, &now)?,
+      (None, None) => {}
+    }
+    Ok(new)
+  }
+
+  /// Looks at each file that these sessions read from. It says whether one changed since somebody looked at it, and nothing when none did and none is new to it.
+  fn changed(&self, infos: &[Info]) -> Option<bool> {
     let mut files: BTreeSet<PathBuf> = infos.iter().chain([&Info::default()]).flat_map(|info| self.files(info)).collect();
     for (folder, _) in infos.iter().chain([&Info::default()]).flat_map(|info| self.counts(info).kits.into_values()) {
       files.extend(["kit.toml", "agent.py", "look.py", "window.py"].map(|name| folder.join(name)));
@@ -243,15 +281,18 @@ impl Site {
     // A kit that somebody puts there or takes away changes the time of its folder.
     files.insert(self.home.0.join("kits"));
     let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut changed = false;
+    let (mut changed, mut new) = (false, false);
     for path in files {
       let is = fs::metadata(&path).ok().and_then(|is| Some((is.modified().ok()?, is.len())));
-      changed |= seen.insert(path, is).is_some_and(|was| was != is);
+      match seen.insert(path, is) {
+        Some(was) => changed |= was != is,
+        None => new = true,
+      }
     }
     if changed {
       self.version.fetch_add(1, Ordering::Relaxed);
     }
-    changed
+    (changed || new).then_some(changed)
   }
 
   /// The kit whose program asks a model: its folder, the name of the program and the settings that it reads.
@@ -321,9 +362,20 @@ impl Index {
     if let Some(id) = known(top)? {
       return Ok((id, top.to_owned()));
     }
+    let mark = mark(top);
+    if let Some((id, _)) = self.notes(PLACE)?.into_iter().find(|(_, was)| Some(was) == mark.as_ref()) {
+      self.moves(&id, top)?;
+      return Ok((id, top.to_owned()));
+    }
     let id = digest(format!("{}{}", top.display(), furb_machine::now()).as_bytes()).chars().take(12).collect::<String>();
     self.0.execute("insert into project(id, folder) values(?, ?)", params![id, top.to_string_lossy()])?;
+    self.note(PLACE, &id, &mark.unwrap_or(Value::Null))?;
     Ok((id, top.to_owned()))
+  }
+
+  fn moves(&self, project: &str, to: &Path) -> Result<()> {
+    self.0.execute("update or replace project set folder = ? where id = ?", params![to.to_string_lossy(), project])?;
+    Ok(())
   }
 
   pub(crate) fn put(&self, info: &Info) -> Result<()> {
@@ -349,13 +401,15 @@ impl Index {
     Ok(())
   }
 
-  /// Each session with how it stood last, and whether it was at work.
+  /// Each session with how it stood last, and whether only its log knows how it stands now.
   pub(crate) fn all(&self) -> Result<Vec<(Info, Stand, bool)>> {
     let mut look = self.0.prepare("select id, name, model, project, folder, by, born, ended, stand, busy from session order by born")?;
     let rows = look.query_map([], |r| {
       let info = Info { id: r.get(0)?, name: r.get(1)?, model: r.get(2)?, project: r.get(3)?, folder: r.get::<_, String>(4)?.into(), by: r.get(5)?, born: r.get(6)?, ended: r.get(7)? };
-      let stand = r.get::<_, Option<String>>(8)?.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_else(|| Stand { name: info.name.clone(), model: info.model.clone(), ..Stand::default() });
-      Ok((info, stand, r.get(9)?))
+      let stand = r.get::<_, Option<String>>(8)?.and_then(|text| serde_json::from_str(&text).ok());
+      let busy = r.get(9)? || stand.is_none();
+      let stand = stand.unwrap_or_else(|| Stand { name: info.name.clone(), model: info.model.clone(), ..Stand::default() });
+      Ok((info, stand, busy))
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
   }

@@ -1,6 +1,6 @@
 //! What a face asks for that only the disk knows. Each look has a thread, and the loop goes on meanwhile.
 
-use crate::{core::Act, paths::paths, settings::set as write, site::{Counts, Info, Site}, view};
+use crate::{core::Act, paths::paths, settings::set as write, site::{Counts, Info, Site}, stand::line as first, view};
 use furb_log::{Fault, Log, Result};
 use furb_machine::files::digest;
 use furb_protocol::{Bytes, Did, Line, Page, Part, Row, Scope, Settings, Spoken, Told, What};
@@ -74,7 +74,7 @@ fn asked(site: &Site, of: &Of, line: &Line) -> Result<Value> {
     }
     What::Context { part } => {
       let parts = log(site, info)?.sent(*top)?.into_iter().enumerate();
-      Ok(json!(parts.filter(|(n, _)| part.is_none_or(|part| part == *n)).map(|(_, (name, text))| Part { name, size: text.len() as u64, text: if part.is_some() { text } else { String::new() } }).collect::<Vec<_>>()))
+      Ok(json!(parts.filter(|(n, _)| part.is_none_or(|part| part == *n)).map(|(_, (name, text))| Part { name, size: text.len() as u64, head: first(&text, 120), text: if part.is_some() { text } else { String::new() } }).collect::<Vec<_>>()))
     }
     What::Look { kit, name, words } => site.look(info, cwd, kit, name, words),
     What::Models => Ok(json!(site.offers().models)),
@@ -83,9 +83,9 @@ fn asked(site: &Site, of: &Of, line: &Line) -> Result<Value> {
     What::Paths { word, folders } => Ok(json!(paths(&site.places(info), cwd, word, *folders))),
     What::Bytes { path, known } => {
       let file = site.places(info).real(&cwd.to_string_lossy(), path);
-      let size = fs::metadata(&file).map_err(Fault::at(&file))?.len();
-      if size > BYTES {
-        return Err(Fault(format!("{path} has {} MB, and a face takes 4", size >> 20)));
+      let bytes = fs::metadata(&file).map_err(Fault::at(&file))?.len();
+      if bytes > BYTES {
+        return Err(Fault(format!("{path} has {} MB, and a face takes 4", bytes >> 20)));
       }
       let all = fs::read(&file).map_err(Fault::at(&file))?;
       let sha = digest(&all);
@@ -146,4 +146,4 @@ fn again(log: &Log, row: i64) -> Result<Value> {
 }
 
 /// Whether an act is one that waits for the disk alone.
-pub(crate) const fn reads(act: &Act) -> bool { matches!(act, Act::Look { .. } | Act::Open { .. } | Act::Watch(_) | Act::Offers | Act::Settings(_)) }
+pub(crate) const fn reads(act: &Act) -> bool { matches!(act, Act::Look { .. } | Act::Open { .. } | Act::Watch(..) | Act::Offers | Act::Settings(_)) }

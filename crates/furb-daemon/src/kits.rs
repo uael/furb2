@@ -9,8 +9,6 @@ use std::{collections::BTreeSet, fs, io::{Read, Write as _}, os::unix::process::
 
 /// Calls a function of the `look.py` in a folder. What this prints itself goes before the last line, so it does no harm.
 const LOOK: &str = "import json, sys; folder, name, words = json.load(sys.stdin); sys.path.insert(0, folder); import look; print('\\n' + json.dumps(getattr(look, name)(*words)))";
-/// So many seconds the models that a provider named count.
-const FRESH: f64 = 300.0;
 
 /// All that the providers offer.
 #[derive(Clone, Debug, Default)]
@@ -102,25 +100,41 @@ impl Site {
     all
   }
 
-  /// What the programs that ask models offer. Those who ask at one moment wait for one answer.
+  /// What the programs that ask models offered last. Who asks before they answered for the settings of now waits for them.
   pub(crate) fn offers(&self) -> Offers {
-    let mut kept = self.offers.lock().unwrap_or_else(PoisonError::into_inner);
-    let version = self.version();
-    if let Some((at, of, offers)) = kept.as_ref() && *of == version && now() - at < FRESH {
-      return offers.clone();
+    let kept = self.offers.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    kept.filter(|(_, version, _)| *version == self.version()).map_or_else(|| self.renewed(0.0), |(.., offers)| offers)
+  }
+
+  /// Asks them again, unless they answered within so many seconds. Those who come at one moment wait for one answer.
+  pub(crate) fn renewed(&self, within: f64) -> Offers {
+    let come = now() - within;
+    let _one = self.asking.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((_, _, offers)) = self.offers.lock().unwrap_or_else(PoisonError::into_inner).clone().filter(|(at, version, _)| *at >= come && *version == self.version()) {
+      return offers;
     }
-    let counts = self.counts(&Info::default());
+    let (at, version, counts) = (now(), self.version(), self.counts(&Info::default()));
+    let told: Vec<_> = thread::scope(|all| {
+      #[expect(clippy::needless_collect, reason = "all of them run before the first one is waited for")]
+      let asked: Vec<_> = counts.kits.iter().filter(|(name, _)| counts.on(name, &BTreeSet::new())).filter_map(|(name, (folder, kit))| {
+        let program = folder.join(kit.get("provider")?.get("program")?.as_str()?);
+        let given = json!({"settings": counts.joined.kit(name, kit)}).to_string();
+        Some((name, kit, all.spawn(move || {
+          let mut ask = Command::new("python3");
+          ask.arg("-B").arg(program).arg("models").envs(self.env(&Info::default())).current_dir(&self.home.0);
+          runs(&mut ask, &given, Duration::from_secs(20)).and_then(|out| Ok(serde_json::from_str::<Value>(&out)?))
+        })))
+      }).collect();
+      asked.into_iter().map(|(name, kit, told)| (name, kit, told.join().unwrap_or_else(|_| Err(Fault("furb itself failed at it".to_owned()))))).collect()
+    });
     let mut all = Offers::default();
-    for (name, (folder, kit)) in &counts.kits {
-      let Some(program) = kit.get("provider").and_then(|one| one.get("program")).and_then(Value::as_str).filter(|_| counts.on(name, &BTreeSet::new())) else { continue };
-      let mut ask = Command::new("python3");
-      ask.arg("-B").arg(folder.join(program)).arg("models").envs(self.env(&Info::default())).current_dir(&self.home.0);
-      match runs(&mut ask, &json!({"settings": counts.joined.kit(name, kit)}).to_string(), Duration::from_secs(20)).and_then(|out| Ok(serde_json::from_str::<Value>(&out)?)) {
+    for (name, kit, told) in told {
+      match told {
         Ok(told) => offered(&mut all, name, kit, &told),
         Err(why) => all.accounts.push(Account { name: name.clone(), kit: name.clone(), why: why.0, ..Account::default() }),
       }
     }
-    *kept = Some((now(), version, all.clone()));
+    *self.offers.lock().unwrap_or_else(PoisonError::into_inner) = Some((at, version, all.clone()));
     all
   }
 }

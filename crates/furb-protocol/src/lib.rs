@@ -427,6 +427,12 @@ pub struct State {
   pub row: i64,
   /// The last row that a reply has read. What a person said after it still waits.
   pub read: i64,
+  /// The rows of its own words and calls that another session has not read yet.
+  #[serde(default)]
+  pub unread: Vec<i64>,
+  /// Each row at which its agent began anew with a shorter past, and when.
+  #[serde(default)]
+  pub cuts: Vec<(i64, f64)>,
 }
 
 /// Something that somebody said.
@@ -665,6 +671,9 @@ pub struct Part {
   pub name: String,
   /// Its size in bytes.
   pub size: u64,
+  /// Its first line, at most 120 characters of it.
+  #[serde(default)]
+  pub head: String,
   /// Its text, for the one that was asked for.
   #[serde(default, skip_serializing_if = "String::is_empty")]
   pub text: String,
@@ -715,6 +724,9 @@ pub struct Setting {
   /// How a face calls some of its values, by the value.
   #[serde(default)]
   pub words: Value,
+  /// What one row of a list holds, for a kind that begins with `list`: each field with its title and its type.
+  #[serde(default)]
+  pub fields: Value,
   /// The file and the line that give it, or null for the default.
   pub file: Option<(PathBuf, usize)>,
 }
@@ -805,6 +817,9 @@ pub struct Person {
   pub may: May,
   /// Whether he looks at a face now.
   pub here: bool,
+  /// At how many faces.
+  #[serde(default)]
+  pub faces: u32,
   /// When he was here last, or 0.
   pub gone: f64,
 }
