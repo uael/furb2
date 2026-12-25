@@ -5,14 +5,14 @@ LINES = {"/rewind reply45 that way fails": {"to": "reply45", "note": "that way f
 class Waits:
   """The row of words that wait at this moment, as a program writes it: those that a person said before are read once a program runs."""
   def __repr__(self): return "waits_(asking.get().who)"
-WORDS = {("revert", "name"): ("write1", "write1"), ("unsay", "row"): ("3", Waits())}
+WORDS = {("revert", "name"): ("write1", "write1"), ("unsay", "row"): ("903", Waits())}
 ALWAYS = {("unsay", "row")}
 BEGUN = """me.rewind["wrote"] = {"write1": ["a.txt", ".", False, [[0, ["a.txt text"], 0, ["a.txt text"]]]]}
-def waits_(who, row=4):
+def waits_(who, row=904):
   inbox.append(["said", "red"])
   me.rewind.setdefault("new", {})[row] = [who, inbox[-1], "room", "red"]
   return row
-waits_("@ada", 3)"""  # a change to take back, and words that nobody read
+waits_("@ada", 903)"""  # a change to take back, and words that nobody read: behind each reply that ran
 PLANTS = [
   ("a copy waits for a lock that its source holds", "  _coming = asyncio.Lock()\n", "  pass\n"),
   ("the files are read again at each program with which furb begins an agent", 'kind == "first_programs" and words[0] not in (*_START, "answer()")', 'kind == "first_programs"'),
