@@ -1444,14 +1444,27 @@ impl Session {
     format!("{}.{call}", self.id)
   }
 
-  /// Bring a question to who must answer it. One to a person waits in the log until somebody answers.
+  /// Bring a question to who must answer it, or word that it is taken back. One to a person waits in the log until somebody answers.
   fn ask(&mut self, call: String, one: call::Ask, stopped: bool) -> Result<()> {
     if self.is(&one.to) {
       let words = json!(["ask", call, one.answer_type, one.text, one.first_programs, self.called(&call)?]);
       self.receive(Event { key: Some(format!("ask {call}")), ..said(&words) })?;
-      return if stopped { self.recall(call) } else { Ok(()) };
+      if !stopped {
+        return Ok(());
+      }
+      // Only the step in which the agent hears that it took this back ends the call, so no kill loses the stop.
+      let said = said(&("stop", &call));
+      return self.receive(Event { key: Some(format!("stop {call}")), settles: vec![call], ..said });
     }
-    let want = if one.to.starts_with('@') && !stopped { Want::Known { call, to: one.to } } else { self.asks(call, one, stopped)? };
+    let want = match one.to.find('@') {
+      Some(0) if !stopped => Want::Known { call, to: one.to },
+      None | Some(0) if stopped => Want::TakeBack { call, to: one.to },
+      _ => {
+        let line = json!({"to": one.to, "ask": one.text, "answer_type": one.answer_type, "first_programs": one.first_programs});
+        let who = self.called(&call)?;
+        self.speaks(call, who, line)?
+      }
+    };
     self.wants.push(want);
     Ok(())
   }
@@ -1463,22 +1476,6 @@ impl Session {
       return self.settle(&call);
     }
     self.bring(&one.id, one.why.map_or(Ok(Got { value: one.value, seen: Vec::new() }), Err), Some(call))
-  }
-
-  /// Take a question of the agent to itself back. Only the step in which it hears so ends the call, so no kill loses the stop.
-  fn recall(&mut self, call: String) -> Result<()> {
-    let said = said(&("stop", &call));
-    self.receive(Event { key: Some(format!("stop {call}")), settles: vec![call], ..said })
-  }
-
-  /// A question of a call for another agent, or that it is taken back.
-  fn asks(&self, call: String, one: call::Ask, stopped: bool) -> Result<Want> {
-    if stopped && matches!(one.to.find('@'), None | Some(0)) {
-      return Ok(Want::TakeBack { call, to: one.to });
-    }
-    let line = json!({"to": one.to, "ask": one.text, "answer_type": one.answer_type, "first_programs": one.first_programs});
-    let who = self.called(&call)?;
-    self.speaks(call, who, line)
   }
 
   /// The id of its session.
@@ -1648,12 +1645,7 @@ impl Session {
       }
       Ok(Call::Ask(one)) if !one.to.starts_with('@') => {
         self.log.state(call, STOP)?;
-        if self.is(&one.to) {
-          return self.recall(call.to_owned());
-        }
-        let want = self.asks(call.to_owned(), one, true)?;
-        self.wants.push(want);
-        Ok(())
+        self.ask(call.to_owned(), one, true)
       }
       // It can wait for its turn, or be done at this moment. It looks for its right in its turn, and its end ends the call.
       Ok(Call::Write(_)) if let Some((_, plan)) = self.writes.remove(call) => Ok(self.log.state(call, &format!("{{\"stop\":{plan}}}"))?),
