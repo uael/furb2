@@ -1,0 +1,80 @@
+alone-2: holds (74.7 s, 40 of processor)
+alone-38: holds (61.6 s, 43 of processor)
+window-10: fails (140.2 s, 67 of processor)
+  vast: holds (2.2 s)
+  reads_low: FAULT 'enter +answer' did not come in 90 s:
+    furb  /tmp/furb-client-_sl58cwq/room   1.0k  no price known
+     Waiting for you   ■ stop ▾
+     1  change = "\n".join(["Shall it stand?", "```diff", " def keep(r…+102
+     ?  got = await choose(change, {"Take it"…+114   waiting for you 1m 29s   ▐
+    ▕ main asks   waits 1m 29s
+    ▕ Shall it stand?
+    ▕ › 1  Take it  recommended  it runs at once
+    ▕   2  Leave it  it stays
+    ▕   3  Type your own answer   Submit
+    ▕ Choose above, or type its number
+    ▕ answers main
+     enter submit   pgdn read on   ↑ ↓ move   ⌃C refuse   ⌃L later   esc back
+    came and went: Waiting for your answer   / commands   @ files   ⌃P palette
+    came and went: ?  got = await choose(change, {"Take it"…+114   waiting for you     9s   ▐
+    came and went: ┃ main asks                                                       waits 9s
+    came and went: ?  got = await choose(change, {"Take it"…+114   waiting for you    59s   ▐
+    came and went: ┃ main asks                                                      waits 59s
+  few_keys: holds (2.2 s)
+  own_model: holds (5.2 s)
+  unread: holds (26.2 s)
+  reverts: holds (2.7 s)
+  spends: holds (1.3 s)
+  still: holds (11.5 s)
+  draws: sees what was planted:     ╭─A TITLE──╮
+  awaits: sees what was planted: 'half a thought and more' did not come in 15 s:
+  files_once: sees what was planted: a row stands there that is no file:
+  jots: sees what was planted: a row of its own, or a time that says nothing:
+  outlasts: sees what was planted: '(?s)Look back at it.*Running 1 command.*sleep 7.*\\n[^\\n]*Message main' did not come in 15 s:
+  silences: sees what was planted: 'The session does not answer +\\d+s +restart it' did not come in 30 s:
+  unlit: sees what was planted:   furb  /tmp/furb-client-xlkkw8mg/room
+  kept_words: sees what was planted: 'answered first: blue' did not come in 15 s:
+  discussions_row: sees what was planted:   furb  /tmp/furb-client-ltyda40h/room                                        1.0k  no price known
+  own_model: sees what was planted: 'local/qwen +default +' did not come in 15 s:
+  asks_there: sees what was planted: '(?s)What shall we do.*\\b4 sessions ask you.*Or go on with' did not come in 15 s:
+  one_name: sees what was planted: 'goes on in shop' did not come in 15 s:
+  first_things: sees what was planted: the press sent it:
+  fits: sees what was planted: rows are cut, or the foot left the screen:
+  29 scenarios, 1 faults
+window-24: holds (155.6 s, 72 of processor)
+alone-52: holds (52.4 s, 26 of processor)
+window-18: fails (114.3 s, 62 of processor)
+  tells: holds (6.9 s)
+      streams: 185 frames, 0 rows jump, 0 cells flash, 40 inputs show after 6.7 ms at the median and 21.7 ms at most
+  streams: holds (9.8 s)
+  dries: holds (18.4 s)
+  heads: holds (3.7 s)
+  names_it: holds (2.8 s)
+  rescues: holds (2.7 s)
+  touches: holds (2.1 s)
+  begun_by: holds (11.1 s)
+  asks_long: holds (3.6 s)
+  takes_issues: holds (10.1 s)
+  on_machine: holds (9.8 s)
+  leads: FAULT the name that was bound is not lit
+  all_keys: holds (1.3 s)
+  demo: holds (37.9 s)
+  replans: holds (6.4 s)
+  tall: sees what was planted: '(?s)Which\\? +2 of 50.*option 1\\b' did not come in 15 s:
+  climbs: sees what was planted: '┃ still here' did not come in 15 s:
+  glows: sees what was planted: the light has 2 steps
+  list_keys: sees what was planted:   /tmp/furb-client-8z3ft8hu/room
+  ran_what: sees what was planted: '✗ Ran nowhere/count.py' did not come in 15 s:
+  stops_cut: sees what was planted: what came after the stop ran
+  whither: sees what was planted: 'Message main in Wash the car' did not come in 15 s:
+  typed: sees what was planted: 'I read it' did not come in 15 s:
+  reads_changes: sees what was planted: a look at the changes leaves a row in the talk:
+  fetches: sees what was planted: one that stands here is offered again:
+  returns: sees what was planted: '(?s)Now the wall is dry.*New since \\d\\d:\\d\\d +─+.*and the door\\?.*The door too' did not come in 15 s:
+  runs_long: sees what was planted:   furb  /tmp/furb-client-2cj_otxc/room                                            ≈ 7.5k
+  publishes: sees what was planted: 'What was public once nobody takes back' did not come in 15 s:
+  28 scenarios, 1 faults
+alone-29: holds (121.5 s, 40 of processor)
+alone-8: holds (45.4 s, 30 of processor)
+alone-9: holds (97.4 s, 30 of processor)
+alone-44: holds (227.9 s, 36 of processor)
