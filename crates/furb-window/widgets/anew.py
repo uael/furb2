@@ -1,10 +1,10 @@
-"""What `/clear` set aside: one quiet line stands for it. A press opens it as it stood, and another one brings it back to the agent."""
+"""What `/clear` set aside: one quiet line across the page with its hour stands for it. A press opens it as it stood, and another one brings it back to the agent."""
 
 @widget("anew")
 def set_by(i):
   own = f"{i.agent} {i.back}"
   what = f"{many(i.many, 'message')} set aside" if i.many else "what was said since is set aside"
-  line = row(text((what, "dim"), lead=("▾ " if state("anew").get(own) else "▸ ", "faint"), on=f"anew {own}"), text(("   restore" if i.many > 1 else "   restore", "faint"), on=f"unclear {own}"))
+  line = text((what, "dim"), ("   restore  ", "faint", f"unclear {own}"), rest=("─", "line"), right=(f"  {clock(i.at)}", "faint"), lead=("▾ " if state("anew").get(own) else "▸ ", "faint"), cut=True, on=f"anew {own}")
   return column("" if i is not items[0] else None, line)
 
 @click("anew")

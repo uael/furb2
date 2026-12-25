@@ -15,7 +15,7 @@ def _(said):
   for f in [said["entry"]] if "entry" in said else said.get("past") or ():
     match f["said"]:
       case ["forget", by, _, text, *_] if by or text[:12] == "The request ":
-        if not (by or "").startswith("command"): put("note", f["at"], f"{f['agent']}.{f['row']}", f["agent"], text="The context was too long for the model. Only its newest part was kept." if text[:12] == "The request " else "Compacted the context", style="dim", step=True, end=f["at"], by=None, error=None)
+        if not (by or "").startswith("command"): put("note", f["at"], f"{f['agent']}.{f['row']}", f["agent"], text="The context was too long for the model. Only its newest part was kept." if text[:12] == "The request " else "Compacted the context", style="dim", parts=True)
 
 def mine(a): return "'keep'" in str(a.words[1]) and "'know'" in str(a.words[1])
 
@@ -33,6 +33,9 @@ def sizes(a):
   got = answered(a.agent, range(cut or row, 0, -1)), answered(a.agent, range(cut, last + 1)) if cut else 0, calls[a.agent, f"forget{cut}"].words[0] if cut else []
   if got[1]: a.sizes = got
   return got
+
+@wrap("parts")
+def _(below, a): return below or mine(a) and bool(a.value)
 
 @wrap("inner")
 def _(below, a, whole=False):

@@ -1181,7 +1181,7 @@ def asking(i):
   return column("", box(column(text(*inline(short(asked, 400)), lead=("? ", "bold dim"), right=(clock(i.at), "faint", f"tell when {i.at}")), text((f"{who}  " if not i.call.error else "", "bold"), chosen(i.call, i.call.value) if not i.call.error else (str(i.call.error), "dim"), *heard(i.call), lead="  ")), edge="none", left=2, inset=2))
 
 @widget("note")
-def noted(i): return text((i.text, i.style), lead="  ")
+def noted(i): return text((i.text, i.style), "  ", lead="  ", rest=("─", "line"), right=(f"  {clock(i.at)}", "faint")) if getattr(i, "parts", False) else text((i.text, i.style), lead="  ")
 
 # What goes on now.
 

@@ -24,6 +24,10 @@ def inner(a, whole=False):
   if not whole: return ["Internal question  ", (short(re.split(r"(?<=[.?!:])\s", str(a.words[2]))[0], 120), "dim")]
   return column(text((str(a.words[2]), "dim"), most=12), "", markdown(told_value(a.value, 2000)) if a.value is not None else None)
 
+@widget("parts")
+def parts_(a):
+  """Whether such a question parts what was before from what is new, as a context that was compacted: then its row goes across the page as a line with its hour. A kit says it."""
+
 def nothing_(a):
   """Whether such a question ended and brought nothing, as its kit says by no words at all: then no row stands there."""
   return a.end is not None and not a.error and not opened(a) and not show("inner", a)
@@ -38,8 +42,9 @@ def asked_itself(a, i):
   name = f"{a.agent} {a.name}"
   says = [*show("inner", a)]
   if runs: says[:1] = shine(says[0] if isinstance(says[0], str) else says[0][0])
-  head = text(*[(p, "" if runs else "dim") if isinstance(p, str) else p for p in says], *now_, *fails, lead=sign, cut=True, on=f"inner {name}",
-    right=["  ", (seconds(int(a.lasted) if runs else a.lasted) if runs or a.lasted >= 1 else "", "dim"), *[("  ■ stop", "faint", f"end {name}")] * runs, (" ▾" * bool(opened(a, i)), "faint")])
+  line_ = not runs and not a.error and show("parts", a)
+  head = text(*[(p, "" if runs else "dim") if isinstance(p, str) else p for p in says], *now_, *fails, "  " * bool(line_), lead=sign, cut=True, on=f"inner {name}", rest=("─", "line") if line_ else None,
+    right=["  ", (seconds(int(a.lasted) if runs else a.lasted) if runs or a.lasted >= 1 and not (line_ and me.width < 70) else "", "dim"), *[("  ■ stop", "faint", f"end {name}")] * runs, *((f"  {clock(a.end)}", "faint") for _ in [0] if line_), (" ▾" * bool(opened(a, i)), "faint")])
   return column(None if i.key in stacked() else "", box(head, edge="none", pad=2), box(show("inner", a, True), edge="none", left=4, inset=2) if opened(a, i) else None)
 
 @widget("talk")
