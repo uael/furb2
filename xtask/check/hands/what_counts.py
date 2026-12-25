@@ -19,7 +19,7 @@ def own_step(change):
   h.step(["size", 170, 40], far=7200)
   for agent in "main", "kid": replies(h, agent)
   h.step(far=20); foot, card = plain(h.own["show"]("standing")), plain(h.own["show"]("card", "kid", h.own["stands"]("kid")))
-  assert re.search(r"Working 2\ds   1 older command since \d\d:\d\d", foot) and re.search(r"2\ds.*thinking", card), (foot, card)
+  assert re.search(r"Working 2\ds +1 older command since \d\d:\d\d", foot) and re.search(r"2\ds.*thinking", card), (foot, card)
 
 def at_limit(change):
   """An agent that a limit holds says so and until when, in its row however narrow, in the one row for all others and in the foot. It counts as none that works."""

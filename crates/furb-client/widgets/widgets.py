@@ -264,11 +264,14 @@ def crowd():
 
 SOON = 0.3  # a word on what is under way that would stand for less than this is a flash
 def ended(x, right):
-  """A column with something at the end of its first row, where that row has room for it."""
-  first = x[2][0] if x[2] else None
+  """A column with something at the end of its first row, also of one in a quote, where that row has room for it."""
+  first, *more = x[2] or [None]
   if not right: return x
-  if first and first[0] == "t" and "right" not in first[1]: return [*x[:2], [[first[0], {**first[1], "right": pieces(right)}, *first[2:]], *x[2][1:]]]  # a copy, since a text that was drawn before is kept
-  return column(text("", right=right), x)
+  if first and first[0] == "t" and "right" not in first[1]: first = [first[0], {**first[1], "right": pieces(right)}, *first[2:]]  # a copy, since a text that was drawn before is kept
+  elif first and first[0] == "c": first = ended(first, right)
+  elif first and first[0] == "b" and "fill" not in first[1] and first[2][0] == "c": first = [*first[:2], ended(first[2], right)]
+  else: return column(text("", right=right), x)
+  return [*x[:2], [first, *more]]
 def worded(said):
   """An answer with several parts as words, and a text that furb cut with no word for a model on it."""
   first, *rest = re.split(r"\s*\[more characters hidden[^\]]*\]\s*", re.sub(r"^\[A PART: [^\]]*\]\n", "", said))
@@ -399,9 +402,12 @@ def in_group(i):
   for one in dict.fromkeys(map(str.strip, asked_)):
     n = sum(one == other.strip() for other in asked_)
     more += [((f", {one[:1].lower()}{one[1:]}" if told or more else one) + f" {n} times" * (n > 1), "dim")]
+  at_ = [*first].index(i.key)
+  aims, counts = show("served", acts, first[[*first][at_ - 1]][0] if at_ else []) or [], told + more
+  if aims: counts = [(aims[-1], "ink"), (f" and {len(aims) - 1} more" * (len(aims) > 1), ""), ("  " + counts[0][0][:1].lower() + counts[0][0][1:], *counts[0][1:]), *counts[1:]]  # what the work was for tells one row from the next, and no count does
   last = last_wrote() if files and not open_ else None
   ways = show("undoes", view.agent, [*dict.fromkeys(b.by for b in files if b.agent == view.agent and not b.error)]) if last and under.get(last, last) == i.key else None
-  head = text(*[(s, "dim" if look_ in ("", "bold") else look_, *on_) for s, look_, *on_ in told + more], lead=icon("folded") if not open_ else "  ", right=[*[("  ", ""), *(ways or [])] * bool(ways), (f"  {clock(end)}" if not acts else f"  {seconds(took)}" if (took := end - min(b.at for b in acts)) >= 1 else "", "faint"), *[icon(" open")] * bool(open_)], cut=True, on=f"gather {i.key}")
+  head = text(*[(s, "dim" if look_ in ("", "bold") else look_, *on_) for s, look_, *on_ in counts], lead=icon("folded") if not open_ else "  ", right=[*[("  ", ""), *(ways or [])] * bool(ways), (f"  {clock(end)}" if not acts else f"  {seconds(took)}" if (took := end - min(b.at for b in acts)) >= 1 else "", "faint"), *[icon(" open")] * bool(open_)], cut=True, on=f"gather {i.key}")
   return column("", box(head, edge="none", pad=2), show(i.sort, i) if open_ else None)
 @click("gather")
 def _(key): folds["gather " + key] = not folds.get("gather " + key)
@@ -653,6 +659,10 @@ def wrote(b):
   return len(full), full[-1].strip() if full else "", len(rows), rows[-ROWS:]
 ROWS = 400  # of one output, the most that the page shows
 
+def waits_for(b):
+  """What a command that has no place yet waits for, as a kit says it behind a colon."""
+  return (show("queued", b) or "").partition(": ")[2] if b.kind == "bash" and b.end is None else ""
+
 def came_of(b):
   """What came of an act, in a few words for the end of its row."""
   few = lambda s, look="faint": [("  " + short(s, max(8, min(me.width // 2 - 16 if b.kind == "ask" else me.width // 3, me.width // 2 - edge() - 12))), look)] if s else []  # the end of a row has half of it at most, and the time beside these words needs its place
@@ -664,6 +674,7 @@ def came_of(b):
     return few("".join(s for s, _ in pieces(doing(to)[0])).removeprefix("running ")) if any(a.agent == to for a in going()) else few("starting") if stands(to)[3] == [("starting", "dim")] else []
   if b.kind == "bash":
     count, last, *_ = wrote(b)
+    if why := waits_for(b): return few(f"waits: {why}", "dim")
     if wrong := fault_of(b): return few(wrong, "warn")
     if b.value and b.value[0] == 1 and not count and re.search(r"grep|\brg\b", str(b.words[0])): return few("found nothing")
     says = "" if re.fullmatch(r"[\d.]+ ?m?s|True|False|None" + r"|[\d.,]+" * (b.end is None), last) else last  # a word that says nothing alone, and a time beside the time
@@ -909,17 +920,20 @@ def overdue(a):
 
 lit_at = {}  # a command to when its line first showed that it runs
 began_out = {}  # a command to when its first output came
+def waiting(b, on, **o):  # what he needs to know goes before what it is
+  return (why := waits_for(b)) and text((f"waits: {why}", "dim"), right=[(f"  {tool(str(b.words[0]))}", "faint")], cut=True, on=on, **o)
 def below_(here, at, whose=""):
   """What stands under a line that nobody opened: what a running command writes, several calls that run or failed, and what a kit draws."""
   if len(here) == 1:
     b, (count, _, _, rows) = here[0], wrote(here[0]) if here[0].kind == "bash" and here[0].end is None else (0, "", 0, [])
     if b.kind == "ask" and b.end is None and str(b.words[0])[:1] == "@": return []  # its card stands at the input
+    if row_ := waiting(b, f"line {at}"): return [row_]
     if count and (wait := began_out.setdefault((b.agent, b.name), me.now) + 0.12 - me.now) > 0: again(wait); return []  # or the page jumps
     look = "call " + b.kind if has("call " + b.kind) else "call"
     if any(kit != "furb" and not wraps for kit, *_, wraps in brought["widget", look]): return [x for x in [show(look, b, True, False)] if x]
     return [text(*in_inks(b, [r_]), cut=True, role="code", on=f"line {at}", right=(whose, "faint aside") if whose and not k else None) for k, r_ in enumerate([r for r in rows if r.strip()][-3:])] if count else []
   those = [b for b in here if b.end is None] + [b for b in here if b.error and b.error != "stopped"]
-  made = [text(*called(b), lead=sign(b) if len(those) > 1 or b.end is not None else "", right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")] * (len(those) > 1), cut=True, role="code", on=f"line {at} {b.name}") for b in those[-5:]]
+  made = [waiting(b, f"line {at} {b.name}", lead=sign(b)) or text(*called(b), lead=sign(b) if len(those) > 1 or b.end is not None else "", right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")] * (len(those) > 1), cut=True, role="code", on=f"line {at} {b.name}") for b in those[-5:]]
   return [text((f"… {len(those) - 5} more", "faint"))] * (len(those) > 5) + made
 
 def came(here, line, whole, key):
@@ -1097,7 +1111,7 @@ def summed(those, bad, alone):
     if runs := sum(b.end is None for b in of):  # what still runs is told as it is now, with how many of its kind are done
       at = next((n for n in range(first, len(made)) if made[n][0].strip(", ")), None)
       word = at is not None and next((w for w in NOW if made[at][0].startswith(w)), "")
-      waits = {show("queued", b) for b in of if b.end is None} if k == "bash" else {}  # a kit says why it does not run
+      waits = {(show("queued", b) or "").partition(":")[0] for b in of if b.end is None} if k == "bash" else {}  # a kit says why it does not run
       if word: made[at] = (f"{waits.pop()}," if len(waits) == 1 and all(waits) else NOW[word]) + made[at][0][len(word):], *made[at][1:]
       lost = sum(bool(b.error) and b.error != "stopped" for b in of if b.end is not None)
       if word: made += [(f", {n} {how}", "dim") for n, how in ((len(of) - runs - lost, "done"), (lost, "failed")) if n]
@@ -1754,7 +1768,7 @@ def listed():
   rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else worded_row(i, of, name, about, kit, at[1], wide, at[0] == "/model") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
   on_row.tall = max(len(rows), 8 * bool(late and not at[1]), on_row.tall if "since" in one and ("came" not in one or me.now - on_row.first >= 0.3) else 0)  # what comes later moves no row, since the list stands on the input
-  on_row.drawn = plate(column(*rows, *[""] * (on_row.tall - len(rows)), text(("" if late else (f"{len(got)} names" if got[0][3:] else f"{now.pick + 1} of {len(got)}") + "   type to find more" * bool(more or got[0][3:] and not at[1]), "faint"), *([("   ", ""), *shine("looking for more")] if late else []), lead="  ") if len(got) > 8 or more or "since" in one else None, *whole_), "fill", pad=0)
+  on_row.drawn = plate(column(*rows, *[""] * (on_row.tall - len(rows)), text(("" if late else (f"{len(got)} names" if got[0][3:] else f"{len(got)} found" if at[1] else "") + "   type to find more" * bool(more or got[0][3:] and not at[1]), "faint"), *([("   ", ""), *shine("looking for more")] if late else []), lead="  ") if len(got) > 8 or more or "since" in one else None, *whole_), "fill", pad=0)
   return on_row.drawn
 
 @widget("steers")
@@ -1817,7 +1831,7 @@ def standing():
   if not me.known or not me.linked or view.agent not in agents: return []
   rank, _, at, says = stands(view.agent)
   if rank == 1:
-    if not now.works or me.now - now.works < 1: return []
+    if not now.works or now.works > me.now: return []
     again(1 - me.now % 1)
     runs_, old_ = [a for a in going() if a.agent == view.agent], step_of(view.agent)[1]
     if runs_ and all(own_ := [says_itself(a) for a in runs_]): return [("  ", ""), (own_[0][:1].upper() + own_[0][1:], "dim"), (f" {seconds(int(max(a.lasted for a in runs_)))}", "faint")]  # a kit works for itself, and he asked for nothing
@@ -1834,7 +1848,6 @@ def standing():
     return [("  ", ""), (short(said, 40).capitalize(), "warn" if " paused " in said or " limit " in said else "dim"), (f" {seconds(int(me.now - at))}" if at and me.width >= 80 else "", "faint")]  # in a narrow window the signs of the input need the place more
   if says != [("idle", "faint")]: return [("  ", ""), ("Waiting for your answer" if any(q.agent == view.agent for q in questions()) else short(pieces(says)[0][0], 40).capitalize(), "warn")]
   if not (got := ended_now()): return []
-  if any("say" in p["line"] and p["line"].get("to") == view.agent for p in state("sent").values()) or items and getattr(items[-1], "mine", False) and me.now - items[-1].at < 5: return []  # his new words are on their way, so nothing is done
   halted_, began, end = got
   if me.now - end < 1: again(1.05 - (me.now - end)); return []  # between two steps of one work nothing is running for a moment
   if halted_: return [("  ", ""), ("Stopped, waiting for you", "dim")]
@@ -1870,10 +1883,11 @@ def foot():
   offered_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
   ways_, sends_, more_, twice = [one for one in offered_ if one[1] == "sessions"], [one for one in offered_ if one[0][-6:] == "+enter"], [one for one in offered_ if one[0] != "esc esc" and one[1] != "sessions" and one[0][-6:] != "+enter"], [one for one in offered_ if one[0] == "esc esc"]  # that key stands last, the way to other sessions goes before what is only typed, and another way to send beside enter
   if where.at is not None: return hints(*back, ("ctrl+end", "to the latest", "ctrl+end"), *sends_, *more_, ("pageup", "further back", "pageup"), ("ctrl+f", "find", "ctrl+f"))
-  if not works(): now.works = 0.0
-  elif not now.works: now.works = me.now
-  if now.works and me.now - now.works < 1: again(1 - (me.now - now.works))
-  stop = [("esc esc", "stop", "")] * bool(now.works and me.now - now.works >= 1 and not back and (any(stopper(a) != "you" for a in own_work(view.agent)) or any(agent == view.agent for agent, *_ in requests())))  # nobody stops what ends in a moment, and a foot that changes twice for it is a flash
+  if view.agent in spoken_to(): now.works = now.works and min(now.works, me.now) or me.now  # he asked for it, so its very frame says so
+  elif not works(): now.works = 0.0
+  elif not now.works: now.works = me.now + (5 if me.shown.get("fresh") else 1)  # what ends in a moment is a flash, and on the first page the kits begin
+  if now.works > me.now: again(now.works - me.now)
+  stop = [("esc esc", "stop", "")] * bool(0 < now.works <= me.now and not back and (view.agent in spoken_to() or any(stopper(a) != "you" for a in own_work(view.agent)) or any(agent == view.agent for agent, *_ in requests())))
   writes_ = [("enter", "run" if draft.python else "send", "enter"), (own_ := "shift+enter" if me.releases else "ctrl+j", "new line", own_)] if draft.text else [] if draft.python else [("/", "commands", "type /")]
   writes_, right_ = [*writes_[:1], *sends_, *writes_[1:], *ways_] if draft.text else [*ways_, *writes_], [one for one in show("counts") or [] if isinstance(one, (tuple, list))]
   signs = [] if draft.python else [("@", "files", "type @")]

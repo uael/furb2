@@ -869,9 +869,9 @@ PLANTS += [("what a function held when it failed is told to nobody", "  _inside(
 
 @own("a command that showed what it gives")
 def shown_once(texts, Walk):
-  """A command of a person picked what its agent reads, and its value then stood in the turn a second time: an image cost its tokens twice."""
+  """A command of a person picked what its agent reads, and its value then stood in the turn a second time: an image cost its tokens twice. So did a row that begins with blanks, as those of `wc`."""
   w = Walk(texts, []); w.command('/run await bash("cat log", show=span())')
-  w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "one row\n"])
+  w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "   one row\n"])
   if (n := sum(t[1].count("one row") for t in w.furb.history + w.furb.inbox)) != 1: return f"what it showed stands {n} times in what the agent reads"
 PLANTS += [("a command tells again what it showed", 'told = ""  # its program', "pass  # its program")]
 

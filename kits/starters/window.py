@@ -655,6 +655,55 @@ def _(*_):
   if (p := import_list()) and p.on != import_own.on: import_own.on = p.on  # what an agent opened has the keys only once he took them
   if Offer.shown() and import_own.last and not page_() and not works_on(import_own.page): Offer.shown().end(); again(0)
 
+# What is wrong stands above the input, and a quiet line says when it goes again.
+
+def mistakes():
+  """What is wrong in the settings and somebody has to mend. A name that a project shares and this furb does not know yet asks nothing of him, so /doctor tells it, and what waits for his trust has a row of its own."""
+  return [w for w in me.config["wrong"] if not w.get("unknown") and w["key"] != "trust"]
+
+def misread():
+  """Each line of the settings that cannot be, with the click that reads the files again."""
+  those, rows = mistakes(), []
+  if not those: return rows
+  for w in those[:3]:
+    file = homed(w["file"])
+    rows += [text((f"Could not read {file.rpartition('/')[2]}{f', line {w["line"]}' if w['line'] else ''}: {w['key'] + ': ' if w['key'] else ''}{w['why']}", "bad"), lead=icon("stuck", "bad"), most=3), text((file + f":{w['line']}" * bool(w["line"]), "dim"), lead="  ", cut=True)]
+  return [*rows, *[text((f"and {len(those) - 3} more, which /config names", "dim"), lead="  ")] * (len(those) > 3), text(("Fix this, then click here to load it again", "accent"), lead="  ", on="reread")]
+@click("reread")
+def _(_name): order("/reload")
+@tip("reread")
+def _(_name): return [("Read the settings again. All other lines hold meanwhile", "dim")]
+@wrap("requests")
+def _(below): return column(*rows, below) if (rows := misread()) else below
+
+def broken():
+  """What does not work at this moment, by a name of its own: whom it stops, how one says that it goes again, and why it fails."""
+  got = {f"halted {agent}": [[agent], "work again", why.strip().split("\n")[-1]] for agent, why in halted}
+  for a in asked_here():
+    if (how := posture(a.words)) and how["state"] == "stuck": got.setdefault(f"stuck {(why := how.get('why') or '')}", [[], "work again", why])[0].append(a.agent)
+  got.update({f"wrong {w['file']}": [[w["file"].rpartition("/")[2]], "can be read again", w["why"]] for w in mistakes()})
+  if not me.linked and me.now - me.since >= 10: got["link"] = [["The session"], "answers again", me.why or "its link was lost"]
+  return got
+
+faults = state("faults", those={})  # what fails, with its time, until it goes again and he was told so
+@on("drawn")
+def _(_):
+  """What failed goes again: one quiet line says so with what was wrong, once he looks. A try can fail like the one before, so an agent works again only once a reply of it stands for ten seconds or has ended."""
+  if not (fails_ := broken()) and not faults.those: return
+  those = {**faults.those}
+  for key, (who, says, why) in fails_.items():
+    had = those.get(key, [[], says, why, me.now, 0])
+    those[key] = [[*had[0], *(one for one in who if one not in had[0])], says, why, had[3], 0]  # its agents go again one after the other
+  for key, (who, says, why, at, gone) in [*those.items()]:
+    if key in fails_: continue
+    if not gone: those[key] = [who, says, why, at, me.now]
+    tries = says == "work again" and any(a.kind == "reply" and a.agent in who and me.now - a.at < 10 for a in running())
+    if not gone or me.now - gone < 2 or tries or not me.focused: again(2); continue
+    whom = f"{who[0]} {says.replace('work ', 'works ')}" if len(who) == 1 else f"{many(len(who), 'agent') if len(who) > 3 else ' and '.join([', '.join(who[:-1]), who[-1]])} {says}"
+    if gone - at >= 1: notice(f"{whom} after {seconds(gone - at)}. What was wrong: {short(re.split(r'[.] ', why)[0], 160).rstrip('.')}", stay=30)
+    del those[key]
+  if those != faults.those: faults.those = those
+
 @wrap("hides")
 def _(below, a):
   """The record that undo needs is no change of his files."""

@@ -5,6 +5,13 @@ over = types.SimpleNamespace(first=0, rest=False, names=0, kept=set(), files=Fal
 
 def since(s): return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
 
+@once
+def spoken_to():
+  """The agents that this person spoke to a moment ago, as {name: since when}: such a one takes it up at once, so it counts as working from the very key on. One that says nothing for longer does not."""
+  said = [(p["line"].get("to"), p["at"]) for p in state("sent").values() if me.linked and "say" in p["line"]]
+  if items and getattr(i := items[-1], "mine", False) and i.sort == "talk" and i.text[:1] != "/" and i.agent in agents: said.append((i.agent, i.at))
+  return {name: at for name, at in said if me.now - at < 6}
+
 did_last = {}  # what each agent did when something last ran for it: between two replies nothing does for a moment, and its row stays
 
 @widget("stands")
@@ -20,6 +27,7 @@ def stands(agent):
     if any(a.kind == "reply" for a in works): return 1, ("  ", ""), doing(agent)[1], [*still[:4], ("  ", ""), *doing(agent)[0]]
     if states(agent)[0][0]["state"] == "stuck": return 0, icon("stuck"), states(agent)[0][1], still
     return 3, icon("paused"), states(agent)[0][1], still
+  if not (works or on) and agent in (new := spoken_to()): again(6 - me.now + new[agent]); return 1, ("  ", ""), new[agent], [("working", "dim")]
   if works:
     says, at = doing(agent) if any(a.agent == agent for a in going()) else ([("working", "dim")], min(a.at for a in works))
     if says[0][0] == "limit ": return 2, ("  ", ""), at, says  # it does no work until then

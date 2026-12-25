@@ -139,17 +139,18 @@ def hints(*those, right=None, last=(), on="key", left=None):
   size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
   if left is None: left, those, last = show("standing") or [], those if last else those[:-1], last or those[-1:]  # of the keys of a view the last one is the way out
   if over_page() and me.width < 90: last = [one for one in last if one[0] != "esc"]  # the corner of the sheet has it
-  room = lambda: me.width - 2 * edge() - sum(len(p[0]) for p in left) - 3 * bool(left)
+  long = lambda: measured(left) + 3 + next((max(0, (6 if me.width >= 80 else 3) - len(p[0])) for p in left if p[1] == "faint" and re.fullmatch(r"( \d[\w ]*)?", p[0])), 0) if left else 0  # the time has a place, so no key moves as its number grows
+  room = lambda: me.width - 2 * edge() - long()
   if left and me.width < 80 and sum(map(size, [*those[:1], *last])) + 2 > room(): left = []  # what he can do goes first
   if taker() and sum(map(size, (*those, *last))) > room() + 1:  # what the keys of a view do is never left out, so a narrow window has a second row of them
     n = next(n for n in range(len(those), -1, -1) if sum(map(size, those[:n])) < room())
     if 0 < n: return column(hints(*those[:n], on=on, left=left), *(below[2] if (below := hints(*those[n:], last=last, right=right, on=on, left=[]))[0] == "c" else [below]))
-  shown, fixed = [], 2 + 2 * edge() + 3 * bool(left) + sum(len(p[0]) for p in [*pieces(right or []), *(left or [])]) + sum(map(size, last))
+  shown, fixed = [], 2 + 2 * edge() + long() + measured(pieces(right or [])) + sum(map(size, last))
   fit = [one for n, one in enumerate(those, 1) if fixed + sum(map(size, those[:n])) - 3 * (not right) <= me.width]
   tight = not right and fixed + sum(map(size, fit)) > me.width  # past the edge the blanks after the last one began a second row
   for n, (key_, what, does) in enumerate([*fit, *last], 1 - len(fit) - len(last)):
     shown.append(text((keyed(key_), ""), (f" {what}" + "   " * bool(n or not tight), "dim"), on=f"{on} {does}" if does else ""))
-  return row(text(*left, "   ") if left else text("  "), *shown, *([text("", grow=True), text(*pieces(right), w=sum(len(p[0]) for p in pieces(right)), cut=True)] if right else [text("")]))
+  return row(text(*left, "   ", w=long()) if left else text("  "), *shown, *([text("", grow=True), text(*pieces(right), w=sum(len(p[0]) for p in pieces(right)), cut=True)] if right else [text("")]))
 def deed(name, does, slash="", about="", key="", group="", now_="", also=None, rare=False, tells=(), stays=False, says=("run", "edit"), thing=""):
   """One thing that he can do: its name in plain words, what enter does, its slash form, what it is for, its key, its group and how it stands now. also is what tab does. A rare one shows only once letters find it. tells is two short texts in the place of its slash form and its key, and the ink of the first. One that stays leaves the list of its group open, and says is what enter and tab do, in the words of the foot. thing is the name of a part of the page, as "agent ann", whose menu the second button opens on its row too. A kit gives one a sign before its name, or as under a heading of its own and the sign of that."""
   return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, also=also, rare=rare, tells=tells, stays=stays, says=says, thing=thing, sign=None, under=None, lit=())
@@ -275,7 +276,10 @@ def picture(path, name="", wide=0, deep=0):
   """A PNG of the machine of the session as the terminal draws it, over its name, which opens it. Until it came the name stands alone."""
   if made := show("picture", path, name, wide): return made  # what a kit draws there, such as a film
   shot = shots.setdefault(path, types.SimpleNamespace(asked=0, sha="", bytes="", size=None, why=""))
-  if me.cell and me.linked and me.now - shot.asked > 10: shot.asked = me.now; do("send", {"look": f"picture {path}", "bytes": path, "known": shot.sha})
+  if me.cell and me.linked and me.now - shot.asked > 10:
+    if shot.asked and not (shot.size or shot.why): shot.why = "has not come yet"
+    shot.asked = me.now; do("send", {"look": f"picture {path}", "bytes": path, "known": shot.sha})
+  if me.cell and me.linked and not shot.size: again(10.1 - me.now + shot.asked)  # nothing else may draw until then, and one that comes later takes its place by itself
   said = text((name or untemp(path), "link", f"file {path}"), (f"  {shot.why or 'loading the image' * bool(me.cell and me.linked and not shot.size)}", "faint"))
   if not me.cell or not shot.size: return said
   (across, down), (x, y) = shot.size, me.cell
@@ -292,8 +296,8 @@ def seats(wide, high): return ["".join("\U0010eeee" + MARKS[y] + MARKS[x] for x 
 
 def arrives(shot, data="", sha="", why=""):
   """What the session gave of an image. What stands on the screen stays, also when its file is gone."""
-  if why: shot.why = "" if shot.size else why
-  elif data:
+  if why or not data: shot.why = "" if shot.size else why or "has nothing in it"
+  else:
     head = base64.b64decode(data[:32])
     size = [int.from_bytes(head[n:n + 4], "big") for n in (16, 20)]  # one that was cut before its size has none
     shot.sha, shot.bytes, shot.size, shot.why = (sha, data, size, "") if head[:4] == b"\x89PNG" and all(size) else (sha, "", None, "is no PNG, so it opens beside this window")
@@ -1025,7 +1029,7 @@ def refill():
 
 def put(sort, at, key="", agent=None, **o):
   """Keep a thing at its time, since each agent brings rows of its own, old ones too. The room shows it when the view of now has it."""
-  one = Item(sort, at, key or f"own{me.count}.{len(every)}", agent=agent or view.agent, place=(at, me.clock[1] * (me.clock[0] == at)), **o)
+  one = Item(sort, at, key or f"own{me.count}.{len(every)}", agent=agent or view.agent, place=(at, int((re.search(r"\.(\d+)(?:\.[a-z]+)?$", key) or [0, 0])[1])), **o)  # its row parts those of one moment, also when a kit puts it later
   every.insert(bisect.bisect(every, one.place, key=place_of), one)
   if shows(one):
     items.insert(n := bisect.bisect(items, one.place, key=place_of), one)

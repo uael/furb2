@@ -38,6 +38,14 @@ def clock_above(change):
   first, words = json.dumps(rows[0]), json.dumps(rows[1:])
   assert '"right"' in first and "hook" not in first and "The hook stands." in words and '"right"' not in words, rows
 
+def beside_quote(change):
+  """A message that begins with a quote has its time beside the first row of the quote, and no empty row above it."""
+  h = Hand(change)
+  def timed(node): return [node] if node[:1] == ["t"] and "right" in node[1] else [t for one in node if isinstance(one, list) for t in timed(one)]
+  for said in ("> the old words\n\nand mine", "> - one of a list\n\nand mine", "# a head\n\nand mine"):
+    h.entry("message", "@ada", "", "", said, cause=""); at = [plain(t) for t in timed(h.own["show"]("talk", talk(h, said)))]
+    assert len(at) == 1 and re.search("old|list|head", at[0]), (said, at)
+
 def names_stops(change):
   """What furb asks an agent by itself says so, and while it runs beside a program each stop names what it ends."""
   h = Hand(change); row = h.entry("ask", "", "main", "str", "Look for a faster way.", []); h.entry("ask", f"ask{row}", "str", "Look for a faster way.", [], "main", cause=""); said = plain(h.own["show"]("talk", talk(h, "faster way")))
@@ -97,7 +105,7 @@ def his_command(change):
   h = Hand(change); row = h.entry("command", "@ada", "/cd docks", cause=""); h.entry("bash", f"command{row}", 'unset CDPATH; to=$(cat); cd -- "$to"', "docks", 600, ".", cause=f"command{row}"); h.step(far=3)
   assert (said := plain(h.own["doing"]("main")[0])) == "/cd docks", said
 
-LAWS = [(his_command, None, {W: [('his[:5] != "/run "', 'his[:1] != "/"')]}), (cut_for_more, None, {W: [("(not stopper(a) or i.key", "(not stopper(a) and me.now - a.end < 1 or i.key")]}), (begins_first, None, {HOME + "side.py": [('"setup" in waits.get(agent, {})', '"never" in waits.get(agent, {})')]}), (comes_down, None, {W: [("  if me.count > sent_: where", "  if said[0] != '/': where")]}), (between_agents, None, {HOME + "window.py": [(' and to[:1] in ("", "@")', "")]}), (whole_name, None, {W: [("g[0] < 1 or g[2][0]", "g[0] < 9 or g[2][0]")]}),
+LAWS = [(beside_quote, None, {W: [('first[0] == "b" and "fill"', 'first[0] == "x" and "fill"')]}), (his_command, None, {W: [('his[:5] != "/run "', 'his[:1] != "/"')]}), (cut_for_more, None, {W: [("(not stopper(a) or i.key", "(not stopper(a) and me.now - a.end < 1 or i.key")]}), (begins_first, None, {HOME + "side.py": [('"setup" in waits.get(agent, {})', '"never" in waits.get(agent, {})')]}), (comes_down, None, {W: [("  if me.count > sent_: where", "  if said[0] != '/': where")]}), (between_agents, None, {HOME + "window.py": [(' and to[:1] in ("", "@")', "")]}), (whole_name, None, {W: [("g[0] < 1 or g[2][0]", "g[0] < 9 or g[2][0]")]}),
   (one_form, None, {W: [(" or THINKS)", " or [])")]}), (long_path, None, {W: [("(clip_front(untemp(str(path)), max(me.width // 2 - 6, 24)),", "(untemp(str(path)),")]}),
   (clock_above, None, {W: [('text("", right=mark), said)', "ended(said, mark))")]}), (names_stops, None, {HOME + "inner.py": [('("  by itself", "faint")', '("", "")')]}),
   (names_matter, None, {"kits/wishes/window.py": [("short(r['title'], 36)", "short(name_(r), 36)"), (' if r.get("title") else "")', ")")]}),

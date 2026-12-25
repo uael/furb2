@@ -26,6 +26,14 @@ def purpose(agent):
   if got and "why" not in got: begun.update({name: (got.get(name, ""), me.now) for name in living()})
   return begun.get(agent, ("",))[0]
 
+@widget("served")
+def served(acts, before):
+  """What a stretch of work was for: the question that it went back to. Below the question itself, or below more work for it, that says nothing new."""
+  id = lambda of: max(by := [a.by for a in of], key=by.count) if of else ""
+  one = asked.get((acts[0].agent, id(acts))) if acts else None
+  if not one or id(before) == id(acts) or acts[0].at - one["at"] < 60: return None
+  return [short(re.split(r"(?<=[.?!:])\s", one["text"].strip())[0].strip("#* :"), 120)]
+
 @tip("agent")
 def _(name):
   one, by = agents.get(name, {}), who_began(name)

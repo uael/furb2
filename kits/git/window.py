@@ -622,3 +622,12 @@ def answered(line, said):
   elif Changes.shown() and what in ("/commit", "/pull_request"):
     notice(said, "good", 10)
     if KEY in seen: seen[KEY]["at"] = 0
+
+@lasting
+def _commits(a):
+  """The title of what a command committed. One word, such as `Work`, tells nothing, and a merge brings the work of others."""
+  got = re.search(r"""\bgit\b[^\n;&|]* commit\b[^\n;&|]*? -\w*m\s*(['"])(.+?)(?:\1|\n)""", str(a.words[0])) if a.kind == "bash" and a.value and a.value[0] == 0 else None
+  return got[2] if got and " " in got[2] and got[2][:6] != "Merge " else ""
+
+@wrap("served")
+def _(below, acts, before): return [title for a in acts if (title := _commits(a))] or below

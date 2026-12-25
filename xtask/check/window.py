@@ -517,7 +517,7 @@ def versions(w):
       w.until(sought); w.shown(f"{sought[4:8].lower()}{wide}")
     w.type("\x1b"); w.rest(0.5); w.type("\x1b"); w.until("to main +script"); w.rest(0.3)
   w.type("\x1bOQ"); w.until("Yours"); w.type("shut"); w.until("shut/ +(not ready +)?enter to run /mended"); w.until("enter run /mended"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken from the list"
-  w.type("/model many"); w.until("many/ +240 models"); w.type("/son"); w.until("many/maker0/sonnet-0 +200k context"); w.until("1 of 120")
+  w.type("/model many"); w.until("many/ +240 models"); w.type("/son"); w.until("many/maker0/sonnet-0 +200k context"); w.until("120 found")
   assert "coder" not in w.text(), "a model that does not fit is offered"
   w.type("\x15go\r"); w.until("(?s)heard one.*Done"); assert "is now script" not in w.text(), "the first version is told as a change"
   w.type("/model many/maker0/sonnet-0\r"); w.until("to main +many/maker0/sonnet-0"); w.type("go\r"); w.until("(?s)heard two.*Done"); assert "is now script" not in w.text(), "another model is told as another version"

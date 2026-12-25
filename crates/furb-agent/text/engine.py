@@ -1360,7 +1360,7 @@ async def _called(who, line, why=""):
   except Refused as x: told = str(x)
   except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
   seen = [t[1] for t in history + inbox if t[0] == f"from {own}"]
-  if seen and ("\n" + seen[-1].rstrip()).endswith("\n" + told.strip()): told = ""  # its program or its call showed it already, such as an image
+  if seen and ("\n" + seen[-1].rstrip()).endswith("\n" + told.strip("\n").rstrip()): told = ""  # its program or its call showed it already, such as an image
   if told: to_inbox(f"from {own}", shorten(told, 2000))
   said = shorten("\n".join([*seen, told]).strip())
   if said or "@" in who: send("say", who, own, said or "done", failed)  # an agent of this session knows by its call that it came
