@@ -66,7 +66,7 @@ def _(below):
 
 @command
 def machines_():
-  """Choose the machine on which a new session begins, or go back to this one"""
+  """Choose another machine, on which a new session begins, or go back to this one"""
   show("lists", "Machines", "Search your machines, or type one with its folder, as mini:~/shop")
 
 @wrap("steers")

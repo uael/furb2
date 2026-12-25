@@ -74,7 +74,7 @@ def _(_name): return [("End the program that runs this session and begin it agai
 
 @command
 def restart():
-  """Begin the program of this session again, as when it does not answer. Its agents go on where they were."""
+  """Restart this session, as when it does not answer. Its agents go on where they were."""
   if me.far: return notice("this session runs on another machine: `furb restart` there does it", "warn")
   revive()
 
@@ -129,5 +129,5 @@ def _(_):
 @key("f7", over=True)
 @command
 def refresh():
-  """Begin this window anew at once, with your message and your place as they are. f7 does the same."""
+  """Refresh this window, with your message and your place as they are. f7 does the same."""
   do("anew")

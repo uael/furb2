@@ -66,7 +66,7 @@ def _(rows): Quote().move(rows)
 
 @command
 def quote():
-  """Take points of the last answer into your message, with room for your words below each."""
+  """Quote points of the last answer, in your message with room for your words below each."""
   if Quote.shown(): return
   if not (those := answers()): return notice("no answer has a point to quote yet", "warn", 4)
   one = next((i for i in reversed(those) if i.who == view.agent), those[-1])

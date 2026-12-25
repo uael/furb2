@@ -89,7 +89,7 @@ def _(*_):
 
 @command
 def demo():
-  """Watch one real piece of work with each step in plain words, no account needed"""
+  """Watch one real piece of work, with each step in plain words and no account needed"""
   if me.far: return notice("This session is on another machine, and the demo runs where you sit: begin it by furb alone", "warn")
   if told.runs: return
   told.now, told.to = "Making a small project for the demo", ""

@@ -1417,7 +1417,7 @@ def stay(got, at):
   return got
 
 FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "members", "allow", "help", "quit"  # in this order
-LABELS = {"clear": "Begin anew. As in a new session, with nothing of what was before. /clear back brings it again", "find": "Find in this session", "copy": "Copy the last answer", "help": "See what you can do", "quit": "Close this window"}
+LABELS = {"clear": "Begin anew. As in a new session, with nothing of what was before. /clear back brings it again", "find": "Find in this session", "copy": "Copy the last answer", "help": "See what you can do"}
 
 known_as("quit", "exit", "q")
 known_as("clear", "new", "reset")
@@ -1455,7 +1455,7 @@ def command_of(name):
 def wording(n, every):
   """A command in plain words."""
   _, about, _, label = every[n]
-  return label if label not in ("", about) else re.sub("[_:]", " ", n).capitalize()
+  return (re.split("[,:] ", label)[0] if label == about else label) or re.sub("[_:]", " ", n).capitalize()
 
 @complete("/")
 def commands(so):

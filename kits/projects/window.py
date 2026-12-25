@@ -719,7 +719,7 @@ def gives(said):
   return sought.got
 @command
 def history(find=""):
-  """Search what you sent in this project, and put it into the input again. ctrl+r does the same."""
+  """Search what you sent, in all sessions of this project, and put it into the input again. ctrl+r does the same."""
   sought.key = None
   if not gives(""): return notice("You sent nothing yet. What you send can be found here")
   show("lists", "Messages", "Search what you sent in this project", find, gives)
