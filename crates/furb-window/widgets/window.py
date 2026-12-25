@@ -95,11 +95,11 @@ def plate(x, fill="quiet", soft=True, **o):
   """A widget on a paper of its own, as a message or a program stands on one."""
   return (aired if soft else box)(x, **{"edge": "none" if fill == "float" else "level", "pad": 2, "fill": fill, **o})  # level: its paper begins where that of a box with a bar does
 WIDE = re.compile("[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\U0001f300-\U0001faff]")  # the signs that take two columns
+def measured(cell): return sum(len(p[0]) + len(WIDE.findall(p[0])) for p in cell)  # how wide these pieces stand in one row
 def table(rows, ends=()):
   """Rows of cells, each a list of pieces, the first row as the head. What a column cannot hold goes on below. ends: "right" or "middle"."""
-  size = lambda cell: sum(len(p[0]) + len(WIDE.findall(p[0])) for p in cell)
-  wide = [max(1, *map(size, cells)) + 2 for cells in zip(*rows)]; rule = row(parted(w=sum(wide) - 2))
-  before = lambda cell, w, end: [[" " * ((w - 2 - size(cell)) // {"right": 1, "middle": 2}[end]), ""]] if end else []
+  wide = [max(1, *map(measured, cells)) + 2 for cells in zip(*rows)]; rule = row(parted(w=sum(wide) - 2))
+  before = lambda cell, w, end: [[" " * ((w - 2 - measured(cell)) // {"right": 1, "middle": 2}[end]), ""]] if end else []
   head, *rest = [row(*[text(*before(cell, w, end), *([p[0], p[1] + " bold" * (n == 0), *p[2:]] for p in cell), w=w, inset=2) for cell, w, end in zip(cells, wide, [*ends, *[""] * len(wide)])]) for n, cells in enumerate(rows)]
   return column(head, *([y for x in rest for y in (rule, x)] if sum(wide) > 66 else [rule, *rest]))  # long cells wrap
 def middle(x, **o): return ["m", o, *nodes([x])]

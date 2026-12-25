@@ -1627,34 +1627,53 @@ def named_row(i, name, about, kind, so):
   lit = i == now.pick
   return row(text("  ", SORT_SIGNS[kind], w=4), text(*lettered(name, so, me.width - 10 - len(about), SORT_SIGNS[kind][1] + " bold" * lit, "dim"), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
 
-on_row = types.SimpleNamespace(drawn=None, takes=None, of=None, first=None, stood={}, tall=0, level=("", ""))  # the list as the last frame drew it, the word of an enter that came before its list, then the word whose rows stay as they stood, since when it has some, and how many the last frame drew
+on_row = types.SimpleNamespace(drawn=None, takes=None, of=None, first=None, stood={}, tall=0, levels={})  # the list as the last frame drew it, the word of an enter that came before its list, then the word whose rows stay as they stood, since when it has some, how many the last frame drew, and what he chose for each model while its list is open
 def lit_model():
   """The lit model of the list of /model, in the input or over the page, or ""."""
   if p := palette_(): return next((one.name for one in p.rows()[p.pick:p.pick + 1]), "") if p.of == "model" else ""
   got = found() if (word() or "?")[0] == "/model" else []
   return got[now.pick % len(got)][0] if got else ""
-def worded_row(i, sign, name, about, kit, so, wide, bar):
-  """A row of any other list: a name of so many columns with the letters that he typed marked, then what it is for, and the key or the kit that it has."""
+def worded_row(i, sign, name, about, kit, so, wide, model):
+  """A row of any other list: a name of so many columns with the letters that he typed marked, then what it is for, and the key, the kit or the levels that it has."""
   look, ink = dict(SORT_SIGNS.values()).get(sign, "") + " bold" * (i == now.pick), "dim" * (i != now.pick)
-  own = [text((sign, look), *lettered(name, so, wide - 2 - len(sign), look, look), w=wide - 2, cut=True), text(" ", w=2), text((about.replace("**", ""), ink), grow=True, cut=True)] if about or kit else [text((sign, look), *lettered(name, so, me.width - 10, look, look), grow=True, cut=True)]
-  return row(text(" ", w=2), *own, *[text((f"  {kit[0]}", ink and "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], *bar * (i == now.pick), text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}")
+  bar, wide, about = level_bar(i, name * model, i == now.pick, wide, 6, about)
+  own = [text((sign, look), *lettered(name, so, wide - 2 - len(sign), look, look), w=wide - 2, cut=True), text(" ", w=2), text((about.replace("**", ""), ink), grow=True, cut=True)] if about or kit or bar else [text((sign, look), *lettered(name, so, me.width - 10, look, look), grow=True, cut=True)]
+  return row(text(" ", w=2), *own, *[text((f"  {kit[0]}", ink and "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], *bar, text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}")
 
 def levels_of(name):
-  """How much a model can think, and which of it is lit: what he set with left and right, else what is in use."""
-  if not name or name[-1:] == "/" or not (all_ := ready(name).get("efforts")): return [], ""
+  """How much a model can think, "" for what it chooses itself, and its level: what he chose in this list, else what is in use."""
+  if name[-1:] in ("", "/") or name[:1] == "/" or " " in name or not (one := ready(name)).get("ready") or not (all_ := one.get("efforts")): return [], ""
   model, has = leveled(agents.get(view.agent, {}).get("model") or "")
-  return ["", *all_], on_row.level[1] if on_row.level[0] == name else has * (name == model)
+  return ["", *all_], on_row.levels.get(name, has * (name == model))
 def with_level(name): return "/".join(filter(None, (name, levels_of(name)[1])))
-def level_bar(name):
-  all_, lit = levels_of(name)
-  return [text(("← ", "accent", "level -1"), (lit or "default effort", "bold"), (" →", "accent", "level 1"), w=len(lit or "default effort") + 4)] * bool(all_)
-def leveler(by):
-  """More or less effort for the lit model. Gives whether it takes any."""
-  all_, lit = levels_of(name := lit_model())
-  if all_: on_row.level = name, all_[max(0, min(all_.index(lit) + by, len(all_) - 1))]
-  return bool(all_)
+def model_foot(name, out):
+  """The keys beside a lit model. Enter names all that it takes along, and a narrow window leaves out who serves it."""
+  says = "select" if " " in name else f"run {way}" if (way := mending(name)) else "select" if name[-1:] == "/" else f"use {short(with_level(name)[0 if me.width >= 80 else name.rfind('/') + 1:], 30)}"
+  more_ = [("← →", "effort", "")] * bool(levels_of(name)[0]) + [("↑ ↓", "move", "")]
+  return hints(("enter", says, "enter"), *more_, last=[("esc", out, "esc")], left=None if me.width >= 80 else [])
+def level_bar(i, name, lit, wide, taken, about):
+  """The levels of a model at the end of its row, how wide its name is then, and what is said of it. A press lights an unlit one."""
+  all_, has = levels_of(name)
+  words_, room = [one or "default" for one in all_], me.width - 2 * edge() - taken
+  if lit:
+    pad, chip = " " if me.width >= 80 else "", "bold pick" if palette_() else "bold mark"
+    bar = whole_ = [(f"{pad}{one} ", chip * (one == (has or "default")), f"level {one}") for one in words_]
+    while len(bar) > 3 and len(name) - name.rfind("/") + 1 + 4 * (bar != whole_) + measured(bar) > room:  # those near the lit one stay
+      bar = bar[:-1] if 2 * next(k for k, one in enumerate(bar) if one[1]) < len(bar) else bar[1:]
+    bar = [("… ", "faint", "level -1")] * (bar[:1] != whole_[:1]) + bar + [("… ", "faint", "level 1")] * (bar[-1:] != whole_[-1:])
+    bar = bar or [("  no levels", "faint")] * (name in on_row.levels)
+  else: bar = [("  " + (on_row.levels.get(name, has or "effort") or "default"), "dim", f"level {i}")] * bool(all_)
+  left_ = room - wide - max(long_ := measured(bar), 9 * bool(bar))
+  if name and len(about) > left_: about = re.sub(r"^not ready\W+", "", about) * (left_ > 15)  # behind these words stands the way
+  if bar and (not about or len(name) > wide): wide, about = room - long_, ""
+  return [text(*bar, w=long_)] * bool(bar), wide, about
+def leveler(to):
+  """More or less effort for the lit model, or the level of that name. Gives whether a model is lit: then no arrow moves the caret."""
+  all_, has = levels_of(name := lit_model())
+  if name and " " not in name: on_row.levels[name] = (all_[max(0, min(all_.index(has) + to, len(all_) - 1))] if isinstance(to, int) else to) if all_ else ""
+  return bool(name)
 @click("level")
-def _(by): leveler(int(by))
+def _(to): setattr(palette_() or now, "pick", int(to)) if to.isdigit() else leveler(to * (to != "default"))
 def early(got, at):
   """Whether what he takes behind `@` is not here yet: then the best row is taken once it comes, and one that he had time to see at once."""
   if not at or at[0] != "@" or "came" in (one := asked_paths(at[1])): return False
@@ -1671,7 +1690,7 @@ def _(said):
 def listed():
   got, at = found(), word()
   if me.linked and me.whole and not asked_paths(""): look(paths="", to=view.agent)  # so the first page behind @ stands before he asks for it
-  if not lit_model(): on_row.level = ("", "")
+  if (p.of if (p := palette_()) else (at or "?")[0]) not in ("model", "/model"): on_row.levels = {}
   one = (asked_paths if at[0] == "@" else getattr(sorts("complete").get(at[0]), "looks", lambda _: {}))(at[1]) if at else {}
   late = "came" not in one and me.now - one.get("since", me.now) >= 0.3 and text(*shine(f"looking for {one.get('of', 'files')}"), lead="  ")
   if on_row.takes != at: on_row.takes = None
@@ -1693,8 +1712,7 @@ def listed():
   all_, room_ = got[now.pick][1].replace("**", ""), me.width - 2 * edge() - 4
   cut_ = lambda g: len(g[1].replace("**", "")) > room_ - wide
   whole_ = [] if got[now.pick][3:] or at[1] and got[now.pick][2:] or 2 * sum(map(cut_, got)) < len(got) or not any(map(cut_, got[lo:lo + 8])) else ["", text((short(all_, 2 * room_ - 16) * cut_(got[now.pick]), ""), lead="  "), *[""] * (len(all_) <= room_ - 2)]  # what the row of the chosen one cuts stands below, always as tall
-  bar = level_bar(lit_model())
-  rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else worded_row(i, of, name, about, kit, at[1], wide, bar) for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
+  rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else worded_row(i, of, name, about, kit, at[1], wide, at[0] == "/model") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
   on_row.tall = max(len(rows), on_row.tall if "since" in one and ("came" not in one or me.now - on_row.first >= 0.3) else 0)  # what comes later moves no row, since the list stands on the input
   on_row.drawn = plate(column(*rows, *[""] * (on_row.tall - len(rows)), text((f"{now.pick + 1} of {len(got)}" + "   type to find more" * bool(more), "faint"), *([("   ", ""), *shine("looking for more")] if late else []), lead="  ") if len(got) > 8 or more or "since" in one else None, *whole_), "fill", pad=0)
@@ -1806,9 +1824,9 @@ def foot():
   if faced(): return hints(("enter", "answer", "enter"), ("↑ ↓", "move", ""), ("ctrl+c", "refuse", "ctrl+c"), ("esc", "write your own words", "esc"))
   if got := found():
     at, name = word(), got[now.pick % len(got)][0]
-    if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"run {way}", "enter"), *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"))
+    if at[0] == "/model": return model_foot(name, "close")
     runs_ = at[0] == "/" and got[now.pick % len(got)][2:] != ["similar"] and bool(one := command_of(name)) and not any(w["must"] for w in one[0])
-    return hints(("enter", "run" if runs_ else "select" if at[1] != name else "send", "enter"), *[("tab", "insert", "tab")] * runs_, *[("↑ ↓", "move", "")] * (len(got) > 1), *[("← →", "effort", "")] * bool(levels_of(lit_model())[0]), ("esc", "close", "esc"), right=(f"for {view.agent} in this session", "faint") if at[0] in ("/model", "/effort") and not runs_ else ("", ""))
+    return hints(("enter", "run" if runs_ else "select" if at[1] != name else "send", "enter"), *[("tab", "insert", "tab")] * runs_, *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"), right=(f"for {view.agent} in this session", "faint") if at[0] == "/effort" and not runs_ else ("", ""))
   back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
   offered_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
   ways_, more_, twice = [one for one in offered_ if one[1] == "sessions"], [one for one in offered_ if one[0] != "esc esc" and one[1] != "sessions"], [one for one in offered_ if one[0] == "esc esc"]  # that key stands last, and the way to other sessions goes before what is only typed
@@ -1851,15 +1869,14 @@ def enter():
     return leaves_by()
   if draft.python: return runs_it()
   got, at = found(), word()
-  if at and at[0] == "/model" and (way := mending(got[now.pick % len(got)][0] if got else at[1])): fill(""); return order(way)
+  name = (row_ := got[now.pick % len(got)] if got else [""])[0]
+  if at and at[0] == "/model" and (way := mending(name or at[1])): fill(""); return order(way)
   if early(got, at): return
-  if at and at[0] == "/" and (name := got[now.pick % len(got)][0] if got else at[1]) in sleeping(): fill(""); return turns_on(name)
-  if got and (at[1] != got[now.pick % len(got)][0] or at[1] == on_row.level[0] and all(on_row.level)):
-    name = got[now.pick % len(got)][0]
-    if at[0] == "@" and got[now.pick % len(got)][3:] == ["agent"] and draft.text.strip() == "@" + at[1]: go(name); return fill("")  # one that he picks with no word for it is where he wants to go
-    guess = got[now.pick % len(got)][2:] == ["similar"]
+  if at and at[0] == "/" and (name or at[1]) in sleeping(): fill(""); return turns_on(name or at[1])
+  if got and at[1] != (with_level(name) if at[0] == "/model" else name):
+    if at[0] == "@" and row_[3:] == ["agent"] and draft.text.strip() == "@" + at[1]: go(name); return fill("")  # no word for it
     tab()
-    if at[0] != "/" or guess or not (one := command_of(name)) or any(w["must"] for w in one[0]): return  # words mostly follow a skill
+    if name[-1:] == "/" or at[0] not in ("/model", "/effort") and (at[0] != "/" or row_[2:] == ["similar"] or not (one := command_of(name)) or any(w["must"] for w in one[0])): return  # words mostly follow a skill
   elif got and at[0] == "/" and any(w["must"] for w in (command_of(at[1]) or ([],))[0]): return change(draft.caret, draft.caret, " ")  # it needs a word more, so its choices open
   said = whole(draft.text).strip()
   if not said: return
@@ -1934,7 +1951,7 @@ def _(said):
 
 @key("*")
 def moves(name, *x):
-  if name in ("left", "right") and draft.caret == len(draft.text) and leveler(1 if name == "right" else -1): return
+  if name == "left" and leveler(-1): return
   if name == "end" and where.at is not None and not draft.text: return press("ctrl+end")
   if got := edits(draft.text, draft.caret, name):
     now.digits = None

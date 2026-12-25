@@ -120,7 +120,7 @@ def own_model(w):
   its = tried(); at = its.serve("Ollama", ("qwen",), program="say('I run on your machine')")
   w.until("to main +script"); w.kill()
   toml = w.base / "home/furb.toml"; toml.write_text(f"kits.openai.local = [{at.server_port}]  # in place of the usual ports, where a true one can stand\n" + toml.read_text())
-  w.daemon(); w.open(); w.type("/model local/"); w.until("local/qwen +.*Ollama on this machine"); w.shown("found"); w.type("qwen\r"); w.until("to main +local/qwen")
+  w.daemon(); w.open(); w.until("to main +script.* effort"); w.type("\x1bOQ"); w.until("Change the model"); w.type("local/"); w.until("local/qwen +default +"); w.until("Ollama on this machine"); w.shown("found"); w.type("\r"); w.until("to main +local/qwen")
   w.type("who are you?\r"); w.until("\n +I run on your machine"); w.shown("answers")
   port = its.off(at); w.type("and now?\r"); w.until("the server of local/qwen cannot be reached"); w.shown("off")
   its.serve("Ollama", ("qwen",), port=port, program="say('I am here again')"); w.until("\n +I am here again")

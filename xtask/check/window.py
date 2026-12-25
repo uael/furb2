@@ -477,10 +477,11 @@ def effort(w):
   w.until("high +current +Thinks hard"); w.until("default +Chosen by script")
   w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default"); w.until("┃ half a message")
   w.type("\x15/effort default\r"); w.until(r"to main +script +default effort"); w.press(*w.find("default effort")); w.until("default +current +Chosen by script")
-  w.type("\x1b"); w.until("Search commands"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search commands)"); w.press(*w.find("(?<=to main   )script")); w.type("scrip"); w.until("← default effort →"); w.until("← → effort"); w.type("\x1b[C\x1b[C"); w.until("← high →"); w.shown("levels")  # one list settles both
-  w.press(*w.find("←(?= high)")); w.until("← low →"); w.press(*w.find("(?<=low )→")); w.until("← high →")
+  w.type("\x1b"); w.until("Search commands"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search commands)"); w.press(*w.find("(?<=to main   )script")); w.type("scrip"); w.until("default  low  high"); w.until("enter use script  .*← → effort"); w.type("\x1b[C\x1b[C"); w.until("enter use script/high"); w.shown("levels")  # one list settles both
+  w.press(*w.find("low(?=  high)")); w.until("enter use script/low"); w.press(*w.find("(?<=low  )high")); w.until("enter use script/high")
   w.type("\r"); w.until("to main +script +high")
-  w.type("/model scrip"); w.until("← high →"); w.press(*w.find("←(?= high)")); w.until("← low →"); w.type("\r"); w.until("/model script/low"); w.type("\r"); w.until("to main +script +low")
+  w.type("/model scrip"); w.until("enter use script/high"); w.type("\x1b[D"); w.until("enter use script/low"); w.type("\r"); w.until("to main +script +low")
+  w.type("/model scrip"); w.type("\x1b[C"); w.until("enter use script/high"); w.type("\x1b[D" * 9); w.until("enter use script  "); w.type("\r"); w.until("to main +script +default effort")
 
 def paused(w):
   """A paused agent stands as paused beside its name, with why and one press that lets it go on, and never as a question above the input. What he says to it ends the pause."""
@@ -500,13 +501,13 @@ def versions(w):
   w.type("\x15/model local/qwen3-c"); w.until(r"(?s)\A(?!.*qwen3:8b).*mlx-4bit +33k.*mlx-8bit +33k"); w.resize(76, 44); w.rest(1); w.until("(?s)mlx-4bit +33k.*mlx-8bit +33k"); w.shown("cuts"); w.resize(120, 44); w.rest(0.5)  # names that differ at their end alone
   w.type("\x15/model shut"); w.until("shut/ +not ready +enter to run /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
   for wide in 100, 120:
-    w.resize(wide, 44); w.rest(0.5); w.type("\x1bOQ"); w.until("(?s)Script\n.*script +script-1-.*Yours\n +cheap"); w.shown(f"makers{wide}")
+    w.resize(wide, 44); w.rest(0.5); w.type("\x1bOQ"); w.until("(?s)Change the model.*Script\n +script .*Yours\n +cheap"); w.until("script-1-"); w.shown(f"makers{wide}")
     for sought in "(?s)Local\n.*mlx-4bit +33k.*mlx-8bit +33k", "(?s)More models\n.*_login":
       for _ in range(12):  # how many stand before it hangs on the logins of this machine
         if not re.search(sought, "\n".join(line.rstrip() for line in w.text().split("\n"))): w.type("\x1b[6~"); w.rest(0.3)
       w.until(sought); w.shown(f"{sought[4:8].lower()}{wide}")
     w.type("\x1b"); w.rest(0.5); w.type("\x1b"); w.until("to main +script"); w.rest(0.3)
-  w.type("\x1bOQ"); w.until("Yours"); w.type("shut"); w.until("shut/ +not ready"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken from the list"
+  w.type("\x1bOQ"); w.until("Yours"); w.type("shut"); w.until("shut/ +(not ready +)?enter to run /mended"); w.until("enter run /mended"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken from the list"
   w.type("/model many"); w.until("many/ +240 models"); w.type("/son"); w.until("many/maker0/sonnet-0 +200k context"); w.until("1 of 120")
   assert "coder" not in w.text(), "a model that does not fit is offered"
   w.type("\x15go\r"); w.until("(?s)heard one.*Done"); assert "is now script" not in w.text(), "the first version is told as a change"

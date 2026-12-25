@@ -123,6 +123,7 @@ def _(those):
 
 @key("right")
 def _():
+  if leveler(1): return
   if more_ := rest(): change(draft.caret, draft.caret, more_)
   else: draft.caret = beside(draft.text, draft.caret, 1)
 @key("alt+right", "ctrl+right", "alt+f")

@@ -95,6 +95,31 @@ def presses(change):
     assert h.own["palette_"]() and h.own["palette_"]().of == what, f"no choices of the {what} open"
     h.key("esc", "esc"); assert h.draft == "a long message", h.draft
 
+def levels(change):
+  """In the list of models, over the page and behind /model, left and right choose the level of the lit one from the first press on, each keeps its own while he goes through the others, a press does the same, and one enter takes both."""
+  for over in True, False:
+    def opens():
+      h = Hand(change)
+      if over: h.step(["click", "model"])
+      else: h.types("/model ")
+      h.step(far=1); key = next(c[1]["look"] for c in h.out if c[0] == "send" and "models" in str(c[1].get("look")))
+      h.line(seen=key, models=[{"name": n, "kit": "furb", "ready": True, "why": "", "has": {}, "efforts": all_} for n, all_ in (("opus", ["low", "medium", "high", "max"]), ("swift", ["low", "high"]), ("tiny", []))]); h.step(far=1)
+      return h
+    lit = lambda: (h.own["lit_model"](), h.own["levels_of"](h.own["lit_model"]())[1])
+    h = opens(); assert lit() == ("opus", "high"), lit()
+    h.key("right"); assert lit() == ("opus", "max"), f"the first press of right gave {lit()}"
+    h.key(*["right"] * 9, "left", "left"); assert lit() == ("opus", "medium"), f"behind the last level {lit()}"
+    assert all(f'"level {one}"' in h.page for one in ("default", "low", "medium", "high", "max")), "the lit row does not name each level"
+    h.key("down", "right"); assert lit() == ("swift", "low"), lit()
+    h.key("down", "right"); assert lit() == ("tiny", "") and "no levels" in h.page, lit()
+    h.key("up", "up"); assert lit() == ("opus", "medium"), f"opus lost its level: {lit()}"
+    h.step(["click", "level 1"]); assert lit() == ("swift", "low"), f"a press on its level did not light the row: {lit()}"
+    h.step(["click", "level high"]); assert lit() == ("swift", "high") and not h.sent, (lit(), h.sent)
+    h.key("enter"); assert [s.get("command") for s in h.sent] == ["/model swift/high"] and not h.draft, (h.sent, h.draft)
+    h = opens(); h.types("op"); h.key("left", "left"); assert lit() == ("opus", "low"), lit()
+    h.types("u"); assert lit() == ("opus", "low"), f"the caret moved in the word that he seeks: {lit()}, {h.draft}"
+    h.key("esc", "esc"); h.step(); assert not h.sent and not h.own["on_row"].levels, "esc kept a level"
+
 def lit(change):
   """What is lit in the list of ctrl+p stays lit when a question comes into it, and when the row above it goes with its answer."""
   h = Hand(change); lit_ = lambda: h.own["palette_"]().rows()[h.own["palette_"]().pick].name
@@ -238,6 +263,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (digit, (), {W: [("    if me.now - at < 2: said = was + said", "    if 0: said = was + said")]}), (digit, ("choose",), {CHOOSE: [("return press(key, typed + x[0])", "return press(key, x[0])")]}),
   (refused, (), {W: [("    keeps(str(own))", "    pass"), ("    elif not by.text: by.text", "    elif 0: by.text")]}),
   (presses, None, {W: [('def _(_): opens_list("model")', 'def _(_): fill("/model ")')]}), (lit, None, {P: [("self.pick = names_.index(self.saw[1])", "pass")]}),
+  (levels, None, {"crates/furb-window/widgets/recall.py": [("  if leveler(1): return\n", "")]}), (levels, None, {P: [('"level", "key"', '"key"')]}), (levels, None, {W: [("on_row.levels[name] = (all_[", "on_row.levels.clear(); on_row.levels[name] = (all_[")]}),
   (first, None, {P: [("(self.pick or not self.value and not self.of) and self.saw and", "self.saw and")]}),
   (opened, ("preferences",), {K: [("d.on, d.asks = me.acting, not me.acting", "pass")]}), (fields, ("preferences",), {PREFER: [("and form.edit is None: form.update(", ": form.update(")]}),
   (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
