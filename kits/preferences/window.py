@@ -75,10 +75,10 @@ def given(k, new):
   return retabled(k, json.dumps(new, ensure_ascii=False) if k["type"].endswith(("text", "texts", "model", "models")) and new[0] != '"' else new)
 
 def offered(k):
-  """The models that fit what he writes in the field of a setting that takes one, as /model finds them: a few, each as [name, what is said of it]."""
+  """The models that fit what he writes in the field of a setting that takes one, as /model finds them: a few, each as [name, what is said of it]. Those that answer now come first, and a list of models names no other list."""
   if form.edit is None or not k or not k["type"].endswith(("model", "models")) or form.edit[:1] == "[": return []
-  there = k["value"] if listed(k) else []
-  return [g for g in call("complete", sorts("complete")["/model"], form.edit.strip()) or [] if g[0][:1] != "/" and g[0] not in there][:6]
+  there = [*k["value"], *(one["key"] for one in me.config["keys"] if one["type"] == k["type"])] if listed(k) else []
+  return sorted((g for g in call("complete", sorts("complete")["/model"], form.edit.strip()) or [] if g[0][:1] != "/" and g[0] not in there), key=lambda g: g[1][:9] == "not ready")[:6]
 
 def lit_(k):
   """The model that enter takes: the one that he spelled out, else the first, and none beside an empty field, where enter adds nothing."""
