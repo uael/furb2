@@ -29,7 +29,7 @@ Between two rounds play the moments that were lost alone, with two new judges: o
 One page was taken by two judges and refused by two others within the hour, so a moment that no build changed can turn too: repair what all of them name, also where the moment is won.
 A photo takes seconds at a load of 200, so a key that must follow another one soon, as the second esc, comes in one step with the first one, after the photo: else the hint ran out, and two judges blamed furb.
 In a program of furb-land the work of an agent is `prompt(str, "..", on=chain("name"))`: with `to=` it waits for an actor that is not there, and says nothing."""
-import http.server, json, os, pathlib, pty, re, shutil, statistics, subprocess, sys, tempfile, threading, time
+import hashlib, http.server, json, os, pathlib, pty, re, shutil, statistics, subprocess, sys, tempfile, threading, time
 sys.path[:0] = [os.getcwd() + "/xtask/check", os.path.dirname(os.path.abspath(__file__))]; sys.dont_write_bytecode = True
 import beside, eye, real
 from scenes import SCENES
@@ -159,7 +159,19 @@ else:
       if not subprocess.run(["screencapture", "-x", "-o", "-l", str(window()), str(out / f"{name}-{side}.png")]).returncode: return
       time.sleep(1)
     print(f"{side} {name}: failed, since macOS gives no photo", flush=True)
+  def shelf(name):
+    """Where the photos of furb-land in this scene stay, since that program never changes and they took half of a round. Another script, size or program gives another folder."""
+    given = [SCENES[name].get(k) for k in ("them", "theirs", "files")], SIZE, os.stat(shutil.which("furb-land")).st_mtime
+    return out.parent / "furb-land" / hashlib.sha256(repr(given).encode()).hexdigest()[:12]
   for name in sys.argv[3:]:
     for side in ("furb", "furb-land"):
       if "us" in SCENES[name] and (side == "furb" or "them" in SCENES[name]):
+        photos = [step.rsplit("::", 1)[1] + "-furb-land.png" for step in SCENES[name]["them"] if "::" in step] if side == "furb-land" else []
+        if photos and all((shelf(name) / p).exists() for p in photos):
+          for p in photos: shutil.copy(shelf(name) / p, out / p)
+          print(f"{side} {name}: stands from before", flush=True); continue
+        for p in photos: (out / p).unlink(missing_ok=True)
         mine.clear(); to.sendall(b"\x1b[<u\x1b[?1049l\x1bc"); played(side, name, kept)
+        if photos and all((out / p).exists() for p in photos):
+          shelf(name).mkdir(parents=True, exist_ok=True)
+          for p in photos: shutil.copy(out / p, shelf(name) / p)

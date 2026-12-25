@@ -19,11 +19,13 @@ STEPS = ["wait=0::start", "type=repair the sum::typed", "keys=<enter>", "until=I
 MIRROR = """import os, socket, sys, tty
 if os.path.exists(sys.argv[1]): os.unlink(sys.argv[1])
 tty.setraw(0)
-s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(1); s.settimeout(1200)  # nobody films any more, so the window goes: two stood for a day
+s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(64); s.settimeout(1200)  # with a line of 1 the third who came was refused, and took the window for missing. After 20 minutes with nobody it goes: two stood for a day
 while True:
   c, _ = s.accept(); c.settimeout(None)
-  size = os.get_terminal_size(); c.sendall(f"{size.columns}x{size.lines}\\n".encode())
-  while got := c.recv(1 << 16): os.write(1, got)
+  try:  # one who left while he stood in line ended the window for all
+    size = os.get_terminal_size(); c.sendall(f"{size.columns}x{size.lines}\\n".encode())
+    while got := c.recv(1 << 16): os.write(1, got)
+  except OSError: pass
 """
 FILM = """import AVFoundation
 import CoreImage
