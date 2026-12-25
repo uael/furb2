@@ -1,6 +1,6 @@
 //! stands: what a session says of itself in one file, for whoever lists the sessions.
-use super::{Host, Job};
-use crate::{Result, call};
+use super::{Host, rare};
+use crate::{Result, call, disk, work::apart};
 use furb_log::kind;
 use furb_protocol::{MAIN, Stands};
 use serde_json::Value;
@@ -8,7 +8,7 @@ use std::{fs, io, path::Path};
 
 /// Puts the file in its place in one step.
 #[expect(clippy::disallowed_methods, reason = "it waits for no disk: after a loss of power the next start writes it anew")]
-pub(super) fn put(path: &Path, mut stands: Stands) -> io::Result<()> {
+fn put(path: &Path, mut stands: Stands) -> io::Result<()> {
   for agent in fs::read_dir(path.with_file_name(""))?.collect::<io::Result<Vec<_>>>()? {
     // A link is a name that an agent had before. An agent can go meanwhile, and what is gone takes no room.
     if agent.file_type()?.is_dir() {
@@ -66,7 +66,12 @@ impl Host {
     if now == *old {
       *was = rows;
     } else {
-      self.jobs.push(Job::Stand(self.folder.join(Stands::FILE), rows, now.clone()));
+      let (path, new) = (self.folder.join(Stands::FILE), now.clone());
+      self.jobs.push(rare(apart(move || put(&path, new).map_err(|why| format!("{}: {why}", path.display()))), move |host, got| {
+        host.stood.0 = Some(rows);
+        got.unwrap_or_else(|why| disk::note(&why));
+        Ok(())
+      }));
       self.stood = (None, now);
     }
     Ok(())

@@ -1,6 +1,6 @@
 //! finds: who waits for names, and the lists in which they are sought.
-use super::{Host, Job};
-use crate::{Result, paths::{Found, Listed, Seek}};
+use super::{Host, Job, rare};
+use crate::{Result, paths::{self, Found, Listed, Seek}, work::apart};
 use furb_machine::{files::Outcome, now};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::{Path, PathBuf}, sync::Arc};
@@ -12,10 +12,10 @@ const FOLDERS: usize = 4;
 
 /// What a client seeks in the names of a folder, under the key of its line.
 #[derive(Clone)]
-pub(crate) struct Search {
-  pub(crate) key: String,
-  pub(crate) folder: PathBuf,
-  pub(crate) seek: Seek,
+struct Search {
+  key: String,
+  folder: PathBuf,
+  seek: Seek,
 }
 
 /// The searches of one client.
@@ -36,6 +36,14 @@ pub(super) enum Folder {
   Stands { listed: Arc<Listed>, at: f64, why: String },
 }
 
+/// Reads the files of a folder, with those that git does not know yet when it is `whole`.
+fn reads(folder: PathBuf, whole: bool) -> Job {
+  rare(Listed::read(folder.clone(), whole), move |host, got| {
+    host.listed(folder, whole, got);
+    Ok(())
+  })
+}
+
 /// The list of a folder as it stands now, which begins to be read when it is too old. There is none before the first read ends.
 fn list(folders: &mut BTreeMap<PathBuf, Folder>, jobs: &mut Vec<Job>, folder: &Path) -> Option<(Arc<Listed>, String)> {
   let stood = match folders.get(folder) {
@@ -54,7 +62,7 @@ fn list(folders: &mut BTreeMap<PathBuf, Folder>, jobs: &mut Vec<Job>, folder: &P
     folders.remove(&oldest);
   }
   // What git holds comes in a moment, and what it does not know yet can take seconds. So the first list is the short one.
-  jobs.push(Job::List { folder: folder.to_owned(), whole: stood.is_some() });
+  jobs.push(reads(folder.to_owned(), stood.is_some()));
   folders.insert(folder.to_owned(), Folder::Reads(stood.as_ref().map(|(listed, _)| Arc::clone(listed))));
   stood
 }
@@ -69,7 +77,7 @@ impl Host {
     let search = Search { key, folder, seek: Seek { word, folders, within: (!outside).then(|| places.folder.clone()) } };
     // The calls of all agents are one client, so none of them takes the place of another.
     let Some(one) = self.clients.get_mut(&client) else {
-      self.jobs.push(Job::Seek { client, search, places: Arc::clone(&self.home.places), listed: None, why: String::new() });
+      self.seeks(client, search, None);
       return Ok(());
     };
     one.searches.early = None;
@@ -83,23 +91,33 @@ impl Host {
     let Some(one) = self.clients.get_mut(&client).filter(|one| !one.searches.runs) else { return };
     let Some(search) = one.searches.next.take() else { return };
     match list(&mut self.folders, &mut self.jobs, &search.folder).or_else(|| search.seek.opens().then(Default::default)) {
-      Some((listed, why)) => {
+      Some(known) => {
         one.searches.runs = true;
         one.searches.early = matches!(self.folders.get(&search.folder), Some(Folder::Reads(_))).then(|| search.clone());
-        self.jobs.push(Job::Seek { client, search, places: Arc::clone(&self.home.places), listed: Some(listed), why });
+        self.seeks(client, search, Some(known));
       }
       None => one.searches.next = Some(search),
     }
   }
 
+  /// Seek a name in a list, beside which stands why it is an old one. A call of an agent has none, and reads it.
+  fn seeks(&mut self, client: u64, Search { key, folder, seek }: Search, known: Option<(Arc<Listed>, String)>) {
+    let places = Arc::clone(&self.home.places);
+    let found = async move {
+      let (listed, why) = if let Some(known) = known { known } else { (Arc::new(Listed::read(folder.clone(), true).await?), String::new()) };
+      apart(move || Ok(paths::find(&seek, &folder, &places.home, &listed).or(why))).await
+    };
+    self.jobs.push(rare(found, move |host, got| host.sought(client, &key, got)));
+  }
+
   /// A folder was read, so each search that waited for it begins, and what was sought in the list of before is sought again.
-  pub(super) fn listed(&mut self, folder: PathBuf, whole: bool, got: Outcome<Listed>) {
+  fn listed(&mut self, folder: PathBuf, whole: bool, got: Outcome<Listed>) {
     let was = if let Some(Folder::Reads(was)) = self.folders.remove(&folder) { was } else { None };
     let stands = |listed, why| Folder::Stands { listed, at: now(), why };
     let one = match got {
       Ok(listed) if whole => stands(Arc::new(listed), String::new()),
       Ok(listed) => {
-        self.jobs.push(Job::List { folder: folder.clone(), whole: true });
+        self.jobs.push(reads(folder.clone(), true));
         Folder::Reads(Some(Arc::new(listed)))
       }
       Err(why) => stands(was.unwrap_or_default(), why),
@@ -115,7 +133,7 @@ impl Host {
   }
 
   /// A search ended, and the newest word that came meanwhile is next.
-  pub(super) fn sought(&mut self, client: u64, key: &str, got: Outcome<Found>) -> Result<()> {
+  fn sought(&mut self, client: u64, key: &str, got: Outcome<Found>) -> Result<()> {
     if let Some(one) = self.clients.get_mut(&client) {
       one.searches.runs = false;
     }

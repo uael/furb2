@@ -1,7 +1,7 @@
 //! change: which text of the kernel, of the engine and of each kit all agents run: the one in its file. The log of each agent says what it has, and
 //! events bring it to the one of now. A furb that takes over was made ready with its texts. What stands outside of its folder, and what changed in
 //! place, is tried once in an agent that lived nothing. One that does not run stays in its file alone, and the text before it runs on.
-use super::{Home, Host, Job};
+use super::{Home, Host, rare};
 use crate::{Result, session::Session};
 use furb_agent::Stopped;
 use furb_config::{Config, KERNEL, Source, Stamp, brought, event};
@@ -23,14 +23,8 @@ struct Out {
   why: Option<String>,
 }
 
-/// Texts on their way in, each by its name, beside what runs now.
-pub(super) struct Try {
-  home: Rc<Home>,
-  new: Vec<(String, String)>,
-}
-
 /// Each text that was tried, by its name, and why it does not run.
-pub(super) type Tried = Vec<(String, String, Option<String>)>;
+type Tried = Vec<(String, String, Option<String>)>;
 
 /// What a call waits for.
 enum Awaited {
@@ -64,7 +58,7 @@ pub(super) struct Running {
 }
 
 /// Whether texts run in an agent that lived nothing. Those that come together fit each other, so they are tried so first, and then one after the other.
-pub(super) async fn check(Try { home, new }: Try) -> Tried {
+async fn check(home: Rc<Home>, new: Vec<(String, String)>) -> Tried {
   let mut runs = home.all();
   let brings = |kit: &str, text: &str| event(kit, text, &home.config.kit(kit).map_or(Value::Null, |one| home.config.given(one))).to_string();
   let mut all = runs.clone();
@@ -201,13 +195,13 @@ impl Host {
       self.running.told = Some(Rc::clone(&self.home));
     }
     if !new.is_empty() {
-      self.jobs.push(Job::Check(Try { home: Rc::clone(&self.home), new }));
+      self.jobs.push(rare(check(Rc::clone(&self.home), new), Self::checked));
     }
     Ok(())
   }
 
   /// Texts were tried. One that changed meanwhile is tried anew already.
-  pub(super) fn checked(&mut self, tried: Tried) -> Result<()> {
+  fn checked(&mut self, tried: Tried) -> Result<()> {
     for (kit, text, broke) in tried {
       if let Entry::Occupied(out) = self.running.out.entry(kit.clone()) && out.get().text == text {
         let out = out.remove();

@@ -1,6 +1,6 @@
 //! over: how an open session goes to another furb, forth to a newer one and back from it.
-use super::{Host, Job};
-use crate::{Result, session::Session};
+use super::{Host, rare};
+use crate::{Result, look, session::Session};
 use furb_log::Event;
 use furb_machine::files::digest;
 use furb_protocol::MAIN;
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 impl Host {
   /// Make another furb ready when one stands there.
   pub(super) fn newer(&mut self) {
-    self.jobs.extend(self.build.newer().map(Job::Ready));
+    self.jobs.extend(self.build.newer().map(|program| rare(async move { look::warm(&program).await }, |host, got| host.build.ready(got))));
   }
 
   /// Whether no step begins now, since a newer furb takes over.

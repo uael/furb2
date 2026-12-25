@@ -10,7 +10,6 @@ use crate::{
   disk::{self, Held, Room},
   home::Home,
   look,
-  paths::{self, Found, Listed},
   people::{People, account},
   pool::Pool,
   session::{setting, BORN, Session, Stand, Want, born_at, first, flows, named},
@@ -21,11 +20,11 @@ use furb_agent::Interpreter;
 use furb_config::{Config, Shipped, TRUST, Wish, lists};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places, digest, there}, now};
-use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, Stands, What, Whom, Words};
+use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, MAIN, May, Refused, Stage, Stands, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::net::sockopt::set_socket_send_buffer_size;
 use serde_json::{Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs::{self, File}, future::pending, io, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, panic, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, thread, time::Duration, vec::Drain};
+use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs::{self, File}, future::pending, io, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, panic, path::{Path, PathBuf}, pin::{Pin, pin}, rc::Rc, sync::Arc, thread, time::Duration, vec::Drain};
 
 mod change;
 mod counts;
@@ -34,7 +33,6 @@ mod over;
 mod stands;
 
 pub(crate) use finds::Searches;
-use finds::Search;
 
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
@@ -64,52 +62,40 @@ const WENT: usize = 256;
 const SHOWS: usize = 8;
 
 /// What the loop waits for.
+#[expect(clippy::large_enum_variant, reason = "most are work for an agent, and a box for each asks the allocator once more at each step")]
 enum Job {
   /// Work for an agent.
   Of(Rc<str>, Task),
-  /// Other texts are tried.
-  Check(change::Try),
-  /// Another furb is made ready, whose program this is.
-  Ready(PathBuf),
   /// The log of an agent comes onto the disk up to this row, and then what waited for that goes on.
   Sync { agent: Rc<str>, log: PathBuf, row: i64, wants: Vec<Want> },
   Accept(Rc<UnixListener>),
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8>, most: Option<Duration> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8>, last: bool },
-  Look { client: u64, key: String, places: Arc<Places>, config: Arc<Config>, look: Look },
-  /// Asks whether the model of an agent that another one begins answers now. The line of that call waits for it.
-  Begin { who: String, line: Value, places: Arc<Places>, config: Arc<Config>, model: String },
-  /// Asks which model a person knows, whose first session this is.
-  First { places: Arc<Places>, config: Arc<Config> },
-  /// Runs the program of a kit that answers a question of a window.
-  Show { asked: String, session: PathBuf, places: Arc<Places>, config: Arc<Config>, kit: String, said: Value },
-  /// The files of a folder are read, with those that git does not know yet when it is `whole`.
-  List { folder: PathBuf, whole: bool },
-  /// A client seeks a name in a list, which `why` says is an old one. A call of an agent has none, and reads it.
-  Seek { client: u64, search: Search, places: Arc<Places>, listed: Option<Arc<Listed>>, why: String },
-  /// What is left of an agent that is gone leaves the disk.
-  Clear(PathBuf),
-  /// How the session stands at so many rows and open calls goes into this file.
-  Stand(PathBuf, (i64, usize), Stands),
+  /// What comes seldom, by [`rare`].
+  Rare(Pin<Box<dyn Future<Output = Then>>>),
+}
+
+/// What the end of a rare piece of work changes.
+type Then = Box<dyn FnOnce(&mut Host) -> Result<()>>;
+
+/// A piece of work that says at its one call what it waits for and what its end changes. What each step or message brings stands in [`Job`] and
+/// [`Came`] in place of that, since this takes two boxes from the allocator.
+#[expect(clippy::disallowed_methods, reason = "it is stored, and its type has no name")]
+fn rare<T: 'static>(waits: impl Future<Output = T> + 'static, then: impl FnOnce(&mut Host, T) -> Result<()> + 'static) -> Job {
+  Job::Rare(Box::pin(async move {
+    let got = waits.await;
+    Box::new(move |host: &mut Host| then(host, got)) as Then
+  }))
 }
 
 /// The end of a [`Job`], with all that it took along.
 enum Came {
   Of(Rc<str>, Done),
-  Checked(change::Tried),
-  Ready(Outcome<()>),
   Synced { agent: Rc<str>, row: i64, wants: Vec<Want>, got: Outcome<Outcome<()>> },
   Client { socket: Rc<UnixListener>, stream: Option<UnixStream> },
   Heard { client: u64, lines: Option<(usize, Vec<u8>)> },
   Sent { client: u64, well: bool, bytes: Vec<u8> },
-  Looked { client: u64, key: String, got: Outcome<(&'static str, Value)> },
-  Shown { asked: String, value: Value },
-  First(Outcome<()>),
-  Begins { who: String, line: Value, answers: Outcome<String> },
-  Listed { folder: PathBuf, whole: bool, got: Outcome<Listed> },
-  Sought { client: u64, key: String, got: Outcome<Found> },
-  Cleared,
-  Stood((i64, usize), Outcome<()>),
+  Rare(Then),
 }
 
 /// What a client hears once no event of these waits: the agent of each, and its key.
@@ -176,8 +162,6 @@ pub(crate) struct Host {
 async fn run(job: Job) -> Came {
   match job {
     Job::Of(agent, task) => Came::Of(agent, work::run(task).await),
-    Job::Check(one) => Came::Checked(change::check(one).await),
-    Job::Ready(program) => Came::Ready(look::warm(&program).await),
     Job::Sync { agent, log, row, wants } => {
       let got = apart(move || Log::sync(&log).map(|()| Log::fold(&log).map_err(|why| why.to_string())).map_err(|why| why.to_string())).await;
       Came::Synced { agent, row, wants, got }
@@ -191,31 +175,7 @@ async fn run(job: Job) -> Came {
       let (well, bytes) = furb_protocol::send(&stream, bytes, last).await;
       Came::Sent { client, well: well && !last, bytes }
     }
-    Job::Look { client, key, places, config, look } => Came::Looked { client, key, got: look::look(places, config, look).await },
-    Job::Begin { who, line, places, config, model } => Came::Begins { who, line, answers: apart(move || look::begins(&places, &config, &model)).await },
-    Job::First { places, config } => {
-      let got = timeout(FIRST, apart(move || look::first(&places, &config))).await;
-      Came::First(got.unwrap_or_else(|_| Err(format!("no program said it in {} s", FIRST.as_secs()))))
-    }
-    Job::Show { asked, session, places, config, kit, said } => Came::Shown { asked, value: look::show(&session, &places, &config, (&kit, &said)).await },
-    Job::List { folder, whole } => {
-      let got = Listed::read(folder.clone(), whole).await;
-      Came::Listed { folder, whole, got }
-    }
-    Job::Seek { client, search: Search { key, folder, seek }, places, listed, why } => {
-      let got = async {
-        let listed = if let Some(listed) = listed { listed } else { Arc::new(Listed::read(folder.clone(), true).await?) };
-        apart(move || Ok(paths::find(&seek, &folder, &places.home, &listed).or(why))).await
-      };
-      Came::Sought { client, key, got: got.await }
-    }
-    Job::Clear(gone) => {
-      if let Err(why) = apart(move || clear(&gone).map_err(|why| format!("{} stays until the next start: {why}", gone.display()))).await {
-        disk::note(&why);
-      }
-      Came::Cleared
-    }
-    Job::Stand(path, rows, now) => Came::Stood(rows, apart(move || stands::put(&path, now).map_err(|why| format!("{}: {why}", path.display()))).await),
+    Job::Rare(work) => Came::Rare(work.await),
   }
 }
 
@@ -279,7 +239,11 @@ fn bury(folder: &Path, gone: PathBuf) -> Result<Job> {
   if !name.contains(UNBORN) && fs::symlink_metadata(&place).is_err() {
     File::create_new(&place).map_err(Fault::at(&place))?;
   }
-  Ok(Job::Clear(gone))
+  let gone = apart(move || clear(&gone).map_err(|why| format!("{} stays until the next start: {why}", gone.display())));
+  Ok(rare(gone, |_, got| {
+    got.unwrap_or_else(|why| disk::note(&why));
+    Ok(())
+  }))
 }
 
 /// Delete a folder, also one in which a command took away its own right to write, as a cache of modules does.
@@ -311,8 +275,7 @@ impl Host {
     if !Log::stands(&main) {
       host.first()?;
       if !host.home.shipped.mine.exists() {
-        host.early = Some(Vec::new());
-        host.jobs.push(Job::First { places: Arc::clone(&host.home.places), config: Arc::clone(&host.home.config) });
+        host.first_model();
       }
     }
     for one in fs::read_dir(host.folder.join(GONE)).into_iter().flatten().flatten() {
@@ -353,6 +316,22 @@ impl Host {
     }
     host.first_look()?;
     Ok(host)
+  }
+
+  /// Ask which model a person knows, whose first session this is. What is said before that waits.
+  fn first_model(&mut self) {
+    self.early = Some(Vec::new());
+    let (places, config) = (Arc::clone(&self.home.places), Arc::clone(&self.home.config));
+    self.jobs.push(rare(timeout(FIRST, apart(move || look::first(&places, &config))), |host, got| {
+      if let Err(why) = got.unwrap_or_else(|_| Err(format!("no program said it in {} s", FIRST.as_secs()))) {
+        disk::note(&format!("the first model stays the default: {why}"));
+      }
+      host.look()?;
+      for (client, who, line) in host.early.take().into_iter().flatten() {
+        host.speaks(client, &who, &line)?;
+      }
+      Ok(())
+    }));
   }
 
   /// Make the log of the main agent, with no past. What is left of one that is gone gets another name first.
@@ -538,7 +517,10 @@ impl Host {
         None => self.put(client, &line)?,
       },
       Want::Say { who, line, .. } => match self.begins_on(agent, &who, &line) {
-        Some(model) => self.jobs.push(Job::Begin { who, line, places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), model }),
+        Some(model) => {
+          let (places, config) = (Arc::clone(&self.home.places), Arc::clone(&self.home.config));
+          self.jobs.push(rare(apart(move || look::begins(&places, &config, &model)), move |host, answers| host.begins(&who, line, answers)));
+        }
         None => self.speaks(CALL, &who, &line.to_string())?,
       }
       Want::TakeBack { call, to } => {
@@ -691,7 +673,15 @@ impl Host {
       What::Nothing | What::Login(_) | What::View { .. } => return self.put(client, &refused(&key, ONCE)),
       What::Look(look) => {
         if let Some(one) = self.clients.get_mut(&client) { one.looks += 1; }
-        self.jobs.push(Job::Look { client, key: key.into_owned(), places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), look });
+        let key = key.into_owned();
+        self.jobs.push(rare(look::look(Arc::clone(&self.home.places), Arc::clone(&self.home.config), look), move |host, got| {
+          if let Some(one) = host.clients.get_mut(&client) { one.looks -= 1; }
+          host.put(client, &match got {
+            Ok((name, value)) => json!({"seen": key, name: value}).to_string(),
+            Err(why) => refused(&key, &why),
+          })?;
+          host.resume(client)
+        }));
         return Ok(());
       }
       What::Paths { word, folders, outside } => return self.finds((client, key.into_owned()), &to, (word, folders, outside)),
@@ -862,7 +852,8 @@ impl Host {
     let asked = json!([kit, said]).to_string();
     let waits = self.shows.entry(asked.clone()).or_default();
     if waits.is_empty() {
-      self.jobs.push(Job::Show { asked, session: self.folder.clone(), places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), kit, said });
+      let (session, places, config) = (self.folder.clone(), Arc::clone(&self.home.places), Arc::clone(&self.home.config));
+      self.jobs.push(rare(async move { look::show(&session, &places, &config, (&kit, &said)).await }, move |host, value| host.shown(&asked, &value)));
     }
     waits.push(who);
     Ok(())
@@ -1077,8 +1068,6 @@ impl Host {
 
   fn came(&mut self, came: Came) -> Result<()> {
     match came {
-      Came::Checked(tried) => self.checked(tried)?,
-      Came::Ready(got) => self.build.ready(got)?,
       Came::Synced { agent, row, wants, got } => {
         if let Err(why) = got.map_err(Fault)? {
           disk::note(&format!("the last commits of {agent} stay beside its log: {why}"));
@@ -1104,32 +1093,7 @@ impl Host {
         }
         self.resume(client)?;
       }
-      Came::Begins { who, line, answers } => self.begins(&who, line, answers)?,
-      Came::Looked { client, key, got } => {
-        if let Some(one) = self.clients.get_mut(&client) {
-          one.looks -= 1;
-        }
-        self.put(client, &match got {
-          Ok((name, value)) => json!({"seen": key, name: value}).to_string(),
-          Err(why) => refused(&key, &why),
-        })?;
-        self.resume(client)?;
-      }
-      Came::First(got) => {
-        got.unwrap_or_else(|why| disk::note(&format!("the first model stays the default: {why}")));
-        self.look()?;
-        for (client, who, line) in self.early.take().into_iter().flatten() {
-          self.speaks(client, &who, &line)?;
-        }
-      }
-      Came::Listed { folder, whole, got } => self.listed(folder, whole, got),
-      Came::Sought { client, key, got } => self.sought(client, &key, got)?,
-      Came::Shown { asked, value } => self.shown(&asked, &value)?,
-      Came::Cleared => {}
-      Came::Stood(rows, got) => {
-        self.stood.0 = Some(rows);
-        got.unwrap_or_else(|why| disk::note(&why));
-      }
+      Came::Rare(then) => then(self)?,
     }
     Ok(())
   }
