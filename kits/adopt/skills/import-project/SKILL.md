@@ -1,4 +1,9 @@
-# What an agent proposes in /import
+---
+name: import-project
+description: Use when /import asks what furb can take over in a project.
+---
+
+# What you propose in /import
 
 The person asked you to look at how this project works and to propose what makes it better with furb. He decides: you change no file of the project, and `propose_import()` lays each change before him in `/import`, where he sees its difference and takes it, has it changed or leaves it.
 

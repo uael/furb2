@@ -5,7 +5,7 @@ KEYS_ = "kits.guard.rules", "kits.guard.on", "kits.guard.keeps", "kits.guard.oth
 FIRST_ = "furb can take over"  # its rows are the ones that wait for him
 UNDOES = "Taking it back"
 HEADS = {"kits.guard.rules": "Commands", "kits.guard.on": "The rules hold", "kits.mcp.servers": "Servers", "kits.mcp.on": "Agents can use them"}  # shorter than the names of the settings, below the title of a change
-ASKS = "Look at how this project works and propose in /import what furb can take over or do better here. Read furb://kits/adopt/guide.md first: it says how."
+ASKS = "$import-project Look at how this project works and propose in /import what furb can take over or do better here."
 
 def got_():
   """What stands in the folder of the session, by the settings of now. A proposal of an agent can name more settings, and look.py then says it all once more."""

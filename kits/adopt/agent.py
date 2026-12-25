@@ -128,7 +128,7 @@ async def undo_import(id=""):
 
 async def propose_import(id, title, why, files: dict = {}, sets: dict = {}):
   """Lay one change before the person in /import, with its difference: he takes it, has it changed or leaves it, and until then nothing is written. The same id replaces it.
-  files is {path: its whole new text}, below .furb/kits/ or in the folder of a skill that stands. sets is {key: value}, such as {"kits.prettier.on": True}, which each new kit in .furb/kits needs. guide.md beside this file says what is worth it."""
+  files is {path: its whole new text}, below .furb/kits/ or in the folder of a skill that stands. sets is {key: value}, such as {"kits.prettier.on": True}, which each new kit in .furb/kits needs. The skill import-project says what is worth it."""
   if not re.fullmatch(r"[a-z][a-z0-9_-]*", id) or id in ("rules", "servers", "instructions"): raise Refused(f"{id!r} is no id for it: take small letters, and none of rules, servers and instructions")
   if not files and not sets: raise Refused("it changes nothing: give files, sets or both")
   if bad := [path for path in files if ".." in path.split("/") or not (path.startswith(".furb/kits/") or path[:1] not in "/~" and (m := re.match(r"(.*?/skills/[^/]+)/.", path)) and await _text(m[1] + "/SKILL.md") is not None)]: raise Refused(f"/import writes below .furb/kits/ or beside a SKILL.md that stands, and not {', '.join(bad)}. A setting goes into sets")
