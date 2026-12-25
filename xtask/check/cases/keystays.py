@@ -1,14 +1,15 @@
-import http.server, threading
+import http.server, json, threading
 
 KEY = "sk-" + "0a1b2c3d" * 8
 
 def hears():
-  """A service that notes whether his key came with a request, and its address."""
+  """A service that notes the model of each request and whether his key came with it, and its address."""
   got = []
   class One(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_): pass
     def do_POST(self):
-      self.rfile.read(int(self.headers.get("content-length") or 0)); got.append(KEY in (self.headers.get("authorization") or ""))
+      body = self.rfile.read(int(self.headers.get("content-length") or 0))
+      got.append((json.loads(body or b"{}").get("model"), KEY in (self.headers.get("authorization") or "")))
       self.send_response(401); self.send_header("content-length", "2"); self.end_headers(); self.wfile.write(b"{}")
     do_GET = do_POST
   server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), One); threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -24,14 +25,13 @@ def keystays(s):
   shared.write_text(row(one)); s.again()
   def asks(n, to, what):
     """An agent asks the service, and only this address hears of it."""
-    # A look at the models that began before asks the address of then, and comes late on a busy machine.
-    s.until("the end of each look at the models", 60, lambda: not any(name.startswith("talk") for _, name in s.calls()))
-    every = mine, first, second; was = [len(all) for all in every]
+    # What began before asks the address of then, and comes late on a busy machine: it names another model.
+    named = lambda: [[key for model, key in all if model == f"m{n}"] for all in (mine, first, second)]
     s.gives("/model scripted"); s.gives(f"/model desk/m{n}"); s.ask(f"a{n}")
-    s.until(f"a request {what}", 60, lambda: [len(all) for all in every] != was)
-    came = [got[n:] for got, n in zip(every, was)]
-    law(all(bool(got) == (one is to) for got, one in zip(came, every)), "his own, the first and the second address got", came, "and it was to go", what)
-    law(all(to), "his key did not come", what)
+    s.until(f"a request {what}", 60, lambda: any(named()))
+    came = named()
+    law(all(bool(got) == (one is to) for got, one in zip(came, (mine, first, second))), "his own, the first and the second address got", came, "and it was to go", what)
+    law(all(key for _, key in to), "his key did not come", what)
   asks(1, mine, "to his own address")
   law(not first, "before his yes the address of the project got", first)
   [said] = s.send({"key": "yes", "to": "main", "command": "/config trust yes"}); law("text" in said, "his yes gives", said)
