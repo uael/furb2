@@ -1,14 +1,13 @@
 //! The compiled interpreter: how it is made, and how a sandbox is made from it.
 
-use crate::{Fault, Start, exports::{Host, Library, linker}, fault::interpreter, sandbox::Sandbox};
-use furb_machine::files::{FRONT, Kept, Kind, digest, keep, kept, replace};
+use crate::{Start, exports::{Host, Library, linker}, fault::interpreter, sandbox::Sandbox};
+use furb_machine::{Fault, Result, files::{FRONT, Kept, Kind, digest, keep, kept, replace}};
 use foldhash::quality::FixedState;
+use memmap2::Mmap;
 use rustix::mm::{MapFlags, ProtFlags, mmap};
 use serde::de::IgnoredAny;
-use std::{fs::{self, File}, hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher}, path::{Path, PathBuf}, ptr, result, slice, sync::Arc};
+use std::{fs::{self, File}, hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher}, path::{Path, PathBuf}, sync::Arc};
 use wasmtime::{Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
-
-type Result<T> = result::Result<T, Fault>;
 
 /// A step that computes longer than this is cut. It is a count and no clock, so a cut comes at the same place each time.
 const FUEL: u64 = 40_000_000_000;
@@ -16,7 +15,6 @@ const FUEL: u64 = 40_000_000_000;
 const SLICE: u64 = 10_000_000;
 const STACK: usize = 64 << 20;
 const MOST: usize = 1 << 30;
-const WASM_PAGE: usize = 1 << 16;
 /// The memory of an agent that has heard nothing yet.
 const SNAPSHOT: Kind = Kind { name: "snapshot", version: 2 };
 /// What stands in place of a kernel until the first step brings the real one, below the modules that it imports. `start` is the first Python of
@@ -51,15 +49,12 @@ fn config() -> Config {
 /// macOS: 44 MB for each daemon and each window.
 fn stands(path: &Path) -> Result<&'static [u8]> {
   let file = File::open(path).map_err(Fault::at(path))?;
-  let size = usize::try_from(file.metadata().map_err(Fault::at(path))?.len()).map_err(interpreter)?;
-  // SAFETY: The system picks the place, so nothing else stands there. Who builds or installs an interpreter puts a new
-  // file in the place of the old one and changes none, so these bytes stay as they are.
+  // SAFETY: Who builds or installs an interpreter puts a new file in the place of the old one and changes none, so these
+  // bytes stay as they are.
   #[expect(unsafe_code, reason = "no safe call maps a file, and read they take 12 MB of each process for good")]
-  let at = unsafe { mmap(ptr::null_mut(), size, ProtFlags::READ, MapFlags::PRIVATE, &file, 0) }.map_err(Fault::at(path))?;
-  // SAFETY: The call above gave these bytes, `size` of them from the start of a page. Nobody unmaps them or writes there, so they live as long as
-  // the process.
-  #[expect(unsafe_code, reason = "a mapped file is a place and a size until this call")]
-  Ok(unsafe { slice::from_raw_parts(at.cast::<u8>(), size) })
+  let bytes = unsafe { Mmap::map(&file) }.map_err(Fault::at(path))?;
+  #[expect(clippy::disallowed_methods, reason = "a process opens its interpreter once, and each sandbox reads it until the process ends")]
+  Ok(Box::leak(Box::new(bytes)))
 }
 
 /// The interpreter of a folder, with the name that its bytes give it. What is compiled from it bears that name, so none is taken for another one.
@@ -145,8 +140,8 @@ impl Interpreter {
   async fn mapped(&self, from: &Kept, chance: i64) -> Result<Sandbox> {
     let mut sandbox = self.fresh().await?;
     sandbox.store.data_mut().own = chance.cast_unsigned();
-    let more = from.size().saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
-    sandbox.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
+    let more = (from.size().saturating_sub(sandbox.memory().len()) as u64).div_ceil(sandbox.memory.page_size(&sandbox.store));
+    sandbox.memory.grow(&mut sandbox.store, more).map_err(interpreter)?;
     let memory = sandbox.memory.data_mut(&mut sandbox.store).get_mut(..from.size()).ok_or_else(|| interpreter("a saved memory has no room"))?;
     let (at, size) = (memory.as_mut_ptr().cast(), memory.len());
     // SAFETY: These bytes are the memory of this sandbox alone, which nothing else holds now, and they begin at a page. Wasmtime gives its whole

@@ -813,6 +813,7 @@ dependencies = [
  "compio",
  "foldhash",
  "furb-machine",
+ "memmap2",
  "rustix",
  "serde",
  "serde_json",
