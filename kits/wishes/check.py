@@ -973,7 +973,18 @@ def reopens(w):
   assert len(re.findall(r"Make a red door +\d\d:", w.text())) == 1, "it stands there twice:\n" + w.text()
   n = next(n for n, row in enumerate(rows) if "the hinge broke" in row); assert not rows[n + 1] and rows[n + 2], "the air under it:\n" + w.text()
 
-WINDOWS = {"fits": ("""if "begun" not in globals():
+def titles(w):
+  """The number of a wish is for commands and between agents: in a message he reads its title there, also while it is written, and a press opens it. All steps of it are done, so its row says what it waits for."""
+  w.resize(160, 44); w.until("to main +script"); w.type("Make a red door. Paint the wall blue.\r"); w.until("Of Make a red door nothing is left, and Paint the wall blue waits"); w.shown("titled")
+  w.until("Make a red door +to be checked"); assert "wish2 stays" in w.text(), "a command lost its number:\n" + w.text()
+  w.press(*w.find("Paint the wall blue waits")); w.until("(?s)Wishes +esc.*Open +2\\b"); w.until("› ?Paint the wall blue|Paint the wall blue +main"); w.until("Make a red door +to be checked")
+
+WINDOWS = {"titles": ("""if "begun" not in globals():
+  begun = True
+  await wish("Make a red door"); await wish("Paint the wall blue"); await wish("")
+  await progress("wish1", ["Cut it", "Hang it"], done=2)
+  say("Of wish1 nothing is left, and `wish2` waits.\\n\\n```\\nwish2 stays\\n```")
+await bash("sleep 600")""", titles), "fits": ("""if "begun" not in globals():
   begun = True
   for said in "Make a red door", "![shot.png](/tmp/shot.png)": await wish(said, of="new")
   for n in range(39): await wish(f"Paint door {n}", of="new")
@@ -1023,7 +1034,7 @@ else:
   answer("built")
 ---
 say("noted")""", held), "follows": ('kits["wishes"]._own["again"] = 0  # a minute goes by, after which a word looks where the list stands\nsay("noted")', follows)}
-WINDOW_PLANTS = {"paces": ("+ each * (left - 1)", "+ 999"), "fits": ("room -= sum(1 if type(node) is str else tall(node) for node in made)", "room -= 1"), "follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
+WINDOW_PLANTS = {"titles": ("if of_id(m[0]): made_ +=", "if False: made_ +="), "paces": ("+ each * (left - 1)", "+ 999"), "fits": ("room -= sum(1 if type(node) is str else tall(node) for node in made)", "room -= 1"), "follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
 
 def silent(texts, Walk):
   """Who works on a wish and says nothing is asked after 20 minutes of work how it goes, once for all his wishes. A rest is no work, and with no wish nobody asks."""

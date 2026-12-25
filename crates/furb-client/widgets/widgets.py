@@ -262,6 +262,13 @@ def crowd():
   """Whether several people speak here."""
   return len({i.who for i in items if i.sort == "talk" and i.who[:1] == "@"}) > 1
 
+@still
+def several():
+  """Whether the name of an agent tells something here: more than the first one speaks, or this is the page of another."""
+  return view.agent != me.first or {i.who for i in items if i.sort == "talk" and i.who[:1] not in ("", "@") and not between_(i)} - {me.first}
+def speaks(head, said): return column("", box(column(head, markdown(said)), edge="none", left=2, inset=2))
+def writes_on(who, said): return speaks(text((who, "bold"), cut=True) if several() else None, show("by name", said) or said)
+
 SOON = 0.3  # a word on what is under way that would stand for less than this is a flash
 def ended(x, right):
   """A column with something at the end of its first row, also of one in a quote, where that row has room for it."""
@@ -416,7 +423,7 @@ def _(key): return [("click to fold them" if folds.get("gather " + key) else "cl
 
 def gist(said):
   """What one agent said to another, for one row: its first sentences with no signs of Markdown."""
-  said, end = short(unmarked(said), 400), 0
+  said, end = short(unmarked(show("by name", said) or said), 400), 0
   while end < 40 and (at := re.compile(r"[.?!:]\s").search(said, end)): end = at.end()
   return said[:end].rstrip(" :") if end >= 40 else said
 
@@ -446,21 +453,17 @@ def talked(i):
   about = [(f" about {what_}", "dim")] if i.about and (what_ := about_what(i.about)) else []
   person = i.who[:1] == "@" or mine
   # a name stands where it tells something: when several people or several agents speak
-  named = to or about or (crowd() if person else i.who != view.agent)
-  who_ = [("you" if mine else i.who, "bold you" if mine else "bold")] if to or person or i.who != view.agent else []  # else none
-  head = text(*who_, *to, *(about if who_ else [("About" + about[0][0][6:], "dim")] * bool(about)), right=mark, cut=True) if named else None
+  named = to or about or (crowd() if person else several())
+  head = text(("you" if mine else i.who, "bold you" if mine else "bold"), *to, *about, right=mark, cut=True) if named else None
   if not person and i.to and i.to != "@" + me.who and i.to[:1] != "@":  # what agents say to each other is a row alone, and a click opens it
     under, many_ = shared()
     if view.agent not in (i.who, i.to) or i.key in under and not folds.get(under[i.key]): return None
     said, open_ = worded(i.text), folds.get(i.key)
     names_ = [(i.who, "")] + [(" to ", "faint"), (i.to if open_ or i.key not in many_ else f"{many_[i.key]} agents", "")] * bool(i.to)
-    if open_: return column("", box(column(text(*names_, *about, right=[*mark, icon(" open")], cut=True, on=f"more {i.key}"), markdown(said)), edge="none", left=2, inset=2))
+    if open_: return speaks(text(*names_, *about, right=[*mark, icon(" open")], cut=True, on=f"more {i.key}"), said)
     asked_ = i.to == view.agent and i is next((one for one in reversed(items) if one.sort == "talk" and one.to == view.agent), None)  # what it was told last says what it does
     return column(None if i.key in stacked() else "", box(text(*names_, ("  " + gist(said), "dim"), lead=icon("folded"), right=[("  ", ""), *mark], most=3 if asked_ else 1, cut=not asked_, on=f"more {i.key}"), edge="none", left=2, inset=2))
-  if not person:
-    said = markdown(worded(i.text) if i.text[:7] == "[A PART" else i.text)
-    if head or view.agent == me.first: return column("", box(column(head, said), edge="none", left=2, inset=2))
-    return box(column(text("", right=mark), said), edge="none", left=2, inset=2)  # when, above its words as a name is
+  if not person: return speaks(head, worded(i.text) if i.text[:7] == "[A PART" else i.text)
   said, wide = with_chips(i.text), folds.get(i.key)
   rest = said.count("\n") - 11
   more = text(("show less" if wide else f"… {rest:,} more lines", "dim"), on=f"more {i.key}", cut=True) if rest >= 30 else None
@@ -720,12 +723,12 @@ def writes(a):
     why = ("Waiting for an answer" if not who else "waits for an answer") if flow and flow.waits and out_of(a) else flow.waits if flow and flow.waits else ""
     quiet = not why or "think" in why.lower()
     return column("", text(*who, *(shine("Thinking" if not who else "thinking") if quiet else [(short(why), "warn")]), lead="  ", right=[(seconds(int(a.lasted)), "dim"), *stopping(f"halt {a.agent}")] if a.lasted >= 1 else None, left=2, inset=2, most=3))
-  if said: return column("", box(markdown(said), edge="none", left=2, inset=2))
+  if said: return writes_on(a.agent, said)
   before, (first_, says_) = flow.text[:len(flow.text) - len(code)].count("\n"), says_now(code)
   rows = [(n, r) for n, r in enumerate(first_.rstrip().split("\n"), before + 1) if n - before not in spoken_rows(first_)]
   lo = len(rows) - ROLLS + 1 if len(rows) > ROLLS else 0
   made = plate(column(text(*who, *shine("Writing code" if not who else "writing code"), lead="  ", right=[(seconds(int(a.lasted)), "dim"), *stopping(f"halt {a.agent}")], cut=True), *[text((f"… {many(rows[lo][0] - 1, 'line')}", "faint"), lead=("     ", "aside"))] * bool(lo), *[text(*written(first_)[n - before - 1], lead=(f"{n:>3}  ", "faint aside"), cut=True, role="code") for n, _ in rows[lo:]]))
-  return column(made, "", box(markdown(says_), edge="none", left=2, inset=2)) if says_ else made
+  return column(made, writes_on(a.agent, says_)) if says_ else made
 
 SAYS = re.compile(r"(?:(?:await )?(?:say|answer)\((?:text=|value=)?|(?:text|said|reply|words|message|answer_text) = (?=[rf]?(?:\"\"\"|\'\'\')))[rf]?(\"\"\"|\'\'\'|\"|\')")
 SAID = re.compile(r"\s*(?:await )?(?:say|answer)\((?:text=|value=)?[rf]?(\"\"\"|\'\'\'|\"(?!\"\")|\'(?!\'\'))(?:\\.|(?!\1)[^\\])*\1[^\n]*(?:\n|\Z)", re.S)  # a whole statement that speaks
@@ -2293,9 +2296,7 @@ def _(_): return [("click to stop", "")]
 @tip("folder")
 def _(_): return [(at := folder_of(view.agent), ""), ("   click to copy", "faint"), *[(f"   the session began in {homed(me.folder)}", "faint")] * (at != homed(me.folder))]
 @tip("model")
-def _(_):
-  agent = agents.get(view.agent, {})
-  return [(f"{agent.get('model')} has {agent.get('used') or 0:,} tokens in its context", ""), ("   click to choose another", "faint")]
+def _(_): return [(agents.get(view.agent, {}).get("model") or "no model", ""), ("   click to choose another", "faint")]
 @tip("effort")
 def _(_): return [("effort, how much it thinks", ""), ("   click to choose another", "faint")]
 @tip("bar")

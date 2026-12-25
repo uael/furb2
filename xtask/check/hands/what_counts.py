@@ -32,11 +32,12 @@ def at_limit(change):
   assert f"Waiting for its limit until {until}" in foot and f"until {until}" in card and "3 more, 1 at a limit, 1 working" in rest, (foot, card, rest)
 
 def says_price(change, kits=("compact",)):
-  """A sum of dollars says whose it is and that it is the list price, at each width of the side."""
+  """The side says what the agent of the page cost, with the word for the list price, in one form at each width. What all cost stands at its right where it has room, and under the pointer always. The form changed with the width, and the name of the first agent was also that of an account."""
   h = Hand(change, kits); own = next(m[3].__globals__ for m in h.furb.made if m[0] == "compact"); own["spent"] = lambda agent="": "$105.70" if agent else "$3,604.47"
-  wide, slim = (plain([["t", {}, own["prices"](n)]]) for n in (44, 30))
-  assert wide == "main $105.70   all $3,604.47   list price", wide
-  assert "at list price" in slim and "$105.70" in slim, slim
+  got = {n: [plain([["t", {}, part]]).strip() for part in own["prices"](n)] for n in (44, 40, 36)}
+  assert got == {44: ["$105.70 at list price", "all agents $3,604.47"], 40: ["$105.70 at list price", "all $3,604.47"], 36: ["$105.70 at list price", ""]}, got
+  tip = "".join(p[0] for p in h.own["sorts"]("tip")["context"](""))
+  assert "all agents $3,604.47 at list price" in tip, tip
 
 LAWS = [(own_step, None, {W: [("  those = step_of(agent)[0]\n", "  those = sorted((a for a in going() if a.agent == agent), key=lambda a: a.at)[:1]\n")]}),
   (at_limit, None, {W: [('flow.waits[:5] == "limit"', 'flow.waits[:5] == "never"')]}), (at_limit, None, {SIDE: [('says[0][0] == "limit ": return 2', 'says[0][0] == "limit ": return 1')]}),

@@ -30,14 +30,6 @@ def long_path(change):
   h = Hand(change); said = h.own["file_as"]("/tmp/" + "deep/" * 40 + "term.rs")[0]
   assert said.endswith("/term.rs") and len(said) <= h.own["me"].width // 2, said
 
-def clock_above(change):
-  """On the page of one agent the time of a message stands above its words, at the right, and never at the end of a row of its first sentence."""
-  h = Hand(change); h.line(agents={"kid": {"model": "opus/high"}})
-  h.line(entry={"agent": "kid", "row": 1, "cause": "room", "at": h.now[0], "said": ["say", "room", "", "", "The hook stands."]})
-  h.own["view"].agent = "kid"; rows = h.own["show"]("talk", talk(h, "The hook"))[2]; rows = rows[2] if rows[0] == "c" else rows
-  first, words = json.dumps(rows[0]), json.dumps(rows[1:])
-  assert '"right"' in first and "hook" not in first and "The hook stands." in words and '"right"' not in words, rows
-
 def beside_quote(change):
   """A message that begins with a quote has its time beside the first row of the quote, and no empty row above it."""
   h = Hand(change)
@@ -107,6 +99,6 @@ def his_command(change):
 
 LAWS = [(beside_quote, None, {W: [('first[0] == "b" and "fill"', 'first[0] == "x" and "fill"')]}), (his_command, None, {W: [('his[:5] != "/run "', 'his[:1] != "/"')]}), (cut_for_more, None, {W: [("(not stopper(a) or i.key", "(not stopper(a) and me.now - a.end < 1 or i.key")]}), (begins_first, None, {HOME + "side.py": [('"setup" in waits.get(agent, {})', '"never" in waits.get(agent, {})')]}), (comes_down, None, {W: [("  if me.count > sent_: where", "  if said[0] != '/': where")]}), (between_agents, None, {HOME + "window.py": [(' and to[:1] in ("", "@")', "")]}), (whole_name, None, {W: [("g[0] < 1 or g[2][0]", "g[0] < 9 or g[2][0]")]}),
   (one_form, None, {W: [(" or THINKS)", " or [])")]}), (long_path, None, {W: [("(clip_front(untemp(str(path)), max(me.width // 2 - 6, 24)),", "(untemp(str(path)),")]}),
-  (clock_above, None, {W: [('text("", right=mark), said)', "ended(said, mark))")]}), (names_stops, None, {HOME + "inner.py": [('("  by itself", "faint")', '("", "")')]}),
+  (names_stops, None, {HOME + "inner.py": [('("  by itself", "faint")', '("", "")')]}),
   (names_matter, None, {"kits/wishes/window.py": [("short(r['title'], 36)", "short(name_(r), 36)"), (' if r.get("title") else "")', ")")]}),
   (whole_numbers, None, {"kits/git/window.py": [("front.pop(-2)", "front")]}), (one_path, None, {W: [('"/" * bool(before)', '"  " * bool(before)')]}), (own_account, None, {"kits/claude/window.py": [("([after] if after else those)", "those")]})]

@@ -132,11 +132,11 @@ def how_many(kind, names):
   return f"  {n}" if (kind in ("Memory files", "Files") or kind not in KINDS) and (n := sum(bool(re.search(r"[/ ]|\.md$", name)) or kind == "Files" for name in names)) else ""
 
 def prices(wide):
-  """What the agent of this view and the whole session cost since it began, each with whose it is. It is the list price, and a number that does not say so reads as a bill."""
+  """What the agent of this view cost since it began, and at the right what all of them cost, where that has room. The first says that it is the list price, or it reads as a bill."""
   mine, all_ = spent(view.agent), spent()
-  if "$" not in all_: return [(mine, "dim")]
-  both = [*[(f"{view.agent} ", "faint"), (mine, "dim"), ("   ", "")] * bool(mine), ("all ", "faint"), (all_, "faint"), ("   list price", "faint")]
-  return both if mine != all_ and measured(both) <= wide else [(mine, "dim"), (" at list price" if "$" in mine else "", "faint")]
+  if not mine: mine, all_ = f"all agents {all_}" * bool(all_), ""
+  own_ = [(mine, "dim"), (" at list price" if "$" in mine else "", "faint")]
+  return own_, next(([(f"{whose}{all_}", "faint")] for whose in ("  all agents ", "  all ") if "$" in all_ and all_ != mine and len(whose + all_) < min(wide // 2 + 1, wide - measured(own_))), [])
 
 @widget("context")
 def context(wide):
@@ -161,10 +161,17 @@ def context(wide):
       holds = paid or holds
     rows += [*those, text("")]
   says = ("empty" * bool(me.known), "dim") if not used else (f"{mark}{share:.0%}", full(share)) if window else (f"{mark}{thousands(used)}", "")
-  counts, mark_ = f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used), None if of.get("upto") else shrinks_at(model, window)
+  (paid_, all_), counts, mark_ = prices(wide), f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used), None if of.get("upto") else shrinks_at(model, window)
   sums = [text(("Context", "dim"), icon(" open" if fills.open else " folded"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds, mark_) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
-    text(*(paid_ := prices(wide)), right=("  " + counts if not fills.open and not spent() else f"  compacts at {mark_:.0%}" if mark_ and measured(paid_) + 17 <= wide else "", "faint"), cut=True, on="context")]
+    text(*paid_, right=all_ or ("  " + counts if not fills.open and not spent() else "", "faint"), cut=True, on="context")]
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
+
+@widget("context of")
+def _(agent):
+  """How much another agent reads, for the tip of its name. It is the number that the side has on its page, also right after a compaction."""
+  if not read_by(agent)["system"]: return ""
+  used, about, *_ = filled(agent)
+  return f"{'≈ ' * about}{exactly(used)} tokens in its context"
 
 @widget("brief")
 def brief(agent):
@@ -200,7 +207,8 @@ def _(kind):
 def _(_):
   used, about, window, _, model = filled(view.agent)
   at = shrinks_at(model, window)
-  return [(f"{used / window:.0%} used   " if window else "", ""), (f"compacts at {at:.0%}   " if at else "", "dim"), ("click to " + ("fold it" if fills.open else "show each part"), "faint")]
+  all_ = spent()
+  return [(f"{used / window:.0%} used   " if window else "", ""), (f"compacts at {at:.0%}   " if at else "", "dim"), (f"all agents {all_} at list price   " if "$" in all_ else "", "dim"), ("click to " + ("fold it" if fills.open else "show each part"), "faint")]
 @tip("kind")
 def _(kind):
   open_ = view.read and view.read["kind"] == kind and view.read["at"] is None

@@ -132,7 +132,9 @@ def due_(r):
   part = 300 if end - me.now > 1800 else 60  # a time to the minute would claim more than it knows
   return clock(-(-end // part) * part)
 
-def far_(r): return f"{r.get('reached', 0)} of {many(len(r['steps']), 'step')}" if r.get("steps") else ""
+LEFT = "Its steps are done. It ends once a run proves it, or once you say so"
+def to_check(r): return r["state"] == "open" and 0 < len(r.get("steps", [])) <= r.get("reached", 0)
+def far_(r): return "to be checked" if to_check(r) else f"{r.get('reached', 0)} of {many(len(r['steps']), 'step')}" if r.get("steps") else ""
 
 def asks_(r): return any(a.words and any(str(said).startswith(f"Is this done? {r['words']}") for said in a.words) for a in questions())
 
@@ -150,7 +152,7 @@ def asked_for():
     how = "asks" if asks_(r) else "look" if r["id"] in ids else "done" if r["state"] == "done" else "works" if any(works_(name) for name in (holders(r) if r.get("steps") else r.get("with", []))) else "left"
     far = clock(r["ended"]) if how == "look" else "" if how == "done" else far_(r) or "nobody" * nobody(r)  # how far it is and no more: who works on it stands in the tip and in the list
     who = f"   {', '.join(holders(r))}" if how in ("works", "left") and len(living()) > 1 else ""
-    now_ = next((words for words, one in steps_(r) if one != "done"), "") if how in ("works", "left") else ""
+    now_ = LEFT if to_check(r) else next((words for words, one in steps_(r) if one != "done"), "") if how in ("works", "left") else ""
     due = due_(r) if how == "works" else ""
     rows.append((how, name_(r), far, f"ended {r['id']}", [(f"{now_}   " * bool(now_), ""), (f"done about {due}   " if due else "", ""), (short(flat(r.get("result") or r.get("why") or " … and: ".join(quotes(r))), 300), "dim" if now_ else ""), (f"   {has_(r)}" * bool(has_(r)), "dim"), (who, "dim")], steps_(r), due))
   return sorted(rows, key=lambda r: STANDS.index(r[0]))
@@ -229,6 +231,30 @@ def became(node, i):
   if not own.under[i.key]: return node
   words = {"open": "open", "done": "done", "dropped": "dropped", "refused": "refused", "rule": "holds always"}
   return headed(node, [one for s in words if (n := own.under[i.key].count(s)) for one in ((*icon(SIGNS[s][0], "faint"), "wishes"), (f"{n if n > 1 else ''}{(' ' * (n > 1) + words[s]) * (me.width >= 80)}  ", "faint", "wishes"))]) or node
+
+# A number such as wish3 is for commands and between agents: a person reads the title there, and a press opens it.
+
+NUMBER = re.compile(r"(?<![\w=/])wish\d+\b")
+def called(m): return short(name_(r), 48) if (r := of_id(m[0])) else m[0]
+@widget("by name")
+def _(said): return re.sub(NUMBER.pattern + "(?=[^`…])", called, said) if "wish" in said else said  # one at the end can still grow
+
+def titled_(x):
+  """A node of a message with the titles in it. What stands on a plate, as a block of code, stays as it was written, and so does a command. A cell of a table has no room for more than the number."""
+  if not isinstance(x, list) or len(x) < 3 or isinstance(x[1], dict) and "fill" in x[1]: return x
+  if x[0] != "t": return [*x[:2], *([titled_(y) if y[:1] not in ([], [[]]) and isinstance(y[0], str) else [*map(titled_, y)] for y in x[2:]])]
+  made_ = []
+  for one in x[2]:
+    said, look_, at = one[0], one[1] or "", 0
+    for m in NUMBER.finditer(said) if len(one) < 3 and ("code" not in look_ or NUMBER.fullmatch(said)) else ():
+      if of_id(m[0]): made_ += [[said[at:m.start()], look_], [called(m) if "w" not in x[1] else m[0], look_ if "code" in look_ else f"{look_} code".strip(), f"ended {m[0]}"]]; at = m.end()
+    made_.append([said[at:], *one[1:]])
+  return [*x[:2], [one for one in made_ if one[0]] or x[2], *x[3:]]
+@wrap("talk")
+def _(node, i):
+  if not node or i.who[:1] in ("@", ""): return node
+  if not hasattr(i, "numbers"): i.numbers = bool(NUMBER.search(i.text))
+  return titled_(node) if i.numbers else node
 
 def headed(node, said):
   """A copy of a message with these pieces before what stands at the end of its first row, or None where nothing stands."""
@@ -356,6 +382,7 @@ class Wishes(View):
     if r["state"] == "done" and r.get("result"): shown.append(text(*inline(short(flat(r["result"]), 2000 if whole else 360)), lead="  "))
     if due := due_(r): shown.append(text((f"done about {due}", ""), (", by the time that its steps took so far", "faint"), lead="  "))
     shown += [text((words, "" if how == "works" else "dim"), lead=["  ", {"done": icon("done"), "works": ("› ", "dim")}.get(how, "  ")], cut=True, on=f"step {r['id']} {n}" if how == "left" and r["state"] == "open" else None) for n, (words, how) in enumerate(steps_(r))]
+    if to_check(r): shown.append(text(LEFT, lead="  "))
     if r["state"] == "open": shown.append(text((f"until {short(r.get('until', ''), 60)} ends well, " * bool(r.get("until")) + ", ".join(f"{name} {does_(name, r)}" for name in holders(r)) + f", and it begins after {r.get('after')}" * bool(r.get("after")), "dim"), lead="  "))
     if r["state"] == "open" and (far := round_(r)): shown.append(text((f"{far[0]}, {far[1]}", ""), (f"  {far[2]}", "dim"), lead="  "))
     if r.get("why"): shown.append(text((short(r["why"], 2000 if whole else 240), "warn"), lead="  "))

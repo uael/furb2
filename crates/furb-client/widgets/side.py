@@ -261,7 +261,7 @@ def shuts(): (it := Side.shown()) and it.end()
 def _(name):
   one = agents.get(name, {})
   still = [p[:2] for p in pieces(stands(name)[3])] * bool(waited(name))  # whom it waits for is cut in its row
-  return [(f"{name}  ", "bold"), *still, (left_on(step_of(name)[1]) + "   ", "dim"), (one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   click to open it" if name != view.agent else "", "faint")]
+  return [(f"{name}  ", "bold"), *still, (left_on(step_of(name)[1]) + "   ", "dim"), (one.get("model") or "no model", ""), ("   click to open it" if name != view.agent else "", "faint")]
 
 @tip("how")
 def _(name):

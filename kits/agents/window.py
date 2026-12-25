@@ -37,7 +37,7 @@ def served(acts, before):
 @tip("agent")
 def _(name):
   one, by = agents.get(name, {}), who_began(name)
-  return [(f"{name}  ", "bold"), (f"{short(show('purpose', name) or '', 90)}   ".lstrip(), ""), (short_model(one.get("model")) or "no model", ""), (f"  started by {by}" if by not in ("", "main") else "", "dim"), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   click to open it" if name != view.agent else "", "faint")]
+  return [(f"{name}  ", "bold"), (f"{short(show('purpose', name) or '', 90)}   ".lstrip(), ""), (short_model(one.get("model")) or "no model", ""), (f"  started by {by}" if by not in ("", "main") else "", "dim"), *[(f"  {show('context of', name) or ''}", "dim"), ("   click to open it", "faint")] * (name != view.agent)]  # of the one in sight the side says it
 
 @wrap("gave")
 def _(below, agent):
