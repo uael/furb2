@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """headroom with real commands under the real supervisor of furb, on a machine whose memory the test counts: a command says how much it holds, since macOS moves what one really holds out of sight once it is full itself. `sees` plays what the system says.
 python3 -B kits/headroom/try.py [CASE..]. FURB_BIN names the furb whose supervisor runs them."""
-import concurrent.futures, json, os, pathlib, shutil, subprocess, sys, tempfile, time
+import concurrent.futures, json, os, pathlib, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 FURB = os.environ.get("FURB_BIN") or str(HERE.parent.parent / "target/ready/furb")
@@ -156,7 +156,7 @@ def slow(pid):
 
 def alike(room):
   """With no project named, nobody is slowed, and memory is held all the same."""
-  jobs = [room.job("others", n, GROWS) for n in range(3)]
+  jobs = [*(room.job("others", n, GROWS) for n in range(3)), room.job("others", 3, "import time\nwhile time.process_time() < 2: pass\nprint('ready whole', flush=True); time.sleep(300)")]
   (room.at / "load").write_text("9"); _, got = fills(room, jobs, 300)
   if type(got) is not dict: return got
   if room.now()["slowed"]: return "one is slowed"
@@ -164,9 +164,9 @@ def alike(room):
 
 def once(room):
   """Two guards: one works, and the other takes over once that one is gone."""
-  one, two = room.guard(500, "ours"), None
+  one = room.guard(500, "ours")
   if not until(lambda: room.now().get("at")): return "it does not begin"
-  two = room.guard(500, "ours"); time.sleep(.5)
+  room.guard(500, "ours"); time.sleep(.5)
   one.kill(); one.wait(); at = room.now()["at"]
   if not until(lambda: room.now().get("at", 0) > at + .2): return "nobody takes over"
 
@@ -203,7 +203,7 @@ def main():
   plants = [one for one in PLANTS if one[0] in names]
   for name, what, old, _ in plants:
     if text.count(old) != 1: print(f"FAULT {what}: its line stands there {text.count(old)} times"); red += 1
-  with concurrent.futures.ThreadPoolExecutor(3) as pool:
+  with concurrent.futures.ThreadPoolExecutor(10) as pool:
     right, wrong = [pool.submit(play, one, text) for one in cases], [pool.submit(play, names[name], text.replace(old, new)) for name, _, old, new in plants]
     for case, one in zip(cases, right): why = one.result(); red += bool(why); print(f"{'RED ' if why else 'ok  '} {case.__name__} {why or ''}", flush=True)
     for (_, what, *_), one in zip(plants, wrong): why = one.result(); red += not why; print(f"{'seen' if why else 'NOT SEEN'} {what}: {why or ''}"[:200], flush=True)
