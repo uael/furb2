@@ -40,6 +40,8 @@ jobs:
             target
           key: ${{ env.PARTS }}${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-newest
           restore-keys: ${{ env.PARTS }}${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - if: contains(join(matrix.group, ' '), 'cargo')  # two commands that install it at the same moment break each other
+        run: rustup toolchain install
       - name: What a landing puts in place, so a check takes this furb and builds none
         run: |
           curl -LsSf https://astral.sh/uv/install.sh | sh
