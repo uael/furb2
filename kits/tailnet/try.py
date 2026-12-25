@@ -39,7 +39,7 @@ def until(holds, most=40):
     with contextlib.suppress(OSError, ValueError, KeyError, subprocess.CalledProcessError):
       if got := holds(): return got
     time.sleep(0.05)
-  raise AssertionError(f"this never came: {holds.__doc__ or holds.__name__}")
+  raise AssertionError(f"in {most} s this never came: {holds.__doc__ or f'line {holds.__code__.co_firstlineno}'}")
 
 class Stand:
   def __init__(self, base, program):
@@ -160,7 +160,7 @@ def refuses(w):
   for first in ROOM, {**ROOM, "login": "", "owner": True}, {"login": "bob"}, {"sessions": True}, {"machines": True}, {"to": "voice"}: refused(came(f"eve{len(w.kids)}", first), "invite")
   refused(came("server", ROOM, tag=True, same=True), "tag")
   bob = came("bob", ROOM); refused(bob, "invite")
-  login = next(one["login"] for one in w.logins() if one["name"] == "bob"); mini.furb("say", f"/invite bob tailnet:{login.upper()} may=read"); until(lambda: json.loads(guests.read_text()) == {login: "bob"})
+  login = next(one["login"] for one in w.logins() if one["name"] == "bob"); got = mini.furb("say", f"/invite bob tailnet:{login.upper()} may=read"); assert guests.exists() and json.loads(guests.read_text()) == {login: "bob"}, got.stdout + got.stderr
   def again(first): one = Device(w, "bob", to); one.hears("^UP"); one.says("go"); one.says(first); return one
   for first in {"sessions": True}, {"machines": True}, {"to": "voice"}: refused(again(first), "invite")
   bob = again(ROOM); bob.hears('"opened"'); bob.says({"window": True, "view": "main", "most": 10}); you = json.loads(bob.hears('"you"')); assert (you["you"], you["may"]) == ("@bob", "read"), you

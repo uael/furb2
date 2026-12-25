@@ -301,12 +301,12 @@ way = [
   "The phone sleeps and wakes in another network, and he goes on where he was.",
 ]
 lines = [
-  { says = "He turns the way from outside on by one command and one sign-in to Tailscale, and it holds after a restart of the machine.", at = "crates/furb-protocol" },
+  { says = "He turns the way from outside on by one command and one sign-in to Tailscale, and it holds after a restart of the machine.", run = "tailnet:turned_on,ends_soon", at = "crates/furb-protocol" },
   { says = "A phone or another computer comes in by a code on the screen or a press in a list, and nobody types an address, a port or a key.", at = "crates/furb-protocol" },
   { says = "The application lists the sessions of all his machines with what works and what asks him, and talks with each one, in the look of its system.", at = "crates/furb-protocol" },
-  { says = "Whoever is no device of his gets nothing until he gives a right, and no port of furb is open to the world or to the network of the house.", at = "crates/furb-protocol" },
+  { says = "Whoever is no device of his gets nothing until he gives a right, and no port of furb is open to the world or to the network of the house.", run = "tailnet:refuses", at = "crates/furb-protocol" },
   { says = "After sleep or a change of the network it stands where he was, and nothing that he wrote is lost or sent twice.", at = "crates/furb-protocol" },
-  { says = "He sees which devices reach his sessions, and one press ends one at once.", at = "crates/furb-protocol" },
+  { says = "He sees which devices reach his sessions, and one press ends one at once.", run = "tailnet:ends_one", at = "crates/furb-protocol" },
   { says = "It is the code of the terminal and of the Mac: a widget or a kit is written once for all three.", at = "crates/furb-window" },
   { says = "A finger, the keyboard on the screen, the turned phone and the reader for the blind are served as in the best applications of the phone.", at = "crates/furb-window" },
 ]
