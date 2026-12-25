@@ -252,8 +252,7 @@ def _(): "Begin a new talk. From an empty one go back to the one before"; new_()
 def next_():
   """Go to the next session that asks you. Else to one with news"""
   rows = show("siblings")
-  fresh = lambda one: one["news"] == "asks"  # the row above the input tells the newest of these, and names this key. Else the order needs no memory, since each window begins anew
-  those = sorted((one for one in rows or [] if one["id"] != me.session and not one.get("gone")), key=lambda one: (not fresh(one), -(one.get("at") or 0) * fresh(one), one["id"] <= me.session, one["id"]))
+  those = sorted((one for one in rows or [] if one["id"] != me.session and not one.get("gone")), key=lambda one: (one["told"], one["id"] <= me.session, one["id"]))  # first the one of the row above the input, which names this key. Else the order needs no memory, since each window begins anew
   to = next((one for one in those if one.get("state") == "asks"), None) or next(filter(is_new, those), None)
   pressed(f"switch {to['id']}") if to else notice("Your sessions are not known yet. Press f8 again in a moment" if rows is None else "No other session asks you or has news", stay=4)
 known_as("new", "project", "projects", "thread")

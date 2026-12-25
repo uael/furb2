@@ -95,8 +95,9 @@ def near(wide, most):
   """What a kit draws in the side, in so many rows: the rows above this session, the pieces behind its name, the rows of the others, or None."""
 @widget("siblings")
 def told_():
-  """The sessions of this machine for a kit, each with what it is called and what came there in this window. None until they are known."""
-  return nearby(10) and [{**one, "called": headed(one), "stands": HOW.get(one.get("state"), ("", "", "")), "news": news.rows.get(one["id"], ("",))[0]} for one in siblings.rows if one["name"]]
+  """The sessions of this machine for a kit, each with what it is called, what came there in this window, and its place in the row that tells it. None until they are known."""
+  order = [id for _, _, id, *_ in newest()]
+  return nearby(10) and [{**one, "told": order.index(one["id"]) if one["id"] in order else len(order), "called": headed(one), "stands": HOW.get(one.get("state"), ("", "", "")), "news": news.rows.get(one["id"], ("",))[0]} for one in siblings.rows if one["name"]]
 
 @click("siblings")
 def _(_): sessions()
