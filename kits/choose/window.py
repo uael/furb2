@@ -519,7 +519,7 @@ def weight(one, way): return f"weight {one.weights[way]:g}" if way in one.weight
 def decisions_(room):
   if ways not in dialogs: return room
   rows, why = decided()
-  if not rows: return middle(column(text(("Looking for the decisions" if why == "late" else "The decisions cannot be read" if why else "No decision yet", "bold")), "", text(("" if why == "late" else why or "What an agent weighs by choose() stands here, with the ways that it did not take.", "dim"))))
+  if not rows: return middle(column(text(*shine("Looking for the decisions") if why == "late" else ("The decisions cannot be read" if why else "No decision yet", "bold")), "", text(("" if why == "late" else why or "What an agent weighs by choose() stands here, with the ways that it did not take.", "dim"))))
   here, high = stands(rows), max(3, me.height - 9)
   if own.open: return column(paged(of_one(rows[here], high)), middle(""))
   own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
