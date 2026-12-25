@@ -304,11 +304,12 @@ class Speech:
     self.client = aiohttp.ClientSession()  # its lines stay open, so no sentence waits for a new one
 
   def post(self, path, body, **late):
+    """Ask a model of speech, and only at a service that says it collects nothing: what he says and what is read to him can be private."""
     config = self.room.config
     own = next((one for one in config.get("kits.openai.services") or [] if one.get("name") == "openrouter"), {})
     url = config.get("kits.voice.url") or own.get("url") or "https://openrouter.ai/api/v1"
     head = {"Authorization": "Bearer " + secret(own.get("key") or {"env": "OPENROUTER_API_KEY"})}
-    return self.client.post(url.rstrip("/") + path, json=body, headers=head, timeout=aiohttp.ClientTimeout(sock_connect=10, **late))
+    return self.client.post(url.rstrip("/") + path, json={**body, "provider": {"data_collection": "deny"}}, headers=head, timeout=aiohttp.ClientTimeout(sock_connect=10, **late))
 
   async def surely(self, work, what):
     """Do it until it works, more and more rarely, and say so when it does not work at once."""
@@ -331,8 +332,7 @@ class Speech:
     with wave.open(out, "wb") as file:
       file.setparams((1, 2, 16000, 0, "NONE", None))
       file.writeframes(piece.pcm)
-    body = {"model": self.room.config["kits.voice.hearing"], "input_audio": {"data": base64.b64encode(out.getvalue()).decode(), "format": "wav"},
-      "provider": {"data_collection": "deny"}, **({"prompt": before} if before else {})}
+    body = {"model": self.room.config["kits.voice.hearing"], "input_audio": {"data": base64.b64encode(out.getvalue()).decode(), "format": "wav"}, **({"prompt": before} if before else {})}
 
     async def ask():
       nonlocal names

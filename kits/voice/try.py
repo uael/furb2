@@ -154,6 +154,11 @@ def speech(text, who="Samantha", level=1):
   return array.array("h", [int(one * level) for one in pcm[loud[0]:loud[-1]]]).tobytes()
 
 
+def stays_private(asked):
+  """Whether a request goes only to a service that says it collects nothing."""
+  return asked.get("provider") == {"data_collection": "deny"}
+
+
 class Services:
   """The two models of speech. The first one writes the next text of its list for each piece, or asks `model` for it."""
 
@@ -170,7 +175,7 @@ class Services:
 
   async def hears(self, request):
     asked = await request.json()
-    if request.headers.get("Authorization") != "Bearer fake" or len(asked.get("keyterms", [])) > 300:
+    if request.headers.get("Authorization") != "Bearer fake" or len(asked.get("keyterms", [])) > 300 or not stays_private(asked):
       return web.json_response({"error": {"message": "a wrong request"}}, status=401)
     if self.model:
       async with aiohttp.ClientSession() as client, client.post(self.model, json=asked, headers={"Authorization": "Bearer fake"}) as got:
@@ -184,6 +189,8 @@ class Services:
 
   async def reads(self, request):
     asked = await request.json()
+    if not stays_private(asked):
+      return web.json_response({"error": {"message": "it may be kept"}}, status=401)
     for start, rate in KEPT.items():
       if asked["input"].startswith(start):
         return web.Response(body=SECOND[:rate * 2], headers={"Content-Type": f"audio/pcm;rate={rate};channels=1"})
@@ -1020,6 +1027,8 @@ PLANTS = [
   (pauses, "voice.py", "return LONG - QUIET", "return SURE - QUIET"),
   (long, "ears.py", " + int(level[LONGEST * 2 // 3:].argmin()) + 3", " + int(level[LONGEST * 2 // 3:].argmax()) + 3"),
   (nods, "voice.py", "NODS.issuperset(said)", "False"),
+  (typed, "voice.py", 'json={**body, "provider": {"data_collection": "deny"}}', 'json={**body, **({"provider": {"data_collection": "deny"}} if "input_audio" in body else {})}'),
+  (quick, "voice.py", 'json={**body, "provider": {"data_collection": "deny"}}', 'json={**body, **({"provider": {"data_collection": "deny"}} if "input" in body else {})}'),
   (behind, "voice.py", "if n in self.aside and self.room.answering():", "if False:"),
   (works, "room.py", 'return any(self.open[name][0] != "ask"', 'return True or any(self.open[name][0] != "ask"'),
   (works, "room.py", "waited + own + replies if", "own + replies if"),
