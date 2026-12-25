@@ -1865,6 +1865,7 @@ def types_(said):
 
 @key("enter")
 def enter():
+  now.digits = None  # a digit that answered begins no message
   if a := turned() or faced():
     if not draft.text and (now.pick < 0 or not picks(a) and a.words[1] != "None"): return notice("choose one first" if picks(a) else "type your answer first", "warn", 4)
     try: answer(a, picks(a)[now.pick][1] if picks(a) and not draft.text else meant(a, whole(draft.text)))

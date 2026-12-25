@@ -581,7 +581,7 @@ def order(line):
   name, rest = (line[1:].split(None, 1) + ["", ""])[:2]
   known, given = sorts("command"), me.commands.get(view.agent, [])
   theirs = [c["name"] for c in given]
-  if not window_command(name) and name in {*theirs, *(f"{c.get('kit')}:{c['name'].rpartition(':')[2]}" for c in given)}: return send(command=line, to=view.agent) or True
+  if not window_command(name) and (name in {*theirs, *(f"{c.get('kit')}:{c['name'].rpartition(':')[2]}" for c in given)} or name not in known and view.agent not in me.commands): return send(command=line, to=view.agent) or True  # until the session told its commands, it says itself which one is none
   name = window_command(name) or name
   if name not in known:
     near = difflib.get_close_matches(name, [*known, *theirs], 1)

@@ -536,7 +536,7 @@ def keys_wait(below):
     f = form(a)
     if held(a, f).open and "all" in cuts: return hints(("enter", "back to the answers", "enter"), *[("pagedown", "read on", "pagedown")] * (cuts["all"][0] < cuts["all"][1]), ("pageup", "back", "pageup"), on="choice key")
     keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+c", "refuse", "ctrl+c"), ("ctrl+l", "later", "ctrl+l"), ("esc", "write your own words" if which.lent else "back", "esc")]
-  return hints(*keys, on="choice key")
+  return hints(*keys[:-1], last=keys[-1:], left=[], on="choice key")  # its card says that it waits, and each key of it must stand here
 
 @on("refused")
 def first(one, why):

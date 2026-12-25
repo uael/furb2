@@ -10,4 +10,4 @@ def nears(w):
   w.resize(66, 50); w.until("to main +script"); w.type("go\r"); w.until("It is mended"); w.rest(1.2)
   w.press(*w.find("Changed")); w.until("\\+   with open"); w.rest(0.5); w.shown("nears")
   assert 'encoding="utf-8") as log:' in w.text(), "a line of the change wraps: " + w.text()
-  assert w.text().count("with open(path") <= 5, "the text of the change stands twice: " + w.text()
+  assert w.text().count("with open(path") <= 3, "the text of the change stands twice: " + w.text()

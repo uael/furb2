@@ -8,7 +8,7 @@ def hung(w):
     except ProcessLookupError: pass  # Linux ends one that stands still once the terminal of the window that began it goes
   return goes
 WORDS = 'say("heard")'
-PLANT = 'for one in "sent", "draft": state(one).clear() if one == "sent" else setattr(state(one), "text", "")\n'
+PLANT = '@on("open")\ndef _(*_):\n  for one in "sent", "draft": state(one).clear() if one == "sent" else setattr(state(one), "text", "")\n'
 
 def twofold(w):
   """Two windows of one person each keep their draft and what they sent while the session hung, also when all of it is killed at once."""

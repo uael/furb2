@@ -912,7 +912,7 @@ def closes(w):
 def fits(w):
   """The list fills the window and cuts nothing, however much the chosen one tells, and a wish that is a picture is its name."""
   w.resize(66, 30); w.until("to main +script"); w.type("Make a red door. ![shot.png](/tmp/shot.png) " + " ".join(f"Paint door {n}." for n in range(39)) + "\r"); w.until("sorted it"); w.type("/wishes\r"); w.until("Wishes +40 open +1 done"); w.until("proof true"); w.rest(1)
-  assert not re.search(r"(?m)Paint door \d+ .*\n +… \d+ more rows", w.text()) and "☐ shot.png" in w.text(), "rows are cut:\n" + w.text()
+  assert not re.search(r"(?m)Paint door \d+ .*\n +… \d+ more rows", w.text()) and "□ shot.png" in w.text(), "rows are cut:\n" + w.text()
 
 def follows(w):
   """His project was moved while furb was closed. The first look at the list shows what he wants there, before he says a word, and it stays once the agent has taken the list along."""
@@ -1007,7 +1007,7 @@ else:
   answer("built")
 ---
 say("noted")""", held), "follows": ('kits["wishes"]._own["again"] = 0  # a minute goes by, after which a word looks where the list stands\nsay("noted")', follows)}
-WINDOW_PLANTS = {"paces": ("(len(paced) - 1) // 2]", "(len(paced) - 1) // 2] + 60"), "fits": ("me.height - 8 - sum(", "me.height - 8 - 0 * sum("), "follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
+WINDOW_PLANTS = {"paces": ("+ each * (left - 1)", "+ 999"), "fits": ("me.height - 8 - sum(", "me.height - 8 - 0 * sum("), "follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
 
 def silent(texts, Walk):
   """Who works on a wish and says nothing is asked after 20 minutes of work how it goes, once for all his wishes. A rest is no work, and with no wish nobody asks."""

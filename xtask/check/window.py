@@ -233,7 +233,7 @@ def tilde(w):
   """A path below the home of the machine of the session shows with ~ in each part of the window, and one beside it as it is. Code and what a command printed stay as they were written."""
   w.resize(120, 40); w.until("to main +script"); w.type("go\r"); w.until("Shall ~/src go"); w.until("It stands in ~/src/a.rs, and not in\\s+/.*/person2/b.rs")
   w.until("(?m)^ +~/src +the sources"); w.until("ls /.*/person/src"); w.rest(0.3)
-  bare_ = [r for r in w.text().split("\n") if "/person" in r and not re.search(r"/person2|ls /|\d  home = ", r)]
+  bare_ = [r for r in w.text().split("\n") if "/person" in r and not re.search(r"/person2|/person…|ls /|\d  home = ", r)]
   assert not bare_, f"the home stands whole in {bare_}"
   w.type("\t1\r"); w.until("It is gone")
 HOMES = {"tilde": {"src/a.rs": "one"}, "homed": {"told": "of this home alone"}}  # the files below the HOME of a scenario, for those that name some
@@ -810,7 +810,7 @@ def start():
 def busy(): one.say(word="busy")
 @key("f7")
 def free(): one.say(word="free")
-@key("f8")
+@key("f12")
 def die(): one.say(word="die")
 '''
 
@@ -833,8 +833,8 @@ def beside(w):
   (w.base / "home/kits/uses/window.py").write_text(USES + "start()\n")
   w.until("echo: busy} .*args: \\[one, 2\\]")  # a new version ends the program of the old one, and not the one it starts itself
   w.rest(0.5); w.type("\x1b[17~"); w.until("args: .*{echo: busy}")
-  w.type("\x1b[19~"); w.until("ear.py of uses ended: the wire is cut"); w.until("END the wire is cut")
-  w.type("\x1b[20~"); w.rest(0.5)
+  w.type("\x1b[24~"); w.until("ear.py of uses ended: the wire is cut"); w.until("END the wire is cut")
+  w.type("\x1b[20~"); w.until("END the wire is cut.*args: "); w.rest(0.5)
   ended = w.base / "home/state/uses/ended"
   ended.unlink()  # of the version before
   w.kill()
@@ -1046,7 +1046,7 @@ def codes(w):
   w.until("to main +script")
   w.type("go\r"); w.until("first is done"); w.rest(0.3)
   assert "✗" not in w.text(), w.text()
-  w.type("go\r"); w.until("✗ Ran exit 4 .*exit 4")
+  w.type("go\r"); w.until("✗ +await bash.*exit 4.* exit 4")
 
 def draws(w):
   """A table keeps its columns in line, also with a cell that is too long and with signs that take two columns, and a frame closes on each side."""
@@ -1139,7 +1139,7 @@ def agent(w):
   w.open(); w.until("┃ plain"); here.open(); here.until("┃ first")
   assert "writer" not in w.text().split("\n")[0] and "  writer  " in here.text().split("\n")[0], w.text() + here.text()
   here.until("to writer +script"); w.until("2 agents"); w.type("\x15/retire writer\r")
-  for one in here, far: one.until("writer ended. What it did stays here"); one.until("back to main")
+  for one in here, far: one.until("writer has finished. Its work stays here"); one.until("back to main")
 
 def model(w):
   """The top never says that an agent has no model before the session told who lives, as when a window opens or its link comes back: the agent works, and

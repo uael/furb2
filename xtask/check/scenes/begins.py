@@ -1,5 +1,5 @@
 WORDS = 'await bash("sleep 3")\nsay("You are welcome.")'
-PLANT = '@wrap("input")\ndef _(below): return column(text("to main   script"))\n'
+PLANT = '@wrap("foot")\ndef _(below): return column(below, text("$ skills"))\n'
 
 def begins(w):
   """The empty input of a narrow window names three keys and no more: how to name a command, how to name a file or an agent, and where all others stand. While work runs they stay, and a press writes the sign."""

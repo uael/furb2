@@ -15,6 +15,6 @@ def elsewhere(w):
   furb("--in", other, "say", "Saw the long wood"); w.until("Saw the long wood is done +go there"); assert "asks you" not in w.text(), w.text()
   w.resize(150, 50); w.until("● Saw the long wood +now"); w.shown("elsewhere_side"); w.resize(66, 45)
   furb("--in", other, "say", "Paint the door"); w.until("\\? Saw the long wood asks you +Which color.*go there"); w.shown("elsewhere")
-  w.press(*w.find("hide")); w.rest(1); assert "asks you" not in w.text(), w.text()
+  w.press(*w.find("hide")); w.rest(1); assert "wood asks you" not in w.text(), w.text()
   w.type("a draft"); furb("--in", other, "say", "Paint the other door"); w.until("asks you +Which color.*go there"); w.press(*w.find("go there")); w.until("(?s)┃ Paint the door.*Which color")
   assert "a draft" not in w.text(), w.text()

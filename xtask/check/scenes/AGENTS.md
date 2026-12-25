@@ -6,7 +6,7 @@ What a check needs that opens a window. All else stands in the folder above.
 
 - `NAME.py` holds `WORDS`, `PLANT` and one function of its own name, or each scene stops with a `KeyError`. `BARE = True` takes each kit off. One that rests on a kit goes into the `check.py` of that kit, and one on several says `KITS = "why"`: `alone.py none` leaves it out.
 - A key that the kit of a scene takes can become one of furb. Take one that `git grep -nE '"f[0-9]+"' crates/furb-window/widgets kits` does not name.
-- The plant takes away what the scene looks for, by a wrap on what stands below: `@wrap("notices")` over `def _(below): return None`. `notices.clear()` comes too late. A def of a widget is out of its reach: change `me` in a wrap. One that raises, or whose words stand elsewhere too, is `NOT SEEN`.
+- The plant takes away what the scene looks for, by a wrap on what stands below: `@wrap("notices")` over `def _(below): return None`. `notices.clear()` comes too late. A plant on a `state()` or for the first key stands in `@on("open")`. A def of a widget is out of its reach: change `me` in a wrap. One that raises, or whose words stand elsewhere, is `NOT SEEN`.
 - A fault in the window of a kit is planted into the lines of that kit: `WINDOWS` and `WINDOW_PLANTS` of its `check.py`.
 - `until()` takes a pattern and has a bound of its own. A loop of yours gets one, as `assert time.monotonic() < late` with `LAST` of `sys.modules["__main__"]`. That something went is `w.until(r"(?s)\A(?!.*its words)")`.
 - A sentence gets `\s+` between its words. The name in a chip follows a blank that never breaks: `⊡\simage-1`. A time reads `0.3s`, `12s` or `1m 05s`.
@@ -21,12 +21,11 @@ What a check needs that opens a window. All else stands in the folder above.
 - A session with more than six agents has `kits.agents.most = 0` in its `furb.toml`.
 - What a slow link does shows only behind a program that passes one line each 0.05 s, as `crowds.py`.
 - The input says `Message main` only once somebody has spoken: `to main +script` holds before and after.
-- A new scene that holds on main too measured something else: let its assert fail once and read the page.
+- A new scene that holds on main too measured something else: read its page.
 - To see something that must not come, wait first for what stands beside it, and never for the good state that follows.
 - A press goes to where the word stood a moment before. One right after `w.open()` is lost: `w.rest(1)`. In a list that moves press, look for what opens within two seconds, and press again up to three times, as `idles.py`. `find(r"(?m)^ +word")` gives the blanks before the word.
 - The pointer stays where the last press was, lights what stands there, and its tip takes the place of the keys in the foot: `w.point(9, 9)` before a check reads a color.
 - A question has the keys once it stood for a second: wait for `enter answer`. In a world with no kits press a free one first, as `unseen.py`. A command that `/kit NAME` brings is unknown for a moment: wait for its usage. What a scene writes into `.furb/furb.toml` counts once `use them` was pressed: `w.rest(1)` before that.
-- Two presses that must come within seconds take no image between them.
 - What a provider says while it waits: a `script.py` of the room, as `outage.py`. A message that waits in the queue: `unqueues.py`. A session that is busy: `pkill -STOP -f "serve {w.room}"`, with `-CONT` in a `finally`. The logins of this machine show in some lists, so take both words.
 - `kill()` ends the window and not its daemon, which goes on with the `FURB_ROOT` of before: `w.kill(); w.daemon()`, once the first page stood or no daemon comes, goes before a window on another one, or no fault in its files is seen.
 - When the code of an old fault is gone, play the scene with an older furb by `FURB` and `FURB_BIN`, which is red, and plant work of that size, as `behind.py`.

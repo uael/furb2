@@ -195,7 +195,7 @@ def rows_of(p, those):
   p.pick %= len(those)
   lines, group = [], None if p.value else ""
   for n, one in enumerate(those):
-    if (one.under if p.of else not (p.value and p.only)) and (one.under or one.group) != group: group = one.under or one.group; lines += [("", None)] * bool(lines) + [(group or "With these words", None)] * (group != p.only)
+    if (one.under if p.of else not (p.value and p.only)) and (one.under or one.group) != group: group = one.under or one.group; lines += [("", None)] * bool(lines) + [(group or "With these words", None)] * (group != (p.only or None))
     lines.append((one, n))
   high, here = max(3, min(28, me.height - 15)), next(k for k, (_, n) in enumerate(lines) if n == p.pick)
   if here < p.first + 1: p.first = max(0, here - (lines[here - 1][1] is None if here else 0))

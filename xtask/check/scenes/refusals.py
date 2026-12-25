@@ -11,9 +11,10 @@ def refusals(w):
     other.until("Which name"); other.rest(1.5); w.type("\t"); w.rest(0.5); w.type("Rosalind"); w.until("Rosalind"); other.type("\t"); other.rest(0.5); other.type("Bob"); other.until("Bob")
     [pid] = struct.unpack("<I", (w.session() / "lock").read_bytes()[:4])
     os.kill(pid, signal.SIGSTOP)
-    try: other.type("\r"); other.rest(0.5); w.type("\r"); w.rest(0.5); w.type("next one"); w.rest(0.5)
+    try: other.type("\r"); other.rest(0.5); w.type("\r"); w.rest(0.5); w.type("next one"); other.type("next one"); w.rest(0.5)
     finally: os.kill(pid, signal.SIGCONT)
-    w.until("The name is Bob"); w.until("answered first|has its answer"); w.until("(?m)^ +┃ next one"); w.type("\x13"); w.until("(?m)^ +┃ Rosalind")
+    w.until("The name is (Bob|Rosalind)"); late, lost = (w, "Rosalind") if "The name is Bob" in w.text() else (other, "Bob")  # what waited at the frozen session has no order in time
+    late.until("answered first|has its answer"); late.until("(?m)^ +┃ next one"); late.type("\x13"); late.until(f"(?m)^ +┃ {lost}"); late.type("\x15"); late.rest(0.5); late.type("\x13"); late.until("(?m)^ +┃ next one")
   finally: other.kill()
-  w.type("\x15"); w.rest(0.5); w.type("\x13"); w.until("(?m)^ +┃ next one"); w.type("\x15go\r"); w.until("How many doors"); w.rest(1.5); w.type("\t"); w.rest(0.5); w.type("many\r")
+  w.type("\x15go\r"); w.until("How many doors"); w.rest(1.5); w.type("\t"); w.rest(0.5); w.type("many\r")
   w.until("it needs a whole number"); w.until("› many"); w.type("\x7f\x7f\x7f\x7f7\r"); w.until("There are 7 doors")
