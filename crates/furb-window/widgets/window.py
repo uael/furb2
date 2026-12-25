@@ -1130,6 +1130,7 @@ REFUSED = "not done: "
 def send(**said):
   """Say an event in the name of this person. It stands in the state until the log holds it, so neither a lost link nor a kill loses it."""
   said = show("says", said) or said
+  if trail.next and said.keys() & {"say", "command", "answer"}: trail.next = []  # he goes on from here
   if "say" in said or "command" in said: said = {**said, "to": said.get("to") or me.first}  # one with no agent goes where he chose last
   if "say" in said: send(choose=True, to=said["to"])  # so `furb say` and his phone reach it too. To look at an agent chooses nobody
   notices[:] = [n for n in notices if n[0][:len(REFUSED)] != REFUSED]  # it told of what he said before

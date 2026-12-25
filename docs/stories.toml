@@ -445,6 +445,7 @@ lines = [
   { says = "The two side buttons of a mouse go back and forward through the views, as in a browser, and what he began to write stays in the input.", run = "window:flips", at = "crates/furb-window" },
   { says = "Each word can be read on dark and on light paper, and one setting changes the colors.", run = "window:colors", at = "crates/furb-window/widgets" },
   { says = "One key goes back and one goes forward over the agents and all that he opened in a context, each stands in the top row as a press, and each dialog closes by esc.", run = "window:trails", at = "crates/furb-window/widgets" },
+  { says = "The way forward stands in the top row only until he says, answers or commands something.", run = "window:trails", at = "crates/furb-window/widgets" },
   { says = "The arrow up brings back what he sent, one message after the other, also past a command: the list of that command opens only once he types.", run = "window:recalls", at = "crates/furb-window/widgets" },
   { says = "The list beside the room is quiet, in a clear order, and shows only what lives.", run = "window:side", at = "crates/furb-window/widgets" },
   { says = "Markdown, thoughts and changes are drawn as well as the best others draw them.", run = "window:draws", at = "crates/furb-window/widgets" },
