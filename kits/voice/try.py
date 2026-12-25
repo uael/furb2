@@ -1423,7 +1423,7 @@ async def watch():
 async def main(names):
   known = {case.__name__: case for case in CASES}
   plants = [plant for plant in PLANTS if not names or f"{plant[0].__name__}+" in names]
-  names = [name.rstrip("+") for name in names]
+  names = [*dict.fromkeys(name.rstrip("+") for name in names)]  # a case that is named twice would play twice in one folder
   if wrong := set(names) - {*known}:
     return f"no case {sorted(wrong)}: they are {[*known]}"
   if gone := [old for _, file, old, _ in PLANTS if (HERE / file).read_text().count(old) != 1]:

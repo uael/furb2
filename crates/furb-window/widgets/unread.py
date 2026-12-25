@@ -16,7 +16,7 @@ def not_looked():
 @widget("tab")
 def tab_says():
   """The name of this session, with the count of the questions that wait for him before it, as a browser counts what is new."""
-  own = next((headed(one) for one in siblings.rows or [] if one["id"] == me.session and one["name"]), "") or me.folder.rstrip("/").rsplit("/", 1)[-1] or "furb"
+  own = show("session name") or me.folder.rstrip("/").rsplit("/", 1)[-1] or "furb"
   asks = sum(me.opened in ("", a.agent) for a in questions())
   return f"({asks}) " * bool(asks) + short(own, 40)
 

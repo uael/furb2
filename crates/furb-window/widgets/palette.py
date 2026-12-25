@@ -106,7 +106,7 @@ class Palette(Dialog):
     return got + [named_file(g[0], said) for g in call("complete", sorts("complete")["@"], said) or [] if g[3:] in (["file"], ["folder"])][:3] * (len(said) > 1)  # the session finds them a moment later, so they move no other row
   def rows(self):
     """What fits, made anew at each frame: the lit row is held by its name, and a word that he types lights the first until he moves. With no word each row keeps its place, and what is new stands last in its group."""
-    if self.kept is None or comes_late(): self.kept = {}
+    if self.kept is None or show("sessions late"): self.kept = {}
     place = lambda what: self.kept.setdefault(what, len(self.kept))
     those = self.found() if self.value or self.of else sorted(self.found(), key=lambda one: (place(str(one.under or one.group)), place(same(one))))
     names_ = [*map(same, those)]
@@ -124,7 +124,7 @@ class Palette(Dialog):
     match name:
       case "ctrl+p": self.end(None)
       case "esc" | "backspace" if self.of and (name == "esc" or not self.value): self.of = ""; self.sets(self.had)
-      case "enter" if not self.of and self.value and comes_late(): notice("Your sessions come into this list in a moment. Press enter once you see them", "hint")
+      case "enter" if not self.of and self.value and show("sessions late"): notice("Your sessions come into this list in a moment. Press enter once you see them", "hint")
       case "enter" if those: self.does(those[self.pick % len(those)])
       case "click" if x[0].startswith("choose ") and int(x[0][7:]) < len(those): self.does(those[int(x[0][7:])])
       case "up" | "down" | "ctrl+r" if those: self.pick = (self.pick + (-1 if name == "up" else 1)) % len(those)
@@ -219,4 +219,4 @@ def _(below):
   return hints(("↑ ↓", "move", ""), ("enter", "select" if p.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("← →", "effort", "")] * bool(levels_of(lit_model())[0]), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
 
 @wrap("offers")
-def _(those): return [("ctrl+p", "sessions" if beside_others() else "palette", "ctrl+p"), *(those or [])]
+def _(those): return [("ctrl+p", "sessions" if show("session name", "", True) else "palette", "ctrl+p"), *(those or [])]

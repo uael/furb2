@@ -9,7 +9,6 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `widgets.py` | the widgets of the page. `screen` puts them in their order, from `top` to `foot` |
 | `side.py` | the column at the right: `work`, which a kit gives, the agents, a place for `accounts`, and one for the context |
 | `palette.py` | what ctrl+p finds |
-| `sessions.py` | the other sessions of this machine, in ctrl+p, behind `/sessions` and on the first screen. `do("session", id)` at a key goes there in this terminal |
 | `stopped.py`, `heard.py` | what a stop ends, said before and after it, and whether an agent has read his answer |
 | `unread.py` | which agent said something that he has not looked at yet, and the title of the tab of his terminal |
 | `inner.py` | what a kit asks its own agent, as one row, with better words by `@wrap("inner")` |

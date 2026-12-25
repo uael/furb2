@@ -69,8 +69,6 @@ def folder_of(agent):
   at = agents.get(agent, {}).get("folder") or "."
   return homed(me.folder if at == "." else at if at[0] in "/~" else f"{me.folder.rstrip('/')}/{at}")
 
-def homeless(folder, id): return not folder or folder.endswith(f"/{id}/files")  # it began with no folder, so it works in a place of its own
-
 @widget("top")
 def top():
   some, at = living(), folder_of(view.agent)
@@ -82,8 +80,8 @@ def top():
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
   if (fits_ := not right or me.width >= 80) and not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
   if me.linked and fits_ and not me.beside and not fresh(): right += show("brief", view.agent) or []
-  name = short(headed(own), max(20, min(40, me.width - 2 * edge() - 12 - min(len(last), 12) - sum(len(str(one[0])) for one in right)))) if (own := next((one for one in siblings.rows or [] if one["id"] == getattr(me, "session", None) and one.get("name")), None)) and not fresh() else ""  # which of his windows this is
-  if name == last or name and view.agent != me.first and name != headed(own): name = ""  # beside an agent it stands whole or not at all
+  name = short(own, max(20, min(40, me.width - 2 * edge() - 12 - min(len(last), 12) - sum(len(str(one[0])) for one in right)))) if (own := show("session name")) and not fresh() else ""  # which of his windows this is
+  if name == last or name and view.agent != me.first and name != own: name = ""  # beside an agent it stands whole or not at all
   most = min(me.width // 2, me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
   if len(before) > most: before = clipped if most >= 10 and (clipped := clip_front(before, most)).strip("…/") else ""
   if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != me.first) - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it
@@ -1663,7 +1661,7 @@ def typed():
   if a := turned() or faced(): return plate(column(edit(draft.text, draft.caret, hint="Press enter to answer, or write your own words" if not turned() else "Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"), right=quiet())]) * (me.height >= 20)), "fill", edge="bar", style="warn")
   goes = aimed(draft.text)
   if now.seek is not None and not asks_keys(): return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
-  hint = "You can only read here" if me.may == "read" else f"{view.agent} has finished. A message to it opens it again" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Message {view.agent}" + (f" in {short(headed(own_), 24)}" if (own_ := beside_others()) else "") if view.agent != me.first or items or sending or me.back and not me.whole and not fresh() else "Describe a task, or ask anything"
+  hint = "You can only read here" if me.may == "read" else f"{view.agent} has finished. A message to it opens it again" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Message {view.agent}" + (f" in {short(own_, 24)}" if (own_ := show("session name", "", True)) else "") if view.agent != me.first or items or sending or me.back and not me.whole and not fresh() else "Describe a task, or ask anything"
   soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("will be sent after your last words", "warn")) or quiet()
   return plate(column(edit(draft.text, draft.caret, hint=hint, rest=ghost(), most=max(3, me.height // 3), **({"from": draft.start} if picked() else {}), **({"code": [*([len(part), look_] for part, look_ in python(draft.text[:20000])), [0, ""]]} if draft.python else {})), *steered(goes if goes[:1] not in ("", "@") else view.agent, goes if goes[:1] == "@" else "", soon)), "fill", edge="bar", style="line" if not me.focused else "keyword" if draft.python else "accent")
 

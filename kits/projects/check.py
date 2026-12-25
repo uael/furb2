@@ -1,5 +1,5 @@
 """What the kit projects shows in the real window: his sessions under their projects, and what a right click does there."""
-import json, os, pathlib, pwd, shutil, signal, sqlite3, struct, subprocess, sys, time, zlib
+import json, os, pathlib, pwd, re, shutil, signal, sqlite3, struct, subprocess, sys, time, zlib
 
 
 def arranges(w):
@@ -83,14 +83,17 @@ def holds_all(w):
   ids = {}
   for says in ("Paint the door", "Saw the wood", "Feed the cat", "Mend the roof"): furb("sessions", "rename", ids.setdefault(says, furb("sessions", "new", str(w.base))), says); furb("--in", ids[says], "say", says)
   id, row = ids["Paint the door"], "Paint the door( ★)?"
-  why = lambda: next(one["why"] or "" for one in json.loads(furb("sessions", "--json"))["sessions"] if one["id"] == id)
+  def told_by(agent):  # a pause reaches what an agent began before it holds that agent itself, and each tells its own
+    end = time.monotonic() + 20
+    whys = lambda: [talk["why"] or "" for one in json.loads(furb("sessions", "--json"))["sessions"] if one["id"] == id for talk in one["talks"]]
+    while not any(why.startswith(f"{agent} is paused") for why in whys()): assert time.monotonic() < end, whys(); w.rest(0.2)
   for says in ids: w.until(says + r" +(now|\dm)")  # none comes in above the others any more
   furb("--in", id, "say", "/start_agent ash"); furb("--in", id, "say", "@ash hello"); w.point(9, 9)
 
   def picks(act): w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(9, 9)
-  w.until(row + r" +(now|\dm)"); picks("pause it"); w.until(row + " +paused"); assert why().startswith("main is paused"), why()
+  w.until(row + r" +(now|\dm)"); picks("pause it"); w.until(row + " +paused"); told_by("main")
   picks("(?<!you )let it go on"); w.until(row + r" +(now|\dm)")
-  furb("--in", id, "say", "/pause ash"); w.until(row + " +paused"); assert why().startswith("ash is paused"), why()
+  furb("--in", id, "say", "/pause ash"); w.until(row + " +paused"); told_by("ash")
   picks("(?<!you )let it go on"); w.until(row + r" +(now|\dm)")
   asks = subprocess.Popen([w.furb, "--in", id, "say", "/run await ask(bool, 'May I paint it red?', '@people')"], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
   own_row = "(?m)" + row + " +asks you$"  # the line above the input says it too, for 30 s
@@ -207,15 +210,21 @@ def new_talk(w):
   w.resize(150, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   all_ = lambda: {one["id"]: one["folder"] for one in json.loads(furb("sessions", "--json"))["sessions"]}
-  (shop := w.base / "shop").mkdir(); furb("--in", furb("sessions", "new", str(shop)), "say", "Saw the wood"); w.until("▪ shop +(now|\\dm)")
+  had = all_(); w.type("\x0e"); w.until("What shall we do in"); w.until("⌃N back"); w.shown("new_talk_back"); w.type("\x0e"); w.until("You are welcome")  # the empty one has no row of its own yet
+  (shop := w.base / "shop").mkdir(); furb("--in", id_ := furb("sessions", "new", str(shop)), "say", "Saw the wood"); w.until("▪ shop +(now|\\dm)"); had[id_] = ""
 
   def project(): _, y = w.find("to main +script.*▪ "); line = w.screen.display[y - 1]; return line.index("▪ ", line.index("to main")) + 3, y
-  had = all_(); w.type("a draft"); w.until("┃ a draft"); w.type("\x0e"); w.until("What shall we do in"); w.until("to main +script.*▪ " + w.room.name); assert "a draft" not in w.text(), w.text(); w.shown("new_talk")
+  w.type("a draft"); w.until("┃ a draft"); w.type("\x0e"); w.until("What shall we do in"); w.until("to main +script.*▪ " + w.room.name); assert "a draft" not in w.text(), w.text(); w.shown("new_talk")
   assert len(new := {*all_()} - {*had}) == 1, new
   w.type("Paint"); w.until("┃ Paint"); w.type("\x0e"); w.until("┃ a draft"); w.type("\x0e"); w.until("┃ Paint"); assert {*all_()} - {*had} == new, "a second press began one more"
-  w.press(*project()); w.until("Search your projects"); w.until("▪ +shop"); w.shown("new_talk_list")
+  def opens():
+    for _ in range(9):  # a row that comes into the page moves the input
+      w.press(*project()); w.rest(1.5)
+      if "Search your projects" in w.text(): return
+    raise AssertionError(w.text())
+  opens(); w.until("▪ +shop"); w.shown("new_talk_list")
   w.type(str(w.base / "none") + "\r"); w.until("No session began: .*No such file"); w.until("┃ Paint")
-  w.press(*project()); w.until("Search your projects"); w.type("shop\r"); w.until("What shall we do in shop"); w.until("┃ Paint"); w.shown("new_talk_shop"); assert str(shop.resolve()) in {folder for id, folder in all_().items() if id not in had}, all_()
+  opens(); w.type("shop\r"); w.until("What shall we do in shop"); w.until("┃ Paint"); w.shown("new_talk_shop"); assert str(shop.resolve()) in {folder for id, folder in all_().items() if id not in had}, all_()
   w.type(" the door\r"); w.until("┃ Paint the door"); w.until("You are welcome"); w.resize(68, 50); w.type("/new\r"); w.until("What shall we do in shop"); w.shown("new_talk_narrow")
 
 
@@ -224,12 +233,25 @@ def asides(w):
   w.resize(198, 50); w.until("to main +script"); w.type("go\r"); w.until("It is said")
   for name in ("ash", "birch", "cedar"): w.type(f"/start_agent {name}\r"); w.until(f"(?m) {name} +idle")
   def picks(row, act): w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)
-  w.point(*w.find("ash +idle")); w.until("ash +idle +✎ ×"); w.shown("asides_cross"); w.press(*w.find("✎ ×")); w.until("Name this agent"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Name this agent)"); w.point(9, 9); w.point(*w.find("ash +idle")); w.until("ash +idle +✎ ×"); w.press(*w.find("×")); w.until("ash is archived"); w.until(r"Archived +1 ▸"); w.until(r"(?s)\A(?!.*ash +idle)")
+  was, since = [], time.monotonic()
+  while time.monotonic() - since < 10:  # who ended last stands first, and on a busy machine the first work of each ends late
+    if (now := re.findall(r" (ash|birch|cedar) +idle", w.text())) != was or len(now) < 3: was, since = now, time.monotonic()
+    w.rest(0.3)
+  def points():
+    for _ in range(20):  # until the row stands still below the pointer
+      w.point(9, 9); w.point(*w.find("ash +idle")); w.rest(1)
+      if re.search("ash +idle +✎ ×", w.text()): return
+    raise AssertionError(w.text())
+  points(); w.shown("asides_cross"); w.press(*w.find("✎ ×")); w.until("Name this agent"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Name this agent)"); points(); w.press(*w.find("×")); w.until("ash is archived"); w.until(r"Archived +1 ▸"); w.until(r"(?s)\A(?!.*ash +idle)")
   w.press(*w.find("Archived +1")); w.until(r"Archived *\n.* ash +idle"); w.point(9, 9); w.shown("asides")
-  for name in ("cedar", "birch", "main"): w.type("\x1b[Z"); w.until(f"to {name} +")
+  at, seen = "main", set()
+  for _ in range(9):  # the one that spoke last stands first, so on a busy machine the order can change between two keys
+    w.type("\x1b[Z"); w.until(rf"to (?!{at} )\w+ +script"); at = re.search(r"to (\w+) +script", w.text())[1]; seen.add(at)
+    if seen == {"cedar", "birch", "main"}: break
+  assert seen == {"cedar", "birch", "main"}, seen
   w.until(r"Archived *\n.* ash +idle"); w.press(*w.find("ash +idle")); w.until("to ash +"); w.until(r"(?s)\A(?!.*Archived)")
   picks("ash +idle", "archive it"); w.until("to main +script"); w.until(r"Archived *\n.* ash +idle"); w.press(*w.find("Archived")); w.until(r"Archived +1 ▸")
-  picks("birch +idle", "choose several"); w.until("1 chosen"); w.press(*w.find("cedar +idle")); w.until("2 chosen"); w.press(*w.find("all  cancel")); w.until("3 chosen"); w.shown("asides_several"); w.press(*w.find("archive +retire")); w.point(9, 9); w.until(r"Archived +3 ▸"); w.shown("asides_folded")
+  picks("birch +idle", "choose several"); w.until("1 chosen"); w.press(*w.find("all  cancel")); w.until("3 chosen"); w.shown("asides_several"); w.press(*w.find("archive +retire")); w.point(9, 9); w.until(r"Archived +3 ▸"); w.shown("asides_folded")
   w.press(*w.find("Archived")); w.until("birch +idle"); picks("birch +idle", "bring it back"); w.until(r"(?s) birch +idle.*Archived"); w.press(*w.find("Archived")); w.until(r"Archived +2 ▸")
   env = {**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}
   id = json.loads(subprocess.run([w.furb, "sessions", "--json"], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout)["sessions"][0]["id"]

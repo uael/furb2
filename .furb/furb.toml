@@ -86,7 +86,7 @@ skills = ["team", "kits", "model-text", "design-kits"]
 
 [[kits.team.experts]]
 name = "speech"
-owns = ["kits/voice", "kits/dictation", "kits/projects", "kits/naming", "crates/furb-window/widgets/sessions.py"]
+owns = ["kits/voice", "kits/dictation", "kits/projects", "kits/naming"]
 skills = ["team", "kits", "design-kits", "window-feel", "testing"]
 
 [[kits.team.experts]]

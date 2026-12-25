@@ -94,7 +94,7 @@ def lays_by():
 def quiet():
   """One word at the end of the row under the input, on what he can bring back."""
   if 0 < draft.back <= len(reached()):
-    of = next((headed(one) for one in siblings.rows or [] if one["id"] == all_sent().get("/run " * draft.python + whole(draft.text))), "")
+    of = (from_ := all_sent().get("/run " * draft.python + whole(draft.text))) and show("session name", from_) or ""
     return (f"{draft.back} of {len(now.sought)}" + f"  from {short(of, 24)}" * bool(of), "faint")
   if now.missed > me.now: again(now.missed - me.now); return ("nothing you sent fits" if draft.text else "you sent nothing yet", "faint")
   if rest(): return [("→", "dim", "key right"), (" accept", "faint", "key right")]

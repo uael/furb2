@@ -676,7 +676,7 @@ async def ask(title, value="", lines=False, hint=""):
 helpers = {}
 class Program:
   """A file of a kit that runs beside this window, in ~/.furb/state/<kit>. heard(line) gets each line of JSON that it writes, and
-  heard(None) its end, with why it failed in .why. It ends when what it reads does: after end(), with this window, or with the version of the
+  heard(None) its end, with why it failed in .why. With no file it is furb itself, which tells of the sessions of this machine. It ends when what it reads does: after end(), with this window, or with the version of the
   code that started it. Between its lines {"busy": true} and {"busy": false} no newer furb takes the place of this window. A kit that came
   with the folder of a project starts one only when this person turned it on for that folder in his own file."""
   why, busy = "", False
@@ -685,7 +685,7 @@ class Program:
     me.count += 1
     self.name = f"program{me.count}"
     helpers[self.name] = self
-    do("start", self.name, {"kit": self.kit, "file": file, "words": [str(w) for w in words]})
+    do("start", self.name, {"kit": self.kit if file else "furb", "file": file, "words": [str(w) for w in words]})
   def say(self, **line): do("give", self.name, line)
   def end(self): do("give", self.name)  # no line follows
 
@@ -861,6 +861,7 @@ def when(at): return time.strftime("%H:%M:%S" if clock(at)[2:3] == ":" else "%a 
 where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and how many of its rows are below, or None at the end
 now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, aim=None, looks=False, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
 def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k" if n < 1_000_000 else f"{n / 1_000_000:.1f}M".replace(".0M", "M")
+def homeless(folder, id): return not folder or folder.endswith(f"/{id}/files")  # it began with no folder, so it works in a place of its own
 def breadth():
   """How wide the list of agents and the context are, which stand in one column."""
   return min(48 if me.wide >= 180 else 40 if me.wide >= 140 else 34, me.wide - 4)
