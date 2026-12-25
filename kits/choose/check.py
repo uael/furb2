@@ -372,6 +372,9 @@ def reads_on(w):
   ink = lambda seek: next(w.screen.buffer[y][line.index(seek)].fg for y, line in enumerate(w.screen.display) if seek in line)
   w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("1 to .* of 68 lines"); w.until("2  Leave it"); w.until("3  Type your own")
   assert len({ink("-  old(row)"), ink("+  new(row)"), ink("  def keep(row)")}) == 3, "a change has no colors of its own"
+  row_ = next(y for y, line in enumerate(w.screen.display) if "Shall it stand" in line); heavy = lambda y, x: w.screen.buffer[y][x].bold
+  bold_ = heavy(row_, w.screen.display[row_].index("Shall")), heavy(row_ + 2, w.screen.display[row_ + 2].index("def"))
+  assert bold_ == (True, False), f"what asks is bold, and what is known below it: {bold_}"
   w.type("\t"); w.until("enter +answer"); stood = w.find("2  Leave it")
   for _ in range(9): w.type("\x1b[6~"); w.rest(0.15)
   w.until("step 59"); w.until("to 68 of 68 lines"); assert w.find("2  Leave it") == stood, "the answers move while he reads"

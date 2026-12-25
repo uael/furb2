@@ -9,8 +9,8 @@ async def models():
   """The models that can answer now, as {name: its efforts}. One of another maker sees what you overlook."""
   return await _models()
 
-def fork(label="fork", keep=None, source="", model="", first_programs=()):
-  """Begin a copy of you as you stand, for its name, or of source, an agent that has read much. keep picks what your copy reads of your past, as in forget(): fork(keep=lambda history: history[:40]) is you at an earlier point."""
+def fork(label="", keep=None, source="", model="", first_programs=()):
+  """Begin a copy of you as you stand, for its name, as main2, or of source, an agent that has read much. keep picks what your copy reads of your past, as in forget(): fork(keep=lambda history: history[:40]) is you at an earlier point."""
   return _begin(label, source or me.name, model, keep, first_programs)
 
 async def consult(answer_type, message, who=""):
@@ -263,6 +263,7 @@ def _begin(label, source, model, keep, first_programs, bare=False, once=False):
   person = (getattr(asking.get(), "who", "") or "")[:1] == "@"
   deep = 1 if person else me.given.get("deep", 0) + 1
   if not person and 0 < settings["deep"] < deep: raise Refused(f"you stand {deep - 1} agents below the first one, each begun by the one above it, and /config kits.agents.deep lets no more. Do this work yourself, or answer who asked you with what is left, so that he shares it out")
+  if not label: label = me.given["by"] if source == me.name and re.fullmatch(re.escape(me.given.get("by") or "\n") + r"\d+", source) else source  # the host adds the number, and a copy of main2 is main3
   if not once and not person: _crowded()
   if keep is not None and source != me.name:
     if callable(keep): raise Refused("a function picks from your own past alone. Of another agent name the parts: keep=['ask12', 'reply14'], or cut there: first_programs=[\"forget(lambda history: history[:40], '')\"]")

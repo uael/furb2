@@ -67,6 +67,7 @@ PLANTS = [
   ("the word of another agent ends a pause", '  if who[0] != "@" or to[:1] == "@": return\n', ""),
   ("a step wakes the agent for good", 'if kind == "reply" and getattr(me, "step", None): _held', 'if False: _held'),
   ("a copy reads what was left out", "  if cut: _leave(", "  if False: _leave("),
+  ("a copy with no name is called as its maker with two numbers", "  if not label: label = me.given[\"by\"] if", "  if not label: label = \"\" if"),
   ("two copies of one moment get one cut", ' if f"{n}" not in _cuts)', ")"),
   ("a cut stays behind in its source", '(_cuts.pop(given.get("cut"), None), name)[1]', "name"),
   ("a copy is taken from its source at another moment", "loop().row if source == me.name else 0", "0"),
@@ -136,6 +137,15 @@ def cuts(texts, Walk):
   w, give = begun(texts, Walk); give("await fork('a', keep=lambda history: history[:3])")
   before = len(w.furb.history); [(name, _)] = waiting(w, "begin"); w.give(name, "a")
   if len(w.furb.history) < before or w.furb.me.cuts: return f"the source keeps {len(w.furb.history)} of {before} parts and the cuts {[*w.furb.me.cuts]}"
+
+def called(texts, Walk):
+  """A copy that nobody names bears the name of its source, to which the session adds a number, and the copy of a copy does too."""
+  w, give = begun(texts, Walk); give("a = fork(); b = fork(source='judge'); c = fork('mine')")
+  if (got := [words[0] for _, words in waiting(w, "begin")]) != ["agent1", "judge", "mine"]: return f"the copies are called {got}"
+  for name, wants in ("main2", "main"), ("hand", "hand"), ("mainly2", "mainly2"):
+    w = Walk(texts, ["agents"]); w.step("created", name, "haiku", {"by": "main"}); w.say("")
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["a = fork()", 100])
+    if (got := [words[0] for _, words in waiting(w, "begin")]) != [wants]: return f"a copy of {name} is called {got}"
 
 def half(texts, Walk):
   """A copy of an agent whose first programs still run does the rest of them itself, the one under way too, before it is asked anything."""
@@ -533,7 +543,7 @@ def carried(texts, Walk):
   told = "\n".join(text for _, text in w.furb.history + w.furb.inbox)
   if "no session is named s 2" not in told: return f"the agent reads {told[-300:]}"
 
-SCENES = {"words to another session": carried, "a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
+SCENES = {"words to another session": carried, "a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "a copy that nobody names": called, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""

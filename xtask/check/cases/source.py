@@ -2,7 +2,7 @@ def source(s):
   """`inspect.getsource` of a function of furb raised, a path that stood was not there for Python, and a fault in a library did not name the line of the agent."""
   (s.work / "f").write_text("one\n")
   law((got := s.answer(s.ask("a", "def mine(): return 1\nanswer([inspect.getsource(f).splitlines()[0] for f in (mine, bash, fork, Text, send, json.dumps)])")))
-    == ["def mine(): return 1", 'def bash(command, stdin="", timeout=600, ok=(0,), show=None):', 'def fork(label="fork", keep=None, source="", model="", first_programs=()):', "class Text(str):", "def send(kind, *words):", "def dumps(obj, *, skipkeys=False, ensure_ascii=True, check_circular=True,"],
+    == ["def mine(): return 1", 'def bash(command, stdin="", timeout=600, ok=(0,), show=None):', 'def fork(label="", keep=None, source="", model="", first_programs=()):', "class Text(str):", "def send(kind, *words):", "def dumps(obj, *, skipkeys=False, ensure_ascii=True, check_circular=True,"],
     "the code of what an agent calls begins with", got)
   got = s.answer(s.ask("b", """import subprocess
 def tried(f):

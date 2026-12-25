@@ -393,6 +393,12 @@ def body(a, f, s, rows, used):
   if narrow: return [*rows, shown]
   return [row(column(*rows, w=beside), text(" ", w=2), column(shown, grow=True))]
 
+def asks_first(said):
+  """What asks stands bold in the first line, and what is known below it, unless that line has marks of its own or is a whole paragraph."""
+  first, _, rest = said.strip().partition("\n")
+  if len(first) > 160 or re.match(r"[#>|\-+!]|\d+[.)] ", first) or re.search(r"[*_`\[]", first): return said
+  return f"**{first}**" + f"\n\n{rest.lstrip()}" * bool(rest.strip())
+
 def title(a, wide): return short(re.sub(r"[*`#]", "", str(a.words[2])).strip().split("\n")[0], wide)
 
 @widget("questions")
@@ -425,7 +431,7 @@ def cards():
   if on: which.at = name(a)
   if a.end is not None:
     why = f"{a.answered} answered first: {told(a.value)}" if a.answered else f"the question is closed: {a.error or told(a.value)}"
-    return column(*late, plate(column(text(asker(a), (" asked", "dim")), fitted("over", a.words[2], 0, width(), max(4, me.height - 18))[0], "", text((why, "dim"))), "fill", edge="bar", style="warn"))
+    return column(*late, plate(column(text(asker(a), (" asked", "dim")), fitted("over", asks_first(a.words[2]), 0, width(), max(4, me.height - 18))[0], "", text((why, "dim"))), "fill", edge="bar", style="warn"))
   s = held(a, f)
   wide = max(6, min(24, width() // len(those) - 5))
   of = numbers()
@@ -441,7 +447,7 @@ def cards():
   if small := low(a, f, s, rows, me.height - 18 - used): return head(*parts, *small)
   answers = body(a, f, s, rows, used)
   # What asks can be longer than the screen, and its answers stand in sight all the same.
-  said, more = fitted("read", a.words[2], s.read, width(), max(4, me.height - 19 - used - sum(tall(one, width()) for one in answers)))
+  said, more = fitted("read", asks_first(a.words[2]), s.read, width(), max(4, me.height - 19 - used - sum(tall(one, width()) for one in answers)))
   return head(said, more and text(*more, cut=True), "", *parts, *answers)
 
 @wrap("talk")

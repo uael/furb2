@@ -235,7 +235,8 @@ async def rewind(line=""):
   if how is None: return
   words, to = HOW[how], ""
   if words == " copy=":
-    name = await ask("Name the copy", "again")
+    base = one.agent.rstrip("0123456789") or one.agent
+    name = await ask("Name the copy", next(f"{base}{n}" for n in range(2, 9999) if f"{base}{n}" not in agents))
     if not name: return
     words, to = words + re.sub(r"\W+", "-", name), f"@{name} "
   send(command=f"/rewind {one.row}{words}", to=one.agent)
