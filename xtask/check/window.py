@@ -408,16 +408,20 @@ def scrolls(w):
 
 def pasted(w):
   """A message of thousands of lines stands as its first rows, opens at a click, and slows no key."""
-  w.until("to main +script")
+  w.until("to main +script"); w.rest(1)
+  def keys():
+    """The seconds until each of twelve keys stands, the quickest first: what else a machine does only ever adds to one."""
+    took = []
+    for n in range(12): w.type("x"); took.append(w.until("x" * (n + 1)))
+    w.type("\x15"); w.until(r"(?s)\A(?!.*xxx)"); return sorted(took)
+  alone = keys()
   w.type("\x1b[200~" + "\n".join(f"row **{n}** of a paste" for n in range(5000)) + "\x1b[201~")
   w.until("pasted|5,?000|4999")
   w.type("\r")
   w.until("heard")
-  took = []
-  for n in range(12): w.type("x"); took.append(w.until("x" * (n + 1)))
-  took.sort()
-  print(f"    a key beside a paste of 5,000 lines: {took[6] * 1000:.1f} ms at the median, {took[-1] * 1000:.1f} ms at most")
-  assert took[6] < 0.05, took
+  took = keys()
+  print(f"    a key beside a paste of 5,000 lines: {took[0] * 1000:.1f} ms at best and {took[6] * 1000:.1f} at the median, and with none {alone[0] * 1000:.1f} and {alone[6] * 1000:.1f}")
+  assert took[0] < 2 * alone[0] + 0.03, (took, alone)  # by the machine that plays it: one of GitHub takes 50 ms for a key with no paste too
   at = next(n for n, line in enumerate(w.text().splitlines()) if "5,000\u00a0lines" in line)
   w.type(f"\x1b[<0;8;{at + 1}M\x1b[<0;8;{at + 1}m")
   w.until("row ..12.. of a paste")  # it opens downward from the row that he pressed
