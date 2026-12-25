@@ -1,0 +1,52 @@
+plants-2: holds (96.1 s, 122 of processor)
+breaks-3: holds (133.3 s, 324 of processor)
+gone: holds (11.1 s, 2 of processor)
+replies: holds (3.6 s, 4 of processor)
+commands: holds (19.4 s, 40 of processor)
+choose: holds (5.9 s, 5 of processor)
+installs: holds (57.8 s, 36 of processor)
+states_seen: fails (187.7 s, 36 of processor)
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      for one in map(json.loads, life.answers(asked)):
+                                 ~~~~~~~~~~~~^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 88, in answers
+      self.give(line)
+      ~~~~~~~~~^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 73, in give
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  judged.Unjudged: the session of this folder went while it was asked
+  Exception in thread Thread-11 (one):
+  Traceback (most recent call last):
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 72, in give
+      try: self.link.stdin.write(json.dumps(line).encode() + b"\n"); self.link.stdin.flush()
+                                                                     ~~~~~~~~~~~~~~~~~~~~~^^
+  BrokenPipeError: [Errno 32] Broken pipe
+  
+  During handling of the above exception, another exception occurred:
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.14/threading.py", line 1082, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "/usr/lib/python3.14/threading.py", line 1024, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/states.py", line 193, in one
+      for said in [{"opened": "states"}] * ("open" in asked) + page.answers(asked, life): file.write(json.dumps(said).encode() + b"\n")
+                                                               ~~~~~~~~~~~~^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/states.py", line 59, in answers
+
+states_seen: fails (89.1 s, 10 of processor)
+  SEEN a widget that raises: ['first: top of zz failed: ZeroDivisionError: division by zero at line 2 of zz', 'rests: top of zz failed: ZeroDivisionError: division by zero at line 2 of zz']
+  NOT SEEN a sign that comes by chance: ["first: '(?s)What shall we do.*Or begin with' did not come in 80 s:", "rests: two runs differ in row 2, '1798221300.918046' and '1798221300.906226', in column 15: ('1', 'default', 'default', False, False, False, False, False, False) and ('0', 'default', 'default', False, False, False, False, False, False)"]
