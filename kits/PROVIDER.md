@@ -59,7 +59,7 @@ Between two rows `turn` all rows `program ..` are the words of the model, joined
  "accounts": [{"name": "second", "of": "claude", "who": "ada@example.com", "why": "at its weekly limit", "until": 1766700000, "limits": {"week": [1, 1766700000]}}]}
 ```
 
-`by` is the account that would answer now, else null and `why`. `first` is the model of a person who chose none. `services` maps each service that he can sign in to by a key to the page where he makes one.
+`by` is the account that would answer now, else null and `why`. The accounts of a service stand in the order in which they serve. `first` is the model of a person who chose none. `services` maps each service that he can sign in to by a key to the page where he makes one.
 
 ## Sign in
 

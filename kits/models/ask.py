@@ -319,11 +319,14 @@ def models():
     for account in own:
       try: all_.update(maker(service).models(account, settings))
       except (Fault, ValueError, KeyError, *LOST) as no: account.out = 1, time.time(), str(no if isinstance(no, Fault) else far(account.name, no))
+    if settings["order"] != "list": own.sort(key=Account.lost)
+    for account in own:
       known, end = account.known(), account.ends("")
-      rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or known.get("why") if account.out[0] or end > time.time() else None, "until": end if end > time.time() else None, "limits": known.get("limits") or {}, "free": known.get("free") or []})
+      limits = {name: [share, until] if (until or end) > time.time() else [0, None] for name, (share, until) in (known.get("limits") or {}).items()}
+      if known.get("free"): limits["free reset"] = 0, min(known["free"])
+      rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or known.get("why") if account.out[0] or end > time.time() else None, "until": end if end > time.time() else None, "limits": limits})
     for name, one in (all_ or listed(service)).items():
       able = [account for account in own if account.ready(name, 1e9)]
-      able.sort(key=lambda account: 0 if settings["order"] == "list" else account.lost())
       told[name if service == "claude" else "%s/%s" % (service, name)] = {"efforts": one.get("efforts") or [], "reads": one.get("reads"), "model": one.get("model"), "by": able[0].name if able else None, "why": None if able else "; ".join(account.out[2] or account.known().get("why") or "" for account in own)}
   services = [*dict.fromkeys(["claude", "codex", *(one.get("of", one["name"]) for one in settings["accounts"]), *openai.here()])]
   work = [threading.Thread(target=look, args=(service,), daemon=True) for service in services]

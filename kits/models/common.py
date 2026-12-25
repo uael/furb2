@@ -262,13 +262,15 @@ def by_page(page, port=0):
   back = "http://localhost:%d/auth/callback" % server.server_address[1]
   challenge = base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b"=").decode()
   threading.Thread(target=server.serve_forever, daemon=True).start()
-  threading.Thread(target=lambda: [found.put(line) for line in sys.stdin], daemon=True).start()
+  threading.Thread(target=lambda: [found.put(line) for line in sys.stdin] + [found.put("")], daemon=True).start()
   say(open=page(back, state, challenge), says="Allow furb on this page")
   say(asks="When the browser stands on another machine: the address of the page that it cannot open")
   until = time.time() + 900
   while time.time() < until:
-    try: words = dict(urllib.parse.parse_qsl(found.get(timeout=1).strip().partition("?")[2]))
+    try: said = found.get(timeout=1).strip()
     except queue.Empty: continue
+    if not said: raise Fault("person", "the sign-in was given up")
+    words = dict(urllib.parse.parse_qsl(said.partition("?")[2]))
     if words.get("state", state) != state: continue
     if "code" in words: return words["code"], proof, back
     if "error" in words: raise Fault("person", "the page gave no sign-in: %s" % (words.get("error_description") or words["error"]))

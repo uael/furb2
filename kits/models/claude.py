@@ -168,12 +168,14 @@ def login(name, account, settings):
   if name == KEY["name"]: return keyed(given, "console.anthropic.com/settings/keys")
   if name != "claude": given.setdefault("folder", "~/.claude-" + re.sub(r"\W+", "-", name).lower())
   if given.get("folder"): os.makedirs(os.path.expanduser(given["folder"]), mode=0o700, exist_ok=True)
-  child, said, told = subprocess.Popen(settings["claude"] + ["auth", "login"], env=signs(given), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT), "", False
+  # The page is opened where he sits, and not on this machine.
+  child, said, told = subprocess.Popen(settings["claude"] + ["auth", "login"], env=dict(signs(given), BROWSER="true"), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT), "", False
 
   def types():
     for line in sys.stdin:
       child.stdin.write(line.encode())
       child.stdin.flush()
+    child.terminate()  # he gave it up
   threading.Thread(target=types, daemon=True).start()
   timer = threading.Timer(900, child.kill)
   timer.daemon = True
