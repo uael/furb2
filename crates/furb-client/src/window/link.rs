@@ -1,10 +1,10 @@
-//! link: how a window stands in touch with the daemon. One thread joins it, reads each line, and joins again once it is gone. Another one writes. So neither a
-//! daemon that hangs nor a full socket ever holds a key.
+//! link: how a window stands in touch with the daemon, and with the programs that its widgets begin beside it. One thread joins the daemon, reads each line, and
+//! joins again once it is gone. Another one writes. So neither a daemon that hangs nor a full socket ever holds a key. A program has such threads of its own.
 use super::Events;
-use crate::Result;
+use crate::{Fault, Result};
 use furb_protocol::{Mouth, Place, join};
 use serde_json::value::RawValue;
-use std::{io::{Read as _, Write as _}, os::unix::net::UnixStream, sync::mpsc::{Receiver, SyncSender, channel, sync_channel}, thread, time::{Duration, Instant}};
+use std::{collections::HashMap, io::{BufRead as _, BufReader, Read as _, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, process::{Command, Stdio}, sync::{Arc, mpsc::{Receiver, SyncSender, channel, sync_channel}}, thread, time::{Duration, Instant}};
 
 /// The milliseconds before it joins again, by how many links ended since one stood for [`LONG`]. The first come soon, since a kill is over at once.
 const AGAIN: [u64; 6] = [0, 50, 100, 250, 1000, 5000];
@@ -21,11 +21,31 @@ enum Heard {
   Linked(Way),
   Told(String),
   Lost(String),
+  /// A program with this name wrote a line, or ended for this reason.
+  Line(String, String),
+  Ended(String, String),
+}
+
+/// Gives the window something to hear, and wakes it.
+#[derive(Clone)]
+struct Says(SyncSender<Heard>, Arc<UnixStream>);
+
+impl Says {
+  /// Whether the window still hears.
+  fn say(&self, heard: Heard) -> bool {
+    let goes_on = self.0.send(heard).is_ok();
+    // One that is full wakes the window already.
+    let _full = (&*self.1).write(&[1]);
+    goes_on
+  }
 }
 
 pub(super) struct Link {
   hears: Receiver<Heard>,
+  says: Says,
   way: Option<Way>,
+  /// The programs beside the window by their names. Each takes lines until its sender goes, which shuts its stdin.
+  beside: HashMap<String, SyncSender<String>>,
   /// Has something to read once there is something to hear.
   pub(super) wakes: UnixStream,
   /// The last step did not take all that came.
@@ -37,14 +57,10 @@ impl Link {
     let ((wakes, wake), (says, hears)) = (UnixStream::pair()?, sync_channel(MOST));
     wakes.set_nonblocking(true)?;
     wake.set_nonblocking(true)?;
-    let place = place.clone();
-    thread::Builder::new().name("link".to_owned()).spawn(move || holds(&place, |heard| {
-      let goes_on = says.send(heard).is_ok();
-      // One that is full wakes the window already.
-      let _full = (&wake).write(&[1]);
-      goes_on
-    }))?;
-    Ok(Self { hears, way: None, wakes, more: false })
+    let says = Says(says, Arc::new(wake));
+    let (place, own) = (place.clone(), says.clone());
+    thread::spawn(move || holds(&place, &own));
+    Ok(Self { hears, says, way: None, beside: HashMap::new(), wakes, more: false })
   }
 
   /// Gives the widgets what the daemon said. Between two links that is nothing: what is left of the one before is of no use to a sandbox that begins anew.
@@ -65,6 +81,17 @@ impl Link {
           self.way = None;
           events.add(&("lost", why))?;
         }
+        Heard::Line(name, line) => {
+          size += line.len();
+          match serde_json::from_str::<&RawValue>(&line) {
+            Ok(value) => events.add(&("line", name, value))?,
+            Err(_) => events.add(&("line", name, line))?,
+          }
+        }
+        Heard::Ended(name, why) => {
+          self.beside.remove(&name);
+          events.add(&("ended", name, why))?;
+        }
       }
     }
     self.more = size >= STEP;
@@ -78,8 +105,46 @@ impl Link {
     }
   }
 
-  /// Begins another link, which tells everything from the start.
-  pub(super) fn anew(&mut self) { self.way = None; }
+  /// Begins a program beside the window, in the environment and the folder of the window. A key of the terminal ends the window alone, and never this one.
+  pub(super) fn starts(&mut self, name: &str, words: &[String]) -> Result<()> {
+    let [program, words @ ..] = words else { return Err(Fault("the command is empty".to_owned())) };
+    let mut child = Command::new(program).args(words).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn().map_err(Fault::at(program))?;
+    let ((gives, takes), pipes) = (sync_channel::<String>(MOST), (child.stdin.take(), child.stdout.take(), child.stderr.take()));
+    let (Some(mut stdin), Some(stdout), Some(stderr)) = pipes else { return Ok(()) };
+    thread::spawn(move || while takes.recv().is_ok_and(|line| writeln!(stdin, "{line}").is_ok()) {});
+    let last = thread::spawn(|| BufReader::new(stderr).lines().map_while(Result::ok).last());
+    let (says, own) = (self.says.clone(), name.to_owned());
+    thread::spawn(move || {
+      for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+        says.say(Heard::Line(own.clone(), line));
+      }
+      let (end, said) = (child.wait(), last.join().ok().flatten());
+      let why = match end {
+        Ok(end) if end.success() => String::new(),
+        Ok(end) => said.unwrap_or_else(|| end.to_string()),
+        Err(why) => why.to_string(),
+      };
+      says.say(Heard::Ended(own, why));
+    });
+    self.beside.insert(name.to_owned(), gives);
+    Ok(())
+  }
+
+  /// Gives a program one line of JSON, or shuts its stdin with `null`, by which it knows that it shall end.
+  pub(super) fn says(&mut self, name: &str, line: &str) -> Result<()> {
+    if line == "null" {
+      self.beside.remove(name);
+    } else if self.beside.get(name).is_some_and(|gives| gives.try_send(line.to_owned()).is_err()) {
+      return Err(Fault(format!("{name} takes no line")));
+    }
+    Ok(())
+  }
+
+  /// Begins another link, which tells everything from the start. The programs hear the end of the widgets that began them.
+  pub(super) fn anew(&mut self) {
+    self.way = None;
+    self.beside.clear();
+  }
 
   /// Waits a moment until all that was said is out.
   pub(super) fn end(&mut self) {
@@ -91,7 +156,7 @@ impl Link {
 }
 
 /// Joins the daemon again and again, until nobody hears it any more.
-fn holds(place: &Place, say: impl Fn(Heard) -> bool) {
+fn holds(place: &Place, says: &Says) {
   let mut missed = 0;
   loop {
     let begun = Instant::now();
@@ -103,19 +168,19 @@ fn holds(place: &Place, say: impl Fn(Heard) -> bool) {
           writes(mouth, &takes);
           drop(ends);
         });
-        if !say(Heard::Linked((gives, ended))) {
+        if !says.say(Heard::Linked((gives, ended))) {
           return;
         }
         loop {
           match ears.line() {
-            Ok(Some(line)) => if !say(Heard::Told(line)) { return },
+            Ok(Some(line)) => if !says.say(Heard::Told(line)) { return },
             Ok(None) => break String::new(),
             Err(why) => break why.to_string(),
           }
         }
       }
     };
-    if !say(Heard::Lost(why)) {
+    if !says.say(Heard::Lost(why)) {
       return;
     }
     missed = if begun.elapsed() > LONG { 0 } else { missed + 1 };
@@ -123,11 +188,8 @@ fn holds(place: &Place, say: impl Fn(Heard) -> bool) {
   }
 }
 
-/// Writes until the window lets go of the link or the daemon is gone. The end of the mouth is the end of the link.
+/// Writes until the window lets go of the link or the daemon is gone, and ends the link then.
 fn writes(mut mouth: Mouth, takes: &Receiver<String>) {
-  while let Ok(line) = takes.recv() {
-    if mouth.text(&line).is_err() {
-      return;
-    }
-  }
+  while takes.recv().is_ok_and(|line| mouth.text(&line).is_ok()) {}
+  mouth.end();
 }

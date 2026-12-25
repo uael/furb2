@@ -2,7 +2,7 @@
 use furb_client::{Fault, List, Result, face::{Act, BOLD, CARET, CLUSTERS, Cell, DIMMED, Face, GAP, HANDED, ITALIC, Input, OPEN, Page, REVERSE, Room, SPACE, STRIKE, Style, UNDER, put}, text};
 use furb_machine::now;
 use bumpalo::Bump;
-use rustix::{io::{self as calls, Errno}, termios::{self, InputModes, LocalModes, OptionalActions, OutputModes, Termios}};
+use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::{self as calls, Errno}, termios::{self, InputModes, LocalModes, OptionalActions, OutputModes, Termios}};
 use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM, SIGWINCH}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
@@ -193,8 +193,13 @@ impl Term {
     }
     let mut raw = was.clone();
     raw.make_raw();
-    let term = Self { stdin, stdout: io::stdout(), signals, was, rest: Rest::default(), reports: false, images: None, shown: Shown::default() };
+    let mut term = Self { stdin, stdout: io::stdout(), signals, was, rest: Rest::default(), reports: false, images: None, shown: Shown::default() };
     termios::tcsetattr(&term.stdin, OptionalActions::Now, &raw).map_err(Fault::at("the terminal"))?;
+    // What he typed before counts too. Until now the terminal made another sign of each enter.
+    let (mut typed, waits) = ([0; 1 << 10], PollFd::new(&term.stdin, PollFlags::IN));
+    if !held && poll(&mut [waits], Some(&Timespec::default())).is_ok_and(|many| many > 0) && let Ok(size) = calls::read(&term.stdin, &mut typed) {
+      term.rest.bytes.extend(typed.iter().take(size).map(|byte| if *byte == b'\n' { b'\r' } else { *byte }));
+    }
     if !held || env::var_os(HANDED).is_none() {
       term.write(SCREEN)?;
     }

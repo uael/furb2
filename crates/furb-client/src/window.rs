@@ -12,7 +12,7 @@ use furb_machine::now;
 use hand::Hand;
 use link::Link;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
-use serde::{Deserialize, Serialize, de::IgnoredAny};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, value::RawValue};
 use sha2::{Digest as _, Sha256};
 use std::{env, ffi::OsStr, fs::{self, File}, io::Write as _, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, thread, time::{Duration, SystemTime}};
@@ -57,7 +57,7 @@ struct Answer<'a> {
   /// When they want the next step, if nothing comes before.
   clock: Option<f64>,
   #[serde(borrow)]
-  calls: Vec<(String, &'a RawValue, IgnoredAny)>,
+  calls: Vec<(String, &'a RawValue, &'a RawValue)>,
   /// The whole page, or nothing when it stays as it is.
   #[serde(borrow)]
   page: Option<&'a RawValue>,
@@ -73,6 +73,8 @@ enum Goes {
 
 struct Window<'a> {
   here: &'a Here<'a>,
+  /// The session that he sees, as the widgets named it last. The next sandbox and the next program begin with it.
+  session: String,
   interpreter: Interpreter,
   /// The text of their kernel and of the widgets.
   texts: [String; 2],
@@ -135,7 +137,8 @@ fn snapshot(here: &Here<'_>, interpreter: &str, kernel: &str, engine: &str) -> P
 pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let cache = &here.place.cache;
   fs::create_dir_all(cache).map_err(Fault::at(cache))?;
-  let (link, mut face, texts) = (Link::start(here.place)?, (here.face)()?, texts(&here.place.root)?);
+  // The terminal first, so that what he types meanwhile comes as it was typed.
+  let (mut face, link, texts) = ((here.face)()?, Link::start(here.place)?, texts(&here.place.root)?);
   let room = face.room();
   // To compile the interpreter and to read the widgets for the first time takes seconds, and a screen with nothing on it reads as a crash.
   if !fs::read_dir(cache).is_ok_and(|all| all.flatten().any(|one| one.file_name().to_string_lossy().starts_with("window."))) {
@@ -144,18 +147,18 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let interpreter = Interpreter::new(&here.place.interpreter, cache)?.with_fuel(FUEL);
   let sandbox = fresh(here, &interpreter, &texts)?;
   let mut window = Window {
-    here, interpreter, texts, sandbox, face, painter: Painter::default(), hand: Hand::default(), link, room, row: 0, clock: None, next: Events::default(), cuts: 0, faults: 0, failed: 0.0,
+    here, session: here.session.to_owned(), interpreter, texts, sandbox, face, painter: Painter::default(), hand: Hand::default(), link, room, row: 0, clock: None, next: Events::default(), cuts: 0, faults: 0, failed: 0.0,
     picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, wrong: String::new(), goes: Goes::On,
   };
   window.begin()?;
   window.live()?;
   window.link.end();
-  let Window { goes, mut face, .. } = window;
+  let Window { goes, mut face, session, .. } = window;
   match goes {
     Goes::Anew => {
       face.does(Act::Over)?;
       drop(face);
-      Err(Fault::at(&here.place.program)(Command::new(&here.place.program).args(env::args_os().skip(1)).env(HANDED, "1").exec()))
+      Err(Fault::at(&here.place.program)(Command::new(&here.place.program).args(Some(session).filter(|name| !name.is_empty())).env(HANDED, "1").exec()))
     }
     Goes::Out(why) if !why.is_empty() => Err(Fault(why)),
     Goes::Out(_) | Goes::On => Ok(()),
@@ -172,7 +175,7 @@ impl Window<'_> {
     self.face.does(Act::Asks)?;
     let id = format!("{:x}{:x}.{}", process::id(), now().to_bits() >> 12, self.cuts);
     let room = self.room;
-    self.next.add(&("open", json!({"id": id, "session": self.here.session, "folder": env::current_dir()?, "width": room.wide / room.column, "height": room.high, "cell": room.cell, "cuts": self.cuts})))
+    self.next.add(&("open", json!({"id": id, "session": self.session, "folder": env::current_dir()?, "width": room.wide / room.column, "height": room.high, "cell": room.cell, "cuts": self.cuts})))
   }
 
   fn live(&mut self) -> Result<()> {
@@ -260,9 +263,9 @@ impl Window<'_> {
       Err(Stopped::Cut(why) | Stopped::Raised(why)) => return self.fails(&why),
     };
     self.clock = clock;
-    for (kind, one, _) in calls {
+    for (kind, one, more) in calls {
       // A widget that asks so at each step would make a new step by each word on it.
-      if let Err(why) = self.call(&kind, one.get(), arena) && self.wrong != why.0 {
+      if let Err(why) = self.call(&kind, one.get(), more.get(), arena) && self.wrong != why.0 {
         self.next.add(&("note", format!("a window cannot do {kind}: {why}")))?;
         self.wrong = why.0;
       }
@@ -297,14 +300,17 @@ impl Window<'_> {
   }
 
   /// Does what a widget asks for.
-  fn call(&mut self, kind: &str, one: &str, arena: &Bump) -> Result<()> {
+  fn call(&mut self, kind: &str, one: &str, more: &str, arena: &Bump) -> Result<()> {
     let text = || Tree::of(one, arena).map(Tree::text);
     match kind {
       "send" => self.link.give(one),
+      "session" => text()?.clone_into(&mut self.session),
       "theme" => self.painter.dress(Tree::of(one, arena)?),
       "act" => self.face.does(serde_json::from_str(one)?)?,
       "open" => self.opens(text()?)?,
       "editor" => self.edits(text()?)?,
+      "start" => self.link.starts(text()?, &serde_json::from_str::<Vec<String>>(more)?)?,
+      "give" => self.link.says(text()?, more)?,
       "anew" => self.goes = Goes::Anew,
       "quit" => self.goes = Goes::Out(text()?.to_owned()),
       _ => return Err(Fault("nothing here has that name".to_owned())),
