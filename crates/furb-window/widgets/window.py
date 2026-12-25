@@ -675,6 +675,7 @@ def begins(agent, name, *x):
   """The call of that name, a new one the first time that something tells of it."""
   if (agent, name) not in calls:
     calls[agent, name] = one = Call(agent, name, *x); unended.append(one)
+    if one.kind == "ask" and type(one.words[0]) is not str: one.words = [str(one.words[0]), *one.words[1:]]  # an agent can ask a number
     if (agent, name) in ended: one.end, one.value, one.error = ended.pop((agent, name))  # its call can come later, and then ran for ever
   return calls[agent, name]
 @once
@@ -885,7 +886,12 @@ def asks(agent, id):
   who = (asked.get((agent, id)) or {}).get("who") or ""
   return who if who[:1] == "@" else ""
 
-def entry(agent, row, cause, at, said, undone=None, line=None, **_):
+def entry(**f):
+  """One entry of a log. One that cannot be read costs its own row, and never the window."""
+  try: enters(**f)
+  except Exception as why: put("note", f["at"], f"{f['agent']}.{f['row']}", f["agent"], text=f"an entry of {f['agent']} cannot be shown: {fault(why)}", style="bad")
+
+def enters(agent, row, cause, at, said, undone=None, line=None, **_):
   me.last[agent] = max(me.last.get(agent, 0), row)
   if (agent, row) in here: return
   here.add((agent, row))
@@ -898,7 +904,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
     if kind == "talk" and isinstance(w[2], dict) and "command" in w[2]: relays[w[1], w[2]["command"]] = at
     if kind in DONE: a.end = at
     if kind == "kit" and w[1] not in (had := state("taken", names=[]).names): had.append(w[1]); do("kit", w[1])  # with its window parts
-    match kind, w[1:]:
+    match kind, a.words:
       case "say", [to, "/", line]:  # an agent gives a command of a window
         mine = bool(window_command(line[1:].split(" ")[0]))
         put("note", at, key, text=f"{agent} gave {line}" + (f" to {to}" if to else "") + ("" if mine else ", which no window has"), style="dim" if mine else "bad")
