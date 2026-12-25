@@ -9,6 +9,7 @@ WIDE = 140
 MAC, PHONE = "Rust of furb-macos", "Rust of furb-ios"
 ALLOWED = {"Rust": 15_600, MAC: 1_400, PHONE: 800, "Python": 8_000}  # the owner alone moves these, and from here they only fall. Each has its own, so what goes from one language into the other, or into the window of macOS or of the iPhone, is no cut
 TEXTS = {"text/engine.py": 16_000, "interpreter/kernel.py": 8_000, "agent.py": 4_000, "AGENTS.md": 8_000, "SKILL.md": 24_000, "kits/README.md": 14_200}  # the most signs of each file, whole, four to a token: skills.py tells one that has more, and land.py refuses what adds to it. size.py counts the tokens of the first three. That of the kits has 2,500 words by its criterion
+WHOLE, BYTES, NO_TEXT = 500_000, 3.37, (".png", ".webp", ".m4a")  # the most tokens of all text files together, and the bytes that land.py takes for one
 DOC = re.compile(r"//(!|/(?!/))")  # rustc takes four slashes for a plain comment
 
 def split(name, text):

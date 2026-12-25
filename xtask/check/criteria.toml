@@ -38,7 +38,7 @@ check = "python3 -B xtask/check/again.py"
 
 [small-text]
 says = "A model reads the whole engine that runs it, and it is small"
-bound = "Each file whole: 4,000 tokens for engine.py, 1,000 for the kit agents, 1,000 for compaction, memory and skills together, 1,000 for what each other kit gives an agent, 2,000 for the kernel below it, and 2,000 for the instructions"
+bound = "Each file whole: 4,000 tokens for engine.py, 1,000 for the kit agents, 1,000 for compaction, memory and skills together, 1,000 for what each other kit gives an agent, 2,000 for the kernel below it, and 2,000 for the instructions. All text files of the repository together: 500,000 tokens"
 check = "uv run --no-project --with tiktoken python xtask/check/size.py text"
 
 [cached]

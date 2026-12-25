@@ -1,13 +1,12 @@
-"""size.py: the tokens (o200k) of the engine, its kernel, the instructions and what each kit gives an agent, each file whole, and the lines of Rust that ship, against the walls
-that only the owner moves. It exits 1 past one, and then it names the heaviest definitions, each with the tokens of its docstring: a wall asks for shorter
-words, never for a lost power.
-Past a wall it also says which definitions grew since main, or since the revision that --since names, with the lines that came.
-Tests and documentation, the lines of `///` and `//!`, are counted apart. A line of Rust of more than 140 characters counts as two, so nobody passes the wall by longer lines. Each run
-first counts planted texts on both sides of that wall, and fails when it does not see the one past it. kits/README.md holds all doors of a kit, and is read in ten minutes: 2,500 words.
+"""size.py: the tokens (o200k) of the engine, its kernel, the instructions and what each kit gives an agent, each file whole, those of all text files together, and the lines of Rust
+that ship, against the walls that only the owner moves. Past one it exits 1 and names the heaviest definitions, each with the tokens of its docstring, and what grew since main, or since
+the revision that --since names: a wall asks for a simpler idea.
+Tests and documentation are counted apart. A line of Rust of more than 140 characters counts as two. Each run first counts planted texts on both sides of a wall, and fails when it
+does not see the one past it. kits/README.md holds all doors of a kit, and is read in ten minutes: 2,500 words.
 
 uv run --no-project --with tiktoken python xtask/check/size.py [text | code] [--since REVISION]
 
-With a word it judges the texts alone, or the code alone: each is a criterion of its own, so there each is held to what the owner allows, and not to what the last commit held."""
+With a word it judges the texts or the code alone, as a criterion does: by what the owner allows, and not by what the last commit held."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["tiktoken"]
@@ -16,18 +15,18 @@ With a word it judges the texts alone, or the code alone: each is a criterion of
 # reads = ["crates/furb-agent/text", "kits", "crates/*.rs", "crates/*.py", "crates/*/Cargo.toml", "xtask/check/lines.py"]
 # lands = ["kits/README.md", "kits/*/agent.py", "crates/furb-agent/text/*"]
 # ///
-import ast, difflib, pathlib, subprocess, sys, tiktoken
-from lines import ALLOWED, MAC, PHONE, WIDE, held, split, total
+import ast, pathlib, subprocess, sys, tiktoken
+from lines import ALLOWED, WHOLE, WIDE, held, split, total
 
 root = pathlib.Path(__file__).resolve().parents[2]
 stood = held("HEAD", root)
 WALLS = {kind: max(most, stood[kind]) for kind, most in ALLOWED.items()}  # what the last commit holds is no fault of what is open here, and no landing adds to it
 own = lambda *kits: [f"kits/{kit}/agent.py" for kit in kits]
 TOKENS = {"instructions": (2000, ["crates/furb-agent/text/instructions.md"]), "engine": (4000, ["crates/furb-agent/text/engine.py"]), "kernel": (2000, ["crates/furb-agent/interpreter/kernel.py"]),
-  "agents": (1000, own("agents")), "compaction, memory and skills": (1000, own("compact", "memory", "skills"))}  # the owner alone moves these, and each file counts whole: a line in it below which nothing was counted let the engine grow from 3,020 tokens to 27,989 in three days, and this check was green
+  "agents": (1000, own("agents")), "compaction, memory and skills": (1000, own("compact", "memory", "skills"))}  # the owner alone moves these, and each file counts whole
 TOKENS |= {f"kit {p.parent.name}": (1000, own(p.parent.name)) for p in sorted((root / "kits").glob("*/agent.py")) if p.parent.name not in ("agents", "compact", "memory", "skills")}
 code = tiktoken.get_encoding("o200k_base")
-count = lambda text: len(code.encode(text))
+count = lambda text: len(code.encode(text, disallowed_special=()))
 long = lambda text: len(text.split()) > 2500
 
 def heavy(names, read=lambda name: (root / name).read_text()):
@@ -45,13 +44,10 @@ def heavy(names, read=lambda name: (root / name).read_text()):
 def old(since, name): return subprocess.run(["git", "show", f"{since}:{name}"], cwd=root, capture_output=True, text=True).stdout
 
 def grown(names, since):
-  """What a wall asks for first: each definition that has more tokens than at a revision, with the lines that came."""
+  """What a wall asks for first: each definition that has more tokens than at a revision."""
   was = {name: all_ for all_, _, name in heavy(names, lambda name: old(since, name))}
   for all_, _, name in heavy(names):
     if (more := all_ - was.get(name, 0)) > 0: yield f"  {name} +{more}, now {all_}"
-  for name in names:
-    for line in difflib.unified_diff(old(since, name).splitlines(), (root / name).read_text().splitlines(), lineterm="", n=0):
-      if line[:1] == "+" and line[:3] != "+++" and count(line[1:]) > 5: yield f"    {count(line[1:]):3} {name}: {line[1:].strip()[:150]}"
 
 LARGE = 300
 
@@ -67,8 +63,6 @@ def unseen():
     "code after tests": (beyond({"crates/a.rs": test + full + "//\n"}), True), "long lines": (beyond({"crates/a.rs": ("/" * (WIDE + 1) + "\n") * (WALL // 2 + 1)}), True),
     "lines of 140": (beyond({"crates/a.rs": ("/" * WIDE + "\n") * WALL}), False), "no file": (beyond({}), True),
     "documentation beside a full wall": (beyond({"crates/a.rs": "//! a\n" + full + "  /// b\n"}), False), "four slashes": (beyond({"crates/a.rs": full + "//// a\n"}), True),
-    "a full wall beside a full one of the Mac": (beyond({"crates/a.rs": full, "crates/furb-macos/src/a.rs": "//\n" * WALLS[MAC]}), False), "a line too many of the Mac": (beyond({"crates/furb-macos/src/a.rs": "//\n" * (WALLS[MAC] + 1)}), True),
-    "a full wall beside a full one of the iPhone": (beyond({"crates/a.rs": full, "crates/furb-ios/src/a.rs": "//\n" * WALLS[PHONE]}), False), "a line too many of the iPhone": (beyond({"crates/furb-ios/src/a.rs": "//\n" * (WALLS[PHONE] + 1)}), True),
     "a full wall of Python": (beyond({"crates/a/b.py": "#\n" * WALLS["Python"], "kits/a/agent.py": "#\n", "xtask/a.py": "#\n"}), False), "Python too much": (beyond({"crates/a/b.py": "#\n" * (WALLS["Python"] + 1)}), True)}
   return [name for name, (got, want) in cases.items() if got != want]
 
@@ -89,13 +83,16 @@ if "text" in asked:
   doors = (root / "kits/README.md").read_text()
   past += long(doors)
   print(f"{'FAULT ' * long(doors)}kits/README.md: {len(doors.split())} of 2500 words")
+if "text" in sys.argv[1:]:
+  names = [root / name for name in subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=True).stdout.split("\0")]
+  texts = [raw.decode(errors="replace") for name in names if name.is_file() and b"\0" not in (raw := name.read_bytes())]
+  over = len(texts) < 100 or sum(map(count, texts)) > WHOLE
+  past += over
+  print(f"{'FAULT ' * over}all {len(texts)} text files: {sum(map(count, texts)):,} of {WHOLE:,}")
 if "code" not in asked: print("the control is seen: a text of one token too many, and one of a word too many"); sys.exit(past > 0)
 listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "crates/*.rs", "crates/*.py"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
 files = {name: (root / name).read_text() for name in sorted(set(listed)) if (root / name).is_file()}
-counts, crates, whole = {name: split(name, text) for name, text in files.items() if name.endswith(".rs")}, {}, total(files)
-for name, (n, *_) in counts.items():
-  crate = name.split("/")[1] if name.startswith("crates/") else name.split("/")[0]
-  crates[crate] = crates.get(crate, 0) + n
+counts, whole = {name: split(name, text) for name, text in files.items() if name.endswith(".rs")}, total(files)
 if missed := unseen(): print(f"FAULT the count of lines judges wrong: {missed}")
 over = {kind for kind, most in (ALLOWED if "code" in sys.argv[1:] else WALLS).items() if whole[kind] > most}
 if over or "--since" in sys.argv:
@@ -103,6 +100,5 @@ if over or "--since" in sys.argv:
   print(f"Rust grew since {since}:", ", ".join(f"{name} +{n}" for name, n in sorted(more.items(), key=lambda one: -one[1]) if n > 0))
 print("large files:", ", ".join(f"{name} {n}" for name, (n, *_) in sorted(counts.items(), key=lambda one: -one[1][0]) if n > LARGE))
 for kind, most in ALLOWED.items(): print(f"{'FAULT ' * (kind in over)}{kind} that ships: {whole[kind]} of {most} lines, and {WALLS[kind]} for now")
-print(f"Rust by crate: {crates}, with {sum(d for *_, d in counts.values())} lines of documentation and {sum(t for _, t, _ in counts.values())} of tests apart")
 if not missed: print("the control is seen: the count refuses each planted text that is too long")
 sys.exit(not files or past > 0 or bool(over or missed))

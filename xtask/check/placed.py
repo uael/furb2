@@ -70,6 +70,7 @@ def small(main):
   for name in git("ls-files", ":(glob)xtask/check/*.py", ":!xtask/check/names.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets/window.py", "kits/web", "kits/rex", ".gitignore", ".furb/furb.toml", at=ROOT).split("\n"):
     if (ROOT / name).is_file(): (main / name).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / name, main / name)
   for one in (main / "xtask/check").glob("*.py"): one.write_text(one.read_text().replace("\n# lands = ", "\n# plays_not = "))  # they judge files that this copy lacks
+  bound = main / "xtask/check/lines.py"; bound.write_text(bound.read_text().replace("= 500_000,", "= 10 ** 9,"))  # swells() alone plays it
   git("init", "-q", "-b", "main", at=main); git("add", "-A", at=main)
 
 def laid(box, plant):
@@ -356,6 +357,10 @@ def swells(box, plant=None):
   for how, rows in ("gets shorter", 4100), ("goes below its bound", 3000), ("grows below its bound", 3900):
     code, said = landing("text", "x\n" * rows, name)
     if code: return f"a text that {how} is refused: {said}"
+  full = "xtask/check/lines.py"
+  code, said = landing("full", (main / full).read_text().replace("= 10 ** 9,", "= 1,"), full)
+  code, said = landing("text", "x\n" * 3950, name)
+  if code != 1 or "the repository has" not in said: return f"a repository over its bound that grows ended with {code}: {said}"
 
 def owes(box, plant=None):
   """What is wrong when somebody broke a check that is red at GitHub: he lands its repair and nothing else before it, and so do the copies of him. Everybody else, another copy of the same agent too, lands on, and so does he after his repair, until a run that holds it is red again."""
@@ -427,7 +432,7 @@ def saved(name):
   SAVED.add(name)
   with open(ROOT / name, "a") as file: file.write("# saved meanwhile\\n")
 def step(name)"""))
-  names, over = ("kits/web/agent.py", "kits/rex/agent.py"), box / "over"
+  names, over = ("kits/web/agent.py", "crates/furb-client/widgets/window.py"), box / "over"
   for name in names: (over / name).parent.mkdir(parents=True); (over / name).write_text("# lands\n" + (main / name).read_text())
   code, said = alone(box, main, "test: A draft", "--over", over)
   if code: return f"a draft ended with {code}: {said}"
@@ -491,6 +496,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("what main breaks stops all texts", "if (name not in before or bare(said) - bare(before[name])) and", "if", "stops another", told),
   ("a check that is red already hides a new fault", " or bare(said) - bare(before[name])", "", "hides a new fault", told),
   ("no text may grow", "if new > max(was, most)", "if new > was", "grows below its bound is refused", swells),
+  ("the repository may grow", "if new > max(was, lines.WHOLE)", "if []", "a repository over its bound", swells),
   ("each landing is a new program", "if same and (last / lock).read_bytes() != (new / lock).read_bytes()", "if True", "a text alone", kept),
   ("a program that is linked anew is a new one", 'last / "furb" if same else built', "built", "a text alone", kept),
   ("what others save while a landing writes is lost", "if open_(name) == stands:", "if True:", "saved meanwhile is lost", saves),

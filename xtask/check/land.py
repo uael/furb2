@@ -209,11 +209,13 @@ def joined(own, on, brings=False):
   return must("git", "commit-tree", out.strip(), "-p", on, *["-p", own] * brings, "-m", "Merge remote-tracking branch 'origin/main'" if brings else made(own)[1])
 
 def swells(before, now):
-  """The engine, the kernel, each agent.py, AGENTS.md and skill that these commits make longer than it may be, or longer still. Told alone, eight of them grew on for an afternoon, and each agent that changes something there reads all of it."""
+  """What these commits make longer than it may be, or longer still: a file, or the whole repository."""
   for name in must("git", "diff", "--name-only", "--no-renames", "--diff-filter=AM", before, now, "--", *(f":(glob)**/{one}" for one in lines.TEXTS)).splitlines():
     most, (gone, old), (_, text) = next(most for one, most in lines.TEXTS.items() if name.endswith(one)), *(ran("git", "show", f"{at}:{name}") for at in (before, now))
     was, new = 0 if gone else len(old), len(text)
     if new > max(was, most): yield f"{name} has {new // 4:,} tokens and may hold {most // 4:,}: take out as much as you add"
+  was, new = (sum(int(row.split()[3]) for row in must("git", "ls-tree", "-r", "-l", at).splitlines() if not row.endswith(lines.NO_TEXT)) / lines.BYTES for at in (before, now))
+  if new > max(was, lines.WHOLE): yield f"the repository has {new:,.0f} tokens and may hold {lines.WHOLE:,}: take out as much as you add"
 
 def sound(one):
   """Refuses a commit for what no build would tell. Its looks touch nothing that others use and go side by side: one after the other, 11 to 25 calls of git took up to 9 s on a busy machine."""
