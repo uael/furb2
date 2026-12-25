@@ -1,0 +1,179 @@
+window-13: fails (158.3 s, 58 of processor)
+      a new widget shows after 153 ms
+  widget: holds (7.1 s)
+  newer: holds (6.6 s)
+  confines: holds (1.2 s)
+  grounds: holds (5.9 s)
+  loads_once: holds (3.7 s)
+  refreshes: holds (4.1 s)
+  stops_own: holds (9.0 s)
+  wipes: FAULT '▸ Ran printf, wc' did not come in 90 s:
+    furb  /tmp/furb-client-vn44x4bq/room   1.0k  no price known
+    ▕ Count the shelf   22:43
+     ▸ Ran wc  2 times   4 shelf.csv
+     It is counted.
+    ● Press a line of the work to see what it did   hide
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     Done 1m ago   / commands   @ files   ⌃P palette
+    came and went: Done         / commands   @ files   ⌃P palette
+  puts_off: holds (5.0 s)
+  holds_tables: holds (3.1 s)
+  router_early: holds (4.4 s)
+  carried: holds (14.4 s)
+  another: holds (6.3 s)
+  bounded: holds (3.3 s)
+  visuals: holds (5.5 s)
+  palette: sees what was planted: 'Change the model.*/model' did not come in 15 s:
+  begins: sees what was planted:   furb  /tmp/furb-client-gqd_gipn/room
+  foot_says: sees what was planted: '(?m)^ +Working +\\d+s.*to the latest' did not come in 15 s:
+  leaves: sees what was planted: 'to main +script' did not come in 90 s:
+  plainly: sees what was planted: 'go +stopped +\\d\\d:\\d\\d' did not come in 15 s:
+  slips: sees what was planted: 'await bash' did not come in 15 s:
+  unseen: sees what was planted: '◆ main' did not come in 15 s:
+  plain: sees what was planted: 'Type a whole number' did not come in 15 s:
+  picks_files: sees what was planted: '○ f 5[.]txt' did not come in 15 s:
+  router_in: sees what was planted: 'openrouter/maker/one answers once you are signed in to OpenRouter' did not come in 15 s:
+  talks: sees what was planted:   furb  ▪ /tmp/furb-client-pvdeg_vt/room                                                                                
+  steps: sees what was planted: '\\A[^\\n]*\\n\\W*question three' did not come in 15 s:
+  demo: sees what was planted: 'openrouter/maker/one answers once you are signed in to OpenRouter' did not come in 15 s:
+  replans: sees what was planted:   furb  /tmp/furb-client-8hrs4xs6/room                            1.0k  no price known
+  29 scenarios, 1 faults
+window-5: fails (161.8 s, 61 of processor)
+  palette: holds (3.4 s)
+  tall: holds (3.8 s)
+  bears: holds (30.1 s)
+  flips: holds (2.0 s)
+  large: holds (9.7 s)
+  placed: holds (1.5 s)
+  sleeps: holds (10.3 s)
+  unreads: holds (0.7 s)
+  led: holds (6.0 s)
+  accounts: holds (3.4 s)
+  full: holds (15.4 s)
+  holds_all: holds (42.1 s)
+  rewinds_slow: FAULT 'esc again to rewind' did not come in 90 s:
+    furb  /tmp/furb-client-woxa_vfo/room   master  +1   1.0k  no price known
+    ▕ Write two   22:43
+     ▸ Ran echo two > a
+     wrote it
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+    came and went: ● Press a line of the work to see what it did                                               hide
+    came and went: Done         / commands   @ files   ⌃P palette
+  sees: holds (0.9 s)
+  marks: holds (3.2 s)
+  tilde: sees what was planted: 'Shall ~/src go' did not come in 15 s:
+  ages: SKIPPED, no build from before /home/runner/work/furb2/furb2/target/builds/852188e4a/furb stands beside it
+  empties: sees what was planted: ['walrus'] stands there after /clear:
+  homeward: sees what was planted: 'ownroom' did not come in 15 s:
+  one_sign: sees what was planted: a number stands beside the sign:
+  roomless: sees what was planted: '(?m)kid +waits for room +cargo xtask' did not come in 15 s:
+  typing: sees what was planted: '┃ the' did not come in 15 s:
+  above_input: sees what was planted: 'asks you +Which store.*click to answer' did not come in 15 s:
+  signs_in: sees what was planted: 'opus answers once you are signed in to Claude' did not come in 15 s:
+  full: sees what was planted: 'CPU full +main, sleep 41 +\\d+ of \\d+' did not come in 25 s:
+  nowhere: sees what was planted: '▪ No folder.*\\n.* Sew a coat' did not come in 15 s:
+  rewinds_on: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  features: sees what was planted: 'Spending +esc[\\s\\S]*?1 h 20 min from wish to done' did not come in 15 s:
+  added: sees what was planted: 'The theme Sunset stays as it was: acent=#' did not come in 15 s:
+  29 scenarios, 1 faults
+alone-37: holds (169.2 s, 54 of processor)
+alone-33: holds (26.4 s, 25 of processor)
+alone-41: holds (38.4 s, 23 of processor)
+uses-1: holds (42.1 s, 78 of processor)
+window-11: fails (153.2 s, 60 of processor)
+  list_keys: FAULT   /tmp/furb-client-wq61jz8o/room
+  router_in: FAULT 'The sign-in still\\s+waits' did not come in 90 s:
+     OpenRouter does not take the code: Invalid code or code_verifier (403). The sign-in still   ▐
+     waits for the code that its page shows.   ▐
+     1  Open the page again
+     2  Sign in on another device  such as a phone: its page shows a code
+     http://127.0.0.1:46619/auth?code_challenge=Ogl3nrOOeNfCl5LPTSqe9AB0LyJVnjYIaKjhlxfUZEA&
+     code_challenge_method=S256&key_label=furb
+     3  Enter the code  36 signs, from that page
+     4  Stop
+     Cannot go on   ↑ ↓ move   enter enter the code   esc close
+    came and went: Allow a key for furb on the page in your browser. The rest happens by itself.                  ▐
+  new_talk: holds (12.0 s)
+  reverts_all: holds (3.7 s)
+  kits_cost: FAULT 'to main +script' did not come in 90 s:
+    furb  /tmp/furb-client-z7vo9q2g/room   ≈ 7.5k
+     Spending   esc ×
+     $0.25 to pay   $5.00 covered by subscriptions, at list price
+     No price is known for 1 use. Each kit since it began. What it asks your agent counts as
+     the agent's.
+     Agents   Sessions   Accounts   Models   Kits   Hours   Limits   Features
+     covered   to pay   no price  share
+     voice  since 25 Dec   ━━━   $4.00   76%
+     learn  since 25 Dec   ━━━   $1.00   19%
+     dictation  since 25 Dec  ━   $0.25   1 use   5%
+     ↑ ↓ move   ← → by what   esc close
+  themed: holds (20.0 s)
+  mouse: sees what was planted: nothing shows what the pointer is on
+  bars: sees what was planted: a bar stands in another column: [(2, 2), (2, 3), (2, 4), (3, 33), (3, 34), (3, 35), (3, 36), (3, 37)]
+  finds: sees what was planted: '(?m)^ *≡ window/widgets\\.py' did not come in 15 s:
+  keeps_row: sees what was planted: the row that he pressed moved away under the pointer: [('ash', 2), ('birch', 3), ('cedar', 4), ('doug', 5)] became [('as
+  own_time: sees what was planted: the time began anew:
+  slashes: sees what was planted: '/tidy-up +Tidy a folder.*skill' did not come in 15 s:
+  unqueues: sees what was planted: '(?s)\\A(?!.*queued)' did not come in 15 s:
+  overtaken: sees what was planted: ['go', 'no']
+  few_keys: sees what was planted:   furb  /tmp/furb-client-y0bbqlvf/room                    ≈ 7.5k
+  router_early: sees what was planted: '(?s)OpenRouter +ready.*Your key is in .*mine' did not come in 15 s:
+  carried: sees what was planted: 'main to main@.*Is the barn red.* read ' did not come in 15 s:
+  in_a_pane: sees what was planted: the key opened no pane: {'tabs': [['block:me']], 'focus': 'block:me', 'dead': [], 'made': []}
+  first_notes: sees what was planted: 'Read what changed, by file +read +turn /changes off +hide' did not come in 15 s:
+alone-32: holds (79.6 s, 35 of processor)
+alone-43: holds (61.2 s, 30 of processor)
+window-2: fails, stopped (243.4 s, 30 of processor)
+  FAULT too slow: window-2 did not end in 240 s, so it was stopped. It is of window, who owns xtask/check/window.py. It used 30 s of processor in 240 s, at a load of 1 on 4 cores
+  it stood at xtask/check/window.py:1324 in one
+  it stood at xtask/check/window.py:1327 in main < xtask/check/window.py:1362 in <module>
+  one_row: sees what was planted: 'main asks you +Which color.* click to answer' did not come in 15 s:
+  puts_off: sees what was planted: 'for later  Which store' did not come in 15 s:
+  names_own: SKIPPED, only macOS has the wall that keeps a file
+  lists_all: sees what was planted: '(?s)Working\\b.*\\n +Saw the wood +shop +running a command +(now|\\dm).*\\n +Idle\\b.*(Paint the door +shop|Feed the ca
+  rewinds_anew: sees what was planted: 'esc again to rewind' did not come in 15 s:
+
+window-11: fails (147.1 s, 62 of processor)
+  list_keys: FAULT   /tmp/furb-client-7utic7sa/room
+  router_in: FAULT 'The sign-in still\\s+waits' did not come in 90 s:
+     OpenRouter does not take the code: Invalid code or code_verifier (403). The sign-in still   ▐
+     waits for the code that its page shows.   ▐
+     1  Open the page again
+     2  Sign in on another device  such as a phone: its page shows a code
+     http://127.0.0.1:43317/auth?code_challenge=4vbbeprrYiDtvROD9jOK_5hBWFfYJ68LwfT1eWRL3l0&
+     code_challenge_method=S256&key_label=furb
+     3  Enter the code  36 signs, from that page
+     4  Stop
+     Cannot go on   ↑ ↓ move   enter enter the code   esc close
+    came and went: Allow a key for furb on the page in your browser. The rest happens by itself.                  ▐
+  new_talk: holds (8.5 s)
+  reverts_all: holds (2.4 s)
+  kits_cost: FAULT 'to main +script' did not come in 90 s:
+    furb  /tmp/furb-client-_w0yddo_/room   ≈ 7.5k
+     Spending   esc ×
+     $0.25 to pay   $5.00 covered by subscriptions, at list price
+     No price is known for 1 use. Each kit since it began. What it asks your agent counts as
+     the agent's.
+     Agents   Sessions   Accounts   Models   Kits   Hours   Limits   Features
+     covered   to pay   no price  share
+     voice  since 25 Dec   ━━━   $4.00   76%
+     learn  since 25 Dec   ━━━   $1.00   19%
+     dictation  since 25 Dec  ━   $0.25   1 use   5%
+     ↑ ↓ move   ← → by what   esc close
+  themed: holds (18.6 s)
+  mouse: sees what was planted: nothing shows what the pointer is on
+  bars: sees what was planted: a bar stands in another column: [(2, 2), (2, 3), (2, 4), (3, 33), (3, 34), (3, 35), (3, 36), (3, 37)]
+  finds: sees what was planted: '(?m)^ *≡ window/widgets\\.py' did not come in 15 s:
+  keeps_row: sees what was planted: the row that he pressed moved away under the pointer: [('ash', 2), ('birch', 3), ('cedar', 4), ('doug', 5)] became [('as
+  own_time: sees what was planted: the time began anew:
+  slashes: sees what was planted: '/tidy-up +Tidy a folder.*skill' did not come in 15 s:
+  unqueues: sees what was planted: '(?s)\\A(?!.*queued)' did not come in 15 s:
+  overtaken: sees what was planted: ['go', 'no']
+  few_keys: sees what was planted:   furb  /tmp/furb-client-v3_wvujz/room                    ≈ 7.5k
+  router_early: sees what was planted: '(?s)OpenRouter +ready.*Your key is in .*mine' did not come in 15 s:
+  carried: sees what was planted: 'main to main@.*Is the barn red.* read ' did not come in 15 s:
+  in_a_pane: sees what was planted: the key opened no pane: {'tabs': [['block:me']], 'focus': 'block:me', 'dead': [], 'made': []}
+  first_notes: sees what was planted: 'Read what changed, by file +read +turn /changes off +hide' did not come in 15 s:
