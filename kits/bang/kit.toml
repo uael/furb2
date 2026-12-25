@@ -1,3 +1,0 @@
-title = "A command from the input"
-about = "An exclamation mark before a command runs it in the folder at once, as !git status. You see what it wrote, and the agent knows it."
-default = true  # whether each agent runs it from its start

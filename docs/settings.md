@@ -30,7 +30,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [afar](#afar) | The sessions of your other machines stand in the list beside those of this one. Name them in the setting: each is asked by ssh, as `furb <machine>:<folder>` does, and one that sleeps is said to be away. | on |
 | [agents](#agents) | Agents beside yours, fresh or a copy of you: /graph draws them all, and one that waits long is asked whether that is right. | on |
 | ansi | What a command wrote keeps the parts that it colored once you open it, in the quiet colors of furb, on dark and on light paper. | on |
-| bang | An exclamation mark before a command runs it in the folder at once, as !git status. You see what it wrote, and the agent knows it. | on |
 | bindings | In a program that you open, the pointer on a name says its type, what it holds and how it was bound. A press opens its parts, with the way to the line that bound it, and alt+left leads back. | on |
 | bookmark | When you come back to the window after a while, a quiet row stands above the first thing that came since you left, and an agent whose words you did not read bears a mark. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
@@ -43,9 +42,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
 | discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
 | doctor | /doctor finds what does not work here, such as an account, a setting that nobody reads or a full disk, and repairs it by one press. | on |
-| emoji | A sign by its name in the input, as :rocket. Type a colon and two letters, and choose. | on |
-| excerpts | By /quote the points of the last answer stand in a list. Those that you tick come into your message as quotes, with room below each for your words. | on |
-| followups | By alt+enter a message waits until the agent has done its work, and the arrow up takes it back into the input. | on |
 | gauge | Shows how full the context of an agent is and what fills it, and opens each part of what it reads in the place of the talk. | on |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
@@ -68,7 +64,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
 | roaming | What you began to write in one window of a session stands in your next one within a second, with what you put aside. Nobody else reads it. | on |
 | schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | on |
-| shortcuts | /keys shows what each key does. alt+pageup and alt+pagedown go from message to message, and ctrl+l opens what the last command wrote. | on |
+| shortcuts | /keys lists what each key does, and the input takes more than words: ! runs a command at once, :rocket writes an emoji, /quote takes points of an answer, and alt+enter leaves a message for after the work. | on |
 | sight | Images: a screenshot, a photo or a drawing, as you see it. | on |
 | [skills](#skills) | Offers your skills to each agent, which loads one when a task needs it. | on |
 | [spending](#spending) | What the replies of all sessions cost, today and in the last seven days, who uses up each limit, and a budget at whose end an agent stands still until you say yes. | on |

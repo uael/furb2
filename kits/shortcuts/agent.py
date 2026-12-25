@@ -1,7 +1,7 @@
-"""followups: messages for after the work."""
-# What follows is in no text that you read at your start. await read("furb://kits/followups/agent.py", span()) shows it.
+"""shortcuts: messages for after the work."""
+# What follows is in no text that you read at your start. await read("furb://kits/shortcuts/agent.py", span()) shows it.
 COMMANDS = {"queue": "Leave a message for later. The agent gets it once nothing runs any more", "unqueue": ""}
-WORDS = {"queue": {"message": ""}, "unqueue": {"id": ""}}
+WORDS = {"queue": {"message": ""}, "unqueue": {"id": "", "now": ""}}
 
 # those wait, the oldest first. held is set from a stop until the next reply, since who stops an agent wants no more work of it at once
 _own = vars(me).setdefault("followups", {"of": me.name, "count": 0, "those": [], "held": False})
@@ -17,14 +17,14 @@ def queue(message: str):
   _shows()
   if asks["room"].state == "rests": start(_gives)  # a command of a person is no work, so no rest follows it
 
-def unqueue(id: int):
-  """Take back a message that waits for the end of the work."""
+def unqueue(id: int, now=False):
+  """Take back a message that waits for the end of the work. now=True gives it to the agent at once."""
   one, p = next((one for one in _own["those"] if one["id"] == id), None), asking.get()
   if not one: raise Refused("Too late: the agent has this message already, or somebody took it back")
   if (p and p.who or me.name) != one["who"]: raise Refused(f"{one['who']} wrote this message, so only {one['who']} takes it back")
   _own["those"].remove(one)
   _unread()
-  _shows()
+  start(_sends, one) if now else _shows()
 
 def _unread():
   """The agent reads no line of this command: it would begin the message during its work and get it once more after it, or do what was taken back."""
@@ -39,14 +39,16 @@ def _shows(gave=None):
   me.queued = call("ask", "@people", "None", told, [{"state": "queue", "goes": True, "held": _own["held"], "those": [{**one} for one in those], **({"gave": gave} if gave else {})}])
   me.queued.by = None
 
+def _sends(one):
+  _shows(one)
+  receive("message", one["who"], "", "", one["text"])
+
 @on("rest")
 def _gives():
   """One at a time: the next one waits for what comes of this one."""
   room = asks.get("room")
   if not _own["those"] or _own["held"] or not room or room.unread or len(asks) > 1 or any(a.before_reply for a in calls.values()): return
-  one = _own["those"].pop(0)
-  _shows(one)
-  receive("message", one["who"], "", "", one["text"])
+  _sends(_own["those"].pop(0))
 
 def _holds(held):
   if held == _own["held"]: return

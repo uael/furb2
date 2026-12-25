@@ -510,7 +510,7 @@ lines = [
   { says = "After an answer or a search the talk stands right above the input, with no empty rows, and a name behind a sign that nobody has says so while he types it.", run = "window:settles", at = "crates/furb-window/widgets" },
   { says = "The arrow up brings back what he sent, one message after the other, also past a command: the list of that command opens only once he types.", run = "window:recalls", at = "crates/furb-window/widgets" },
   { says = "The list beside the room is quiet, in a clear order, and shows only what lives.", run = "window:side", at = "crates/furb-window/widgets" },
-  { says = "What he writes while an agent works can wait for the end of that work: one key leaves it above the input, where he edits it, sends it at once or drops it.", run = "window:waits", at = "kits/followups" },
+  { says = "What he writes while an agent works can wait for the end of that work: one key leaves it above the input, where he edits it, sends it at once or drops it.", run = "window:waits", at = "kits/shortcuts" },
   { says = "On a phone or in a narrow window each panel, such as that of the context, has the look and the order of the one at the side of a wide window.", run = "window:contexts", at = "crates/furb-window/widgets" },
 ]
 
@@ -889,8 +889,8 @@ lines = [
   { says = "ctrl+s puts the draft away with its files and images, and brings it back whole.", run = "flows:puts-away", at = "crates/furb-window/widgets" },
   { says = "A draft that he lets go of, or that waits in a window that closes, comes back with the arrow up as he wrote it, with what he pasted. A message that no link took comes back with the name of its agent.", run = "hands", at = "crates/furb-window/widgets" },
   { says = "A list that an agent opens while he writes takes none of his keys before tab, and stands above his draft.", run = "hands", at = "crates/furb-window/widgets" },
-  { says = "He takes single points of an answer into his input as quotes, writes below each, and the agent gets each reply with its point.", run = "window:takes_points", at = "kits/excerpts" },
-  { says = "A message can wait until the work rests: he sees it stand there, and can change it or take it back.", run = "window:waits", at = "kits/followups" },
+  { says = "He takes single points of an answer into his input as quotes, writes below each, and the agent gets each reply with its point.", run = "window:takes_points", at = "kits/shortcuts" },
+  { says = "A message can wait until the work rests: he sees it stand there, and can change it or take it back.", run = "window:waits", at = "kits/shortcuts" },
 ]
 
 [[story]]
@@ -908,7 +908,7 @@ lines = [
   { says = "Behind a slash a command tells its key, and letters that lie apart in a name find it as a guess, which the first enter only puts into the input.", run = "window:guesses", at = "crates/furb-window/widgets" },
   { says = "What he names in a message behind @ or $ has the sign and the color that its row in the list has, whether he picked or typed it: in the input, in a message that waits, and in the one that was sent.", run = "window:bears", at = "crates/furb-window/widgets" },
   { says = "The letters that he typed are lit in each row of the list, and a name that is too long keeps its end.", run = "window:slashes,versions", at = "crates/furb-window/widgets" },
-  { says = "An exclamation mark before a command runs it in the folder at once, as other harnesses do, and the agent knows what it gave.", run = "window:runs_line", at = "kits/bang" },
+  { says = "An exclamation mark before a command runs it in the folder at once, as other harnesses do, and the agent knows what it gave.", run = "window:runs_line", at = "kits/shortcuts" },
 ]
 
 [[story]]
@@ -950,7 +950,7 @@ lines = [
   { says = "After @ the letters that he types need not touch in the name: hidden files and those outside of the folder are found too, the best first, with the letters marked.", run = "flows:finds-files + flows:finds-hidden", at = "crates/furb-window/widgets" },
   { says = "A command that he types by the name that it has in Claude Code, Codex, opencode or Pi offers the one that does it here.", run = "flows:other-names", at = "crates/furb-window/widgets" },
   { says = "A path outside of the folder completes behind @.", run = "flows:outside", at = "crates/furb-session" },
-  { says = "An emoji completes by its name.", run = "flows:emoji", at = "kits/emoji" },
+  { says = "An emoji completes by its name.", run = "flows:emoji", at = "kits/shortcuts" },
   { says = "A name that he takes from a list, such as an agent or a file behind @, keeps its sign and its color in the input and in the message that he sent, each time.", run = "window:as_named", at = "crates/furb-window/widgets" },
   { says = "Of all files with the same name the one nearest to the root stands first behind @, and the list follows each letter within a tenth of a second, in a large folder too.", run = "window:letters", at = "crates/furb-window/widgets" },
 ]

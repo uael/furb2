@@ -495,7 +495,7 @@ class Walk:
         case "say" | "forget" | "bound": pass
         case "commands": self.can, self.labels = [one["name"] for one in words[0]], {one["name"]: one.get("label") for one in words[0]}
         case "stop":
-          self.law(self.open.get(words[0], ("", ""))[1] is None or (event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or event[0] == "command" and event[2][:6] == "/unsay" or words[0] in self.wrote if event[0] != "message" else event[1][0] == "@" and not self.wrote.get(words[0], ["", 0])[1]), "answered", words[0], "was asked and is stopped by", event)
+          self.law(self.open.get(words[0], ("", ""))[1] is None or (event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or event[0] == "command" and event[2].startswith(("/unsay", "/unqueue")) or words[0] in self.wrote if event[0] != "message" else event[1][0] == "@" and not self.wrote.get(words[0], ["", 0])[1]), "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
           self.open.pop(words[0], None)
           if words[0] in self.answer_types: ends.append(["stop", words[0]])
@@ -511,7 +511,8 @@ class Walk:
             self.law("setup" not in self.answer_types or by == "setup" or by in self.called or by == "room" and furb.asks["room"].words, "setup", by, "is answered before the setup of the agent has ended")
             self.law(not self.called or by in self.called or by == "setup" and self.starts, "first", by, "is asked before", self.called)
             called = by in self.called; self.called.discard(by)
-            self.law(called or event[0] == "command" and event[2][:6] == "/unsay" or not any(one[0] in ("reply", "first_programs") for n, one in self.open.items() if n != name and one[1]), "one", name, "is asked beside another one, with no new words of a person")
+            new = furb.history[max((n for n, one in enumerate(furb.history[:-1]) if one[0] == "turn"), default=-1) + 1:]
+            self.law(called or any(one[0][:1] == "@" for one in new) or event[0] == "command" and event[2][:6] == "/unsay" or not any(one[0] in ("reply", "first_programs") for n, one in self.open.items() if n != name and one[1]), "one", name, "is asked beside another one, with no new words of a person")
             self.replies += kind == "reply"; self.fresh.discard(by)
             if kind == "reply":
               told = re.findall(r"(\w+)(?: of \w+)? \(\d+ s\)", furb.history[-1][1]); live = [*{x.id: x for x in [*furb.running.values(), *furb.calls.values()] if x.by is furb.asks["room"] and x.id not in {name, *furb.asks, *furb._older}}]

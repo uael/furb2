@@ -1,8 +1,247 @@
-"""shortcuts in the window: /help shows on one screen what he does most and what each sign says, /keys shows what each key does, alt+pageup and alt+pagedown go from one message of a person to the next, and ctrl+l opens what the last command wrote."""
-import itertools
-view, folds, places, draft = state("view"), state("folds"), state("places"), state("draft", text="", caret=0)
+"""shortcuts in the window: the keys, and what the input takes besides words. `!` runs a command at once and `:` finds an emoji. /quote takes points of an answer, and alt+enter leaves a message for after
+the work. alt+pageup and alt+pagedown go from one message of a person to the next, ctrl+l opens what the last command wrote, /keys shows what each key does, and /help on
+one screen what he does most and what each sign says."""
+import ast, itertools, unicodedata
+ICONS["edit"] = "↑", "faint"
+view, folds, places, draft, sent = state("view"), state("folds"), state("places"), state("draft", text="", caret=0), state("sent")
 aim = types.SimpleNamespace(key="", tries=0, step=0)  # the message that goes to the top, how often it was put there, and the way when an older page is asked for
 own = state("shortcuts", open="", was=None)  # the program and the line whose output ctrl+l opened, and how that program was folded before
+picks = state("excerpts", of="", ticks=[], on=0, first=0)  # the answer that shows, the points that he ticked in any answer as [answer, number], the lit one and the first that shows
+waiting = state("followups", last={}, who="")  # what waited at the last frame, by agent, and who he is: a window that begins shows it until the session told what is open
+its = types.SimpleNamespace(on=False, gone=set(), given=set())  # whether what leaves now waits for the end of the work, what he took back, and what stands in the talk
+
+# A command from the input. It goes the way of /run, so he sees what it wrote, it ends as each command does, and the agent reads it with its next turn.
+
+def line_of(said):
+  """The command behind `!`, or "" for words. A message that begins with an image is no command."""
+  return "" if me.may != "command" or getattr(draft, "python", False) or re.match(r"!\[[^\]\n]*\]\(", said) else said[1:].strip() if said[:1] == "!" else ""
+
+@widget("as typed")
+def _(): return bool(line_of(draft.text))  # `$HOME` and `@scope/name` are words of the shell behind it, so no list opens
+
+@wrap("input")
+def _(below):
+  """The sign stands in the ink of what acts."""
+  if not line_of(draft.text): return below
+  def put(x):
+    if not isinstance(x, list): return x
+    return ["e", {**x[1], "inks": [[0, 1, "bold accent"], *(x[1].get("inks") or [])]}, *x[2:]] if len(x) == 4 and x[0] == "e" and x[2][:1] == "!" else [put(y) for y in x]
+  return put(below)
+
+@wrap("talk")
+def _(below, i):
+  """His line stands in the talk as he wrote it, and not as the Python that ran it."""
+  if not below or not (m := re.fullmatch(r"/run await bash\((['\"].*), ok=None, show=span\(\)\)", i.text)): return below
+  first = [True]
+  def put(x):
+    if not isinstance(x, (list, tuple)): return x
+    if len(x) > 2 and x[0] == "t" and isinstance(x[1], dict) and x[1].get("char") and first: first.clear(); return ["t", {k: v for k, v in x[1].items() if k != "char"}, [["!", "bold accent"], [ast.literal_eval(m[1]), ""]], *x[3:]]
+    return [put(y) for y in x]
+  return put(below)
+
+@wrap("foot")
+def _(below):
+  """Enter runs it, so its key says that, and no sign that means nothing in a command stands there."""
+  if me.tip or taker() or not line_of(draft.text): return below
+  def means(x): return not (isinstance(x, list) and x[:1] == ["t"] and x[1].get("on") in ("key type @", "key type !"))
+  def put(x): return x.replace(" send ", " run it ") if isinstance(x, str) else type(x)(put(y) for y in x if means(y)) if isinstance(x, (list, tuple)) else x
+  return put(below)
+
+# An emoji by its name, as :rocket. The names are those of Unicode, with the short ones that people know from chats.
+
+SHORT = {"+1": "thumbs up sign", "-1": "thumbs down sign", "tada": "party popper", "heart": "heavy black heart", "smile": "smiling face with open mouth and smiling eyes", "joy": "face with tears of joy", "sob": "loudly crying face",
+         "pray": "person with folded hands", "check": "white heavy check mark", "x": "cross mark", "warning": "warning sign", "lol": "rolling on the floor laughing", "idea": "electric light bulb", "clap": "clapping hands sign", "wave": "waving hand sign", "ok": "ok hand sign"}
+
+@functools.lru_cache(1)
+def emojis():
+  """Each emoji by its name, made at the first word that asks for one."""
+  signs = [*range(0x1F300, 0x1F650), *range(0x1F680, 0x1F700), *range(0x1F900, 0x1FB00), 0x2705, 0x274C, 0x2728, 0x2753, 0x2757, 0x2B50, 0x26A1, 0x2615, 0x231B, 0x23F0]
+  made = {name.lower(): chr(n) for n in signs if (name := unicodedata.name(chr(n), "")) and unicodedata.east_asian_width(chr(n)) == "W" and "MODIFIER" not in name}
+  return made | {"heavy black heart": "\u2764\ufe0f", "warning sign": "\u26a0\ufe0f"}
+
+@complete(":")
+def emoji(so):
+  """Those whose name begins with these letters, then those with such a word. One letter offers nothing: `:D` and a list are no name."""
+  low, all_ = so.lower(), emojis()
+  if len(low) < 2 or not re.search(r"\w", low): return []
+  short_ = [[all_[name], word_] for word_, name in SHORT.items() if word_.startswith(low) and name in all_]
+  got = sorted((n for n in all_ if re.search(rf"\b{re.escape(low.replace('_', ' '))}", n)), key=lambda n: (not n.startswith(low), len(n)))
+  made = {}
+  for sign_, name in short_ + [[all_[n], n] for n in got]: made.setdefault(sign_, name)
+  return [[sign_, name] for sign_, name in made.items()][:40]
+emoji.sorts = emoji.whole = True  # whole: what is taken stands in place of the sign too
+
+# Points of an answer.
+
+@functools.lru_cache(20)
+def points(said):
+  """The points of an answer: each entry of a list and each paragraph, as it was written. Code, tables and headings are none."""
+  made, code, open_ = [], False, False
+  for row_ in said.split("\n"):
+    if row_.lstrip()[:3] == "```": code, open_ = not code, False; continue
+    if code or not row_.strip() or re.match(r"\s*(#{1,6} |\||---)", row_): open_ = False; continue
+    entry = re.match(r"\s*(?:[-*+]|\d+[.)])\s+(?:\[[ x]\] )?(.+)", row_)
+    if entry or not open_: made.append(entry[1] if entry else row_.strip().removeprefix("> ")); open_ = True
+    else: made[-1] += " " + row_.strip()
+  return made
+
+def answers(): return [i for i in items if i.sort == "talk" and i.who in agents and i.to in ("", "@people", "@" + me.who) and points(i.text)]
+def answer_(): return next((i for i in items if str(i.key) == picks.of), None)
+def unmarked(said): return re.sub(r"\*\*|__|`", "", re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", said))
+
+class Quote(View):
+  """The points of one answer. Space or a press ticks one, and enter takes those that are ticked."""
+  def sheet(self):
+    i = answer_()
+    if not i: return sheet("Quote", text(("The answer is gone", "dim")))
+    those, high = points(i.text), max(3, me.height - 15)
+    picks.on = min(picks.on, len(those) - 1)
+    picks.first = max(0, min(max(picks.first, picks.on - high + 1), picks.on, len(those) - high))
+    def one(n): return text((unmarked(those[n]), "bold" if n == picks.on else ""), lead=icon("ticked" if [picks.of, n] in picks.ticks else "unticked"), fill="mark" if n == picks.on else "", on=f"point {n}", **({"most": 5} if n == picks.on else {"cut": True}))
+    return sheet("Quote", *map(one, range(picks.first, min(len(those), picks.first + high))), told=f"points of {i.who}, {clock(i.at)}", count=f"{len(picks.ticks)} chosen" if picks.ticks else f"{picks.on + 1} of {len(those)}")
+  def move(self, by): picks.on = max(0, min(picks.on + by, many_() - 1))
+  def keys(self):
+    if not many_(): return []
+    return [("space", "tick", lambda: ticks(picks.on)), ("enter", "quote", puts), *[("left right", "answers", lambda: turns(-1))] * (len(answers()) > 1), MOVES, ("a", "all", all_), ("left", "", lambda: turns(-1)), ("right", "", lambda: turns(1))]
+
+def many_(): return len(points(i.text)) if (i := answer_()) else 0
+def all_():
+  here = [[picks.of, n] for n in range(many_())]
+  picks.ticks = [x for x in picks.ticks if x not in here] + here * (not all(x in picks.ticks for x in here))
+def ticks(n): picks.on, picks.ticks = n, [x for x in picks.ticks if x != [picks.of, n]] + [[picks.of, n]] * ([picks.of, n] not in picks.ticks)
+def turns(by):
+  """The answer before this one, or the next. What he ticked in it stays."""
+  those = [str(i.key) for i in answers()]
+  n = those.index(picks.of) + by if picks.of in those else -1
+  if 0 <= n < len(those): picks.of, picks.on, picks.first = those[n], 0, 0
+def puts():
+  """The chosen points, or the lit one, go into his message, and the caret stands below the first."""
+  i = answer_()
+  if shown := Quote.shown(): shown.end()
+  if not i: return
+  before = draft.text.rstrip() + "\n\n" if draft.text.strip() else ""
+  chosen_ = picks.ticks or [[picks.of, picks.on]]
+  quoted_ = [f"> {point}\n" for a in answers() for n, point in enumerate(points(a.text)) if [str(a.key), n] in chosen_]
+  if not quoted_: return
+  emit("fill", before + "\n\n".join(quoted_))
+  draft.caret, picks.ticks = len(before) + len(quoted_[0]), []
+
+@click("point")
+def _(n): ticks(int(n))
+@wheel("point")
+def _(rows): Quote().move(rows)
+
+@command
+def quote():
+  """Quote points of the last answer, in your message with room for your words below each."""
+  if Quote.shown(): return
+  if not (those := answers()): return notice("no answer has a point to quote yet", "warn", 4)
+  one = next((i for i in reversed(those) if i.who == view.agent), those[-1])
+  picks.of, picks.ticks, picks.on, picks.first = str(one.key), [], 0, 0
+  Quote.open()
+
+# After the work.
+
+def can(agent): return me.may == "command" and (any(one["name"] == "queue" for one in me.commands.get(agent) or []) or not me.whole and agent in waiting.last)
+def he(): return "@" + (me.who or waiting.who)
+def works(agent): return any(a.by for a in running(agent))
+
+def all_waits(): return {a.agent: {"those": how["those"], "held": how["held"]} for a in asked_here() if (how := posture(a.words) or {}).get("state") == "queue"}
+def waits_for(agent):
+  """What waits for the end of the work of an agent, and whether a stop holds it."""
+  how = all_waits().get(agent) or ({} if me.whole else waiting.last.get(agent, {}))
+  return [one for one in how.get("those", ()) if (agent, one["id"]) not in its.gone], how.get("held", False)
+
+def named(words): return [one[:2] for one in show("chipped", [plainly(words), ""]) or [[plainly(words), ""]]]  # each name by its sign and ink, and a press on the row edits it
+def plainly(words): return " ".join(re.sub(r"!\[([^\]\n]*)\]\([^)\n]*\)", r"\1", re.sub(r"(?s)<pasted lines=\"(\d+)\">.*?</pasted>", r"\1 pasted lines", words)).split())
+
+@key("alt+enter")
+def leaves():
+  """Leave it for after the work. It waits above the input"""
+  if not draft.text.strip() or getattr(draft, "python", False) or not can(view.agent): return False
+  its.on = True
+  try: press("enter")
+  finally: its.on = False
+
+@wrap("says")
+def _(below, said):
+  """A line behind `!` and what waits leave as commands, by the same way out as his words, so what he sees and what is kept of them is the same."""
+  now_ = below or said
+  line = line_of(now_.get("say", ""))
+  if "say" not in now_ or not line and not its.on: return below
+  rest = {k: v for k, v in now_.items() if k != "say"}
+  if line: return {**rest, "command": f"/run await bash({line!r}, ok=None, show=span())"}
+  to, words = fronted(now_["say"])
+  if to not in agents: to, words = now_.get("to") or view.agent, now_["say"]
+  return {**rest, "command": f"/queue {words}", "to": to}
+
+@wrap("input")
+def stands(below):
+  agent = view.agent
+  those, held = waits_for(agent)
+  fresh = [p["text"][7:] for p in sent.values() if p["text"][:7] == "/queue " and p["line"].get("to") == agent]
+  if not below or not those and not fresh: return below
+  wide, last = me.width >= 80, those[-1]["id"] if those else 0
+  def one_(one):
+    mine, on_ = one["who"] == he(), f"{agent} {one['id']}"
+    ways = [("   ", ""), (*icon("edit"), f"queue edit {on_}"), ("edit", "faint", f"queue edit {on_}")] * (wide and one["id"] == last) + [("   send now", "faint", f"queue now {on_}")] * wide + [("  ", ""), (*icon(" drop"), f"queue drop {on_}")] if mine and can(agent) else []
+    return text(*named(one["text"]), lead=[("queued  " if mine else f"queued by {one['who'][1:]}  ", "dim")], right=ways or None, cut=True, left=2, inset=2, **({"on": f"queue edit {on_}"} if mine and can(agent) else {}))
+  rows = [one_(one) for one in those] + [text(*named(words), lead=[("queued  ", "dim")], cut=True, left=2, inset=2) for words in fresh]
+  more = [text((f"{len(rows) - 3} more", "faint"), lead="  ", left=2)] if len(rows) > 3 else []
+  why = [text(("They wait for your next message, since you stopped the work" if len(rows) > 1 else "It waits for your next message, since you stopped the work", "faint"), cut=True, left=2, inset=2)] if held and those else []
+  return column(*rows[-3:], *more, *why, "", below)
+
+def takes(agent, id, words="", now=False):
+  """Take one out of the queue. With words they stand in the input again. now gives it to the agent in the same step, so one that it has by then never comes twice."""
+  its.gone.add((agent, id))
+  send(command=f"/unqueue {'now=yes ' * now}{id}", to=agent)
+  if words: emit("fill", f"@{agent} " * (agent != view.agent) + words)
+  me.dirty = True
+
+@on("drawn")
+def _(*_):
+  if me.whole and (now_ := all_waits()) != waiting.last: waiting.last, waiting.who = now_, me.who
+
+@key("up")
+def back():
+  if draft.text or getattr(draft, "python", False) or getattr(draft, "back", 0) or any(a.agent == view.agent for a in questions()) or not can(view.agent): return False
+  mine = [one for one in waits_for(view.agent)[0] if one["who"] == he()]
+  if not mine: return False
+  takes(view.agent, mine[-1]["id"], mine[-1]["text"])
+
+@click("queue")
+def _(rest):
+  what, agent, id = rest.split(" ")
+  one = next((one for one in waits_for(agent)[0] if one["id"] == int(id)), None)
+  if not one: return
+  if what == "edit" and draft.text: return notice("send or save what you write first", "warn", 4)
+  takes(agent, one["id"], one["text"] if what == "edit" else "", what == "now")
+@tip("queue")
+def _(rest): return {"edit": f"The agent gets this once its work is done. Click or press {keyed('up')} to take it back into the input", "now": "Send it now, while the agent works", "drop": f"Take it out of the queue. {keyed('up')} in the input finds its words again"}[rest.split(" ")[0]]
+
+@on("told")
+def late(line, said):
+  if line[:9] == "/unqueue " and said[:8] == "Too late": notice("the agent has this message already" if " now=" in line else "too late to take it back, so what you send now is a new message", "warn")
+
+@on("line")
+def heard(said):
+  """What was given after the work stands in the talk as the message of who wrote it, at the moment when the agent got it."""
+  for f in [said["entry"]] if "entry" in said else said.get("past") or said.get("open") or []:
+    how = posture(f["said"][2:]) if f["said"][0] == "ask" and f["said"][2] == "@people" else None
+    if not how or how["state"] != "queue" or not (gave := how.get("gave")) or f.get("undone") or (key := f"{f['agent']}.{f['row']}") in its.given: continue
+    its.given.add(key)
+    put("talk", f["at"], f"{key}.gave", f["agent"], who=gave["who"], text=gave["text"], to=f["agent"] if f["agent"] != me.first else "", about="", mine=gave["who"] == he())
+
+@wrap("talk")
+def quiet(below, i):
+  """The rows above the input say what these two did, so the talk has no line of them. A refusal stands there."""
+  line = str(i.about if getattr(i, "answers", False) else i.text)
+  if not line.startswith(("/queue ", "/unqueue ")) or getattr(i, "failed", False) and "Too late" not in i.text: return below
+  me.laid[i.key] = 0
+
+@wrap("offers")
+def _(below): return [("alt+enter", "after the work", "alt+enter"), *(below or [])] if draft.text and not getattr(draft, "python", False) and draft.text[:1] != "/" and works(view.agent) and can(view.agent) else below
+known_as("queue", "followup", "follow-up")
 
 # From message to message.
 

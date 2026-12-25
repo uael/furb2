@@ -1,3 +1,3 @@
-title = "Keys"
-about = "/keys shows what each key does. alt+pageup and alt+pagedown go from message to message, and ctrl+l opens what the last command wrote."
+title = "Keys and input"
+about = "/keys lists what each key does, and the input takes more than words: ! runs a command at once, :rocket writes an emoji, /quote takes points of an answer, and alt+enter leaves a message for after the work."
 default = true  # whether each agent runs it from its start
