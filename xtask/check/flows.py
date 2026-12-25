@@ -191,7 +191,7 @@ def window(program, size=(120, 40), plant="", laws=(), kind=Walker, all_kits=Fal
   """A new window, with no kit that reaches out of the machine."""
   w = eye.staged(program, size, plant, outside=all_kits)
   hand = kind(w, laws) if kind is Walker else kind(w)
-  hand.most = 12
+  hand.most = int(os.environ.get("TRY_LAST", 12))
   try: yield hand
   finally: w.over()
 

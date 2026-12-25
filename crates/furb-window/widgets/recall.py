@@ -20,9 +20,14 @@ def keeps(said):
   past.said = those[::-1]
 
 def sent_(said):
-  """What he sent of the kind that he writes now: Python that he ran, or words. A line that begins with a slash finds what he ran too."""
-  if draft.python: return [p[5:] for p in past.said if p.startswith("/run ")]
-  return past.said if said[:1] == "/" else [p for p in past.said if not p.startswith("/run ")]
+  """What he sent of the kind that he writes now, the newest last: Python that he ran, or words. After a slash, both."""
+  those = [*elsewhere_(), *past.said]
+  if draft.python: return [p[5:] for p in those if p.startswith("/run ")]
+  return those if said[:1] == "/" else [p for p in those if not p.startswith("/run ")]
+def elsewhere_():
+  """What he sent in the other sessions of the project alone, each text with the id of its session, the oldest first. A kit gives it."""
+  mine = {*past.said}
+  return {p: id for p, id in (show("sent elsewhere", SECRET) or {}).items() if p not in mine}
 
 failed_ = state("failed", lines=[])  # the commands of his whose last run failed
 @on("ran")
@@ -30,22 +35,17 @@ def _(line, bad): failed_.lines = [p for p in failed_.lines if p != line][-199:]
 
 PATHS_IN = re.compile(r"""(?<!\S)@?"?((?:[~.\w-]*/)+[\w.-]*\.\w{1,8})\b""")
 def fails(p):
-  """Whether a line that he sent leads nowhere now: it is a command that failed, or it names a file that is gone. While the session looks for the file it does too, so nothing shows and goes again."""
+  """Whether a line that he sent is a command that failed, or names a file that is gone. One that is still looked for counts as gone."""
   if ("/run " + p if draft.python else p) in failed_.lines: return True
   if me.may != "command" or not me.linked: return False
   return any(not look(files=[path], most=1) for path in PATHS_IN.findall(p)[:4])
 
 def rest():
-  """What followed the last time that he began so: the newest line that begins with the draft and still leads somewhere, or else one that differs only in small and capital letters."""
-  text_ = draft.text
-  if not text_ or draft.caret < len(text_) or draft.back or draft.start is not None or now.seek is not None or turned() or found(): return ""
-  low, near = text_.lower(), ""
-  for p in reversed(sent_(text_)):
-    if len(p) > len(text_) and p[:len(text_)].lower() == low and not (near and not p.startswith(text_)) and not fails(p):
-      if p.startswith(text_): return p[len(text_):]
-      near = p[len(text_):]
-  return near
-
+  """What followed the last time that he began so, in the newest line that still leads somewhere. One with his very capitals goes first."""
+  text_, low, n = draft.text, draft.text.lower(), len(draft.text)
+  if not n or draft.caret < n or draft.back or draft.start is not None or now.seek is not None or turned() or found(): return ""
+  those = [p for p in reversed(sent_(text_)) if len(p) > n and p[:n].lower() == low]
+  return next((p[n:] for p in sorted(those, key=lambda p: p[:n] != text_)[:9] if not fails(p)), "")  # each look at a file costs
 def ghost():
   """That rest as one row can hold it."""
   first, _, more_ = rest().partition("\n")
@@ -54,15 +54,15 @@ def ghost():
 def fits_it(said): return [p for p in sent_(said) if said.strip().lower() in p.lower() and p != said]
 def reached():
   """What the arrows go through. A window that began anew works it out again from the draft that waits, which the state keeps."""
-  if draft.back and not now.sought: now.sought = fits_it(draft.held); draft.back = min(draft.back, len(now.sought))
+  if draft.back > len(now.sought): now.sought = fits_it(draft.held)
   return now.sought
 def older(step):
   """Go through what he sent that holds what he typed. His draft waits at its end, and what he changed on the way is his new draft."""
   if step > 0 and not draft.back and not draft.text and not draft.python and (i := next((i for i in reversed([*items, *unsent()]) if i.sort == "talk" and i.who == "@" + me.who and not getattr(i, "answers", False) and i.text[:1] != "/" and (i.key in state("sent") or queued(i))), None)) and show("called back", i):
     return fill(f"@{i.agent} " * (i.agent != view.agent) + i.text)
-  if draft.back and (not reached() or whole(draft.text) != now.sought[-draft.back]): draft.back = 0
+  if 0 < draft.back <= len(reached()) and whole(draft.text) != now.sought[-draft.back]: draft.back = 0  # in a new window what he sent elsewhere comes a moment later
   if not draft.back: draft.held = whole(draft.text); now.sought = fits_it(draft.held)
-  if not now.sought: now.missed = me.now + 2 if step > 0 and past.said else 0.0; return
+  if not now.sought: now.missed = me.now + 2 if step > 0 else 0.0; return
   back = min(max(draft.back + step, 0), len(now.sought))
   if back != draft.back: fill(now.sought[-back] if back else draft.held)
   draft.back = back
@@ -72,7 +72,6 @@ def leaves_by():
   draft.back = 0
   fill("")
   if by.text and by.python == draft.python: lays_by()
-
 def lays_by():
   """Put the draft aside, or take the one that waits. When both are there they change places."""
   if by.text and by.python != draft.python: switch()  # it goes where it was written, and the draft of each kind stays
@@ -83,8 +82,10 @@ def lays_by():
 
 def quiet():
   """One word at the end of the row under the input, on what he can bring back."""
-  if draft.back and reached(): return (f"{draft.back} of {len(now.sought)}", "faint")
-  if now.missed > me.now: again(now.missed - me.now); return ("no message of yours has these words", "faint")
+  if 0 < draft.back <= len(reached()):
+    of = next((headed(one) for one in siblings.rows or [] if one["id"] == elsewhere_().get("/run " * draft.python + whole(draft.text))), "")
+    return (f"{draft.back} of {len(now.sought)}" + f"  from {short(of, 24)}" * bool(of), "faint")
+  if now.missed > me.now: again(now.missed - me.now); return ("nothing you sent fits" if draft.text else "you sent nothing yet", "faint")
   if rest(): return [("→", "dim", "key right"), (" accept", "faint", "key right")]
   if by.text: return [("draft saved  ", "faint", "aside"), (keyed("ctrl+s"), "dim", "aside")]
 

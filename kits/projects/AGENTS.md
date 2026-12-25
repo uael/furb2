@@ -16,3 +16,4 @@
 - One that asks him keeps its row when the side has no place for all (92), with the heading above it: the notice of its question goes after 30 s, and then nothing on the screen said it.
 - In a scene the row of a question above the input says `Paint the door asks you` too, for 30 s: seek the row of the side with `(?m)` and `$`. A planted fault that took it away held without that. A new session comes in on top, so wait for all rows before the first press.
 - A clone that merged main plays with the furb of main: with an older one the window says `no widget draws the screen`.
+- `look.py` reads what he sent in the other sessions of the project from their logs (84), for the arrow up and the grey rest. The list that kits/wishes keeps (50) names no session, and what the windows keep (60) knows this machine alone. It is asked once the page stands and then every ten minutes, so no key waits for it.

@@ -749,9 +749,9 @@ lines = [
   { says = "Python in the input has a history and grey rests of its own, apart from those of his messages.", run = "flows:python-own", at = "crates/furb-window/widgets" },
   { says = "The grey rest never offers a command that failed or a path that is gone when another earlier line fits as well.", run = "flows:grey-failed + flows:grey-gone", at = "crates/furb-window/widgets" },
   { says = "With an empty input the key up goes through what he wrote in this session, the newest first, also after a restart.", run = "flows:keyup-session", at = "crates/furb-window/widgets" },
-  { says = "The grey rest also brings lines from other sessions of the same project.", at = "crates/furb-window/widgets" },
+  { says = "The grey rest also brings lines from other sessions of the same project.", run = "window:inherits", at = "crates/furb-window/widgets" },
   { says = "The words that he looks for are marked in each message that the key up brings.", at = "crates/furb-window/widgets" },
-  { says = "Behind the last word of this session the key up goes on through other sessions of the same project.", at = "crates/furb-window/widgets" },
+  { says = "Behind the last word of this session the key up goes on through other sessions of the same project.", run = "window:inherits", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]

@@ -304,3 +304,20 @@ def _(agent):
 def _(_): go(me.first)
 @tip("own")
 def _(_): return [("this session   ", ""), (f"click to open {me.first}", "faint")]
+
+# What he sent in the other sessions of this project, for the arrow up and the grey rest in this one.
+
+sent = types.SimpleNamespace(at=0.0, got=[], those=None)
+@on("drawn")
+def _(*_):
+  """It is asked for once the page stands, so nothing waits for it, and again after ten minutes in which something is drawn."""
+  if me.now - sent.at < 600: return
+  got = look(kit="projects", said=(said := {"who": "@" + me.who}))
+  if got is None: return
+  sent.at, sent.got, sent.those = me.now, got.get("said", []), None
+  seen.pop(json.dumps({"kit": "projects", "said": said}), None)  # it is 200,000 letters, and stands here now
+
+@widget("sent elsewhere")
+def _(secret):
+  if sent.those is None: sent.those = {text_: id for text_, id in reversed(sent.got) if not secret.search(text_)}
+  return sent.those
