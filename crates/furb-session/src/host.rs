@@ -13,7 +13,7 @@ use crate::{
   people::{People, account},
   pool::Pool,
   session::{setting, Act, BORN, Session, Stand, Want, born_at, first, flows, named},
-  work::{self, Done, Rare, Task, Then, apart},
+  work::{self, Done, Rare, Task, Then, Work, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
 use furb_agent::Interpreter;
@@ -26,6 +26,7 @@ use rustix::net::sockopt::set_socket_send_buffer_size;
 use serde_json::{Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs::{self, File}, future::pending, io, iter::{self, Peekable}, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::{Drain, IntoIter}};
 
+mod asks;
 mod change;
 mod counts;
 mod finds;
@@ -159,6 +160,8 @@ pub(crate) struct Host {
   /// The last moment at which somebody or something needed this process.
   used: f64,
   jobs: Vec<Job>,
+  /// The replies that wait for a place, the oldest first.
+  asks: Vec<asks::Asks>,
   /// The room of a list of wants, which the next agent that wants something takes over.
   spare: Vec<Want>,
   lock: Held,
@@ -267,7 +270,7 @@ impl Host {
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
     let stood = fs::read(folder.join(Stands::FILE)).ok().and_then(|said| serde_json::from_slice(&said).ok()).unwrap_or_default();
-    let mut host = Self { people, keeps: keeps::Keeps::new(folder.join("keeps.json")), went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, crowded: None, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), flowed: 0.0, used: now(), jobs: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), stood) };
+    let mut host = Self { people, keeps: keeps::Keeps::new(folder.join("keeps.json")), went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, crowded: None, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), flowed: 0.0, used: now(), jobs: Vec::new(), asks: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), stood) };
     // A file stands in the place of one that was deleted, and the others go on without it. A kill can leave that file to be made here.
     for one in fs::read_dir(host.folder.join(GONE)).into_iter().flatten().flatten() {
       host.jobs.push(bury(&host.folder, one.path())?);
@@ -400,6 +403,7 @@ impl Host {
       self.stands()?;
     }
     self.sends()?;
+    self.places();
     Ok(self.jobs.drain(..))
   }
 
@@ -506,6 +510,10 @@ impl Host {
 
   fn want(&mut self, agent: &Rc<str>, want: Want) -> Result<()> {
     match want {
+      Want::Do(Task::Job { call, folder, work: Work::Reply }) if !self.home.config.at_once().is_empty() && !folder.join("claim").exists() => {
+        let job = Job::Of(Rc::clone(agent), Task::Job { call: call.clone(), folder, work: Work::Reply });
+        self.asks.push(asks::Asks { agent: Rc::clone(agent), call, job, told: String::new() });
+      }
       Want::Do(task) => self.jobs.push(Job::Of(Rc::clone(agent), task)),
       Want::Tell(client, line) => {
         self.keeps.over(|until| {

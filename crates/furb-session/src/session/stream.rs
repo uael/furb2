@@ -15,6 +15,7 @@ pub(super) struct Stream {
   text: String,
   heard: String,
   parts: u32,
+  waits: bool,
 }
 
 #[derive(Deserialize)]
@@ -23,6 +24,8 @@ struct Line {
   text: String,
   /// The provider asks again, so what came until here counts no more.
   again: Option<IgnoredAny>,
+  /// What it waits for, such as the end of a limit. An empty text says that it asks again.
+  waits: Option<String>,
 }
 
 impl Stream {
@@ -38,6 +41,7 @@ impl Stream {
         self.text.clear();
       }
       self.text += &line.text;
+      self.waits = line.waits.map_or(self.waits, |waits| !waits.is_empty());
     }
     self.raw = rest;
   }
@@ -92,6 +96,12 @@ impl Session {
 
   /// What a job wrote after the byte `from` until the last look, for a client.
   pub(crate) fn flow(&self, call: &str, from: u64) -> Option<(String, u64)> { self.tails.get(call)?.more(from) }
+
+  /// Whether the provider of a reply said that it waits, so it asks no model now.
+  pub(crate) fn pauses(&self, call: &str) -> bool { self.streams.get(call).is_some_and(|one| one.waits) }
+
+  /// A reply has its place now, so what its output said of the wait until then holds no more, also before that is read again.
+  pub(crate) fn goes(&mut self, call: &str) { self.streams.get_mut(call).into_iter().for_each(|one| one.waits = false); }
 
   /// Whether a call is a reply that is another one than its agent heard.
   pub(super) fn lost(&mut self, call: &str, whole: bool) -> Result<bool> {

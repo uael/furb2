@@ -160,7 +160,7 @@ pub fn brought(said: &str) -> Result<Option<(String, Option<String>, Value)>> { 
 /// Whether this names no model and a list of them, `cheap` or `strong`.
 pub fn lists(name: &str) -> bool { config::lists(name) }
 
-/// Whether a pattern names a model: `opus` names it with each effort, and a star at the end stands for any rest.
+/// Whether a pattern names a model: `opus` names it with each effort, a star at the end stands for any rest, and `*/max` for each model at that effort.
 pub fn names(pattern: &str, model: &str) -> bool { config::names(pattern, model) }
 
 /// Reading and changing the settings.
@@ -201,6 +201,9 @@ impl Config {
 
   /// The share of the memory of the machine that one command may hold with all that it started, above 0 and at most 1.
   pub fn memory(&self) -> f64 { self.0.memory() }
+
+  /// How many replies may ask at once the models that a pattern names, for each bound that a person set.
+  pub fn at_once(&self) -> Vec<(String, usize)> { self.0.at_once() }
 
   /// After how many minutes with nothing to do the process of a session ends, or a number below 0 when it stays.
   pub fn close(&self) -> f64 { self.0.number("close") }

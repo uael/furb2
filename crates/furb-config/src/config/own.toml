@@ -12,6 +12,12 @@ title = "Load order of kits"
 default = []
 about = "The kits that come before the others, such as when two of them answer for one model"
 
+[at_once]
+type = "text"
+title = "Replies at once"
+default = ""
+about = 'How many replies of agents ask a model at the same time in a session, such as 8, or also of one model or effort alone, such as "8, opus 3, */max 1". One above the number waits and goes on by itself, and an answer to your own words never waits. Empty is no bound'
+
 [memory]
 type = "percent"
 title = "Memory limit per command"

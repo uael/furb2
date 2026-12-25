@@ -918,6 +918,11 @@ impl Session {
     !self.wakes() && self.next(f64::INFINITY).0 <= now && !self.queue.iter().any(|(event, _)| event.key.as_ref().is_some_and(|key| key.starts_with('@')))
   }
 
+  /// Each reply that is open, with the model that it asks.
+  pub(crate) fn replying(&self) -> impl Iterator<Item = (&str, String)> {
+    self.open.iter().filter_map(|(id, said)| if let Ok(Call::Reply(one)) = Call::of(said) { Some((id.as_str(), one.model)) } else { None })
+  }
+
   /// Whether a model still answers it.
   pub(crate) fn replies(&self) -> bool { self.open.values().any(|said| kind(said) == "reply") }
 

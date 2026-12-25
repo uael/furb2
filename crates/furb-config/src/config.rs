@@ -159,7 +159,18 @@ fn kit_of(key: &str) -> Option<&str> { key.strip_prefix("kits.")?.split('.').nex
 
 pub(crate) fn lists(name: &str) -> bool { LISTS.contains(&name) }
 
+/// Each bound of the setting `at_once`, as the pattern of its models and the number, or none when one of its parts is no bound.
+fn bounds(text: &str) -> Option<Vec<(String, usize)>> {
+  text.split(',').map(str::trim).filter(|one| !one.is_empty()).map(|one| {
+    let (model, many) = one.rsplit_once(' ').unwrap_or(("*", one));
+    Some((model.trim().to_owned(), many.parse().ok().filter(|many| *many > 0)?))
+  }).collect()
+}
+
 pub(crate) fn names(pattern: &str, model: &str) -> bool {
+  if let Some(end) = pattern.strip_prefix('*') && end.starts_with('/') {
+    return model.ends_with(end);
+  }
   pattern.strip_suffix('*').map_or_else(|| model.strip_prefix(pattern).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')), |head| model.starts_with(head))
 }
 
@@ -210,6 +221,7 @@ impl Setting {
   /// Whether a value fits, or what would. A secret that stands where its place should is never said again.
   fn fits(&self, value: &Value) -> Outcome<()> {
     let such = match (self.kind.as_str(), value) {
+      ("text", Value::String(text)) if self.key == "at_once" && bounds(text).is_none() => ", such as \"8, opus 3, */max 1\", with a number above 0 in each part",
       ("text" | "model", Value::String(_)) | ("yes or no", Value::Bool(_)) => return Ok(()),
       ("number" | "seconds", Value::Number(number)) if number.as_f64().is_some_and(|number| number >= self.least) => return Ok(()),
       ("percent", Value::Number(number)) if number.as_f64().is_some_and(|number| number > 0.0 && number <= 100.0) => return Ok(()),
@@ -587,6 +599,8 @@ impl Config {
   }
 
   pub(crate) fn number(&self, key: &str) -> f64 { self.value(key).and_then(Value::as_f64).unwrap_or_default() }
+
+  pub(crate) fn at_once(&self) -> Vec<(String, usize)> { self.value("at_once").and_then(Value::as_str).and_then(bounds).unwrap_or_default() }
 
   pub(crate) fn memory(&self) -> f64 { self.number("memory") / 100.0 }
 

@@ -1021,7 +1021,7 @@ lines = [
   { says = "Agents that nobody uses go by themselves, after a time that he sets.", at = "kits/agents", run = "walks:an agent that nobody uses" },
   { says = "An agent can be made that reads and runs but changes no file.", run = "flows:judges + walks:one who changes no file", at = "kits/guard" },
   { says = "What agents that nobody uses any more left on the disk goes by itself after a time that he can set, and their words can still be read.", at = "kits/agents", run = "walks:what is left on the disk" },
-  { says = "He sets how many agents may work at once: one above that number is paused with nothing lost, and goes on by itself when a place is free. He can set it for one model or one effort alone, and change it while they work.", at = "kits/agents" },
+  { says = "He sets how many agents may work at once: one above that number is paused with nothing lost, and goes on by itself when a place is free. He can set it for one model or one effort alone, and change it while they work.", run = "breaks:atonce", at = "crates/furb-session" },
   { says = "He says how many requests a model on his own machine takes at once, for all sessions together, so it stays fast.", run = "openai", at = "kits/openai" },
   { says = "A path that he keeps from agents is kept from their looks too, and not from their commands alone.", run = "breaks:kept + walks:what a person keeps from agents", at = "kits/guard" },
   { says = "He asks something aside, and the answer neither turns the work of the agent nor stays in what it reads.", at = "kits/agents", run = "walks:a question aside" },
