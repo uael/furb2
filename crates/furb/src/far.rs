@@ -67,7 +67,7 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
     }
   }
   let here = Here::find(&path, once)?;
-  if let Some(once) = word("stood").or(once) && !(here.site.session.exists() && here.site.session.ends_with(once)) {
+  if let Some(once) = word("stood").or(once) && !(here.site.session.exists() && here.site.session.to_string_lossy().ends_with(once)) {
     return Err(Fault(format!("the session {once} was removed, or has another id: it does not stand in {folder}")));
   }
   let here = here.made()?;

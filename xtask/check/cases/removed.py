@@ -41,6 +41,7 @@ def removed(s):
       try: link.stdin.write(json.dumps({"open": str(s.work), "session": None, **asks}) + "\n"); link.stdin.flush(); return json.loads(link.stdout.readline())
       finally: link.kill(); link.wait()
     law((said := far()).get("session") == id, "a link to the first session of the folder, which is", id, "says", said)
+    law((said := far(session=other.partition("-")[2])).get("session") == other, "a link to", other, "says", said)
     subprocess.run(["pkill", "-KILL", "-f", f"serve .*{s.folder.name}"]); shutil.rmtree(s.place)
     law(id in far(stood=id).get("why", "") and not s.place.exists(), "a link that stood in it before makes it anew")
   finally:
