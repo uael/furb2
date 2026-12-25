@@ -185,9 +185,9 @@ def _(*_):
   if me.focused and (told.looked[0] != me.session or me.now - told.looked[1] >= 10): told.looked = me.session, me.now; tell(act="seen", id=me.session)
 
 def unread(one):
-  """Whether something came in a session at rest since he last looked at it. One that he never saw in a window counts as read."""
+  """Whether an agent in a session at rest said something to people since he last looked at it. One that he never saw in a window counts as read."""
   seen = told.chosen.get("seen", {}).get(one["id"])
-  return bool(seen) and one["id"] != me.session and one.get("state") in ("rests", "halted", "ended") and (one.get("at") or 0) - seen > 60  # what furb does by itself after he left, such as a name for it, moves that time too. An answer within the minute shows as news
+  return bool(seen) and one["id"] != me.session and one.get("state") in ("rests", "halted", "ended") and (one.get("said") or 0) - seen > 12  # his look is kept each 10 s, so what was said just after it he saw too
 
 def is_new(one): return one["news"] in ("done", "halted") or unread(one)
 

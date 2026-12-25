@@ -170,7 +170,8 @@ def unread(w):
     while not any(json.loads(file.read_text()).get("seen", {}).get(id, 0) > since - 3 for file in w.base.rglob("chosen.json")): w.rest(0.2); assert time.time() - since < 30, "his look was not kept"
   def there(): w.press(*w.find(row)); w.until("(?s)┃ Paint the door.*to main +script"); looks(); w.press(*w.find(home)); w.until("(?s)┃ Wash the car.*to main +script"); w.point(9, 9); w.until(row)
   there(); w.rest(2); assert "● Paint" not in w.text(), w.text()
-  for file in w.base.rglob("chosen.json"): file.write_text(json.dumps({**(kept := json.loads(file.read_text())), "seen": {**kept["seen"], id: time.time() - 100}}))  # he was there some time ago
+  for file in w.base.rglob("chosen.json"): file.write_text(json.dumps({**(kept := json.loads(file.read_text())), "seen": {**kept["seen"], id: time.time() - 20}}))  # he was there a moment ago
+  furb("sessions", "rename", id, "Paint the doors"); furb("sessions", "rename", id, "Paint the door"); w.rest(3); assert "● Paint" not in w.text(), "a new name alone is told as something to read:\n" + w.text()
   furb("--in", id, "say", "Saw the wood"); w.until("● " + row); w.shown("unread")
   w.kill(); w.open(); w.until("● " + row); w.type("/sessions\r"); w.until("Paint the door.*unread"); w.shown("unread_list"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
   there(); w.until(r"(?s)\A(?!.*● Paint)")
