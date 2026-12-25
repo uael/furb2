@@ -829,9 +829,9 @@ def _due():
   on = [a.id for a in calls.values() if a.before_reply]  # new words of a person are asked for at once, beside one reply that is under way
   return p if (p.state == "asks" or _begins()) and len(on) <= bool(p.called and p.now and on[:1] and on[0] in _older) else None
 
-def _meant(value=None):
-  """The ask that an answer with no id ends: a question of your own, for the rest waits for it, else the only one. Three of four agents of a small model gave up a feature in 40 s since it was large, and nobody can take a Refused back, so a person gets it the second time."""
-  owed = [p for p in asks.values() if p.id not in ("room", "setup")]
+def _meant(value=None, turn=False):
+  """The ask that an answer with no id ends: a question of your own, for the rest waits for it, else the only one. Three of four agents of a small model gave up a feature in 40 s since it was large, and nobody can take a Refused back, so a person gets it the second time. An ask that came after the reply began is not meant, since no model read it."""
+  owed = [p for p in asks.values() if p.id not in ("room", "setup") and (turn or p.row <= int(re.sub(r"\D", "", program.get()) or p.row))]
   those = [p.id for p in owed if p.asker == me.name] or [p.id for p in owed]
   p = asks[those[0]] if len(those) == 1 else None
   if isinstance(value, Refused) and p and p.asker[:1] == "@" and program.get()[:5] == "reply" and not hasattr(p, "gave"):
@@ -845,7 +845,7 @@ def _turn(p):
   now, owed = loop().time(), [id for id in asks if id != "room"]
   runs = [x.id + f" of {x.ask.id}" * (x.ask is not p) + f" ({now - x.since:.0f} s)" for x in (running | calls).values() if x.by is p and x.id not in asks and x.id not in _older]
   words = " and ".join(repr(" ".join(x.split())[:90]) for x in p.words)
-  return "".join([f"Your turn{_clock(p.on)}", f": say() answers {words}" * bool(words), f". You owe {', '.join(owed[:9])}{f' and {len(owed) - 9} more, as asks tells' * (len(owed) > 9)}: {f'answer() ends {_meant()}' if _meant() else 'answer(value, id) ends one'}" * bool(owed), f". What runs: {', '.join(runs)}" * bool(runs), _beside()])
+  return "".join([f"Your turn{_clock(p.on)}", f": say() answers {words}" * bool(words), f". You owe {', '.join(owed[:9])}{f' and {len(owed) - 9} more, as asks tells' * (len(owed) > 9)}: {f'answer() ends {_meant(turn=True)}' if _meant(turn=True) else 'answer(value, id) ends one'}" * bool(owed), f". What runs: {', '.join(runs)}" * bool(runs), _beside()])
 
 def _heard(turns): return tuple(t[1] for t in turns if t[0][0] == "@" and " to @" not in t[0])
 
@@ -1025,9 +1025,8 @@ def _new(p, *what):
 
 def _nothing(p):
   """How many of the last replies for an ask called nothing, such as `pass` or a comment, since something new came. One that waits on what runs does right."""
-  idle = 0 if p.live(calls) or running else p.idle
   codes = ["()" if "What runs: " in t[1] else history[n + 1][1] for n, t in enumerate(history[:-1]) if t[0] == "turn" and t[1].startswith("Your turn") and history[n + 1][0][:5] == "reply"]
-  return next(n for n, code in enumerate([*codes[len(codes) - idle:][::-1], "()"]) if "(" in re.sub("#.*", "", code))
+  return next(n for n, code in enumerate([*codes[len(codes) - p.idle:][::-1], "()"]) if "(" in re.sub("#.*", "", code))
 
 def _task(p):
   """What cannot go on when this ask cannot, or None when only the people can help. An agent that cannot go on with a part asks so by a number of his own. No answer to it is here either, so it is the task for which he was asked."""

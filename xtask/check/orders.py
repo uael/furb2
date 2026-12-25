@@ -193,7 +193,6 @@ PLANTS = [
   ("a person is asked what now and reads no cause", "{p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}", "it is stuck"),
   ("replies that do nothing are paid six times", "nothing > 1 or idle > 6", "idle > 6"),
   ("a reply that did nothing is not told so", "  if nothing == 1: to_inbox(", "  if False: to_inbox("),
-  ("an agent that waits is told that it does nothing", "0 if p.live(calls) or running else p.idle", "p.idle"),
   ("what is missing outside is a question to a person", """[{"state": "stuck", "why": why, "does": "try again", "wake": f"/model {me.model}"}]""", "[]"),
   ("each ask of a stuck agent meets the same cause", """f"/model {me.model}"}], before_reply=True)""", """f"/model {me.model}"}])"""),
   ("words of a person to a stuck agent wait for good", "          _again(True)\n          _goes_on()\n", "          _again(True)\n"),
@@ -1297,6 +1296,19 @@ def early_word(texts, Walk):
 PLANTS += [("a word that comes during the setup wakes nobody", '(early := p.now and on.id == "setup")', '(early := False)')]
 PLANTS += [("a setup counts as a word of somebody", 'id == "setup" or _comes()', '_comes()')]
 
+@own("an answer that was meant for an ask which is over")
+def meant_old(texts, Walk):
+  """A reply was asked for ask94, a program that still ran answered it, and a person asked something new. The reply said answer(value) with no name, and the person got the value of the other ask."""
+  w = Walk(texts, []); last = lambda kind: [n for n, a in w.open.items() if a[0] == kind][-1]
+  w.step("ask", "ask9", "int", "count the doors", [], "lead"); w.give(last("reply"), ["await bash('slow')\nanswer(1)", 100]); w.say(""); old = last("reply")
+  w.give(last("bash"), [0, "ok"]); w.step("ask", "ask90", "int", "count the gates", [])
+  if "ask9" in w.furb.asks or old not in w.open: return f"the older ask or its reply stands otherwise, so this scene proves nothing: {[*w.furb.asks]}, {[*w.open]}"
+  w.give(old, ["answer(2)", 100])
+  if "ask90" not in w.furb.asks: return "a reply that began before the ask came answers it"
+  w.give(last("reply"), ["answer(3)", 100])
+  if "ask90" in w.furb.asks: return "the reply that read the ask cannot answer it"
+PLANTS += [("a reply answers an ask that it never read", 'and (turn or p.row <= int(', 'and (True or p.row <= int(')]
+
 @own("a new agent and its maker ask each other")
 def setup_asks(texts, Walk):
   """A program of the setup asked the maker something, and he asked back before he answered. The new agent waited for the rest of its setup, and he for the new agent."""
@@ -1826,7 +1838,6 @@ def refuses(texts, Walk):
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from an agent", [], "lead")
   def give(code): name = next(n for n, a in w.open.items() if a[0] in ("reply", "first_programs")); w.give(name, [code, 100] if w.open[name][0] == "reply" else code)
   give("try: await ask(int, 'part')\nexcept Refused as why: answer(Refused(f'the part says {why}'))")
-  [part] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", part, *w.open[part][2][1:], "agent1")
   [part] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", part, *w.open[part][2][1:], w.furb.me.name)
   give("answer(Refused('there is no such door'))")
   if "ask9" in w.answer_types or w.refused != ["there is no such door", "the part says there is no such door"]: return f"who asked reads {w.refused}, and open is {[*w.answer_types]}"
