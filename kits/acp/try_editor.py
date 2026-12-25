@@ -668,8 +668,10 @@ def servers(place):
   [own] = [path for path in held if path.endswith('.mcp.json')]
   assert os.stat(own).st_mode & 0o777 == 0o600, oct(os.stat(own).st_mode)
   for path in held:
-    with open(path, 'rb') as file:
-      assert (secret.encode() in file.read()) == (path == own), path
+    try:
+      with open(path, 'rb') as file: said = file.read()
+    except FileNotFoundError: continue  # the folder of a job got its name in the meantime
+    assert (secret.encode() in said) == (path == own), path
   assert secret not in json.dumps(one.heard + two.heard)
   gives = [line for line in two.updates('tool_call') if line.get('rawInput', {}).get('command', '').endswith(' given')]
   assert len(gives) == 1, gives  # that of the first editor: the same servers are given once
