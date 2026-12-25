@@ -2,8 +2,8 @@
 import asyncio, json, math, os, pwd, re, secrets, subprocess, threading, time
 
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands", "bound"  # what is over once the log holds it
-# After how many seconds an answer is late, and how many times as long he waits before he hears of it again: 30 s, 90 s, 4.5 min, 13 min. On the day
-# from which this comes he asked after 3 and after 4 minutes whether his question had gone out.
+# After how many seconds an answer is late, and how many times as long he waits before he hears of it again: 30 s, 90 s, 4.5 min, 13 min. A person
+# asked after 3 and after 4 minutes whether his question had gone out.
 LATE, MORE = 30, 3
 DUE = 10  # the seconds after his last words in which their answer goes before what came of something else. With 45, on a busy Mac whose reply took 77 s, a text that was ready stood there with no voice
 NEWS = 600  # the seconds that the oldest word of the others waits before he hears the news of it, so ten things that end at once are one talk
@@ -62,6 +62,12 @@ class Room:
   def put(self, **line):
     if self.out:
       self.out.write(json.dumps(line).encode() + b"\n")
+
+  def calls(self, now):
+    """Tell the voice that a call stands, or that it is over, so a model waits ready for his words. No model is asked for it."""
+    if self.out and bool(self.store["call"]) != now:
+      self.store["call"] = now
+      self.put(key="voice-" + secrets.token_hex(8), to=self.agent, command=f"/in_call {'yes' if now else 'no'}")
 
   def flush(self):
     """Say what the log does not hold yet. A key counts once, so a line that is said again changes nothing."""

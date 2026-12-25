@@ -46,6 +46,7 @@ OPEN = set("euh hum et mais que qui de du des le la les un une donc alors pour s
 NODS = set("oui ouais ok okay d accord voila mm mmh mhm ah bon tres bien super parfait exact exactement yes yeah yep right sure good".split())
 NOISES = "euh", "hum", "hmm", "mm", "mmm", "ah", "eh", "oh", "uh", "um", "heu", "hm"
 FIRST_PULSE, PULSE = 2, 4  # the seconds from his words to the first soft sound of work, then from one to the next
+AWAY = 60  # the seconds without a phone after which a call is over, since one that changes its network is there again soon
 BEAT, GONE = 3, 12  # each side says that it is there once in so many seconds, and a phone that said nothing for so long is gone
 STILL = 15  # how long nobody has spoken before he is told of an answer that is late
 CALM = 1  # how long the voice waits once a phone is there again, since what he says at that moment comes only now
@@ -720,6 +721,8 @@ class Talk:
     """He need not ask whether his question went out: a small sound says that its answer is late and known, never into other talk. No model is asked for it."""
     while True:
       await asyncio.sleep(1)
+      if self.phone.here or time.monotonic() - self.phone.seen > AWAY:
+        self.room.calls(self.phone.here)
       talks = self.hears_him or self.pieces or self.queue or self.mouth
       if self.phone.here and not talks and time.monotonic() - max(self.until, self.ended, self.broke) > STILL:
         if self.room.late():

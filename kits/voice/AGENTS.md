@@ -26,6 +26,7 @@ The server is one more client of the socket, so what is said stands in the log l
 | A lost connection | The page keeps each packet until the server has it. A phone that said nothing for 12 s is gone, and is there with its next word. What an older line of it gives late counts once and takes the call from no newer one | 90. It counts as there (30): the answer is read to nobody |
 | What another agent asks him | The server gives it to `voice` once, as a message about `question`. One with a `state` is no question | 84. Its text read aloud (60): it can hold code |
 | News of the others | One message once the oldest is ten minutes old, when he is there again or beside his next words | 88. Each as it comes (35): it cuts in |
+| What saves the start of the model | `in_call`: while a call stands a Claude Code waits ready for his next words, until 60 s without a phone | 88. From his first words on (70): the first answer of a call waits longest |
 | The model | `opus/low`: its first `say()` came 0.8 s after the first byte, with no thought before it | 88. `sonnet/low` (60) thought each time, 2.3 s |
 
 - WebKit takes only what plays through an `<audio>` out of what the microphone hears, so the voice is a media stream.

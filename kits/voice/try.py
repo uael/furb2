@@ -797,9 +797,12 @@ async def still(yard, phone):
   phone.still = True
   await until("the server to take it for gone", lambda: time.monotonic() - beats()[-1] > 2)
   assert not phone.reads.done(), "the connection is gone, so this proves nothing"
+  calls = lambda: [line for _, line, *_ in yard.log("command") if "in_call" in line]
+  await until("the agent to know that the call is over", lambda: calls()[-1:] == ["/in_call no"])  # a model waits ready while one stands
   phone.still = False
   await phone.speak(speech("Please count all the files of the project."))
   await until("the voice", lambda: phone.told("rests"))
+  assert calls()[0] == calls()[-1] == "/in_call yes", calls()  # a machine that stood still for a second in between ended one more
   assert phone.texts("furb") == ["There are forty two files."], phone.texts("furb")
 
 
@@ -988,7 +991,7 @@ CASES = {  # each with what is written down, and the programs of the agent that 
   newer: ([], FILES), swept: ([], []), still: (["Count the files."], FILES), twice: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
 SOON = ("voice.py", "STILL = 15", "STILL = 1")
-SET = {**dict.fromkeys([still, twice], [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")]),
+SET = {twice: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")], still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1"), ("voice.py", "AWAY = 60", "AWAY = 1")],
   taps: [("voice.py", "SURE, SHORT, LONG = 1.4, 2.2, 3.5", "SURE, SHORT, LONG = 60, 60, 60")],
   pauses: [("voice.py", "LONG = 1.4, 2.2, 3.5", "LONG = 1.4, 2.2, 12")],
   quick: [("voice.py", "SHORT, LONG = 1.4, 2.2, 3.5", "SHORT, LONG = 1.4, 60, 60")],  # what a case changes in the kit
@@ -1042,6 +1045,7 @@ PLANTS = [
   (away, "voice.py", "min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)", "self.room.rows.get(self.room.agent, 0)"),
   (away, "voice.py", "with contextlib.suppress(ConnectionError):  # he can be gone", "with contextlib.nullcontext():  # he can be gone"),
   (still, "voice.py", '"call" in given and phone.comes(socket)', "False"),
+  (still, "voice.py", "        self.room.calls(self.phone.here)\n", "        pass\n"),
   (typed, "voice.py", "typed and time.time() - at > OLD", "typed"),
   (ready, "room.py", "DUE = 10", "DUE = 600"),
   (pieces, "agent.py", "stop(old.id)", "pass"),

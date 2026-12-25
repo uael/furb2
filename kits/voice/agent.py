@@ -5,8 +5,8 @@ def voice():
   """The page on which a person talks with you from his phone. The first line gives its address, and a code for his camera follows. He sees both by /voice."""
   return bash(_FIND + 'cat "$session/.voice/open"')
 
-# What follows is in no text that you read at your start. await read("furb://kits/voice/agent.py", span()) shows it.
-COMMANDS = {"voice": "Talk with it from a phone. The camera of the phone opens the page by a code", "tell_session": ""}
+# What follows is in no text that you read at your start.
+COMMANDS = {"voice": "Talk with it from a phone. The camera of the phone opens the page by a code", "tell_session": "", "in_call": ""}
 # After a landing the program that keeps this command is the copy in the folder of the session, which finds no texts beside it. The build that serves the session has both.
 _FIND = '''args=$(ps -o args= -p $PPID); session=${args#* keep }; session=${session%/*/jobs/*}; furb=${args%% keep *}
 [ -x "$session/.build/furb" ] && furb="$session/.build/furb"
@@ -48,8 +48,13 @@ _RULES = """You are the voice of furb. A person talks with you from his phone, o
 - You are one person to him. Another session is somebody else, whom you name as he does. Of your own work never say that you pass it on, and name an agent only when he asks who works."""
 
 def tell_session(to: str, words: str, day=""):
-  """Give what he said, in his own words, to another session of this machine, by its folder, such as "furb-v2", also to ask it how it stands. Where and when he said it goes along by itself. Do not await it: its answer wakes you, also hours later. day="22 December" is for words of another day."""
+  """Give what he said, in his own words, to another session of this machine, by its folder, such as "shop", also to ask it how it stands. Where and when he said it goes along by itself. Do not await it: its answer wakes you, also hours later. day="22 December" is for words of another day."""
   return bash(f"to={shlex.quote(to)}; day={shlex.quote(day)}\n{_TELL}", words, timeout=1e9)
+
+def in_call(on: bool = True):
+  """The server of the page says when a call stands and when it is over: a model then waits ready for his next words, so its start of some seconds comes before none of them."""
+  me.awaited = on
+  for f in hooks["awaited"]: start(f)
 
 _voice = lambda: (getattr(me, "given", None) or {}).get("voice")
 
