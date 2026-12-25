@@ -46,7 +46,7 @@ PLANTS = [  # the law that sees it, and the edit
 APART = "his hook", "a slow one", "a large one", "a round", "a split"  # they wait, and need no run before them, so each plays beside the others
 
 def played(source, only=""):
-  """The law that this all.py breaks first, with what was seen, or nothing. The one that stands still needs no run before it, so its planted faults play that law alone. A check has two seconds in place of 60 where one stands still."""
+  """The law that this all.py breaks first, with what was seen, or nothing. The one that stands still needs no run before it, so its planted faults play that law alone. A check has six seconds in place of 60 where one stands still, since a machine that begins forty of them at once needs three for a first line."""
   with tempfile.TemporaryDirectory(dir=TMP, prefix="furb-door-") as at:
     root = pathlib.Path(at) / "r"
     (root / "xtask/check").mkdir(parents=True)
@@ -61,7 +61,7 @@ def played(source, only=""):
       """What ran, the exit code and what was told."""
       (root.parent / "ran").write_text("")
       run = subprocess.Popen([sys.executable, "-B", "xtask/check/all.py", *(words or ["--quick"])], cwd=root, env={name: value for name, value in os.environ.items() if name != "CI"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)  # with CI a check has four times as long
-      try: told = run.communicate(timeout=12 if words == ("stands",) else 60)[0]
+      try: told = run.communicate(timeout=20 if words == ("stands",) else 60)[0]
       except subprocess.TimeoutExpired: os.killpg(run.pid, signal.SIGKILL); told = run.communicate()[0]
       return sorted((root.parent / "ran").read_text().split()), run.returncode, told
     def stands():
@@ -69,7 +69,7 @@ def played(source, only=""):
       (root / ".furb").mkdir(); (root / ".furb/furb.toml").write_text(EXPERTS)
       (root / "xtask/check/stands.py").write_text((HEAD + STANDS).format(name="stands", reads="a.txt", out=root.parent))
       shutil.copytree(ROOT / "xtask/check/stacks", root / "xtask/check/stacks")
-      (root / "xtask/check/all.py").write_text(source.replace("MOST = 60 ", "MOST = 2 "))
+      (root / "xtask/check/all.py").write_text(source.replace("MOST = 60 ", "MOST = 6 "))
       return check("stands")
     def eats():
       """One that holds more than it may, long before its time is over."""
@@ -115,7 +115,7 @@ def played(source, only=""):
       ("an edit", lambda: (root / "a.txt").write_text("two\n") and check(), lambda ran, code, told: ran == ["holds"]),
       ("two at once", lambda: (root / "target/xtask/all.index.lock").write_text("") or (root / "a.txt").write_text("three\n") and check(), lambda ran, code, told: ran == ["holds"] and "index.lock" not in told),
       ("an open file", opened, lambda ran, code, told: ran == ["holds"] and code == 1 and "holds: holds (" in told and "xtask/check/a_copy.py takes the name holds" in told and "xtask/check/half.py: fails" in told and "_try" not in told),
-      ("a slow one", stands, lambda ran, code, told: ran == ["stands"] and code == 1 and "stands: fails, stopped (" in told and "did not end in 2 s" in told and "It is of bob" in told and " in bridge" in told and not lives()),
+      ("a slow one", stands, lambda ran, code, told: ran == ["stands"] and code == 1 and "stands: fails, stopped (" in told and "did not end in 6 s" in told and "It is of bob" in told and " in bridge" in told and not lives()),
       ("a large one", eats, lambda ran, code, told: ran == ["eats"] and code == 1 and "too large: eats held 0." in told and "a check may hold 0.3" in told),
       ("a round", rounds, lambda ran, code, told: ran == [["drags"], ["one", "two"], ["one", "two"]] and code and "2 wait for the next rounds: one two" in told and "nobody knows whether they hold: drags" in told),
       ("a split", shares, lambda ran, code, told: ran == [["1/2", "2/2", "cut", "cut"], ["cut:a", "whole"]] and not code and "cut-2: holds (" in told),
