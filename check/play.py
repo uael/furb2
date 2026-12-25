@@ -132,6 +132,9 @@ class World:
     self.at = pathlib.Path(tempfile.mkdtemp(prefix="fp", dir="/tmp"))
     self.home, self.folder, self.model = self.at / "h", self.at / "p", self.at / "m"
     for one in (self.home, self.folder, self.model, self.at / "u"): one.mkdir()
+    (self.at / "u/.cache").mkdir()
+    (cache := pathlib.Path.home() / ".cache/furb").mkdir(parents=True, exist_ok=True)
+    (self.at / "u/.cache/furb").symlink_to(cache)  # the compiled interpreter, which bears the name of its bytes: each home compiled it anew for a minute
     for name, code in {"pbcopy": f"cat > {self.at}/clip", "editor": """printf ' and more' >> "$1" """}.items():
       (self.at / name).write_text(f"#!/bin/sh\n{code}\n")
       (self.at / name).chmod(0o755)

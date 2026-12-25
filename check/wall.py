@@ -2,8 +2,8 @@
 
 uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py [OWNER or STORY ..] [--kills | --deaf]
 
-It builds furb, plays all, and prints for each owner how many are green, red and without a play, then the first reds in the order in which he meets them. A play that is red goes once more by itself, so a
-loaded machine makes no red. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --kills ends the daemon at moments of chance while each play goes on.
+It builds furb, plays all, and prints for each owner how many are green, red and without a play, then the first reds in the order in which he meets them. A play that was not red like that at the last wall
+goes once more with less beside it, so a loaded machine makes no red. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --kills ends the daemon at moments of chance while each play goes on.
 --deaf plays them on a furb with nobody in it, where each play that is green is blind."""
 import concurrent.futures, collections, json, os, pathlib, re, subprocess, sys, time
 if "--deaf" in sys.argv: os.environ["FURB"] = str(pathlib.Path(__file__).resolve().parent / "deaf/furb")
@@ -36,8 +36,10 @@ def main():
     else: go.append(one)
   with concurrent.futures.ProcessPoolExecutor(int(os.environ.get("WALL", 5))) as pool:
     for one, got in zip(go, pool.map(judged, go, [kills] * len(go))): why[one.name] = got
-  for one in go:
-    if why[one.name]: why[one.name] = judged(one, kills)
+  last = json.loads(kept.read_text()) if (kept := play.root / "target/wall.json").exists() else {}
+  again = [one for one in go if why[one.name] and why[one.name][0] != last.get(one.name, [""])[0]]
+  with concurrent.futures.ProcessPoolExecutor(2) as pool:
+    for one, got in zip(again, pool.map(judged, again, [kills] * len(again))): why[one.name] = got
   counts = collections.defaultdict(lambda: [0, 0, 0])
   for one in those: counts[owner(one)][2 if not one.steps else 1 if why[one.name] else 0] += 1
   print(f"{time.strftime('%H:%M')}, {time.time() - begun:.0f} s\n{'':14}{'green':>6}{'red':>6}{'no play':>9}")
@@ -45,8 +47,8 @@ def main():
   print(f"{'all':14}" + "".join(f"{sum(column):>{wide}}" for column, wide in zip(zip(*counts.values()), (6, 6, 9))))
   reds = [one for one in those if why.get(one.name)]
   for one in reds[:22]: print(f"{one.hour} {one.who} {one.name}: {why[one.name][0][:150]}")
-  (play.root / "target").mkdir(exist_ok=True)
-  (play.root / "target/wall.json").write_text(json.dumps({one.name: why[one.name] for one in reds}, indent=1))
+  kept.parent.mkdir(exist_ok=True)
+  kept.write_text(json.dumps({name: got for name, got in last.items() if name not in {one.name for one in those}} | {one.name: why[one.name] for one in reds}, indent=1))
   if not asked:
     with (play.root / "target/wall.jsonl").open("a") as file: file.write(json.dumps({"at": time.strftime("%F %T"), "kills": bool(kills), **counts}) + "\n")
   sys.exit(bool(reds))

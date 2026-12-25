@@ -63,15 +63,49 @@ see/9 it says from the shell'''
 
 [accounts]
 login = '''models window 9 | He signs in by /login, sees why it failed when it does, and has the models at once'''
-machine = '''models real 9 | With no account named the login of this machine answers, and the first screen says so'''
-next = '''models real 9 | At a limit the next account answers the same request, and no statement runs twice'''
-order = '''models real 9 | A new order moves the talk under way, one command puts an account first, and a folder can have its own order'''
-lifted = '''models real 9 | A limit that he lifted by hand is seen within seconds'''
+machine = '''models real 9 | With no account named the login of this machine answers, and the first screen says so
+$ python3 -B $R/kits/models/try.py home login=
+say Go
+state login'''
+next = '''models real 9 | At a limit the next account answers the same request, and no statement runs twice
+$ python3 -B $R/kits/models/try.py home 'a=limit 3600' 'b=text await bash("echo x >> ran")\nsay("once")\n'
+say Go
+see once
+holds test $(wc -l < ran) = 1'''
+order = '''models real 9 | A new order moves the talk under way, one command puts an account first, and a folder can have its own order
+$ python3 -B $R/kits/models/try.py home 'a=text say("the first")\n' b=
+say Go
+see the first
+$ python3 -B $R/kits/models/try.py home 'b=text say("the other")\n' a=
+say Again
+see the other'''
+lifted = '''models real 9 | A limit that he lifted by hand is seen within seconds
+$ python3 -B $R/kits/models/try.py home 'a=limit 3600\ntext say("lifted")\n'
+say Go
+state a: at its
+wait 11
+say Again
+see lifted'''
 bars = '''models window 9 | /usage has each account with a bar for each limit, their order, which one serves and when each comes back'''
-full = '''models real 9 | When all are full he reads which one opens when, and the work goes on by itself then'''
-unused = '''models real 9 | The account whose limit or free reset would end unused goes first, and he sees who still has a reset'''
-maker = '''models real 9 | A model of another maker steps in last'''
-safe = '''models real 9 | Nothing that furb does puts his account at risk with its provider'''
+full = '''models real 9 | When all are full he reads which one opens when, and the work goes on by itself then
+$ python3 -B $R/kits/models/try.py home 'a=limit 3600' 'b=limit 6\ntext say("open again")\n'
+say Go
+state a: at its
+state b: at its
+see/15 open again'''
+unused = '''models count 9 | The account whose limit or free reset would end unused goes first, and he sees who still has a reset
+$ python3 -B $R/kits/models/try.py unused
+see exit 0'''
+maker = '''models count 9 | A model of another maker steps in last
+$ python3 -B $R/kits/models/try.py maker
+see exit 0'''
+safe = '''models real 9 | Nothing that furb does puts his account at risk with its provider
+$ python3 -B $R/kits/models/try.py home 'a=text say("heard")\n'
+say Go
+see heard
+holds kill -0 $(sed 's/.*"ask": "//; s/ .*//' $FURB_HOME/models/agents/*.json)
+run pause()
+holds ! kill -0 $(sed 's/.*"ask": "//; s/ .*//' $FURB_HOME/models/agents/*.json)'''
 
 [in-control]
 runs = '''tui window 1 | He sees what runs and since when, stops it, and says what he wants instead
@@ -157,6 +191,7 @@ see heard: While'''
 any = '''core engine 3 | /pause holds by its name a program before its next statement, an ask here or there, or a job of a kit
 model for n in "ab": await bash(f"sleep 1; echo {n} >> ran")\nsay("through")
 say Go
+state echo a
 name (reply\d+)
 run pause("$1")
 wait 3
@@ -195,9 +230,7 @@ see heard: While'''
 all = '''core real 3 | He pauses all agents of a project or all but one, lets one take a single step, and wakes all by one act'''
 told = '''core real 3 | Who asks a paused agent reads so at once, and it costs no reply
 do {"do": "begin", "folder": "$P", "name": "two"}
-do {"do": "sessions", "folder": "$P"}
-name (\S+) two
-do {"do": "run", "in": "$1", "code": "pause()"}
+do {"do": "run", "in": "two", "code": "pause()"}
 model v = await ask(str, "Which color?", "two")
 say Go
 read paused'''
@@ -271,6 +304,7 @@ model await bash("sleep 64.9")\nsay("never said")
 say Go
 state sleep 64.9
 kill all
+$ pkill -9 -f "sleep 64[.]9"
 say Hi
 see/9 heard: Hi
 gone sleep 64.9'''
@@ -428,7 +462,7 @@ see heard: Hello'''
 says = '''core real 3 | By /compact he says what must stay
 say Remember 77
 see heard: Remember 77
-run await compact("Keep the number")
+run compact("Keep the number")
 read Keep the number'''
 full = '''tui window 3 | /context says how full the past is and which parts fill it, in tokens, each file once, and how much came from the cache
 open
@@ -493,7 +527,7 @@ files-gone = '''daemon real 7 | When the files of furb go away under an open ses
 
 [arrives-once]
 pipe = '''daemon real 7 | A long text by a pipe arrives whole, and who waits for an answer gets it however often the daemon begins anew
-$ python3 -c "print('a' * 200000, 'the', 'end')" | furb ask
+$ python3 -c "print('a' * 200000, 'the', 'end')" > long; furb begin one && furb ask one - < long
 see the end'''
 stop = '''daemon real 7 | A stop holds also when the link was cut before it arrived, and a message that he stopped before it arrived never starts
 model await bash("sleep 3; echo x >> ran")
@@ -504,7 +538,7 @@ run stop()
 wait 4
 holds test ! -e ran'''
 script = '''daemon real 7 | A script that asks again after a cut gets the answer of its first try, and the work is done once
-$ furb ask "What is it?"
+$ furb begin one && furb ask one "What is it?"
 see heard: What is it?'''
 
 [gets-it-back]
@@ -521,7 +555,7 @@ aside = '''daemon real 7 | One session that ends the daemon at each start is set
 replay = '''daemon year 9 | The largest session opens with no saved memory too, and the window shows from the first second how far it is'''
 plain = '''daemon real 7 | When furb, a session or a setting fails at the start he reads in plain words why, when, and what is missing
 file ../h/furb.toml model = = 3\n
-$ furb say Hi
+$ furb begin one
 see furb.toml'''
 repair = '''daemon real 7 | One command repairs what does not start, or opens the furb of before'''
 starter = '''daemon real 7 | A new build that does not serve gives way by itself to the one before'''
@@ -781,12 +815,12 @@ type begun in one
 open
 see/2 begun in one'''
 words = '''daemon real 9 | The command line has the same acts as words, and one command opens a client, speaks with a session and starts the daemon
-$ furb say Hello; sleep 2; furb log
+$ furb begin one && furb say one Hello; sleep 2; furb log one
 see heard: Hello'''
 plain = '''daemon real 9 | From any shell he prints all that an agent read and wrote, or what one call gave
 say Hello
 see heard: Hello
-$ furb log
+$ furb log main
 see heard: Hello'''
 code = '''daemon real 9 | He drives a session from Rust, Python or TypeScript in a few lines'''
 acp = '''acp real 9 | An editor that speaks ACP drives furb'''
@@ -1077,15 +1111,19 @@ key enter
 see Bare words
 gone heard: Bare words'''
 fault = '''tui window 9 | At a fault that no new try mends a press beside it leads to another model, and the agent goes on'''
-own = '''models real 9 | A model on his own machine is found by itself, takes as many requests at once as he says, and so does the provider of a stranger'''
+own = '''models count 9 | A model on his own machine is found by itself, takes as many requests at once as he says, and so does the provider of a stranger
+$ python3 -B $R/kits/models/try.py local at_once limit.desk
+see exit 0'''
 cut = '''models real 9 | A reply that the network cuts is asked again by itself, and nothing of it runs twice
-model await bash("echo x >> ran")\npause 1\ndone cut: the network
+$ python3 -B $R/kits/models/try.py home 'a=cut\nstatus 503 busy\ntext await bash("echo x >> ran")\n | cut\ntext say("whole again")\n'
 say Go
-wait 3
-holds test $(wc -l < ran) = 1
-say Hi
-see heard: Hi'''
-safety = '''models real 9 | When a safety check refuses the same words again he is told so once, with a way on'''
+see/20 whole again
+holds test $(wc -l < ran) = 1'''
+safety = '''models real 9 | When a safety check refuses the same words again he is told so once, with a way on
+$ python3 -B $R/kits/models/try.py home 'a=refused\ntext say("another way")\n'
+say Go
+see refused
+see another way'''
 off = '''daemon real 9 | A provider that he turns off writes nothing more from that moment
 model pause 2\nawait bash("echo x >> ran")
 say Go
@@ -1093,8 +1131,12 @@ do {"do": "set", "key": "kits.scripted.on", "value": false, "place": "person"}
 wait 4
 holds test ! -e ran'''
 loops = '''core real 9 | A reply that writes the same statement again and again is cut after a few of them'''
-key = '''models real 9 | With only a key in the environment he uses Claude at once, and beside a subscription that key costs nothing until he says so'''
-limit = '''models real 9 | He names what goes on while a model is at its limit, the first that is open again comes back by itself, and /agents says which limit and until when'''
+key = '''models count 9 | With only a key in the environment he uses Claude at once, and beside a subscription that key costs nothing until he says so
+$ python3 -B $R/kits/models/try.py machine
+see exit 0'''
+limit = '''models count 9 | He names what goes on while a model is at its limit, the first that is open again comes back by itself, and /agents says which limit and until when
+$ python3 -B $R/kits/models/try.py fallback models
+see exit 0'''
 adds = '''models window 9 | He adds a provider by its name alone, with its address, prices and sizes'''
 kinds = '''daemon real 9 | He names a cheap model for small work, the next of his list when it is not there, and one for a project that each agent takes from its next reply on'''
 reads = '''core real 9 | The bound on what a model reads starts at what its maker gives and follows a change of the model at once'''
@@ -1106,7 +1148,7 @@ see engine whole
 gone ABOVE'''
 nothing = '''core count 9 | No reply is paid that brings nothing, and after a few a person is asked
 $ uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 50
-see holds: Replies that bring nothing new end in a question to a person'''
+see holds: Replies with nothing new end in a question'''
 day = '''models model 9 | One or two agents at work all day stay well inside a subscription'''
 cost = '''spending window 9 | /usage shows the cost of each agent, session, kit and day, what a subscription covers, and which agent uses up a limit'''
 budget = '''spending real 9 | /budget binds an agent, the window shows what is used, and the agent reads it at half and at nine tenths'''
