@@ -4,7 +4,9 @@
 
 # furb
 
-**A coding agent with no tool calls. Each reply of the model is a Python program, which runs while the model is still writing it. The same programs can change furb itself: ask for a new part of the window or a new habit of the agent, and it is there in the session that you have open.**
+**A coding agent for the terminal, with no tool calls. Each reply of the model is a Python program, which runs while the model is still writing it. The same programs can change furb itself: ask for a new command or a new row in its window, and it is there in the session that you have open.**
+
+It works without asking for approval: [read this before you install it](#install).
 
 [Install](#install) · [The first hour](docs/start.md) · [Write a kit](kits/README.md) · [Why it is so](docs/design.md) · [AGPL-3.0](LICENSE)
 
@@ -14,7 +16,7 @@ You say:
 
 > Give each changed file an agent of its own to review and fix, until every test passes.
 
-A model wrote this once it knew which files had changed. Only the text of the brief is shortened:
+Claude Sonnet wrote this once it knew which files had changed. Only what it tells the three agents is shortened:
 
 ```python
 async def own(file):
@@ -39,9 +41,9 @@ That is one reply. The program waits for three agents, collects what they say an
 | **furb** | **only the program, with no text around it** | **each statement as soon as it is written, in a Python that stays** |
 
 - **Work begins before the reply ends.** The tests run while the model still writes what to do with their result.
-- **Everything is a value in one language**: the output of a command, the typed answer of another agent, your own choice. The model puts an `if` or a loop around them where others need another round. It helps most when a job has many similar parts.
-- **Names stay.** A function that the model wrote an hour ago is there tomorrow, also after a restart, and no command runs twice for it.
-- **You can read all of it.** What a model reads at its start is [the source of the engine](crates/furb-agent/text/engine.py) that runs its replies, some 4,000 tokens, and a few lines for each kit. The window shows what each part takes.
+- **Everything is a value in one language**: the output of a command, the answer of another agent as a `bool` or a list, what you chose when it asked you. The model puts an `if` or a loop around them where others need another round. It helps most when a job has many similar parts.
+- **Variables and functions stay.** What the model bound an hour ago is there tomorrow. After a restart furb plays its Python again and takes the result of each command from its log, so none of them runs twice. What cannot be kept, such as an open generator, is named to the model.
+- **You can read all of it.** What a model reads at its start is [the source of the engine](crates/furb-agent/text/engine.py) that runs its replies, some 4,000 tokens, and a few lines for each kit. Your own `AGENTS.md` and skills come on top. The window shows what each part takes.
 
 That a model acts better in code than in JSON is not our idea: [CodeAct](https://arxiv.org/abs/2402.01030) showed it in 2024.
 
@@ -49,7 +51,22 @@ That a model acts better in code than in JSON is not our idea: [CodeAct](https:/
 
 > Keep the result of the tests in the top row of my window, and run them again by yourself after each file that you change.
 
-No setting does that. The model writes a kit: a folder with a little Python that adds a command, a habit of the agent or a part of the window. The open window shows it with no restart. One more sentence, such as "keep this in all my projects", moves it there. A kit can also bring the program that asks a model. Most of furb is made of kits, in this repository and beside it, and you can read, replace or turn off each one. One that fails shows one line, and the rest goes on.
+No setting does that. The model writes a kit: a folder with a little Python that adds a command, a part of the window, or something that the agent does by itself from then on. The open window shows it with no restart. One more sentence, such as "keep this in all my projects", moves it there. Most of furb is made of kits, and you can read, replace or turn off each one. When one fails, a line in the window says so, and all else goes on.
+
+## Measured
+
+Ten feature requests in ten open source repositories, from [DeepSWE](https://github.com/datacurve-ai/deep-swe), chosen before the first run and judged by tests that the agent never saw. One try each at medium effort, with averages per task at list price:
+
+| Model | Agent | Solved | Cost | Replies | Minutes |
+|---|---|---|---|---|---|
+| Claude Sonnet 5.6 | furb | 9 of 10 | $0.49 | 10 | 7.1 |
+| | Claude Code | 8 of 10 | $0.80 | 13 | 8.1 |
+| Claude Opus 5.6 | furb | 7 of 10 | $1.31 | 12 | 18.3 |
+| | Claude Code | 8 of 10 | $1.99 | 14 | 20.0 |
+| GPT-6.3 Astra | furb | 8 of 10 | $1.56 | 50 | 10.7 |
+| | Codex | 8 of 10 | $1.55 | 43 | 8.4 |
+
+Ten tasks are too few to say which one solves more. These are builds of December 2026, before the core of furb was written anew and made smaller. The same tasks were not played on the new one yet.
 
 ## What a session survives
 
@@ -57,8 +74,8 @@ No setting does that. The model writes a kit: a folder with a little Python that
 |---|---|
 | You close the window | The work goes on. `furb` in the same folder shows it again |
 | furb is killed, or updated while it works | Commands keep running, and the session takes them up again |
-| The machine goes down | The talk, the names and each finished result are kept. A command that was cut is told to the agent as cut, and does not begin again by itself |
-| The context fills up | The agent writes down what the work taught, then chooses what to keep. Its names stay |
+| The machine goes down | What was said, the variables and each finished result are kept. A command that was cut is told to the agent as cut, and does not begin again by itself |
+| The context fills up | The agent puts what it learned into the `AGENTS.md` or the skill where the next one looks, then chooses what to keep. Its variables stay |
 
 ## Install
 
@@ -69,7 +86,7 @@ No setting does that. The model writes a kit: a folder with a little Python that
 curl -fsSL https://github.com/uael/furb2/releases/latest/download/install.sh | sh
 ```
 
-It runs on a Mac with Apple silicon and on Linux, on Windows in WSL 2. The same line updates it, and open sessions go over to the new version by themselves. With `-s -- --remove` behind it, it goes away. Your sessions stay in `~/.furb` until you delete them.
+It runs on a Mac with Apple silicon and on Linux, on Windows in WSL 2. The same line updates it. To uninstall it, put `-s -- --remove` behind `sh`. Your sessions stay in `~/.furb` until you delete them.
 
 ```sh
 cd my-project
