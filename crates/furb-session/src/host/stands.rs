@@ -1,8 +1,8 @@
 //! stands: what a session says of itself in one file, for whoever lists the sessions.
-use super::{Host, rare};
+use super::{Host, age, rare};
 use crate::{Result, call, disk, work::apart};
 use furb_log::kind;
-use furb_protocol::{MAIN, Stands};
+use furb_protocol::{Stands, State, Talk};
 use serde_json::Value;
 use std::{fs, io, path::Path};
 
@@ -29,26 +29,33 @@ impl Host {
     if *was == rows || self.full.is_some() {
       return Ok(());
     }
-    let mut all: Vec<_> = self.agents.values().collect();
-    // A pause of the main agent pauses all that it began, so its word comes first.
-    all.sort_by_key(|session| *session.id != *MAIN);
-    let (first, by) = all.first().map_or(Ok(None), |main| main.log.first())?.unwrap_or_default();
-    let mut now = Stands { first: first.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(Stands::LONGEST).collect(), by, texts: self.build.lent(), ..Stands::default() };
+    let mut all: Vec<_> = self.agents.values_mut().filter(|session| !session.ended()).collect();
+    all.sort_by_key(|session| age(session));
+    let mut now = Stands { texts: self.build.lent(), ..Stands::default() };
     for session in all {
       now.at = now.at.max(session.at.floor());
-      if let Some(why) = &session.halted {
-        now.halted.get_or_insert_with(|| format!("{}: {why}", session.name));
+      if session.first.0 != session.row && (session.first.1.is_empty() || session.first.2.as_ref().is_some_and(|by| !by.starts_with('@'))) {
+        let (first, by) = session.log.first()?.unwrap_or_default();
+        session.first = (session.row, first.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(Stands::LONGEST).collect(), by);
       }
+      let (_, first, by) = session.first.clone();
+      if now.agents.is_empty() {
+        (now.first, now.by) = (first.clone(), by.clone());
+      }
+      let first = if by.is_none_or(|by| by.starts_with('@')) { first } else { String::new() };
+      let mut state = session.halted.as_ref().map_or(State::Rests, |why| State::Halted(format!("{} cannot go on: {why}", session.name)));
+      let (mut does, mut asks, mut jobs) = (None, Vec::new(), Vec::new());
       // A call with no author is housekeeping of a kit. A reply has one, and holds too much to be read here.
       let own: Vec<_> = session.open.iter().filter(|(_, said)| kind(said) == "reply" || call::by(said).is_some()).collect();
-      if now.does.is_none() && let Some((_, said)) = own.iter().max_by_key(|(call, _)| call.trim_start_matches(|sign: char| !sign.is_ascii_digit()).parse().unwrap_or(0_i64)) {
+      if let Some((_, said)) = own.iter().max_by_key(|(call, _)| call.trim_start_matches(|sign: char| !sign.is_ascii_digit()).parse().unwrap_or(0_i64)) {
         let words: Vec<Value> = if kind(said) == "reply" { Vec::new() } else { serde_json::from_str(said)? };
         let line = words.get(2).and_then(Value::as_str).and_then(|word| word.lines().next()).unwrap_or_default();
-        now.does = Some((session.name.to_string(), kind(said).to_owned(), line.chars().take(Stands::LONGEST).collect()));
+        does = Some((kind(said).to_owned(), line.chars().take(Stands::LONGEST).collect::<String>()));
       }
       for (call, said) in own {
         if kind(said) != "ask" {
-          now.works.push(session.job(call));
+          jobs.push(session.job(call));
+          state = state.min(State::Works);
           continue;
         }
         let said: Value = serde_json::from_str(said)?;
@@ -56,12 +63,16 @@ impl Host {
         let line = word("/4").lines().next().unwrap_or_default().to_owned();
         // An ask to people that says how its agent stands is no question.
         match word("/5/0/state") {
-          "stuck" => _ = now.halted.get_or_insert(line),
-          "paused" => _ = now.paused.get_or_insert(line),
-          "" if word("/2").starts_with('@') => now.asks.push((session.name.to_string(), call.clone(), line)),
+          "stuck" => state = state.min(State::Halted(line)),
+          "paused" => state = state.min(State::Paused(line)),
+          "" if word("/2").starts_with('@') => {
+            asks.push((call.clone(), line));
+            state = state.min(State::Asks);
+          }
           _ => {}
         }
       }
+      now.agents.push(Talk { name: session.name.to_string(), born: session.id.to_string(), first, at: session.at.floor(), state, does, asks, works: jobs });
     }
     if now == *old {
       *was = rows;

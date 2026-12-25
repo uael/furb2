@@ -200,6 +200,8 @@ pub struct Life {
   pub first: String,
   /// Whether it has ended, so that it only stands to be read.
   pub ended: bool,
+  /// When it began, in milliseconds since 1970, or now when it heard nothing yet.
+  pub since: i64,
 }
 
 /// The memory of an agent after a step, or the part of it that changed since the last save.

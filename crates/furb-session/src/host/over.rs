@@ -1,18 +1,12 @@
 //! over: how an open session goes to another furb, forth to a newer one and back from it.
-use super::{Host, rare};
-use crate::{Result, look, session::Session};
+use super::{Host, eldest};
+use crate::{Result, session::Session};
 use furb_log::Event;
 use furb_machine::files::digest;
-use furb_protocol::MAIN;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
 impl Host {
-  /// Make another furb ready when one stands there.
-  pub(super) fn newer(&mut self) {
-    self.jobs.extend(self.build.newer().map(|program| rare(async move { look::warm(&program).await }, |host, got| host.build.ready(got))));
-  }
-
   /// Whether no step begins now, since a newer furb takes over.
   pub(super) fn holds(&self) -> bool {
     self.full.is_some() || self.build.comes()
@@ -24,10 +18,10 @@ impl Host {
       if let Some((path, why)) = fault {
         self.untaken(format!("untaken {key}"), &path, &why)?;
       }
-      self.tell(MAIN, Some(key), ["@people", &told])?;
+      self.tell(Some(key), ["@people", &told])?;
     }
     // In a session at work hardly a moment comes at which all agents rest.
-    if !self.agents.values().any(Session::opens) && self.agents.get(MAIN).is_some_and(|main| main.halted.is_none()) {
+    if !self.agents.values().any(Session::opens) && eldest(&self.agents).is_some_and(|first| first.halted.is_none()) {
       self.build.opened()?;
     }
     if self.build.comes() && self.agents.values().all(Session::rests) {
@@ -54,6 +48,6 @@ impl Host {
   /// does, and tell people.
   pub(super) fn untaken(&mut self, key: String, path: &Path, why: &str) -> Result<()> {
     let said = json!(["untaken", path, why]).to_string();
-    self.agents.get_mut(MAIN).map_or(Ok(()), |main| main.hear(Event { key: Some(key), said, ..Event::default() }, None))
+    self.agents.get_mut(&*self.first()).map_or(Ok(()), |first| first.hear(Event { key: Some(key), said, ..Event::default() }, None))
   }
 }

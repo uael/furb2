@@ -3,9 +3,8 @@
 //! not open in that one, or a step fails in furb itself, it goes back to the one before, whole. The log is the truth, so it loses nothing on either way.
 use crate::{Fault, Result, disk, look};
 use furb_machine::{files::{self, Outcome, there}, job::Supervisor, now};
-use furb_protocol::build as id;
 use serde::{Deserialize, Serialize};
-use std::{env, fs, mem, os::unix::{fs::symlink, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, sync::{Arc, OnceLock}, time::Duration};
+use std::{env, fs, mem, os::unix::{fs::symlink, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, sync::{Arc, OnceLock}, time::{Duration, UNIX_EPOCH}};
 
 /// So many times a furb may begin and end before the session is open.
 const STARTS: u32 = 5;
@@ -23,6 +22,12 @@ const WHOLE: Duration = Duration::from_secs(1);
 pub(crate) const ROLLED: &str = "This session went back to the furb before the newest one. `furb restart` tries that one again, and a newer one comes by itself";
 
 static OWN: OnceLock<Arc<Own>> = OnceLock::new();
+
+/// What names the build of furb in a file: when it was written, and its size.
+fn id(program: &Path) -> Option<String> {
+  let file = fs::metadata(program).ok()?;
+  Some(format!("{:x}-{:x}", file.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_nanos(), file.len()))
+}
 
 /// What stays the same while this process lives.
 struct Own {

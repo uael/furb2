@@ -16,6 +16,9 @@ def standing(s):
   now = stands("asks"); law([[who, text] for who, call, text in now["asks"]] == [["ann", "Which door?"]], "it asks", now)
   law(abs(now["at"] - time.time()) < 60, "it last heard something at", now["at"])
   law((now["by"] or "").startswith("@"), "its first words are of", now["by"])
+  s.send({"key": "hello", "to": "ann", "say": "is the door red?"}); s.until("two talks", 40, lambda: len(row()["talks"]) == 2)
+  got = row()["talks"]
+  law([(one["name"], one["born"], one["first"]) for one in got][1:] == [("ann", "kid", "is the door red?")] and got[0]["name"] == "main" and got[1]["state"] == "asks", "two talks in one folder are told as", got)
   s.send({"key": "red", "to": "ann", "answer": now["asks"][0][1], "value": "red"}); stands("rests")
   s.send({"key": "pause", "to": "main", "command": "/pause"}); law("main" in stands("paused")["why"], "a pause says", row())
   s.send({"key": "wake", "to": "main", "command": "/resume"}); stands("rests")

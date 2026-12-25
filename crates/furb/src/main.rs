@@ -75,11 +75,7 @@ impl Here {
 
   /// The place of a session, whether one stands there or not. It makes nothing.
   fn find(folder: &Path, beside: Option<&str>) -> Result<Self> {
-    Self::on(folder, beside, env::var_os("FURB_ROOT").map_or_else(own, |root| Ok(root.into()))?)
-  }
-
-  /// The same on the texts in `root`.
-  fn on(folder: &Path, beside: Option<&str>, root: PathBuf) -> Result<Self> {
+    let root = env::var_os("FURB_ROOT").map_or_else(own, |root| Ok(root.into()))?;
     let home = PathBuf::from(env::var_os("HOME").ok_or_else(|| Fault("HOME names no folder".to_owned()))?);
     let moved = env::var_os("FURB_HOME").map(PathBuf::from);
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
@@ -91,7 +87,7 @@ impl Here {
       name = format!("{name}-{beside}");
     }
     let session = place.join("sessions").join(name);
-    let site = Site { stays: sessions::stays(&session, beside), session, folder, beside: beside.map(str::to_owned) };
+    let site = Site { stays: beside.is_none() || session.join(sessions::STAYS).exists(), session, folder, beside: beside.map(str::to_owned) };
     Ok(Self { shipped: Shipped { root, home: place, mine, own: site.session.join("furb.toml") }, home, site })
   }
 
@@ -209,7 +205,7 @@ fn serve(mut here: Here) -> Result<()> {
   };
   let Ok(lock) = runtime.block_on(timeout(HELD, free)) else { return Err(Fault("another daemon serves this session".to_owned())) };
   let lock = lock?;
-  Site::serves(&lock)?;
+  furb_machine::sign(&lock).map_err(Fault::at("the lock of the session"))?;
   let build = Build::begin(&site.session, &here.shipped.root)?;
   build.root().clone_into(&mut here.shipped.root);
   let shipped = Shipped { root: build.texts().to_owned(), ..here.shipped.clone() };
@@ -346,7 +342,7 @@ enum Alone {
   },
   /// Run the daemon of the session of a folder. furb starts it by itself
   #[command(after_help = "Example: furb serve .")]
-  Serve(Served),
+  Serve { folder: PathBuf, run: Option<String> },
   /// Carry a window to a session. A window starts it, and ssh does for `furb <machine>:<folder>`
   #[command(after_help = "Example: furb socket")]
   Socket { person: Option<String> },
@@ -395,13 +391,6 @@ enum Act {
     /// Its name from now on
     name: String,
   },
-}
-
-/// The session of a folder, or that of one run there.
-#[derive(Args)]
-struct Served {
-  folder: PathBuf,
-  run: Option<String>,
 }
 
 /// In which form a script gets its answer.
@@ -529,7 +518,7 @@ impl Alone {
         print(&sessions::each(&[session], json, &format!("has the name {}", name.trim()), |one| sessions::rename(one, &name, by))?)
       }
       Self::Move { session } => print(&sessions::take(&session)?),
-      Self::Serve(Served { folder, run }) => serve(Here::new(&folder, run.as_deref())?),
+      Self::Serve { folder, run } => serve(Here::new(&folder, run.as_deref())?),
       Self::Warm { .. } => warm(),
       Self::Socket { person } => {
         furb_machine::goes_first();

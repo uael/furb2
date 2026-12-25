@@ -5,9 +5,9 @@ use rusqlite::{Connection, OptionalExtension as _};
 use serde_json::value::RawValue;
 
 pub(crate) fn life(db: &Connection) -> Result<Life> {
-  let ask = "select base, said, clock, waits, chance, made, first, ended from life join long on digest = base";
+  let ask = "select base, said, clock, waits, chance, made, first, ended, cast(1000 * coalesce((select at from log where key = made), unixepoch('subsec')) as integer) from life join long on digest = base";
   Ok(db.query_row(ask, [], |r| Ok(Life {
-    base: r.get(0)?, texts: r.get(1)?, clock: r.get(2)?, waits: r.get(3)?, chance: r.get(4)?, made: r.get(5)?, first: r.get(6)?, ended: r.get(7)?,
+    base: r.get(0)?, texts: r.get(1)?, clock: r.get(2)?, waits: r.get(3)?, chance: r.get(4)?, made: r.get(5)?, first: r.get(6)?, ended: r.get(7)?, since: r.get(8)?,
   }))?)
 }
 

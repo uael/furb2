@@ -1,13 +1,12 @@
 //! change: which text of the kernel, of the engine and of each kit all agents run: the one in its file. The log of each agent says what it has, and
 //! events bring it to the one of now. A furb that takes over was made ready with its texts. What stands outside of its folder, and what changed in
 //! place, is tried once in an agent that lived nothing. One that does not run stays in its file alone, and the text before it runs on.
-use super::{Home, Host, rare};
+use super::{Home, Host, eldest, rare};
 use crate::{Result, session::Session};
 use furb_agent::Stopped;
 use furb_config::{Config, KERNEL, Source, Stamp, brought, event};
 use furb_log::{Event, Step};
 use furb_machine::files::{Outcome, digest};
-use furb_protocol::MAIN;
 use serde_json::{Value, json};
 use std::{collections::{BTreeMap, btree_map::Entry}, fs, mem, path::{Path, PathBuf}, rc::Rc, slice, sync::Arc};
 
@@ -26,14 +25,6 @@ struct Out {
 /// Each text that was tried, by its name, and why it does not run.
 type Tried = Vec<(String, String, Option<String>)>;
 
-/// What a call waits for.
-enum Awaited {
-  /// This kit runs in its agent.
-  Kit(String),
-  /// Each open agent runs what the files hold.
-  All,
-}
-
 #[derive(Default)]
 pub(super) struct Running {
   /// The folder of the furb whose texts were read last.
@@ -43,8 +34,8 @@ pub(super) struct Running {
   marks: Vec<Stamp>,
   pub(super) instructions: String,
   out: BTreeMap<String, Out>,
-  /// What calls wait for, and whether the files were looked at since.
-  asks: BTreeMap<Name, (Awaited, bool)>,
+  /// The kit that each call waits for in its agent, or none when each open agent must run what the files hold, and whether they were looked at since.
+  asks: BTreeMap<Name, (Option<String>, bool)>,
   /// What ran when a call was last told what is new, or since this furb serves. A look by itself can find a change just before the call for it.
   told: Option<Rc<Home>>,
   /// The text of each kit that ran last, also of one that is gone: once its file is back, it needs no try.
@@ -123,7 +114,7 @@ impl Host {
   pub(super) fn texts(&mut self) -> Result<()> {
     let config = &self.home.config;
     // Who calls for each text gets those too at which no look goes by itself.
-    let turned = config.stale() || self.running.asks.values().any(|(wanted, seen)| matches!(wanted, Awaited::All) && !seen);
+    let turned = config.stale() || self.running.asks.values().any(|(kit, seen)| kit.is_none() && !seen);
     if turned || self.running.marks.is_empty() || config.changed(&self.running.marks) {
       let mut config = Arc::clone(config);
       if turned {
@@ -133,7 +124,7 @@ impl Host {
       // While a file cannot be read, what runs goes on, and the next look reads them all again.
       let why = self.running.read(&config).err().map_or_default(|why| why.to_string());
       if mem::replace(&mut self.running.warned, why.clone()) != why && !why.is_empty() {
-        self.tell(MAIN, None, ["@people", &why])?;
+        self.tell(None, ["@people", &why])?;
       }
       if turned {
         // A setting can be what kept a text from running.
@@ -151,15 +142,15 @@ impl Host {
     // Several kits find something at one start, so it is told once nothing more came since the last look.
     let whole = mem::replace(&mut self.running.found, what.clone()) == what;
     if whole && mem::replace(&mut self.running.waits, what.clone()) != what && !what.is_empty() {
-      self.tell(MAIN, Some(format!("not trusted {what}")), ["@people", &said])?;
+      self.tell(Some(format!("not trusted {what}")), ["@people", &said])?;
     }
     self.grant(true)
   }
 
   /// At a start with a past: a kit that changed while nobody looked is tried before an agent gets it.
   pub(super) fn first_look(&mut self) -> Result<()> {
-    let main = self.agents.get(MAIN).map(Session::texts).transpose()?;
-    self.running.ran = self.home.texts.clone().into_iter().chain(main.into_iter().flat_map(|main| main.kits).map(|(kit, text, _)| (kit, text))).collect();
+    let first = eldest(&self.agents).map(Session::texts).transpose()?;
+    self.running.ran = self.home.texts.clone().into_iter().chain(first.into_iter().flat_map(|first| first.kits).map(|(kit, text, _)| (kit, text))).collect();
     self.compare(Arc::clone(&self.home.config))
   }
 
@@ -221,13 +212,13 @@ impl Host {
     self.running.ran.remove(kit);
     self.running.out.insert(kit.to_owned(), Out { text, was, why: Some(why.to_owned()) });
     // Who waits for this look hears it from the answer.
-    if self.running.asks.values().any(|(wanted, _)| matches!(wanted, Awaited::All)) { Ok(()) } else { self.untaken(key, &path, why) }
+    if self.running.asks.values().any(|(wanted, _)| wanted.is_none()) { Ok(()) } else { self.untaken(key, &path, why) }
   }
 
-  /// Say something to an agent as furb. A key lets it be heard once. What is for people alone wakes no model.
-  pub(super) fn tell(&mut self, agent: &str, key: Option<String>, [to, text]: [&str; 2]) -> Result<()> {
+  /// Say something as furb, by the eldest agent. A key lets it be heard once. What is for people alone wakes no model.
+  pub(super) fn tell(&mut self, key: Option<String>, [to, text]: [&str; 2]) -> Result<()> {
     let said = json!(["message", "furb", to, "", text]).to_string();
-    self.agents.get_mut(agent).map_or(Ok(()), |session| session.hear(Event { key, said, ..Event::default() }, None))
+    self.agents.get_mut(&*self.first()).map_or(Ok(()), |session| session.hear(Event { key, said, ..Event::default() }, None))
   }
 
   /// A step failed. When a text of this furb is to blame, one that the event brought or the engine that ran, the session goes back to the furb before,
@@ -261,18 +252,9 @@ impl Host {
 /// What a call asks of the texts.
 impl Host {
   /// Look at the files at once, and answer this call after it.
-  fn wait(&mut self, call: Name, wanted: Awaited) {
-    self.running.asks.insert(call, (wanted, false));
+  pub(super) fn wait(&mut self, call: Name, kit: Option<String>) {
+    self.running.asks.insert(call, (kit, false));
     self.looked = 0.0;
-  }
-
-  pub(super) fn takes(&mut self, call: Name, kit: String) {
-    self.wait(call, Awaited::Kit(kit));
-  }
-
-  /// Take each text as its file is now, and tell which are new.
-  pub(super) fn reload(&mut self, call: Name) {
-    self.wait(call, Awaited::All);
   }
 
   /// Answer each call that has what it waits for.
@@ -286,8 +268,8 @@ impl Host {
       let seen = seen || looked;
       let got = match &wanted {
         _ if tries || !seen => None,
-        Awaited::Kit(name) => self.take(&call.0, name)?,
-        Awaited::All => {
+        Some(name) => self.take(&call.0, name)?,
+        None => {
           // It hears the texts before the answer, also when it slept since a start.
           self.agents.get_mut(&call.0).map_or(Ok(()), Session::rouse)?;
           let got = self.reloaded();

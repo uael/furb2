@@ -49,10 +49,8 @@ pub(crate) enum Want {
   Known { call: String, to: String },
   /// Look at the files of the settings, then tell one or change it.
   Set(String, call::Setting),
-  /// The files must be looked at again, for a call.
-  Reload(String),
-  /// A kit must come to the agent.
-  Take(String, String),
+  /// The files must be looked at again, for a call that waits for this kit, or for each text.
+  Texts(String, Option<String>),
   /// A step failed, and it must be found out whether a text of furb is to blame. The agent rests only after that.
   Doubt(Step, Stopped),
   /// The agent does not open from its log.
@@ -112,6 +110,8 @@ pub(crate) struct Session {
   /// The key of its first event, by which who asked for it finds it again, and the row of that event once it is kept.
   pub(crate) made: String,
   pub(crate) born: Option<i64>,
+  /// When it began, in milliseconds.
+  pub(crate) since: i64,
   pub(crate) row: i64,
   pub(crate) open: BTreeMap<String, String>,
   /// What each open ask waits for, as the sandbox last said it.
@@ -135,6 +135,8 @@ pub(crate) struct Session {
   asleep: Option<f64>,
   /// What [`Session::about`] gave at the last event of the agent, once it has ended: each window asks for all agents, and most ended long ago.
   last: Option<(i64, Value)>,
+  /// The row at which [`Log::first`] was asked last, how what it gave begins, on one line, and who said it. The first words of a person stay that for ever.
+  pub(crate) first: (i64, String, Option<String>),
   /// What leaves the agent, once the disk holds the rows that give the reason for it.
   pub(crate) wants: Vec<Want>,
   /// What stays in the agent and waits for no disk: its sandbox opens or takes a step.
@@ -331,7 +333,7 @@ impl Session {
     let mut session = Self {
       names, also: also(&name), name, id, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, places, held: Held::new(folder.join("log")), size: Memory::size(&folder.join("log")), folder, row, at, streams: BTreeMap::new(), tails: BTreeMap::new(),
-      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
+      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, first: (-1, String::new(), None), halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
     // It hears first that its log was lost, so no name of a call that was lost with it is given again.
@@ -893,9 +895,9 @@ impl Session {
     !self.wakes() && self.late.is_none() && !self.ended() && self.halted.is_none() && (self.born.is_none() || !self.queue.is_empty() || self.overdue(now))
   }
 
-  /// Whether it waits for no other agent: people come in at main, and wait for the one to which they spoke.
+  /// Whether it waits for no other agent, since a person waits for it.
   pub(crate) fn comes_first(&self) -> bool {
-    *self.id == *MAIN || self.queue.iter().any(|(event, _)| event.key.as_ref().is_some_and(|key| key.starts_with('@')))
+    self.queue.iter().any(|(event, _)| event.key.as_ref().is_some_and(|key| key.starts_with('@')))
   }
 
   /// Whether the sandbox is open, or opens.
@@ -1351,14 +1353,14 @@ impl Session {
       Ok(Call::Stop(one)) => return self.leave(&one.id).and_then(|()| self.settle(&call)),
       // The way back begins once each call of this step stands here.
       Ok(Call::Back(one)) => return self.leads(Way { to: one.to, model: one.model, given: one.given, event: Event { settles: vec![call], ..Event::default() }, stands: false }),
-      Ok(Call::Take(one)) => Want::Take(call, one.name),
+      Ok(Call::Take(one)) => Want::Texts(call, Some(one.name)),
       Ok(Call::Model(_)) => return if self.thinks().first().is_some_and(|(first, _)| *first == call) { self.think() } else { Ok(()) },
       Ok(Call::Trusts(one)) => {
         let config = Arc::clone(&home.config);
         Want::Do(Task::Apart { call, work: Box::new(move || config.hand(&one.things).map(|said| ended(json!(said)))) })
       }
       Ok(Call::Cost(_)) => self.costs(call)?,
-      Ok(Call::Reload(_)) => Want::Reload(call),
+      Ok(Call::Reload(_)) => Want::Texts(call, None),
     };
     self.wants.push(want);
     Ok(())

@@ -1,8 +1,8 @@
 //! site: how a process that serves one person reaches a session. It blocks, since it has nothing else to do while it waits.
 use crate::{Daemon, Fault, Result, Site, socket::MOST};
-use furb_machine::{end_holder, held, now, sign};
+use furb_machine::{end_holder, held, now};
 use serde_json::{Value, json};
-use std::{collections::HashSet, env, ffi::OsString, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::OnceLock, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::HashSet, env, ffi::OsString, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::OnceLock, thread, time::{Duration, SystemTime}};
 
 /// Each try for the socket comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
@@ -17,11 +17,6 @@ const SILENT: Duration = Duration::from_secs(5);
 
 pub(crate) fn daemon(site: &Site, starts: bool) -> Daemon<'_> {
   Daemon { site, child: None, starts: if starts { STARTS } else { 0 } }
-}
-
-pub(crate) fn build(program: &Path) -> Option<String> {
-  let file = fs::metadata(program).ok()?;
-  Some(format!("{:x}-{:x}", file.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_nanos(), file.len()))
 }
 
 /// `first` stands before a python3 of the person that is too old for the kits, and `bin` behind all that are his.
@@ -50,23 +45,11 @@ pub(crate) fn program() -> Result<PathBuf> {
   Ok(CALLED.get_or_init(|| called.unwrap_or(runs)).clone())
 }
 
-/// What the daemon notes of the furb that serves the session.
-fn note(site: &Site) -> Value {
-  fs::read(site.session.join("build.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default()
-}
-
-pub(crate) fn newer(site: &Site, mine: Option<&String>) -> bool {
-  let now = program().ok().and_then(|path| build(&path));
-  now.is_some() && now.as_ref() != mine && now.as_deref() == note(site).get("good").and_then(Value::as_str)
-}
-
 /// One holds it from before it compiles its interpreter until it ends.
 pub(crate) fn lock(site: &Site) -> Result<Option<fs::File>> {
   let path = site.session.join("lock");
   held(&path).map_err(Fault::at(&path))
 }
-
-pub(crate) fn serves(lock: &fs::File) -> Result<()> { sign(lock).map_err(Fault::at("the lock of the session")) }
 
 #[expect(clippy::disallowed_methods, reason = "this process serves one person and has nothing else to do while it waits")]
 pub(crate) fn end_daemon(site: &Site) -> Result<bool> {
@@ -101,7 +84,8 @@ fn start(site: &Site) -> Result<process::Child> {
   let path = site.session.join("daemon.log");
   let log = fs::OpenOptions::new().append(true).create(true).open(&path).map_err(Fault::at(&path))?;
   // A session that stands goes on with its own furb or a newer one, and never with an older one or the texts of whoever opens it.
-  let (had, own) = (note(site), program()?);
+  let had: Value = fs::read(site.session.join("build.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
+  let own = program()?;
   let word = |name| had.get(name).and_then(Value::as_str).map(PathBuf::from);
   let program = word("link").filter(|link| made(link) > made(&own)).unwrap_or(own);
   let mut command = process::Command::new(&program);

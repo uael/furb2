@@ -1097,7 +1097,9 @@ def line(said):
       for f in entries:
         a = begins(f["agent"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"])
         if a.guess: a.end = a.guess = None; unended[:] = [*(b for b in unended if b is not a), a]  # it came in one step with the past
+    case {"first": name}: me.first = name
     case {"past": entries, "view": name, "before": before, **more_}:
+      if not me.whole and view.agent == me.asking and name == me.first: view.agent = name  # the one that this window was left on is gone
       for agent, row in more_.get("rows", {}).items(): me.last[agent] = max(me.last.get(agent, 0), row)
       past(entries, name, before)
     case {"kept": key, **more}:
@@ -1212,7 +1214,7 @@ def receive(kind, *x):
       live.clear()
       for key, one in seen.items():
         if key[:1] == "{": one["at"] = 0
-      do("send", {"window": True, "entries": {**me.last}, "last": 0, "view": "main", "most": PIECE} if me.whole else {"window": True, "view": view.agent, "most": PIECE})
+      do("send", {"window": True, "entries": {**me.last}, "last": 0, "view": me.first, "most": PIECE} if me.whole else {"window": True, "view": view.agent, "most": PIECE})
       if not me.whole: me.asking = view.agent
       for shot in shots.values(): shot.asked = 0
       me.told = False

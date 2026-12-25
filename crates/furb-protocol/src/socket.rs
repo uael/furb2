@@ -90,14 +90,7 @@ pub(crate) fn may(word: &str) -> Result<May, String> {
   known.ok_or_else(|| format!("a person may read, speak or command, each with those before it, or nothing, and not {word:?}"))
 }
 
-pub(crate) const fn word(may: May) -> &'static str {
-  match may {
-    May::Nothing => "nothing",
-    May::Read => "read",
-    May::Speak => "speak",
-    May::Command => "command",
-  }
-}
+pub(crate) fn word(may: May) -> String { format!("{may:?}").to_ascii_lowercase() }
 
 pub(crate) fn asking(answer_type: &str, crafted: bool) -> May {
   if crafted || answer_type.contains('(') { May::Command } else { May::Speak }

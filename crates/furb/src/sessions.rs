@@ -15,6 +15,9 @@
 //! - `size`, the bytes of the logs of all its agents
 //! - `texts`, the folder whose texts and kits it runs, when `FURB_ROOT` named another one than that of its program as it began, else null
 //! - `asks`, each question that waits for a person, also of one that ended: `[agent, call, first line]`
+//! - `talks`, each agent that lives and with which a person speaks, the first one before all others, so two talks in one folder are two: `name`, `born`, its
+//!   name that never changes, and `first`, `at`, `state`, `why` and `does` as above, for that agent alone. There `does` is `[kind, line]`, and `ended` says that the
+//!   whole session has: an agent that was put away stands here no more
 //! - `project`, the one folder of all worktrees of its repository, and outside of git its own folder
 //! - `branch`, the branch of git on which its folder stands, else null
 //! - `archived`, when a person put it away, else null. It goes on with its work. His next word there or a first opening of its window brings it back
@@ -25,10 +28,10 @@
 //! All that a daemon knows of its session it keeps in the file [`Stands`], so the list opens no log, and asks a daemon only whether it still answers.
 use crate::{Here, talk::{note, stop_jobs}};
 use furb_machine::{Fault, Result, files::{self, Places}, job, now, signer_lives};
-use furb_protocol::{ARCHIVED, MAIN, Site, Stands, key, talk};
+use furb_protocol::{ARCHIVED, MAIN, Site, Stands, State, Talk, key, talk};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{cmp::Reverse, collections::{BTreeMap, HashSet}, env, ffi::OsString, fmt::Write as _, fs, io::{self, ErrorKind, Read as _, Write as _}, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, panic::resume_unwind, path::{Path, PathBuf}, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, UNIX_EPOCH}};
+use std::{cmp::Reverse, collections::{BTreeMap, HashSet}, env, ffi::OsString, fmt::Write as _, fs, io::{self, ErrorKind, Read as _, Write as _}, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, panic::resume_unwind, path::{Path, PathBuf}, slice, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, UNIX_EPOCH}};
 #[cfg(target_os = "macos")]
 use trash::macos::{DeleteMethod, TrashContextExtMacos as _};
 
@@ -37,7 +40,7 @@ const FOLDER: &str = "folder";
 /// The file of a session that says which folder that is, whatever its name.
 const MARK: &str = "mark";
 /// The file of a session that stands beside the first one of its folder and stays. Without it that one is of a run, and ends with it, until a person names it again.
-const STAYS: &str = "stays";
+pub(crate) const STAYS: &str = "stays";
 /// A daemon that says nothing for so long is silent.
 const SILENT: Duration = Duration::from_secs(2);
 /// Who watches looks this often. After so many looks he asks again each daemon that was silent, and once a minute each one.
@@ -84,18 +87,14 @@ impl One {
     folder.map_or_else(|| "no project".to_owned(), |name| name.to_string_lossy().into_owned())
   }
 
-  /// Its state, by the words that the head of this file explains, and why when somebody has to know.
-  fn state(&self, silent: bool) -> (&'static str, Option<String>) {
-    let Stands { asks, works, halted, paused, .. } = &self.stands;
-    match (halted, paused) {
-      // A command whose daemon was killed goes on, and the next daemon takes it over.
-      _ if !self.runs && !works.iter().any(|call| job::runs(call)) => ("ended", None),
-      _ if silent => ("silent", Some(format!("its daemon says nothing for {} s", SILENT.as_secs()))),
-      (Some(why), _) => ("halted", Some(why.clone())),
-      _ if !asks.is_empty() => ("asks", None),
-      _ if !works.is_empty() => ("works", None),
-      (_, Some(why)) => ("paused", Some(why.clone())),
-      _ => ("rests", None),
+  /// The `state` of these of its agents by the words that the head of this file explains, with `why` when somebody has to know, and who works.
+  fn state<'a>(&self, silent: bool, agents: &'a [Talk]) -> (Value, Option<&'a Talk>) {
+    // A command whose daemon was killed goes on, and the next daemon takes it over.
+    let lives = |agent: &&Talk| self.runs || agent.works.iter().any(|call| job::runs(call));
+    match agents.iter().filter(lives).min_by(|one, other| one.state.cmp(&other.state)) {
+      None if !self.runs => (json!({"state": "ended"}), None),
+      _ if silent => (json!({"state": "silent", "why": format!("its daemon says nothing for {} s", SILENT.as_secs())}), None),
+      first => (json!(first.map_or(&State::Rests, |agent| &agent.state)), first.filter(|agent| agent.state == State::Works)),
     }
   }
 }
@@ -179,11 +178,6 @@ pub(crate) fn follow(here: &Here) -> Result<()> {
   }
   here.site.end()?;
   put(own, &here.site.folder)
-}
-
-/// Whether the daemon of a session goes on when the process that started it is gone.
-pub(crate) fn stays(session: &Path, beside: Option<&str>) -> bool {
-  beside.is_none() || session.join(STAYS).exists()
 }
 
 /// Lets a session go on once the process that started it is gone.
@@ -276,9 +270,9 @@ pub(crate) fn rename(session: &Path, name: &str, by: By) -> Result<()> {
 fn all(home: &Path) -> All {
   let (mut rows, mut wrong) = (Vec::new(), Vec::new());
   for at in fs::read_dir(home.join("sessions")).into_iter().flatten().flatten().map(|one| one.path()) {
-    let (id, log) = (at.file_name().unwrap_or_default().to_string_lossy().into_owned(), at.join(MAIN).join("log"));
-    if !log.exists() {
-      continue; // It is only being made.
+    let (id, main) = (at.file_name().unwrap_or_default().to_string_lossy().into_owned(), at.join(MAIN));
+    if !main.join("log").exists() && !main.is_file() {
+      continue; // It is only being made. One whose `main` was deleted has a file there.
     }
     let (names, by) = names(&at).unwrap_or_else(|why| {
       wrong.push((id.clone(), why.0));
@@ -361,6 +355,9 @@ fn told(all: &[&One], places: &Places) -> String {
   let wide = all.iter().map(|one| one.id.len()).max().unwrap_or(0);
   for one in all {
     let _written = writeln!(told, "{:wide$}  {}  {:>7} ago  {}{}  {}", one.id, if one.runs { "runs" } else { "ends" }, ago(one.stands.at), places.short(&one.folder), one.stands.texts.as_ref().map_or_default(|texts| format!(" with the furb of {}", places.short(texts))), one.names.last().cloned().unwrap_or_else(|| one.stands.first.clone()));
+    for talk in one.stands.agents.iter().skip(1).filter(|talk| !talk.first.is_empty()) {
+      let _written = writeln!(told, "{:wide$}  with {}  {:>7} ago  {}", "", talk.name, ago(talk.at), talk.first);
+    }
   }
   told.trim_end().to_owned()
 }
@@ -389,10 +386,17 @@ fn silent<'a>(home: &Path, all: impl Iterator<Item = &'a One>) -> HashSet<String
 /// Each session as JSON, with how it stands.
 fn rows(home: &Path, All { rows, wrong }: &All, silent: &HashSet<String>) -> Value {
   let rows: Vec<Value> = rows.iter().map(|one| {
-    let (state, why) = one.state(silent.contains(&one.id));
+    let (quiet, agents) = (silent.contains(&one.id), &one.stands.agents);
+    let (state, works) = one.state(quiet, agents);
+    let does = works.and_then(|one| one.does.as_ref().map(|(kind, line)| (&one.name, kind, line)));
+    let talks: Vec<_> = agents.iter().enumerate().filter(|(n, talk)| *n == 0 || !talk.first.is_empty()).map(|(_, talk)| {
+      let (state, works) = one.state(quiet, slice::from_ref(talk));
+      json!({"name": talk.name, "born": talk.born, "first": talk.first, "at": talk.at, "state": state.get("state"), "why": state.get("why"), "does": works.map(|one| &one.does)})
+    }).collect();
+    let asks: Vec<_> = agents.iter().flat_map(|one| one.asks.iter().map(move |(call, line)| (&one.name, call, line))).collect();
     let named = one.by.map_or(json!("folder"), |by| json!(by));
     let ((branch, project), archived) = (in_git(&one.folder), archived(&home.join("sessions").join(&one.id)));
-    json!({"id": one.id, "name": one.name(), "named": named, "first": one.stands.first, "folder": one.folder, "gone": !one.folder.is_dir(), "project": project, "branch": branch, "archived": archived, "at": one.stands.at, "state": state, "why": why, "by": one.stands.by, "does": one.stands.does.as_ref().filter(|_| state == "works"), "size": one.stands.size, "texts": one.stands.texts, "asks": one.stands.asks})
+    json!({"id": one.id, "name": one.name(), "named": named, "first": one.stands.first, "folder": one.folder, "gone": !one.folder.is_dir(), "project": project, "branch": branch, "archived": archived, "at": one.stands.at, "state": state.get("state"), "why": state.get("why"), "by": one.stands.by, "does": does, "size": one.stands.size, "texts": one.stands.texts, "asks": asks, "talks": talks})
   }).collect();
   json!({"sessions": rows, "wrong": wrong})
 }
@@ -445,6 +449,9 @@ fn still(list: &Value) -> (Value, BTreeMap<String, Value>) {
   let rows = list.get("sessions").and_then(Value::as_array).into_iter().flatten().cloned().map(|mut row| {
     if let Some(row) = row.as_object_mut() {
       row.retain(|name, _| name != "at" && name != "size");
+      for talk in row.get_mut("talks").and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+        talk.remove("at");
+      }
     }
     (row.get("id").map_or_default(Value::to_string), row)
   });

@@ -10,20 +10,22 @@
 //! Each agent has a log of its own, whose rows it numbers. A client says `{"entries": {agent: row}}` to read the rows after those, then each new one as it
 //! comes, as `{"entry": {"agent": a, "row": r, "cause": c, "at": t, "said": [..], "undone": why}}`. A long look at files or at the settings comes without what
 //! it found, and `"left": n` beside it says how many bytes that is, for a look at that row. An agent that it does not name is read from its creation on, and so
-//! is each new one. With `"last": m` those that work begin at most m rows before their end and those that rest at their end, but main always gives its last
-//! rows. Then `{"open": [entries], "rows": {agent: row}}` comes once, before the first entry: the row of each open call, and after which row each agent is read.
-//! What is said after that line is answered in the sight of the client. Who comes back names these rows with no `last`, so an agent that is new since comes whole.
+//! is each new one. With `"last": m` those that work begin at most m rows before their end and those that rest at their end, but the first one always gives
+//! its last rows. Then `{"open": [entries], "rows": {agent: row}}` comes once, before the first entry: the row of each open call, and after which row each
+//! agent is read. What is said after that line is answered in the sight of the client. Who comes back names these rows with no `last`, so an agent that is new since comes whole.
 //!
 //! A window begins with `{"window": true, "view": agent, "most": m}`. It gets no past row but by one line, after all that follows here: `{"past": [entries],
 //! "view": agent, "before": cursor, "rows": {agent: row}}`, the last m rows of what this view shows, the oldest first, at most 1 MB. Each new row of each agent
-//! comes after it as an entry. The view of an agent shows its rows, those that a copy took over too, but not what a kit looked up for itself. That of main
-//! shows beside its own what each other agent and people say, in the order of time. `{"view": agent, "before": cursor, "most": m}` is answered once, by such a
+//! comes after it as an entry. The view of an agent shows its rows, those that a copy took over too, but not what a kit looked up for itself. That of the first
+//! one shows beside its own what each other agent and people say, in the order of time. `{"view": agent, "before": cursor, "most": m}` is answered once, by such a
 //! line with the rows before that one. The cursor is null at the beginning of the past, and one of null asks for the end of it. An agent that a cursor leaves out
 //! gives nothing, so `{"view": a, "before": {a: 9007199254740992}, "most": 1}` gives the last row that the agent `a` shows, also when it is the first one.
 //! A window that comes back names its rows in `entries`, with `"last": 0` so that an agent that it does not name begins at its end. `rows` holds them for
 //! each agent: the last one that this connection was sent, or that stood before it began.
 //!
 //! Who reads entries also gets what no row holds:
+//! - `{"first": agent}` names the one that hears a word to nobody: `main`, with which the session began, and once that has ended the oldest one that lives. It
+//!   comes before any past and at each change. A window that begins with the view of an agent that has ended or never was gets that of this one, by its name.
 //! - `{"waits": {agent: {ask: [names]}}}` says what each open ask of an agent waits for, at each change.
 //! - `{"flow": [agent, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
 //! - `{"halted": [[agent, why]], "plays": [[agent, percent]]}` names each agent that cannot go on, and how far each one is that plays its past from the log.
@@ -50,7 +52,7 @@
 //!
 //! No agent is asked for `/clear`: it goes back to before the first word that somebody said to it, with the model that it has now. While it works that is
 //! refused with what would end, and `/clear stop` does it all the same. `/clear back` undoes its last way back, `/clear back <row>` the one of that
-//! row, and a message of `furb` names it to people. An agent can say it to another agent, and never to main.
+//! row, and a message of `furb` names it to people. Only a person says it.
 //!
 //! # Who a client is
 //!
@@ -86,14 +88,14 @@
 //!
 //! `{"key": k, "to": label, "begin": {"model": m, "given": {}, "source": agent, "row": r}}` begins an agent, and `kept` names it: a label that is taken, or was
 //! once, gets a number. With a source it is a copy of that one at the end of the step of its event r, or as it stands without r. With `before` in the place of
-//! `row` it is what that one was before the step of r. `{"key": k, "to": agent, "end": "keep"}` ends one, and `"delete"` takes its files away too. With
-//! `"rest"` it stays, but none of its timers counts and it takes no memory until a word, an ask, a command or the end of what it waits for comes to it. One
+//! `row` it is what that one was before the step of r. `{"key": k, "to": agent, "end": "keep"}` ends one, and `"delete"` takes its files away too, but the last
+//! one that lives is refused. With `"rest"` it stays, but none of its timers counts and it takes no memory until a word, an ask, a command or the end of what it waits for comes to it. One
 //! that works is refused. While it rests, `rests` says since when, beside its model. An agent speaks to another one by these same lines. Its name is then who
 //! speaks, and its call is the key, so a kill between the two logs neither loses nor doubles a word.
 //!
 //! `{"key": k, "to": agent, "rename": name}` gives a living one another name, by the entry `["named", name, who]`. Each client that reads along, and one that
 //! comes again with its first name in `entries`, hears `{"named": {"was": old, "is": name}}` once, and each line from there on has the new name. The name with
-//! which it is born stays its address: a word to it still arrives, and no other agent gets it. So `main` leads to the first agent for ever.
+//! which it is born stays its address: a word to it still arrives, and no other agent gets it. Once `main` is deleted, that name leads to the first one.
 //!
 //! `{"key": k, "to": agent, "choose": true}` says to whom a person speaks from now on: what he says, asks or commands with no `to` goes to that agent as
 //! long as it lives, also after a restart, and else to the first one. `people` has it beside his name as `agent`, by the name of its birth. Such a line that
@@ -161,20 +163,52 @@ pub struct Stands {
   pub first: String,
   /// Who said them: a person as `@ada`, or the agent of another session as `main@7f49a9f82298`.
   pub by: Option<String>,
-  /// What its first agent at work does: who that is, the kind of its newest call that is open, and the first line of the first word of that.
-  pub does: Option<(String, String, String)>,
   /// The bytes of the logs of all its agents.
   pub size: u64,
   /// The folder whose furb it runs, when `FURB_ROOT` named another one than that of its program as it began.
   pub texts: Option<PathBuf>,
-  /// Each question that waits for a person: who asks, the name of the call and its first line.
-  pub asks: Vec<(String, String, String)>,
+  /// Each agent that lives, the first one before all others. A daemon of an older furb writes none.
+  #[serde(default)]
+  pub agents: Vec<Talk>,
+}
+
+/// How one agent of a session stands, so who lists the sessions tells each talk that a person has there.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct Talk {
+  /// Its name of now.
+  pub name: String,
+  /// The name of its birth, which never changes.
+  pub born: String,
+  /// How the first words of a person to it begin, on one line. Empty while there are none.
+  pub first: String,
+  /// When it last heard something, in whole seconds.
+  pub at: f64,
+  /// What it does, and why it does nothing.
+  #[serde(flatten)]
+  pub state: State,
+  /// The kind of its newest call that is open, and the first line of the first word of that.
+  pub does: Option<(String, String)>,
+  /// Each question of it that waits for a person: the name of the call and its first line.
+  pub asks: Vec<(String, String)>,
   /// The folder of each call at work, whose process can outlive the daemon.
   pub works: Vec<PathBuf>,
-  /// Which agent cannot go on, and why.
-  pub halted: Option<String>,
-  /// Why its first agent that is paused asks no model.
-  pub paused: Option<String>,
+}
+
+/// What an agent does as its daemon sees it, with a sentence on why where it does nothing: the first of these that is true. A session does the
+/// first that one of its agents does.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "state", content = "why", rename_all = "lowercase")]
+pub enum State {
+  /// It cannot go on.
+  Halted(String),
+  /// A question of it waits for a person.
+  Asks,
+  /// A reply or a call of its own runs.
+  Works,
+  /// It asks no model until somebody lets it go on.
+  Paused(String),
+  /// It waits for a word.
+  Rests,
 }
 
 impl Stands {
@@ -384,17 +418,12 @@ impl Site {
   pub fn socket(&self) -> PathBuf { self.session.join("socket") }
 
   /// The right to serve this session, for as long as the file is held, or nothing while another daemon has it, or becomes another build.
+  /// Who takes it to serve signs it by `furb_machine::sign`, so that [`Site::end`] finds it when it hangs.
   pub fn lock(&self) -> Result<Option<fs::File>> { site::lock(self) }
-
-  /// Writes into the `lock` of [`Site::lock`] that this process serves the session, so that [`Site::end`] finds it when it hangs.
-  pub fn serves(lock: &fs::File) -> Result<()> { site::serves(lock) }
 
   /// Ends the daemon of the session at once, as one that hangs, and says whether there was one. The log keeps all, so the next one that
   /// [`talk`] or [`Daemon::join`] starts goes on with it.
   pub fn end(&self) -> Result<bool> { site::end_daemon(self) }
-
-  /// Whether another build than `mine` stands by now where this program stands, and opened this session. One that cannot open it does not count.
-  pub fn newer(&self, mine: Option<&String>) -> bool { site::newer(self, mine) }
 }
 
 impl<'site> Daemon<'site> {
@@ -422,11 +451,6 @@ pub fn talk(daemon: &mut Daemon<'_>, event: Option<&Value>, last: Option<u32>, e
   site::talk(daemon, event, last, each)
 }
 
-/// What names the build of furb in a file: when it was written, and its size.
-pub fn build(program: &Path) -> Option<String> {
-  site::build(program)
-}
-
 /// The path by which this process was called, such as a link that each update moves to a newer furb.
 ///
 /// `env::current_exe` names the file behind a link on Linux. The first call finds it, so it comes before an update can move that link.
@@ -449,7 +473,7 @@ impl May {
   pub fn of(word: &str) -> result::Result<Self, String> { socket::may(word) }
 
   /// Its word, such as `speak`.
-  pub const fn word(self) -> &'static str { socket::word(self) }
+  pub fn word(self) -> String { socket::word(self) }
 
   /// What an ask takes. Its first programs run as they stand, and so does a type that calls something, with no model between.
   pub fn asking(answer_type: &str, crafted: bool) -> Self { socket::asking(answer_type, crafted) }

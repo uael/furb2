@@ -31,4 +31,4 @@ def anew(s):
   s.answer(s.ask("e", "kid = await start_agent('kid')\nawait ask(int, 'one', kid, first_programs=['answer(1)'])\nanswer(1)")); s.rest()
   other = lambda key, to, of: s.answer(s.ask(key, f"try: got = await call('talk', '{to}', {{'command': '/clear'}})\nexcept Refused as why: got = why\nanswer(str(got))", to=of), of)
   law("only a person" in (got := other("f", "main", "kid")) and backs() == 2, "an agent that clears main reads", got); s.rest()
-  law("still works" in (got := other("g", "kid", "main")) or backs("kid") == 1, "an agent that clears another one reads", got)
+  law("only a person" in (got := other("g", "kid", "main")) and not backs("kid"), "an agent that clears another one reads", got)

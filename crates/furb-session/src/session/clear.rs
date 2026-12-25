@@ -3,7 +3,6 @@
 use super::{Session, back::Way, said};
 use crate::{Result, call::{self, Call}};
 use furb_log::Event;
-use furb_protocol::MAIN;
 use serde_json::value::RawValue;
 use std::collections::BTreeMap;
 
@@ -16,7 +15,7 @@ impl Session {
     let own = |word: &&str| *word != "stop";
     let (all, stops) = (words.split_whitespace().filter(own).collect::<Vec<_>>(), !words.split_whitespace().all(|word| own(&word)));
     let to = match all.as_slice() {
-      _ if *self.id == *MAIN && !event.key.as_ref().is_some_and(|key| key.starts_with('@')) => Err(format!("only a person can clear {}", self.name)),
+      _ if !event.key.as_ref().is_some_and(|key| key.starts_with('@')) => Err(format!("only a person can clear {}", self.name)),
       [] => self.log.heard_since_birth(None)?.map(|(row, _)| row).ok_or_else(|| format!("nothing was said to {} yet", self.name)),
       ["back"] => self.log.went_back()?.ok_or_else(|| format!("{} has no earlier context", self.name)),
       ["back", row] => row.parse().map_err(|_not_a_number| format!("{row} is no row: what furb said of it names the one to go back to")),
