@@ -1,0 +1,39 @@
+builds: holds (54.9 s, 114 of processor)
+breaks-6: fails (68.4 s, 71 of processor)
+  leftovers: The folder of each job stayed for ever, and that of a reply held its whole conversation: 64 of the 118 MB of a session of 80 minutes.
+    ValueError: invalid literal for int() with base 10: '108.gone'
+      216 18:05:52         ["bash", "ask89", "true", "", 600, "."]
+      217 18:05:52    +0.1 ["done","bash216",[0,""],null]
+      218 18:05:52         ["bash", "ask89", "true", "", 600, "."]
+      219 18:05:52    +0.1 ["done","bash218",[0,""],null]
+      220 18:05:52         ["bash", "ask89", "true", "", 600, "."]
+      221 18:05:52    +0.1 ["done","bash220",[0,""],null]
+      222 18:05:52         ["bash", "ask89", "true", "", 600, "."]
+      223 18:05:52    +0.2 ["done","bash222",[0,""],null]
+      224 18:05:52         ["bash", "ask89", "true", "", 600, "."]
+      225 18:05:53    +0.1 ["done","bash224",[0,""],null]
+      226 18:05:53         ["bash", "ask89", "true", "", 600, "."]
+      227 18:05:53    +0.1 ["done","bash226",[0,""],null]
+      228 18:05:53         ["bash", "ask89", "true", "", 600, "."]
+      229 18:05:53    +0.1 ["done","bash228",[0,""],null]
+      230 18:05:53         ["bash", "ask89", "true", "", 600, "."]
+      231 18:05:53    +0.1 ["done","bash230",[0,""],null]
+      232 18:05:53         ["bash", "ask89", "true", "", 600, "."]
+      233 18:05:53    +0.1 ["done","bash232",[0,""],null]
+      234 18:05:53         ["bash", "ask89", "true", "", 600, "."]
+      235 18:05:53    +0.1 ["done","bash234",[0,""],null]
+      236 18:05:53         ["answer", "ask89", "ask89", "done"]
+      237 18:05:53         ["bash", null, "bash -o pipefail /home/runner/work/furb2/.tmp/furb-breaks/2514/leftovers/h/sessions/4737516fd5f7/.build/kits/rewind/keep.sh keep 2026-52 4b825dc
+      238 18:05:53    +0.3 ["done","bash237",[0,"changed by commands / 1\t0\tpid /  /  / a7f4b0d6581fe2d87690c6f6ec814794707cdea8 /  / /home/runner/work/furb2/.tmp/furb-breaks/2514/leftovers/w\
+    == /home/runner/work/furb2/.tmp/furb-breaks/2514/leftovers/h/sessions/4737516fd5f7 runs the build de0b6b3e2feca00-1acf4d8, which had it 0 s after it stood there
+    what it did: python3 xtask/check/log.py /home/runner/work/furb2/.tmp/furb-breaks/2514/leftovers
+  35 cases, 1 break, and these took longest: outwaits 26.0 s, leftovers 20.0 s, starves 17.1 s, secondcopy 16.1 s, broken 13.2 s
+    leftovers: ValueError: invalid literal for int() with base 10: '108.gone'
+nightly: holds (21.6 s, 3 of processor)
+usage: holds (3.6 s, 1 of processor)
+places: holds (3.4 s, 3 of processor)
+laws-5: holds (15.4 s, 14 of processor)
+handover: holds (84.0 s, 19 of processor)
+starters: holds (1.6 s, 5 of processor)
+
+breaks-6: holds, and failed before on the same files: chance or a busy machine breaks it (34.8 s, 60 of processor)
