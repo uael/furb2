@@ -48,7 +48,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/machines` | Choose the machine on which a new session begins, or go back to this one | afar |
 | `/made` | See what was changed in furb here, to keep, alter or drop each | store |
 | `/mcp` | List MCP servers and sign in. What each server gives the agent, and a page to sign in where one asks for it | mcp |
-| `/members` | Say who takes part, who is here, since when each other one is gone, and what each may do |  |
+| `/members` | Say who takes part, who is here, since when each other one is gone, and what each may do | invite |
 | `/models` | List the models. Those that can answer now, with the efforts of each | agents |
 | `/openrouter_login` | Sign in to OpenRouter. On a page of your browser, for the models of all makers | openai |
 | `/pause` | Pause the agent. It and those that it began ask no model until /resume or your next word | agents |

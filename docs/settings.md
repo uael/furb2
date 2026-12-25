@@ -68,6 +68,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | reader | A press on a link to a text, such as Markdown, code or a log, opens it whole in the window, at the line that the link names. A key opens it in its own program | on |
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
+| roaming | What you began to write in one window of a session stands in your next one within a second, with what you put aside. Nobody else reads it. | on |
 | schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | on |
 | shortcuts | /keys shows what each key does. alt+pageup and alt+pagedown go from message to message, and ctrl+l opens what the last command wrote. | on |
 | sight | Images: a screenshot, a photo or a drawing, as you see it. | on |
