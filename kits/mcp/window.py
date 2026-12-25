@@ -107,50 +107,31 @@ def spun():
   again(0.12)
   return "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(me.now * 10) % 10] + " "
 
-@wrap("room")
-def listed(room):
-  if panel not in dialogs: return room
-  rows = those()
-  if not rows and (looking() or not cache.mine): return middle(column(text(*shine("Looking for your servers"))))
-  if not rows: return middle(column(text(("No MCP server yet", "bold")), "", text(("Those of Claude Code, of Codex and of this folder stand here by themselves. For another one say what you want, such as: add the MCP server of sentry.", "dim"), measure=READS)))
-  here, high = at(rows), max(3, me.height - 16)
-  r = rows[here]
-  word, ink, said, acts = stands(r)
-  if own.open: return column(paged(column(text((r.name + "  ", "bold"), (word, "dim"), lead="  ", right=("  " + place(r.where) + "  ", "faint"), cut=True), "", text(said, most=max(3, me.height - 9), measure=READS))), middle(""))
-  own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
-  wants = sum(stands(one)[1] == "warn" for one in rows)
-  head = text(("MCP servers  ", "bold"), (str(len(rows)), "dim"), (f"  {wants} wait for you" if wants > 1 else "  1 waits for you" if wants else "", "warn"), lead="  ", right=(f"  {here + 1} of {len(rows)}  " * (len(rows) > high), "faint"), cut=True)
-  wide = min(max(len(one.name) for one in rows), max(12, me.width // 3))
-  buttons = [piece for _, words, what in acts for piece in ((f" {words} ", "pick", f"domcp {what} {r.name}"), "  ")]
-  below = [text((said, "bad" if r.no and said == r.no or ink == "bad" else "dim"), lead="  ", most=3, measure=READS), "", text(*buttons, lead="  ", cut=True)]
-  return column(paged(column(head, "", *[one(r, n == here, wide) for n, r in enumerate(rows[own.first:own.first + high], own.first)], "", *below, *["", text((cache.note, "faint"), lead="  ", measure=READS)] * bool(cache.note and me.height > 24))), middle(""))
-
-@wrap("input")
-def waits(box):
-  if panel not in dialogs: return box
-  said = state("draft").text
-  return text(("your message waits  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
-
-@wrap("foot")
-def keys(foot):
-  if dialogs[-1:] != [panel] or me.tip: return foot
-  if own.open: return hints(last=[("esc", "all servers", "esc")])
-  rows = those()
-  acts = stands(rows[at(rows)])[3] if rows else []
-  return hints(*[("↑ ↓", "move", "")] * (len(rows) > 1), *[(key_, words, key_ if key_ == "enter" else f"type {key_}") for key_, words, _ in acts], last=[("esc", "close", "esc")])
-
-def panel(key, *x):
-  """The keys while the view is open. esc goes back one step at each press."""
-  rows = those()
-  if key == "type": key = x[0][:1]
-  if key in ("esc", "ctrl+c"):
+class Servers(View):
+  """Each server with how it stands, and what he can do with the lit one. enter on one that stands shows all its tools."""
+  back = property(lambda self: "all servers" if own.open else "close")
+  def sheet(self):
+    rows = those()
+    if not rows and (looking() or not cache.mine): return sheet("MCP servers", text(*shine("Looking for your servers")))
+    if not rows: return sheet("MCP servers", text("No MCP server yet"), text(("Those of Claude Code, of Codex and of this folder stand here by themselves. For another one say what you want, such as: add the MCP server of sentry.", "dim"), measure=READS))
+    here, high = at(rows), max(3, me.height - 18)
+    r = rows[here]
+    word, ink, said, acts = stands(r)
+    if own.open: return sheet(r.name, text(said, most=max(3, me.height - 12), measure=READS), told=word)
+    own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
+    wants, wide = sum(stands(one)[1] == "warn" for one in rows), min(max(len(one.name) for one in rows), max(12, me.width // 3))
+    buttons = [piece for _, words, what in acts for piece in ((f" {words} ", "pick", f"domcp {what} {r.name}"), "  ")]
+    below = [text((said, "bad" if r.no and said == r.no or ink == "bad" else "dim"), lead="  ", most=3, measure=READS), "", text(*buttons, lead="  ", cut=True)]
+    return sheet("MCP servers", *[one(r, n == here, wide) for n, r in enumerate(rows[own.first:own.first + high], own.first)], "", *below, *["", text((cache.note, "faint"), lead="  ", measure=READS)] * bool(cache.note and me.height > 24),
+      told=f"{wants} wait for you" if wants > 1 else "1 waits for you" if wants else "", count=f"{here + 1} of {len(rows)}" if len(rows) > high else len(rows))
+  def move(self, by):
+    if (rows := those()) and not own.open: own.on = rows[max(0, min(at(rows) + by, len(rows) - 1))].name
+  def keys(self):
+    rows = those() if not own.open else []
+    return [*[("↑ ↓", "move", "")] * (len(rows) > 1), *[(key_, words, lambda what=what: act(what, r)) for r in rows[at(rows):][:1] for key_, words, what in stands(r)[3]]]
+  def end(self):
     if own.open: own.open = False
-    else: dialogs.remove(panel)
-    return
-  if own.open or not rows: return
-  if step := {"up": -1, "wheelup": -1, "pageup": -9, "down": 1, "wheeldown": 1, "pagedown": 9}.get(key): own.on = rows[max(0, min(at(rows) + step, len(rows) - 1))].name
-  r = rows[at(rows)]
-  if what := next((what for key_, _, what in stands(r)[3] if key_ == key), None): return act(what, r)
+    else: super().end()
 
 def tells(name, line, what):
   """Send a word of his about a server. The view says so with the press."""
@@ -178,7 +159,7 @@ def _(which):
 @click("mcp")
 def _(name): own.on = name
 @wheel("mcp")
-def _(rows): panel("wheelup" if rows < 0 else "wheeldown")
+def _(rows): Servers().move(-1 if rows < 0 else 1)
 @menu("mcp")
 def _(name):
   r = next((r for r in those() if r.name == name), None)
@@ -195,7 +176,7 @@ def _(below, a): return below or bool(does(a)) and a.mcp[0] in LOOKS
 def mcp(server="", sign_in="", anew=""):
   """List MCP servers and sign in"""
   line = " ".join(f"{name}={value}" for name, value in (("sign_in", sign_in), ("anew", anew)) if value)
-  if panel not in dialogs: own.open = False; dialogs.append(panel)
+  if not Servers.shown(): own.open = False; Servers.open()
   if server: own.on = server
   if not me.acting: return
   if server and line: return tells(server, line, "sign-out" if sign_in in ("no", "off", "False") else "sign-in" if sign_in else "anew")

@@ -22,7 +22,7 @@ def config(change=""):
   key, _, value = change.partition(" ")
   if value: return put_setting(key, value.strip())
   leaves_it(); aims(key)
-  if settle not in dialogs: dialogs.append(settle)
+  Settings.open()
 
 def sought_(k): return all(w in f"{k['key']} {k.get('title')} {k['about']}".lower() for w in form.so.lower().split())
 def named_(k): return form.so.strip().lower() in (k.get("title") or k["key"]).lower()
@@ -74,11 +74,20 @@ def given(k, new):
   if not listed(k) and "at" not in k or listed(k) and new[0] == "[": return new
   return retabled(k, json.dumps(new, ensure_ascii=False) if k["type"].endswith(("text", "texts")) and new[0] != '"' else new)
 
+class Settings(View):
+  """Each setting with its value. Letters seek, enter changes the lit one."""
+  def foot(self):
+    if form.edit is not None: return hints(("enter", "save", "enter"), ("esc", "leave", "esc"))
+    k = dict(enumerate(formed())).get(form.pick, {})
+    return hints(("enter", "add one" if k and listed(k) else "change", "enter"), ("delete", "forget what you wrote" if k and kept_of(k) else "take away" if "at" in k else "reset", "delete"), ("esc", "close", "esc"))
+  def sheet(self): return settings()
+  def __call__(self, name, *x): return settle(name, *x)
+
 def settle(name, *x):
   """The keys while the settings are open."""
   f, those = form, edited()
   k = those[f.pick % len(those)] if those else None
-  if name in ("esc", "ctrl+c") and f.edit is None: dialogs.remove(settle); return
+  if name in ("esc", "ctrl+c") and f.edit is None: return Settings.shown().end()
   if f.edit is not None:
     match name:
       case "esc" | "ctrl+c": leaves_it()
@@ -111,9 +120,9 @@ def told(k):
 
 def settings():
   f, those = form, edited()
-  if not me.config["keys"]: return middle(text(("this session has no settings", "dim")))
+  if not me.config["keys"]: return sheet("Settings", text(("this session has no settings", "dim")))
   if those: f.pick %= len(those)
-  space, high = [1 + k["key"].endswith(".on") for k in those], max(3, me.height - 15 - len(me.config["wrong"]))
+  space, high = [1 + k["key"].endswith(".on") for k in those], max(3, me.height - 20 - len(me.config["wrong"]))
   lo, hi = f.pick, min(f.pick + 1, len(those))
   while lo > 0 or hi < len(those):
     up = lo > 0 and (hi == len(those) or f.pick - lo <= hi - f.pick)
@@ -123,7 +132,7 @@ def settings():
   names = [f"    {next(iter(k['value'].values()), 'empty') if k['fields'] else k['at'] + 1}" if "at" in k else (k.get("title") or k["key"][5:-3]) if k["key"][:-2] in heads and k["key"].endswith(".on") else "  " + (k.get("title") or k["key"].rsplit(".", 1)[1]) if k["key"].rpartition(".")[0] + "." in heads else k.get("title") or k["key"] for k in those]
   told_ = me.width >= 150  # below that a row has its name and its value alone, since what is left for the words would cut each of them
   wide = min(max(map(len, names), default=0) + 3, me.width // 3 if told_ else me.width * 5 // 8)
-  worth = min(max([14, *(len("".join(said for said, _ in told(k))) for k in those)]) + 3, me.width // 4) if told_ else me.width - wide - 8
+  worth = min(max([14, *(len("".join(said for said, _ in told(k))) for k in those)]) + 3, me.width // 4) if told_ else me.width - wide - 12
   rows, full = [], []
   for i, k in enumerate(those[lo:hi], lo):
     on, own = i == f.pick, k["file"] is not None
@@ -132,37 +141,26 @@ def settings():
     if head and rows and k["key"].endswith(".on"): rows.append("")
     value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text(*told(k), w=worth - 2, cut=True)
     says = None if on and f.edit is not None or not told_ else text(("" if "at" in k else k["about"].split("\n")[0], "dim"), right=(from_, "dim", f"file {k['file']}") if own else None, grow=True, cut=True)
-    rows.append(row(text(" ", w=2), text((names[i] if len(names[i]) < wide - 1 else names[i][:wide - 3] + "…", "bold" if head else ""), w=wide), value, *[text(" ", w=2), says] * bool(says), text(" ", w=2), fill="pick" if on else "", on=f"set {i}"))
+    rows.append(row(text(" ", w=2), text((names[i] if len(names[i]) < wide - 1 else names[i][:wide - 3] + "…", "bold" if head else ""), w=wide), value, *[text(" ", w=2), says] * bool(says), text(" ", w=2), fill="mark" if on else "", on=f"set {i}"))
     if on:
       kind = "a list, each with " + ", ".join(one["key"] for one in k["fields"]) if "table" in k["type"] else k["type"]
       held = not told_ or "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
       at = next((f"{o['key']}: {o['about']}" for o in k["fields"] if f.edit and re.search(rf"\b{o['key']} *=[^=]*$", f.edit[:f.caret])), "")
       full = ["", text((at or k["about"], ""), most=4, measure=READS) if held or at else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True), text((k["key"], "faint"), *[("   ", ""), (from_, "dim", f"file {k['file']}")] * bool(from_ and not told_), cut=True)]
   wrong = [text((f"{w['file']}{':%d' % w['line'] if w['line'] else ''} {w['key'] + ': ' if w['key'] else ''}{w['why']}", "dim" if w.get("unknown") else "bad"), most=3) for w in me.config["wrong"]]
-  inner = lambda *x: box(column(*x), edge="none", left=2, inset=2)  # a lit row reaches both edges of the page, as in each view
-  return column(inner(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(sum("at" not in k and sought_(k) for k in those), "setting") if those else "no match", "faint"), cut=True), *wrong), "", *rows, full and inner(*full))
-
-@wrap("room")
-def _(room): return column(paged(settings()), middle("")) if settle in dialogs else room
-@wrap("input")
-def _(box_): return None if settle in dialogs else box_
-@wrap("foot")
-def _(foot):
-  if settle not in dialogs or me.tip: return foot
-  if form.edit is not None: return hints(("enter", "save", "enter"), ("esc", "leave", "esc"))
-  k = dict(enumerate(formed())).get(form.pick, {})
-  return hints(("enter", "add one" if k and listed(k) else "change", "enter"), ("delete", "forget what you wrote" if k and kept_of(k) else "take away" if "at" in k else "reset", "delete"), ("esc", "close", "esc"))
+  field = edit(f.so, len(f.so), hint="Search settings", lead=pieces(("› ", "accent"))) if f.edit is None else text(("› ", "faint"), f.so or ("Search settings", "faint"))
+  return sheet("Settings", *wrong, *[""] * bool(wrong), *(rows or [text(("No setting has these letters", "dim"))]), *([box(column(*full), edge="none", left=2)] if full else []), count=sum("at" not in k and sought_(k) for k in those), field=field)
 
 @on("caret")
 def _(at, how):
-  if settle in dialogs: form.caret = min(at, len(form.edit or ""))
+  if Settings.shown(): form.caret = min(at, len(form.edit or ""))
 @on("told")
 def _(line, said):
-  if settle in dialogs: notice(said, "", 6)
+  if Settings.shown(): notice(said, "", 6)
 @on("refused")
 def _(one, why):
   """What the session refused stands in its field again, but for one in which he writes by now."""
-  if settle in dialogs and (one or {}).get("line", {}).get("command", "").startswith("/config ") and form.edit is None: form.update(form.was)
+  if Settings.shown() and (one or {}).get("line", {}).get("command", "").startswith("/config ") and form.edit is None: form.update(form.was)
 
 ACTS = {"look": ("/config trust", "Shows each of them, with its file. Nothing starts."), "use": ("/config trust yes", "Takes them as they are now. A later change asks again.")}
 

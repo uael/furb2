@@ -51,29 +51,30 @@ def one(r, on):
   sign = (spin() + " ", "accent turns") if runs(r) else ("‖ ", "dim") if r.job["paused"] else ("✗ ", "bad") if r.bad else "  "
   who = [(f"  {r.agent}", "dim")] * (len({x.agent for x in those()}) > 1 and me.width > 80)
   name_, whole = f"job {name(r)}", {"most": 3} if on else {"cut": True}  # two that begin with the same words are told apart by the keys alone
-  far = 4 + len(form + left) > (me.width - 4) // 2  # what stands at the right is cut at half of the row, and that is the time that is left
+  far = 4 + len(form + left) > (me.width - 14) // 2  # what stands at the right is cut at half of the row, and that is the time that is left
+  buttons = [piece for _, word, does in on * acts(r) for piece in ("  ", (f" {word} ", "pick", f"dojob {does} {name(r)}"))]
+  low = bool(buttons) and me.width < 80  # beside them no room is left for what came of it
   return column(
     text((r.what, "" if r.over else "bold"), lead=sign, right=[*who, (f"  {form}" * (not far), "dim"), (f"  {left}" if left else "", "warn" if r.job["why"] else ""), "  "], **whole),
-    text((f"{form}  " * far, "dim"), (said, style), lead="  ", right=[("  " + ago if ago and (not on or me.width > 80) else "", "faint"), *[piece for _, word, does in on * acts(r) for piece in ("  ", (f" {word} ", "pick", f"dojob {does} {name(r)}"))], "  "], **{"most": 6} if on else {"cut": True}),
+    text((f"{form}  " * far, "dim"), (said, style), lead="  ", right=[("  " + ago if ago and (not on or me.width > 80) else "", "faint"), *buttons * (not low), "  "], **{"most": 6} if on else {"cut": True}),
+    *[text(*buttons[1:], lead="  ")] * low,
     fill="mark" if on else "", on=name_)
 
 class Jobs(View):
   """The list of what is planned. An arrow chooses one, whose keys then act on it."""
-  def room(self):
+  def sheet(self):
     rows = those()
-    if not rows: return middle(column(text(("Nothing is planned", "bold")), "", text(("Say what you want and when, such as: read the new issues each weekday at nine.", "dim"), measure=READS)))
+    if not rows: return sheet("Schedule", text("Nothing is planned"), text(("Say what you want and when, such as: read the new issues each weekday at nine.", "dim"), measure=READS))
     here = at(rows)
     tall = lambda said, wide, most: min(most, -(-len(said) // max(20, wide)) or 1)
-    high = max(1, (me.height - 8 - tall(rows[here].what, me.width - 30, 3) - tall(ended(rows[here])[0][0], me.width - 12, 6)) // 3)  # the chosen one is told whole
+    high = max(1, (me.height - 10 - (me.width < 80) - tall(rows[here].what, me.width - 34, 3) - tall(ended(rows[here])[0][0], me.width - 16, 6)) // 3)  # the chosen one is told whole
     if not all(r.over for r in rows): again(1 - me.now % 1)
     own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
-    plans = sum(not r.over for r in rows)
-    head = text(("Schedule  ", "bold"), (str(plans), "dim"), lead="  ", right=(f"{here + 1} of {len(rows)}  ", "faint"), cut=True)
     shown, last = [], own.first and rows[own.first - 1].over
     for n, r in enumerate(rows[own.first:own.first + high], own.first):
-      shown += ["", *[text(("Over", "dim"), lead="  ")] * (r.over and not last), one(r, n == here)]
+      shown += [*[""] * (n > own.first), *[text(("Over", "dim"), lead="  ")] * (r.over and not last), one(r, n == here)]
       last = r.over
-    return column(paged(column(head, *shown)), middle(""))
+    return sheet("Schedule", *shown, count=f"{here + 1} of {len(rows)}" if len(rows) > high else sum(not r.over for r in rows))
   def move(self, by):
     if rows := those(): own.on = name(rows[max(0, min(at(rows) + by, len(rows) - 1))])
   def keys(self):

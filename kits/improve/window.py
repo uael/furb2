@@ -49,59 +49,44 @@ def one(f, on=False):
 
 def whole(f, high):
   """One fault with all that the agent and its judge said of it, the newest at the end."""
-  n, rows, wide = 0, [("the fault", "bold"), *[(line, "dim") for line in f.text.split("\n")]], max(20, me.width - 8)
+  n, rows, wide = 0, [("the fault", "bold"), *[(line, "dim") for line in f.text.split("\n")]], max(20, me.width - 14)
   for _, kind, said in f.steps:
     n += kind == "try"
     head = {"try": f"try {n}", "refuses": "the judge refuses it", "holds": "the judge takes it", "note": "the judge says", "landing": "the way into main", "repaired": "repaired", "left": "not repaired"}[kind]
     rows += [("", ""), (head, "bold"), *[(line, "warn" if kind == "refuses" else "") for line in ([] if kind == "holds" else said.split("\n"))]]
   rows = [(part, style) for line, style in rows for part in (textwrap.wrap(plain(line), wide, replace_whitespace=False, drop_whitespace=False) or [""])]
-  high -= 3
   own.up = max(0, min(own.up, len(rows) - high))
   end = len(rows) - own.up
-  return column(one(f), "", *[text((line, style), lead="  ", cut=True) for line, style in rows[max(0, end - high):end]])
-
-@wrap("room")
-def shown(room):
-  if panel not in dialogs: return room
-  rows, high = those(), max(1, (me.height - 9) // 3)
-  if runs(): again(1 - me.now % 1)
-  if why := (seen_() or {}).get("why"): return middle(text((str(why), "warn"), measure=READS))
-  if not rows:
-    if runs(): return middle(column(text(("furb met no fault of its own yet", "bold")), "", text(("The first one stands here with each try to repair it, and what the judge says of that.", "dim"), measure=READS)))
-    return middle(column(text(("furb does not repair itself in this session", "bold")), "", text(("Once you start it, an agent repairs each fault of furb that shows here, in a copy of the source. A judge that it cannot change plays the repair, and only what holds goes into main and into this session. Each repair asks your model.", "dim"), measure=READS)))
-  here = at(rows)
-  if own.open: return column(paged(whole(rows[here], me.height - 9)), middle(""))
-  own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
-  head = text(("Repairs of furb  ", "bold"), (str(len(rows)), "dim"), ("" if runs() else "  it is off", "faint"), lead="  ", right=(f"{here + 1} of {len(rows)}  ", "faint"), cut=True)
-  return column(paged(column(head, *[x for n, f in enumerate(rows[own.first:own.first + high], own.first) for x in ("", one(f, n == here))])), middle(""))
-
-@wrap("input")
-def waits(box):
-  if panel not in dialogs: return box
-  said = state("draft").text
-  return text(("your message waits  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
+  return [one(f), "", *[text((line, style), lead="  ", cut=True) for line, style in rows[max(0, end - high):end]]]
 
 def turn():
   """What s does now: nothing for a loop that somebody started in a terminal."""
-  return ("s", "stop", "type s") if loops() else None if runs() else ("s", "start", "type s")
+  return "stop" if loops() else None if runs() else "start"
 
-@wrap("foot")
-def keys(foot):
-  if dialogs[-1:] != [panel] or me.tip: return foot
-  if own.open: return hints(("↑ ↓", "scroll", ""), last=[("esc", "all repairs", "esc")])
-  return hints(*[("↑ ↓", "move", "")] * (len(those()) > 1), *[("enter", "show it", "enter")] * bool(those()), *[turn()] * bool(turn()), last=[("esc", "close", "esc")])
-
-def panel(key, *x):
-  rows = those()
-  if key == "type": key = x[0][:1]
-  step = {"up": -1, "wheelup": -3, "pageup": -(me.height // 2), "down": 1, "wheeldown": 3, "pagedown": me.height // 2}.get(key)
-  if step and own.open: own.up = max(0, own.up - step)
-  elif step and rows: own.on = rows[max(0, min(at(rows) + (step > 0) - (step < 0), len(rows) - 1))].at
-  if key in ("esc", "ctrl+c"):
+class Repairs(View):
+  """Each fault that furb met and how its repair stands. enter shows one with each try and what the judge said."""
+  back = property(lambda self: "all repairs" if own.open else "close")
+  def sheet(self):
+    rows, high, title = those(), max(1, (me.height - 11) // 3), "Repairs of furb"
+    if runs(): again(1 - me.now % 1)
+    if why := (seen_() or {}).get("why"): return sheet(title, text((str(why), "warn"), measure=READS))
+    if not rows and runs(): return sheet(title, text("furb met no fault of its own yet"), text(("The first one stands here with each try to repair it, and what the judge says of that.", "dim"), measure=READS))
+    if not rows: return sheet(title, text("furb does not repair itself in this session"), text(("Once you start it, an agent repairs each fault of furb that shows here, in a copy of the source. A judge that it cannot change plays the repair, and only what holds goes into main and into this session. Each repair asks your model.", "dim"), measure=READS))
+    here = at(rows)
+    if own.open: return sheet(title, *whole(rows[here], me.height - 13))
+    own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
+    return sheet(title, *[x for n, f in enumerate(rows[own.first:own.first + high], own.first) for x in [""] * (n > own.first) + [one(f, n == here)]], told="" if runs() else "it is off", count=f"{here + 1} of {len(rows)}")
+  def move(self, by):
+    rows = those()
+    if own.open: own.up = max(0, own.up - by)
+    elif rows: own.on = rows[max(0, min(at(rows) + (by > 0) - (by < 0), len(rows) - 1))].at
+  def keys(self):
+    if own.open: return [("↑ ↓", "scroll", "")]
+    rows, now_ = those(), turn()
+    return [*[("↑ ↓", "move", "")] * (len(rows) > 1), *[("enter", "show it", lambda: shows(rows[at(rows)].at))] * bool(rows), *[("s", now_, switch)] * bool(now_)]
+  def end(self):
     if own.open: own.open = False
-    else: dialogs.remove(panel)
-  elif key == "enter" and rows and not own.open: shows(rows[at(rows)].at)
-  elif key == "s" and turn() and not own.open: return switch()
+    else: super().end()
 
 async def switch():
   """Start it or stop it. A stop in the middle of a repair loses that one, so it is asked."""
@@ -112,7 +97,7 @@ async def switch():
 @click("repair")
 def shows(which): own.on, own.open, own.up = float(which), True, 0
 @wheel("repair")
-def _(rows): panel("wheelup" if rows < 0 else "wheeldown")
+def _(rows): Repairs().move(-3 if rows < 0 else 3)
 @click("repairs")
 def _(_): repair_furb()
 
@@ -127,11 +112,11 @@ def _(below, a): return below or a.kind == "bash" and str(a.words[0]).endswith((
 
 @on("told")
 def says(line, said):
-  if panel in dialogs and str(line).startswith("/repair_furb"): notice(said, "", 6)
+  if Repairs.shown() and str(line).startswith("/repair_furb"): notice(said, "", 6)
 
 @command
 def repair_furb(on=""):
   """See how furb repairs itself, and start or stop it"""
   if on: return send(command=f"/repair_furb on={on}", to=view.agent)
-  if panel not in dialogs: own.on, own.open, own.first = 0, False, 0; dialogs.append(panel)
+  if not Repairs.shown(): own.on, own.open, own.first = 0, False, 0; Repairs.open()
 known_as("repair_furb", "improve", "repairs", "self_repair")
