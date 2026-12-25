@@ -729,6 +729,9 @@ pub struct Kit {
   /// Its settings, by name.
   #[serde(default)]
   pub settings: Value,
+  /// Where it lies on the machine of the daemon.
+  #[serde(default)]
+  pub folder: PathBuf,
 }
 
 /// What somebody may do. Each right holds those before it.

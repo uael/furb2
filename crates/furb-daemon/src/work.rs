@@ -87,7 +87,7 @@ fn hears((site, info, now): (&Site, &Info, f64), body: Option<Body>, gives: &mut
     None => open(site, info, gives, queue)?,
   };
   let (mut steps, mut stand, mut taken) = (Vec::<Step>::new(), gives.stand.clone(), Vec::new());
-  let mut told = false;
+  let mut told = String::new();
   if body.version != site.version() {
     body.version = site.version();
     loads(site, info, &mut stand).into_iter().rev().for_each(|came| queue.push_front(came));
@@ -109,12 +109,12 @@ fn hears((site, info, now): (&Site, &Info, f64), body: Option<Body>, gives: &mut
       continue;
     }
     // How much it reads and may read stands there before it goes on.
-    if came.kind() == "done" && came.text(1).starts_with("reply") && let Some(set) = came.said.get(2).and_then(used) && !mem::replace(&mut told, true) {
+    if came.kind() == "done" && came.text(1).starts_with("reply") && told != came.text(1) && let Some(set) = came.said.get(2).and_then(used) {
+      came.text(1).clone_into(&mut told);
       queue.push_front(came);
       queue.push_front(Came::new(json!(["set", set])));
       continue;
     }
-    told = false;
     taken.push(came.clone());
     let row = stand.row + 1;
     body.now = now.max(body.now);
@@ -298,8 +298,9 @@ fn open(site: &Site, info: &Info, gives: &mut Stepped, queue: &mut VecDeque<Came
   fs::create_dir_all(folder.join("tmp")).map_err(Fault::at(&folder))?;
   site.index()?.busy(&info.id, true)?;
   let log = Log::open(&folder.join("log"))?;
-  if let Some(stands) = log.stands()? {
-    gives.stand = serde_json::from_str(&stands)?;
+  let stands = log.stands()?;
+  if let Some(stand) = stands.as_deref().and_then(|stands| serde_json::from_str(stands).ok()) {
+    gives.stand = stand;
     for row in &gives.stand.outbox {
       gives.todo.extend(log.entry(*row)?);
     }
@@ -309,6 +310,11 @@ fn open(site: &Site, info: &Info, gives: &mut Stepped, queue: &mut VecDeque<Came
   if log.last()? > 0 {
     let last = log.last()?;
     let (body, stand, _) = as_it_was(site, log, last)?;
+    if stands.is_some() {
+      // Another build wrote how it stood, in words that this one does not know.
+      gives.stand = stand;
+      return Ok(body);
+    }
     let of = &info.by;
     for (row, open) in stand.open.iter().rev() {
       queue.push_front(Came::new(json!(["done", format!("{}{row}", open.kind), null, format!("it runs in {} alone, of which you are a copy", stand.name)])));

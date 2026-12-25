@@ -179,6 +179,8 @@ impl Site {
     for folder in self.kits().into_values() {
       files.extend(["kit.toml", "agent.py", "look.py", "window.py"].map(|name| folder.join(name)));
     }
+    // A kit that somebody puts there or takes away changes the time of its folder.
+    files.insert(self.home.0.join("kits"));
     let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
     let mut changed = false;
     for path in files {
