@@ -167,6 +167,12 @@ def on_him(change):
   h.line(entry={"agent": "kid", "row": 1, "cause": "room", "at": h.now[0], "said": ["ask", "room", "@people", OFFERS, "Which database?", []]}); h.step()
   assert was != "? " == h.own["sign"](one)[0], (was, h.own["sign"](one))
 
+def starts(change):
+  """An agent that was asked and has not begun says so for some minutes, and one that sleeps since a session began anew never reads as starting for hours."""
+  h = Hand(change); h.line(agents={"kid": {"model": "opus/high"}}); h.entry("ask", "room", "kid", "str", "Dig", []); h.step(far=60)
+  soon = h.own["stands"]("kid")[3]; h.step(far=9000); late = h.own["stands"]("kid")[3]
+  assert (soon[0][0], late[0][0]) == ("starting", "idle"), (soon, late)
+
 W, P, K = "crates/furb-window/widgets/widgets.py", "crates/furb-window/widgets/palette.py", "crates/furb-window/widgets/window.py"
 LAWS = [  # each with what it is played with, and the lines of its planted fault
   (twice, (), {W: [("  if me.now - now.since < 1:", "  if a.lasted < 1:")]}), (twice, ("choose",), {CHOOSE: [("and me.now - takes.since < 0.5: takes.since", "and 0: takes.since")]}),
@@ -180,6 +186,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (signed_in, None, {W: [('(now.pick or on_row.name[:1] != "/" or got[0][0][:1] == "/")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
   (on_him, None, {W: [("if on_him(a) else (spin()", "if 0 else (spin()")]}),
   (waits, None, {"crates/furb-window/widgets/side.py": [("max(min([a.at for a in on] or open_), getattr(", "max(min([a.at for a in on] or open_), 0 and getattr(")]}),
+  (starts, None, {"crates/furb-window/widgets/side.py": [("me.now - a.at < 600", "me.now - a.at < 60000")]}),
 ]
 
 def fault(law, kits, change):
