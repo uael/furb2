@@ -1,5 +1,5 @@
 """What the past taught is asked while it is whole, once for each compaction, and no fault there keeps the past from shrinking. What cost the most is asked after each stretch of work, and never of an agent that did none."""
-import pathlib, re, types
+import os, pathlib, re, sqlite3, subprocess, sys, tempfile, types
 PLANTS = [
   ("a second one begins to improve the same work", 'if any(one["name"] == IMPROVER for one in await own.agents()): name = IMPROVER', "if False: pass"),
   ("who improves the work ends once he answered", '"me.kept = True", ', ""),
@@ -210,7 +210,21 @@ print("begun", begun)""", 100])
   w.give(last[0], "The hinge was dry.")
   if typed[0] in w.furb.running or "The hinge was dry." not in str(w.furb.inbox + w.furb.history): return "with the answer the command of a person still runs"
 
-SCENES = {"one who improves the work": improves, "an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
+def seeks(texts, Walk):
+  """A word is found in each log of the session once, also when a copy has the past of its source, and a log that nobody can read is named."""
+  code = pathlib.Path("kits/learn/skills/improve-work/logs.py").read_text(); finds = re.search(r'_FINDS = r"""(.*?)"""', code, re.S)[1]
+  with tempfile.TemporaryDirectory() as room:
+    for name, upto, rows in ("main", 0, [(1, "ask", "the red door"), (2, "reply", "red door")]), ("copy", 1, [(1, "ask", "the red door"), (2, "say", "a Red door\nshut")]):
+      pathlib.Path(room, name, "tmp").mkdir(parents=True); db = sqlite3.connect(f"{room}/{name}/log")
+      db.executescript("create table entry(row, at, kind, said); create table inherited(one, upto)")
+      db.executemany("insert into entry values (?, ?, ?, ?)", [(row, 1e9 + row, kind, said) for row, kind, said in rows]); db.execute("insert into inherited values (1, ?)", (upto,)); db.commit(); db.close()
+    pathlib.Path(room, "torn").mkdir(); pathlib.Path(room, "torn/log").write_text("no log" * 99)
+    said = lambda *words: subprocess.run([sys.executable, "-", *words], input=finds, text=True, capture_output=True, env={**os.environ, "TMPDIR": f"{room}/main/tmp"})
+    got = said("red door", "", "ask,say", "60")
+    if got.returncode or "2 rows of 3 logs" not in got.stdout or "copy 2 say: a Red door shut" not in got.stdout or "not read: torn" not in got.stdout: return f"two agents said it once each, and it finds {got.stdout or got.stderr}"
+    if "1 rows of 1 logs" not in (one := said("red door", "main", "ask", "60").stdout): return f"in the log of one agent it finds {one}"
+
+SCENES = {"a word in the logs": seeks, "one who improves the work": improves, "an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
 
 def steps_back(w):
   """A look at what slows the work is one row that says what the agent did, and a press names the files."""

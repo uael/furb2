@@ -38,7 +38,7 @@ def bound(path):
 def under(path):
   """The names that this file finds bound already: those of the kernel and the engine, those of the window, or those that breaks.py gives a case."""
   if path.parent.name == "cases": return "case"
-  if path.name in ("agent.py", "renew.py") or path.parent.name == "text": return "agent"
+  if path.name in ("agent.py", "renew.py") or path.parent.name == "text" or {"kits", "skills"} <= {*path.parts}: return "agent"
   if path.parent.name == "widgets": return "window"
   return "part" if path.name == "window.py" and path.parent.name != "check" else "nothing"  # a kit sees window.py alone, and none of the files beside it
 

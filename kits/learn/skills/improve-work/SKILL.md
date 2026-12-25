@@ -1,6 +1,8 @@
 ---
 name: improve-work
 description: Use when you are asked to improve how the work of one or several agents is done, and not the work itself.
+metadata:
+  furb: logs.py
 ---
 
 # Fewer tries, each one faster
@@ -14,7 +16,7 @@ Take the things that needed the most tries, up to 12, and never those that you r
 - Files that several commits changed for one purpose within days, and repairs soon after: `git log`.
 - How long a change took: `print(await trend())`, and `print(await pace())` where several work in one folder.
 
-These come from the kits wishes, learn and team, and `schedule()` below from the kit schedule. Where one is off, `await kit("wishes")` brings it to you alone. What was said before that stands in the logs: `await read("agent://main", grep("^#?@|red door"))`, and `print(await agents(ended=True))` names all who worked here.
+These come from the kits wishes, learn and team, and `schedule()` below from the kit schedule. Where one is off, `await kit("wishes")` brings it to you alone. What was said before that stands in the logs: `await search_logs("red door|blue gate")` finds it in all of them, and `print(await agents(ended=True))` names all who worked here.
 
 ## 2. Read what happened
 
@@ -24,7 +26,7 @@ Find who really worked on it. Read whole what the person said of it, each answer
 - What did its maker prove, and was that the thing that the person uses, or something that he had built for the proof?
 - How long did it wait, and for what?
 
-Many logs go to a few readers with a share each, who give back one row for each thing. Doubt a number until you saw what it counts.
+Many things go to a few readers with a share each, who give back one row for each. Each begins with this skill for its `search_logs()`: a whole log by `read()` can fill the memory of its reader. Doubt a number until you saw what it counts.
 
 ## 3. Find the cause that several share
 
