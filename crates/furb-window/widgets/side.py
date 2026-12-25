@@ -25,7 +25,7 @@ def stands(agent):
     return (2, ("  ", ""), coming, [("starting", "dim")]) if me.now - coming >= 1 else (3, ("  ", ""), agents.get(agent, {}).get("at"), [("idle", "faint")])
   if works or open_ and me.now - did_last.get(agent, (0,))[0] < 1: return 1, ("  ", ""), *did_last[agent][1:]
   names_ = [name for a in on for name in holds_up(a.words[0].lstrip("@"))] or [named(agent, name) for those in waits.get(agent, {}).values() for name in those]
-  return 2, ("  ", ""), min([a.at for a in on] or open_), [("waiting for ", "dim"), ", ".join(dict.fromkeys(names_))] if names_ else [("waiting", "dim")]
+  return 2, ("  ", ""), max(min([a.at for a in on] or open_), getattr(calls.get((agent, agents.get(agent, {}).get("last"))), "at", 0)), [("waiting for ", "dim"), ", ".join(dict.fromkeys(names_))] if names_ else [("waiting", "dim")]
 
 def ordered():
   """The agents with how each stands: main, those that he keeps at the top, who needs him, who works, waits and rests."""
@@ -152,7 +152,7 @@ def few_of(cards, most):
 def rest_row(those):
   """One row for all others: a press shows each."""
   busy = sum(c[1][0] == 1 for c in those)
-  return box(text((f"{len(those)} more" + (f", {busy} working" if busy else " idle"), "faint"), lead=over.deep + "  ", cut=True), edge="none", pad=2, on="idle all")
+  return box(text((f"{len(those)} more" + (f", {busy} working" if busy else " idle") + " ▸", "faint"), lead=over.deep + "  ", cut=True), edge="none", pad=2, on="idle all")
 
 def end_row(under, indent):
   """The row below the list: how many stand below, and the way back to the short list, which stands here at any height of the window."""

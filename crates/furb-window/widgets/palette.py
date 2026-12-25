@@ -11,7 +11,7 @@ def deeds():
   told = {c["name"]: c["about"] for c in me.commands.get(view.agent, [])} | {n: inspect.getdoc(f) or "" for n, f in sorts("command").items()}
   model, level = leveled(agents.get(view.agent, {}).get("model") or "")
   stands_, mine = {"model": model, "effort": level}, {*sorts("command"), *FIRST}
-  made = [deed(f"Answer {a.agent}", lambda a=a: (go(a.agent), setattr(now, "answers", (a.agent, a.name))), about=short(a.words[2]), group="Waits for you") for a in questions()]
+  made = [deed(f"Answer {a.agent}", lambda a=a: (go(a.agent), setattr(now, "answers", (a.agent, a.name))), about=short(re.sub(r"[`*]+", "", a.words[2])), group="Waits for you") for a in questions()]
   if view.agent != home(): made.append(deed(f"Go back to {home()}", lambda: go(home()), key="esc", group="Here"))
   if trail.was and trail.was[-1] != [home(), None]: made.append(deed("Go back", lambda: press("alt+left", over=True), about="To the view before this one", key="alt+left", group="Here"))
   if trail.next: made.append(deed("Go forward", lambda: press("alt+right", over=True), about="To the view that you went back from", key="alt+right", group="Here"))
@@ -160,7 +160,7 @@ def listed_deeds(below):
   """The things that fit, over the page, so nothing below or above them moves."""
   if not (p := palette_()): return below
   those = fitting()
-  if not those: return plate(text(((f"No {p.only.lower()} fit" if p.value else f"No other {p.only.lower()} yet") if p.only else "Type a value, then press enter" if not sorts("complete").get(f"/{p.of}") else "No suggestions yet", "dim")), "fill", soft=False)
+  if not those: return plate(text(((f"No {p.only.lower()} fit" if p.value else f"No other {p.only.lower()} yet") if p.only else "Type a value, then press enter" if not sorts("complete").get(f"/{p.of}") else "No suggestions yet", "dim"), lead="  "), "float", edge="level")
   p.pick %= len(those)
   lines, group = [], None if p.value else ""
   for n, one in enumerate(those):

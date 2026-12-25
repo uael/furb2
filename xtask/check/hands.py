@@ -108,6 +108,12 @@ def fields(change):
   h.key("enter", "ctrl+u"); h.types("0"); h.key("enter", "down", "enter", "ctrl+u"); h.types("77")
   h.line(refused=h.sent[-1]["key"], why="it takes a larger number"); assert h.own["now"].form["edit"] == "77", h.own["now"].form
 
+def waits(change):
+  """An agent that waits says since when nothing goes on, and not when it asked the oldest of what it waits for."""
+  h = Hand(change); h.line(agents={"kid": {"model": "opus/high"}}); first = h.entry("reply", "room", "opus/high", 0, [], []); h.entry("ask", "room", "kid", "str", "Dig", [], cause=f"reply{first}"); h.entry("done", f"reply{first}", "ok", None, cause="")
+  h.step(far=9000); last = h.entry("reply", "room", "opus/high", 0, [], []); h.entry("done", f"reply{last}", "ok", None, cause=""); h.step(far=60)
+  rank, _, at, _ = h.own["stands"]("main"); assert rank == 2 and h.now[0] - at < 90, (rank, h.now[0] - at)
+
 W, P, K = "crates/furb-window/widgets/widgets.py", "crates/furb-window/widgets/palette.py", "crates/furb-window/widgets/window.py"
 LAWS = [  # each with what it is played with, and the lines of its planted fault
   (twice, (), {W: [("  if me.now - now.since < 1:", "  if a.lasted < 1:")]}), (twice, ("choose",), {CHOOSE: [("and me.now - takes.since < 0.5: takes.since", "and 0: takes.since")]}),
@@ -115,6 +121,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (refused, (), {W: [("    keeps(str(own))", "    pass"), ("    elif not by.text: by.text", "    elif 0: by.text")]}),
   (presses, None, {W: [('def _(_): opens_list("model")', 'def _(_): fill("/model ")')]}), (lit, None, {P: [("self.pick = names_.index(self.saw[1])", "pass")]}),
   (opened, None, {K: [("d.on, d.asks = me.acting, not me.acting", "pass")]}), (fields, None, {W: [("now.form.edit is None and now.form.update(", "now.form.update(")]}),
+  (waits, None, {"crates/furb-window/widgets/side.py": [("max(min([a.at for a in on] or open_), getattr(", "max(min([a.at for a in on] or open_), 0 and getattr(")]}),
 ]
 
 def fault(law, kits, change):

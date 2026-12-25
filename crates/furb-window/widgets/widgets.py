@@ -88,7 +88,7 @@ def top():
   if me.linked and fits_ and not me.beside and not fresh(): right += brief(view.agent)
   name = short(headed(own), max(20, min(40, me.width - 2 * edge() - 12 - min(len(last), 12) - sum(len(str(one[0])) for one in right)))) if (own := next((one for one in siblings.rows or [] if one["id"] == getattr(me, "session", None) and one.get("name")), None)) and not fresh() else ""  # which of his windows this is
   if name == last or name and view.agent != me.first and name != headed(own): name = ""  # beside an agent it stands whole or not at all
-  most = min(max(me.width // 3, 12), me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
+  most = min(me.width // 2, me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
   if len(before) > most: before = clipped if most >= 10 and (clipped := clip_front(before, most)).strip("…/") else ""
   if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != me.first) - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it
   return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "faint" if not away else "" if name or view.agent != me.first else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to if to != view.agent else "forward"}", "faint", "key alt+right") for to, read, *_ in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
@@ -2040,7 +2040,7 @@ def _(which):
 
 def calls_at(which):
   agent, name, *line = which.split(" ")
-  return [a for a in programs.get((agent, name), []) if a.line == int(line[0]) and a.name in (line[1:] or [a.name])] if line else [calls[agent, name]]
+  return [a for a in programs.get((agent, name), []) if a.line == int(line[0]) and a.name in (line[1:] or [a.name]) and not hidden_(a)] if line else [calls[agent, name]]
 
 def when(at): return time.strftime("%H:%M:%S", time.localtime(at + me.offset))
 
@@ -2048,9 +2048,9 @@ def when(at): return time.strftime("%H:%M:%S", time.localtime(at + me.offset))
 def _(which):
   if not (those := calls_at(which)): return [("click to show one row of the line" if folds.get(which) else "click to show all of the line", "faint")]
   one = those[0]
-  came = plain(str(one.error)) if one.error else "" if one.end is None else f"exit {one.value[0]}  {wrote(one)[1]}".removeprefix("exit 0  ") if one.kind == "bash" and one.value else told_value(one.value, 160) if one.value is not None and one.kind not in ("read", "write", "files") else ""
+  came = (stopped_by(one) if one.error == "stopped" else plain(str(one.error))) if one.error else "" if one.end is None else f"exit {one.value[0]}  {wrote(one)[1]}".removeprefix("exit 0  ") if one.kind == "bash" and one.value else told_value(one.value, 160) if one.value is not None and one.kind not in ("read", "write", "files") else ""
   first = str(calls[one.agent, which.split(" ")[1]].value[0]).split("\n")[one.line - 1].strip() if which.count(" ") > 1 else str(one.words[0])
-  return [(f"{when(one.at)}  ", "dim"), (seconds(max(a.lasted for a in those)), "dim"), (f"  {short(' '.join(came.split()), 200)}" if came else "", "bad" if one.error else ""), (f"  {short(first, 400)}", "dim" if came else "")]
+  return [(f"{when(one.at)}  ", "dim"), (seconds(max(a.lasted for a in those)), "dim"), (f"  {short(' '.join(came.split()), 200)}" if came else "", "" if not one.error else "dim" if one.error == "stopped" else "bad"), (f"  {short(first, 400)}", "dim" if came else "")]
 @tip("fold")
 def _(which):
   if not (one := shown_as(which)[0]): return []  # he went to another view, and the pointer rests where the program stood
