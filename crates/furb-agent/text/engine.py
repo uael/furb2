@@ -89,12 +89,13 @@ def hearer(p):
   return p and (p if p.who else asks["room"])
 
 def call(kind, *words, made=None, show=None, before_reply=False):
-  """Start something outside: each verb is one, and a kit makes its own. made turns the raw value into the result, and no model is asked while one with before_reply runs."""
+  """Start something outside: each verb is one, and a kit makes its own. made turns the raw value into the result, and no model is asked while one with before_reply runs, or for its first two seconds with before_reply=2."""
   _paths_fit(kind, *words)
   a, p = Call(), hearer(asking.get())
   a.id, a.by, a.made, a.show, a.space, a.before_reply, a.since = send(kind, *words), p, made, show, contextvars.copy_context(), before_reply, loop().time()
   a.what, a.kit, a.program, a.ask = (kind, words), _maker(), program.get(), asking.get()
   calls[a.id] = a
+  if before_reply and before_reply is not True: _let_go(a, before_reply)
   if p: names[a.id] = a
   for f in hooks["call"]: start(f, kind, *words)
   return a
@@ -546,8 +547,8 @@ def _came(x):
   return got
 
 def finish(a, value, error=None):
-  a.heard |= bool(a._callbacks)
-  a.row = loop().row
+  a.heard, a.row = a.heard or bool(a._callbacks), loop().row
+  if a.late: a.late.cancel()
   if a.what[0] == "write" and error and (_MOVED in error and a.what[1][3] and getattr(getattr(a.show, "old", None), "base", "") == a.what[1][3] or error.endswith("you never read it: read it first")): return a.space.run(loop().create_task, _rewrite(a, error)) and None
   try:
     if error: raise Refused(f"{error}{_from(a.what[1][1])}" if a.what[0] == "read" and "no file stands there" in str(error) else error)
@@ -736,8 +737,7 @@ def _wake(p):
 
 def _by(who):
   """Which person stops something, as the reason that its program reads."""
-  who = who or getattr(asking.get(), "who", "")
-  return f"by {who}" if who else None
+  return f"by {who}" if (who := who or getattr(asking.get(), "who", "")) else None
 
 def _force(name, who=""):
   """Stop by name. A program that went on after a stop is let go at the next one, also when that names its ask, which is over by then."""
@@ -746,7 +746,7 @@ def _force(name, who=""):
   for t in (those := [t for t in running.values() if name in (t.id, t.ask.id)]):
     if t.cancelling() and t is not asyncio.current_task(): leave(f"{t.id} went on after it was stopped", lambda context, id=t.id: context.get(program) == id)
     else: t.cancel(_by(who))
-  left = [x for x in calls.values() if x.ask and x.ask.id == name and not _foreign(x, x.ask)]  # what a command of a person left at work bears its name
+  left = [x for x in calls.values() if x.ask and x.ask.id == name and not _foreign(x, x.ask)]  # a command of a person left these at work
   for x in left: x.cancel(_by(who))
   return those or left
 
@@ -787,7 +787,7 @@ def _named(x):
   return f"<{getattr(x, 'id', 'a call')}: {how}>"
 
 Call.__repr__ = Ask.__repr__ = _named
-Call.got = Call.rest = Call.lost = ""
+Call.got = Call.rest = Call.lost = Call.late = ""
 Call.kit = Call.ask = Call.parts = Call.needs = Call._asyncio_future_blocking = None  # the last one, so that gather and wait_for go by __await__
 
 def _foreign(a, p):
@@ -801,7 +801,7 @@ def _comes():
   return p
 
 def _begins():
-  """The ask whose next first program can start, since none before it still runs. One that waited for a person held back each ask that came after it."""
+  """The ask whose next first program can start, since none before it still runs. One that waits for a person holds back none."""
   return next((x for x in asks.values() if x.first_programs and x.last not in running), None)
 
 def _on(p):
@@ -855,6 +855,10 @@ def _can_wake(p):
   never = lambda a: a.what[0] == "ask" and any(a.what[1][:1] == (one.asker,) != (me.name,) and one.row > int(re.sub(r"\D", "", a.id) or 0) for one in asks.values())  # he asked after you did, so his work stands and yours is next
   return any(a.by is p and a.id not in asks and not never(a) for a in calls.values()) or any(t.by is p and t.get_loop().timers for t in running.values())
 
+def _let_go(a, most):
+  """A look holds a reply for so many seconds, or fewer by me.hold_most. One whose kit sets True meanwhile holds to its end."""
+  a.late = loop().call_later(min(most, getattr(me, "hold_most", most)), lambda: a.before_reply is True or setattr(a, "before_reply", False))
+
 def _paths_fit(kind, first="", *_):
   """No disk takes a path of over 1,024 bytes. A text in the place of one went through each kit that looks at folders, until the step had no fuel left."""
   for path in first if kind == "files" else [first] * (kind in ("read", "write")):
@@ -868,7 +872,7 @@ def _printed(v):
 _prints = print
 
 def _print(*x, sep=" ", end=""):
-  """What a show of this turn gave whole stands there already, so a print of it alone adds nothing: each output that was looked at stood there twice."""
+  """What a show of this turn gave whole stands there already, so a print of it alone adds nothing."""
   stands = lambda v: all(map(stands, v)) if type(v) in (list, tuple) and v else getattr(v, "told", 0) and any(v.strip("\n") in t for _, t in inbox)
   if len(whole := sep.join(map(_printed, x)) + end) > 40000:
     key = f"printed{loop().row}"
@@ -1158,7 +1162,7 @@ def _fault(x):
   return text
 
 def _inside(x, rows):
-  """What the names on the line held, when a function of a program failed: they are gone with it, so an agent ran it again with a print in it."""
+  """What the names on the line held when a function of a program failed, since they are gone with it."""
   at, inner = x.__traceback__, None
   while at:
     if at.tb_frame.f_code.co_filename[:5] == "reply" and at.tb_frame.f_code.co_name != "<module>": inner = at

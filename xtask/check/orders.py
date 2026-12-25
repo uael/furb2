@@ -215,7 +215,7 @@ PLANTS = [
   ("an answer hides what another program printed", '    p.loud.discard(program.get())', '    p.loud.clear()'),
   ("a print that was read wakes the agent again", '(early := p.now and on.id == "setup"), False, early, set()', 'p.unread, False, False, p.loud'),
   ("news is told and wakes nobody", '  p.unread, p.now, p.idle, p.why = True, True, 0, ""', '  p.idle, p.why = 0, ""'),
-  ("an awaited result is told again", "  a.heard |= bool(a._callbacks)\n", ""),
+  ("an awaited result is told again", "a.heard or bool(a._callbacks), loop()", "a.heard, loop()"),
   ("a result that nobody awaited is lost", '    if a.heard: continue\n', '    continue\n'),
   ("what a person said is forgotten", ' or t[0][0] == "@" or', " or"),
   ("an open ask is forgotten", "return t[0] in asks or ", "return "),
@@ -969,6 +969,30 @@ def moment(texts, Walk):
   if not any(a[2][:1] == ["slow"] for a in w.open.values()): return "nothing looks, so this proves nothing"
   if not any(a[0] == "reply" for a in w.open.values()) or w.now > began + 1.5: return f"after {w.now - began} s there run {[*w.open]}"
 
+@own("a look with its seconds")
+def lets_go(texts, Walk):
+  """Four kits wrote by hand that a look holds the reply to a person for two seconds. The engine holds it, sooner where a kit says so, to the end where its kit wants that since, and no timer is left of a look that ended."""
+  look = "@on('message')\ndef _slow(*_):\n  me.slow = call('bash', 'slow', '', 20, '.', before_reply=2)"
+  asked = lambda w: any(a[0] == "reply" for a in w.open.values())
+  def begins(more=""):
+    w = Walk(texts, []); w.step("kit", "slow", look + more, {}); w.say(""); return w, w.now
+  for more, least, most in ("", 1.9, 2.1), ("\nme.hold_most = 0.1", 0.05, 0.2):
+    w, began = begins(more)
+    if asked(w): return "a look holds no reply"
+    while not asked(w) and w.clock is not None: w.tick()
+    if not asked(w) or not least <= w.now - began <= most: return f"with {more!r} the reply is {'asked' * asked(w) or 'not asked'} after {w.now - began} s"
+  w, _ = begins("\n  me.slow.before_reply = True")
+  while w.clock is not None: w.tick()
+  if asked(w): return "a look whose kit holds it to its end let the reply go"
+  w, _ = begins(); w.give(next(n for n, a in w.open.items() if a[2][:1] == ["slow"]), [0, ""])
+  if w.clock is not None or not asked(w): return f"a look that ended leaves a clock at {w.clock}, and open is {[*w.open]}"
+
+PLANTS += [
+  ("a look with its seconds holds a reply to its end", "  if before_reply and before_reply is not True: _let_go(a, before_reply)\n", ""),
+  ("a kit that waits less long is not heard", 'min(most, getattr(me, "hold_most", most))', "most"),
+  ("a look that must end lets the reply go", 'lambda: a.before_reply is True or setattr(', "lambda: setattr("),
+  ("a look that ended leaves its timer", "  if a.late: a.late.cancel()\n", ""),
+]
 PLANTS += [("an agent that begins waits for each look to its end", "asyncio.wait(looks, timeout=1)", "asyncio.wait(looks)")]
 
 @own("a text that changed, after a compaction")
@@ -1084,7 +1108,7 @@ def stopped_by(texts, Walk):
     name = next(n for n, a in w.open.items() if a[0] == "reply")
     w.give(name, ["await bash('x')", 100]); how(w, name)
     if not any(t[0] == f"from {name}" and t[1].startswith(reads) and ("by" in t[1]) == ("by" in reads) for t in w.furb.history + w.furb.inbox): return f"no {reads}: {[t for t in w.furb.history + w.furb.inbox if 'stopped' in t[1]]}"
-PLANTS += [("a stop says nothing of who sent it", '  return f"by {who}" if who else None', "  return None")]
+PLANTS += [("a stop says nothing of who sent it", '  return f"by {who}" if (who := who or getattr(asking.get(), "who", "")) else None', "  return None")]
 
 @own("a program that wakes itself again and again")
 def spins(texts, Walk):
