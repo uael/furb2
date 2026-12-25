@@ -1437,9 +1437,9 @@ def command_of(name):
   if plain not in every: plain = older_names().get(plain, plain)
   return every.get(name) or next((c for n, c in every.items() if n == plain and kit in ("", c[2])), None)
 
-def wording(n):
+def wording(n, every):
   """A command in plain words."""
-  _, about, _, label = usage()[n]
+  _, about, _, label = every[n]
   return label if label not in ("", about) else re.sub("[_:]", " ", n).capitalize()
 
 @complete("/")

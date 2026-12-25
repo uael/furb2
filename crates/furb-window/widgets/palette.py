@@ -16,10 +16,11 @@ def deeds():
   if trail.was and trail.was[-1] != [home(), None]: made.append(deed("Go back", lambda: press("alt+left", over=True), about="To the view before this one", key="alt+left", group="Here"))
   if trail.next: made.append(deed("Go forward", lambda: press("alt+right", over=True), about="To the view that you went back from", key="alt+right", group="Here"))
   if where.at is not None: made.append(deed("Go to the latest message", lambda: press("ctrl+end"), about="The newest message and work", key="ctrl+end", group="Here"))
-  for n, (takes, about, _, label) in usage().items():
+  every = usage()
+  for n, (takes, about, _, label) in every.items():
     if n == "do": continue
     said = SAME.search(told.get(n, ""))
-    made.append(deed(wording(n), lambda n=n: palette_().begins(n), f"/{n}", SAME.sub("", about).rstrip(" ."), said[1] if said else HAS_KEY.get(n, ""), "Here" if n in mine else "More", stands_.get(n, ""), takes and (lambda n=n: palette_().goes(n)), not label))
+    made.append(deed(wording(n, every), lambda n=n: palette_().begins(n), f"/{n}", SAME.sub("", about).rstrip(" ."), said[1] if said else HAS_KEY.get(n, ""), "Here" if n in mine else "More", stands_.get(n, ""), takes and (lambda n=n: palette_().goes(n)), not label))
   made.append(deed("Hide the sidebar" if me.beside else "Show the sidebar", lambda: press("ctrl+b"), about="Agents, accounts and context", key="ctrl+b", group="Here"))
   made.append(deed("Write in your own editor", lambda: press("ctrl+g"), about="Opens your message in $EDITOR, and takes it back once you save and close", key="ctrl+g", group="Here"))
   taken = {one.key for one in made}
@@ -130,11 +131,11 @@ class Palette(Dialog):
       if not (one.stays and self.only) and (one.slash[:1] != "/" or one.group in ("", "Settings")): self.end(None)
     one.does()
   def __call__(self, name, *x):
+    if name == "ctrl+p" or name == "esc" and not self.of: return self.end(None)
     those = self.rows()
     match name:
-      case "ctrl+p": self.end(None)
       case "esc" | "backspace" if self.of and (name == "esc" or not self.value): self.of = ""; self.sets(self.had)
-      case "enter" if not self.of and self.value and show("sessions late"): notice("Your sessions come into this list in a moment. Press enter once you see them", "hint")
+      case "enter" if not self.of and self.value and show("sessions late"): notice("Your sessions come into this list in a moment. Press enter once you see them")
       case "enter" if those: self.does(those[self.pick % len(those)])
       case "click" if x[0].startswith("choose ") and int(x[0][7:]) < len(those): self.does(those[int(x[0][7:])])
       case "up" | "down" | "ctrl+r" if those: self.pick = (self.pick + (-1 if name == "up" else 1)) % len(those)
@@ -213,7 +214,7 @@ def sought(below):
   those = fitting()
   one = those[p.pick % len(those)] if those else None
   hint = p.hint if not p.of else " ".join(w["name"] for w in usage()[p.of][0]) if not sorts("complete").get(f"/{p.of}") else "Type to filter"
-  said = [(wording(p.of), "bold"), (f"   {p.stem or usage()[p.of][1]}", "dim")] if p.of else [(one.about if one else "", "dim")]
+  said = [(wording(p.of, usage()), "bold"), (f"   {p.stem or usage()[p.of][1]}", "dim")] if p.of else [(one.about if one else "", "dim")]
   waits_ = "draft saved   " if p.on and draft.text and me.width >= 90 else ""
   return plate(column(edit(p.value, p.caret, hint=hint), *(["", text(*said, right=(f"  {waits_}{p.pick + 1 if those else 0} of {len(those)}", "faint"), cut=True)] if me.height >= 20 else [])), "fill", edge="bar", style="accent")
 

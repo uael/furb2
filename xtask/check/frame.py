@@ -54,7 +54,7 @@ def begun(lines, tree):
     now[:] = now[0] + far, now[1] + 1
     began = time.process_time(); kernel.step(json.dumps([*now, events])); return (time.process_time() - began) * 1000
   own = sorted((p for p in (tree / "crates/furb-window/widgets").glob("*.py") if p.name not in ("kernel.py", "window.py")), key=lambda p: (p.name != "widgets.py", p.name))
-  step(["open", {"id": "x", "session": "x", "folder": "~/room", "offset": 0, "width": 200, "height": 57, "opened": "", "anew": False, "words": []}, None])
+  step(["open", {"id": "x", "session": "x", "folder": "~/room", "offset": 0, "width": 200, "height": 57, "opened": "", "anew": False, "far": False, "words": []}, None])
   furb.seen.update({row["seen"]: {"at": 0, "got": []} for row in rows if "seen" in row})
   return furb, step, rows
 
