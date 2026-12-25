@@ -33,6 +33,12 @@ jobs:
           cd ~/.cache/furb-v2/interpreter && echo "$sums" | shasum -a 256 -c
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q > /dev/null && sudo apt-get install -yq --no-install-recommends musl-tools > /dev/null
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: release-${{ matrix.target }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: rustup target add "$TARGET"
       - run: python3 -B xtask/dist.py part "$TARGET" "out/$TARGET"
       - uses: actions/upload-artifact@v7
@@ -98,4 +104,4 @@ jobs:
           set -eu
           uname -a; useradd -m -s /bin/bash ada 2>/dev/null || true
           cp -r . /home/ada/furb; chown -R ada /home/ada
-          su - ada -c 'set -eu; curl -LsSf https://astral.sh/uv/install.sh | sh; cd furb; ~/.local/bin/uv run -q --no-project xtask/check/installs.py release'
+          su - ada -c 'set -eu; curl -LsSf https://astral.sh/uv/install.sh | sh; PATH=$HOME/.local/bin:$PATH; cd furb; uv run -q --no-project xtask/check/installs.py release'

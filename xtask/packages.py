@@ -49,6 +49,8 @@ description = "{SAYS}"
 license = "AGPL-3.0-only"
 repository = "{page}"
 readme = "README.md"
+
+[workspace]  # it stands alone, also below a folder that has a workspace
 """
   for folder, those in (out / "npm", {"package/package.json": json.dumps(about, indent=2) + "\n", "package/furb": start}), (out / "crate", {"Cargo.toml": crate, "src/main.rs": MAIN, "src/furb.sh": start}):
     for path, text in (those | {("package/" if folder.name == "npm" else "") + more: words for more, words in (("README.md", readme), ("LICENSE", license))}).items():
