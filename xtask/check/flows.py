@@ -142,7 +142,8 @@ class Walker(eye.Hand):
       self.w.film = None
       return [("ended", str(why).splitlines()[0])]
     letters, end = kind in ("keys", "type") and re.sub(r"<[^>]*>", "", what).strip(), time.monotonic() + 6
-    while letters and film.keys and film.frames[-1].at < film.keys[0][0] and time.monotonic() < end: self.w.read(0.02)  # rest() takes a window that computes for one that is done
+    stood = wrote(was) if letters else None
+    while letters and film.keys and time.monotonic() < end - (0 if (last := film.frames[-1]).at < film.keys[0][0] else 3 if stood is not None and wrote(last.rows) == stood else 9): self.w.read(0.02)  # rest() takes a window that computes for one that is done
     frames, keys = film.cut(); self.w.film = None
     return [one for one in self.judge(kind, what, was, frames, keys) if not self.laws or one[0] in self.laws]
   def judge(self, kind, what, was, frames, keys):
@@ -156,7 +157,8 @@ class Walker(eye.Hand):
     if re.search(r"to the latest\b", text) and (free := max((sum(1 for _ in run) for empty, run in itertools.groupby(bare) if empty), default=0)) >= 8: bad.append(("hidden", f"the foot says that more comes further down, and {free} rows stand empty"))
     if kind in ("keys", "type", "press") and keys:
       stood = next((f for f in reversed(frames) if f.at < keys[0][0]), frames[0])  # a frame that shows nothing new was on its way before the key
-      took = next((f.at - keys[0][0] for f in frames if f.at >= keys[0][0] and (f.rows, f.caret) != (stood.rows, stood.caret)), None)
+      shows = (lambda f: wrote(f.rows)) if before is not None and before != after else lambda f: (f.rows, f.caret)  # the frame of the step before can come after the key on a slow machine
+      took = next((f.at - keys[0][0] for f in frames if f.at >= keys[0][0] and shows(f) != shows(stood)), None)
       most = 5 * LATE if BUSY() else LATE
       if took and took > most: bad.append(("late", f"{took * 1000:.0f} ms from the input to a frame"))
     if kind not in ("size", "restart", "light") and (those := motion.flashes(frames, [*keys, *((at, "") for at, *_ in motion.pointers(keys))])): bad.append(("flash", f"{those[0][1]} cells change and come back in {those[0][2]!r}"))
