@@ -154,6 +154,8 @@ class Guard:
     self.numbers = {"free": free, "back": round(rate), "load": round(busy, 2)}
     every = processes()
     all_ = jobs(self.sessions, every)
+    for folder, job in all_.items():  # one that a guard stopped which was killed before it wrote that down
+      if folder not in self.held and (pathlib.Path(folder) / "held").exists(): self.held[folder] = {"since": now, "why": SHORT, "size": job.size}
     theirs = self.slows(all_)
     self.lines(all_, now, self.full or self.tight or free < 2 * self.reserve)
     self.holds(all_, now, free, low, critical)
@@ -239,6 +241,7 @@ class Guard:
 
   def ends(self):
     """Leave all as it would be with no guard."""
+    for how in self.held.values(): send(reversed(how["pids"]), signal.SIGCONT)  # first of all: a list of the processes takes half a minute on a full machine, and who ends this one waits two seconds
     all_ = jobs(self.sessions, processes())
     for folder in [*self.held]: self.goes(folder, all_[folder].pids if folder in all_ else self.held[folder]["pids"])
     for folder in self.slowed: folder in all_ and pace(all_[folder].pids, False)

@@ -24,13 +24,13 @@ sys.path.insert(0, sys.argv.pop(1)); import headroom as h
 room, most, look, h.HEAVY, h.LIGHT, h.LARGE = pathlib.Path(sys.argv.pop(1)), int(sys.argv.pop(1)), h.processes, 30 << 10, 1, 30 << 10 if os.environ.get("LARGE") else 1e9; h.TURN = 12; h.LEFT = 4
 def memory():
   sizes = {int(one.name): int(one.read_text()) for one in (room / "sizes").iterdir() if not one.suffix}
-  all_ = {pid: (*row[:2], sizes.get(pid, row[2]), *row[3:]) for pid, row in look().items()}; h.processes = lambda: all_
+  all_ = {pid: (*row[:2], sizes.get(pid, row[2]), *row[3:]) for pid, row in look().items()}; h.processes = lambda: (room / "slow").exists() and time.sleep(90) or all_
   free = 100 - sum(job.size for job in h.jobs(os.path.realpath(sys.argv[1]), all_).values()) / 1024 * 100 / most
   with open(room / "free", "a") as file: file.write(f"{free:.0f}\\n")
   return free, False
 h.time = types.SimpleNamespace(time=lambda: 2 * len((room / "free").read_bytes().split()) if (room / "free").exists() else 0, sleep=lambda _: time.sleep(.1))
 h.fetched = lambda: int((room / "back").read_text()) * h.time.time()
-h.memory, h.load, left = memory, lambda: float((room / "load").read_text()), h.left
+h.memory, h.load, left = memory, lambda: float((room / "load").read_text() or 0), h.left
 h.left = lambda all_, sessions: left({one: row for one, row in all_.items() if str(room) in row[4] or row[4].endswith("systemd --user")}, sessions)  # a planted fault ends nothing of the real machine
 h.main(*sys.argv[1:])"""
 
@@ -106,19 +106,33 @@ def killed(room):
   jobs = [room.job("others", n, GROWS) for n in range(3)]
   one, got = fills(room, jobs, 300, "ours")
   if type(got) is not dict: return got
-  one.kill(); one.wait(); room.guard(300, "ours")
+  one.kill(); one.wait(); (room.at / "state/furb/headroom/now.json").unlink(); room.guard(3000, "ours")  # killed right after it stopped one, it had written nothing down. The next has room, so it stops none itself
   if not until(lambda: all("whole" in wrote(one) for one in jobs)): return f"what stood still never went on: {[*map(wrote, jobs)]}, {room.now()}"
+
+def orphaned(room):
+  """What a guard held goes on by the next one also when its keeper was killed along with that guard."""
+  jobs = [room.job("others", n, f"import subprocess, sys; subprocess.run([sys.executable, '-c', {GROWS!r}], start_new_session=True)") for n in range(3)]  # with a session of its own, since the system ends or wakes what stands still in the group of a keeper that is gone
+  one, got = fills(room, jobs, 300, "ours")
+  if type(got) is not dict: return got
+  one.kill(); one.wait()
+  (folder, how), *_ = got.items()
+  for run in room.runs:
+    if run.args[-1] == folder: run.kill(); run.wait()
+  stands = lambda: [row for row in subprocess.run(["ps", "-o", "stat=", "-p", ",".join(map(str, how["pids"]))], capture_output=True, text=True).stdout.split() if row[0] == "T"]
+  if not stands(): return "nothing stood still"
+  room.guard(300, "ours")
+  if not until(lambda: not stands()): return "it stands still for ever"
 
 def ends(room):
   """A guard that is ended lets all go on, and nothing keeps the slow cores."""
   jobs = [room.job("others", n, GROWS) for n in range(3)]
   one, got = fills(room, jobs, 300, "ours")
   if type(got) is not dict: return got
-  one.terminate(); one.wait()
+  (room.at / "slow").touch(); one.terminate()  # its list of the processes takes longer than anybody waits
   def whole():
     with open(room.at / "free", "a") as file: file.write("99\n")  # by its lines the commands count on
     return all("whole" in wrote(one) for one in jobs)
-  if not until(whole): return f"what stood still never went on: {[*map(wrote, jobs)]}"
+  if not until(whole, 60): return f"what stood still never went on: {[*map(wrote, jobs)]}"
 
 def lines(room):
   """Of the others one large command works at a time, in their order, and one that never ends gives its turn away. What goes first never waits."""
@@ -219,8 +233,10 @@ PLANTS = [
   ("fetches", "what is fetched back counts for nothing", "self.tight = rate >", "self.tight = False and rate >"),
   ("fetches", "a server stands still", "or not listens(job.pids)", "or True"),
   ("fetches", "a heavy one that is not large works beside the other", "(HEAVY if self.tight else LARGE)", "LARGE"),
-  ("killed", "the next guard knows nothing of what stands still", 'self.held, self.slowed = was["held"]', 'self.held, self.slowed = {}'),
+  ("killed", "what a guard stopped and did not write down stands still", '(pathlib.Path(folder) / "held").exists()', "False"),
+  ("orphaned", "the next guard knows nothing of what stands still", 'self.held, self.slowed = was["held"]', 'self.held, self.slowed = {}'),
   ("ends", "a guard that ends leaves all as it stands", "    finally: guard.ends()", "    finally: pass"),
+  ("ends", "a guard that ends looks at the machine first", '    for how in self.held.values(): send(reversed(how["pids"]), signal.SIGCONT)', "    pass"),
   ("lines", "all large ones work at once", "elif n and short and", "elif False and"),
   ("lines", "one keeps its turn for ever", "now - self.since >= (TURN / 5 if self.tight else TURN)", "False"),
   ("lines", "the next never goes on", "(n == 0 or not short)", "not short"),
@@ -238,7 +254,7 @@ PLANTS = [
   ("alike", "all are slowed when nobody goes first", "0 < len(self.first) == ", "len(self.first) == "),
   ("once", "two work at once", "    fcntl.flock(lock, fcntl.LOCK_EX)", "    pass"),
 ]
-if sys.platform != "darwin": PLANTS[13] = (*PLANTS[13][:2], "os.SCHED_IDLE if slow else os.SCHED_OTHER", "os.SCHED_OTHER")
+if sys.platform != "darwin": PLANTS[15] = (*PLANTS[15][:2], "os.SCHED_IDLE if slow else os.SCHED_OTHER", "os.SCHED_OTHER")
 PLANTS.pop()  # once(): two that work are no fault that it sees
 
 def play(case, text):
@@ -248,7 +264,7 @@ def play(case, text):
     finally: room.end()
 
 def main():
-  cases, text, red = [one for one in (runs_out, fetches, killed, ends, lines, sweeps, sees, slowed, alike, once) if not sys.argv[1:] or one.__name__ in sys.argv[1:]], (HERE / "headroom.py").read_text(), 0
+  cases, text, red = [one for one in (runs_out, fetches, killed, orphaned, ends, lines, sweeps, sees, slowed, alike, once) if not sys.argv[1:] or one.__name__ in sys.argv[1:]], (HERE / "headroom.py").read_text(), 0
   names = {one.__name__: one for one in cases}
   plants = [one for one in PLANTS if one[0] in names]
   for name, what, old, _ in plants:

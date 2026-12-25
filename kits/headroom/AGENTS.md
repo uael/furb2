@@ -19,7 +19,8 @@ Many sessions of several projects work on one computer that its owner uses at th
 | What is never touched | What asks a model, a daemon, a window, a program that a session keeps, and what a command left running when it ended | 90 |
 | From the start | Off. The person names in his own `furb.toml` what goes first | 75. On (60): each session then keeps one more process on a machine with one project |
 
-- A guard that got KILL leaves commands that stand still: the next one reads `now.json` and lets them go on. Where none follows, `kill -CONT` with the numbers in that file does it.
+- A guard that got KILL leaves commands that stand still. The next one takes up each whose folder has the file `held`, which stands before the command does, and those of `now.json` whose keeper is gone too. One that is ended lets all go on before it asks `ps`, which takes up to 34 s on a full machine, while who ends it waits 2. Where none follows, `kill -CONT` with the numbers in that file does it.
+- When a keeper gets KILL, the system ends what stands still in its group by SIGHUP and SIGCONT. Only what has a session of its own goes on standing there, so a case on it begins its command with `start_new_session=True`.
 - `getpriority` says 0 for another process also when it is slowed: `ps -o pri=` says 4 then.
 - `try.py` plays real commands under the real supervisor. Each command writes down how much it holds, on a machine that the test makes small, and `sees` alone compares what the system says of a real one: with real memory the play was red whenever the Mac itself was full, since `rss` then falls. A look of the guard is its clock: with times of its own it failed at a load of 250, where one `ps` takes 3 s. So wait for few looks, and never for seconds.
 - It sees `rss`, and macOS leaves out what it pressed together: a command that holds 2 GB of what repeats can show 100 MB.
