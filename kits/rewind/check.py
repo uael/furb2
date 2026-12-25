@@ -76,12 +76,12 @@ def follows(texts, Walk):
     differs = [*differs]
     while one := next(((n, a[2]) for n, a in w.open.items() if a[0] == "files" or a[0] == "bash" and "furb keeps the files" in a[2][0]), None):
       name, (what, given, *_) = one
-      if "write-tree" in what: got = f"\n{w.rows} 30000000 huge\t\n{tree}\nhead\n/top\n"
-      elif "diff-tree" in what: got = differs.pop(0)
-      elif "stat -c" in what: got = "".join(f"{at - {'peer': 500, 'late': 50}.get(path, 1000)}\n" for path in given.split("\0")[:-1])
+      if "keep.sh keep" in what: got = f"\n{w.rows} 30000000 huge\t\n{tree}\nhead\n/top\n"
+      elif "keep.sh differs" in what: got = differs.pop(0)
+      elif "keep.sh times" in what: got = "".join(f"{at - {'peer': 500, 'late': 50}.get(path, 1000)}\n" for path in given.split("\0")[:-1])
       elif type(what) is list: w.give(name, w.good("files", w.open[name][2])); continue
       else: got = ""
-      done.append(("keep" if "write-tree" in what else "differ" if "diff-tree" in what else "times" if "stat -c" in what else "drop" if "rmdir" in what else "put", what.split("\n")[0][7:], given))
+      done.append(("keep" if "keep.sh keep" in what else "differ" if "keep.sh differs" in what else "times" if "keep.sh times" in what else "drop" if "keep.sh drop" in what else "put", " ".join(what.partition("  #")[0].split()[6:]), given))
       if done[-1][0] in ("drop", "put") and any(a[0] == "reply" for a in w.open.values()): return "the model is asked before the files are back"
       w.give(name, [0, got])
   def works(tree):
@@ -109,7 +109,7 @@ def follows(texts, Walk):
 def spares(texts, Walk):
   """The files take ten seconds to read. Then a reply, a rest and a word of another agent read none for some minutes, and a word of a person does."""
   w = Walk(texts, ["rewind"])
-  looks = lambda: [n for n, a in w.open.items() if a[0] == "bash" and "write-tree" in a[2][0]]
+  looks = lambda: [n for n, a in w.open.items() if a[0] == "bash" and "keep.sh keep" in a[2][0]]
   def answers():
     w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('work')", 100])
     w.give(next(n for n, a in w.open.items() if a[2][:1] == ["work"]), [0, "ok"])
@@ -142,8 +142,8 @@ def comes(texts, Walk):
     w.open.clear(); w.step("back", to, "script", [], {"to": to, "undo": undo, "note": "", "files": True, "marks": marks, "ran": [], "who": "", "about": "", "by": "room"}); rests = True
     while one := next(((n, a[2]) for n, a in w.open.items() if a[0] == "bash" and "furb keeps the files" in a[2][0]), None):
       name, (what, *_) = one
-      if "checkout-index" in what: disk[0] = what.split("\n")[0][7:]
-      w.give(name, [0, f"\n\n{disk[0]}\nhead\n/top\n" if "write-tree" in what else "M\0a\0" if "diff-tree" in what else ""])
+      if "keep.sh put" in what: disk[0] = " ".join(what.partition("  #")[0].split()[6:])
+      w.give(name, [0, f"\n\n{disk[0]}\nhead\n/top\n" if "keep.sh keep" in what else "M\0a\0" if "keep.sh differs" in what else ""])
       if rests: w.step("rest"); rests = False
   back(first, undo, [[first, "ask", kept("t1")], [first + 1, "rest", kept("t2")]])
   if disk != ["t1"]: return f"it goes back, and the files are {disk}"
@@ -161,9 +161,9 @@ def unread(texts, Walk):
     w.step("back", first, "script", [], {"to": first, "undo": w.rows, "note": "", "files": True, "marks": marks, "spans": [[at - 1000, at - 1000]], "watch": at - 2000, "ran": [], "who": "", "about": "", "by": "room"})
     while one := next(((n, a[2][0]) for n, a in w.open.items() if a[0] == "bash" and "furb keeps the files" in a[2][0]), None):
       asked.append(one[1])
-      w.give(one[0], [0, f"\n\n{now}\nhead\n/top\n"] if "write-tree" in one[1] and now else [1, "20001 files are new"] if "write-tree" in one[1] else [0, "M\0a\0M\0his\0" if "diff-tree" in one[1] else f"{at - 1000}\n{at - 500}\n" if "stat -c" in one[1] else ""])
+      w.give(one[0], [0, f"\n\n{now}\nhead\n/top\n"] if "keep.sh keep" in one[1] and now else [1, "20001 files are new"] if "keep.sh keep" in one[1] else [0, "M\0a\0M\0his\0" if "keep.sh differs" in one[1] else f"{at - 1000}\n{at - 500}\n" if "keep.sh times" in one[1] else ""])
     told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back")
-    if not now and (any("checkout-index" in one or "rmdir" in one for one in asked) or "stay as they are" not in told or "20001 files are new" not in told): return f"files of which no copy exists are written over, and the agent reads {told}"
+    if not now and (any("keep.sh put" in one or "keep.sh drop" in one for one in asked) or "stay as they are" not in told or "20001 files are new" not in told): return f"files of which no copy exists are written over, and the agent reads {told}"
     if now and ("in /top: a." not in told or "last changed: his" not in told): return f"after a rest that nobody could read the agent reads {told}"
 
 def sends(texts, Walk):
@@ -182,12 +182,12 @@ def stays(texts, Walk):
         name, (what, *_) = one
         if type(what) is list: w.give(name, w.good("files", w.open[name][2])); continue
         asked.append(what)
-        tree = trees.pop(0) if "write-tree" in what else ""
+        tree = trees.pop(0) if "keep.sh keep" in what else ""
         w.give(name, [0, f"\n\n{tree}\nhead of {tree}\n/top\n" if tree else "M\0a\0A\0made\0D\0old\0"])
     w.say(""); git(); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('work')", 100])
     w.give(next(n for n, a in w.open.items() if a[2][:1] == ["work"]), [0, "ok"]); git(); w.open.clear(); asked.clear()
     w.step("back", first, "script", [], {"to": first, "undo": w.rows, "note": "", "files": False, "marks": w.furb.me.rewind["marks"], "ran": w.furb.me.rewind["ran"], "who": "", "about": "", "by": "room"}); git()
-    if any("rm -f --" in one or "checkout-index" in one for one in asked): return "files that should stay are put back"
+    if any("keep.sh drop" in one or "keep.sh put" in one for one in asked): return "files that should stay are put back"
     told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back")
     wants = ("in /top since then: a, made (new), old (deleted).", "HEAD was head of t1 then and is head of t2", "this work is done", "1 command ran since") if changed else ("none changed since then",)
     if not all(one in told for one in wants) or not changed and "work is done" in told: return f"the agent reads {told}"
@@ -208,22 +208,22 @@ def slow(texts, Walk):
   replies = lambda: [n for n, a in w.open.items() if a[0] == "reply"]
   while found := next((n for n, a in w.open.items() if a[0] == "files"), None): w.give(found, w.good("files", w.open[found][2]))
   began = w.now
-  if replies() or not one("write-tree"): return f"the first answer waits for no files: {w.open}"
+  if replies() or not one("keep.sh keep"): return f"the first answer waits for no files: {w.open}"
   while not replies() and w.clock is not None: w.tick()
   if not replies() or w.now != began + 1: return f"after {w.now - began} seconds the model is asked: {replies()}"
   w.give(replies()[0], ["await bash('work')", 100])
-  w.give(one("write-tree"), [0, "\n\nt1\nhead\n/top\n"])
+  w.give(one("keep.sh keep"), [0, "\n\nt1\nhead\n/top\n"])
   given = {"to": first, "undo": w.rows, "note": "", "files": True, "marks": w.furb.me.rewind["marks"], "who": "", "about": "", "by": "room"}
   w.open.clear(); w.step("back", first, "script", [], given)
   told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back")
-  if "no copy of them from then: work began" not in told or one("read-tree"): return f"the agent reads {told}, and there run {w.open}"
+  if "no copy of them from then: work began" not in told or one("keep.sh put"): return f"the agent reads {told}, and there run {w.open}"
 
 def quick(texts, Walk):
   """An agent begins in a repository that takes long to read. The programs of furb before its first reply only look, so the files are read for the ask and for his words alone, and the model is asked after one second."""
   w = Walk({**texts, "looks": "@on('call')\ndef _l(kind, *_):\n  if kind == 'first_programs': bash('status')"}, ["rewind", "looks"], starts="ada"); w.say("")
   began, looks = w.now, set()
   while not any(a[0] == "reply" for a in w.open.values()) and w.now < began + 10:
-    looks |= {n for n, a in w.open.items() if a[0] == "bash" and "write-tree" in a[2][0]}
+    looks |= {n for n, a in w.open.items() if a[0] == "bash" and "keep.sh keep" in a[2][0]}
     if name := next((n for n, a in w.open.items() if n not in looks), None): w.give(name, w.good(w.open[name][0], w.open[name][2]))
     elif w.clock is None: break
     else: w.tick()
@@ -237,7 +237,7 @@ def beside(texts, Walk):
     while found := next((n for n, a in w.open.items() if a[0] == "files"), None): w.give(found, w.good("files", w.open[found][2]))
     while not one("script") and not [a for a in w.open.values() if a[0] == "reply"] and w.clock is not None: w.tick()
     if not one("status"): return f"no kit looks: {w.open}"
-    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100]); w.give(one("write-tree"), [0, "\n\nt1\nhead\n/top\n"])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100]); w.give(one("keep.sh keep"), [0, "\n\nt1\nhead\n/top\n"])
     if (kept := [kept[0] for _, _, kept in w.furb.me.rewind["marks"]])[0] != "t1": return f"after {code!r} the moments hold {kept}"
 
 def speaks(texts, Walk):
@@ -303,7 +303,7 @@ def reverts(texts, Walk):
     while one := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None):
       name, (kind, _, words) = one
       if kind == "write": disk[words[0]] = f"{words[1]}"; wrote.append(name)
-      if kind == "bash" and "rm -f" in words[0]: disk.pop(words[1])
+      if kind == "bash" and "keep.sh gone" in words[0]: disk.pop(words[1])
       if kind == "read" and words[0] not in disk: w.give(name, None, "no such file"); continue
       w.give(name, disk[words[0]] if kind == "read" else [0, ""] if kind == "bash" else w.good(kind, words))
   def do(code): w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code + "\nprint('on')", 100]); settle()
@@ -341,7 +341,7 @@ def unkept(texts, Walk):
         if kind == "write" and words[0] in refuses: w.give(name, None, f"{words[0]} is read-only: chmod u+w it first, if you may")
         elif kind == "write": disk[words[0]] = f"{words[1]}"; w.give(name, {"before": None if held is None else hashlib.sha256(held.encode()).hexdigest()} if knows else {})
         elif kind == "read": w.give(name, held, None if held is not None else "no such file")
-        elif kind == "bash" and "rm -f" in words[0]: w.give(name, [1, "rm: Permission denied"] if words[1] in stuck else [0, disk.pop(words[1], "") and ""])
+        elif kind == "bash" and "keep.sh gone" in words[0]: w.give(name, [1, "rm: Permission denied"] if words[1] in stuck else [0, disk.pop(words[1], "") and ""])
         else: w.give(name, [1, "20001 files are new to it"] if kind == "bash" else w.good(kind, words))
     def takes(row): name = f"command{w.rows + 1}"; w.command(f"/rewind {row} talk=no"); settle(); seen.append({**disk}); return " ".join(f"{x}" for x in w.asks[name][1])
     w.say(""); settle(); to = w.furb.me.rewind["said"][-1][0]
@@ -380,7 +380,7 @@ def begins(texts, Walk):
   if not (n := git()) or [m[2][0] for m in w.furb.me.rewind["marks"]][-1] != "tree": return f"after git init the files are kept {n} times, and the moments are {w.furb.me.rewind['marks']}"
   w.furb.me.rewind["marks"][-1][2][0] = ""  # as when the work began before all of them were read
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print(await bash('make'))", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, ""])
-  if [a[2][0].split("\n")[0] for a in w.open.values() if a[0] == "bash"] != ["set -- tree"]: return f"what the command changed is compared with nothing: {[a[2][0][:80] for a in w.open.values()]}"
+  if [a[2][0].split("  #")[0].split()[6:] for a in w.open.values() if a[0] == "bash"] != [["tree"]]: return f"what the command changed is compared with nothing: {[a[2][0][:80] for a in w.open.values()]}"
 
 def counted(texts, Walk):
   """The window counts what commands changed, and no more what a rewind took back with the files, or a step that was undone after it was seen."""

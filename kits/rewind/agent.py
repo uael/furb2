@@ -37,7 +37,7 @@ async def revert(name, back=False):
   for was, then, path, at, ids in files.values():
     if then is not None: await call("write", path, then, at, was.base if was is not None else None, made=_held(path, at, then), before_reply=True)
     else:
-      got = await call("bash", _GONE, path, 60, at, before_reply=True)
+      got = await call("bash", _line("gone"), path, 60, at, before_reply=True)
       if got[0]: raise Refused(f"{path} stays: {got[1].strip()[-200:]}")
       _bases.pop(_place(path, at), None)
       me.rewind["dirty"] = True
@@ -121,113 +121,17 @@ def _now(): return int(_time.time())
 if "watch" not in me.rewind: me.rewind |= {"watch": _now(), "spans": [[0, 0, id] for id, a in calls.items() if a.by and a.what[0] in ("bash", "write")]}
 if "rewind" not in kits: me.rewind["since"] = getattr(asyncio._get_running_loop(), "row", 0)  # no loop runs while an agent is made
 
-_MARK = '''# furb keeps the files as they are now, in a store of its own beside that of git, and changes nothing of git
-set -e
-'''
-_GONE = _MARK + '''IFS= read -r path || [ -n "$path" ]
-case $path in "~/"*) path="$HOME/${path#??}";; esac
-rm -f -- "$path"
-'''
-_TOP = _MARK + '''
-command -v git >/dev/null || { echo "git is not installed here"; exit 1; }
-# On a Mac without its tools for developers /usr/bin/git does nothing but open a dialog that offers them
-if [ -d /System/Library ] && [ ! -e /Library/Developer/CommandLineTools/usr/bin/git ] && [ ! -e /var/db/xcode_select_link ] && [ "$(command -v git)" = /usr/bin/git ]; then
-xcode-select -p >/dev/null 2>&1 || { echo "git is not installed here"; exit 1; }; fi
-cd -P .; here=$PWD; top= own= all= head= shelf=
-on_shelf() { shelf="$(printf %s "$here" | cksum)"; shelf="$(cd "$TMPDIR/../.."; pwd)/.furb/rewind/${shelf// /-}"; }
-{ IFS= read -r top && IFS= read -r own && IFS= read -r all && IFS= read -r head; } < <(git rev-parse --show-toplevel --absolute-git-dir --git-common-dir HEAD 2>/dev/null) || true
-case $all in /*) ;; *) all="$here/$all";; esac
-[ "$head" != HEAD ] || head=
-# A folder in which no git tracks anything has a repository of its own on the shelf of this session, and none in itself
-[ -n "$top" ] && { [ "$here" = "$top" ] || [ -n "$(git ls-files -- . | head -1)" ]; } || { on_shelf; top="$here"; own="$shelf"; all="$shelf"; head=; export GIT_DIR="$shelf" GIT_WORK_TREE="$here"; }
-cd "$top"
-'''
-_FITS = '''if [ -n "$shelf" ]; then
-case "$(cd; pwd -P)/" in "${here%/}"/*) echo "no git repository holds them, and all that stands in a home is too much to keep"; exit 1;; esac
-each() { find . \\( -name node_modules -o -name .venv -o -name __pycache__ -o -name .DS_Store \\) -prune -o "$@" 2>/dev/null || true; }
-# One list of names and sizes, since a session of a test begins here each time. A name of a group can hold a space, so the size is the first number after it
-each -ls | awk '{ for (i = 7; i < NF && $i !~ /^[0-9]+$/;) i++ } NR > 2000 { much = 1; exit } $3 ~ /^-/ && $i <= 20480000 { sum += $i } END { exit much || !NR || sum > 51200000 }' ||
-  { echo "no git repository holds them, and without one furb keeps no more than 2,000 files and 50 MB"; exit 1; }
-# From inside the folder of the session: by its whole path this would make that folder anew, once a person moved or deleted the session meanwhile
-[ -e "$shelf/made" ] || { (cd "$TMPDIR/../.." && mkdir -p ".furb/rewind/${shelf##*/}/info"); printf '%s\\n' node_modules/ .venv/ __pycache__/ .DS_Store > "$shelf/info/exclude"; n=0
-# Two first looks at once meet at the lock of its settings, where git ends with 128 for one of them: that one waits and tries again
-until git init -q --template= >/dev/null 2>&1 || [ $n = 50 ] || [ ! -d "$shelf" ]; do n=$((n + 1)); sleep 0.1; done; touch "$shelf/made"; }
-fi
-'''
-_STORE = '''export GIT_OBJECT_DIRECTORY="$all/furb/$week" GIT_ALTERNATE_OBJECT_DIRECTORIES="$all/objects" GIT_INDEX_FILE="$own/furb.index.$$"
-[ -d "$GIT_OBJECT_DIRECTORY" ] || { mkdir "$all/furb" 2>/dev/null || true; mkdir "$GIT_OBJECT_DIRECTORY" 2>/dev/null || [ -d "$GIT_OBJECT_DIRECTORY" ] || { echo "the folder in which furb keeps files is gone"; exit 1; }; }
-'''
-_OURS = " ".join(f"':(exclude,glob)**/.*{mark}'" for mark in ("[0-9a-f]" * 8 + ".part", "[0-9a-f]" * 8 + ".new", ".[0-9]*-[0-9]*.part"))  # what furb writes beside a file for a moment, as crates/furb-machine names it
-_KEEP = _TOP + _FITS + _STORE + '''began="$GIT_OBJECT_DIRECTORY/began"; last= found=1 whole=1 big= new=()
-# Most looks find what the last one kept, of whichever agent: then one step of git on its index says so, and nothing is written.
-[ ! -e "$own/furb.look" ] || IFS= read -r last < "$own/furb.look" || true
-tree=${last#* }; held="$own/furb.index.at-$tree"
-if [ "${last%% *}" = "$week" ] && [ "$held" -nt "$began" ]; then
-found= whole= how=-dmo
-else held="$own/index"; whole= how=-o; fi
-while IFS= read -r -d '' one; do found=1; case $one in "? "*/) whole=1;; "? "*) new+=("./${one#??}");; esac; done < <(GIT_INDEX_FILE="$held" git ls-files -zt $how --exclude-standard -- . ''' + _OURS + ''' || printf '? /\\0')
-# What is large, nested or much is weighed file by file below, by thirty programs. All else is in one step of git: fifteen agents in one folder made a fifth of all processes of a machine
-[ ${#new[@]} = 0 ] || [ -n "$whole" ] || { [ ${#new[@]} -le 200 ] && [ -z "$(find "${new[@]}" -size +39000 -print -quit 2>/dev/null)" ]; } || whole=1
-if [ -n "$found" ]; then
-trap 'rm -f "$GIT_INDEX_FILE" "$GIT_INDEX_FILE".*' EXIT
-# Each week has a store that needs no other one, so the oldest goes whole. The four last that had work stay.
-[ -e "$began" ] || { touch "$began"; ls -dr "$all"/furb/2* | tail -n +5 | tr '\\n' '\\0' | xargs -0 rm -rf --; find "$own" -maxdepth 1 -name 'furb.index*' -ctime +1 -delete; }
-# -p, since git reads a file again only when it is no older than the index
-cp -p "$held" "$GIT_INDEX_FILE" 2>/dev/null || { [ $how = -o ] && [ ! -e "$held" ] && how=-A; } || whole=1  # a repository with no index yet begins with none. Else another look can have taken it away, and an empty index with -u would be an empty tree
-# git add passes over a file that it cannot read and ends with 1. Past 127 it ended early, and the tree would be an older one that is told as that of now
-ended() { echo "git could not read them: $(printf '%s\\n' "$said" | grep '^fatal' | tail -n 1)"; exit 1; }
-if [ -n "$whole" ]; then
-git ls-files -oz --exclude-standard -- . ''' + _OURS + ''' > "$GIT_INDEX_FILE.new"
-many=$(tr -dc '\\0' < "$GIT_INDEX_FILE.new" | wc -c | tr -d ' ')
-[ "$many" -le 20000 ] || { echo "$many files there are new to it. Name those that need no keeping in .gitignore"; exit 1; }
-# A name that ends with / is a repository of its own, whose files git leaves to it. du would walk each one whole.
-# The shell of furb fails with any part of a pipe: grep does when nothing is new, and du when a file goes meanwhile.
-nested=$(tr '\\0' '\\n' < "$GIT_INDEX_FILE.new" | sed -n 's|/$||p')
-{ printf '%s\\n' . ''' + _OURS + '''; grep -zv '/$' "$GIT_INDEX_FILE.new" | xargs -0 -r du -k -- 2>/dev/null | awk -F '\\t' '$1 > 20000 { print ":(exclude,top,literal)" $2 }' || true; } > "$GIT_INDEX_FILE.paths"
-said=$({ cat "$GIT_INDEX_FILE.paths"; [ -z "$nested" ] || printf '%s\\n' "$nested" | sed 's/^/:(exclude,top,literal)/'; } | git add -A --ignore-errors --pathspec-from-file=- 2>&1 >/dev/null) || [ $? -lt 128 ] || ended
-big=$(sed -n 's/^:(exclude,top,literal)//p' "$GIT_INDEX_FILE.paths" | tr '\\n' '\\0' | xargs -0 -r sh -c 'stat -c "%Y %s %n" -- "$@" 2>/dev/null || stat -f "%m %z %N" -- "$@"' sh | tr '\\n' '\\t' || true)
-[ -z "$nested" ] || big="0 $(printf '%s\\n' "$nested" | wc -l | tr -d ' ') /	$big"
-else [ ${#new[@]} = 0 ] && [ $how != -A ] && all_=-u || all_=-A; said=$(git add $all_ --ignore-errors -- . ''' + _OURS + ''' 2>&1 >/dev/null) || [ $? -lt 128 ] || ended; fi
-tree=$(git write-tree)
-kept="$own/furb.index.at-$tree"
-mv "$GIT_INDEX_FILE" "$kept"; [ -n "$whole" ] || trap - EXIT
-printf '%s %s\\n' "$week" "$tree" > "$own/furb.look"  # one that is read half written names no index, and that look reads all
-# Two looks at once leave an index that nothing names. It is older than the one from which this look began.
-for one in "$own"/furb.index.at-*; do if [ "$one" != "$kept" ] && { [ "$one" = "$held" ] || [ "$one" -ot "$held" ]; }; then rm -f "$one"; fi; done
-fi
-# What commands changed since the tree $1, for the window: more than 200 files are of another branch, or made by a tool.
-rows= n=0
-[ "${1:-$tree}" = "$tree" ] || while [ $((n += 1)) -le 201 ] && IFS= read -r one; do rows="$rows
-$one"; done < <(git -c core.quotepath=off diff-tree -r --numstat --no-renames "$1" "$tree" -- . ':(exclude,glob)**/.furb/**' 2>/dev/null)
-[ -z "$rows" ] || printf 'changed by commands%s\\n' "$rows"
-printf '\\n%s\\n%s\\n%s\\n%s\\n' "$big" "$tree" "$head" "$PWD"
-'''
-_ALL = _TOP + _STORE + '''[ -n "$shelf" ] || on_shelf
-# what stood on the shelf before somebody began a repository here is found too
-for week in "$all"/furb/2* "$shelf"/furb/2*; do [ ! -d "$week" ] || GIT_ALTERNATE_OBJECT_DIRECTORIES="$GIT_ALTERNATE_OBJECT_DIRECTORIES:$week"; done
-'''
-_DIFF = _ALL + '''while [ $# -gt 1 ]; do
-git cat-file -e "$1" 2>/dev/null && git cat-file -e "$2" 2>/dev/null || { echo "furb keeps files for four weeks of work, and that is longer ago"; exit 1; }
-git diff-tree -r -z --no-renames --name-status "$1" "$2"; shift 2; done
-'''
-_DROP = _MARK + '''here=$(pwd); cd "$1"
-xargs -0 sh -c 'for path; do rm -f -- "$path"; rmdir -p -- "$(dirname -- "$path")" 2>/dev/null; done; true' sh
-mkdir -p -- "$here"
-'''
-_TIMES = _MARK + '''cd "$1"; if stat -c %Z . >/dev/null 2>&1; then how="-c %Z"; else how="-f %c"; fi
-how=$how xargs -0 sh -c 'said=$(stat $how -- "$@" 2>/dev/null) && printf "%s\\n" "$said" || for path; do stat $how -- "$path" 2>/dev/null || echo 0; done' sh
-'''
-_PUT = _ALL + '''trap 'rm -f "$GIT_INDEX_FILE"' EXIT
-git read-tree "$1"
-git checkout-index -f -z --stdin
-'''
+_MARK = "# furb keeps the files as they are now, in a store of its own beside that of git, and changes nothing of git"
+def _line(step, *words):
+  """A step of keep.sh beside this file. Its name stands in the log for each look, and not its text."""
+  return f"bash -o pipefail {shlex.quote(settings['folder'] + '/keep.sh')} {shlex.join([step, _time.strftime('%G-%V', _time.gmtime(_time.time())), *words])}  {_MARK}"
 
-def _shell(text, place, *words, stdin="", before_reply=False, most=120):
-  """Run a script of this kit for no ask."""
+def _shell(step, place, *words, stdin="", before_reply=False, most=120):
+  """Run a step of keep.sh for no ask."""
   def made(got):
     if got[0]: raise Refused(got[1].strip()[-300:] or f"git ended with {got[0]}")
     return got[1]
-  return call("bash", f"set -- {shlex.join(words)}\nweek={_time.strftime('%G-%V', _time.gmtime(_time.time()))}\n{text}", stdin, most, place, made=made, before_reply=before_reply)
+  return call("bash", _line(step, *words), stdin, most, place, made=made, before_reply=before_reply)
 
 def _own(kind, command="", *_): return kind == "bash" and _MARK in command
 
@@ -251,7 +155,7 @@ async def _keep(kind, place="", row=0, hold=0):
   works_on = b["dirty"]
   b["marks"].append([row, kind, kept])
   try:
-    a = _shell(_KEEP, place, *[was] * bool(was), before_reply=bool(hold))
+    a = _shell("keep", place, *[was] * bool(was), before_reply=bool(hold))
     late = loop().call_later(hold, setattr, a, "before_reply", False)
     try: got = (await a).split("\n")
     finally: late.cancel()
@@ -324,22 +228,22 @@ async def _restore(to, undo, put=True):
     if apart and put: told.append(f"Folders in {top} that are repositories of their own, {apart[0]} of them, stay as they are: furb keeps the files of the repository that an agent works in.")
     large = {one.split(" ", 2)[2] for one in then ^ here_now if not one.endswith(" /")}
     if not put:
-      change = _names(await _shell(_DIFF, top, was[0], now[0], before_reply=True)) if was[0] != now[0] else {}
+      change = _names(await _shell("differs", top, was[0], now[0], before_reply=True)) if was[0] != now[0] else {}
       if change or large: told.append(f"Changed in {top} since then: {_few([*(path + {'A': ' (new)', 'D': ' (deleted)'}.get(how, '') for path, how in change.items()), *sorted(large)])}.")
       if was[1] != now[1]: told.append(f"HEAD was {was[1][:10] or 'none'} then and is {now[1][:10] or 'none'}.")
       continue
     if large: told.append(f"These are new to git and over 20 MB, so furb keeps no copy of them, and they stay as they are: {_few(sorted(large))}.")
     if was[0] == now[0]: continue
-    others = _names(await _shell(_DIFF, top, *pairs, before_reply=True)) if pairs else {}
-    change = _names(await _shell(_DIFF, top, now[0], was[0], before_reply=True))
+    others = _names(await _shell("differs", top, *pairs, before_reply=True)) if pairs else {}
+    change = _names(await _shell("differs", top, now[0], was[0], before_reply=True))
     mine = {path: how for path, how in change.items() if path not in others}
     there = [path for path, how in mine.items() if how != "A"]  # one that is gone has no time
-    times = (await _shell(_TIMES, top, top, stdin="".join(path + "\0" for path in there), before_reply=True)).split() if there else []
+    times = (await _shell("times", top, top, stdin="".join(path + "\0" for path in there), before_reply=True)).split() if there else []
     away = [path for path, at in zip(there, times) if _elsewhere(int(at))]
     for path in away: del mine[path]
     listed = lambda how: "".join(path + "\0" for path, one in mine.items() if (one == "D") == how)
-    if gone := listed(True): await _shell(_DROP, me.cwd, top, stdin=gone, before_reply=True)
-    if there := listed(False): await _shell(_PUT, top, was[0], stdin=there, before_reply=True)
+    if gone := listed(True): await _shell("drop", me.cwd, top, stdin=gone, before_reply=True)
+    if there := listed(False): await _shell("put", top, was[0], stdin=there, before_reply=True)
     if mine: told.append(f"Files restored in {top}: {_few(mine)}.")
     if left := [path for path in change if path in others]: told.append(f"These stay as they are, since they also changed while you were at rest: {_few(left)}.")
     if away: told.append(f"These stay as they are, since no command or write of yours ran when they last changed: {_few(away)}.")

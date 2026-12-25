@@ -108,7 +108,7 @@ def _(key): return f"Nobody read it yet. Click or press {keyed('up')} to take it
 @wrap("hides")
 def keeps(below, a):
   """The kit keeps the files for nobody in particular, so that is no news for him, however long it takes."""
-  return below or not a.by and (a.kind == "bash" and "/ furb keeps the files as they are now" in f"/{a.words[0]}".replace("\n#", "/") or a.kind == "files" and "../.git/HEAD" in a.words[0])
+  return below or not a.by and (a.kind == "bash" and "# furb keeps the files as they are now" in str(a.words[0]) or a.kind == "files" and "../.git/HEAD" in a.words[0])
 
 @on("pressed")
 def shuts(name):

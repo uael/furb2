@@ -7,13 +7,13 @@ No daemon and no model take part. Each case must hold, and each planted fault mu
 # when = "after"
 # reads = ["kits/rewind"]
 # ///
-import ast, concurrent.futures, os, pathlib, shutil, subprocess, sys, tempfile
+import concurrent.futures, os, pathlib, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "xtask/check"))
 import kills  # noqa: F401 since it takes away what names a repository from outside
 
-TEXT = (HERE / "agent.py").read_text()
+TEXT = (HERE / "keep.sh").read_text()
 PLANTS = [
   ("a store needs the one of the week before", '[ "${last%% *}" = "$week" ] && ', ""),
   ("no store ever goes", "tail -n +5", "tail -n +500"),
@@ -30,23 +30,19 @@ PLANTS = [
   ("a checkout tells each of its files", "-le 201 ]", "-le 9999 ]"),
   ("a repository inside is kept as a commit", "sed 's/^/:(exclude,top,literal)/'", "sed 's/^/:(exclude,top,literal)no/'"),
   ("a tree that changed since the last look counts as the same", 'if [ -n "$found" ]; then', 'if [ -z "$last" ]; then'),
-  ("what furb writes beside a file for a moment is told as a change", "git add $all_ --ignore-errors -- . ''' + _OURS + '''", "git add $all_ --ignore-errors -- ."),
+  ("what furb writes beside a file for a moment is told as a change", 'git add $all_ --ignore-errors -- . "${ours[@]}"', "git add $all_ --ignore-errors -- ."),
   ("a file that is gone shifts the times of the others", "|| echo 0; done", "|| true; done"),
   ("a git that ended early is told as no change", "ended() {", "ended() { return 0; } # {"),
   ("a file that nobody can read fails the look", "|| [ $? -lt 128 ] || ended; fi", "|| ended; fi"),
   ("two first looks at once in a folder without git lose one", "until git init -q --template= >/dev/null 2>&1 || [ $n = 50 ] || [ ! -d \"$shelf\" ]; do n=$((n + 1)); sleep 0.1; done", "git init -q --template= >/dev/null 2>&1"),
   ("a look makes the folder of a session anew that somebody moved", '(cd "$TMPDIR/../.." && mkdir -p ".furb/rewind/${shelf##*/}/info")', 'mkdir -p "$shelf/info"'),
-  ("a large file that furb writes for a moment is named", "--exclude-standard -- . ''' + _OURS + ''' >", "--exclude-standard >"),
+  ("a large file that furb writes for a moment is named", '--exclude-standard -- . "${ours[@]}" >', "--exclude-standard >"),
 ]
 
 class Place:
   def __init__(self, base, text):
     self.base, self.work, self.home = base, base / "w", None
-    names = {}
-    for one in ast.parse(text).body:
-      if isinstance(one, ast.Assign) and one.targets[0].id in ("_MARK", "_TOP", "_FITS", "_STORE", "_OURS", "_ALL", "_KEEP", "_DIFF", "_TIMES", "_DROP", "_PUT"): exec(ast.unparse(one), names)
-    self.scripts = names
-    (base / "bin").mkdir(parents=True); (self.work / "deep").mkdir(parents=True); (base / "s/ada/tmp").mkdir(parents=True); (base / "home").mkdir()
+    (base / "bin").mkdir(parents=True); (base / "keep.sh").write_text(text); (self.work / "deep").mkdir(parents=True); (base / "s/ada/tmp").mkdir(parents=True); (base / "home").mkdir()
     (base / "bin/awk").write_text(f'#!/bin/sh\n[ ! -e "{base}/moves" ] || mv "{base}/s" "{base}/away"\nexec /usr/bin/awk "$@"\n'); (base / "bin/awk").chmod(0o755)
     (base / "bin/du").write_text(f'#!/bin/sh\nfor one; do [ -d "$one" ] && echo "$one" >> "{base}/walked"; done\nexec /usr/bin/du "$@"\n'); (base / "bin/du").chmod(0o755)
     self.git("init", "-q"); (self.work / "a").write_text("one\n"); (self.work / ".gitignore").write_text("free\n"); (self.work / "deep/own").write_text("own\n")
@@ -56,12 +52,11 @@ class Place:
 
   def run(self, name, *words, week="2026-01", stdin=""):
     env = {**os.environ, "PATH": f"{self.base / 'bin'}:{os.environ['PATH']}", "TMPDIR": str(self.base / "s/ada/tmp"), "HOME": str(self.home or self.base / "home")}
-    # as furb-session runs each command: a step of a pipe that fails is a failure
-    ran = subprocess.run(["bash", "-o", "pipefail", "-c", f"week={week}\n{self.scripts[name]}", "sh", *words], cwd=self.work / "deep", env=env, input=stdin, capture_output=True, text=True)
-    return ran.returncode, ran.stdout
+    ran = subprocess.run(["bash", "-o", "pipefail", str(self.base / "keep.sh"), name, week, *words], cwd=self.work / "deep", env=env, input=stdin, capture_output=True, text=True)
+    return ran.returncode, ran.stdout + ran.stderr * bool(ran.returncode)  # as furb gives what a command wrote
 
   def keep(self, week="2026-01", *was):
-    code, out = self.run("_KEEP", *was, week=week)
+    code, out = self.run("keep", *was, week=week)
     assert not code, out
     big, tree, _, top = out.split("\n")[-5:-1]
     assert pathlib.Path(top).samefile(self.work), top
@@ -70,12 +65,12 @@ class Place:
 
   def back(self, now, was, week="2026-01"):
     """Take the files back, as the kit does. It gives why not."""
-    code, out = self.run("_DIFF", now, was, week=week)
+    code, out = self.run("differs", now, was, week=week)
     if code: return out.strip()
     rows = out.split("\0")[:-1]
     those = dict(zip(rows[1::2], rows[::2]))
     gone, there = ("".join(p + "\0" for p, how in those.items() if (how == "D") == one) for one in (True, False))
-    for ran in self.run("_DROP", str(self.work), week=week, stdin=gone), self.run("_PUT", was, week=week, stdin=there): assert not ran[0], ran
+    for ran in self.run("drop", str(self.work), week=week, stdin=gone), self.run("put", was, week=week, stdin=there): assert not ran[0], ran
 
   def files(self): return {str(p.relative_to(self.work)): p.read_text() for p in sorted(self.work.rglob("*")) if p.is_file() and ".git" not in p.relative_to(self.work).parts}
 
@@ -92,7 +87,7 @@ def one_change(at):
 def times(at):
   """When each file last changed is told in the order in which they were asked for, with 0 for one that is gone."""
   (at.work / "new é").write_text("mine\n")
-  code, out = at.run("_TIMES", str(at.work), stdin="a\0gone\0new é\0deep/own\0")
+  code, out = at.run("times", str(at.work), stdin="a\0gone\0new é\0deep/own\0")
   want = [0 if one == "gone" else int((at.work / one).stat().st_ctime) for one in ("a", "gone", "new é", "deep/own")]
   assert not code and [*map(int, out.split())] == want, (want, out)
 
@@ -156,28 +151,28 @@ def clean(at):
 def above(at):
   """A folder in which git tracks nothing belongs to no repository above it: nothing is read or written there, and it is kept on the shelf of the session."""
   (at.work / "deep/own").unlink(); at.git("rm", "-q", "--cached", "deep/own")
-  code, out = at.run("_KEEP")
+  code, out = at.run("keep")
   assert not code and pathlib.Path(out.split("\n")[-2]).samefile(at.work / "deep") and not (at.work / ".git/furb").exists(), (code, out)
 
 def bare(at):
   """A folder with no git comes back as it was, with nothing of furb in it, also once somebody began a repository there. What a tool brought is not kept, and neither is a home or what is large."""
   at.work = at.base / "bare"; (at.work / "deep").mkdir(parents=True); kept = at.work / "deep"
   def keep(*was):
-    code, out = at.run("_KEEP", *was); assert not code, out
+    code, out = at.run("keep", *was); assert not code, out
     at.rows = out.split("\n")[:-6]; return out.split("\n")[-4]
   (kept / "list.csv").write_text("a\n"); (kept / "node_modules").mkdir(); (kept / "node_modules/tool").write_text("x\n")
   was = keep(); assert sorted(p.name for p in kept.iterdir()) == ["list.csv", "node_modules"]
   (kept / "list.csv").write_text("a\nb\n"); (kept / "sum é.csv").write_text("2\n"); (kept / "node_modules/more").write_text("x\n")
   now = keep(was); assert at.rows == ["changed by commands", "1\t0\tlist.csv", "1\t0\tsum é.csv"], at.rows
-  assert at.run("_DIFF", now, was) == (0, "M\0list.csv\0D\0sum é.csv\0"), at.run("_DIFF", now, was)
+  assert at.run("differs", now, was) == (0, "M\0list.csv\0D\0sum é.csv\0"), at.run("differs", now, was)
   subprocess.run(["git", "init", "-q"], cwd=kept, check=True)
-  assert at.run("_DIFF", now, was) == (0, "M\0list.csv\0D\0sum é.csv\0"), at.run("_DIFF", now, was)
-  assert at.run("_PUT", was, stdin="list.csv\0")[0] == 0 and (kept / "list.csv").read_text() == "a\n"
+  assert at.run("differs", now, was) == (0, "M\0list.csv\0D\0sum é.csv\0"), at.run("differs", now, was)
+  assert at.run("put", was, stdin="list.csv\0")[0] == 0 and (kept / "list.csv").read_text() == "a\n"
   subprocess.run(["rm", "-rf", str(kept / ".git")], check=True)
-  for at.home in kept, kept / "ada": at.home.mkdir(exist_ok=True); code, out = at.run("_KEEP"); assert code and "a home" in out, (code, out)
+  for at.home in kept, kept / "ada": at.home.mkdir(exist_ok=True); code, out = at.run("keep"); assert code and "a home" in out, (code, out)
   at.home = None
   for n in range(2001): (kept / f"f{n}").touch()
-  code, out = at.run("_KEEP"); assert code and "2,000 files" in out, (code, out)
+  code, out = at.run("keep"); assert code and "2,000 files" in out, (code, out)
 
 def both(at):
   """Several looks begin at once in a folder with no git that was never kept, as when a message and the first command of its agent come together: each of them keeps it."""
@@ -185,16 +180,16 @@ def both(at):
   stub.write_text(f'#!/bin/sh\ncase "$1" in init) if mkdir "{at.base}/met" 2>/dev/null; then : > "$GIT_DIR/config.lock"; "{real}" "$@"; code=$?; rm -f "$GIT_DIR/config.lock"; exit $code; fi;; esac\nexec "{real}" "$@"\n'); stub.chmod(0o755)
   for n in range(3):
     at.work = at.base / f"both{n}"; (at.work / "deep").mkdir(parents=True); (at.work / "deep/list.csv").write_text("a\n")
-    with concurrent.futures.ThreadPoolExecutor(4) as looks: got = [*looks.map(lambda _: at.run("_KEEP"), range(4))]
+    with concurrent.futures.ThreadPoolExecutor(4) as looks: got = [*looks.map(lambda _: at.run("keep"), range(4))]
     assert all(not code and out.split("\n")[-4] == got[0][1].split("\n")[-4] for code, out in got), got
 
 def moved(at):
   """A person moves or deletes the session while a look runs. The look ends, and makes nothing at the place where the session stood."""
   at.work = at.base / "moving"; (at.work / "deep").mkdir(parents=True); (at.work / "deep/list.csv").write_text("a\n"); (at.base / "moves").touch()
   for n in range(2):  # the store is not made yet, and then it stands
-    code, out = at.run("_KEEP"); assert code and not (at.base / "s").exists(), (n, code, out, [*(at.base / "s").rglob("*")][:9])
+    code, out = at.run("keep"); assert code and not (at.base / "s").exists(), (n, code, out, [*(at.base / "s").rglob("*")][:9])
     (at.base / "moves").unlink(); (at.base / "away").rename(at.base / "s")
-    assert not at.run("_KEEP")[0]; (at.base / "moves").touch(); (at.work / "deep/list.csv").write_text("a\nb\n")
+    assert not at.run("keep")[0]; (at.base / "moves").touch(); (at.work / "deep/list.csv").write_text("a\nb\n")
 
 def stuck(at):
   """A file that git may not read is passed over. When git ends early, as at a filter that is not there, the look fails with the words of git, and an older tree is never told as that of now."""
@@ -203,7 +198,7 @@ def stuck(at):
   (at.work / "shut").unlink(); (at.work / ".git/info/attributes").write_text("deep/own filter=gone\n"); at.git("config", "filter.gone.clean", "gone-is-not-here"); at.git("config", "filter.gone.required", "true")
   for new in (), ("new",):
     for name in new: (at.work / name).write_text("new\n")
-    (at.work / "deep/own").write_text(f"changed {len(new)}\n"); code, out = at.run("_KEEP")
+    (at.work / "deep/own").write_text(f"changed {len(new)}\n"); code, out = at.run("keep")
     assert code and "could not read them: fatal" in out and "gone" in out, (code, out)
 
 PLANTS = [one for one in PLANTS if not sys.argv[1:] or any(words in one[0] for words in sys.argv[1:])]  # all of them take over two minutes, so name yours while you repair
