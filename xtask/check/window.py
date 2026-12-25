@@ -14,7 +14,7 @@ Each scenario starts the real `furb` in a folder of its own, with a script in pl
 # split = 24
 # builds = true
 # ///
-import base64, concurrent.futures, contextlib, fcntl, getpass, glob, json, os, pathlib, pty, re, select, shutil, signal, sqlite3, struct, subprocess, sys, tempfile, termios, time, traceback
+import base64, concurrent.futures, contextlib, fcntl, getpass, glob, json, os, pathlib, pty, re, select, shutil, signal, sqlite3, struct, subprocess, sys, tempfile, termios, time, tomllib, traceback
 import pyte
 import motion
 
@@ -1247,16 +1247,18 @@ say("It is gone")''',
 SCENARIOS = {f.__name__: f for f in (paused, homed, tilde, draft, palette, once, speaks, promises, keys, scrolls, pasted, chips, widget, sizes, effort, versions, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
+NEEDS = {"wishes": ["wishes"]}  # the kits that a scenario rests on, turned on also where a new person has them off
 for path in sorted((ROOT / "xtask/check/scenes").glob("*.py")):  # a scenario in a file of its own, so two that are made at once never meet in this one
   exec(compile(path.read_text(), str(path), "exec"), own := {})
   assert path.stem not in SCENARIOS, f"two scenarios are named {path.stem}"
   SCENARIOS[path.stem], WORDS[path.stem], PLANTS[path.stem], HOMES[path.stem] = own[path.stem], own["WORDS"], own["PLANT"], own.get("HOME", {})
   if own.get("BARE"): BARE.add(path.stem)
+  NEEDS[path.stem] = own.get("NEEDS", [])
 OWN = os.environ.get("KIT")  # the folder of a kit from elsewhere, as its link in ~/.furb/kits. It runs in each window here, and its own check is played
 for path in [*(one for one in sorted(ROOT.glob("kits/*/check.py")) if one.parent.name != pathlib.Path(OWN or "").name), *([pathlib.Path(OWN) / "check.py"] if OWN else [])]:  # what a kit shows is checked by its own. One from elsewhere takes the place of ours of its name
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
   assert not (twice := kit.get("WINDOWS", {}).keys() & SCENARIOS), f"{path} names a scenario that stands already: {twice}"  # the later one hid the other, and its planted fault passed
-  for name, (words, f, *files) in kit.get("WINDOWS", {}).items(): WORDS[name], SCENARIOS[name], HOMES[name] = words, f, *(files or [{}])
+  for name, (words, f, *files) in kit.get("WINDOWS", {}).items(): WORDS[name], SCENARIOS[name], HOMES[name], NEEDS[name] = words, f, *(files or [{}]), [path.parent.name, *kit.get("NEEDS", [])]
   for name, plant in kit.get("WINDOW_PLANTS", {}).items(): PLANTS[name] = path.parent, *plant
 
 class Skips(Exception):
@@ -1284,6 +1286,8 @@ def stage(name):
   kit.mkdir(parents=True)
   if snapshots := os.environ.get("SNAPSHOTS"): (base / "home/snapshots").symlink_to(snapshots)
   off = "".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml")) if name.rstrip("!") in BARE and kills.UNNAMED else kills.UNNAMED
+  for one in NEEDS.get(name.rstrip("!"), []):
+    if (its := ROOT / "kits" / one / "kit.toml").exists() and not tomllib.loads(its.read_text())["default"]: off += f"kits.{one}.on = true\n"
   (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n' + off)
   if OWN:
     shutil.copytree(OWN, kit.parent / pathlib.Path(OWN).name, ignore=shutil.ignore_patterns(".git", "__pycache__"))

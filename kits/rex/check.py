@@ -80,7 +80,6 @@ def in_a_pane(w):
   bin_.mkdir(exist_ok=True); (bin_ / "rex").write_text(tried["WORLD"]); (bin_ / "rex").chmod(0o755)
   desk = tried["Desk"](str(w.base), "", str(bin_))
   w.until("to main +script"); w.type("/start_agent writer\r"); w.until("2 agents"); w.kill()
-  settings.write_text(settings.read_text() + "kits.rex.on = true\n")
   w.size, w.env = (170, 45), {**desk.env, "REX_BLOCK": "block:me"}; w.open(); w.until("writer +(idle +)?(now|\\d+[ms])")
   def comes(holds, what):
     end = time.monotonic() + 20
@@ -134,7 +133,7 @@ esac
   (w.base / "home/kits/script/words").write_text(f"""p = await pane({command!r})
 while {way[2]!r} not in str(await p.screen()): await asyncio.sleep(0.2)
 say("the other session is " + "ready")""")
-  settings.write_text(settings.read_text() + "kits.rex.on = true\n"); was = settings.read_text()
+  was = settings.read_text()
   w.env = {"PATH": f"{bin_}:{own}:{os.environ['PATH']}", "REX_BLOCK": "block:me"}; w.daemon(); w.open()
   w.until("to main +script"); w.type("open it\r")
   end = time.monotonic() + 30
@@ -153,13 +152,12 @@ def one_name(w):
   report opens in a pane: both leave the focus and his draft. Once another session has the work the pane closes, but not over a draft."""
   import os, pathlib, runpy, subprocess, time
   tried = runpy.run_path(str(pathlib.Path(one_name.__code__.co_filename).with_name("try.py")))
-  bin_, settings = w.base / "bin", w.base / "home/furb.toml"
+  bin_ = w.base / "bin"
   bin_.mkdir(exist_ok=True); (bin_ / "rex").write_text(tried["WORLD"]); (bin_ / "rex").chmod(0o755)  # no furb stands on the PATH, so the session gives its own
   desk = tried["Desk"](str(w.base), "", str(bin_)); w.until("to main +script"); w.kill()
   (w.base / "home/kits/script/words").write_text("""async def report(): await pane("echo it is all well", label="report")
 await bring_back("red door"); await schedule(report, after="3s")
 say("The hour " + "is set.")""")
-  settings.write_text(settings.read_text() + "kits.rex.on = true\nkits.schedule.on = true\n")
   w.size, w.env = (120, 40), {**desk.env, "REX_BLOCK": "block:me"}; w.daemon(); w.open(); w.until("to main +script")
   root = os.environ.get("FURB_ROOT") or str(pathlib.Path(one_name.__code__.co_filename).parents[2])
   def furb(*words):
@@ -185,5 +183,6 @@ say("The hour " + "is set.")""")
   furb("say", gone); w.until("goes on in shop"); w.rest(1); assert any("block:me" in tab for tab in desk.now["tabs"]), "the pane closed over a draft"
   w.type("\x15"); w.rest(0.5); furb("say", gone); comes(lambda: not any("block:me" in tab for tab in desk.now["tabs"]), "the pane stays")
 
+NEEDS = ["schedule"]  # a job opens a pane by itself
 WINDOWS = {"one_name": ('say("heard")', one_name), "another": ('say("heard")', another), "in_a_pane": ('say("heard")', in_a_pane)}
 WINDOW_PLANTS = {"one_name": ("  if state(\"draft\").text: return notice(f", "  if False: return notice(f"), "in_a_pane": ("  tell([agent], open=agent)", "  pass")}

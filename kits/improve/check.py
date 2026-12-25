@@ -66,8 +66,8 @@ time.sleep(600)
 def repairs(w):
   """He starts the loop from the window, sees the fault, each try and what the judge says, reads all of one, and stops it. What it did still stands there."""
   import kills
-  settings, loop = w.base / "home/furb.toml", w.room / "xtask/check/repair.py"
-  w.until("to main +script"); w.kill(); settings.write_text(settings.read_text() + "kits.improve.on = true\n"); w.open(); w.until("to main +script")
+  loop = w.room / "xtask/check/repair.py"
+  w.until("to main +script")
   w.type("/repair_furb\r"); w.until("does not repair itself in this session"); w.type("s"); w.until("only in a session whose folder holds")
   loop.parent.mkdir(parents=True); loop.write_text(LOOP.format(check=str(kills.ROOT / "xtask/check")))
   w.type("s"); w.until("met no fault of its own yet"); w.until("s stop")

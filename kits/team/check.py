@@ -1,7 +1,7 @@
 """Each question goes to who knows, a decision is made by those alone whom it touches, a landing is timed from its first edit, and a heavy command takes its turn by itself."""
 import json, re
 EXPERTS = [{"name": "store", "owns": ["src/store"], "skills": ["sqlite"]}, {"name": "door", "owns": ["src/door", "src/store/door.rs"], "model": "opus/high"}, {"name": "dx", "owns": ["check"], "tools": True}]
-GIVEN = {"experts": EXPERTS, "land": "make land", "heavy": "^cargo ", "places": 4, "next": "", "elsewhere": "", "elsewhere_for": "", "folder": "/kits/team"}
+GIVEN = {"experts": EXPERTS, "land": "make land", "heavy": "^cargo ", "places": 4, "disk": 5, "next": "", "elsewhere": "", "elsewhere_for": "", "folder": "/kits/team"}
 PROGRAMS = ["await write('src/store/a', 'x'); await land('a', ['src/store'])", "await report_delay('the build')", "print(await pace())", "await bash('cargo test')"]
 COMMANDS = ["/pace", "/report_delay the build", "/expert src/store"]
 LINES = {"/alone paths=['src'] git mv src lib": {"step": "git mv src lib", "paths": ["src"]}, "/report_delay the build": {"what": "the build"}, "/report_delay minutes=3 the build": {"minutes": 3.0, "what": "the build"}, "/decide which ['a','b'] src": {"question": "which", "options": ["a", "b"], "about": ["src"]}, "/pace the build": {"repaired": "the build"}, "/land paths=['x'] A title": {"title": "A title", "paths": ["x"]}}
@@ -163,11 +163,11 @@ def waits(texts, Walk):
   """A heavy command waits for a place by itself, and gives what it gives. A stop of it reaches the one that waits."""
   w = _w(texts, Walk); _does(w, "print('got', (await bash('cargo test', stdin='in', timeout=90)).code)"); [n] = _open(w, "bash")
   command, stdin, timeout, *_ = w.open[n][2]
-  if "heavy 90 4" not in command or json.loads(stdin) != {"command": "cargo test", "stdin": "in"} or timeout < 3600: return f"it runs {w.open[n][2]}"
+  if "heavy 90 4" not in command or json.loads(stdin) != {"command": "cargo test", "stdin": "in", "disk": 5} or timeout < 3600: return f"it runs {w.open[n][2]}"
   if (named := getattr(w.furb.calls[n], "command", "")) != "cargo test": return f"a wait for it is named {named!r}"
   w.give(n, [0, "ok"])
   if "got 0" not in _all(w): return "what it gave is lost"
-  w.say(""); _does(w, "got = await bash('cargo test', timeout=90, ok=None); print('it gave', got.code, got[:5])"); [n] = _open(w, "bash"); w.give(n, [124, "began\n\n[ended after 90 s, its timeout]\n[it waited 11 s for a place]\n"])
+  w.say(""); _does(w, "got = await bash('cargo test', timeout=90, ok=None); print('it gave', got.code, got[:5])"); [n] = _open(w, "bash"); w.give(n, [124, "[waits for a place: 1 place, held by ada]\n[waits for a place: 4 GB free on the disk, 5 needed]\n[has its place]\nbegan\n\n[ended after 90 s, its timeout]\n[it waited 11 s for a place]\n"])
   if "it gave 124 began" not in _all(w): return f"one that its limit ended reads as {_all(w)[-300:]}"
   w.say(""); _does(w, "say('it runs'); c = bash('cargo test')"); w.say(""); _does(w, "c.cancel()")
   if _open(w, "bash"): return "a stop leaves the one that waits"
@@ -353,7 +353,7 @@ def heavy_waits(w):
   """A heavy command that finds no place shows once, under the words that the agent wrote, and says that it waits. What it wrote then stands alone."""
   import fcntl, subprocess
   subprocess.run(["git", "init", "-q", str(w.room)], check=True); (w.room / ".git/team").mkdir()
-  settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + "kits.team.on = true\nkits.team.places = 1\nkits.team.heavy = '^echo '\n")
+  settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + "kits.team.places = 1\nkits.team.heavy = '^echo '\n")
   with open(w.room / ".git/team/place0", "w") as place:
     fcntl.flock(place, fcntl.LOCK_EX)
     w.until("to main +script"); w.rest(1); w.type("go\r"); w.until("waits for a place"); w.until("Waiting for a place, ")

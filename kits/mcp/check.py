@@ -102,8 +102,6 @@ def mcp_signs(w):
   w.until("to main +script"); w.kill()
   those = {"box": {"command": sys.executable, "args": [str(here), "serve"]}, "gone": {"command": "none-such"}, "desk": {"type": "http", "url": f"http://127.0.0.1:{web.server_port}/signed"}}
   (w.base / "person/.claude.json").write_text(json.dumps({"mcpServers": those}))
-  settings = w.base / "home/furb.toml"
-  settings.write_text(settings.read_text() + "kits.mcp.on = true\n")
   w.env = {**w.env, "BROWSER": "curl -sL -o /dev/null %s &", "PATH": stands["stand_in"](str(w.base / "apart"))}; w.daemon(); w.open()
   w.until("to main +script"); w.type("/mcp\r")
   w.until("box +2 tools"); w.until("desk +wants a sign-in"); w.until("gone +does not answer"); w.until("take-shot, count")
