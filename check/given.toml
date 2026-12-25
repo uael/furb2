@@ -4,9 +4,9 @@ tokens = 3000
 why = "One program asks every model: 30,590 tokens where three had 149,000. Below that the sign-in at OpenRouter by its page, or the models on this machine, would go. 1,500 of it are the view of the accounts: each one with its limits, the order and the sign-in"
 
 [engine]
-tokens = 8200
-lines = 500
-why = "29,900 tokens hold what had 151,000 in the four kits alone, and 4,000 of them are engine.min.py, which is made from engine.py. 450 lines held engine and kernel alone. The agent side of agents, compact, memory and skills, and the C and the build of the interpreter, take 480 more, where the agent side of these four alone had 32,433 tokens before. 2,200 of it are the half of kits/README.md on the window, which counts here and comes from tui"
+tokens = 8700
+lines = 510
+why = "29,900 tokens hold what had 151,000 in the four kits alone, and 4,000 of them are engine.min.py, which is made from engine.py. 450 lines held engine and kernel alone. The agent side of agents, compact, memory and skills, and the C and the build of the interpreter, take 490 more, where the agent side of these four alone had 32,433 tokens before. 2,200 of it are the half of kits/README.md on the window, which counts here and comes from tui, and 200 are the local time in the interpreter, so that nine is nine where the person is"
 
 [tui]
 tokens = -2200
