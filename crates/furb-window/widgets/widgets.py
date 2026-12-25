@@ -1405,9 +1405,17 @@ def found():
   at = word()
   f = at and (sorts("complete").get(at[0]) or (argued(draft.text[:draft.caret]) or [None])[0])
   got = f and call("complete", f, at[1]) or []
-  if getattr(f, "sorts", False): return got  # it filters and sorts by itself
-  low = at[1].lower() if at else ""
-  return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
+  rows = {g[0]: g for g in got}
+  return stay(got if not at or getattr(f, "sorts", False) else [rows[one] for one in nearest(rows, at[1])][:200], at)  # one with sorts filters and sorts by itself
+
+def stay(got, at):
+  """The rows of a word as they stood once he had time to see them, with what came since below those in sight, so none moves from under his finger."""
+  if at != on_row.of: on_row.of, on_row.first, on_row.stood = at, None, {}
+  rows = {(g[0], *g[3:]): g for g in got}
+  if on_row.stood and (now.pick or on_row.first and me.now - on_row.first >= 0.3): got = [*[rows.pop(one, was) for one, was in on_row.stood.items()], *rows.values()]
+  elif got and on_row.first is None and (got[0][0][:1] != "/" or at[0] == "@"): on_row.first = me.now  # a sign-in behind /model gives way to the first model
+  on_row.stood = {(g[0], *g[3:]): g for g in got[:max(8, now.pick + 5)]}
+  return got
 
 FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "members", "allow", "help", "quit"  # in this order
 LABELS = {"clear": "Begin anew. As in a new session, with nothing of what was before. /clear back brings it again", "find": "Find in this session", "copy": "Copy the last answer", "help": "See what you can do", "quit": "Close this window"}
@@ -1480,6 +1488,13 @@ def asked_paths(so):
   """What the window knows of the paths that fit a word behind `@`: when it asked, what came and why nothing did."""
   return seen.get(json.dumps({"paths": so, "to": view.agent}), {})
 
+def nearest(paths, so):
+  """Those of some paths that a word can still mean: what begins so, then what holds it, the nearest folder first."""
+  low = so.lower()
+  def fits(name): rest = iter(name.lower()); return all(sign in rest for sign in low)
+  def far(p): name = p.lower().rstrip("/"); return not (name.startswith(low) or name.rsplit("/", 1)[-1].startswith(low)), low not in name, name.count("/")
+  return sorted(filter(fits, paths), key=far)
+
 @complete("@")
 def names(so):
   """What he can name in a message: with no letter three changed files, the folder, then who can answer. Else what the session finds, best
@@ -1487,21 +1502,20 @@ def names(so):
   who = [*([m, f"agent, {does_(how)}", "", "agent"] for m, how in ordered()), *([p["name"][1:], f"{'owner' if p['owner'] else 'guest'}, {'here' if p['here'] else 'away'}", "", "person"] for p in others())]
   if others(): who.append(["everyone", "all who are here, and no agent", "", "person"])
   low = so.lower()
-  def fits(name): rest = iter(name.lower()); return all(sign in rest for sign in low)  # what came for the word before stands until then
   stands, one = (len(calls), len(running())), asked_paths(so)
   if one.get("stood", stands) != stands:  # a call came or ended since, so a file can be new
     if (wait := one["at"] + 2 - me.now) > 0: again(wait)
     else: one.update(at=0, stood=stands)
+  # What came for the beginning of this word stands at once, as far as it fits. A folder begins a new list.
+  before = {} if so[-1:] == "/" else next((o for n in range(len(so) - 1, -1, -1) if "came" in (o := asked_paths(so[:n]))), {})
   got = look(paths=so, to=view.agent)
   one = asked_paths(so)
   one.setdefault("stood", stands)
-  if "came" not in one:  # until it is answered there stands what came for the beginning of this word, as far as it fits. A folder begins a new list, and the first one comes whole
-    had = None if so[-1:] == "/" else next((o for n in range(len(so) - 1, -1, -1) if "came" in (o := asked_paths(so[:n]))), None)
-    if (wait := one.setdefault("since", me.now) + 0.3 - me.now) > 0:
-      again(wait)
-      if not had: return []
-    got = sorted(had["got"] if had else [], key=lambda p: not p.rstrip("/").rsplit("/", 1)[-1].lower().startswith(low))
-  got = [p for p in got if fits(p) and (p != so or p[-1:] != "/")]
+  if "came" not in one:
+    if (wait := one.setdefault("since", me.now) + 0.3 - me.now) > 0: again(wait)
+    got = before.get("got", [])
+    if wait > 0 and not so: return []
+  got = [p for p in (got if "came" in one else nearest(got, so)) if p != so or p[-1:] != "/"]
   if not so:
     inside = [p for p in got if "/" not in p[:-1]]
     changed = touched_last() if agents.get(view.agent, {}).get("folder", ".") == "." else []
@@ -1515,7 +1529,7 @@ names.sorts = True
 def touched_last():
   """The files of this folder that the agents changed, the last one first."""
   got = sorted((a.end, str(a.words[0]).removeprefix(me.folder.rstrip("/") + "/")) for a in calls.values() if a.kind == "write" and a.end is not None and not a.error)
-  return [p for _, p in reversed(got) if p[:1] not in "/~." or p[:2] == "./"][:200]
+  return [p for _, p in reversed(got) if p[:1] not in "/~.$" or p[:2] == "./"][:200]
 
 def reads(n): return f", {thousands(n)} context" if n else ""
 
@@ -1613,7 +1627,7 @@ def named_row(i, name, about, kind, so):
   lit = i == now.pick
   return row(text("  ", SORT_SIGNS[kind], w=4), text(*lettered(name, so, me.width - 10 - len(about), SORT_SIGNS[kind][1] + " bold" * lit, "dim"), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
 
-on_row = types.SimpleNamespace(at=None, name="", late=False, since=0.0, drawn=None, takes=None, level=("", ""))  # the lit row of the list, whether files were still sought, since when that row is lit, and the list, as the last frame drew them. takes is the word of an enter that came before its list
+on_row = types.SimpleNamespace(drawn=None, takes=None, of=None, first=None, stood={}, tall=0, level=("", ""))  # the list as the last frame drew it, the word of an enter that came before its list, then the word whose rows stay as they stood, since when it has some, and how many the last frame drew
 def lit_model():
   """The lit model of the list of /model, in the input or over the page, or ""."""
   if p := palette_(): return next((one.name for one in p.rows()[p.pick:p.pick + 1]), "") if p.of == "model" else ""
@@ -1656,11 +1670,12 @@ def _(said):
 @widget("list")
 def listed():
   got, at = found(), word()
+  if me.linked and me.whole and not asked_paths(""): look(paths="", to=view.agent)  # so the first page behind @ stands before he asks for it
   if not lit_model(): on_row.level = ("", "")
   one = (asked_paths if at[0] == "@" else getattr(sorts("complete").get(at[0]), "looks", lambda _: {}))(at[1]) if at else {}
   late = "came" not in one and me.now - one.get("since", me.now) >= 0.3 and text(*shine(f"looking for {one.get('of', 'files')}"), lead="  ")
   if on_row.takes != at: on_row.takes = None
-  if "since" in one and "came" not in one and not late: return on_row.drawn  # the one before stands, or the lit row goes as files come
+  if not got and "since" in one and "came" not in one and not late: return on_row.drawn  # the one before stands
   on_row.drawn = None
   if not got and (late or one.get("fault")): return plate(late or text((one["fault"], "dim"), cut=True), "fill" if late else "float", edge="level", soft=False)
   if not got and at and (f := (argued(draft.text[:draft.caret]) or [None])[0]) and getattr(f, "none", "") and not call("complete", f, ""): return plate(text((f.none, "dim"), lead="  "), "float", edge="level", soft=False)
@@ -1671,9 +1686,6 @@ def listed():
     takes, about = one[:2]
     return plate(text((f"/{name} ", "bold"), *((w["name"] + " " if w["must"] else f"{w['name']}={w.get('default') or ''} ", "accent" if w["must"] else "dim") for w in takes), (" " + about, "dim"), cut=True), "float", edge="level", soft=False)
   now.pick %= len(got)
-  if on_row.at != (at, now.pick): on_row.since = me.now
-  if (now.pick or on_row.late or me.now - on_row.since >= 0.3) and on_row.at == (at, now.pick) and got[now.pick][0] != on_row.name and (now.pick or on_row.name[:1] != "/" or got[0][0][:1] == "/") and (to := next((i for i, g in enumerate(got) if g[0] == on_row.name), 0)): now.pick = to  # rows came in above the one that he chose or had time to see
-  on_row.at, on_row.name, on_row.late = (at, now.pick), got[now.pick][0], bool(late)
   lo = max(0, min(now.pick - 3, len(got) - 8))
   of = at[0] if len(at[0]) == 1 and not getattr(sorts("complete").get(at[0]), "whole", False) else ""
   long_ = sorted(len(g[0]) for g in got)  # the few longest of many names are cut, so that the words of all others have their room
@@ -1684,7 +1696,8 @@ def listed():
   bar = level_bar(lit_model())
   rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else worded_row(i, of, name, about, kit, at[1], wide, bar) for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
-  on_row.drawn = plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + "   type to find more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None, *whole_, late), "fill", pad=0)
+  on_row.tall = max(len(rows), on_row.tall if "since" in one and ("came" not in one or me.now - on_row.first >= 0.3) else 0)  # what comes later moves no row, since the list stands on the input
+  on_row.drawn = plate(column(*rows, *[""] * (on_row.tall - len(rows)), text((f"{now.pick + 1} of {len(got)}" + "   type to find more" * bool(more), "faint"), *([("   ", ""), *shine("looking for more")] if late else []), lead="  ") if len(got) > 8 or more or "since" in one else None, *whole_), "fill", pad=0)
   return on_row.drawn
 
 @widget("steers")

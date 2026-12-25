@@ -59,7 +59,7 @@ def card(agent, how):
   on = agent == view.agent
   gone_ = me.now - (at or me.now)
   if rank < 3: again(1 - me.now % 1 if gone_ < 60 else 60 - gone_ % 60)  # an hour needs no seconds, and each draws the page
-  if sign == ("  ", "") and agent in not_looked(): sign = "◆ ", ""
+  if sign == ("  ", "") and agent in (show("unread") or ()): sign = "◆ ", ""
   time_ = since(gone_) + " ago" * (rank == 3) if gone_ >= 60 else "now" * bool(at) if rank == 3 else f"{int(gone_)}s" if gone_ >= 1 else ""
   if rank == 1 and at and me.now - at >= no_result.after and (last := show("gave", agent)) is not None and (dry := me.now - max(at, last)) >= no_result.after:
     if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does

@@ -243,7 +243,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
   (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
   (stacked, ("preferences", "schedule"), {K: [("else self.index(over)", "else len(self)")]}), (stacked, ("preferences", "schedule"), {K: [("return None if taker() else next(", "return next(")]}),
-  (signed_in, None, {W: [('(now.pick or on_row.name[:1] != "/" or got[0][0][:1] == "/")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
+  (signed_in, None, {W: [('(got[0][0][:1] != "/" or at[0] == "@")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
   (apart, None, {W: [("if i.call.value else not i.call.error or i.call.error == \"stopped\" and anew(i.call))", "if i.call.value else 0)")]}),
   (leads, ("projects",), {"kits/projects/window.py": [("notice(f\"Opening {headed(one)", "str(f\"Opening {headed(one)")]}),
   (took, None, {W: [("*rest_[1:]] if rest_ else [])]", "*rest_[1:]] * bool(rest_))]")]}),

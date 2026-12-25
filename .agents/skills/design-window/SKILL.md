@@ -114,7 +114,15 @@ An open window has one way for all that is newer where it came from: a program, 
 - It waits until the daemon went over (50): that a build opens the logs says nothing of its window.
 
 A widget that fails with what this session holds is not seen before: `show()` draws the one below it, and one that never ends is left out in a new sandbox. The kits that agents took go over in what the widgets keep, `state("taken")`, or each start would find them anew and begin once more.
-Until the session has told its past the page of before stands there and knows less than it shows: a press on it waits up to ten seconds, and what he types behind it (88). To act at once (0) called a widget that found nothing, and it said nothing. The place where he read is taken over as it was kept: to count it anew (30) needs heights that a new sandbox does not know, and on a quick machine, where the past came before the first frame, that frame stood near the end.
+The first page of another session waits for what that session itself answers, up to a second, and for no program of a kit (88): one took 0.6 s to start at a load of 200, and a press then stood still for it. Its row comes later. Until the session has told its past the page of before stands there and knows less than it shows: a press on it waits up to ten seconds, and what he types behind it (88). To act at once (0) called a widget that found nothing, and it said nothing. The place where he read is taken over as it was kept: to count it anew (30) needs heights that a new sandbox does not know, and on a quick machine, where the past came before the first frame, that frame stood near the end.
+
+### Other faces than the terminal
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Where the border to another face goes | At the tree of the widgets, typed inside of one program and JSON only at the edge of another client. The true widgets, played by `xtask/check/hands.py`, came out right as a web page of some 60 lines, and none was changed | 90. Each client writes its own views on the socket (30): `kits/voice` did, and shows no widget and no kit |
+| The first one | A web page in a kit, whose widgets run in a program beside the session | 88. gpui (62): no phone, and before its 1.0 |
+| Names | This crate stays what all faces share, and `furb-tui` will take `draw.rs` and `term.rs` | 84. `furb-client` (78): the protocol calls everybody so who connects |
 
 ### Several windows of one person on one session
 

@@ -18,9 +18,8 @@ const WALK: usize = 20_000;
 const SOON: Duration = Duration::from_secs(10);
 const TIME: Duration = Duration::from_secs(60);
 const WRITES: u64 = 64 << 20;
-/// What a path counts more when all letters stand in its last part, and when it changed since the last commit. A letter alone counts 16.
+/// What a path counts more when all letters stand in its last part. A letter alone counts 16.
 const NAME: u32 = 24;
-const CHANGED: u32 = 8;
 /// Fewer letters than these stand in nearly each path, so they are sought in the names alone when enough of those hold them.
 const FEW: usize = 6;
 
@@ -183,8 +182,9 @@ impl Listed {
     let atom = Atom::new(word, CaseMatching::Ignore, Normalization::Smart, AtomKind::Fuzzy, false);
     let (mut matcher, mut signs) = (Matcher::new(Config::DEFAULT.match_paths()), Vec::new());
     let mut score = |text| atom.score(Utf32Str::new(text, &mut signs), &mut matcher).map(u32::from);
-    // Of two that count the same the shorter one comes first, then the alphabet.
-    let counts = |one: &One, score: u32| (Reverse(score + if one.changed { CHANGED } else { 0 }), one.at.len(), self.path(one));
+    // Of two that count the same the one in the nearer folder comes first, then one that changed, then the shorter one.
+    let deep = |path: &str| path.trim_end_matches('/').matches('/').count();
+    let counts = |one: &One, score: u32| (Reverse(score), deep(self.path(one)), !one.changed, one.at.len(), self.path(one));
     let mut found: Vec<_> = names.into_iter().filter_map(|one| Some(counts(one, score(self.name(one))? + NAME))).collect();
     if found.len() < MOST || word.len() >= FEW {
       let all = self.all.iter().filter(|one| one.letters & need == need).filter(fits);
@@ -239,7 +239,7 @@ pub(crate) struct Seek {
 impl Seek {
   /// Whether one folder holds the whole answer, so that no list is needed.
   pub(crate) fn opens(&self) -> bool {
-    matches!(self.word.as_str(), "." | ".." | "~") || self.word.starts_with(['.', '~', '/']) && self.word.ends_with('/')
+    matches!(self.word.as_str(), "" | "." | ".." | "~") || self.word.starts_with(['.', '~', '/']) && self.word.ends_with('/')
   }
 }
 
@@ -384,6 +384,9 @@ mod tests {
     replace(&root.join("docs/new.md"), b"").unwrap();
     assert_eq!((seek(&root, "look", None), seek(&root, "newmd", None)), (Vec::new(), vec!["docs/new.md".to_owned()]), "what is gone is named no more, and what git does not know yet is");
     assert_eq!(seek(&root, "", None), ["docs/new.md", "docs/", "src/", "window/", "ignored"], "with no letter what changed comes first, then the folders");
+    replace(&root.join("new.md"), b"").unwrap();
+    git(&["add", "new.md"]);
+    assert_eq!(seek(&root, "new.md", None), ["new.md", "docs/new.md"], "the nearest of one name comes first, also when another one changed");
     fs::remove_dir_all(&root).unwrap();
   }
 

@@ -10,7 +10,6 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `side.py` | the column at the right: `work`, which a kit gives, the agents, a place for `accounts`, and one for the context |
 | `palette.py` | what ctrl+p finds |
 | `stopped.py` | what a stop ends, said before and after it |
-| `unread.py` | which agent said something that he has not looked at yet, and the title of the tab of his terminal |
 | `inner.py` | what a kit asks its own agent, as one row, with better words by `@wrap("inner")` |
 
 - Each `.py` here runs after `widgets.py`, by name, in one space: a name that two files define is that of the later one, also a `@wrap` that runs before the `@widget` of its name. `xtask/check/onename.py` names most of them.
@@ -52,5 +51,5 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 
 - `FURB_ROOT=<your tree> target/ready/furb` shows the widgets of your tree with no build. An open window begins anew with each saved file within 3 s, and goes on where you were. Leave none open so on the session of a person: it would start the next daemon with that `FURB_ROOT`.
 - Play in a `git clone --shared --branch main`, since one with `--local` ends in an error while others commit, with a copy of the program as `FURB_BIN`, made after an `rm`, as macOS kills one written over, and change nothing meanwhile. Play a red scene on main first. `xtask/check/scenes/AGENTS.md` says how one is written.
-- Before a landing play `names.py`, `onename.py` and `apart.py` of `xtask/check`: seconds, and each names what raises only before a person.
-- A window that computes all the time: count first how many steps come and by which events. What can wait sets `me.quiet` in `receive()`: rows of a command and an answer equal to the last one draw nothing at once, and `draw()` gives `None`. What depends on nothing but what came is `@still`, and no `@once`. Then `xtask/check/frame.py` names the widget. Else give a clone a `sys.setprofile` in `step()` of its `kernel.py`: it counts by function for 12 s, or raises with the stack after 1.5 million events. When the fuel still ends it and nothing is named, it is one pattern of `re`: `cargo xtask check patterns`.
+- Before a landing play `names.py`, `onename.py`, `apart.py` and `faces.py` of `xtask/check`, in seconds.
+- A window that computes all the time: count first how many steps come and by which events. With 40 agents the 3 frames a second took 20% of a core, and 23 steps that drew nothing 2%. What can wait sets `me.quiet` in `receive()`: rows of a command and an answer equal to the last one draw nothing at once, and `draw()` gives `None`. What depends on nothing but what came is `@still`, and no `@once`. Then `xtask/check/frame.py` names the widget. Else give a clone a `sys.setprofile` in `step()` of its `kernel.py`: it counts by function for 12 s, or raises with the stack after 1.5 million events. When the fuel still ends it and nothing is named, it is one pattern of `re`: `cargo xtask check patterns`.

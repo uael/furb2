@@ -172,7 +172,7 @@ These parts take a `@wrap`, also from the kit that fills one alone: its `@widget
 | the side | `side`, `work` (wide, most), `changed` (wide, most), `near` (wide, most), `context` (wide), `accounts` (wide), which gives rows `(name, note, span, share, press)` |
 | one thing in the room | `talk` (item), `program` (item), `ask` (item), `call` and `call KIND` (call, named, whole), `inner` (call, whole), `card` (agent, how), `gave` (agent) |
 | small words | `counts` in the foot, `steers` (agent, person) beside the model, which gives pieces, `offers` for a draft, `logins`, `mends` (model), `undoes` (agent, names) |
-| what is no row | `deeds`, the list of ctrl+p, made of `deed(name, does, ...)`. `says` (line), what he sends as it leaves, such as `{"say": words, "to": agent}`, given back with more. `hides` (call), whether a call is housekeeping. `inks` (dark), the color of a text and the hues from which all looks are made for the paper. `theme`, the looks |
+| what is no row | `rows` (drawn), what the room shows of a view as `[key, node]`, the oldest first. `deeds`, the list of ctrl+p, made of `deed(name, does, ...)`. `says` (line), what he sends as it leaves, such as `{"say": words, "to": agent}`, given back with more. `hides` (call), whether a call is housekeeping. `inks` (dark), the color of a text and the hues from which all looks are made for the paper. `theme`, the looks |
 
 Events for `@on`: `line` (each line of the session), `told` (line, text) for what came of a command of his, `ran`, `kept` and `refused` for what became of what he sent, `drawn`, `shows` and `grown` for the view, `linked`, `lost`, `focused`, `size`, `pressed` (name), and `key`, `type`, `paste`, `click`, `release`, `wheel` and `caret` for his hands.
 
