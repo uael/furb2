@@ -452,7 +452,7 @@ def told_state(agent, words=60):
   for how, at in states(agent)[:1]:
     if how["state"] == "stuck": return [("cannot go on", "warn", f"goes {agent}")]  # why stands once at the input, for all of that cause
     who, why, n = how.get("who", "").lstrip("@"), short(how.get("why") or "", words), sum(a.agent == agent for a in going())
-    return [(how["state"], "bold"), (f", {n} still run{'s' * (n == 1)}" if n else "", "dim"), ("  ", ""), (how.get("does") or "go on", "accent", f"goes {agent}"), (f"  by {who}" if who and who != agent else "", "dim"), (f": {why}" if why else "", "dim")]
+    return [(how["state"] + (f" until {clock(how['until'])}" if how.get("until") else ""), "bold"), (f", {n} still run{'s' * (n == 1)}" if n else "", "dim"), ("  ", ""), (how.get("does") or "go on", "accent", f"goes {agent}"), (f"  by {who}" if who and who != agent else "", "dim"), (f": {why}" if why else "", "dim")]
   return []
 @click("goes")
 def _(agent):

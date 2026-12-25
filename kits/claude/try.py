@@ -1032,7 +1032,7 @@ FEET = [  # the share used of each window of a and of b, whether the week of a w
   ((0.12, 0.85), (0.1, 0.1), False, [], 'a 85%  resets Tue 00:16'),
   ((0.12, 0.85), (0.1, 0.1), False, [('3 agents work', 'dim')], '3 agents work   a 85%  resets Tue 00:16'),
   ((0.12, 0.85), (0.1, 0.1), True, [], ''),
-  ((1.0, 0.1), (0.1, 0.3), False, [], ''),
+  ((1.0, 0.1), (0.1, 0.3), False, [], 'a 100%  resets 18:36'),
   ((1.0, 0.1), (0.1, 1.0), False, [], 'full until 18:36'),
 ]
 
@@ -1073,7 +1073,7 @@ def window(shown):
   failed = []
   bad = foot(shown)
   bad and failed.append('foot: ' + bad)
-  for old, new in ('(0 if ends < me.now else share, ends)', '(share, ends)'), ('if spent_ink(most) else', 'if 1 else'), ('    except ValueError: continue', '    except KeyError: continue'), ('min(opens)', 'max(opens)'), ('if not after and opens', 'if False'), ('* bool(below and told)', '* False'), (' or me.beside', ''):
+  for old, new in ('(0 if ends < me.now else share, ends)', '(share, ends)'), ('if spent_ink(share) and', 'if 1 and'), ('    except ValueError: continue', '    except KeyError: continue'), ('min(opens)', 'max(opens)'), ('if not after and opens', 'if False'), ('* bool(below and told)', '* False'), (' or me.beside', ''):
     try:
       seen = old in shown and foot(shown.replace(old, new))
     except ValueError:

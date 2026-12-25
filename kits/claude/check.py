@@ -160,13 +160,13 @@ def lists(w):
   """/claude_accounts in the window shows each account by the name that its person gave, with a bar for each limit, and a press puts one first."""
   toml = w.base / "home/furb.toml"
   toml.write_text(toml.read_text() + 'kits.claude.order = "list"\nkits.claude.accounts = [{ name = "work", token = { file = "~/work" } }, { name = "spare", token = { file = "~/spare" } }]\n')
-  w.until("to main +script"); w.until("spare 85%"); w.type("/claude_accounts\r")
+  w.until("to main +script"); w.until("work 100%  resets"); w.type("/claude_accounts\r")
   w.until(r"1  work  Acme .*limit reached, resets"); w.until("━ 100% used"); w.until(r"2  spare .*next"); w.until("━  12% used")
   w.press(*w.find("2  spare")); w.until(r"1  spare .*next"); w.until(r"2  work ")
   assert 'order = "list"' in (said := toml.read_text()) and said.index('"spare"') < said.index('"work"'), said
   assert "organization" not in w.text() and "n1" not in w.text(), w.text()
   w.type("\x1b"); w.until("What shall we do|is used first now")
-  w.resize(130, 34); w.type("go\r"); w.until("Accounts +used"); w.until(r"spare .*\d\d \w{3} .*85%.*\n.*work .*\d\d \w{3} .*100%"); assert "spare 85%" not in w.text(), w.text()  # the side tells them once it stands, and the foot no more
+  w.resize(130, 34); w.type("go\r"); w.until("Accounts +used"); w.until(r"spare .*\d\d \w{3} .*85%.*\n.*work .*\d\d \w{3} .*100%"); assert "work 100%  resets" not in w.text(), w.text()  # the side tells them once it stands, and the foot no more
 
 def signs_in(w):
   """He signs in from the window: a wrong code says why, and after the page of his browser what he said is answered with nothing more to press."""

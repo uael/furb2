@@ -125,11 +125,11 @@ def tends(w):
   w.resize(198, 50); w.until("to main +script")
   w.type("go\r"); w.until("It is said")
   for name in ("ash", "birch", "cedar", "doug", "elm", "fir", "gorse", "holly", "ivy"): w.type(f"/start_agent {name}\r"); w.until(f"(?m) {name} +idle")
-  w.point(9, 9); w.until("5 more idle")
+  w.point(9, 9); w.until("9 more idle")
 
   def picks(row, act):
     w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)  # on the folder, since a rest that a press ended is told only once the pointer rests again
-  w.press(*w.find("5 more idle")); w.until("show fewer"); w.point(9, 9)
+  w.press(*w.find("9 more idle")); w.until("show fewer"); w.point(9, 9)
   picks(" ash +idle", "put it into a group"); w.until("which group"); w.type("Trees\r"); w.until(" Trees.*\n.* ash +idle")
   picks(" birch +idle", "put it into a group"); w.until("which group"); w.type("Trees\r"); w.until(r"(?s) Trees.*\n.* ash +idle.*\n.* birch +idle")
   picks(" cedar +idle", "keep it at the top"); w.until(r" main .*\n.* cedar ★ +idle")

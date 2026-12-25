@@ -65,7 +65,7 @@ def card(agent, how):
   called = short(agent, max(12, breadth() - 21)) if says else agent  # what it does or asks keeps its place beside a long name
   if says[:1] == [("waiting for ", "dim")] and sum(len(p[0]) for p in says) > breadth() - 9 - len(over.deep + time_) - max(len(called), over.names): says = [("for ", "dim"), *says[1:]]  # the names matter more
   if says: called = called.ljust(over.names)  # what each one does begins in one column
-  return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1]), right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
+  return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1], *[f"how {agent}"] * bool(sign[0].strip())), right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
 
 @widget("accounts")
 def paid_by(wide):
@@ -155,17 +155,19 @@ def needs_you(those):
   return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" if asks_ else f"  {stuck_} cannot go on", "warn")] * bool(asks_ or stuck_)
 
 def few_of(cards, most):
-  """The agents that have a row at rest: main, the one of this page, who needs him, and up to so many more, who works first. One that had a row keeps it and its place while it works, so nothing jumps under the pointer."""
+  """The agents that have a row at rest: main, the one of this page, who needs him, and up to so many more. With many these are the ones that work, and one that ends keeps its row for ten seconds, so nothing jumps under the pointer."""
   must = [c for c in cards if c[0] in (me.first, view.agent, *(show("kept") or ())) or c[1][0] == 0]
-  more = sorted((c for c in cards if c not in must), key=lambda c: (c[1][0] == 3, c[0] not in over.kept))
-  more = more[:most + (len(more) == most + 1)]  # a row that says that one more is there takes the place of that one
+  more = sorted((c for c in cards if c not in must), key=lambda c: (c[1][0] != 1, c[0] not in over.kept))
+  if len(more) > most + 1: more = [c for c in more if c[1][0] == 1 or me.now - (c[1][2] or 0) < 10][:most]  # a row that says that one more is there takes the place of that one
+  for c in more:
+    if c[1][0] > 1 and (left := 10 - me.now + (c[1][2] or 0)) > 0: again(left)
   over.kept, those = {c[0] for c in more}, [*living()]
   return must + sorted(more, key=lambda c: (c[1][0] == 3, those.index(c[0]) if c[1][0] < 3 else 0))
 
 def rest_row(those):
   """One row for all others: a press shows each."""
   busy = sum(c[1][0] == 1 for c in those)
-  return box(text((f"{len(those)} more" + (f", {busy} working" if busy else " idle") + " ▸", "faint"), lead=over.deep + "  ", cut=True), edge="none", pad=2, on="idle all")
+  return box(text((f"{len(those)} more" + (f", {busy} working" if busy else " idle" * all(c[1][0] == 3 for c in those)) + " ▸", "faint"), lead=over.deep + "  ", cut=True), edge="none", pad=2, on="idle all")
 
 def end_row(under, indent):
   """The row below the list: how many stand below, and the way back to the short list, which stands here at any height of the window."""
@@ -187,6 +189,7 @@ def side():
   work_ = show("work", wide - 4, (me.height - 20) // 4)
   work_ = work_ and box(work_, edge="none", pad=2)
   most = me.height - sum(tall(n) + 1 for n in under_) - 1 - (tall(work_) + 1 if work_ else 0)
+  if work_ and most < min(len(cards), 7) + 5: most, work_ = most + tall(work_) + 1, None  # an opened context needs the height, and its bar stands always
   near_ = show("near", wide - 4, max(2, most - min(len(cards), 7) - 4))
   before_, own_, others = near_ or ([], [], [])  # its own row begins with what stands before the name
   over.deep = " " * len(own_[0][0]) if own_ else ""
@@ -244,16 +247,23 @@ def _(what):
 def _(what): return [] if what == "all" else sorts("menu")["file"](what)
 @tip("altered")
 def _(what): return sorts("tip")["file"](what) if what != "all" else [("click to fold them" if over.files else "click to show each file", "faint")]
-@click("agent")
+@click("agent", "how")
 def _(name): go(name); over.open = False
 @on("pressed")
 def _(name):
-  if name.split(" ")[0] not in "agent key tell idle altered do goes heading joins several archive names context by pasts".split(): over.open = False
+  if name.split(" ")[0] not in "agent how key tell idle altered do goes heading joins several archive names context by pasts".split(): over.open = False
 @tip("agent")
 def _(name):
   one = agents.get(name, {})
-  still = [p for p in told_state(name) if len(p) < 3] or [p[:2] for p in pieces(stands(name)[3])] * bool(waited(name))  # how it stands is cut in its row, and why too
-  return [(f"{name}  ", "bold"), *still, ("   " * bool(still), ""), (one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   said something that you have not read" * (name in not_looked()), ""), ("   click to open it" if name != view.agent else "", "faint")]
+  still = [p[:2] for p in pieces(stands(name)[3])] * bool(waited(name))  # whom it waits for is cut in its row
+  return [(f"{name}  ", "bold"), *still, ("   " * bool(still), ""), (one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   click to open it" if name != view.agent else "", "faint")]
+
+@tip("how")
+def _(name):
+  """The word for the sign of a row and since when. The rest of the row tells what a click there does."""
+  _, sign, at, says = stands(name)
+  if not sign[0].strip(): return [("said something that you have not read", "")]
+  return [*([p for p in told_state(name) if len(p) < 3] or [p[:2] for p in pieces(says)]), (f"  since {clock(at)}" if at else "", "faint")]
 
 @widget("list open")
 def _(): return over.open  # whether the list stands over a narrow window, for a kit

@@ -89,7 +89,7 @@ crossed = types.SimpleNamespace(id="", left=0.0)
 def pointed():
   """The session or the agent under the pointer. On the way from its name to its cross the pointer rests nowhere for a moment, and the cross stays for that."""
   word, _, id = me.rests.partition(" ")
-  if word in ("switch", "archive", "names", "agent"): crossed.id, crossed.left = id_of(id) if word == "agent" else id, 0.0
+  if word in ("switch", "archive", "names", "agent", "how"): crossed.id, crossed.left = id_of(id) if word in ("agent", "how") else id, 0.0
   elif crossed.id:
     crossed.left = crossed.left or me.now
     if me.now - crossed.left >= 0.5: crossed.id = ""
@@ -340,13 +340,13 @@ def _(): return several("archive", "retire") if picks("agent") else []
 def _(below, agent, how):
   if not below or below[0] != "b" or agent == me.first: return below
   _, o, (_, more, said) = below
-  (sign_, look_), *rest = more["lead"]
-  if picks("agent"): o["on"], (mark_, look_) = f"joins {id_of(agent)}", ring(id_of(agent)); sign_ = sign_[:-2] + mark_
+  (sign_, look_, *how_), *rest = more["lead"]
+  if picks("agent"): o["on"], (mark_, look_), how_ = f"joins {id_of(agent)}", ring(id_of(agent)), []; sign_ = sign_[:-2] + mark_
   elif pointed() == id_of(agent):
     more["right"] = text("", right=signs(id_of(agent), sum(len(said_) for said_, *_ in more["right"])))[1]["right"]
   if apart(agent, how[0]) or told.chosen.get("groups", {}).get(id_of(agent)): sign_ = "  " + sign_; said[0] = [said[0][0].removesuffix("  "), *said[0][1:]]  # what each one does still begins in one column
   if (star := kept_sign(id_of(agent)))[0]: said[0:1] = [[said[0][0].rstrip(), *said[0][1:]], [*star], [" " * max(0, len(said[0][0]) - len(said[0][0].rstrip()) - 2), ""]]
-  more["lead"] = [[sign_, look_], *rest]
+  more["lead"] = [[sign_, look_, *how_], *rest]
   return below
 
 @click("heading")
@@ -436,7 +436,7 @@ def _(id):
   if state_ == "ended": all_ = [one for one in all_ if one[0] != "pause it"]
   return all_ if id != me.session else [one for one in all_ if one[0] in ("rename it", "put it into a group", "pause it", "let it go on", "stop its work")]
 
-@menu("agent")
+@menu("agent", "how")
 def _(agent):
   all_ = choices(id_of(agent), "agent", [["go there", lambda: pressed(f"agent {agent}")]], any(a.by for a in running(agent)), [["copy its name", lambda: copy(agent)], ["bring it back", lambda: tell(act="beside", id=id_of(agent))] if id_of(agent) in chose("aside", []) else ["archive it", lambda: does("archive", [id_of(agent)])], ["retire it", lambda: pressed(f"retires {id_of(agent)}")]])
   return all_ if agent != me.first else [one for one in all_ if one[0] not in ("let it go from the top", "keep it at the top", "put it into a group", "choose several", "archive it", "retire it")]

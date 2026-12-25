@@ -72,17 +72,21 @@ def accounts():
 
 @wrap("counts")
 def limits(below):
-  """The account that answers next, once most of it is used, and when the first one opens again while all are full. The list and the side tell the rest."""
+  """The accounts of which most is used, the fullest first and whole ones left out where the room ends, and when the first one opens again while all are full. The list and the side tell the rest."""
   if dialogs or me.beside or not (those := accounts()): return below
   after, opens = serves(those)[1], [a.opens for a in those if a.opens]
-  most, ends = max((known for kind, known in after.windows.items() if kind in SPANS), default=(0, 0)) if after else (0, 0)
-  told = [(f"full until {hour(min(opens))}", "warn", "accounts")] if not after and opens else [(f"{called(after.name)} {most:.0%}", spent_ink(most), "accounts"), (f"  resets {hour(ends)}", "dim", "accounts")] if spent_ink(most) else []
+  told = [(f"full until {hour(min(opens))}", "warn", "accounts")] if not after and opens else []
+  for (share, ends), name in sorted(((max((known for kind, known in a.windows.items() if kind in SPANS), default=(0, 0)), called(a.name)) for a in those), reverse=True):
+    one = [("   " * bool(told), ""), (f"{name} {share:.0%}", spent_ink(share), "accounts"), (f"  resets {hour(ends)}", "dim", "accounts")]
+    if spent_ink(share) and (after or not opens) and (not told or sum(len(p[0]) for p in told + one) < me.width - 60): told += one
   return [*(below or []), *[("   ", "")] * bool(below and told), *told]
 
 @wrap("accounts")
 def shares(below, wide):
   """The limit of each account that is used most, one row each in the side, with when it resets, which the side shows once that matters. A free reset goes before it, since he can use it now."""
   made, those = [], accounts()
+  first = serves(those)[1]
+  those.sort(key=lambda a: (a is not first, not a.free))  # who answers now, then who steps in after it
   names = max([5, *(len(row[0]) for row in below or []), *(len(called(a.name)) for a in those)])  # the row of another kit can still follow
   for a in those:
     if not a.windows and not a.state and not a.key and (a.name != "login" or a.org): made.append((called(a.name), "", "", None, "accounts"))  # it answered nobody yet
