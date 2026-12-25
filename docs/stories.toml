@@ -751,7 +751,7 @@ lines = [
   { says = "ctrl+s puts the draft away with its files and images, and brings it back whole.", run = "flows:puts-away", at = "crates/furb-window/widgets" },
   { says = "A draft that he lets go of, or that waits in a window that closes, comes back with the arrow up as he wrote it, with what he pasted. A message that no link took comes back with the name of its agent.", run = "hands", at = "crates/furb-window/widgets" },
   { says = "A list that an agent opens while he writes takes none of his keys before tab, and stands above his draft.", run = "hands", at = "crates/furb-window/widgets" },
-  { says = "He takes single points of an answer into his input as quotes, writes below each, and the agent gets each reply with its point.", at = "crates/furb-window/widgets" },
+  { says = "He takes single points of an answer into his input as quotes, writes below each, and the agent gets each reply with its point.", run = "window:takes_points", at = "kits/excerpts" },
   { says = "A message can wait until the work rests: he sees it stand there, and can change it or take it back.", at = "crates/furb-window/widgets" },
 ]
 

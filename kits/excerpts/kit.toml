@@ -1,0 +1,3 @@
+title = "Points of an answer"
+about = "By /quote the points of the last answer stand in a list. Those that you tick come into your message as quotes, with room below each for your words."
+default = true  # whether each agent runs it from its start
