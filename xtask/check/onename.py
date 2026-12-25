@@ -9,7 +9,9 @@ The control plants such a color in each of these files, such a name at the end o
 # when = "commit"
 # reads = ["crates/furb-window/widgets", "kits/*/*.py"]
 # ///
-import ast, functools, pathlib, re, sys
+import ast, functools, gc, pathlib, re, sys
+
+gc.disable()  # it keeps the trees of all files, and each look for garbage would walk through them
 
 folder = pathlib.Path(__file__).resolve().parents[2] / "crates/furb-window/widgets"
 FIRST = ["window.py", "widgets.py"]  # the doors, then the page. The others run after these, by name
@@ -26,13 +28,17 @@ def rows(text):
   """Each statement at the top of a file: its line, the names that it binds, and those that it reads as the file runs. Kept, since each planted name asks all files again."""
   return [(row.lineno, sorted(bound(row) - {"_"}), set() if isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else {one.id for one in ast.walk(row) if isinstance(one, ast.Name) and isinstance(one.ctx, ast.Load)}) for row in ast.parse(text).body]
 
-def twice(where, text):
+@functools.cache
+def body(text): return ast.parse(text).body
+
+def twice(where, body):
   """Each name that a file binds again though nothing at its top used the first: only the later one is there when a def runs. What a comprehension names is its own."""
   had, found = {}, []
-  for row in ast.parse(text).body:
-    own = {one.id for part in ast.walk(row) if isinstance(part, ast.comprehension) for one in ast.walk(part.target) if isinstance(one, ast.Name)}
-    if not isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+  for row in body:
+    own = set()
+    if not isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):  # a def binds its own name alone, so nobody walks through it: that took most of the time
       for one in ast.walk(row):
+        if isinstance(one, ast.comprehension): own |= {name.id for name in ast.walk(one.target) if isinstance(name, ast.Name)}
         if isinstance(one, ast.Name) and isinstance(one.ctx, ast.Load): had.pop(one.id, None)
     for one in sorted(bound(row) - own - {"_"}):
       if one in had: found.append(f"FAULT {where}:{row.lineno} binds {one} again, which hides that of line {had[one]}: nothing used it before")
@@ -52,9 +58,9 @@ def taken(texts):
     held |= mine
   return found
 
-def inked(where, text):
+def inked(where, body):
   """Each color that stands in a widget as a number: nobody made it for the paper of this terminal."""
-  return [f"FAULT {where}:{one.lineno} names the color {found[0]} by hand: give it a word in looks_on() of crates/furb-window/widgets/widgets.py" for row in ast.parse(text).body if not (bound(row) & {"looks_on", "seen_on", "me"})
+  return [f"FAULT {where}:{one.lineno} names the color {found[0]} by hand: give it a word in looks_on() of crates/furb-window/widgets/widgets.py" for row in body if not (bound(row) & {"looks_on", "seen_on", "me"})
     for one in ast.walk(row) if isinstance(one, ast.Constant) and isinstance(one.value, str) and (found := re.search(r"#[0-9a-fA-F]{6}\b", one.value))]
 
 texts = {name: (folder / name).read_text() for name in files}
@@ -65,13 +71,13 @@ if missed or len(files) < 4: sys.exit(f"FAULT the control is not seen in {missed
 root = folder.parents[2]
 every = {str(path.relative_to(root)): path.read_text() for path in sorted([*root.glob("kits/*/*.py"), *folder.glob("*.py")])}
 for where, text in every.items():
-  found += (own := twice(where, text))
-  first = next((row.name for row in ast.parse(text).body if isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef)) and row.name != "_"), None)
-  if first and len(twice(where, text + f"\n{first} = 1\ndef {first}(): pass\n")) <= len(own): sys.exit(f"FAULT the control of a name that is bound twice is not seen in {where}")
+  found += (own := twice(where, body(text)))
+  first = next((row.name for row in body(text) if isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef)) and row.name != "_"), None)
+  if first and len(twice(where, [*body(text), *body(f"{first} = 1\ndef {first}(): pass")])) <= len(own): sys.exit(f"FAULT the control of a name that is bound twice is not seen in {where}")
 inks = {where: text for where, text in every.items() if where.startswith("crates") or where.endswith("/window.py")}
 for where, text in inks.items():
-  found += (own := inked(where, text))
-  if len(inked(where, text + '\ndef _(): return text(("a", "#c9849b"))\n')) != len(own) + 1: sys.exit(f"FAULT the control of a color by hand is not seen in {where}")
+  found += (own := inked(where, body(text)))
+  if len(inked(where, [*body(text), *body('def _(): return text(("a", "#c9849b"))')])) != len(own) + 1: sys.exit(f"FAULT the control of a color by hand is not seen in {where}")
 if len(every) < 100: sys.exit(f"FAULT only {len(every)} files of kits and the window were read")
 print("\n".join(found) or f"{len(every)} files bind no name twice. {len(files)} files of crates/furb-window/widgets/, no name is taken in silence. No color stands by hand in {len(inks)} files. The control was seen in {len(files) - 2}")
 sys.exit(bool(found))

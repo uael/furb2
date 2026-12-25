@@ -82,7 +82,7 @@ def opens():
 # All keys.
 
 KEYS = {
-  "Write": {"enter": "Send. Or take the lit row", "shift+enter": "Begin a new line", "up": "Your message before. Or the row above", "tab": "Take what is offered. Or go to the question", "ctrl+r": "Write Python. The same key goes back to words", "ctrl+s": "Save the draft. The same key brings it back", "ctrl+g": "Write in your own editor"},
+  "Write": {"enter": "Send. Or take the lit row", "shift+enter": "Begin a new line", "up": "Your message before. Or the row above", "tab": "Take what is offered. Or go to the question", "ctrl+r": "Search what you sent. Enter puts it into the input", "ctrl+y": "Write Python. The same key goes back to words", "ctrl+s": "Save the draft. The same key brings it back", "ctrl+g": "Write in your own editor"},
   "Read": {"pageup": "Half a screen up", "pagedown": "Half a screen down", "alt+pageup": "", "alt+pagedown": "", "ctrl+end": "Go to the newest row", "ctrl+f": "Find in this session", "ctrl+l": ""},
   "Go": {"ctrl+p": "Find all that you can do", "f1": "See what you can do here", "f2": "Choose the model", "f3": "Choose the effort", "f4": "Show what fills the context", "f6": "Change the settings", "ctrl+b": "Show or hide the sidebar", "shift+tab": "Go to the next agent", "alt+left": "Go to the view before. In a draft one word back", "alt+right": "Go to the view after. In a draft one word on", "f7": "Begin this window anew. Your draft stays"},
   "Stop": {"esc": "Go one step back. Twice stops the work, or rewinds at rest", "ctrl+c": "Empty the input. Or close what is open", "ctrl+d": "Close the window. Work goes on"},
@@ -102,7 +102,7 @@ def keys_():
     also = [k for k in by.pop(f, [])]
     made.append((group, one, also, words or said_by(f)))
   for f, (one, *also) in by.items(): theirs.append(("Of your kits", one, also, said_by(f)))
-  return made[:7] + theirs + made[7:]
+  return [one for one in made if one[0] == "Write"] + theirs + [one for one in made if one[0] != "Write"]
 def said_by(f): return (inspect.getdoc(f) or "").split("\n")[0].rstrip(".") or "It says nothing of itself"
 
 @wrap("deeds")

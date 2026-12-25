@@ -14,6 +14,8 @@ Put a fact into a row that exists before you add a row, and a row beside a part 
 
 - What he wrote with spaces in it goes to a command as a plain argument, as `/progress id=wish1 ['Paint it']`, since `key=value` takes one word.
 - While `me.beside` the side tells the accounts, so your foot says nothing of them.
+- Another way out for his draft, as a key that sends it later: a flag of yours, `press("enter")`, and `@wrap("says")` that turns `say` into a `command` while the flag is set, so the chips, the history and the name in front go as by enter. `emit("fill", words)` brings such a text back with its chips, as `kits/followups/window.py`.
+- To move the page to a thing: `state("places")[view.agent] = [key, rows below the screen]`, then `emit("shows", view.agent)`, and once more after `laid`, since a height that was never drawn is a guess, as `kits/shortcuts/window.py`.
 - A list of what your kit has, to find by a word and to turn on or off, is `@wrap("deeds")` with `deed(name, does, about=.., group="Skills", rare=True, stays=True, says=("turn on", "mention"), also=..)`, then `show("lists", "Skills", "Search skills")` in your command, as `kits/skills/window.py`.
 
 What only one kit needs stands in that kit. `crates/furb-window/widgets/AGENTS.md` says what holds for the widgets of furb itself.
@@ -71,7 +73,7 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 | what is computed again | `cache = types.SimpleNamespace(key=None, rows=[])`, and an attribute that you put on a `Call` or an `Item`, which lives as long as the window | until the file changes |
 
 What the agent of your kit holds, such as a mode or a bound, reaches each window as one open call to `@people`, as `_tell` in `kits/ceiling/agent.py`: put your values beside `state` and `goes`, which says that the agent works on. Without `a.by = None` its ask waits for it, and the agent is asked no more. `posture(a.words)` gives that dict here. When it changes, end the old call and make a new one.
-In the first frames after a restart `calls` is still empty, so nothing seems to be open: empty no state there.
+In the first frames after a restart `calls` is still empty, so nothing seems to be open: empty no state there. `me.who` and `me.commands` are empty as long: until `me.whole` show what the last frame knew, kept in `state()` by `@on("drawn")`.
 Each part of the state is changed by functions of one file alone, so one search finds what an event changes. `state()` holds what JSON can, and is kept once an attribute gets another value: `own.shut = [*own.shut, path]` is kept, and `own.shut.append(path)` is not. A field that a new version adds comes with its first value.
 A dict that `@on("line")` fills is empty after each save of the file, since no line comes twice. So take what was said from `calls`, `asked` and `orders`: an effect of row 12 is the call `answer12` or `forget12`, with its words.
 
