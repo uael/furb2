@@ -303,9 +303,10 @@ def by_line(said):  # of a text that was colored as one, since a line inside of 
   return [[p for p in line if p[0]] for line in made]
 def fenced(said, name, first=1):  # a line that is too long goes on below its own indent
   made, rows = [], by_line(code(said, name or "py"))
+  high = max(3, len(str(first + len(rows) - 1)))
   for n, line in enumerate(rows, first):
     if pad := re.match(" {0,24}", line[0][0] if line else "")[0]: line[0][0] = line[0][0][len(pad):]
-    lead = [(f"{n:>3}  " if any(p[0] for p in line) else " " * 5, "faint aside")] * (len(rows) > 1 and name.lower() in LANGUAGES) + [(pad, "")]  # a number alone in its row is no line of a copy
+    lead = [(f"{n:>{high}}  ", "faint aside")] * (len(rows) > 1 and name.lower() in LANGUAGES) + [(pad, "")]
     made.append(text(*line, lead=lead, right=(f"  {name}", "faint aside") if n == first and name else None))
   return column(*made)
 def markdown(said, wide=0, base="", deep=0):

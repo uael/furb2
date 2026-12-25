@@ -501,7 +501,7 @@ impl Painter {
       let (mut text, mut on, mut aside) = (String::new(), 0, false);
       for cell in line.iter().take(marks.end).skip(marks.start).filter(|cell| cell.glyph != HALF) {
         let beside = cell.style.marks & ASIDE != 0;
-        aside |= beside && cell.glyph != SPACE && cell.glyph != BAR;
+        aside |= beside && !matches!(cell.glyph, SPACE | BAR | 48..58); // a number alone stands beside an empty line of code
         put(&self.clusters, &mut text, if beside { SPACE } else { cell.glyph });
         on |= cell.style.marks;
       }
@@ -1333,6 +1333,16 @@ mod tests {
     assert_eq!(went((5, 5), (6, 1)), Vec::<String>::new());
     painter.take(5, 5, true);
     assert_eq!(painter.picked(), [], "an empty row has no line to take");
+  }
+
+  /// The empty lines of a block of code went out of each copy once their numbers showed.
+  #[test]
+  fn an_empty_line_of_code_stays_in_what_is_taken_and_a_frame_does_not() {
+    let line = |lead: &str, said: &str| json!(["t", {"lead": [[lead, "aside"]]}, [[said, ""]]]);
+    let (mut painter, _) = drawn(&json!(["c", {}, [line("1  ", "one"), line("2  ", ""), line("3  ", "two"), line("└  ", ""), line("4  ", "three")]]), 20, 5);
+    painter.mark(Some((0, 0)));
+    painter.drag(4, 19);
+    assert_eq!(painter.picked().iter().map(|(row, ..)| row.trim()).collect::<Vec<_>>(), ["one", "", "two", "three"]);
   }
 
   #[test]
