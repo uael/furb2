@@ -584,7 +584,7 @@ def program(i):
   odd = [*dict.fromkeys(wrong for b in those if (wrong := fault_of(b)) and not re.search(rf"\bok ?= ?[(\[{{][^)\]}}]*\b{b.value[0]}\b", code))]  # it stands at the right, where no width cuts it. A code that the program names in ok= is none
   sign = ("✗ ", "dim" if mended or not bad else "bad") if (bad or odd and not live_) and how == "shut" else ("  ", "") if live_ and how == "shut" else ("■ ", "dim") if how != "shut" and those and those[-1].error == "stopped" else ("  ", "")
   who = [] if a.agent == view.agent else [(a.agent + "  ", "bold")]
-  lasted = ends - a.end
+  lasted = ends - min([b.at for b in those] + [a.end])  # a step runs while the reply is still written, and no part takes longer than the whole
   took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 and not (how != "shut" and live_ and max(b.lasted for b in live_) >= lasted - 1) else ""  # the line that runs says the same
   told = [(one[0], "dim" if one[1] == "bad" and mended else one[1], *one[2:]) for one in summed(those, bad, how == "shut")]
   why = plain(str(bad[1])).strip() if bad and not mended and how == "shut" and not re.match(r"exit \d+: ", str(bad[1])) else ""  # a fault says why at once

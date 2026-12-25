@@ -363,7 +363,7 @@ class Hand:
           lit = lit if here and min(here) <= x <= max(here) else []
           if hand == bool(lit): break
         if hand or lit:
-          cells = lit or [(a, y) for a in range(x, next((a for a in range(x, len(signs)) if signs[a] == " "), len(signs)))]
+          cells = lit or [(a, y) for a in range(x, next((a for a in range(x, len(signs)) if signs[a] == " "), len(signs)))] or [(x, y)]
           text = " ".join("".join(row[a][0] for a, b in cells if b == y).split())
           found.append([(x + 1, y + 1), cells, text, bool(lit), hand]); seen |= {*cells}
     self.point(self.w.size[0], 1); self.rest()
