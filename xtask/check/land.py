@@ -493,6 +493,7 @@ def main():
     must("git", "fetch", "-q", "origin", "main")
     return land(must("git", "rev-parse", "origin/main"), brings=True) if ran("git", "merge-base", "--is-ancestor", "origin/main", "main")[0] else print("main holds it already")
   if not names or names != words[:at] + words[at + 2:] or " " not in names[0] or not (names[1:] or draft): sys.exit(__doc__)
+  if not re.match(r"[\w/`][^\n]+(\n\n|\nMends: |\n?\Z)", names[0]): sys.exit(f"nothing moved: this is no title: {names[0][:80]!r}. It is one line that begins with a word, and what more you say stands below an empty line")  # a slice of a program that cut its own title out by a pattern stands in main for good
   if urgent and not re.match(r"(fix|perf|revert)\b", names[0]): sys.exit("nothing moved: `--now` is for a title that begins with fix, perf or revert, since each move of target/ready stops the session of a person. Without it this comes there within 30 minutes")
   land(taken(names[0] + (f"\n\nAt once, since without it: {urgent}" if urgent else ""), names[1:], draft), draft=bool(draft), urgent=bool(urgent))
 

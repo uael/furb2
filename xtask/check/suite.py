@@ -138,10 +138,11 @@ def keeps(home, state): new = kept(home).with_suffix(".new"); new.write_text(jso
 def reds():
   """Each check that is red on main, by who owes it, and each that chance broke in the last day."""
   state = known(above()); ago = lambda at: f"{(time.time() - at) / 3600:.1f} h"
-  for who in sorted({who for row in state["owes"].values() for who in row["who"]}):
-    print(who, *(f"  {name}, {ago(row['since'])}{', and holds his landings' * row['made']}: {row['fault'][:160]}" for name, row in state["owes"].items() if who in row["who"]), sep="\n")
-  if chance := {name: row for name, row in state["once"].items() if time.time() - row[1] < DAY}: print("by chance, and held alone", *(f"  {name}, {row[0]} times, the last {ago(row[1])} ago: {row[2][:160]}" for name, row in chance.items()), sep="\n")
-  print(f"{len(state['owes'])} red, {sum(row['made'] for row in state['owes'].values())} hold who broke them")
+  checks = door.found(door.tree("reds")); chance = {name: (*row[:3], door.owner(checks[name].get("file", "crates")), *row[3:], "")[:5] for name, row in state["once"].items() if time.time() - row[1] < DAY and name in checks and name not in state["owes"]}
+  for who in sorted({who for row in state["owes"].values() for who in row["who"]} | {row[3] for row in chance.values()}):
+    print(who, *(f"  {name}, {ago(row['since'])}{', and holds his landings' * row['made']}: {row['fault'][:160]}" for name, row in state["owes"].items() if who in row["who"]),
+          *(f"  {name}, by chance, {row[0]} times, the last {ago(row[1])} ago{f' in {row[4]}' * bool(row[4])}, and no run is green while it does: {row[2][:160]}" for name, row in sorted(chance.items(), key=lambda one: -one[1][0]) if row[3] == who), sep="\n")
+  print(f"{len(state['owes'])} red, {sum(row['made'] for row in state['owes'].values())} hold who broke them, {len(chance)} by chance")
 
 def gives(name, who):
   """Hands a red check to who broke it, when watch() named another."""
@@ -206,7 +207,7 @@ def watch():
         chance = row.get("once") or was and not git("log", "-1", "--format=%h", f"{was}..{one['sha']}", "--", *row["places"])  # red and then green with nothing changed
         state["shaky"][name] = STEADY if chance else max(0, state["shaky"].get(name, 0) - 1)
         if not row.get("once"): continue
-        many, at_, _ = state["once"].get(name, [0, 0, ""]); state["once"][name] = [many + 1, int(time.time()), row["once"][0]]
+        many, at_, *_ = state["once"].get(name, [0, 0]); state["once"][name] = [many + 1, int(time.time()), row["once"][0], ref.removeprefix(SHELF)]
         if time.time() - at_ > DAY: told.setdefault(door.owner(row["file"]), []).append(f"`{name}` failed once at GitHub on {one['sha'][:9]} and held when it played alone, so chance breaks it and it proves nothing. It counts as red until it held for a day: {' | '.join(row['once'])[:600]}")
     else:
       silent = [group["checks"] for n, group in enumerate(one["groups"]) if f"{run}-{n}" not in refs]

@@ -118,6 +118,8 @@ def words(box, plant=None):
   code, said = land("feat: One that does not build", built)
   if not code or git("rev-parse", "main", at=main) != stands or f" M {built}" not in git("status", "--porcelain", at=main): return f"one that does not build ended with {code} and moved something: {said}"
   git("checkout", "--", built, at=main)
+  code, said = land("')[1]\nprint(await lands(title, paths))", "kits/web")
+  if not code or "this is no title" not in said: return f"a piece of a program as a title gives {code}: {said}"
   (main / "kits/web/agent.py").write_text("<<<<<<< HEAD\none = 1\n=======\none = 2\n>>>>>>> other\n")
   code, said = land("feat: One that was merged in haste", "kits/web")
   if not code or "kits/web/agent.py (>>>>>>> other)" not in said or git("rev-parse", "main", at=main) != stands: return f"the marks of a conflict give {code}: {said}"
@@ -259,6 +261,7 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("a text from before takes back what landed", "and went and went <= new", "and not went and went <= new", "over an older text", overs),
   ("an older copy takes one line of another out", "if large and all(", "if False and all(", "undoes one line of another", overs),
   ("nobody may take a commit back", "if old not in said.result()]", "]", "names what he takes back", overs),
+  ("a piece of a program is a title", 'if not re.match(r"[', 'if [] and not re.match(r"[', "as a title gives", words),
   ("the marks of a conflict land", 'elif re.match(r"\\+(<{7}|>{7}) ", row)', "elif False", "marks of a conflict", words),
   ("a law loses its line", 'if (law["line"] in gone or', "if (False or", "the line of a law goes away", laws),
   ("a law begins with a line that stands nowhere", ' or (law["at"], law["line"]) not in known)', ")", "a law that quotes no line", laws),
