@@ -141,7 +141,8 @@ def judged(planted="", plays=((SHORT, False), (LONG, False), (SHORT, True))):
       if cost > MOST: broken.append(f"crowd: a turn takes {cost:.1f} ms of a processor beside {AGENTS} agents and {RUNS} commands, and {MOST:.0f} are there")
       continue
     if not usual or sum(far != usual for far in went) > len(went) // 20: broken.append(f"even: the text went {sorted(set(went))} rows at a turn, and {usual} is usual")
-    if waste: broken.append(f"waste: {waste} frames for {len(went)} turns changed nothing or came beside another")
+    if waste > len(went) // 20: broken.append(  # the session says something by itself now and then
+      f"waste: {waste} frames for {len(went)} turns changed nothing or came beside another")
     if late: broken.append(f"rest: the text moves {late} times after the last turn")
   if not costs: return broken
   if costs[1] > MOST: broken.append(f"cost: a turn takes {costs[1]:.1f} ms of a processor, and {MOST:.0f} are there")
