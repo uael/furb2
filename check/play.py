@@ -10,6 +10,7 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
   $ COMMAND             in a shell of that folder
   see, once, state, gone  TEXT stands there, stands there one time, stands in how it is now, or no more: on the screen, or in the rows and the state, or in what the command wrote, whichever acted last
   still/3 TEXT, reads   in each frame of three seconds the text stands there and goes one way alone, or each letter has a contrast of 3 to its paper
+  moves/3, calm/3 TEXT  its letters change their colors within three seconds, or never do
   raw REGEX, clip TEXT  the window wrote it, as \\x1b\\[\\?1049l, or it lies in the clipboard, by OSC 52 or pbcopy
   holds COMMAND         a command of a shell ends well, tried until it does
   name REGEX            the same, and $1 is its group in all later steps. It takes the first place, and a kit runs a command of its own at the start: `name (bash\\d+) bash reply` is one of a reply
@@ -220,7 +221,7 @@ class World:
     got = [base64.b64decode(one).decode(errors="replace") for one in re.findall(rb"\x1b\]52;c?;([A-Za-z0-9+/=]+)", self.face.wrote)]
     return " ".join([*got, (self.at / "clip").read_text() if (self.at / "clip").exists() else ""])
   def step(self, line):
-    for n, name in [*enumerate(self.names, 1), ("P", str(self.folder)), ("R", str(root))]: line = re.sub(rf"\${n}(?!\w)", lambda _: name, line)
+    for n, name in [*enumerate(self.names, 1), ("P", str(self.folder)), ("R", os.environ.get("STILL", str(root)))]: line = re.sub(rf"\${n}(?!\w)", lambda _: name, line)
     verb, _, rest = line.partition(" ")
     verb, _, seconds = verb.partition("/")
     seconds, shows = float(seconds or 5), lambda: " ".join(self.face.text().split())
@@ -273,6 +274,12 @@ class World:
         while went and went[-1] is None: went.pop()  # it went out at the top
         if not went or None in went: raise Red(f"for a moment it stood nowhere, or nothing was drawn: {rest}")
         if len({b > a for a, b in zip(went, went[1:]) if a != b}) > 1: raise Red(f"it went up and down: {rest}")
+      case "moves" | "calm":
+        looks, end = set(), time.monotonic() + seconds
+        while time.monotonic() < end:
+          if at := self.face.at(rest): looks.add(tuple(self.face.screen.buffer[at[1] - 1][at[0] - 1 - len(rest) // 2 + n].fg for n in range(len(rest))))
+          time.sleep(0.02)
+        if (len(looks) > 1) != (verb == "moves") or not looks: raise Red(f"its letters had {len(looks)} looks: {rest}")
       case "reads":
         if bad := self.face.faint(float(rest or 3)): raise Red(f"too faint to read: {bad}")
       case "name": self.names.append(self.until(lambda: re.search(rest, shows()), seconds, f"nothing is named {rest}")[1])

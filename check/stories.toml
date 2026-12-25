@@ -60,14 +60,15 @@ do {"do": "ask", "text": "Is it done?", "type": "bool"}
 see True
 read not yet'''
 begins-again = '''tui window 1 | When his message ends a reply that had written nothing, it begins again with his words, and nothing says stopped
-model pause 4\nsay("late")
+model pause 15\nsay("late")
 open
 type One
 key enter
-see One
+see/9 Thinking
+wait 2
 type Two
 key enter
-see/3 heard: Two
+see/6 heard: Two
 gone stopped'''
 stands = '''core model 1 | With one word he hears where things stand, his last wish first and none left out'''
 closable = '''core real 9 | He asks whether a session can be closed, and reads yes, or what is open, not pushed or left on the disk
@@ -383,12 +384,19 @@ state waits
 state sleep 63.1'''
 word = '''tui window 1 | When nothing moves the window says in one word which it is, at rest, waiting, thinking, stuck or gone, and since when
 model pause 2\nawait bash("sleep 2.5")\nsay("over")
-open
+model waits the host is busy\npause 2\nsay("two")
+open 100x30
 type Go
 key enter
-see Thinking
+see/9 Thinking
 see Waiting
 see over
+see Done
+type And now
+key enter
+see/9 Stuck
+see the host is busy
+see two
 see Done
 type /pause
 key enter
@@ -490,7 +498,17 @@ see Waiting
 see late
 gone asyncio
 gone Computed'''
-mended = '''tui window 9 | When something that had failed works again one quiet line says so, and what had stopped it'''
+mended = '''tui window 9 | When something that had failed works again one quiet line says so, and what had stopped it
+model waits the network is away\npause 3\nsay("over")
+open 100x30
+type Go
+key enter
+see/9 Stuck
+see the network is away
+see over
+see It goes on after
+see What held it: the network is away
+see Done'''
 tells = '''tasks real 9 | While a wish of his is in work he is told what changed or what holds it up, so twenty minutes away never end with nothing'''
 
 [calls-me]
@@ -814,14 +832,20 @@ see heard: What is it?'''
 
 [gets-it-back]
 damaged = '''daemon real 7 | A log that is lost, damaged or written over comes back from its spare and says so, and with no spare the session begins anew and its agent reads what is missing
-say Hello
-see heard: Hello
-wait 2
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "say", "in": "two", "text": "Hello"}
+holds/20 furb log two | grep "heard: Hello"
+wait 3
 kill daemon
-$ find ../h -name log -exec sh -c 'head -c 8192 /dev/zero | dd of="$0" conv=notrunc' {} \;
-say Again
-see/15 heard: Again
-see heard: Hello'''
+$ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; furb ask two "What is it?"; furb log two
+see heard: What is it?
+see heard: Hello
+see You go on from its second copy
+kill daemon
+$ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; rm -r ../h/spares; furb ask two "What now?"; furb log two
+see heard: What now?
+see It had no second copy, so you begin anew
+gone heard: Hello'''
 aside = '''daemon real 7 | One session that ends the daemon at each start is set aside by name, and all others work
 do {"do": "begin", "folder": "$P", "name": "two"}
 do {"do": "say", "in": "two", "text": "Hello"}
@@ -842,14 +866,15 @@ file ../h/furb.toml model = = 3\n
 $ furb begin one
 see furb.toml'''
 repair = '''daemon real 7 | One command repairs what does not start, or opens the furb of before
-say Hello
-see heard: Hello
-wait 2
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "say", "in": "two", "text": "Hello"}
+holds/20 furb log two | grep "heard: Hello"
+wait 3
 kill daemon
-$ find ../h -name log -exec sh -c 'head -c 8192 /dev/zero | dd of="$0" conv=notrunc' {} \; ; echo no list > "$FURB_HOME/index"; furb repair
+$ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; rm -f ../h/index-*; echo this is no list of the sessions at all > ../h/index; furb repair
 see second copy stands in its place
 see The list of the sessions could not be read
-$ furb ask main "What is it?" && furb log main
+$ furb ask two "What is it?" && furb log two
 see heard: Hello
 see You go on from its second copy'''
 starter = '''daemon real 7 | A new build that does not serve gives way by itself to the one before'''
@@ -935,7 +960,14 @@ see ended
 holds test -s pid && ! kill -0 $(cat pid)'''
 
 [light]
-bound = '''daemon real 9 | What an agent starts has a bound of memory that furb holds'''
+bound = '''daemon real 9 | What an agent starts has a bound of memory that furb holds
+do {"do": "set", "name": "memory", "value": 1, "place": "person"}
+run await bash("python3 -c 'x = bytearray(1200 << 20); x[::4096] = b\"1\" * len(x[::4096]); import time; time.sleep(20)'")
+see/12 furb ended this command'''
+gone = '''daemon real 9 | A daemon whose home was deleted ends by itself, with all that it began
+$ mkdir ../h2 && cp ../h/furb.toml ../h2 && export FURB_HOME=$(cd ../h2 && pwd) && furb begin one && furb run one 'bash("sleep 83.1")' && lsof -t ../h2/socket | head -1 > ../pid && pgrep -f 'sleep 83.1' && rm -rf ../h2 && echo deleted
+see deleted
+holds/40 ! kill -0 $(cat ../pid) && ! pgrep -f "sleep 8[3].1"'''
 rest = '''daemon real 9 | At rest furb takes almost no processor and little memory, however many sessions stand, and holds no log of theirs open
 say Hello
 see heard: Hello
@@ -954,7 +986,22 @@ told = '''daemon real 9 | When the disk gets full he is told once, long before a
 
 [feels-finished]
 look = '''tui eye 1 | He accepts how it looks, on images of a real session'''
-lights = '''tui window 2 | Each part that takes a press lights under the pointer, says what it does, and answers to a key and a command too'''
+lights = '''tui window 2 | Each part that takes a press lights under the pointer, says what it does, and answers to a key and a command too
+model bash("echo one")\nsay("Hi")
+open 100x30
+type Go
+key enter
+see Ran echo one
+point Ran echo one
+see click to open or fold it
+point Python
+see click to write Python that runs here
+press Python
+point Prompt
+see click to write to the agent
+key ctrl+y
+point Python
+see click to write Python that runs here'''
 reads = '''painter window 2 | Each word can be read on dark and on light paper
 model say("""# A title\n\nHello `code` and a [link](https://a.b).\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```python\nx = 1  # why\ny = x + 2\n```""")
 open 120x40 light
@@ -974,7 +1021,17 @@ type /
 wait 0.5
 reads'''
 theme = '''theme window 9 | He moves through sets of colors with the page as the sample, enter keeps one, esc brings the old one back, and his own and those of kits stand beside them'''
-motion = '''tui window 9 | A light rolls over the word of what works, one at a time, and one setting stops all motion'''
+motion = '''tui window 9 | A light rolls over the word of what works, one at a time, and one setting stops all motion
+model pause 20\nsay("over")
+open 100x30
+type Go
+key enter
+see/9 Thinking
+moves/2 Thinking
+do {"do": "set", "name": "motion", "value": false, "place": "person"}
+wait 1
+window 1
+calm/3 Thinking'''
 unknown = '''tui window 9 | A name behind a sign that nobody has says so while he types it
 open
 type $nobodyhere
@@ -1255,8 +1312,10 @@ type begun in one
 open
 see/2 begun in one'''
 words = '''daemon real 9 | The command line has the same acts as words, and one command opens a client, speaks with a session and starts the daemon
-$ furb begin one && furb say one Hello; sleep 2; furb log one
-see heard: Hello'''
+$ furb begin one && furb say one Hello
+holds/20 furb log one | grep "heard: Hello"
+$ furb ask one "What is it?"
+see heard: What is it?'''
 plain = '''daemon real 9 | From any shell he prints all that an agent read and wrote, or what one call gave
 say Hello
 see heard: Hello
@@ -1839,7 +1898,16 @@ wait 2
 run hi()
 see the second hello'''
 none = '''daemon window 4 | With every kit off furb works and / shows the 17 commands, and two kits that take one name are told
-$ cat $R/kits/*/kit.toml
+$ mkdir -p ../h/kits/ah ../h/kits/hi; for one in ah hi; do printf 'title = "Hi"\nabout = "Greets"\ndefault = true\n' > ../h/kits/$one/kit.toml; printf 'def hi():\n  "Greets."\n  say("hello from %s")\n' $one > ../h/kits/$one/agent.py; done
+wait 2
+run hi()
+see hello from ah
+$ furb sessions
+see hi: hi is a verb of ah already
+do {"do": "set", "name": "kits.ah.on", "value": false, "place": "person"}
+wait 2
+run hi()
+see hello from hi
 open
 type /
 see /clear'''
@@ -1892,7 +1960,16 @@ model await bash("sh lint", ok=(0, 3))\nsay("went on")
 say Go
 read Exit code 3 of ./lint is no failure.
 see went on'''
-not-ready = '''tui window 2 | A model that cannot answer yet says why in the list, and enter leads to what makes it ready'''
+not-ready = '''tui window 2 | A model that cannot answer yet says why in the list, and enter leads to what makes it ready
+$ printf '\n[kits.models]\naccounts = [{ name = "chatgpt", of = "codex" }]\n' >> "$FURB_HOME/furb.toml"
+open 120x40
+type /model
+key enter
+see Not ready
+see nobody is signed in
+type gpt
+key enter
+see Sign in'''
 skills = '''core window 2 | /skills has those that are on with their size and then each other one, found by a word and turned by a key
 file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
 open
@@ -1934,7 +2011,17 @@ say four
 state/30 a: invalid bearer token. It goes on once
 holds test "$(tr '\n' ' ' < done)" = "one two three "'''
 goal = '''tasks real 4 | He names a goal and the command that shows it, and the work goes on until that ends well or says why it cannot'''
-none = '''choose real 9 | /away begins a task that asks nobody: each choice takes what is recommended, and he reads which ones'''
+none = '''choose real 9 | /away begins a task that asks nobody: each choice takes what is recommended, and he reads which ones
+model v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
+open 120x40
+type /away Paint the door
+key enter
+see so red
+see red taken for you by 60 to 55
+type /decisions
+key enter
+see Which color?
+see It is calm'''
 asks-itself = '''core count 9 | When what an agent began runs for 15 minutes without it, it asks itself whether that is right
 $ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/agents/check.py
 see holds A command that runs long is told once'''
