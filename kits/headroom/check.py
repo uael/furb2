@@ -6,6 +6,7 @@ PLANTS = [
   ("one that ended stays away", "  while me.guards is line:", "  for _ in range(1):"),
   ("it is begun again at once, for ever", "wait = min(wait * 2, 600)", "wait = 0"),
   ("one with the older settings goes on", "if a.what[1][0] != command: a.cancel()", "pass"),
+  ("one of an older text goes on", 'a.kit == "headroom" and "/headroom.py" in a.what[1][0]', "a.what[1][0].startswith(_START)"),
   ("each text of a kit begins one more", "next((a for a in mine if a.what[1][0] == command), None)", "None"),
   ("a run begins it again for ever", "if ended is not None and not ended.code: return", "pass"),
 ]
@@ -24,9 +25,11 @@ def guards(texts, Walk):
     w.comes("~/src/a shop"); return w
   if begun({"by": "main"}).runs(): return "an agent that another one made begins it too"
   w = begun()
-  if len(w.runs()) != 1 or not w.open[w.runs()[0]][2][0].endswith("/kits/headroom/headroom.py \"${session%/*}\" 25 '~/src/a shop'"): return f"there run {w.open}"
+  if len(w.runs()) != 1 or not w.open[w.runs()[0]][2][0].endswith("/kits/headroom/headroom.py \"${FURB_SESSION%/*}\" 25 '~/src/a shop'"): return f"there run {w.open}"
   w.comes("~/src/a shop")
   if len(w.runs()) != 1: return f"with the same settings there run {w.open}"
+  w.step("kit", "headroom", texts["headroom"].replace("a run guards", "a run  guards"), {"first": ["~/src/a shop"], "reserve": 25, "folder": "/kits/headroom"})
+  if len(w.runs()) != 1 or "a run  guards" not in w.open[w.runs()[0]][2][0]: return f"beside a newer text there run {w.open}"
   pauses = []
   for n in range(9):
     w.give(w.runs()[0], [1, "no python3"])
@@ -45,7 +48,6 @@ SCENES = {"the program that looks after the machine runs once": guards}
 def alone(w):
   """The kit is on, and gives the folder of its guard, whose lock is taken, so that no real one works there."""
   import fcntl
-  settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + "kits.headroom.on = true\n")
   (state := w.base / "person/.local/state/furb/headroom").mkdir(parents=True)
   with open(state / "lock", "w") as lock: fcntl.flock(lock, fcntl.LOCK_EX); yield state
 

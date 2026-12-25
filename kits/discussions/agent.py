@@ -95,10 +95,10 @@ async def _keep(who, about, text, before):
   if not isinstance(here, Call): here = None
   if mine: await _after(before)  # what a person says looks at once, since the next reply waits for what was said there
   ways = [] if here or "*" in about or "\n" in about else _ways(path, (me.cwd, ".") if mine else (".", me.cwd))
-  held, texts, cut = await _look(ways, not mine)
+  held, texts, cut = await _look(ways, 2 * (not mine))
   if here: at, line = f"{me.name} {about}", next(iter(str(next(iter(here.what[1]), "")).strip().split("\n")))[:200]
   else:
-    path = next(iter(texts), "") or ways and await _stands(ways, cut, not mine)
+    path = next(iter(texts), "") or ways and await _stands(ways, cut, 2 * (not mine))
     rows = texts.get(path, "").split("\n") if n else []
     at = _place(path, n, min(_more(about), max(0, len(rows) - n))) if n <= len(rows) and rows else path or about
     line = "".join(rows[n - 1:n]).strip()[:200]

@@ -135,7 +135,7 @@ async def _back(id, to="", *_):
   was = getattr(me, "turned", None)
   if was is None or loop().time() - was < _AWAY or vars(me).get("back_since") == was or str(to)[:1] == "@" or getattr(me, "given", {}).get("bare"): return
   me.back_since = was
-  if text := _moved(await call("bash", _STANDS, "", 20, me.cwd, before_reply=True, made=lambda got: got[1]), was): to_inbox("git", text)
+  if text := _moved(await call("bash", _STANDS, "", 20, me.cwd, before_reply=2, made=lambda got: got[1]), was): to_inbox("git", text)
 
 @on("done")
 async def _ended(id, *_):

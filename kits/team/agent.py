@@ -315,7 +315,7 @@ async def _tells(*_):
   """Who you are here and who knows what, told again when a compaction took it."""
   if not settings["experts"] or getattr(me, "given", {}).get("bare"): return  # who begins bare knows only what he is told
   one = _named(me.name)
-  pace_ = dict(await files([".git/team/pace.txt"], before_reply=True)).get(".git/team/pace.txt", "")
+  pace_ = dict(await files([".git/team/pace.txt"], before_reply=2)).get(".git/team/pace.txt", "")
   now = (f"You are {me.name}, the expert of {', '.join(one.get('owns', []))}: what changes there is yours to decide, to test and to keep good." if one else "You own no part here. Give each thing to its expert.") + f"\nExperts: {_table()}"
   inbox[:] = [t for t in inbox if t[0] != "team" or "\nExperts: " not in t[1]]  # several changes of the settings are read as one
   if not any(now in t[1] for t in history + inbox): to_inbox("team", "\n".join([now, pace_] if pace_ else [now]))

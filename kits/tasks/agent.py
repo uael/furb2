@@ -244,7 +244,7 @@ def _given(): return getattr(me, "given", {})
 
 async def _tells():
   if _given().get("bare"): return
-  try: rows = await _load(True)
+  try: rows = await _load(2)
   except Refused as why: return to_inbox("tasks", str(why))
   rows = [r for r in rows if _open(r) and not _asks(r)]
   mine = [r for r in rows if r["id"] in _own["mine"]]

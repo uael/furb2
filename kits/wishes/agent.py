@@ -694,7 +694,7 @@ def _read(one): return any(_human(t[0]) and t[1] == one["text"] for t in history
 async def _look():
   """Tell what the list holds for this agent, and later what others changed of it, before a model is asked."""
   if _bare(): return
-  await _load(True)
+  await _load(2)
   try: rows = _all()
   except Refused as why:
     if not any(t == ["wishes", str(why)] for t in history + inbox): to_inbox("wishes", str(why))

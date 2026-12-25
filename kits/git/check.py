@@ -33,7 +33,7 @@ PLANTS = [
   ("an agent writes as a person", 'text if person else f"🤖 {text}"', "text"),
   ("a new file is no change", "git add -A -N . && ", ""),
   ("a change of the same size in the moment of a commit is no change", "cp -p ", "cp "),
-  ("who comes back reads it after the reply", "before_reply=True, made=lambda got: got[1]", "made=lambda got: got[1]"),
+  ("who comes back reads it after the reply", "before_reply=2, made=lambda got: got[1]", "made=lambda got: got[1]"),
   ("each message brings where git stands", "loop().time() - was < _AWAY", "False"),
   ("what was before is told as new", " and int(m[1]) > was", ""),
   ("to look changes the index of a person", 'export GIT_INDEX_FILE="$own"; ', ""),
