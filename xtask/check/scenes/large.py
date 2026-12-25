@@ -1,7 +1,7 @@
 WORDS = '''await make_kit("longs", window="""@command
 def longs(): emit("fill", " ".join(f"word{n}" for n in range(5000)))""")
 say("It is " + "ready")'''
-PLANT = '@wrap("input")\ndef _(below):\n  for _ in range(4000): json.dumps(draft.text + "x" * 4000)\n  return below\n'
+PLANT = '@wrap("input")\ndef _(below):\n  for _ in range(4000): json.dumps("x" * 30000)\n  return below\n'
 
 def large(w):
   """A key in a draft of 5,000 words, and one while the files of a folder of 100,000 are listed, each costs what one image of the screen leaves."""

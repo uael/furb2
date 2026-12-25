@@ -64,4 +64,4 @@ def _said(home, id):
   with contextlib.closing(sqlite3.connect(f"file:{home / 'sessions' / id / 'main/log'}?mode=ro", uri=True)) as log: return [json.loads(one)[4] for one, in log.execute("select said from entry where kind = 'message'")]
 
 WINDOWS = {"lists_far": ('say("You are welcome.")', lists_far), "on_machine": ('say("You are welcome.")', on_machine, {".ssh/config": "Host mini asleep\n  HostName 10.0.0.7\nHost *.corp\n  User ada\nHost github.com\n  User git\n"})}
-WINDOW_PLANTS = {"lists_far": ('line["sessions"] if line else []', '[]'), "on_machine": ('if rest == "git":', 'if False:', "hosts.py")}
+WINDOW_PLANTS = {"lists_far": ('(line["sessions"], line["wrong"]) if line', '([], []) if line'), "on_machine": ('if rest == "git":', 'if False:', "hosts.py")}
