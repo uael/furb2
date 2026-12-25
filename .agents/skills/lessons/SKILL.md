@@ -59,7 +59,7 @@ def _same():
 
 ## The entry
 
-- `held` is a law with what holds it: `case`, a scenario or a planted fault by its exact name, or `at` with `line`, a line that makes the fault impossible, or `never`, a pattern that must not stand in `in`, with a `sample` that it finds. With `instead` and `case`, `--plant` breaks the line and proves that the case sees it. The line stands in one file of `at`: the `PLANTS` of a kit spell its lines too, so take a longer piece than they do.
+- `held` is a law with what holds it: `case`, a scenario or a planted fault by its exact name, that of a kit as `kits/NAME/check.py SCENE`, or `at` with `line`, a line that makes the fault impossible, or `never`, a pattern that must not stand in `in`, with a `sample` that it finds. With `instead` and `case`, `--plant` breaks the line and proves that the case sees it. The line stands in one file of `at`: the `PLANTS` of a kit spell its lines too, so take a longer piece than they do.
 - `gap` is what can still happen: `law`, how to `see` it, and the `lane` that repairs it. An honest gap is worth more than a law that nothing proves.
 - A law is one sentence in the present that a reader can judge. It names no date and no incident. `once` alone says how it looked.
 
