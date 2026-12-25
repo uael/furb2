@@ -50,7 +50,7 @@ def given(door, names, root):
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-", dir="/tmp")).resolve())
   kit = base / "home/kits/script"
   kit.mkdir(parents=True); (base / "room").mkdir()
-  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.projects.names = false\nkits.rex.on = true\nkits.mcp.on = true\nkits.improve.on = true\nkits.tasks.on = true\nkits.claude.command = ["false"]\nkits.openai.services = [{ name = "openrouter", url = "http://127.0.0.1:9", key = { env = "USER" } }]\n')  # no sign-in opens a page here
+  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.projects.names = false\nkits.rex.on = true\nkits.mcp.on = true\nkits.improve.on = true\nkits.tasks.on = true\n' + "".join(f"kits.{name}.on = true\n" for name in "wishes schedule learn discussions visuals invite tailnet dictation".split()) + 'kits.claude.command = ["false"]\nkits.openai.services = [{ name = "openrouter", url = "http://127.0.0.1:9", key = { env = "USER" } }]\n')  # no sign-in opens a page here
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('say("heard")')
   (kit / "window.py").write_text('@on("open")\ndef _(*_): title("BEGAN")\n')
