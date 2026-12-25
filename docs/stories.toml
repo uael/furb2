@@ -624,6 +624,22 @@ lines = [
 ]
 
 [[story]]
+name = "ready-for-rooms"
+when = "next"
+ruled = 2026-12-25
+wants = "Later my people and I work with our agents from several machines in one room, and no session that I have today has to be thrown away for it."
+way = [
+  "He works alone today, and each thing that is done is kept with who did it and for whom.",
+  "Months later he opens a room with others, and his old sessions go in as they are.",
+  "He asks of an old change who wanted it, and reads the answer.",
+]
+lines = [
+  { says = "What an agent did names the person for whom it acted, so later nobody has to guess whose right it had.", at = "crates/furb-session" },
+  { says = "A person, an agent and a session each stay the same one on every machine, and a new name changes nothing of that.", at = "crates/furb-session" },
+  { says = "One place decides what somebody may do, and one of a kind that it does not know may do nothing.", at = "crates/furb-session" },
+]
+
+[[story]]
 name = "small-at-first"
 when = "next"
 ruled = 2026-12-25
