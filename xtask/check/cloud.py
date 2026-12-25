@@ -3,7 +3,7 @@ and the kit team by `elsewhere` in .furb/furb.toml: a `cargo xtask try` that wou
 
   python3 xtask/check/cloud.py                      what runs there now, and how long a command would wait here
   python3 xtask/check/cloud.py key                  the name under which a furb of this commit is kept there
-  python3 xtask/check/cloud.py elsewhere COMMAND    plays the tries of a shell command there. Its exit code is 69 when nothing ran there
+  python3 xtask/check/cloud.py elsewhere COMMAND    plays the tries of a shell command there, or a proof in a clone. Its exit code is 69 when nothing ran there
 
 .github/workflows/prove.yml is the other half. Each machine has a furb of this commit, its texts and the interpreter, and is Linux, or macOS with --mac. What needs a session of somebody stays here.
 A draft goes there as a commit below refs/drafts/, which is no branch, and goes when its run ends. Whoever reads the repository reads each draft, each command and all that it writes, so a draft or a command that names something private is not sent."""
@@ -22,6 +22,9 @@ OURS = {False: 14, True: 2}  # how many of them our plays take at once, of Linux
 WIDE = {False: 4, True: 2}  # how many of ours one play has at once, as prove.yml holds back the others. One of eight had let 13 plays wait for a quarter of an hour
 TAKES = 45  # seconds from the call to the verdict there, beside those of the command itself: 53 at the median with that command, since a furb is kept
 RUST = r"\bcargo (test|nextest|clippy|build)\b|\bcrates/"  # what compiles goes there also with no wait here: of 8 such tries in an hour on a busy Mac each one met its bound
+HERE = r"""(?:^|[\s"'=(])(?:/|~)|\$\{?(?:HOME|TMPDIR)\b|\btarget/(?!ready\b)|macos|[<>`]|\$\("""  # another place of this machine, its system, or a file that somebody reads afterwards
+STEP = r"""(?x) \s* (?: (?: export | time | nice (?: (?:\ -n)?\ -?\d+ )? | timeout\ \d+ | \w+=[^\s$]* ) (?: \s+ | $ ) )*
+  (?: (?: cargo\ (?: test | nextest | clippy | xtask\ check )\b (?! .* --fix ) | (?: uv\ run | python[\d.]* )\ .* \b (?: xtask/check | kits/\w+ )/\w+\.py | git\ (?: grep | log | show | diff )\b | (?: tail | head | grep | cut | sort | uniq | wc | echo | uptime )\b | sed\ (?! -i ) ) .* )? \s*"""  # proves or reads, and changes nothing where it runs
 NEXT = 5  # seconds until a play asks git again which of its commands ended
 LOOK = 15  # seconds between two looks at the list of runs. All who wait share one, since a person has 5,000 calls in an hour: at one look a second for each play that the list lacked they were gone in ten minutes, and every play broke
 TAIL = 25  # lines of each command that are told, and its whole output lies in a file
@@ -191,13 +194,32 @@ def plays(at, tree, home, commands, mac=False, raw=False):
   if raw: print(*(texts[n] for n in range(len(commands))), sep="\n", flush=True)
   return max(codes.get(n, 69) for n in range(len(commands)))
 
+def cloned(command):
+  """The folder and the rest of a command that only proves something in a clone, as `cd CLONE && cargo test ..`. None for any other. Each clone compiled all that others wrote, 10 to 19 minutes on a busy Mac, and at GitHub that lies in its target folder."""
+  found = re.fullmatch(r"""\s*cd\s+("[^"\n]+"|[^\s;&|"']+)\s*&&\s*(.+?)\s*""", command, re.S)
+  if not found: return None
+  rest = re.sub(r"""\bCARGO_TARGET_DIR=("[^"]*"|[^\s;&]+)""", "CARGO_TARGET_DIR=target", re.sub(r"\blockf\s+(-\w+\s+)*\S+\s+", "", found[2]))
+  bare = re.sub(r"'[^'\n]*'", "x", re.sub(r"2>&1|2?>\s*/dev/null", "", rest))
+  if re.search(HERE, bare) or not re.search(r"\b(cargo|uv|python[\d.]*) ", bare) or not all(re.fullmatch(STEP, step) for step in re.split(r"&&|\|\||[;|&\n]", bare)): return None
+  return pathlib.Path(os.path.expandvars(os.path.expanduser(found[1].strip('"')))).resolve(), rest
+
+def drafted(folder, home):
+  """The commit of a clone with all that is open in it. A folder of another project never goes, since strangers read what is sent."""
+  first = lambda at: said("git", "rev-list", "--max-parents=0", "HEAD", at=at)
+  if folder == home.resolve() or said("git", "rev-parse", "--show-toplevel", at=folder).strip() != str(folder) or first(folder) != first(home): raise Nothing(f"{folder} is no clone of this repository")
+  sys.path.insert(0, str(home / ".agents/skills/testing")); import trial
+  try: return trial.stands(folder)
+  except SystemExit as why: raise Nothing(str(why))
+
 def elsewhere(command, home):
-  """The exit code of a shell command whose tries play there, while all else of it runs here. 69 when nothing ran there: then it takes its place here."""
+  """The exit code of a shell command whose tries play there, while all else of it runs here, or that proves something in a clone and plays there whole. 69 when nothing ran there: then it takes its place here."""
+  clone = cloned(command)
   rest = re.sub(r"\bcargo xtask try\b[^\n;|&]*", ":", command)
-  if rest == command or re.search(r"\b(cargo|uv|python[\d.]*|git)\b", rest): return 69  # what else computes needs a place here
-  here, many = waits(home), going(home)
+  if not clone and (rest == command or re.search(r"\b(cargo|uv|python[\d.]*|git)\b", rest)): return 69  # what else computes needs a place here
+  going(home); here, many = waits(home), ahead(home, math.inf, False)
   if not re.search(r"# there\s*$", command) and (many >= OURS[False] or here <= TAKES and not re.search(RUST, command)): return 69
-  print(f"[it plays at GitHub, since {f'it would wait some {here:.0f} s for a place' if here > TAKES else 'Rust compiles there on a quiet machine'}. `# here` at its end keeps it here]", flush=True)
+  print(f"[it plays at GitHub on Linux, since {f'it would wait some {here:.0f} s for a place' if here > TAKES else 'Rust compiles there on a quiet machine'}. `# here` at its end keeps it here]", flush=True)
+  if clone: return plays(drafted(clone[0], home), clone[0], home, [clone[1]], raw=True)
   with tempfile.NamedTemporaryFile("r") as why:
     code = subprocess.run(["bash", "-o", "pipefail", "-c", command], env={**os.environ, "TRY_CLOUD": why.name}).returncode
     if not (nothing := why.read()): return code

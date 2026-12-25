@@ -3,17 +3,18 @@ name: furb
 description: The furb of the commit that stands here, built when none is kept
 inputs:
   key: { required: true, description: The name of the furb of this commit }
+  build: { default: "true", description: "Whether furb is wanted. What only compiles needs the interpreter for its tests, and no build of 46 s before it" }
 runs:
   using: composite
   steps:
     - id: had
       uses: actions/cache/restore@v6
       with: { path: out, key: "${{ inputs.key }}" }
-    - if: steps.had.outputs.cache-hit != 'true'
+    - if: steps.had.outputs.cache-hit != 'true' && inputs.build == 'true'
       id: day
       shell: bash
       run: echo "parts=prove${{ runner.os == 'macOS' && '-mac' || '' }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}" >> "$GITHUB_OUTPUT"; echo "day=$(date +%j)" >> "$GITHUB_OUTPUT"
-    - if: steps.had.outputs.cache-hit != 'true'
+    - if: steps.had.outputs.cache-hit != 'true' && inputs.build == 'true'
       id: parts
       uses: actions/cache/restore@v6
       with:
@@ -31,13 +32,14 @@ runs:
         gh release download "interpreter-$(echo "$sums" | head -c 12)" -D out/interpreter
         (cd out/interpreter && echo "$sums" | shasum -a 256 -c)
         mkdir -p ~/.cache/furb-v2 && cp -R out/interpreter ~/.cache/furb-v2/
+        [ '${{ inputs.build }}' = true ] || exit 0
         cargo build -q --workspace --release  # alone in its line: `bash -e` goes on after a red command before `&&`, and then the cache kept a build with no furb
         cp target/release/furb out/
         cargo xtask --help > /dev/null
-    - if: steps.had.outputs.cache-hit != 'true'  # at once and not at the end of the job, since the job moves it away
+    - if: steps.had.outputs.cache-hit != 'true' && inputs.build == 'true'  # at once and not at the end of the job, since the job moves it away
       uses: actions/cache/save@v6
       with: { path: out, key: "${{ inputs.key }}" }
-    - if: steps.had.outputs.cache-hit != 'true' && steps.parts.outputs.cache-hit != 'true'
+    - if: steps.had.outputs.cache-hit != 'true' && inputs.build == 'true' && steps.parts.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
         path: |

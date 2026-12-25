@@ -8,7 +8,7 @@ on:
       commit: { required: true, type: string }
       commands: { required: true, type: string, description: "A list in JSON for each machine, each command with its number before it" }
       name: { required: true, type: string }
-      key: { required: true, type: string, description: The name of the furb of this commit }
+      key: { required: true, type: string, description: "The name of the furb of this commit, or none when the commands only compile" }
       machine: { required: true, type: string }
 permissions: { contents: read }
 env:
@@ -23,9 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { ref: "${{ inputs.commit }}", fetch-depth: 0 }
-      - run: "[ -d .github/actions/furb ] || git archive origin/main .github/actions/furb | tar -x"  # an older commit has none
+      - run: git archive origin/main .github/actions/furb | tar -x  # that of an older commit keeps a furb under the name none
       - uses: ./.github/actions/furb
-        with: { key: "${{ inputs.key }}" }
+        with: { key: "${{ inputs.key }}", build: "${{ inputs.key != 'none' }}" }
       - if: contains(join(matrix.group, ' '), 'cargo') || contains(join(matrix.group, ' '), '--plant')
         uses: actions/cache/restore@v6
         with:
@@ -43,7 +43,7 @@ jobs:
           curl -LsSf https://astral.sh/uv/install.sh | sh
           mkdir -p ~/.cache/furb-v2 && cp -R out/interpreter ~/.cache/furb-v2/
           at=target/builds/$(git rev-parse --short=9 HEAD); mkdir -p "$at" target/debug
-          git archive HEAD | tar -x -C "$at"; cp out/furb "$at/furb"; cp out/furb target/debug/furb; ln -s "builds/${at##*/}" target/ready; rm -rf out
+          git archive HEAD | tar -x -C "$at"; [ ! -e out/furb ] || { cp out/furb "$at/furb"; cp out/furb target/debug/furb; ln -s "builds/${at##*/}" target/ready; }; rm -rf out
           git config --global user.name prove; git config --global user.email prove@localhost; git branch -f main HEAD 2> /dev/null || true
       - name: commands
         env: { COMMANDS: "${{ toJSON(matrix.group) }}", NAME: "${{ inputs.name }}" }

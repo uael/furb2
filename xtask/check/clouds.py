@@ -22,6 +22,9 @@ FAULTS = {
   "what a play said stays at origin": ("forgets(home, [name]); mine.unlink()", "mine.unlink()"),
   "the plays leave no machine to the suite": ("while (before := ahead(home, how[\"began\"], mac)) and", "while (before := 0) and"),
   "what compiles waits here for a busy machine": ("here <= TAKES and not re.search(RUST, command)", "here <= TAKES"),
+  "a command that writes in its clone goes there": ("not all(re.fullmatch(STEP, step)", "not all(True"),
+  "a command that names another place of this machine goes there": ("if re.search(HERE, bare) or", "if"),
+  "another project goes there": ("or first(folder) != first(home)", ""),
   "a try goes there though no machine is free": ("many >= OURS[False] or here", "here"),
   "a machine whose commands ended counts yet": ("sum(any(n not in codes for n in group) for group in groups)", "len(groups)"),
   "one play takes all machines": ("return min(WIDE[mac], ", "return max(0, "),
@@ -99,9 +102,18 @@ def faults(text):
     if (split := cloud.machines(["a", "b # alone", "c", "d", "e"])) != [[1], [0, 2, 3], [4]]: found.append(f"five commands, one of them alone, go to {split}")
     cloud.subprocess, went = types.SimpleNamespace(run=lambda *_, **__: types.SimpleNamespace(returncode=0)), []
     for command, wait, many in (("cargo xtask try kits/a -- cargo xtask check a", 0, 0), ("cargo xtask try kits/a -- cargo xtask check a", 90, 0), ("cargo xtask try --over a -- 'cargo test -p a'", 0, 0), ("cargo xtask try --over a -- 'cargo test -p a'", 90, 14), ("cargo xtask check a", 90, 0)):
-      cloud.waits, cloud.going = lambda _: wait, lambda _: many
+      cloud.waits, cloud.going, cloud.ahead = lambda _: wait, lambda _: 0, lambda *_: many
       with contextlib.redirect_stdout(io.StringIO()): went.append(cloud.elsewhere(command, there.home) != 69)
     if went != [False, True, True, False, False]: found.append(f"of five commands these go there by themselves: {went}")
+    many, wait, sent, cloud.subprocess = 0, 0, [], subprocess; cloud.plays = lambda at, tree, home, commands, raw=False: sent.append((at, tree, *commands)) or 0
+    clone, other = there.home.parent / "clone", there.home.parent / "other"
+    for words in (["clone", "-q", there.home, clone], ["init", "-q", other], ["-C", other, "commit", "-q", "--allow-empty", "-m", "a"]): subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@localhost", *words], check=True)
+    trial = there.home / ".agents/skills/testing/trial.py"; trial.parent.mkdir(parents=True); trial.write_text("def stands(tree): return 'draft'\n"); sys.modules.pop("trial", None)
+    proves = f'cd "{clone}" && export CARGO_BUILD_WARNINGS=warn CARGO_TARGET_DIR=$TMPDIR/target; nice cargo test -q -p a 2>&1 | grep -E \'^/|a\' | tail -9'
+    cloud.said = there.real
+    for command in (proves, f"cd {clone} && cargo test -p a > $TMPDIR/out", f"cd {clone} && cargo clippy --fix -p a", f"cd {clone} && rm -rf a; cargo test -p a", f"cd {clone} && cargo test -p a; cat ~/a", f"cd {there.home} && cargo test -p a", f"cd {other} && cargo test -p a"):
+      with contextlib.redirect_stdout(io.StringIO()), contextlib.suppress(cloud.Nothing): cloud.elsewhere(command, there.home)
+    if sent != [("draft", clone.resolve(), "export CARGO_BUILD_WARNINGS=warn CARGO_TARGET_DIR=target; nice cargo test -q -p a 2>&1 | grep -E '^/|a' | tail -9")]: found.append(f"of seven commands in a folder the one that only proves something in a clone goes there, and these went: {sent}")
     answers = iter([1] * 5 + [0])
     cloud.subprocess = types.SimpleNamespace(DEVNULL=None, run=lambda *_, **__: types.SimpleNamespace(returncode=next(answers), stdout="yes", stderr="gh: API rate limit exceeded"))
     try: got = there.real("gh", "api", "x")
