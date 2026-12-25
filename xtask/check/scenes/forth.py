@@ -1,6 +1,6 @@
 import shutil, subprocess, sys
 WORDS = 'say("heard")'
-PLANT = '@on("open")\ndef lost(*_): state("draft").text = ""\n'
+PLANT = '@on("drawn")\ndef lost(*_): state("draft").text = ""\n'
 
 def forth(w):
   """An open window runs the furb of its session: a newer one, the one of before, and the next that lands. One that began while its session had gone back stayed on that build for good, and what a person set there was refused."""

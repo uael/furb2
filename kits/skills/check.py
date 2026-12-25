@@ -425,7 +425,7 @@ def lists_skills(w):
   """/skills lists each skill with where it comes from. A word of what one is for finds it, enter turns it on and off while the list stays, tab puts it into the message, and $ finds it by the same word."""
   w.until("to main +script"); w.type("/skills\r"); w.until("deploy +.*yours"); w.until("programs +.*furb")
   w.until("deploy +yours +Put the shop with the groceries online each Fri")  # what it is for has the width that the other columns leave
-  w.type("groceries"); w.until("1 of 1")
+  w.type("groceries"); w.until("Skills +1 +esc")
   w.type("\r"); w.until(r"(?m)deploy .*\bon\b.*\b\d+$"); w.until("enter turn off")
   w.type("\r"); w.until("deploy +.*yours"); w.until("enter turn on")
   w.type("\t"); w.until(r"\$deploy"); w.until("(?s)^(?!.*Search skills)")

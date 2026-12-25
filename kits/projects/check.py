@@ -84,7 +84,8 @@ def lists_all(w):
   furb("sessions", "archive", ids["Mend the roof"])
   subprocess.Popen([w.furb, "--in", ids["Saw the wood"], "say", "/run await bash('sleep 300')"], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
   try:
-    w.until("Saw the wood +working"); w.until(r"(?s)\A(?!.*Mend the roof)"); w.until(r"furb +▪ (\S*/)?room"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions")
+    w.until("Saw the wood +working"); w.until(r"(?s)\A(?!.*Mend the roof)"); w.until(r"furb +▪ \S*room"); w.point(9, 9); w.rest(3)  # its first words are over, and what works now goes on
+    w.type("/sessions\r"); w.until("Search sessions")
     w.until(r"(?s)Working\b.*\n +Saw the wood +shop +running a command +(now|\dm).*\n +Idle\b.*(Paint the door +shop|Feed the cat +barn) .*\n +1 archived"); assert "Mend the roof" not in w.text(), w.text(); w.shown("lists_all")
     w.press(*w.find("1 archived")); w.until(r"Archived\b.*\n +Mend the roof +barn"); w.shown("lists_all_archived")
     w.type("cat"); w.until(r"Sessions +1 +esc ×"); w.until(r"(?m)^ +Feed the cat +barn"); w.shown("lists_all_found"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)"); w.resize(68, 50); w.type("/sessions\r"); w.until(r"Working(.*\n)+ +Saw the wood"); w.shown("lists_all_narrow"); w.press(*w.find("esc ×")); w.until(r"(?s)\A(?!.*Search sessions)")
@@ -406,7 +407,7 @@ WINDOWS = {
 }
 WINDOW_PLANTS = {
   "logo": ("titled(path) == title), None) if me.cell", "titled(path) == title), None) if False"),
-  "differ": ("lead = sign_, look_", "pass"),
+  "differ": ("elif sign_: lead = icon(sign_, look_)", "elif sign_: pass"),
   "asides": ("def apart(agent, rank): return rank != 0 and", "def apart(agent, rank): return False and"),
   "seeks": ('@key("ctrl+r")', '@key("alt+f9")'),
   "holds_all": ('one.get("state") == "asks" or one["id"] ==', 'one["id"] =='),

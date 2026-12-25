@@ -1430,7 +1430,7 @@ def receive(kind, *x):
 
 def _opens(about, old, others):
   """A window begins, and knows nothing of the session yet. The kits of its snapshot stand here, and what they said counts from now."""
-  for at in [one.pop("torn") for one in (old, *others) if "torn" in one]: notice(f"a draft was lost: its file was torn, and is kept beside {at}", "warn", 60)
+  for at in [one.pop("torn") for one in (old, *others) if "torn" in one]: notice(f"this window lost what it kept: its file was torn, and is kept beside {at}", "warn", 60)
   me.__dict__.update(about, wide=about["width"], began=me.now, back=bool(old or me.left))
   left = me.left
   for name, had in old.items(): state(name).update(had)

@@ -1,5 +1,5 @@
 WORDS = 'say("heard")'
-PLANT = '@on("open")\ndef lost(*_): state("draft").text = ""\n'
+PLANT = '@on("drawn")\ndef lost(*_): state("draft").text = ""\n'
 
 def awaits(w):
   """A window that began anew while the files of furb were away for a moment, as while a pull moved them, left the person in the shell with `No such file or directory`. It waits for them, says so, and has his draft."""
