@@ -60,6 +60,7 @@ def used(pid):
 def opened(turns, size, planted="", crowd=False):
   base = window.stage("smooth")
   os.mkfifo(base / "hold")  # each command of the crowd waits at it until freed() opens it
+  with (base / "home/furb.toml").open("a") as file: file.write("kits.agents.most = 0\n")  # an agent may have six others at work, and the crowd is larger
   (base / "home/kits/script/words").write_text(CROWD * crowd + "\n" + TURNS % turns + STREAM)
   if planted:
     (kit := base / "home/kits/zz").mkdir()

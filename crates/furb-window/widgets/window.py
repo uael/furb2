@@ -1178,7 +1178,7 @@ def pressed(name):
 
 def receive(kind, *x):
   said = x[0] if kind == "line" else {}
-  its = said.get("flow", ())[:1] or said.get("waits") or ([said["entry"]["agent"]] if "entry" in said else ())
+  its = [said["entry"]["agent"]] if "entry" in said else said.get("flow", ())[:1] or [name for k in ("waits", "commands", "agents") for name in said.get(k, ())]
   me.seq += "flow" not in said  # what one frame worked out holds no more, also when the next one comes later
   gap = (0.2 if view.agent in its else 1) if its else 1 if "seen" in said and "bytes" not in said else 0
   me.quiet = gap if me.quiet is None else min(me.quiet, gap)
@@ -1273,7 +1273,7 @@ def leaves():
 
 def draw():
   gap, me.quiet = me.quiet, None
-  if gap and me.whole and not me.dirty and me.now < (next_ := min(me.then or 1e300, me.drawn + gap)): me.due = min(me.due or 1e300, next_); return None  # what others write and what is as before shows with the next frame
+  if gap and not me.dirty and me.now < (next_ := min(me.then or 1e300, me.drawn + gap)): me.due = min(me.due or 1e300, next_); return None  # what others write and what is as before shows with the next frame
   me.frame, opens = {}, not me.whole and me.now - me.began < 1
   waits = not me.whole and me.now - me.began < 10 and dialogs
   hands = "wait" if waits else "" if all(map(lasts, dialogs)) else "full"  # his keys wait for their view, or a newer build cuts in
