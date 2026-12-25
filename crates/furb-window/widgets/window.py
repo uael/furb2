@@ -1187,7 +1187,7 @@ def held(name, *x):
   me.frame.pop("late", None)
   node = show(name, *x)
   if "late" in me.frame and name in me.held and me.now - me.began < 10: return me.held[name]
-  if "late" in me.frame and me.back and not me.held: me.frame["bare"] = True
+  if me.frame.get("late") == "session" and me.back and not me.held: me.frame["bare"] = True  # a program of a kit takes up to a second on a busy machine, so the page of another session waits for none
   if me.whole: me.shown[name] = node
   return node
 
@@ -1220,7 +1220,7 @@ def look(**what):
   wait = 2 if kind == "files" and me.did > one["at"] else 600 if kind in ("agents", "context") and me.changed < one["at"] else 10
   if me.linked and me.now - one["at"] > wait: one["at"] = me.now; do("send", {"look": key, **what})
   elif wait == 2: again(one["at"] + 2.01 - me.now)  # in a busy session a command ends each moment
-  if "came" not in one and me.frame is not None: me.frame["late"] = True
+  if "came" not in one and me.frame is not None: me.frame["late"] = me.frame.get("late") or ("kit" if kit else "session")
   return one["got"]
 
 def emit(kind, *x):

@@ -247,6 +247,13 @@ def leads(change, kits=()):
   own["siblings"].rows = [{"id": "v9", "name": "shop", "folder": "/home/ada/shop", "project": "/home/ada/shop"}]; h.out.clear(); h.step(["click", "switch v9"])
   assert ["session", "v9"] in [c[:2] for c in h.out] and "Opening shop" in str(h.own["notices"]), (h.out, h.own["notices"])
 
+def comes(change):
+  """The page of another session stands with the first answers of that one, and waits for no program of a kit: on a busy machine one held it back for most of a second."""
+  def shown(what):
+    h = Hand(change); h.furb.me.began, h.furb.me.back, h.furb.me.whole = h.now[0], True, True; [one.update(came=True) for one in h.furb.seen.values()]
+    h.step(["kit", "tide", f"@wrap('side')\ndef _(side):\n  look({what})\n  return [*side[:2], [text('the tide'), *side[2]]]\n"]); return "the tide" in h.page
+  assert (shown("kit='tide', said={}"), shown("files=['tide.md']")) == (True, False), (shown("kit='tide', said={}"), shown("files=['tide.md']"))
+
 def took(change):
   """A folded program whose one command failed with a code that it took shows that command and its code, and no fault of furb."""
   h, code = Hand(change), 'await bash("false", ok=None)'; reply = h.entry("reply", "room", "opus/high", 0, [], []); h.row += 1
@@ -272,9 +279,10 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (signed_in, None, {W: [('(got[0][0][:1] != "/" or at[0] == "@")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
   (apart, None, {W: [("if i.call.value else not i.call.error or i.call.error == \"stopped\" and anew(i.call))", "if i.call.value else 0)")]}),
   (leads, ("projects",), {"kits/projects/window.py": [("notice(f\"Opening {headed(one)", "str(f\"Opening {headed(one)")]}),
+  (comes, None, {K: [('("kit" if kit else "session")', '"session"')]}),
   (took, None, {W: [("*rest_[1:]] if rest_ else [])]", "*rest_[1:]] * bool(rest_))]")]}),
   (on_him, None, {W: [("if on_him(a) else (spin()", "if 0 else (spin()")]}),
-  (waits, None, {"crates/furb-window/widgets/side.py": [("max(min([a.at for a in on] or open_), getattr(", "max(min([a.at for a in on] or open_), 0 and getattr(")]}),
+  (waits, None, {"crates/furb-window/widgets/side.py": [("or open_ or [0]), getattr(", "or open_ or [0]), 0 and getattr(")]}),
   (starts, None, {"crates/furb-window/widgets/side.py": [("me.now - a.at < 600", "me.now - a.at < 60000")]}),
   (ended, None, {W: [('"the same statements came five times"', '"never"')]}),
 ]
