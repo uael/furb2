@@ -1038,7 +1038,7 @@ way = [
 lines = [
   { says = "He sees who began an agent and whom it waits for.", run = "flows:maker + flows:chain", at = "crates/furb-window/widgets" },
   { says = "The view of an agent that began as a copy shows the talk that it took from its source and then its own work, each message once, with a mark where the copy begins.", run = "flows:copy-view", at = "crates/furb-window/widgets" },
-  { says = "The whole session shows as one graph in color, with what goes between the agents: he goes nearer and farther, moves around, and acts on a program where it stands.", at = "crates/furb-window/widgets" },
+  { says = "The whole session shows as one graph in color, with what goes between the agents: he goes nearer and farther, moves around, and acts on a program where it stands.", run = "window:graph", at = "kits/graph" },
   { says = "With 27 agents open he still reads in the list what each one is for.", run = "window:crowd_told", at = "kits/agents" },
   { says = "An agent that is paused stands so in the list, one alone and among many.", run = "flows:paused-one + flows:paused-crowd", at = "crates/furb-window/widgets" },
   { says = "The row of a program at rest says whom it asked and the first words of what each answered, or why one did not, and a press on a name opens that agent.", run = "window:answers", at = "crates/furb-window/widgets" },

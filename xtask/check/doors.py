@@ -34,6 +34,7 @@ ANEW = "the window begins anew"  # no word says so, and the page of before stays
 BEGINS = b"]2;BEGAN"
 WAITS = "tab to choose|tab or click to answer|tab +use this view"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
+  "graph": ("/graph", "Graph +1 agent", True),
   "copy": ("/copy", COPIED, False), "export": ("/export", r"copied \d+ messages? as Markdown", False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "Stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
   "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*today", True),
   "openrouter_login": ("/openrouter_login", r"OpenRouter +ready", True),

@@ -7,6 +7,7 @@ def since(s): return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{
 
 did_last = {}  # what each agent did when something last ran for it: between two replies nothing does for a moment, and its row stays
 
+@widget("stands")
 def stands(agent):
   """How an agent stands: its place in the list, its sign, since when, and what it does in words. It works while its model answers or something runs for it, and with an open request alone it says what it waits for."""
   asks, why = [a for a in questions() if a.agent == agent], dict(halted).get(agent)
@@ -56,8 +57,7 @@ def gave(agent):
 @widget("card")
 def card(agent, how):
   rank, sign, at, says = how
-  on = agent == view.agent
-  gone_ = me.now - (at or me.now)
+  on, gone_ = agent == view.agent, me.now - (at or me.now)
   if rank < 3: again(1 - me.now % 1 if gone_ < 60 else 60 - gone_ % 60)  # an hour needs no seconds, and each draws the page
   if sign == ("  ", "") and agent in (show("unread") or ()): sign = "◆ ", ""
   time_ = since(gone_) + " ago" * (rank == 3) if gone_ >= 60 else "now" * bool(at) if rank == 3 else f"{int(gone_)}s" if gone_ >= 1 else ""

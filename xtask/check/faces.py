@@ -26,7 +26,7 @@ KINDS = {  # each with what says the same for every face
 }
 DRAWS = re.compile("[\u2500-\u259f\u2800-\u28ff\u25b0\u25b1]")
 ICON = re.compile("[\u2190-\u21ff\u2300-\u23ff\u25a0-\u25ff\u2600-\u27bf]")
-NAMES = {"SIGNS", "keyed"}  # where a sign gets its name, and a key the look that it has on the keys
+NAMES = {"SIGNS", "LINKS", "keyed"}  # where a sign gets its name, a link between two things its line, apart from the function that makes cells of both, and a key the look that it has on the keys
 PLANT = '''"""A docstring may show ✗ and ─."""
 def planted(rows):
   text("✗ failed"); text("▄"); text("." + " " * 9); text("a".ljust(9)); sum(len(one) for one in rows); text("\\x1b[1m"); text("a", "#aabbcc")
