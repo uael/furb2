@@ -34,7 +34,7 @@ A step is one of these, played in their order. Between two of them the screen co
   drag=REGEX>>REGEX   from one place to another
   wheel=-3            turns it up three times where the pointer is, or in the middle
   size=60x24  light=1  focus=0  restart=window   another terminal, on light paper, one that he left, or a kill of the window or of its daemon
-  until=REGEX  gone=REGEX  wait=0.5   until a text comes or leaves, in a minute at most
+  until=REGEX  gone=REGEX  wait=0.5   until a text comes or leaves, in a minute at most. It is sought in each row as drawn: take one word or two, since a wrapped line parts a longer text
   told=REGEX          until the terminal called him with this text while he looked elsewhere. Twice is a fault
   png=OUT.png         the whole screen
   panel=NAME          keeps this state as one panel, the first one whole and each later one as the part that changed. panels=OUT.png puts them on one image: many states, one look
@@ -115,7 +115,7 @@ def key(name, up=False, kitty=True):
 def typed(text, kitty=True):
   """What a step keys= says, as (bytes, the bytes of its keys that go up)."""
   made = []
-  for m in re.finditer(r"<((?:(?:ctrl|alt|shift|super)\+)*(?:[a-z]+\d?|[^\s<>]))>|([^<]+|<)", text):
+  for m in re.finditer(r"<((?:(?:ctrl|alt|shift|super)\+)*(?:[a-z]+\d*|[^\s<>]))>|([^<]+|<)", text):
     if m[1]: made.append((key(m[1], kitty=kitty), key(m[1], True, kitty) if kitty and m[1] not in ("enter", "tab", "backspace") else ""))
     else: made.append((ast.literal_eval('"' + re.sub(r'(?<!\\)"', '\\"', m[2]).replace("\n", "\\n") + '"'), key("space", True) if kitty and m[2][-1:] == " " else ""))  # a space that never goes up is held, and a held one dictates
   return made
@@ -210,6 +210,10 @@ class Hand:
     """In a window on a session at work nothing that a person did not mean reaches its agents."""
     if not getattr(self.w, "live", False): return
     if re.search(r"\b(stop|go on|allow|yes|no|send|try again)\b" if press else r"<(enter|ctrl\+[cd])>|\\r|(<esc>.*){2}", what): raise ValueError(f"{what!r} could reach the agents of a session at work: play it on a bed")
+    # The draft of a session at work is that of the person, and what is typed behind it stood in the input of his own window.
+    rows = self.w.screen.display
+    at = next((n for n, row in enumerate(rows) if re.search(r"\bPrompt +Python\b", row)), 0)
+    if not press and at and re.sub(r"<[^<>\s]+>", "", what) and not re.search(r"Message \S|Describe a task", "".join(rows[max(0, at - 3):at])): raise ValueError("a draft of the person stands in the input, and this goes into it")
     # A press on the command of a kit that is off turned that kit on in the agent of the page, as a word of the person.
     if press and (named := re.match(r"\\?/([\w-]+)", what)) and "\ndefault = false" in (kit.read_text() if (kit := pathlib.Path(os.environ["FURB_ROOT"], "kits", named[1], "kit.toml")).exists() else ""): raise ValueError(f"the kit {named[1]} is off, and this press turns it on in an agent at work: play it on a bed")
     # Two steps of one esc each once stopped the first agent of a session: the first found no view to close, so the second one ended its work.
@@ -511,7 +515,7 @@ def serve(name, size):
   window, bed, door, os.environ["FURB_OPENED"] = windows(), BEDS / name, BEDS / f"{name}.sock", f"{BEDS}/bin/opened.{os.getpid()}"
   w, ear = window.Window(bed, *map(int, size.split("x"))), socket.socket(socket.AF_UNIX)
   hand, w.live = Hand(w), (bed / "live").exists()
-  w.until(r"(?m)^ *┃.* to \S", 60)  # the foot shows other keys while a draft or a question stands there
+  w.until(r"(?m)^ *┃.* to \S" + r"|esc ×" * w.live, 60)  # a live one also opens on the view that stands open there. The foot shows other keys while a draft or a question stands there
   ear.bind(str(door)); ear.listen(); ear.settimeout(0)
   signal.signal(signal.SIGTERM, lambda *_: sys.exit())
   parent, asked = pathlib.Path(bed), time.monotonic()
@@ -538,7 +542,7 @@ def up(name, size=""):
   had.write_text(size)
   if door.exists(): sys.exit(f"{name} is open already")
   with open(log, "w") as to: subprocess.Popen([sys.executable, "-B", __file__, "serve", name, size], start_new_session=True, stdin=subprocess.DEVNULL, stdout=to, stderr=to)
-  end = time.monotonic() + 60
+  end = time.monotonic() + 70  # longer than serve() waits, so its log says what stood there
   while not door.exists() and time.monotonic() < end and not log.read_text(): time.sleep(0.02)
   if not door.exists(): sys.exit(log.read_text() or "it did not open in a minute")
   print(f"{name} is open")
