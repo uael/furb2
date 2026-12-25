@@ -34,6 +34,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/find` | Find a text in this session, back in time. ctrl+f does the same |  |
 | `/goal` | Work until a command ends well. Each time the agent comes to rest the command runs, until it succeeds | wishes |
 | `/graph` | See all agents as one graph: who began whom, who asks whom, and what runs in each | agents |
+| `/group` | Put the session or the agent that you look at into a group by its name. With no name it leaves its group | projects |
 | `/help` | See what you can do here, with its key, and find the rest by a few letters |  |
 | `/history` | Search what you sent, in all sessions of this project, and put it into the input again. ctrl+r does the same | projects |
 | `/image` | Put an image into the message: that of the clipboard, or the file at a path on this machine | sight |
@@ -52,6 +53,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/models` | List the models. Those that can answer now, with the efforts of each | agents |
 | `/openrouter_login` | Sign in to OpenRouter. On a page of your browser, for the models of all makers | openai |
 | `/pause` | Pause the agent. It and those that it began ask no model until /resume or your next word | agents |
+| `/pin` | Keep the session or the agent that you look at at the top of its list. /pin no lets it go from there | projects |
 | `/plan` | Think first and change nothing. The agent only thinks and answers until /plan no | plan |
 | `/publish` | Give a kit to others. It becomes a repository at GitHub, after a look for keys and private paths | store |
 | `/queue` | Leave a message for later. The agent gets it once nothing runs any more | shortcuts |

@@ -86,7 +86,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.agents.long_wait` | After how many minutes of waiting an agent is asked. Each answer that brings nothing new doubles it, up to eight times | `15` |
 | `kits.agents.most` | How many agents that one agent began for its own work may owe it an answer at once. One more is refused, and consult() waits for a place. What a person begins does not count. 0 sets no bound | `6` |
 | `kits.agents.rest` | How many minutes after its last answer an agent that another agent began goes to rest: it leaves the list and the memory of this computer. Nothing of it is lost, and a word, an ask or a copy finds it as it was. The first agent of a session, one that a person began or talks with, and an expert stay. -1 lets each stay | `0` |
-| `kits.agents.scratch` | How many GB the scratch folder of an agent may hold. In it a build, or another folder that its program marks as a cache, goes once nobody used it for six hours. The agent reads once a day that it holds more, and a day later what nobody touched since goes, the oldest first, until it holds less. -1 sets no bound | `2` |
+| `kits.agents.scratch` | How many GB the scratch folder of an agent may hold. In it a build, or another folder that its program marks as a cache, goes once nobody used it for six hours, or for one hour while less than 60 GB of the disk are free. The agent reads once a day that it holds more, and a day later what nobody touched since goes, the oldest first, until it holds less. -1 sets no bound | `2` |
 
 ### choose
 
@@ -235,6 +235,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Setting | What it does | At the start |
 |---|---|---|
 | `kits.starters.runs` | Set by /demo in the session that it begins, and nowhere else | `[]` |
+| `kits.starters.told` | furb tells a new person five things, each once at the moment when it first matters, and writes here which ones. /help shows them all again | `[]` |
 
 ### team
 
