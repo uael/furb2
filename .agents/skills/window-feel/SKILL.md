@@ -16,25 +16,29 @@ Go over the screen word by word. For each noun answer: what does it show when he
 | the model, the effort, who reads him, the folder | what it is and what a press does | the choices open right there, the current one marked. Who chooses there who reads him sees the page of that agent at once. One press more changes it |
 | an act of a program | what it gave, or why it failed | its whole output opens in its place |
 | a call that asks an agent | who answers, since when | the work of that agent, with the way back |
-| a name in code | its value now, and its type | the value opens. With ⌘ or ⌃, the line that made it |
+| a name in code | its name, its type and at most four rows of its value now | its fields open one below the other, each to be opened again. With ⌘ or ⌃, or by `Go to definition`, the line that made it |
 | a text that was cut | the whole of it | it opens |
 | a file, a link, a count such as `+3 −1` | the path, the address | the file, the page, the diff |
-| a sign of a state | the word for it, and since when | what caused it |
+| a sign of a state | the word for it, and since when, on the sign alone: the rest of the row tells what a press on it does | what caused it |
+| an identifier that opens nothing, such as a commit or the name of a call | what it is | it is copied, and a line says so |
 | a part of the context | its tokens and its share | that part of what the agent reads |
 | a key in the foot | what it does | the same as the key |
 
-- **Three ways to each act: the pointer, a key, and a command with a name.** Each does the same and shows the others. When one is missing, the act is not done.
-- What looks as if it could be pressed can be pressed, and what cannot looks still. A press that does nothing is the worst fault of a window: better no button.
+- **Three ways to each act: the pointer, a key, and a command with a name.** Each does the same and shows the others. When one is missing, the act is not done. On one screen an act has one button in sight.
+- What looks as if it could be pressed can be pressed, and what cannot looks still. What he can change looks so at rest, by a sign or a word such as `change`. What cannot be pressed yet looks so, and says under the pointer why and what it waits for. A press that does nothing is the worst fault of a window: better no button.
+- **One press does one thing**: it opens what its label names, goes to a place or changes a value, and never two of these. What it changes is in sight together with what was pressed. A press that leads somewhere ends with that very thing on the screen, lit once. Only the button that names the end of a question, a request or a thread ends it. A choice that holds already says in one line that nothing changed.
+- A change acts on the thing that he chose, at its place, and never leaves the old one beside the new one. From a file, an image or an agent that a session made, one act leads to the lit place in the talk where it was made.
+- Where a list lets him act on a row, such as agents, sessions, files or comments, he chooses several by keys or pointer, takes one out, takes all or none, sees the count, and one act goes to all of them.
 - An act never stands in one place only because it was easy to put there. He changes the model where the model is written.
 
 ## The pointer
 
-- The whole plate or word under the pointer lights in the next frame, and it alone. A hover changes the ink alone: its words take the brightest one of the screen and the ground stays as it was, since a ground that lights says that something is chosen. Nothing moves, nothing gets longer. It is gone as soon as the pointer leaves.
+- The whole plate or word under the pointer lights in the next frame, and it alone. A hover changes the ink alone: its words take the brightest one of the screen and the ground stays as it was, since a ground that lights says that something is chosen. Nothing moves, nothing gets longer. It is gone as soon as the pointer leaves. To choose a thing changes its ground or its mark alone, and no word of it.
 - What a thing is and what a press does stands in the foot while he points at it, so it hides nothing. Of what a kit put there it names the kit. What needs more than a row, such as a value or the whole of a cut text, opens after the pointer rests about 200 ms, beside the row or below it and never on it. A press opens it for good. While he drags, nothing comes.
-- A press is a down and an up on one thing. He can leave before the up, and nothing happens. It counts also when the thing was drawn again between the two.
-- A drag selects text. At its end the text is copied, and one quiet line says so. Signs, line numbers and bars are not in the copy.
-- The second button opens the acts of the thing below it, right at the pointer: the usual one first, what destroys last and in `bad`.
-- The wheel moves what is under the pointer. The two side buttons of a mouse go back and forward.
+- A press is a down and an up on one thing. He can leave before the up, and nothing happens. It counts also when the thing was drawn again between the two, and when the pointer slipped by one cell. A press outside of an open dialog, menu or card closes it, and does nothing else.
+- A drag selects text, two presses take the word and three the line. While he drags, the wheel or an edge scrolls on and the mark grows. At its end the text is copied, and one quiet line says how many characters that were. Signs, line numbers and bars are not in the copy. What was selected last can be copied again after its light is gone.
+- The second button opens the acts of the thing below it, right at the pointer. The first row names the thing, then comes the usual act, what destroys comes last and in `bad`, and it shows `esc`. While he points at a row that can be renamed or removed, a sign for each stands at its end, in cells kept free.
+- The wheel moves what is under the pointer. The two side buttons of a mouse, `alt+left` and `alt+right` go back and forward, also from where a name was made, to the very rows of before. A list that scrolls holds all its entries, and no row stands there to show more of them.
 - **What is under the pointer stays there.** Only he moves it. A second press at one place never meets another thing, also while text streams, a list sorts itself or a card ends.
 
 ## Keys
@@ -52,14 +56,18 @@ Go over the screen word by word. For each noun answer: what does it show when he
 
 - A key acts at once and with no animation, since he presses it a hundred times a day.
 - What he can do now stands in the foot, and `ctrl+p` finds each command by a few letters of its name. One key loads the window anew with the draft kept, and stands beside that command there.
+- The list of commands takes half of the height at most. In it each command is a block: its name with its key at the right, its slash form, one sentence on what it does, and an empty row.
+- The help stands in four to six groups by what he wants to do, fits on 40 rows, shows each sign of a state beside its word, and opens the rest by a press.
+- No act needs a key with ⌘, since a terminal keeps those for itself.
 - A new key: first `grep -rhoE '@key\([^)]*' window kits/*/window.py` for those that are taken.
 
 ## The input
 
-- **What he wrote is sacred.** It survives a view that opens, a question, a refusal, a new version of the window, a restart and a kill. No key of his draft ever answers something that opened by itself.
-- As he types, the rest of the newest line that begins so stands in `faint`. `→` takes all of it, and the key that jumps a word takes one word. It offers no command that failed and no path that is gone while another earlier line fits. `↑` goes through what he sent, first in this session, then in this project. A draft that he left for it comes back.
-- `/`, `$` and `@` open a list over the input while he goes on writing. It is filtered by what he types, says what each entry does, marks the current value, and goes on to the values: after `/model ` come the models.
-- A picture, a file and a long paste become a chip at their place in the text. A picture has a small colored icon and a name with a number and its true kind, such as image-1.png and then image-2.jpg. A press on a chip opens it, and one delete takes it away.
+- **What he wrote is sacred.** It survives a view that opens, a question, a refusal, a new version of the window, a restart and a kill. No key of his draft ever answers something that opened by itself. Each field in which he writes, also one for a name, keeps the keys until he leaves it.
+- As he types, the rest of the newest line that begins so stands in `faint`. `→` takes all of it, and the key that jumps a word takes one word. It offers no command that failed and no path that is gone while another earlier line fits. `↑` goes through what he sent, first in this session, then in this project, also in a window with no history of its own. A draft that he left for it comes back.
+- `/`, `$` and `@` open a list over the input while he goes on writing. It is filtered by what he types, says what each entry does, marks the current value, and goes on to the values: after `/model ` come the models. Each value says what it gives, and an effort also what it costs in time.
+- Each list that opens has both edges of the input, shows 16 rows at most, scrolls inside and leaves the last rows of the talk in sight. One act sorts it by what its columns show, such as the name, the time or the state. One of five entries or fewer shows no field for a filter until he types. With an agent chosen behind `@`, `→` opens its work.
+- A picture, a file and a long paste become a chip at their place in the text. A picture has a small colored icon and a name with a number and its true kind, such as image-1.png and then image-2.jpg. A press on a chip opens it, and one delete takes it away. A color or a mark in the input begins and ends on the cells of its words, also after an emoji, in a wrapped row and in Python.
 - A question stands right above the input, and the input takes its hue while the question has the keys. One choice is lit from the start, a press or a number takes one, and the last is his own words, which he writes in the input. While a draft stands, the question waits and takes no key. With several open it is plain which one he answers.
 - A message that waits for the agent is seen at the end of the talk, and he can still change it or take it back.
 
@@ -67,18 +75,21 @@ Go over the screen word by word. For each noun answer: what does it show when he
 
 - Each act shows its effect in the next frame, before the session confirms it. What is not confirmed yet has a quiet mark.
 - The first frame of a window comes at once, with an input that takes keys. What still loads fills in later and moves nothing.
-- Work of more than a second says **what it does now, for what, since when, and how to stop it**. When it waits, it says on whom and who can act. Four facts in one row:
+- Work of more than a second says **what it does now, for what, since when, and how to stop it**. When it waits, it says on whom and who can act. When it takes longer than usual, it names what takes the time: the model, a command, the network, a limit or a busy machine. Four facts in one row:
 
 ```
-⠹ asks opus again, the limit ends at 15:20                      4m 12s   ■ stop
+⠹ Waiting for the limit of opus, which resets at 15:20          4m 12s   ■ stop
 ```
 
-- A long work names its steps as they come, with the ones that are done. He watches it work, and does not count seconds. A result that is ready shows at once, before the others.
+- What only listens, or sleeps until an hour, is drawn as waiting with that hour, and never with a sign of work.
+- A long work names its steps as they come, with the ones that are done. A press on its spinner opens them all: done, running and left. Of a program that works longer than 10 seconds the next steps stand in `faint` below the one that runs. He watches it work, and does not count seconds. A result that is ready shows at once, before the others.
 - One message gets one answer on the screen. While text streams, the same words never stand twice, and two answers never seem to come side by side.
-- What is there stays until the new one is ready. Never an empty frame, never a blink, never a thing that goes and comes back. What must come has its place and its last size from the first frame.
-- A loader that shows for less than 300 ms is a flash: begin it after that time. Two kinds of loader mean two kinds of work, or one is wrong. A loader ends when the work ends, also when he stopped it.
-- An error stays until he has read it. When what failed works again, one quiet line says so and what had stopped it. A line that goes by itself is only for what he need not know.
+- What is there stays until the new one is ready. Never an empty frame, never a blink, never a thing that goes and comes back. What must come has its place, its last size and a name that says what it will become, such as image or change, from the first frame. What cannot be drawn in full in time shows first in a plain form there, such as text before its colors.
+- A loader that shows for less than 300 ms is a flash: begin it after that time. Two kinds of loader mean two kinds of work, or one is wrong. A loader ends when the work ends, also when he stopped it, and from that very frame on the thing takes a press.
+- A state that ends, such as a pause, leaves each place that shows it in one frame, with no key pressed. What he changes, such as the model, changes in one frame too, with all that follows from it.
+- What failed or was refused stays at its place with its reason, through time and a restart, until it is settled or he puts it away by its button. A press folds it, or a notice, to one row that keeps its sign, and the next one opens it. When what failed works again, one quiet line says so and what had stopped it. A line that goes by itself is only for what he need not know.
 - He can always go on: write, scroll, open and stop, whatever runs. What only tells somebody something holds up no work and never looks as if an answer were awaited.
+- A view takes the form that fits its count: a few things stand open, many as a small row each whose press shows the state before and after, and very many come with a search.
 - Draw each state before you build: none, one, many, too many, comes, waits, asks, failed, refused, stopped, the link is lost.
 
 ## Motion
@@ -96,8 +107,10 @@ Motion tells that something works or that something changed for him. A window wi
 
 - Each word that says what goes on now glows, in each place: `shine(word)`. A spinner stands only where a line of a program or one command runs, in the place of its number or its sign. The window draws both from the clock, thirty and eight times a second, so nothing else runs for them.
 - Ease the light in and out. A hard spot that jumps from letter to letter looks cheap.
+- Each great moment, a program that begins, a question that comes and work that ends, has one small motion of its own, finished to the last frame.
 - Motion changes ink and ground. It never moves a row, never changes a width and never delays a key.
 - Text goes up, and only when something comes at the end. While he reads further up, nothing that comes moves his rows: a mark says that there is more below.
+- An act keeps the place that it got when it began, also when it runs, ends or asks. What must stand last is a second row that points to it.
 - A thing opens downward from the row that he pressed, and that row stays. What is open and long closes from any of its rows, by a sign that stays in sight.
 - When no work runs, nothing moves and the window draws nothing. With reduced motion each loader is its first frame, and the words and the seconds say the rest.
 - Before you add a motion, answer three questions. What does it tell? How often does he see it: a hundred times a day means none, once an hour means it may be seen. Does the screen still say it when it stands still?
@@ -114,20 +127,38 @@ The wheel, a fling on a trackpad, a drag, a held arrow or page key, typing, a mo
 - **At an end the text stands**, with no bounce and no flash, and the first turn back moves it at once. What is older is asked for before he reaches the top, and it comes in above without moving his row.
 - **Only the text moves.** The head, the side, the input and the bar of the scroll keep their places. No row lights up because it passes under a pointer that rests: the light comes when the text rests.
 - **Text that streams in below gives way.** It moves no row that he reads, and it costs his scroll no frame.
+- **What lies over the text**, such as a selection, a found word, an image or a menu, is drawn in the same frame as the text below it.
+- The view of the changes shows its first rows within 100 ms and follows the wheel as the page does, with 10,000 changed lines in 200 files.
+
+**A fast action is judged by its worst frames, never by the mean.** One frame of 50 ms among a hundred good ones is the one that he feels. So play some 100 turns of the wheel at 120 a second, up and down, then a held page key and typing, in a long session and on the largest screen. Take the time at which each frame ends, by its `\x1b[?2026l`, and how far the text went in it:
+
+| What | Good | Why |
+|---|---|---|
+| from an input to the frame that shows it | the time that `window-feel` gives, at the median and at the slowest | a later one misses the next picture of the display |
+| between two frames that move | 8.3 ms, and none above 16.7 ms | above it a picture is shown twice, and the eye sees a stop |
+| rows of one step | the same in 95 of 100 steps, never more than twice the usual | the eye follows a line only when it knows where the next one lands |
+| frames that change nothing | none | each one costs a whole step and takes the time of a real one |
+| rows written | those of the text, none of the head, the side or the input | what is written again can flicker |
+
+- A display of 60 Hz hides half of this, and a busy machine makes it worse. Say which display and which load, and do the slow case twice before you name a cause.
+- A synced frame, mode 2026, shows whole or not at all, so it prevents a torn picture and makes nothing faster.
 
 Good: 120 turns a second give 117 frames a second of 3 rows each, and the last one comes 3 ms after the hand. Bad: the same hand in a long session on a wide screen gives 24 frames a second, with steps of up to 27 rows, and the text still moves 85 ms after it. Both windows look the same in an image.
 
 ## The way back
 
+- All views and the ways between them stand on one map: a new view gets its way in, back and forward there before it is drawn.
 - Each view that he opens has a way back at the place where he looks, and it takes him where he was: the same row, the same scroll, the same fold.
 - What came to its end while he looked elsewhere keeps its mark until he has seen it.
 - After an act he stands where the next one is likely: on the next question, on the row that he opened, in the input.
-- What destroys, sends or spends says so before, on the button itself, and can be undone or asks once. What only looks changes nothing.
-- A session that is opened again shows what he left: the scroll, the folds, the draft.
+- What destroys, sends or spends says so before, on the button itself, and can be undone or asks once. An act that can hit more than one thing says which, this one, the chosen ones or all, with their count. Before work that costs money he reads its steps, the price of each and a sum that adds up. What only looks changes nothing.
+- What can be undone comes back whole and by the same act everywhere: a setting, a message, a change, an agent that was ended.
+- What was made once is kept: a second press on a finished act shows its result, and a new try repeats only what failed.
+- A session that is opened again shows what he left: the scroll, the folds, the draft. What he closed or threw away stays away.
 
 ## One idea more than was asked
 
-Doing what was asked gives a correct window, and never a great one. With each piece of work try one idea of your own for how it answers, moves or connects, small and a little bold. Bring him two or three at once, an image of each, and work on with what he adds. Build it, film it, and keep it only when the window is worse without it. Say in one line what you tried and why it stayed or went.
+Doing what was asked gives a correct window, and never a great one. With each piece of work try one idea of your own for how it answers, moves or connects, small and a little bold. Bring him two or three at once, an image of each, and work on with what he adds. Build it, film it, and keep it only when the window is worse without it. Say in one line what you tried and why it stayed or went, that it is an addition of yours, and how he takes it back. At a rare moment, such as the first screen or the end of long work, one light touch may make him smile. Where he works there is none.
 
 Ideas that stayed before: the call that asks an agent shines while that agent works. The row of an agent lights when he points at the line that waits for it, and the other way round. What was taken from a list keeps its color as a chip in the text. The bar of the input takes the color of what it is for, so he sees where his words go before he sends them.
 
