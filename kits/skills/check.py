@@ -10,8 +10,7 @@ PLANTS = [
   ("a description keeps its quotes", "r\"\\2\", ", "r\"\\1\\2\\1\", "),
   ("a skill that a message names does not come", '@on("message", "ask")\nasync def named', "async def named"),
   ("a skill that a message named is lost when its agent goes back meanwhile", '@on("back")\nasync def _bring', "async def _bring"),
-  ("a compaction loses the list", '"created", "forget", "back")\nasync def listed', '"created", "back")\nasync def listed'),
-  ("each kit of a landing brings a look", '  if name == "skills" or not hasattr(me, "skills"): return await listed()', "  return await listed()"),
+  ("a compaction loses the list", '@on("look")\nasync def listed', '@on("created", "back")\nasync def listed'),
   ("a slow look after a landing holds the words of a person", 'return 2 if has and', 'return 2 if False and'),
   ("a copy that begins before its source read the list is asked without one", ' and (in_history("skills") or not me.skills or me.given.get("bare"))', ""),
   ("the code of a skill does not run", "  for path, text in code:", "  for path, text in ():"),
@@ -140,6 +139,7 @@ def stood(texts, Walk, has, *kits, about="{}", plugins=True):
   w.do, w.settle = do, settle
   w.reads = lambda part: [text for name, text in w.furb.history + w.furb.inbox if name.removeprefix("from ") == part]
   for kit in ("skills", *kits): w.kits[kit] = [kit, texts[kit], {"folder": "/kits/" + kit, "limit": 250_000, "limits": [], "keep": 50_000, "rest": 0, "most": 6, "clean": 7, "scratch": 2, "start": 80_000, "first_programs": []}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
+  w.now += 1.1; w.step("tick"); settle()
   w.step("ask", "ask9", "int", "work", []); settle()
   return w
 
@@ -216,7 +216,7 @@ def unread(texts, Walk):
   one = lambda: next(((n, a) for n, a in w.open.items() if a[0] != "reply" and "@people" not in a[2][:1]), None)
   def ends():
     while found := one(): name, (kind, _, words) = found; w.give(name, w.config if kind == "config" else dict.fromkeys(words[0], "") if kind == "trusts" else w.good(kind, words))
-  w.kits["skills"] = ["skills", texts["skills"], {"folder": "/kits/skills"}]; w.on.add("skills"); w.step("kit", *w.kits["skills"]); ends()
+  w.kits["skills"] = ["skills", texts["skills"], {"folder": "/kits/skills"}]; w.on.add("skills"); w.step("kit", *w.kits["skills"]); w.now += 1.1; w.step("tick"); ends()
   if not any(t[0] == "skills" for t in w.furb.inbox): return "the first look brought no list, so this scene proves nothing"
   w.open.clear(); w.step("created", "agent2", "script", {}, ("", "")); w.step("ask", "ask9", "int", "work", [])
   w.now += 3; w.step("tick")

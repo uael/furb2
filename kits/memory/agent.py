@@ -142,24 +142,17 @@ async def _forgot(*_):
     if not any(map(_known, _files(top))):
       for path in _files(top): _last.pop(path, None)
       del _tops[top]
-  await look_above()
-
-@on("kit")
-async def _given(name="", *_):
-  """Of the kits this one alone and that which knows who owns a folder change what binds. A landing gives an agent all of them again."""
-  if name not in ("memory", "team"): return
-  for path in [path for path in _seen if path in stays and not _keeps(_brought.get(path) or _top(path))]: del stays[path]
-  await look_above()
 
 @on("created")
 def _born(*_):
   """A copy has read nothing that is not in its past, so its first look holds the reply to the end as that of a fresh agent."""
   me.risen = getattr(me, "risen", False) and any(map(_known, _seen))
 
-@on("created", "back")
+@on("look")
 async def look_above(*_):
   """The folders above are looked for by their real names, and those below by a look that holds the first reply."""
   if _bare(): return
+  for path in [path for path in _seen if path in stays and not _keeps(_brought.get(path) or _top(path))]: del stays[path]  # another agent owns that folder now
   _tops.update(({} if me.given.get("bare") else {"~/.agents": "up", "~/.claude": "up", "~/.codex": "up"}) | dict.fromkeys(await _works_in(), "own"))
   below, me.whole = _below(True), loop().time()
   await _tell([top for top, why in _tops.items() if why or any(map(_known, _files(top)))], up=12)

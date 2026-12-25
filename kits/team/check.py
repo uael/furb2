@@ -58,7 +58,7 @@ PLANTS = [
   ("whose edit a landing took hears nothing", 'got.get("took", {})', "{}"),
   ("what one that its limit ended wrote is lost", "return [code, re.sub(", "return (None, 'late') if code == 124 else [code, re.sub("),
   ("a stop leaves the one that waits", "  def cancel(msg=None): b.cancel(msg); return", "  def cancel(msg=None): return"),
-  ("a compaction takes who he is", '@on("created", "kit", "set", "forget")', '@on("created", "kit", "set")'),
+  ("a compaction takes who he is", '@on("look", "set")', '@on("created", "kit", "set")'),
   ("one that begins bare is told who the others are", ' or getattr(me, "given", {}).get("bare"): return  #', ": return  #"),
   ("an expert leaves the list after his answer", "  if _me(): me.kept = True", "  pass"),
   ("each agent stays as an expert does", "  if _me(): me.kept = True", "  me.kept = True"),
@@ -205,7 +205,7 @@ def renames(texts, Walk):
   did = lambda w: getattr(w.furb.me, "renamed", [])
   w = _w(texts, Walk)
   for more in {}, {"was": ["tools"]}:  # a change of the settings can come as several events
-    w.kits["team"][2] = {**GIVEN, "experts": [*new["experts"][:2], {**EXPERTS[2], **more}]}; w.step("kit", *w.kits["team"]); _files(w)
+    w.kits["team"][2] = {**GIVEN, "experts": [*new["experts"][:2], {**EXPERTS[2], **more}]}; w.step("kit", *w.kits["team"]); w.now += 1.1; w.step("tick"); _files(w)
   _live(w, "store", "store2", "door"); _live(w, "vault", "vault2", "door")
   if did(w) != [["store", "vault"], ["store2", "vault2"]]: return f"the first agent renames {did(w)}"
   w.say(""); _files(w)

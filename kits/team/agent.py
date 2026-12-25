@@ -310,7 +310,7 @@ async def _keeps(new, *_):
   old, _own["name"] = _own["name"], new
   if old != new: await _program("named", old=old, new=new)
 
-@on("created", "kit", "set", "forget")
+@on("look", "set")
 async def _tells(*_):
   """Who you are here and who knows what, told again when a compaction took it."""
   if not settings["experts"] or getattr(me, "given", {}).get("bare"): return  # who begins bare knows only what he is told

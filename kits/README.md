@@ -98,18 +98,18 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | a public `def` or `async def` | a verb of each agent and a command of people, as `/todo src` or `/todo folder=src`. `_name` is yours alone |
 | `COMMANDS = {"todo": "What it does"}` | what a person reads of it. `""` leaves it to agents, and `"/new"` leads there from an older name |
 | `WORDS = {"todo": {"folder": "folder"}}` | what fits an argument: a kind that a window completes, a list, or `""` for any words |
-| `settings` | the values of now, with `settings["folder"]` for the place of the kit |
-| `vars(me).setdefault("todo", {})` | your state. It outlives off and on, and a copy of the agent takes it along |
-| `call(kind, *words, made=, show=, before_reply=)` | begins something outside. `made` turns the raw value into the result, `show` picks what the model reads, and `before_reply=True` holds the next reply until it ends, and `2` for two seconds at most |
+| `settings` | its values now, with `settings["folder"]` for its place |
+| `vars(me).setdefault("todo", {})` | your state, also after off and on, and in a copy of the agent |
+| `call(kind, *words, made=, show=, before_reply=)` | begins work outside. `made` makes the result of the raw value, `show` picks what the model reads, `before_reply=True` holds the next reply, `2` for two seconds at most |
 | `talk(name, **line)` | says a line to another agent |
-| `call("trusts", {name: text})` | whether code that you found in the folder may run: `""`, or why not |
+| `call("trusts", {name: text})` | may code found in the folder run: `""`, or why not |
 | `call("back", ...)`, `call("cost")`, `call("model", name)`, `reload()` | go back to an earlier row, what was spent, another model, all kits anew |
 | `to_inbox(who, text)` | the next turn holds it. It wakes nobody |
-| `stand(name, text)` | a text that stays, also after a compaction, until `""`. Only its changes are told again |
+| `stand(name, text)` | a text that outlives a compaction, until `""`. Its changes alone are told |
 | `hearer(a.by).unread = True` | wakes who began the call `a`. `asks["room"].unread = True` wakes the agent |
 | `raise Refused(why)` | ends the call with words for who made it |
 | `ask("@people", ...)` | asks people. `call("ask", "@people", "None", words, [{"state": "NAME", "goes": True}])` with `by` set to `None` tells each window how the agent stands |
-| `kits["other"].verb`, `await kit("other")` | another kit, at the moment of use. `"other" in kits` says whether it is on |
+| `kits["other"].verb`, `await kit("other")` | another kit, when you use it. `"other" in kits`: is it on |
 | `loop().time()`, `asyncio.sleep()`, `loop().call_later()` | the clock. Files, chance and the network come by calls |
 
 `@on("message")` runs a function after that event:
@@ -117,6 +117,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | Event with its words | When |
 |---|---|
 | `created(name, model, given, at)` | the agent begins, fresh or as a copy |
+| `look()` | the agent begins, goes back or forgets, or kits came: look at the disk, once for all |
 | `message(who, to, about, text)` | somebody speaks. A name with `@` is a person |
 | `ask(id, answer_type, text, first_programs, who)` | it is asked |
 | `call(kind, *words)`, `done(id, value, error)` | a call begins, and one ended, also a question by its answer |

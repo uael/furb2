@@ -212,13 +212,13 @@ def receive(kind, *words):
           _again(True)
           _goes_on()
       to_inbox(who + (about and f" about {about}"), text, row=loop().row)
-    case ["kit", name, code, *given]: _change(name, code, *given)
+    case ["kit", name, code, *given]: _change(name, code, *given); _looks()
     case ["set", key, value, *_]: _set(key, value)
     case ["command", who, line, *why]: _order(who, line, *why)
     case ["stop", id, *who]: _halt(asks[id], *who) if id in asks else _force(id, *who)
     case ["wrote", id, at, text] if id in calls and calls[id].by: _write(calls[id], at, text)
     case ["done", id, value, error] if id in calls: finish(calls.pop(id), value, error)
-  for f in _own.get(kind, []) + hooks[kind]: start(f, *words)
+  for f in _own.get(kind, []) + hooks[kind] + hooks["look"] * (kind in ("created", "back")): start(f, *words)
   _offer()
 
 def kit(name):
@@ -405,7 +405,7 @@ def _shown(text, how, most=38000):
   return f"A PART of {head}. {len(left)} that you picked are not here, from line {lo} to {hi}. You have not read them. The next part: {get}\n{out}"
 
 def _none(paths, known):
-  """A program reads which of its patterns no file fits, since an empty list looks like a folder with nothing in it. A kit looks for what may not be there."""
+  """A program reads which of its patterns no file fits, since an empty list looks like an empty folder. A kit seeks what may not be there."""
   def made(got):
     names = [path for path, _ in got] + [*(known or ())]
     for p in paths if not kit else ():
@@ -534,7 +534,7 @@ async def _statement(text, name):
     if (back := _verb_of(one)) and not callable(names.get(one)): to_inbox(f"from {name}", f"{one} is a value of yours now, so {one}() is gone. This brings it back: {back}")
 
 def _came(x):
-  """What came of something that failed: what a command wrote, or a list of all that a gather waited for, where one that still runs is put in once it ends."""
+  """What came of something that failed: what a command wrote, or a list of all that a gather waited for, each once it ended."""
   if isinstance(x, Call): return getattr(x.exception(), "out", None)
   if not hasattr(x, "_children"): return None
   def came(c):
@@ -994,7 +994,7 @@ def _lasts(t):
   return t[0] in asks or t[0][0] == "@" or _stays(t) or t[0] not in _gives(t) and any(t is one for one in begun)
 
 def _leave(stay, text):
-  """The one place where a past changes. What stands before the first part that goes is what a provider still has in its cache, so the text comes after it."""
+  """The one place where a past changes. What stands before the first part that goes is still in the cache, so the text comes after it."""
   send("forget", [t[0] for t in stay], text, me.used)
   knows = _knows()
   own = {id(t) for t in stay}
@@ -1005,7 +1005,7 @@ def _leave(stay, text):
   for k, a in [*names.items()]:
     if isinstance(a, Call) and a.id == k and a.done() and not in_history(k): del names[k]  # its result goes with its name
   for name in [name for name in stays if name in knows]: stand(name, knows[name].text)
-  for f in hooks["forget"]: start(f)
+  for f in hooks["forget"] + hooks["look"]: start(f)
 
 def _created(name, model, given=None, at=()):
   """An agent begins, fresh or as a copy, which leaves to its source all that runs and all that it was asked. The programs that its maker wrote for it run before anybody asks it, so agents that begin alike read the same at their start."""
@@ -1045,7 +1045,7 @@ def _new(p, *what):
   _seen.add(key)
 
 def _nothing(p):
-  """How many of the last replies for an ask called nothing, such as `pass` or a comment, since something new came. One that waits on what runs does right."""
+  """How many of the last replies for an ask called nothing, as `pass`, since something new came. One that waits on what runs does right."""
   codes = ["()" if "What runs: " in t[1] else history[n + 1][1] for n, t in enumerate(history[:-1]) if t[0] == "turn" and t[1].startswith("Your turn") and history[n + 1][0][:5] == "reply"]
   return next(n for n, code in enumerate([*codes[len(codes) - p.idle:][::-1], "()"]) if "(" in re.sub("#.*", "", code))
 
@@ -1177,7 +1177,7 @@ def _inside(x, rows):
 _short = _reprlib.Repr(maxstring=100, maxother=100, maxlong=100)
 
 def _brief(f):
-  """A place in a program without the marks below it, once its statement is long: you wrote it just before, and each mark under a long line is paid."""
+  """A place in a program without the marks below it, once its statement is long: you wrote it just before, and each mark is paid."""
   return f if max(len(f.line or ""), (f.end_lineno or f.lineno) - f.lineno and 200) < 200 else traceback.FrameSummary(f.filename, f.lineno, f.name, line=(f.line or "").split("\n")[0][:120] + " ...")
 
 def _tasks(): return sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name()))
@@ -1226,7 +1226,7 @@ def _swap(name, new=None):
 _both = set()  # each verb that two kits give, as told
 
 def _shared():
-  """One of two kits with a verb of the same name hides the other, so that is told once: by the first agent to the people, and to each agent."""
+  """One of two kits with a verb of the same name hides the other. It is told once: by the first agent to the people, and to each agent."""
   now, by = set(), {}
   for name, one in kits.items():
     for k in _verbs(one):
@@ -1243,6 +1243,11 @@ def teach(name, code, settings=None):
   load(name, code, settings)
   told = "\n".join(f"{'await ' * inspect.iscoroutinefunction(v)}{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in _verbs(kits[name]).items())
   if told or f"kit {name}" in stays: stand(f"kit {name}", told)
+
+def _looks():
+  """Kits look at the disk at "look": once a second after the last of them, since a landing gives an agent all, one after the other."""
+  me.looks = mine = getattr(me, "looks", 0) + 1
+  if me.name and hooks["look"]: loop().call_later(1, lambda: mine == me.looks and [start(f) for f in hooks["look"]])
 
 def _change(name, code, settings=None):
   """A kit comes, changes, or goes when it has no code. New settings alone run nothing again."""

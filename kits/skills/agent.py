@@ -124,14 +124,7 @@ async def _machine():
   if not hasattr(me, "about"): me.about = await _told_by(f"python3 -B {_shlex.quote(settings['folder'] + '/about.py')}")
   return me.about
 
-@on("kit")
-async def _given(name="", *_):
-  """A landing gives an agent all its kits again, one after the other, so what the others bring is looked for once, a second after the last of them: sixteen looks for sixteen kits kept a disk busy for ten minutes."""
-  if name == "skills" or not hasattr(me, "skills"): return await listed()
-  me.kits_given = mine = getattr(me, "kits_given", 0) + 1
-  loop().call_later(1, lambda: mine == me.kits_given and start(listed))
-
-@on("created", "forget", "back")
+@on("look")
 async def listed(*event):
   """Say what each skill is for, when that changed, and give each as (what is said of it, its path, that of its code). The last place that holds a name wins, and what is on is read again."""
   kit_on = call("config", "kits", "", "", before_reply=_holds())

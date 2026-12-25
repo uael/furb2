@@ -971,6 +971,24 @@ def moment(texts, Walk):
   if not any(a[2][:1] == ["slow"] for a in w.open.values()): return "nothing looks, so this proves nothing"
   if not any(a[0] == "reply" for a in w.open.values()) or w.now > began + 1.5: return f"after {w.now - began} s there run {[*w.open]}"
 
+@own("one look for all kits")
+def one_look(texts, Walk):
+  """A landing gives an agent sixteen kits, and each kit looked at the disk for each of them: ten minutes of a busy one. They look once, a second after the last, and as the agent is copied or compacts."""
+  w = Walk(texts, []); w.step("kit", "looks", "@on('look')\ndef _looks(*_): call('bash', 'look', '', 9, '.')", {})
+  looks = lambda: sum(a[2][:1] == ["look"] for a in w.open.values())
+  def later(seconds): w.now += seconds; w.step("tick")
+  later(1.1)
+  if looks() != 1: return f"a kit came, and the disk was looked at {looks()} times"
+  for n in range(5): w.step("kit", f"one{n}", "", {}); later(0.5)
+  if looks() != 1: return f"while the kits still come there are {looks() - 1} looks"
+  later(1.1)
+  if looks() != 2: return f"five kits came, and there are {looks() - 1} looks"
+  w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')", 100])
+  if looks() != 3: return f"a compaction brings {looks() - 2} looks"
+  w.open.clear(); w.step("created", "agent2", "script", {}, ("", ""))
+  if looks() != 1: return f"a copy begins with {looks()} looks"
+PLANTS += [("each kit that comes brings a look", "mine == me.looks and [", "["), ("a compaction brings no look", ' + hooks["look"]: start(f)', ": start(f)"), ("a copy brings no look", 'hooks["look"] * (kind in ("created", "back"))', 'hooks["look"] * (kind == "back")')]
+
 @own("a look with its seconds")
 def lets_go(texts, Walk):
   """Four kits wrote by hand that a look holds the reply to a person for two seconds. The engine holds it, sooner where a kit says so, to the end where its kit wants that since, and no timer is left of a look that ended."""

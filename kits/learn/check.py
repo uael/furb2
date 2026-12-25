@@ -101,6 +101,7 @@ def placed(texts, Walk):
   def settle():
     while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], "" if found[1][0] == "config" else w.good(found[1][0], found[1][2]))
   for kit in "learn", "memory", "skills": w.kits[kit] = [kit, texts[kit], {"folder": "/kits", "skill": "", "minutes": 0, "without": []}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
+  w.now += 1.1; w.step("tick"); settle()
   w.step("ask", "ask9", "int", "work", []); settle(); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await learn()", 100]); settle()
   [words] = [a[2][2] for a in w.open.values() if a[0] == "ask"]
   names = words.partition("these stand: ")[2].partition(". What holds")[0].split("; ")

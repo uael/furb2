@@ -69,7 +69,6 @@ PLANTS = [
   ("a folder that was looked at counts as gone", "  if gone: gone -=", "  if 0: gone -="),
   ("a folder that holds folders alone counts as gone", "for at in gone if all(name[-1]", "for at in gone if 0 and all(name[-1]"),
   ("what was told of a file goes with a compaction for good", '  start(_news_of_files)\n', ''),
-  ("each kit that comes brings a look", '  if name not in ("memory", "team"): return\n', ""),
   ("a look that ends after a compaction brings back what that let go", "[*places, *by, *gone] if (_brought.get(path) or _top(path)) in _tops]", "[*places, *by, *gone]]"),
   ("what an older kit kept for good stays", " and not _keeps(_brought.get(path) or _top(path))]: del", " and False]: del"),
   ("a text that stands under two names stays under both", '    elif not twin and (held or', '    elif (held or not twin and'),
@@ -260,7 +259,8 @@ def tree(texts, Walk, files, given=None, kits=("memory",)):
   def gives(name, value=None, error=None):
     if name in w.open: w.did.append((w.open[name][0], w.open[name][2][0]))
     give(name, value, error)
-  w.did, w.do, w.give, w.settle = [], do, gives, settle
+  def comes(*kit): w.step("kit", *kit); settle(); w.now += 1.1; w.step("tick"); settle()  # a kit and the look a second after it
+  w.did, w.do, w.give, w.settle, w.comes = [], do, gives, settle, comes
   w.step("ask", "ask9", "int", "work", []); settle()
   return w
 
@@ -392,7 +392,7 @@ def handed(texts, Walk):
   def owned(*experts):
     w.kits["team"] = [name, code, {**given, "experts": [*experts]}]
     for one in ("team", "memory"): w.step("kit", *w.kits[one])
-    w.settle()
+    w.now += 1.1; w.step("tick"); w.settle()
   owned(); w.say("ask9"); w.settle(); w.do("await bash('rm crates/furb-x/a kits/y/a')")
   if not all(said(w, path) for path in ("crates/furb-x/AGENTS.local.md", "kits/y/AGENTS.local.md")): return "with no owner it read no ledger"
   owned({"name": "agent", "owns": ["crates/furb-x"]}, {"name": "ada", "owns": ["kits"]})
@@ -408,7 +408,7 @@ def other(texts, Walk):
   files = {"q/CLAUDE.local.md": "@AGENTS.md and @more.md\nthe list of another", "q/more.md": "of another", "q/AGENTS.md": "of q", "r/CLAUDE.local.md": "of another", "r/CLAUDE.md": "of r"}
   w = tree(texts, Walk, files); w.do("await write('q/a', 'x')")
   name, code, given = w.kits["memory"]; w.kits["memory"] = [name, code, {**given, "without": ["CLAUDE.local.md"]}]
-  w.step("kit", *w.kits[name]); w.settle()
+  w.comes(*w.kits[name])
   told = said(w, "rules")[-1:]
   if "q/CLAUDE.local.md speaks to somebody else" not in "".join(told) or any("It is gone" in text for text in said(w, "q/CLAUDE.local.md")): return f"the setting came while the file stands there, and the model reads of it at last {told}"
   got = [name for name in w.do("await write('r/a', 'x')") if name in files and name[0] == "r"]
@@ -422,7 +422,7 @@ def more(texts, Walk):
   w = tree(texts, Walk, files)
   if any(said(w, name) for name in files): return "a file is read that nobody named"
   name, code, given = w.kits["memory"]; w.kits["memory"] = [name, code, {**given, "also": [*files]}]
-  w.step("kit", *w.kits[name]); w.settle()
+  w.comes(*w.kits[name])
   for name, text in files.items():
     if text not in "".join(said(w, name)): return f"the settings name {name}, and the model reads of it {said(w, name)}"
   w.do("forget([], 'in short')")
@@ -459,7 +459,7 @@ def alone(texts, Walk):
   """The settings leave out a file that others import, but for one model: an agent reads it once it takes that model, and no more when it takes another one."""
   files = {"q/AGENTS.md": "of all. @small.md", "q/small.md": "for one model"}
   w = tree(texts, Walk, files); name, code, given = w.kits["memory"]
-  def takes(without): w.step("kit", name, code, {**given, "without": without}); w.settle()  # so the daemon gives a kit again when the model of an agent changes
+  def takes(without): w.comes(name, code, {**given, "without": without})  # so the daemon gives a kit again when the model of an agent changes
   takes(["small.md"]); w.do("await write('q/a', 'x')")
   if said(w, "q/small.md") or len(said(w, "q/AGENTS.md")) != 1: return f"a model for which it is not reads {said(w, 'q/small.md')}"
   takes([])
@@ -631,7 +631,7 @@ def crossed(texts, Walk):
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')", 100]); w.settle()
   if holds(): return f"it wrote nowhere since, a look was under way, and after a compaction the model holds {holds()}"
   path = "lone/AGENTS.local.md"; w.furb._seen_ = w.furb.kits["memory"]._seen; w.furb._seen_[path] = HOMES[path]; w.furb.stays[path] = None
-  w.step("kit", *w.kits["memory"][:1], w.kits["memory"][1] + "\n", *w.kits["memory"][2:]); w.settle()
+  w.step("kit", *w.kits["memory"][:1], w.kits["memory"][1] + "\n", *w.kits["memory"][2:]); w.now += 1.1; w.step("tick"); w.settle()
   if path in w.furb.stays: return "what an older kit kept for good stays"
 
 def named(texts, Walk):
