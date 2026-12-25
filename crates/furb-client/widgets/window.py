@@ -361,6 +361,7 @@ def command(f): return bring("command", f.__name__.strip("_"))(f)
 def load(name, code, **given):
   """Take a kit in place of its version before. With no code it goes, and one that raises gives nothing."""
   global loading
+  if name == "furb" and made: raise SyntaxError(f"window.py brings {made[0][1:3]} itself, which this load would drop: put it into another file")
   was = [m for m in made if m[0] != name]
   loading, made[:] = name, was
   space = {**{k: v for k, v in globals().items() if k[0] != "_"}, "__name__": name, **given}
@@ -725,6 +726,9 @@ class Talk:
     elif r["name"] != "first" and r["name"][:4] != "kit ": self.log.append(Said(self, row, at, "", f"{r['name']}: {short(r['text'], 160)}", sort="note", sign="failed" if r["name"] == "fault" else "came", more=r["text"] if len(r["text"]) > 160 else ""))
   def calls(self, r):
     kind, w, row, at, by = r["kind"], r["words"], r["row"], r["at"], r["by"]
+    if kind == "say" and w[1] == "/":  # an agent gives a command to the window that is open on it. What only a person can do is refused there
+      self.log.append(Said(self, row, at, "", f"{self.name} gave this window {short(w[2], 80)}", sort="note", sign="gave"))
+      return guarded("furb", w[2].split(" ")[0], order, w[2]) if self.come and row == self.last and self.id == view.id else None
     if kind == "say": return self.log.append(Said(self, row, at, self.name, w[2], to=w[0], about=w[1], by=by, left=r.get("left", 0)))
     if kind == "answer": return self.log.append(Said(self, row, at, self.name, f"It cannot be done: {w[2]}" if w[2:] else told(w[1]), to=w[0].rpartition(".")[0].removeprefix("@") and w[0].rpartition(".")[0], by=by))
     if kind in CONTROLS: return self.log.append(Said(self, row, at, "", w[0] if w else "", sort=kind, cause=r["cause"], by=by))
@@ -742,6 +746,7 @@ class Talk:
     match r["did"]:
       case "wrote":
         at, more, left = a.known, r["text"] or "", r.get("left", 0)
+        if a.kind == "run" and not at: more = re.sub(r"\A# \S+\n", "", more)  # who gave it stands in its call
         if left and len(live := a.code[at:].encode()) >= (whole := len(more.encode()) + left): more, left = live[:whole].decode(errors="ignore"), 0  # it came whole while it was written
         a.parts.append([r["row"], more, left])
         a.known += len(more)
@@ -835,6 +840,7 @@ def older(until=None, then=None):
   send("past", then=comes, before=t.first, most=200, until=until)
 def pages(page_):
   t = talks.setdefault(page_["in"], Talk(page_["in"]))
+  if not t.come: me.near = me.now  # what he opened shows at once
   for r in page_["rows"]: guarded("furb", "a row", t.hear, r); emit("row", t, r)
   t.come, t.whole = True, t.whole or page_.get("first", False)
   t.stand()

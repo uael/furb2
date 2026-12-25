@@ -65,12 +65,13 @@ def rest():
 def waits_still():
   """The last message of his that no reply has read, when nothing came after it."""
   t = view.talk
-  last = next((s for s in reversed(t.log) if s.row == max(t.here, default=0)), None)
+  last = next((s for s in reversed(t.log) if isinstance(s, Act) or s.sort == "talk"), None)
   return last if isinstance(last, Said) and last.sort == "talk" and last.who == me.who and last.row > t.state.get("read", 0) else None
 def older_line(step):
   """Go through what he sent that holds what he typed. His draft waits at its end."""
   if step > 0 and not draft.text and not draft.back and (s := waits_still()):  # it comes back whole, and nobody reads it there
-    return send("back", row=s.row, then=lambda got, why: notice(f"it is read already: {why}", "warn") if why else fills(s.text))
+    fills(s.text)
+    return send("back", row=s.row, then=lambda got, why: why and notice(f"it is read already: {why}", "warn"))
   if not draft.back: draft.held = whole()
   those = [p for p in sent_() if draft.held.strip().lower() in p.lower() and p != draft.held]
   if not those: hand.missed = me.now + 2 if step > 0 else 0.0; return
@@ -135,8 +136,8 @@ def word():
   if (m := re.match(r"/([\w-]+) +(.*)$", said)) and (c := command_of(m[1])) and c["words"]:
     parts = m[2].split(" ")
     return c["words"][min(len(parts), len(c["words"])) - 1], parts[-1], len(said) - len(parts[-1])
-def found():
-  """What this word can become, each as [name, what it is], the best first."""
+def found(whole_=False):
+  """What this word can become, each as [name, what it is], the best first. whole_ says instead whether it is such a name already."""
   if hand.shut or not (at := word()): return []
   sign, low, _ = at
   low = low.lower()
@@ -144,6 +145,7 @@ def found():
   elif sign == "@": those = [[s["name"], "session"] for s in stands.values() if s["id"] != view.id and s["name"]] + [[path, "file"] for path in given("paths", word=at[1], folders=False) or []]
   elif sign == "$": those = show("skills") or []
   else: those = values(sign, at[1])
+  if whole_: return any(w[0].lower() == low for w in those)
   got = [w for w in {w[0]: w for w in those}.values() if low in w[0].lower() and w[0].lower() != low]
   got.sort(key=lambda w: (not w[0].lower().startswith(low), not w[0].rpartition("/")[2].lower().startswith(low)))
   if sign == "/" and low: got += [[OLDER[w], f"/{w} is this one here"] for w in OLDER if w.startswith(low) and command_of(OLDER[w]) and OLDER[w] not in [g[0] for g in got] and OLDER[w] != low][:2]
@@ -234,7 +236,7 @@ def sends():
   """Enter: what he wrote answers the question over it, goes to the agent, or runs."""
   if draft.python: return runs_it()
   got, at, q, said = found(), word(), asked_here(), whole().strip()
-  if got and at[1] not in (w[0] for w in got) and (at[1] or at[0] in ("@", "$") or isinstance(at[0], dict) and at[0].get("must")):
+  if got and not found(True) and (at[1] or at[0] in ("@", "$") or isinstance(at[0], dict) and at[0].get("must")):
     takes()
     return sends() if at[0] == "/" and not any(w["must"] for w in command_of(draft.text[1:].strip())["words"]) else None
   if not said: return answers(q, picks(q)[hand.pick % len(picks(q))]["value"]) if q and picks(q) and q.form.get("kind") != "many" else None
@@ -464,9 +466,9 @@ def as_markdown():
   """The talk that is here, with who said what."""
   return "\n\n".join(f"**{s.who}**\n\n{s.text}" for s in view.talk.log if isinstance(s, Said) and s.sort == "talk")
 @command
-def copy_(what: "all|answer" = "answer"):
-  """Copy the last answer, or all of the talk as Markdown."""
-  copy(as_markdown() if what == "all" else next((s.text for s in reversed(view.talk.log) if isinstance(s, Said) and s.who == view.talk.name), ""))
+def copy_(what="answer"):
+  """Copy the last answer, all of the talk as Markdown, or these words."""
+  copy(as_markdown() if what == "all" else what if what != "answer" else next((s.text for s in reversed(view.talk.log) if isinstance(s, Said) and s.who == view.talk.name), ""))
 @command
 def find_(words_=""):
   """Find something in this session."""

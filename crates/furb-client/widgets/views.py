@@ -158,7 +158,7 @@ class Model(Sheet):
   def does(self, m):
     if m.get("why"): return [("enter", "make it ready", lambda: self.readies(m))]
     return [("enter", "use it", lambda: takes_model(m["name"], self.level(m))), *[("left", "", lambda: self.steps(m, -1)), ("right", "effort", lambda: self.steps(m, 1))] * bool(m["efforts"]),
-      ("ctrl+s", "and for new sessions", lambda: (send("set", key="model", value="/".join(filter(None, (m["name"], self.level(m)))), place="person"), takes_model(m["name"], self.level(m))))]
+      ("ctrl+s", "and for new sessions", lambda: (send("set", name="model", value="/".join(filter(None, (m["name"], self.level(m)))), place="person"), takes_model(m["name"], self.level(m))))]
   def readies(self, m):
     """What makes a model ready stands as a command in the reason why it is not."""
     if to := re.search(r"/([a-z_]+)( [\w-]+)?", m["why"]): keys.on = ""; order(to[0])
@@ -257,7 +257,7 @@ def sets(k, value, place=""):
     if why: return notice(f"{k['key']}: {why}", "bad", 30)
     k.update(got or {"value": value}); me.did = me.now
   path = (k.get("file") or [""])[0]
-  send("set", then=comes, key=k["key"], value=value, place=place or ("session" if view.id in path else "project" if "/.furb/furb.toml" in path and path.startswith(me.folder) else "person"))
+  send("set", then=comes, name=k["key"], value=value, place=place or ("session" if view.id in path else "project" if "/.furb/furb.toml" in path and path.startswith(me.folder) else "person"))
 def read_as(k, said):
   """What he typed, as the type that the setting takes."""
   sort = k["type"]

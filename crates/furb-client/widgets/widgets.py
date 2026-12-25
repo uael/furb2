@@ -102,7 +102,7 @@ def room(below):
   rows, t = [*page()], view.talk
   last = next((n for n in range(len(rows), 0, -1) if isinstance(rows[n - 1], list) or rows[n - 1].place < 1 << 60), 0)
   rows[last:last] = unsent()  # above what runs, as it will stand once the log has it
-  if not rows: return middle(show("welcome") if t.come or not me.opens and not view.id else text(*shine("Loading the session", "dim")) if me.now - me.began >= 1 else again(1) or "")
+  if not rows: return middle(show("welcome") if t.come else text(*shine("Loading the session", "dim")) if me.now - me.began >= 1 else again(1) or "")
   at = next((n for n in reversed(range(len(rows))) if key_of(rows[n]) == place.key), -1) if place.key else -1
   if at < 0: at, place.skip = len(rows) - 1, 0
   skip, hold = place.skip, sight.hold
@@ -487,11 +487,12 @@ def usual(b):
 def spoken(code_):
   """A program as it comes: the code before the words that it says now, these words, and whether they are whole."""
   code_ = SAID.sub("", code_)
-  if not (m := next(iter(SPEAKS.finditer(code_)), None)): return code_, "", False
+  if not (m := SAYS.search(code_)): return code_, "", False
   rest = code_[m.end():]
   end = re.search(r"(?<!\\)" + re.escape(m[1]), rest)
   said = re.sub(r"\\(.)", lambda e: {"n": "\n", "t": "  "}.get(e[1], e[1]), rest[:end.start()] if end else rest.removesuffix("\\"))
   return code_[:m.start()], said if end else re.sub(r"\S+$", "", said), bool(end)
+SAYS = re.compile(r"(?m)^[ \t]*say\((?:text=)?[rf]{0,2}(\"{3}|'{3}|\"|')")
 SAID = re.compile(r"\A\s*(?:#[^\n]*\n\s*)*\Z")  # nothing but remarks is no code yet
 @draws("writes")
 def writes(below, a):
