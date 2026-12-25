@@ -491,7 +491,9 @@ def left_():
   """The session to which an empty new one leads back: that from which he came, else the latest of this project, else of all."""
   return came_from() or min((one for one in show("siblings") or [] if one["id"] != me.session and not one["archived"] and not one.get("gone") and "machine" not in one), key=lambda one: (one["folder"] != me.folder and one["project"] != (mine_() or {}).get("project"), -(one.get("at") or 0)), default=None)
 @wrap("offers")
-def _(those): return [*[("f8", "go to who asks you", "f8")] * any(one["id"] != me.session and one.get("state") == "asks" and (me.beside or one["news"] != "asks") for one in show("siblings") or []), *(those or []), ("ctrl+n", "back" if blank() and left_() else "new", "ctrl+n")]
+def _(those):
+  back_ = [("ctrl+n", "back", "ctrl+n")] * bool(blank() and left_())  # the way out of an empty talk stands before the palette, since at rest the foot shows only that
+  return [*[("f8", "go to who asks you", "f8")] * any(one["id"] != me.session and one.get("state") == "asks" and (me.beside or one["news"] != "asks") for one in show("siblings") or []), *back_, *(those or []), *[("ctrl+n", "new", "ctrl+n")] * (not back_)]
 @menu("heading")
 def _(whose):
   if "/" in whose[1:] and whose.startswith(f"{me.session}/"): return []  # a group of agents

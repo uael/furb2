@@ -376,7 +376,7 @@ WINDOW_PLANTS = {
   "unread": ("return bool(seen) and one[", "return False and one["),
   "asks_there": ('""] * (asks > 3)', '""] * (asks > 9)'),
   "carried": ('if got == "read": reads.rows', 'if False: reads.rows'),
-  "new_talk": ('(text_ := told.chosen.get("carried", {}).get(me.session))', '(text_ := "")'),
+  "new_talk": ('(text_ := told.chosen.get("carried", {}).get(self_))', '(text_ := "")'),
   "talks": ('  if one["id"] == me.session or not more: return [one]', "  return [one]"),
   "goes_back": ('if not gone and not back: tell(act="came"', 'if False: tell(act="came"'),
   "opens": ("on=opens if placed(whose) else folds", "on=folds"),
