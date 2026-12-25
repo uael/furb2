@@ -6,7 +6,7 @@ class Keeper:
   def __init__(self, change, n=2):
     self.things, self.over, self.count, self.hands = {}, set(), 0, []
     for name in "abcd"[:n]:
-      h = Hand(change, ("roaming",)); h.furb.me.id = name
+      h = Hand(change, ("shortcuts",)); h.furb.me.id = name
       h.line(seen='{"agents": true}', agents=[{"name": "main", "model": "opus/high", "ended": False}]); self.joins(h)
     self.rests()
   def joins(self, h): self.hands.append([h, len(h.out)]); h.line(keeps=dict(self.things))
@@ -56,11 +56,11 @@ def ends_with_it(change):
   k = Keeper(change); (a, _), (b, _) = k.hands; a.types("the plan"); k.rests(); k.leaves(b); a.key("enter"); k.rests(); k.back(b); k.rests(); assert k.shows() == [("", "")] * 2, k.shows()
   a.types("/effort low"); k.rests(); assert b.draft == "/effort low", k.shows()
   a.key("enter"); k.rests(); assert k.shows() == [("", "")] * 2 and not k.things, (k.shows(), k.things)
-  h = Hand(change, ("roaming",)); h.line(seen='{"agents": true}', agents=[{"name": "main", "model": "opus/high", "ended": False}]); h.types("words"); h.rests(); assert "\"keep\": \"draft" not in json.dumps(h.out)
+  h = Hand(change, ("shortcuts",)); h.line(seen='{"agents": true}', agents=[{"name": "main", "model": "opus/high", "ended": False}]); h.types("words"); h.rests(); assert "\"keep\": \"draft" not in json.dumps(h.out)
 
-F = "kits/roaming/window.py"
+F = "kits/shortcuts/window.py"
 LAWS = [
   (goes_with_him, None, {F: [("if mine == had or not mine:", "if not mine:")]}), (goes_with_him, None, {F: [('  return {**now_, "key": key}', "  return below")]}),
-  (no_word_lost, None, {F: [("link.refused.get(name) == (value, link.numbers.get(name, 0), until_(name))", "name in link.refused")]}), (no_word_lost, None, {F: [(": lays(theirs)", ": pass")]}),
+  (no_word_lost, None, {F: [("link.refused.get(name) == (value, link.numbers.get(name, 0), until_(name))", "name in link.refused")]}), (no_word_lost, None, {F: [(": puts_by(theirs)", ": pass")]}),
   (ends_with_it, None, {F: [('"row" not in said and', "0 and")]}), (ends_with_it, None, {F: [("not link.told or link.waits or", "link.waits or")]}),
 ]

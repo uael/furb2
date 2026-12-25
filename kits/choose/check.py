@@ -535,7 +535,7 @@ def card_edits(w):
 
 def kept_words(w):
   """Another window answers first. What he had typed for that question becomes his message, or waits behind ctrl+s when he has one, and the next question takes the keys, never the one that closed."""
-  w.kill(); at = w.base / "home/furb.toml"; at.write_text(at.read_text() + "kits.roaming.on = false\n"); w.open()  # the other one is as that of somebody else, who has no part in his draft
+  w.kill(); at = w.base / "home/furb.toml"; at.write_text(at.read_text() + "kits.shortcuts.on = false\n"); w.open()  # the other one is as that of somebody else, who has no part in his draft
   two = type(w)(w.base)
   try:
     two.until("to main +script"); w.until("to main +script"); w.type("go\r"); w.until("enter answer"); two.until("enter answer")

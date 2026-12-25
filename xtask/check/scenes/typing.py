@@ -1,6 +1,6 @@
 WORDS = 'say("Noted.")'
 PLANT = '@on("open")\ndef _(*_): state("draft").text = ""\n'
-BARE = True  # the kit roaming brings a draft from the session too: this is what the window keeps by itself
+BARE = True  # the kit shortcuts brings a draft from the session too: this is what the window keeps by itself
 
 def typing(w):
   """What a person typed stands in the input after a kill, all but the last moment: a kill comes at any time, also between two words."""

@@ -160,6 +160,17 @@ def helped(w):
   w.type("/help\r"); w.until("Needs you"); w.type("k"); w.until("Search keys"); w.type("\x1b"); w.until("Message main")
   w.resize(60, 24); w.type("/help\r"); w.until("rows 1 to"); w.type("\x1b[6~" * 9); w.until("Wrote to you")
 
+def goes_along(w):
+  """What he types in one window of a session stands in his other one, which types on and sends it, and what he wrote while one was closed is there as it opens."""
+  w.until("to main +script"); w.type("go\r"); w.until("Done")
+  two = type(w)(w.base); two.until("Message main")
+  try:
+    w.type("look at the"); two.until("┃ look at the"); two.type(" door"); w.until("┃ look at the door")
+    two.type("\r"); w.until("(?m)^ +It heard look at the door"); w.until("Message main"); two.until("Message main")
+    two.kill(); w.type("a second thought"); w.rest(2)
+    two.open(); two.until("┃ a second thought"); w.type("\x15"); two.until("Message main")
+  finally: two.kill()
+
 WINDOWS = {
   "steps": ('import json\nsaid = [t[1] for t in history if t[0][:1] == "@"][-1].split("\\n")[0]\nsay("\\n\\n".join(f"row {n} of {said}" for n in range(1, 51)))', steps),
   "last_output": ('await bash("seq -f \'line %g\' 30")\nsay("All is said.")', last_output),
@@ -186,5 +197,8 @@ The last """ + "word.")
 said = [t for w, t in history if w[0] == "@"][-1]
 say("It got both" if "> Paint the door **red** and let it dry.\\nin blue" in said and "> Sand the wall" in said else f"It got {said!r}")''', takes_points),
   "waits": ('await bash("until test -e go; do sleep 0.1; done")\nsay("All is said.")', waits),
+  "goes_along": ('''say("It is " + "here.")
+---
+say("It heard " + ("look at the door" if any("look at the door" in t for _, t in history) else "nothing"))''', goes_along),
 }
-WINDOW_PLANTS = {"steps": ("rows_of(items[at]) - me.room]", "0]"), "last_output": ("own.open, own.was = f", "own.open, own.was = '' and f"), "all_keys": ('"Begin a new line"', '""'), "helped": ("press(key_, over=True)", "None"), "runs_line": ('"command": f"/run', '"say": f"/run'), "takes_points": ('picks.on, picks.ticks = n, [x', 'picks.on, picks.first = n, [x'), "waits": ('"command": f"/queue {words}"', '"say": words')}
+WINDOW_PLANTS = {"steps": ("rows_of(items[at]) - me.room]", "0]"), "last_output": ("own.open, own.was = f", "own.open, own.was = '' and f"), "all_keys": ('"Begin a new line"', '""'), "helped": ("press(key_, over=True)", "None"), "runs_line": ('"command": f"/run', '"say": f"/run'), "takes_points": ('picks.on, picks.ticks = n, [x', 'picks.on, picks.first = n, [x'), "waits": ('"command": f"/queue {words}"', '"say": words'), "goes_along": ('  return {**now_, "key": key}', "  return below")}

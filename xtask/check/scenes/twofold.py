@@ -9,7 +9,7 @@ def hung(w):
   return goes
 WORDS = 'say("heard")'
 PLANT = '@on("open")\ndef _(*_):\n  for one in "sent", "draft": state(one).clear() if one == "sent" else setattr(state(one), "text", "")\n'
-BARE = True  # the kit roaming brings a draft from the session too: this is what the window keeps by itself
+BARE = True  # the kit shortcuts brings a draft from the session too: this is what the window keeps by itself
 
 def twofold(w):
   """Two windows of one person each keep their draft and what they sent while the session hung, also when all of it is killed at once."""

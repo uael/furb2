@@ -7,7 +7,7 @@ Each law is played with a planted fault too, in the lines of the widgets, and mu
 # requires-python = "==3.15.*"
 # [tool.furb.hands]
 # when = "commit"
-# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/roaming/window.py", "kits/choose/window.py", "kits/git/window.py", "kits/headroom", "kits/preferences/window.py", "kits/projects/window.py", "kits/store/window.py", "xtask/check/hands"]
+# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/shortcuts/window.py", "kits/choose/window.py", "kits/git/window.py", "kits/headroom", "kits/preferences/window.py", "kits/projects/window.py", "kits/store/window.py", "xtask/check/hands"]
 # ///
 import builtins, functools, json, os, pathlib, re, statistics, sys, time, types
 

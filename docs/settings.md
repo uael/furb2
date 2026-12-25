@@ -62,9 +62,8 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | reader | A press on a link to a text, such as Markdown, code or a log, opens it whole in the window, at the line that the link names. A key opens it in its own program | on |
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
-| roaming | What you began to write in one window of a session stands in your next one within a second, with what you put aside. Nobody else reads it. | on |
 | schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | on |
-| shortcuts | /keys lists what each key does, and the input takes more than words: ! runs a command at once, :rocket writes an emoji, /quote takes points of an answer, and alt+enter leaves a message for after the work. | on |
+| shortcuts | /keys lists what each key does, and the input takes more than words: ! runs a command at once, :rocket writes an emoji, /quote takes points of an answer, alt+enter leaves a message for after the work, and what you began to write stands in your next window of the session too. | on |
 | sight | Images: a screenshot, a photo or a drawing, as you see it. | on |
 | [skills](#skills) | Offers your skills to each agent, which loads one when a task needs it. | on |
 | [spending](#spending) | What the replies of all sessions cost, today and in the last seven days, who uses up each limit, and a budget at whose end an agent stands still until you say yes. | on |

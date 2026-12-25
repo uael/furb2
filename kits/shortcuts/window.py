@@ -1,9 +1,9 @@
 """shortcuts in the window: the keys, and what the input takes besides words. `!` runs a command at once and `:` finds an emoji. /quote takes points of an answer, and alt+enter leaves a message for after
-the work. alt+pageup and alt+pagedown go from one message of a person to the next, ctrl+l opens what the last command wrote, /keys shows what each key does, and /help on
+the work. alt+pageup and alt+pagedown go from one message of a person to the next, ctrl+l opens what the last command wrote, /keys shows what each key does, a draft of one window stands in his next one, and /help on
 one screen what he does most and what each sign says."""
 import ast, itertools, unicodedata
 ICONS["edit"] = "↑", "faint"
-view, folds, places, draft, sent = state("view"), state("folds"), state("places"), state("draft", text="", caret=0), state("sent")
+view, folds, places, draft, sent = state("view"), state("folds"), state("places"), state("draft", text="", caret=0, start=None, back=0, held="", python=False, other=""), state("sent")
 aim = types.SimpleNamespace(key="", tries=0, step=0)  # the message that goes to the top, how often it was put there, and the way when an older page is asked for
 own = state("shortcuts", open="", was=None)  # the program and the line whose output ctrl+l opened, and how that program was folded before
 picks = state("excerpts", of="", ticks=[], on=0, first=0)  # the answer that shows, the points that he ticked in any answer as [answer, number], the lit one and the first that shows
@@ -411,3 +411,96 @@ def help():
 def _(below):
   mine = [("alt+pageup", "message before", "alt+pageup"), ("alt+pagedown", "next one", "alt+pagedown")] if places.get(view.agent) and any(map(his, items)) else []
   return [*(below or []), *mine] if where.at is None else [*mine, *(below or [])]  # while he reads further up they are what he wants
+
+# What he began to write stands in each window of his on this session. The daemon keeps it for him alone, by the line `keep`, and gives it a number, so a client that has not read the newest one never writes over it.
+
+aside, earlier = state("put by", text="", python=False), state("past", said=[])
+roams = state("roaming", base={}, until="", gone=[])  # base: what the daemon held as this window last agreed with it. until: the key that the message of this draft will bear. gone: such keys of messages that went out here
+link = types.SimpleNamespace(told=False, numbers={}, waits=None, heard="", refused={}, seen={}, at={}, since={})  # what holds for one link alone. heard: the last until that another window said. at and since: when a value changed last, and since when it is not told
+QUIET, SPEAKS = 0.4, 2  # seconds after his last key, and while he types on
+
+def next_key(): me.count += 1; return f"{me.id}.{me.count}"
+def place_of_draft(): return f"draft@{me.opened}" if me.opened else "draft"
+def of_now(name):
+  """What stands here, or None. While he goes through what he sent, his draft is the one that waits for him."""
+  if name == "aside": return {"text": aside.text, "python": aside.python} if aside.text else None
+  one = {"text": draft.held if draft.back else show("as sent", draft.text), "python": bool(draft.python), "other": draft.other}
+  return one if one["text"] or one["other"] else None
+def bare_(one): return one and {k: v for k, v in one.items() if k != "at"}
+
+def fills(name, one):
+  one = one or {}
+  if name == "aside": aside.text, aside.python = one.get("text", ""), one.get("python", False); return
+  old, at = draft.text, draft.caret
+  draft.python, draft.other, draft.back, draft.start = one.get("python", False), one.get("other", ""), 0, None
+  emit("fill", one.get("text", ""))
+  if at < len(old) and draft.text[:at] == old[:at]: draft.caret = at
+def puts_by(one):
+  """Words that lost their place wait where ctrl+s finds them, and what waited there goes where the arrows do."""
+  if not one["text"].strip(): return
+  if aside.text and aside.text != one["text"]: earlier.said = [*earlier.said, "/run " * aside.python + aside.text]
+  aside.text, aside.python = one["text"], one["python"]
+
+def agrees(name, one):
+  """What another window of his said, or None once it was sent or dropped."""
+  mine, had, theirs, left = of_now(name), roams.base.get(name), bare_(one["value"]) if one else None, None
+  link.numbers[name] = one["is"] if one else 0
+  if one and one.get("until") in roams.gone: theirs, left = None, None if one["until"] in state("sent") else {}  # it went out here, and the log does not hold it yet, or never will
+  elif name != "aside" and one: roams.until = link.heard = one.get("until") or roams.until
+  elif name != "aside" and roams.until == link.heard: roams.until = ""  # over, so what he writes next is another message
+  if mine == had or not mine: fills(name, theirs) if mine != theirs else None
+  elif theirs and mine["python"] == theirs["python"] and theirs["text"].startswith(mine["text"]): fills(name, theirs)
+  elif theirs and name == "aside": earlier.said = [*earlier.said, "/run " * theirs["python"] + theirs["text"]]
+  elif theirs and not (mine["python"] == theirs["python"] and mine["text"].startswith(theirs["text"])): puts_by(theirs)
+  roams.base = {**roams.base, name: theirs or left}
+
+@on("line")
+def _(said):
+  match said:
+    case {"keeps": those}:
+      if not link.told: link.told, roams.until, those = True, "", {**dict.fromkeys([place_of_draft(), "aside"]), **those}  # the first one is whole, so what it lacks is over
+      for name in (place_of_draft(), "aside"):
+        if name in those: agrees(name, those[name])
+    case {"kept": key, "is": number} if link.waits and link.waits[0] == key:
+      _, name, value, _, until = link.waits
+      link.waits, link.numbers[name], roams.base = None, number if value else 0, {**roams.base, name: None if until in roams.gone else value}
+    case {"kept": key} if key in roams.gone and "row" not in said and link.numbers.get(place_of_draft()): roams.base = {**roams.base, place_of_draft(): {}}  # as /allow: no log holds this key, so the daemon learns from here alone that the draft is over
+    case {"refused": key} if link.waits and link.waits[0] == key:
+      link.refused[link.waits[1]], link.waits = link.waits[2:], None  # said again once one of the three is another
+
+@on("linked", "lost")
+def _(*_): link.told, link.waits, link.heard, link.numbers, link.refused = False, None, "", {}, {}
+
+def until_(name): return "" if name == "aside" else roams.until
+def due(name):
+  """When this one is to be told, or None."""
+  value = of_now(name)
+  if value != link.seen.get(name): link.seen[name], link.at[name] = value, me.now
+  if value == roams.base.get(name): link.since.pop(name, None); return None
+  since = link.since.setdefault(name, me.now)
+  if not link.told or link.waits or link.refused.get(name) == (value, link.numbers.get(name, 0), until_(name)): return None
+  return min(link.at.get(name, 0) + QUIET, since + SPEAKS)
+
+@wrap("side")
+def _(below):
+  for at in filter(None, map(due, (place_of_draft(), "aside"))): again(max(0.1, at - me.now))
+  return below
+@on("drawn")
+def _(*_):
+  for name in (place_of_draft(), "aside"):
+    if (at := due(name)) is None or at > me.now: continue
+    value, key = of_now(name), f"{next_key()}.keep"
+    if name != "aside" and not roams.until: roams.until = next_key()
+    link.waits = key, name, value, link.numbers.get(name, 0), until_(name)
+    link.since.pop(name, None)
+    do("send", {"key": key, "keep": name, "value": value and {**value, "at": me.now}, "was": link.waits[3], **({"until": link.waits[4]} if value and link.waits[4] else {})})
+
+@wrap("says")
+def _(below, said):
+  """The message that he wrote bears the key of its draft, so it ends that draft in each window as the log holds it."""
+  now_ = below or said
+  words = next((str(now_[k]) for k in ("say", "command", "value") if k in now_), None)
+  if words is None or not me.acting or draft.text and show("as sent", draft.text).strip() not in words or not roams.until: return below
+  key, roams.until = roams.until, next_key()
+  roams.gone, roams.base = [*roams.gone[-20:], key], {**roams.base, place_of_draft(): None}
+  return {**now_, "key": key}
