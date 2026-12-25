@@ -1,0 +1,41 @@
+states: fails (165.9 s, 12 of processor)
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+  BrokenPipeError: [Errno 32] Broken pipe
+      for one in map(json.loads, life.answers(asked)):
+                                 ~~~~~~~~~~~~^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 88, in answers
+      self.give(line)
+      ~~~~~~~~~^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 73, in give
+      except OSError: raise Unjudged("the session of this folder went while it was asked")
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  judged.Unjudged: the session of this folder went while it was asked
+  Exception in thread Thread-11 (one):
+  Traceback (most recent call last):
+    File "/home/runner/work/furb2/furb2/xtask/check/judged.py", line 72, in give
+      try: self.link.stdin.write(json.dumps(line).encode() + b"\n"); self.link.stdin.flush()
+                                                                     ~~~~~~~~~~~~~~~~~~~~~^^
+  BrokenPipeError: [Errno 32] Broken pipe
+  
+  During handling of the above exception, another exception occurred:
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.14/threading.py", line 1082, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "/usr/lib/python3.14/threading.py", line 1024, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/states.py", line 193, in one
+      for said in [{"opened": "states"}] * ("open" in asked) + page.answers(asked, life): file.write(json.dumps(said).encode() + b"\n")
+                                                               ~~~~~~~~~~~~^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/states.py", line 59, in answers
