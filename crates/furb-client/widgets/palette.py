@@ -55,12 +55,11 @@ def maker(name, about):
   return "Yours" if kit_ == "furb" else (name.split("/")[0] if "/" in name else kit_ or "Others").capitalize()
 
 class Palette(Dialog):
-  """The list while open: an act stands as a block, and what he compares in one row. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
+  """The list while open, one row for each thing, and what explains the lit one below the field. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
   of = stem = had = only = within = hides = ""
-  first, saw, gives, kept, broad, cut, counts = 0, None, None, None, 0, False, None  # hides: what the lit row cuts. within: the maker whose models alone stand there. broad: the longest name that he saw. saw: the place of the lit row and what it is. gives: the list of a kit. kept: the things in the order in which he first saw them
+  first, saw, gives, kept, broad, more, counts = 0, None, None, None, 0, 0, None  # hides: what the lit row cuts. more: how many stand below the last row. within: the maker whose models alone stand there. broad: the longest name that he saw. saw: the place of the lit row and what it is. gives: the list of a kit. kept: the things in the order in which he first saw them
   def sets(self, value): self.value, self.caret, self.pick, self.first, self.saw, self.kept = value, len(value), 0, 0, None, None
   def goes(self, n): self.of, self.stem, self.had, self.broad, self.back = n, "", self.value, 0, "back"; self.sets("")
-  def tall(self, one): return not (self.of or self.only) and one.group in ("Waits for you", "Lately", "Here", "Commands", "Similar", "More")
   def begins(self, n): return self.goes(n) if any(w["must"] for w in usage()[n][0]) else self.runs(f"/{n}")
   def runs(self, line):
     self.end(None)
@@ -138,8 +137,11 @@ class Palette(Dialog):
     one, rows = those[self.pick % len(those)] if those else None, rows_of(self, those)
     hint = self.hint if not self.of else "Type to filter" if sorts("complete").get(f"/{self.of}") else " ".join(w["name"] for w in usage()[self.of][0])
     said = one and self.hides or (usage()[self.of][1].split(", such as")[0] if self.of else "")
-    field, said = edit(self.value, self.caret, hint=hint, lead=pieces(("› ", "accent"))), text((said, "dim"), lead="  ", right=("  draft saved" * bool(self.on and draft.text and me.width > 89), "faint"), cut=True)
-    return sheet(wording(self.of, usage()) if self.of else self.only or "Go to", *rows, count=self.counts(those) if self.counts else f"{self.pick + 1} of {len(those)}" if those and (self.cut or self.pick) else len(those), told=self.of and (self.within or self.stem.strip()), field=field, said=said)
+    room = me.width - 2 * edge() - 6
+    said, most = short(said.split(". ")[0], 400), room if room >= 86 else 2 * room - 8
+    if len(said) > most: said = m[0] if (m := re.match(rf".{{20,{most}}}(?=[,:;.])", said)) else short(said, most)  # no half sentence, and in a narrow window always two rows, so nothing moves
+    field, said = edit(self.value, self.caret, hint=hint, lead=pieces(("› ", "accent"))), column(text((said, "dim"), lead="  ", right=("  draft saved" * bool(self.on and draft.text and me.width > 89), "faint")), *[""] * (len(said) <= room < 86))
+    return sheet(wording(self.of, usage()) if self.of else self.only or "Go to", *rows, count=self.counts(those) if self.counts else f"{len(those)} found" if self.value and those else "", under=text(icon("more"), (f"{self.more} more", "faint")) if self.more else "", told=self.of and (self.within or self.stem.strip()), field=field, said=said)
   def __call__(self, name, *x):
     if name == "ctrl+p" or name == "esc" and self.back == "close": return self.end(None)
     those = self.rows()
@@ -151,7 +153,7 @@ class Palette(Dialog):
       case "up" | "down" | "ctrl+r" if those: self.pick = (self.pick + (-1 if name == "up" else 1)) % len(those)
       case "left" | "right" if self.of == "model" and leveler(1 if name == "right" else -1): pass
       case "tab" if those and not self.of and (also := those[self.pick % len(those)].also): also()
-      case "wheelup" | "wheeldown" | "pageup" | "pagedown" if those: self.pick = max(0, min(len(those) - 1, self.pick + (3 if name[:5] == "wheel" else 8) // (1 if self.of or self.only else 3) * (1 if name.endswith("down") else -1)))
+      case "wheelup" | "wheeldown" | "pageup" | "pagedown" if those: self.pick = max(0, min(len(those) - 1, self.pick + (3 if name[:5] == "wheel" else 8) * (1 if name.endswith("down") else -1)))
       case "enter" | "click" | "up" | "down" | "tab" | "shift+tab": pass
       case _:
         was_ = self.value; super().__call__(name, *x)
@@ -193,21 +195,20 @@ def rows_of(p, those):
   lines, group, p.pick = [], None if p.value else "", p.pick % len(those)
   for n, one in enumerate(those):
     if (one.under if p.of else not (p.value and p.only)) and (one.under or one.group) != group: group = one.under or one.group; lines += [("", None)] * bool(lines) + [(group or "With these words", None)] * (group != (p.only or None))
-    elif p.tall(one): lines.append(("", None))
-    lines += (one, n), *[(s, n) for s in (one.slash, one.about.removeprefix(one.name).lstrip(" ,:").split(", such")[0]) * p.tall(one) if s]
-  high, here = max(3, min(28 if p.of or p.only else 16, me.height - 15)), [k for k, (_, n) in enumerate(lines) if n == p.pick]
-  if here[0] <= p.first: p.first = here[0] - (here[0] > 0 and lines[here[0] - 1][1] is None and lines[here[0] - 1][0] != "")
-  if here[-1] >= p.first + high: p.first = here[-1] - high + 1
-  p.first, p.cut = max(0, min(p.first, len(lines) - high)), len(lines) > high
+    lines.append((one, n))
+  high, here = max(3, min(28, me.height - 16)), next(k for k, (_, n) in enumerate(lines) if n == p.pick)
+  if here <= p.first: p.first = here - (here > 0 and lines[here - 1][1] is None)
+  if here >= p.first + high: p.first = here - high + 1
+  p.first = max(0, min(p.first, len(lines) - high))
+  p.more = sum(n is not None for _, n in lines[p.first + high:])
   room, beside = me.width - 2 * edge() - 4, lambda one: getattr(one, "beside", "")
-  long = [len(one.name) + len(beside(one)) + 2 * bool(beside(one)) for one in those if not p.tall(one)]
+  long = [len(one.name) + len(beside(one)) + 2 * bool(beside(one)) for one in those]
   p.broad = max(p.broad, max([n for n in long if n <= (24 if room < 86 else 44)] or [22]) + 2)  # a longer one moves its own row alone
   keys_ = max(len(one.tells[1]) if one.tells else len(keyed(one.key)) for one in those) + 2
-  slashes = 0 if p.of else (k := min(20 if room >= 86 else 15, max([len(d.tells[0] if d.tells else d.slash or "") for d in those if not p.tall(d)], default=0) + 2)) * (k > 2)
+  slashes = 0 if p.of else (k := min(20 if room >= 86 else 15, max([len(d.tells[0] if d.tells else d.slash or "") for d in those], default=0) + 2)) * (k > 2)
   def drawn_(one, n):
     if n is None: return text((one, "warn" if one == "Waits for you" else "dim"), cut=True)
     on_, o = n == p.pick, {"fill": "mark" if n == p.pick else "", "on": f"choose {n}"}
-    if type(one) is str: return text((one, "faint" if one == those[n].slash else "" if on_ else "dim"), lead="  ", cut=True, **o)
     look_ = "bold" if on_ or one.sign and one.sign[1] in ("warn", "bad", "accent") else ""
     bar, wide_, says_ = level_bar(n, one.name * (p.of == "model"), on_, min(p.broad, room * (12 if p.of else 9) // 20), 7 + keys_ + slashes, all_ := (f"{one.now}   " * (p.of == "model" and one.now > "") + re.sub(rf"^{re.escape(one.name)}(?![\w-])[ ,:]*", "", one.about)).strip())
     hid, lost, says_ = says_ != all_, bar and not says_ and one.now and len(one.name) + 9 <= wide_, says_.removeprefix(one.now).strip() if p.of == "model" else says_
@@ -216,12 +217,11 @@ def rows_of(p, those):
     called_ = [*([(c, "bold accent" if k in one.lit else look_) for k, c in enumerate(one.name) if k >= from_] if one.lit else [(one.name[from_:], look_)]), *[("  " + beside(one), "faint")] * bool(beside(one))]
     slash_, key_, *ink_ = one.tells or (one.slash, keyed(one.key))
     about_ = text((one.now + "  " * bool(one.now and says_), "accent" if one.now == "current" else ""), (says_, ink_[0] if ink_ and ink_[0] else "" if on_ else "dim"), grow=True, cut=True)
-    if on_: p.hides = one.about * (len(one.about) + 2 > room if p.tall(one) else hid or len(one.now + says_) + 2 > (room - wide_ - slashes - keys_ - 3) * (not slashes or room >= 86))
+    if on_: p.hides = one.about * (hid or not (p.of or p.only) or len(one.now + says_) + 2 > (room - wide_ - slashes - keys_ - 3) * (not slashes or room >= 86))
     sign_, key_ = text(*[one.sign or ("  ", "")], w=2), text((f"{key_:>{keys_}}", "" if on_ else "faint"), w=keys_)
-    if p.tall(one): return row(sign_, text(*called_, ("  " + one.now, "dim"), grow=True, cut=True), key_, text(" ", w=1), **o)
-    slash_ = [text(("  " * (room < 86) + short(slash_ or "", slashes - 2), "faint"), w=slashes)] * bool(slashes)
-    if slashes and room < 86: return row(sign_, text(*called_, grow=True, cut=True), *slash_, key_, text(" ", w=1), **o)
-    return row(sign_, text(*called_, w=wide_ - 2, cut=True), text(" ", w=2), *slash_, about_, *bar, *[key_] * bool(not one.tells or one.tells[1]), text(" ", w=1), **o)
+    slash_ = [text(("  " * (room < 86) + short(slash_ or "", slashes - 2), "" if on_ else "faint"), w=slashes)] * bool(slashes)
+    if not p.of and (slashes and room < 86 or not p.only): return row(sign_, text(*called_, ("  " + one.now, "" if on_ else "dim"), cut=True, **({"grow": True} if room < 86 else {"w": 44})), *slash_, *[text("", grow=True)] * (room >= 86), key_, **o)
+    return row(sign_, text(*called_, w=wide_ - 2, cut=True), text(" ", w=2), *slash_, about_, *bar, *[key_] * bool(not one.tells or one.tells[1]), **o)
   seen = lines[p.first:p.first + high]
   return [drawn_(*one) for one in (seen[:-1] + [("", None)] if seen[-1][1] is None else seen)]  # no head at the end with nothing below it
 

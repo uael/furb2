@@ -20,5 +20,5 @@ def contexts(w):
   kinds = lambda: re.findall(r"■ [A-Z]\w+", w.text())
   w.resize(112, 45); w.until("■ Engine"); w.rest(1); beside = kinds()
   w.resize(60, 45); w.rest(0.5); assert "■ Engine" not in w.text(), "the column stands there with nobody asking:\n" + w.text()
-  w.type("\x1bOS"); w.until("Agents.* esc ×|Sessions +esc ×"); w.until("■ Engine"); w.rest(1); assert kinds() == beside, f"{kinds()} and not {beside}"
+  w.type("\x1bOS"); w.until("Usage +esc ×"); w.until("■ Engine"); w.rest(1); assert kinds() == beside, f"{kinds()} and not {beside}"
   w.shown("contexts_narrow"); w.press(*w.find("Context +▾")); w.until("Context +▸"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Context +▸)")

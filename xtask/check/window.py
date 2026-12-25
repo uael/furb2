@@ -721,12 +721,12 @@ def palette(w):
   """ctrl+p finds all that he can do, by words in any order, goes on to what a command can be, and gives the draft back."""
   w.resize(130, 34)
   w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.type("a draft")
-  w.type("\x10"); w.until("Search commands, agents and settings"); w.until(r"Change the model.*\n +/model")
-  w.type("find session"); w.until(r"Find in this session.*\n +/find"); w.type("\x15")
+  w.type("\x10"); w.until("Search commands, agents and settings"); w.until("Change the model.*/model")
+  w.type("find session"); w.until("Find in this session.*/find"); w.type("\x15")
   w.type("zz9"); w.until("Find “zz9” in this session"); w.type("\x15")
-  w.type("new session"); w.until(r"Begin anew.*\n +/clear"); w.type("\x15pause"); w.until(r"Pause the agent.*\n +/pause"); w.type("\x15")
+  w.type("new session"); w.until("Begin anew.*/clear"); w.type("\x15pause"); w.until("Pause the agent.*/pause"); w.type("\x15")
   w.type("cmdl"); w.until("(?s)Find “cmdl” in this session.*Similar.*Change the model"); w.type("\x15")
-  w.type("model\r"); w.until("script +current"); w.type("\x1b"); w.until(r"Change the .*\n +/model"); w.type("\x1b"); w.until("a draft"); w.until("Context")
+  w.type("model\r"); w.until("script +current"); w.type("\x1b"); w.until("Change the .*/model"); w.type("\x1b"); w.until("a draft"); w.until("Context")
   w.type("\x10hide side\r"); w.until(r"(?s)\A(?!.*Context ▸).*a draft")
   w.type("\x10"); w.until("Lately"); w.until("Show the sidebar")
 
@@ -945,11 +945,11 @@ def wishes(w):
   w.type("/drop_wish wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.rest(0.5)
   assert not re.search(r"\d wish", w.text()), w.text()
   w.type("/wish A second page\r"); w.until(r"1 wish\b")
-  w.type("/wishes\r"); w.until("Wishes +1 open +1 rule +1 done +1 dropped"); w.until("✗ paint it blue")
-  w.type("\x1b[B\x1b[B"); w.until("proof test -f a.txt")
-  w.type("\x1b[A\x1b[A\r"); w.until("Drop it"); w.type("\r"); w.until("1 rule +2 done")
+  w.type("/wishes\r"); w.until(r"(?s)Wishes +esc.*Open +1\b.*Always +1\b.*Done +1\b.*Dropped +1\b"); w.until("✗ paint it blue")
+  w.type("\x1b[B\x1b[Bo"); w.until("proof test -f a.txt")
+  w.type("\x1b[A\x1b[A\r"); w.until("Drop it"); w.type("\r"); w.until(r"(?s)Always +1\b.*Done +2\b")
   (w.room / "a.txt").unlink()
-  w.type("p"); w.until("its proof fails now"); w.until("1 open")
+  w.type("p"); w.until("its proof fails now"); w.until(r"Open +1\b")
   w.type("\x1b"); w.until("/ commands")
 
 def mouse(w):

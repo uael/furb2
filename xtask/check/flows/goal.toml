@@ -14,5 +14,5 @@ steps = [
   "until=Now the door opens",
   "until=ends well now",
   "keys=/wishes<enter>",
-  "until=1 done",
+  "until=Done +1",
 ]

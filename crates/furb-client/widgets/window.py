@@ -130,10 +130,10 @@ def toggle(on, *ways, keyed_="", air=2):
   after = ways[([does for _, does in ways].index(on) + 1) % len(ways)][1] if keyed_ else ""
   return [piece for pair in those for piece in pair if piece] + [(f" {keyed(keyed_)}", "faint", after)] * bool(keyed_)
 
-def sheet(title, *rows, count="", told="", field=None, said=None):
-  """A panel over the page, one plate that grows up from the input: its title, the way out for who has no keyboard, its rows, and below a line the field in which he types."""
+def sheet(title, *rows, count="", told="", field=None, said=None, under=""):
+  """A panel over the page, one plate that grows up from the input: its title, the way out, its rows, under them what the last one hides, then the field in which he types."""
   head = text((title, "bold"), (f"  {told}" * bool(told), "dim"), (f"  {count}" * (count != ""), "faint"), right=[("      esc", "faint", "key esc"), (*(icon(" close") if (way := getattr(lies("sheet"), "back", "close")) == "close" else (f" {way}", "faint")), "key esc")])
-  return plate(column(head, row(text("", grow=True), text("", w=11, on="key esc")), *[*rows, ""] * bool(rows), *[parted()] * bool(rows and field), *[field, said] * bool(field)), "fill", role="sheet")
+  return plate(column(head, row(text("", grow=True), text("", w=11, on="key esc")), *[*rows, under] * bool(rows), *[parted()] * bool(rows and field), *[field, said] * bool(field)), "fill", role="sheet", on="tell float")
 def hints(*those, right=None, last=(), on="key", left=None):
   """The keys that do something now, as many as fit, each a button too. left stands before them, what the agent does now when none is given, its first piece in the column of signs."""
   size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
@@ -513,7 +513,7 @@ def stood(spaces):
   """The views that stood in the window before, made anew from the names of their kits."""
   those = []
   for kit, what, on, *asks in panels.those:
-    if callable(d := spaces.get(kit, {}).get(what)) and lasts(d := d() if isinstance(d, type) else d):  # else it draws nothing and takes each key
+    if callable(d := spaces.get(kit, {}).get(what)) and lasts(d := d() if isinstance(d, type) else d):  # else it takes each key
       d.on, d.asks = on, any(asks); those.append(d)
   return those
 def taker():
@@ -1331,7 +1331,7 @@ def line(said):
       for name, about in now.items():
         if about is None: ends(name)
         else:
-          if (was := agents.setdefault(name, State()).get("folder", ".")) != about.get("folder", was):  # what it found from there leads elsewhere
+          if (was := agents.setdefault(name, State()).get("folder", ".")) != about.get("folder", was):  # what it found there is elsewhere
             seen["paths"] = []; seen.update({key: {"at": 0, "got": []} for key in seen if key[:9] == '{"paths":' and json.loads(key).get("to") == name})
           agents[name].update(about); me.anew = me.anew and name != me.opened
     case {"commands": now}: me.commands = {**me.commands, **now}
@@ -1417,7 +1417,7 @@ def receive(kind, *x):
       leaves(); state("said", those=[]).those = notices; do("keep", kept, True)
     case ["size", wide, high]: me.room += high - me.height; me.wide, me.height, me.held = wide, high, {}
     case ["cell", size]: me.cell = size
-    case ["laid", those, skip, rows, hits, *room]: me.skip, me.rows, me.hits, me.room = skip, rows, hits, *(room or [me.height - 6]); laid(those)
+    case ["laid", it, skip, rows, hits, *room]: me.skip, me.rows, me.hits, me.room = skip, rows, hits, *(room or [me.height - 6]); laid(it)
     case ["line", said]: line(said)
     case ["home", path]:
       if (path := (path or "").rstrip("/")) != me.home: me.home = path; marked.cache_clear()
@@ -1508,7 +1508,7 @@ def draw():
   finally: me.frame, me.then, me.drawn = None, me.due, me.now
 def over_page():
   """Whether a sheet that has the keys stands over the page. It is as the last window left it until the session told this one its page, since a view of a kit stands here later than furb."""
-  return me.held["over"] if not me.whole and "over" in me.held else me.shown.update(over=(over := bool((d := lies("sheet")) and d.on))) or over
+  return me.held["over"] if not me.whole and "over" in me.held else me.shown.update(over=(o := bool((d := lies("sheet")) and d.on))) or o
 def drawn():
   notices[:] = [n for n in notices if n[2] > me.now]
   if me.tip: tipped()

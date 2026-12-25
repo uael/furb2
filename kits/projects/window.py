@@ -235,7 +235,7 @@ def state_of(one):
   told.sent.pop(one["id"], None)
   if one.get("gone"): return "folder gone", "dim", ""
   sign_, word, look_ = one["stands"]
-  if one.get("state") == "works" and at_it(one) > 1: word = f"{at_it(one)} at work"
+  if one.get("state") == "works" and at_it(one) > 1: word = f"{at_it(one)} working"
   return (word, look_, sign_) if look_ else (ago(one["at"]) if one.get("at") else "", "faint", "")
 
 def folded(whose): return (whose in own.shut) != (whose == id_of(""))  # what he archived is folded until he opens it
@@ -243,8 +243,9 @@ def unfolded(whose, rows, asks): return [one for one in rows if not folded(whose
 
 def titled(whose): return whose.rsplit("/", 1)[-1] if whose[:1] == "/" else whose  # a project is its whole path, since two can have one name
 
-def branch(one, room):
-  said = titled(one["project"] or "") if "machine" in one else one["branch"] or ""  # below a machine its project tells more
+def branch(one, room, whose=""):
+  """What goes with its name: its project when it stands there alone, else its branch."""
+  said = whose if whose not in ("", one["called"]) else titled(one["project"] or "") if "machine" in one else one["branch"] or ""  # below a machine its project tells more
   return (f"  {short(said, room)}", "faint") if said and room >= 4 else ("", "")
 
 picked = types.SimpleNamespace(ids=None, of="")  # those that he chooses for one act, while he does, and whether they are sessions or agents
@@ -267,7 +268,7 @@ def signs(id, room):
 
 def kept_sign(id): return icon(" rises", "faint") if id in kept_so().get("pinned", []) else ("", "")
 
-def listed(one, wide, lead):
+def listed(one, wide, lead, whose=""):
   """A session: its name, its branch, and how it stands or how long it has been quiet. The cross takes the place of that while the pointer is there."""
   id, (word, look_, sign_), far = one["id"], state_of(one), "machine" in one
   picking = picks("switch") and not far  # what is done to several of them, such as a pause, goes to no other machine
@@ -278,7 +279,7 @@ def listed(one, wide, lead):
   elif sign_: lead = icon(sign_, look_)  # in front, as an agent has it, so the ink is not all that tells who asks from who cannot go on
   elif new_: lead = icon("new")
   right = signs(id, len(word) + 2) if not picking and pointed() == id else (f"  {word:>3}", look_)
-  return box(text((name, "dim" if quiet else ""), kept_sign(id), branch(one, wide - len(name) - max(3, len(word)) - 10), lead=lead, right=right, cut=True), edge="none", pad=2, on=f"{'joins' if picking else 'tell switch' if picks('switch') else 'switch'} {id}")
+  return box(text((name, "dim" if quiet else ""), kept_sign(id), branch(one, wide - len(name) - max(3, len(word)) - 10, whose), lead=lead, right=right, cut=True), edge="none", pad=2, on=f"{'joins' if picking else 'tell switch' if picks('switch') else 'switch'} {id}")
 
 logos = state("logos", got={}, at=0.0)  # [number, PNG] by the path of a project, "" for one that has none. It outlives the window, so a logo stands from the first frame on
 @on("drawn")
@@ -310,10 +311,10 @@ def _(wide, most):
   inner, here, parts = ("  ", ""), None, []
   for whose, those in grouped():
     must = lambda one: one.get("state") == "asks" or one["id"] == me.session
-    alone = len(those) == 1 and those[0]["called"] == titled(whose)
-    lead = sign(titled(whose)) if alone else inner
-    if any(one["id"] == me.session for one in those): here = lead, next(one for one in those if one["id"] == me.session)
-    rows = [(None if one["id"] == me.session else listed(one, wide, lead), must(one)) for one in (those if alone else unfolded(whose, those, must))]
+    alone = len(those) == 1 and not folded(whose) and (whose[:1] == "/" or those[0]["called"] == whose)  # one row, its project behind its name. A group that he named keeps its heading
+    lead, of = (sign(titled(whose)), titled(whose)) if alone else (inner, "")
+    if any(one["id"] == me.session for one in those): here = lead, next(one for one in those if one["id"] == me.session), of
+    rows = [(None if one["id"] == me.session else listed(one, wide, lead, of), must(one)) for one in (those if alone else unfolded(whose, those, must))]
     parts.append(rows if alone else [(header(whose, those), any(map(must, those))), *rows])
   gaps = [False, *(len(a) > 1 or len(b) > 1 for a, b in zip(parts, parts[1:]))]  # those of one row each stand together
   most += 2 - 2 * picks("switch")  # the row of this session and its heading come on top
@@ -321,9 +322,9 @@ def _(wide, most):
   rows = [row for gap, part in zip(gaps, parts) for row in ([(text(rest=(" ", "")), False)] * (airy and gap) + part)]
   cut = [n for n, (_, must) in enumerate(rows) if not must][-(len(rows) - most + 1):] if len(rows) > most else []  # who asks him keeps his row, and so does this session, each with the heading above it
   rows = [row_ for n, (row_, _) in enumerate(rows) if n not in cut]
-  at, (lead, mine) = rows.index(None), here
+  at, (lead, mine) = rows.index(None), here[:2]
   others = [*rows[at + 1:], *[box(text(("find another", "faint"), lead="  ", cut=True), edge="none", pad=2, on="siblings all")] * bool(cut), *(several("archive") if picks("switch") else [])]
-  return rows[:at], [lead, (mine["called"], "bold"), branch(mine, 14)], others
+  return rows[:at], [lead, (mine["called"], "bold"), branch(mine, 14, here[2])], others
 
 def here_(id): return id.startswith(f"{me.session}/")  # an agent of this session, and no talk of another one
 def held(id):
@@ -347,9 +348,9 @@ def at_work(one):
   if one.get("state") == "silent": return "not answering now"
   if one["stands"][0]: return one["stands"][1] + f": {one['why']}" * bool(one.get("why") and one["stands"][1] != "paused")
   many = at_it(one)
-  if not kind_ and one.get("state") == "works": return f"{many} agents at work" if many > 1 else "1 agent at work" if many and one.get("own") != "works" else "at work"
+  if not kind_ and one.get("state") == "works": return f"{many} agents working" if many > 1 else "1 agent working" if many and one.get("own") != "works" else "at work"
   if not kind_: return "" if first_[:1] in "~/" or first_ == one["called"] else first_.split("\n")[0]
-  return {"reply": "thinking", "bash": "running a command", "read": "reading files", "write": "changing files", "ask": "waiting for " + said.lstrip("@").split(" ")[0]}.get(kind_, f"at work on {kind_}") + f", {many} agents at work" * (many > 1)
+  return {"reply": "thinking", "bash": "running a command", "read": "reading files", "write": "changing files", "ask": "waiting for " + said.lstrip("@").split(" ")[0]}.get(kind_, f"at work on {kind_}") + f", {many} agents working" * (many > 1)
 
 @wrap("deeds")
 def _(below):

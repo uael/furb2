@@ -1,7 +1,7 @@
 # projects: his sessions, agents, machines and repositories in the side
 
 - `chosen.py` runs beside the window, where the person sits. `chosen.json` in its folder holds for all his windows what `furb sessions` does not know: pins, groups, `aside`, `seen`, `came`. What a scene must wait for stands at the top of `check.py`.
-- The project of a session is its repository, so all worktrees stand under one name (88). A group that he names takes its place, since a session stands at one place only (80). A project whose one session has its name takes one row (84).
+- The project of a session is its repository, so all worktrees stand under one name (88). A group that he names takes its place, since a session stands at one place only (80). A project with one session takes one row, the name of the session and then its own (86; a heading above it 60: two rows for one thing, with no reason to see).
 - A row keeps its place as others work, or a second press meets another one (90). It gets that place before `chosen.json` is read, and such places are told once it is, or the next window gives other ones.
 - Archive takes a session out of the list alone: its work goes on, `/sessions` finds it, his next word there brings it back, and it shows while it asks him something. So the cross asks nothing first. To remove one asks by `sure()` (90).
 - An agent takes the acts of a session, in the same order and words (90), and stands in `chosen.json` as `session/name`. A new name takes its place along by the line `named`. `talks` gives the rows of a session to all lists, and `here_()` tells an agent of this one. `side.py` asks for the order by `kept` and for the headings by `ranks`, and is whole without this kit.

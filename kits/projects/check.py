@@ -27,17 +27,17 @@ def arranges(w):
   picks(last, "Keep it at the top"); w.until(f"▪ shop.*\n.*{last} ▴")
   picks("Saw the wood", "Put it into a group"); w.until("which group"); w.type("Winter\r"); w.until("(?s)▪ Winter.*Saw the wood")
   picks("Saw the wood", "Rename it"); w.until("Name this session"); w.type("\x15Cut\r"); w.until("Cut( ▴)? +blue")
-  picks("Cut", "Choose several"); w.until("1 chosen"); w.press(*w.find("Paint the door( ▴)? +red")); w.until("2 chosen"); w.shown("arranges_several")
+  picks("Cut", "Choose several"); w.until("1 chosen"); w.press(*w.find("Paint the door( ▴)? +shop")); w.until("2 chosen"); w.shown("arranges_several")
   w.press(*w.find("pause +stop")); w.point(9, 9)
-  w.until("Cut( ▴)? +blue +paused"); w.until("Paint the door( ▴)? +red +paused"); assert "chosen" not in w.text(), w.text(); picks("Cut", "Let it go on"); w.until(r"Cut( ▴)? +blue +(now|\dm|working)")
+  w.until("Cut( ▴)? +blue +paused"); w.until("Paint the door( ▴)? +shop +paused"); assert "chosen" not in w.text(), w.text(); picks("Cut", "Let it go on"); w.until(r"Cut( ▴)? +blue +(now|\dm|working)")
   os.kill(struct.unpack("<I", (w.base / "home/sessions" / ids["Saw the wood"] / "lock").read_bytes()[:4])[0], signal.SIGKILL)
   for _ in range(20):  # until the list says that it ended
     w.rest(1); w.press(*w.find("Cut( ▴)? +blue"), 2); w.until("Rename it"); offers = "Pause it" in w.text(); w.type("\x1b"); w.until(r"(?s)\A(?!.*Rename it)")
     if not offers: break
   assert not offers, "one that ended offers a pause, which would begin its furb"
-  w.resize(68, 50); w.type("\x02"); w.until("Cut( ▴)? +blue"); w.shown("arranges_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*esc ×)"); w.resize(198, 50); w.until("Paint the door( ▴)? +red")
-  w.point(*w.find("Paint the door( ▴)? +red")); w.until("Paint the door( ▴)? +red +¶ ×"); w.shown("arranges_cross"); w.point(*w.find("×")); w.until("click to archive"); w.press(*w.find("×")); w.until("Paint the door is archived")
-  w.point(9, 9); w.until(r"(?s)\A(?!.*Paint the door( ▴)? +red)"); w.type("/sessions\r"); w.until("Search sessions"); w.until("1 archived")
+  w.resize(68, 50); w.type("\x02"); w.until("Cut( ▴)? +blue"); w.shown("arranges_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*esc ×)"); w.resize(198, 50); w.until("Paint the door( ▴)? +shop")
+  w.point(*w.find("Paint the door( ▴)? +shop")); w.until("Paint the door( ▴)? +shop +¶ ×"); w.shown("arranges_cross"); w.point(*w.find("×")); w.until("click to archive"); w.press(*w.find("×")); w.until("Paint the door is archived")
+  w.point(9, 9); w.until(r"(?s)\A(?!.*Paint the door( ▴)? +shop)"); w.type("/sessions\r"); w.until("Search sessions"); w.until("1 archived")
 
 
 def starts(w):
@@ -88,9 +88,9 @@ def lists_all(w):
     w.type("/sessions\r"); w.until("Search sessions")
     w.until(r"(?s)Working\b.*\n +Saw the wood +shop +running a command +(now|\dm).*\n +Idle\b.*(Paint the door +shop|Feed the cat +barn) .*\n +1 archived"); assert "Mend the roof" not in w.text(), w.text(); w.shown("lists_all")
     w.press(*w.find("1 archived")); w.until(r"Archived\b.*\n +Mend the roof +barn"); w.shown("lists_all_archived")
-    w.type("cat"); w.until(r"Sessions +1 +esc ×"); w.until(r"(?m)^ +Feed the cat +barn"); w.shown("lists_all_found"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)"); w.resize(68, 50); w.type("/sessions\r"); w.until(r"Working(.*\n)+ +Saw the wood"); w.shown("lists_all_narrow"); w.press(*w.find("esc ×")); w.until(r"(?s)\A(?!.*Search sessions)")
+    w.type("cat"); w.until(r"Sessions +1 found +esc ×"); w.until(r"(?m)^ +Feed the cat +barn"); w.shown("lists_all_found"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)"); w.resize(68, 50); w.type("/sessions\r"); w.until(r"Working(.*\n)+ +Saw the wood"); w.shown("lists_all_narrow"); w.press(*w.find("esc ×")); w.until(r"(?s)\A(?!.*Search sessions)")
     new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(w.base / "barn")))); new.until("(?s)Or go on with.*▪ Saw the wood"); new.shown("lists_all_first"); new.kill()
-    w.resize(198, 50); shutil.rmtree(w.base / "barn"); w.until("Feed the cat +folder gone"); w.press(*w.find("Feed the cat +folder gone")); w.until("Feed the cat cannot open: its folder is gone from"); w.shown("lists_all_gone")  # the window stays
+    w.resize(198, 50); shutil.rmtree(w.base / "barn"); w.until("Feed the cat +barn +folder gone"); w.press(*w.find("Feed the cat +barn +folder gone")); w.until("Feed the cat cannot open: its folder is gone from"); w.shown("lists_all_gone")  # the window stays
   finally: furb("--in", ids["Saw the wood"], "stop")  # what runs there holds the end of this play
 
 
@@ -118,10 +118,10 @@ def seeks(w):
   for said in ("Paint the door\nand wait for the\nsecond coat", "Saw the wood"): furb("--in", red, "say", said)
   new = type(w)(w.base, 66, 45, words=("--in", furb("sessions", "new", str(w.base / "shop"))))
   new.until("to main +script"); new.rest(2); new.type("Sand the door\r"); new.until("welcome"); new.rest(1); new.type("half a wo"); new.until("┃ half a wo")
-  new.type("\x12"); new.until("Search what you sent in this project"); new.until(r"(?s)Sand the door *\n.*Saw the wood +Red *\n.*Paint the door +Red +\+2 lines"); new.until(r"Messages  3 +esc"); new.shown("seeks")
-  new.type("\x12"); new.until("2 of 3"); new.type("coat wait"); new.until(r"  1 +esc"); new.until("and wait for the +Red"); new.shown("seeks_found")
+  new.type("\x12"); new.until("Search what you sent in this project"); new.until(r"(?s)Sand the door *\n.*Saw the wood +Red *\n.*Paint the door +Red +\+2 lines"); new.until(r"Messages +esc"); new.shown("seeks")
+  new.type("\x12"); new.rest(0.5); new.type("coat wait"); new.until("1 found +esc"); new.until("and wait for the +Red"); new.shown("seeks_found")
   new.type("\r"); new.until("┃ Paint the door"); new.until("3 of 3  from Red"); new.type("\x1b"); new.until("┃ half a wo"); new.until(r"(?s)\A(?!.*3 of 3)")
-  new.type("\x15saw"); new.until("┃ saw"); new.type("\x12"); new.until(r"  1 +esc"); new.type("\r"); new.until("┃ Saw the wood"); new.type("\x1b[B"); new.until("1 of 3"); new.until("┃ Sand the door"); new.kill()
+  new.type("\x15saw"); new.until("┃ saw"); new.type("\x12"); new.until("1 found +esc"); new.type("\r"); new.until("┃ Saw the wood"); new.type("\x1b[B"); new.until("1 of 3"); new.until("┃ Sand the door"); new.kill()
 
 
 def holds_all(w):

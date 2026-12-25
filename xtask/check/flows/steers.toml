@@ -21,7 +21,9 @@ steps = [
   "keys=Change<enter>",
   "until=What shall the step say",
   "keys= for a day<enter>",
-  "until=(?s)Wishes.*✓ Mix the blue.*Let it dry for a day.*Hang the clock.*wish1, ",
+  "until=(?s)Wishes.*✓ Mix the blue.*Let it dry for a day.*Hang the clock",
+  "keys=o",
+  "until=wish1, ",
   "keys=<esc>",
   "until=goes by Paint it; Let it dry for a day; Hang the clock",
 ]

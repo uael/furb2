@@ -1,7 +1,7 @@
 """side: who works in this session, one row for each agent, and a press on a card opens its work in the room."""
 
 aside = state("agents", show=None)  # False once a person shut the side of a wide window
-over = types.SimpleNamespace(first=0, rest=False, names=0, kept=set(), files=False, file=0, deep="")  # the first card of the list, whether each agent has a row, which ones had one last, whether the files that changed do, the first of these, and how far its rows are set in below the session
+over = types.SimpleNamespace(first=0, rest=False, names=0, kept=set(), files=False, file=0, deep="", about="Sessions")  # the first card of the list, whether each agent has a row, which ones had one last, whether the files that changed do, the first of these, how far its rows are set in below the session, and which part stands over a narrow window
 
 def since(s): return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
 
@@ -166,22 +166,27 @@ def side():
   return column(*parts(me.height), on="tell side", w=breadth())
 
 class Side(View):
-  """The very same parts as a sheet, for a window that has no room beside the page."""
+  """The parts as a sheet, flush with its title, for a window with no room beside the page: who works, or what is used up, one key apart."""
   lasts = False
   def sheet(self):
     if me.wide >= 110: return self.end()
-    (title, told), *rows = parts(me.height - 9, True); return sheet(title, *rows, told=told)
+    (title, told), *rows = parts(me.height - 9, over.about)
+    return sheet(title, *([kind, {k: v for k, v in o.items() if k not in ("before", "after")}, *x] for kind, o, *x in rows), told=told)
   def move(self, by): over.first += by
-  def __call__(self, name, *x): return self.end() if name == "ctrl+b" else super().__call__(name, *x)
+  def keys(self): return [("tab", *(("usage", lambda: turns_to("Usage")) if over.about != "Usage" else ("sessions", lambda: turns_to("Sessions"))))] if show("accounts", 40) or show("context", 40) else []
+  def __call__(self, name, *x): return (turns_to("Sessions") if over.about == "Usage" else self.end()) if name == "ctrl+b" else super().__call__(name, *x)
+def turns_to(about): over.about = about; Side.open()
+click("beside")(turns_to)
 def lit(): return "mark" if Side.shown() else "fill"
 
-def parts(height, alone=False):
-  """The rows of the side within a height. alone: its title goes first, and no empty row fills it up."""
-  wide, blank = breadth(), text(rest=(" ", ""))
+def parts(height, alone=""):
+  """The rows of the side within a height. alone: the one part that stands there, its title first."""
+  wide, blank = breadth() + 2 * bool(alone), text(rest=(" ", ""))
   cards = ordered()
-  under_ = [n for n in (paid_rows(wide - 4), show("context", wide - 4)) if n]
+  under_ = [n for n in (paid_rows(wide - 4), show("context", wide - 4)) if n and alone != "Sessions"]
   foot_ = [x for n in under_ for x in (blank, box(n, edge="none", pad=2))]  # the context ends on the last row of the window
-  work_ = show("work", wide - 4, (height - 20) // 4)
+  if alone == "Usage": return [(alone, ""), *foot_[1:]]
+  work_ = None if alone else show("work", wide - 4, (height - 20) // 4)
   work_ = work_ and box(work_, edge="none", pad=2)
   most = height - sum(tall(n) + 1 for n in under_) - 1 - (tall(work_) + 1 if work_ else 0)
   if work_ and most < min(len(cards), 7) + 5: most, work_ = most + tall(work_) + 1, None  # an opened context needs the height
@@ -190,7 +195,7 @@ def parts(height, alone=False):
   over.deep = " " * len(own_[0][0]) if own_ else ""
   picks_ = show("picks") or []  # what a kit offers for several of them at once
   most -= (len(before_) + len(others) + 1) * bool(near_) + len(picks_)
-  shown_ = few_of(cards, 4)
+  shown_ = few_of(cards, max(4, height // 3) if alone else 4)
   rest_ = [c for c in cards if c not in shown_]
   over.rest = over.rest and bool(rest_)
   rows = cards if over.rest else [*shown_, *[None] * bool(rest_)]  # the last row stands for all others
@@ -199,25 +204,25 @@ def parts(height, alone=False):
   over.names = min(max((len(c[0]) + 2 * (c[0] in (show("kept") or {})) for c in cards), default=0), 24)  # of all
   over.first = max(0, min(over.first, len(rows) - high))
   under = len(rows) - over.first - high
-  busy = sum(how[0] == 1 for _, how in cards)
-  heads = [*(own_ or [("Agents", "dim")]), *(show("needs_you", [how for _, how in cards]) or []), (f"  {busy} working" if busy and len(cards) > 1 else "", "faint")]
+  heads = [*(own_ or [("Agents", "dim")]), *(show("needs_you", [how for _, how in cards]) or [])]
+  busy = (n := sum(how[0] == 1 for _, how in cards)) and len(cards) > 1 and f"  {n} working" or ""
   hides_ = (keyed("ctrl+b"), "faint")
-  if near_: head = [*[box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2)] * (not alone), *before_, box(text(*heads, cut=True), edge="none", pad=2, fill=lit() if len(cards) == 1 else "", on=f"own {me.session}")]
+  if near_: head = [*[box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2)] * (not alone), *before_, box(text(*heads, right=(busy, "dim"), cut=True), edge="none", pad=2, fill=lit() if len(cards) == 1 else "", on=f"own {me.session}")]
   elif alone: head = []
-  else: head = [box(text(*heads, right=hides_ if sum(len(said) for said, *_ in heads) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2)]
+  else: head = [box(text(*heads, (busy, "faint"), right=hides_ if sum(len(said) for said, *_ in heads) + len(busy) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2)]
   team_ = len(cards) > 1 or not under_
   list_ = [*head * bool(near_ or team_), *[show("card", *c) if type(c) is tuple else c or rest_row(rest_) for c in rows[over.first:over.first + high] if team_], *[end_row(under, "  ") for _ in [0] if team_ and (len(rows) > high or over.rest)], *picks_, *others]
   if work_: list_ = [*list_, *[blank] * bool(list_), work_]
   high_ = lambda: sum(tall(n) if n[0] == "b" and n[2] and n[2][0] == "c" else 1 for n in list_) + sum(tall(n) + 1 for n in under_)
-  if (files_ := show("changed", wide - 4, height - high_() - 1)): list_ += [*[blank]*bool(list_), box(files_, edge="none", pad=2)]
-  return [("Sessions", "") if near_ else ("Agents", "".join(p[0] for p in heads[1:]).strip())] * alone + [*list_, *[blank] * (0 if alone else max(0, height - high_())), *foot_]
+  if not alone and (it := show("changed", wide - 4, height - high_() - 1)): list_ += [*[blank]*bool(list_), box(it, edge="none", pad=2)]
+  return [("Sessions", "") if near_ else ("Agents", "".join(p[0] for p in heads[1:]).strip() + busy)] * bool(alone) + [*list_, *[blank] * (0 if alone else max(0, height - high_())), *foot_]
 
 @wheel("side", "agent", "idle")
 def _(rows): over.first += 1 if rows > 0 else -1
 
 @key("ctrl+b")
 def _():
-  if me.wide < 110: Side.open()
+  if me.wide < 110: turns_to("Sessions")
   else: aside.show = not me.beside
 @key("shift+tab")
 def _():
@@ -237,12 +242,12 @@ def _(what):
 @menu("altered")
 def _(what): return [] if what == "all" else sorts("menu")["file"](what)
 @tip("altered")
-def _(what): return sorts("tip")["file"](what) if what != "all" else [("click to fold them" if over.files else "click to show each file", "faint")]
+def _(n): return sorts("tip")["file"](n) if n != "all" else [("click to fold them" if over.files else "click to show each file", "faint")]
 @click("agent", "how")
 def _(name): go(name); shuts()
 @on("pressed")
 def _(name):
-  if name.split(" ")[0] not in "agent how key tell idle altered do goes heading joins several archive names context by pasts".split(): shuts()
+  if name.split(" ")[0] not in "agent how key tell idle altered do goes heading joins several archive names context by pasts beside".split(): shuts()
 def shuts(): (it := Side.shown()) and it.end()
 @tip("agent")
 def _(name):
@@ -258,4 +263,4 @@ def _(name):
   return [*([p for p in told_state(name) if len(p) < 3] or [p[:2] for p in pieces(says)]), (f"  since {clock(at)}" if at else "", "faint")]
 
 @widget("list open")
-def _(): return bool(Side.shown())  # whether the list stands over a narrow window, for a kit
+def _(): return Side.shown() and over.about  # which part stands over a narrow window, for a kit

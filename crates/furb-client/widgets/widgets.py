@@ -35,7 +35,7 @@ def looks_on(paper, inks_):
   dark = luma(paper) < 0.18
   hues = dict(inks_)
   ink = hues.pop("ink")
-  panel, quiet, mark = (mix(paper, ink, a if dark else b) for a, b in ((0.09, 0.07), (0.045, 0.035), (0.17, 0.13)))
+  panel, quiet, mark = (mix(paper, ink, a if dark else b) for a, b in ((0.09, 0.07), (0.045, 0.035), (0.24, 0.18)))
   hues = {k: seen_on(v, panel, 4.5) for k, v in hues.items()}
   tint = lambda k, share: "on:" + mix(paper, hues[k], share)
   return hues | {"dim": seen_on(mix(paper, ink, 0.62), panel, 4.5), "faint": seen_on(mix(paper, ink, 0.45), panel, 3.1), "line": mix(paper, ink, 0.2), "ember": seen_on(mix(paper, hues["accent"], 0.8), panel, 4.5), "lit": "#fff1e2" if dark else "#2b1204",
@@ -596,7 +596,7 @@ def program(i):
   live_ = [b for b in those if b.end is None]
   mute = not (plan["rows"] or bad or said_last(a, those, bad, False))  # none of its lines did anything that a person can see
   mended = bad and healed(a)  # a later program went on, so nobody has to look at it
-  rests = "short" if live_ and newest().get(a.agent) == i.key or bad and not mended else "shut"  # what runs beside newer work or words is one row
+  rests = "short" if live_ and newest().get(a.agent) == i.key or bad and not mended else "shut"  # beside newer work it is one row
   how = folds.get(i.key) or rests
   if mute and how == "short": how = "whole"
   i.how = how
@@ -797,7 +797,7 @@ def verbs(code):
   """Each verb that a program calls, with its line. What a string holds is no call: `log.write(` in one took the change of a later line."""
   try: tree = ast.parse(code)
   except SyntaxError: return [(m[1], code.count("\n", 0, m.start()) + 1) for m in re.finditer(r"\b(\w+)\(", code)]
-  return sorted(((s.func.id, s.lineno) for s in ast.walk(tree) if isinstance(s, ast.Call) and isinstance(s.func, ast.Name)), key=lambda one: one[1])
+  return sorted(((s.func.id, s.lineno) for s in ast.walk(tree) if type(s) is ast.Call and type(s.func) is ast.Name), key=lambda one: one[1])
 
 def rolled(rows, hot, says, runs_):
   """The lines of a program that show while it works: all of a short one, else those around what runs or last did something."""
@@ -2298,7 +2298,7 @@ def _(which):
 @menu("file")
 def _(where): return [["open it", lambda: follow_link(where)], ["copy its path", lambda: copy(where)], ["add to my message", lambda: quote(f"@{where} ")]]
 @menu("link")
-def _(where): return [["open it", lambda: follow_link(where)], ["copy it", lambda: copy(where)], ["add to my message", lambda: quote(where + " ")]]
+def _(url): return [["open it", lambda: follow_link(url)], ["copy it", lambda: copy(url)], ["add to my message", lambda: quote(url + " ")]]
 @menu("halt")
 def _(which): return [["What runs", None], ["stop it", lambda: pressed(f"halt {which}")], *[[f"stop all {all_work()}", lambda: halt(his_work())]] * (len({a.agent for a in his_work()}) > 1)]
 

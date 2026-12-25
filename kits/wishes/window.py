@@ -2,6 +2,7 @@
 import hashlib, tomllib
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"  # as in agent.py
 SIGNS = {"open": ("todo", ""), "rule": ("rule", "you"), "done": ("done", "dim"), "dropped": ("failed", "faint"), "refused": ("failed", "dim")}
+HEADS = {"open": "Open", "rule": "Always", "done": "Done", "dropped": "Dropped", "refused": "Dropped"}
 ICONS["rule"] = "∞", "you"
 own = types.SimpleNamespace(top=None, before=None, text=None, rows=[], under={}, wrong="", at=None, since=0, drew={}, put={i.key for i in every if i.sort == "ended"})
 
@@ -236,7 +237,7 @@ def headed(node, said):
 
 # What ended is told once in the talk, at the moment when it happened, or together when he comes back.
 
-ends = state("ends of wishes", placed=None, looked=[], on="", new=[])  # of each end where it stands on the page of each agent, with which others, and whether he saw it. One that is older than this window has no place. on is the chosen wish of the list, and new what waited for his look when he opened it
+ends = state("ends of wishes", placed=None, looked=[], on="", new=[], whole="")  # of each end where it stands on the page of each agent, with which others, and whether he saw it. One that is older than this window has no place. on is the chosen wish of the list, and new what waited for his look when he opened it
 
 def doers(r): return r.get("with") or [r.get("by") or r["agent"]]
 
@@ -349,31 +350,46 @@ class Wishes(View):
       on, (sign, look_) = r is one, SIGNS[r["state"]]
       if r["id"] in ends.new and f"{r['id']} {r.get('ended')}" not in ends.looked: sign, look_ = "new", ""
       how = day_(r.get("ended")) if r["state"] in ("done", "dropped", "refused") else ""
-      return text(*inline(flat(r["words"]), "bold" if on else "faint" if r["state"] in ("dropped", "refused") else ""), lead=icon(sign, look_), right=has(r) if r["state"] == "open" else (f"  {how}" * bool(how), "faint"), cut=not on, most=8, fill="mark" if on else "", on=f"wish {r['id']}")
-    shown = [text(*inline(flat(words), "dim"), lead=("  and ", "faint"), most=4) for words in quotes(r)[1:]]
-    if r["state"] == "done" and r.get("result"): shown.append(text(*inline(flat(r["result"])), lead="  ", most=4))
-    if r["state"] == "done" and has_(r): shown.append(text((has_(r), "dim"), lead="  "))
+      return text(*inline(flat(r["words"]), "bold" if on else "faint" if r["state"] in ("dropped", "refused") else ""), lead=icon(sign, look_), right=has(r) if r["state"] == "open" else (f"  {how}" * bool(how), "" if on else "faint"), cut=not on, most=8, fill="mark" if on else "", on=f"wish {r['id']}")
+    whole, over_ = ends.whole == r["id"], r["state"] in ("done", "refused", "dropped")
+    shown = [text(*inline(short(flat(words), 2000 if whole else 120), "dim"), lead=("  and ", "faint")) for words in (quotes(r)[1:] if whole else quotes(r)[1:][-2:])]
+    if r["state"] == "done" and r.get("result"): shown.append(text(*inline(short(flat(r["result"]), 2000 if whole else 360)), lead="  "))
     if due := due_(r): shown.append(text((f"done about {due}", ""), (", by the time that its steps took so far", "faint"), lead="  "))
     shown += [text((words, "" if how == "works" else "dim"), lead=["  ", {"done": icon("done"), "works": ("› ", "dim")}.get(how, "  ")], cut=True, on=f"step {r['id']} {n}" if how == "left" and r["state"] == "open" else None) for n, (words, how) in enumerate(steps_(r))]
-    shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {day_(r.get('at'))}{', done by ' * bool(r['state'] == 'done' and r.get('with'))}{' and '.join(r.get('with', [])) * (r['state'] == 'done')}{', from ' * bool(r.get('source'))}", "faint"), (r.get("source", ""), "dim" if r.get("writer") else "faint", f"link {r['source']}" if r.get("writer") else None), (f": {tally(r['report'])}" * bool(r.get("source")) if r.get("report") else "", "faint"), lead="  "))
-    if r["state"] == "open": shown.append(text((f"until {short(r.get('until', ''), 60)} ends well, " * bool(r.get("until")) + ", ".join(f"{name} {does_(name, r)}" for name in holders(r)) + f", and it begins after {r.get('after')}" * bool(r.get("after")), "dim"), lead="  ", most=2))
-    if r["state"] == "open" and (far := round_(r)): shown.append(text((f"{far[0]}, {far[1]}", ""), (f"  {far[2]}", "dim"), lead="  ", most=2))
-    if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {day_(r.get('changed'))}", "faint"), lead="  ", most=4))
-    if r.get("why"): shown.append(text((r["why"], "warn"), lead="  ", most=4))
-    first = line(one)
-    tall = lambda node: 1 if node[1].get("cut") else min(node[1]["most"] if "most" in node[1] else 99, -(-sum(len(piece[0]) for piece in node[2]) // max(20, me.width - 12 - 2 * edge())) or 1)
-    high = max(3, me.height - 13 - sum(map(tall, [first, *shown])))  # what the chosen one tells takes the rows of others
-    lo = max(0, min(pick - high // 2, len(rows) - high))
-    new = to_look()  # each wish counts once: what he has opened is no more to review
-    told = "  ".join([f"{len(new)} to review"] * bool(new) + [many(n, s) if s == "rule" else f"{n} {s}" for s in SIGNS if (n := len([r for r in of(s) if r not in new]))])
-    return sheet("Wishes", *map(line, rows[lo:pick]), first, *shown, *map(line, rows[pick + 1:lo + high]), told=told)
+    if r["state"] == "open": shown.append(text((f"until {short(r.get('until', ''), 60)} ends well, " * bool(r.get("until")) + ", ".join(f"{name} {does_(name, r)}" for name in holders(r)) + f", and it begins after {r.get('after')}" * bool(r.get("after")), "dim"), lead="  "))
+    if r["state"] == "open" and (far := round_(r)): shown.append(text((f"{far[0]}, {far[1]}", ""), (f"  {far[2]}", "dim"), lead="  "))
+    if r.get("why"): shown.append(text((short(r["why"], 2000 if whole else 240), "warn"), lead="  "))
+    stood = f"{'Proved' if r.get('saw') else 'Done'} {day_(r.get('ended'))}{f', {inner}' if (inner := has_(r).lower()) else ''}   " if r["state"] == "done" else ""
+    shown.append(text((f"{stood}Asked {day_(r.get('at'))}", "dim"), icon(" open" if whole else " folded"), lead="  ", on=f"proof {r['id']}"))
+    if whole:
+      shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}{', done by ' * bool(over_ and r.get('with'))}{' and '.join(r.get('with', [])) * over_}{', from ' * bool(r.get('source'))}", "faint"), (r.get("source", ""), "dim" if r.get("writer") else "faint", f"link {r['source']}" if r.get("writer") else None), (f": {tally(r['report'])}" * bool(r.get("source")) if r.get("report") else "", "faint"), lead="  "))
+      if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {day_(r.get('changed'))}", "faint"), lead="  "))
+    tall = lambda node: 1 if node[1].get("cut") else -(-sum(len(piece[0]) for piece in node[2]) // max(20, me.width - 12 - 2 * edge())) or 1
+    room, new, lines, group = me.height - 13, to_look(), [], None  # each wish counts once: what he has opened is no more to review
+    lo = max(0, min(pick - max(3, room - 3 - sum(map(tall, [line(one), *shown]))) // 2, len(rows) - room))
+    kind = lambda r: "To review" if r["id"] in ends.new and r["state"] in ("done", "refused") else HEADS[r["state"]]
+    for n, r in enumerate(rows[lo:], lo):
+      made = [line(r), *(shown if r is one else [])]
+      if kind(r) != group:
+        group = kind(r)
+        made = [*[""] * bool(lines), text((group, "dim"), (f"  {len(new) if group == 'To review' else sum(kind(o) == group for o in rows)}", "faint")), *made]
+      elif n == pick + 1: made = ["", *made]  # air between what he reads and the rows below it
+      room -= sum(1 if type(node) is str else tall(node) for node in made)
+      if n > pick and room < 0: break
+      lines += made
+    return sheet("Wishes", *lines, under=text(icon("more"), (f"{len(rows) - n} more", "faint")) if room < 0 else "")
   def move(self, by):
     if rows := order_(): ends.on = rows[max(0, min(at_(rows) + by, len(rows) - 1))]["id"]
     chosen()
   def keys(self):
     if not (rows := order_()): return []
     r = rows[at_(rows)]
-    return [*[MOVES] * (len(rows) > 1), ("enter", "change it", lambda: decide(r)), *[("s", "change its steps", lambda: pick_step(r))] * bool(coming(r)), ("p", "run all checks again", check_all)]
+    return [*[MOVES] * (len(rows) > 1), ("enter", "change it" if r["state"] in ("open", "rule") else "reopen it", lambda: decide(r)), ("o", "less" if ends.whole == r["id"] else "proof" if r.get("saw") else "more", lambda: unfolds(r["id"])), *[("s", "change its steps", lambda: pick_step(r))] * bool(coming(r)), ("p", "run all checks again", check_all)]
+
+def unfolds(id): ends.whole = "" if ends.whole == id else id
+click("proof")(unfolds)
+@tip("proof")
+def _(id): return [("click to show less" if ends.whole == id else "click to show who asked, who did it and what proved it", "faint")]
 
 def check_all(): send(command="/prove_wish", to=me.first); notice("running all checks again", "dim", 4)
 

@@ -1,7 +1,7 @@
 """git: `await changes()` shows people your diff and brings notes. Also commit(message, paths), pull_request(), pr_threads() and issues()."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/git/agent.py", span()) shows it.
-COMMANDS = {"changes": "Review and comment on the changes. What the folder has that no commit has yet. What you write at a line goes to the agent", "issues": "Take work from the issues. Each one that is yours or that you marked with 👍 gets an agent on a branch of its own", **dict.fromkeys("commit pull_request pr_threads pr_comment".split(), ""), "threads": "/pr_threads", "comment": "/pr_comment"}
+COMMANDS = {"changes": "Review the changes. What the folder has that no commit has yet. What you write at a line goes to the agent", "issues": "Take work from the issues. Each one that is yours or that you marked with 👍 gets an agent on a branch of its own", **dict.fromkeys("commit pull_request pr_threads pr_comment".split(), ""), "threads": "/pr_threads", "comment": "/pr_comment"}
 WORDS = {"changes": {"since": ""}, "issues": {"take": ["yes", "no"]}}
 import json, shlex
 _FOLDER = ".furb/git"

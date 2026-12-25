@@ -178,8 +178,8 @@ def brief(agent):
 @click("context")
 def turns(_=""):
   """Shows what fills the context and folds it again. Without the sidebar it opens that one first, since a narrow window has no other place for it."""
-  if me.beside or show("list open"): fills.open = not fills.open
-  else: fills.open = True; pressed("key ctrl+b")
+  if me.beside or show("list open") == "Usage": fills.open = not fills.open
+  else: fills.open = True; pressed("beside Usage")
 @click("pasts")
 def _(_): fills.past = not fills.past
 @tip("pasts")

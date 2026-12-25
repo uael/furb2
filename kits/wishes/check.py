@@ -921,11 +921,11 @@ def closes(w):
   w.until("(?s)While you were away.*□ Make a red door +\\d\\d:.*Reopened: the hinge broke.*[●✓] .*[●✓] .*sleep 600"); w.until("● Paint the wall blue"); w.until("Look at the wall"); w.until("✓ Paint the wall blue"); w.rest(1.5)  # what the window keeps goes to the disk a moment later
   w.kill(); w.open(); w.until("While you were away"); w.until("sleep 600"); w.rest(1)
   assert w.text().count("While you were away") == 1 and not any("● " in row[:95] for row in w.text().split("\n")), "it is told again:\n" + w.text()
-  w.press(*w.find("Look at the wall {4}")); w.until("Wishes +1 to review +1 open +1 done"); w.until("proof true")
+  w.press(*w.find("Look at the wall {4}")); w.until(r"(?s)Wishes +esc.*To review +1\b.*Open +1\b"); w.type("o"); w.until("proof true")
 
 def fits(w):
   """The list fills the window and cuts nothing, however much the chosen one tells, and a wish that is a picture is its name."""
-  w.resize(66, 30); w.until("to main +script"); w.type("Make a red door. ![shot.png](/tmp/shot.png) " + " ".join(f"Paint door {n}." for n in range(39)) + "\r"); w.until("sorted it"); w.until("Open it with one hand"); w.type("/wishes\r"); w.until("Wishes +40 open +1 done"); w.until("proof true"); w.rest(1)
+  w.resize(66, 30); w.until("to main +script"); w.type("Make a red door. ![shot.png](/tmp/shot.png) " + " ".join(f"Paint door {n}." for n in range(39)) + "\r"); w.until("sorted it"); w.until("Open it with one hand"); w.type("/wishes\r"); w.until(r"Open +40\b"); w.type("o"); w.until("proof true"); w.rest(1)
   assert not re.search(r"Paint door \d+\b.*\n +… \d+ more rows", w.text()) and "□ shot.png" in w.text() and "run all checks again" in w.text(), "rows are cut, or the foot left the screen:\n" + w.text()
 
 def follows(w):
@@ -935,9 +935,9 @@ def follows(w):
   while not [*w.base.glob("home/wishes/at/*/folder.json")] and time.monotonic() < end: w.rest(0.5)  # whose the list is stands a moment after it
   assert [*w.base.glob("home/wishes/at/*/folder.json")], "nothing says whose the list is"
   w.kill(); w.daemon(); w.room = w.room.rename(w.base / "elsewhere"); w.open()
-  w.until("to main +script"); w.type("/wishes\r"); w.until("Wishes +1 open"); w.until("□ Make a red door")
+  w.until("to main +script"); w.type("/wishes\r"); w.until(r"(?s)Wishes +esc.*Open +1\b"); w.until("□ Make a red door")
   w.type("\x1b"); w.until("/ commands"); w.type("go on\r"); w.until("This project stood in"); w.rest(1)
-  w.type("/wishes\r"); w.until("Wishes +1 open"); w.until("□ Make a red door")
+  w.type("/wishes\r"); w.until(r"(?s)Wishes +esc.*Open +1\b"); w.until("□ Make a red door")
   assert [path.parent.name.rpartition("-")[0] for path in w.base.glob("home/wishes/at/*/list.toml")] == ["elsewhere"], "the list did not go along"
 
 def held(w):
@@ -1022,7 +1022,7 @@ else:
   answer("built")
 ---
 say("noted")""", held), "follows": ('kits["wishes"]._own["again"] = 0  # a minute goes by, after which a word looks where the list stands\nsay("noted")', follows)}
-WINDOW_PLANTS = {"paces": ("+ each * (left - 1)", "+ 999"), "fits": ("me.height - 13 - sum(", "me.height - 13 - 0 * sum("), "follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
+WINDOW_PLANTS = {"paces": ("+ each * (left - 1)", "+ 999"), "fits": ("room -= sum(1 if type(node) is str else tall(node) for node in made)", "room -= 1"), "follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
 
 def silent(texts, Walk):
   """Who works on a wish and says nothing is asked after 20 minutes of work how it goes, once for all his wishes. A rest is no work, and with no wish nobody asks."""

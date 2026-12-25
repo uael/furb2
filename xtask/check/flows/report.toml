@@ -16,5 +16,6 @@ steps = [
   "until=it is 30 cm, measured at three places",
   "keys=/wishes<enter>",
   "until=No lamp",
+  "keys=o",
   "until=from review.md: 1 open, 1 done, 1 refused",
 ]
