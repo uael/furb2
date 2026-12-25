@@ -1,5 +1,5 @@
 title = "Lessons from work"
-about = "Saves what the work taught before the context is compacted, and makes the slowest step cheaper."
+about = "Saves what the work taught before the context is compacted, so that each task makes the next one easier, and makes the slowest step cheaper."
 default = true  # whether each agent runs it from its start
 
 [settings.minutes]

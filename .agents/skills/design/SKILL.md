@@ -61,11 +61,13 @@ How to write the thing stands in the skill of its craft, such as `rust`, `window
    the code that rests on it.
    When two wishes pull against each other, such as "never stop" and "always the newest", look first for the design that gives both. When there is
    none, put both before who asked, with what each costs, before you build either.
+   When something seems to block, name what exactly needs it, and look for the way that does not, before anybody waits or asks.
 5. Write it into the skill or the `AGENTS.md` of its part, in the same commit as the code.
 
 **A cut**, such as a crate, a kit, a function or a verb, is judged by what its caller must know, and not by its length. A good one hides much behind little: its format, its order of steps, its odd cases.
 Take it away in your head: when its work comes back in many callers it earned its place, and when nothing comes back it only passed on. One user of an opening is a guess, so make it when a second one stands.
 To find what to make simpler begin with the files that changed most, since a better cut pays there: `git log --since='1 month' --name-only --format= | sort | uniq -c | sort -rn | head`.
+Then count ideas, and lines only after: what must a reader know here, as a state, a mode, a copy or a second way to one end? What would nobody build if this began today goes, and who holds a state says it, so that nobody works it out again from outside. A port to another language, or the same written tighter, keeps every idea, so it is no cut (0): 563 lines of Rust that became 520 of Python left as much to know. A sketch gives no number: one enum in place of 34 fields was told as 89 lines less and gave 23, and a run that ends itself was told as 26 less and needed 9 more, so build it before a person reads a count. In a table of 21 cuts ten were told as some 900 lines and gave 4: half of them stood already, or freed what something else needs. Who owns the code counts it before anybody plans on it.
 For one that many will call let three agents design it at once, each under another bound: the fewest calls, the most uses, the commonest caller in one line. Each writes the calls as a user would. Then compare what a caller must know.
 
 ## When to write a part again
@@ -75,6 +77,7 @@ When a person asks for a fresh view or a rethink, whoever decides opens the sour
 A second repair for one cause, or a part that grew by a third since anyone read it whole, says that the decision behind it is wrong, and each change
 built on it pays again. Let a reader who made none of it say what it must do, and compare that with what stands. Then write it again from nothing:
 list each power, each law and each case that it has, write the contract, then the body, and play each old case on the new one before the old one goes.
+No stand-in takes the place of what was asked: what cannot stand yet says so among the open lines and at its place in the window.
 Two things are never traded for time: that each session opens again and goes on, and the window, by which people judge furb.
 When poor code reached main, repair also what let it through: the brief, the skill that was not loaded, the model that was too weak for it.
 
