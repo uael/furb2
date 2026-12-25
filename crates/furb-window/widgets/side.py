@@ -161,14 +161,14 @@ def needs_you(those):
   return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" if asks_ else f"  {stuck_} cannot go on", "warn")] * bool(asks_ or stuck_)
 
 def few_of(cards, most):
-  """The agents that have a row at rest: main, the one of this page, who needs him, and up to so many more. With many these are the ones that work, and one that ends keeps its row for ten seconds, so nothing jumps under the pointer."""
-  must = [c for c in cards if c[0] in (me.first, view.agent, *(show("kept") or ())) or c[1][0] == 0]
-  more = sorted((c for c in cards if c not in must), key=lambda c: (c[1][0] != 1, c[0] not in over.kept))
-  if len(more) > most + 1: more = [c for c in more if c[1][0] == 1 or me.now - (c[1][2] or 0) < 10][:most]  # a row that says that one more is there takes the place of that one
+  """The agents that have a row at rest: main, who needs him, and up to so many more, the one of this page among them. With many these are the ones that work, and one that ends keeps its row for ten seconds. One keeps its place when he opens it, so nothing jumps under the pointer."""
+  must = [c for c in cards if c[0] in (me.first, *(show("kept") or ())) or c[1][0] == 0]
+  more = sorted((c for c in cards if c not in must), key=lambda c: (c[0] != view.agent, c[1][0] != 1, c[0] not in over.kept))
+  if len(more) > most + 1: more = [c for c in more if c[0] == view.agent or c[1][0] == 1 or me.now - (c[1][2] or 0) < 10][:most]  # a row that says that one more is there takes the place of that one
   for c in more:
     if c[1][0] > 1 and (left := 10 - me.now + (c[1][2] or 0)) > 0: again(left)
-  over.kept, those = {c[0] for c in more}, [*living()]
-  return must + sorted(more, key=lambda c: (c[1][0] == 3, those.index(c[0]) if c[1][0] < 3 else 0))
+  over.kept, those, names_ = {c[0] for c in more}, [*living()], [c[0] for c in cards]
+  return must + sorted(more, key=lambda c: (c[1][0] == 3, (those if c[1][0] < 3 else names_).index(c[0])))
 
 def rest_row(those):
   """One row for all others: a press shows each."""
