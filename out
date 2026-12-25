@@ -1,0 +1,74 @@
+reload_sees_more: holds (57.0 s, 27 of processor)
+reload_memory: holds (46.4 s, 19 of processor)
+breaks-5: fails (104.7 s, 280 of processor)
+  fifty: With many agents at work a word of a person waited for more than a minute: each step of each agent held the one loop until the disk had it.
+    Broken: the socket answers [] to ({'key': 'work of one47', 'to': 'one47', 'ask': 'work of one47', 'answer_type': 'typing.Any', 'first_programs': ["while True: say('on'); await asyncio.sleep(0.05)"]},)
+     1019 21:17:06         ["say", "ask15", "", "", "on"]
+     1021 21:17:06         ["say", "ask15", "", "", "on"]
+     1023 21:17:06         ["say", "ask15", "", "", "on"]
+     1025 21:17:06         ["say", "ask15", "", "", "on"]
+     1027 21:17:06         ["say", "ask15", "", "", "on"]
+     1029 21:17:06         ["say", "ask15", "", "", "on"]
+     1031 21:17:06         ["say", "ask15", "", "", "on"]
+     1033 21:17:06         ["say", "ask15", "", "", "on"]
+     1035 21:17:06         ["say", "ask15", "", "", "on"]
+     1037 21:17:06         ["say", "ask15", "", "", "on"]
+     1039 21:17:07         ["say", "ask15", "", "", "on"]
+     1041 21:17:07         ["say", "ask15", "", "", "on"]
+     1043 21:17:07         ["say", "ask15", "", "", "on"]
+     1045 21:17:07         ["say", "ask15", "", "", "on"]
+     1047 21:17:07         ["say", "ask15", "", "", "on"]
+     1049 21:17:07         ["say", "ask15", "", "", "on"]
+     1051 21:17:07         ["say", "ask15", "", "", "on"]
+     1053 21:17:08         ["say", "ask15", "", "", "on"]
+     1055 21:17:08         ["say", "ask15", "", "", "on"]
+     1057 21:17:08         ["say", "ask15", "", "", "on"]
+     1059 21:17:08         ["say", "ask15", "", "", "on"]
+     1061 21:17:08         ["say", "ask15", "", "", "on"]
+     1063 21:17:08         ["say", "ask15", "", "", "on"]
+    == /home/runner/work/furb2/.tmp/furb-breaks/2493/fifty/h/sessions/28d061a7ded3 runs the build de0b6b3e2feca00-1acde48, which had it 0 s after it stood there
+    what it did: python3 xtask/check/log.py /home/runner/work/furb2/.tmp/furb-breaks/2493/fifty
+  35 cases, 1 break, and these took longest: fifty 81.1 s, outside 74.0 s, coldwake 22.5 s, thinks 19.8 s, makes 13.3 s
+    fifty: Broken: the socket answers [] to ({'key': 'work of one47', 'to': 'one47', 'ask': 'work of one47', 'answer_type': 'typing.Any', 'first_programs': ["while True: say('on'); await asyncio.sleep(0.05)"]},)
+states: fails (107.2 s, 22 of processor)
+  limited: 'limit until' did not come in 80 s:
+    furb  ~/room
+     Loading the session 79s
+    ▕ Describe a task, or ask anything
+    ▕   Prompt   Python   ⌃Y   to main
+     / commands   @ files   ⌃P palette
+  18 states, each twice, 1 at fault, 106.5 s
+shows: holds (2.5 s, 2 of processor)
+states_seen: holds (7.2 s, 11 of processor)
+
+breaks-5: fails (80.4 s, 282 of processor)
+      22884 steps of 50 agents, a word is kept after 12 ms, and after 45090 at most
+  fifty: With many agents at work a word of a person waited for more than a minute: each step of each agent held the one loop until the disk had it.
+    Broken: with 50 agents at work a word was kept only after [45.09, 0.07, 0.09, 0.07, 0.01, 0.01, 0.04, 0.0, 0.01, 0.0, 0.02, 0.02, 0.0, 0.01, 0.01, 0.03, 0.01, 0.0, 0.01, 0.03] s
+      915 21:18:38         ["say", "ask24", "", "", "on"]
+      917 21:18:38         ["say", "ask24", "", "", "on"]
+      919 21:18:38         ["say", "ask24", "", "", "on"]
+      921 21:18:38         ["say", "ask24", "", "", "on"]
+      923 21:18:38         ["say", "ask24", "", "", "on"]
+      925 21:18:38         ["say", "ask24", "", "", "on"]
+      927 21:18:38         ["say", "ask24", "", "", "on"]
+      929 21:18:38         ["say", "ask24", "", "", "on"]
+      931 21:18:39         ["say", "ask24", "", "", "on"]
+      933 21:18:39         ["say", "ask24", "", "", "on"]
+      935 21:18:39         ["say", "ask24", "", "", "on"]
+      937 21:18:39         ["say", "ask24", "", "", "on"]
+      939 21:18:39         ["say", "ask24", "", "", "on"]
+      941 21:18:39         ["say", "ask24", "", "", "on"]
+      943 21:18:39         ["say", "ask24", "", "", "on"]
+      945 21:18:39         ["say", "ask24", "", "", "on"]
+      947 21:18:39         ["say", "ask24", "", "", "on"]
+      949 21:18:39         ["say", "ask24", "", "", "on"]
+      951 21:18:39         ["say", "ask24", "", "", "on"]
+      953 21:18:39         ["say", "ask24", "", "", "on"]
+      955 21:18:39         ["say", "ask24", "", "", "on"]
+      957 21:18:39         ["say", "ask24", "", "", "on"]
+      959 21:18:39         ["say", "ask24", "", "", "on"]
+    == /home/runner/work/furb2/.tmp/furb-breaks/24685/fifty/h/sessions/85104fd2c3e4 runs the build de0b6b3e2feca00-1acde48, which had it 0 s after it stood there
+    what it did: python3 xtask/check/log.py /home/runner/work/furb2/.tmp/furb-breaks/24685/fifty
+  35 cases, 1 break, and these took longest: fifty 65.9 s, outside 63.5 s, coldwake 22.0 s, thinks 18.3 s, signed 11.1 s
+    fifty: Broken: with 50 agents at work a word was kept only after [45.09, 0.07, 0.09, 0.07, 0.01, 0.01, 0.04, 0.0, 0.01, 0.0, 0.02, 0.02, 0.0, 0.01, 0.01, 0.03, 0.01, 0.0, 0.01, 0.03] s
