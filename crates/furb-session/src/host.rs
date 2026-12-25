@@ -129,9 +129,8 @@ const PARTS: f64 = 4.0;
 const WARM: f64 = 0.5;
 /// So many memories go to the disk at once. Each waits there for a full sync, so one after the other held up every agent that waits for a place.
 const SAVES: usize = 4;
-/// The seconds for which an idle agent keeps its place while nobody waits for one, since the next event opens it in a tenth of a second. The main
-/// agent keeps it for good, since people come in there.
-const STAYS: f64 = 10.0;
+/// The seconds for which an idle agent keeps its place while nobody waits for one, since the next event opens it in a tenth of a second.
+const STAYS: u64 = 10;
 
 pub(crate) struct Host {
   folder: PathBuf,
@@ -494,7 +493,7 @@ impl Host {
       }
     }
     self.crowded = self.agents.values().any(|session| session.waits_for_place(now));
-    let goes = |session: &Session| session.idle(now) && (self.crowded && now > session.at + WARM || *session.id != *MAIN && now > session.at + STAYS);
+    let goes = |session: &Session| session.idle(now) && (self.crowded && now > session.at + WARM || now > leaves(session));
     self.agents.values_mut().filter(|session| goes(session)).for_each(Session::leaves_place);
     while self.agents.values().filter(|session| session.saves).count() < SAVES && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe()) && session.ripe().is_some() {
       session.save();
@@ -1172,7 +1171,7 @@ impl Host {
     // An agent that must not step now is late for nothing. With its time counted, this loop would never let what it waits for run.
     let holds = self.holds();
     let due = self.agents.values().filter(|session| !holds && (!self.crowded || session.wakes())).filter_map(Session::clock).fold(self.people.due().min(self.closes()), f64::min);
-    let goes = self.agents.values().filter(|session| *session.id != *MAIN && session.idle(now()) && session.saved()).map(|session| session.at + STAYS);
+    let goes = self.agents.values().filter(|session| session.idle(now()) && session.saved()).map(leaves);
     let due = goes.fold(due, f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.agents.values().any(|session| session.open.values().any(|said| flows(said))));
     let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
@@ -1360,6 +1359,13 @@ pub(crate) async fn live(mut host: Host, socket: UnixListener, once: bool) -> Re
     host.mend(why);
   }
   ended
+}
+
+/// When an idle agent leaves its place though nobody waits for one. People come in at the main one and wait while it opens, which takes longer for a
+/// large memory, so that one stays as many times longer as its memory holds 32 MB.
+fn leaves(session: &Session) -> f64 {
+  let times = if *session.id == *MAIN { (session.holds() >> 25).max(1) } else { 1 };
+  session.at + Duration::from_secs(STAYS * times).as_secs_f64()
 }
 
 /// Whether a fault can come from a damaged log, by the words of SQLite.
