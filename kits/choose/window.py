@@ -256,6 +256,7 @@ def presses(on):
     return
   a = current(waiting())
   if not a: return
+  dialogs[:] = [*(d for d in dialogs if d is not takes), takes]
   was, takes.on, which.lent, which.at = takes.on and not which.lent, True, False, rest if what == "turn" else name(a)
   if what == "key": return takes(*rest.split("="))
   if what == "step" and a.end is None: goes(a, held(a, form(a)), int(rest))
@@ -393,16 +394,22 @@ def cards():
   a = current(those)
   late = [text((f"your answer will be sent once the session is back: {told(p['line']['value'])}", "warn"), lead="  ", cut=True) for (_, id), p in sent().items() if id and not p["got"] and not me.linked]
   if off := put_off(): late.append(text(("for later  ", "faint"), *[(title(b, 30) + "   ", "dim", f"choice take {name(b)}") for b in off], right=(f"  click{' one' * bool(off[1:])} to take it up", "faint"), lead="  ", cut=True, on="" if off[1:] else f"choice take {name(off[0])}"))
-  if a and takes not in dialogs: dialogs.append(takes)
+  if a and not (takes.on and takes in dialogs): dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]  # below a view that is open, which keeps its keys and its foot
   if not a:
     takes.on = False
     if takes in dialogs: dialogs.remove(takes)
     return column(*late) if late else None
   again(1 - me.now % 1)
-  if elsewhere(a):
-    more = f"  and {len(those) - 1} more" * (len(those) > 1)
-    return column(*late, plate(text(asker(a), (" asks you  ", "dim"), title(a, max(12, width() - len(a.agent) - len(more) - 44)), (more, "dim"), right=(f"  tab or click to answer   {seconds(int(a.lasted))}", "faint"), cut=True), "fill", edge="bar", style="warn", on=f"choice turn {name(a)}"))
   f, on = form(a), takes.on
+  # What his silence decides stands whole at the right. How he answers gets the room that is left, in the head, so the card keeps its height when it takes the keys.
+  ends = (f"{short(told(f.best), 24)} is chosen in {seconds(int(f.until - me.now))}", "warn") if f.until and f.until > me.now else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")
+  over = not on and (kept.get("form") or (me.shown.get("room") or " ")[0] in "cm" and dialogs[1:])  # a view is open
+  if over or elsewhere(a):
+    more = f"  and {len(those) - 1} more" * (len(those) > 1)
+    line = lambda how, **look: text(asker(a), (" asks you  ", "dim"), title(a, max(12, width() - len(a.agent) - len(more) - len(ends[0]) - 40)), (more, "dim"), right=[(f"  {how}   ", "faint"), ends, "  " * bool(over)], cut=True, **look)
+    # one row over the free ones of the view, so that it keeps all of its own
+    if over: return column(*late, above(edge(), me.height - 3, line("click to answer", lead=("? ", "warn"), on=f"choice turn {name(a)}"), me.width - 2 * edge()))
+    return column(*late, plate(line("tab or click to answer"), "fill", edge="bar", style="warn", on=f"choice turn {name(a)}"))
   if on: which.at = name(a)
   if a.end is not None:
     why = f"{a.answered} answered first: {told(a.value)}" if a.answered else f"the question is closed: {a.error or told(a.value)}"
@@ -411,8 +418,6 @@ def cards():
   wide = max(6, min(24, width() // len(those) - 5))
   of = numbers()
   tabs = [row(*[text((f"{of[name(b)]} ", "warn" if b is a else "dim"), (title(b, wide) + "   ", "bold" if b is a else "dim"), cut=True, on=f"choice turn {name(b)}") for b in those]), ""] if len(those) > 1 else []
-  # What his silence decides stands whole at the right. How he answers gets the room that is left, in the head, so the card keeps its height when it takes the keys.
-  ends = (f"{short(told(f.best), 24)} is chosen in {seconds(int(f.until - me.now))}", "warn") if f.until and f.until > me.now else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")
   free = width() - len(asker(a)[0]) - len(" asks  ") - len(ends[0])
   ways = [*(f"tab to choose, or type {of[name(those[0])]} … , {of[name(those[1])]} …" for _ in [0] if those[1:]), "tab to choose, or click an option", "tab to choose"]
   how = "" if on else next((f"{one}   " for one in ways if len(one) + 3 <= free), "")

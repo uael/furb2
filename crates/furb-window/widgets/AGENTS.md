@@ -33,6 +33,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - What `do()` gets is written at the end of the step: give it a copy. What `state()` holds, and what a `Program` prints, comes back with its keys sorted as texts: sort by a value, or send a list.
 - `look()` asks again only when something draws, each ten seconds at most. Before its first answer a list has no rows: a key meant for them asks for `came` in `seen` first, as `early()`. Rows of another word never stand for the one that he types now.
 - What the session has not told yet is unknown and never none: "ended" only once `me.known` is set, and `a.value` only once it is there. Of other agents `calls` holds only what came since this window opened: their past comes from the logs, by `look.py` of a kit.
+- A write that a kit held once leaves a stopped call at its line: `calls_at()` leaves it out.
 - A call with no `by` is work of a kit for itself: what counts, stops or words the work of a person takes `his_work()`.
 - Nothing tells that a program ended: the `end` of its `reply` is that of the writing. Which line made a call is asked of `verbs()`.
 - An ask to people with `{"state": ...}` is no question: `states(agent)` gives it. Search the readers of `stands(agent)` before you change a word in it.

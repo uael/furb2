@@ -73,7 +73,7 @@ def nobody(r):
 def has(r):
   """Who has an open wish, at the right of its row."""
   start = f", after {short(r['after'], 30)}" if r.get("after") else ""
-  return (f"  nobody{start}  ", "") if nobody(r) else (f"  {', '.join(holders(r))}{start}  ", "dim")
+  return (f"  nobody{start}", "") if nobody(r) else (f"  {', '.join(holders(r))}{start}", "dim")
 
 def round_(r):
   """How far a goal is: how often its command ran after a turn of the agent, when it ran last, and the last line that it wrote. Nothing when its agent says none."""
@@ -280,7 +280,7 @@ def whole(room):
     on, (sign, look_) = n == own.pick, SIGNS[r["state"]]
     if r["id"] in own.new and f"{r['id']} {r.get('ended')}" not in ends.looked: sign, look_ = "●", ""
     how = when(r.get("ended")) if r["state"] in ("done", "dropped", "refused") else ""
-    shown.append(text(*inline(flat(r["words"]), "bold" if on else "faint" if r["state"] in ("dropped", "refused") else ""), lead=(f" {sign} ", look_), right=has(r) if r["state"] == "open" else (f"  {how}  " * bool(how), "faint"), cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}"))
+    shown.append(text(*inline(flat(r["words"]), "bold" if on else "faint" if r["state"] in ("dropped", "refused") else ""), lead=(f" {sign} ", look_), right=has(r) if r["state"] == "open" else (f"  {how}" * bool(how), "faint"), cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}"))
     if not on: continue
     shown += [text(*inline(flat(words), "dim"), lead=("   and ", "faint"), most=4) for words in quotes(r)[1:]]
     if r["state"] == "done" and r.get("result"): shown.append(text(*inline(flat(r["result"])), lead="   ", most=4))
@@ -292,7 +292,7 @@ def whole(room):
     if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
     if r.get("why"): shown.append(text((r["why"], "warn"), lead="   ", most=4))
   new = to_look()  # each wish counts once: what he has opened is no more to review
-  return column(paged(column(text(("Wishes  ", "bold"), ("  ".join([f"{len(new)} to review"] * bool(new) + [many(n, s) if s == "rule" else f"{n} {s}" for s in SIGNS if (n := len([r for r in of(s) if r not in new]))]), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)), middle(""))
+  return column(paged(column(text(("Wishes  ", "bold"), ("  ".join([f"{len(new)} to review"] * bool(new) + [many(n, s) if s == "rule" else f"{n} {s}" for s in SIGNS if (n := len([r for r in of(s) if r not in new]))]), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *[[kind, {**how, "inset": 2}, *said] for kind, how, *said in shown])), middle(""))
 
 @wrap("input")
 def typed(box): return None if panel in dialogs and dialogs[-1] is panel else box

@@ -24,3 +24,4 @@ def outcomes(w):
   w.until("▸ Ran 5 commands, .+ failed"); w.press(*w.find("▸ Ran 5 commands"))
   w.until(r"✗ Ran count.py +ran out of time"); assert " times" not in w.text() and "exit 1" not in w.text() and "3.14" not in w.text(), w.text()
   w.until(r"✗ Ran echo FAILED.*exit 2"); w.until(r"cannot open logs/a.log: Permission denied")
+  w.press(*w.find("▸ Changed src/log.py")); w.until("await write"); w.resize(150, 55); w.rest(1); w.point(*w.find("await write")); w.until(r"\d\d:\d\d:\d\d  \d[^\n]*await write"); assert " stopped " not in w.text(), w.text()  # the first try of a write that a kit held is none of his

@@ -119,6 +119,8 @@ def typed(text, kitty=True):
     else: made.append((ast.literal_eval('"' + re.sub(r'(?<!\\)"', '\\"', m[2]).replace("\n", "\\n") + '"'), key("space", True) if kitty and m[2][-1:] == " " else ""))  # a space that never goes up is held, and a held one dictates
   return made
 
+BACK = re.compile(r"(?<!esc )\besc +(?!esc\b|again\b|stop\b|rewind\b)\w")  # a foot that says what one esc does, such as `esc close`, and not `esc esc stop`
+
 class Hand:
   """A person at a window: he plays steps, and keeps what he saw."""
   most = 60  # seconds that he waits for a text
@@ -207,6 +209,8 @@ class Hand:
     """In a window on a session at work nothing that a person did not mean reaches its agents."""
     if not getattr(self.w, "live", False): return
     if re.search(r"\b(stop|go on|allow|yes|no|send|try again)\b" if press else r"<(enter|ctrl\+[cd])>|\\r|(<esc>.*){2}", what): raise ValueError(f"{what!r} could reach the agents of a session at work: play it on a bed")
+    # Two steps of one esc each once stopped the first agent of a session: the first found no view to close, so the second one ended its work.
+    if not press and "<esc>" in what and not BACK.search("\n".join(self.w.screen.display[-3:])): raise ValueError("the foot names nothing that esc closes here, and a second one stops the agent: leave it out")
   def do_keys(self, what):
     self.spares(what)
     for down, up in typed(what, self.kitty()):
