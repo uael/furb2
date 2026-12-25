@@ -650,7 +650,7 @@ def pi(w):
   w.type("#sl"); w.until("#13-slow +another"); w.type("\t"); w.until("┃ #13-slow")
   w.type("\x15/doors all\r")
   w.until("Which color"); w.type("gr\r")
-  w.until("Is that fine"); w.type("\r")
+  w.until("Is that fine"); w.type("yes\r")
   w.until("Your name"); w.type("Ada\r")
   w.until("Your story"); w.type("\x1b[13;2utwo\r")
   w.until(r"all green True Ada 'once\\ntwo'"); w.until("┃ set and pasted")

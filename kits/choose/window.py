@@ -14,15 +14,16 @@ def form(a):
   many = bool(re.match(r"list\[(typing\.)?Literal\[", answer_type))
   found = re.fullmatch(r"(?:typing\.)?Literal(\[.*\])( \| str)?", answer_type[5:-1] if many else answer_type, re.S)
   values = {str(v): v for v in ast.literal_eval(found[1])} if found else {"yes": True, "no": False} if answer_type == "bool" else {"done": None} if answer_type == "None" else {}
-  return types.SimpleNamespace(parts=parts, step=step, answer_type=answer_type, many=many, values=values, names=[*values], own=not values or bool(found and found[2]), looks=said.get("looks", {}), best=said.get("best", []), weights=said.get("weights", {}), until=said.get("until"))
+  return types.SimpleNamespace(parts=parts, step=step, answer_type=answer_type, many=many, values=values, names=[*values], own=not values or bool(found and found[2]), looks=said.get("looks", {}), best=said.get("best", []), weights=said.get("weights", {}), until=said.get("until"), final=said.get("final") if values else None)
 
 def held(a, f):
   """What this person did with a question so far: the answer that he stands on, those that he marked, and his own words."""
   return state(f"choice {name(a)}", **begun(f), step=0, given={}, read=0, look=[0, 0], open=False, all=0)
 
 def begun(f):
-  first = [i for i, name in enumerate(f.names) if name in f.best]
-  return {"at": (first or [0])[0], "marks": first if f.many else [], "text": "", "caret": 0}
+  first = [i for i, name in enumerate(f.names) if name in f.best and f.final is None]
+  return {"at": len(f.names) + 1 if f.final is not None else (first or [0])[0],  # what nobody can undo is chosen by him alone, so no answer is lit
+    "marks": first if f.many else [], "text": "", "caret": 0}
 
 def goes(a, s, step):
   """To another part of an answer that has several."""
@@ -117,6 +118,7 @@ def answer(a, f, s):
     value = [f.values[f.names[i]] for i in sorted(s.marks)] + [words] * bool(words)
     if not value: return notice("mark an answer with space first", "warn", 4)
   elif s.at < len(f.names): value = f.values[f.names[s.at]]
+  elif s.at > len(f.names): return notice("choose an answer first", "warn", 4)
   elif not words: return notice("type your answer first", "warn", 4)
   elif f.values or f.answer_type == "str": value = words
   else:
@@ -231,7 +233,7 @@ def takes(key, *x):
       turn(1 if key == "tab" else -1, wrap=False)
       if not takes.on: aside()
     case "pageup" | "pagedown" if reads(s, 9 if key == "pagedown" else -9): return
-    case "up" | "down": s.at = (s.at + (1 if key == "down" else -1)) % (n + f.own)
+    case "up" | "down": s.at = ((s.at if s.at <= n else -(key == "down")) + (1 if key == "down" else -1)) % (n + f.own)
     case "left" | "right" if not own or not s.text: turn(1 if key == "right" else -1)
     case "type" if not own and x[0] == " ": pick(a, f, s, s.at) if f.many else None
     case "type" if not own and x[0].isdecimal() and 0 < int(x[0]) <= n + f.own: pick(a, f, s, int(x[0]) - 1)
@@ -270,7 +272,15 @@ def presses(on):
     pick(a, f, s, i)
 
 @tip("choice")
-def _(on): return {"pick": "click to choose it, click again to answer", "turn": "click to see this question", "step": "click to change this part", "on": "click to answer", "take": "click to answer it now"}.get(on.split(" ")[0])
+def _(on):
+  what, _, rest = on.partition(" ")
+  if what in ("pick", "on") and (a := current(waiting())) and a.end is None:
+    f = form(a)
+    if what == "on": return "click an option to choose it, and again to answer" if f.names and not f.many else "click to answer"
+    if int(rest) == len(f.names): return "click to type your own answer"
+    if f.many: return "click to mark it"
+    return "click to answer" if takes.on and not which.lent and held(a, f).at == int(rest) else "click to choose it, and again to answer"
+  return {"turn": "click to see this question", "step": "click to change this part", "take": "click to answer it now"}.get(what)
 
 SORTS = {"int": "a whole number", "float": "a number"}
 
@@ -391,7 +401,7 @@ def linked(a):
   return [(name, f"```diff\n{got[0][1]}\n```" if kind in ("diff", "patch") else got[0][1]) for path, (name, kind) in those.items() if (got := look(files=[path], most=400_000)) and got[0][1].strip()]
 def asked(a):
   """What asks, and below it each text that it links to, whole."""
-  made = [markdown(asks_first(a.words[2]), width())]
+  made = [markdown(asks_first(str(a.words[2]).removesuffix(form(a).final or "").rstrip()), width())]  # why nobody can undo it stands at the answers
   for name_, said in linked(a): made += ["", text((name_, "dim")), *([] if said.startswith("# ") else [parted()]), markdown(said, width())]  # a title has a line of its own
   return column(*made)
 
@@ -416,14 +426,15 @@ def choices(f, s, on, how=2):
   """The answers, as many as a third of the window holds, and the place for his own. The row above them says what the numbers at their right are, and how to read what stands in none of them."""
   n = len(f.names)
   fit = max(2, room_() // 3)
-  first = max(0, min(min(s.at, n - 1) - fit // 2, n - fit))
+  first = max(0, min(min(s.at % (n + 1), n - 1) - fit // 2, n - fit))
   rows = [one(i, f, s, on, how) for i in range(first, min(first + fit, n))]
   if how > 1 and room_() >= 40 and n <= fit and any(len(one_[2]) > 1 for one_ in rows): rows = [x for one_ in rows for x in (one_, text(""))]  # names with a text below each are told apart by air
   if n > fit: rows.append(text((f"{first + 1} to {min(first + fit, n)} of {n}", "faint"), lead="     "))
   if f.own and on and s.at == n: rows.append(edit(s.text, s.caret, hint=wanted_word(f), most=max(3, me.height // 4), lead=pieces((f"› {f'{n + 1}  ' * bool(n)}", "bold warn"))))
   elif f.own: rows.append(text((short(s.text) or wanted_word(f), "" if s.text else "faint"), lead=(f"  {f'{n + 1}  ' * bool(n)}", "dim"), cut=True, fill="fill", on=f"choice pick {n}"))
   more = how < 2 and not on and any(look[0] for look in f.looks.values())
-  return [text((f"{keyed('pagedown')} what speaks for each" if more else "", "dim", "choice key pagedown"), right=("  weight of 100 " if f.weights else "", "faint"), lead="     " if more else None, cut=True), *rows]
+  why = [*[text("")] * (how > 1), text((f.final, "warn"), lead=icon("notice", "warn"))] if f.final else []  # at the answers at each size, since below a cut nobody reads it
+  return [*why, text((f"{keyed('pagedown')} what speaks for each" if more else "", "dim", "choice key pagedown"), right=("  weight of 100 " if f.weights else "", "faint"), lead="     " if more else None, cut=True), *rows]
 
 def low(a, f, s, rows, room):
   """The card of a window that is too low for all of it, or in which a list takes the place. The names of all answers stand first, then as much of what asks as fits. What speaks for each answer and the
@@ -554,7 +565,7 @@ def rests(below):
   if not takes.on: return below
   draft = state("draft").text
   a = current(waiting())
-  if which.lent and a and a.end is None: return plate(column(edit("", 0, hint="Press enter to answer, or write your own words") if not (form(a).own and held(a, form(a)).at == len(form(a).names)) else text(("Type your answer above", "faint")), *(["", text(("answers ", "dim"), (a.agent, "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
+  if which.lent and a and a.end is None: return plate(column(edit("", 0, hint=f"{'Press enter to answer' if held(a, form(a)).at <= len(form(a).names) else 'Choose above'}, or write your own words") if not (form(a).own and held(a, form(a)).at == len(form(a).names)) else text(("Type your answer above", "faint")), *(["", text(("answers ", "dim"), (a.agent, "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
   return plate(column(text(*[("your draft: ", "faint"), (short(draft), "dim")] if draft else [("Choose above, or type its number" if a and form(a).names else "Type your answer above", "faint")], cut=True), *(["", text(("answers ", "dim"), (a.agent if a else "", "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
 
 @wrap("foot")
@@ -568,7 +579,7 @@ def keys_wait(below):
   else:
     f = form(a)
     if held(a, f).open and "all" in cuts: return hints(("enter", "back to the answers", "enter"), *[("pagedown", "read on", "pagedown")] * (cuts["all"][0] < cuts["all"][1]), ("pageup", "back", "pageup"), on="choice key")
-    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("up down", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+c", "refuse", "ctrl+c"), ("ctrl+l", "later", "ctrl+l"), ("esc", "write your own words" if which.lent else "back", "esc")]
+    keys = [*[("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter")] * (f.many or held(a, f).at <= len(f.names)), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("up down", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+c", "refuse", "ctrl+c"), ("ctrl+l", "later", "ctrl+l"), ("esc", "write your own words" if which.lent else "back", "esc")]
   return hints(*keys[:-1], last=keys[-1:], left=[], on="choice key")  # its card says that it waits, and each key of it must stand here
 
 @on("refused")

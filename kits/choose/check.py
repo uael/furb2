@@ -1,5 +1,5 @@
 """A choice is answered by one of its options or by words, a list where several count, and when its time runs out what the agent recommends holds, once."""
-WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob"), ("later", "name"): "people"}
+WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob"), ("choose", "within"): ("0", 0), ("later", "name"): "people"}
 BEGUN = "open_ = choose('which', ['a', 'b'], best='a')"  # what there is to put off
 LINES = {"/later on=no ask9": {"on": False, "name": "ask9"}, "/choose which? ['red', 'blue']": {"question": "which?", "options": ["red", "blue"]}}
 import json, re, subprocess, time
@@ -15,6 +15,8 @@ PROGRAMS = [
 ]
 PLANTS = [
   ("a choice that is his alone needs what is recommended", "(his or many and told)", "(many and told)"),
+  ("no window hears that nobody can undo it", '**({"final": why} if his else {}),', ""),
+  ("silence does what nobody can undo", "if his and within: raise", "if his and () and within: raise"),
   ("he is asked though one answer leads by far", '<= lead and weights', '<= 0 and weights'),
   ("a close one is taken", 'settings["lead"] <= lead', 'settings["lead"]'),
   ("a light one is taken", "weights[best[0]] >= 70 else 0", "weights[best[0]] >= 7 else 0"),
@@ -115,6 +117,12 @@ def leads(texts, Walk):
   if w.clock is not None: return "a clock runs for what was taken"
   for code, more in (f"choose('Which?', {close})", {}), ("choose('Which?', {'a': [65, 'x'], 'b': [30, 'y']})", {}), (f"choose('Which?', {far}, his=True)", {}), ("choose('Which?', {'a': [50, 'x'], 'b': [50, 'y']}, his=True)", {}), (f"choose('Which?', {far}, many=True)", {}), (f"choose('Which?', {far})", {"lead": 0}), (f"choose('Which?', {far}, best='b')", {}):
     if len(asked(code, **more)[1]) != 1: return f"he is not asked by {code} with {more}"
+  for his, ends, final in ("'Gone is gone.'", "Which?\n\nGone is gone.", "Gone is gone."), ("True", "Which?", ""):
+    w, those = asked(f"await choose('Which?', {far}, his={his})")
+    if len(those) != 1 or those[0][2] != ends or those[0][3][0].get("final") != final: return f"what nobody can undo is asked as {those}"
+  if "final" in str(asked(f"await choose('Which?', {close})")[1]): return "a usual choice stands as one that nobody can undo"
+  w, those = asked(f"await choose('Which?', {far}, his='Gone is gone.', within=60)")
+  if those or "no silence decides it" not in _read(w): return f"silence may do what nobody can undo: {those}"
   w = _away(texts, Walk); _does(w, f"print('GOT', await choose('Which?', {far}, his=True))")
   if _asked(w) or "GOT" in _read(w).replace("print('GOT'", "") or "only he may allow this" not in _read(w): return f"what he alone may allow leaves {_asked(w)} while he is away, and reads {_read(w)[-300:]}"
 
@@ -349,6 +357,16 @@ def weighs(w):
   w.resize(100, 40); w.until("to main +script"); w.type("Go\r"); w.until("┃ Which store")
   for said in "weight of 100", "SQLite  recommended  one file, but one writer .* 82\\b", "Postgres  many writers, but a server to keep .* 71\\b", "Files  nothing to learn, but no search .* 9\\b": w.until(said)
   w.resize(60, 24); w.until("(?s)weight of 100.* 82\\b.* 71\\b.* 9\\b.*Type your own answer")  # a low window cuts what is said of an answer, and no answer
+
+def undoes(w):
+  """What nobody can undo has no answer chosen, so enter alone does nothing. Why nobody can undo it stands at the answers once, at each size, also where the text above is cut. A digit, an arrow or a click chooses, and only what comes after it answers."""
+  once = lambda: w.text().count("gone for good")
+  w.resize(110, 44); w.until("to main +script"); w.type("Go\r"); w.until("gone for good"); w.until("Choose above, or write your own words"); w.shown("undoes")
+  assert once() == 1 and "enter answer" not in w.text() and "›" not in w.text(), w.text()
+  w.type("\r"); w.until("choose an answer first"); assert "answered main" not in w.text(), w.text()
+  for size in (68, 55), (60, 20): w.resize(*size); w.until("(?s)gone for good.*Delete it.*Keep it"); w.rest(0.4); assert once() == 1, f"at {size}:\n{w.text()}"
+  w.resize(68, 55); w.until("Row 12"); w.press(*w.find("Keep it")); w.until("› 2  Keep it"); w.until("enter answer"); assert "answered main" not in w.text(), "the first click answers:\n" + w.text()
+  w.type("1"); w.until("› 1  Delete it"); w.type("\x1b[B"); w.until("› 2  Keep it"); w.rest(0.6); w.type("\r"); w.until("got Keep it")
 
 def coded(w):
   """A code mark in the name of an answer or in what speaks for it is drawn as in the question, never as its sign: in the card, in the row that waits, in the list that /later offers and in /decisions."""
@@ -658,6 +676,8 @@ say(f"got {got}")""", asks_long),
   "above_input": ("""asked = choose("Which store?", ["SQLite", "Postgres"], best="SQLite")
 say("/decisions", about="/")
 say(f"got {await asked}")""", above_input),
+  "undoes": ("""got = await choose("Delete the branch blue?\\n\\n" + "\\n".join(f"- Row {n} of what it holds" for n in range(1, 13)), {"Delete it": [80, "nobody uses it"], "Keep it": [40, "it costs nothing"]}, his="A branch that nobody pushed is gone for good.")
+say(f"got {got}")""", undoes),
   "coded": ("""got = await choose("Which of `shop/target` may go?", {"`shop/target/debug`, last written today": [82, "it holds the `oldest` build"], "None": [20, "the disk is full"]}, his=True)
 say("It is over")""", coded),
   "weighs": ("""await choose("Which store?", {"SQLite": [82, "one file, but one writer"], "Postgres": [71, "many writers, but a server to keep"], "Files": [9, "nothing to learn, but no search"]}, best="SQLite")""", weighs),
@@ -682,6 +702,7 @@ WINDOW_PLANTS = {
   "lapses": ("return which.lent and not held", "return False and not held"),
   "decided": ('  if own.way == way: press("enter")\n  own.way = way', '  own.way = way; press("enter")'),
   "typed": ("dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]", "dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]; takes.on = True"),
+  "undoes": ("len(f.names) + 1 if f.final is not None else ", ""),
   "coded": ('inline(name_, "bold", f"choice pick {i}")', '[(name_, "bold")]'),
   "weighs": ('right=(side, "dim")', 'right=("", "dim")'),
   "asks_back": ("back = words and ", "back = not words and "), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),

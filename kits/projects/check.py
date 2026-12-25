@@ -164,8 +164,8 @@ def trashes(w):
   def asks(row):
     w.until(row); w.press(*w.find(row), 2); w.until("Remove it"); w.press(*w.find("Remove it")); w.until("Move Sew a coat to the trash")
   try:
-    asks("Sew a coat +(now|working)"); w.shown("trashes"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Move Sew a coat)"); assert own.exists(), "a no removed it"
-    w.resize(68, 50); w.until(r"(?s)\A(?!.*No folder)"); w.type("/sessions\r"); asks("Sew a coat"); w.shown("trashes_narrow"); w.type("\r"); w.until("Sew a coat is in the trash")
+    asks("Sew a coat +(now|working)"); w.shown("trashes"); w.type("\r"); w.until(r"(?s)\A(?!.*Move Sew a coat)"); w.rest(0.5); assert own.exists(), "enter alone removed it"
+    w.resize(68, 50); w.until(r"(?s)\A(?!.*No folder)"); w.type("/sessions\r"); asks("Sew a coat"); w.shown("trashes_narrow"); w.type("yes\r"); w.until("Sew a coat is in the trash")
     w.resize(198, 50); w.until(r"(?s)to main.*"); w.until(r"(?s)\A(?!.*▪ No folder)"); w.shown("trashes_gone"); assert not own.exists() and (bin / id / "main/log").exists(), "its folder is not in the trash"
   finally: shutil.rmtree(bin / id, ignore_errors=True)
 
@@ -194,7 +194,7 @@ def tends(w):
   w.resize(68, 50); w.type("\x02"); w.until("esc ×"); picks(" yew +paused", "Choose several"); w.until("go on  stop"); w.press(*w.find(" birch +paused")); w.until("2 chosen"); w.until("go on  stop  archive  retire"); w.shown("tends_resume")
   w.press(*w.find("go on  stop")); w.until(" yew +idle"); w.until(" birch +idle"); w.type("\x02"); w.until(r"(?s)\A(?!.*esc ×)"); w.resize(198, 50); w.until(" yew +idle")
   w.rest(1); w.press(*w.find("Trees")); w.point(9, 9); w.until(r" Trees +2 ▸"); w.shown("tends_folded"); w.press(*w.find(" Trees")); w.until(" yew +idle")
-  picks(" birch +idle", "Retire it"); w.until("Retire birch"); w.type("\r"); w.until(r"(?s)\A(?!.* birch +idle)"); w.until(" yew +idle")
+  picks(" birch +idle", "Retire it"); w.until("Retire birch"); w.type("yes\r"); w.until(r"(?s)\A(?!.* birch +idle)"); w.until(" yew +idle")
 
 
 def unread(w):
@@ -327,7 +327,7 @@ def talks(w):
   w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script")
   picks(at("oak"), "Archive it"); w.until("oak is archived"); w.until(r"(?s)\A(?!.* oak +(now|\dm|idle))"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions"); w.type("oak"); w.until("(?m)^ +oak +shop"); w.shown("talks_aside"); w.press(*w.find("oak +shop"), 2); w.until("Go there"); w.press(*w.find("Go there")); w.until("to oak +script"); w.until(r"(?s)\A(?!.*Search sessions)")
   w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script")
-  picks(at("oak"), "Retire it"); w.until("Retire oak"); w.type("\r"); w.until(r"(?s)\A(?!.* oak )"); w.until(at("Paint the door"))
+  picks(at("oak"), "Retire it"); w.until("Retire oak"); w.type("yes\r"); w.until(r"(?s)\A(?!.* oak )"); w.until(at("Paint the door"))
   for name in "elm", "fir": furb("--in", id, "say", f"/start_agent {name}"); furb("--in", id, "say", f"@{name} hello"); furb("--in", id, "say", f"""/run talk('{name}', command="/run await bash('sleep 99')")""")
   w.until("Paint the door( +\\S+)? +2 (agents )?working"); w.point(9, 9); w.shown("talks_work")
   new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(shop)))); new.until("(?s)Or go on with.*Paint the door( +\\S+)? +2 (agents )?working"); assert not re.search("(?m) (elm|fir) +(now|working|idle)", new.text()), new.text(); new.shown("talks_first"); new.kill()

@@ -1,7 +1,7 @@
 """choose: people pick."""
 
 def choose(question, options: dict | list, best="", many=False, within=0, to="@people", his=False):
-  """Let a person choose, never in prose. Weigh first: 70 that leads by 20 is taken unasked, also when his hand must do it, unless his=True: to spend or delete. Work on and await an option, their own words, or with many=True a list.
+  """Let a person choose, never in prose. Weigh first: 70 that leads by 20 is taken unasked, also when his hand must do it, unless his="The branch is gone for good": to spend or delete, with why nobody can undo it. Work on and await an option, their own words, or with many=True a list.
   options maps each answer to [weight of 100, pros and cons, preview]. Markdown, in say() too, draws a fence `diff` and `![](shot.png)`. best, the most correct, holds after within=3600 seconds."""
   return _choose(question, options, best, many, within, to, his)
 
@@ -32,8 +32,10 @@ def _choose(question, options, best, many, within, to, his=False, again=""):
   if alone and his: raise Refused(f"nobody is asked: {gone.of} wants to be asked nothing now, and only he may allow this. Go on without it, and name it at the end")
   lead = weights[best[0]] - max((n for x, n in weights.items() if x not in best), default=0) if weights and best else 0
   led = lead if not (alone or his or again or many) and len(looks) > 1 and 0 < settings["lead"] <= lead and weights[best[0]] >= 70 else 0
+  if his and within: raise Refused("his is for what nobody can undo, so no silence decides it: leave out within")
+  why = his if isinstance(his, str) else ""  # nothing is chosen before he does, and the reason stands at the answers
   if alone or led: within = 0
-  a = call("ask", to, f"list[{answer_type}]" if many else answer_type, question, [{"looks": looks, "best": best, "weights": weights, "until": within and loop().time() + within, **({"again": again} if again else {}), **({"alone": True} if alone or led else {}), **({"led": round(led)} if led else {})}])
+  a = call("ask", to, f"list[{answer_type}]" if many else answer_type, f"{question}\n\n{why}" if why else question, [{"looks": looks, "best": best, "weights": weights, **({"final": why} if his else {}), "until": within and loop().time() + within, **({"again": again} if again else {}), **({"alone": True} if alone or led else {}), **({"led": round(led)} if led else {})}])
   def made(got):
     """A question of his in place of an answer chooses nothing: the program that waits for a choice ends there, and the agent answers him first."""
     late and late.cancel()

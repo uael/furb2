@@ -1374,14 +1374,14 @@ def lends(but=None):
   """Whether the input is empty and nothing else has the keys, so that a question may take them."""
   return not (draft.text or draft.python or turned() or [d for d in dialogs if d is not but] or now.seek is not None or view.read or me.may == "read")
 
+def unlit(a): return -any(isinstance(x, dict) and "final" in x for x in (a and a.words[3:] or [[]])[0])  # nobody can undo it
 def faced():
   """The question of this page that an empty input answers by itself: enter takes the lit choice, and a first letter makes a message as always, so no key of a draft ever answers. It waits a second from when it came to have them, for who was about to press enter, and esc puts it aside."""
   if not lends(): now.offers = None; return None  # it gets the keys anew, and so it waits anew
   a = next((a for a in questions() if a.agent == view.agent and picks(a) and (a.agent, a.name) != now.aside), None)
   if not a: return None
-  if now.offers != (a.agent, a.name): now.offers, now.pick, now.since = (a.agent, a.name), 0, me.now
+  if now.offers != (a.agent, a.name): now.offers, now.pick, now.since = (a.agent, a.name), unlit(a), me.now
   if me.now - now.since < 1: again(1.02 - me.now + now.since); return None
-  now.pick %= len(picks(a))
   return a
 
 @widget("questions")
@@ -1808,7 +1808,7 @@ def steered(agent, person, soon):
 @widget("input")
 def typed():
   """What this person types. It looks as his message will: a plate with a bar beside it."""
-  if a := turned() or faced(): return plate(column(edit(draft.text, draft.caret, hint="Press enter to answer, or write your own words" if not turned() else "Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"), right=quiet())]) * (me.height >= 20)), "fill", edge="bar", style="warn")
+  if a := turned() or faced(): return plate(column(edit(draft.text, draft.caret, hint=f"{'Press enter to answer' if now.pick >= 0 else 'Choose above'}, or write your own words" if not turned() else "Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"), right=quiet())]) * (me.height >= 20)), "fill", edge="bar", style="warn")
   goes = aimed(draft.text)
   if now.seek is not None and not asks_keys(): return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
   hint = "You can only read here" if me.may == "read" else f"{view.agent} has finished. A message to it opens it again" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Message {view.agent}" + (f" in {short(own_, 24)}" if (own_ := show("session name", "", True)) else "") if view.agent != me.first or begun() or me.back and not me.whole and not fresh() else "Describe a task, or ask anything"
@@ -2002,7 +2002,7 @@ def tab():
     return change(at[2] - bool(getattr(sorts("complete").get(at[0]), "whole", False)), end, name)
   if quiet := asks_keys() or next((d for d in dialogs if not getattr(d, "on", True)), None): return dialogs.lift(quiet)
   those = [(a.agent, a.name) for a in questions()] + [None]
-  now.answers, now.pick = those[(those.index(now.answers) + 1) % len(those) if now.answers in those and now.answers else 0], 0
+  now.answers = those[(those.index(now.answers) + 1) % len(those) if now.answers in those[:-1] else 0]; now.pick = unlit(turned())
 
 @key("shift+enter", "alt+enter", "ctrl+j")
 def newline(): change(draft.caret, draft.caret, "\n")
@@ -2183,7 +2183,7 @@ def leave():
 @click("dialog")
 def _(_): tab()
 @click("answer")
-def _(which): now.answers, now.pick = tuple(which.split(" ")), 0
+def _(which): now.answers = tuple(which.split(" ")); now.pick = unlit(turned())
 @click("pick")
 def _(which):
   i, agent, name = which.split(" ")

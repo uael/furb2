@@ -788,7 +788,7 @@ class Dialog(View):
 async def choose(title, options):
   """Ask for one of these, for that one or for None after esc. Typing finds one."""
   return await Dialog(title, [*options]).done
-async def sure(title): return await Dialog(title, ["yes", "no"]).done == "yes"
+async def sure(title): return await Dialog(title, ["no", "yes"]).done == "yes"
 async def ask(title, value="", lines=False, hint=""):
   """Ask for a text, of several lines when lines is set."""
   return await Dialog(title, None, value, lines, hint).done

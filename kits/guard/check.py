@@ -244,7 +244,7 @@ def says_yes(w):
   """The command stands in the card, a key lets it run, and its program goes on."""
   settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + 'kits.guard.others = "ask"\n')  # what holds an agent is changed by a person alone
   w.until("to main +script"); w.rest(1); w.type("Go\r")
-  w.until(r"May this run\?"); w.until("echo held"); w.type("\t"); w.until("enter answer"); w.type("1\r")
+  w.until(r"May this run\?"); w.until("echo held"); w.until("cannot be undone"); w.until("Choose above"); w.type("\r"); w.until("choose an answer first"); w.type("1\r")
   w.until("got held 0"); w.rest(0.3)
   assert "in place of" not in w.text(), w.text()
 

@@ -11,7 +11,7 @@ PLANTS = [
   ("an agent says that a person read its page", 'if not (seen and hearer(asking.get()).who[:1] == "@"):', "if not seen:"),
   ("he said no and it comes", 'if why and not await _agrees(why, "Install it"): raise', 'if why and await _agrees(why, "Install it") is None: raise'),
   ("he said no and what is new comes", 'if not await _agrees(said, "Take it"):', 'if await _agrees(said, "Take it") is None:'),
-  ("he said no and it goes out", 'if not await _agrees(said, "Publish it"):', 'if await _agrees(said, "Publish it") is None:'),
+  ("he said no and it goes out", 'if not await _agrees(said, "Publish it", "What was public once nobody takes back."):', 'if await _agrees(said, "Publish it") is None:'),
   ("what goes out is not what he read", '"--seen=" + new, program', '"--seen=", program'),
   ("a kit of this session runs in each session of the folder", "default = false", "default = true"),
   ("another session of the folder writes over it", 'folder, key = f"{await _here()}/{name}"', 'folder, key = f".furb/kits/{name}"'),
@@ -257,9 +257,9 @@ def publishes(w):
   w.resize(120, 44); hub, kit = _hub(w, True), w.base / "home/kits/tally"
   kit.mkdir(parents=True); (kit / "agent.py").write_text('def tally():\n  """How many files stand here"""\n  return "3 files"\n'); (kit / "kit.toml").write_text('title = "Tally"\nabout = "Counts the files of a folder."\n')
   w.type("/kits tally\r"); w.until("Tally +off"); w.type("\t"); w.until("yours, in all your sessions"); w.until("p publish"); w.shown("publishes_page")
-  w.type("p"); w.until("Publish Tally for everyone, as ada/furb-tally"); w.until("No key, private path or name of yours was found"); w.until("Try it in a minute"); w.shown("publishes"); w.until("enter +answer")
-  assert "ada/furb-tally" not in hub.repos, "it goes out before he said so"
-  w.type("\r"); w.until("Tally is public: "); w.shown("publishes_done")
+  w.type("p"); w.until("Publish Tally for everyone, as ada/furb-tally"); w.until("No key, private path or name of yours was found"); w.until("Try it in a minute"); w.until("What was public once nobody takes back"); w.until("Choose above"); w.shown("publishes")
+  w.type("\r"); w.until("choose an answer first"); assert "ada/furb-tally" not in hub.repos, "it goes out before he said so"
+  w.type("1"); w.until("enter +answer"); w.rest(0.6); w.type("\r"); w.until("Tally is public: "); w.shown("publishes_done")
   assert hub.repos["ada/furb-tally"]["topics"] == ["furb-kit"] and kit.is_symlink(), hub.repos
   w.type("/kits tally\r"); w.until("Tally +by ada"); w.type("\t"); w.until("It came from +ada/furb-tally")
 

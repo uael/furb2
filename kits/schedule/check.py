@@ -290,7 +290,7 @@ def ends_job(w):
   w.until(r"(?m)  in \d.*[ms]$"); w.resize(60, 30); w.until(r"(?m)^ +weekdays at 09:00  not run yet"); w.until(r"(?m)  in \d.*[ms]$"); w.resize(66, 30)
   w.type("\x1b[B"); w.until(whole("crates")); assert not re.search(whole("hotels"), w.text()), w.brief()
   w.type("x"); w.until("never runs again"); w.until("enter select"); w.rest(0.5); assert "enter select" in w.text() and "enter run now" not in w.text(), w.brief()
-  w.type("\x1b"); w.until("enter run now"); w.type("x"); w.until("never runs again"); w.type("\r"); w.until(r"Schedule  1\b"); w.until(whole("hotels"))
+  w.type("\x1b"); w.until("enter run now"); w.type("x"); w.until("never runs again"); w.type("yes\r"); w.until(r"Schedule  1\b"); w.until(whole("hotels"))
 
 WINDOWS = {"ends_job": ("""for which in "hotels", "crates": await schedule(f"Check the sum of all the receipts in the {which} and flag each one with no date", every="weekdays", at="09:00")
 say("2 are planned")""", ends_job)}

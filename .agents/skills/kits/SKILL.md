@@ -68,7 +68,7 @@ async def green(command: str, keep=True) -> str:
 - What a verb returns is told to the person who typed it, so a `say()` of the same words beside it tells him twice. Say it only when a hook ends the thing by itself.
 - An agent seldom prints what a verb returned. What it needs at a later step, such as the call that comes next, goes by `to_inbox`.
 - What cannot be done raises `Refused` with the call that works, and with the real names in it: `` `cargo tset` is not kept. Kept true, …: `cargo test` holds ``. An answer such as `False` or "nothing found" is read as done.
-- A question to a person gives him the acts to press, `await ask(typing.Literal["Take it", "Not now"], said, to="@people") == "Take it"`: a `bool` shows `yes` and `no`, which say nothing by themselves. What he must judge stands in facts of two columns, and of a long text only its first rows with the way to all of it.
+- A question to a person gives him the acts to press, `await ask(typing.Literal["Take it", "Not now"], said, to="@people") == "Take it"`: a `bool` shows `yes` and `no`, which say nothing by themselves. When nobody can undo the yes, `[{"final": "why"}]` as the fourth argument and the same words as the last paragraph light no answer, as `_agrees` in `kits/store`. What he must judge stands in facts of two columns, and of a long text only its first rows with the way to all of it.
 - What the text says must be true at each moment. `green` awaits the first run before it says "holds".
 
 The words themselves are a craft of their own: the skill `model-text`.

@@ -94,9 +94,9 @@ async def _refused(name):
   """Why this kit, or one of all, does not run, once each agent of the session tried it."""
   return "\n".join(one for one in (await reload()).split("\nnot taken: ")[1:] if one.startswith(f"the kit {name}:" if name else "the kit "))
 
-async def _agrees(said, act):
-  """Whether a person lets it happen. What he presses says what it does."""
-  return await ask(typing.Literal[act, "Not now"], said.strip(), to="@people") == act
+async def _agrees(said, act, final=""):
+  """Whether a person lets it happen. What he presses says what it does. final says why nobody can undo it, and then no answer is chosen before he does."""
+  return await ask(typing.Literal[act, "Not now"], f"{said.strip()}\n\n{final}".strip(), "@people", [{"final": final}] * bool(final)) == act
 
 async def install(repository, kit="", version="", place="mine", seen=""):
   """Bring a kit from a repository, as owner/repo or any address of git, and turn it on. kit names one of several there, and version a branch, a tag or a commit. place="session" tries it here alone.
@@ -132,7 +132,7 @@ async def publish(name, license="MIT"):
   words = name, f"--license={license}"
   new, _, said = (await _store("looks", *words, program="publish")).partition("\n")
   if not new: return said.strip()
-  if not await _agrees(said, "Publish it"): return _says_no(f"{name} stays here alone")
+  if not await _agrees(said, "Publish it", "What was public once nobody takes back."): return _says_no(f"{name} stays here alone")
   done = (await _store("goes", *words, "--seen=" + new, program="publish")).strip()
   if why := await _refused(name): raise Refused(f"{done}\nIt does not run here any more: {why}")
   return done

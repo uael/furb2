@@ -281,7 +281,7 @@ def looks(name, license):
     return
   title = look.said(it['toml'], 'title') or name
   lines = sum(data.count(b'\n') for data, _ in it['files'].values())
-  clean = 'No key, private path or name of yours was found in these %s lines. That look knows the usual forms alone, and what was public once nobody takes back.' % format(lines, ',')
+  clean = 'No key, private path or name of yours was found in these %s lines. That look knows the usual forms alone.' % format(lines, ',')
   seen = ['Look at %s yourself: nobody can read what an image shows.' % ' and '.join('`%s`' % one for one in it['images'])] * bool(it['images'])
   if it['again']:
     said = ['Bring what you changed in %s to everyone?' % title, 'It goes to [%s](%s) as one commit of %s.' % (it['repo'], it['address'], it['me']['login']), clean, *seen, *store.by_file(changed)]
