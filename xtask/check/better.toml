@@ -247,13 +247,13 @@ owner = "product"
 # What it costs.
 
 [first-text]
-about = "What a model reads of the harness itself before it starts, with no text of the user and no list of models"
+about = "The engine with agents, compaction, memory and skills, each file whole, and the instructions"
 unit = "tokens"
 better = "less"
 old = { value = 16689, at = 2026-12-23, revision = "13e0b5610", by = "prefix.py: engine 9,853, doctrine 1,027, three interfaces of kits 5,658, words of the setup 151" }
 new = "uv run -q --no-project --with tiktoken python xtask/check/size.py"
-find = '(?m)^(?:instructions|engine with its kits): (\d+)'
-last = { value = 7414, at = 2026-12-24, revision = "1071c49b0", load = 169 }
+find = '(?m)^(?:FAULT )?(?:instructions|engine|agents|compaction, memory and skills): (\d+)'
+last = { value = 62079, at = 2026-12-25, revision = "daf3d5964", load = 7 }
 owner = "engine"
 
 [task]

@@ -1,5 +1,5 @@
-"""size.py: the tokens (o200k) of what a model reads before its first turn, and the lines of Rust that ship, against the walls that only the
-owner moves. It exits 1 past one, and then it names the heaviest definitions, each with the tokens of its docstring: a wall asks for shorter
+"""size.py: the tokens (o200k) of the engine, its kernel, the instructions and what each kit gives an agent, each file whole, and the lines of Rust that ship, against the walls
+that only the owner moves. It exits 1 past one, and then it names the heaviest definitions, each with the tokens of its docstring: a wall asks for shorter
 words, never for a lost power.
 Past a wall it also says which definitions grew since main, or since the revision that --since names, with the lines that came.
 Tests and documentation, the lines of `///` and `//!`, are counted apart. A line of Rust of more than 140 characters counts as two, so nobody passes the wall by longer lines. Each run
@@ -7,7 +7,7 @@ first counts planted texts on both sides of that wall, and fails when it does no
 
 uv run --no-project --with tiktoken python xtask/check/size.py [text | code] [--since REVISION]
 
-With a word it judges the texts alone, or the code alone: each is a criterion of its own, so there the code is held to what the owner allows, and not to what main may hold until then."""
+With a word it judges the texts alone, or the code alone: each is a criterion of its own, so there each is held to what the owner allows, and not to what the last commit held."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["tiktoken"]
@@ -16,23 +16,25 @@ With a word it judges the texts alone, or the code alone: each is a criterion of
 # reads = ["crates/furb-agent/text", "kits", "crates/*.rs", "crates/*.py", "crates/*/Cargo.toml", "xtask/check/lines.py"]
 # lands = ["kits/README.md", "kits/*/agent.py", "crates/furb-agent/text/*"]
 # ///
-import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib
+import ast, difflib, pathlib, subprocess, sys, tiktoken
 from lines import ALLOWED, MAC, PHONE, WIDE, held, split, total
 
 root = pathlib.Path(__file__).resolve().parents[2]
 stood = held("HEAD", root)
 WALLS = {kind: max(most, stood[kind]) for kind, most in ALLOWED.items()}  # what the last commit holds is no fault of what is open here, and no landing adds to it
-TOKENS = {"instructions": (2000, ["crates/furb-agent/text/instructions.md"]), "engine with its kits": (6000, ["crates/furb-agent/text/engine.py", *sorted(str(p.relative_to(root)) for p in (root / "kits").glob("*/agent.py") if tomllib.loads((p.parent / "kit.toml").read_text())["default"])])}
+own = lambda *kits: [f"kits/{kit}/agent.py" for kit in kits]
+TOKENS = {"instructions": (2000, ["crates/furb-agent/text/instructions.md"]), "engine": (4000, ["crates/furb-agent/text/engine.py"]), "kernel": (2000, ["crates/furb-agent/interpreter/kernel.py"]),
+  "agents": (1000, own("agents")), "compaction, memory and skills": (1000, own("compact", "memory", "skills"))}  # the owner alone moves these, and each file counts whole: a line in it below which nothing was counted let the engine grow from 3,020 tokens to 27,989 in three days, and this check was green
+TOKENS |= {f"kit {p.parent.name}": (1000, own(p.parent.name)) for p in sorted((root / "kits").glob("*/agent.py")) if p.parent.name not in ("agents", "compact", "memory", "skills")}
 code = tiktoken.get_encoding("o200k_base")
-shown = lambda text: text.partition("\n# What follows is in no text")[0]  # the engine says there what a model does not read at its start
-count = lambda text: len(code.encode(shown(text)))
+count = lambda text: len(code.encode(text))
 long = lambda text: len(text.split()) > 2500
 
 def heavy(names, read=lambda name: (root / name).read_text()):
   """The definitions of these files as (tokens, those of its docstring, name), the heaviest first."""
   found = []
   for name in names:
-    text = shown(read(name))
+    text = read(name)
     rows = text.splitlines(True)
     for one in ast.parse(text).body if name.endswith(".py") else ():
       if isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -48,8 +50,7 @@ def grown(names, since):
   for all_, _, name in heavy(names):
     if (more := all_ - was.get(name, 0)) > 0: yield f"  {name} +{more}, now {all_}"
   for name in names:
-    text = lambda whole: whole.partition("\n# What follows is in no text")[0].splitlines()
-    for line in difflib.unified_diff(text(old(since, name)), text((root / name).read_text()), lineterm="", n=0):
+    for line in difflib.unified_diff(old(since, name).splitlines(), (root / name).read_text().splitlines(), lineterm="", n=0):
       if line[:1] == "+" and line[:3] != "+++" and count(line[1:]) > 5: yield f"    {count(line[1:]):3} {name}: {line[1:].strip()[:150]}"
 
 LARGE = 300
@@ -74,10 +75,11 @@ def unseen():
 asked, past, since = {"text", "code"} & {*sys.argv[1:]} or {"text", "code"}, 0, sys.argv[sys.argv.index("--since") + 1] if "--since" in sys.argv else "main"
 for part, (wall, names) in TOKENS.items() if "text" in asked else ():
   sizes = {name: count((root / name).read_text()) for name in names}
-  print(f"{part}: {sum(sizes.values())} of {wall}, {sizes}")
-  over = not sizes or sum(sizes.values()) > wall
+  now, most = sum(sizes.values()), wall if "text" in sys.argv[1:] else max(wall, sum(count(old("HEAD", name)) for name in names))
+  over = not sizes or now > most
   past += over
-  if over: print(f"FAULT the {part} passes its wall by {sum(sizes.values()) - wall} tokens")
+  print(f"{'FAULT ' * over}{part}: {now} of {wall}" + f", and {most} for now" * (most > wall))
+  if part[:4] == "kit ": continue
   if over: print("heaviest:", ", ".join(f"{name} {all_} ({doc})" for all_, doc, name in heavy(names)[:16]))
   if over or "--since" in sys.argv: print(f"grew since {since}:", *grown(names, since), sep="\n")
 

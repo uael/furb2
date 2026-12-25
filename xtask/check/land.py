@@ -209,7 +209,7 @@ def joined(own, on, brings=False):
   return must("git", "commit-tree", out.strip(), "-p", on, *["-p", own] * brings, "-m", "Merge remote-tracking branch 'origin/main'" if brings else made(own)[1])
 
 def swells(before, now):
-  """Each AGENTS.md and each skill that these commits make longer than it may be, or longer still. Told alone, eight of them grew on for an afternoon, and each agent that changes something there reads all of it."""
+  """The engine, the kernel, each agent.py, AGENTS.md and skill that these commits make longer than it may be, or longer still. Told alone, eight of them grew on for an afternoon, and each agent that changes something there reads all of it."""
   for name in must("git", "diff", "--name-only", "--no-renames", "--diff-filter=AM", before, now, "--", *(f":(glob)**/{one}" for one in lines.TEXTS)).splitlines():
     most, (gone, old), (_, text) = next(most for one, most in lines.TEXTS.items() if name.endswith(one)), *(ran("git", "show", f"{at}:{name}") for at in (before, now))
     was, new = 0 if gone else len(old), len(text)

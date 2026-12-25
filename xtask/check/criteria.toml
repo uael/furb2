@@ -37,8 +37,8 @@ bound = "Every session that v2 made of itself plays again with 0 different calls
 check = "python3 -B xtask/check/again.py"
 
 [small-text]
-says = "A model reads little before it starts, and no useful power is ever cut for that"
-bound = "6,000 tokens for the engine with agents, compaction, memory and skills, and 2,000 for the instructions"
+says = "A model reads the whole engine that runs it, and it is small"
+bound = "Each file whole: 4,000 tokens for engine.py, 1,000 for the kit agents, 1,000 for compaction, memory and skills together, 1,000 for what each other kit gives an agent, 2,000 for the kernel below it, and 2,000 for the instructions"
 check = "uv run --no-project --with tiktoken python xtask/check/size.py text"
 
 [cached]
