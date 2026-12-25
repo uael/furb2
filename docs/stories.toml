@@ -568,6 +568,7 @@ lines = [
   { says = "Somebody who knows other harnesses is amazed within two minutes.", run = "amazes", at = "crates/furb-window/widgets" },
   { says = "One command installs it from a release on a Mac or on Linux, and says what changed since the last one.", run = "installs", at = "xtask/dist.py" },
   { says = "The first screen shows what furb can do, and names the first useful thing.", at = "crates/furb-window/widgets" },
+  { says = "The first screen offers what stands open in his folder, such as changes with no commit, and a press or an arrow puts one into the input, where he changes it before he sends it.", run = "window:first_things", at = "kits/starters" },
   { says = "With no kit on that asks models he reads once how to turn one on, and once it is on his message is answered with nothing more to press.", at = "kits/claude", run = "breaks:kitless" },
   { says = "With no account, one press plays a real piece of work with each step in plain words.", at = "crates/furb-window/widgets" },
   { says = "He begins as in a graphical program: a folder, a session, a model with its effort, then his words.", at = "crates/furb-window/widgets" },

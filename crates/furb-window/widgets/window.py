@@ -101,10 +101,11 @@ def keyed(name):
 def hints(*those, right=None, last=(), on="key", left=None):
   """The keys that do something now, as many as fit, each a button too. left stands before them, its first piece in the column of signs."""
   size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
-  shown, used = [], sum(len(p[0]) for p in pieces(right or [])) + sum(len(p[0]) for p in left or []) + 3 * bool(left) + 2 + 2 * edge() + sum(map(size, last))
-  fit = [one for one in those if (used := used + size(one)) - 3 * (not right) <= me.width]  # the blanks after the last one need no place
-  for key_, what, does in (*fit, *last):
-    shown.append(text((keyed(key_), ""), (f" {what}" + "   ", "dim"), on=f"{on} {does}" if does else ""))
+  shown, fixed = [], 2 + 2 * edge() + 3 * bool(left) + sum(len(p[0]) for p in [*pieces(right or []), *(left or [])]) + sum(map(size, last))
+  fit = [one for n, one in enumerate(those, 1) if fixed + sum(map(size, those[:n])) - 3 * (not right) <= me.width]
+  tight = not right and fixed + sum(map(size, fit)) > me.width  # past the edge the blanks after the last one began a second row
+  for n, (key_, what, does) in enumerate([*fit, *last], 1 - len(fit) - len(last)):
+    shown.append(text((keyed(key_), ""), (f" {what}" + "   " * bool(n or not tight), "dim"), on=f"{on} {does}" if does else ""))
   return row(text(*left, "   ") if left else text("  "), *shown, *([text("", grow=True), text(*pieces(right), w=sum(len(p[0]) for p in pieces(right)), cut=True)] if right else [text("")]))
 def deed(name, does, slash="", about="", key="", group="", now_="", also=None, rare=False, tells=(), stays=False, says=("run", "edit"), thing=""):
   """One thing that he can do: its name in plain words, what enter does, its slash form, what it is for, its key, its group and how it stands now. also is what tab does. A rare one shows only once letters find it. tells is two short texts in the place of its slash form and its key, and the ink of the first. One that stays leaves the list of its group open, and says is what enter and tab do, in the words of the foot. thing is the name of a part of the page, as "agent ann", whose menu the second button opens on its row too. A kit gives one a sign before its name, or as under a heading of its own and the sign of that."""
