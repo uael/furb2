@@ -237,7 +237,7 @@ def _says(to="", about="", text=""):
     for job in _under_way(): job["run"]["said"] = _first(text)
 
 @on("stop")
-def _stopped(id=""):
+def _stopped(id="", *_):
   for job in _under_way():
     if id == "room" or id.startswith("reply"): job["run"].update(end=loop().time(), said="stopped", bad=True)
   _shows()

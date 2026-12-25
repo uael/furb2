@@ -499,7 +499,7 @@ async def _said_yes(key, *_):
   await _rests()
 
 @on("stop")
-def _halts(id):
+def _halts(id, *_):
   """Who stops the work wants no next round: the goal waits for a word."""
   for one in _own.get("goals", {}).values(): one["at"] = getattr(me, "turned", None)
 

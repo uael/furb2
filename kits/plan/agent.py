@@ -1,4 +1,4 @@
-"""plan: plan() when a person wants no file changed, or to talk first. /plan no ends it."""
+"""plan: plan() when a person wants no file changed, or to talk first."""
 # What follows is in no text that you read at your start. await read("furb://kits/plan/agent.py", span()) shows it.
 COMMANDS = {"plan": "Think first and change nothing. The agent only thinks and answers until /plan no"}
 # That it is on is one open call, so a restart keeps it, each window reads it, and nothing beside it can say something else. A copy has no calls of its source, so it begins free.

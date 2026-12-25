@@ -31,13 +31,14 @@ def taken(log):
     elif kind == "answer": over.add(said[2])
     elif kind == "answered" and said[2] in asks: one = asks[said[2]][2]; one[2] = at; one[6:8] = said[3] if isinstance(said[3], list) else [said[3]], said[1]
     elif kind == "stop":
-      for held in off.pop(said[-1], None) or [x for those in off.values() for x in those if x == said[-1]]:
+      name_ = next((x for x in said[:0:-1] if x and x[:1] != "@"), "")  # behind it can stand the person who stopped it
+      for held in off.pop(name_, None) or [x for those in off.values() for x in those if x == name_]:
         how = asks[held][1] if held in asks else {}
         if how.get("until") and at >= how["until"]: how["until"] = None  # its time passed while it was put off, so nothing was taken for him
-      if said[-1] not in asks: continue
-      _, how, one = asks[said[-1]]
+      if name_ not in asks: continue
+      _, how, one = asks[name_]
       if how.get("alone") or how.get("until") and at >= how["until"]: one[2] = at; one[6:8] = how["best"], "led" if how.get("led") else "" if how.get("alone") else "late"
-      else: del asks[said[-1]]  # its agent took it back
+      else: del asks[name_]  # its agent took it back
   for ask, _, one in asks.values(): one[8] = None if ask == "room" else ask in over  # what a message asks for has no end
   return [one for _, _, one in asks.values()]
 

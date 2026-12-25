@@ -13,6 +13,8 @@ PLANTS = [
   ("one that was taken back comes", '_own["those"].remove(one)', "pass"),
   ("what is over still shows", "old.cancel()", "pass"),
   ("an ask waits for it", "me.queued.by = None", "pass"),
+  ("a message comes beside the words that took its place", "if x is not one]", "]"),
+  ("one that waits again is seen by nobody", "_shows()\n\n@on(\"created\")", "pass\n\n@on(\"created\")"),
   ("an agent speaks as a person", "if not p or not p.who: raise", "if False: raise"),
 ]
 
@@ -67,7 +69,14 @@ def copied(texts, Walk):
   while _open(w, "reply"): w.give(_open(w, "reply")[0], ["say('so')", 100])
   if "paint it" in _said(w)[1:] or _tells(w): return f"the copy read {_said(w)}"
 
-SCENES = {"two that wait": after, "an agent at rest": at_rest, "a stop": stopped, "one that he takes back": taken, "a copy": copied}
+def rewound(texts, Walk):
+  """He goes back to before a message that had waited: it is his to say anew, and never comes beside his new words. One that he did not go back to waits again, and he sees it."""
+  for said, want in ("paint it", []), ("some other words", ["paint it"]):
+    w = _works(texts, Walk); w.command("/queue paint  it"); one = [*w.furb.me.followups["those"]]; w.give(_open(w, "bash")[0], [0, "made"]); row = w.rows
+    w.furb.me.followups["those"] = one; w.open.clear(); w.step("back", row, "script", [], {"to": row, "said": said})  # the memory of that moment
+    if (got := [" ".join(one["text"].split()) for how in _tells(w) for one in how["those"]]) != want: return f"back before {said!r} a window reads that {got} wait"
+
+SCENES = {"he goes back to before it": rewound, "two that wait": after, "an agent at rest": at_rest, "a stop": stopped, "one that he takes back": taken, "a copy": copied}
 
 def waits(w):
   """alt+enter leaves a message for after the work: it stands above the input, also after a kill, the arrow up takes one back, and the other comes once the work is done."""

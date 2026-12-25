@@ -1,4 +1,4 @@
-"""sight: view_image("shot.png") puts an image into your next turn."""
+"""sight: view_image("shot.png") shows you an image."""
 # What follows is in no text that you read at your start. await read("furb://kits/sight/agent.py", span()) shows it.
 COMMANDS = {"view_image": "", "see": "/view_image"}
 WORDS = {"view_image": {"path": "file"}}

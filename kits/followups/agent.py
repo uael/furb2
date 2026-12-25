@@ -1,4 +1,4 @@
-"""followups: a person leaves a message for after the work, and it comes once nothing runs any more."""
+"""followups: messages for after the work."""
 # What follows is in no text that you read at your start. await read("furb://kits/followups/agent.py", span()) shows it.
 COMMANDS = {"queue": "Leave a message for after the work. The agent gets it once nothing runs any more", "unqueue": ""}
 WORDS = {"queue": {"message": ""}, "unqueue": {"id": ""}}
@@ -55,6 +55,13 @@ def _halted(who, line, *_):
 @on("call")
 def _asked(kind, *_):
   if kind == "reply": _holds(False)
+
+@on("back")
+def _again(to, given=None):
+  """The agent is again who it was, so what was given since waits again, and each window shows it. The message to which he goes back stands in his input, to be said in other words, so it waits no more."""
+  said = (given or {}).get("said")
+  if one := next((one for one in _own["those"] if said and " ".join(one["text"].split())[:200] == said), None): _own["those"] = [x for x in _own["those"] if x is not one]
+  _shows()
 
 @on("created")
 def _copied(name, *_):

@@ -1,4 +1,4 @@
-"""discussions: what you say with about="src/log.rs:12" stays at that line for all. `await discussions("src")` reads what is open."""
+"""discussions: what you say with about="src/log.rs:12" stays there for all. `await discussions("src")` reads what is open."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/discussions/agent.py", span()) shows it.
 COMMANDS = {"discussions": "See what is said at lines. What is still open at a line, a file or a command"}

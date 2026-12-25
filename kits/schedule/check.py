@@ -226,7 +226,7 @@ await schedule('read the news', every='20m'); await schedule(looks, every='30m')
   if one != [0, 0, "found nothing", False]: return f"a def in vain is told as {one}"
   found[:] = ["bad"]; w.command("/schedule now=job2")
   if (one := _seen(w)["job2"]["run"])[2:] != ["it raised ValueError: no net", True]: return f"a def that raised is told as {one}"
-  _rests(w); found[:] = []; w.tick(); w.step("stop", _open(w, "reply")[0])
+  _rests(w); found[:] = []; w.tick(); w.step("stop", _open(w, "reply")[0], "@ada")
   if (one := _seen(w)["job1"]["run"])[1:] != [0, "stopped", True]: return f"a run that he stopped is told as {one}"
   while "job3" in _seen(w):
     w.tick()

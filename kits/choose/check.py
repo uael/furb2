@@ -3,6 +3,7 @@ WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): (
 BEGUN = "open_ = choose('which', ['a', 'b'], best='a')"  # what there is to put off
 LINES = {"/later on=no ask9": {"on": False, "name": "ask9"}, "/choose which? ['red', 'blue']": {"question": "which?", "options": ["red", "blue"]}}
 import json, re, subprocess, time
+PLACE = "\U0010eeee"  # the sign of a cell that a terminal fills with an image
 PROGRAMS = [
   "got = await choose('which', {'a': 'one', 'b': ['two', '# b']}, best='a'); chose = [*globals().get('chose', []), got]",
   "got = await choose('some', ['a', 'b'], best=[], many=True); chose = [*globals().get('chose', []), got]",
@@ -382,7 +383,7 @@ def reads_on(w):
 def reads_low(w):
   """In a window of 24 rows the answers stand whole, and pagedown reads the rest in their place. The key that ends the reading answers nothing."""
   w.resize(80, 24); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("2  Leave it"); w.until("3  Type your own")
-  w.type("\t"); w.until("enter +answer"); w.until("pagedown read on")
+  w.type("\t"); w.until("enter +answer"); w.until("pgdn read on")
   w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.until("enter +back to the answers")
   w.type("\x1b[6~" * 40); w.until("to 68 of 68 lines"); w.type("\r"); w.until("2  Leave it"); w.rest(0.3)
   assert "got Take it" not in w.text(), w.text()
@@ -444,6 +445,22 @@ def mine(w):
 LONG = """change = "\\n".join(["Shall it stand?", "```diff", " def keep(row):", "-  old(row)", "+  new(row)", *[f"+  step {n}" for n in range(60)], "```", "It is tried.", ""])
 got = await choose(change, {"Take it": "it runs at once", "Leave it": ["it stays", "\\n\\n".join(f"REASONS {n}" for n in range(1, 41))]}, best="Take it")
 say(f"got {got}")"""
+
+def compares(w):
+  """Two images to compare have one height and stand on the same rows, whatever the shape of each."""
+  import struct, zlib
+  part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+  drawn = lambda wide, high: b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((b"\0" + b"\xff\x80\x10" * wide) * high)) + part(b"IEND", b"")
+  those = {name: drawn(*size) for name, size in (("desk", (900, 200)), ("phone", (400, 1200)))}
+  for name, png in those.items(): (w.room / f"{name}.png").write_bytes(png)
+  w.until("to main +script"); w.kill(); w.size, w.raw, w.terminal = (140, 44), b"", "kitty(0.41.1)"; w.open(); w.until("to main +script"); w.type("go\r"); w.until("Which page")
+  high, end = {}, time.monotonic() + 30
+  while len(high) < 2 or len({*high.values()}) > 1:
+    assert time.monotonic() < end, f"the images are so many rows high: {high}"
+    w.rest(0.3); high = {name: one[1] for one in w.images().values() for name, png in those.items() if one[2] == png}
+  rows = lambda: [n for n, row in w.screen.buffer.items() if any(cell.data[0] == PLACE for cell in row.values() if cell.data)]
+  w.rest(1.5); first = rows(); w.type("\x1b[B"); w.rest(1)
+  assert first and len(first) == high["desk"] and rows() == first, f"one stands on the rows {first}, the other on {rows()}:\n{w.text()}"
 
 def led(w):
   """One answer leads by far: it is taken with no card, its row says so, and /decisions has the other way."""
@@ -509,6 +526,7 @@ def folded(w):
   w.press(*w.find("Which door")); w.until("it warms"); w.rest(1); w.type("\r"); w.until(r"(?s)\A(?!.*main asks)")
 
 WINDOWS = {
+  "compares": ("""if globals().get("n") is None: n = 1; say("It is " + await choose("Which page?", {"wide": [55, "all at once", "![desk](desk.png)"], "tall": [50, "one hand", "![phone](phone.png)"]}))""", compares),
   "folded": ("""said = [t for w, t in history if w[0] == "@"]
 if said and "make" in said[-1]:
   await talk("ann", begin={"model": me.model, "given": {"by": me.name}, "source": "", "row": 0})
@@ -566,6 +584,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   say(f"got {won}")""", runs_out),
 }
 WINDOW_PLANTS = {
+  "compares": ("if len(sizes) > 1 else {}", "if 0 else {}"),
   "folded": ("return a and a.end is None and not takes.on and view.agent", "return False and view.agent"),
   "card_edits": ("case _ if got := edited(key, s.text, s.caret):", "case _ if 0 and (got := edited(key, s.text, s.caret)):"), "kept_words": ("and k[7:] == which.at)]: saves(k); ", "and k[7:] == which.at)]: del kept[k]; "),
   "overtaken": ('return leave(a) if key in ("enter",', 'return (leave(a), press(key))[1] if key in ("enter",'),

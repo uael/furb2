@@ -2,7 +2,7 @@
 import shlex
 
 class Pane:
-  """A pane, by its id. Its command goes on without furb."""
+  """A pane, by its id."""
   def __init__(self, id): self.id = id
   def __repr__(self): return f"Pane({self.id!r})"
   def _at(self): return f"-s {shlex.quote(self.id)} -b {shlex.quote(self.id)}"  # its id finds its session too, wherever a person moved it
@@ -28,7 +28,7 @@ async def pane(command="", side="", focus=False, label=""):
   return await _pane(command, side, focus, label)
 
 async def bring_back(session):
-  """Open a session of furb in a pane that bears its name, for a person who wants it back: its name, an older one, its id or how that begins. bash("furb sessions") lists them. His keys stay where he types."""
+  """Open a session of furb in a pane that bears its name, for a person who wants it back: its name, an older one, its id or how that begins. bash("furb sessions") lists them."""
   return await _bring_back(session)
 
 async def hand_on(session, work, leave=False):

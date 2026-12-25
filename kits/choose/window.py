@@ -309,13 +309,13 @@ def part(said, first, wide, high, image):
   return ["\n".join([fences[first]] * bool(fences[first]) + lines[first:end]), first, end, last, len(lines)]
 
 cuts = {}  # what of the card did not fit in this frame, and which of its lines stand there
-def fitted(what, said, first, wide, high):
-  """A text that has its own height in the card, and the words that say how to read the rest of it."""
+def fitted(what, said, first, wide, high, drawn=0):
+  """A text that has its own height in the card, and the words that say how to read the rest of it. drawn is the most columns of its image."""
   said, first, end, last, count = part(said, first, wide, high, max(4, me.height // 3 - 2) + 1 if me.cell else 1)
-  if end - first == count: return markdown(said, wide), None
+  if end - first == count: return markdown(said, drawn or wide), None
   cuts[what] = first, last, end - first
   way = [(f"{keyed(key)} {does}  ", "dim", f"choice key {key}") for key, does, more in (("pagedown", "more", first < last), ("pageup", "back", first)) if more]
-  return level(markdown(said, wide), high), [(f" {first + 1} to {end} of {count} lines   ", "faint"), *way]
+  return level(markdown(said, drawn or wide), high), [(f" {first + 1} to {end} of {count} lines   ", "faint"), *way]
 
 def level(node, high): return row(column(node, most=high, grow=True), column(*[""] * high, w=1))
 
@@ -365,6 +365,18 @@ def low(a, f, s, rows, room):
   if short_: rows = [[one[0], {**one[1], "cut": True}, *one[2:]] if one[0] == "t" else one for one in rows]
   return [*([markdown(a.words[2], width())] if asks + picks < room else [text(*inline(title), cut=True)]), "", *rows]
 
+def evened(looks, wide):
+  """How wide the image of each preview is, so that all have one height: he compares them, whatever the shape of each."""
+  sizes = {label: tuple(shot.size) for label, said in looks.items() if me.cell and (m := re.search(r"^\s*!\[[^\]]*\]\(([^)\s]+)\)", said, re.M)) and (shot := shots.get(m[1])) and shot.size}
+  return {**dict.fromkeys(looks, wide), **(dict(zip(sizes, alike(tuple(sizes.values()), wide, max(4, me.height // 3 - 2), tuple(me.cell)))) if len(sizes) > 1 else {})}
+
+@functools.lru_cache(20)
+def alike(sizes, wide, most, cell):
+  """The columns at which images of these sizes have the most rows that each of them can have."""
+  rows = [{max(1, round(min(1, n * cell[0] / across) * down / cell[1])): n for n in range(1, wide + 1)} for across, down in sizes]
+  high = max((n for n in set.intersection(*map(set, rows)) if n <= most), default=0)
+  return [one.get(high, wide) for one in rows]
+
 def body(a, f, s, rows, used):
   """The answers with the preview of the one that he stands on: beside them where the window is wide, else below."""
   n = len(f.names)
@@ -373,12 +385,13 @@ def body(a, f, s, rows, used):
   most = max(4, min(me.height // 2, free - min(tall(markdown(a.words[2]), width()), free // 2)))
   looks = {label: look[1] for label, look in f.looks.items() if look[1]}
   if not looks: return rows
-  high = min(most, max(tall(markdown(one, inner), inner) for one in looks.values()))
+  drawn = evened(looks, inner)
+  high = min(most, max(tall(markdown(one, drawn[label]), inner) for label, one in looks.items()))
   shown = looks.get(f.names[s.at]) if s.at < n else None
   # The tallest preview gives the card its height, so no answer moves away under a second press.
   if not shown: shown = column(*[""] * (high + 2))
   else:
-    seen, more = fitted("look", shown, s.look[1] if s.look[0] == s.at else 0, inner, high)
+    seen, more = fitted("look", shown, s.look[1] if s.look[0] == s.at else 0, inner, high, drawn.get(f.names[s.at], 0))
     shown = box(seen if more else level(seen, high), title=(f" {short(f.names[s.at], 40)} ", "dim"), foot=more, edge="round", style="line")
   if narrow: return [*rows, shown]
   return [row(column(*rows, w=beside), text(" ", w=2), column(shown, grow=True))]
@@ -473,7 +486,7 @@ def ended(said):
   """The room says several answers in words, and that a time ran out."""
   f = said.get("entry") or {}
   kind, *w = f.get("said") or [""]
-  a = calls.get((f["agent"], w[-1 if kind == "stop" else 1])) if kind in ("answered", "stop") else None
+  a = calls.get((f["agent"], w[1] if kind == "answered" else next((x for x in w[::-1] if x and x[:1] != "@"), ""))) if kind in ("answered", "stop") else None  # behind a stop can stand who did it
   if a and kind == "answered" and isinstance(a.value, (list, dict)): a.value = told({k: a.value[k] for k in form(a).parts or a.value} if isinstance(a.value, dict) else a.value)
   if a and kind == "stop" and a.kind == "ask" and (how := first_programs(a)).get("alone"): a.error = f"took {told(how['best'])}, {how['led']} ahead of the next" if how.get("led") else f"nobody was asked, so {told(how['best'])} was chosen"
   elif a and kind == "stop" and a.kind == "ask" and (how := first_programs(a)).get("best") and how.get("until") and (a.end or 0) >= how["until"]: a.error = f"nobody answered in time, so {told(how['best'])} was chosen"
