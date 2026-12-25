@@ -13,7 +13,7 @@ use std::{env, fs, io::{self, IsTerminal as _, Read as _}, path::{Path, PathBuf}
 #[derive(Parser)]
 #[command(version, args_conflicts_with_subcommands = true, disable_help_subcommand = true)]
 struct Furb {
-  /// The session that the window opens, by its name or its id. With none it is a new one in this folder.
+  /// The session that the window opens, by its name or its id. With none it is the last one of this folder, or a new one.
   name: Option<String>,
   #[command(subcommand)]
   command: Option<Command>,
@@ -98,6 +98,9 @@ enum Command {
     /// How many rows, the last ones.
     #[arg(long, default_value_t = 200)]
     last: usize,
+    /// Only the rows that failed: a call, or a program. `--last` counts those.
+    #[arg(long)]
+    faults: bool,
     /// As JSON, one row in each line.
     #[arg(long)]
     json: bool,
@@ -112,6 +115,8 @@ enum Command {
   },
   /// End the daemon. The next command begins the newest one, and what runs goes on.
   Restart,
+  /// Repair what keeps furb or a session from starting, and tell what was wrong.
+  Repair,
   /// Serve all sessions of this person. Each other command begins it when none serves.
   #[command(hide = true)]
   Serve,
@@ -204,6 +209,11 @@ fn does(furb: Furb) -> Result<()> {
   let Some(command) = furb.command else { return furb_tui::open(&Place::found()?, furb.name.as_deref().unwrap_or_default()) };
   match command {
     Command::Serve => return furb_daemon::serve(Place::found()?),
+    Command::Repair => {
+      for line in furb_daemon::repair(Place::found()?)? {
+        println!("{line}");
+      }
+    }
     Command::Keep { folder } => return Runtime::new()?.block_on(job::keep(&folder)).map_err(Fault::at(&folder)),
     _ => {}
   }
@@ -246,17 +256,39 @@ fn does(furb: Furb) -> Result<()> {
         table(&serde_json::from_value::<Vec<Stands>>(got)?);
       }
     }
-    Command::Log { name, last, json } => {
-      let page: Page = serde_json::from_value(link.asks(&name, What::Past { before: i64::MAX, most: last, until: None })?)?;
-      for row in page.rows {
+    Command::Log { name, last, faults, json } => {
+      let (mut before, mut rows) = (i64::MAX, Vec::new());
+      loop {
+        let page: Page = serde_json::from_value(link.asks(&name, What::Past { before, most: last, until: None })?)?;
+        // A page ends before 1 MB, so more than that comes page by page, back to the first row.
+        before = page.rows.first().map_or(0, |row| row.row);
+        rows.splice(0..0, page.rows.into_iter().filter(|row| !faults || failed(&row.did)));
+        if page.first || rows.len() >= last {
+          break;
+        }
+      }
+      for row in rows.split_off(rows.len().saturating_sub(last)) {
         if json { println!("{}", serde_json::to_string(&row)?) } else { println!("{:>6} {}", row.row, told(&row.did)) }
       }
     }
     Command::Login { service, name } => login::login(link.ways, service, name)?,
     Command::Restart => drop(link.asks("", What::Restart)?),
+    Command::Repair => {
+      let all: Vec<Stands> = serde_json::from_value(link.asks("", What::Sessions { folder: None, ended: false })?)?;
+      println!("furb serves {} sessions", all.len());
+    }
     Command::Serve | Command::Keep { .. } => {}
   }
   Ok(())
+}
+
+/// Whether a call or a program failed there. What was stopped ended by somebody's word, and not by a fault.
+fn failed(did: &Did) -> bool {
+  match did {
+    Did::Ended { error, .. } => !error.is_empty() && !error.starts_with("it was stopped"),
+    Did::Told { name, fault, .. } => fault.is_some() || name == "fault",
+    _ => false,
+  }
 }
 
 /// One row as one paragraph.

@@ -6,25 +6,21 @@ use serde_json::{Map, Value, json};
 use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
 use toml_edit::{Array, Document, DocumentMut, InlineTable, Item, Table, TableLike, value};
 
-/// The settings of furb itself: the key, its title, its type and what it does.
-const OWN: [(&str, &str, &str, &str); 6] = [
-  ("model", "Model", "model", "Which model a new session takes, with its effort, as opus/high. With none it is the one of Claude Code or Codex on this machine"),
-  ("agents.most", "Agents that work at once", "number", "One above it waits until another one has its reply. With 0 all work at once"),
-  ("agents.limits", "The same for one model", "table", "Such as opus = 4, for each model whose name begins so"),
-  ("agents.rest", "Days until an agent at rest leaves the list", "number", "What it said can still be read. With 0 each one stays"),
-  ("spare", "Folder for second copies", "text", "Each session is copied there while it works, as to another disk"),
-  ("motion", "Motion", "yes or no", "A light over what works, and signs that turn. Without it nothing in the window moves by itself"),
+/// The settings of furb itself: the key, its title, its type, its default as JSON and what it does.
+const OWN: [(&str, &str, &str, &str, &str); 7] = [
+  ("model", "Model", "model", "\"\"", "Which model a new session takes, with its effort, as opus/high. With none it is the one of Claude Code or Codex on this machine"),
+  ("agents.most", "Agents that work at once", "number", "0", "One above it waits until another one has its reply. With 0 all work at once"),
+  ("agents.limits", "The same for one model", "table", "{}", "Such as opus = 4, for each model whose name begins so"),
+  ("agents.rest", "Days until an agent at rest leaves the list", "number", "0", "What it said can still be read. With 0 each one stays"),
+  ("memory", "Memory of one command", "number", "50", "How many percent of the memory of this machine a command may hold with all that it started. What holds more is ended. With 0 there is no bound"),
+  ("spare", "Folder for second copies", "text", "\"\"", "Each session is copied there while it works, as to another disk"),
+  ("motion", "Motion", "yes or no", "true", "A light over what works, and signs that turn. Without it nothing in the window moves by itself"),
 ];
 
 /// Each setting that there is, with its default: those of furb, and those that the `kit.toml` of a kit names.
 pub(crate) fn known(kits: &BTreeMap<String, (PathBuf, Value)>) -> Vec<Setting> {
-  let own = OWN.map(|(key, title, kind, about)| {
-    let default = match kind {
-      "number" => json!(0),
-      "table" => json!({}),
-      "yes or no" => json!(true),
-      _ => json!(""),
-    };
+  let own = OWN.map(|(key, title, kind, default, about)| {
+    let default: Value = serde_json::from_str(default).unwrap_or_default();
     Setting { key: key.to_owned(), title: title.to_owned(), value: default.clone(), default, about: about.to_owned(), kind: kind.to_owned(), words: json!({}), fields: Value::Null, file: None }
   });
   let mut all = own.to_vec();

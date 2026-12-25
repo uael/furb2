@@ -742,6 +742,9 @@ pub struct Model {
   pub efforts: Vec<String>,
   /// How many tokens it reads.
   pub window: u64,
+  /// The exact name for which its short one stands now, or an empty text.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub version: String,
   /// The account that would answer now.
   #[serde(default, skip_serializing_if = "String::is_empty")]
   pub by: String,

@@ -7,10 +7,10 @@
 //! calls again: a command or a reply that still runs is found by its folder, and none runs twice.
 
 use crate::{core::{Act, Core, Happened, Whom}, faces::Mouth, site::Site, work::Stepped};
-use furb_machine::{Fault, Result, held, job, now, opens_many, sign, zone};
+use furb_machine::{Fault, Result, end_holder, files::there, held, job, now, opens_many, sign, zone};
 use furb_protocol::{Hello, Place, Told, What};
 use rustix::process::setsid;
-use std::{collections::BTreeMap, env, fs, os::unix::{fs::PermissionsExt as _, net::UnixListener}, panic::{AssertUnwindSafe, catch_unwind}, sync::{Arc, Mutex, PoisonError, mpsc::{self, RecvTimeoutError, Sender}}, thread, time::Duration};
+use std::{collections::BTreeMap, env, fs, os::unix::{fs::{MetadataExt as _, PermissionsExt as _}, net::UnixListener}, panic::{AssertUnwindSafe, catch_unwind}, sync::{Arc, Mutex, PoisonError, mpsc::{self, RecvTimeoutError, Sender}}, thread, time::Duration};
 
 mod core;
 mod faces;
@@ -27,6 +27,9 @@ mod view;
 mod work;
 
 pub use solo::Solo;
+
+/// So many seconds the loop sleeps at most before it looks whether its home still stands.
+const LOOKS: f64 = 20.0;
 
 type Work = Box<dyn FnOnce() + Send>;
 
@@ -52,6 +55,7 @@ pub fn serve(place: Place) -> Result<()> {
   fs::set_permissions(&home.0, fs::Permissions::from_mode(0o700)).map_err(Fault::at(&home.0))?;
   let Some(lock) = held(&home.lock()).map_err(Fault::at(home.lock()))? else { return Ok(()) };
   sign(&lock)?;
+  let (own, at) = (lock.metadata()?, home.lock());
   // The terminal in which somebody began it can close, and the shell of `Site::path` has to have none.
   let _own = setsid();
   opens_many()?;
@@ -84,7 +88,7 @@ pub fn serve(place: Place) -> Result<()> {
     move || site.path().len()
   })?;
   let cores = thread::available_parallelism().map_or(4, usize::from);
-  let shell = Shell { site, says, steps: pool("step", cores.saturating_sub(2).max(2))?, reads: pool("look", 4)?, asks: pool("ask", 8)?, logins: Arc::default() };
+  let shell = Shell { site, says, steps: pool("step", cores.saturating_sub(2).max(2))?, reads: pool("look", 4)?, asks: pool("ask", 8)?, spares: pool("spare", 1)?, logins: Arc::default() };
   let mut mouths = BTreeMap::<u64, Mouth>::new();
   loop {
     for act in core.acts() {
@@ -99,7 +103,11 @@ pub fn serve(place: Place) -> Result<()> {
         act => shell.does(act)?,
       }
     }
-    let wait = core.next(now()).map_or(60.0, |at| (at - now()).clamp(0.0, 60.0));
+    // Nobody can reach a daemon whose home was deleted. The supervisor of each command ends it by the same sign.
+    if !fs::metadata(&at).is_ok_and(|now| (now.dev(), now.ino()) == (own.dev(), own.ino())) {
+      return Ok(());
+    }
+    let wait = core.next(now()).map_or(LOOKS, |at| (at - now()).clamp(0.0, LOOKS));
     let happened = match hears.recv_timeout(Duration::from_secs_f64(wait)) {
       Ok(happened) => happened,
       Err(RecvTimeoutError::Timeout) => Happened::Tick,
@@ -113,6 +121,41 @@ pub fn serve(place: Place) -> Result<()> {
   }
 }
 
+/// Repairs what can keep furb from starting, and gives a line for each thing that it did. It ends the daemon, and what that began goes on.
+pub fn repair(place: Place) -> Result<Vec<String>> {
+  let Place { home, root, program, interpreter, cache } = place;
+  let mut told = Vec::new();
+  let lock = loop {
+    if let Some(lock) = held(&home.lock()).map_err(Fault::at(home.lock()))? {
+      break lock;
+    }
+    if end_holder(&home.lock()).map_err(Fault::at(home.lock()))? {
+      told.push("The daemon that ran was ended. Commands and replies go on".to_owned());
+    }
+    thread::sleep(Duration::from_millis(50));
+  };
+  // What furb compiled once it can compile again.
+  there(fs::remove_dir_all(&cache)).map_err(Fault::at(&cache))?;
+  let site = Site::new(home, root, program, (&interpreter, cache))?;
+  let folders = site.home.0.join("sessions");
+  for one in fs::read_dir(&folders).map_err(Fault::at(&folders))? {
+    let path = one?.path();
+    let Some(id) = path.file_name().and_then(|name| name.to_str()).filter(|name| !name.contains(' ')) else { continue };
+    if let Some(why) = path.join("log").exists().then(|| work::damage(&path.join("log"))).flatten() {
+      work::lost(&site, id, 0, &why)?;
+      told.push(format!("The log of {id} was damaged: {why}. {}", if path.join("log").exists() { "Its second copy stands in its place" } else { "It had no second copy, so it begins anew" }));
+    }
+    there(fs::remove_file(path.join("heap"))).map_err(Fault::at(&path))?;
+  }
+  let again = site.index()?.forgives()?;
+  if again > 0 {
+    told.push(format!("{again} that stood aside may open again"));
+  }
+  told.extend(site.faults());
+  drop(lock);
+  Ok(told)
+}
+
 /// What does the acts.
 struct Shell {
   site: Arc<Site>,
@@ -122,6 +165,8 @@ struct Shell {
   reads: Sender<Work>,
   /// What waits for a program of a kit.
   asks: Sender<Work>,
+  /// Second copies, one after the other.
+  spares: Sender<Work>,
   logins: Arc<login::Logins>,
 }
 
@@ -188,9 +233,9 @@ impl Shell {
         }
       })).map_err(gone),
       Act::Begin { whom, key, mut info, copy } => self.steps.send(Box::new(move || {
-        let made = site.begin(&mut info, copy);
+        let (of, made) = (copy.is_some(), site.begin(&mut info, copy));
         say(match made {
-          Ok(project) => Happened::Begun { whom, key, info, project },
+          Ok(project) => Happened::Begun { whom, key, info, project, copy: of },
           Err(why) => Happened::Answered { whom, told: Told::Refused { key, why: why.0 } },
         });
       })).map_err(gone),
@@ -202,6 +247,11 @@ impl Shell {
         say(self.logins.types((face, key), &of, &text));
         Ok(())
       }
+      Act::Spare(id) => self.spares.send(Box::new(move || {
+        if let Err(why) = site.spares(&id) {
+          site.tells(format!("{id} has no new second copy: {why}"));
+        }
+      })).map_err(gone),
       Act::Put(info) => site.index()?.put(&info),
       Act::Note { who, name, value } => site.index()?.note(&who, &name, &value),
       Act::Allow { who, project, may } => site.index()?.allow(&who, &project, may),

@@ -228,6 +228,9 @@ impl Stand {
     self.cost += number("usd").max(0.0);
   }
 
+  /// The first call on which it waits. What a kit or the program `first` began by itself is no work of anybody.
+  pub(crate) fn waits(&self) -> Option<(&i64, &Open)> { self.open.iter().find(|(_, one)| !matches!(one.by.as_str(), "" | "first")) }
+
   /// What the session does.
   pub(crate) fn does(&self) -> Does {
     let open = || self.open.values();
@@ -237,7 +240,7 @@ impl Stand {
       Does::Works
     } else if open().any(Open::asks_people) {
       Does::Asks
-    } else if open().next().is_some() || !self.running.is_empty() {
+    } else if self.waits().is_some() || self.running.keys().any(|name| name != "first") {
       Does::Waits
     } else {
       Does::Rests

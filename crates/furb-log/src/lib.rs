@@ -129,6 +129,9 @@ impl Log {
   /// One row.
   pub fn entry(&self, row: i64) -> Result<Option<Entry>> { self.one("row = ?", params![row]) }
 
+  /// The first event at a row or after it.
+  pub fn next(&self, row: i64) -> Result<Option<Entry>> { self.one("by is null and row >= ? order by row limit 1", params![row]) }
+
   /// The end of a call, when it has one.
   pub fn end(&self, name: &str) -> Result<Option<Entry>> { self.one("kind = 'done' and row > ? and json_extract(said, '$[1]') = ? order by row desc limit 1", params![row_of(name).unwrap_or(0), name]) }
 
@@ -279,6 +282,26 @@ impl Log {
     cut.commit()?;
     db.close().map_err(|(_, why)| why)?;
     fs::rename(&new, to).map_err(Fault::at(to))
+  }
+
+  /// Brings this log up to the one at `source`, of which it is a second copy: it takes each row and each text that it lacks.
+  pub fn follow(&self, source: &Path) -> Result<()> {
+    self.db.execute("attach database ? as source", [source.to_string_lossy()])?;
+    let took = self.db.execute_batch(include_str!("follow.sql"));
+    if !self.db.is_autocommit() {
+      self.db.execute_batch("rollback")?;
+    }
+    self.db.execute_batch("detach database source")?;
+    Ok(took?)
+  }
+
+  /// What the session is beside its past, as [`Self::name`] was told, so that a log alone is enough to have it back.
+  pub fn named(&self) -> Result<Option<String>> { Ok(self.db.query_row("select said from named", [], |r| r.get(0)).optional()?) }
+
+  /// Keeps what the session is beside its past.
+  pub fn name(&self, said: &str) -> Result<()> {
+    self.db.execute("insert or replace into named(one, said) values(1, ?)", [said])?;
+    Ok(())
   }
 
   /// What is wrong with the file, or nothing when each part of it can be read. That reads all of it.

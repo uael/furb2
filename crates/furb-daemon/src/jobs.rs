@@ -52,12 +52,16 @@ impl Job {
   fn run(&self) {
     let entry = Log::reads(&self.site.folder(&self.info.id).join("log")).and_then(|log| Ok((log.entry(self.row)?.ok_or_else(|| Fault(format!("no row {}", self.row)))?, log)));
     let (name, got) = match entry {
+      // The row that it is about names it, so that the call ends.
       Err(why) => (String::new(), Err(why)),
       Ok((entry, log)) => (entry.name(), match entry.kind() {
         "bash" => self.bash(&entry),
         "read" => self.read(&entry),
         "write" => self.write(&entry),
-        "reply" => self.reply(&entry, &log).map(|(used, why)| json!([used, why])),
+        "reply" => match self.reply(&entry, &log) {
+          Ok(None) => return,
+          got => got.map(|got| got.map_or(Value::Null, |(used, why)| json!([used, why]))),
+        },
         kind => Err(Fault(format!("nothing here knows the call {kind}"))),
       }),
     };
@@ -71,7 +75,7 @@ impl Job {
   fn bash(&self, call: &Entry) -> Result<Value> {
     let folder = place(&self.site, &self.info.id, &call.name());
     let program = ["bash", "-o", "pipefail", "-c", call.text(1)].map(str::to_owned).to_vec();
-    let spec = Spec { program, cwd: self.site.places(&self.info).real(".", call.text(4)), env: self.site.env(&self.info), timeout: call.said.get(3).and_then(Value::as_f64), memory: Some(0.5), apart: false };
+    let spec = Spec { program, cwd: self.site.places(&self.info).real(".", call.text(4)), env: self.site.env(&self.info), timeout: call.said.get(3).and_then(Value::as_f64), memory: self.site.memory(&self.info), apart: false };
     job::make(&folder, &spec, &[("stdin", call.text(2).as_bytes())]).map_err(Fault::at(&folder))?;
     let mut tail = None;
     let mut from = 0;
@@ -147,30 +151,57 @@ impl Job {
     job::make(folder, &spec, &[("ask.json", &serde_json::to_vec(&ask)?)]).map_err(Fault::at(folder))
   }
 
+  /// Whether a program of a kit answers for a model. When none does the reply waits, and says for what.
+  fn answered(&self, name: &str, model: &str) -> bool {
+    let first = if model.is_empty() { self.site.offers().first } else { String::new() };
+    let why = if model.is_empty() {
+      "No model yet: /login signs in, and /kits turns on what asks one".to_owned()
+    } else if self.site.provider(&self.info, model).is_err() {
+      format!("No kit that is on asks {model}: /kits turns one on, /model takes another")
+    } else {
+      return true;
+    };
+    self.tell(Happened::Unanswered { id: self.info.id.clone(), name: name.to_owned(), why });
+    if !first.is_empty() {
+      self.say(json!(["set", format!("me.model = {}", json!(first))]));
+    }
+    false
+  }
+
   /// Asks a model by the program of a kit, which writes one JSON object to a line. `kits/PROVIDER.md` says what they hold. It gives what that used, and why
-  /// the reply broke off, or null.
-  fn reply(&self, call: &Entry, log: &Log) -> Result<(Value, Value)> {
+  /// the reply broke off, or null. It gives nothing while nobody can answer.
+  fn reply(&self, call: &Entry, log: &Log) -> Result<Option<(Value, Value)>> {
     let (name, mut model, mut tries) = (call.name(), self.model.clone(), 0);
     let folder = place(&self.site, &self.info.id, &name);
+    if !folder.exists() && !self.answered(&name, &model) {
+      return Ok(None);
+    }
     self.asks(call, log, &folder, &model)?;
     // After a start of the daemon the program may have written more than its agent heard.
     let heard = log.wrote(&name)?.len();
     loop {
       let (Writes { at, used, done, .. }, end) = self.writes(&name, &folder, heard)?;
       if let Some(why) = done {
-        return Ok((used, if why.is_empty() { Value::Null } else { Value::String(why) }));
+        let version = |key: &str| used.get(key).and_then(Value::as_str);
+        if let (Some(was), Some(is)) = (version("was"), version("model")) {
+          self.tell(Happened::Notice(format!("{} is {is} from now on. It was {was}", model.split('/').next().unwrap_or_default())));
+        }
+        return Ok(Some((used, if why.is_empty() { Value::Null } else { Value::String(why) })));
       }
       let alone = self.site.jobs.lock().unwrap_or_else(PoisonError::into_inner);
       let anew = fs::read_to_string(folder.join(ANEW)).ok();
       let stopped = end.is_some_and(|end| end.how == How::Stopped);
       if at > 0 || stopped && anew.is_none() || tries == TRIES {
         let told = fs::read_to_string(folder.join("err")).unwrap_or_default();
-        return Ok((used, if stopped { "it was stopped".into() } else { format!("cut: the program stopped. {}", told.trim()).trim().into() }));
+        return Ok(Some((used, if stopped { "it was stopped".into() } else { format!("cut: the program stopped. {}", told.trim()).trim().into() })));
       }
       // Nothing came of it yet, so it begins again and nobody hears a word twice.
       tries += usize::from(anew.is_none());
       model = anew.unwrap_or(model);
       job::clear(&folder).map_err(Fault::at(&folder))?;
+      if !self.answered(&name, &model) {
+        return Ok(None);
+      }
       self.asks(call, log, &folder, &model)?;
       drop(alone);
       self.tell(Happened::Stuck { id: self.info.id.clone(), name: name.clone(), stuck: None });

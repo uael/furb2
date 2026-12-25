@@ -3,11 +3,12 @@
 use crate::{core::{Limits, Watched}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
 use furb_agent::Interpreter;
 use furb_log::Log;
-use furb_machine::{Fault, Result, files::{Places, digest}, job::{self, Supervisor}};
+use furb_machine::{Fault, Result, files::{Places, digest, there}, job::{self, Supervisor}};
 use furb_protocol::{Home, May, Setting};
 use rusqlite::{Connection, OptionalExtension as _, params};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, env, fs, os::unix::fs::{DirEntryExt as _, MetadataExt as _}, path::{Path, PathBuf}, process::Command, sync::{Mutex, MutexGuard, OnceLock, PoisonError, atomic::{AtomicU64, Ordering}}, time::{Duration, SystemTime}};
+use std::{collections::{BTreeMap, BTreeSet}, env, fs, os::unix::fs::{DirEntryExt as _, MetadataExt as _}, mem, path::{Path, PathBuf}, process::Command, sync::{Mutex, MutexGuard, OnceLock, PoisonError, atomic::{AtomicU64, Ordering}}, time::{Duration, SystemTime}};
 use trash::Error;
 #[cfg(not(target_os = "macos"))]
 use trash::delete;
@@ -18,6 +19,8 @@ use trash::{TrashContext, macos::{DeleteMethod, TrashContextExtMacos as _}};
 const TRUST: &str = "trust";
 /// Who keeps in the notes by which mark the disk knows the folder of each project.
 const PLACE: &str = "place";
+/// A session at whose opening the daemon ended more often than this in a row stands aside, so that all others go on.
+pub(crate) const OPENS: u32 = 4;
 /// The end of the name of a folder that goes into the trash.
 const GONE: &str = ".gone";
 
@@ -38,7 +41,7 @@ fn mark(folder: &Path) -> Option<Value> {
 }
 
 /// What never follows from the log of a session.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Info {
   pub(crate) id: String,
   pub(crate) name: String,
@@ -76,18 +79,48 @@ pub(crate) struct Site {
   path: OnceLock<String>,
   /// Who holds it alone begins, ends or removes the folder of a job.
   pub(crate) jobs: Mutex<()>,
+  /// What went wrong with furb itself, one line for people each, and whether a face can have all of them by now.
+  faults: Mutex<(Vec<String>, bool)>,
 }
 
 impl Site {
   pub(crate) fn new(home: Home, root: PathBuf, program: PathBuf, (interpreter, cache): (&Path, PathBuf)) -> Result<Self> {
     ["sessions", "projects"].iter().try_for_each(|name| fs::create_dir_all(home.0.join(name))).map_err(Fault::at(&home.0))?;
-    let index = Mutex::new(Index::open(&home.0.join("index"))?);
+    let (index, fault) = Index::open(&home.0)?;
+    let (index, faults) = (Mutex::new(index), Mutex::new((Vec::from_iter(fault), false)));
     let interpreter = Interpreter::new(interpreter, &cache)?;
-    Ok(Self { home, root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), asking: Mutex::default(), path: OnceLock::new(), jobs: Mutex::default() })
+    Ok(Self { home, root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), asking: Mutex::default(), path: OnceLock::new(), jobs: Mutex::default(), faults })
   }
 
   /// The folder of a session: its log, its jobs, what is temporary.
   pub(crate) fn folder(&self, id: &str) -> PathBuf { self.home.0.join("sessions").join(id) }
+  /// Where the second copy of its log stands.
+  pub(crate) fn spare(&self, id: &str) -> PathBuf { spares(&self.home.0).join(id) }
+  /// Brings the second copy of a session up to its log.
+  pub(crate) fn spares(&self, id: &str) -> Result<()> {
+    let (log, spare) = (self.folder(id).join("log"), self.spare(id));
+    if !log.exists() {
+      return Ok(());
+    }
+    if let Some(folder) = spare.parent() {
+      fs::create_dir_all(folder).map_err(Fault::at(folder))?;
+    }
+    let copy = Log::open(&spare).or_else(|_| {
+      there(fs::remove_file(&spare)).map_err(Fault::at(&spare))?;
+      Log::open(&spare)
+    })?;
+    copy.follow(&log)
+  }
+  /// What went wrong with furb itself since its start.
+  pub(crate) fn faults(&self) -> Vec<String> { self.faults.lock().unwrap_or_else(PoisonError::into_inner).0.clone() }
+  /// Tells people that something of furb itself went wrong.
+  pub(crate) fn tells(&self, fault: String) {
+    let mut faults = self.faults.lock().unwrap_or_else(PoisonError::into_inner);
+    if !faults.0.contains(&fault) {
+      faults.0.push(fault);
+      faults.1 = false;
+    }
+  }
   /// What the daemon holds for a project.
   pub(crate) fn private(&self, project: &str) -> PathBuf { self.home.0.join("projects").join(project) }
   #[expect(clippy::unnecessary_wraps, reason = "who asks writes there")]
@@ -126,6 +159,10 @@ impl Site {
       fs::rename(&own, &gone).map_err(Fault::at(&own))?;
     }
     self.index()?.remove(&info.id)?;
+    for name in ["", "-wal", "-shm"] {
+      let spare = self.spare(&format!("{}{name}", info.id));
+      there(fs::remove_file(&spare)).map_err(Fault::at(&spare))?;
+    }
     self.sweep()
   }
 
@@ -190,22 +227,33 @@ impl Site {
     let known = settings::known(&kits);
     joined.judge(&known);
     joined.wrong.extend(waits);
-    Counts { joined, kits, known }
+    let mut counts = Counts { joined, kits, known, broken: BTreeMap::new() };
+    for (name, (line, why)) in counts.clashes(&self.root, &BTreeSet::new()) {
+      let place = counts.kits.get(&name).map_or_default(|(folder, _)| folder.join("agent.py"));
+      counts.joined.wrong.push((place, line, why.clone()));
+      counts.broken.insert(name, why);
+    }
+    counts
   }
 
-  /// The line that loads a kit in an agent.
-  pub(crate) fn kit(&self, info: &Info, name: &str) -> Result<String> {
+  /// The line that loads a kit in an agent, which took others by itself before.
+  pub(crate) fn kit(&self, info: &Info, name: &str, own: &BTreeSet<String>) -> Result<String> {
     let counts = self.counts(info);
     if !counts.kits.contains_key(name) {
       return Err(Fault(format!("no kit is named {name}. There are {}", counts.kits.keys().cloned().collect::<Vec<_>>().join(", "))));
     }
-    counts.load(name)
+    let all = own.iter().cloned().chain([name.to_owned()]).collect();
+    match counts.clashes(&self.root, &all).into_values().next() {
+      Some((_, why)) => Err(Fault(why)),
+      None => counts.load(name),
+    }
   }
 
   /// The line that loads each kit that is on in a session, and the model that the settings name. A kit that cannot be read is left out, and the settings name it.
   pub(crate) fn kits_on(&self, info: &Info, own: &BTreeSet<String>) -> (BTreeMap<String, String>, String) {
     let counts = self.counts(info);
-    (counts.kits.keys().filter(|name| counts.on(name, own)).filter_map(|name| Some((name.clone(), counts.load(name).ok()?))).collect(), counts.model())
+    let broken = counts.clashes(&self.root, own);
+    (counts.kits.keys().filter(|name| counts.on(name, own) && !broken.contains_key(*name)).filter_map(|name| Some((name.clone(), counts.load(name).ok()?))).collect(), counts.model())
   }
 
   /// How many agents may work at once, as the person says it.
@@ -213,6 +261,12 @@ impl Site {
     let joined = self.counts(&Info::default()).joined;
     let models = joined.keys.iter().filter_map(|(key, said)| Some((key.strip_prefix("agents.limits.")?.to_owned(), said.last()?.0.as_u64()?))).collect();
     Limits { most: joined.get("agents.most").and_then(|most| most.as_u64()).unwrap_or(0), models }
+  }
+
+  /// The share of the memory of the machine that a command of a session may hold, or nothing when it may take all.
+  pub(crate) fn memory(&self, info: &Info) -> Option<f64> {
+    let percent = self.counts(info).joined.get("memory").and_then(|one| one.as_f64()).unwrap_or(50.0);
+    (percent > 0.0).then_some(percent / 100.0)
   }
 
   /// Where the paths of an agent lie.
@@ -248,11 +302,15 @@ impl Site {
   pub(crate) fn watch(&self, infos: &[Info], projects: &BTreeMap<String, PathBuf>) -> Option<Watched> {
     let moved: Vec<(String, PathBuf)> = projects.iter().filter_map(|(id, folder)| Some((id.clone(), self.moved(id, folder).ok()??))).collect();
     let changed = self.changed(infos);
-    if changed.is_none() && moved.is_empty() {
+    let (faults, told) = {
+      let mut faults = self.faults.lock().unwrap_or_else(PoisonError::into_inner);
+      (faults.0.clone(), mem::replace(&mut faults.1, true))
+    };
+    if changed.is_none() && moved.is_empty() && told {
       return None;
     }
     let wrong: BTreeSet<String> = infos.iter().chain([&Info::default()]).flat_map(|info| self.counts(info).joined.wrong).map(|(path, line, why)| format!("{}:{line} counts as not there: {why}", path.display())).collect();
-    Some(Watched { changed: changed == Some(true), kits: self.kits(infos), limits: self.limits(), wrong: wrong.into_iter().collect(), moved })
+    Some(Watched { changed: changed == Some(true), kits: self.kits(infos), limits: self.limits(), wrong: faults.into_iter().chain(wrong).collect(), moved })
   }
 
   /// Where the folder of a project lies by now, when it has another name beside its old one.
@@ -313,11 +371,33 @@ pub(crate) struct Counts {
   /// Each kit by its name, with its folder and what its `kit.toml` says.
   pub(crate) kits: BTreeMap<String, (PathBuf, Value)>,
   pub(crate) known: Vec<Setting>,
+  /// The kits that cannot be on, and why.
+  broken: BTreeMap<String, String>,
 }
 
 impl Counts {
+  /// Each kit that is on and has a verb of another one, by the line of that verb. All verbs stand beside each other in an agent, so the second one would take
+  /// the place of the first. Those of furb go before those of a person, and then the name decides.
+  fn clashes(&self, root: &Path, own: &BTreeSet<String>) -> BTreeMap<String, (usize, String)> {
+    let mut on: Vec<(bool, &String, &PathBuf)> = self.kits.iter().filter(|(name, _)| self.on(name, own)).map(|(name, (folder, _))| (!folder.starts_with(root), name, folder)).collect();
+    on.sort();
+    let (mut taken, mut broken) = (BTreeMap::<String, &String>::new(), BTreeMap::new());
+    for (_, name, folder) in on {
+      let code = fs::read_to_string(folder.join("agent.py")).unwrap_or_default();
+      let verbs: Vec<(usize, String)> = (1..).zip(code.lines()).filter_map(|(at, line)| Some((at, verb(line)?.to_owned()))).collect();
+      match verbs.iter().find_map(|(at, verb)| Some((at, verb, taken.get(verb)?))) {
+        Some((at, verb, first)) => drop(broken.insert(name.clone(), (*at, format!("{name}: {verb} is a verb of {first} already. Rename one of them")))),
+        None => taken.extend(verbs.into_iter().map(|(_, verb)| (verb, name))),
+      }
+    }
+    broken
+  }
+
   /// Whether a kit is on, also for a session that took some by itself.
   pub(crate) fn on(&self, name: &str, own: &BTreeSet<String>) -> bool {
+    if self.broken.contains_key(name) {
+      return false;
+    }
     let default = || self.kits.get(name).is_some_and(|(_, kit)| kit.get("default") == Some(&Value::Bool(true)));
     self.joined.get(&format!("kits.{name}.on")).and_then(|on| on.as_bool()).unwrap_or_else(|| own.contains(name) || default())
   }
@@ -331,12 +411,27 @@ impl Counts {
   }
 }
 
+/// A path as a person writes it, with `~/` for his home.
+fn his(path: &str) -> PathBuf { path.strip_prefix("~/").and_then(|rest| Some(env::home_dir()?.join(rest))).unwrap_or_else(|| path.into()) }
+
+/// The name that a line of a kit gives to its agent.
+fn verb(line: &str) -> Option<&str> {
+  let rest = ["async def ", "def ", "class "].iter().find_map(|head| line.strip_prefix(head))?;
+  rest.split(|c: char| !c.is_alphanumeric() && c != '_').next().filter(|name| !name.is_empty() && !name.starts_with('_'))
+}
+
+/// Where second copies stand: in the folder that the setting names while that is there, and else beside the sessions.
+fn spares(home: &Path) -> PathBuf {
+  let named = settings::joined(&[home.join("furb.toml")]).get("spare").and_then(|one| Some(his(one.as_str().filter(|one| !one.is_empty())?)));
+  named.filter(|folder| folder.is_dir() || fs::create_dir(folder).is_ok()).unwrap_or_else(|| home.join("spares"))
+}
+
 /// The kits that settings name by their folder, which counts from the project or the folder of its file.
 fn named(joined: &Joined) -> BTreeMap<String, (PathBuf, Value)> {
   joined.keys.iter().filter_map(|(key, said)| {
     let (name, (from, file, _)) = (key.strip_prefix("kits.")?.strip_suffix(".from")?, said.last()?);
     let near = file.parent().map(|near| if near.ends_with(".furb") { near.parent().unwrap_or(near) } else { near })?;
-    let folder = near.join(from.as_str()?.strip_prefix("~/").map_or_else(|| from.as_str().map(PathBuf::from), |rest| env::home_dir().map(|home| home.join(rest)))?);
+    let folder = near.join(his(from.as_str()?));
     folder.join("kit.toml").exists().then(|| (name.to_owned(), (folder.clone(), settings::table(&folder.join("kit.toml")))))
   }).collect()
 }
@@ -345,7 +440,34 @@ fn named(joined: &Joined) -> BTreeMap<String, (PathBuf, Value)> {
 pub(crate) struct Index(Connection);
 
 impl Index {
-  fn open(path: &Path) -> Result<Self> {
+  /// Opens the index of a home, with a line for people when it was lost. Each session stands in its own log, so it is made anew from these.
+  fn open(home: &Path) -> Result<(Self, Option<String>)> {
+    let (path, all) = (home.join("index"), home.join("sessions"));
+    let new = !path.exists();
+    let (index, why) = match Self::at(&path) {
+      Ok(index) => (index, new.then(|| "it was gone".to_owned())),
+      Err(why) => {
+        let aside = home.join(format!("index.damaged{:.0}", furb_machine::now()));
+        fs::rename(&path, &aside).map_err(Fault::at(&path))?;
+        ["index-wal", "index-shm"].iter().try_for_each(|name| there(fs::remove_file(home.join(name))).map(drop)).map_err(Fault::at(home))?;
+        (Self::at(&path)?, Some(format!("{why}. The old one is {}", aside.display())))
+      }
+    };
+    let Some(why) = why else { return Ok((index, None)) };
+    let (mut many, spares) = (0, spares(home));
+    let info = |log: &Path| serde_json::from_str::<Info>(&Log::reads(log).ok()?.named().ok()??).ok();
+    for one in fs::read_dir(&all).map_err(Fault::at(&all))? {
+      let one = one?;
+      if let Some(info) = info(&one.path().join("log")).or_else(|| info(&spares.join(one.file_name()))) {
+        index.put(&info)?;
+        index.0.execute("insert or ignore into project(id, folder) values(?, ?)", params![info.project, info.folder.to_string_lossy()])?;
+        many += 1;
+      }
+    }
+    Ok((index, (many > 0).then(|| format!("The list of the sessions could not be read: {why}. It was made anew from the logs of {many}. Drafts, pins and the rights of others are gone"))))
+  }
+
+  fn at(path: &Path) -> Result<Self> {
     let db = Connection::open(path)?;
     db.execute_batch("pragma journal_mode = wal; pragma synchronous = normal;
       create table if not exists session(id text primary key, name text not null, model text not null, project text not null, folder text not null, by text not null, born real not null, ended integer not null, busy integer not null, stand text) strict;
@@ -389,11 +511,20 @@ impl Index {
     Ok(())
   }
 
-  /// Says before a session does anything that a start of the daemon has to look into its log.
-  pub(crate) fn busy(&self, id: &str, busy: bool) -> Result<()> {
-    self.0.prepare_cached("update session set busy = ? where id = ?")?.execute(params![busy, id])?;
+  /// Counts that a session is about to open, so a start of the daemon has to look into its log, and knows how often in a row one ended there.
+  pub(crate) fn opens(&self, id: &str) -> Result<()> {
+    self.0.prepare_cached("update session set busy = busy + 1 where id = ?")?.execute([id])?;
     Ok(())
   }
+
+  /// It is open, and at work.
+  pub(crate) fn opened(&self, id: &str) -> Result<()> {
+    self.0.prepare_cached("update session set busy = 1 where id = ?")?.execute([id])?;
+    Ok(())
+  }
+
+  /// Each session that stands aside may open again.
+  pub(crate) fn forgives(&self) -> Result<usize> { Ok(self.0.execute("update session set busy = 1 where busy > ?", [OPENS])?) }
 
   /// Keeps how a session stands as its Python is let go.
   pub(crate) fn rests(&self, info: &Info, stand: &Stand) -> Result<()> {
@@ -401,13 +532,13 @@ impl Index {
     Ok(())
   }
 
-  /// Each session with how it stood last, and whether only its log knows how it stands now.
-  pub(crate) fn all(&self) -> Result<Vec<(Info, Stand, bool)>> {
+  /// Each session with how it stood last, and how often in a row the daemon opened it: above 0 only its log knows how it stands now.
+  pub(crate) fn all(&self) -> Result<Vec<(Info, Stand, u32)>> {
     let mut look = self.0.prepare("select id, name, model, project, folder, by, born, ended, stand, busy from session order by born")?;
     let rows = look.query_map([], |r| {
       let info = Info { id: r.get(0)?, name: r.get(1)?, model: r.get(2)?, project: r.get(3)?, folder: r.get::<_, String>(4)?.into(), by: r.get(5)?, born: r.get(6)?, ended: r.get(7)? };
       let stand = r.get::<_, Option<String>>(8)?.and_then(|text| serde_json::from_str(&text).ok());
-      let busy = r.get(9)? || stand.is_none();
+      let busy = r.get::<_, u32>(9)?.max(u32::from(stand.is_none()));
       let stand = stand.unwrap_or_else(|| Stand { name: info.name.clone(), model: info.model.clone(), ..Stand::default() });
       Ok((info, stand, busy))
     })?;

@@ -57,6 +57,21 @@ fn a_word_brings_a_reply_whose_program_runs_as_it_comes() {
 }
 
 #[test]
+fn the_clock_is_that_of_the_person() {
+  let (mut agent, folder) = born("clock");
+  agent.step(&json!(["set", "me.zone = 3600"])).unwrap();
+  let said = agent.step(&json!(["say", "@ada", "Hello"])).unwrap();
+  assert!(json!(said.calls).to_string().contains("Sep  9 02:46:40 2001 +0100"), "the turn");
+  let code = "import datetime, time\nprint(datetime.datetime.now().hour, time.mktime(time.localtime()))\n";
+  let said = agent.step(&json!(["run", code])).unwrap();
+  let run = agent.named(&said, "run");
+  agent.step(&json!(["wrote", run, code])).unwrap();
+  let said = agent.step(&json!(["wrote", run, ""])).unwrap();
+  assert!(json!(said.calls).to_string().contains("2 1000000000.0"), "{:?}", said.calls);
+  fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
 fn a_program_with_no_end_is_cut_by_its_count() {
   let (mut agent, folder) = born("endless");
   let said = agent.step(&json!(["run", "while True: pass\n"])).unwrap();

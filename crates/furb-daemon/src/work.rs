@@ -6,10 +6,11 @@
 use crate::{site::{Info, Site}, stand::Stand, view};
 use furb_agent::{Sandbox, Said, Start};
 use furb_log::{Entry, Fault, Log, Result, Step};
-use furb_machine::{files::{Kind, digest, keep, kept}};
+use furb_machine::{files::{Kind, digest, keep, kept, replace, there}, job, now};
 use furb_protocol::Row;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::VecDeque, fs, mem};
+use std::{collections::VecDeque, fs, mem, path::{Path, PathBuf}};
 
 /// The saved memory of a session, beside its log. It is a cache: without it the past is played from its begin.
 const HEAP: Kind = Kind { name: "heap", version: 1 };
@@ -82,6 +83,7 @@ pub(crate) fn step(site: &Site, info: &Info, body: Option<Body>, stand: Stand, c
 }
 
 fn hears((site, info, now): (&Site, &Info, f64), body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
+  let anew = body.is_none();
   let mut body = match body {
     Some(body) => body,
     None => open(site, info, gives, queue)?,
@@ -147,6 +149,13 @@ fn hears((site, info, now): (&Site, &Info, f64), body: Option<Body>, gives: &mut
     steps.push(step);
   }
   commit(&mut body, gives, &mut steps, &stand, &mut taken).inspect_err(|_| taken.drain(..).rev().for_each(|came| queue.push_front(came)))?;
+  if anew {
+    site.index()?.opened(&info.id)?;
+    let folder = site.folder(&info.id);
+    if let Some(lost) = Lost::of(&folder) && body.log.holds(&lost.key)?.is_some() {
+      fs::remove_file(Lost::path(&folder)).map_err(Fault::at(&folder))?;
+    }
+  }
   Ok(body)
 }
 
@@ -228,7 +237,7 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
         next.push(Came::new(json!(["done", call.text(1), call.said.get(2), call.said.get(3)])));
       }
       "kit" => {
-        let told = match site.kit(info, call.text(1)) {
+        let told = match site.kit(info, call.text(1), &stand.kits) {
           Ok(load) => {
             stand.kits.insert(call.text(1).to_owned());
             stand.loaded.insert(call.text(1).to_owned(), digest(load.as_bytes()));
@@ -299,12 +308,96 @@ fn blame(came: &Came, stand: &Stand, why: &str, queue: &mut VecDeque<Came>) {
   }
 }
 
-/// Opens the session, or lets it be born.
+/// Opens a session. A log that is gone or damaged comes back from its spare first, and the agent hears so.
 fn open(site: &Site, info: &Info, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
   let folder = site.folder(&info.id);
   fs::create_dir_all(folder.join("tmp")).map_err(Fault::at(&folder))?;
-  site.index()?.busy(&info.id, true)?;
-  let log = Log::open(&folder.join("log"))?;
+  site.index()?.opens(&info.id)?;
+  let known = gives.stand.row;
+  let loses = |gives: &mut Stepped, why: &str| {
+    gives.stand = Stand { name: info.name.clone(), model: info.model.clone(), ..Stand::default() };
+    lost(site, &info.id, known, why)
+  };
+  if !folder.join("log").exists() && (known > 0 || site.spare(&info.id).exists()) {
+    loses(gives, "it is gone")?;
+  }
+  let body = opens(site, info, gives, queue).or_else(|why| {
+    let Some(damage) = damage(&folder.join("log")) else { return Err(why) };
+    loses(gives, &damage)?;
+    opens(site, info, gives, queue)
+  })?;
+  if let Some(Lost { key, row, text }) = Lost::of(&folder) && body.log.holds(&key)?.is_none() {
+    for reply in gives.stand.open.iter().filter(|(_, open)| open.kind == "reply").map(|(row, _)| format!("reply{row}")) {
+      queue.push_front(Came::new(json!(["done", reply, null, "cut: the log was lost from here on"])));
+    }
+    gives.stand.row = gives.stand.row.max(row);
+    queue.push_back(Came::keyed(key, json!(["say", "furb", text])));
+  }
+  let named = serde_json::to_string(info)?;
+  if body.log.named()?.as_ref() != Some(&named) {
+    body.log.name(&named)?;
+  }
+  Ok(body)
+}
+
+/// So many rows further on a session goes on whose log was lost: the calls of the time that nobody knows any more had rows too, and what others heard of them
+/// must not be taken for what it says from now on.
+const JUMP: i64 = 1_000_000;
+
+/// What an agent has to hear of its log that was lost. It stands in a file until the new log has it.
+#[derive(Serialize, Deserialize)]
+struct Lost {
+  key: String,
+  /// Its next rows come after this one.
+  row: i64,
+  text: String,
+}
+
+impl Lost {
+  fn path(folder: &Path) -> PathBuf { folder.join("lost") }
+  fn of(folder: &Path) -> Option<Self> { serde_json::from_slice(&fs::read(Self::path(folder)).ok()?).ok() }
+}
+
+/// What is wrong with a log, or nothing when all of it can be read.
+pub(crate) fn damage(log: &Path) -> Option<String> { Log::reads(log).map_or_else(|why| Some(why.0), |log| log.damage()) }
+
+/// Sets a log aside that nobody can read, and puts its spare in its place.
+pub(crate) fn lost(site: &Site, id: &str, known: i64, why: &str) -> Result<()> {
+  let (folder, copy, at) = (site.folder(id), site.spare(id), now());
+  let aside = folder.join(format!("damaged{at:.0}"));
+  let back = Log::reads(&copy).ok().filter(|log| log.damage().is_none()).and_then(|log| log.entry(log.last().ok()?).ok()?);
+  let last = back.as_ref().map_or(0, |one| one.row);
+  if Lost::of(&folder).is_none() {
+    let text = match &back {
+      Some(one) => format!("Your log could not be read: {why}. You go on from its second copy, which ends {:.0} s ago with the row {last}. You remember nothing of what you did since then, but files, other agents and people do: look before you do it again.", at - one.at),
+      None => format!("Your log could not be read: {why}. It had no second copy, so you begin anew and remember nothing of before. Files, other agents and people do: ask before you do something again."),
+    };
+    let notice = Lost { key: format!("lost {at}"), row: (known.max(last) / JUMP + 1) * JUMP, text: format!("{text} What is left of the old one lies in {}", aside.display()) };
+    replace(&Lost::path(&folder), &serde_json::to_vec(&notice)?).map_err(Fault::at(&folder))?;
+  }
+  fs::create_dir_all(&aside).map_err(Fault::at(&aside))?;
+  for name in ["log", "log-wal", "log-shm", "heap"] {
+    there(fs::rename(folder.join(name), aside.join(name))).map_err(Fault::at(&folder))?;
+  }
+  // Nobody would hear of these any more.
+  for one in fs::read_dir(folder.join("jobs")).into_iter().flatten() {
+    let path = one?.path();
+    if path.file_name().and_then(|name| furb_log::row_of(name.to_str()?)).is_some_and(|row| row > last) {
+      job::stop(&path)?;
+    }
+  }
+  if back.is_some() {
+    let new = folder.join("log.new");
+    there(fs::remove_file(&new)).map_err(Fault::at(&new))?;
+    Log::open(&new)?.follow(&copy)?;
+    fs::rename(&new, folder.join("log")).map_err(Fault::at(&new))?;
+  }
+  Ok(())
+}
+
+/// Opens the log of a session, or lets it be born.
+fn opens(site: &Site, info: &Info, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
+  let log = Log::open(&site.folder(&info.id).join("log"))?;
   let stands = log.stands()?;
   if let Some(stand) = stands.as_deref().and_then(|stands| serde_json::from_str(stands).ok()) {
     gives.stand = stand;
@@ -386,8 +479,8 @@ fn as_it_was(site: &Site, log: Log, top: i64) -> Result<(Body, Stand, Vec<Came>)
   let mut stand = Stand::default();
   for span in log.line(top)? {
     let mut row = *span.start();
-    while row <= *span.end() && row <= born.row && let Some(event) = log.entry(row)? {
-      let calls = log.calls(row)?;
+    while let Some(event) = log.next(row)?.filter(|event| event.row <= born.row.min(*span.end())) {
+      let calls = log.calls(event.row)?;
       row = calls.last().unwrap_or(&event).row + 1;
       stand.hears(&Step { event, calls }, &Said::default());
     }
