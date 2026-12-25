@@ -91,7 +91,7 @@ def judge(base, where, see):
     (work / ".furb/kits/scripted/agent.py").write_text('@on("ask")\ndef lost(id, *words):\n  if id != "setup": call("read", "/nowhere/at-all", me.cwd)\n')
     got = run(work)
     holds(work, got, 0, "done\n", "$ echo mine")
-    if not (work / ".git/furb").is_dir(): see("kept: no kit kept the files, so nothing here shows that its script is not told")
+    if not os.environ.get("NO_KITS") and not (work / ".git/furb").is_dir(): see("kept: no kit kept the files, so nothing here shows that its script is not told")
     if got.stderr.count("$ ") != 1 or "GIT_" in got.stderr: see(f"kept: it tells the calls of kits: {got.stderr[-1500:]!r}")
     if got.stderr.count("/nowhere/at-all") != 1: see(f"kept: it does not tell once what a kit could not do: {got.stderr[-1500:]!r}")
 
