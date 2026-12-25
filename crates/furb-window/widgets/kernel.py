@@ -35,7 +35,7 @@ def step(data):
   try: text = json.dumps(said, allow_nan=False)
   except (TypeError, ValueError, RecursionError):
     said = plain(said, odd := [])
-    if odd and "what no window can hold" not in str(furb.notices): furb.notice(odd[0], "bad"); said["clock"] = loop.now  # the frame that names it comes at once
+    if odd and "what no window can hold" not in str(furb.notices): furb.notice(odd[0], "bad"); said["clock"] = loop.now  # drawn at once
     text = json.dumps(said)
   furb.out.clear()
   return text.encode()

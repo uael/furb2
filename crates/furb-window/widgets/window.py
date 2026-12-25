@@ -90,6 +90,7 @@ def paged(x, **o):
 def behind_it(x, on=True):
   """A part of the page as it stands behind a list or a dialog: each cell in its place, half as bright."""
   return [x[0], {**x[1], "fill": f"{x[1].get('fill', '')} dimmed".strip()}, *x[2:]] if on and x else x
+def parted(**o): return text(rest=("─", "line"), **o)  # a thin line across
 def plate(x, fill="quiet", soft=True, **o):
   """A widget on a paper of its own, as a message or a program stands on one."""
   return (aired if soft else box)(x, **{"edge": "none" if fill == "float" else "level", "pad": 2, "fill": fill, **o})  # level: its paper begins where that of a box with a bar does
@@ -97,7 +98,7 @@ WIDE = re.compile("[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\
 def table(rows, ends=()):
   """Rows of cells, each a list of pieces, the first row as the head. What a column cannot hold goes on below. ends: "right" or "middle"."""
   size = lambda cell: sum(len(p[0]) + len(WIDE.findall(p[0])) for p in cell)
-  wide = [max(1, *map(size, cells)) + 2 for cells in zip(*rows)]; rule = row(text(rest=("─", "line"), w=sum(wide) - 2))
+  wide = [max(1, *map(size, cells)) + 2 for cells in zip(*rows)]; rule = row(parted(w=sum(wide) - 2))
   before = lambda cell, w, end: [[" " * ((w - 2 - size(cell)) // {"right": 1, "middle": 2}[end]), ""]] if end else []
   head, *rest = [row(*[text(*before(cell, w, end), *([p[0], p[1] + " bold" * (n == 0), *p[2:]] for p in cell), w=w, inset=2) for cell, w, end in zip(cells, wide, [*ends, *[""] * len(wide)])]) for n, cells in enumerate(rows)]
   return column(head, *([y for x in rest for y in (rule, x)] if sum(wide) > 66 else [rule, *rest]))  # long cells wrap
@@ -362,7 +363,7 @@ def marked(said, base=""):
       rows = [r for r in rows if not all(re.fullmatch(":?-*:?", c) for c in r)]
       wide = max(map(len, rows)) if rows else 0
       if rows: made.append(["drawn", "rows", raw, table([[inline(c, base) for c in r + [""] * (wide - len(r))] for r in rows], ends)])
-    elif re.match(r"\s*([-*_])(\s*\1){2,}\s*$", line): made.append(text(rest=("─", "line")))
+    elif re.match(r"\s*([-*_])(\s*\1){2,}\s*$", line): made.append(parted())
     else: made.append(text(*inline(line, base), measure=READS))
   return column(*made)
 

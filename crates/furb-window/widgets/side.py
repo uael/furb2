@@ -195,7 +195,7 @@ def side():
   work_ = show("work", wide - 4, (me.height - 20) // 4)
   work_ = work_ and box(work_, edge="none", pad=2)
   most = me.height - sum(tall(n) + 1 for n in under_) - 1 - (tall(work_) + 1 if work_ else 0)
-  if work_ and most < min(len(cards), 7) + 5: most, work_ = most + tall(work_) + 1, None  # an opened context needs the height, and its bar stands always
+  if work_ and most < min(len(cards), 7) + 5: most, work_ = most + tall(work_) + 1, None  # an opened context needs the height
   near_ = show("near", wide - 4, max(2, most - min(len(cards), 7) - 4))
   before_, own_, others = near_ or ([], [], [])  # its own row begins with what stands before the name
   over.deep = " " * len(own_[0][0]) if own_ else ""

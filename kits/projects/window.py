@@ -7,6 +7,7 @@ HUES = "you", "accent", "keyword", "good", "rose", "number"
 # The other sessions, as furb tells them.
 
 siblings = types.SimpleNamespace(rows=None, wrong=[], said={}, at=0.0, runs=None)
+UNREAD = "● "
 HOW = {"asks": ("? ", "asks you", "warn"), "works": ("", "working", "dim"), "silent": ("", "not answering", "warn"), "halted": ("■ ", "cannot go on", "bad"), "paused": ("‖ ", "paused", "warn"), "rests": ("", "idle", ""), "ended": ("", "closed", "")}  # the signs and inks of an agent that stands so
 
 def talks_of(one):
@@ -56,7 +57,7 @@ def _(below):
   _, at, id, kind, said = those[0]
   name = next((headed(one) for one in siblings.rows if one["id"] == id), "")
   if me.now - at < 30: again(30 - (me.now - at))
-  sign_, word_, look_ = HOW.get(kind, ("● ", "is done", ""))
+  sign_, word_, look_ = HOW.get(kind, (UNREAD, "is done", ""))
   row_ = text((short(name, 30), "bold"), (f" {word_}" + "  " * bool(said), "dim"), " ".join(said.split()), lead=(sign_, look_), right=["  ", *[(f"and {len(those) - 1} more  ", "faint", "siblings")] * (len(those) > 1), ("go there", "accent"), *[(" f8", "faint")] * ("f8" in sorts("over")), "  ", ("hide", "faint", f"unsaid {id}")], cut=True, on=f"switch {id}")
   return column(below, row_) if below else row_
 @click("unsaid")
@@ -266,7 +267,7 @@ def listed(one, wide, lead):
   name = short(plainly(one), wide - len(word) - 6)
   if picking: lead = ring(id)
   elif sign_: lead = sign_, look_  # in front, as an agent has it, so the ink is not all that tells who asks from who cannot go on
-  elif new_: lead = "● ", ""
+  elif new_: lead = UNREAD, ""
   right = signs(id, len(word) + 2) if not picking and not far and pointed() == id else (f"  {word:>3}", look_)
   return box(text((name, "dim" if quiet else ""), kept_sign(id), branch(one, wide - len(name) - max(3, len(word)) - 10), lead=lead, right=right, cut=True), edge="none", pad=2, on=f"{'joins' if picking else 'tell switch' if picks('switch') else 'switch'} {id}")
 
@@ -280,7 +281,7 @@ def _(*_):
 
 def sign(title):
   """What stands before the name of a project: its logo where the terminal draws it, else a mark in a color of its own."""
-  shot = next((one for path, one in logos.got.items() if one and titled(path) == title), None) if me.cell else None
+  shot = next((one for path, one in logos.got.items() if one and titled(path) == title), None) if me.cell and not over_page() else None
   if not shot: return "▪ ", HUES[sum(n * ord(c) for n, c in enumerate(title, 1)) % len(HUES)]
   number = int(shot[0], 16) or 1
   if number not in painted: do("image", [number, 2, 1], shot[1])
@@ -329,15 +330,17 @@ def several(*last):
 # The same sign before the name of a project wherever he reads it, and the list of all sessions under these names.
 
 def signed(one): return sign(titled(whose_(one)))
-def weighs(n): return "" if n is None else f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB" if n >= 1e6 else f"{max(1, n / 1e3):.0f} KB"
-DOES = {"reply": "thinking", "bash": "running ", "ask": "waiting for "}
-def does_now(one):
-  """What a session does, asks or waits for, in words, or at rest his first words there, then its branch, and who began it when that was not he."""
-  (_, kind, said), by = one.get("does") or ("", "", ""), (one.get("by") or "").lstrip("@")
-  asks = ["".join(s for s, *_ in inline(said_)) for _, _, said_ in (one.get("asks") or [])[:1]]
-  now_ = asks or [one["why"]] * bool(one.get("why")) or [(DOES.get(kind) or f"{kind} ") + said.lstrip("@") * (kind != "reply")] * bool(kind)
-  first_ = [short(one["first"], 60)] * bool(one["first"] and one["first"] != one["called"])  # his first words there say what it is for
-  return "   ".join([*(now_ or first_), *[titled(one["project"] or "No folder")] * ("machine" in one), *[one["branch"]] * bool(one.get("branch")), *[f"begun by {by}"] * (by not in ("", me.who))])
+def at_work(one):
+  """The one thing that he wants to know of a session, in plain words: what it asks him, what it does and with how many, or at rest what it was for."""
+  (_, kind_, said), asks, first_ = one.get("does") or ("", "", ""), one.get("asks") or [], (one["first"] or "").strip()
+  if asks: return "".join(s for s, *_ in inline(asks[0][2].strip().split("\n")[0]))
+  if one.get("gone"): return "folder gone"
+  if one.get("state") == "silent": return "not answering now"
+  if one["stands"][0]: return one["stands"][1] + f": {one['why']}" * bool(one.get("why") and one["stands"][1] != "paused")
+  if not kind_ and one.get("state") == "works": return "at work"
+  if not kind_: return "" if first_[:1] in "~/" or first_ == one["called"] else first_.split("\n")[0]
+  many = sum(t.get("state") == "works" for t in one.get("talks") or []) * ("/" not in one["id"])
+  return {"reply": "thinking", "bash": "running a command", "ask": "waiting for " + said.lstrip("@").split(" ")[0]}.get(kind_, f"at work on {kind_}") + f", {many} agents at work" * (many > 1)
 
 @wrap("deeds")
 def _(below):
@@ -348,14 +351,25 @@ def _(below):
     one = rows[a.thing]
     a.sign = signed(one)
     if not p: continue
-    a.about, a.tells = does_now(one), ("archived" if one["archived"] else "unread" if unread(one) and not one["stands"][0] else a.tells[0], f"{weighs(one.get('size')):>7}  {ago(one['at']) if one.get('at') else '':>4}", "" if one["archived"] else a.tells[2])
-    if not p.value.strip(): a.name, a.under = one["called"] if one["archived"] else plainly(one), ("Archived", ("  ", "")) if one["archived"] else (titled(whose_(one)), a.sign)
+    new_, state_, whose = unread(one) and (not one["stands"][0] or one.get("state") == "silent") and not one["archived"], one.get("state"), titled(whose_(one))
+    sign_ = one["stands"]
+    if not p.value.strip() and not one["archived"]: a.name = plainly(one)
+    a.beside = whose if whose != a.name and not a.name.endswith(f" on {whose}") else ""
+    a.sign = (UNREAD, "accent") if new_ else (sign_[0], sign_[2]) if sign_[0] and state_ != "silent" else ("  ", "")
+    a.about = "new answer" if new_ and not one.get("does") else at_work(one)
+    a.tells = "", (ago(one["at"]) if one.get("at") else ""), "accent" if new_ else a.tells[2] if state_ in ("asks", "halted") else ""
+    p.heads = getattr(p, "heads", None) or {}  # a row keeps its place while he looks
+    if not p.value.strip(): a.under = "Archived" if one["archived"] else p.heads.setdefault(a.thing, "Waits for you" if new_ or one.get("asks") or state_ in ("asks", "halted") else "Working" if state_ == "works" else "Idle")
   if not p or p.value.strip(): return below
   place = {id: n for n, id in enumerate(order_())}  # those at work keep their place while they work
   rank = lambda a, one: (bool(one["archived"]), {"asks": 0, "works": 1}.get(one.get("state"), 2), place.get(one["id"], -1) if one.get("state") == "works" else -(one.get("at") or 0))
-  mine.sort(key=lambda a: rank(a, rows[a.thing]))
-  heads = [a.under for a in mine]
-  return [*sorted(mine, key=lambda a: heads.index(a.under)), *(a for a in below if a.thing not in rows)]
+  mine.sort(key=lambda a: (["Waits for you", "Working", "Idle", "Archived"].index(a.under), rank(a, rows[a.thing])))
+  mine = [a for a in mine if a.under == "Waits for you" or "/" not in rows[a.thing]["id"]]  # the other agents of a session are found by a word
+  mine, aside = [a for a in mine if a.under != "Archived"], [a for a in mine if a.under == "Archived"]
+  if aside and not getattr(p, "aside", False):  # one row until he opens it
+    more = deed(f"{len(aside)} archived", lambda: setattr(p, "aside", True), group="Sessions", stays=True, says=("show", ""), tells=("", "", ""), thing="archived")
+    more.under, aside = mine[-1].under if mine else "Archived", [more]
+  return [*mine, *aside, *(a for a in below if a.thing not in rows)]
 
 @wrap("welcome")
 def _(below):

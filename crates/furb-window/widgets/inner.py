@@ -1,7 +1,7 @@
 """inner: what a kit asks its own agent, as what must stay of its past, is work and no talk: one row, and a press opens it there."""
 
 def question(i):
-  """The name of the question that a row asks or answers, or a program works on, kept on the item, which a new version of this file finds."""
+  """The name of the question that a row asks or answers, or a program works on, kept on the item, where a new version finds it."""
   if i.sort == "program": return i.call.by
   if hasattr(i, "of"): return i.of
   i.of, row = None, i.key.rpartition(".")[2]

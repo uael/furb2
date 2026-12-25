@@ -14,4 +14,4 @@ def _(own): agent, back_ = own.split(" "); send(command=f"/clear back {back_}", 
 @tip("anew")
 def _(own): return [("click to hide it" if state("anew").get(own) else "click to read it", ""), ("   the agent does not know it", "faint")]
 @tip("unclear")
-def _(own): return [(f"/clear back {own.split(' ')[1]}", ""), ("   the agent knows it again, and what was said since is set aside", "faint")]
+def _(own): return [(f"/clear back {own.split()[1]}", ""), ("   the agent knows it again, and what was said since is set aside", "faint")]

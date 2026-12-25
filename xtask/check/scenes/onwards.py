@@ -18,4 +18,4 @@ def onwards(w):
   w.type("a draft"); w.until("┃ a draft"); w.shown("onwards"); w.type("\x1b[19~"); w.until("(?s)┃ Paint the blue door.*Which color"); w.until("answers main"); w.rest(1.5)
   w.type("\x1b[19~"); w.until("(?s)┃ Paint the red door.*Which color"); w.until("answers main"); w.rest(1.5)
   w.type("\x1b[19~"); w.until("(?s)┃ Paint the blue door.*Which color")
-  w.until("answers main"); w.type("\x0c"); w.until("to main +script"); w.type("/sessions\r"); w.until("Search sessions"); w.type("wash"); w.until("1 of 1"); w.type("\r"); w.until("┃ a draft"); w.resize(150, 50); w.until("f8 go to who asks you"); w.shown("onwards_wide")
+  w.until("answers main"); w.type("\x0c"); w.until("to main +script"); w.type("/sessions\r"); w.until("Search sessions"); w.type("wash"); w.until(r"Sessions +1 +esc"); w.type("\r"); w.until("┃ a draft"); w.resize(150, 50); w.until("f8 go to who asks you"); w.shown("onwards_wide")

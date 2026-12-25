@@ -22,7 +22,7 @@ def seen_on(color, paper, least):
 
 @widget("inks")
 def inks(dark):
-  """What each look is mixed from: the color of a text, and the hues. A kit can give others, and all of them are made to be read on the paper."""
+  """What each look is mixed from: the color of a text, and the hues. A kit can give others, and all are made to be read on the paper."""
   return dict(ink="#e8e6e3", accent="#e0935a", you="#86a8e0", good="#74b3b0", bad="#e8757c", warn="#ddb35f", keyword="#b7a0cf", string="#8db9b1", number="#cfb088", call="#9fb6d0", rose="#d09aa4", link="#8fb4c6") if dark else \
     dict(ink="#1f1d1b", accent="#b5551d", you="#2c5fb3", good="#1d6d70", bad="#bf2f3a", warn="#8a5d00", keyword="#70508f", string="#27655f", number="#7d5620", call="#3a5878", rose="#96404f", link="#2a5f78")
 
@@ -35,7 +35,7 @@ def looks_on(paper, inks_):
   dark = luma(paper) < 0.18
   hues = dict(inks_)
   ink = hues.pop("ink")
-  panel, quiet, mark = mix(paper, ink, 0.09 if dark else 0.07), mix(paper, ink, 0.045 if dark else 0.035), mix(paper, ink, 0.17 if dark else 0.13)
+  panel, quiet, mark = mix(paper, ink, .09 if dark else .07), mix(paper, ink, .045 if dark else .035), mix(paper, ink, .17 if dark else .13)
   hues = {k: seen_on(v, panel, 4.5) for k, v in hues.items()}
   tint = lambda k, share: "on:" + mix(paper, hues[k], share)
   return hues | {"dim": seen_on(mix(paper, ink, 0.62), panel, 4.5), "faint": seen_on(mix(paper, ink, 0.45), panel, 3.1), "line": mix(paper, ink, 0.2), "ember": seen_on(mix(paper, hues["accent"], 0.8), panel, 4.5), "lit": "#fff1e2" if dark else "#2b1204",
@@ -46,7 +46,7 @@ def looks_on(paper, inks_):
 @widget("screen")
 def screen():
   works_, said, room = held("runs"), show("notices"), held("room")
-  if room and room[0] == "f" and room is me.held.get("room") and not places.get(view.agent):  # what came since stands under the end of it, so his message stays
+  if room and room[0] == "f" and room is me.held.get("room") and not places.get(view.agent):  # so his message stays in sight
     had = {key_ for key_, _ in room[2]}
     last = max((n for n, i in enumerate(items) if i.key in had), default=len(items))
     room = [*room[:2], room[2] + [[i.key, node] for i in [*items[last + 1:], *unsent()] if (node := kept_node(i))]]
@@ -77,7 +77,7 @@ def top():
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
   alone_ = not me.whole and not me.why and not items and not unsent() and not plays.get(view.agent) and view.agent not in dict(halted)  # the middle of the empty page says that it loads
   right = [] if alone_ or me.linked and not (far := plays.get(view.agent)) and (me.whole or view.agent in dict(halted)) else [*shine(f"bringing back its past, {far}%" if me.linked and far else "loading the session" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
-  if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:4]), ("   ", "")]
+  if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width > 99 else still[:4]), ("   ", "")]
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
   if (fits_ := not right or me.width >= 80) and not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
   if me.linked and fits_ and not me.beside and not fresh(): right += show("brief", view.agent) or []
@@ -842,7 +842,7 @@ def last_of(code, line):
   return s.end_lineno if s and not isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)) else len(code)
 @lasting
 def never_ran(a, code):
-  """The last line that ran: of the statement at which a program failed, or waited as a stop came. Of a line in a def nobody knows the call."""
+  """The last line that ran: of the statement at which a program failed, or waited as a stop came. A line in a def has none."""
   at, made = re.findall(rf'File "{a.name}", line (\d+), in <module>', a.printed), programs.get((a.agent, a.name), [])
   bad, last, defs = fell(a), max(made, key=lambda b: b.row).line if made else 0, (ast.FunctionDef, ast.AsyncFunctionDef)
   halted = not bad and re.search(r"^stopped|\A\Z", a.printed, re.M) and any(b.error == "stopped" and b.line == last for b in made)
@@ -1068,7 +1068,7 @@ def summed(those, bad, alone):
     if runs := sum(b.end is None for b in of):  # what still runs is told as it is now, with how many of its kind are done
       at = next((n for n in range(first, len(made)) if made[n][0].strip(", ")), None)
       word = at is not None and next((w for w in NOW if made[at][0].startswith(w)), "")
-      waits = {show("queued", b) for b in of if b.end is None} if k == "bash" else {}  # a kit says in two or three words why it does not run
+      waits = {show("queued", b) for b in of if b.end is None} if k == "bash" else {}  # a kit says why it does not run
       if word: made[at] = (f"{waits.pop()}," if len(waits) == 1 and all(waits) else NOW[word]) + made[at][0][len(word):], *made[at][1:]
       lost = sum(bool(b.error) and b.error != "stopped" for b in of if b.end is not None)
       if word: made += [(f", {n} {how}", "dim") for n, how in ((len(of) - runs - lost, "done"), (lost, "failed")) if n]
@@ -1232,7 +1232,7 @@ def seen_running(): return [a for a in running() if not hidden_(a)]  # each agen
 def works(): return going() or requests()  # between two replies nothing is running for a moment, and the request is still open
 
 def named(agent, name):
-  if name[:5] == "clock": return "a timer" + f" until {clock(float(name[6:]))}" * bool(name[6:])
+  if name[:5] == "clock": return f"a timer until {clock(float(name[6:]))}" if name[6:] else "a timer"
   return short("".join(s for s, _ in pieces(label(calls[agent, name]))), 40) if (agent, name) in calls else name
 
 def doing(agent):
@@ -1619,7 +1619,7 @@ def worded_row(i, sign, name, about, kit, so, wide, bar):
   return row(text(" ", w=2), *own, *[text((f"  {kit[0]}", ink and "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], *bar * (i == now.pick), text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}")
 
 def levels_of(name):
-  """How much a model can think, from what it chooses itself on, and which of it is lit: what he set with left and right, else what is in use."""
+  """How much a model can think, and which of it is lit: what he set with left and right, else what is in use."""
   if not name or name[-1:] == "/" or not (all_ := ready(name).get("efforts")): return [], ""
   model, has = leveled(agents.get(view.agent, {}).get("model") or "")
   return ["", *all_], on_row.level[1] if on_row.level[0] == name else has * (name == model)
@@ -1839,7 +1839,7 @@ def enter():
     if at[0] == "@" and got[now.pick % len(got)][3:] == ["agent"] and draft.text.strip() == "@" + at[1]: go(name); return fill("")  # one that he picks with no word for it is where he wants to go
     guess = got[now.pick % len(got)][2:] == ["similar"]
     tab()
-    if at[0] != "/" or guess or not (one := command_of(name)) or any(w["must"] for w in one[0]): return  # behind a skill words mostly follow
+    if at[0] != "/" or guess or not (one := command_of(name)) or any(w["must"] for w in one[0]): return  # words mostly follow a skill
   elif got and at[0] == "/" and any(w["must"] for w in (command_of(at[1]) or ([],))[0]): return change(draft.caret, draft.caret, " ")  # it needs a word more, so its choices open
   said = whole(draft.text).strip()
   if not said: return
@@ -2310,7 +2310,7 @@ def went(one, more):
 @on("refused")
 def back(one, why):
   to = (one or {}).get("line", {})
-  if dialogs and to.get("command", "").startswith("/config "): return  # it stays in its field, and what he writes to an agent stays as it was
+  if dialogs and to.get("command", "").startswith("/config "): return  # it stays in its field
   if one and (to.get("to") == view.agent or fronted(one["text"])[0]): to = {"say": ""}  # the words alone lead there again
   if one and one["text"] and not draft.text:
     fill((to.get("for") or "@" * bool(to.get("to")) + to.get("to", "")) + " " * bool(to.get("for") or to.get("to")) + one["text"] if "say" in to else one["text"])

@@ -37,7 +37,7 @@ def arranges(w):
   assert not offers, "one that ended offers a pause, which would begin its furb"
   w.resize(68, 50); w.type("\x02"); w.until("Cut( ▴)? +blue"); w.shown("arranges_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("Paint the door( ▴)? +red")
   w.point(*w.find("Paint the door( ▴)? +red")); w.until("Paint the door( ▴)? +red +¶ ×"); w.shown("arranges_cross"); w.point(*w.find("×")); w.until("click to archive"); w.press(*w.find("×")); w.until("Paint the door is archived")
-  w.point(9, 9); w.until(r"(?s)\A(?!.*Paint the door( ▴)? +red)"); w.type("/sessions\r"); w.until("Search sessions"); w.until("Paint the door")
+  w.point(9, 9); w.until(r"(?s)\A(?!.*Paint the door( ▴)? +red)"); w.type("/sessions\r"); w.until("Search sessions"); w.until("1 archived")
 
 
 def nowhere(w):
@@ -51,7 +51,7 @@ def nowhere(w):
 
 
 def lists_all(w):
-  """/sessions shows each session under its project, with the sign that this project has in the side, in the top and on the first screen too, how it stands, what it does, its size and its age. Those that he archived stand last, one whose folder is gone says so and lets this window stay, and with a word to find one the sign stands before the name."""
+  """/sessions shows who works and at what in plain words, then who is idle, each with its project and its age. Those that he archived are one row, which a press opens, and a word finds each. One whose folder is gone says so and lets this window stay."""
   w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   ids = {}
@@ -61,9 +61,9 @@ def lists_all(w):
   subprocess.Popen([w.furb, "--in", ids["Saw the wood"], "say", "/run await bash('sleep 300')"], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
   try:
     w.until("Saw the wood +working"); w.until(r"(?s)\A(?!.*Mend the roof)"); w.until("furb +▪ room"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions")
-    how = r".* +\d+ [KM]B +(now|\dm)"
-    w.until(r"(?s)▪ shop *\n +Saw the wood +working +running sleep 300" + how + r" *\n +Paint the door +idle" + how + r" *\n *\n.*▪ barn *\n +Feed the cat +idle" + how + r".*\n +Archived *\n +Mend the roof +archived"); w.shown("lists_all")
-    w.type("cat"); w.until("▪ Feed the cat"); w.shown("lists_all_found"); w.type("\x1b"); w.until(r"(?s)\A(?!.*esc close)"); w.resize(68, 50); w.type("/sessions\r"); w.until(r"▪ shop *\n +Saw the wood"); w.shown("lists_all_narrow"); w.type("\x1b"); w.until(r"(?s)\A(?!.*esc close)")
+    w.until(r"(?s)Working\b.*\n +Saw the wood +shop +running a command +(now|\dm).*\n +Idle\b.*(Paint the door +shop|Feed the cat +barn) .*\n +1 archived"); assert "Mend the roof" not in w.text(), w.text(); w.shown("lists_all")
+    w.press(*w.find("1 archived")); w.until(r"Archived\b.*\n +Mend the roof +barn"); w.shown("lists_all_archived")
+    w.type("cat"); w.until(r"Sessions +1 +esc ×"); w.until(r"(?m)^ +Feed the cat +barn"); w.shown("lists_all_found"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)"); w.resize(68, 50); w.type("/sessions\r"); w.until(r"Working(.*\n)+ +Saw the wood"); w.shown("lists_all_narrow"); w.press(*w.find("esc ×")); w.until(r"(?s)\A(?!.*Search sessions)")
     new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(w.base / "barn")))); new.until("(?s)Or go on with.*▪ Saw the wood"); new.shown("lists_all_first"); new.kill()
     w.resize(198, 50); shutil.rmtree(w.base / "barn"); w.until("Feed the cat +folder gone"); w.press(*w.find("Feed the cat +folder gone")); w.until("Feed the cat cannot open: its folder is gone from"); w.shown("lists_all_gone")  # the window stays
   finally: furb("--in", ids["Saw the wood"], "stop")  # what runs there holds the end of this play
@@ -77,10 +77,10 @@ def seeks(w):
   for said in ("Paint the door\nand wait for the\nsecond coat", "Saw the wood"): furb("--in", red, "say", said)
   new = type(w)(w.base, 66, 45, words=("--in", furb("sessions", "new", str(w.base / "shop"))))
   new.until("to main +script"); new.rest(2); new.type("Sand the door\r"); new.until("welcome"); new.rest(1); new.type("half a wo"); new.until("┃ half a wo")
-  new.type("\x12"); new.until("Search what you sent in this project"); new.until(r"(?s)Sand the door *\n.*Saw the wood +Red *\n.*Paint the door +Red +\+2 lines"); new.until("1 of 3"); new.shown("seeks")
-  new.type("\x12"); new.until("2 of 3"); new.type("coat wait"); new.until("1 of 1"); new.until("and wait for the +Red"); new.shown("seeks_found")
+  new.type("\x12"); new.until("Search what you sent in this project"); new.until(r"(?s)Sand the door *\n.*Saw the wood +Red *\n.*Paint the door +Red +\+2 lines"); new.until(r"Messages  3 +esc"); new.shown("seeks")
+  new.type("\x12"); new.until("2 of 3"); new.type("coat wait"); new.until(r"  1 +esc"); new.until("and wait for the +Red"); new.shown("seeks_found")
   new.type("\r"); new.until("┃ Paint the door"); new.until("3 of 3  from Red"); new.type("\x1b"); new.until("┃ half a wo"); new.until(r"(?s)\A(?!.*3 of 3)")
-  new.type("\x15saw"); new.until("┃ saw"); new.type("\x12"); new.until("1 of 1"); new.type("\r"); new.until("┃ Saw the wood"); new.type("\x1b[B"); new.until("1 of 3"); new.until("┃ Sand the door"); new.kill()
+  new.type("\x15saw"); new.until("┃ saw"); new.type("\x12"); new.until(r"  1 +esc"); new.type("\r"); new.until("┃ Saw the wood"); new.type("\x1b[B"); new.until("1 of 3"); new.until("┃ Sand the door"); new.kill()
 
 
 def holds_all(w):
@@ -173,7 +173,7 @@ def unread(w):
   for file in w.base.rglob("chosen.json"): file.write_text(json.dumps({**(kept := json.loads(file.read_text())), "seen": {**kept["seen"], id: time.time() - 20}}))  # he was there a moment ago
   furb("sessions", "rename", id, "Paint the doors"); furb("sessions", "rename", id, "Paint the door"); w.rest(3); assert "● Paint" not in w.text(), "a new name alone is told as something to read:\n" + w.text()
   furb("--in", id, "say", "Saw the wood"); w.until("● " + row); w.shown("unread")
-  w.kill(); w.open(); w.until("● " + row); w.type("/sessions\r"); w.until("Paint the door.*unread"); w.shown("unread_list"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
+  w.kill(); w.open(); w.until("● " + row); w.type("/sessions\r"); w.until(r"(?s)Waits for you[^\n]*\n[^\n]*● Paint the door[^\n]* new answer"); w.shown("unread_list"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
   there(); w.until(r"(?s)\A(?!.*● Paint)")
 
 
@@ -194,7 +194,7 @@ def differ(w):
     w.point(9, 9); w.until("(?m)■ Saw the wood +cannot go on$"); w.until("(?m)\\? Paint the door +asks you$"); w.until("(?m)‖ Feed the cat +paused$"); w.shown("differ")
     ink = lambda words: (lambda x, y: w.inks(y)[x - 1])(*w.find(words))
     assert ink("■ Saw the wood") != ink("\\? Paint the door {2,}asks you"), "one ink tells both"
-    w.type("/sessions\r"); w.until("Search sessions"); w.until("Paint the door +\\? asks you"); w.until("Saw the wood +■ cannot go on"); w.until("Feed the cat +‖ paused"); w.shown("differ_list")
+    w.type("/sessions\r"); w.until("Search sessions"); w.until("(?m)^ +\\? Paint the door.*May I paint it red"); w.until("(?m)^ +■ Saw the wood.*cannot go on"); w.until("(?m)^ +‖ Feed the cat.*paused"); w.shown("differ_list")
   finally: furb("--in", ids["Paint the door"], "stop"); asks.wait()
 
 
@@ -368,7 +368,7 @@ WINDOW_PLANTS = {
   "asides": ("def apart(agent, rank): return rank != 0 and", "def apart(agent, rank): return False and"),
   "seeks": ('@key("ctrl+r")', '@key("alt+f9")'),
   "holds_all": ('one.get("state") == "asks" or one["id"] ==', 'one["id"] =='),
-  "lists_all": ('    a.sign = signed(one)', '    a.sign = ("  ", "")'),
+  "lists_all": ('"bash": "running a command"', '"bash": ""'),
   "trashes": ("'its files go along'}\"): does", "'its files go along'}\") and not id: does"),
   "nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'),
   "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'),

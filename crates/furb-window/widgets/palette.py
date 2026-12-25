@@ -50,7 +50,7 @@ def named_file(path, said):
   return one
 
 def maker(name, about):
-  """Over which head a model stands in its list: his own lists, who makes or serves it, or that it needs something first, such as a sign-in."""
+  """Over which head a model stands in its list: his own lists, who makes or serves it, or that it needs something first."""
   if name[:1] == "/" or about[:9] == "not ready": return "More models"
   kit_ = ready(name).get("kit", "")
   return "Yours" if kit_ == "furb" else (name.split("/")[0] if "/" in name else kit_ or "Others").capitalize()
@@ -58,7 +58,7 @@ def maker(name, about):
 class Palette(Dialog):
   """The list while open. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
   of = stem = had = only = ""
-  first, saw, gives, kept, broad = 0, None, None, None, 0  # broad: the longest name that he saw. saw: the place of the lit row and what it is. gives: the list of a kit. kept: the things in the order in which he first saw them
+  first, saw, gives, kept, broad, cut = 0, None, None, None, 0, False  # broad: the longest name that he saw. saw: the place of the lit row and what it is. gives: the list of a kit. kept: the things in the order in which he first saw them
   def sets(self, value): self.value, self.caret, self.pick, self.first, self.saw, self.kept = value, len(value), 0, 0, None, None
   def goes(self, n): self.of, self.stem, self.had, self.broad = n, "", self.value, 0; self.sets("")
   def begins(self, n): return self.goes(n) if any(w["must"] for w in usage()[n][0]) else self.runs(f"/{n}")
@@ -80,7 +80,7 @@ class Palette(Dialog):
     if self.of == "model" and not typed_ and not self.stem:
       for one in made: one.under = maker(one.name, one.about)
       heads = [*dict.fromkeys(one.under for one in made)]
-      made.sort(key=lambda one: ("More models" == one.under, heads.index(one.under), one.name[:1] != "/"))  # the maker of the one in use stands first
+      made.sort(key=lambda one: ("More models" == one.under, heads.index(one.under), one.name[:1] != "/"))  # the one in use stands first
     if typed_ and all(typed_ != one.name for one in made): made.append(deed(f"Use “{short(typed_, 40)}” as typed", lambda: self.runs(f"/{self.of} {self.stem}{typed_}"), f"/{self.of}"))
     return made
   def found(self):
@@ -89,7 +89,7 @@ class Palette(Dialog):
     if self.only: every = [one for one in every if one.group == self.only]
     if self.only and not words_: return every
     if not words_:
-      every = [one for one in every if not self.kept.setdefault((same(one),), one.rare)]  # nothing gets rare while he looks, or the rows would move
+      every = [one for one in every if not self.kept.setdefault((same(one),), one.rare)]  # nothing gets rare while he looks
       last = [one for id in lately.used for one in every if (one.slash or one.name) == id][:4]
       for one in last: one.group = "Lately"
       return sorted(every, key=lambda one: (one.group != "Waits for you", one not in last, last.index(one) if one in last else one.group != "Sessions"))
@@ -132,7 +132,7 @@ class Palette(Dialog):
   def foot(self):
     those = fitting()
     one = those[self.pick % len(those)] if those else None
-    return hints(("↑ ↓", "move", ""), ("enter", "select" if self.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("← →", "effort", "")] * bool(levels_of(lit_model())[0]), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not self.of), ("esc", "back" if self.of else "close", "esc"))
+    return hints(("↑ ↓", "move", ""), ("enter", "select" if self.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("← →", "effort", "")] * bool(levels_of(lit_model())[0]), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not self.of), *[("esc", "back" if self.of else "close", "esc")] * bool(self.of or me.width >= 90))
   def __call__(self, name, *x):
     if name == "ctrl+p" or name == "esc" and not self.of: return self.end(None)
     those = self.rows()
@@ -181,34 +181,44 @@ for name_, one_ in KEYS.items(): by_key(name_, one_)
 def _(name):
   if (p := palette_()) and name and name.split(" ")[0] not in ("choose", "level", "key", "tell", "do"): p.end(None)
 
-@wrap("list")
-def listed_deeds(below):
-  """The things that fit, over the page, so nothing below or above them moves."""
-  if not (p := palette_()): return below
-  those = fitting()
-  if not those: return plate(text(((f"No {p.only.lower()} fit" if p.value else f"No other {p.only.lower()} yet") if p.only else "Type a value, then press enter" if not sorts("complete").get(f"/{p.of}") else "No suggestions yet", "dim"), lead="  "), "float", edge="level")
+def head_(p, those):
+  """What the panel is, how much it holds, and the way out for who has no keyboard."""
+  called_ = wording(p.of, usage()) if p.of else p.only or "Go to"
+  return text((called_, "bold"), (f"  {p.stem.strip()}" if p.of and p.stem else "", "dim"), (f"  {len(those)}", "faint"), right=[("      esc", "faint", "key esc"), (" ×", "dim", "key esc")], cut=True), row(text("", grow=True), text("", w=11, on="key esc"))
+def rows_of(p, those):
+  if not those: return [text(((f"No {p.only.lower()} fit" if p.value else f"No other {p.only.lower()} yet") if p.only else "Type a value, then press enter" if not sorts("complete").get(f"/{p.of}") else "No suggestions yet", "dim"), lead="  ")]
   p.pick %= len(those)
   lines, group = [], None if p.value else ""
   for n, one in enumerate(those):
-    if (one.under if p.of else not (p.value and p.only)) and (one.under or one.group) != group: group = one.under or one.group; lines += [("", None)] * bool(lines) + [(group or "With these words", None)]
+    if (one.under if p.of else not (p.value and p.only)) and (one.under or one.group) != group: group = one.under or one.group; lines += [("", None)] * bool(lines) + [(group or "With these words", None)] * (group != p.only)
     lines.append((one, n))
-  high, here = max(3, min(20, me.height - 13)), next(k for k, (_, n) in enumerate(lines) if n == p.pick)
+  high, here = max(3, min(28, me.height - 15)), next(k for k, (_, n) in enumerate(lines) if n == p.pick)
   if here < p.first + 1: p.first = max(0, here - (lines[here - 1][1] is None if here else 0))
   if here >= p.first + high: p.first = here - high + 1
-  p.first = max(0, min(p.first, len(lines) - high))
-  roomy = me.width >= 90 and not p.gives
-  tells_, keys_ = (max((len(one.tells[k]) if one.tells else 14 for one in those), default=0) + 2 for k in (0, 1)) if p.only else (15, 9)  # a list of one group gives what its columns leave to what each is for
-  p.broad = max(p.broad, max(len(one.name) for one in those) + 4)
+  p.first, p.cut = max(0, min(p.first, len(lines) - high)), len(lines) > high
+  room, beside = me.width - 2 * edge() - 4, lambda one: getattr(one, "beside", "")
+  p.broad = max(p.broad, max(len(one.name) + len(beside(one)) + 2 * bool(beside(one)) for one in those) + 2)
+  keys_ = max(len(one.tells[1]) if one.tells else len(keyed(one.key)) for one in those) + 2
+  slashes = 0 if all(one.tells and not one.tells[0] for one in those) else max(len(one.tells[0]) if one.tells else 12 for one in those) + 2
   def drawn_(one, n):
-    if n is None: return text((one, "faint"), lead="  ") if isinstance(one, str) else text((one[0], "dim"), lead=[one[1]], cut=True)
-    on_, look_ = n == p.pick, "bold" if n == p.pick else ""
-    called_ = [(c, look_ if not one.lit else "bold accent" if k in one.lit else look_) for k, c in enumerate(one.name)] if one.lit else [(one.name, look_)]
-    rest_ = text((one.now, "accent" if one.now == "current" else ""), ("  " if one.now and one.about else "", ""), (one.about, "" if on_ else "dim"), grow=True, cut=True)
-    name_ = text(*called_, cut=True, right="  " if roomy or p.of else None, **({"w": min(p.broad, 60, me.width - 22)} if p.of else {"w": max(32, min(54, me.width * 3 // 10))} if roomy else {"grow": True}))
+    if n is None: return text((one, "warn" if one == "Waits for you" else "dim"), cut=True)
+    on_ = n == p.pick
+    look_ = "bold" if on_ or one.sign and one.sign[1] in ("warn", "bad", "accent") else ""
+    called_ = [*([(c, "bold accent" if k in one.lit else look_) for k, c in enumerate(one.name)] if one.lit else [(one.name, look_)]), *[("  " + beside(one), "faint")] * bool(beside(one))]
     slash_, key_, *ink_ = one.tells or (one.slash, keyed(one.key))
-    slash_ = [text((slash_, ink_ and ink_[0] or ("" if on_ else "faint")), w=tells_, cut=True)] * (not p.of)
-    return row(text("  ", *[one.sign] * bool(one.sign and not one.under), w=4), name_, *slash_, *[rest_] * (roomy or bool(p.of)), *(level_bar(one.name) if on_ and p.of == "model" else []), *[text((f"{key_:>{keys_}}", "" if on_ else "dim"), w=keys_)] * (not p.of and keys_ > 2), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
-  return plate(column(*[drawn_(*one) for one in lines[p.first:p.first + high]]), "float", edge="level", pad=0)
+    about_ = text((one.now + "  " * bool(one.now and one.about), "accent" if one.now == "current" else ""), (one.about, ink_[0] if ink_ and ink_[0] else "" if on_ else "dim"), grow=True, cut=True)
+    sign_, key_ = text(*[one.sign or ("  ", "")], w=2), text((f"{key_:>{keys_}}", "" if on_ else "faint"), w=keys_)
+    o = {"fill": "mark" if on_ else "", "on": f"choose {n}"}
+    slash_ = [text((slash_, "faint"), w=slashes, cut=True)] * bool(slashes)
+    if slashes and room < 86 and not p.of: return row(sign_, text(*called_, grow=True, cut=True), *slash_, key_, text(" ", w=1), **o)
+    return row(sign_, text(*called_, w=min(p.broad, room * 45 // 100), cut=True), *slash_, about_, *(level_bar(one.name) if on_ and p.of == "model" else []), key_, text(" ", w=1), **o)
+  return [drawn_(*one) for one in lines[p.first:p.first + high]]
+
+@wrap("list")
+def listed_deeds(below):
+  """The things that fit, over the page, so nothing below or above them moves. With the place where he types they are one surface."""
+  if not (p := palette_()): return below
+  return ["c", {}, plate(column(*head_(p, fitting()), *rows_of(p, fitting()), ""), "fill")[2][:2]]
 
 @wrap("dialog")
 def sought(below):
@@ -216,10 +226,10 @@ def sought(below):
   if not (p := palette_()): return below
   those = fitting()
   one = those[p.pick % len(those)] if those else None
-  hint = p.hint if not p.of else " ".join(w["name"] for w in usage()[p.of][0]) if not sorts("complete").get(f"/{p.of}") else "Type to filter"
-  said = [(wording(p.of, usage()), "bold"), (f"   {p.stem or usage()[p.of][1]}", "dim")] if p.of else [(one.about if one else "", "dim")]
-  waits_ = "draft saved   " if p.on and draft.text and me.width >= 90 else ""
-  return plate(column(edit(p.value, p.caret, hint=hint), *(["", text(*said, right=(f"  {waits_}{p.pick + 1 if those else 0} of {len(those)}", "faint"), cut=True)] if me.height >= 20 else [])), "fill", edge="bar", style="accent")
+  hint = p.hint if not p.of else "Type to filter" if sorts("complete").get(f"/{p.of}") else " ".join(w["name"] for w in usage()[p.of][0])
+  said = usage()[p.of][1] if p.of else "" if not one or one.tells and not one.tells[0] or me.width >= 90 else one.about
+  at = "  draft saved" * bool(p.on and draft.text and me.width > 89) + f"  {p.pick + 1} of {len(those)}" * bool(those and (p.cut or p.pick))
+  return ["c", {}, plate(column(parted(), edit(p.value, p.caret, hint=hint, lead=pieces(("› ", "accent"))), text((said, "dim"), lead="  ", right=(at, "faint"), cut=True)), "fill")[2][1:]]
 
 @tip("choose")
 def _(n):

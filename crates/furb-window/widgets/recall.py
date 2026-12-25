@@ -71,7 +71,7 @@ def older(step):
   if not draft.back: draft.held = whole(draft.text); now.sought = fits_it(draft.held)
   if not now.sought: now.missed = me.now + 2 if step > 0 else 0.0; return
   back = min(max(draft.back + step, 0), len(now.sought))
-  if back != draft.back: fill(now.sought[-back] if back else draft.held); now.shut = "".join((word() or "")[:2])  # its list would take the next arrow
+  if back != draft.back: fill(now.sought[-back] if back else draft.held); now.shut = "".join((word() or "")[:2])  # or it takes arrows
   draft.back = back
 
 @widget("brings")
