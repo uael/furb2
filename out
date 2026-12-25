@@ -1,0 +1,6 @@
+plants-12: holds (67.8 s, 88 of processor)
+plants-8: holds (70.2 s, 90 of processor)
+drives-5: holds (10.4 s, 1 of processor)
+plants-4: holds (78.4 s, 113 of processor)
+names: holds (8.5 s, 11 of processor)
+usage: holds (2.0 s, 1 of processor)
