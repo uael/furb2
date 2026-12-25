@@ -1,0 +1,118 @@
+alone-12: fails (111.8 s, 75 of processor)
+  none: left out are 112 of 280 cases and 232 of 357 scenarios, which are of a kit
+  none: breaks message holds (3.6 s)
+  none: breaks displaced holds (4.8 s)
+  none: breaks serves holds (3.5 s)
+  none: window darkens holds (7.7 s)
+  none: window undone holds (5.7 s)
+  strangers: breaks far holds (5.1 s)
+  strangers: breaks daily holds (5.9 s)
+  strangers: breaks newname holds (14.4 s)
+  strangers: breaks thinks holds (19.7 s)
+  strangers: window agent is red, and plays again (18.1 s): agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-cmi3m0ru/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/2731/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/2731/strangers/program', '--in', '4bd1307b90cc', '--agent', 'writer']
+  strangers: window letters is red, and plays again (23.6 s): letters: FAULT the list came [226, 281, 496, 316, 341, 133, 225, 185, 471, 117, 170, 205] ms after each letter
+  strangers: window letters: red with the kits of furb too, so no fault of this world: letters: FAULT the list came [199, 185, 72, 135, 353, 284, 110, 103, 83, 92, 96, 149] ms after each letter
+  letters: FAULT the list came [199, 185, 72, 135, 353, 284, 110, 103, 83, 92, 96, 149] ms after each letter
+  strangers: window unknowns holds (5.4 s)
+  strangers: window agent: FAULT: agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-y_4b80x5/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/2731/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/2731/strangers/program', '--in', '7dc5b3c610cb', '--agent', 'writer']
+  agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-y_4b80x5/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/2731/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/2731/strangers/program', '--in', '7dc5b3c610cb', '--agent', 'writer']
+  strangers: window takes_issues holds (19.5 s)
+  strangers: window reverts holds (3.4 s)
+  2 worlds, 14 plays, 1 faults
+window-20: fails (168.6 s, 111 of processor)
+      w.resize(wide, 40); w.rest(1.5); rows = w.text().split("\n"); first = next(n for n, row in enumerate(rows) if "Fix this" in row)
+                                                                            ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  StopIteration
+  heights: FAULT at 12 rows the last row of the talk is not clear:
+    furb  /tmp/furb-client-eut9qta7/room                                        1.0k  no price known
+  
+      The row 57 is dry.
+  
+      The row 58 is dry.
+                                                                                                     ▐
+      The row 59 is dry.                                                                             ▐
+    ● Press a line of the work to see what it did                                               hide
+    ┃
+    ┃ Message main
+    ┃
+      Done         / commands   @ files   ⌃P palette
+  needs: holds (7.6 s)
+  rewrites: holds (3.4 s)
+  tells_heard: holds (9.6 s)
+  above_input: holds (5.5 s)
+  shows_checks: holds (18.3 s)
+  unnamed: holds (37.2 s)
+  thinks: holds (6.5 s)
+  runs_line: holds (7.4 s)
+  doctor_repairs: holds (9.6 s)
+  held: holds (13.5 s)
+  taken: sees what was planted: 'THE TOP OF LATE' did not come in 15 s:
+  confines: sees what was planted: 'SEEN' did not come in 15 s:
+  grounds: sees what was planted: a press at (5, 7) closed the list:
+  loads_once: sees what was planted: ['loading the session', 'Loading the session']:
+  refreshes: sees what was planted: '┃ +my draft' did not come in 15 s:
+  stops_own: sees what was planted: 'Stopped 3 commands of main +/resume goes on with them' did not come in 15 s:
+  wipes: sees what was planted: '▸ Ran printf, wc' did not come in 15 s:
+  undoes: sees what was planted: 'Choose above, or write your own words' did not come in 15 s:
+  shows_wide: sees what was planted: '5 − row 5 .* 5 [+] new 5(?!0)' did not come in 15 s:
+  limited: sees what was planted:   furb  /tmp/furb-client-7x1u66lv/room                              2 agents  1.0k  no price known
+  invents: sees what was planted: 'The model made up a result here\\.\\s+furb\\s+cut\\s+it' did not come in 15 s:
+  quotes_in_sight: sees what was planted: '(?m)^ +Paint the door' did not come in 15 s:
+  finds_all: sees what was planted: '(?s)\\A(?!.*MARK one)' did not come in 15 s:
+  28 scenarios, 2 faults
+alone-7: holds (38.5 s, 41 of processor)
+window-3: holds (211.3 s, 122 of processor)
+alone-40: holds (39.7 s, 33 of processor)
+alone-53: holds (56.5 s, 38 of processor)
+window-6: fails (184.4 s, 120 of processor)
+  once: holds (4.7 s)
+  order: holds (5.4 s)
+  begins: holds (5.5 s)
+  foot_says: holds (6.4 s)
+  leaves: holds (9.1 s)
+  plainly: holds (3.3 s)
+  slips: holds (8.1 s)
+  unseen: holds (8.3 s)
+  mine: holds (9.2 s)
+  shortens: holds (6.4 s)
+  repairs: holds (46.8 s)
+  trashes: holds (4.8 s)
+  rewinds_anew: FAULT 'esc again to rewind' did not come in 90 s:
+    furb  /tmp/furb-client-x83o33io/room   1.0k  no price known
+    ▕ Write two   22:45
+     ▸ Changed a +1 −1, read a   revert a
+     wrote it
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+    came and went: ● Press a line of the work to see what it did                                               hide
+    came and went: Done         / commands   @ files   ⌃P palette
+  drops: holds (8.0 s)
+  signs_anew: holds (6.0 s)
+  homed: sees what was planted: 'the file says: of this home alone' did not come in 15 s:
+  airs: sees what was planted: no empty row, or more than one:
+  endless: sees what was planted: 'window\\.py\\s+of\\s+round\\s+computed\\s+too\\s+long' did not come in 15 s:
+  hours: sees what was planted: '\\d\\d:\\d\\d:\\d\\d' did not come in 15 s:
+  onwards: sees what was planted: '(?s)┃ Paint the blue door.*Which color' did not come in 15 s:
+  runs_last: sees what was planted: what runs is not the last row:
+  undone: sees what was planted: what ran is 9fb6d0, 9fb6d0 and 9fb6d0, what never did after a fault 9fb6d0 and after a stop 747476
+  compares: sees what was planted: the images are so many rows high: {'desk': 6, 'phone': 12}
+  accounts: sees what was planted:   furb  /tmp/furb-client-bqk9uuio/room
+  repairs: sees what was planted: 'the judge refused try 1' did not come in 15 s:
+  tends: sees what was planted: '(?s) Trees.*\\n.* ash +idle.*\\n.* birch +idle' did not come in 15 s:
+  reverts_all: sees what was planted: 'revert 2 files' did not come in 15 s:
+  spends: sees what was planted: '\\$5\\.50 covered by subscriptions, at list price' did not come in 15 s:
+  themed: sees what was planted: the lit row stays at Furb +warm
+  29 scenarios, 1 faults
+alone-15: holds (46.9 s, 41 of processor)
+alone-54: holds (43.4 s, 42 of processor)
+alone-63: holds (123.4 s, 51 of processor)
+
+alone-12: fails (31.6 s, 29 of processor)
+  none: left out are 112 of 280 cases and 232 of 357 scenarios, which are of a kit
+  12 of 14 held before on these very files
+  strangers: window agent is red, and plays again (5.5 s): agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-ig4gs9fq/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/60747/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/60747/strangers/program', '--in', '54f66bc9c095', '--agent', 'writer']
+  strangers: window letters holds (9.0 s)
+  strangers: window agent: FAULT: agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-kfeyk3dr/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/60747/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/60747/strangers/program', '--in', '8ce39722e272', '--agent', 'writer']
+  agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-kfeyk3dr/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/60747/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/60747/strangers/program', '--in', '8ce39722e272', '--agent', 'writer']
+  2 worlds, 14 plays, 1 faults
