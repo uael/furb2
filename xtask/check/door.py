@@ -33,7 +33,7 @@ CROWD = """
 import time
 ran, until = pathlib.Path("{out}/ran"), time.time() + 3
 open(ran, "a").write("in ")
-while ran.read_text().split().count("in") - ran.read_text().split().count("out") < 3 and time.time() < until: time.sleep(.05)
+while ran.read_text().split().count("in") - ran.read_text().split().count("out") < 4 and time.time() < until: time.sleep(.05)
 open(ran, "a").write("out ")
 """
 EXPERTS = '[[kits.team.experts]]\nname = "ada"\nowns = ["xtask/check"]\n[[kits.team.experts]]\nname = "bob"\nowns = ["xtask/check/stands.py"]\n'
@@ -48,7 +48,7 @@ PLANTS = [  # the law that sees it, and the edit
   ("a slow one", "self.signal(asked, signal.SIGUSR1)", "asked = []"), ("a slow one", "max(((len(place)", "min(((len(place)"),
   ("a slow one", '  if wrong and name in STOPPED: verdict += ", stopped"', '  if False: verdict += ", stopped"'),
   ("a split", 'checks[name].get("shares", [name])', "[name]"), ("a split", '"env": {"FURB_SHARE"', '"envs": {"FURB_SHARE"'),
-  ("a full machine", 'FREE if bench or "CI" in os.environ else None', "FREE if bench else None"), ("a full machine", 'cores / 2 if "FURB_SHARE"', '1 if "FURB_SHARE"'),
+  ("a full machine", 'FREE if bench or "CI" in os.environ else None', "FREE if bench else None"), ("a full machine", 'cores / (3.1 if cores > 3 else 2) if "FURB_SHARE"', '1 if "FURB_SHARE"'),
 ]
 
 APART = "his hook", "a slow one", "a large one", "a split", "a full machine"  # they wait, and need no run before them, so each plays beside the others
@@ -125,7 +125,7 @@ def played(source, only=""):
       ("a slow one", stands, lambda ran, code, told: ran == ["stands"] and code == 1 and "stands: fails, stopped (" in told and "did not end in 12 s" in told and "It is of bob" in told and " in bridge" in told and not lives()),
       ("a large one", eats, lambda ran, code, told: ran == ["eats"] and code == 1 and "too large: eats held 0." in told and "a check may hold 0.1" in told),
       ("a split", shares, lambda ran, code, told: ran == [["1/2", "2/2", "cut", "cut"], ["cut:a", "whole"]] and not code and "cut-2: holds (" in told),
-      ("a full machine", crowds, lambda ran, code, told: 0 < ran < 3 and not code and "cut-4: holds (" in told),
+      ("a full machine", crowds, lambda ran, code, told: 0 < ran < (4 if (os.cpu_count() or 4) > 3 else 3) and not code and "cut-4: holds (" in told),
     ]
     try:
       for law, act, holds in laws:
