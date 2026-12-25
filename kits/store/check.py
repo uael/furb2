@@ -141,6 +141,21 @@ def made_kit(w):
   assert "Ran " not in w.text() and "echo" not in w.text(), "the command shows how it is made:\n" + w.text()
   w.type("/config\r"); w.until("Settings"); w.type("ports"); w.until(r"\n +ports +yes"); w.press(*w.find("ports +yes")); w.until("Which service listens on which port")
 
-WINDOWS = {"made_kit": ("def port(name):\n  'The port on which a service listens here.'\n  return bash(f'echo 4{len(name)}00 for {name}')\nawait make_kit('ports', port, about='Which service listens on which port')\nsay('it is ' + 'there')", made_kit), "marks": ("""mark = "@wrap('foot')\\ndef _(below): return column(below, text('MARK one'))"\nawait make_kit('mark', window=mark)
+def finds_all(w):
+  """He tried two changes of his window and finds both in one list with what each changes. He drops one, which leaves the page at once, tries it again, and keeps the other for all his sessions."""
+  import time
+  w.until("to main +script"); w.type("Try both\r"); w.until("MARK one"); w.until("CLOCK two"); w.until("both are there")
+  w.type("/made\r"); w.until("mark +on +the input"); w.until("clock +on +Tells the hour +f7, the head"); w.shown("finds_all")
+  w.type("mark"); w.until("1 of 1"); w.type("\r"); w.until("keep it for all my sessions"); w.type("drop"); w.rest(0.5); w.type("\r"); w.until(r"(?s)\A(?!.*MARK one)"); w.until("mark +off +the input")
+  w.type("\r"); w.until("try it again"); w.type("\r"); w.until("MARK one"); w.until("mark +on +the input")
+  w.type("\r"); w.until("keep it for all my sessions"); w.type("\r"); kept, end = w.base / "home/kits/mark", time.monotonic() + 60
+  while not (kept / "kit.toml").is_file() and time.monotonic() < end: w.rest(0.3)
+  w.until("clock +on +Tells the hour"); w.until(r"(?s)\A(?!.*mark +(on|off|keeping))"); assert (kept / "window.py").is_file() and "It changes the input" in (kept / "kit.toml").read_text(), [*(w.base / "home").glob("kits/*")]
+
+WINDOWS = {"finds_all": ("""mark = "@wrap('input')\\ndef _(below): return column(below, text('MARK one'))"
+clock = "@wrap('top')\\ndef _(below): return column(below, text('CLOCK two'))\\n@key('f7')\\ndef _(): return None"
+await make_kit('mark', window=mark)
+await make_kit('clock', window=clock, about='Tells the hour')
+say('both are ' + 'there')""", finds_all), "made_kit": ("def port(name):\n  'The port on which a service listens here.'\n  return bash(f'echo 4{len(name)}00 for {name}')\nawait make_kit('ports', port, about='Which service listens on which port')\nsay('it is ' + 'there')", made_kit), "marks": ("""mark = "@wrap('foot')\\ndef _(below): return column(below, text('MARK one'))"\nawait make_kit('mark', window=mark)
 say('it is ' + 'there')""", marks)}
-WINDOW_PLANTS = {"made_kit": ("json.dumps(about or f'What", "json.dumps(f'What", "agent.py")}
+WINDOW_PLANTS = {"finds_all": ('" on=no" * (act == "drop")', '""'), "made_kit": ("json.dumps(about or f'What", "json.dumps(f'What", "agent.py")}

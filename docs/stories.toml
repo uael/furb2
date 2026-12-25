@@ -1041,7 +1041,7 @@ lines = [
   { says = "He installs a kit from a repository, changes it, and takes a newer one with his change kept.", at = "kits/store", run = "store + install" },
   { says = "furb works with none of its kits, and tells when two of them take one name.", run = "core-alone + walks:two kits with one verb", at = "kits" },
 
-  { says = "A small change of the window that he asks for in the window stands in it one minute after his words.", at = "crates/furb-window/widgets" },
+  { says = "A small change of the window that he asks for in the window stands in it one minute after his words.", run = "flows:kit-made", at = "kits/store" },
 ]
 
 [[story]]
@@ -1058,7 +1058,7 @@ way = [
 lines = [
   { says = "One call turns what an agent wrote into a kit of the session, the project or the person.", run = "breaks:makes + walks:a kit moves out of its session", at = "kits/store" },
   { says = "What a kit adds to the window shows its state, and a press opens its settings.", run = "flows:kit-opens", at = "crates/furb-window/widgets" },
-  { says = "He tries one change of his window after another, then finds them all in one list with what each changed, and keeps, drops or alters each before it goes to others.", at = "crates/furb-window/widgets" },
+  { says = "He tries one change of his window after another, then finds them all in one list with what each changed, and keeps, drops or alters each before it goes to others.", run = "window:finds_all", at = "kits/store" },
   { says = "In any project, with no copy of the repository of furb, an agent makes a kit such as a list of tasks, he tries it in his session, and one call brings it to all of his sessions.", run = "flows:kit-made", at = "kits" },
   { says = "A kit that an agent makes from a script or a skill of his is tried before others get it.", run = "paid: ready:wraps", at = "kits" },
   { says = "A kit that an agent makes looks as if furb had brought it.", run = "window:made_kit", at = "kits" },
