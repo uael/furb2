@@ -1,0 +1,8 @@
+control: holds (29.7 s, 9 of processor)
+names: holds (31.3 s, 19 of processor)
+starts: holds (0.2 s, 0 of processor)
+awarely: holds (6.7 s, 2 of processor)
+store: holds (67.8 s, 166 of processor)
+drives-6: holds (17.1 s, 16 of processor)
+laws-7: holds (52.4 s, 28 of processor)
+taken: holds (212.6 s, 176 of processor)
