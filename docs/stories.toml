@@ -571,7 +571,7 @@ lines = [
   { says = "The first screen shows what furb can do, and names the first useful thing.", at = "crates/furb-window/widgets" },
   { says = "The first screen offers what stands open in his folder, such as changes with no commit, and a press or an arrow puts one into the input, where he changes it before he sends it.", run = "window:first_things", at = "kits/starters" },
   { says = "With no kit on that asks models he reads once how to turn one on, and once it is on his message is answered with nothing more to press.", at = "kits/claude", run = "breaks:kitless" },
-  { says = "With no account, one press plays a real piece of work with each step in plain words.", at = "crates/furb-window/widgets" },
+  { says = "With no account, one press plays a real piece of work with each step in plain words.", run = "window:demo", at = "kits/demo" },
   { says = "He begins as in a graphical program: a folder, a session, a model with its effort, then his words.", at = "crates/furb-window/widgets" },
   { says = "Before his first words he chooses the machine, the project, the session, the model with its effort and the kits in the row of the input.", at = "crates/furb-window/widgets" },
   { says = "He chooses the folder from the projects that he has, or from his repositories on GitHub, which furb then fetches.", at = "crates/furb-window/widgets" },

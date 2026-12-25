@@ -10,7 +10,7 @@
 
 <img src="docs/film.webp" width="900" alt="A run in the window of furb: the model finds three changed files, starts an agent for each, waits for their answers, runs the tests, and says what was wrong and what it left open">
 
-<sub>A real run of Claude Sonnet 5.6 on a small project with four planted bugs: about 40 seconds and $0.10 at list price, shown at twice the speed. <a href="docs/film.json">Everything the models wrote in it</a>.</sub>
+<sub>A real run of Claude Sonnet 5.6 on a small project with four planted bugs: about 40 seconds and $0.10 at list price, shown at twice the speed. <a href="kits/demo/run.json">Everything the models wrote in it</a>.</sub>
 
 </div>
 
