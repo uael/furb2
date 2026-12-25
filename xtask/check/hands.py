@@ -331,7 +331,7 @@ def finds(change):
 LAWS += [
   (guards, ("headroom",), {"kits/headroom/window.py": [("return below or not a.by and", "return below or 0 and")]}),
   (finds, None, {W: [("  search(said)\n", "  search()\n  if said: press('type', said)\n")]}),
-  (notes, None, {W: [('of = [notes[m] for', 'of = not said and [notes[m] for')]}), (fades, None, {K: [("isinstance(d, Dialog) and d.on for d in dialogs", "False for d in dialogs")]}),
+  (notes, None, {W: [('of = [notes[m] for', 'of = not said and [notes[m] for')]}), (fades, None, {K: [('getattr(d, "sheet", None) and d.on for d in dialogs', "False for d in dialogs")]}),
   (hundreds, None, {W: [("str(a.value[0]), sorted(programs.get((a.agent, a.name), []), key=lambda b: b.row)", "str(a.value[0]), sorted(programs.get((a.agent, a.name), []), key=lambda b: -b.row)")]}), (hundreds, None, {W: [("def foot():\n", "def foot():\n  [1 for a in running() for b in calls.values() for _ in range(90)]\n")]}),
 ]
 
