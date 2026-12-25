@@ -49,11 +49,13 @@ def _(_): return "Click to put it into the input. You can change it before you s
 
 @key("down")
 def _():
+  """Put the next offer of the first page into the input."""
   if not (those := offered()): return False
   at = those.index(draft.text) + 1 if draft.text in those else 0
   if at < len(those): puts(those[at])
 @key("up")
 def _():
+  """Put the offer before it into the input."""
   if not draft.text or draft.text not in (those := offered()): return False
   at = those.index(draft.text)
   puts(those[at - 1] if at else "")
