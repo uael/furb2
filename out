@@ -1,0 +1,4 @@
+laws-5: holds (27.4 s, 17 of processor)
+drives-5: holds (13.1 s, 1 of processor)
+changes: holds (43.8 s, 29 of processor)
+breaks-3: holds (69.2 s, 146 of processor)
