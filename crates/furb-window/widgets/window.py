@@ -1164,7 +1164,9 @@ def pressed(name):
 
 def receive(kind, *x):
   said = x[0] if kind == "line" else {}
-  gap = (0.2 if said["flow"][0] == view.agent else 1) if "flow" in said else 1 if "seen" in said and "bytes" not in said else 0
+  its = said.get("flow", ())[:1] or said.get("waits") or ([said["entry"]["agent"]] if "entry" in said else ())
+  me.seq += "flow" not in said  # what one frame worked out holds no more, also when the next one comes later
+  gap = (0.2 if view.agent in its else 1) if its else 1 if "seen" in said and "bytes" not in said else 0
   me.quiet = gap if me.quiet is None else min(me.quiet, gap)
   me.acting, stood = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel", [*dialogs]
   if me.acting: me.promised, me.focused, looks.away = None, True, False
@@ -1172,7 +1174,7 @@ def receive(kind, *x):
   if me.acting and kind != "type": notices[:] = [n for n in notices if n[1] != "bad"]  # what failed is over with his next act
   match [kind, *x]:
     case ["open", about, old, *others]: _opens(about, old or {}, sum(others, []))
-    case ["left", had]: me.left = had
+    case ["left", had]: me.left, me.paper = had, had["paper"]
     case ["kit", name, code]: load(name, code)  # it came or changed while the window stands, and the next one has it from its start
     case ["goes"]:  # a newer build or a new sandbox stands here in a moment
       leaves(); state("said", those=[]).those = notices; do("keep", kept, True)
@@ -1243,7 +1245,6 @@ def _opens(about, old, others):
     if words.strip() and words not in said: said.append(words)
   if me.anew and me.opened: view.agent = me.opened
   me.focused = me.anew or not looks.away  # a terminal tells only a change of it, and a new sandbox heard none
-  if left: me.paper = left["paper"]
   if left and [left.get("session"), left["view"], left["size"]] == [me.session, view.agent, [me.wide, me.height]]: me.held = left["parts"]
 
 def laid(those):
@@ -1258,7 +1259,6 @@ def leaves():
 
 def draw():
   gap, me.quiet = me.quiet, None
-  me.seq += gap == 0
   if gap and me.whole and not me.dirty and me.now < (next_ := min(me.then or 1e300, me.drawn + gap)): me.due = min(me.due or 1e300, next_); return None  # what others write and what is as before shows with the next frame
   me.frame, opens = {}, not me.whole and me.now - me.began < 1
   waits = not me.whole and me.now - me.began < 10 and dialogs

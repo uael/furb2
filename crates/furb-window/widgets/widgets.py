@@ -146,8 +146,8 @@ def _(agent): view.read or setattr(places, agent, [items[where.at].key, where.sk
 def _(agent):
   key, skip = places.get(agent) or ("", 0)
   now.full = True
-  where.at, at = None, next((n for n, i in enumerate(items) if i.key == key), None)
-  if at is not None: stand(at, skip)
+  where.at, where.skip = next((n for n, i in enumerate(items) if i.key == key), None), skip
+  if where.at is not None and not me.held: stand(where.at, skip)  # a held page is as large as it was, and no height is known yet
 
 @on("grown")
 def grown(many, place):
