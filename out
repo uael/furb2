@@ -1,0 +1,5 @@
+breaks-6: holds (50.2 s, 64 of processor)
+laws-4: holds (10.7 s, 9 of processor)
+smooth: holds (63.6 s, 17 of processor)
+walks-1: holds (8.2 s, 25 of processor)
+install: holds (79.1 s, 73 of processor)
