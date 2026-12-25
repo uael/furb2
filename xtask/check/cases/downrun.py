@@ -4,7 +4,7 @@ def downrun(s):
   """The host of a model was down, and `furb run` said nothing for a quarter of an hour. Its daemon knew why all the time."""
   import shutil
   home = s.folder.parents[2] / f"furb-{os.getpid()}d"  # a session of a run has a longer name, and the path of its socket has a bound
-  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions"))
+  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions", "*.part", "*.new"))
   script = lambda tries: (home / "kits/scripted/script.py").write_text(f"""#!{sys.executable}
 import json, time
 for n in range(1, {tries}):

@@ -3,7 +3,7 @@ import shutil, subprocess
 def stands(s):
   """An agent that only told people how it stands, as one that plans first, ended the `furb run` that waited for its answer. One that stands and waits for a person still ends it, since nobody is there."""
   home = s.folder.parents[2] / f"furb-{os.getpid()}s"  # a session of a run has a longer name, and the path of its socket has a bound
-  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions"))
+  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions", "*.part", "*.new"))
   def run(state):
     (home / "kits/scripted/words").write_text(f"""told = furb.call('ask', '@people', 'None', 'so it stands', {state})
 await bash('echo it goes on')

@@ -22,7 +22,7 @@ except Refused: answer({'n': 42})""")
   (built := s.folder / "0.1.0-0123abcde").mkdir()
   law(furb("--version", env={"FURB_ROOT": str(built)}).endswith(" (0123abcde)") and str(s.folder.resolve()) in furb("-V"), "the version is", furb("-V"))
   home = s.folder.parents[2] / f"furb-{os.getpid()}t"  # a session of a run has a longer name, and the path of its socket has a bound
-  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions"))
+  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions", "*.part", "*.new"))
   (home / "kits/scripted/words").write_text("answer(f\"{await ask(int, 'How many doors?', '@people')} doors\")")
   ours, theirs = pty.openpty()
   try:

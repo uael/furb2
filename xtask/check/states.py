@@ -222,7 +222,7 @@ def drawn(name, size, light, plant, real):
   life = LIVES[real]
   f(page := Page())
   base = pathlib.Path(tempfile.mkdtemp(prefix="furb-states-", dir="/tmp")).resolve()
-  shutil.copytree(real / "home", base / "home", symlinks=True, ignore=shutil.ignore_patterns("sessions"))
+  shutil.copytree(real / "home", base / "home", symlinks=True, ignore=shutil.ignore_patterns("sessions", "*.part", "*.new"))
   (base / "room").mkdir(); (base / ".cache").mkdir(); (base / "bin").symlink_to(real / "bin")
   (base / ".cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")  # the compiled interpreter
   if plant:

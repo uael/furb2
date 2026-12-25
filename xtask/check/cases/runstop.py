@@ -3,7 +3,7 @@ import shutil, socket, sqlite3, subprocess
 def runstop(s):
   """Who stopped a run from another place read that nothing of it ran, with exit 1: the run went at the stop, and its daemon with it, before that one had his answer."""
   home = s.folder.parents[2] / f"furb-{os.getpid()}s"  # a session of a run has a longer name, and the path of its socket has a bound
-  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions"))
+  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions", "*.part", "*.new"))
   env = s.env | {"FURB_HOME": str(home)}
   (home / "kits/scripted/words").write_text("await asyncio.sleep(600)")
   (s.work / "big").write_text("red " * 1_000_000)

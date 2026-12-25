@@ -4,7 +4,7 @@ def stubborn(s):
   """One job that could not be stopped at the end of `furb run` kept each other one running, and nobody was told which."""
   mark = f"600.{os.getpid()}"
   home = s.folder.parents[2] / f"furb-{os.getpid()}"  # a session of a run has a longer name, and the path of its socket has a bound
-  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions"))
+  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions", "*.part", "*.new"))
   (home / "kits/scripted/words").write_text(f"""four = [bash('exec sleep {mark}') for _ in range(4)]
 answer(await bash('''until [ "$(pgrep -f '^sleep {mark}' | wc -l)" -eq 4 ]; do sleep 0.05; done
 cd "$TMPDIR/.."; one=$(grep -l 'exec slee[p] {mark}' jobs/*/job.json | head -1); one=$PWD/${{one%/*}}

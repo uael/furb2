@@ -3,7 +3,7 @@ import shutil, signal, sqlite3, subprocess
 def cutask(s):
   """The link of a run was cut while its agent asked a person, so the run never read the question, and waited for an answer to what it had not shown."""
   home = s.folder.parents[2] / f"furb-{os.getpid()}q"  # a session of a run has a longer name, and the path of its socket has a bound
-  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions"))
+  shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions", "*.part", "*.new"))
   env = s.env | {"FURB_HOME": str(home)}
   (home / "kits/scripted/words").write_text("""if me.name == 'kid': answer('blue')
 else:
