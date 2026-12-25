@@ -757,7 +757,7 @@ class Dialog(View):
     lo = max(0, min(at - fit // 2, len(those) - fit))
     rows = [text((str(o), "bold" if i == at else ""), lead="  ", fill="mark" if i == at else "", on=f"choose {i}", cut=True) for i, o in enumerate(those[lo:lo + fit], lo)]
     hint = self.hint or ("Type to filter" if self.options else "Type a value, then press enter")
-    field = edit(self.value, self.caret, hint=hint, lead=pieces(("› ", "accent")), most=max(3, me.height // 3)) if self.value or len(self.options or ()) != 2 else None
+    field = edit(self.value, self.caret, hint=hint, lead=pieces(("› ", "accent")), most=max(3, me.height // 3)) if self.value or len(self.options or ()) not in range(1, 6) else None
     return sheet(self.title, *rows, count=f"{at + 1} of {len(those)}" if len(those) > fit else "", field=field)
   def __call__(self, name, *x):
     lo, hi = self.value[:self.caret], self.value[self.caret:]

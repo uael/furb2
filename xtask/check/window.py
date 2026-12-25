@@ -713,12 +713,12 @@ def palette(w):
   """ctrl+p finds all that he can do, by words in any order, goes on to what a command can be, and gives the draft back."""
   w.resize(130, 34)
   w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.type("a draft")
-  w.type("\x10"); w.until("Search commands, agents and settings"); w.until("Change the model +/model")
-  w.type("session find"); w.until("Find in this session +/find"); w.type("\x15")
+  w.type("\x10"); w.until("Search commands, agents and settings"); w.until(r"Change the model.*\n +/model")
+  w.type("find session"); w.until(r"Find in this session.*\n +/find"); w.type("\x15")
   w.type("zz9"); w.until("Find “zz9” in this session"); w.type("\x15")
-  w.type("new session"); w.until("Begin anew +/clear"); w.type("\x15pause"); w.until("Pause the agent +/pause"); w.type("\x15")
+  w.type("new session"); w.until(r"Begin anew.*\n +/clear"); w.type("\x15pause"); w.until(r"Pause the agent.*\n +/pause"); w.type("\x15")
   w.type("cmdl"); w.until("(?s)Find “cmdl” in this session.*Similar.*Change the model"); w.type("\x15")
-  w.type("model\r"); w.until("script +current"); w.type("\x1b"); w.until("Change the .*/model"); w.type("\x1b"); w.until("a draft"); w.until("Context")
+  w.type("model\r"); w.until("script +current"); w.type("\x1b"); w.until(r"Change the .*\n +/model"); w.type("\x1b"); w.until("a draft"); w.until("Context")
   w.type("\x10hide side\r"); w.until(r"(?s)\A(?!.*Context ▸).*a draft")
   w.type("\x10"); w.until("Lately"); w.until("Show the sidebar")
 
