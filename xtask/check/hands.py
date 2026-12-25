@@ -50,6 +50,7 @@ class Hand:
     self.now[:] = self.now[0] + far, self.now[1] + 1
     said = json.loads(self.kernel.step(json.dumps([*self.now, events])))
     self.out += said["calls"]; self.page = json.dumps(said["waits"] or json.loads(self.page), ensure_ascii=False)
+    assert not (bad := [n for n in self.furb.notices if " failed: " in str(n)]), bad  # a wrap that raises leaves out what it adds and says so in one row alone: the list of all commands had lost its field
   def line(self, **said): self.step(["line", said])
   def entry(self, *said, cause="room"): self.row += 1; self.line(entry={"agent": "main", "row": self.row, "cause": cause, "at": self.now[0], "said": [*said]}); return self.row
   def key(self, *names):
@@ -201,10 +202,28 @@ def stacked(change, kits=()):
   h.key("esc"); assert "of the agent" in room(), f"the view of the agent is not there after his: {room()}"; h.key("esc"); assert "of the agent" in room(), "esc of a draft shut the view of the agent"
   h.key("tab", "esc"); assert "of the agent" not in room() and not h.furb.dialogs, "esc shuts no view"
 
+W, P, K, R = (f"crates/furb-window/widgets/{name}.py" for name in ("widgets", "palette", "window", "recall"))
+def floats(change):
+  """A press beside a menu or a list shuts it and does nothing else, and one on its own ground leaves it open."""
+  h = Hand(change); h.step(["menu", "nothing", 5, 5]); h.step(["click", "tell float"]); assert h.own["now"].menu, "a press on its ground shuts the menu"
+  h.step(["click", "model"]); assert not h.own["now"].menu and not h.own["palette_"](), "a press beside the menu does more than shut it"
+  h.key("ctrl+p"); h.step(["click", "effort"]); assert not h.own["palette_"](), "a press beside the list does more than shut it"
+
+def works(change):
+  """With an agent lit in the list behind @, the arrow to the right opens its work, and what he wrote before that name stays."""
+  h = Hand(change); h.line(agents={"kid": {"model": "opus/high"}}); h.types("ask @ki"); h.rests(); h.key("right")
+  assert h.own["view"].agent == "kid", "its work is not open"
+  h.key("esc"); assert (h.own["view"].agent, h.draft) == ("main", "ask "), (h.own["view"].agent, h.draft)
+
+def taken(change, kits=()):
+  """The arrow up gives back what he said in this session also in a window that has no history of its own."""
+  h = Hand(change, kits); h.entry("message", "@ada", "main", "", "paint the door", cause=""); h.furb.state("from here").took, h.furb.me.whole = False, True; h.step(); h.key("up")
+  assert h.draft == "paint the door", h.draft
+
 def signed_in(change):
   """A sign-in that is lit behind /model only since no model was known yet gives way to the first model, and one that he chose stays."""
   for moved in False, True:
-    h = Hand(change); h.own["usage"] = lambda: {"ada_login": [[], "Sign in"], "bob_login": [[], "Sign in by hand"]}
+    h = Hand(change); h.own["usage"] = lambda: {"ada_login": [[], "Sign in", "", "Sign in"], "bob_login": [[], "Sign in by hand", "", "Sign in by hand"]}
     h.types("/model "); h.rests(); h.key(*["down"] * moved); h.step(far=1)
     key = next(c[1]["look"] for c in h.out if c[0] == "send" and "models" in str(c[1].get("look")))
     h.line(seen=key, models=[{"name": "opus", "ready": True, "why": "", "has": {}}]); h.step(far=1)
@@ -274,7 +293,6 @@ def took(change):
   except IndexError as why: said = f"it raises {why}"
   assert "exit 1" in said and "false" in said and not h.own["notices"], (said, h.own["notices"])
 
-W, P, K = "crates/furb-window/widgets/widgets.py", "crates/furb-window/widgets/palette.py", "crates/furb-window/widgets/window.py"
 LAWS = [  # each with what it is played with, and the lines of its planted fault
   (twice, (), {W: [("  if me.now - now.since < 1:", "  if a.lasted < 1:")]}), (twice, ("choose",), {CHOOSE: [("and me.now - takes.since < 0.5: takes.since", "and 0: takes.since")]}),
   (digit, (), {W: [("    if me.now - at < 2: said = was + said", "    if 0: said = was + said")]}), (digit, ("choose",), {CHOOSE: [("return press(key, typed + x[0])", "return press(key, x[0])")]}),
@@ -284,7 +302,9 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (first, None, {P: [("(self.pick or not self.value and not self.of) and self.saw and", "self.saw and")]}),
   (opened, ("preferences",), {K: [("d.on, d.asks = me.acting, not me.acting", "d.on, d.asks = True, False")]}), (fields, ("preferences",), {PREFER: [("and form.edit is None: form.update(", ": form.update(")]}),
   (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
+  (works, None, {R: [('[3:] == ["agent"]: name', '[3:] == [""]: name')]}), (taken, ("projects",), {"kits/projects/window.py": [("past.said, from_here.took = [*dict.fromkeys(said_), *past.said]", "past.said, from_here.took = [*past.said]")]}),
   (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
+  (floats, None, {"crates/furb-window/widgets/window.py": [('"shuts", lambda _: False)(what): return', '"shuts", lambda _: False)(what): pass')]}),
   (stacked, ("preferences", "schedule"), {K: [("else self.index(over)", "else len(self)")]}), (stacked, ("preferences", "schedule"), {K: [("return None if taker() else next(", "return next(")]}),
   (signed_in, None, {W: [('(got[0][0][:1] != "/" or at[0] == "@")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
   (apart, None, {W: [("if i.call.value else not i.call.error or i.call.error == \"stopped\" and anew(i.call))", "if i.call.value else 0)")]}),

@@ -24,15 +24,15 @@ def arranges(w):
   def picks(row, act):
     w.until(row); w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)  # on the folder, since a rest that a press ended is told only once the pointer rests again
   last = "Saw the wood" if w.find("Saw the wood( ▴)? +blue")[1] > w.find("Paint the door( ▴)? +red")[1] else "Paint the door"
-  picks(last, "keep it at the top"); w.until(f"▪ shop.*\n.*{last} ▴")
-  picks("Saw the wood", "put it into a group"); w.until("which group"); w.type("Winter\r"); w.until("(?s)▪ Winter.*Saw the wood")
-  picks("Saw the wood", "rename it"); w.until("Name this session"); w.type("\x15Cut\r"); w.until("Cut( ▴)? +blue")
-  picks("Cut", "choose several"); w.until("1 chosen"); w.press(*w.find("Paint the door( ▴)? +red")); w.until("2 chosen"); w.shown("arranges_several")
+  picks(last, "Keep it at the top"); w.until(f"▪ shop.*\n.*{last} ▴")
+  picks("Saw the wood", "Put it into a group"); w.until("which group"); w.type("Winter\r"); w.until("(?s)▪ Winter.*Saw the wood")
+  picks("Saw the wood", "Rename it"); w.until("Name this session"); w.type("\x15Cut\r"); w.until("Cut( ▴)? +blue")
+  picks("Cut", "Choose several"); w.until("1 chosen"); w.press(*w.find("Paint the door( ▴)? +red")); w.until("2 chosen"); w.shown("arranges_several")
   w.press(*w.find("pause +stop")); w.point(9, 9)
-  w.until("Cut( ▴)? +blue +paused"); w.until("Paint the door( ▴)? +red +paused"); assert "chosen" not in w.text(), w.text(); picks("Cut", "(?<!you )let it go on"); w.until(r"Cut( ▴)? +blue +(now|\dm|working)")
+  w.until("Cut( ▴)? +blue +paused"); w.until("Paint the door( ▴)? +red +paused"); assert "chosen" not in w.text(), w.text(); picks("Cut", "Let it go on"); w.until(r"Cut( ▴)? +blue +(now|\dm|working)")
   os.kill(struct.unpack("<I", (w.base / "home/sessions" / ids["Saw the wood"] / "lock").read_bytes()[:4])[0], signal.SIGKILL)
   for _ in range(20):  # until the list says that it ended
-    w.rest(1); w.press(*w.find("Cut( ▴)? +blue"), 2); w.until("rename it"); offers = "pause it" in w.text(); w.type("\x1b"); w.until(r"(?s)\A(?!.*rename it)")
+    w.rest(1); w.press(*w.find("Cut( ▴)? +blue"), 2); w.until("Rename it"); offers = "Pause it" in w.text(); w.type("\x1b"); w.until(r"(?s)\A(?!.*Rename it)")
     if not offers: break
   assert not offers, "one that ended offers a pause, which would begin its furb"
   w.resize(68, 50); w.type("\x02"); w.until("Cut( ▴)? +blue"); w.shown("arranges_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("Paint the door( ▴)? +red")
@@ -99,10 +99,10 @@ def holds_all(w):
   furb("--in", id, "say", "/start_agent ash"); furb("--in", id, "say", "@ash hello"); w.point(9, 9)
 
   def picks(act): w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(9, 9)
-  w.until(row + r" +(now|\dm)"); picks("pause it"); w.until(row + " +paused"); told_by("main")
-  picks("(?<!you )let it go on"); w.until(row + r" +(now|\dm)")
+  w.until(row + r" +(now|\dm)"); picks("Pause it"); w.until(row + " +paused"); told_by("main")
+  picks("Let it go on"); w.until(row + r" +(now|\dm)")
   furb("--in", id, "say", "/pause ash"); w.until("(?m)‖ ash +paused"); told_by("ash")  # its own row says it, and lets it go on
-  w.press(*w.find("‖ ash +paused"), 2); w.until("(?<!you )let it go on"); w.press(*w.find("(?<!you )let it go on")); w.point(9, 9); w.until(r"(?s)\A(?!.*‖ ash)")
+  w.press(*w.find("‖ ash +paused"), 2); w.until("Let it go on"); w.press(*w.find("Let it go on")); w.point(9, 9); w.until(r"(?s)\A(?!.*‖ ash)")
   asks = subprocess.Popen([w.furb, "--in", id, "say", "/run await ask(bool, 'May I paint it red?', '@people')"], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
   own_row = "(?m)" + row + " +asks you$"  # the line above the input says it too, for 30 s
   def cut(high): w.resize(198, high); w.rest(1); return "find another" in w.text()  # how many rows the side has beside the list differs by machine
@@ -123,7 +123,7 @@ def trashes(w):
   bin = pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir, ".Trash") if sys.platform == "darwin" else pathlib.Path(os.environ.get("XDG_DATA_HOME") or pathlib.Path.home() / ".local/share", "Trash/files")
 
   def asks(row):
-    w.until(row); w.press(*w.find(row), 2); w.until("remove it"); w.press(*w.find("remove it")); w.until("Move Sew a coat to the trash")
+    w.until(row); w.press(*w.find(row), 2); w.until("Remove it"); w.press(*w.find("Remove it")); w.until("Move Sew a coat to the trash")
   try:
     asks("Sew a coat +(now|working)"); w.shown("trashes"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Move Sew a coat)"); assert own.exists(), "a no removed it"
     w.resize(68, 50); w.until(r"(?s)\A(?!.*No folder)"); w.type("/sessions\r"); asks("Sew a coat"); w.shown("trashes_narrow"); w.type("\r"); w.until("Sew a coat is in the trash")
@@ -141,21 +141,21 @@ def tends(w):
   def picks(row, act):
     w.until(row); w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)  # on the folder, since a rest that a press ended is told only once the pointer rests again
   w.press(*w.find("9 more idle")); w.until("show fewer"); w.point(9, 9)
-  picks(" ash +idle", "put it into a group"); w.until("which group"); w.type("Trees\r"); w.until(" Trees.*\n.* ash +idle")
-  picks(" birch +idle", "put it into a group"); w.until("which group"); w.type("Trees\r"); w.until(r"(?s) Trees.*\n.* ash +idle.*\n.* birch +idle")
-  picks(" cedar +idle", "keep it at the top"); w.until(r" main .*\n.* cedar ▴ +idle")
-  picks(" cedar ▴ +idle", "rename it"); w.until("Name this agent"); w.type("\x15oak\r"); w.until(r" main .*\n.* oak ▴ +idle")
-  picks(" ash +idle", "rename it"); w.until("Name this agent"); w.type("\x15yew\r"); w.until(r"(?s) Trees.*\n.* yew +idle"); w.shown("tends")
+  picks(" ash +idle", "Put it into a group"); w.until("which group"); w.type("Trees\r"); w.until(" Trees.*\n.* ash +idle")
+  picks(" birch +idle", "Put it into a group"); w.until("which group"); w.type("Trees\r"); w.until(r"(?s) Trees.*\n.* ash +idle.*\n.* birch +idle")
+  picks(" cedar +idle", "Keep it at the top"); w.until(r" main .*\n.* cedar ▴ +idle")
+  picks(" cedar ▴ +idle", "Rename it"); w.until("Name this agent"); w.type("\x15oak\r"); w.until(r" main .*\n.* oak ▴ +idle")
+  picks(" ash +idle", "Rename it"); w.until("Name this agent"); w.type("\x15yew\r"); w.until(r"(?s) Trees.*\n.* yew +idle"); w.shown("tends")
   w.press(*w.find("show fewer")); w.until(r"\d more idle"); w.point(9, 9)
   w.until("(?s) oak ▴ +idle.* Trees.* yew +idle.* birch +idle")
-  picks(" yew +idle", "choose several"); w.until("1 chosen"); w.press(*w.find(" birch +idle")); w.until("2 chosen"); w.shown("tends_several"); w.resize(68, 50); w.type("\x02"); w.until("pause  stop  archive  retire"); w.shown("tends_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("2 chosen"); w.press(*w.find("pause +stop +archive +retire")); w.point(9, 9)
+  picks(" yew +idle", "Choose several"); w.until("1 chosen"); w.press(*w.find(" birch +idle")); w.until("2 chosen"); w.shown("tends_several"); w.resize(68, 50); w.type("\x02"); w.until("pause  stop  archive  retire"); w.shown("tends_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("2 chosen"); w.press(*w.find("pause +stop +archive +retire")); w.point(9, 9)
   w.until(" yew +paused"); w.until(" birch +paused"); assert "chosen" not in w.text(), w.text()
   w.type("\x10"); w.until("Search commands"); w.type("birch"); w.until("Go to birch"); w.type("\x1b"); w.until("Message main")  # what a paused agent offers in its row broke the list of ctrl+p
   # over the room of a narrow window the list stays while he arranges it, and those that are all paused go on by one press
-  w.resize(68, 50); w.type("\x02"); w.until("⌃B"); picks(" yew +paused", "choose several"); w.until("go on  stop"); w.press(*w.find(" birch +paused")); w.until("2 chosen"); w.until("go on  stop  archive  retire"); w.shown("tends_resume")
+  w.resize(68, 50); w.type("\x02"); w.until("⌃B"); picks(" yew +paused", "Choose several"); w.until("go on  stop"); w.press(*w.find(" birch +paused")); w.until("2 chosen"); w.until("go on  stop  archive  retire"); w.shown("tends_resume")
   w.press(*w.find("go on  stop")); w.until(" yew +idle"); w.until(" birch +idle"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until(" yew +idle")
   w.rest(1); w.press(*w.find("Trees")); w.point(9, 9); w.until(r" Trees +2 ▸"); w.shown("tends_folded"); w.press(*w.find(" Trees")); w.until(" yew +idle")
-  picks(" birch +idle", "retire it"); w.until("Retire birch"); w.type("\r"); w.until(r"(?s)\A(?!.* birch +idle)"); w.until(" yew +idle")
+  picks(" birch +idle", "Retire it"); w.until("Retire birch"); w.type("\r"); w.until(r"(?s)\A(?!.* birch +idle)"); w.until(" yew +idle")
 
 
 def unread(w):
@@ -229,7 +229,7 @@ def new_talk(w):
   def opens():
     for _ in range(9):  # a row that comes into the page moves the input
       w.press(*project()); w.rest(1.5)
-      if "Search your projects" in w.text(): return
+      if re.search("Search your projects", w.text()): return
     raise AssertionError(w.text())
   opens(); w.until("▪ +shop"); w.shown("new_talk_list")
   w.type(str(w.base / "none") + "\r"); w.until("No session began: .*No such file"); w.until("┃ Paint")
@@ -252,16 +252,16 @@ def asides(w):
       if re.search("ash +idle +¶ ×", w.text()): return
     raise AssertionError(w.text())
   points(); w.shown("asides_cross"); w.press(*w.find("¶ ×")); w.until("Name this agent"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Name this agent)"); points(); w.press(*w.find("×")); w.until("ash is archived"); w.until(r"Archived +1 ▸"); w.until(r"(?s)\A(?!.*ash +idle)")
-  w.press(*w.find("Archived +1")); w.until(r"Archived *\n.* ash +idle"); w.point(9, 9); w.shown("asides")
+  w.press(*w.find("Archived +1")); w.until(r"Archived\b.*\n.* ash +idle"); w.point(9, 9); w.shown("asides")
   at, seen = "main", set()
   for _ in range(9):  # the one that spoke last stands first, so on a busy machine the order can change between two keys
     w.type("\x1b[Z"); w.until(rf"to (?!{at} )\w+ +script"); at = re.search(r"to (\w+) +script", w.text())[1]; seen.add(at)
     if seen == {"cedar", "birch", "main"}: break
   assert seen == {"cedar", "birch", "main"}, seen
-  w.until(r"Archived *\n.* ash +idle"); w.press(*w.find("ash +idle")); w.until("to ash +"); w.until(r"(?s)\A(?!.*Archived)")
-  picks("ash +idle", "archive it"); w.until("to main +script"); w.until(r"Archived *\n.* ash +idle"); w.press(*w.find("Archived")); w.until(r"Archived +1 ▸")
-  picks("birch +idle", "choose several"); w.until("1 chosen"); w.press(*w.find("all  cancel")); w.until("3 chosen"); w.shown("asides_several"); w.press(*w.find("archive +retire")); w.point(9, 9); w.until(r"Archived +3 ▸"); w.shown("asides_folded")
-  w.press(*w.find("Archived")); w.until("birch +idle"); picks("birch +idle", "bring it back"); w.until(r"(?s) birch +idle.*Archived"); w.press(*w.find("Archived")); w.until(r"Archived +2 ▸")
+  w.until(r"Archived\b.*\n.* ash +idle"); w.press(*w.find("ash +idle")); w.until("to ash +"); w.until(r"(?s)\A(?!.*Archived)")
+  picks("ash +idle", "Archive it"); w.until("to main +script"); w.until(r"Archived\b.*\n.* ash +idle"); w.press(*w.find("Archived")); w.until(r"Archived +1 ▸")
+  picks("birch +idle", "Choose several"); w.until("1 chosen"); w.press(*w.find("all  cancel")); w.until("3 chosen"); w.shown("asides_several"); w.press(*w.find("archive +retire")); w.point(9, 9); w.until(r"Archived +3 ▸"); w.shown("asides_folded")
+  w.press(*w.find("Archived")); w.until("birch +idle"); picks("birch +idle", "Bring it back"); w.until(r"(?s) birch +idle.*Archived"); w.press(*w.find("Archived")); w.until(r"Archived +2 ▸")
   env = {**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}
   id = json.loads(subprocess.run([w.furb, "sessions", "--json"], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout)["sessions"][0]["id"]
   asks = subprocess.Popen([w.furb, "--in", id, "say", """/run talk('cedar', command="/run await ask(bool, 'May I paint it red?', '@people')")"""], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -100,7 +100,7 @@ def in_a_pane(w):
     comes(lambda now: now["focus"] == block or len(now["made"]) > 1, f"{what} did not go to the pane that stands")
     assert len(desk.now["made"]) == 1, f"{what} opened a second pane: {desk.now}"
   again(lambda: w.type("/beside writer\r"), "the command")
-  def menu(): w.press(*w.find("writer +(idle +)?(now|\\d+[ms])"), 2); w.until("open it in a pane"); w.press(*w.find("open it in a pane"))
+  def menu(): w.press(*w.find("writer +(idle +)?(now|\\d+[ms])"), 2); w.until("Open it in a pane"); w.press(*w.find("Open it in a pane"))
   again(menu, "the menu")
   desk.put({**desk.now, "focus": "block:me"})
   settings.write_text(settings.read_text() + 'kits.rex.agents = ["writer", "helper"]\n')

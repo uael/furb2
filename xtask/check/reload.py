@@ -204,13 +204,13 @@ def menu(planted=""):
   w, base = opened(SHORT, planted)
   try:
     x, y = w.find("Part \\d+")
-    w.press(x, y, 2); w.until("copy the last answer"); w.rest(0.5)
+    w.press(x, y, 2); w.until("Copy the last answer"); w.rest(0.5)
     began = w.raw.count(BEGINS)
     os.utime((base / "ready/furb").resolve(), (time.time() - 5,) * 2)
     late = time.monotonic() + window.LAST
     while w.raw.count(BEGINS) == began and "furb updates itself" not in w.text(): w.read(0.05); assert time.monotonic() < late, "no word of the newer build:\n" + w.text()
     w.rest(1.5)
-    if w.raw.count(BEGINS) != began or "copy the last answer" not in w.text(): return ["waits: the newer build took the window with a menu open"]
+    if w.raw.count(BEGINS) != began or "Copy the last answer" not in w.text(): return ["waits: the newer build took the window with a menu open"]
     w.type("\x1b"); late = time.monotonic() + window.LAST
     while w.raw.count(BEGINS) == began: w.read(0.05); assert time.monotonic() < late, "waits: the newer build never came"
     print("  menu: the newer build waited for it", flush=True)

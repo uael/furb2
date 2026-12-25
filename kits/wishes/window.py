@@ -328,7 +328,7 @@ def _(id): return [(f"{when(r['at'])}  " if r.get("at") else "", "dim"), (short(
 @menu("ended")
 def _(id):
   r = of_id(id)
-  return [["show it in the list", lambda: pressed(f"ended {id}")], ["copy it", lambda: copy("\n".join([*quotes(r), r.get("result", "")]).strip())]] + [["reopen it", lambda: send(command=f"/reopen_wish {id}", to=me.first)]] * (r["state"] != "open") if r else []
+  return [[flat(r["words"]), None], ["show it in the list", lambda: pressed(f"ended {id}")], ["copy it", lambda: copy("\n".join([*quotes(r), r.get("result", "")]).strip())]] + [["reopen it", lambda: send(command=f"/reopen_wish {id}", to=me.first)]] * (r["state"] != "open") if r else []
 
 def order_():
   """What waited for his look when he opened the list, then what is open, what holds always, and what is over. No row moves while he reads."""

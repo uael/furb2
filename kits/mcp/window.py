@@ -163,7 +163,7 @@ def _(rows): Servers().move(-1 if rows < 0 else 1)
 @menu("mcp")
 def _(name):
   r = next((r for r in those() if r.name == name), None)
-  return [[words, lambda what=what: act(what, r)] for _, words, what in stands(r)[3]] if r else []
+  return [[name, None], *[[words, lambda what=what: act(what, r)] for _, words, what in stands(r)[3]]] if r else []
 @tip("mcp")
 def _(name):
   r = next((r for r in those() if r.name == name), None)

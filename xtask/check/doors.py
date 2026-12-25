@@ -36,7 +36,7 @@ WAITS = "tab to choose|tab or click to answer|tab +use this view"  # a question 
 CASES = {
   "graph": ("/graph", "Graph +1 agent", True),
   "copy": ("/copy", COPIED, False), "export": ("/export", r"copied \d+ messages? as Markdown", False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "Stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
-  "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*today", True),
+  "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*Today", True),
   "openrouter_login": ("/openrouter_login", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "repair_furb": ("/repair_furb", "does not repair itself in this session", True), "config": ("/config", "Memory limit per command", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),
   "tasks": ("/tasks", "Find or add a task", True), "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "members": ("/members", "is here, can run commands, owner", False),

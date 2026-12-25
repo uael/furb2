@@ -113,6 +113,13 @@ def keyed(name):
   *held, last = name.split("+")
   return "".join({"ctrl": "⌃", "shift": "⇧", "alt": "⌥"}.get(k, k + "+") for k in held) + (last.upper() if len(last) == 1 else keyed(last))
 
+def toggle(on, *ways, keyed_="", air=2):
+  """A switch, as pieces: each way as (its name, what a press does), the one that is on lit to its edges, then the key to the next one."""
+  pad, gap = ("", " ", "  ")[air], "" if air else " "
+  those = [((pad + name + pad, "bold mark" if does == on else "dim", does), gap) for name, does in ways]
+  after = ways[([does for _, does in ways].index(on) + 1) % len(ways)][1] if keyed_ else ""
+  return [piece for pair in those for piece in pair if piece] + [(f" {keyed(keyed_)}", "faint", after)] * bool(keyed_)
+
 def sheet(title, *rows, count="", told="", field=None, said=None):
   """A panel over the page, one plate that grows up from the input: its title, the way out for who has no keyboard, its rows, and below a line the field in which he types."""
   head = text((title, "bold"), (f"  {told}" * bool(told), "dim"), (f"  {count}" * (count != ""), "faint"), right=[("      esc", "faint", "key esc"), (" ×", "dim", "key esc")])
@@ -122,7 +129,11 @@ def hints(*those, right=None, last=(), on="key", left=None):
   size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
   if left is None: left, those, last = show("standing") or [], those if last else those[:-1], last or those[-1:]  # of the keys of a view the last one is the way out
   if over_page() and me.width < 90: last = [one for one in last if one[0] != "esc"]  # the corner of the sheet has it
-  if left and me.width < 80 and sum(len(p[0]) for p in left) + sum(map(size, [*those[:1], *last])) + 5 + 2 * edge() > me.width: left = []  # what he can do goes first
+  room = lambda: me.width - 2 * edge() - sum(len(p[0]) for p in left) - 3 * bool(left)
+  if left and me.width < 80 and sum(map(size, [*those[:1], *last])) + 2 > room(): left = []  # what he can do goes first
+  if dialogs and sum(map(size, (*those, *last))) > room() + 1:  # what the keys of a view do is never left out, so a narrow window has a second row of them
+    n = next(n for n in range(len(those), -1, -1) if sum(map(size, those[:n])) < room())
+    if 0 < n: return column(hints(*those[:n], on=on, left=left), *(below[2] if (below := hints(*those[n:], last=last, right=right, on=on, left=[]))[0] == "c" else [below]))
   shown, fixed = [], 2 + 2 * edge() + 3 * bool(left) + sum(len(p[0]) for p in [*pieces(right or []), *(left or [])]) + sum(map(size, last))
   fit = [one for n, one in enumerate(those, 1) if fixed + sum(map(size, those[:n])) - 3 * (not right) <= me.width]
   tight = not right and fixed + sum(map(size, fit)) > me.width  # past the edge the blanks after the last one began a second row
@@ -311,7 +322,7 @@ def beside_(those, wide):
     if x and (x[0] == "picture" or held and x[0] == "t" and not x[2]): held.append(x); continue
     shots_ = [one for one in held if one[0] == "picture"]
     share = wide // max(1, len(shots_)) - 2
-    if len(shots_) > 1 and me.cell and share >= 24: held = [row(*[column(picture(*one[1:], share), w=share + 2) for one in shots_]), text("")]
+    if len(shots_) > 1 and me.cell and share >= 24: held = [row(*[column(picture(*s[1:], share), w=share + 2) for s in shots_]), text("")]
     made += [*held, x] if x else held
     held = []
   return made
@@ -721,6 +732,8 @@ class Dialog(View):
     self.value = value = half.texts.get(self.of, value)
     self.pick, self.caret, self.done = 0, len(value), loop.create_future()
     dialogs.append(self)
+  def shuts(self, what):
+    if self.on and not self.lines and what not in ("choose", "level"): self.end(None); return True
   def end(self, value):
     super().end()
     if value is not None: half.texts = {k: v for k, v in half.texts.items() if k != self.of}
@@ -1331,6 +1344,7 @@ def asks_keys():
 def pressed(name):
   """A press on a thing. The function of its first word takes it, else the newest dialog or key that asked for a click."""
   what, _, rest = name.removeprefix("tell ").partition(" ")  # a large ground takes a press and lights nothing
+  if what == "float" or what != "key" and dialogs and getattr(dialogs[-1], "shuts", lambda _: False)(what): return  # beside what stands over the page a press shuts that alone
   me.tip = None
   emit("pressed", name)
   f = sorts("click").get(what)
@@ -1372,7 +1386,7 @@ def receive(kind, *x):
       for shot in shots.values(): shot.asked = 0
       me.told = False
       # In the order in which they were said: a window that began anew read them sorted by their keys, where 10 comes before 2.
-      for one in sorted(state("sent").values(), key=lambda one: (one["at"], len(one["line"]["key"]), one["line"]["key"])): do("send", one["line"])
+      for one in sorted(state("sent").values(), key=lambda o: (o["at"], len(o["line"]["key"]), o["line"]["key"])): do("send", one["line"])
     case ["lost", why]:
       if me.linked or not me.since: me.since = me.now
       me.linked, me.why, me.asking = False, why, None

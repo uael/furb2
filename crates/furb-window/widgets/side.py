@@ -35,7 +35,7 @@ def waited(agent):
   on, got = sorted((a for a in running(agent) if a.kind == "ask" and a.by and not posture(a.words)), key=lambda a: a.at), {}
   for a in on:
     for name in holds_up(a.words[0].lstrip("@")): got.setdefault(name, a.at)
-  return got or {named(agent, name): getattr(calls.get((agent, name)), "at", me.now) for those in waits.get(agent, {}).values() for name in those}
+  return got or {named(agent, n): getattr(calls.get((agent, n)), "at", me.now) for those in waits.get(agent, {}).values() for n in those}
 
 def does_(how): return "".join(s for s, *_ in pieces(how[3]))  # what an agent does, for each list that names it
 

@@ -124,7 +124,9 @@ def _(those):
 @key("right")
 def _():
   if leveler(1): return
-  if more_ := rest(): change(draft.caret, draft.caret, more_)
+  got, at = found(), word()
+  if got and at[0] == "@" and got[now.pick % len(got)][3:] == ["agent"]: name = got[now.pick % len(got)][0]; change(at[2] - 1, draft.caret); go(name)  # the work of the agent that is lit, as a press on its row in the side
+  elif more_ := rest(): change(draft.caret, draft.caret, more_)
   else: draft.caret = beside(draft.text, draft.caret, 1)
 @key("alt+right", "ctrl+right", "alt+f")
 def _():

@@ -388,7 +388,7 @@ def whole(room):
   if not rows: return middle(column(text(("Nothing changed.", "bold")), "", text((f"The folder holds what {since()} holds.", "dim"))))
   view.pick = max(0, min(view.pick, len(rows) - 1))
   pull = stands()[1]
-  high = max(3, me.height - 8 - len(key_rows()) - ("title" in pull))  # what the top, the head, the foot and the least of middle() leave
+  high = max(3, me.height - 8 - (len(does[2]) if (does := does_now())[0] == "c" else 1) - ("title" in pull))  # what the top, the head, the foot and the least of middle() leave
   wide, (lines, line_of) = across() - listed(), laid_out(rows)
   at = line_of[view.pick]
   marked = {name(r) for r in picked(rows)} if view.mark else ()
@@ -425,21 +425,16 @@ def typed(box): return None if panel in dialogs and dialogs[-1] is panel else bo
 @wrap("foot")
 def keys(foot):
   if panel not in dialogs or own.box in dialogs: return foot
-  return column(*[row(text("  "), *line) for line in key_rows()])
+  return does_now()
 
-def key_rows():
-  """What each key does now, in as many rows as they need: a narrow window shows them on a second one, and a comment that waits adds two."""
+def does_now():
+  """What each key does now, in as many rows as they need."""
   notes, rows = len(view.notes), seen_rows()
   r = rows[view.pick] if view.pick < len(rows) else None
   sort, said, picks_ = r[0] if r else "", r and talk_at(r), chosen()
   files_ = f" {many(len(picks_), 'file')}" if picks_ else ""
   does = [("enter", {"f": ("open" if r[3] in view.shut else "fold") + files_ * (r[3] in picks_), "d": "answer"}.get(sort, "comment")), *[("space", "take out" if r[3] in picks_ else "choose")] * (sort == "f"), ("a", f"ask about{files_}" if picks_ else "answer" if said else "ask here"), *[("d", "settle")] * bool(said), *[("shift+down", "more files" if sort == "f" else "more lines")] * (sort != "d"), *[("f", "ask about the folder")] * (sort == "f" and not picks_ and "/" in r[3])] if r else []
-  lines, wide = [[]], 0
-  for k, what in [*does, *[("s", f"send {many(notes, 'comment')}"), ("g", "to GitHub")] * bool(notes), *[("l", "files"), ("tab", "next file")] * (len(own.kinds) > 1 and not picks_), *[("]", "next change"), ("t", "review")] * (not picks_), ("c", f"commit{files_}"), *[("p", "pull request"), ("r", "refresh")] * (not picks_), ("esc", "clear" if view.mark or picks_ else "close")]:
-    size = len(f"{keyed(k)} {what}   ")
-    if lines[-1] and wide + size > me.width - 6: lines.append([]); wide = 0
-    lines[-1].append(text((keyed(k), ""), (f" {what}   ", "dim"), on=f"changing {k}")); wide += size
-  return lines
+  return hints(*[(k, what, k) for k, what in [*does, *[("s", f"send {many(notes, 'comment')}"), ("g", "to GitHub")] * bool(notes), *[("l", "files"), ("tab", "next file")] * (len(own.kinds) > 1 and not picks_), *[("]", "next change"), *[("m", "where it was made")] * bool(r and "maker" in sorts("click")), ("t", "review")] * (not picks_), ("c", f"commit{files_}"), *[("p", "pull request"), ("r", "refresh")] * (not picks_), ("esc", "clear" if view.mark or picks_ else "close")]], on="changing")
 
 def ask_again(since=""):
   own.waits = True
@@ -560,6 +555,7 @@ def panel(key, *x):
     case "d" if r: notice("no discussion is open here", "warn", 4)
     case "s": told()
     case "g": posted()
+    case "m" if r: pressed(f"maker {r[3]}")
     case "t": send(command="/pr_threads", to=own.agent)
     case "c": return committed()
     case "p": return requested()
@@ -575,6 +571,8 @@ def panel(key, *x):
     case "click" if x[0].startswith("changed file "): goes_to(x[0][13:])
     case "click" if x[0].startswith("changed folder "): return asks([], x[0][15:])
 
+@menu("changed")
+def _(which): return [pair for one in brought["menu", "file"] for pair in one[3](which[5:])] if which[:5] == "file " else []
 @click("changing")
 def _pressed(which): return panel(" " if which == "space" else which)
 @menu("change")

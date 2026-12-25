@@ -39,3 +39,11 @@ def held(commit, root):
   whole = subprocess.run(["git", "archive", "--format=tar", commit, "crates"], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
   if whole.returncode: return total({})
   with tarfile.open(fileobj=io.BytesIO(whole.stdout)) as tar: return total({one.name: tar.extractfile(one).read().decode() for one in tar if one.isfile() and one.name.endswith((".rs", ".py"))})
+
+if __name__ == "__main__":  # what a change costs, and the lines that a word less makes one
+  root = pathlib.Path(__file__).resolve().parents[2]
+  names = subprocess.run(["git", "ls-files", "crates"], cwd=root, capture_output=True, text=True, check=True).stdout.split("\n")
+  files = {name: (root / name).read_text() for name in names if name.endswith((".rs", ".py")) and (root / name).is_file()}
+  print("here", total(files), "main", held("origin/main", root), "at most", ALLOWED)
+  for name, text in files.items():
+    if ships(name, text).get("Python"): print(*[f"{name}:{n} has {len(line)} signs: {line.strip()[:90]}" for n, line in enumerate(text.splitlines(), 1) if WIDE < len(line) <= WIDE + 8], sep="\n", end="\n" * any(WIDE < len(line) <= WIDE + 8 for line in text.splitlines()))

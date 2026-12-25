@@ -161,7 +161,7 @@ def _(at):
   if not (one := under(at)): return []
   kind, what = chips.held[one[2]]
   first = ["put the text back", lambda: back_as_text(*one)] if kind == "paste" else ["choose another", lambda: does(one)] if kind == "skill" else ["open it", lambda: pressed(f"file {what}")]
-  return [first, ["copy it" if kind == "paste" else "copy its name" if kind == "skill" else "copy its path", lambda: copy(what)], ["take it out", lambda: change(*one[:2])]]
+  return [["Pasted text" if kind == "paste" else what, None], first, ["copy it" if kind == "paste" else "copy its name" if kind == "skill" else "copy its path", lambda: copy(what)], ["take it out", lambda: change(*one[:2])]]
 
 @wrap("input")
 def chipped(box_):
@@ -234,7 +234,7 @@ def _(which): folds[f"pasted {which}"] = not folds.get(f"pasted {which}"); hold(
 @tip("pasted")
 def _(which): return [(short(of_paste(which)[1].strip().split("\n")[0], 90), ""), ("   click to " + ("fold" if folds.get(f"pasted {which}") else "open"), "faint")]
 @menu("pasted")
-def _(which): return [["copy it", lambda: copy(of_paste(which)[1])], ["put it into my message", lambda: quote(taken("paste", of_paste(which)[1]) + " ")]]
+def _(which): return [["Pasted text", None], ["copy it", lambda: copy(of_paste(which)[1])], ["put it into my message", lambda: quote(taken("paste", of_paste(which)[1]) + " ")]]
 @click("skill")
 def _(name): quote(taken("skill", name, f"${name}") + " ")
 @tip("skill")

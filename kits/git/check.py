@@ -451,13 +451,13 @@ def picks_files(w):
   """He chooses several files by the second button, a click, shift with an arrow and space, and commits these alone, also one with a blank in its name, or asks about them in one message."""
   import time
   assert _shell("git init -q . && git config user.email a@b && git config user.name a && for n in 1 2 3 4 5; do echo one > \"f $n.txt\"; done; git add . && git commit -qm first && for n in 1 2 3 4 5; do echo two$n >> \"f $n.txt\"; done", "", w.room)[0] == 0
-  w.until("to main +script"); w.type("/changes\r"); w.until("Changes +5 files"); w.press(*w.find("f 2[.]txt  "), 2); w.until("choose several"); w.press(*w.find("choose several"))
+  w.until("to main +script"); w.type("/changes\r"); w.until("Changes +5 files"); w.press(*w.find("f 2[.]txt  "), 2); w.until("Choose several"); w.press(*w.find("Choose several"))
   w.until("◉ f 2[.]txt"); w.until("○ f 3[.]txt"); w.until("commit 1 file"); w.press(*w.find("f 4[.]txt  ")); w.until("◉ f 4[.]txt"); w.until("commit 2 files")
   w.type("\x1b[1;2B"); w.until("◉ f 5[.]txt"); w.until("commit 3 files"); w.shown("picks_files"); w.type(" "); w.until("○ f 5[.]txt"); w.until("ask about 2 files")
   w.type("c"); w.until("Commit these 2 files"); w.type("Two of them\r"); late = time.monotonic() + 60
   while "Two of them" not in (said := _shell("git log -1 --format=%s --name-only", "", w.room)[1]): w.rest(0.3); assert time.monotonic() < late, said + w.text()
   assert said.split("\n")[2:4] == ["f 2.txt", "f 4.txt"], said
-  w.until("Changes +3 files"); assert "refreshing" not in w.text(), w.text(); w.press(*w.find("f 1[.]txt  "), 2); w.until("choose all files"); w.press(*w.find("choose all files")); w.until("ask about 3 files"); w.type("a"); w.until("Ask about 3 files"); w.type("why these\r"); w.type("\x1b"); w.until("About f 1.txt, f 3.txt, f 5.txt")
+  w.until("Changes +3 files"); assert "refreshing" not in w.text(), w.text(); w.press(*w.find("f 1[.]txt  "), 2); w.until("Choose all files"); w.press(*w.find("Choose all files")); w.until("ask about 3 files"); w.type("a"); w.until("Ask about 3 files"); w.type("why these\r"); w.type("\x1b"); w.until("About f 1.txt, f 3.txt, f 5.txt")
 
 def shows_threads(w):
   """What reviewers said stands at its line, also at one that did not change. A comment that GitHub does not take stays."""

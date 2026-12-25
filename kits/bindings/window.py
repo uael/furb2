@@ -219,4 +219,25 @@ def goes_to(which):
 def _(which):
   agent, program, n, name = which.split(" ")
   those = sorts("menu")["line"](line_of(which)) if any(a.line == int(n) for a in programs.get((agent, program), [])) else []
-  return [["Go to definition", lambda: goes_to(which)]] * bool(bound(which)) + [[f"copy {name}", lambda: copy(name)], *those]
+  return [[name, None], *[["Go to definition", lambda: goes_to(which)]] * bool(bound(which)), [f"copy {name}", lambda: copy(name)], *those]
+
+
+def maker(what):
+  """The call that changed a file last, made an image or began an agent."""
+  same = lambda path: f"/{what}".endswith("/" + path.lstrip("~/")) or f"/{path}".endswith("/" + re.sub(r":\d+$", "", what).lstrip("~/"))
+  own = [a for a in calls.values() if a.end is not None and not a.error and a.words]
+  return next((a for a in reversed(own) if a.kind in ("write", "edit") and same(str(a.words[0])) or a.kind == "talk" and "begin" in a.words[1] and a.value == what), None) or next((a for a in reversed(own) if a.kind == "bash" and what.rpartition("/")[2] in str(a.words[0])), None)
+
+
+@click("maker")
+def _(what):
+  """To the line that made it, with the way back."""
+  if not (a := maker(what)): return notice("Nothing in this session made it", "hint")
+  dialogs[:] = [d for d in dialogs if isinstance(d, Dialog)]  # a view that led here ends
+  if a.agent != view.agent: go(a.agent)
+  if (key := next((f"{agent} {name}" for (agent, name), those in programs.items() if a in those), "")) and any(i.key == key for i in items): pressed(f"leads {key} {what.rpartition('/')[2]}")
+  else: notice("It was made further up, before what is loaded here", "hint")
+
+
+@menu("file")
+def _(where): return [["show where it was made", lambda: pressed(f"maker {where}")]] * bool(maker(where))

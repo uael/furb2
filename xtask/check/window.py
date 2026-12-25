@@ -975,9 +975,9 @@ def mouse(w):
   assert tip != foot and w.text().splitlines()[-1] != tip, "what rested before a drag leaves its tip for ever: " + tip
   had = w.text()
   w.press(*w.find("Ran "), 2); w.rest(0.4)
-  assert "copy" in w.text() and "copy" not in had, w.text()
+  assert "Copy what it printed" in w.text() and "Copy" not in had, w.text()
   w.type("\x1b"); w.rest(0.4)
-  assert "copy" not in w.text().replace("copies", ""), w.text()
+  assert "Copy" not in w.text(), w.text()
   w.point(1, 1)
   for _ in range(12):  # the same by the keys
     w.type("\x1b[1;3A"); w.rest(0.1)

@@ -141,7 +141,7 @@ def context(wide):
   mark, share, rows = "≈ " * about, used / (window or 1), []
   one = lambda name, n, color, on_=False, some="", **o: text((name, "bold" if on_ else ""), (some, "faint"), lead=("■ ", color), right=[] if not used and not me.known else [(thousands(n), "" if on_ else "dim"), (f"{n / window:>7.1%}" if window else "", "faint")] if name != "Everything" else [(exactly(n), "" if on_ else "dim"), (f" of {thousands(window)}" if window else "", "faint")], cut=True, fill="mark" if on_ else "", **o)
   if fills.open:  # it grows upward, so no row moves under the pointer
-    rows = [*largest(wide), *earlier(), *[text(*[(f"  {by}  ", "bold mark" if by == way else "dim", f"by {by}") for by in ("Kind", "Cache")], cut=True), text("")] * (not of.get("upto"))]
+    rows = [*largest(wide), *earlier(), *[text(*toggle(f"by {way}", ("Kind", "by Kind"), ("Cache", "by Cache")), cut=True), text("")] * (not of.get("upto"))]
     those = [text((model, "dim"), cut=True)] * bool(model) + [one("Everything", used, "dim", bool(view.read) and not of.get("kind"), on="kind ")]
     those += [one(kind, sum(names.values()), ink(kind), of.get("kind") == kind, how_many(kind, names), on=f"kind {kind}") for kind, names in holds.items()]
     those += [one("Free", max((window or 0) - used, 0), "line")] * bool(window)
@@ -200,7 +200,7 @@ def _(kind):
   open_ = view.read and view.read["kind"] == kind and view.read["at"] is None
   return [(f"{kind or 'Everything'}  ", ""), (kinds()[kind][1] if kind else "all that its model reads, from first to last", "dim"), ("   click to " + ("open it" if not open_ else "show everything" if kind else "go back"), "faint")]
 @menu("context")
-def _(_): return [["fold it" if fills.open else "show what fills it", turns]]
+def _(_): return [["Context", None], ["fold it" if fills.open else "show what fills it", turns]]
 
 @command
 def context_():

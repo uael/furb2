@@ -506,7 +506,7 @@ def _(those):
 def _(whose):
   if "/" in whose[1:] and whose.startswith(f"{me.session}/"): return []  # a group of agents
   at = placed(whose)
-  return [["new session here", lambda: begins(at)]] * bool(at) + [["show what stands in it" if folded(whose) else "fold it", lambda: pressed(f"heading {whose}")]]
+  return [[whose.rpartition("/")[2], None], *[["new session here", lambda: begins(at)]] * bool(at), ["show what stands in it" if folded(whose) else "fold it", lambda: pressed(f"heading {whose}")]]
 
 # The agents of this session. One stands in what he chose as session/name.
 
@@ -658,13 +658,13 @@ def _(id):
   state_ = next((one.get("state") for one in show("siblings") or [] if one["id"] == id), "")
   all_ = choices(id, "switch", [["go there", lambda: pressed(f"switch {id}")]], state_ == "works", [["archive it", lambda: does("archive", [id])], ["retire it", lambda: pressed(f"retires {id}")] if "/" in id else ["remove it", lambda: pressed(f"removes {id}")]])
   if state_ == "ended": all_ = [one for one in all_ if one[0] != "pause it"]
-  if " " in id: return [one for one in all_ if one[0] in ("go there", "let it go from the top", "keep it at the top", "put it into a group")]  # one of another machine
-  return all_ if id != me.session else [one for one in all_ if one[0] in ("rename it", "put it into a group", "pause it", "let it go on", "stop its work")]
+  mine = ("rename it", "put it into a group", "pause it", "let it go on", "stop its work") if id == me.session else ("go there", "let it go from the top", "keep it at the top", "put it into a group") if " " in id else ()  # a blank: one of another machine
+  return [[called(id), None], *[one for one in all_ if not mine or one[0] in mine]]
 
 @menu("agent", "how")
 def _(agent):
-  all_ = choices(id_of(agent), "agent", [["go there", lambda: pressed(f"agent {agent}")]], any(a.by for a in running(agent)), [["copy its name", lambda: copy(agent)], ["bring it back", lambda: tell(act="beside", id=id_of(agent))] if id_of(agent) in chose("aside", []) else ["archive it", lambda: does("archive", [id_of(agent)])], ["retire it", lambda: pressed(f"retires {id_of(agent)}")]])
-  return all_ if agent != me.first else [one for one in all_ if one[0] not in ("let it go from the top", "keep it at the top", "put it into a group", "choose several", "archive it", "retire it")]
+  all_ = choices(id_of(agent), "agent", [["go there", lambda: pressed(f"agent {agent}")]], any(a.by for a in running(agent)), [*[["show where it began", lambda: pressed(f"maker {agent}")]] * ("maker" in sorts("click")), ["copy its name", lambda: copy(agent)], ["bring it back", lambda: tell(act="beside", id=id_of(agent))] if id_of(agent) in chose("aside", []) else ["archive it", lambda: does("archive", [id_of(agent)])], ["retire it", lambda: pressed(f"retires {id_of(agent)}")]])
+  return all_ if agent != me.first else [one for one in all_ if one[0] not in ("show where it began", "let it go from the top", "keep it at the top", "put it into a group", "choose several", "archive it", "retire it")]
 
 @click("own")
 def _(_): go(me.first)
@@ -682,6 +682,15 @@ def _(*_):
   if got is None: return
   sent.at, sent.got, sent.all = me.now, got.get("said", []), None
   seen.pop(json.dumps({"kit": "projects", "said": said}), None)  # it is 200,000 letters, and stands here now
+
+from_here = state("from here", took=False)
+@on("drawn")
+def _(*_):
+  """A window with no history of its own, such as one on another machine, takes what he said in this session from its rows, once."""
+  if from_here.took or not me.whole: return
+  past = state("past")
+  said_ = [i.text for i in every[-2000:] if i.sort == "talk" and i.who == "@" + me.who and i.text.strip() and not getattr(i, "answers", False) and i.text not in past.said and not me.secret.search(i.text)]
+  past.said, from_here.took = [*dict.fromkeys(said_), *past.said][-2000:], True
 
 @widget("all sent")
 def all_sent():

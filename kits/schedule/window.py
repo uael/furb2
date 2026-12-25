@@ -97,7 +97,7 @@ def _(rows): Jobs().move(-1 if rows < 0 else 1)
 @menu("job")
 def _(which):
   r = next((r for r in those() if name(r) == which), None)
-  return [[word, lambda does=does: call("schedule", lambda: act(does, r))] for _, word, does in acts(r)] if r else []
+  return [[r.what, None], *[[word, lambda does=does: call("schedule", lambda: act(does, r))] for _, word, does in acts(r)]] if r else []
 @tip("job")
 def _(which):
   r = next((r for r in those() if name(r) == which), None)
