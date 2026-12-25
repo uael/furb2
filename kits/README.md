@@ -190,7 +190,7 @@ A widget gives one of these:
 | Option of `text` | What it does |
 |---|---|
 | `lead`, `right`, `rest` | stand before the first row, at its end, and fill what is free between |
-| `cut=True`, `char=True` | one row with `…`, or a wrap at any sign |
+| `cut=True`, `role="code"` | one row with `…`, code wraps anywhere |
 | `most=4`, `tail=True`, `measure=72` | so many rows, the last ones, a wrap at that column |
 | `fill`, `on` | the ground of the row, and its name for a press |
 

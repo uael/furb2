@@ -267,7 +267,7 @@ class Graph(View):
         sign, look_, on = got.get((x, y)) or (" ", "", f"tell lay {x // 12 * 12 + 6} {y // 4 * 4 + 2}")
         if (look_, on) == was: row_[-1][0] += sign
         else: row_.append([sign, look_, on]); was = look_, on
-      rows.append(text(*[tuple(p) for p in row_], cut=True, char=True))
+      rows.append(text(*[tuple(p) for p in row_], cut=True, role="code"))
     head = text(("Graph  ", "bold accent"), (many(len(living()), "agent"), "dim"), (f"  {works} working" if works else "", "faint"), right=[("  −  ", "dim" if near() else "faint", "nearer -1"), (("far", "middle", "near")[near()], "faint"), ("  +  ", "dim" if near() < 2 else "faint", "nearer 1")], cut=True)
     return column(paged(column(head, "", *rows, *([""] + said) * bool(said))), middle(""))
   def keys(self):

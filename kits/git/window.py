@@ -267,7 +267,7 @@ def code_line(n, r, lit, number, wide, **more):
   mate = mates.get(name(r)) if sign in "+-" else None
   new = None if mate is None else changed(said, mate)
   inks = part([[p, s or "dim"] for p, s in pieces] if sign == " " else inked(pieces, look_, new), new, (wide - 8) * (max(3, me.height // 4) if on else 1))
-  return text(*inks, lead=[(f"{number or '':>5} ", "accent aside" if on or lit else "faint aside", f"noting {n}"), ({"-": "−", "…": "┆"}.get(sign, sign) + " ", look_ + " aside")], char=True, cut=not on, fill="mark" if on or lit else {"+": "plus", "-": "minus"}.get(sign, ""), on=f"change {n}", **more)
+  return text(*inks, lead=[(f"{number or '':>5} ", "accent aside" if on or lit else "faint aside", f"noting {n}"), ({"-": "−", "…": "┆"}.get(sign, sign) + " ", look_ + " aside")], role="code", cut=not on, fill="mark" if on or lit else {"+": "plus", "-": "minus"}.get(sign, ""), on=f"change {n}", **more)
 
 def drawn(n, r, wide, lit):
   """One row of the diff, with what is said at it."""

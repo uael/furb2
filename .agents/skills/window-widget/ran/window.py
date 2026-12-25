@@ -19,7 +19,7 @@ def one(a, on=False):
   code = a.value[0] if a.value else 0
   sign = ("● ", "accent") if a.end is None else ("✗ ", "bad") if code or a.error else ("✓ ", "dim")
   who = [(a.agent + "  ", "dim")] * (len(living()) > 1)
-  return text(short(a.words[0]), lead=sign, right=["  ", *who, (f"exit {code}" if code else "", "warn"), (f"{seconds(int(a.lasted) if a.end is None else a.lasted):>8}", "faint")], cut=True, char=True, fill="mark" if on else "", on=f"ran {name(a)}")
+  return text(short(a.words[0]), lead=sign, right=["  ", *who, (f"exit {code}" if code else "", "warn"), (f"{seconds(int(a.lasted) if a.end is None else a.lasted):>8}", "faint")], cut=True, role="code", fill="mark" if on else "", on=f"ran {name(a)}")
 
 def whole(a, high):
   """One command with the end of what it wrote."""
@@ -27,7 +27,7 @@ def whole(a, high):
   own.up = max(0, min(own.up, len(rows) - high))
   end = len(rows) - own.up
   if rows == [""]: said = [text(("It wrote nothing yet." if a.end is None else "It wrote nothing.", "dim"))]
-  else: said = [text(r, cut=True, char=True) for r in rows[max(0, end - high):end]]
+  else: said = [text(r, cut=True, role="code") for r in rows[max(0, end - high):end]]
   return column(one(a), "", *said)
 
 class Ran(View):

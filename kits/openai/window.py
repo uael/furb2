@@ -64,7 +64,7 @@ class Router(View):
     for n, (does, words, beside) in enumerate(acts, 1):
       o = dict(on=f"openrouter {does}", fill="mark" if does == on else "", rest=" ")
       rows.append(text((words, "bold" if does == on else ""), (f"  {beside}" if beside else "", "dim" if does == on else "faint"), lead=(f"{n:>3}  ", "faint"), cut=True, **o))
-      if does == "away" and me.height >= 20: rows.append(text((pages(a)[1], "dim" if does == on else "faint"), lead="     ", char=True, most=3, **o))
+      if does == "away" and me.height >= 20: rows.append(text((pages(a)[1], "dim" if does == on else "faint"), lead="     ", role="code", most=3, **o))
     return sheet("OpenRouter", text((said, "bad" if ink == "bad" or said == own.no else ""), measure=READS), *[""] * bool(rows), *rows, told=word)
   def move(self, by):
     if names := [does for does, *_ in stands()[3]]: own.on = names[max(0, min(names.index(chosen(stands()[3])) + by, len(names) - 1))]

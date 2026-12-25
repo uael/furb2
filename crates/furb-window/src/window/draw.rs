@@ -707,7 +707,7 @@ impl<'a> Frame<'_, 'a> {
       if span(line) > first {
         // of code and output the hidden signs are counted, since 3 and 3,000 look alike
         let signs = |line: &[Cell]| line.iter().filter(|cell| cell.glyph != HALF).count();
-        let (whole, counts) = (signs(line), opts.get("char").yes() && first > 24);
+        let (whole, counts) = (signs(line), opts.get("role").text() == "code" && first > 24);
         line = clip(line, first - if counts { text!(self.arena, "…+{whole}").chars().count() } else { 1 });
         if counts {
           more = self.said(text!(self.arena, "…+{}", whole - signs(line)), "faint aside");
@@ -717,7 +717,7 @@ impl<'a> Frame<'_, 'a> {
       }
       self.all(once(0..line.len()))
     } else {
-      let any = opts.get("char").yes();
+      let any = opts.get("role").text() == "code";
       breaks(self.arena, &body, (first, inner), (false, |_| any))
     };
     let mut rows = self.list();
@@ -1239,12 +1239,12 @@ mod tests {
   #[test]
   fn a_cut_line_of_code_says_how_many_signs_it_hides() {
     let row = |opts: Value, wide: usize| drawn(&json!(["t", opts, [["ab日cdefghij".repeat(10), ""]]]), wide, 1).1.remove(0);
-    let (code, name) = (row(json!({"cut": true, "char": true, "right": [["9 s", ""]]}), 40), row(json!({"cut": true}), 40));
+    let (code, name) = (row(json!({"cut": true, "role": "code", "right": [["9 s", ""]]}), 40), row(json!({"cut": true}), 40));
     let (stands, hidden) = code.split_once("…+").unwrap();
     let hidden: usize = hidden.split_whitespace().next().unwrap().parse().unwrap();
     assert_eq!(stands.chars().count() + hidden, 110, "{code}");
     assert!(code.ends_with(" 9 s") && name.ends_with('…'), "{code} {name}");
-    assert!(row(json!({"cut": true, "char": true}), 12).ends_with('…'), "a narrow cell keeps its words");
+    assert!(row(json!({"cut": true, "role": "code"}), 12).ends_with('…'), "a narrow cell keeps its words");
   }
 
   /// A drag that went past the end of a short talk marked nothing, and one that began there marked what stood above the pointer.

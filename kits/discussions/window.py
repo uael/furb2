@@ -121,7 +121,7 @@ def drawn(t, on, high):
   """A discussion: its place, its line, and all that was said there when it is the chosen one."""
   last = t.said[-1]
   head = text((t.at, "bold"), "" if t.holds else ("  its line changed since", "warn"), lead=icon("open" if on else "folded", "accent" if on else "faint"), right=["  ", (last["who"].lstrip("@") + "  ", "dim"), (seconds(me.now - last["time"]), "faint")], cut=True, fill="mark" if on else "", on=f"discussions {t.of}")
-  line = text(*[[p, s or "dim"] for p, s in python(t.line)], lead="    ", cut=True, char=True) if t.line else None
+  line = text(*[[p, s or "dim"] for p, s in python(t.line)], lead="    ", cut=True, role="code") if t.line else None
   if not on: return column(head, line)
   shown, left, end, wide = [], high - 4, len(t.said) - own.up, reads()
   for one in reversed(t.said[:end]):

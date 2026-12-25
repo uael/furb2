@@ -75,7 +75,7 @@ class Offer(View):
     rows, high = one["diff"].split("\n"), max(4, me.height - 20 - len(one["not"]) - 4 * bool(wrong))
     rows = [each for n, row in enumerate(rows) for each in ([""] * (n > 0 and row[:2] in ("@ ", "= ")) + ([row + "\n" + rows[n + 1]] if row[:2] == "= " else [] if n and rows[n - 1][:2] == "= " else [row]))]  # how a switch stands goes into its own row
     own.up = max(0, min(own.up, len(rows) - high))
-    lines = [heads_(row[2:]) if row[:2] == "@ " else turns_(*row[2:].split("\n")) if row[:2] == "= " else text((row, {"+": "good", "-": "bad"}.get(row[:1], "dim")), lead="  ", cut=True, char=True) for row in rows[own.up:own.up + high]]
+    lines = [heads_(row[2:]) if row[:2] == "@ " else turns_(*row[2:].split("\n")) if row[:2] == "= " else text((row, {"+": "good", "-": "bad"}.get(row[:1], "dim")), lead="  ", cut=True, role="code") for row in rows[own.up:own.up + high]]
     more = len(rows) - own.up - high; own.more = more > 0
     under = [text((f"{many(more, 'more line')} below", "faint"), lead="  ")] * (more > 0) + ["", *[text((f"Not taken: {why}", "warn"), lead="  ", measure=READS) for why in one["not"]]] * bool(one["not"]) + ["", text((wrong, "bad"), lead="  ", measure=READS)] * bool(wrong)
     return sheet(one["title"], text(one["why"], lead="  ", measure=READS), "", *lines, *under, told=one["told"] if "told" in one else place_(one))

@@ -451,7 +451,7 @@ def talked(i):
   rest = said.count("\n") - 11
   more = text(("show less" if wide else f"… {rest:,} more lines", "dim"), on=f"more {i.key}", cut=True) if rest >= 30 else None
   if more and not wide: said = "\n".join(said.split("\n", 12)[:12])
-  if (getattr(i, "plain", False) or hasattr(i, "got")) and said[:5] == "/run ": body = column(*[text(*(one or [""]), char=True, right=mark if not n and not head else None) for n, one in enumerate(inked(said[5:]))])
+  if (getattr(i, "plain", False) or hasattr(i, "got")) and said[:5] == "/run ": body = column(*[text(*(one or [""]), role="code", right=mark if not n and not head else None) for n, one in enumerate(inked(said[5:]))])
   else: body = text(*([(said, "bold")] if getattr(i, "plain", False) else inline(said)), right=None if head else mark, measure=READS) if getattr(i, "plain", False) or "\n" not in said and said[:2] != "![" else ended(markdown(said), [] if head else mark)
   return dressed(column("" if i is not (items or sending or [i])[0] else None, plate(column(head, body, more), "fill", edge="bar", style="you" if mine else "dim")), i)
 
@@ -696,7 +696,7 @@ def writes(a):
   before, (first_, says_) = flow.text[:len(flow.text) - len(code)].count("\n"), says_now(code)
   rows = [(n, r) for n, r in enumerate(first_.rstrip().split("\n"), before + 1) if n - before not in spoken_rows(first_)]
   lo = len(rows) - ROLLS + 1 if len(rows) > ROLLS else 0
-  made = plate(column(text(*who, *shine("Writing code" if not who else "writing code"), lead="  ", right=[(seconds(int(a.lasted)), "dim"), *stopping(f"halt {a.agent}")], cut=True), *[text((f"… {many(rows[lo][0] - 1, 'line')}", "faint"), lead=("     ", "aside"))] * bool(lo), *[text(*written(first_)[n - before - 1], lead=(f"{n:>3}  ", "faint aside"), cut=True, char=True) for n, _ in rows[lo:]]))
+  made = plate(column(text(*who, *shine("Writing code" if not who else "writing code"), lead="  ", right=[(seconds(int(a.lasted)), "dim"), *stopping(f"halt {a.agent}")], cut=True), *[text((f"… {many(rows[lo][0] - 1, 'line')}", "faint"), lead=("     ", "aside"))] * bool(lo), *[text(*written(first_)[n - before - 1], lead=(f"{n:>3}  ", "faint aside"), cut=True, role="code") for n, _ in rows[lo:]]))
   return column(made, "", box(markdown(says_), edge="none", left=2, inset=2)) if says_ else made
 
 SAYS = re.compile(r"(?:(?:await )?(?:say|answer)\((?:text=|value=)?|(?:text|said|reply|words|message|answer_text) = (?=[rf]?(?:\"\"\"|\'\'\')))[rf]?(\"\"\"|\'\'\'|\"|\')")
@@ -830,7 +830,7 @@ def coded(a, code, those, bad, shown, whole, key):
     if beside_: got = []  # the change below it says how much
     beside_ = beside_ and not folds.get(at)  # and what: its text would stand there twice
     long_ = [(f"  … +{longs[n]}", "faint", f"whole {key}")] if n in longs and not whole else []
-    made.append(text(*([[rows[n - 1], "faint"]] if n > never else (not runs_ and show("named", colored[n - 1], a, n) or colored[n - 1]) if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_ or beside_, char=True, fill="live" if lit_ else "", on=f"line {at}" if here or len(rows[n - 1]) + sum(len(p[0]) for p in long_) > (me.width - 2 * edge() - 6 - wide) // (1 if rows[n - 1].isascii() else 2) else ""))  # a line that stands whole has nothing to open
+    made.append(text(*([[rows[n - 1], "faint"]] if n > never else (not runs_ and show("named", colored[n - 1], a, n) or colored[n - 1]) if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_ or beside_, role="code", fill="live" if lit_ else "", on=f"line {at}" if here or len(rows[n - 1]) + sum(len(p[0]) for p in long_) > (me.width - 2 * edge() - 6 - wide) // (1 if rows[n - 1].isascii() else 2) else ""))  # a line that stands whole has nothing to open
     under = [box(x, edge="none", left=wide + 2) for x in (came(here, rows[n - 1], True, key) if open_ else [] if runs_ else below_(here, at) or (folds.get(key) or fails) and ends_with(here, at) or ())]
     if runs_ and not open_: tail += [["b", {"before": [[f"{n if len({b.line for b in those if b.end is None}) > 1 else '':>{wide}}└ " if not k else " " * (wide + 2), "faint aside"]]}, *nodes([x])] for k, x in enumerate(below_(here, at))]  # what comes and goes while it runs stands at the foot with the number of its line, so no line of the program moves
     else: made += under
@@ -879,7 +879,7 @@ def ends_with(here, at):
   if len(here) != 1 or here[0].kind != "bash" or here[0].end is None: return []
   count, _, _, rows = wrote(here[0])
   if now.seek and here[0].value: rows = around(str(here[0].value[1]), now.seek.lower()) or rows
-  return [text(*in_inks(here[0], [row_]), cut=True, char=True, on=f"line {at}") for row_ in [r for r in rows if r.strip()][-3:]] if count > 1 else []
+  return [text(*in_inks(here[0], [row_]), cut=True, role="code", on=f"line {at}") for row_ in [r for r in rows if r.strip()][-3:]] if count > 1 else []
 
 def overdue(a):
   """What a command that runs long says: how long the same one took before, else half of its limit, and how long this one may take."""
@@ -900,9 +900,9 @@ def below_(here, at):
     if count and (wait := began_out.setdefault((b.agent, b.name), me.now) + 0.12 - me.now) > 0: again(wait); return []  # or the page jumps
     look = "call " + b.kind if has("call " + b.kind) else "call"
     if any(kit != "furb" and not wraps for kit, *_, wraps in brought["widget", look]): return [x for x in [show(look, b, True, False)] if x]
-    return [text(*in_inks(b, [r_]), cut=True, char=True, on=f"line {at}") for r_ in [r for r in rows if r.strip()][-3:]] if count else []
+    return [text(*in_inks(b, [r_]), cut=True, role="code", on=f"line {at}") for r_ in [r for r in rows if r.strip()][-3:]] if count else []
   those = [b for b in here if b.end is None] + [b for b in here if b.error and b.error != "stopped"]
-  made = [text(*called(b), lead=sign(b) if len(those) > 1 or b.end is not None else "", right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")] * (len(those) > 1), cut=True, char=True, on=f"line {at} {b.name}") for b in those[-5:]]
+  made = [text(*called(b), lead=sign(b) if len(those) > 1 or b.end is not None else "", right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")] * (len(those) > 1), cut=True, role="code", on=f"line {at} {b.name}") for b in those[-5:]]
   return [text((f"… {len(those) - 5} more", "faint"))] * (len(those) > 5) + made
 
 def came(here, line, whole, key):
@@ -950,8 +950,8 @@ def said_last(a, those, bad, whole):
   if "print(" not in str(a.value[0]) and not whole: return []
   rows = unsaid(a, those)
   if not rows or bad and not whole and len(rows) < 2: return []
-  if len(rows) > 4 and not whole: return [text((f"… {len(rows) - 3} lines above", "faint"), lead=["  ", icon("gave"), " "], cut=True), *(text([r, "dim"], lead=("     ", "aside"), char=True, cut=True) for r in rows[-3:])]
-  return [text(["\n".join(rows), "dim"], lead=["  ", icon("gave"), " "], char=True, most=60 if whole else 4, tail=True)]
+  if len(rows) > 4 and not whole: return [text((f"… {len(rows) - 3} lines above", "faint"), lead=["  ", icon("gave"), " "], cut=True), *(text([r, "dim"], lead=("     ", "aside"), role="code", cut=True) for r in rows[-3:])]
+  return [text(["\n".join(rows), "dim"], lead=["  ", icon("gave"), " "], role="code", most=60 if whole else 4, tail=True)]
 
 NAMES = {"bash": ("Ran", "command"), "read": ("read", "file"), "files": ("looked for", "file"), "ask": ("asked", "question"), "first_programs": ("shaped", "past")}
 NOW = {"ran": "running", "read": "reading", "looked for": "looking for", "asked": "asking", "shaped": "preparing", "changed": "changing", "called": "calling", "talked to": "talking to", "started": "starting", "ended": "ending", "looked at": "looking at"}
@@ -1151,8 +1151,8 @@ def ran(a, named=False, whole=False):
     open_ = folds.get(f"{a.agent} {a.name}")
     most = ROWS if whole or open_ else 3
     head = f"… {all_ - most} lines above" if all_ > most else "show less" if open_ and all_ > 3 else ""
-    return column(text(*code, *([[head, "faint"]] if head else in_inks(a, rows[:1])), lead=sign(a) if a.end is not None else icon("came"), cut=True, char=True, on=f"open {a.agent} {a.name}" if head and (open_ or not whole) else ""),
-      text(*in_inks(a, rows[-most:] if head else rows[1:]), lead=("  ", "aside"), char=True, cut=False, most=most + 1, tail=True) if len(rows) > 1 else None)
+    return column(text(*code, *([[head, "faint"]] if head else in_inks(a, rows[:1])), lead=sign(a) if a.end is not None else icon("came"), cut=True, role="code", on=f"open {a.agent} {a.name}" if head and (open_ or not whole) else ""),
+      text(*in_inks(a, rows[-most:] if head else rows[1:]), lead=("  ", "aside"), role="code", cut=False, most=most + 1, tail=True) if len(rows) > 1 else None)
   return text(*label(a), ("   " if last or code else "", ""), *code, [short(last, max(100, me.width)), "dim"], lead=sign(a), right=after(a, named), cut=not whole, on=f"open {a.agent} {a.name}" if count > 1 or not whole else "")
 
 seen_diffs, seen_amounts = {}, {}
@@ -1214,7 +1214,7 @@ def wrote_file(a, named=False, whole=False):
     if s == " ": return [[those[0][0], "dim"]]
     return [[p, f"{look} {word}".strip()] for part_, word in those for p, look in code(part_, a.words[0].rsplit(".", 1)[-1])]
   high_ = len(str(max((r[1] for r in rows[:most]), default=0)))
-  drawn = [text(*painted(s, those), lead=[(f"{n or '':>{high_}} ", "faint aside"), ({"-": "−", "…": "┆"}.get(s, s) + " ", looks.get(s, "faint") + " aside")], cut=not whole, char=True, fill=fills.get(s, "")) for s, n, those in differs(rows[:most], a.words[0])]
+  drawn = [text(*painted(s, those), lead=[(f"{n or '':>{high_}} ", "faint aside"), ({"-": "−", "…": "┆"}.get(s, s) + " ", looks.get(s, "faint") + " aside")], cut=not whole, role="code", fill=fills.get(s, "")) for s, n, those in differs(rows[:most], a.words[0])]
   return column(head, *drawn, text((f"… {many(len(rows) - most, 'more line')}", "faint"), lead=" " * (high_ + 3), on=f"open {a.agent} {a.name}") if len(rows) > most else None)
 
 def raised(a): return bool(fell(a))
