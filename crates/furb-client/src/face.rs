@@ -138,6 +138,8 @@ pub enum Act {
   Title(String),
   /// Call a person who looks elsewhere.
   Notify(String),
+  /// What he wrote and nobody could keep. Once the window is gone it stands where he looks.
+  Leaves(String),
   /// The state of the agents in one word, and more of it in base64.
   Status(String, String),
   /// Draw this PNG in base64 where the signs with its number stand, over so many columns and rows. With no bytes the face lets go of it.

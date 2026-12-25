@@ -54,6 +54,8 @@ pub(crate) struct Term {
   /// Each image that it was given, by its number, when it draws them.
   images: Option<BTreeSet<usize>>,
   shown: Shown,
+  /// The words that stay in the terminal behind the window.
+  leaves: String,
 }
 
 /// What stands on the terminal, and the bytes that bring it from there to the next page. It keeps its memory from one page to the next.
@@ -193,7 +195,7 @@ impl Term {
     }
     let mut raw = was.clone();
     raw.make_raw();
-    let mut term = Self { stdin, stdout: io::stdout(), signals, was, rest: Rest::default(), reports: false, images: None, shown: Shown::default() };
+    let mut term = Self { stdin, stdout: io::stdout(), signals, was, rest: Rest::default(), reports: false, images: None, shown: Shown::default(), leaves: String::new() };
     termios::tcsetattr(&term.stdin, OptionalActions::Now, &raw).map_err(Fault::at("the terminal"))?;
     // What he typed before counts too. Until now the terminal made another sign of each enter.
     let (mut typed, waits) = ([0; 1 << 10], PollFd::new(&term.stdin, PollFlags::IN));
@@ -313,6 +315,7 @@ impl Face for Term {
       // A terminal that reports has his question by the status of the window already. The second bell reaches him where the terminal knows no notice.
       Act::Notify(said) => if self.reports { Ok(()) } else { self.write(&format!("\x1b]9;{}\x07\x07", plain(&said))) },
       Act::Status(state, said) => self.write(&format!("\x1b]7501;app=furb:state={}{}:msg={}\x07", plain(&state), if state == "blocked" { ":kind=question" } else { "" }, plain(&said))),
+      Act::Leaves(said) => { self.leaves = said.chars().filter(|sign| *sign == '\n' || !sign.is_control()).collect(); Ok(()) }
       Act::Pointer(shape) => self.write(&format!("\x1b]22;{shape}\x1b\\")),
       Act::Image { number, wide, high, bytes } => self.image([number, wide, high], &bytes),
       // The last frame stays on the screen until the first one of the next window, and what he types meanwhile stays too.
@@ -379,6 +382,9 @@ impl Drop for Term {
     // The next window counts the way in which it hears keys from one again.
     drop(self.write(if over { "\x1b[<u" } else { LEAVE }));
     let _back = termios::tcsetattr(&self.stdin, if over { OptionalActions::Now } else { OptionalActions::Flush }, &self.was);
+    if !over && !self.leaves.is_empty() {
+      drop(self.write(&format!("What you wrote here could not be kept:\n\n{}\n\n", self.leaves)));
+    }
   }
 }
 
