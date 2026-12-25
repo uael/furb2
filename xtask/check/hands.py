@@ -7,7 +7,7 @@ Each law is played with a planted fault too, in the lines of the widgets, and mu
 # requires-python = "==3.15.*"
 # [tool.furb.hands]
 # when = "commit"
-# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/git/window.py", "kits/preferences/window.py", "kits/projects/window.py"]
+# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/git/window.py", "kits/headroom", "kits/preferences/window.py", "kits/projects/window.py"]
 # ///
 import builtins, functools, json, os, pathlib, re, statistics, sys, time, types
 
@@ -96,10 +96,12 @@ def presses(change):
     h.key("esc", "esc"); assert h.draft == "a long message", h.draft
 
 def lit(change):
-  """What is lit in the list of ctrl+p stays lit when a question comes on top of it."""
-  h = Hand(change); h.key("ctrl+p"); h.key(*["down"] * 3); p = h.own["palette_"](); was = p.found()[p.pick].name
-  h.asks("Which database?"); h.step(); now = p.found()
-  assert now[0].name == "Answer main" and now[p.pick].name == was, (was, now[p.pick].name)
+  """What is lit in the list of ctrl+p stays lit when a question comes into it, and when the row above it goes with its answer."""
+  h = Hand(change); lit_ = lambda: h.own["palette_"]().rows()[h.own["palette_"]().pick].name
+  h.key("ctrl+p"); h.key(*["down"] * 3); was = lit_(); h.asks("Which database?"); h.step(); assert lit_() == was, (was, lit_()); h.key("esc")
+  ask = h.asks("Which port?"); h.step(); h.key("ctrl+p"); h.key(*["down"] * 3); rows, was = [one.name for one in h.own["palette_"]().rows()], lit_()
+  h.entry("done", f"ask{ask}", "Postgres", None, cause=""); h.step(); now = [one.name for one in h.own["palette_"]().rows()]
+  assert rows != now and lit_() == was, (was, lit_(), rows[:4], now[:4])
 
 def first(change):
   """What fits a word of his best is lit as soon as it comes, also above a row that stood first until then: a session that came late left the search lit, and enter ran that."""
@@ -225,7 +227,7 @@ def took(change):
   h, code = Hand(change), 'await bash("false", ok=None)'; reply = h.entry("reply", "room", "opus/high", 0, [], []); h.row += 1
   h.line(entry={"agent": "main", "row": h.row, "cause": f"reply{reply}", "at": h.now[0], "line": f"reply{reply}:1", "said": ["bash", "room", "false", "", 600, "."]}); ran = h.row
   h.entry("done", f"bash{ran}", [1, ""], None, cause=""); h.entry("done", f"reply{reply}", [code, 1000, {}], None, cause=""); h.step(); h.rests()
-  item = next(i for i in h.own["items"] if i.sort == "program"); 
+  item = next(i for i in h.own["items"] if i.sort == "program")
   try: said = str(h.own["show"]("program", item))
   except IndexError as why: said = f"it raises {why}"
   assert "exit 1" in said and "false" in said and not h.own["notices"], (said, h.own["notices"])
@@ -279,6 +281,13 @@ def hundreds(change):
   assert len(shown) > 99 and shown == sorted(shown), f"the rows stand as {shown[:30]}"
   assert (beside := statistics.median(key() for _ in range(9))) < 15 * alone, f"a key takes {beside * 1000:.1f} ms, and {alone * 1000:.1f} with nothing beside it"
 
+def guards(change, kits=()):
+  """The program that guards the machine for nobody in particular leaves an agent at rest as idle, and nothing says that it works."""
+  h, begins = Hand(change, kits), re.search(r"(?s)_START = \'\'\'(.*?)\'\'\'", (ROOT / "kits/headroom/agent.py").read_text())[1]
+  h.entry("bash", None, begins + "'headroom.py'", "", 1e9, "/home/ada/room", cause="created"); h.step(far=60)
+  how, runs = h.own["stands"]("main"), h.own["going"]()
+  assert how[0] == 3 and not runs, (how, [a.words[0][:40] for a in runs])
+
 def finds(change):
   """An agent that gives /find with a word while he writes seeks that word, and his draft stays as it was, also behind tab and esc."""
   h = Hand(change); h.types("my own words"); h.entry("reply", "room", "opus/high", 0, [], []); h.entry("say", "room", "", "/", "/find heard"); h.step()
@@ -286,6 +295,7 @@ def finds(change):
   h.key("tab", "esc"); assert (h.draft, h.own["now"].seek) == ("my own words", None), (h.draft, h.own["now"].seek)
 
 LAWS += [
+  (guards, ("headroom",), {"kits/headroom/window.py": [("return below or not a.by and", "return below or 0 and")]}),
   (finds, None, {W: [("  search(said)\n", "  search()\n  if said: press('type', said)\n")]}),
   (notes, None, {W: [('of = [notes[m] for', 'of = not said and [notes[m] for')]}), (fades, None, {K: [("isinstance(d, Dialog) and d.on for d in dialogs", "False for d in dialogs")]}),
   (hundreds, None, {W: [("str(a.value[0]), sorted(programs.get((a.agent, a.name), []), key=lambda b: b.row)", "str(a.value[0]), sorted(programs.get((a.agent, a.name), []), key=lambda b: -b.row)")]}), (hundreds, None, {W: [("def foot():\n", "def foot():\n  [1 for a in running() for b in calls.values() for _ in range(90)]\n")]}),

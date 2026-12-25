@@ -14,3 +14,8 @@ def _stands(below, b):
   now = guarded()
   held = next((how["why"] for folder, how in now.get("held", {}).items() if mine(folder)), "")
   return {"memory is short": "standing still while memory is short"}.get(held, "waiting for another large command") if held else "making room for another project" if any(map(mine, now.get("slowed", ()))) else below
+
+@wrap("hides")
+def housekeeping(below, a):
+  """The program that guards the machine runs as long as the session, for nobody in particular: an agent at rest read as working for hours."""
+  return below or not a.by and a.kind == "bash" and str(a.words[0]).startswith("args=$(ps -o args= -p $PPID); session=")
