@@ -722,6 +722,7 @@ lines = [
   { says = "A message that begins with the slash of a skill turns it on, with the words after it.", run = "window:slashes + walks:a skill named with a slash", at = "crates/furb-window/widgets" },
   { says = "A command that takes a path, such as that for an image, takes it with the sign @ in front too.", run = "window:sees", at = "kits/sight" },
   { says = "A dropped file is one thing also when its name has a blank or no ending, and so is a folder.", run = "flows:drops-blank + flows:drops-bare", at = "crates/furb-window/widgets" },
+  { says = "A name that he takes from the list behind @ stands in place of the whole name around the caret, no word beside it is lost, and a file with a blank in its name goes in as one thing.", run = "window:midword", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]

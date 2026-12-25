@@ -1325,10 +1325,10 @@ def word():
   if (m := re.match(r"/(?:\w+:)?(\w+) (.*)$", before)) and f"/{m[1]}" in sorts("complete"): sign = f"/{m[1]}"
   elif one := argued(before): return None if before[:one[2]] + one[1] == now.shut or draft.python and not turned() else (before[:one[2]], *one[1:])
   else:
-    m = re.search(rf"(?:^|(?<=\s))([{re.escape(''.join(s for s in sorts('complete') if len(s) == 1))}])([^\s]*)$", before)
+    m = re.search(r'(?:^|(?<=\s))(@)"([^"\n]*)$', before) or re.search(rf"(?:^|(?<=\s))([{re.escape(''.join(s for s in sorts('complete') if len(s) == 1))}])([^\s]*)$", before)
     if not m or m[1] == "/" and m.start(): return None
     sign = m[1]
-  return None if sign + m[2] == now.shut or draft.python and not turned() else (sign, m[2], m.start(2))
+  return None if sign + m[2] == now.shut or draft.python and not turned() else (sign, m[2], m.end(1) if sign == "@" else m.start(2))
 
 @widget("found")
 def found():
@@ -1786,8 +1786,13 @@ def tab():
   got, at = found(), word()
   if early(got, at): return
   if got:
-    name = got[now.pick % len(got)][0]
-    return change(at[2] - bool(getattr(sorts("complete").get(at[0]), "whole", False)), draft.caret, name + " " * (name[-1:] not in "-/="))
+    name, end = got[now.pick % len(got)][0], draft.caret
+    rest = at[0] in ("@", "$") and at[1] and re.match(r"[\w./~:-]*[\w/]|", draft.text[end:])[0]
+    if rest and (re.search(r"[/.]\w", at[1] + rest) or any(g[0] == at[1] + rest for g in got)): end += len(rest)  # the caret stood in a name, and no part of it stays behind the new one. A word that he wrote does
+    if at[0] == "@" and " " in name: name = f'"{name}' + '"' * (name[-1] != "/")  # so its end can be seen, and a folder stays open
+    name += " " * (name[-1:] not in "-/=")
+    end += name[-1] == " " == draft.text[end:end + 1]
+    return change(at[2] - bool(getattr(sorts("complete").get(at[0]), "whole", False)), end, name)
   if quiet := next((d for d in dialogs if not getattr(d, "on", True)), None): quiet.on = True; return
   those = [(a.agent, a.name) for a in questions()] + [None]
   now.answers, now.pick = those[(those.index(now.answers) + 1) % len(those) if now.answers in those and now.answers else 0], 0

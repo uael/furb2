@@ -6,7 +6,7 @@ was = types.SimpleNamespace(at=0)  # where the caret stood before the last key
 LINES, LETTERS = 6, 800  # a paste from there on is a chip
 IMAGE = re.compile(r"\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$", re.I)
 BEHIND = re.compile(r'<pasted lines="(\d+)">\n|!\[([^\]\n]+)\]\(((?:[^()\n]|\([^()\n]*\))+)\)')
-NAMED = re.compile(r"(?<!\S)(?:@\"[^\"\n]*/[^\"\n]+\"|@[\w.~/-]*[/.][\w./-]*\w|\$[a-z][\w:-]{2,})(?![\w/-])")  # also one that was typed
+NAMED = re.compile(r"(?<!\S)(?:@\"[^\"\n]*[/.][^\"\n]+\"|@[\w.~/-]*[/.][\w./-]*\w|\$[a-z][\w:-]{2,})(?![\w/-])")  # also one that was typed
 
 @wrap("theme")
 def _(looks): return looks | {f"chip-{kind}": f"{seen_on(looks[hue], looks['mark'][3:], 4.5)} {looks['mark']}" for kind, hue in dict(picture="keyword", paste="number", file="call", skill="rose").items()}
@@ -83,8 +83,8 @@ def tab():
   """What was taken from the list of @ or $ is one thing from then on."""
   at = word()
   completes()
-  label = at and at[0] in ("@", "$") and re.search(r"(\S+) $", draft.text[:draft.caret])
-  if label and (label[1][0] == "$" or NAMED.fullmatch(label[1]) and label[1][1:] not in living()): taken("skill" if label[1][0] == "$" else "file", label[1][1:], label[1])
+  label = at and at[0] in ("@", "$") and re.search(r"(@\"[^\"\n]+\"|\S+) $", draft.text[:draft.caret])
+  if label and (label[1][0] == "$" or NAMED.fullmatch(label[1]) and label[1][1:] not in living()): taken("skill" if label[1][0] == "$" else "file", label[1][1:].strip('"'), label[1])
 
 # A path with an ending, one below a folder that each machine has, or an image below the folder of the session, as git status names it: so /api/v1/users stays the words that it is.
 DROPS = re.compile(r"(~|/).*/?[^/]+\.\w{1,8}$|(~|/(Users|home|root|tmp|private|Volumes|mnt|media|opt|var|etc|srv|usr))/.*[^/]|(?i:[^\s:]+/[^/]+\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$)")
