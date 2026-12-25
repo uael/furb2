@@ -1,0 +1,25 @@
+title = "Theme"
+about = "/theme shows sets of colors, each on the page as you move through them. Every one is for dark and light terminals, and a kit or your furb.toml can add more."
+default = true  # whether each agent runs it from its start
+
+[settings.colors]
+title = "Colors of the window"
+type = "text"
+default = "furb"
+about = "The theme of each window: furb, catppuccin, gruvbox, nord, rose-pine, tokyo-night, two-hues, mono, or one that a kit or you add. /theme shows them on the page before you choose. Each follows the paper of your terminal, dark or light, and is made to be read there. two-hues keeps blue and orange apart from each other for eyes that mix up red and green"
+
+[settings.own]
+title = "Your own colors"
+type = "list of texts"
+default = []
+about = "Colors of yours, laid over each set and seen as you save, such as [\"accent=#ff8800\", \"you=#9ab8f0/#2c5fb3\"], where the second one is for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link"
+
+[settings.themes]
+title = "Your own themes"
+type = "list of tables"
+default = []
+about = "Themes that you add to the list of /theme, such as { name = \"Dawn\", colors = [\"accent=#ff8800/#b04a00\"] }. A color that you leave out comes from the others or from furb"
+
+[settings.themes.fields]
+name = { type = "text", about = "What the list calls it" }
+colors = { type = "list of texts", about = "Its colors, as in your own colors: a name, = and the color on dark paper, then / and the one on light paper" }

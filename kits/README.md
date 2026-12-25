@@ -42,6 +42,30 @@ def hour(top):
 
 A fault in it shows as one line, and the part below stands in for it, so you cannot break your window.
 
+## A theme
+
+One file adds a theme to the list of `/theme`, `~/.furb/kits/sunset/kit.toml`:
+
+```toml
+title = "Sunset"
+about = "Adds the theme Sunset."
+default = true
+
+[settings.theme]
+title = "Sunset"
+about = "a warm evening at the sea"
+type = "list of texts"
+default = ["ink=#f3e9dc/#2b2118", "accent=#ff9e64/#a8480f", "you=#7fb4ca/#1f5f7a", "good=#98bb6c/#4a6b1f", "bad=#ff7b72/#b3262e", "warn=#e6c384/#7d5a00"]
+```
+
+The first color of each is for dark paper and the second one for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link, and one that you leave out comes from the others or from furb. The theme goes away with its kit. For yourself alone, the same colors stand in your `furb.toml` with no kit:
+
+```toml
+[[kits.theme.themes]]
+name = "Sunset"
+colors = ["accent=#ff9e64/#a8480f", "you=#7fb4ca/#1f5f7a"]
+```
+
 To bring a kit from git: `/install owner/repo`, and `/upgrade` for its newest version. Good examples are [`kits/ceiling`](ceiling/agent.py), which stops an agent at a budget, and [`kits/git`](git/agent.py), which has a view of its own.
 
 # All doors

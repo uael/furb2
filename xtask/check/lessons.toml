@@ -673,7 +673,7 @@ held = [
   { law = "A long program that works is a window of seven rows with the running line in it.", case = "xtask/check/window.py rolls" },
   { law = "esc twice stops the work, and the foot names it before.", case = "xtask/check/window.py stops_own" },
   { law = "The first screen of a session offers a few things to begin with, and a press puts one into the input.", case = "kits/starters/check.py first_things" },
-  { law = "He tries another set of colors in a list, sees it at once on the page, and keeps it or goes back.", case = "kits/skins/check.py skinned" },
+  { law = "He tries another set of colors in a list, sees it at once on the page, and keeps it or goes back.", case = "kits/theme/check.py themed" },
 ]
 
 [[good]]

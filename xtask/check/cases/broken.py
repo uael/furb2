@@ -12,6 +12,7 @@ def broken(s):
       if said: (kits / name / file).write_text(said)
   put("whole", about, code("whole")); put("torn", "about = = 1\n", code("torn")); put("raises", about, "1/0\n")
   put("bare", about, ""); put("headless", "", code("headless"))
+  put("tint", about + '[settings.theme]\ntype = "text"\ndefault = "red"\nabout = "A color that another kit reads"\n', "")  # a kit of a setting alone is whole
   s.begin(); s.send({"key": "yes", "to": "main", "command": "/config trust all"})
   asked = lambda key, code: s.answer(s.ask(key, code), most=60)
   have = lambda key: asked(key, f"answer([name for name in {names} if name in globals()])")

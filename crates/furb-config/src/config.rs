@@ -516,7 +516,8 @@ impl Config {
         } else if kit.is_none() && !lost && code.exists() {
           self.refuse((self.places.short(&path), 0), "", format!("it is not there, so {name} is no kit yet. A line such as `about = \"What it gives\"` makes it one"));
         }
-        if let Some(kit) = &kit && kit.program.is_empty() && ["agent.py", "window.py", "skills"].iter().all(|one| !folder.join(one).exists()) {
+        // Another kit can read what one declares, so a kit of settings alone does something.
+        if let Some(kit) = &kit && kit.program.is_empty() && kit.settings.len() == 1 && ["agent.py", "window.py", "skills"].iter().all(|one| !folder.join(one).exists()) {
           self.stamps.push((code.clone(), stamp(&code)));
           self.refuse((self.places.short(&code), 0), "", format!("it is not there, so the kit {name} does nothing until it is"));
         }
