@@ -27,9 +27,9 @@ NEEDS = "~/.claude/plugins/installed_plugins.json", "~/.codex/config.toml", "$TM
 
 def _files(paths, known=None, most=0): return _holds(call("files", paths, known or {}, most, ".", before_reply=True))
 def _holds(a):
-  """A look holds the next reply. Once this agent has its list that ends after two seconds: on a busy disk a person waited minutes for a word, and what the look finds is told with the turn after. A copy that begins before its source read the list has none."""
+  """A look holds the next reply. Once this agent has its list that ends after two seconds: on a busy disk a person waited minutes for a word, and what the look finds is told with the turn after. A copy that begins before its source read the list has none. While a skill that a message names is on its way every look holds to its end, since who names one wants an answer that knows it."""
   if hasattr(me, "skills") and (in_history("skills") or not me.skills or me.given.get("bare")):
-    late = loop().call_later(2, lambda: (setattr(a, "before_reply", False), _offer()))
+    late = loop().call_later(2, lambda: any(name in me.skills and name not in _on() for name in getattr(me, "named", ())) or (setattr(a, "before_reply", False), _offer()))
     a.add_done_callback(lambda _: late.cancel())
   return a
 def _ours(paths):
@@ -209,9 +209,9 @@ async def _renew():
 @on("message", "ask")
 async def named(*words):
   """What a person names comes by itself. An agent that quotes him to another one means no skill: it gives those of the work by first_programs or by their names."""
-  if hasattr(me, "skills"): await _renew()
   who = words[0] if len(words) == 4 else words[-1]  # of an ask it stands last
   me.named = [*getattr(me, "named", ()), *(re.findall if str(who)[:1] == "@" else lambda *_: ())(r"(?:\$|(?<!\S)/)([\w-]+(?::[\w-]+)?)(?![\w/-])", "\n".join(map(str, words)))]  # the slash of a path has a sign before or behind
+  if hasattr(me, "skills"): await _renew()
   await _bring()
 
 @on("set")
