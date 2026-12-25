@@ -17,6 +17,7 @@ on = false
 in = { x = 1 }
 """
 PROGRAMS = [f"await mend_setting('kits.skins', {FILE!r})"]
+WORDS = {("mend_setting", "key"): ("kits.skins", "kits.skins"), ("mend_setting", "file"): (FILE, FILE)}
 COMMANDS = [f"/mend_setting key=kits.skins {FILE}"]
 LINES = {f"/mend_setting key=kits.skins {FILE}": {"key": "kits.skins", "file": FILE}}
 PLANTS = [
@@ -26,6 +27,8 @@ PLANTS = [
   ("a file that nobody can read is written", "raise Refused(f\"{file} cannot be read at all: {no}. Mend that line first\") from None", "was, those = {}, [(0, 0)]"),
   ("it stands in the file and is read no more until a new start", "  await reload()\n", ""),
 ]
+
+def files(walk): return {FILE: TOML}
 
 def _asked(texts, Walk, text, key="kits.skins"):
   """The one write of the verb, as (what it wrote or None, all that its agent reads)."""

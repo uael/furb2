@@ -1,5 +1,6 @@
 """What the past taught is asked while it is whole, once for each compaction, and no fault there keeps the past from shrinking. What cost the most is asked after each stretch of work, and never of an agent that did none."""
 import os, pathlib, re, sqlite3, subprocess, sys, tempfile, types
+TELLS = {"improve_work"}  # a person waits for the answer of the one who improves, and a program goes on
 PLANTS = [
   ("a second one begins to improve the same work", 'if any(one["name"] == IMPROVER for one in await own.agents()): name = IMPROVER', "if False: pass"),
   ("who improves the work ends once he answered", '"me.kept = True", ', ""),

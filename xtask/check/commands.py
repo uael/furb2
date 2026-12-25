@@ -35,6 +35,7 @@ NOT = {"show"}  # it is a function, which /run takes and no word can be
 ALWAYS = {("write", "text"), ("answer", "id")}  # write(text) takes a Text that a program holds, and answer(value) the ask of its program
 for one in CHECKS.values(): OURS |= getattr(one, "OURS", {}); ALWAYS |= getattr(one, "ALWAYS", set())  # a kit names its own words
 HIS = {name: before for one in CHECKS.values() for name, before in getattr(one, "HIS", {}).items()}  # what a person alone does, with the command that he gives before it: a program is refused, and he is not
+TELLS = {name for one in CHECKS.values() for name in getattr(one, "TELLS", ())}  # a kit names what tells a person something else than a program on purpose
 LINES = {
   "/bash grep -c red *.txt": {"command": "grep -c red *.txt"}, "/read my notes.md": {"path": "my notes.md"}, "/write notes.txt a red  door": {"path": "notes.txt", "text": "a red  door"},
   "/ask str which door is it": {"answer_type": "str", "message": "which door is it"}, "/ask to=bob str which door": {"to": "bob", "answer_type": "str", "message": "which door"}, "/answer the red one": {"value": "the red one"},
@@ -67,6 +68,7 @@ def begun(texts):
   walk.step("ask", f"ask{walk.rows + 1}", "int", "from a person", [])
   walk.own = {"bash": next(n for n, a in walk.open.items() if a[2] == ["lasts", "", 600, "."]), "ask": [*walk.answer_types][0], "people": next((n for n, a in walk.open.items() if a[0] == "ask" and a[2][0] == "@people"), "ask0")}
   settle(walk, walk.own.values()); walk.sent.clear()
+  walk.next = apart(called, walk, "str", {})[0]
   return walk
 
 def reply(walk): return next(n for n, a in walk.open.items() if a[0] == "reply")
@@ -125,6 +127,13 @@ def called(walk, name, words):
   walk.give(own, [PROGRAM.format(name=name, words={k: v for k, (_, v) in words.items()}), 100]); settle(walk, walk.own.values())
   how, end = walk.kernel.names.get("ended", ["never ends", ""])
   return came(walk, own), (how, end[:])  # a cut of a Text is a plain str, which goes over a pipe as it is
+
+def without(walk, sent, came=()):
+  """What a function sent, less what each program brings, also one that does nothing: a reply follows it, for which a kit looks at the files or at how it goes. A command has none."""
+  sent = [*sent]
+  for one in walk.next:
+    if sent.count(one) > [*came].count(one): del sent[len(sent) - 1 - sent[::-1].index(one)]
+  return sent
 
 def given(walk, line):
   own = f"command{walk.rows + 1}"
@@ -203,7 +212,7 @@ def doors(walk, seen, name, f):
     for line, words in cases(walk, name, f):
       (sent, (how, end)), (_, answers) = after(called, name, words), after(given, line)
       seen[how if how != "refuses" else "ends"] += 1  # its good end is that of the person
-      if how != "refuses" or sent: yield f"{name}(**{words}) is of a person alone, and a program {how} with {end!r} and sends {sent}"[:700]
+      if how != "refuses" or without(walk, sent): yield f"{name}(**{words}) is of a person alone, and a program {how} with {end!r} and sends {sent}"[:700]
       if answers != ["done"]: yield f"{line} of a person is answered {answers}"[:700]
     return
   ends, end = [], ""
@@ -212,8 +221,8 @@ def doors(walk, seen, name, f):
     except Broken as why: yield f"{line}: {why}"[:700]; continue
     seen[how] += 1; ends.append(how)
     if how in ("breaks", "never ends"): yield f"{name}(**{words}) {how}: {end[:200]}"
-    elif came != sent: yield f"{line} sends {came}, and the function sends {sent}"[:700]
-    elif len(answers) != 1 or not uncounted(answers[0]).endswith(uncounted(walk.furb.shorten(end, 2000).strip() or "done")): yield f"{line} is answered {answers}, and the function {how} with {end!r}"[:700]
+    elif came != without(walk, sent, came): yield f"{line} sends {came}, and the function sends {sent}"[:700]
+    elif len(answers) != 1 or name not in TELLS and not uncounted(answers[0]).endswith(uncounted(walk.furb.shorten(end, 2000).strip() or "done")): yield f"{line} is answered {answers}, and the function {how} with {end!r}"[:700]
   if "ends" not in ends: yield f"{name} never comes to a good end: {end[:200]}"
 
 PLANTS = [

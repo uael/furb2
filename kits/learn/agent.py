@@ -2,6 +2,7 @@
 
 # What follows is in no text that you read at your start. await read("furb://kits/learn/agent.py", span()) shows it.
 COMMANDS = {"learn": "", "review_efficiency": "", "trend": "See whether the agent gets better. The time and the tokens of each commit, and how many needed a repair soon after", "step_back": "/review_efficiency", "improve_work": "Improve how the work is done. An agent finds why things take many tries, changes what causes it, and goes on by itself each day"}
+WORDS = {"improve_work": {"goal": ""}}
 import shlex as _shlex
 
 async def trend() -> str:
