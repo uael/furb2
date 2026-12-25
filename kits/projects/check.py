@@ -401,7 +401,7 @@ cd "{base}" && exec env FURB_HOME="{base}/mini" PATH="{base}/there:$PATH" sh -c 
 """
 
 def lists_far(w):
-  """He names two machines in the setting while the window is open. The session of the one that runs comes into the list with its state, a question there shows, the one that sleeps is told as away, and a press goes on in that session, where his next word arrives."""
+  """He names two machines in the setting while the window is open. The session of the one that runs comes into the list with its state, a question there shows, the one that sleeps is told as away, and a press goes on in that session, where his next word arrives. A new name that he gives it from here is its name there."""
   tools, there, mini, shop = (w.base / name for name in ("tools", "there", "mini", "shop"))
   w.until("to main +script"); w.kill(); w.daemon()
   for one in tools, there, shop: one.mkdir()
@@ -415,12 +415,13 @@ def lists_far(w):
     settings = w.base / "home/furb.toml"; settings.write_text((settings.read_text() if settings.exists() else "") + '\nkits.projects.machines = ["mini", "asleep"]\n')
     w.until("Clean car on mini"); w.type("go\r"); w.until("You are welcome")
     w.until(r"▪ mini *\n.*Clean car +shop"); w.shown("lists_far")
-    w.press(*w.find("Clean car +shop"), 2); w.until("Keep it at the top"); assert "Rename it" not in w.text(), w.text(); w.shown("lists_far_menu"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Keep it at the top)")
+    w.press(*w.find("Clean car +shop"), 2); w.until("Rename it"); assert "Pause it" not in w.text(), w.text(); w.shown("lists_far_menu"); w.press(*w.find("Rename it")); w.until("Name this session"); assert "Clean car on mini" not in w.text(), w.text()
+    w.type("\x15Red door\r"); w.until("Red door +shop"); assert json.loads(furb("sessions", "--json"))["sessions"][0]["name"] == "Red door"
     asks = subprocess.Popen([w.furb, "say", "/run await ask(bool, 'May I wax it?', '@people')"], cwd=shop, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try: w.until("(?m)Clean car +shop.* asks")
+    try: w.until("(?m)Red door +shop.* asks")
     finally: asks.kill(); asks.wait()
-    w.type("/sessions\r"); w.until("Search sessions"); w.until("asleep.* away"); w.until(r"\? Clean car +mini +May I wax it"); w.shown("lists_far_all"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
-    w.press(*w.find("Clean car +shop")); w.until("Wash the car"); w.until("answers main"); w.type("\r"); w.until("to main +script"); w.type("And the wheels\r"); w.until("And the wheels")
+    w.type("/sessions\r"); w.until("Search sessions"); w.until("asleep.* away"); w.until(r"\? Red door +mini +May I wax it"); w.shown("lists_far_all"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
+    w.press(*w.find("Red door +shop")); w.until("Wash the car"); w.until("answers main"); w.type("\r"); w.until("to main +script"); w.type("And the wheels\r"); w.until("And the wheels")
     for _ in range(200):
       if any("And the wheels" in said for said in _said(mini, id)): break
       w.rest(0.1)
@@ -466,7 +467,7 @@ run.stdin.close(); run.wait()
 """
 
 def leads_far(w):
-  """He names no machine and has no ssh. A program that comes into the folder ways while the window is open brings the sessions of mini, a press goes on there, and one begins there. When it leaves, they leave the list."""
+  """He names no machine and has no ssh. A program that comes into the folder ways while the window is open brings the sessions of mini, and a press goes on there. What he archives there from here leaves his list, and comes back with it."""
   mini, shop, ways, tools = w.base / "mini", w.base / "shop", w.base / "home/ways", w.base / "tools"
   w.until("to main +script"); w.kill(); w.daemon()
   for one in shop, ways, tools: one.mkdir()
@@ -478,6 +479,12 @@ def leads_far(w):
     w.size, w.env = (198, 50), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open(); w.until("to main +script"); assert "Clean car" not in w.text(), w.text()
     way = ways / "mini"; (ways / ".mini").write_text(WAY.format(python=sys.executable, base=w.base, furb=w.furb)); (ways / ".mini").chmod(0o755); (ways / ".mini").rename(way)
     w.until("Clean car on mini", 60); w.type("go\r"); w.until("You are welcome"); w.until(r"▪ mini *\n.*Clean car +shop"); w.shown("leads_far")
+    w.press(*w.find("Clean car +shop"), 2); w.until("Archive it"); w.press(*w.find("Archive it")); w.until("Clean car on mini is archived"); w.point(9, 9); w.until(r"(?s)\A(?!.*Clean car +shop)"); mine = lambda: json.loads(furb("sessions", "--json"))["sessions"][0]
+    for _ in range(100):
+      if mine()["archived"]: break
+      w.rest(0.1)
+    else: raise AssertionError(f"it is not archived there: {mine()}")
+    w.rest(3); furb("sessions", "archive", "--off", id); w.until("Clean car +shop")
     w.press(*w.find("Clean car +shop")); w.until("Wash the car"); w.until("to main +script"); w.type("And the wheels\r"); w.until("And the wheels")
     for _ in range(200):
       if any("And the wheels" in said for said in _said(mini, id)): break
@@ -706,7 +713,7 @@ WINDOWS = {
 }
 WINDOW_PLANTS = {
   "lists_far": ('line["sessions"], line["wrong"], line["ways"]) if line', '[], line["wrong"], line["ways"]) if line'),
-  "leads_far": ("if machine in led else [*SSH", "if False else [*SSH", "watch.py"),
+  "leads_far": ("  if away:\n    _, why", "  if False:\n    _, why", "chosen.py"),
   "on_machine": ('if rest == "git":', "if False:", "hosts.py"),
   "fetches": ("if name.lower() in stand: continue", "if False: continue", "hub.py"),
   "unnamed": ('model, [_ALONE], bare=True', 'model, bare=True', "agent.py"),

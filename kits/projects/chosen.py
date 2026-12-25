@@ -40,30 +40,29 @@ def furb(*words):
   return got.stdout, got.stderr.strip() if got.returncode else ""
 
 
-# A login with no PATH of a person finds the furb that ran last there. It gives the id, and the list, which knows the folder of one that began with none.
+# A login with no PATH of a person finds the furb that ran last there. Behind a new session it gives the list too, which knows the folder of one that began with none, so that takes one login.
 THERE = """f=$(command -v furb) || f=${FURB_HOME:-$HOME/.furb}/furb; [ -x "$f" ] || { echo "no furb ran there yet: install it there and start it once" >&2; exit 127; }
-case ${1-} in "~"*) d=$HOME${1#\\~}; shift; set -- "$d";; esac
-id=$("$f" sessions new "$@") && echo "$id" && "$f" sessions --json"""
+case $1:${2-} in new:"~"*) d=$HOME${2#\\~}; set -- new "$d";; esac
+"$f" sessions "$@" && { [ "$1" != new ] || "$f" sessions --json; }"""
+
+
+def there(machine, *words):
+  """An act of `furb sessions` on another machine: the lines that it said, and why when it refused. It asks no question, since nobody sees its terminal."""
+  way = os.path.join("..", "..", "ways", machine)  # a program that goes there in the place of ssh
+  if os.path.isfile(way): got = subprocess.run([way], input=json.dumps({"sessions": words}) + "\n", capture_output=True, text=True)
+  else: got = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ClearAllForwardings=yes", "--", machine, shlex.join(["sh", "-c", THERE, "sh", *words])], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+  rows = [line for line in got.stdout.splitlines() if line.strip()]  # a login can say something before
+  why = json.loads(rows[-1]).get("why") if rows and rows[-1][:1] == "{" else ""
+  if not why and got.returncode: why = (got.stderr.strip().splitlines() or ["the link ended"])[-1].split(" port 22: ")[-1].removeprefix("furb: ")  # the notice has the name already, and one row
+  return rows, why or ""
 
 
 def far(machine, folder):
-  """Begin a session on another machine, for all that leads there: its id, the machine and the folder. It asks no question, since nobody sees its terminal."""
-  way = os.path.join("..", "..", "ways", machine)  # a program that goes there in the place of ssh
-  if os.path.isfile(way):
-    def says(*words):
-      got = subprocess.run([way], input=json.dumps({"sessions": words}) + "\n", capture_output=True, text=True)
-      last = (got.stdout.strip().splitlines() or ["{}"])[-1]
-      why = json.loads(last).get("why", "") if last[:1] == "{" else ""
-      return last, why or got.stderr.strip() * bool(got.returncode)
-    id, why = says("new", *[folder] * bool(folder))
-    rows, why = says("--json") if not why else ("", why)
-    one = next((one for one in json.loads(rows)["sessions"] if one["id"] == id), None) if not why else None
-    return (f"{one['id']} {machine}:{one['folder']}", "") if one else ("", why or "it began and is not in the list there")
-  line = " ".join(map(shlex.quote, ["sh", "-c", THERE, "sh", *[folder] * bool(folder)]))
-  got = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ClearAllForwardings=yes", "--", machine, line], stdin=subprocess.DEVNULL, capture_output=True, text=True)
-  rows = [line for line in got.stdout.splitlines() if line.strip()]  # a login can say something before
-  if got.returncode or len(rows) < 2: return "", (got.stderr.strip().splitlines() or ["the link ended"])[-1].split(" port 22: ")[-1]  # the notice has the name already, and one row
-  one = next((one for one in json.loads(rows[-1])["sessions"] if one["id"] == rows[-2].strip()), None)
+  """Begin a session on another machine, for all that leads there: its id, the machine and the folder."""
+  rows, why = there(machine, "new", *[folder] * bool(folder))
+  if not why and rows and rows[-1][:1] != "{": more, why = there(machine, "--json"); rows += more
+  if why: return "", why
+  one = next((one for one in json.loads(rows[-1])["sessions"] if one["id"] == rows[-2].strip()), None) if len(rows) > 1 else None
   return (f"{one['id']} {machine}:{one['folder']}", "") if one else ("", "it began and is not in the list there")
 
 
@@ -73,6 +72,11 @@ def tells(**more):
 
 
 def does(act, id, name):
+  at, _, away = id.partition(" ") if act in ("rename", "archive", "remove") else (id, "", "")  # one of another machine has machine:folder behind a blank
+  if away:
+    _, why = there(away.partition(":")[0], act, *["--json"] * (act == "remove"), at, *[name] * (act == "rename"))
+    if act == "remove" and not why: return tells(gone=name)
+    return tells(**({"why": f"{away.partition(':')[0]}: {why}"} if why else {}))
   at, _, agent = id.partition("/") if act != "begin" else (id, "", "")  # a talk beside others in its session
   if agent:
     _, why = furb("--in", at, "say", {"rename": f"/rename {agent} {name}", "stop": f"/stop agent={agent}"}.get(act, f"/{act} {agent}"))

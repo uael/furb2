@@ -28,7 +28,7 @@
 
 - None is a kit of its own: each is of no use without the list. What reaches the network does nothing until a person sets `machines` or `github`.
 - `watch.py` runs where the person and his keys are. For each machine it holds one `furb sessions --json --watch` through ssh (85; to ask every ten seconds 50: a login each time). It never asks for a passphrase or about a new machine, since nobody sees its terminal: `furb <machine>:<folder>` by hand does that once. A machine with a program in the folder `ways` of furb, which another kit such as `kits/tailnet` puts there, is found with no name, and that program goes there in the place of ssh (88; in a setting 60).
-- The id of such a row is `<id> <machine>:<folder>`: what reads it as a session here takes its first word. To rename, pause or put away such a row is not there yet, since `furb sessions` acts on this machine alone.
+- The id of such a row is `<id> <machine>:<folder>`: what reads it as a session here takes its first word. A new name, the archive and the trash go there by `there()` of `chosen.py` (88): each way lets `furb sessions` through and no pause.
 - A window on another machine shows the sessions of that one alone, and `me.session` is no id of there: what goes along to it bears `me.folder`, `machine:folder`.
 - The machine stands in the row of the input as `here` also with no other one known (84): one that came late moved what stood under the pointer.
 - `hosts.py` keeps where he has been, once a window reached that machine (86; in the setting at the press 55: it kept each one that sleeps).

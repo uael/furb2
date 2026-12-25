@@ -174,7 +174,7 @@ def heard(line):
   if line.get("begun"): told.to = line["begun"]
   if told.to: goes_on()
   elif told.opens and line.get("why"): told.opens = 0.0
-  if line.get("gone"): notice(f"{line['gone']} is in the trash of this system")
+  if line.get("gone"): notice(f"{line['gone']} is in the trash")
   if line.get("why"): told.away.clear(); told.sent.clear(); notice(line["why"], "bad")
 
 def tell(**what):
@@ -269,15 +269,15 @@ def kept_sign(id): return icon(" rises", "faint") if id in kept_so().get("pinned
 
 def listed(one, wide, lead):
   """A session: its name, its branch, and how it stands or how long it has been quiet. The cross takes the place of that while the pointer is there."""
-  id, (word, look_, sign_), far = one["id"], state_of(one), "machine" in one  # furb here names, pauses and archives none of another machine
-  picking = picks("switch") and not far
+  id, (word, look_, sign_), far = one["id"], state_of(one), "machine" in one
+  picking = picks("switch") and not far  # what is done to several of them, such as a pause, goes to no other machine
   new_ = is_new(one)
   quiet = one.get("state") not in ("asks", "works", "halted") and not new_
   name = short(plainly(one), wide - len(word) - 6)
   if picking: lead = ring(id)
   elif sign_: lead = icon(sign_, look_)  # in front, as an agent has it, so the ink is not all that tells who asks from who cannot go on
   elif new_: lead = icon("new")
-  right = signs(id, len(word) + 2) if not picking and not far and pointed() == id else (f"  {word:>3}", look_)
+  right = signs(id, len(word) + 2) if not picking and pointed() == id else (f"  {word:>3}", look_)
   return box(text((name, "dim" if quiet else ""), kept_sign(id), branch(one, wide - len(name) - max(3, len(word)) - 10), lead=lead, right=right, cut=True), edge="none", pad=2, on=f"{'joins' if picking else 'tell switch' if picks('switch') else 'switch'} {id}")
 
 logos = state("logos", got={}, at=0.0)  # [number, PNG] by the path of a project, "" for one that has none. It outlives the window, so a logo stands from the first frame on
@@ -722,7 +722,7 @@ def _(whose): return [("click to show what stands in it" if folded(whose) else "
 def called(id): return next((one["called"] for one in show("siblings") or [] if one["id"] == id), "it")
 def does(act, ids):
   if me.may == "read": return notice("you can only read here", "warn", 4)
-  if act == "archive" and (talks_ := [id for id in ids if "/" in id]):
+  if act == "archive" and (talks_ := [*filter(of_agent, ids)]):
     if id_of(view.agent) in ids: go(me.first)
     for id in talks_: tell(act="aside", id=id)
     if not (ids := [id for id in ids if id not in talks_]): return notice(f"{talks_[0].partition('/')[2]} is archived, and its work goes on" if len(talks_) == 1 else f"{len(talks_)} agents are archived, and their work goes on")
@@ -777,11 +777,11 @@ def _(id): return [("click to archive it: it leaves this list, and its work goes
 
 @click("names")
 async def renames(id):
-  if agent := id.partition("/")[2]:
+  if agent := of_agent(id) and id.partition("/")[2]:
     if not (name := "-".join((await ask("Name this agent", agent) or "").split())) or name == agent: return
     if here_(id): send(command=f"/rename {agent} {name}", to=me.first)
     else: tell(act="rename", id=id, name=name)
-  elif name := await ask("Name this session", called(id)): tell(act="rename", id=id, name=name)
+  elif name := await ask("Name this session", called(id).removesuffix(f" on {id.partition(' ')[2].partition(':')[0]}")): tell(act="rename", id=id, name=name)
 @click("groups")
 async def groups(id):
   name = await ask("Put it into which group?", kept_so().get("groups", {}).get(id, ""), hint="With no name it stands in none")
@@ -799,9 +799,9 @@ def choices(id, of, goes, works, last):
 @menu("switch", "own")
 def _(id):
   state_ = next((one.get("state") for one in show("siblings") or [] if one["id"] == id), "")
-  all_ = choices(id, "switch", [["go there", lambda: pressed(f"switch {id}")]], state_ == "works", [["archive it", lambda: does("archive", [id])], ["retire it", lambda: pressed(f"retires {id}")] if "/" in id else ["remove it", lambda: pressed(f"removes {id}")]])
+  all_ = choices(id, "switch", [["go there", lambda: pressed(f"switch {id}")]], state_ == "works", [["archive it", lambda: does("archive", [id])], ["retire it", lambda: pressed(f"retires {id}")] if of_agent(id) else ["remove it", lambda: pressed(f"removes {id}")]])
   if state_ == "ended": all_ = [one for one in all_ if one[0] != "pause it"]
-  mine = ("rename it", "put it into a group", "pause it", "let it go on", "stop its work") if id == me.session else ("go there", "let it go from the top", "keep it at the top", "put it into a group") if " " in id else ()  # a blank: one of another machine
+  mine = ("rename it", "put it into a group", "pause it", "let it go on", "stop its work") if id == me.session else ("go there", "rename it", "let it go from the top", "keep it at the top", "put it into a group", "archive it", "remove it") if " " in id else ()  # a blank: one of another machine, where a pause does not go
   return [[called(id), None], *[one for one in all_ if not mine or one[0] in mine]]
 
 @menu("agent", "how")
