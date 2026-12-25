@@ -1,0 +1,7 @@
+laws-2: holds (44.2 s, 25 of processor)
+laws-3: holds (64.0 s, 14 of processor)
+breaks-3: holds (64.8 s, 124 of processor)
+awarely: holds (1.4 s, 1 of processor)
+names: holds (6.5 s, 9 of processor)
+tries: holds (26.9 s, 29 of processor)
+patterns: holds (6.9 s, 15 of processor)
