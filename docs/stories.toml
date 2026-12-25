@@ -620,7 +620,7 @@ lines = [
   { says = "He renames or moves the folder of a project, and its sessions still stand there.", run = "breaks:renamed", at = "crates/furb" },
   { says = "An agent opens a new session for him in a pane, in the folder and with the model that he names, and says when it is ready.", run = "window:another", at = "kits/rex" },
   { says = "He begins a second session in a folder where one stands already.", run = "breaks:beside", at = "crates/furb" },
-  { says = "One command copies a whole talk as Markdown, with who said what.", at = "crates/furb-window/widgets" },
+  { says = "One command copies a whole talk as Markdown, with who said what.", run = "window:exports", at = "kits/transcript" },
   { says = "From any shell he prints all that an agent read and wrote, or what one call gave.", run = "breaks:shelled", at = "crates/furb" },
 ]
 

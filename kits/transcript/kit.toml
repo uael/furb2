@@ -1,0 +1,3 @@
+title = "Copy the whole talk"
+about = "/export copies all that was said in a view as Markdown, with who said what and each program."
+default = true  # whether each agent runs it from its start
