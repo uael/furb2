@@ -1,0 +1,7 @@
+night: holds (83.2 s, 12 of processor)
+plants-8: holds (92.1 s, 92 of processor)
+editor: holds (114.0 s, 32 of processor)
+rewind: holds (25.0 s, 45 of processor)
+backends: holds (0.1 s, 0 of processor)
+choose: holds (6.8 s, 5 of processor)
+plants-11: holds (39.4 s, 82 of processor)
