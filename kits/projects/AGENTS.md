@@ -23,6 +23,7 @@
 - The name of a project opens it and its sign folds it (82; the name folds 40).
 - `f8` goes to the next session that asks him (75): first the one that the row above the input names, by `told`, then by the ids, since each window begins anew and an order with a memory would go to and fro.
 - The logo of a project is a file of its repository, `.furb/logo.png` first (86; the picture of its owner at GitHub 50). It is kept for a day, since to seek them takes seconds.
+- A logo is two images, for dark and for light paper. A file named for that paper is taken (`mark-dark.svg`), unless only another one of that name is seen there: some name the paper and some the ink. With none, a logo of one ink takes the ink of the paper (90; a light plate behind it 30: a white box on a dark window), and only one of several colors gets a plate. Each image has just the pixels of its two cells, or the terminal blurs it.
 
 ## Other machines, GitHub and names
 

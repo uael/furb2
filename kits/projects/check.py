@@ -1,5 +1,5 @@
 """What the kit projects shows in the real window: his sessions under their projects, those of his other machines, his repositories on GitHub and what a right click does there. The first words of a person that name some work name the session once, beside the reply to them, and nothing that goes wrong there is told to the agent."""
-import contextlib, json, os, pathlib, pwd, re, shutil, signal, sqlite3, struct, subprocess, sys, time, zlib
+import contextlib, json, math, os, pathlib, pwd, re, shutil, signal, sqlite3, struct, subprocess, sys, time, zlib
 
 # What a scene here must wait for:
 # - In a scene the row of a question above the input says `Paint the door asks you` too, for 30 s: seek the row of the side with `(?m)` and `$`. A planted fault that took it away held without that. A new session comes in on top, so wait for all rows before the first press.
@@ -376,19 +376,40 @@ def carried(w):
 
 
 def logo(w):
-  """A project whose repository holds a logo stands with it, small, before its name, and one that has none with a mark. A terminal that draws nothing shows the mark for both."""
+  """A project whose repository holds a logo stands with it, small, before its name, and one that has none with a mark. On each paper it is one that is seen there: the file named for that paper, or a logo of one ink in the ink of that paper, with no box behind it. It changes with the paper while the window stands. A terminal that draws nothing shows the mark for each."""
   part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-  image = b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 40, 40, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((b"\0" + b"\xff\x80\x10" * 40) * 40)) + part(b"IEND", b"")
+  image = lambda color: b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 40, 40, 8, 6, 0, 0, 0)) + part(b"IDAT", zlib.compress(b"".join(b"\0" + b"".join(bytes(color) if 14 <= math.dist((x, y), (19.5, 19.5)) <= 20 else bytes(4) for x in range(40)) for y in range(40)))) + part(b"IEND", b"")
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  black, white, orange, blue = (0, 0, 0, 255), (255, 255, 255, 255), (255, 128, 16, 255), (128, 192, 255, 255)
   w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
-  for name in "shop", "barn":
+  for name, files in {"shop": {"Logo.png": orange}, "barn": {}, "mill": {"logo.png": black}, "pond": {"mark.png": black, "mark-dark.png": blue}, "gate": {"icon_dark.png": black, "icon_light.png": white}}.items():
     (w.base / name / ".git").mkdir(parents=True); (w.base / name / ".git/HEAD").write_text("ref: refs/heads/red\n"); (w.base / name / "docs").mkdir()
+    for file, color in files.items(): (w.base / name / "docs" / file).write_bytes(image(color))
     furb("sessions", "rename", furb("sessions", "new", str(w.base / name)), f"Paint the {name}")
-  (w.base / "shop/docs/Logo.png").write_bytes(image)
-  w.until("▪ Paint the shop"); w.until("▪ Paint the barn"); assert not w.images(), w.images()
-  w.rest(1); w.kill(); w.size, w.raw, w.terminal = (198, 50), b"", "kitty(0.41.1)"; w.open()
-  w.until("(?m)\U0010eeee[^ \n]*\U0010eeee[^ \n]*Paint the shop"); w.until("▪ Paint the barn"); w.shown("logo")
-  assert [one[:2] for one in w.images().values()] == [(2, 1)], w.images().keys()
+  for name in "shop", "barn", "mill", "pond", "gate": w.until(f"▪ Paint the {name}")
+  assert not w.images(), w.images()
+
+  def inks():
+    """The colors of the logo before each name, as the terminal holds it."""
+    made = {}
+    for row in w.screen.buffer.values():
+      line = [row[x] for x in range(w.screen.columns)]
+      if not (name := re.search("Paint the (shop|mill|pond|gate)", "".join(one.data[:1] for one in line))) or not (cell := next((one for one in line if one.data[:1] == "\U0010eeee"), None)): continue
+      wide, high, data, _ = w.images()[int(cell.fg, 16)]
+      at, across = data.index(b"IDAT"), int.from_bytes(data[16:20], "big")
+      raw = zlib.decompress(data[at + 4:at + 4 + int.from_bytes(data[at - 4:at], "big")])
+      assert (wide, high) == (2, 1), (wide, high)
+      made[name[1]] = {tuple(raw[y * (4 * across + 1) + 1 + x:][:3]) for y in range(len(raw) // (4 * across + 1)) for x in range(0, 4 * across, 4) if raw[y * (4 * across + 1) + 4 + x] > 128}
+    return made
+  dark = {"shop": {orange[:3]}, "mill": {(232, 230, 227)}, "pond": {blue[:3]}, "gate": {white[:3]}}
+  light = {"shop": {orange[:3]}, "mill": {black[:3]}, "pond": {black[:3]}, "gate": {black[:3]}}
+  def stand(those):
+    end = time.monotonic() + 60
+    while (got := inks()) != those: assert time.monotonic() < end, f"{got}, and not {those}"; w.rest(0.2)
+  w.rest(1); w.kill(); w.size, w.raw, w.terminal, w.paper = (198, 50), b"", "kitty(0.41.1)", "#16161c"; w.open()
+  w.until("(?m)\U0010eeee[^ \n]*\U0010eeee[^ \n]*Paint the shop"); w.until("▪ Paint the barn"); stand(dark); w.shown("logo")
+  for paper, those in ("#ffffff", light), ("#16161c", dark): w.paper = paper; w.type(f"\x1b[?997;{1 + (those is light)}n"); stand(those)
+  w.resize(68, 50); w.until(r"(?s)\A(?!.*Paint the)"); w.type("\x02"); w.until("Paint the barn"); stand(dark); w.shown("logo_narrow")
 
 # Sessions of other machines.
 
@@ -718,7 +739,7 @@ WINDOW_PLANTS = {
   "fetches": ("if name.lower() in stand: continue", "if False: continue", "hub.py"),
   "unnamed": ('model, [_ALONE], bare=True', 'model, bare=True', "agent.py"),
   "limited": ('model, [_ALONE], bare=True', 'model, [_ALONE]', "agent.py"),
-  "logo": ("titled(path) == title), None) if me.cell", "titled(path) == title), None) if False"),
+  "logo": ("shot[int(me.paper[3:5], 16) > 118]", "shot[0]"),
   "differ": ("elif sign_: lead = icon(sign_, look_)", "elif sign_: pass"),
   "asides": ("def apart(agent, rank): return rank != 0 and", "def apart(agent, rank): return False and"),
   "seeks": ('@key("ctrl+r")', '@key("alt+f9")'),

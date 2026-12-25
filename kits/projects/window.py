@@ -281,26 +281,27 @@ def listed(one, wide, lead, whose=""):
   right = signs(id, len(word) + 2) if not picking and pointed() == id else (f"  {word:>3}", look_)
   return box(text((name, "dim" if quiet else ""), kept_sign(id), branch(one, wide - len(name) - max(3, len(word)) - 10, whose), lead=lead, right=right, cut=True), edge="none", pad=2, on=f"{'joins' if picking else 'tell switch' if picks('switch') else 'switch'} {id}")
 
-logos = state("logos", got={}, at=0.0)  # [number, PNG] by the path of a project, "" for one that has none. It outlives the window, so a logo stands from the first frame on
+logos = state("marks", got={}, at=0.0, cell=None)  # [number, PNG] for dark and for light paper by the path of a project, "" for one that has none, and the cell for which they are made. It outlives the window, so a logo stands from the first frame on
 @on("drawn")
 def _(*_):
-  """The logos are sought where the session runs, once the page stands: for a project that is new here, and all of them again after a day."""
+  """The logos are sought where the session runs, once the page stands: for a project that is new here, and all of them again after a day, or in cells of another size."""
   those = sorted({one["project"] for one in show("siblings") or [] if (one["project"] or "")[:1] == "/"})
-  if not me.cell or not those or me.may != "command" or me.now - logos.at < 86400 and all(one in logos.got for one in those): return
-  if (got := look(kit="projects", said={"logos": those})) is not None: logos.at, logos.got = me.now - 85800 * ("why" in got), {**dict.fromkeys(those, ""), **got.get("logos", {})}
+  if not me.cell or not those or me.may != "command" or me.now - logos.at < 86400 and [*me.cell] == logos.cell and all(one in logos.got for one in those): return
+  if (got := look(kit="projects", said={"marks": those, "cell": [*me.cell]})) is not None: logos.at, logos.cell, logos.got = me.now - 85800 * ("why" in got), [*me.cell], {**dict.fromkeys(those, ""), **got.get("marks", {})}
 
-def sign(title):
-  """What stands before the name of a project: its logo where the terminal draws it, else a mark in a color of its own."""
-  shot = next((one for path, one in logos.got.items() if one and titled(path) == title), None) if me.cell and not over_page() else None
+def sign(title, lifted=False):
+  """What stands before the name of a project: its logo for this paper where the terminal draws it, else a mark in a color of its own, as on a page behind a sheet, since no image gets darker. lifted: it stands on the sheet itself."""
+  shot = next((one for path, one in logos.got.items() if one and titled(path) == title), None) if me.cell and (lifted or not over_page()) else None
   if not shot: return "▪ ", HUES[sum(n * ord(c) for n, c in enumerate(title, 1)) % len(HUES)]
-  number = int(shot[0], 16) or 1
-  if number not in painted: do("act", {"image": [number, 2, 1, shot[1]]})
+  name, png = shot[int(me.paper[3:5], 16) > 118]  # its green says most of how bright a paper is, and from there on theme() has dark inks
+  number = int(name, 16) or 1
+  if number not in painted: do("act", {"image": [number, 2, 1, png]})
   painted[number] = me.now
   return seats(2, 1)[0], f"#{number:06x} aside"
 def header(whose, rows):
   """The name of a project opens it, and its sign folds what stands in it, as the arrow says that comes there under the pointer. The name of a group folds too."""
   shut, title, folds, opens = whose in own.shut, titled(whose), f"heading {whose}", f"project {whose}"
-  lead = icon("folded" if shut else "open", "") if me.rests in (folds, opens) else sign(title)
+  lead = icon("folded" if shut else "open", "") if me.rests in (folds, opens) else sign(title, not me.beside)
   return box(text((title, "dim"), lead=(*lead, folds), right=[(f"  {len(rows)}", "faint", folds), (*icon(" folded"), folds)] if shut else None, cut=True), edge="none", pad=2, on=opens if placed(whose) else folds)
 
 @widget("near")
@@ -312,7 +313,7 @@ def _(wide, most):
   for whose, those in grouped():
     must = lambda one: one.get("state") == "asks" or one["id"] == me.session
     alone = len(those) == 1 and not folded(whose) and (whose[:1] == "/" or those[0]["called"] == whose)  # one row, its project behind its name. A group that he named keeps its heading
-    lead, of = (sign(titled(whose)), titled(whose)) if alone else (inner, "")
+    lead, of = (sign(titled(whose), not me.beside), titled(whose)) if alone else (inner, "")
     if any(one["id"] == me.session for one in those): here = lead, next(one for one in those if one["id"] == me.session), of
     rows = [(None if one["id"] == me.session else listed(one, wide, lead, of), must(one)) for one in (those if alone else unfolded(whose, those, must))]
     parts.append(rows if alone else [(header(whose, those), any(map(must, those))), *rows])
@@ -339,7 +340,7 @@ def several(*last):
 
 # The same sign before the name of a project wherever he reads it, and the list of all sessions under these names.
 
-def signed(one): return sign(titled(whose_(one)))
+def signed(one, lifted=False): return sign(titled(whose_(one)), lifted)
 def at_work(one):
   """The one thing that he wants to know of a session, in plain words: what it asks him, what it does and with how many, or at rest what it was for."""
   (_, kind_, said), asks, first_ = one.get("does") or ("", "", ""), one.get("asks") or [], (one["first"] or "").strip()
@@ -359,7 +360,7 @@ def _(below):
   mine = [a for a in below if a.thing in rows]
   for a in mine:
     one = rows[a.thing]
-    a.sign = signed(one)
+    a.sign = signed(one, True)
     if not p: continue
     new_, state_, whose = unread(one) and (not one["stands"][0] or one.get("state") == "silent") and not one["archived"], one.get("state"), titled(whose_(one))
     sign_ = one["stands"]
@@ -566,7 +567,7 @@ def _(below):
   said = p.value.strip() if p else ""
   rows = [*places(), *[(said, said, 0)] * (said[:1] in ("/", "~")), ("no folder", "", 0)]
   made = [deed(name if p else f"New session in {name}" if folder else "New session with no folder", lambda folder=folder: begins(folder), about=folder or "It works in a place of its own", group="Projects", rare=True, tells=(f"{n} session{'s' * (n != 1)}" if n else "", ""), says=("begin there", "")) for name, folder, n in rows]
-  for one, (name, *_) in zip(made, rows): one.sign = sign(name)
+  for one, (name, *_) in zip(made, rows): one.sign = sign(name, True)
   return [*(below or []), *made]
 
 @click("projects")
