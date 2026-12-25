@@ -56,7 +56,7 @@ Go over the screen word by word. For each noun answer: what does it show when he
 
 - A key acts at once and with no animation, since he presses it a hundred times a day.
 - What he can do now stands in the foot, and `ctrl+p` finds each command by a few letters of its name. One key loads the window anew with the draft kept, and stands beside that command there.
-- The list of commands takes half of the height at most. In it each command is a block: its name with its key at the right, its slash form, one sentence on what it does, and an empty row.
+- In the list of commands each one is a row: its name, its slash form and, at the right, its key. What the lit one does stands once, below the field.
 - The help stands in four to six groups by what he wants to do, fits on 40 rows, shows each sign of a state beside its word, and opens the rest by a press.
 - No act needs a key with ⌘, since a terminal keeps those for itself.
 - A new key: first `git grep -nE '@key\(' main -- crates/furb-client/widgets kits` for those that are taken, and ask the experts of `kits/projects` and the window which one they are about to take: two chose ctrl+n in the same hour. Give it a row in `KEYS` of `kits/shortcuts/window.py`, or its first line of docstring is all that `/keys` tells.
@@ -66,7 +66,7 @@ Go over the screen word by word. For each noun answer: what does it show when he
 - **What he wrote is sacred.** It survives a view that opens, a question, a refusal, a new version of the window, a restart and a kill. No key of his draft ever answers something that opened by itself. Each field in which he writes, also one for a name, keeps the keys until he leaves it.
 - As he types, the rest of the newest line that begins so stands in `faint`. `→` takes all of it, and the key that jumps a word takes one word. It offers no command that failed and no path that is gone while another earlier line fits. `↑` goes through what he sent, first in this session, then in this project, also in a window with no history of its own. A draft that he left for it comes back.
 - `/`, `$` and `@` open a list over the input while he goes on writing. It is filtered by what he types, says what each entry does, marks the current value, and goes on to the values: after `/model ` come the models. Each value says what it gives, and an effort also what it costs in time.
-- Each list that opens has both edges of the input, shows 16 rows at most, scrolls inside and leaves the last rows of the talk in sight. One act sorts it by what its columns show, such as the name, the time or the state. One of five entries or fewer shows no field for a filter until he types. With an agent chosen behind `@`, `→` opens its work.
+- Each list that opens has both edges of the input, shows 28 rows at most, or 8 while he goes on writing, scrolls inside and leaves the last rows of the talk in sight. One act sorts it by what its columns show, such as the name, the time or the state. One of five entries or fewer shows no field for a filter until he types. With an agent chosen behind `@`, `→` opens its work.
 - A picture, a file and a long paste become a chip at their place in the text. A picture has a small colored icon and a name with a number and its true kind, such as image-1.png and then image-2.jpg. A press on a chip opens it, and one delete takes it away. A color or a mark in the input begins and ends on the cells of its words, also after an emoji, in a wrapped row and in Python.
 - A question stands right above the input, and the input takes its hue while the question has the keys. One choice is lit from the start, a press or a number takes one, and the last is his own words, which he writes in the input. While a draft stands, the question waits and takes no key. With several open it is plain which one he answers.
 - A message that waits for the agent is seen at the end of the talk, and he can still change it or take it back.
@@ -110,7 +110,7 @@ Motion tells that something works or that something changed for him. A window wi
 - Each great moment, a program that begins, a question that comes and work that ends, has one small motion of its own, finished to the last frame.
 - Motion changes ink and ground. It never moves a row, never changes a width and never delays a key.
 - Text goes up, and only when something comes at the end. While he reads further up, nothing that comes moves his rows: a mark says that there is more below.
-- An act keeps the place that it got when it began, also when it runs, ends or asks. What must stand last is a second row that points to it.
+- An act keeps the place among the others that it got when it began, also when it runs, ends or asks. Its height on the screen is not fixed, since the page grows upward from its end. What must stand last is a second row that points to it.
 - A thing opens downward from the row that he pressed, and that row stays. What is open and long closes from any of its rows, by a sign that stays in sight.
 - When no work runs, nothing moves and the window draws nothing. With `kits.theme.motion` on `still` each loader is its first frame, and the words and the seconds say the rest.
 - Before you add a motion, answer three questions. What does it tell? How often does he see it: a hundred times a day means none, once an hour means it may be seen. Does the screen still say it when it stands still?
