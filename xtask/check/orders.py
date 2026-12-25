@@ -1016,6 +1016,24 @@ PLANTS += [
   ("a stop of a command ends what the agent awaits", ' and x.ask.id == name and not _foreign(x, x.ask)]', ' and x.ask.id == name]'),
 ]
 
+@own("a reply that waited while something ran")
+def patient(texts, Walk):
+  """An agent owed an answer and waited for the signal of another one. It wrote pass while a program ran, and once more after its end, and was then held until a person said go on. The first was right, so only the second counts."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "work", [], "look")
+  reply = lambda: next((n for n, a in w.open.items() if a[0] == "reply"), None)
+  w.give(reply(), ["await asyncio.sleep(60)", 100]); room = w.furb.asks["room"]
+  room.unread = room.now = True; w.step("set", "urged", "", None, None, None)  # as a kit does that asks about a long wait
+  if not reply(): return "nobody is urged, so this proves nothing"
+  w.give(reply(), ["pass", 100])
+  while w.clock is not None and not reply(): w.tick()
+  w.give(reply(), ["pass", 100])
+  if any(a[0] == "ask" for a in w.open.values()) or not reply(): return "a reply that waited for what ran counts as one that did nothing"
+  if not any(who == "idle" and "ask() an agent" in text for who, text in w.furb.history): return "the agent is not told how it waits for another one"
+  w.give(reply(), ["pass", 100])
+  if not any(a[0] == "ask" for a in w.open.values()): return "two that did nothing while nothing ran are asked of nobody"
+
+PLANTS += [("a reply that waited while something ran did nothing", '"()" if "What runs: " in t[1] else ', "")]
+
 @own("a program that wakes itself again and again")
 def spins(texts, Walk):
   """A loop of one millisecond held up a whole session, for each of its steps is a save. It is stopped alone, one that catches that is let go, and one that waits for longer or hears something between goes on."""

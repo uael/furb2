@@ -1014,7 +1014,7 @@ def _new(p, *what):
 def _nothing(p):
   """How many of the last replies for an ask called nothing, such as `pass` or a comment, since something new came. One that waits on what runs does right."""
   idle = 0 if p.live(calls) or running else p.idle
-  codes = [history[n + 1][1] for n, t in enumerate(history[:-1]) if t[0] == "turn" and t[1].startswith("Your turn") and history[n + 1][0][:5] == "reply"]
+  codes = ["()" if "What runs: " in t[1] else history[n + 1][1] for n, t in enumerate(history[:-1]) if t[0] == "turn" and t[1].startswith("Your turn") and history[n + 1][0][:5] == "reply"]
   return next(n for n, code in enumerate([*codes[len(codes) - idle:][::-1], "()"]) if "(" in re.sub("#.*", "", code))
 
 def _task(p):
@@ -1030,8 +1030,8 @@ def _stuck(p, idle):
     a.needs, a.made = why, lambda got: setattr(hearer(a.by), "unread", True)
     return True
   nothing = 0 if p.why else _nothing(p)
-  if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, answer what you owe, or answer(Refused(why)).")
-  if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith("refused")):
+  if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, answer what you owe, or answer(Refused(why)). ask() an agent that you wait for: its answer wakes you.")
+  if nothing > 1 or idle > 6 and not (_can_wake(p) and "(" not in history[-1][1]) or p.why and (idle > 3 or p.why.startswith("refused")):
     task = _task(asking.get())
     asker = "@people" if not task or not task.asker or "@" in task.asker or task.asker == me.name else task.asker
     task = task or asking.get()

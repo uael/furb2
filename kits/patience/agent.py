@@ -37,7 +37,7 @@ async def _watch(*_):
       continue
     p, now, idle = asks["room"], loop().time(), _idle()
     runs = [f"{x.id} ({(now - x.since) / 60:.0f} min{': ' + _runs(x) if hasattr(x, 'what') and x.what[1] else ''})" for x in (calls | running).values() if x.by is p]
-    to_inbox("patience", f"You have waited {(now - p.asked) / 60:.0f} minutes on {', '.join(runs)}. " + (f"Nothing runs for {', '.join(idle)}: go on with it now." if idle else "Is that right? Do now what needs none of it, stop what will not come, or write pass to wait on."))
+    to_inbox("patience", f"You have waited {(now - p.asked) / 60:.0f} minutes on {', '.join(runs)}. " + (f"Nothing runs for {', '.join(idle)}: go on with it now, ask() the agent that must act first, or write pass to wait on." if idle else "Is that right? Do now what needs none of it, stop what will not come, or write pass to wait on."))
     p.unread, p.now, p.asked = True, True, now
     return
 

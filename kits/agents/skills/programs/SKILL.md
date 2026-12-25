@@ -20,6 +20,8 @@ await asyncio.gather(*[renamed(path) for path in (await bash("grep -rl oldName s
 await bash("make test", show=grep("FAIL|error", 3))
 ```
 
+When each item costs money or minutes, run one first, read what came of it, and only then gather the rest.
+
 ## 2. For each part, take the first form that can do it
 
 | The part | Its form |
