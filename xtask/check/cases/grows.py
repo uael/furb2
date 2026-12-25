@@ -13,10 +13,11 @@ def grows(s):
   def build(n):
     s.end(); root = s.folder / f"root{n}"; shutil.copytree(s.folder / "root", root); s.env["FURB_ROOT"] = str(root); s.begin_again()
     s.answer(s.ask(f"build{n}", "answer(1)"))
+  # Some 24 rows of each build are of its start and its ask, whatever it brings: kits that look for more files there raise that. The kits again are ten times the bytes.
   builds = spent(lambda: [build(n) for n in range(4)])
   work = spent(lambda: [s.answer(s.ask(f"work{n}", "await bash('true')\nanswer(1)")) for n in range(10)])
-  law(builds[0] <= 80 and builds[1] <= 20_000, "four builds with the same texts add (rows, bytes)", builds)
-  law(work[0] <= 200 and work[1] <= 60_000, "ten asks with a command each add (rows, bytes)", work)
+  law(builds[0] <= 130 and builds[1] <= 20_000, "four builds with the same texts add (rows, bytes)", builds)
+  law(work[0] <= 360 and work[1] <= 60_000, "ten asks with a command each add (rows, bytes)", work)
   looks = spent(lambda: [s.answer(s.ask(f"look{n}", f"await files(['~/.agents/skills/*/SKILL.md'], most=1000 + {n % 2})\nanswer(1)")) for n in range(8)])
   law(looks[1] <= 200_000, "eight looks that give two answers of 60 kB add (rows, bytes)", looks)
   heads = """at = '~/.agents/skills/*/SKILL.md'

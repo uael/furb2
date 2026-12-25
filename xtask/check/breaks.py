@@ -837,7 +837,8 @@ def leaves(s):
 def halfway(s):
   """A kill in the middle of the end of an agent left some of its calls open."""
   met = 0
-  for n in range(12):
+  for n in range(60):
+    if met and n > 11: break  # a quick machine is through before the look, so chance needs more rounds there
     id = s.ask(f"r{n}", f"""kid = await start_agent('kid')
 asked = ask(str, 'work', kid, first_programs=["for i in range(5): bash('sleep 60')\\nawait bash('touch up{n}; sleep 60')"])
 await bash('while ! test -f up{n}; do sleep 0.01; done')
@@ -846,7 +847,7 @@ try: await asked
 except Refused: answer({n})""")
     s.until("work of the agent", 40, lambda: s.file(f"up{n}") is not None)
     s.until("retire", 20, lambda: [said for said in s.said("talk") if "end" in said[3]][n:])
-    time.sleep(0.002 * n)
+    time.sleep(0.002 * (n % 12))
     s.end()
     met += any(name.startswith("talk") for _, name in s.calls())
     s.begin_again()
@@ -1107,7 +1108,7 @@ def private(s):
 def waiting(s):
   """Reads of a pipe that nobody wrote to waited for ever, and took the place of all other work."""
   os.mkfifo(s.work / "pipe")
-  got = s.answer(s.ask("a", "answer({str(x) for x in await asyncio.gather(*[read('pipe') for _ in range(300)], return_exceptions=True)} and [str(x) for x in await asyncio.gather(read('pipe'), write('pipe', 'x'), return_exceptions=True)])"), most=15)
+  got = s.answer(s.ask("a", "answer({str(x) for x in await asyncio.gather(*[read('pipe') for _ in range(300)], return_exceptions=True)} and [str(x) for x in await asyncio.gather(read('pipe'), write('pipe', 'x'), return_exceptions=True)])"), most=60)  # the fault waits for ever, and 300 reads took 15 s on a busy machine
   law(all("a pipe" in x for x in got), "a read of a pipe and a write of one give", got)
 
 @case
