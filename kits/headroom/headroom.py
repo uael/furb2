@@ -3,7 +3,7 @@
 
 A command of a session is `furb keep SESSIONS/ID/AGENT/jobs/bashN` with all that it started, so it is seen from outside, whatever the project. FIRST are the folders that go first, in this order. Programs that ask a model, daemons, windows and servers are never touched.
 Slowed: while the processor is full, what the other projects run gets the slow cores and the disk last once it has computed for some seconds, and it is taken back once there is room. On a machine that is full for hours that alone is a standstill, so a third of these commands goes at full pace at each look, in turn.
-In line: while the processor is full or the memory begins to fill, one large command of the other projects works at a time and the next stands still, since two type checks of 5 GB that push each other out of the memory take longer than one after the other. While the system fetches back what it had pressed together, each heavy one waits in that line, but for a server.
+In line: while the processor is full or the memory begins to fill, one large command of the other projects works at a time and the next stands still, since two type checks of 5 GB that push each other out of the memory take longer than one after the other. While the system fetches back what it had pressed together, each heavy one that computed for some seconds waits in that line, but for a server. What only waits, as for another machine, never stands in it.
 Held: while less than RESERVE percent of the memory is free, or soon will be, the heaviest command of the last project stands still (SIGSTOP), one more at each look, and goes on by itself. Those of the first projects are held only when it is critical, and one heavy command always goes on, so the work never stands.
 Ended: what a command or a check left behind, once nothing that began it lives and the folder of the sessions in which it works is gone.
 now.json in the state folder says what holds now, for the window and for who begins commands. It is also what the next one goes on from after a kill. said.jsonl says when each command was held and let go, with the numbers of that moment."""
@@ -20,6 +20,7 @@ TURN = 600  # seconds after which the next one has its turn all the same, since 
 SHORT, LINE = "memory is short", "one large command at a time"
 FULL, FREE = 1.5, .8  # the load for each core over which others are slowed, and under which they are not
 LIGHT = 30  # seconds of the processor that a command has at full pace, since a short one helps nobody by standing, and can hold a lock
+WORKS = .2  # seconds of the processor in the last AHEAD by which a command works. One that waits, as for another machine, fetches nothing back, so nothing is won while it stands
 LOCKS = re.compile(r"\bgit\b[^;|&\n]*\b(commit|push|pull|merge|rebase|cherry-pick)\b")  # and what changes a repository holds one for as long as it runs
 LEFT = 60  # seconds between two looks at what was left behind. It ends when both find it
 SERVER = 12 * 3600  # a command that may take so many seconds is meant to stay, as a server
@@ -134,6 +135,7 @@ class Guard:
     self.slowed, self.held, self.seen, self.changed, self.full, self.turn, self.used = {}, {}, collections.deque(), 0, False, 0, {}
     self.most, self.line, self.since = {}, [], 0  # the most that each command held, the large ones in their order, and since when the first of them has its turn
     self.tight, self.back, self.numbers = False, collections.deque(), {}
+    self.spent = collections.deque()  # the seconds of the processor that each command had used, at each of the last looks
     self.left, self.looked, self.ended = {}, 0, []  # what was found left behind at the last look at it, when that was, and what was ended
     with contextlib.suppress(OSError, ValueError):  # what one left that was killed
       was = json.loads((STATE / "now.json").read_text())
@@ -195,7 +197,16 @@ class Guard:
   def lines(self, all_, now, short):
     self.most = {folder: max(self.most.get(folder, 0), job.size) for folder, job in all_.items()}
     waits = {folder for folder, how in self.held.items() if how["why"] == LINE}
-    large = [folder for folder, job in all_.items() if self.other(job) and self.most[folder] >= (HEAVY if self.tight else LARGE) and not told(folder)[2] and (folder in waits or self.most[folder] >= LARGE or not listens(job.pids))]
+    spent = {folder: sum(self.used[folder].values()) for folder in all_}
+    self.spent.append((now, spent))
+    while len(self.spent) > 2 and self.spent[1][0] <= now - AHEAD: self.spent.popleft()
+    def stays(folder, job):
+      """Whether it has a place in the line. One whose turn has just begun is not judged by what it did while it stood."""
+      if not self.other(job) or told(folder)[2]: return False
+      if self.most[folder] < LARGE and not (self.tight and self.most[folder] >= HEAVY and spent[folder] > LIGHT): return False
+      if folder in waits or folder in self.line[:1] and now - self.since < AHEAD: return True
+      return spent[folder] - self.spent[0][1].get(folder, 0) >= WORKS and (self.most[folder] >= LARGE or not listens(job.pids))
+    large = [folder for folder, job in all_.items() if stays(folder, job)]
     was, self.line = self.line[:1], [one for one in self.line if one in large] + [one for one in sorted(large, key=lambda one: one in waits) if one not in self.line]
     if was and self.line[:1] == was and now - self.since >= (TURN / 5 if self.tight else TURN):  # they are smaller, and more of them wait
       self.line.append(self.line.pop(0))

@@ -17,7 +17,8 @@ for _ in range(8):
 while not pathlib.Path("../held").exists(): time.sleep(.02)
 print("whole", len(held))"""
 GROWS_NOT = """import os, pathlib, signal, time
-signal.alarm(500); (pathlib.Path.cwd().parent / "sizes" / str(os.getpid())).write_text(str(40 << 10)); time.sleep(400)"""
+signal.alarm(500); (pathlib.Path.cwd().parent / "sizes" / str(os.getpid())).write_text(str(40 << 10))
+while True: sum(range(10 ** 5)); time.sleep(.002)"""
 # The guard with the memory of the test in place of that of the machine, and with a clock of two seconds for each look.
 GUARD = """import os, pathlib, sys, time, types
 sys.path.insert(0, sys.argv.pop(1)); import headroom as h
@@ -101,6 +102,21 @@ def fetches(room):
   said = [json.loads(row) for row in (room.at / "state/furb/headroom/said.jsonl").read_text().splitlines()]
   if [one["what"] for one in said][:1] != ["held"] or said[-1]["what"] != "goes on" or not said[0]["back"]: return f"the file does not say what was done: {said}"
 
+def idles(room):
+  """While each page is fetched back again and again, a command that held much and computed before, and now waits for another machine, never stands still, and neither does one of a moment."""
+  holds = "import os, pathlib, signal, time; signal.alarm(500); pathlib.Path('../sizes', str(os.getpid())).write_text(str(40 << 10))\n"
+  burns = "end = time.process_time() + {}\nwhile time.process_time() < end: pass\nprint('ready', flush=True)\n"
+  room.job("others", 0, GROWS_NOT)
+  far = room.job("others2", 1, holds + burns.format(2) + "time.sleep(400)")
+  brief = room.job("others3", 2, holds + "print('stands', flush=True)\nwhile not pathlib.Path('../go').exists(): time.sleep(.02)\n" + burns.format(.5) + "time.sleep(400)")
+  if not until(lambda: "ready" in wrote(far) and "stands" in wrote(brief) and len([*room.at.glob("sizes/*")]) == 3): return "nothing begins"
+  (room.at / "back").write_text(str(10 ** 9)); room.guard(500, "ours")
+  if not until(lambda: room.now().get("tight")): return "the guard sees no page that comes back"
+  (room.at / "go").touch(); at = until(lambda: "ready" in wrote(brief) and room.now().get("at"))
+  if not until(lambda: room.now().get("at", 0) > at + 12): return "the guard does not look"
+  said = room.at / "state/furb/headroom/said.jsonl"
+  if room.now()["held"] or said.exists() and "held" in said.read_text(): return f"one stands still: {said.read_text()}"
+
 def killed(room):
   """What a guard held that got KILL goes on by the next one."""
   jobs = [room.job("others", n, GROWS) for n in range(3)]
@@ -136,7 +152,7 @@ def ends(room):
 
 def lines(room):
   """Of the others one large command works at a time, in their order, and one that never ends gives its turn away. What goes first never waits."""
-  large = "import os, pathlib, signal, time; signal.alarm(500); print('ready', flush=True)\npathlib.Path('../sizes', str(os.getpid())).write_text(str(60 << 10))\nwhile not pathlib.Path('../end' + os.environ['N']).exists(): time.sleep(.02)\nprint('whole')"
+  large = "import os, pathlib, signal, time; signal.alarm(500); print('ready', flush=True)\npathlib.Path('../sizes', str(os.getpid())).write_text(str(60 << 10))\nwhile not pathlib.Path('../end' + os.environ['N']).exists(): sum(range(10 ** 5))\nprint('whole')"
   ours, *others = [room.job(of, n, large.replace("os.environ['N']", repr(str(n)))) for of, n in (("ours", 0), ("others", 1), ("others", 2), ("others", 3))]
   if not until(lambda: all("ready" in wrote(one) for one in (ours, *others))): return "nothing begins"
   room.env["LARGE"] = "1"; (room.at / "load").write_text("9"); room.guard(5000, "ours")
@@ -228,11 +244,13 @@ def once(room):
 
 PLANTS = [
   ("runs_out", "nothing is held", "    if low and last and len(runs) > 1:", "    if False:"),
-  ("runs_out", "the first project waits for the others", "if critical or self.other(job)]", "if critical or not self.other(job)]"),
+  ("runs_out", "the first project waits for the others", "if critical or self.other(job)]", "if not self.other(job)]"),
   ("runs_out", "what is held never goes on", "    send(reversed(pids), signal.SIGCONT)\n", ""),
   ("fetches", "what is fetched back counts for nothing", "self.tight = rate >", "self.tight = False and rate >"),
-  ("fetches", "a server stands still", "or not listens(job.pids)", "or True"),
-  ("fetches", "a heavy one that is not large works beside the other", "(HEAVY if self.tight else LARGE)", "LARGE"),
+  ("fetches", "a server stands still", "or not listens(job.pids))", "or True)"),
+  ("fetches", "a heavy one that is not large works beside the other", "(self.tight and self.most[folder] >= HEAVY", "(False"),
+  ("idles", "one that waits for another machine stands still", "self.spent[0][1].get(folder, 0) >= WORKS", "0 >= WORKS"),
+  ("idles", "one of a moment stands still", " and spent[folder] > LIGHT)", ")"),
   ("killed", "what a guard stopped and did not write down stands still", '(pathlib.Path(folder) / "held").exists()', "False"),
   ("orphaned", "the next guard knows nothing of what stands still", 'self.held, self.slowed = was["held"]', 'self.held, self.slowed = {}'),
   ("ends", "a guard that ends leaves all as it stands", "    finally: guard.ends()", "    finally: pass"),
@@ -254,7 +272,7 @@ PLANTS = [
   ("alike", "all are slowed when nobody goes first", "0 < len(self.first) == ", "len(self.first) == "),
   ("once", "two work at once", "    fcntl.flock(lock, fcntl.LOCK_EX)", "    pass"),
 ]
-if sys.platform != "darwin": PLANTS[15] = (*PLANTS[15][:2], "os.SCHED_IDLE if slow else os.SCHED_OTHER", "os.SCHED_OTHER")
+if sys.platform != "darwin": PLANTS = [(*one[:2], "os.SCHED_IDLE if slow else os.SCHED_OTHER", "os.SCHED_OTHER") if one[1] == "nothing is slowed" else one for one in PLANTS]
 PLANTS.pop()  # once(): two that work are no fault that it sees
 
 def play(case, text):
@@ -264,7 +282,7 @@ def play(case, text):
     finally: room.end()
 
 def main():
-  cases, text, red = [one for one in (runs_out, fetches, killed, orphaned, ends, lines, sweeps, sees, slowed, alike, once) if not sys.argv[1:] or one.__name__ in sys.argv[1:]], (HERE / "headroom.py").read_text(), 0
+  cases, text, red = [one for one in (runs_out, fetches, idles, killed, orphaned, ends, lines, sweeps, sees, slowed, alike, once) if not sys.argv[1:] or one.__name__ in sys.argv[1:]], (HERE / "headroom.py").read_text(), 0
   names = {one.__name__: one for one in cases}
   plants = [one for one in PLANTS if one[0] in names]
   for name, what, old, _ in plants:
