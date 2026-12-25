@@ -120,7 +120,7 @@ def _hold(a, why):
   command, place = a.what[1][0], a.what[1][3]
   run, always, no = "Run it", f"Always run `{_like(command)[:80]}`", "Refuse it"
   looks = {run: ["this once", ""], always: ["as long as this agent lives", ""], no: ["or type why, or what to do in its place", ""]}
-  q = a.space.run(call, "ask", "@people", f"typing.Literal[{', '.join(map(repr, looks))}] | str", f"May this run in {place}?{f' {why}' * bool(why)}\n```sh\n{command[:4000]}\n```", [{"looks": looks, "best": []}])
+  q = a.space.run(call, "ask", "@people", f"typing.Literal[{', '.join(map(repr, looks))}] | str", f"May this run{f' in {place}' * (place != '.')}?{f' {why}' * bool(why)}\n```sh\n{command[:4000]}\n```", [{"looks": looks, "best": []}])
   def said():
     got = None if q.exception() else q.result()
     if got == always: me.guard.append({"words": _like(command), "do": "run"})

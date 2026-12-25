@@ -70,7 +70,15 @@ def own_account(change):
   calm, full = says(account("one", 0.2, True), account("two", 1, False)), says(account("one", 1, False), account("two", 1, False))
   assert "two" not in calm and "full until" in full, (calm, full)
 
-LAWS = [(between_agents, None, {HOME + "window.py": [(' and to[:1] in ("", "@")', "")]}), (whole_name, None, {W: [("g[0] < 1]", "g[0] < 9]")]}),
+def comes_down(change):
+  """What he sends brings the page to its end, a command as well as words, and a command that only this window runs leaves him where he reads."""
+  h = Hand(change); where = h.own["where"]
+  for n in range(9): h.entry("say", "room", "", "", "a line\n\n" * 9)
+  def sends(words): h.types(words); where.at, where.skip, h.own["me"].drew = 2, 0, None; h.key("enter"); return where.at
+  got = [sends(words) for words in ("/effort low", "Go on", "/find line")]
+  assert got[:2] == [None, None] and got[2] is not None and "command" in h.sent[0], (got, h.sent)
+
+LAWS = [(comes_down, None, {W: [("  if me.count > sent_: where", "  if said[0] != '/': where")]}), (between_agents, None, {HOME + "window.py": [(' and to[:1] in ("", "@")', "")]}), (whole_name, None, {W: [("g[0] < 1]", "g[0] < 9]")]}),
   (one_form, None, {W: [(" or THINKS)", " or [])")]}), (long_path, None, {W: [("(clip_front(untemp(str(path)), max(me.width // 2 - 6, 24)),", "(untemp(str(path)),")]}),
   (clock_above, None, {W: [('text("", right=mark), said)', "ended(said, mark))")]}), (names_stops, None, {HOME + "inner.py": [('("  by itself", "faint")', '("", "")')]}),
   (names_matter, None, {"kits/wishes/window.py": [("short(r['title'], 36)", "short(name_(r), 36)"), (' if r.get("title") else "")', ")")]}),

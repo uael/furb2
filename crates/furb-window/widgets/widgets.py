@@ -1889,15 +1889,15 @@ def enter():
   if not said: return
   if said[0] == "@" and said[1:] in agents: go(said[1:]); return fill("")  # a name alone goes to its view
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
-  stood = draft.text, draft.caret
+  stood, sent_ = (draft.text, draft.caret), me.count
   fill("")  # before a command runs, since one can put something there, as /image does
   name = m[1] if (m := re.match(r"/([\w:-]*)(?:\s|$)", said)) else None
   if name is not None and (command_of(name) or not any(n == name for n, *_ in signed_names(name))):
     if not order(said): draft.text, draft.caret = stood; return
   else:
     if view.read: go(view.agent)  # his words stand in the talk
-    where.at, where.skip = None, 0
     send(say=said, to=view.agent)
+  if me.count > sent_: where.at, where.skip = None, 0  # what he sent stands at the end, and so does its answer
   keeps(said)
   if draft.text: draft.back = 0
   else: leaves_by()
