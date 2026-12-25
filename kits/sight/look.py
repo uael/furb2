@@ -6,7 +6,7 @@ names the image and can be here before it. NAME.jpeg is what a model gets, of wh
 stays, so nobody puts another image into a message that was sent. When none comes, NAME.why says why, for the agent that waits for it.
 """
 import base64, contextlib, hashlib, json, os, re, sys
-import paste, see
+import film, paste, see
 
 
 def drawable(seen):
@@ -53,6 +53,11 @@ def main(name='', data='', shown='', whole='', given='', lost='', **more):
 
 if __name__ == '__main__':
   said = json.load(sys.stdin)
+  if 'film' in said:
+    try:
+      sys.exit(print(json.dumps(film.told(said['film']))))
+    except (OSError, ValueError) as no:
+      sys.exit(print(json.dumps({'why': str(getattr(no, 'strerror', None) or no)})))
   if re.match(r'[0-9a-f]{64}\.\w+$', str(said.get('seen'))):
     try:
       sys.exit(print(json.dumps(drawable(said['seen']))))

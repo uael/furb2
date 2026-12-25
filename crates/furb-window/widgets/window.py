@@ -225,6 +225,7 @@ shots, painted = {}, {}  # what came of each path, and when each image that the 
 
 def picture(path, name="", wide=0, deep=0):
   """A PNG of the machine of the session as the terminal draws it, over its name, which opens it. Until it came the name stands alone."""
+  if made := show("picture", path, name, wide): return made  # what a kit draws there, such as a film
   shot = shots.setdefault(path, types.SimpleNamespace(asked=0, sha="", bytes="", size=None, why=""))
   if me.cell and me.linked and me.now - shot.asked > 10: shot.asked = me.now; do("send", {"look": f"picture {path}", "bytes": path, "known": shot.sha})
   said = text((name or path, "link", f"file {path}"), (f"  {shot.why}", "faint"))

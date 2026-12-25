@@ -29,3 +29,5 @@
 - A name loses its brackets, since `]` ends it.
 - Not proven by a check: a real clipboard (`try.py` has a stand-in for `osascript` and `wl-paste`, and that of macOS was played by hand), a terminal that sends nothing for a paste with an image alone, for which `ctrl+v` is there, and 1 MB through a slow `ssh`.
 - A flow of `eye.py` keeps off this kit, since its programs reach outside, so `/view_image` is no command there: prove it by a scenario of `check.py`, such as `window:sees`.
+- A film stands as at most 64 frames that `film.py` keeps as PNG (86; the animation of the terminal itself 60: it needs a new door in Rust, and not each terminal has it). It plays twice and again below the pointer (84; for ever 30: each frame draws the whole page). ffmpeg goes first, then macOS, then ImageMagick for a GIF.
+- In `osascript -l JavaScript` `$.AVURLAsset` and `$.AVAssetImageGenerator` are undefined also after `ObjC.import('AVFoundation')`: `$.NSClassFromString('AVURLAsset')` gives them, and a `CGSize` is `{width, height}`. 64 frames took 25 s at a load of 260.

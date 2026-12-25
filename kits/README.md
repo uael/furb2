@@ -122,6 +122,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | Door | What it does |
 |---|---|
 | `@widget("clock")` | `show("clock")` gives what this function gives. The same name again replaces the widget |
+| `@widget("picture")` | draws what `![name](path)` names in a message, from its path, its name and the columns. `None` leaves it as it was |
 | `@widget("fence chart")` | draws each fence with that word in what an agent says, from its text and the columns it may take, and `"fence rows"` each table. `None` leaves it as it was |
 | `@wrap("top")` | gets what stands there, which can be `None`, and gives something around it or in its place. `hide("top")` shows nothing there |
 | `@command` | the function is a command in this window, by its name. Its first line is its help |

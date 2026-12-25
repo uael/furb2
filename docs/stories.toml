@@ -592,7 +592,7 @@ way = [
 ]
 lines = [
   { says = "An agent puts a chart, a table that he sorts or a few buttons into its answer, and what he presses there comes back to it as his choice.", run = "window:visuals", at = "kits/visuals" },
-  { says = "A film in the talk plays there where the terminal can draw it. Elsewhere a sign and its name stand in its place, and a press opens it.", at = "crates/furb-window/widgets" },
+  { says = "A film in the talk plays there where the terminal can draw it. Elsewhere a sign and its name stand in its place, and a press opens it.", run = "window:plays", at = "kits/sight" },
   { says = "Where the terminal can draw it, a project stands with its own small logo, and elsewhere with a sign and its name.", run = "window:logo", at = "kits/projects" },
 ]
 

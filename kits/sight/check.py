@@ -128,7 +128,23 @@ def looked(w):
   while len(w.images()) < 2: assert time.monotonic() < end, f"{len(w.images())} of 2 pictures stand below the program:\n{w.text()}"; w.rest(0.1)
   assert any(one[2] == drawn(40, 20) for one in w.images().values()), "the screenshot is another one"
 
-WINDOWS = {"droppedmany": ("""said = [t[1] for t in history if t[0][0] == "@"][-1]
+def plays(w):
+  """An agent shows a film: a sign and its name stand in the talk, and where the terminal draws, the film moves there by itself, comes to rest, and moves again while the pointer is on it."""
+  bin_ = w.base / "bin"; bin_.mkdir(exist_ok=True); (w.base / "room/clip.mp4").write_bytes(b"a film")
+  for n in range(3): (bin_ / f"{n}.png").write_bytes(drawn(80, 40 + n))
+  (bin_ / "ffmpeg").write_text(f'#!/bin/sh\nfor last; do :; done\necho "  Duration: 00:00:32.00, start: 0"\ncase "$last" in *.png) cp "{bin_}"/*.png "$(dirname "$last")/";; esac\n'); (bin_ / "ffmpeg").chmod(0o755)
+  w.until("to main +script"); w.type("go\r"); w.until("▶ the door"); assert not w.images(); w.until("Done"); w.rest(1); w.daemon(); w.kill()
+  w.size, w.raw, w.terminal, w.env = (100, 44), b"", "kitty(0.41.1)", {**w.env, "XDG_STATE_HOME": str(w.base / "state"), "PATH": f"{bin_}:{os.environ['PATH']}"}; w.open(); w.until("▶ the door")
+  hues = lambda: {cell.fg for row in w.screen.buffer.values() for cell in row.values() if cell.data[0] == "\U0010eeee"}
+  def moves(late):
+    seen, end = set(), time.monotonic() + late
+    while len(seen) < 3 and time.monotonic() < end: seen |= hues(); w.rest(0.04)
+    return len(seen)
+  assert moves(40) == 3, f"{len(w.images())} frames came, and the film stands still:\n{w.text()}"
+  w.point(1, 1); w.rest(5); assert moves(1.5) == 1, "a film that nobody looks at goes on for ever"
+  w.point(*w.find("the door")); assert moves(15) == 3, "it does not play below the pointer"; w.shown("plays")
+
+WINDOWS = {"plays": ('say("Here it is:\\n\\n![the door](clip.mp4)")', plays), "droppedmany": ("""said = [t[1] for t in history if t[0][0] == "@"][-1]
 those = re.findall(r"\\(([^)]*/furb/images/[0-9a-f]{64}\\.jpeg)\\.png\\)", said)
 here = (await bash("ls " + " ".join(those) + " 2> /dev/null | wc -l", ok=None)).strip()
 say(f"{here} of {len(those)} pictures" + " stand")""", many, {".keep": ""}), "looked": ("""if not in_history("shot.png"):
@@ -138,4 +154,4 @@ say(f"I got {n} image" + "s" * (n != 1) + ".")""", sees), "drops": ("""said = [t
 parts = re.split(r"!\\[[^\\]]*\\.png\\]\\(([^)]*/furb/images/[0-9a-f]{64}\\.jpeg)\\.png\\)", said)
 wide = (await bash(f"od -An -tu1 -j18 -N2 {parts[1]}")).split() if len(parts) > 1 else [0, 0]
 say(f"it came as {len(parts) // 2} image between {parts[0].strip()} and {parts[-1].strip()}, {int(wide[0]) * 256 + int(wide[1])} wide")""", drops, {"note.txt": "his home"})}
-WINDOW_PLANTS = {"droppedmany": ("{k: was_ for k, was_ in own.those.items() if k in on_way or me.now - was_[\"at\"] < 60}", "dict([*own.those.items()][-20:])"), "looked": ("return column(below, row(text(", "return below or column(below, row(text("), "drops": ('"sent": one["sent"] or one["name"] in left', '"sent": False')}
+WINDOW_PLANTS = {"plays": ("if plays else 0]", "if False else 0]"), "droppedmany": ("{k: was_ for k, was_ in own.those.items() if k in on_way or me.now - was_[\"at\"] < 60}", "dict([*own.those.items()][-20:])"), "looked": ("return column(below, row(text(", "return below or column(below, row(text("), "drops": ('"sent": one["sent"] or one["name"] in left', '"sent": False')}

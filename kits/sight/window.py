@@ -161,3 +161,25 @@ def looked(below, i):
   most = max(1, (me.width - 4) // 30)
   small = [column(picture(path, shlex.split(b.words[0])[3].rpartition("/")[2], 24), w=30) for b, m in those[:most] for path in [png_of(m[1])] if path]
   return column(below, row(text("", w=2), *small, text((f"+{len(those) - most}", "dim") if len(those) > most else "", grow=True)))
+
+FILM = re.compile(r"\.(gif|mp4|m4v|mov|webm|mkv|avi)$", re.I)
+films = {}  # of each film its frames, how long each stays, and since when it plays
+@widget("picture")
+def film(path, name="", wide=0):
+  """A film plays twice in its place, and again while the pointer rests on it: one that never ends would draw the page all day. Where no terminal draws it, a sign and its name stand there."""
+  if not FILM.search(path): return None
+  own_, over = films.setdefault(path, types.SimpleNamespace(got=None, since=0.0)), me.rests.removeprefix("tell ") == f"file {path}"
+  if me.cell and not own_.got: own_.got = look(kit="sight", said={"film": path})
+  got = own_.got or {}
+  said = [("▶ ", "accent", f"file {path}"), (name or path, "link", f"file {path}"), (f"  {got.get('why', '')}", "faint")]
+  if not got.get("frames"): return text(*said)
+  there = [one for one in got["frames"] if drawn(one)]
+  for one in [one for one in got["frames"] if not drawn(one)][:4]: picture(one)  # it asks for the bytes
+  if not there: again(0.2); return text(*said)
+  if len(there) < len(got["frames"]): again(0.2); own_.since = 0.0  # it begins once all of it is here
+  elif not own_.since or over and me.now - own_.since > got["each"] * len(there): own_.since = me.now
+  gone = me.now - own_.since if own_.since else 0
+  plays = own_.since and me.focused and gone < 2 * got["each"] * len(there)
+  if plays: again(got["each"] - gone % got["each"])
+  made = picture(there[int(gone / got["each"]) % len(there) if plays else 0], wide=wide)
+  return column(*[text(*[[p[0], p[1], f"tell file {path}"] for p in one[2]], cut=True) for one in made[2][:-1]], text(*said))  # what takes a press gets the ink of the pointer, and an image has its number there
