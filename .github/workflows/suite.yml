@@ -82,6 +82,9 @@ jobs:
         run: cargo fetch -q
       - if: runner.os == 'Linux' && (contains(matrix.group.checks, 'sight') || contains(matrix.group.checks, 'uses'))  # both play images, which no program there changes
         run: sudo apt-get install -y -qq imagemagick > /dev/null
+      - if: contains(matrix.group.checks, 'tailnet')  # it builds the node of that kit, and a machine with macOS has no Go
+        uses: actions/setup-go@v7
+        with: { go-version-file: kits/tailnet/node/go.mod, cache-dependency-path: kits/tailnet/node/go.sum }
       - name: play
         env: { CHECKS: "${{ matrix.group.checks }}", GROUP: "${{ strategy.job-index }}", TERM: xterm-256color, LANG: C.UTF-8 }
         run: |
