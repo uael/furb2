@@ -23,6 +23,7 @@ import eye, kills, motion
 HERE = pathlib.Path(__file__).resolve().parent / "flows"
 AT_ONCE = int(os.environ.get("FURB_WINDOWS", 3))  # windows that play side by side: each has a daemon and about 60 MB
 LATE = 0.1  # seconds from an input to its frame, on a machine that is free
+BUSY = lambda: "CI" in os.environ or os.getloadavg()[0] >= os.cpu_count()  # four slow cores draw a frame late now and then also at a low load
 MOST = 60  # windows that the search for the shortest steps of one fault may take
 STILL = 1.5  # seconds after which a wait that shows nothing new looks dead
 
@@ -132,7 +133,7 @@ class Walker(eye.Hand):
     if kind == "press":
       try: at = self.place(what)
       except LookupError: self.w.film = None; self.skips += 1; return []
-      self.point(*at); self.rest(); lights = time.monotonic() + 0.6
+      self.point(*at); self.rest(); lights = time.monotonic() + (3 if BUSY() else 0.6)
       while self.shape() != "pointer" and time.monotonic() < lights: self.w.read(0.02)  # on a busy machine a light comes late
       self.pressed = at, self.shape() == "pointer", self.rows(), len(self.w.raw), eye.opened()
     try: self.play([step])
@@ -140,7 +141,7 @@ class Walker(eye.Hand):
     except AssertionError as why:
       self.w.film = None
       return [("ended", str(why).splitlines()[0])]
-    letters, end = kind in ("keys", "type") and re.sub(r"<[^>]*>", "", what).strip(), time.monotonic() + 2
+    letters, end = kind in ("keys", "type") and re.sub(r"<[^>]*>", "", what).strip(), time.monotonic() + 6
     while letters and film.keys and film.frames[-1].at < film.keys[0][0] and time.monotonic() < end: self.w.read(0.02)  # rest() takes a window that computes for one that is done
     frames, keys = film.cut(); self.w.film = None
     return [one for one in self.judge(kind, what, was, frames, keys) if not self.laws or one[0] in self.laws]
@@ -156,7 +157,7 @@ class Walker(eye.Hand):
     if kind in ("keys", "type", "press") and keys:
       stood = next((f for f in reversed(frames) if f.at < keys[0][0]), frames[0])  # a frame that shows nothing new was on its way before the key
       took = next((f.at - keys[0][0] for f in frames if f.at >= keys[0][0] and (f.rows, f.caret) != (stood.rows, stood.caret)), None)
-      most = LATE if os.getloadavg()[0] < os.cpu_count() else 5 * LATE
+      most = 5 * LATE if BUSY() else LATE
       if took and took > most: bad.append(("late", f"{took * 1000:.0f} ms from the input to a frame"))
     if kind not in ("size", "restart", "light") and (those := motion.flashes(frames, [*keys, *((at, "") for at, *_ in motion.pointers(keys))])): bad.append(("flash", f"{those[0][1]} cells change and come back in {those[0][2]!r}"))
     if self.pressed:
@@ -210,10 +211,10 @@ def walk(seed, steps=40, plant="", laws=(), program=(WALK, False)):
   return size, done, bad
 
 def replay(size, steps, law, plant="", program=(WALK, False), slow=False):
-  """Whether these steps break this law again. slow lets the work of the session come to its end before the last of them, since a walk had more steps before it."""
+  """Whether these steps break this law again. slow lets the work of the session come to its end before each of the last three, since a walk had more steps before it."""
   with window(program, size, plant, (law,)) as hand:
     for n, step in enumerate(steps):
-      if slow and n == len(steps) - 1: hand.w.rest(1.2)
+      if slow and n >= len(steps) - 3: hand.w.rest(1.2)
       if bad := hand.step(step): return n + 1, bad[0]
     if law == "back" and (bad := hand.home()): return len(steps), bad[0]
   return None
@@ -447,7 +448,7 @@ PLANTS = {
   "under": 'here = {"n": 0}\n@wrap("top")\ndef goes(top): return column(top, *[text("")] * here["n"], text(("   a thing that goes   ", "accent", "goes here")))\n@click("goes")\ndef _(rest): here["n"] = 3 - here["n"]\n',
   "flash": 'at = {"n": 0}\n@on("key", "type")\ndef _(*x): at["n"] = me.now\n@wrap("top")\ndef blinks(top):\n  gone = me.now - at["n"]\n  if gone < 9: again(0.05)\n  return column(top, text("" if gone < 9 and gone % 0.5 > 0.35 else "   a line that goes out and comes back"))\n',  # by the clock and some times: a slow machine draws few frames, and one that is empty for a single frame is never seen there
   "back": '@key("*")\ndef _(name, *x): return None if state("held", on=0).on else False\n@key("type")\ndef _(said):\n  if state("held", on=0).on or "delta" in state("draft").text: state("held").on = 1; return None\n  return False\n',
-  "late": '@on("type")\ndef slow(*x): sum(n * n for n in range(6_000_000))\n',
+  "late": '@on("type")\ndef slow(*x): sum(n * n for n in range(12_000_000))\n',
 }
 STEPS = {"failed": ["keys=amber "], "draft": ["keys=amber ", "wheel=-1"], "cut": ["wait=0.1"], "hidden": ["wait=0.1"], "dead": ["press=nothing at all"], "under": ["press=a thing that goes"], "flash": ["keys=amber ", "wait=3"], "back": ["keys=delta ", "keys=x"], "late": ["keys=amber "]}
 NOISE = ["hover=furb", "wheel=1", "size=80x24", "size=120x40", "keys=<left>"]
