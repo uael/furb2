@@ -421,7 +421,7 @@ def state(name, **first):
   for k, v in first.items(): one.setdefault(k, v)
   return one
 me.dirty = me.acting = False
-view = state("view", agent="main", read=None)  # the agent whose work the window shows, to whom a message goes that names nobody, and the part of what it reads that stands in the place of its talk
+view = state("view", agent="main", read=None)  # whose work the window shows, who hears words with no name, and which part of its context
 places = state("places")  # where each view was left, as the last thing on the screen and how many of its rows were below, None at its end
 panels = state("panels", those=[])  # the views that take the keys, each as its kit, its function and whether it takes them now
 def lasts(d): return isinstance(d, types.FunctionType) and d.__globals__.get(d.__name__) is d and getattr(d, "lasts", True)
@@ -472,8 +472,8 @@ def call(name, f, *x):
   return got
 
 def press(name, *x, over=False):
-  """Give a key to the newest dialog, else to each function that asked for it, the newest first, until one takes it. A function of @key("*") gets each key that no other took, with its name.
-  Those of @key(over=True) come before a dialog, for what a person types alone: a dialog or a kit that hands a key on by press() asks them no second time."""
+  """Give a key to the newest dialog, else to each function that asked for it, the newest first, until one takes it. @key("*") gets each that
+  no other took, with its name. Those of @key(over=True) come before a dialog, and one that hands a key on by press() asks them no more."""
   took = lambda sort, asked, *also: any(call(name, m[3], *also, *x) is not False for m in reversed(brought.get((sort, asked), [])))
   if over and (took("over", name) or took("over", "*", name)): return True
   if taker := next((d for d in reversed(dialogs) if getattr(d, "on", True)), None): return call(name, taker, name, *x)
@@ -524,8 +524,8 @@ def order(line):
 # Dialogs: what a command or a kit asks this person, as await choose("Which?", ["one", "two"]).
 
 def aligned(old, new):
-  """What two lists share, of lines or of words, in the form of difflib, which gives the steps. What each holds once leads, and what lies between two of these is searched only while it is small: the search of
-  difflib takes the product of all that comes again, such as empty lines, so one long file used up all that a window may compute."""
+  """What two lists share, of lines or words: difflib gives the steps. What each holds once leads, and what lies between is searched only while
+  it is small, since difflib takes the product of all that comes again: one long file used up all that a window may compute."""
   def many(rows):
     of = {}
     for row in rows: of[row] = of.get(row, 0) + 1
@@ -652,7 +652,7 @@ heights = []  # how many rows each of items takes, -1 for one never drawn. A sum
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands", "bound"  # what is done once the log holds it
 me.did = me.drawn = 0  # when a command or a write ended last, since a list of files of before can lack one, and when a frame was made
 me.quiet, me.then, me.seq = None, None, 0  # how long what came can wait for a frame, and when the last frame wanted the next one
-me.last, me.past, me.asking = {}, {}, None  # of each agent the last row that is here, of each view the place before which more stands, None once all is here, and the view that waits for more
+me.last, me.past, me.asking = {}, {}, None  # by agent the last row here, by view the place before which more stands, the view that waits
 here = set()  # each row that is here, since a view and that of main both bring what an agent told people
 me.empty = 0  # how many answers in a row brought nothing older to the view
 
@@ -1069,8 +1069,9 @@ class Flow:
 
 seen = {}
 def look(**what):
-  """What the session sees and no log holds: paths="word", files=[patterns] with most=n, or models=True. Until it answers, this gives what was last seen of that kind, and then the window draws again.
-  look(kit="git", said={...}) starts look.py of that kit where the session is, with said as JSON on its stdin, and gives the JSON that it prints: None at first, and {"why": ...} when it has none."""
+  """What the session sees and no log holds: paths="word", files=[patterns] with most=n, or models=True. Until it answers, this gives what was
+  last seen of that kind, and then the window draws again. look(kit="git", said={...}) starts look.py of that kit where the session is, with
+  said as JSON on its stdin, and gives the JSON that it prints: None at first, and {"why": ...} when it has none."""
   key, kind, kit = json.dumps(what), next(iter(what)), "kit" in what
   if kit and me.may != "command": return {"why": f"you can {me.may} here, but not run commands"}
   if kit and key not in seen:  # one that no frame asked for in the last minute goes, since each can hold 1 MB
@@ -1152,8 +1153,8 @@ def send(**said):
   do("send", state("sent")[key]["line"])  # also with no link: the step of a key is the one that gives it the right to go later
 
 def promise(**to):
-  """At a key or a click: the right to say one thing a moment later, to the reader that to names now, as the last words of a dictation do. Give its last words to what this gives, as later("words"),
-  within 10 seconds. That says whether they went: his next key or click ends the promise, and the words then belong in the input."""
+  """At a key or a click: the right to say one thing a moment later, as later("words") with what this gives, to the reader that to names now.
+  It holds 10 s, and gives whether they went: his next key or click ends it, and the words then belong in the input."""
   me.count += 1
   key, kit = f"{me.id}.{me.count}", sys._getframe(1).f_globals["__name__"]
   do("promise", {"key": key, **to})

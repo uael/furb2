@@ -58,7 +58,7 @@ def _(*_):
   if siblings.rows is None and not siblings.runs and me.linked and getattr(me, "session", None) and not me.far: asks_near()
 
 def nearby(every=5):
-  """The other sessions, as furb told them so many seconds ago at most: who asks him, then who works, then the latest. One in which nobody said a word is none. None before the first answer."""
+  """The other sessions, as furb told them: who asks him, then who works, then the latest, without those where nobody spoke. None at first."""
   if getattr(me, "session", None) is None or me.far: return []
   if not siblings.runs and me.now - siblings.at >= every: asks_near()
   again(every)
@@ -92,10 +92,10 @@ def sessions():
 
 @widget("near")
 def near(wide, most):
-  """What a kit draws for the sessions in the side, in so many rows: the rows above this one, the pieces of its name behind what sets it in, and the rows of the others. None gives the agents alone."""
+  """What a kit draws in the side, in so many rows: the rows above this session, the pieces behind its name, the rows of the others, or None."""
 @widget("siblings")
 def told_():
-  """The sessions of this machine for a kit, each as furb lists it, with what it is called, how it stands as (sign, words, ink), and whether something ended there that he has not seen. None where there is no other."""
+  """The sessions of this machine for a kit, each with what it is called and what ended there that he has not seen. None with no other."""
   return [{**one, "called": headed(one), "stands": HOW.get(one.get("state"), ("", "", "")), "news": news.rows.get(one["id"], ("",))[0]} for one in siblings.rows if one["name"]] if nearby(10) else None
 
 @click("siblings")

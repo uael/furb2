@@ -759,7 +759,7 @@ def rolled(rows, hot, says, runs_):
 
 def coded(a, code, those, bad, shown, whole, key):
   """The lines of a program, each with what came of its call at its right, and below it what that writes while it runs."""
-  rows, made, tail, before_, never = code.split("\n"), [], [], 0, never_ran(code, bad[0] if bad else 0)
+  rows, made, tail, before_, never = code.split("\n"), [], [], 0, never_ran(a, code)
   wide = max(3, len(str(len(rows))))
   last_ = shown[0] if shown else 1
   for b in sorted(those, key=lambda b: b.row):  # what names no line stands where its words do, or its verb with no call, or at the program
@@ -798,11 +798,18 @@ def coded(a, code, those, bad, shown, whole, key):
   if bad and bad[0] not in shown: made.append(text((bad[1], "bad"), lead=("✗ ", "bad aside"), most=6))
   return made + tail
 
-@functools.lru_cache(200)
-def never_ran(code, line):
-  """The last line of the statement in which a program failed: what stands after it never ran."""
-  try: return next((s.end_lineno for s in ast.parse(code).body if s.lineno <= line <= s.end_lineno), len(code)) if line else len(code)
-  except SyntaxError: return len(code)
+@lasting
+def never_ran(a, code):
+  """The last line that ran: of the statement at which a program failed, or waited as a stop came. Of a line in a def nobody knows the call."""
+  at, made = re.findall(rf'File "{a.name}", line (\d+), in <module>', a.printed), programs.get((a.agent, a.name), [])
+  bad, last, defs = fell(a), max(made, key=lambda b: b.row).line if made else 0, (ast.FunctionDef, ast.AsyncFunctionDef)
+  halted = not bad and re.search(r"^stopped|\A\Z", a.printed, re.M) and any(b.error == "stopped" and b.line == last for b in made)
+  line = int(at[-1]) if at else bad[0] if bad else last if halted else 0
+  try: body = ast.parse(code).body if line else []
+  except SyntaxError: body = []
+  if halted: body = [s for s in body if "Await(" in ast.dump(s) and not isinstance(s, defs)]
+  s = next((s for s in body if line <= s.end_lineno), None)
+  return s.end_lineno if s and (halted or s.lineno <= line) and not isinstance(s, defs) else len(code)
 
 def stands_open(which, here, key):
   """Whether what came of a line stands under it: a change does once a person opens its program, and all else at a press."""

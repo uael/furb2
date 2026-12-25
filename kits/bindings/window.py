@@ -77,7 +77,7 @@ def bound(which):
   for i in reversed(every):
     b = i.call if i.sort == "program" else None
     if not b or b.agent != agent or b.at >= a.at or not b.value or name not in getattr(b, "bound", ()): continue
-    fell = [int(x) for x in re.findall(rf'File "{b.name}", line (\d+)', b.printed)][-1:]  # what stands behind a fault never ran
+    fell = [int(x) for x in re.findall(rf'File "{b.name}", line (\d+), in <module>', b.printed)][-1:]  # what stands behind a fault never ran
     if one := next((one for one in reversed(binds(str(b.value[0]))[0]) if one[0] == name and not (fell and one[2] >= fell[0])), None): return b, one
   return None
 
