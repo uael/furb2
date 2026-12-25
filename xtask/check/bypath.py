@@ -96,6 +96,9 @@ def killed(box, plant=None):
   lives.close(); (main / "kits/web/agent.py").write_text("# killed\n")
   code, said = land("fix: One line", "kits/web")
   if code or lock.exists() or "took away" not in said: return f"behind the lock of a killed git a landing gave {code}: {said[-600:]}"
+  hook = box / "origin/hooks/pre-receive"; hook.parent.mkdir(exist_ok=True); hook.write_text("#!/bin/sh\n[ -e refused ] || { : > refused; exit 1; }\n"); hook.chmod(0o755)
+  (main / "kits/web/agent.py").write_text("# refused once\n"); code, said = land("fix: Another line", "kits/web")
+  if code or not (box / "origin/refused").exists() or git("rev-parse", "main", at=box / "origin") != git("rev-parse", "main", at=main): return f"a push that origin refused for a moment is given up: {code}: {said[-600:]}"
 
 def words(box, plant=None):
   """What is wrong with what is refused: a commit by hand, but for one in a copy, a build that fails, a path outside, and what origin has that meets an open edit."""
@@ -249,6 +252,7 @@ def walls(box, plant=None):
 PLANTS = [  # what stands there, what takes its place, the law that must see it, and the part that holds this law
   ("a landing takes what others have open", "parts.put(names, ROOT", 'parts.put(["."], ROOT', "holds more than its path", race),
   ("another git stops a landing", "began > 60: break", "began > 0: break", "did not land", race),
+  ("a push that met another one is not tried again", "for again in range(3):  # two landings", "for again in range(1):  # two landings", "refused for a moment", killed),
   ("the lock of a killed git holds up all", "freed(); time.sleep(0.1)", "time.sleep(0.1)", "behind the lock of a killed git", killed),
   ("the lock of a git that lives is taken away", 'and not subprocess.run(["lsof"', 'and "" != subprocess.run(["lsof"', "of a git that lives", killed),
   ("the folder keeps the index of before", 'must("git", "reset", "-q", "--no-refresh", now', 'must("git", "rev-parse", now', "open were", race),

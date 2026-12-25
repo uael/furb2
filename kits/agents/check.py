@@ -122,7 +122,7 @@ PLANTS = [
   ("a tail that holds back the output is not named", "if held else", "if 0 else"),
   ("a silent command says nothing of what it used", " if used else \"\")", " if 0 else \"\")"),
   ("a command that no program awaits is told", 'a.by.state == "works" and ', ""),
-  ("who asked an agent whose model is full hears nothing", 'send("say", who, ""', 'str((who, ""'),
+  ("who asked an agent whose model is full hears nothing", 'send("say", who, ""', '"".format(who, ""'),
   ("a host that fails for a minute is told as a limit", 'or not one.get("waits", "").startswith("limit")', ""),
   ("two calls at once leave two timers", "  old, me.watch = getattr(me, \"watch\", None), asyncio.current_task()", "  old = getattr(me, \"watch\", None); await asyncio.sleep(0); me.watch = asyncio.current_task()"),
 ]

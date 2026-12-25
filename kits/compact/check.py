@@ -54,7 +54,7 @@ PLANTS = [
   ("a question of a compaction stays with no answer behind it", " - {t[0] for t in history if _own_question(t)}", ""),
   ("a task that ended stands there as one that waits", "_OVER * bool(", "_OVER * False * bool("),
   ("a list of names has no end", "+ 2 * len(kept) > most", "< 0"),
-  ("the limit of one model holds for each", "and any(_fnmatch(", "and (True or "),
+  ("the limit of one model holds for each", "and any(_fnmatch(", "and any(True or _fnmatch("),
   ("a name with no star fits no model with an effort", 'for end in ("", "/*")', 'for end in ("",)'),
   ("the shortest name that fits gives the limit", "return max(own", "return min(own"),
 ]

@@ -383,9 +383,11 @@ def noted(now, fault, said):
 
 def pushed(run, until, now):
   """How the push of main ended, and what is wrong with it. A link that is slow is no fault of this landing. What origin has and main lacks stops each push from then on, so somebody must bring it in."""
-  code, said = heard(run, until)
-  if not code: return 0, ""
-  if not said.startswith("it took too long"):
+  for again in range(3):  # two landings at one moment: origin refuses the newer one while it takes the older, and the last of an hour stood here alone
+    if again: run, until = begun("git", "-C", ROOT, "push", "-q", "origin", "main"), time.monotonic() + PUSH
+    code, said = heard(run, until)
+    if not code: return 0, ""
+    if said.startswith("it took too long"): break
     heard(begun("git", "-C", ROOT, "fetch", "-q", "origin", "main"), time.monotonic() + PUSH)
     if not ran("git", "merge-base", "--is-ancestor", now, "origin/main")[0]: return 0, ""  # one that landed after it brought it along
     fails, lacks = ran("git", "log", "--format=  %h, %an: %s", "main..origin/main")

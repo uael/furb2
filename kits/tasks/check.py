@@ -15,7 +15,7 @@ def files(walk): return {".git/furb/tasks.jsonl": _line("Red door"), "older.toml
 PLANTS = [
   ("a result that he did not take is no round", ' or bool(r.get("result")) and not r.get("ended")', ""),
   ("what he adds in one breath counts as said again", 'if new and _now() - r["at"] > 600', "if new"),
-  ("a proof that fails ends a task", "    if got[0] in (0, 141): return got[1]", "  if True: return got[1]"),
+  ("a proof that fails ends a task", "    if got[0] in (0, 141): return got[1]", "    if True: return got[1]"),
   ("a proof is never run", "    try: saw = _last(await _proof(proof, me.cwd))\n", "    try: saw = 'ok'\n"),
   ("an agent ends a task by its word", '  if not _person(): raise Refused("only a person', '  if False: raise Refused("only a person'),
   ("a result alone ends a task", '      for key in ("ended", "state", "by"): r.pop(key, None)\n      return r', '      return _ends(r, "done")'),

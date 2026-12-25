@@ -245,7 +245,7 @@ PLANTS = [
   ("a person waits until the model has thought of its other work", '          _again(True)\n', ""),
   ("a copy of one that still begins lacks the rest", ", *begun.first_programs][:-1]", "][:-1]"),
   ("an agent that only prints never reads how its ask ends", "and nobody reads what you print. ", ""),
-  ("the word of another agent stops a thought", '          _again(True)\n', '        _again(True)\n'),
+  ("the word of another agent stops a thought", '          _again(True)\n', '        _again(True)\n        if who[0] == "@":\n'),
   ("the words of a person cut what the model writes", " and not a.got if said", " if said"),
   ("a second message waits for the reply under way", "and on[0] in _older)", "and False)"),
   ("what was asked before the words of a person does not wait", "  while name in _older:", "  while False:"),

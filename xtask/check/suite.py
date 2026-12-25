@@ -8,6 +8,7 @@
 
   reds          here: what is red on main now, by who owes it. land.py takes from who broke one nothing but its repair
   gives NAME WHO  here: hands a red check to who broke it
+  kept [NAME]   here: how often each check was red or held only at its second play in the runs that origin keeps, or all that these runs said of one
   green N       here: ends with 0 when the last N whole runs held with nothing red and nothing by chance
 
 A check that held is not played again before a file that it reads changes: its proof goes from run to run in a cache. `on = "mac"` in the head of a check plays it on macOS, `on = "cargo"` beside the tests, whose machine keeps what cargo compiled for the next run, and `on = "here"` never there,
@@ -87,16 +88,22 @@ def tells(kind, **files):
   made = git("-c", "user.name=suite", "-c", "user.email=suite@localhost", "commit-tree", git("mktree", input=rows), "-m", f"The suite on {os.environ['GITHUB_SHA'][:9]}")
   subprocess.run(["git", "push", "-q", "origin", f"{made}:{SHELF}{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}-{kind}"], cwd=door.ROOT, check=True)
 
-def last(names):
-  """What the newest run that played each of these checks said of it."""
+def told():
+  """What each group of the runs that origin keeps found, the newest run first."""
   look = words()[1]
-  found, refs = {}, [ref for ref in look("for-each-ref", "--format=%(refname)", SHELF).split("\n") if ref and not ref.endswith("-end")]
+  refs = [ref for ref in look("for-each-ref", "--format=%(refname)", SHELF).split("\n") if ref and not ref.endswith("-end")]
   refs.sort(key=lambda ref: -int(ref[len(SHELF):].split("-")[0]))
   text = look("cat-file", "--batch=%(objectsize)", input="".join(f"{ref}:verdicts\n" for ref in refs).encode(), text=False)  # one git for all: with one for each a look took two minutes on a busy machine
   while text:
     size, _, text = text.partition(b"\n")
-    for name, one in json.loads(text[:int(size)])["found"].items(): found.setdefault(name, one)
+    yield refs.pop(0)[len(SHELF):], json.loads(text[:int(size)])["found"]
     text = text[int(size) + 1:]
+
+def last(names):
+  """What the newest run that played each of these checks said of it."""
+  found = {}
+  for _, one in told():
+    for name, row in one.items(): found.setdefault(name, row)
   return {name: found[name] for name in names if name in found}
 
 def play(names):
@@ -164,6 +171,24 @@ def green(many):
     lacks = [f"{name}: {one['head'][:100]}" for name, one in found.items() if not one["held"]] + [f"{name}: held at the second play" for name, one in found.items() if one.get("once")] + [f"{name}: no verdict" for group in groups for name in group["checks"].split() if name not in found]
     good &= not lacks; print(f"{kind} {last['sha'][:9]} run {run[len(SHELF):]}: {len(found)} played, {len(lacks)} wrong", *(f"  {one}" for one in lacks), sep="\n")
   return not (good and seen["Linux"] >= many)
+
+def past(name=""):
+  """How often chance or a fault broke each check in the runs that are kept, or all that they said of one."""
+  rows, look = {}, words()[1]
+  for ref, found in told():
+    for one, row in found.items():
+      red, once, plays = rows.setdefault(one, ([], [], []))
+      plays.append(ref)
+      if not row["held"]: red.append(ref)
+      elif row.get("once"): once.append(ref)
+  if not name:
+    for one, (red, once, plays) in sorted(rows.items(), key=lambda row: -len(row[1][1])):
+      if once or red: print(f"{one}: {len(plays)} plays, {len(red)} red, {len(once)} by chance {' '.join((once or red)[:3])}")
+  elif name not in rows: sys.exit(f"no run that is kept played {name}")
+  else:
+    for ref in sorted({*rows[name][0], *rows[name][1]}, reverse=True)[:6]:
+      said = re.split(r"(?m)^(?=[\w-]+: (?:holds|fails)\b)", look("show", f"{SHELF}{ref}:out"))
+      print(f"== {ref}", *(part.rstrip()[:6000] for part in said if part.startswith(f"{name}: ")), sep="\n")
 
 def above(): return pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
 
@@ -240,5 +265,6 @@ if __name__ == "__main__":
     case ["held", *names] if names: sys.exit(held(names))
     case ["reds"]: reds()
     case ["gives", name, who]: gives(name, who)
+    case ["kept", *name] if len(name) < 2: past(*name)
     case ["green", many]: sys.exit(green(int(many)))
     case _: sys.exit(__doc__)
