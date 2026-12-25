@@ -106,7 +106,7 @@ def files(walk):
   walk.mixed = getattr(walk, "mixed", False) or len(looks) > 1 and walk.rule > 0
   whole = [n for n, those in looks if any(name[:19] == "~/.agents/CLAUDE.md*"[:19] and name[-1] == "*" for name in those)]
   walk.newest = max([getattr(walk, "newest", 0), *whole])
-  if names: walk.looked = {walk.rule} | (set() if len(looks) == 1 and whole == [walk.newest] else getattr(walk, "looked", set()))  # a look at all folders counts anew, but not while an older one still runs, nor when a newer one has answered
+  if any(name[0] != "*" for name in walk.looking) and names: walk.looked = {walk.rule} | (set() if len(looks) == 1 and whole == [walk.newest] else getattr(walk, "looked", set()))  # a look at all folders counts anew, but not while an older one still runs, nor when a newer one has answered
   found = {path: text for path, text in stands(walk.rule).items() if path not in getattr(walk, "away", ())}
   return found | {name: found[path] for name in names if "*" not in name for path in found if path.lower() == name.lower()}
 
@@ -150,6 +150,14 @@ def waits(texts, Walk):
 
 def copied(texts, Walk): w = waits(texts, Walk); w.copy(); w.finish()
 def forgot(texts, Walk): w = waits(texts, Walk); w.command("/forget keep=[] in short"); w.finish()
+
+def behind(texts, Walk):
+  """The disk is busy, so the agent is asked before the look at the folders above has ended. That below ends first and says nothing of those above."""
+  w = Walk(texts, ["memory"]); w.say(""); w.rest()
+  w.rule = 1; w.say(""); w.now += 5; w.step("tick")
+  name, words = next((n, a[2]) for n, a in w.open.items() if a[0] == "files" and a[2][0][0][0] == "*"); w.give(name, w.good("files", words))
+  if not any(a[0] == "files" for a in w.open.values()): return "no look at the folders above is under way"
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print(1)", 100]); w.finish()
 
 def twins(texts, Walk):
   """A copy is made before its source read a file, and finds the text of it under another name. A compaction of the copy tells it once."""
@@ -578,6 +586,6 @@ def itself(texts, Walk):
   w.do("forget([], 'in short')"); w.settle()
   if (n := sum(text.count("how x works") for _, text in w.furb.history + w.furb.inbox)) != 1: return f"after a compaction the rules stand there {n} times"
 
-SCENES = {"a copy of an agent that was not asked yet": fresh, "a person speaks during the first look": rises, "others change files that an agent has before it": away, "a compaction keeps a file that others changed": cut, "an agent reads the rules by itself": itself, "a look ends after a compaction": crossed, "one file has several names": named, "a landing on a busy disk": slow, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a copy of one folder": part, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a program goes over all files of rules": counts, "a file imports others": brings, "a long file": whole,
+SCENES = {"the look below ends before that above": behind, "a copy of an agent that was not asked yet": fresh, "a person speaks during the first look": rises, "others change files that an agent has before it": away, "a compaction keeps a file that others changed": cut, "an agent reads the rules by itself": itself, "a look ends after a compaction": crossed, "one file has several names": named, "a landing on a busy disk": slow, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a copy of one folder": part, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a program goes over all files of rules": counts, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}

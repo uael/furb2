@@ -7,7 +7,7 @@ No daemon and no model take part. Each case must hold, and each planted fault mu
 # when = "after"
 # reads = ["kits/rewind"]
 # ///
-import ast, concurrent.futures, os, pathlib, subprocess, sys, tempfile
+import ast, concurrent.futures, os, pathlib, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "xtask/check"))
@@ -178,7 +178,9 @@ def bare(at):
 
 def both(at):
   """Several looks begin at once in a folder with no git that was never kept, as when a message and the first command of its agent come together: each of them keeps it."""
-  for n in range(6):
+  real, stub = shutil.which("git"), at.base / "bin/git"  # the first `git init` finds the lock that another one holds, which chance alone brings about on a quick machine
+  stub.write_text(f'#!/bin/sh\ncase "$1" in init) if mkdir "{at.base}/met" 2>/dev/null; then : > "$GIT_DIR/config.lock"; "{real}" "$@"; code=$?; rm -f "$GIT_DIR/config.lock"; exit $code; fi;; esac\nexec "{real}" "$@"\n'); stub.chmod(0o755)
+  for n in range(3):
     at.work = at.base / f"both{n}"; (at.work / "deep").mkdir(parents=True); (at.work / "deep/list.csv").write_text("a\n")
     with concurrent.futures.ThreadPoolExecutor(4) as looks: got = [*looks.map(lambda _: at.run("_KEEP"), range(4))]
     assert all(not code and out.split("\n")[-4] == got[0][1].split("\n")[-4] for code, out in got), got

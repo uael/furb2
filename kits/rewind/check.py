@@ -312,7 +312,7 @@ def counted(texts, Walk):
   import pathlib, types
   got, same = {}, lambda *_, **__: lambda f: f
   def named(*names): return lambda f: got.setdefault(names[0], f)
-  window = {"on": named, "widget": named, "wrap": same, "key": same, "tip": same, "command": lambda f: f, "state": lambda name, **more: types.SimpleNamespace(**more), "me": types.SimpleNamespace(folder="/room", who="ada"), "types": types, "re": re, "known_as": lambda *_: None}
+  window = {"on": named, "widget": named, "wrap": same, "key": same, "click": same, "tip": same, "command": lambda f: f, "state": lambda name, **more: types.SimpleNamespace(**more), "me": types.SimpleNamespace(folder="/room", who="ada"), "types": types, "re": re, "known_as": lambda *_: None}
   exec(pathlib.Path("kits/rewind/window.py").read_text(), window)
   hears = lambda row, *said, **more: got["line"]({"entry": {"agent": "main", "row": row, "cause": 0, "at": 1.0, "said": [*said], **more}})
   def kept(row, *rows, **more): hears(row, "done", f"bash{row}", [0, "\n".join(["changed by commands", *rows, "", "", "tree", "", "/room", ""])], None, **more)

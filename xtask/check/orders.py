@@ -619,6 +619,7 @@ class Walk:
 
   def good(self, kind, words):
     """What the World gives when a call ends well."""
+    self.looking = words[0] if kind == "files" else []  # what this answer is of, while other looks still run
     match kind:
       case "first_programs": return [words[0], 0]
       case "model": return words[0] or f"opus/{words[1]}"
