@@ -1,0 +1,57 @@
+# furb
+
+Each reply of a model is a Python program, which runs while the model still writes it, in a session that people and agents share. A session is one agent: one past, one log, one name.
+
+## One word, all the way through
+
+1. A person types in the window. A line of `furb-protocol` carries his words to the daemon.
+2. The daemon asks whether he may do that here, and gives the words as an *event* to the agent: `engine.py` in its closed Python, which answers with *calls*.
+3. The event and its calls go into the log in one step, onto the disk. Only then a call begins: a command, a file, or a reply by the program of a kit.
+4. The end of a call is the next event. The window shows what the log and the state of the session say, and works nothing out for itself.
+
+So the log is what is true. Every process may die between two steps, and the same events give the same agent again. Whatever else holds the state of something is a copy, and a fault to come.
+
+| Folder | What it holds | Read first | Owner |
+|---|---|---|---|
+| `crates/furb-agent/text/` | `engine.py`: what a model reads at its start, and all the code that runs under it | itself, whole | core |
+| `crates/furb-agent/interpreter/` | `kernel.py`, and the Python in WebAssembly that runs both | `crates/furb-agent/needs.md` | core |
+| `crates/furb-agent/src/` | the closed box around that Python | `src/lib.rs` | daemon |
+| `crates/furb-log/`, `crates/furb-machine/` | the log of an agent, and files and commands that outlive a kill | `src/lib.rs` | daemon |
+| `crates/furb-protocol/` | each line between the daemon and a face, with its right | `src/lib.rs` | daemon |
+| `crates/furb-daemon/`, `crates/furb/` | the sessions of a person on this machine, and the program `furb` | `src/lib.rs` | daemon |
+| `crates/furb-client/`, `crates/furb-tui/` | the views, in Python that Rust lays out, and the terminal that draws them | `src/lib.rs` | tui |
+| `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | core, models |
+| `check/` | the bounds, the stories, and what plays them | `check/stories.toml` | proofs |
+| `docs/`, `.agents/skills/`, each `AGENTS.md` | why furb is as it is, and how its parts are made | `docs/design.md` | knowledge |
+
+What is not of a first start is a kit in a repository of its own.
+
+## Make a change
+
+1. Find its story in `check/stories.toml`, or write it there first, as something that a person does and sees. It is red until its play ran on the real program.
+2. Read the contract of the part, which is the column above, and `docs/design.md` when you decide something. A weight there is out of 100 and stands beside the strongest other way, so bring a new fact before you weigh again.
+3. Change the files of the one owner. In a file of another owner you ask him: `await ask(str, "..", "daemon")`. A contract changes once both sides said yes, and in one commit with both sides.
+4. Play the story. Then commit your own paths, and push: `git commit -m 'fix: What is so now' -- <paths>`. All work stands in this folder on `main`: no branch, no worktree, no copy.
+
+A title says what is so now, in one plain sentence. `fix: ` in front means that it repairs what had been committed, and only that: the count of repairs reads it.
+
+| To | Do |
+|---|---|
+| build, and see each warning | `cargo build` |
+| test one crate | `cargo test -p furb-log` |
+| see what each part holds beside its bound | `uv run -q --no-project -p 3.14 --with tiktoken python -B check/bounds.py` |
+| try furb without touching the one that you work in | `FURB_HOME=/tmp/fn-<your name>`, and end what you began |
+
+## What no check can hold for you
+
+- **A second special case for one idea means that the idea is wrong.** Replace it, and let the cases go with it.
+- **A change takes out at least what it adds.** What nobody uses any more goes in the same commit: code, setting, test and text.
+- **A bound says how large a part is allowed to be, and no owner moves his own.** That holds for its number, for what is counted and for where the counted things stand. When a power does not fit, say which one and what it costs. Never drop it in silence, and never pack code tighter: a line that nobody can read is no cut.
+- **When you cannot do all of what was asked, say so at once**, with what does not fit. Several orders that exclude each other go back to who gave them.
+- **It holds when the real program showed it**, and not a stand-in or a word of an agent. A check that never failed on a planted fault has proved nothing.
+- **A failure says what is wrong and what one can do.** Nothing waits, drops or repairs in silence.
+- This repository is read by strangers: no name, account, private path, key or word of a person.
+
+## Where a rule goes
+
+Into the first of these that can hold it, and there once: a type, one door that all must take, a refusal of one line, a check, a comment at the code, the `AGENTS.md` of the folder, a skill, this file. Its size is paid by everyone who reads it, so it sharpens or replaces the line that comes nearest. An `AGENTS.md` below this one is for what surprised somebody there twice and that no code can hold. Its story stands in the commit.
