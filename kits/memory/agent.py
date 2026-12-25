@@ -407,6 +407,7 @@ async def _news_of_files():
   was = {at: one.sha for at, one in knew.items()}
   changed, there = await asyncio.gather(_find([*was], was), _find([*was], most=1))
   gone = {*was} - {at for at, _ in there}
+  gone -= {at for at in gone if all(name[-1] == "/" for name in knew[at].text.split("\n") if name)}  # the list of a folder that holds folders alone, where the next look finds no file
   if gone: gone -= {_top(at) for at, _ in await _find([f"{at}/*" for at in gone], most=1)}  # a folder is none
   mine = lambda at: at in was and _files_held.get(at) is knew[at] and knew[at].sha == was[at]  # nobody wrote or told it meanwhile
   past, new = {line for _, part in history + inbox for line in part.split("\n")} if changed else (), []

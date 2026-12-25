@@ -6,7 +6,7 @@
 - The list of the folders below is what a look names from, and no proof that a folder has no file: it ends at three levels and is a minute old. `_last` says for each path whether somebody looked.
 - A call that a kit holds back is in no list of what runs, so furb stops the program that awaits it: a timer keeps it. The end of such a call is no event `done`, so who follows the ends looks at it later: its own writes came back to an agent as the change of others.
 - A folder is marked as written at two places: `_bring`, for what nobody looked at yet, and `follow`, for the rest. Each look for the folders below lets go of the paths that hold nothing, so the next `write()` goes by the first again, and only a command that names a folder with files reaches the second. A scene with a `write()` alone sees no fault there.
-- `tree()` in `check.py` gives an agent in a folder with files, and `w.did` the calls that ended. A `write()` there changes nothing in `w.disk`: set the new text by hand.
+- `tree()` in `check.py` gives an agent in a folder with files, and `w.did` the calls that ended. A `write()` there changes nothing in `w.disk`: set the new text by hand. A `read()` of a folder gives `NAME text` there and no list: set `w.disk[NAME]` to the names, as `deep/`, for that one step.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|

@@ -68,6 +68,7 @@ PLANTS = [
   ("a file that only a program read is told", "one.path in heads or", "True or"),
   ("the model is asked before its files are looked at", "_find([*was], was), _find([*was], most=1)", "_find([*was], was, 0, False), _find([*was], most=1, first=False)"),
   ("a folder that was looked at counts as gone", "  if gone: gone -=", "  if 0: gone -="),
+  ("a folder that holds folders alone counts as gone", "for at in gone if all(name[-1]", "for at in gone if 0 and all(name[-1]"),
   ("what was told of a file goes with a compaction for good", "one.told, one.sha = one.text, _sha(one.text)", "pass"),
   ("its own write that waited for a look is told back", "  _ends_late.append(a)  # its", "  # its"),
   ("each kit that comes brings a look", '  if name not in ("memory", "team"): return\n', ""),
@@ -494,9 +495,10 @@ def whole(texts, Walk):
 def away(texts, Walk):
   """Others change files that an agent read and wrote. With the next message it reads the changed lines, each once, a long change by its name, and nothing of what it never saw, changed itself or of a folder."""
   long, now = "".join(f"line {n}\n" for n in range(900)), "".join(f"other {n}\n" for n in range(900))
-  w = tree(texts, Walk, {"same": "1", "other": "one\ntwo\n", "left": "1", "own": "1", "new": "1", "blind": "1", "long": long, "wide": long, "dir/one": "1", "far/held": "1"})
-  w.do("await asyncio.gather(*[read(one, span()) for one in ['same', 'other', 'left', 'dir', 'long', 'wide']], read('blind')); await write('own', '2')")
-  w.disk["own"] = "2"
+  w = tree(texts, Walk, {"same": "1", "other": "one\ntwo\n", "left": "1", "own": "1", "new": "1", "blind": "1", "long": long, "wide": long, "dir/one": "1", "nest/deep/one": "1", "far/held": "1"})
+  w.disk["nest"] = "deep/"  # as a read of that folder gives it. A look at files finds none at its name, nor right below it
+  w.do("await asyncio.gather(*[read(one, span()) for one in ['same', 'other', 'left', 'dir', 'nest', 'long', 'wide']], read('blind')); await write('own', '2')")
+  w.disk["own"] = "2"; del w.disk["nest"]
   w.do("await write((await read('far/held', span())).replace('1', '2'))"); w.disk["far/held"] = "2"  # it waits for a look at that folder, and its own end is no event
   if ("write", "far/held") not in w.did: return f"its write did not go out: {w.did}"
   told = lambda: "\n".join(said(w, "files"))
@@ -514,7 +516,7 @@ def away(texts, Walk):
   first = told()
   if first.count("other\n@@ line 1 @@\n one\n-two\n+2") != 1: return f"it does not read the changed lines: {first}"
   if "left (gone), long (1800 lines)." not in first or "other 7" in first: return f"what is gone and what is long is not named: {first}"
-  if any(one in first for one in ("same", "wide", "blind", "new", "dir", "held", "own\n")): return f"it reads of a file that it never saw or that nobody changed: {first}"
+  if any(one in first for one in ("same", "wide", "blind", "new", "dir", "nest", "held", "own\n")): return f"it reads of a file that it never saw or that nobody changed: {first}"
   w.do("say('so far')"); comes(5)
   if told() != first: return f"it is told again: {told()}"
   w.disk["other"] = "one\n2\n3\n"; w.do("say('so far')"); comes(5)
