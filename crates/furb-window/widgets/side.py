@@ -1,7 +1,7 @@
 """side: who works in this session, one row for each agent, and a press on a card opens its work in the room."""
 
 aside = state("agents", show=None)  # False once a person shut the side of a wide window
-over = types.SimpleNamespace(open=False, first=0, rest=False, names=0, kept=set(), files=False, deep="")  # whether the list stands over a narrow window, the first card of it, whether each agent has a row, which ones had one last, whether the files that changed do, and how far its rows are set in below the session
+over = types.SimpleNamespace(open=False, first=0, rest=False, names=0, kept=set(), files=False, file=0, deep="")  # whether the list stands over a narrow window, the first card of it, whether each agent has a row, which ones had one last, whether the files that changed do, the first of these, and how far its rows are set in below the session
 
 def since(s): return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
 
@@ -119,17 +119,22 @@ def files_changed(wide, most):
     for a in sorted(those, key=lambda a: a.end):
       if a.words[0] not in altered.own: altered.own[a.words[0]] = bool(show("hides", a))
       if altered.own[a.words[0]]: continue
-      signs, had = [r[0] for r in changes(a)], altered.got.pop(a.words[0], (0, 0))
-      altered.got[a.words[0]] = had[0] + signs.count("+"), had[1] + signs.count("-")
-    altered.got = {**{path: how for path, how in by.items() if not any(f"/{own}".endswith(f"/{path}") for own in altered.got)}, **altered.got}  # what an agent wrote itself stands first
+      signs, had = [r[0] for r in changes(a)], altered.got.pop(path := inside(a.words[0]), (0, 0))
+      altered.got[path] = had[0] + signs.count("+"), had[1] + signs.count("-")
+    altered.got = {**{path: how for path, how in ((inside(path), how) for path, how in by.items()) if not any(f"/{own}".endswith(f"/{path}") for own in altered.got)}, **altered.got}  # what an agent wrote itself stands first
   if not altered.got or most < 3: return None
   each = [*reversed(altered.got.items())]
   more, less = (sum(n[i] for n in altered.got.values()) for i in (0, 1))
   head = text(("Changed", "dim"), (f"  {many(len(each), 'file')}", "faint"), *[(" ▾" if over.files else " ▸", "faint")] * (len(each) > 3), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, **({"on": "altered all"} if len(each) > 3 else {}))
   if len(each) > 3 and not over.files: return column(head)
   fit = len(each) if len(each) <= most - 1 else most - 2
-  rows = [text(*by_name(clip_front(path, wide - 12)), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, on=f"file {path}") for path, (more, less) in each[:fit]]
-  return column(head, *rows, text((f"{len(each) - fit} more", "faint")) if len(each) > fit else None)
+  over.file = max(0, min(over.file, len(each) - fit))
+  rows = [text(*by_name(clip_front(path, wide - 12)), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, on=f"altered {path}") for path, (more, less) in each[over.file:over.file + fit]]
+  return column(head, *rows, text((f"↓ {under} more" if (under := len(each) - fit - over.file) else "", "faint"), on="tell altered") if len(each) > fit else None)
+
+def inside(path):
+  """A path as it stands from the folder of the session."""
+  return homed(str(path)).removeprefix(homed(me.folder).rstrip("/") + "/").removeprefix("./")
 
 def by_name(path):
   """A path as pieces, with the name of the file in ink."""
@@ -210,10 +215,9 @@ def side():
   team_ = narrow or len(cards) > 1
   list_ = [*head * bool(near_ or team_), *[show("card", *c) if type(c) is tuple else c or rest_row(rest_) for c in rows[over.first:over.first + high] if team_], *[end_row(under, "  " if not narrow else "    ") for _ in [0] if team_ and (len(rows) > high or over.rest)], *picks_, *others]
   if work_: list_ = [*list_, *[blank] * bool(list_), work_]
-  left_ = me.height - len(list_) - (tall(work_) if work_ else 0) - sum(tall(n) + 1 for n in under_) - 3
-  if not narrow and (files_ := show("changed", wide - 4, min(16, left_))): list_ += [*[blank]*bool(list_), box(files_, edge="none", pad=2)]
-  high_ = sum(tall(n) if n[0] == "b" and n[2] and n[2][0] == "c" else 1 for n in list_)
-  rows_ = column(*list_, *[blank] * (0 if narrow else max(0, me.height - high_ - sum(tall(n) + 1 for n in under_))), *foot_, on="tell side", w=wide, fill="float" if narrow else "")
+  high_ = lambda: sum(tall(n) if n[0] == "b" and n[2] and n[2][0] == "c" else 1 for n in list_) + sum(tall(n) + 1 for n in under_)
+  if not narrow and (files_ := show("changed", wide - 4, me.height - high_() - 1)): list_ += [*[blank]*bool(list_), box(files_, edge="none", pad=2)]
+  rows_ = column(*list_, *[blank] * (0 if narrow else max(0, me.height - high_())), *foot_, on="tell side", w=wide, fill="float" if narrow else "")
   return above(me.wide - wide, 0, rows_, wide) if narrow else rows_
 
 @wheel("side", "agent", "idle")
@@ -236,10 +240,16 @@ def _():
 def _(what): over.rest = not over.rest
 @tip("idle")
 def _(what): return [("click to show fewer" if over.rest else "click to show each agent", "faint")]
+@wheel("altered")
+def _(rows): over.file += rows
 @click("altered")
-def _(what): over.files = not over.files
+def _(what):
+  if what != "all": return pressed(f"file {what}")
+  over.files = not over.files
+@menu("altered")
+def _(what): return [] if what == "all" else sorts("menu")["file"](what)
 @tip("altered")
-def _(what): return [("click to fold them" if over.files else "click to show each file", "faint")]
+def _(what): return sorts("tip")["file"](what) if what != "all" else [("click to fold them" if over.files else "click to show each file", "faint")]
 @click("agent")
 def _(name): go(name); over.open = False
 @on("pressed")

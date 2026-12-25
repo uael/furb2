@@ -177,7 +177,7 @@ def listed_deeds(below):
     on_, look_ = n == p.pick, "bold" if n == p.pick else ""
     called_ = [(c, look_ if not one.lit else "bold accent" if k in one.lit else look_) for k, c in enumerate(one.name)] if one.lit else [(one.name, look_)]
     rest_ = text((one.now, "accent" if one.now == "now" else ""), ("  " if one.now and one.about else "", ""), (one.about, "" if on_ else "dim"), grow=True, cut=True)
-    name_ = text(*called_, cut=True, right="  " if roomy else None, **({"w": 32} if roomy else {"w": min(32, me.width // 2)} if p.of else {"grow": True}))
+    name_ = text(*called_, cut=True, right="  " if roomy else None, **({"w": max(32, min(54, me.width * 3 // 10))} if roomy else {"w": min(32, me.width // 2)} if p.of else {"grow": True}))
     slash_, key_ = one.tells or (one.slash, keyed(one.key))
     slash_ = [text((slash_, "" if on_ else "faint"), w=tells_, cut=True)] * (not p.of)
     return row(text("  ", *[one.sign] * bool(one.sign and not one.under), w=4), name_, *slash_, *[rest_] * (roomy or bool(p.of)), *[text((f"{key_:>{keys_}}", "" if on_ else "dim"), w=keys_)] * (not p.of and keys_ > 2), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
