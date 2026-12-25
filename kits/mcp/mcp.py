@@ -631,8 +631,8 @@ def hold():
           if asked == ANEW:
             close()
             held.ended = 'the server was started anew, so this call has no result'
+            got, state['told'] = {}, True  # before its end, which another thread sees at once: it left a word for the next call, though nobody missed anything
             held.end()
-            got, state['told'] = {}, True
           elif asked.get('method') == ABOUT:
             got = {'result': {'process': process, 'says': began['result'].get('instructions') or '', 'has': list(began['result'].get('capabilities') or {})}}
           else:
