@@ -1,0 +1,8 @@
+laws-6: holds (42.4 s, 23 of processor)
+plants-3: holds (61.2 s, 147 of processor)
+lives: holds (65.5 s, 17 of processor)
+skills: holds (2.3 s, 2 of processor)
+starters: holds (5.1 s, 5 of processor)
+names: holds (15.3 s, 15 of processor)
+unplayed: holds (43.3 s, 89 of processor)
+run: holds (25.0 s, 11 of processor)
