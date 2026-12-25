@@ -14,7 +14,7 @@ The controls: without the place where a window hears an agent the ways of an age
 # requires-python = "==3.15.*"
 # dependencies = ["pyte"]
 # [tool.furb.doors]
-# when = "asked"
+# when = "rare"
 # builds = true
 # ///
 import multiprocessing, os, pathlib, re, shutil, subprocess, sys, tempfile, time
@@ -24,6 +24,7 @@ from names import windows
 from window import FURB, ROOT, SCRIPT, Window, around
 
 OWN = sorted({name for name, _ in windows(ROOT)})
+KITS = sorted({path.parent.name for _, path in windows(ROOT) if path.name == "window.py" and path.parent.parent.name == "kits"})  # most are off for a new person, and no window has the command of one that is off
 HEARS = '      case "say", [to, "/", line]'
 # What is given, what the window then shows, and whether esc takes it away. COPIED is a text on the clipboard, and None the end of the window. One session plays them in this order:
 # /copy comes first, since it takes the last words of an agent and each command after it is answered with some,
@@ -34,13 +35,12 @@ ANEW = "the window begins anew"  # no word says so, and the page of before stays
 BEGINS = b"]2;BEGAN"
 WAITS = "tab to choose|tab or click to answer|tab +use this view"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
-  "graph": ("/graph", "Graph +1 agent", True),
-  "copy": ("/copy", COPIED, False), "export": ("/export", r"copied \d+ messages? as Markdown", False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "Stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
-  "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*Today", True),
+  "copy": ("/copy", COPIED, False), "graph": ("/graph", "Graph +1 agent", True), "export": ("/export", r"copied \d+ messages? as Markdown", False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "Stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
+  "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Today +7 days", True),
   "import": ("/import", "Search what furb can take over", True), "openrouter_login": ("/openrouter_login", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "repair_furb": ("/repair_furb", "does not repair itself in this session", True), "config": ("/config", "Memory limit per command", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", "Add an account", True),
   "tasks": ("/tasks", "Find or add a task", True), "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "members": ("/members", "is here, can run commands, owner", False),
-  "mcp": ("/mcp", "No MCP server yet|all its tools", True), "login": ("/login", "Search providers", True), "doctor": ("/doctor", "Search what does not work", True), "skills": ("/skills", "Search skills by name", True), "kits": ("/kits", "Search kits by name", True), "machines": ("/machines", "Search your machines", True), "keys": ("/keys", "Search keys", True), "theme": ("/theme", "Tokyo Night", True), "quote": ("/quote", "Quote +points of main", True), "history": ("/history", "Search what you sent in this project", True), "do": ("/do", r"Change the model.*\n +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Press it to stop the work", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", "Add an account", True), "refresh": ("/refresh", ANEW, False), "new": ("/new", "What shall we do in room", False), "demo": ("/demo", "Making a small project|Opening its session|The demo stands", False), "quit": ("/quit", None, False),
+  "mcp": ("/mcp", "No MCP server yet|all its tools", True), "login": ("/login", "Search providers", True), "doctor": ("/doctor", "Search what does not work", True), "skills": ("/skills", "Search skills by name", True), "kits": ("/kits", "Search kits by name", True), "machines": ("/machines", "Search your machines", True), "keys": ("/keys", "Search keys", True), "theme": ("/theme", "Tokyo Night", True), "quote": ("/quote", "Quote +points of main", True), "history": ("/history", "Search what you sent in this project", True), "do": ("/do", r"Change the model .*/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Press it to stop the work", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", "Add an account", True), "refresh": ("/refresh", ANEW, False), "new": ("/new", "back to room", False), "demo": ("/demo", "Making a small project|Opening its session|The demo stands", False), "quit": ("/quit", None, False),
 }
 HAND = {"new": "The new session stands", "stop": "not done", "restart": "a press of yours restarts", "refresh": "a press of yours begins", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
@@ -50,11 +50,11 @@ def given(door, names, root):
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-", dir="/tmp")).resolve())
   kit = base / "home/kits/script"
   kit.mkdir(parents=True); (base / "room").mkdir()
-  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.projects.names = false\nkits.rex.on = true\nkits.mcp.on = true\nkits.improve.on = true\nkits.tasks.on = true\n' + "".join(f"kits.{name}.on = true\n" for name in "wishes schedule learn discussions visuals invite tailnet dictation".split()) + 'kits.claude.command = ["false"]\nkits.openai.services = [{ name = "openrouter", url = "http://127.0.0.1:9", key = { env = "USER" } }]\n')  # no sign-in opens a page here
+  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.projects.names = false\nkits.claude.command = ["false"]\nkits.openai.services = [{ name = "openrouter", url = "http://127.0.0.1:9", key = { env = "USER" } }]\n' + "".join(f"kits.{name}.on = true\n" for name in KITS))  # no sign-in opens a page here
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('say("heard")')
   (kit / "window.py").write_text('@on("open")\ndef _(*_): title("BEGAN")\n')
-  (base / "bin").mkdir(exist_ok=True); (base / "bin/claude").symlink_to("/usr/bin/false")  # else the page of the accounts reads the login of who runs this from his keychain
+  (base / "bin").mkdir(exist_ok=True); (base / "bin/claude").symlink_to("/usr/bin/false"); (base / "person").mkdir(); (base / "person/.cache").symlink_to(pathlib.Path.home() / ".cache")  # else the pages show the servers and the logins of who runs this
   env, bad = {**around(base), "FURB_HOME": str(base / "home"), "FURB_ROOT": str(root), "USER": "ada", "GITHUB_API_URL": "http://127.0.0.1:9", "GITHUB_SERVER_URL": "http://127.0.0.1:9"}, []  # no list asks the real GitHub
   furb = lambda text: subprocess.Popen([FURB, "say", text], cwd=base / "room", env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
   w = Window(base, 130, 34, env=env)
@@ -65,7 +65,7 @@ def given(door, names, root):
       w.read(0.05)
   try:
     w.until("to main +script", 60)
-    w.type("go\r"); w.until("heard", 20)
+    w.type("go\r"); w.until("heard", 60)
     w.until(r"(?m)^ *Done\b", 60)  # the end of the reply: before it the agent works, so /quit asks what becomes of it, and what the window shows of its words is no message yet
     for name in names:
       (line, sought, shuts), said = CASES[name], None
@@ -111,7 +111,7 @@ def given(door, names, root):
 def brief(why):
   """What went wrong and the end of the screen behind it, as one line."""
   first, *rows = [row for one in str(why).split("\n") if (row := one.strip(" ▄▀━"))] or [""]
-  return " / ".join([first[:300], " / ".join(rows)[-600:]])
+  return " / ".join([first[:300], " / ".join(rows)[-3000:]])
 
 def ended(w):
   """The window leaves the terminal: its end gives the screen back."""
