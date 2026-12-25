@@ -1,10 +1,10 @@
-"""land.py 'TITLE' PATH... | 'TITLE' --over FOLDER | origin/main | main: the one way into main. It commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay.
+"""land.py 'TITLE' [--now] PATH... | 'TITLE' --over FOLDER | origin/main | main: the one way into main. It commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay.
 
 main moves within seconds, once git and a look at its names found no fault, and no landing waits for another one. Only Rust that no try built in the last hour is built before that. A conflict, a wrong name or a build that fails moves nothing, and says where. All checks play at GitHub after the push.
 
-Then one landing at a time brings the main of now to target/ready of the main folder, for all that landed until then: the newest that lives, and whole at each moment. When its daemon, its window or an answer does not come (xtask/check/lives.py), or its window is slower on the session of this folder than the one before (xtask/check/judged.py), target/ready stays on the build of before. Each landing says so with the fault and its owners, and those that came since the last one that held exit 1.
+Then a program that nobody waits for brings the main of now to target/ready of the main folder, for all that landed until then: the newest that lives, and whole at each moment. It moves once in 30 minutes, since each move stops the session of a person, and at once for a landing with --now, which is for a build that mends what stops people. When its daemon, its window or an answer does not come (xtask/check/lives.py), or its window is slower on the session of this folder than the one before (xtask/check/judged.py), target/ready stays on the build of before. .git/ready.json holds the fault and its owners.
 
-No branch lands, since all work stands in one folder. `origin/main` brings in what origin has and main lacks, and `main` tries the main of now once more."""
+No branch lands, since all work stands in one folder. `origin/main` brings in what origin has and main lacks, and `main` tries the main of now once more and waits for the verdict."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
@@ -279,8 +279,8 @@ def moves(own, brings, draft):
   lock.close(); holds(float("inf"))
   return before, now
 
-def land(own, brings=False, draft=False):
-  """Brings one commit into main, and hears how the next main that holds it is tried."""
+def land(own, brings=False, draft=False, urgent=False):
+  """Brings one commit into main, and begins what brings that main to who uses furb."""
   atexit.register(took); step("commit")
   one = joined(own, head(), brings); sound(one); step("looks")
   def fits():
@@ -294,26 +294,42 @@ def land(own, brings=False, draft=False):
   MOVED[:] = before[:9], now[:9], [round((time.time_ns() - BEGAN) / 1e9, 1)]
   print(f"main is {must('git', 'log', '-1', '--format=%h %s', now)}", flush=True)
   push, until = begun("git", "-C", ROOT, "push", "-q", "origin", "main"), time.monotonic() + PUSH
-  lock = None
-  while not (note := tried(now)):
-    if lock: note = tries(); lock.close(); tidies(); break
-    if not (lock := grabs("ready")): rests("the trial of the main before it")
-  step("trial"); print(note["said"], flush=True)
+  if urgent: NOW.write_text(now)
+  subprocess.Popen([sys.executable, "-B", __file__, "follow"], stdin=subprocess.DEVNULL, stdout=open(ROOT / ".git/followed", "a"), stderr=subprocess.STDOUT, start_new_session=True)
+  print("target/ready takes it once it held real sessions, " + ("now" if urgent or again() < time.time() else f"from {time.strftime('%H:%M', time.localtime(again()))} on") + ". A fault there goes to who broke it", flush=True)
   code, late = pushed(push, until, now); step("push")  # last, so a link that is still keeps no build from anybody
   if late: print(late)
-  if code or note["fault"] and note["fresh"]: sys.exit(1)
+  if code: sys.exit(1)
 
-NOTE, SEEN = ROOT / ".git/ready.json", {}  # which main was tried last, whether it has a fault that the one before had not, and what all hear of it
+NOTE = ROOT / ".git/ready.json"  # which main was tried last, whether it has a fault that the one before had not, and what all hear of it
+NOW = ROOT / ".git/ready.now"  # the last commit that mends what stops people: target/ready takes it at once
+EACH = 1800  # seconds between two moves of target/ready: each stops the session in which a person works for up to a minute
 
-def tried(now):
-  """What became of the main that was tried last, when that one holds this commit."""
-  text = NOTE.read_text() if NOTE.exists() else "{}"
-  if text not in SEEN: note = json.loads(text); SEEN[text] = note if note and not ran("git", "merge-base", "--is-ancestor", now, note["main"])[0] else None
-  return SEEN[text]
+def tried(): return json.loads(NOTE.read_text()) if NOTE.exists() else {"main": "", "fault": False}
 
-def tries():
-  """Brings the main of now to target/ready once it lives, for all that landed until then, and notes how that ended."""
-  ready, builds, now, said = ROOT / "target/ready", ROOT / "target/builds", head(), []
+def again():
+  """The moment from which target/ready may move again."""
+  try: return (ROOT / "target/ready").lstat().st_mtime + EACH
+  except FileNotFoundError: return 0
+
+@functools.cache
+def lacks(main, commit): return bool(ran("git", "merge-base", "--is-ancestor", commit, main)[0])
+
+def follow():
+  """Brings main to target/ready until that one is tried. Who finds another at it ends, since that one looks again after it let the lock go. All that comes meanwhile is one trial."""
+  while tried()["main"] != head() and (lock := grabs("ready")):
+    while time.time() < again() and not (NOW.exists() and lacks(tried()["main"], NOW.read_text())): time.sleep(1)
+    if tried()["main"] != head(): trial(); tidies()
+    lock.close()
+
+def trial():
+  """Tries the main of now as a program of its own: one that hangs or breaks is a fault that is told too."""
+  now = head(); code, said = ran(sys.executable, "-B", __file__, "tries", now)
+  if code: noted(now, f"the trial broke: {said[-3000:]}", [])
+
+def tries(now):
+  """Brings that main to target/ready once it lives, and notes how that ended."""
+  ready, builds, said = ROOT / "target/ready", ROOT / "target/builds", []
   last = ready.resolve() if ready.is_symlink() else None
   same = last and not ran("git", "diff", "--quiet", last.name, now, "--", *parts.RUST)[0]
   program, fault = (last / "furb", "") if same else compiled(lambda: now)
@@ -322,12 +338,14 @@ def tries():
     at = placed(program, builds, now); step("placed")
     fault = looked(at, last, said.append)
     if not fault: stand(at, ready); said.append(f"target/ready is {at.name}")
+  noted(now, fault, said)
+
+def noted(now, fault, said):
+  """Notes what became of that main. Its fault is a new one when the main before it had none."""
+  ready = ROOT / "target/ready"; last = ready.resolve() if ready.is_symlink() else None
   if fault: said.append(f"target/ready stays on {last.name if last else 'nothing'}: {fault}\nNo build reaches the others until the owner of the first of these that breaks it repairs that. `cargo xtask land main` tries once more:\n" + must("git", "log", "--first-parent", "--reverse", "--format=  %h %an: %s", *[f"{last.name}..{now}"] if last else ["-1", now]))
-  held = not NOTE.exists() or not json.loads(NOTE.read_text())["fault"]
-  note = {"main": now, "fault": bool(fault), "fresh": bool(fault) and held, "said": "\n".join(filter(None, said))}
+  note = {"main": now, "fault": bool(fault), "fresh": bool(fault) and not tried()["fault"], "said": "\n".join(filter(None, said))}
   new = NOTE.with_suffix(".new"); new.write_text(json.dumps(note)); new.replace(NOTE)
-  holds(float("inf"))
-  return note
 
 def pushed(run, until, now):
   """How the push of main ended, and what is wrong with it. A link that is slow is no fault of this landing. What origin has and main lacks stops each push from then on, so somebody must bring it in."""
@@ -420,19 +438,24 @@ def clear(olds):
       must("rm", "-rf", gone)
 
 def main():
-  words = sys.argv[1:]
+  words = [word for word in sys.argv[1:] if word != "--now"]; urgent = len(words) < len(sys.argv) - 1
   at, draft = words.index("--over") if "--over" in words[:-1] else len(words), ""
   if words[at:]: draft = words[at + 1]
   names = [word for word in words[:at] + words[at + 2:] if word[:2] != "--"]
+  if words[:1] == ["tries"]: return tries(words[1])
   if words == ["tidy"]: return tidy(ROOT / "target/ready", ROOT / "target/builds")
   if must("git", "branch", "--show-current") != "main": sys.exit(f"{ROOT} does not stand on main. All work and each landing stands in the main folder, on main")
+  if words == ["follow"]: return follow()
   if words == ["main"]:
-    while not (lock := grabs("ready")): rests("the trial of the main before it")
-    note = tries(); lock.close(); tidies(); print(note["said"]); sys.exit(note["fault"])
+    if urgent: NOW.write_text(head())
+    with grabs("ready", "the trial that target/ready waits for, and `--now` begins it"):
+      while not urgent and time.time() < again(): time.sleep(1)
+      if tried()["fault"] or tried()["main"] != head(): trial(); tidies()
+    print(tried()["said"]); sys.exit(tried()["fault"])
   if words == ["origin/main"]:
     must("git", "fetch", "-q", "origin", "main")
     return land(must("git", "rev-parse", "origin/main"), brings=True) if ran("git", "merge-base", "--is-ancestor", "origin/main", "main")[0] else print("main holds it already")
   if not names or names != words[:at] + words[at + 2:] or " " not in names[0] or not (names[1:] or draft): sys.exit(__doc__)
-  land(taken(names[0], names[1:], draft), draft=bool(draft))
+  land(taken(names[0], names[1:], draft), draft=bool(draft), urgent=urgent)
 
 if __name__ == "__main__": main()

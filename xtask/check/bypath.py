@@ -14,7 +14,7 @@ import ast, itertools, os, re, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP, goes, sweep
-from placed import CP, small
+from placed import CP, begins, edits, ended, small
 
 OWNERS, TIMES = 8, 3
 JUDGED = 'import pathlib, sys\nview = pathlib.Path(sys.argv[1]).parent / "crates/furb-window/widgets/seen.py"\nsys.exit(3 if view.exists() and "slow" in view.read_text() else 0)\n'
@@ -186,7 +186,8 @@ def overs(box, plant=None):
 
 def beside(box, plant=None):
   """What is wrong when a change of the window and of a kit lands while another landing still builds: it is with who uses furb before that build ends, and that one then brings both."""
-  main, _, _, land = laid(box, plant)
+  main = laid(box, plant)[0]; edits(main, ("EACH = 1800 ", "EACH = 0 "))
+  land = lambda *words: ended(main, begins(box, main, *words))  # with the trial that follows it
   view, kit, built, ready = "crates/furb-window/widgets/seen.py", "kits/owner2/agent.py", "crates/furb-agent/interpreter/renew.py", main / "target/ready"
   (main / built).write_text("# 1\n")
   if (got := land("feat: The first build", built))[0]: return f"the first build did not land: {got[1]}"
@@ -200,10 +201,8 @@ def beside(box, plant=None):
         if time.monotonic() > late: return "the slow build did not begin"
         time.sleep(0.05)
       for one in (view, kit): (main / one).write_text(text := "# seen\n")
-      quick = subprocess.Popen([sys.executable, "-B", main / "xtask/check/land.py", "fix: A view", view, kit], cwd=main, env={**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}"}, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-      try: said = quick.communicate(timeout=70)[0]
-      except subprocess.TimeoutExpired: quick.kill(); return "a change of the window waits for the build of another"
-      if quick.returncode: return f"a change of the window did not land beside a build: {said}"
+      code, said = ended(main, begins(box, main, "fix: A view", view, kit), 70)
+      if code: return f"a change of the window waits for the build of another, or ended with {code}: {said}"
       if any((ready / one).read_text() != text for one in (view, kit)): return f"who uses furb has not the change of the window: {said}"
       if builds.done(): return f"the slow build did not wait: {builds.result()}"
     finally: (box / "go").write_text("")

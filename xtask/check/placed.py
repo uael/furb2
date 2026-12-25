@@ -4,14 +4,14 @@
 
 Each part plays in a small copy of this repository, whose build is a program that names its commit. Another one has two texts half written in the main folder meanwhile, and a reader looks at target/ready all the time.
 `turns` lands seven times beside a furb that runs, a session that rests and one that reads its texts there, `refuses` one that does not live, by a stand-in for xtask/check/lives.py, `judges` one with a slow window or a broken judge, by one for xtask/check/judged.py,
-`kept` the same program four times, `together` some while the main before them is tried, `hears` some that wait for a build, `stands` one that hangs, `misnamed` one with a name that nothing binds, `reuses` one whose Rust a try has built, `saves` one beside which another saves, and `links` one whose push does not go. Each planted fault is one in land.py, and the part that holds its law must see it."""
+`kept` the same program four times, `together` some in the 30 minutes after a move of target/ready, `broken` one whose trial breaks, `hears` some that wait for a build, `stands` one that hangs, `misnamed` one with a name that nothing binds, `reuses` one whose Rust a try has built, `saves` one beside which another saves, and `links` one whose push does not go. Each planted fault is one in land.py, and the part that holds its law must see it."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.placed]
 # when = "after"
 # reads = ["xtask/check/land.py", "xtask/check/parts.py", "xtask/check/kills.py"]
 # ///
-import fcntl, functools, json, os, pathlib, shutil, signal, subprocess, sys, threading, time
+import fcntl, functools, json, os, pathlib, re, shutil, signal, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import parts as shared
@@ -77,7 +77,7 @@ def laid(box, plant):
   (main / "target/ready").mkdir(parents=True)
   (main / "target/ready/furb").write_text("a program from before\n")
   land = main / "xtask/check/land.py"
-  if plant: land.write_text(land.read_text().replace(plant[1], plant[2]))
+  land.write_text(re.sub(r"(?m)^EACH = 1800 ", "EACH = 0 ", land.read_text().replace(*plant[1:3]) if plant else land.read_text()))
 
   def landing(name, text="", file="crates/furb-agent/text/engine.py", **env):
     if not text: return alone(box, main, "main", **env)
@@ -91,11 +91,26 @@ def begins(box, main, *words, out=subprocess.PIPE, **env):
   return subprocess.Popen([sys.executable, "-B", main / "xtask/check/land.py", *words], cwd=main, stdout=out, stderr=subprocess.STDOUT, text=True, env={**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}", "FURB_HOME": str(box / "home"), "PYTHONFAULTHANDLER": "1", **env})
 
 def ended(main, run, most=90):
-  """How a landing ended and what it said, once the builds of before are gone too."""
+  """How a landing and the trial of its main ended and what both said, once the builds of before are gone too. A landing itself waits for no trial."""
+  code, said = left(run, most)
+  if "main is " in said:
+    note = until(lambda: verdict(main), most)
+    if not note: return 9, f"nobody hears of its trial: {said}"
+    code, said = code or int(note["fresh"]), f"{said}\n{note['said']}"
+  for name in "ready", "tidy":
+    with open(main / f".git/{name}.lock", "a") as lock: fcntl.flock(lock, fcntl.LOCK_EX)
+  return code, said
+
+def left(run, most=90):
+  """How a landing alone ended."""
   try: said = run.communicate(timeout=most)[0]
   except subprocess.TimeoutExpired: run.send_signal(signal.SIGABRT); return 9, f"it waits for ever: {run.communicate()[0]}"
-  with open(main / ".git/tidy.lock", "a") as lock: fcntl.flock(lock, fcntl.LOCK_EX)
   return run.returncode, said
+
+def verdict(main):
+  """What became of the main of now, once it was tried."""
+  note = main / ".git/ready.json"
+  return note.exists() and (said := json.loads(note.read_text()))["main"] == git("rev-parse", "main", at=main) and said
 
 def alone(box, main, *words, **env): return ended(main, begins(box, main, *words, **env))
 
@@ -122,25 +137,31 @@ def kept(box, plant=None):
   if seen[1] == seen[2]: return "a landing of another interpreter gives the program no other time, so what is open goes on with the one before"
 
 def together(box, plant=None):
-  """What is wrong while the main before is tried: each landing reaches main at once, one trial serves all of them, and a fault is one of those that came since the last main that held."""
+  """What is wrong in the 30 minutes after a move of target/ready: each landing reaches main and ends at once, target/ready stands, one trial serves all of them, and one with --now waits for nothing. And a fault is one of those that came since the last main that held."""
   main, _ = laid(box, plant)
   engine, kernel, other, common, meets = "crates/furb-agent/text/engine.py", "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/interpreter.lock", "crates/furb-agent/text/instructions.md", box / "meets"
   rows = (main / common).read_text().split("\n")
   titles = lambda: git("log", "--format=%s", "-3", at=main).split("\n")
+  trials = lambda: (main / "target/tries").read_text().count("one") if (main / "target/tries").exists() else 0
   for top, name, text in (box / "over", other, "# three\n"), (meets, common, "\n".join(["another", "more", *rows[2:]])): (top / name).parent.mkdir(parents=True); (top / name).write_text(text)
   (main / common).write_text("\n".join(["one", rows[1], "one", "one", *rows[4:]])); (main / kernel).write_text("# two\n")
-  with open(main / ".git/ready.lock", "a") as lock:
-    fcntl.flock(lock, fcntl.LOCK_EX); runs = []
-    for n, words in enumerate((["test: One", common], ["test: Two", kernel], ["test: Three", "--over", box / "over"])):
-      runs.append(begins(box, main, *words))
-      if not until(lambda: titles()[0] == words[0] or runs[-1].poll() is not None) or titles()[0] != words[0]: [run.kill() for run in runs]; return f"main waits for the trial of another: {titles()}, {runs[-1].communicate()[0]}"
-    code, said = alone(box, main, "test: Four", "--over", meets)
-    if code != 1 or "changed the same lines" not in said: return f"one that meets another ended with {code}: {said}"
-    if any(run.poll() is not None for run in runs): return "one ended before its main was tried"
-  ends = [ended(main, run) for run in runs]
-  if any(code for code, _ in ends): return f"three that fit ended so: {ends}"
-  if (tries := (main / "target/tries").read_text().count("one")) != 1 or (main / "target/ready").resolve().name != git("rev-parse", "--short=9", "main", at=main): return f"three landings took {tries} trials, or are not with who uses furb"
+  edits(main, ("EACH = 0 ", "EACH = 1800 "))  # target/ready is from this moment
+  for words in ["test: One", common], ["test: Two", kernel], ["test: Three", "--over", box / "over"]:
+    code, said = left(begins(box, main, *words), 40)
+    if code or titles()[0] != words[0]: return f"a landing waits for the trial of another, or ended with {code}: {titles()}, {said}"
+  code, said = left(begins(box, main, "test: Four", "--over", meets), 40)
+  if code != 1 or "changed the same lines" not in said: return f"one that meets another ended with {code}: {said}"
+  time.sleep(3)  # who moves it before its time needs no more
+  if trials() or (main / "target/ready").is_symlink(): return "target/ready moves before its time"
+  os.utime(main / "target/ready", (0, 0))  # 30 minutes later
+  if not until(lambda: verdict(main)): return f"nobody tries what landed: {(main / '.git/followed').read_text()}"
+  if trials() != 1 or (main / "target/ready").resolve().name != git("rev-parse", "--short=9", "main", at=main): return f"three landings took {trials()} trials, or are not with who uses furb"
   if titles() != ["test: Three", "test: Two", "test: One"] or git("status", "--porcelain", "--untracked-files=no", ":!xtask/check/land.py", at=main): return f"the main folder is not as main: {git('status', '--porcelain', at=main)}"
+  (main / kernel).write_text("# waits\n"); code, said = left(begins(box, main, "test: Waits", kernel), 40)
+  if code or "on. A fault there" not in said: return f"a landing does not say when it reaches who uses furb, {code}: {said}"
+  (main / kernel).write_text("# mends\n"); code, said = left(begins(box, main, "test: Mends", "--now", kernel), 40)
+  if code or not until(lambda: verdict(main), 40) or (main / "target/ready" / kernel).read_text() != "# mends\n": return f"a build that mends what stops people does not come at once, {code}: {said}"
+  edits(main, ("EACH = 1800 ", "EACH = 0 "))
   ready, stands = (main / "target/ready").resolve(), git("rev-parse", "main", at=main)
   (main / BUILT).write_text("// unbuilt\n"); code, said = alone(box, main, "test: Bad Rust", BUILT)
   if code != 1 or "nothing moved" not in said or "planted unbuilt" not in said or git("rev-parse", "main", at=main) != stands: return f"Rust that does not build ended with {code}, or moved main: {said}"
@@ -150,6 +171,13 @@ def together(box, plant=None):
     if code != law or "planted unbuilt" not in said or "test: Theirs" not in said or (main / "target/ready").resolve() != ready: return f"the {name} on a main that does not build ended with {code}: {said}"
   (main / BUILT).write_text("// whole\n"); code, said = alone(box, main, "test: Whole again", BUILT)
   if code or (main / "target/ready" / engine).read_text() != "# second\n": return f"the repair of a main that did not build ended with {code}: {said}"
+def broken(box, plant=None):
+  """What is wrong when a trial breaks by itself: that is a fault, with its owner, and nothing tries that main again and again."""
+  main, landing = laid(box, plant)
+  edits(main, ("  builds = at.parent\n", "  sys.exit('planted break')\n"))
+  run = begins(box, main, "test: Alone", *[(main / BUILT).write_text("// alone\n") and BUILT]); code, said = ended(main, run, 40)
+  if code != 1 or "planted break" not in said or "test: Alone" not in said: return f"a trial that breaks ended with {code}: {said}"
+
 def hears(box, plant=None):
   """What is wrong when main changes the lines of a landing that waits for the build of another: it ends at once and says so, and another that still fits waits on and lands."""
   main, _ = laid(box, plant)
@@ -328,7 +356,9 @@ def reuses(box, plant=None):
 def edits(main, *pairs):
   """Changes land.py of this copy, so that a moment comes when the part needs it."""
   land = main / "xtask/check/land.py"; text = land.read_text()
-  for old, new in pairs: text = text.replace(old, new)
+  for old, new in pairs:
+    if old not in text: raise SystemExit(f"land.py holds no {old!r}, which a part of placed.py changes")
+    text = text.replace(old, new)
   land.write_text(text)
 
 def saves(box, plant=None):
@@ -375,7 +405,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("a build goes file by file", "old.rename(gone)", "gone = old", "file by file where", turns),
   ("each build stays for ever", "[:-2])", "[:0])", "these builds stand", turns),
   ("a build that does not live is given to all", 'if code: fault = f"xtask/check/lives', 'if code < 0: fault = f"xtask/check/lives', "one that does not live", refuses),
-  ("the fault of one is that of all who come after", 'note["fault"] and note["fresh"]', 'note["fault"]', "who came after the fault of another", refuses),
+  ("the fault of one is that of all who come after", '"fresh": bool(fault) and not tried()["fault"]', '"fresh": bool(fault)', "who came after the fault of another", refuses),
   ("a window that is too slow is given to all", "if code == 3 and not fault", "if code == 9 and not fault", "one whose window is too slow has", judges),
   ("a judge that cannot run holds a landing back", "if code == 3 and not fault", "if code and not fault", "one whose judge cannot run", judges),
   ("what a build wrote stays in the tree of the landings", '  parts.detached(TREE, commit, ROOT)', '  parts.detached(TREE, commit, ROOT) if new else must("git", "checkout", "-q", "--detach", commit, at=TREE)', "holds a landing of it back", refuses),
@@ -385,6 +415,9 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("nobody learns whose it is", '"--format=  %h %an: %s"', '"--format=  %h"', "does not name its owner", judges),
   ("a conflict is told at the end of the line", "if seen != (seen := main", "if seen is None and 1 != (seen := main", "in conflict waits on", hears),
   ("main waits for the trial of another", 'lock = grabs("main"', 'lock = grabs("ready"', "waits for the trial", together),
+  ("each landing moves target/ready", "    while time.time() < again() and", "    while 0 and", "before its time", together),
+  ("what mends waits as all others", "  if urgent: NOW.write_text(now)", "  if []: NOW.write_text(now)", "does not come at once", together),
+  ("a trial that breaks is told to nobody", '  if code: noted(now', '  if []: noted(now', "a trial that breaks ended", broken),
   ("Rust that does not build lands", "    if fault: sys.exit", "    if []: sys.exit", "or moved main", together),
   ("one that hangs holds the line", 'holds(HOLD, "built")', 'holds(10 ** 6, "built")', "did not land", stands),
   ("what a landing began outlives it", "try: os.kill(pid, 15)", "try: pass", "still runs", stands),
@@ -405,7 +438,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
 def main():
   base = goes(TMP / f"furb-placed/{os.getpid()}"); sweep(base.parent)
   try:
-    parts = [part for part in (turns, refuses, judges, kept, together, hears, stands, misnamed, swells, reuses, saves, links) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    parts = [part for part in (turns, refuses, judges, kept, together, broken, hears, stands, misnamed, swells, reuses, saves, links) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
     plants = [plant for plant in PLANTS if plant[4] in parts]
     plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]

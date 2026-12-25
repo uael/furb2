@@ -95,6 +95,9 @@ struct Land {
   /// With a title, the files of this folder of yours, each at its path, merged into main of now: for what others play or have open while yours is half done
   #[arg(long, value_name = "FOLDER", requires = "what")]
   over: Option<String>,
+  /// Bring main to target/ready at once, for a build that mends what stops people. Without it target/ready moves once in 30 minutes
+  #[arg(long)]
+  now: bool,
   /// A title, and these paths as they stand in the main folder, with nothing else that is open there. Or `origin/main` for what origin has and main lacks, or `main` to build and try it once more
   #[arg(value_name = "'TITLE' PATH..", required = true)]
   what: Vec<String>,
@@ -154,9 +157,9 @@ impl Repo {
         }
         self.script("xtask/check/all.py", ["lint".to_owned()])
       }
-      Task::Land(Land { what, over }) => {
+      Task::Land(Land { what, over, now }) => {
         let over = over.into_iter().flat_map(|folder| ["--over".to_owned(), folder]);
-        self.script("xtask/check/land.py", what.into_iter().chain(over))
+        self.script("xtask/check/land.py", what.into_iter().chain(now.then(|| "--now".to_owned())).chain(over))
       }
       Task::Try { .. } => {
         let words = env::args().skip_while(|word| word != "try").skip(1); // clap takes a first `--` away
