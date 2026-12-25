@@ -133,7 +133,7 @@ pub fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> { kept::kept(pa
 /// Whether this process wrote in each `part` bytes of a memory since a [`Kept`] was mapped to its begin.
 ///
 /// Where it says no, the memory holds what the file gave, or zeros behind its end. It reads none of that memory, and says yes for all of it
-/// where the system does not tell. `memory` begins at a page of the machine, of which `part` is a whole one or a part.
+/// where the system does not tell. It begins at a page of the machine, of which `part` is a whole one or a part.
 pub fn written(memory: &[u8], part: usize) -> Vec<bool> { written::written(memory, part) }
 
 /// Keeps `text` and one line about it at `path` for furb itself, as [`replace`] does. Something else that stands there is set aside first.
