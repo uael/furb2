@@ -146,7 +146,7 @@ def held(names):
     if name in state["red"]: wrong.append(f"{name} is red there since {state['red'][name][:9]}")
     elif not sha: wrong.append(f"{name} never held there")
     elif subprocess.run(["git", "diff", "--quiet", sha, "HEAD", "--", *filter(None, checks[name]["places"])], cwd=door.ROOT).returncode: wrong.append(f"{name} held on {sha[:9]}, and what it reads changed since")
-  print(*(wrong or [f"{' '.join(names)} held at GitHub on these files"]), sep="\n")
+  print(*(wrong or [f"{' '.join(names)} held at GitHub on these files, where a check fails unless its control is seen"]), sep="\n")
   return bool(wrong)
 
 if __name__ == "__main__":

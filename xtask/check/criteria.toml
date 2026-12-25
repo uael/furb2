@@ -69,7 +69,7 @@ check = "uv run --no-project --with pyte python xtask/check/window.py --plant pi
 [core-alone]
 says = "furb works without its built-in kits, since the core knows none of them"
 bound = "The same walks and one real task pass with no kit, and no file of the core names one"
-check = "uv run -q --no-project -p 3.14 python -B xtask/check/apart.py && uv run --no-project -p 3.14 --with pyte --with taplo python -B xtask/check/alone.py --plant none && uv run --no-project -p 3.14 --with pyte --with taplo python -B xtask/check/alone.py none"
+check = "uv run -q --no-project -p 3.14 python -B xtask/check/apart.py && python3 xtask/check/suite.py held alone"
 
 [same-power]
 says = "Everything that a person can do an agent can do, and the other way round"
@@ -79,7 +79,7 @@ check = "uv run --no-project -p 3.15 --with pyte python -B xtask/check/doors.py"
 [no-privilege]
 says = "Nothing that comes with furb has a power that a stranger lacks"
 bound = "Each built-in kit, agents and Claude too, is replaced by a copy from another folder, and all criteria still hold"
-check = "uv run --no-project -p 3.14 --with pyte --with taplo python -B xtask/check/alone.py --plant strangers && uv run --no-project -p 3.14 --with pyte --with taplo python -B xtask/check/alone.py strangers"
+check = "python3 xtask/check/suite.py held alone"
 
 [many-people]
 says = "Several people work in one session from the start"
