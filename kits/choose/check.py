@@ -426,6 +426,11 @@ def lapses(w):
   w.until("to main +script"); w.type("Go\r"); w.until("Press enter to answer"); w.until("The rows live in SQLite"); w.until("Message main")
   assert "is closed" not in w.text(), w.text()
 
+def pauses(w):
+  """A pause with a time runs out. It is an ask to people with an end too, and no choice, so nothing of the card falls over it."""
+  w.until("to main +script"); w.type("/pause minutes=0.1\r"); w.until("paused"); w.until(r"(?s)\A(?!.*paused).*Message main"); w.rest(1)
+  assert "failed" not in w.text(), w.text()
+
 def mine(w):
   """His own answer leaves the card at once, also while the session is busy, and nobody tells him that he answered first."""
   w.resize(120, 40); w.until("to main +script"); w.type("Go\r"); w.until("Press enter to answer"); w.press(*w.find("2  Postgres")); w.until("› 2  Postgres")
@@ -495,6 +500,7 @@ def kept_words(w):
   finally: two.kill()
 
 WINDOWS = {
+  "pauses": ('say("heard")', pauses),
   "card_edits": (TWO, card_edits),
   "kept_words": ("""if "those" not in globals():
   those = [ask(str, f"Which {one}?", to="@people") for one in ("color", "size", "wood", "name")]
@@ -550,6 +556,7 @@ WINDOW_PLANTS = {
   "led": (' if how.get("led") else f"nobody', ' if 0 else f"nobody'),
   "plain": ("SORTS.get(f.answer_type) or ", ""),
   "mine": ('p["line"].get("answer")): p for p', 'p["line"].get("answered")): p for p'),
+  "pauses": ('.get("best") and how.get("until")', '.get("until")'),
   "lapses": ("return which.lent and not held", "return False and not held"),
   "decided": ('  if own.way == way: ways("enter")\n  own.way = way', '  own.way = way; ways("enter")'),
   "typed": ("if a and takes not in dialogs: dialogs.append(takes)", "if a and takes not in dialogs: dialogs.append(takes); takes.on = True"),

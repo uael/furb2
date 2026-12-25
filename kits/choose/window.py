@@ -464,7 +464,7 @@ def ended(said):
   a = calls.get((f["agent"], w[-1 if kind == "stop" else 1])) if kind in ("answered", "stop") else None
   if a and kind == "answered" and isinstance(a.value, (list, dict)): a.value = told({k: a.value[k] for k in form(a).parts or a.value} if isinstance(a.value, dict) else a.value)
   if a and kind == "stop" and a.kind == "ask" and (how := first_programs(a)).get("alone"): a.error = f"took {told(how['best'])}, {how['led']} ahead of the next" if how.get("led") else f"nobody was asked, so {told(how['best'])} was chosen"
-  elif a and kind == "stop" and a.kind == "ask" and (until := first_programs(a).get("until")) and (a.end or 0) >= until: a.error = f"nobody answered in time, so {told(first_programs(a)['best'])} was chosen"
+  elif a and kind == "stop" and a.kind == "ask" and (how := first_programs(a)).get("best") and how.get("until") and (a.end or 0) >= how["until"]: a.error = f"nobody answered in time, so {told(how['best'])} was chosen"
 
 # Each decision, also one that nobody was asked for: what was taken, the other ways, and a way to take another one
 
