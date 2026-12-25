@@ -951,7 +951,7 @@ lines = [
   { says = "A command that he types by the name that it has in Claude Code, Codex, opencode or Pi offers the one that does it here.", run = "flows:other-names", at = "crates/furb-window/widgets" },
   { says = "A path outside of the folder completes behind @.", run = "flows:outside", at = "crates/furb-session" },
   { says = "An emoji completes by its name.", run = "flows:emoji", at = "kits/emoji" },
-  { says = "A name that he takes from a list, such as an agent or a file behind @, keeps its sign and its color in the input and in the message that he sent, each time.", at = "crates/furb-window/widgets" },
+  { says = "A name that he takes from a list, such as an agent or a file behind @, keeps its sign and its color in the input and in the message that he sent, each time.", run = "window:as_named", at = "crates/furb-window/widgets" },
   { says = "Of all files with the same name the one nearest to the root stands first behind @, and the list follows each letter within a tenth of a second, in a large folder too.", run = "window:letters", at = "crates/furb-window/widgets" },
 ]
 

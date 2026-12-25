@@ -278,6 +278,9 @@ pub(crate) fn find(seek: &Seek, from: &Path, home: &Path, listed: &Listed) -> Fo
     if rest.is_empty() && !found.paths.is_empty() || word == "." {
       return found;
     }
+  } else if !seek.folders && from.join(word).canonicalize().is_ok_and(|at| at.is_file() && at.ends_with(word)) {
+    // Its whole name finds a file right here, also one that git ignores or that is newer than the list, as it does below a folder.
+    found.paths.push(word.to_owned());
   }
   let more = listed.find(word, seek.folders);
   found.many += more.many;
@@ -367,7 +370,7 @@ mod tests {
     replace(&root.join(".gitignore"), b"/ignored\n").unwrap();
     replace(&root.join("ignored"), b"").unwrap();
     first();
-    assert_eq!(seek(&root, "ignored", None), [""; 0], "git does not hold it");
+    assert_eq!((seek(&root, "ignore", None), seek(&root, "ignored", None)), (vec![".gitignore".to_owned()], vec!["ignored".to_owned()]), "git does not hold it, so only its whole name finds it");
     assert_eq!(seek(&root, "hidd", None), [".hidden.toml"], "a hidden file is found as each other one");
     git(&["add", "."]);
     fs::remove_file(root.join("src/look.rs")).unwrap();

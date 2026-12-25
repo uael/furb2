@@ -48,13 +48,8 @@ fn reads(folder: PathBuf, whole: bool) -> Job {
 fn list(folders: &mut BTreeMap<PathBuf, Folder>, jobs: &mut Vec<Job>, folder: &Path) -> Option<(Arc<Listed>, String)> {
   let stood = match folders.get(folder) {
     Some(Folder::Reads(was)) => return was.clone().map(|listed| (listed, String::new())),
-    Some(Folder::Stands { listed, at, why }) => {
-      let stood = (Arc::clone(listed), why.clone());
-      if now() - at < AGE {
-        return Some(stood);
-      }
-      Some(stood)
-    }
+    Some(Folder::Stands { listed, at, why }) if now() - at < AGE => return Some((Arc::clone(listed), why.clone())),
+    Some(Folder::Stands { listed, why, .. }) => Some((Arc::clone(listed), why.clone())),
     None => None,
   };
   let read = |(folder, one): (&PathBuf, &Folder)| if let Folder::Stands { at, .. } = one { Some((*at, folder.clone())) } else { None };
