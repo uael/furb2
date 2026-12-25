@@ -30,8 +30,10 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/demo` | Watch one real piece of work with each step in plain words, no account needed | demo |
 | `/dictate` | Dictate, and choose how: with no word it opens the settings | dictation |
 | `/discussions` | See what is said at lines. What is still open at a line, a file or a command | discussions |
+| `/doctor` | See what does not work here, and repair it by one press | doctor |
 | `/find` | Find a text in this session, back in time. ctrl+f does the same |  |
 | `/goal` | Work until a command ends well. Each time the agent comes to rest the command runs, until it succeeds | wishes |
+| `/graph` | See all agents as one graph: who began whom, who asks whom, and what runs in each | graph |
 | `/help` | See what you can do here, with its key, and find the rest by a few letters |  |
 | `/history` | Search what you sent in this project, and put it into the input again. ctrl+r does the same | projects |
 | `/image` | Put an image into the message: that of the clipboard, or the file at a path on this machine | sight |
@@ -43,7 +45,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/kits` | See what furb can do here, each power as a kit, and turn it on or off | starters |
 | `/later` | Put a question off. It stays open, and you are not asked again until you take it up | choose |
 | `/login` | Sign in to a provider of models, or see where you are signed in |  |
-| `/machines` | Choose the machine on which a new session begins | afar |
+| `/machines` | Choose the machine on which a new session begins, or go back to this one | afar |
 | `/made` | See what was changed in furb here, to keep, alter or drop each | store |
 | `/mcp` | List MCP servers and sign in. What each server gives the agent, and a page to sign in where one asks for it | mcp |
 | `/members` | Say who takes part, who is here, since when each other one is gone, and what each may do |  |

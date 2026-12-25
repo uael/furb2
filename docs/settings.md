@@ -42,11 +42,13 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [demo](#demo) | /demo plays one real piece of work of a model again, in a small project of its own: the agents, the commands and the tests run on your machine, and no account is needed. | on |
 | [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
 | discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
+| doctor | /doctor finds what does not work here, such as an account, a setting that nobody reads or a full disk, and repairs it by one press. | on |
 | emoji | A sign by its name in the input, as :rocket. Type a colon and two letters, and choose. | on |
 | excerpts | By /quote the points of the last answer stand in a list. Those that you tick come into your message as quotes, with room below each for your words. | on |
 | followups | By alt+enter a message waits until the agent has done its work, and the arrow up takes it back into the input. | on |
 | gauge | Shows how full the context of an agent is and what fills it, and opens each part of what it reads in the place of the talk. | on |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
+| graph | /graph draws the whole session: who began whom, who asks whom, and what runs in each agent, to open, pause or stop there. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
 | [headroom](#headroom) | Keeps this computer usable while many sessions work on it: the project that you name goes first, others get what is left over, and the heaviest command stands still while memory is short. | off |
 | improve | Shows the loop in which furb repairs its own faults, with each try and what the judge says, and starts or stops it. | off |
@@ -63,6 +65,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | preferences | Shows every setting on one page, with its value and where it comes from, and changes it in its place. | on |
 | projects | The side lists your sessions under their projects, with the branch and the state of each. A right click on a session or an agent renames, groups, pauses or stops it, or keeps it at the top. | on |
 | provenance | Says when the name of a model stands for another version than before, and when a model made up a result that never came. | on |
+| reader | A press on a link to a text, such as Markdown, code or a log, opens it whole in the window, at the line that the link names. A key opens it in its own program | on |
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
 | schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | on |
@@ -220,8 +223,8 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 
 | Setting | What it does | At the start |
 |---|---|---|
-| `kits.memory.without` | Instructions that no agent reads, such as those for another program, each by its path or the end of it, as "CLAUDE.local.md" | `[]` |
 | `kits.memory.also` | More files with instructions, such as those that a project holds for another program, each by its path from the folder of the project, as ".cursorrules" or ".github/copilot-instructions.md" | `[]` |
+| `kits.memory.without` | Instructions that no agent reads, such as those for another program, each by its path or the end of it, as "CLAUDE.local.md" | `[]` |
 
 ### naming
 
