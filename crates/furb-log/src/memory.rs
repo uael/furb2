@@ -26,8 +26,7 @@ pub(crate) fn save(memory: &Memory, log: &Path) -> Result<()> {
 fn put(memory: &Memory, new: &Path) -> io::Result<()> {
   let file = OpenOptions::new().write(true).create(true).truncate(false).open(new)?;
   file.set_len((FRONT + memory.size) as u64)?;
-  let [by, all] = memory.sum;
-  let note = format!("{} {} {} {by:x}.{all:x}", memory.row, memory.at.to_bits(), memory.by);
+  let note = format!("{} {} {} {:x}.{:x}", memory.row, memory.at.to_bits(), memory.by, memory.sum[0], memory.sum[1]);
   file.write_all_at(&front(PAGES, &note, memory.size), 0)?;
   let mut rest: &[u8] = &memory.bytes;
   for run in memory.places.chunk_by(|one, next| one + 1 == *next) {
@@ -39,6 +38,8 @@ fn put(memory: &Memory, new: &Path) -> io::Result<()> {
 
 pub(crate) fn load(log: &Path, by: &str, before: Option<i64>) -> Result<(Option<Kept>, Vec<Past>)> {
   let db = Connection::open_with_flags(log, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+  // Each long text lies at another place of the file: 950 MB of them took 137 s by reads of 4 KB, and 14 s through a map.
+  db.pragma_update(None, "mmap_size", i64::MAX)?;
   let path = log.with_file_name("pages");
   let mut found = kept(&path, PAGES).map_err(Fault::at(&path))?.and_then(|file| Some((step(file.note(), by)?, file)));
   if let Some(((row, at), _)) = found {
