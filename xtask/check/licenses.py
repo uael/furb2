@@ -7,6 +7,7 @@ Each crate is held to FITS in xtask/notices.py, by the license that its Cargo.to
 # requires-python = "==3.14.*"
 # [tool.furb.licenses]
 # when = "change"
+# on = "cargo"
 # reads = ["Cargo.lock", "Cargo.toml", "crates/*/Cargo.toml", "xtask/Cargo.toml", "xtask/notices.py", "LICENSE", "LICENSE-KITS"]
 # ///
 import pathlib, sys
