@@ -154,7 +154,7 @@ pub(crate) fn rollback(here: &Here) -> Result<()> {
   for _ in 0..3 {
     let Some(program) = Build::roll(place)? else { return Err(Fault("no furb from before this one stands here any more, and no session here ran on one".to_owned())) };
     here.site.end()?;
-    if Build::rolled(place) == Some(program) {
+    if Build::rolled(place).is_some_and(|(furb, _)| furb == program) {
       break;
     }
   }

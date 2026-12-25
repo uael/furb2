@@ -25,7 +25,7 @@ use bumpalo::collections;
 use furb_config::Shipped;
 use furb_machine::files::Places;
 use furb_protocol::Site;
-use std::{path::Path, process::Command};
+use std::{path::{Path, PathBuf}, process::Command};
 
 /// A list that lives as long as one step of the window does. Nothing in it is freed alone, so a value in it costs an addition, and the next
 /// step finds the same memory.
@@ -64,9 +64,12 @@ pub struct Here<'a> {
   pub far: Option<&'a str>,
   /// The agent on whose work it opens. A window that a newer build takes over stays where the person went since.
   pub agent: Option<&'a str>,
-  /// The words that open one more window on this session, from any folder and with any environment. `--agent` and a name can follow. The program
-  /// in them is the path by which this one was started, so a newer build that takes its place is found. On Linux it is the file behind a link.
+  /// The words that open one more window on this session, from any folder and with any environment. `--agent` and a name can follow.
   pub words: &'a [String],
+  /// The path by which furb was started, so a newer build that takes its place there is found. On Linux it is the file behind a link.
+  pub program: &'a Path,
+  /// The program of the furb that serves the session. The window goes over once that is another one.
+  pub runs: &'a dyn Fn() -> PathBuf,
 }
 
 /// Opens the window of a session, and returns once the person closes it. The terminal then stands as it stood before.

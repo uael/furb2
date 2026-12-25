@@ -1266,7 +1266,7 @@ def stage(name):
   base = kills.goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-window-", dir="/tmp")).resolve())
   (base / "room").mkdir()
   if name.rstrip("!") in ("newer", "trial", "agent"): shutil.copy2(FURB, base / "furb")  # its time tells a newer build
-  if name == "lands":
+  if name.rstrip("!") in ("lands", "forth"):
     (one := base / "builds/one").mkdir(parents=True); shutil.copy2(FURB, one / "furb")
     for part in "crates/furb-agent/text", "kits", "crates/furb-window/widgets", "crates/furb-agent/interpreter": shutil.copytree(ROOT / part, one / part, ignore=shutil.ignore_patterns("__pycache__"))
     (base / "ready").symlink_to(one)

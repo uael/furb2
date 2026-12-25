@@ -151,12 +151,16 @@ impl Here {
   fn open(mut self, far: Option<&Far>, agent: Option<&str>) -> Result<()> {
     furb_machine::goes_first();
     let name = far.map(Far::name);
+    let place = self.site.session.clone();
+    let back = || Build::rolled(&place).filter(|_| far.is_none());
     // The session went back from this furb, and its window can be what is broken.
-    if name.is_none() && let Some(furb) = Build::rolled(&self.site.session).filter(|furb| !fs::canonicalize(env::current_exe().unwrap_or_default()).is_ok_and(|own| own == *furb)) {
-      let agent = agent.map(|agent| ["--agent", agent]).into_iter().flatten();
-      return Err(Fault::at(&furb)(process::Command::new(&furb).env_remove("FURB_ROOT").arg("--in").arg(self.site.session.file_name().unwrap_or_default()).args(agent).exec()));
+    if let Some((furb, _)) = back().filter(|(furb, _)| !fs::canonicalize(env::current_exe().unwrap_or_default()).is_ok_and(|own| own == *furb)) {
+      return Err(Fault::at(&furb)(process::Command::new(&furb).env_remove("FURB_ROOT").arg("--in").arg(self.site.session.file_name().unwrap_or_default()).args(agent.into_iter().flat_map(|agent| ["--agent", agent])).exec()));
     }
-    let program = furb_protocol::program()?;
+    let called = furb_protocol::program()?;
+    // One that such a session began leads to the newer furb again: by its own path it would stay on this one for good.
+    let program = back().map(|(_, newer)| newer).filter(|newer| newer.exists()).unwrap_or_else(|| called.clone());
+    let runs = || back().map_or_else(|| program.clone(), |(furb, _)| furb);
     let words = self.words(&program, far)?;
     let open = far.map_or_else(|| json!({"open": self.site.folder, "session": self.site.beside}), |far| json!({"open": far.folder, "session": far.once}));
     if let Some(far) = far {
@@ -164,12 +168,12 @@ impl Here {
       private(&self.site.session)?;
     }
     let link = |asks| far.map_or_else(|| {
-      let mut near = process::Command::new(&program);
+      let mut near = process::Command::new(&called);
       near.arg("socket");
       near
     }, |far| far.ssh(asks));
     let (places, interpreter, cache) = (self.places(), self.interpreter()?, self.cache());
-    furb_window::open(&furb_window::Here { site: &self.site, shipped: &self.shipped, places: &places, interpreter: &interpreter, cache: &cache, link: &link, open: &open.to_string(), far: name.as_deref(), agent, words: &words })
+    furb_window::open(&furb_window::Here { site: &self.site, shipped: &self.shipped, places: &places, interpreter: &interpreter, cache: &cache, link: &link, open: &open.to_string(), far: name.as_deref(), agent, words: &words, program: &program, runs: &runs })
   }
 }
 

@@ -2347,7 +2347,7 @@ def went(one, more):
 @on("refused")
 def back(one, why):
   to = (one or {}).get("line", {})
-  if dialogs and to.get("command", "").startswith("/config "): return  # it stays in its field
+  if (own := to.get("command")) and own not in past.said and not SECRET.search(own): return  # he pressed for it and never typed it
   if one and (to.get("to") == view.agent or fronted(one["text"])[0]): to = {"say": ""}  # the words alone lead there again
   if one and one["text"] and not draft.text:
     fill((to.get("for") or "@" * bool(to.get("to")) + to.get("to", "")) + " " * bool(to.get("for") or to.get("to")) + one["text"] if "say" in to else one["text"])

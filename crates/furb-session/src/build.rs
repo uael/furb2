@@ -138,10 +138,10 @@ pub(crate) fn path() -> Option<String> {
   furb_protocol::path(env::var_os("TERM").is_none().then(look::login).flatten(), &program)
 }
 
-/// The program of the furb to which a session went back, until a newer one begins.
-pub(crate) fn rolled(place: &Path) -> Option<PathBuf> {
+/// The program of the furb to which a session went back, until a newer one begins, and the path at which that one appears.
+pub(crate) fn rolled(place: &Path) -> Option<(PathBuf, PathBuf)> {
   let note = Note::read(place);
-  note.bad().is_some().then_some(note.now).filter(Furb::stands).map(|furb| furb.program)
+  note.bad().is_some().then_some(note.now).filter(Furb::stands).map(|furb| (furb.program, note.link))
 }
 
 /// Give a session to the furb before, or once more to the one that it went back from. One that never had another takes the newest in which another

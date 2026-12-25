@@ -111,8 +111,8 @@ impl Build {
   /// whether it wrote its own note once more before it went.
   pub fn roll(place: &Path) -> Result<Option<PathBuf>> { build::roll(place) }
 
-  /// The program of the furb to which the session in `place` went back, until a newer one begins.
-  pub fn rolled(place: &Path) -> Option<PathBuf> { build::rolled(place) }
+  /// The program of the furb to which the session in `place` went back, until a newer one begins, and the path at which that one appears.
+  pub fn rolled(place: &Path) -> Option<(PathBuf, PathBuf)> { build::rolled(place) }
 
   /// What the first agent of a session tells people once a person took it back.
   pub const ROLLED: &str = build::ROLLED;
