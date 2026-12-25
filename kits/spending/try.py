@@ -166,6 +166,17 @@ def grows(home, program, now):
   shutil.rmtree(str(file.parent)); file.parent.write_text("")
   if bad := sums([6, 18, 0, 0], "with no place to keep it"): return bad
 
+def gone(home, program, now):
+  """What was spent stays spent: an agent that was moved away or a session that was deleted after a look changes no sum of these days, also under the name of its folder."""
+  home_(home, now)
+  want = by(look(home, program, since=now - 3600), 1, 2)
+  shutil.move(str(home / "sessions/s1/copy"), str(home.parent / "copy")); shutil.rmtree(str(home / "sessions/s2"))
+  for _ in range(2):
+    got = look(home, program, since=now - 3600)
+    if by(got, 1, 2) != want or got["left"] or got["late"]: return "with two agents gone they cost %s and not %s, and it says %s" % (by(got, 1, 2), want, got["left"])
+  said = look(home, program, since=now - 3600, by="agent")
+  if not said.startswith("Today, at list price: $4.25 on a subscription, $0.75 to pay, 1 with no known price in 5 replies."): return "an agent reads %r" % said[:200]
+
 def further(home, program, now):
   """A log too long for one look: each look gets further and says that it is not at the end, until one has all."""
   log(home, "s1", "main", [(now - 5, "opus", usage(1))] * 1500)
@@ -188,6 +199,7 @@ CASES = {
   kits: [('given.get("kit") or ("voice" if given.get("voice") else None)', 'given.get("kit")'), ("while not kit and maker and maker not in met", "while False"), ("one.get(\"usd\") is None)", "0)"), ("total(replies) - total(priced)", "0"), ("[*db.execute(\"select * from begun\"), *read]", "read"), ("(ValueError, TypeError, KeyError)", "KeyError")],
   stands: [("job.result(max(0, until + 1 - time.time()))", "job.result()"), ("os._exit(0)", "pass")],
   grows: [("had[0] == mark and ", ""), ("if now != mark or last < upto:", "if False:"), ("file.unlink()", "pass"), ('in str(file), ":memory:":', "in [str(file)]:")],
+  gone: [("found = {had[3]: (pathlib.Path(log), True) for log, had in seen.items()}", "found = {}"), ("folders.get(str(log.parent.parent), log.parent.parent.name)", "folder(log.parent.parent)")],
   further: [("upto = some[-1]", "pass"), ("late += whole is False", "pass")],
   many: [("SIDE, LONG = 7, 5, 32,", "SIDE, LONG = 7, 5, 1,"), ("late += whole is False", "late += 0")],
   features: [('/ "wishes/at" / name', '/ "wishes" / name'), ('one.get("state") == "done" and ', ""), ("ended >= max(first, at)", "True"), ("if one[3] >= first]", "]"), ("if link: return pathlib.Path(link[1])", "pass"), ('one.get("ended", one.get("changed"))', 'one.get("ended")'), ('if session == str(top) or session.startswith("%s/" % top):', "if True:"), ('got["spent"][:days]', 'got["spent"]')],

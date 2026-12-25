@@ -11,7 +11,7 @@ here     the session that asks, by its folder. left are the logs that nobody cou
 
 With {"by": one of BY, "days": 1 to 7} beside it, it says in words what spending() tells an agent.
 A reply that was stopped stands in no log, so it is not in here: 1 % of the price in a day of work.
-The log of an agent is the one truth, and rows are only added to it. So the home of furb keeps what was read of each, and the next look reads what came after. The log of a copy begins with the past of its source, which counts there alone. A log is only read."""
+The log of an agent is the one truth, and rows are only added to it. So the home of furb keeps what was read of each, and the next look reads what came after. What an agent cost stays in the sums when its log is deleted or moved away. The log of a copy begins with the past of its source, which counts there alone. A log is only read."""
 import bisect, concurrent.futures, hashlib, json, os, pathlib, re, sqlite3, statistics, sys, time
 
 DAYS, MOST, SIDE, LONG = 7, 5, 32, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, how many logs are read side by side, and how long a limit runs, by how its name begins
@@ -22,6 +22,7 @@ TABLES = """pragma synchronous = off;
   create table if not exists seen(id integer primary key, log text not null unique, mark text not null default '', upto integer not null default 0, changed real not null default 0);
   create table if not exists reply(log integer not null, row integer not null, asked real not null, ended real not null, model text not null, who text not null, usd real, plan integer not null, read integer not null, used integer not null, primary key(log, row)) without rowid;
   create table if not exists share(log integer not null, row integer not null, kind text not null, asked real not null, who text not null, share real not null, ends real not null, primary key(log, row, kind)) without rowid;
+  create table if not exists place(session text primary key, folder text not null) without rowid;
   create table if not exists begun(log text primary key, changed real not null, kit text, maker text, at real, replies integer, covered real, pays real, unknown integer) without rowid;"""
 STEP = 100  # so many replies of a log at once, and a time that ends keeps each step before
 ENDS = "select row from log where key >= 'done reply' and key < 'done replz' and +row > ? order by +row"  # it reads the index of the key alone, and + keeps SQLite from a walk through the whole log
@@ -124,6 +125,7 @@ def every(home, since, until, some=True):
       with db:
         for old in "reply", "share": db.execute("delete from %s where asked < ?" % old, [since - 86400])
         db.executemany("insert or ignore into seen(log) values(?)", [(str(log),) for _, log in those])
+        db.executemany("insert or replace into place values(?, ?)", [(str(place), folder(place)) for place in {log.parent.parent for _, log in those}])
       seen = {log: had for log, *had in db.execute("select log, mark, upto, changed, id from seen")}
       break
     except (OSError, sqlite3.Error) as no:
@@ -134,7 +136,7 @@ def every(home, since, until, some=True):
     if time.time() > until: return False
     try: return replies(log, seen[str(log)], since, until)
     except (OSError, sqlite3.Error) as no: return no
-  found = {}
+  found = {had[3]: (pathlib.Path(log), True) for log, had in seen.items()}  # a log that was deleted or moved away since cost what it cost
   pool = concurrent.futures.ThreadPoolExecutor(SIDE)
   for (changed, log), job in [(one, pool.submit(reads, one)) for one in those]:
     mark, upto, _, id = seen[str(log)]
@@ -272,15 +274,15 @@ def main():
   today = int(asked.get("since") or time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1)))
   first = today - 6 * 86400
   old, until = min(first, now - 7 * 86400), began + (25 if "by" in asked else MOST)  # an agent waits 30 s for it
-  names, rows, left, late, folders, whose = {}, [], [], 0, {}, {}
+  names, rows, left, late, whose = {}, [], [], 0, {}
   known = lambda name: names.setdefault(name, len(names))
   top, spent = project(pathlib.Path.cwd()), [[0, 0, 0] for _ in range(DAYS)]
   kits, others = asked.get("by", "kit") == "kit", asked.get("by") != "kit"  # what each kit cost stands in other tables, and only who asks for both shares the time
   db, found = every(home, old, until - (kits and others), others)
+  folders = dict(db.execute("select session, folder from place"))
   for id, (log, whole) in found.items():
     late += whole is False
-    place = log.parent.parent
-    session = folders.get(place) or folders.setdefault(place, folder(place))
+    session = folders.get(str(log.parent.parent), log.parent.parent.name)
     if isinstance(whole, Exception): left.append([session, log.parent.name, str(whole)])
     else: whose[id] = session, log.parent.name
   for id, hour, account, model, count, covered, pays, unknown, used, read in db.execute("""select log, cast((ended - ?) / 3600 as integer), who, model, count(*), total(iif(plan, usd, 0)), total(iif(plan, 0, usd)), count(*) - count(usd), sum(used), sum(read)
