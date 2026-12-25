@@ -34,13 +34,13 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [compact](#compact) | Shows how full the context of an agent is and what fills it, opens each part of what it reads, and compacts it when it grows too long: the agent chooses what stays. | on |
 | [copies](#copies) | Copies each session to a second disk or another machine while it works, so that one lost disk loses at most some minutes. | off |
 | [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
-| discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
+| discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | off |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
 | [headroom](#headroom) | Keeps this computer usable while many sessions work on it: the project that you name goes first, others get what is left over, the heaviest command stands still while memory is short, and the window says which agent and which command fills the processors. | off |
 | improve | Shows the loop in which furb repairs its own faults, with each try and what the judge says, and starts or stops it. | off |
-| invite | Others come in from their own machines through ssh, each with a key of his own. | on |
-| [learn](#learn) | Saves what the work taught before the context is compacted, so that each task makes the next one easier, and makes the slowest step cheaper. | on |
+| invite | Others come in from their own machines through ssh, each with a key of his own. | off |
+| [learn](#learn) | Saves what the work taught before the context is compacted, so that each task makes the next one easier, and makes the slowest step cheaper. | off |
 | [mcp](#mcp) | Servers of the Model Context Protocol: each tool of one is a function. | off |
 | [memory](#memory) | Gives each agent the instructions of the folders that it works in, from AGENTS.md or CLAUDE.md. | on |
 | [openai](#openai) | Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough. | on |
@@ -49,21 +49,21 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | reader | What you open shows where you are: a program with what the model thought and what each name in it holds, the colors of a command, a text behind a link, a mark where you stopped reading, and /export copies the whole talk. | on |
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
-| schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | on |
+| schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | off |
 | shortcuts | /keys lists what each key does, and the input takes more than words: ! runs a command at once, :rocket writes an emoji, /quote takes points of an answer, alt+enter leaves a message for after the work, and what you began to write stands in your next window of the session too. | on |
 | sight | Images: a screenshot, a photo or a drawing, as you see it. | on |
 | [skills](#skills) | Offers your skills to each agent, which loads one when a task needs it. | on |
 | [spending](#spending) | What the replies of all sessions cost, today and in the last seven days, who uses up each limit, and a budget at whose end an agent stands still until you say yes. | on |
 | [starters](#starters) | The first page offers what stands open in the folder, such as changes with no commit. A click or ↓ puts one into the input, where you change it before you send it. | on |
 | store | Brings kits from repositories, updates them and takes them away. | on |
-| tailnet | Reach the sessions of this machine from your phone and your other machines, through your own Tailscale network. Nothing of it runs until you turn it on, and no port of this machine opens. | on |
+| tailnet | Reach the sessions of this machine from your phone and your other machines, through your own Tailscale network. Nothing of it runs until you turn it on, and no port of this machine opens. | off |
 | tasks | A short list of what people asked for. A proof ends each task, and /goal works until a command ends well. | off |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
 | [theme](#theme) | /config shows every setting on one page, with its value and where it comes from, and changes it in its place. /theme shows sets of colors, each on the page as you move through them. | on |
-| visuals | An answer can hold a chart, a table that you sort by a press on its head, and buttons. What you press goes to the agent as your answer | on |
+| visuals | An answer can hold a chart, a table that you sort by a press on its head, and buttons. What you press goes to the agent as your answer | off |
 | [voice](#voice) | Talk with a session from your phone: a page in your Tailscale network hears you, and one voice answers while the work goes on. | off |
 | [web](#web) | The web: a search, and a page, a PDF or what is said in a video as Markdown. It needs no key. | on |
-| [wishes](#wishes) | A list of what is wanted, in the words of whoever wants it, which ends each wish only by a proof. | on |
+| [wishes](#wishes) | A list of what is wanted, in the words of whoever wants it, which ends each wish only by a proof. | off |
 
 ### acp
 
