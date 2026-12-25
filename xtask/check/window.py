@@ -204,7 +204,7 @@ class Window:
     try: self.kill()
     except OSError: pass
     subprocess.run(["pkill", "-KILL", "-f", f"serve {self.room}"])
-    shutil.rmtree(self.base, ignore_errors=True)
+    with contextlib.suppress(OSError): subprocess.Popen(["rm", "-rf", self.base.rename(f"{self.base}.gone")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)  # apart, since 100,000 files took a busy Mac 8 minutes to delete, and the check held its place for it
   def said(self, word=4):
     """What people said, or who did, as the log holds it."""
     return [json.loads(line)[word] for line in self.rows("select said from entry where kind = 'message' order by row")]

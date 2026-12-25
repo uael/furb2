@@ -5,10 +5,12 @@ PLANT = '@on("drawn")\ndef _(*_):\n  for _ in range(12000): json.dumps("x" * 300
 
 def large(w):
   """A key in a draft of 5,000 words, and one while the files of a folder of 100,000 are listed, each costs what one image of the screen leaves."""
-  import judged, os, sys
+  import ctypes, judged, os, sys
   bound = 200 if sys.platform == "darwin" else 400  # there it is time, and a machine of GitHub takes up to twice as long
   for n in range(100):
-    at = w.room / f"part{n}"; at.mkdir()
+    at = w.room / f"part{n}"
+    if n and sys.platform == "darwin": assert not ctypes.CDLL(None).clonefile(bytes(w.room / "part0"), bytes(at), 0); continue  # one file took 8.5 ms on a busy Mac, and 1,000 at once 0.3 s
+    at.mkdir()
     for k in range(1000): os.close(os.open(at / f"file{k}.txt", os.O_CREAT | os.O_WRONLY))
   def costs(words, sees):
     spent = []
