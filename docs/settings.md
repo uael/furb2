@@ -31,6 +31,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | ansi | What a command wrote keeps the parts that it colored once you open it, in the quiet colors of furb, on dark and on light paper. | on |
 | bang | An exclamation mark before a command runs it in the folder at once, as !git status. You see what it wrote, and the agent knows it. | on |
 | bindings | In a program that you open, the pointer on a name says its type, what it holds and how it was bound. A press opens its parts, with the way to the line that bound it, and alt+left leads back. | on |
+| bookmark | When you come back to the window after a while, a quiet row stands above the first thing that came since you left, and an agent whose words you did not read bears a mark. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
 | [ceiling](#ceiling) | Bounds what an agent may spend. | off |
 | [choose](#choose) | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
@@ -298,4 +299,5 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Setting | What it does | At the start |
 |---|---|---|
 | `kits.wishes.push` | Whether an agent that comes to rest goes on by itself with what is still open, once for each state of the list | `true` |
+| `kits.wishes.tries` | Whether a fresh model reads each wish and tells who works on it what you will do with it first, so that it is tried on the real thing before you do. It costs one short question for each wish | `true` |
 | `kits.wishes.uses` | A command that prints the commit that you use, such as `git -C /srv/site rev-parse HEAD`. What is done then says whether you have it by now |  |

@@ -35,6 +35,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/help` | See what you can do here, with its key, and find the rest by a few letters |  |
 | `/history` | Search what you sent in this project, and put it into the input again. ctrl+r does the same | projects |
 | `/image` | Put an image into the message: that of the clipboard, or the file at a path on this machine | sight |
+| `/improve_work` | Improve how the work is done. An agent finds why things take many tries, changes what causes it, and goes on by itself each day | learn |
 | `/install` | Add a kit from a repository. By owner/repo or any address of git, and it is on at once | store |
 | `/invite` | Invite a guest. He comes in through ssh, by his name on GitHub or his public key | invite |
 | `/issues` | Take work from the issues. Each one that is yours or that you marked with 👍 gets an agent on a branch of its own | git |
@@ -42,6 +43,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/kits` | See what furb can do here, each power as a kit, and turn it on or off | starters |
 | `/later` | Put a question off. It stays open, and you are not asked again until you take it up | choose |
 | `/login` | Sign in to a provider of models, or see where you are signed in |  |
+| `/machines` | Choose the machine on which a new session begins | afar |
 | `/made` | See what was changed in furb here, to keep, alter or drop each | store |
 | `/mcp` | List MCP servers and sign in. What each server gives the agent, and a page to sign in where one asks for it | mcp |
 | `/members` | Say who takes part, who is here, since when each other one is gone, and what each may do |  |
