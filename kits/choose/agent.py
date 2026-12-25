@@ -1,0 +1,44 @@
+"""choose: a person decides on a card with your weights."""
+import furb
+COMMANDS = {"away": "Work on and ask me nothing: each choice takes its best answer until I write again"}
+FIRST = ["f'{me.away} wants to be asked nothing now' if me.away else None"]
+vars(me).update({"away": "", "took": []} | vars(me))
+
+def choose(question, options: dict, many=False, his="", to="@people"):
+  """Let a person decide, never in prose. Await one of your options or his own words, and with many=True a list. Weigh first: {"red": [90, "its pros and cons", "a preview"]}, each in Markdown, where a fence `diff` and ![](shot.png) show. A best one of 70 that leads by 20 is taken at once, and he can take it back. Not with his="The branch is gone for good", which is why nobody can undo it."""
+  rows = sorted(options.items(), key=lambda one: -one[1][0])
+  rows = [{"value": name, "label": name, "weight": weight, "said": why, "shows": "\n\n".join(more)} for name, (weight, why, *more) in rows]
+  top, *rest = [row["weight"] for row in rows]
+  if me.away and his: raise Refused(f"{me.away} is asked nothing now, and nobody else may allow this. Go on without it, and say so at the end")
+  led = bool(me.away) or not (many or his) and bool(rest) and top >= 70 and top - rest[0] >= settings["lead"]
+  words = "ask", to, "list[str]" if many else "str", str(question), {"kind": "many" if many else "one", "options": rows, "free": True, "final": his, "led": led}
+  if not led: return call(*words, made=_many if many else _one)
+  send("stop", send(*words))  # the log keeps it with its weights, and nobody is asked
+  best = [row["value"] for row in rows if row["weight"] >= min(top, 70)]
+  if me.away: me.took.append(f"{str(question).splitlines()[0]} **{', '.join(best if many else best[:1])}**")
+  got = loop.create_future()
+  got.set_result(best if many else best[0])
+  return got
+
+def _many(*got):
+  if back := [one for one in got if one.strip()[-1:] in ("?", "\uff1f")]: raise Refused(f"Nothing is chosen yet, he asks back: {' '.join(back)}\nAnswer him in the question, and choose() again")
+  return [*got]
+
+def _one(*got): return _many("".join(got))[0]
+
+def ask(answer_type, message, to=""):
+  if me.away and to[:1] == "@" and program.get(): raise Refused(f"{me.away} is asked nothing now. Take it by choose(), which keeps it for him, or leave it out and say so at the end")
+  return furb.ask(answer_type, message, to)
+
+def away(task=""):
+  """For a person who goes away or wants to be asked nothing: choose() takes the best answer until he writes again."""
+  who = re.match(r"# (@[\w.-]+)|", source(program.get()))[1] or next((name for name, _ in history[::-1] if name[0] == "@"), "@people")
+  me.away, me.took = who, []
+  tell(who, task or "I am away: ask me nothing until I write again", "reply" if task else "")
+  return "You are asked nothing until you write again. /decisions has what is taken for you, and takes it back"
+
+@on("say")
+def _back(who, *_):
+  if not me.away or who.split(" ")[0] not in (me.away, "@people"): return
+  me.away, took = "", me.took
+  if took: say("I took these without you, and /decisions takes one back:\n" + "\n".join(f"- {one}" for one in took), who.split(" ")[0])
