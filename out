@@ -1,0 +1,8 @@
+night: holds (44.6 s, 14 of processor)
+plants-5: holds (55.2 s, 93 of processor)
+breaks-8: holds (59.3 s, 94 of processor)
+gone: holds (9.6 s, 1 of processor)
+replies: holds (5.2 s, 3 of processor)
+rewind: holds (21.0 s, 35 of processor)
+reload_daemon: holds (17.6 s, 13 of processor)
+changes: holds (35.9 s, 25 of processor)
