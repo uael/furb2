@@ -1,5 +1,5 @@
 //! work: what an agent waits for or computes. Each piece is a future of the loop, and what blocks runs on another thread.
-use crate::{crash, disk::note, Fault, Result, build, call, look};
+use crate::{crash, disk::note, Fault, Result, build, call, far, look};
 use compio::runtime::spawn_blocking;
 use foldhash::quality::FixedState;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
@@ -21,6 +21,8 @@ pub(crate) enum Task {
   Job { call: String, folder: PathBuf, work: Work },
   /// What holds up the thread that does it, and gives the end of a call.
   Apart { call: String, work: Box<dyn FnOnce() -> Outcome<Got> + Send> },
+  /// A line for an agent of another session.
+  Far { call: String, session: String, line: Value, way: far::Way },
   Plan { call: String, real: PathBuf, new: call::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String, String)> },
   Spare(Spare),
   /// The folders of jobs whose end the log holds leave the disk.
@@ -43,6 +45,8 @@ pub(crate) enum Done {
   Saved(Outcome<()>),
   Laid { call: String, got: Outcome<()>, work: Work },
   Ended { call: String, got: Outcome<Got> },
+  /// The last line that came of one for another session.
+  Told { call: String, line: Value },
   Planned { call: String, change: Change },
   /// A spare was read whole, with what is wrong in the log that it came from.
   Spared(Outcome<Option<Damage>>),
@@ -179,6 +183,7 @@ pub(crate) async fn run(task: Task) -> Done {
     }
     Task::Job { call, folder, work } => Done::Ended { got: worked(folder, work).await, call },
     Task::Apart { call, work } => Done::Ended { call, got: apart(work).await },
+    Task::Far { call, session, line, way } => Done::Told { line: far::says(&session, &line, way).await, call },
     Task::Plan { call, real, new, basis, was } => {
       let planned = apart(move || {
         if let Some((path, before, after, mark)) = was && files::stands(&path, before.as_deref(), &after, &mark)? {

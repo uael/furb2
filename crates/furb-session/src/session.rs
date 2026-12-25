@@ -1,6 +1,6 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
-use crate::{Fault, Result, call::{self, Call, Forgets}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Plays, Snapshot, Task, Work, ended}};
+use crate::{Fault, Result, call::{self, Call, Forgets}, client::{CALL, News, refused, text}, disk::{Held, note}, far, home::Home, look, people::needs, work::{Done, Made, Opened, Plays, Snapshot, Task, Work, ended}};
 use furb_agent::{Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
 use furb_log::{Damage, Event, Log, Memory, Open, Rest, STOP, Step, kind};
@@ -1031,6 +1031,7 @@ impl Session {
         self.finished(&call, got)?;
         if call.starts_with("model") { self.think() } else { Ok(()) }
       }
+      Done::Told { call, line } => self.receipt(&call, &line),
       Done::Spared(Ok(Some(Damage { why, spare: true }))) => Err(Fault(why)),
       Done::Spared(Ok(Some(Damage { why, .. }))) => {
         // One word for each log, by its key, though each later copy finds the same.
@@ -1353,7 +1354,7 @@ impl Session {
           let place = |sign| path.rsplit_once(sign).and_then(|(name, row)| Some((name, row.parse::<i64>().ok().filter(|row| *row > 0)?)));
           let (to, row, upto) = place('/').map(|(to, row)| (to, row, None)).or_else(|| place('@').map(|(to, row)| (to, 0, Some(row)))).unwrap_or((path, 0, None));
           let who = self.called(&call)?;
-          self.speaks(call, who, json!({"look": "", "to": to, "past": row, "upto": upto}))
+          self.speaks(call, who, json!({"look": "", "to": to, "past": row, "upto": upto}))?
         }
         None => Want::Do(Task::Apart { call, work: Box::new(move || files::read(&places, &one.path, &one.cwd)) }),
       },
@@ -1368,7 +1369,7 @@ impl Session {
         line.insert("to".to_owned(), json!(to));
         // A person who has it said by a command stays who says it, so nobody gets more by asking an agent for it.
         let who = if line.contains_key("command") { self.author(&call)? } else { self.called(&call)? };
-        self.speaks(call, who, Value::Object(line))
+        self.speaks(call, who, Value::Object(line))?
       }
       Ok(Call::Say(one)) => return self.say(call, &one),
       Ok(Call::Answer(one)) => return self.answer(call, one),
@@ -1416,13 +1417,26 @@ impl Session {
     calls.into_iter().map(|(_, call, one)| (call, one)).collect()
   }
 
-  /// The line of a call, said as a client named `who` does, with the key of the call.
-  fn speaks(&self, call: String, who: String, mut line: Value) -> Want {
-    let key = self.key(&call);
+  /// The line of a call, said as a client named `who` does, with the key of the call. One for an agent of another session, as `kits@7f49a9f82298`,
+  /// goes there in the name of this agent, whoever gave the command.
+  fn speaks(&self, call: String, who: String, mut line: Value) -> Result<Want> {
+    let mut key = self.key(&call);
+    let far = line.get("to").and_then(Value::as_str).and_then(|to| to.split_once('@')).filter(|(to, _)| !to.is_empty()).map(|(to, at)| (to.to_owned(), at.to_owned()));
+    if let (Some((to, _)), Value::Object(line)) = (&far, &mut line) {
+      let here = self.at();
+      key = format!("{here}.{key}");
+      line.insert("to".to_owned(), json!(to));
+      if ["say", "ask", "command"].iter().any(|word| line.contains_key(*word)) {
+        line.insert("by".to_owned(), json!(format!("{}@{here}", self.called(&call)?)));
+      }
+    }
     if let Value::Object(line) = &mut line {
       line.insert(if line.contains_key("look") { "look" } else { "key" }.to_owned(), json!(key));
     }
-    Want::Say { call, who, line }
+    Ok(match far {
+      Some((_, session)) => Want::Do(Task::Far { call, session, line, way: far::Way::Says }),
+      None => Want::Say { call, who, line },
+    })
   }
 
   /// The key under which another agent holds what a call of this one says to it.
@@ -1437,14 +1451,8 @@ impl Session {
       self.receive(Event { key: Some(format!("ask {call}")), ..said(&words) })?;
       return if stopped { self.recall(call) } else { Ok(()) };
     }
-    let who = self.called(&call)?;
-    self.wants.push(if stopped {
-      Want::TakeBack { call, to: one.to }
-    } else if one.to.starts_with('@') {
-      Want::Known { call, to: one.to }
-    } else {
-      self.speaks(call, who, json!({"to": one.to, "ask": one.text, "answer_type": one.answer_type, "first_programs": one.first_programs}))
-    });
+    let want = if one.to.starts_with('@') && !stopped { Want::Known { call, to: one.to } } else { self.asks(call, one, stopped)? };
+    self.wants.push(want);
     Ok(())
   }
 
@@ -1463,10 +1471,28 @@ impl Session {
     self.receive(Event { key: Some(format!("stop {call}")), settles: vec![call], ..said })
   }
 
+  /// A question of a call for another agent, or that it is taken back.
+  fn asks(&self, call: String, one: call::Ask, stopped: bool) -> Result<Want> {
+    if stopped && matches!(one.to.find('@'), None | Some(0)) {
+      return Ok(Want::TakeBack { call, to: one.to });
+    }
+    let line = json!({"to": one.to, "ask": one.text, "answer_type": one.answer_type, "first_programs": one.first_programs});
+    let who = self.called(&call)?;
+    let mut want = self.speaks(call, who, line)?;
+    if let Want::Do(Task::Far { way, .. }) = &mut want {
+      *way = if stopped { far::Way::TakesBack } else { far::Way::Asks };
+    }
+    Ok(want)
+  }
+
+  /// The id of its session.
+  fn at(&self) -> Cow<'_, str> {
+    self.folder.parent().and_then(Path::file_name).unwrap_or_default().to_string_lossy()
+  }
+
   /// What each command of this agent gets beside what the daemon has: who speaks by a `furb` in it.
   fn signs(&self) -> Vec<(String, String)> {
-    let session = self.folder.parent().and_then(Path::file_name).unwrap_or_default().to_string_lossy();
-    vec![(BY.to_owned(), format!("{}@{session}", self.name))]
+    vec![(BY.to_owned(), format!("{}@{}", self.name, self.at()))]
   }
 
   /// Whether it is called so, or was once, in letters of any case: the disk of a Mac takes both for one name, so no session has both.
@@ -1574,7 +1600,8 @@ impl Session {
       return self.settle(&call);
     }
     let who = self.author(&call)?;
-    self.wants.push(self.speaks(call, who, json!({"to": one.to, "say": one.text, "about": one.about})));
+    let want = self.speaks(call, who, json!({"to": one.to, "say": one.text, "about": one.about}))?;
+    self.wants.push(want);
     Ok(())
   }
 
@@ -1634,7 +1661,8 @@ impl Session {
         if self.is(&one.to) {
           return self.recall(call.to_owned());
         }
-        self.wants.push(Want::TakeBack { call: call.to_owned(), to: one.to });
+        let want = self.asks(call.to_owned(), one, true)?;
+        self.wants.push(want);
         Ok(())
       }
       // It can wait for its turn, or be done at this moment. It looks for its right in its turn, and its end ends the call.

@@ -73,7 +73,7 @@ with no first line fails, since a person could not be offered it. A word with no
 
 ## An agent that speaks to another session
 
-An agent reaches another session by `furb --in NAME ask` or `say` in a command, and both sessions belong to one person. The one that hears it has to read who spoke.
+An agent reaches one of another session by its name there, as `ask(str, "..", "kits@shop")` or `talk("kits@shop", ..)`, or by `furb --in NAME ask` in a command, and both sessions belong to one person. The one that hears it has to read who spoke.
 
 | Question | Taken | Weight, and the strongest other |
 |---|---|---|
@@ -82,6 +82,7 @@ An agent reaches another session by `furb --in NAME ask` or `say` in a command, 
 | Whether this is a border | No. An agent that takes the variable away speaks as the person, since it runs with his account. It keeps honest work signed | 85. A secret for each agent (30): the same account reads it |
 | Where the answer goes | To `furb ask`, which waits. What it asks goes to the people of its session | 86. A line back into the other session (55): it is asked while it waits for this very answer |
 | Where the words go that an agent says to the name of one in another session, as `main@7f49a9f82298` | There, by a `furb --in` that the kit agents starts at each say(). It is told when they do not arrive. They stand in its own log too, and a `furb ask` that waits prints them | 90. In its own log alone (0): nobody waited any more, so six messages were lost with no word. Refused with the way that works (60): each asker is shown by that name, and the instructions say to speak to who asked |
+| How a question or a `talk` gets there | The daemon of the asker starts `furb socket`, says the line with a key of its own session, and waits for the last line. A cut link is made again, and the key lets the line count once. A stop says the question again, reads its row and stops it there | 88. A job of `furb ask` (40): its stop reaches nobody, so the other one worked on for nobody. A client in a thread (30): it reads each row of all agents there for hours. A second socket between daemons (35): one more door with rights of its own |
 | A `by` whose session does not stand in this home | It means nothing, so a check that an agent starts in a home of its own plays a person | 85. To take each variable away in each check (50): the next one forgets it |
 
 ## Whom a message reaches

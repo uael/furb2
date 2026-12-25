@@ -459,13 +459,15 @@ fn still(list: &Value) -> (Value, BTreeMap<String, Value>) {
   (list.get("wrong").cloned().unwrap_or_default(), rows.collect())
 }
 
-/// The session that a word means. An id goes before a name, and a name of now before an older one of another session.
+/// The session that a word means. An id goes before a name, a name of now before an older one of another session, and all before the name of its
+/// folder, which the list shows while nobody gave one.
 fn one<'a>(word: &str, all: &'a All, places: &Places) -> Result<&'a One> {
-  let ways: [&dyn Fn(&One) -> bool; 4] = [
+  let ways: [&dyn Fn(&One) -> bool; 5] = [
     &|one| one.id == word,
     &|one| !word.is_empty() && (one.id.starts_with(word) || one.id.split_once('-').is_some_and(|(_, once)| once.starts_with(word))),
     &|one| one.names.last().is_some_and(|name| name == word),
     &|one| one.names.iter().any(|name| name == word),
+    &|one| one.folder.file_name().is_some_and(|name| name == word),
   ];
   for way in ways {
     match all.rows.iter().filter(|one| way(one)).collect::<Vec<_>>().as_slice() {

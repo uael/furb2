@@ -87,12 +87,12 @@
 //!
 //! # Agents
 //!
-//! `{"key": k, "to": label, "begin": {"model": m, "given": {}, "source": agent, "row": r}}` begins an agent, and `kept` names it: a label that is taken, or was
-//! once, gets a number. With a source it is a copy of that one at the end of the step of its event r, or as it stands without r. With `before` in the place of
-//! `row` it is what that one was before the step of r. `{"key": k, "to": agent, "end": "keep"}` ends one, and `"delete"` takes its files away too, but the last
-//! one that lives is refused. With `"rest"` it stays, but none of its timers counts and it takes no memory until a word, an ask, a command or the end of what it waits for comes to it. One
-//! that works is refused. While it rests, `rests` says since when, beside its model. An agent speaks to another one by these same lines. Its name is then who
-//! speaks, and its call is the key, so a kill between the two logs neither loses nor doubles a word.
+//! `{"key": k, "to": label, "begin": {"model": m, "given": {}, "source": agent, "row": r}}` begins an agent, and `kept` names it: a label that was ever taken
+//! gets a number. With a source it is a copy of that one at the end of the step of its event r, or as it stands. With `before` in place of `row` it is as that
+//! one was before that step. `{"key": k, "to": agent, "end": "keep"}` ends one, and `"delete"` takes its files too, but never the last one that lives. With
+//! `"rest"` it stays, but no timer of it counts and it takes no memory until a word or what it waits for comes. One that works is refused, and `rests` beside
+//! its model says since when. An agent speaks to another by these lines, with its name as who speaks and its call as the key, so a kill between the logs
+//! neither loses nor doubles a word. To `kits@shop`, of another session, its daemon says them through `furb socket` with `by`, again when that link is cut.
 //!
 //! `{"key": k, "to": agent, "rename": name}` gives a living one another name, by the entry `["named", name, who]`. Each client that reads along, and one that
 //! comes again with its first name in `entries`, hears `{"named": {"was": old, "is": name}}` once, and each line from there on has the new name. The name with
@@ -102,9 +102,8 @@
 //! long as it lives, also after a restart, and else to the first one. `people` has it beside his name as `agent`, by the name of its birth. Such a line that
 //! comes again goes where it went at first, whatever he chose since. An agent chooses nobody.
 //!
-//! An agent can be taken back to an earlier moment of its own log. Its readers then get the entry `["back", row, model, [names], given]`: it is again what it
-//! was before that row, with that model and that `me.given`, and of its open calls and asks only those with these names go on. The entries from that row up to
-//! this one stay in the log and are no part of its past any more.
+//! An agent can be taken back to an earlier moment of its log. Its readers then get `["back", row, model, [names], given]`: it is as before that row, with
+//! that model and `me.given`, and of what was open only these names go on. What lies between stays in the log, and out of its past.
 //!
 //! # Commands
 //!

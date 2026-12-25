@@ -1,6 +1,6 @@
 //! far: both ends of a link to a session. A window speaks through the stdin and the stdout of `furb socket`, which ssh starts on another
 //! machine. ssh brings the login, the keys and the encryption.
-use crate::Here;
+use crate::{Here, sessions::named};
 use furb_machine::{Fault, Result, files::there};
 use furb_protocol::person;
 use serde_json::{Value, json};
@@ -55,6 +55,13 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
   from.read_line(&mut line).map_err(Fault::at("the link"))?;
   let asked: Value = serde_json::from_str(&line)?;
   let word = |name: &str| asked.get(name).and_then(Value::as_str);
+  let id = |here: &Here| here.site.session.file_name().unwrap_or_default().to_string_lossy().into_owned();
+  // An agent of this machine names a session as `furb --in` does.
+  if let (None, None, Some(name)) = (guest, word("open"), word("session")) {
+    let here = named(name)?;
+    let stream = here.daemon().join()?;
+    return Ok((BufReader::new(stream), here.site.folder.display().to_string(), id(&here)));
+  }
   let (folder, once) = (word("open").unwrap_or("~").to_owned(), word("session"));
   let path = env::home_dir().unwrap_or_default().join(folder.strip_prefix('~').map_or(&*folder, |rest| rest.trim_start_matches('/')));
   // Its first session has an id with no end, so that names it too.
@@ -81,7 +88,7 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
       return Err(Fault(why.as_str().unwrap_or_default().to_owned()));
     }
   }
-  Ok((lines, folder, here.site.session.file_name().unwrap_or_default().to_string_lossy().into_owned()))
+  Ok((lines, folder, id(&here)))
 }
 
 /// Carry each side to the other until the session ends. It ends when the login does, and when a window says nothing for long.

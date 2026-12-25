@@ -54,6 +54,7 @@ mod call;
 mod client;
 mod crash;
 mod disk;
+mod far;
 #[path = "../../count.rs"]
 mod count;
 mod home;
