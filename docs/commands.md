@@ -21,8 +21,8 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/close_pane` | Close this pane of Rex. The session goes on, and so does all that runs in it | rex |
 | `/codex_login` | Sign in to ChatGPT | codex |
 | `/compact` | Compact the context. The agent chooses what stays of its past, and the rest goes | compact |
-| `/config` | Show every setting and change it in its place, or change one: /config key value | preferences |
-| `/context` | See what fills the context. f4 does the same | gauge |
+| `/config` | Show every setting and change it in its place, or change one: /config key value | theme |
+| `/context` | See what fills the context. f4 does the same | compact |
 | `/copies` | See where sessions are copied | copies |
 | `/copy` | Copy the last thing that an agent said. A drag of the mouse copies any part, and /copy again takes what was copied last |  |
 | `/cost` | See the tokens that were used. What each agent used on each model | agents |
@@ -73,7 +73,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/task` | Put a task on the list | tasks |
 | `/tasks` | See the tasks. What waits for you, what is open and what is done | tasks |
 | `/theme` | Choose the colors of the window. Each set shows on the page as you move to it, enter keeps it and esc goes back | theme |
-| `/trend` | See whether the agent gets better. The time and the tokens of each commit, and how many needed a repair soon after | learn |
+| `/trend` | See whether the work gets better. Rounds until a thing is taken, how often it came back, repairs, and what each commit cost the agent | learn |
 | `/unsay` | Take back your last message. As long as no reply has begun on it, nobody reads it | rewind |
 | `/voice` | Talk with it from a phone. The camera of the phone opens the page by a code | voice |
 | `/wishes` | See what was asked for. What is open, who has it, and what holds always | wishes |

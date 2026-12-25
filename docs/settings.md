@@ -31,11 +31,10 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [choose](#choose) | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
 | [claude](#claude) | Claude, through the program Claude Code and your subscription, or a key of the API. | on |
 | [codex](#codex) | The models of OpenAI, through your subscription of ChatGPT. | on |
-| [compact](#compact) | Compacts the context when it grows too long. The agent chooses what stays. | on |
+| [compact](#compact) | Shows how full the context of an agent is and what fills it, opens each part of what it reads, and compacts it when it grows too long: the agent chooses what stays. | on |
 | [copies](#copies) | Copies each session to a second disk or another machine while it works, so that one lost disk loses at most some minutes. | off |
 | [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
 | discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
-| gauge | Shows how full the context of an agent is and what fills it, and opens each part of what it reads in the place of the talk. | on |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
 | [headroom](#headroom) | Keeps this computer usable while many sessions work on it: the project that you name goes first, others get what is left over, the heaviest command stands still while memory is short, and the window says which agent and which command fills the processors. | off |
@@ -46,7 +45,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [memory](#memory) | Gives each agent the instructions of the folders that it works in, from AGENTS.md or CLAUDE.md. | on |
 | [openai](#openai) | Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough. | on |
 | plan | By ctrl+t or /plan the agent that you talk to only thinks and answers: no file changes and no command runs until you take it back. | on |
-| preferences | Shows every setting on one page, with its value and where it comes from, and changes it in its place. | on |
 | [projects](#projects) | Lists your sessions under their projects, with those of your other machines, names each by what you first ask there, and lets you rename, group, pause or stop one by a right click. | on |
 | reader | What you open shows where you are: a program with what the model thought and what each name in it holds, the colors of a command, a text behind a link, a mark where you stopped reading, and /export copies the whole talk. | on |
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
@@ -56,12 +54,12 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | sight | Images: a screenshot, a photo or a drawing, as you see it. | on |
 | [skills](#skills) | Offers your skills to each agent, which loads one when a task needs it. | on |
 | [spending](#spending) | What the replies of all sessions cost, today and in the last seven days, who uses up each limit, and a budget at whose end an agent stands still until you say yes. | on |
-| [starters](#starters) | The first page offers what stands open in the folder, such as changes with no commit. A click or ↓ puts one into the input, where you change it before you send it. /demo plays one real piece of work of a model again, with no account. /doctor finds what does not work here, such as an account, a setting that nobody reads or a full disk, and repairs it by one press. /import reads how a project was used with Claude Code, Codex, Cursor or another program, and proposes what furb can take over: you see each change before it is written, and take it back when you like. | on |
+| [starters](#starters) | The first page offers what stands open in the folder, such as changes with no commit. A click or ↓ puts one into the input, where you change it before you send it. | on |
 | store | Brings kits from repositories, updates them and takes them away. | on |
 | tailnet | Reach the sessions of this machine from your phone and your other machines, through your own Tailscale network. Nothing of it runs until you turn it on, and no port of this machine opens. | on |
 | tasks | A short list of what people asked for. A proof ends each task, and /goal works until a command ends well. | off |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
-| [theme](#theme) | /theme shows sets of colors, each on the page as you move through them. Every one is for dark and light terminals, and a kit or your furb.toml can add more. | on |
+| [theme](#theme) | /config shows every setting on one page, with its value and where it comes from, and changes it in its place. /theme shows sets of colors, each on the page as you move through them. | on |
 | visuals | An answer can hold a chart, a table that you sort by a press on its head, and buttons. What you press goes to the agent as your answer | on |
 | [voice](#voice) | Talk with a session from your phone: a page in your Tailscale network hears you, and one voice answers while the work goes on. | off |
 | [web](#web) | The web: a search, and a page, a PDF or what is said in a video as Markdown. It needs no key. | on |
@@ -265,8 +263,10 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 |---|---|---|
 | `kits.voice.hearing` | The model of OpenRouter that writes down what you say. Its key is that of openrouter in kits.openai.services, else the variable OPENROUTER_API_KEY | `"elevenlabs/scribe-v2"` |
 | `kits.voice.model` | The model that answers you. What counts is how soon its first sentence is there: it hands each longer work to the main agent | `"opus/low"` |
+| `kits.voice.pace` | How fast the voice speaks: 1.2 is a fifth faster and 0.9 a tenth slower, from 0.6 to 2. In a call you can just ask for it | `1` |
 | `kits.voice.port` | The port of the page, on this machine and in your Tailscale network | `7790` |
 | `kits.voice.url` | Another address than that of OpenRouter for the two models of speech, such as that of a stand-in |  |
+| `kits.voice.voice` | The voice that you hear. The page and the app choose it too, and so do your words in a call | `"Marie"` |
 
 ### web
 
