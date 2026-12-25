@@ -28,18 +28,18 @@ HEARS = '      case "say", [to, "/", line]'
 # What is given, what the window then shows, and whether esc takes it away. COPIED is a text on the clipboard, and None the end of the window. One session plays them in this order:
 # /copy comes first, since it takes the last words of an agent and each command after it is answered with some,
 # /claude_login stands near the end, since what an agent may not do for a person comes back into his input,
-# and /new right before the end, since the window then goes to that session. An agent begins it too, and only a key of his goes there.
+# and /new and /demo right before the end, since the window then goes to that session. An agent begins both too, and only a key of his goes there.
 COPIED = "copied 5 characters"
 ANEW = "the window begins anew"  # no word says so, and the page of before stays until the next one is there: the kit of this check says it in each sandbox
 BEGINS = b"]2;BEGAN"
 WAITS = "tab to choose|tab or click to answer|tab +use this view"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
   "copy": ("/copy", COPIED, False), "export": ("/export", r"copied \d+ messages? as Markdown", False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "Stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
-  "demo": ("/demo", "Making a small project|Opening its session|The demo stands", False), "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*today", True),
+  "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*today", True),
   "openrouter_login": ("/openrouter_login", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "repair_furb": ("/repair_furb", "does not repair itself in this session", True), "config": ("/config", "Memory limit per command", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),
   "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "members": ("/members", "is here, can run commands, owner", False),
-  "mcp": ("/mcp", "No MCP server yet|all its tools", True), "login": ("/login", "Search providers", True), "skills": ("/skills", "Search skills by name", True), "keys": ("/keys", "Search keys", True), "theme": ("/theme", "Tokyo Night", True), "history": ("/history", "Search what you sent in this project", True), "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "refresh": ("/refresh", ANEW, False), "new": ("/new", "What shall we do in room", False), "quit": ("/quit", None, False),
+  "mcp": ("/mcp", "No MCP server yet|all its tools", True), "login": ("/login", "Search providers", True), "skills": ("/skills", "Search skills by name", True), "keys": ("/keys", "Search keys", True), "theme": ("/theme", "Tokyo Night", True), "history": ("/history", "Search what you sent in this project", True), "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "refresh": ("/refresh", ANEW, False), "new": ("/new", "What shall we do in room", False), "demo": ("/demo", "Making a small project|Opening its session|The demo stands", False), "quit": ("/quit", None, False),
 }
 HAND = {"new": "The new session stands", "stop": "not done", "restart": "a press of yours restarts", "refresh": "a press of yours begins", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
@@ -87,6 +87,9 @@ def given(door, names, root):
         if sought == COPIED: assert w.copied() == "heard", f"the clipboard has {w.copied()!r}"
         if shuts: w.type("\x1b"); comes(sought, there=False)
         if name == "claude_login" and door == "typed": comes("is not signed in")  # its program goes on behind the card, and until it ends /quit asks what becomes of it. `furb say` waits for that by itself
+        if name == "demo":  # a key of his in the last seconds takes him into its session, and a row leads there else. Both end in the session of before, where the next one is given
+          w.until("The demo stands|The words of the model are kept", 90)
+          if "The words of the model are kept" in w.text(): w.press(*w.find("back  to your session")); w.until("to main +script", 60)
         if name == "image": w.type("\x7f\x7f"); comes(sought, there=False)  # it stands in his input, before the lines that follow
       except AssertionError as why: bad.append(f"{line}, {door}: {brief(why)}"); w.type("\x1b"); w.rest(0.3)  # what stands open takes the keys of the next one, and an esc with a sign right behind it is alt and that sign
       try: said and said.communicate(timeout=30)

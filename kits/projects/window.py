@@ -367,7 +367,7 @@ def goes_on():
   else: spare.id = told.to
   id, told.to, told.opens = told.to, "", 0.0
   if me.now - told.keyed < 9: do("session", id)
-  else: notice("The new session stands. It took long, so go there from the list", "hint")
+  else: notice("The new session stands. It took long, so go there from the list")
 @on("open")
 def _(*_): tell()  # a draft can have come along
 
@@ -376,7 +376,7 @@ def new_(project=""):
   if project: return begins(next((folder for name, folder, _ in places() if name == project), project))
   rows = show("siblings") or []
   if not blank(): return pressed(f"switch {spare.id}") if spare.id and all(one["id"] != spare.id for one in rows) else begins("" if loose() else me.folder)
-  pressed(f"switch {before['id']}") if (before := left_()) else notice("This one is new already: say what you want", "hint")
+  pressed(f"switch {before['id']}") if (before := left_()) else notice("This one is new already: say what you want")
 command(new_)
 @key("ctrl+n")
 def _(): "Begin a new talk. From an empty one go back to the one before"; new_()
