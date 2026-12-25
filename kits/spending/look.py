@@ -96,12 +96,15 @@ def every(home, since, until):
         with db:
           if now != mark or last < upto:  # its first rows are no longer those that are kept
             for old in "reply", "share": db.execute("delete from %s where log = ?" % old, [id])
+          before = {kind: known for kind, *known in db.execute("select kind, share, ends from share where log = ? order by row", [id])}
           for row, asked, ended, model, said in new:
             if said.get("usd") is None and not said.get("read") and not said.get("out") and not said.get("new"): continue  # nobody was asked
             who = (said.get("who") or "").split(" (")[0]  # the name of an organization is told only when the login names it
             db.execute("insert or replace into reply values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (id, row, asked, ended, model or "", who, said.get("usd"), bool(said.get("plan")), said.get("read") or 0, sum(said.get(part) or 0 for part in ("read", "written", "new", "out"))))
             for kind, known in (said.get("limits") or {}).items():
-              if isinstance(known, list) and len(known) == 2 and known[1]: db.execute("insert or replace into share values(?, ?, ?, ?, ?, ?, ?)", (id, row, kind, asked, who, *known))
+              if not isinstance(known, list) or len(known) != 2 or not known[1] or before.get(kind) == known: continue  # most replies tell the same again, 48,000 of them in a week in place of 3,600
+              before[kind] = known
+              db.execute("insert or replace into share values(?, ?, ?, ?, ?, ?, ?)", (id, row, kind, asked, who, *known))
           db.execute("update seen set mark = ?, upto = ?, changed = ? where id = ?", (now, last, changed if whole else 0, id))
       except sqlite3.Error: found[id] = log, False  # another look writes for long: the next one reads these rows again
   return db, found
