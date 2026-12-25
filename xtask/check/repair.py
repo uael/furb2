@@ -18,6 +18,7 @@ The case must break on the old text by a law of its own, and hold on the new one
 # reads = ["xtask/check"]
 # args = ["--control"]
 # split = 10
+# on = "cargo"
 # ///
 import atexit, argparse, fcntl, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor

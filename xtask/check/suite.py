@@ -6,7 +6,7 @@
   watch         here: what became red since the last look, as [name of an agent, text] in JSON. A run that goes on is read too, group by group
   held NAME..   here: ends with 0 when these checks held there on the files that they read now, and else says which did not
 
-A check that held is not played again before a file that it reads changes: its proof goes from run to run in a cache. `on = "mac"` in the head of a check plays it on macOS, and `on = "here"` never there,
+A check that held is not played again before a file that it reads changes: its proof goes from run to run in a cache. `on = "mac"` in the head of a check plays it on macOS, `on = "cargo"` beside the tests, whose machine keeps what cargo compiled for the next run, and `on = "here"` never there,
 since it needs a login or a session of this machine. While a run goes on GitHub holds the newest push alone back, and that one proves those before it too."""
 # /// script
 # requires-python = "==3.14.*"
@@ -45,7 +45,7 @@ def grouped(rows, machine, most):
 
 def plan():
   rows = due()
-  rust = lambda name, check: name in door.OWN or check["builds"] == "tests"
+  rust = lambda name, check: name in door.OWN or check["builds"] == "tests" or check.get("on") == "cargo"
   slow = [name for name, check in rows if rust(name, check)]
   groups = [{"machine": "ubuntu-latest", "cargo": kind, "checks": " ".join(names)} for kind, names in (("lint", [n for n in slow if n in ("lint", "docs")]), ("tests", [n for n in slow if n not in ("lint", "docs")])) if names]
   rest = [row for row in rows if row[0] not in slow]
