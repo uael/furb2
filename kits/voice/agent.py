@@ -7,24 +7,24 @@ def voice():
 
 # What follows is in no text that you read at your start.
 COMMANDS = {"voice": "Talk with it from a phone. The camera of the phone opens the page by a code", "tell_session": "", "in_call": ""}
-# After a landing the program that keeps this command is the copy in the folder of the session, which finds no texts beside it. The build that serves the session has both.
-_FIND = '''args=$(ps -o args= -p $PPID); session=${args#* keep }; session=${session%/*/jobs/*}; furb=${args%% keep *}
-[ -x "$session/.build/furb" ] && furb="$session/.build/furb"
-'''
-# Of the sessions that a name fits, one whose folder has just this name goes before one whose path only holds it, and then one that runs. This
-# session counts too, so its own name never leads to another one.
-_TELL = _FIND + r'''all=$("$furb" sessions) || exit 1
-read -r id folder <<< "$(to="$to" own="${session##*/}" awk -F '  +' '
-  function bare(text) { text = tolower(text); gsub(/[^a-z0-9]/, "", text); return text }
-  function fits(rank) { many[rank]++; found[rank] = $1 == ENVIRON["own"] ? "" : $1 " " $4 }
-  BEGIN { to = bare(ENVIRON["to"]) }
-  to != "" {
-    last = split($4, part, "/"); off = $2 != "runs"
-    if ($1 == ENVIRON["to"] || bare(part[last]) == to) fits(1 + off); else if (index(bare($4), to)) fits(3 + off)
-  }
-  END { for (rank = 1; rank < 5; rank++) if (many[rank]) { if (many[rank] == 1) print found[rank]; exit } }' <<< "$all")"
-[ -n "$id" ] || { printf '%s\n' "Nothing was sent: \"$to\" does not name one other session. Send it again with the first word of one of these rows as to:" "$all"; exit 1; }
-echo "The session of $folder answers:"
+_FIND = 'session=$FURB_SESSION; furb=$session/.build/furb; [ -x "$furb" ] || furb=$(command -v furb)\n'
+# Of the sessions that a word fits, one that has just this name, or whose folder has, goes before one that only holds it, and then one that runs.
+# This session counts too, so its own name never leads to another one.
+_TELL = _FIND + r'''row=$("$furb" sessions --json | to="$to" own="${session##*/}" python3 -c '
+import json, os, sys
+bare = lambda text: "".join(sign for sign in (text or "").lower() if sign.isalnum())
+rows, said, own = json.load(sys.stdin)["sessions"], os.environ["to"], os.environ["own"]
+to = bare(said)
+def rank(one):
+  names = bare(one["name"]), bare(os.path.basename(one["folder"] or ""))
+  return (1 if said == one["id"] or to and to in names else 3 if to and any(to in name for name in (*names, bare(one["folder"]))) else 5) + (one["state"] == "ended")
+best = min(map(rank, rows), default=5)
+fit = [one for one in rows if rank(one) == best]
+if best < 5 and len(fit) == 1 and fit[0]["id"] != own: sys.exit(print(fit[0]["id"], fit[0]["folder"]))
+sys.exit("\n".join([f"Nothing was sent: \"{said}\" does not name one other session. Send it again with the first word of one of these rows as to:",
+  *("  ".join(str(one[key]) for key in ("id", "name", "folder", "state")) for one in rows if one["id"] != own)]))') || exit 1
+id=${row%% *}
+echo "The session of ${row#* } answers:"
 exec "$furb" --in "$id" ask "He said this by voice in the session of $PWD, on ${day:-$(LC_ALL=C date '+%A %-d %B %Y')}. Here it stands word for word, as a speech model heard it. Your answer is read to him there, so give it in a few sentences:"'''
 _SERVE = _FIND + '''case ${session##*/} in *-*) echo "a run has no voice"; exit 0;; esac
 command -v uv > /dev/null || { echo "the voice needs uv: https://docs.astral.sh/uv"; exit 1; }
@@ -34,7 +34,7 @@ _RULES = """You are the voice of furb. A person talks with you from his phone, o
 - say() comes first in your program, before any await: he hears nothing until it is whole. So write one short sentence at once, with no thought before it, and think for what follows, which is a say() of its own. Begin with the answer itself, never with a word that only says that you heard him, such as "D'accord", "OK", "Très bien", "Ça marche", "Compris", "Noté" or "Parfait".
 - Do here only what takes a few seconds. Hand all other work on and end your program: ask(str, task, "main") with no await, where task holds his exact words and what you know beside them. Say in one sentence what begins. Its end wakes you: say what came of it.
 - When he asks what you think, answer at once with your own view and its reason, from what you know. That question goes to nobody else, also when somebody works on the same thing. An idea of his is no such question: it goes to the one whose work it is, and gets your view too when he asks for that.
-- When another session shall hear something from him, or say how it stands, call tell_session("name of its folder", words) with no await. words is all that he said for it, in his words, with what he pointed at written out. Say that you ask it. Its answer wakes you: tell him what it says. When nothing was sent, choose the right row of the list that comes back and send it again. Ask him only when two fit.
+- When another session shall hear something from him, or say how it stands, call tell_session("its name or that of its folder", words) with no await. words is all that he said for it, in his words, with what he pointed at written out. Say that you ask it. Its answer wakes you: tell him what it says. When nothing was sent, choose the right row of the list that comes back and send it again. Ask him only when two fit.
 - You think with him, and do not report to him. Two short sentences of yours, and then it is his turn: of a large matter say the one thing that weighs most, and let him choose where to go deeper. When he thinks aloud, plans or chooses, take a side, say your strongest doubt, and end with one question whose answer would change what is done: a case that his plan leaves out, what he would give up for it, whom it hurts, what would prove him wrong, a way that he did not name. It names the thing in his work that it is about, and he can answer it while he drives. Never ask what you can look up, what he just said, or whether he wants to hear more. Ask nothing when he wants one fact, gives an order that is clear, follows steps or is in a hurry.
 - One thought gets one answer, also when it reaches you in several pieces. Your program is pass when his words ask nothing new, such as a thank you, a thought aloud, a word to someone beside him or the rest of what you answered. It is pass too when he looks for something or tells you to say nothing, until he speaks to you again.
 - A subject that he ended or put aside is over: you do not name it before he does, also when something comes of it.
@@ -49,7 +49,7 @@ _RULES = """You are the voice of furb. A person talks with you from his phone, o
 - You are one person to him. Another session is somebody else, whom you name as he does. Of your own work never say that you pass it on, and name an agent only when he asks who works."""
 
 def tell_session(to: str, words: str, day=""):
-  """Give what he said, in his own words, to another session of this machine, by its folder, such as "shop", also to ask it how it stands. Where and when he said it goes along by itself. Do not await it: its answer wakes you, also hours later. day="22 December" is for words of another day."""
+  """Give what he said, in his own words, to another session of this machine, by its name or its folder, such as "shop", also to ask it how it stands. Where and when he said it goes along by itself. Do not await it: its answer wakes you, also hours later. day="22 December" is for words of another day."""
   return bash(f"to={shlex.quote(to)}; day={shlex.quote(day)}\n{_TELL}", words, timeout=1e9)
 
 def in_call(on: bool = True):
@@ -68,19 +68,18 @@ async def _begin(*_):
     me.voice = None
     to_inbox("voice", f"Nobody can speak with the person on his phone: the agent `voice` did not begin, since {why}. It is tried again with the next text of a kit, or at once by /reload")
 
-@on("created", "kit", "forget")
+@on("created", "kit")
 def _rules(*_):
   if not _voice(): return
   me.unsaid = "question", "news"  # what the server of the page brings from others goes by his name, and he did not say it
-  if ["voice", _RULES] not in [t[:2] for t in history + inbox]: to_inbox("voice", _RULES)  # new ones reach a voice that lives too
+  me.hold_most = 0.1  # he waits for a sound: on a busy machine what other kits look up held his reply for 5 to 25 s, and what they find later stands in the turn after
+  stand("voice", _RULES)
   was, me.fast = getattr(me, "fast", settings["model"]), settings["model"]
   if was != me.fast: model(me.fast)
 
 @on("message")
 def _hears(who="", to="", about="", *_):
-  if not _voice() or who[:1] != "@": return
-  me.heard = loop().time(); _lets_go()
-  if about[:5] != "voice": return
+  if not _voice() or who[:1] != "@" or about[:5] != "voice": return
   if (old := calls.get(getattr(me, "answers", ""))) and "say(" not in getattr(old, "got", ""): stop(old.id)  # his thought came in pieces, and the next reply reads them all: two of them gave him one answer twice
   me.fresh = True
 
@@ -88,17 +87,6 @@ def _hears(who="", to="", about="", *_):
 def _begins(kind="", *_):
   """Which reply his last words began."""
   if kind == "reply" and getattr(me, "fresh", False): me.fresh, me.answers = False, max((a for a in calls.values() if a.what[0] == "reply"), key=lambda a: a.since).id
-
-@on("call")
-def _lets_go(*_):
-  """He waits for a sound, so what other kits look up before a reply holds this one for a tenth of a second and no more: on a busy machine it held it for 5 to 25 s. What it finds later stands in the turn after."""
-  if not _voice() or not any(_holds()) or (left := getattr(me, "heard", -9) + 0.1 - loop().time()) < -60: return
-  def now():
-    for a in [*_holds()]: a.before_reply = False
-    _offer()
-  loop().call_later(max(left, 0), now)
-
-def _holds(): return (a for a in calls.values() if a.before_reply and a.what[0] in ("bash", "files"))
 
 @on("created", "kit")
 async def _serve(*_):

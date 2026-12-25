@@ -14,9 +14,9 @@ PLANTS = [
   ("a server that ends stays away", "    await asyncio.sleep(wait)\n", "    return\n"),
   ("a server that cannot start is started without a pause", "wait = min(wait * 2, 60)", "wait = 1"),
   ("each end of a server that cannot start is told", " and str(ended) != told: ", ": "),
-  ("a compaction loses how one speaks", '@on("created", "kit", "forget")\ndef _rules', '@on("created", "kit")\ndef _rules'),
-  ("a voice that lives keeps to older rules", '["voice", _RULES] not in [t[:2] for t in history + inbox]', 'not in_history("voice")'),
-  ("what another kit reads holds his answer", "    for a in [*_holds()]: a.before_reply = False\n", ""),
+  ("a compaction loses how one speaks", 'stand("voice", _RULES)', '["voice", _RULES] in [t[:2] for t in history + inbox] or to_inbox("voice", _RULES)'),
+  ("a voice that lives keeps to older rules", 'stand("voice", _RULES)', '"voice" in stays or stand("voice", _RULES)'),
+  ("what another kit reads holds his answer", "  me.hold_most = 0.1", "  me.holds = 0.1"),
   ("another model in the settings is not taken", "if was != me.fast: model(me.fast)", "pass"),
 ]
 
@@ -71,13 +71,13 @@ def rules(texts, Walk):
   w.comes(model="haiku/low")
   if [w.open[n][2] for n in w.runs("model")] != [["haiku/low"]]: return f"it takes {w.open}"
   w.comes("\n_RULES += ' And more.'")
-  if [text.endswith("And more.") for text in w.reads("voice") if text.startswith("You are the voice")][-1:] != [True]: return "a voice that lives never reads how one speaks now"
+  if not any("And more." in text for text in w.reads("voice") + w.reads("from voice")): return "a voice that lives never reads how one speaks now"
 
 def soon(texts, Walk):
-  """He speaks while another kit reads files that are slow to come: the voice is asked after half a second, and not only once they are there."""
-  w = _begun(texts, Walk, "voice", {"voice": True}); w.step("kit", "slow", "@on('message')\ndef _looks(*_): call('bash', 'slow', before_reply=True)", {}); w.say("")
+  """He speaks while another kit reads files that are slow to come: the voice is asked after a tenth of a second, and not only once they are there."""
+  w = _begun(texts, Walk, "voice", {"voice": True}); w.step("kit", "slow", "@on('message')\ndef _looks(*_): call('bash', 'slow', before_reply=2)", {}); w.say("")
   if w.runs("reply"): return "it is asked at once, and what is read quickly is not in its turn"
-  w.now += 1; w.step("tick")
+  w.now += 0.11; w.step("tick")
   if len(w.runs("reply")) != 1: return f"it waits for {w.open}"
 
 def awaited(texts, Walk):

@@ -1102,7 +1102,7 @@ PLANTS = [
   (chosen, "room.py", "in said.get(\"looks\", {}).items()", "in ()"),
   (elsewhere, "agent.py", '--in "$id" ask "He said', '--in "$id" say "He said'),
   (elsewhere, "agent.py", "in the session of $PWD, on", "on"),
-  (elsewhere, "agent.py", "bare(part[last]) == to", "0"),
+  (elsewhere, "agent.py", "to and to in names", "0"),
   (late, "voice.py", "        if self.room.late():\n", "        if False:\n"),
   (late, "room.py", "int(math.log(gone / LATE, MORE))", "int(gone / LATE)"),
   (news, "voice.py", "      talk.back()\n", ""),
@@ -1122,7 +1122,7 @@ PLANTS = [
   (comes, "voice.py", "time.monotonic() < self.calm or self.store.sounds(self.fed)", "False"),
   (lost, "voice.py", 'folder / "kept.db"', '":memory:"'),
   (lost, "agent.py", "    await asyncio.sleep(wait)\n", "    return\n"),
-  (elsewhere, "agent.py", '[ -x "$session/.build/furb" ] && furb="$session/.build/furb"', ":"),
+  (elsewhere, "agent.py", "furb=$session/.build/furb;", "furb=;"),
   (cut, "room.py", 'if line[-1:] != b"\\n":', "if False:"),
   (away, "voice.py", "min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)", "self.room.rows.get(self.room.agent, 0)"),
   (away, "voice.py", "with contextlib.suppress(ConnectionError):  # he can be gone", "with contextlib.nullcontext():  # he can be gone"),
@@ -1580,6 +1580,11 @@ async def main(names):
     return f"no case {sorted(wrong)}: they are {[*known]}"
   if gone := [old for _, file, old, _ in PLANTS if (HERE / file).read_text().count(old) != 1]:
     return f"the place of these planted faults is gone: {gone}"
+  for _, file, old, new in PLANTS:  # one that is no program ends the server before its case began, which says nothing on the case
+    try:
+      file.endswith(".py") and compile((HERE / file).read_text().replace(old, new), file, "exec")
+    except SyntaxError as why:
+      return f"a planted fault in {file} is no program: {new!r}: {why}"
   other = HERE.parent / "dictation/terms.py"  # each kit can stand alone, so both hold it
   if other.exists() and other.read_text() != (HERE / "terms.py").read_text():
     return "terms.py is not the one of the kit dictation: a change of one belongs into both"
