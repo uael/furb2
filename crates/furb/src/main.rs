@@ -6,6 +6,7 @@ use compio::runtime::Runtime;
 use furb_machine::{Fault, Result, job};
 use furb_protocol::{Did, Does, Ears, Line, Mouth, Page, Place, Stands, Told, What, join, key};
 use serde_json::{Value, json};
+mod login;
 use std::{env, fs, io::{self, IsTerminal as _, Read as _}, path::{Path, PathBuf}, process};
 
 /// furb: an agent whose every reply is a program that runs at once.
@@ -100,6 +101,14 @@ enum Command {
     /// As JSON, one row in each line.
     #[arg(long)]
     json: bool,
+  },
+  /// Sign in at a provider of models. Each session has them from then on.
+  Login {
+    /// claude, codex for `ChatGPT`, openrouter, or any other service.
+    service: String,
+    /// The account, when there are several.
+    #[arg(default_value = "")]
+    name: String,
   },
   /// End the daemon. The next command begins the newest one, and what runs goes on.
   Restart,
@@ -240,6 +249,7 @@ fn does(furb: Furb) -> Result<()> {
         if json { println!("{}", serde_json::to_string(&row)?) } else { println!("{:>6} {}", row.row, told(&row.did)) }
       }
     }
+    Command::Login { service, name } => login::login(link.ways, service, name)?,
     Command::Restart => drop(link.asks("", What::Restart)?),
     Command::Serve | Command::Keep { .. } => {}
   }

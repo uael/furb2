@@ -191,6 +191,21 @@ pub enum What {
   },
   /// Read. Gives the models that the providers have, as a list of [`Model`].
   Models,
+  /// Command, and of the owner alone. Signs in at a provider, and gives in words how that ended. What the person has to do meanwhile comes by [`Told::Signs`].
+  Login {
+    /// The service, as `claude`, `codex` or `openrouter`.
+    service: String,
+    /// The account, as the settings name it, or an empty one for the first there.
+    #[serde(default)]
+    name: String,
+  },
+  /// Command, and of the owner alone. Answers what a sign-in asks. It can be a key, so nobody keeps it.
+  Types {
+    /// The key of the line that began the sign-in.
+    of: String,
+    /// What he typed, or an empty one to give the sign-in up.
+    text: String,
+  },
   /// Read. Gives the list of each [`Person`] who has a right here.
   People,
   /// Command, and of the owner alone. Changes what somebody may do.
@@ -263,6 +278,17 @@ pub enum Told {
   People(Vec<Person>),
   /// The accounts of the providers, after [`Told::Hello`] and at each change.
   Accounts(Vec<Account>),
+  /// What a sign-in of this face wants next. [`What::Types`] answers what it asks.
+  Signs {
+    /// The key of the line that began it.
+    key: String,
+    /// A page to open for the person, or an empty text.
+    open: String,
+    /// What he does there.
+    says: String,
+    /// What he has to type, or an empty text.
+    asks: String,
+  },
   /// Each kit that is on, after [`Told::Hello`], and then each one that changed.
   Kits(Vec<Kit>),
   /// A newer build stands on the disk, by this name. [`What::Restart`] takes it.
@@ -790,12 +816,12 @@ impl What {
       Self::Open { .. } | Self::Close | Self::Past { .. } | Self::Sent { .. } | Self::Whole { .. } | Self::Find { .. } | Self::Context { .. } | Self::Sessions { .. } | Self::Paths { .. } | Self::Bytes { .. }
       | Self::Settings | Self::Models | Self::People | Self::Note { .. } | Self::Here => May::Read,
       Self::Say { .. } | Self::Ask { .. } | Self::Answer { .. } => May::Speak,
-      Self::Run { .. } | Self::Begin { .. } | Self::Back { .. } | Self::Name { .. } | Self::End | Self::Remove | Self::Set { .. } | Self::Allow { .. } | Self::Look { .. } | Self::Restart => May::Command,
+      Self::Run { .. } | Self::Begin { .. } | Self::Back { .. } | Self::Name { .. } | Self::End | Self::Remove | Self::Set { .. } | Self::Allow { .. } | Self::Look { .. } | Self::Login { .. } | Self::Types { .. } | Self::Restart => May::Command,
     }
   }
 
   /// Whether the owner alone may do it, whatever right somebody else has.
-  pub const fn owners(&self) -> bool { matches!(self, Self::Allow { .. } | Self::Restart) }
+  pub const fn owners(&self) -> bool { matches!(self, Self::Allow { .. } | Self::Login { .. } | Self::Types { .. } | Self::Restart) }
 }
 
 #[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]

@@ -77,6 +77,8 @@ pub(crate) enum Act {
   Settings(Info),
   /// Asks the providers how their accounts stand.
   Offers,
+  Login { face: u64, key: String, service: String, name: String },
+  Types { face: u64, key: String, of: String, text: String },
   Put(Info),
   Note { who: String, name: String, value: Value },
   Allow { who: String, project: String, may: Option<May> },
@@ -607,7 +609,7 @@ impl Core {
             }
             json!(["done", name, row, null])
           }
-          Told::Hello(_) | Told::State(_) | Told::Rows(_) | Told::Grows { .. } | Told::Sessions(_) | Told::Removed(_) | Told::Notes(_) | Told::Settings(_) | Told::People(_) | Told::Accounts(_) | Told::Kits(_) | Told::Newer(_) | Told::Notice(_) => return,
+          Told::Hello(_) | Told::State(_) | Told::Rows(_) | Told::Grows { .. } | Told::Sessions(_) | Told::Removed(_) | Told::Notes(_) | Told::Settings(_) | Told::People(_) | Told::Accounts(_) | Told::Signs { .. } | Told::Kits(_) | Told::Newer(_) | Told::Notice(_) => return,
         };
         self.comes(&id.clone(), Came::new(done));
       }
@@ -891,6 +893,17 @@ impl Core {
         self.people.extend(may.map(|may| (who.clone(), project.clone(), may)));
         self.acts.push(Act::Allow { who, project, may });
         self.tell(whom, Told::Kept { key, row: 0 });
+      }
+      What::Login { .. } | What::Types { .. } if matches!(whom, Whom::Call(..)) => return Err("a person signs in, by /login or `furb login`".to_owned()),
+      What::Login { service, name } => {
+        if let Whom::Face(face) = whom {
+          self.acts.push(Act::Login { face: *face, key, service, name });
+        }
+      }
+      What::Types { of, text } => {
+        if let Whom::Face(face) = whom {
+          self.acts.push(Act::Types { face: *face, key, of, text });
+        }
       }
       What::Restart => {
         self.tell(whom, Told::Kept { key, row: 0 });

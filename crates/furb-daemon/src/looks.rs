@@ -97,7 +97,7 @@ fn asked(site: &Site, of: &Of, line: &Line) -> Result<Value> {
       all.truncate(*most);
       Ok(json!(all))
     }
-    What::Open { .. } | What::Close | What::Say { .. } | What::Ask { .. } | What::Answer { .. } | What::Run { .. } | What::Begin { .. } | What::Back { .. } | What::Name { .. } | What::End | What::Remove | What::Sessions { .. } | What::People | What::Allow { .. } | What::Note { .. } | What::Restart | What::Here => Err(Fault("nobody looks that up".to_owned())),
+    What::Open { .. } | What::Close | What::Say { .. } | What::Ask { .. } | What::Answer { .. } | What::Run { .. } | What::Begin { .. } | What::Back { .. } | What::Name { .. } | What::End | What::Remove | What::Sessions { .. } | What::People | What::Login { .. } | What::Types { .. } | What::Allow { .. } | What::Note { .. } | What::Restart | What::Here => Err(Fault("nobody looks that up".to_owned())),
   }
 }
 
@@ -107,7 +107,7 @@ pub(crate) fn settings(site: &Site, info: &Info) -> Settings {
   Settings { session: info.id.clone(), keys: joined.fill(known), wrong: joined.wrong }
 }
 
-fn set(site: &Site, info: &Info, name: &str, value: &Value, place: Scope) -> Result<Value> {
+pub(crate) fn set(site: &Site, info: &Info, name: &str, value: &Value, place: Scope) -> Result<Value> {
   let path = site.files(info).into_iter().nth(place as usize).ok_or_else(|| Fault("say for which session, by `in`".to_owned()))?;
   if name == "trust" {
     site.trust(info, value.as_bool().unwrap_or(false))?;

@@ -16,6 +16,7 @@ mod core;
 mod faces;
 mod jobs;
 mod kits;
+mod login;
 mod looks;
 mod paths;
 mod settings;
@@ -77,7 +78,7 @@ pub fn serve(place: Place) -> Result<()> {
     move || faces::listen(&listener, &site, &owner, &says, &joins)
   })?;
   let cores = thread::available_parallelism().map_or(4, usize::from);
-  let shell = Shell { site, says, steps: pool("step", cores.saturating_sub(2).max(2))?, reads: pool("look", 4)? };
+  let shell = Shell { site, says, steps: pool("step", cores.saturating_sub(2).max(2))?, reads: pool("look", 4)?, logins: Arc::default() };
   let mut mouths = BTreeMap::<u64, Mouth>::new();
   loop {
     for act in core.acts() {
@@ -100,6 +101,7 @@ pub fn serve(place: Place) -> Result<()> {
     };
     if let Happened::Left { face } = &happened {
       mouths.remove(face);
+      shell.logins.leaves(*face);
     }
     core.happens(happened, now());
   }
@@ -111,6 +113,7 @@ struct Shell {
   says: Sender<Happened>,
   steps: Sender<Work>,
   reads: Sender<Work>,
+  logins: Arc<login::Logins>,
 }
 
 impl Shell {
@@ -175,6 +178,14 @@ impl Shell {
           Err(why) => Happened::Answered { whom, told: Told::Refused { key, why: why.0 } },
         });
       })).map_err(gone),
+      Act::Login { face, key, service, name } => {
+        let logins = Arc::clone(&self.logins);
+        Ok(thread::Builder::new().name("login".to_owned()).spawn(move || logins.runs(&site, &(face, key), (&service, &name), &say)).map(drop)?)
+      }
+      Act::Types { face, key, of, text } => {
+        say(self.logins.types((face, key), &of, &text));
+        Ok(())
+      }
       Act::Put(info) => site.index()?.put(&info),
       Act::Note { who, name, value } => site.index()?.note(&who, &name, &value),
       Act::Allow { who, project, may } => site.index()?.allow(&who, &project, may),
