@@ -8,7 +8,7 @@ use furb_config::{Config, KERNEL, Source, Stamp, brought, event};
 use furb_log::{Event, Step};
 use furb_machine::files::{Outcome, digest};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs, mem, path::{Path, PathBuf}, rc::Rc, slice, sync::Arc};
+use std::{collections::BTreeMap, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
 
 /// An agent and the name of a call of it.
 type Name = (String, String);
@@ -308,7 +308,7 @@ impl Host {
       let why = self.running.out.get(name).and_then(Option::as_deref).unwrap_or("mend it there");
       return Ok(Some(Err(format!("{} does not run as it stands: {why}", kit.folder.join("agent.py").display()))));
     };
-    session.gives(slice::from_ref(&run))?;
+    session.gives(&run)?;
     Ok(session.has(&run).then_some(Ok(json!(true))))
   }
 }

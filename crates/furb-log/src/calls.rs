@@ -36,10 +36,6 @@ pub(crate) fn row(name: &str) -> Option<i64> {
   name.strip_prefix("ask").or_else(|| name.strip_prefix("command"))?.parse().ok()
 }
 
-pub(crate) fn question(db: &Connection, name: &str) -> Result<Option<String>> {
-  Ok(db.prepare_cached("select said from entry where row = ? and kind = 'ask' and cause > 0")?.query_row([row(name)], |r| r.get(0)).optional()?)
-}
-
 pub(crate) fn answer(db: &Connection, name: &str) -> Result<Option<result::Result<Value, String>>> {
   came(db, name, "select json_array(said -> '$[3]', said -> '$[4]') from entry where kind = 'answer' and cause > 0 and row > ?1 and said ->> '$[2]' = ?2 order by row desc limit 1")
 }
@@ -70,8 +66,4 @@ pub(crate) fn left(db: &Connection, name: &str) -> Result<bool> {
 pub(crate) fn speaker(db: &Connection) -> Result<Option<String>> {
   let last = "select json_extract(said, '$[1]') as who from entry where kind = 'message' and who glob '@*' and json_extract(said, '$[2]') not glob '@*' order by row desc limit 1";
   Ok(db.prepare_cached(last)?.query_row([], |r| r.get(0)).optional()?)
-}
-
-pub(crate) fn author(db: &Connection, row: i64) -> Result<Option<String>> {
-  Ok(db.prepare_cached("select json_extract(said, '$[1]') from entry where row = ? and kind = 'command'")?.query_row([row], |r| r.get(0)).optional()?)
 }

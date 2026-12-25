@@ -412,9 +412,6 @@ impl Log {
   /// Ends a call that was stopped, and counts what it spent when it is a reply. `said` is the event of its end, which the agent does not hear.
   pub fn stop(&mut self, name: &str, said: &str) -> Result<()> { calls::stop(self.db()?, name, said) }
 
-  /// The text of a question that the agent asked, by its name, such as `ask7`, whether it is open or has its answer.
-  pub fn question(&self, name: &str) -> Result<Option<String>> { calls::question(self.db()?, name) }
-
   /// What the agent answered to a question that it was asked, by its name, or why it has no answer.
   pub fn answer(&self, name: &str) -> Result<Option<result::Result<Value, String>>> { calls::answer(self.db()?, name) }
 
@@ -426,9 +423,6 @@ impl Log {
 
   /// The person who spoke last to the agent in the room, for whom it works there.
   pub fn speaker(&self) -> Result<Option<String>> { calls::speaker(self.db()?) }
-
-  /// The person who gave the command in this row.
-  pub fn author(&self, row: i64) -> Result<Option<String>> { calls::author(self.db()?, row) }
 }
 
 /// What brings the agent back after a restart.

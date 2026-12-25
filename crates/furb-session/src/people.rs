@@ -97,9 +97,17 @@ impl People {
   }
 
   /// Change what somebody may do, and give his right from before beside the one of now. The file holds it before it counts, and a key that it
-  /// knows changes nothing.
+  /// knows changes nothing. An agent does what each speaker asks of it, so it takes rights and gives none: a speaker would get more than he has
+  /// by asking for it.
   pub(crate) fn allow(&mut self, by: &str, (who, may): (&str, &str), key: String) -> Outcome<(String, [May; 2])> {
-    let (who, may) = self.gives(by, who, may)?;
+    let (who, may) = (person(who)?, May::of(may)?);
+    if who == self.owner {
+      return Err(format!("{who} owns this machine and all that stands on it, so nobody gives or takes his rights"));
+    } else if self.may(by) < May::Command {
+      return Err(format!("{by} may not change who takes part here"));
+    } else if !by.starts_with('@') && may > self.may(&who) {
+      return Err(format!("only a person gives a right: he types /allow {} {} himself", who.trim_start_matches('@'), may.word()));
+    }
     let was = self.may(&who);
     let mut book = self.book.clone();
     if may == May::Nothing {
@@ -139,21 +147,6 @@ impl People {
     one.chose.retain(|other| other != agent);
     one.chose.insert(0, agent.to_owned());
     self.turn(book, key)
-  }
-
-  /// Who gets which right, when `by` may give it. An agent does what each speaker asks of it, so it takes rights and gives none: a speaker
-  /// would get more than he has by asking for it.
-  fn gives(&self, by: &str, who: &str, may: &str) -> Outcome<(String, May)> {
-    let (who, may) = (person(who)?, May::of(may)?);
-    if who == self.owner {
-      Err(format!("{who} owns this machine and all that stands on it, so nobody gives or takes his rights"))
-    } else if self.may(by) < May::Command {
-      Err(format!("{by} may not change who takes part here"))
-    } else if !by.starts_with('@') && may > self.may(&who) {
-      Err(format!("only a person gives a right: he types /allow {} {} himself", who.trim_start_matches('@'), may.word()))
-    } else {
-      Ok((who, may))
-    }
   }
 
   /// Whether somebody of this name takes part, or who may have been meant.

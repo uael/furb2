@@ -475,16 +475,11 @@ impl Session {
     events.iter().try_for_each(|words| self.give(words))
   }
 
-  /// Give the agent these kits, but those that it has.
-  pub(crate) fn gives(&mut self, runs: &[Run]) -> Result<()> {
+  /// Give the agent this kit, unless it has it.
+  pub(crate) fn gives(&mut self, run: &Run) -> Result<()> {
     // After a start it can be asleep still, and only its life says what it has.
     self.rouse()?;
-    for run in runs {
-      if self.life.as_ref().is_none_or(|life| !life.next.kits.contains(run)) {
-        self.give(&event(&run.0, &run.1, &run.2))?;
-      }
-    }
-    Ok(())
+    if self.life.as_ref().is_some_and(|life| life.next.kits.contains(run)) { Ok(()) } else { self.give(&event(&run.0, &run.1, &run.2)) }
   }
 
   /// The texts that the agent runs on.
@@ -1341,7 +1336,8 @@ impl Session {
         Want::Do(Task::Job { work: if self.open.get(&call).is_some_and(|said| kind(said) == "reply") { Work::Reply } else { Work::Command }, call, folder })
       }
       Ok(Call::Bash(one)) => {
-        let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: self.signs(), timeout: one.timeout, memory: Some(self.home.config.memory()), apart: false };
+        let env = vec![(BY.to_owned(), format!("{}@{}", self.name, self.at()))];
+        let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env, timeout: one.timeout, memory: Some(self.home.config.memory()), apart: false };
         let folder = self.job(&call);
         Want::Do(if folder.exists() { Task::Job { call, folder, work: Work::Command } } else { Task::Lay { call, folder, made: Made { spec, file: ("stdin", Box::new(|| Ok(one.stdin.into_bytes()))), scratch: Some(self.folder.join(SCRATCH)) }, work: Work::Command } })
       }
@@ -1482,11 +1478,6 @@ impl Session {
     self.folder.parent().and_then(Path::file_name).unwrap_or_default().to_string_lossy()
   }
 
-  /// What each command of this agent gets beside what the daemon has: who speaks by a `furb` in it.
-  fn signs(&self) -> Vec<(String, String)> {
-    vec![(BY.to_owned(), format!("{}@{}", self.name, self.at()))]
-  }
-
   /// Whether it is called so, or was once, in letters of any case: the disk of a Mac takes both for one name, so no session has both.
   pub(crate) fn is(&self, name: &str) -> bool {
     self.names.iter().any(|one| one.chars().flat_map(char::to_lowercase).eq(name.chars().flat_map(char::to_lowercase)))
@@ -1514,7 +1505,8 @@ impl Session {
   /// The person whose command made a call, or the agent itself.
   fn author(&self, name: &str) -> Result<String> {
     let row = self.open.get(name).and_then(|said| call::by(said)?.strip_prefix("command")?.parse().ok());
-    row.map(|row| self.log.author(row)).transpose()?.flatten().map_or_else(|| self.called(name), Ok)
+    let told = row.map(|row| self.log.said(row)).transpose()?.flatten().filter(|told| kind(told) == "command");
+    told.and_then(|told| call::by(&told)).map_or_else(|| self.called(name), Ok)
   }
 
   /// Each ask and each command of which something goes on here, by its name, and `room` for what the words of a person began.
@@ -1568,7 +1560,7 @@ impl Session {
       // The room works for who spoke last in it.
       let (by, needs) = if name == "room" { (self.log.speaker()?, May::Speak) } else {
         let Some(told) = self.log.said(row)? else { continue };
-        (if kind(&told) == "ask" { self.log.heard(&name)?.map(|(_, by)| by) } else { self.log.author(row)? }, needs(&told))
+        (if kind(&told) == "ask" { self.log.heard(&name)?.map(|(_, by)| by) } else { call::by(&told) }, needs(&told))
       };
       if by.is_some_and(|by| may(&by) < needs) {
         self.receive(said(&("stop", name)))?;
