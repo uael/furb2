@@ -6,7 +6,7 @@ def _(said):
   """A past that was cut with no question, by the agent itself or since the model took no more of it."""
   for f in [said["entry"]] if "entry" in said else said.get("past") or ():
     match f["said"]:
-      case ["forget", by, _, text] if by or text[:12] == "The request ":
+      case ["forget", by, _, text, *_] if by or text[:12] == "The request ":
         if not (by or "").startswith("command"): put("note", f["at"], f"{f['agent']}.{f['row']}", f["agent"], text="The context was too long for the model. Only its newest part was kept." if text[:12] == "The request " else "Compacted the context", style="dim")
 
 def mine(a): return "'keep'" in str(a.words[1]) and "'know'" in str(a.words[1])

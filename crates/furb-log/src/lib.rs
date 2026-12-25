@@ -472,8 +472,8 @@ impl Log {
   /// What the agent heard and did since its model was last asked, which [`Log::sent`] does not hold yet, each with its row.
   pub fn since(&self) -> Result<Vec<(i64, String)>> { entries::since(&self.db) }
 
-  /// Each time that the agent let go of its past, the oldest first: the row, its time, and how many tokens its last reply before that had read,
-  /// or 0 when none told it. What it left when it went back is not among them. [`Log::sent`] before such a row gives the past that it cut.
+  /// Each time that the agent let go of its past, the oldest first: the row, its time, and how many tokens the last reply that had ended had read,
+  /// or 0 when the agent told none. What it left when it went back is not among them. [`Log::sent`] before such a row gives the past that it cut.
   pub fn cuts(&self) -> Result<Vec<(i64, f64, i64)>> { entries::cuts(&self.db) }
 
   /// What can be called in the agent as a command: the list that it last gave.

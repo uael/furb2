@@ -44,7 +44,9 @@ pub(crate) fn stands(said: &str) -> Outcome<()> {
 }
 
 /// What an agent keeps of its past, by name, and the text that stands for the rest.
-pub(crate) type Forgets = (IgnoredAny, IgnoredAny, BTreeSet<String>, String);
+/// The words of a `forget`, of which an older agent told no size.
+#[derive(Deserialize)]
+pub(crate) struct Forgets(pub(crate) IgnoredAny, pub(crate) IgnoredAny, pub(crate) BTreeSet<String>, pub(crate) String, #[serde(default)] pub(crate) IgnoredAny);
 
 /// What people can call in an agent, as far as this reads it.
 #[derive(Deserialize)]

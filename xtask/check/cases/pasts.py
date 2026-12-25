@@ -16,8 +16,8 @@ def pasts(s):
   for n, (row, _, used) in enumerate(cuts, 1):
     text = look(f"p{n}", past=0, upto=row - 1)["past"]
     law(f"# before cut {n}" in text and f"# before cut {3 - n}" not in text, "before the cut", n, "it read", text[-600:])
-    [(read,)] = s.rows(f"select json_extract(done.said, '$[2][1]') from log join entry as done on done.key = 'done reply' || log.row where log.kind = 'reply' and log.row < {row} order by log.row desc limit 1")
-    law(used == read, "its last reply had read", read, "and it says", used)
+    [(read,)] = s.rows(f"select json_extract(done.said, '$[2][1]') from log join entry as done on done.key = 'done reply' || log.row where log.kind = 'reply' and done.row < {row} order by done.row desc limit 1")
+    law(used == read, "the last reply that had ended had read", read, "and it says", used)
   turn("d", "answer(3)")
   (kit / "agent.py").write_text('"""tells: another text by now, and longer."""\n')
   def taken():

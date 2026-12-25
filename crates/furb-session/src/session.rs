@@ -1682,19 +1682,16 @@ impl Session {
     let (mut parts, mut cut) = (sent.iter().map(|turn| part(turn)).collect::<Vec<_>>(), false);
     for (_, said) in self.log.since()?.iter().filter(|(_, said)| kind(said) == "forget") {
       // The log of an older furb can hold one with other words.
-      let Ok((_, _, stay, text)) = serde_json::from_str::<Forgets>(said) else { continue };
+      let Ok(Forgets(_, _, stay, text, _)) = serde_json::from_str(said) else { continue };
       parts.retain(|(name, _)| stay.contains(name));
       parts.push(("past".to_owned(), text.len()));
       cut = true;
     }
-    let mut turns: Vec<(&str, usize)> = Vec::new();
+    let mut turns = BTreeMap::<&str, usize>::new();
     for (name, size) in &parts {
-      let name = name.trim_end_matches(|sign: char| sign.is_ascii_digit());
-      match turns.iter_mut().find(|(known, _)| *known == name) {
-        Some((_, sum)) => *sum += size,
-        None => turns.push((name, *size)),
-      }
+      *turns.entry(name.trim_end_matches(|sign: char| sign.is_ascii_digit())).or_default() += size;
     }
+    let turns: Vec<_> = turns.into_iter().collect();
     let system: Vec<_> = self.system()?.into_iter().map(|(name, text)| (name, text.len())).collect();
     Ok(json!({"agent": &*self.name, "system": system, "turns": turns, "cut": cut, "pasts": self.log.cuts()?}))
   }

@@ -958,7 +958,7 @@ def _beginning():
 
 def _leave(stay, text):
   """The one place where a past changes. What stands before the first part that goes is what a provider still has in its cache, so the text comes after it."""
-  send("forget", [t[0] for t in stay], text)
+  send("forget", [t[0] for t in stay], text, me.used)
   texts = {name: _stood[name][-1][1] for name in stays if _stood.get(name)}
   own = {id(t) for t in stay}
   at = next((n for n, t in enumerate(history) if id(t) not in own), len(history))
