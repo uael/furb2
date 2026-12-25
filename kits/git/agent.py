@@ -57,6 +57,7 @@ async def _shown(path, text):
 
 async def changes(since="HEAD"):
   """Show what the folder has that a commit has not, new files too. A person opens it with /changes, and what he writes at its lines comes to you."""
+  me.compared = since
   got = await bash(_DIFF.format(shlex.quote(since)))
   if got.kept_at: raise Refused(f"so many files differ from {since} that their names alone are too much to show: name a later commit, as /changes HEAD, or have what no one reads ignored by git")
   prefix, _, got = str(got).partition("\n")  # the paths of a diff begin at the top of the repository, and a discussion has them from the folder of the session
@@ -69,7 +70,10 @@ async def changes(since="HEAD"):
 async def commit(message, paths: list = ()):
   """Commit these paths, or all that changed. Name them where others work in the same folder too."""
   those = shlex.join(paths) if paths else "."
-  return (await bash(_COMMIT.format(those), message)).strip()
+  said = (await bash(_COMMIT.format(those), message)).strip()
+  try: await changes(me.compared)  # who has them open sees what is left. No window may ask for that with no key of a person
+  except (AttributeError, Refused): pass  # nobody looked here
+  return said
 
 async def pull_request(title, text="", base=""):
   """Push the branch and open its pull request, or give the open one this title and text, for its address."""
@@ -90,6 +94,15 @@ async def pr_threads(wait=False):
 
 async def pr_comment(at, text, done=False, person=False):
   """Answer what pr_threads() gave by its id, or begin a thread at a line that the pull request changes, such as a.py:12 or a.py:12-15. done=True resolves it. person=True says that a person wrote it, and else it begins with 🤖."""
+  me.posting = vars(me).get("posting", 0) + 1
+  try: url = await _posted(at, text, done, person)
+  finally: me.posting -= 1
+  if person and not me.posting:  # his page shows it once the last one is there. No window may ask for that with no key of his
+    try: await pr_threads()
+    except Refused: pass
+  return url
+
+async def _posted(at, text, done, person):
   said = text if person else f"🤖 {text}"
   if m := re.fullmatch(r"(.+):(?:(\d+)-)?(\d+)( before)?", at.replace("%20", " ")):
     if done: raise Refused("only a thread that stands can be resolved: give its id")
