@@ -1,0 +1,5 @@
+reload_places: holds (40.2 s, 31 of processor)
+drives-6: holds (9.7 s, 13 of processor)
+drives-2: holds (8.7 s, 1 of processor)
+handover: holds (61.9 s, 19 of processor)
+laws-3: holds (67.7 s, 20 of processor)
