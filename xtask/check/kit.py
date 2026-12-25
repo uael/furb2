@@ -3,7 +3,7 @@ such as the clone of a repository of its own: furb-NAME holds the kit NAME, as /
 
 It plays the scenes of its check.py, then each planted fault against them, then N random orders (100) in which the kit is on, and says what breaks. A planted fault that no scene
 sees is named, since only luck would find it. --only plays the scenes and the planted faults whose name holds these words, and --scenes the scenes
-alone, as each landing does that changes the kit.
+alone with whether each planted fault still finds its place, as each landing does that changes the kit.
 
   kit.py KIT --play STEP...    plays these steps in turn and prints all that the agent reads, and what is still open. A step is
     a program                  what the model answers, such as "print(await page('https://x.y'))". It is asked by a person who says "go on"
@@ -63,11 +63,12 @@ def proved(name, walks, words, alone=False):
     if fault := bounded(f"the scene {one!r}", f, orders.TEXTS, orders.Walk): bad += 1; print(f"SCENE {one}: {'the same fault' if fault in faults else fault}"); faults.add(fault)
     else: holds[one] = f
   if bad: print(f"{bad} of {len(scenes)} scenes broke, so no planted fault and no walk was played: play these alone by --only, and the whole once they hold"); return True
-  if alone: print(f"{len(holds)} scenes hold"); return False
   plants = [plant for plant in getattr(check, "PLANTS", []) if words in plant[0]]
-  missed = [f"SCENE {one}: it stands in no SCENES, so nothing plays it" for one in unnamed(check)]  # told last: one that stood above 126 that were seen was cut off by a `tail`, and the whole was played again for its name
+  lost = [f"PLANT {fault}: its place stands {count} times in agent.py, and must stand once" for fault, old, _ in plants if (count := orders.TEXTS[name].count(old)) != 1]
+  if alone: print(*lost, f"{len(holds)} scenes hold", sep="\n"); return bool(lost)
+  missed = lost + [f"SCENE {one}: it stands in no SCENES, so nothing plays it" for one in unnamed(check)]  # told last: one that stood above 126 that were seen was cut off by a `tail`, and the whole was played again for its name
   for fault, old, new in plants:
-    if (count := orders.TEXTS[name].count(old)) != 1: missed.append(f"PLANT {fault}: its place stands {count} times in agent.py, and must stand once"); continue
+    if orders.TEXTS[name].count(old) != 1: continue
     wrong = {**orders.TEXTS, name: orders.TEXTS[name].replace(old, new)}
     saw = next((one for one, f in holds.items() if bounded(f"the scene {one!r} with the planted fault {fault!r}", f, wrong, orders.Walk)), None)
     if saw: print(f"seen by {saw!r}: {fault}")

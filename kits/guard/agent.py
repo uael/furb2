@@ -33,6 +33,12 @@ def _like(command):
   if re.search(r"[;&|\n`$<>()*]", command): return command
   return " ".join([one, *more[:1]] if more and more[0].isalpha() else [one]) + " *"
 
+@on("leaves")
+def _stays(was=None):
+  """A going back takes back neither what he forbids nor what he let run."""
+  if was is None: return [getattr(me, "read_only", False), me.guard]
+  me.read_only, me.guard = was
+
 @on("call")
 def _look(kind, *words):
   reads, keeps = getattr(me, "read_only", False), settings["keeps"]

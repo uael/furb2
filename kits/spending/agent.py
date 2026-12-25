@@ -58,6 +58,14 @@ def _over():
   else: return False
   return True
 
+@on("leaves")
+def _stays(was=None):
+  """What is spent comes back by no going back, and the bound holds."""
+  if was is None: return [me.may, me.spent, getattr(me, "bound_by_other", False)] if hasattr(me, "may") else None
+  me.may, me.spent, me.bound_by_other = was
+  me.began = loop().row
+  _tell(), _over()
+
 @on("created")
 def _begun(*_): budget(*getattr(me, "may", (settings["budget_usd"], settings["budget_tokens"])))  # a copy may spend what its source may, from zero
 

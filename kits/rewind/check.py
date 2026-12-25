@@ -68,6 +68,8 @@ PLANTS = [
   ("what a command wrote that went on until he went back stays", "one[1:] = [_now()]  # what ran", "one[1:] = one[:1]  # what ran"),
   ("the times of its commands are lost with what it goes back from", '"spans": given.get("spans", [])', '"spans": []'),
   ("files that nobody could copy are written over", 'unread[place] = now[4]', 'pass'),
+  ("what he set by a command goes with the talk", '  await _switched(given.get("stays", {}))\n', ""),
+  ("the model is asked before the kits that he turned on are back", 'call("kit", name, before_reply=True)', 'call("kit", name)'),
   ("a rest while the files come back makes them the change of another hand", "  works = me.rewind[\"works\"]\n  async with", "  return await _keep(\"rest\")\n  async with"),
 ]
 
@@ -196,6 +198,34 @@ def stays(texts, Walk):
     told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back")
     wants = ("in /top since then: a, made (new), old (deleted).", "HEAD was head of t1 then and is head of t2", "this work is done", "1 command ran since") if changed else ("none changed since then",)
     if not all(one in told for one in wants) or not changed and "work is done" in told: return f"the agent reads {told}"
+
+def switches(texts, Walk):
+  """What a person set by a command is no part of the talk: he goes back to before it, and the kits that he turned on, a plan, his absence, a bound and what he forbids stand as he left them. What he had ended comes not again."""
+  every = ["choose", "guard", "plan", "rewind", "spending"]
+  def moment(*lines):
+    w = Walk(texts, every)
+    for line in lines: w.command(line)
+    return w
+  def goes(w, on):
+    """The step of the real call, at an agent as the log makes it again up to the moment: with the kits of that moment, and nothing that was set since."""
+    w.say(""); w.command(f"/rewind {w.rows} files=no"); given = next(a[2][2] for a in w.open.values() if a[0] == "back")
+    given = json.loads(json.dumps(given)); new = Walk(texts, on)
+    new.kits = w.kits | new.kits
+    new.step("back", 1, "script", [*new.open], given)
+    while one := next((n for n, a in new.open.items() if a[0] == "kit"), None):
+      name = new.open[one][2][0]
+      if not new.furb.calls[one].before_reply: return new, "the model is asked before the kits are there"
+      new.step("kit", *new.kits[name]); new.give(one, None)
+    return new, ""
+  states = lambda w: sorted(x["state"] for a in w.open.values() if a[0] == "ask" and a[2][0] == "@people" for x in a[2][3] if isinstance(x, dict) and "state" in x)
+  for on in every, ["rewind"]:
+    w, fault = goes(moment("/plan", "/away", "/read_only", "/budget 5"), on); me = w.furb.me
+    if fault: return fault
+    if (missing := {*every} - {*w.furb.kits}): return f"he goes back, and the kits {missing} are off"
+    if not {"away", "budget", "plan"} <= {*states(w)} or me.read_only is not True or me.may != [5, 0]: return f"he goes back with {on} and there stand {states(w)}, read_only is {me.read_only} and it may spend {me.may}"
+    if me.plan.of != "@ada" or me.away.of != "@ada": return f"the plan is of {me.plan.of}, and {me.away.of} is away"
+  w, fault = goes(moment("/plan", "/plan no", "/away build it", "/read_only", "/read_only no"), every)
+  if fault or {"away", "plan"} & {*states(w)} or w.furb.me.read_only: return f"what he had ended, or gave with a task, is there again: {fault}{states(w)}"
 
 def copied_back(texts, Walk):
   """A copy that is made while the files of its source go back keeps files of its own all the same."""
@@ -423,7 +453,7 @@ def counted(texts, Walk):
     step()
     if (seen := eval("commanded()", window)) != want: return f"it counts {seen} and not {want}"
 
-SCENES = {"a person writes right after a command": by_hand, "an agent begins where files take long to read": quick, "files that take long to read are read seldom": spares, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a copy begins while the files go back": copied_back, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins, "files of which no copy could be made go back": unkept}
+SCENES = {"what he set stays when he goes back": switches, "a person writes right after a command": by_hand, "an agent begins where files take long to read": quick, "files that take long to read are read seldom": spares, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a copy begins while the files go back": copied_back, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins, "files of which no copy could be made go back": unkept}
 
 def wrote(w, file):
   """Until the agent wrote the file."""

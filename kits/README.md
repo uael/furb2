@@ -117,23 +117,18 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | Event with its words | When |
 |---|---|
 | `created(name, model, given, at)` | the agent begins, fresh or as a copy |
-| `look()` | the agent begins, goes back or forgets, or kits came: look at the disk, once for all |
-| `message(who, to, about, text)` | somebody speaks. A name with `@` is a person |
+| `look()` | it begins, goes back or forgets, or kits came: look at the disk, once for all |
+| `message(who, to, about, text)`, `say(to, about, text)` | somebody speaks, a person with `@`, and the agent speaks |
 | `ask(id, answer_type, text, first_programs, who)` | it is asked |
-| `call(kind, *words)`, `done(id, value, error)` | a call begins, and one ended, also a question by its answer |
-| `say(to, about, text)` | the agent speaks |
-| `stop(id, who)` | something was stopped, `who` when a person did |
-| `command(who, line)` | a person typed a command, which has begun |
-| `rest()` | the last thing that ran for an ask ended |
-| `tick()` | a time came for which something waits |
+| `call(kind, *words)`, `done(id, value, error)` | a call begins, and one ended, also by an answer |
+| `stop(id, who)`, `command(who, line)` | something was stopped, by a person `who`, and he typed a command, which has begun |
+| `rest()`, `tick()` | the last thing that ran for an ask ended, and a time came for which something waits |
 | `kit(name, code, settings)` | a kit came, changed or went, then with no code |
 | `set(key, value, was, file, line)` | a setting has another value |
-| `compact()` | before a compaction: give work to wait for, or a question for the model |
-| `forget()` | a part of the past went |
-| `back(to, model, stands, given)`, `undone(why, program)` | the agent went back, and a step was cut and undone |
-| `named(name, who)` | the agent has another name |
-| `unsaid(row, who, text)` | a person took words back |
-| `untaken(path, why)` | a text of furb or of a kit does not run |
+| `compact()`, `forget()` | before a compaction: give work to wait for, or a question for the model. A part of the past went |
+| `back(to, model, stands, given)`, `undone(why, program)` | it went back, and a step was undone |
+| `leaves(was=None)` | it goes back: what you return, as JSON, comes to you there as `was`, for what a person set |
+| `named(name, who)`, `unsaid(row, who, text)`, `untaken(path, why)` | it has another name, a person took words back, a text of furb or of a kit does not run |
 
 ## The doors of the window
 
@@ -143,8 +138,8 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 |---|---|
 | `@widget("clock")` | `show("clock")` gives what this function gives. The same name replaces it |
 | `@widget("picture")` | draws `![name](path)` of a message, from path, name and columns. `None` leaves it |
-| `@widget("opens")` | whether the kit takes a press on a link or a file, by its words. What none takes goes to its own program |
-| `show("heights", nodes, wide)`, `show("part of", node, wide, lo, hi)` | the rows that each of these takes, and one with its rows `lo` to `hi` alone, for a long text |
+| `@widget("opens")` | whether the kit takes a press on a link or a file. Else its own program does |
+| `show("heights", nodes, wide)`, `show("part of", node, wide, lo, hi)` | the rows that each of these takes, and one with its rows `lo` to `hi` alone |
 | `@widget("fence chart")` | draws each fence with that word, from its text and columns, and `"fence rows"` each table. `None` leaves it |
 | `@wrap("top")` | gets what stands there, or `None`, and gives what stands there now. `hide("top")` empties it |
 | `@command` | a command in this window. Its first line is its help |

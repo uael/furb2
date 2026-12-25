@@ -14,13 +14,20 @@ def plan(on=True):
     a.cancel()
     _tell()
     return f"{me.name} may do all again"
-  if not a:
-    who = _whose(p)
-    a = me.plan = call("ask", "@people", "None", f"{me.name} only thinks and answers. ctrl+t or /plan no ends it", [{"state": "plan", "goes": True, "who": who, "wake": "/plan no"}])
-    a.by, a.of = None, who  # it belongs to no ask, so none waits for it and no stop of one ends it
-  _tell()
+  a or _begins(_whose(p))
   runs = [f"{one.id} ({str(one.what[1][0])[:60]})" for one in calls.values() if one.what[0] == "bash" and one.by]
   return f"{me.name} only thinks and answers: no file changes and no command begins. ctrl+t or /plan no ends it" + f". What runs goes on, and /stop ends it: {', '.join(runs)}" * bool(runs)
+
+def _begins(who):
+  a = me.plan = call("ask", "@people", "None", f"{me.name} only thinks and answers. ctrl+t or /plan no ends it", [{"state": "plan", "goes": True, "who": who, "wake": "/plan no"}])
+  a.by, a.of = None, who  # it belongs to no ask, so none waits for it and no stop of one ends it
+  _tell()
+
+@on("leaves")
+def _stays(who=None):
+  """A going back leaves it on."""
+  if not who: return _on() and _on().of
+  _on() or _begins(who)
 
 def _whose(p):
   """Who wants it, and so who ends it: the person who commands it, who asked for this work, or who spoke last in what the agent read. The agent itself only when no person said a word."""

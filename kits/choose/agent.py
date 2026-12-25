@@ -113,15 +113,26 @@ def away(task="", on=True):
     return say(_back(a))
   who = p and p.who or next((t[0].split(" ")[0] for t in reversed(history + inbox) if t[0][:1] == "@"), "@people")
   if a: a.task |= bool(task)
-  else:
-    a = me.away = call("ask", "@people", "None", f"{me.name} asks nobody: each choice takes what it recommends. /away no ends it", [{"state": "away", "goes": True, "who": who, "wake": "/away no"}])
-    a.by, a.of, a.task, a.took, a.looks = None, who, bool(task), [], False  # it belongs to no ask, so none waits for it
+  else: a = _leaves_us(who, task, [])
   _says_away()
   if task and p and p.who:
     room = asks["room"]
     to_inbox(who, task)
     room.unread, room.idle, room.why = True, 0, ""
   return f"{me.name} asks nobody: each choice takes what it recommends and stands on /decisions. " + ("It ends with this task, or by /away no" if a.task else "/away no ends it")
+
+def _leaves_us(who, task, took):
+  a = me.away = call("ask", "@people", "None", f"{me.name} asks nobody: each choice takes what it recommends. /away no ends it", [{"state": "away", "goes": True, "who": who, "wake": "/away no"}])
+  a.by, a.of, a.task, a.took, a.looks = None, who, bool(task), took, False  # it belongs to no ask, so none waits for it
+  return a
+
+@on("leaves")
+def _stays(was=None):
+  """Who is away stays so when the agent goes back, with what was taken for him. One that a task began goes with the task."""
+  a = _gone()
+  if was is None: return [a.of, a.took] if a and not a.task else None
+  a or _leaves_us(was[0], "", was[1])
+  _says_away()
 
 def _gone():
   a = getattr(me, "away", None)

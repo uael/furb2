@@ -4,6 +4,7 @@ A person or an agent goes back to a message, with the files as they were or not,
 
 - It is the same agent, by an event in its log (88): its name, its open asks and its links stay, and going back is undone by going back. A new agent there (55) breaks each link.
 - What the agent began since is stopped first (80), then the sandbox plays the log again (65 for a snapshot of each moment: 30,012 events took 1.92 s). What a kit does for itself goes on (88): to let go of all (40) lost a skill that a message named.
+- What a person set by a command is no part of the talk, and stays as he left it: the kits that are on, a plan, his absence, a bound with what is spent, what he forbids and lets run (84). Each kit gives it at `leaves` and takes it there again. To give his lines once more (45): `/away build it` would do the task anew. To say that it went too (50): he sets it again by hand. What he gave as work, such as a goal, a job, a message for later or a folder, goes with the talk.
 - An agent has no moment before its creation, and nobody goes back to before an ask of another agent without its asker hearing it (82).
 - An agent whose past does not come out again takes `/back <row>` from a person, and the text of its halt names that row (90).
 - The event `back` is in the core, since it cuts what is played.

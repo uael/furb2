@@ -287,12 +287,20 @@ async def _go(to, note, files, past, copy):  # talk is a verb of the engine
   if not past: await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
   # With the talk nothing is waited for before the call: what a person sends meanwhile would stand in the way that is left, and nobody would answer it. A look that this cuts was of work that is looked at again
   if not past: return f"{(told := await _restored(row, undo))}\n{_stays(_since(row))}{f'rewind({undo}, talk=False) undoes it.' * ('Files restored' in told)}".strip()
-  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "wrote": {id: one for id, one in (me.rewind.get("wrote", {}) | _open()).items() if _row(id) > row}, "turns": me.rewind.get("turns", []), "ran": me.rewind.get("ran", []), "spans": me.rewind["spans"], "watch": me.rewind["watch"], "who": asking.get().who, "said": next((said for at, _, said in me.rewind["said"] if at == row), ""), "again": row == me.rewind.get("undo"), "undos": [*me.rewind.get("undos", []), undo], "about": own, "by": asking.get().id})
+  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "wrote": {id: one for id, one in (me.rewind.get("wrote", {}) | _open()).items() if _row(id) > row}, "turns": me.rewind.get("turns", []), "ran": me.rewind.get("ran", []), "spans": me.rewind["spans"], "watch": me.rewind["watch"], "who": asking.get().who, "said": next((said for at, _, said in me.rewind["said"] if at == row), ""), "again": row == me.rewind.get("undo"), "undos": [*me.rewind.get("undos", []), undo], "about": own, "by": asking.get().id,
+    "stays": {name: next((f() for f in hooks["leaves"] if f.__module__ == name), None) for name in kits}})
 
 def _stood_at(to, given):
   """Where the agent stands again, in words of a person."""
   said = given.get("said")
   return "Restored what was rewound" if to in given.get("undos", ()) else f"Rewound to before {'“' + said[:60] + '…' * (len(said) > 60) + '”' if said else f'row {to}'}"
+
+async def _switched(stays):
+  """What a person set stays as he set it, since it is no part of the talk: the kits that are on, and what each of them gave at "leaves". Those that are here come first, so none of it is late for a reply."""
+  for name, was in sorted(stays.items(), key=lambda one: one[0] not in kits):
+    try: name in kits or await call("kit", name, before_reply=True)
+    except Refused as why: to_inbox("back", f"The kit {name} is off now: {why}"); continue
+    for f in [f for f in hooks["leaves"] if f.__module__ == name and was is not None]: f(was)
 
 @on("back")
 async def _came(to, given):
@@ -302,6 +310,7 @@ async def _came(to, given):
   me.rewind |= {"marks": given["marks"], "wrote": me.rewind.get("wrote", {}) | given.get("wrote", {}), "turns": [*given.get("turns", [])], "ran": ran, "spans": given.get("spans", []), "watch": given.get("watch", _now()), "dirty": True, "undo": given["undo"], "undos": given.get("undos", [])}  # undos: each row that brings back a way, also one left long ago
   for one in me.rewind["spans"]:
     if one[2:] and int(re.sub(r"\D", "", one[2])) >= to: one[1:] = [_now()]  # what ran since then is stopped by now
+  await _switched(given.get("stays", {}))
   hears = lambda told: given["who"] and send("say", given["who"], given["about"], f"{_stood_at(to, given)}. {told}", False)  # how to undo it stands in the window, where he presses it
   told, again = "The files stay as they are.", given.get("again")
   if not given["files"]: hears(told)  # he chose that, and the names are for the agent, which no longer knows its work
