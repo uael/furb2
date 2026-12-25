@@ -86,7 +86,7 @@ impl Host {
           _ => {}
         }
       }
-      now.agents.push(Talk { name: session.name.to_string(), born: session.id.to_string(), first, at: session.at.floor(), state, does, asks, works: jobs });
+      now.agents.push(Talk { name: session.name.to_string(), born: session.id.to_string(), first, at: session.at.floor(), said: session.said.or_else(|| old.agents.iter().find(|one| *one.born == *session.id)?.said), state, does, asks, works: jobs });
     }
     if now == *old {
       *was = rows;

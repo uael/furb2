@@ -6,6 +6,7 @@
 //! - `first`, how the first words of a person there begin
 //! - `folder`, where it works, and `gone`, whether that is there no more, as after a worktree was removed
 //! - `at`, when one of its agents last heard something, in seconds of the epoch
+//! - `said`, when one of its agents last said something to a person or answered him, else null, so a client knows whether he read it
 //! - `state`, the first of these that is true: `ended`, no daemon holds it, nothing that it began runs on, and nothing of it is lost. `silent`, its daemon
 //!   gives no answer in 2 s, or becomes a newer build.
 //!   `halted`, an agent cannot go on. `asks`, a question waits for a person. `works`. `paused`. `rests`
@@ -16,7 +17,7 @@
 //! - `texts`, the folder whose texts and kits it runs, when `FURB_ROOT` named another one than that of its program as it began, else null
 //! - `asks`, each question that waits for a person, also of one that ended: `[agent, call, first line]`
 //! - `talks`, each agent that lives and with which a person speaks, the first one before all others, so two talks in one folder are two: `name`, `born`, its
-//!   name that never changes, and `first`, `at`, `state`, `why` and `does` as above, for that agent alone. There `does` is `[kind, line]`, and `ended` says that the
+//!   name that never changes, and `first`, `at`, `said`, `state`, `why` and `does` as above, for that agent alone. There `does` is `[kind, line]`, and `ended` says that the
 //!   whole session has: an agent that was put away stands here no more
 //! - `project`, the one folder of all worktrees of its repository, and outside of git its own folder
 //! - `branch`, the branch of git on which its folder stands, else null
@@ -391,12 +392,12 @@ fn rows(home: &Path, All { rows, wrong }: &All, silent: &HashSet<String>) -> Val
     let does = works.and_then(|one| one.does.as_ref().map(|(kind, line)| (&one.name, kind, line)));
     let talks: Vec<_> = agents.iter().enumerate().filter(|(n, talk)| *n == 0 || !talk.first.is_empty()).map(|(_, talk)| {
       let (state, works) = one.state(quiet, slice::from_ref(talk));
-      json!({"name": talk.name, "born": talk.born, "first": talk.first, "at": talk.at, "state": state.get("state"), "why": state.get("why"), "does": works.map(|one| &one.does)})
+      json!({"name": talk.name, "born": talk.born, "first": talk.first, "at": talk.at, "said": talk.said, "state": state.get("state"), "why": state.get("why"), "does": works.map(|one| &one.does)})
     }).collect();
     let asks: Vec<_> = agents.iter().flat_map(|one| one.asks.iter().map(move |(call, line)| (&one.name, call, line))).collect();
     let named = one.by.map_or(json!("folder"), |by| json!(by));
     let ((branch, project), archived) = (in_git(&one.folder), archived(&home.join("sessions").join(&one.id)));
-    json!({"id": one.id, "name": one.name(), "named": named, "first": one.stands.first, "folder": one.folder, "gone": !Here::find(&one.folder, one.id.split_once('-').map(|(_, once)| once)).is_ok_and(|here| here.site.session.ends_with(&one.id)), "project": project, "branch": branch, "archived": archived, "at": one.stands.at, "state": state.get("state"), "why": state.get("why"), "by": one.stands.by, "does": does, "size": one.stands.size, "texts": one.stands.texts, "asks": asks, "talks": talks})
+    json!({"id": one.id, "name": one.name(), "named": named, "first": one.stands.first, "folder": one.folder, "gone": !Here::find(&one.folder, one.id.split_once('-').map(|(_, once)| once)).is_ok_and(|here| here.site.session.ends_with(&one.id)), "project": project, "branch": branch, "archived": archived, "at": one.stands.at, "said": agents.iter().filter_map(|one| one.said).reduce(f64::max), "state": state.get("state"), "why": state.get("why"), "by": one.stands.by, "does": does, "size": one.stands.size, "texts": one.stands.texts, "asks": asks, "talks": talks})
   }).collect();
   json!({"sessions": rows, "wrong": wrong})
 }

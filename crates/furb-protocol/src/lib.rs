@@ -184,6 +184,8 @@ pub struct Talk {
   pub first: String,
   /// When it last heard something, in whole seconds.
   pub at: f64,
+  /// When it last said something to people or gave one of them an answer. None while it did not.
+  pub said: Option<f64>,
   /// What it does, and why it does nothing.
   #[serde(flatten)]
   pub state: State,

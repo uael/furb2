@@ -7,7 +7,7 @@ def outlived(s):
   go, begun = s.folder / "go", s.folder / "begun"
   s.send({"key": "long", "to": "main", "command": f"/run await bash('touch {begun}; until [ -e {go} ]; do sleep 0.1; done')"})
   s.until("the command", 60, begun.exists)
-  law((now := stands()) == "works", "while it works it is told as", now)
+  s.until("the list that tells its work", 40, lambda: stands() == "works")  # the daemon writes how it stands at each look, not at each row
   s.end()
   law((now := stands()) == "works", "with its daemon killed and its command at work it is told as", now)
   go.touch()

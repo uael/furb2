@@ -172,6 +172,8 @@ pub(crate) struct Session {
   /// The state of the rights by which [`Self::lose`] looked last. A start does not know it, so it looks.
   pub(crate) judged: u64,
   pub(crate) at: f64,
+  /// When it last said something to people or gave one of them an answer, since this start.
+  pub(crate) said: Option<f64>,
   clock: Option<f64>,
   /// Each client that waits for an answer, with the key of its question and the name that the question has here.
   asked: Vec<(u64, String, String)>,
@@ -342,7 +344,7 @@ impl Session {
     let mut session = Self {
       names, also: also(&name), name, id, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, places, held: Held::new(folder.join("log")), size: Memory::size(&folder.join("log")), folder, row, at, streams: BTreeMap::new(), tails: BTreeMap::new(),
-      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, first: (-1, String::new(), None), halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
+      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, said: None, first: (-1, String::new(), None), halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
     // It hears first that its log was lost, so no name of a call that was lost with it is given again.
@@ -1434,6 +1436,7 @@ impl Session {
 
   /// Bring the agent its answer to a question to itself. When it took that back it hears none, and another asker reads his from the log.
   fn answer(&mut self, call: String, one: call::Answer) -> Result<()> {
+    self.said = self.log.heard(&one.id)?.filter(|(_, by)| by.starts_with('@')).map_or(self.said, |_| Some(self.at));
     if !self.open.contains_key(&one.id) || self.log.stopped(&one.id)? {
       return self.settle(&call);
     }
@@ -1549,8 +1552,10 @@ impl Session {
   }
 
   /// Words to another agent, in the name of the person whose command said them, when it was one. Words to people, and to an agent of another
-  /// session, stand in the log alone: `furb ask` reads them there while it waits.
+  /// session, stand in the log alone: `furb ask` reads them there while it waits. Those with no author are of a kit and those about their own author are what a command gave, so nobody was spoken to.
   fn say(&mut self, call: String, one: &call::Say) -> Result<()> {
+    let told = self.open.get(&call).and_then(|said| call::by(said)).filter(|by| *by != one.about && (one.to.is_empty() || one.to.starts_with('@')));
+    self.said = told.map_or(self.said, |_| Some(self.at));
     if one.to.is_empty() || one.to.contains('@') || self.is(&one.to) {
       return self.settle(&call);
     }
