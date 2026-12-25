@@ -516,9 +516,15 @@ def well():
   return got
 
 def healed(a):
-  """The first program after this failed one that ran with no fault, by its key, or ""."""
+  """The program that went on after this failed one, as its key with a word for it, or None. After a command that failed only one that ran another command does: words to a person repair nothing."""
   those = well().get(a.agent, [])
-  return next(iter(those[bisect.bisect(those, (int(a.name.removeprefix("reply") or 0), "~")):][:1]), ("", ""))[1]
+  if a.known.get("healed", ("",))[0] != len(those):
+    ran = lambda name: {" ".join(bare(b.words[0]).split()[:2]) for b in programs.get((a.agent, name), []) if b.kind == "bash" and (name != a.name or fault_of(b))}
+    broke, at = ran(a.name), bisect.bisect(those, (int(a.name.removeprefix("reply") or 0), "~"))
+    later = [(key, ran(f"reply{n}")) for n, key in those[at:at + 30]]
+    same, next_ = next((key for key, runs in later if runs & broke), ""), next((key for key, runs in later if runs or not broke), "")
+    a.known["healed"] = len(those), (same or next_, "went on" if broke and not same else "retried") if next_ else None
+  return a.known["healed"][1]
 
 @functools.lru_cache(500)
 def said_of(code):
@@ -576,7 +582,7 @@ def program(i):
   if how == "shut": told = [(s, "dim" if look_ == "" else look_, *on_) for s, look_, *on_ in told]
   gave = outcome(those) if how == "shut" and not bad and not live_ and not odd else ""
   ways = show("undoes", a.agent, [a.name]) if how == "shut" and i.key == last_wrote() else None
-  right = [*[("  ", ""), *(ways or [])] * bool(ways), (f"  {gave}" if gave else f"  {', '.join(odd)}" if odd and how == "shut" else "", "warn" if odd or FAILS.search(gave) else "dim", *(f"came {i.key} {b.line}" for b in those[::-1] if odd and how == "shut" and fault_of(b))), *([("  retried", "dim", f"leads {mended} ")] if mended and how == "shut" else []), (f"  {took}" if took else "", "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")]
+  right = [*[("  ", ""), *(ways or [])] * bool(ways), (f"  {gave}" if gave else f"  {', '.join(odd)}" if odd and how == "shut" else "", "warn" if odd or FAILS.search(gave) else "dim", *(f"came {i.key} {b.line}" for b in those[::-1] if odd and how == "shut" and fault_of(b))), *([(f"  {mended[1]}", "dim", f"leads {mended[0]} ")] if mended and how == "shut" else []), (f"  {took}" if took else "", "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")]
   head = text(*who, *(trimmed(told, me.width - 2 * edge() - 6 - sum(len(one[0]) for one in [*who, *right])) if how == "shut" else told), lead=sign, right=right, cut=True, on=f"fold {i.key}")
   # its head keeps its row at each press, so a second one at the same place takes the first back
   if how == "shut": return column(None if i.key in stacked() else "", box(column(head, text((why, "bad"), lead="  ", cut=True, on=f"fold {i.key}")) if why else head, edge="none", pad=2))
@@ -713,7 +719,8 @@ def fell(a):
   at = re.findall(rf'File "{a.name}", line (\d+)', a.printed[m.start():])
   line = int(at[-1]) if at else next((b.line for b in sorted(programs.get((a.agent, a.name), []), key=lambda b: -(b.end or 0)) if b.line and (b.error or b.kind == "bash" and b.value and b.value[0])), 0)  # what a call raised names no line of its own
   said = [r for r in a.printed.strip().split("\n") if r.strip() and not re.fullmatch(r"\[it waited .*\]|.{1,400} is bound all the same(: \d+ of|, to what it wrote).*", r.strip())]  # that a command waited for its turn is no reason, and what the model may do next is no fault
-  return line, re.sub(r"[.:] It wrote:$", "", said[-1] if said else "").removeprefix("furb.Refused: ")
+  why = re.sub(r"[.:] It wrote:$", "", said[-1] if said else "").removeprefix("furb.Refused: ")
+  return None if why.startswith("the same statements came five times") else (line, why)  # furb cut the empty end of a reply: all that it had to do is done
 
 plans = {}
 def planned(a, code, those, bad):

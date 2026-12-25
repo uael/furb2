@@ -7,13 +7,13 @@ Each law is played with a planted fault too, in the lines of the widgets, and mu
 # requires-python = "==3.15.*"
 # [tool.furb.hands]
 # when = "commit"
-# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/preferences/window.py"]
+# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/preferences/window.py"]
 # ///
-import json, os, pathlib, sys, types
+import json, os, pathlib, re, sys, types
 
 ROOT = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parents[2])
 WIDGETS = ROOT / "crates/furb-window/widgets"
-CHOOSE, PREFER = "kits/choose/window.py", "kits/preferences/window.py"
+CHOOSE, PREFER, ENGINE = "kits/choose/window.py", "kits/preferences/window.py", "crates/furb-agent/text/engine.py"
 OFFERS = 'typing.Literal["Postgres", "SQLite"]'
 
 class Hand:
@@ -173,6 +173,13 @@ def starts(change):
   soon = h.own["stands"]("kid")[3]; h.step(far=9000); late = h.own["stands"]("kid")[3]
   assert (soon[0][0], late[0][0]) == ("starting", "idle"), (soon, late)
 
+def ended(change):
+  """A program that furb cut since its reply only repeated itself is no failure, in the very words of the engine, and any other fault is one."""
+  h, said = Hand(change), re.search(r'Refused\("(the same statements came[^"]+)"\)', (ROOT / ENGINE).read_text())
+  assert said, "the engine says it in other words"
+  fell = lambda why: h.own["fell"](types.SimpleNamespace(agent="main", name="reply9", printed=f'Traceback (most recent call last):\n  File "reply9", line 7\nfurb.Refused: {why}', known={}, end=1))
+  assert (fell(said[1]), fell("exit 1: make")) == (None, (7, "exit 1: make")), (fell(said[1]), fell("exit 1: make"))
+
 W, P, K = "crates/furb-window/widgets/widgets.py", "crates/furb-window/widgets/palette.py", "crates/furb-window/widgets/window.py"
 LAWS = [  # each with what it is played with, and the lines of its planted fault
   (twice, (), {W: [("  if me.now - now.since < 1:", "  if a.lasted < 1:")]}), (twice, ("choose",), {CHOOSE: [("and me.now - takes.since < 0.5: takes.since", "and 0: takes.since")]}),
@@ -187,6 +194,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (on_him, None, {W: [("if on_him(a) else (spin()", "if 0 else (spin()")]}),
   (waits, None, {"crates/furb-window/widgets/side.py": [("max(min([a.at for a in on] or open_), getattr(", "max(min([a.at for a in on] or open_), 0 and getattr(")]}),
   (starts, None, {"crates/furb-window/widgets/side.py": [("me.now - a.at < 600", "me.now - a.at < 60000")]}),
+  (ended, None, {W: [('"the same statements came five times"', '"never"')]}),
 ]
 
 def fault(law, kits, change):
