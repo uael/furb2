@@ -312,26 +312,25 @@ PROMISE = '''
 went = state("went", said="")
 @key("ctrl+g")
 def _():
-  go = me.go = promise(**{"for": "@people"})
-  loop.call_later(0.4, lambda: setattr(went, "said", went.said + f"[{go('soon')} {go('twice')}]"))
-@key("ctrl+l")
-def _(): me.go = promise(**{"for": "@people"})
-@on("late")
-def _(): setattr(went, "said", went.said + f"[{me.go('late')}]")
-@wrap("top")
-def top_(top): return column(top, text("WENT " + went.said))
+  send(choose=True, to=view.agent)
+  go = me.go = promise(to=view.agent)
+  loop.call_later(0.4, lambda: setattr(went, "said", went.said + f"[{go()} {go()}]"))
+@key("alt+k")
+def _(): me.go = promise(to=view.agent)
+@wrap("foot")
+def foot_(foot): return column(foot, text("WENT " + went.said))
 '''
 OTHER = """
 @key("alt+y")
-def _(): notice(f"THE OTHER {me.go('stolen')}", "good", 60)
+def _(): notice(f"THE OTHER {me.go()}", "good", 60)
 at = me.now + 1
 @wrap("foot")
 def foot_(foot):
   again(0.3)
   if hasattr(me, "go") and me.now - state("took", at=0).at > 1 and state("went").said.endswith("]") and not state("took").at:
     state("took").at = me.now
-    notice(f"WITH NO KEY {me.go('stolen')}", "good", 60)
-  return foot
+    notice(f"WITH NO KEY {me.go()}", "good", 60)
+  return column(foot, text("OTHER IS HERE"))
 """
 
 def promises(w):
@@ -341,16 +340,16 @@ def promises(w):
     kit = w.base / "home/kits" / name
     kit.mkdir(parents=True)
     (kit / "window.py").write_text(code); (kit / "kit.toml").write_text(f'about = "{name}"\ndefault = true\n')
-  w.until("WENT")
-  w.type("\x07"); w.until("will be sent after your last words"); w.type("\x1b[103;5:3u")  # the key goes up again, which ends no promise
+  w.until("WENT"); w.until("OTHER IS HERE"); w.kill(); w.open(); w.until("WENT"); w.until("OTHER IS HERE")  # a kit that comes is read anew with each one behind it, which would end the timer of a promise
+  w.type("soon"); w.until("┃ +soon"); w.type("\x07"); w.until("sent with your last words"); w.type("\x1b[103;5:3u")  # the key goes up again, which ends no promise
   w.until(r"WENT \[True False\]"); w.until("WITH NO KEY False")
-  assert "will be sent" not in w.text(), w.text()
-  w.type("\x0c"); w.until("will be sent after your last words")
+  assert "sent with your" not in w.text(), w.text()
+  w.type("\x1bk"); w.until("sent with your last words")
   w.type("\x1by"); w.until("THE OTHER False")  # his next key ended it too
-  assert "will be sent" not in w.text(), w.text()
+  assert "sent with your" not in w.text(), w.text()
   w.type("\x07"); w.type("x"); w.until(r"WENT \[True False\]\[False False\]")
-  w.type("\x0c"); w.until("will be sent"); w.rest(10.5)
-  assert "will be sent" not in w.text(), w.text()
+  w.type("\x1bk"); w.until("sent with your"); w.rest(10.5)
+  assert "sent with your" not in w.text(), w.text()
   assert w.said() == ["soon"], w.said()
 
 def keys(w):

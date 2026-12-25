@@ -91,7 +91,7 @@ A dict that `@on("line")` fills is empty after each save of the file, since no l
 
 ## What it says for him
 
-The window lets a `send()` out only in the step of a key or a press of his, and refuses it from a timer, from a line of the session or from a first draw. An `await choose(...)` goes on in the step of his answer, so a `send` after it goes out. For words that come after the key, `later = promise(...)` in that step, then `later("words")`.
+The window lets a `send()` out only in the step of a key or a press of his, and refuses it from a timer, from a line of the session or from a first draw. An `await choose(...)` goes on in the step of his answer, so a `send` after it goes out. For a draft that goes a moment after the key, `later = promise(to=view.agent)` in that step, then `later()`.
 What he does right behind an act of his is judged by what he sent, and not by what the session has confirmed: that comes later.
 Each act of a person is one function, named by what he wants: its press, its key and its command all call that one.
 Before you change words, look for each old one by one search in all of the repository: a check waits for it, `window.py` compares it with what a program of its kit printed, and a short word in quotes can also be a key of `state()` or an attribute. Such a one stays, or what it is compared with changes in the same landing.

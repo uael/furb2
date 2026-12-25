@@ -7,12 +7,12 @@ import difflib, json, types
 ICONS["records"] = "◎", "bad"  # the dot is that of an agent
 
 HELD, SLOW, BEATS = 0.4, 0.9, 2  # a space bar is held, and no space, once it is down for so long and the terminal repeated it so often. One that nothing repeats for the longer time is up, and its release was lost, as from a phone
-SHORT = 1  # after a hold that was no longer the space comes back when nothing was said
+SHORT = 1  # a hold with no word that was no longer was a space, and he is not told that nothing was heard
 LATE = 8  # seconds after which words that did not come hold his message no more, and a fifth of what he spoke beside it
 BARS = "▁▂▃▄▅▆▇█"
 LACKS = {"no key of OpenRouter": "dictation needs a key of OpenRouter", "OpenRouter refuses your key": "OpenRouter refuses your key"}  # what hear.py says, and what he reads
 kept, draft = state("dictation", takes={}, latest=None, dropped=[]), state("draft")
-its = types.SimpleNamespace(ear=None, rests=False, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, wrote=0.0, freed=0.0, over=False, beats=0, last=0.0, needs=0.0, lacks="", wants=0.0)
+its = types.SimpleNamespace(ear=None, rests=False, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, wrote=0.0, freed=0.0, over=False, beats=0, last=0.0, needs=0.0, lacks="", wants=0.0, goes=None)
 
 def given(key, default=None): return next((k["value"] for k in me.config["keys"] if k["key"] == key), default)
 
@@ -97,8 +97,9 @@ def put_text(name, said, why):
   lacks = why and keyless(why)
   one = kept.takes.pop(name)
   at = min(one["at"], len(draft.text))
-  if not said and not lacks and one.get("bar"):  # he said nothing, so it was a space
-    draft.text, draft.caret, why = draft.text[:at] + " " + draft.text[at:], draft.caret + (draft.caret >= at), ""
+  short = one.get("long", 0) < SHORT
+  if not said and not lacks and one.get("bar") and (short or at and not draft.text[at - 1].isspace()):  # he said nothing, so it was a space. A busy machine hears each release late, so after a longer hold a word keeps its space too
+    draft.text, draft.caret, why = draft.text[:at] + " " + draft.text[at:], draft.caret + (draft.caret >= at), "" if short else why
     for other in kept.takes.values(): other["at"] += other["at"] >= at; other["seen"] = draft.text
     me.dirty = True
   its.waits.pop(name, None)
@@ -116,6 +117,9 @@ def put_text(name, said, why):
   if said or why: kept.latest = {"names": [name], "text": said}
   save()
   its.ear.say(spent=name)
+  if its.goes and not kept.takes:
+    (goes, until), its.goes = its.goes, None
+    if not why and not goes() and me.now > until: notice("your last words came late: enter sends them", "warn", 8)
 
 def start(held=False):
   """Hear from now on. Until the space bar is known to be held, nothing of it is shown."""
@@ -123,7 +127,7 @@ def start(held=False):
   elif not its.ready: its.ear.say(warm=settings())  # what was missing can stand now
   if not its.ear or not its.ready:
     return keyless(its.why) or notice(f"dictation: {its.why or 'its program is not ready yet'}", "warn", 12)
-  its.take, its.levels, its.guess = f"{int(me.now * 1000):012x}", [], ""
+  its.take, its.levels, its.guess, its.goes = f"{int(me.now * 1000):012x}", [], "", None
   kept.takes[its.take] = {"at": draft.caret, "seen": draft.text}
   its.shown, its.held, its.since = not held, held, me.now
   me.dirty = True
@@ -163,6 +167,7 @@ def space(said):
   if its.take: return False
   its.over, its.down, its.typed, its.beats, its.shown = bool(dialogs), me.now, len(said), len(said) - 1, False  # a window that was slow gets the first repeats with it
   loop.call_later(HELD, held, me.now); loop.call_later(SLOW, lapses, me.now)
+  if its.beats >= BEATS and tells(): start(True)
   return its.over
 
 def went_up():
@@ -211,7 +216,7 @@ def away(here):
 def let_go():
   its.down = 0.0
   if its.take and its.held:
-    if its.shown and not its.over and me.now - its.since < SHORT: kept.takes[its.take]["bar"] = True
+    if its.shown and not its.over: kept.takes[its.take]["bar"] = True
     end(drop=not its.shown)
 
 @key("ctrl+space", "f5", over=True)
@@ -252,7 +257,9 @@ def enter():
     if its.ear: its.ear.say(drop=name)
   if late: its.guess = ""; lets_go(sorted(late)); save(); notice("what you said did not come back as text, so your message went without it. /dictate back tries it once more", "warn", 12)
   if not kept.takes: return False
-  notice("your last words are on their way: enter again sends them once they stand", "warn", 3)
+  if draft.text.lstrip()[:1] in ("/", "!") or getattr(draft, "python", False) or any(a.agent == view.agent for a in questions()): return notice("your last words are on their way: enter again sends them once they stand", "warn", 3)  # what is no message has no right to go later
+  send(choose=True, to=view.agent)
+  its.goes = promise(to=view.agent), me.now + 10
 
 @key("esc")
 def leave():

@@ -594,6 +594,7 @@ lines = [
   { says = "When the window is killed and opened again while he holds the key and speaks, it listens on with no new press.", run = "dictation:goes", at = "kits/dictation" },
   { says = "When a newer furb takes over while he holds the key and speaks, dictation goes on and no word is lost.", run = "dictation:takes", at = "kits/dictation" },
   { says = "While he types, a space is only a space: no recording begins by it, on his phone too, and nothing that dictation waits for ever keeps a message from going out.", run = "dictation:types,line,phone,both,lost", at = "kits/dictation" },
+  { says = "He presses enter once while his last spoken words are still being written, and the message goes with them as soon as they stand.", run = "dictation:sends", at = "kits/dictation" },
 ]
 
 # ---- next: it is a joy to use

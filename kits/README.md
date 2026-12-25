@@ -150,7 +150,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | `class Jobs(View)` | a view over the page: `room()` draws it, `keys()` gives each key as `(key, word, what it does)`, `move(by)` hears the arrows and the wheel. `foot()`, `input()` and `end()` can be your own. `Jobs.open()` puts it up, `Jobs.shown()` gives it or `None` |
 | `await choose(title, options)`, `sure(title)`, `ask(title, text, lines=True)` | a question to this person, `None` after esc |
 | `state("todo", open=False)` | your state, kept through a new version and a restart, once an attribute gets another value |
-| `send(say=, to=)`, `send(command=)`, `send(stop=)`, `send(answer=, value=)` | speaks for the person, in the step of his key or press alone. `promise(to=)` at a key gives the right to do so once within 10 seconds |
+| `send(say=, to=)`, `send(command=)`, `send(stop=)`, `send(answer=, value=)` | speaks for the person, in the step of his key or press alone. `promise(to=)` there gives what sends the draft, once within 10 seconds |
 | `look(kit="todo", said={})`, `look(files=[])`, `look(paths="word")` | asks the machine of the session: it gives what was last seen, and draws again at the answer |
 | `Program("ear.py", heard, *words)` | runs a file of the kit where he sits. `heard` gets its lines of JSON, and `None` at its end. `.say(**line)` and `.end()` |
 | `opens(agent)` | the words of a command that opens one more window on this session |

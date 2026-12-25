@@ -7,7 +7,7 @@ widget below stands in for it. furb://kits/README.md lists each door, and furb:/
 furb: top, side, room, input, foot and more."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(title="", leaves=0, left_at=0, near=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, looks=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, changed=0.0, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(title="", leaves=0, left_at=0, near=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, lent="", paper="#16161c", home="", focused=True, n=0, count=0, theme=None, looks=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, changed=0.0, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
 class Stack(list):
   """The views over the page, the newest last. What an agent opens goes under the one that has the keys, else under his draft."""
   def append(self, d):
@@ -1360,28 +1360,27 @@ def send(**said):
   said = show("says", said) or said
   if trail.next and said.keys() & {"say", "command", "answer"}: trail.next = []  # he goes on from here
   if "say" in said or "command" in said: said = {**said, "to": said.get("to") or me.first}  # one with no agent goes where he chose last
-  if "say" in said: send(choose=True, to=said["to"])  # so `furb say` and his phone reach it too. To look at an agent chooses nobody
+  if "say" in said and not me.lent: send(choose=True, to=said["to"])  # so his phone reaches it too. To look at an agent chooses nobody
   notices[:] = [n for n in notices if n[0][:len(REFUSED)] != REFUSED]  # it told of what he said before
   me.count += 1
-  key = said.get("key") or f"{me.id}.{me.count}"
+  key = me.lent or said.get("key") or f"{me.id}.{me.count}"
   state("sent")[key] = {"at": me.now, "got": False, "text": said.get("say") or said.get("command") or "", "line": {"key": key, **said}}
   save()
   do("send", state("sent")[key]["line"])  # also with no link: the step of a key is the one that gives it the right to go later
 
 def promise(**to):
-  """At a key or click: the right to say one thing a moment later, as later("words") with what this gives, to the reader that to names now.
-  It holds 10 s, and gives whether they went: his next key or click ends it, and the words then belong in the input."""
+  """At a key or click: the right to send his draft a moment later as his enter does, by later() that this gives, to the agent of to.
+  It holds 10 s, and gives whether it went: his next key or click ends it, and the words then stay in the input."""
   me.count += 1
   key, kit = f"{me.id}.{me.count}", sys._getframe(1).f_globals["__name__"]
   do("promise", {"key": key, **to})
-  me.promised = key, me.now + 10
-  def later(words):
-    if not me.promised or me.promised[0] != key or me.now > me.promised[1] or sys._getframe(1).f_globals["__name__"] != kit: return False
-    me.promised, words = None, (show("says", {"say": words}) or {}).get("say", words)
-    state("sent")[key] = {"at": me.now, "got": False, "text": words, "line": {"key": key, **to, "say": words}}
-    save()
-    do("send", state("sent")[key]["line"])
-    return True
+  mine = me.promised = key, me.now + 10
+  def later():
+    if me.promised != mine or me.now > mine[1] or taker() or sys._getframe(1).f_globals["__name__"] != kit: return False
+    me.promised, me.lent = None, key
+    try: press("enter")
+    finally: me.lent = ""
+    return key in state("sent")
   return later
 
 def tipped():
