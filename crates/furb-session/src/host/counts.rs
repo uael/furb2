@@ -189,7 +189,8 @@ fn the_loop_wakes_at_once_exactly_when_it_acts() {
       let main = room.host.agents.get_mut(MAIN).unwrap();
       main.rouse().unwrap();
       main.at = now();
-      room.host.looked = f64::INFINITY;
+      // No look at an output is due either: one that comes in a tenth of a second is late on a slow machine.
+      (room.host.looked, room.host.flowed) = (f64::INFINITY, f64::INFINITY);
       loop {
         room.turn(|room| room.host.agents.values().all(|main| main.late.is_none() && main.rests() && !main.saves)).await;
         let jobs: Vec<Job> = room.host.due().unwrap().collect();
