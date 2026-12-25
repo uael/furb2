@@ -56,7 +56,7 @@ def screen():
   if sheet_ and asks_: sheet_, asks_ = column(asks_, sheet_), None  # what waits for him stands on the head of a sheet, as bright as that
   sheet_ = paged(sheet_, lift=not menu_)
   far, told_ = lambda x: behind_it(x, over), paged(said, lift=True)
-  put, page = show("input"), room[2] if room and room[0] == "c" else [room]  # its middle("") takes what is free, so the foot stays down
+  put, page = show("input"), room[2] if room and room[0] == "c" and room[2] else [room]  # its middle("") takes what is free, so the foot stays down
   # what is told ends on the empty row under the room or under a sheet, and more of it lies over them, so nothing moves
   return column(far(paged(show("top") if late() else held("top"))), "", *map(far, page), *([None if over else told_, far(paged(works_))] if works_ else ["", None if over else told_]), far(paged(asks_)), None if over else sheet_ or paged(show("list"), lift=True), paged(show("dialog")), None if over and menu_ else far(paged(put)), sheet_ if over else None, *[""] * bool(put and len(page) == 1 and me.height >= 24), told_ if over else None, paged(show("foot")), show("menu"))
 
