@@ -293,13 +293,13 @@ def tall(node, wide):
 @functools.lru_cache(100)
 def part(said, first, wide, high, image):
   """The lines of a Markdown text from the first on that fit in so many rows, as [text, first, end, last, count]. last is the furthest that the first can be, and a fence that was cut begins again."""
-  lines, fences, rows, fence = said.split("\n"), [], [], ""
-  for line in lines:
+  lines, fences, rows, fence, begun = said.split("\n"), [], [], "", 0
+  for n, line in enumerate(lines):
     mark = line.lstrip()[:3] == "```"
-    fences.append("" if mark else fence)
+    fences.append("" if mark or not fence else re.sub(r"(?<=\w)$", f" {n - begun}", fence))  # where the numbers of its lines go on
     if mark and not fence and rows and not lines[len(rows) - 1].strip(): rows[-1] = 0  # the plate brings its own air
-    rows.append(2 * (not fence) if mark else image if line.lstrip()[:2] == "![" else 1 + len(line) // max(8, wide - 8 if fence else min(wide, READS) - 8))
-    if mark: fence = "" if fence else line
+    rows.append(2 * (not fence) if mark else image if line.lstrip()[:2] == "![" else 1 + len(line) // max(8, wide - 13 if fence else min(wide, READS) - 8))
+    if mark: fence, begun = "" if fence else line.rstrip(), n
   if sum(rows) <= high: return [said, 0, len(lines), 0, len(lines)]
   fits = lambda k, end: sum(rows[k:end]) + 2 * bool(fences[k]) <= high
   last = next((k for k in range(len(lines)) if fits(k, len(lines))), len(lines) - 1)

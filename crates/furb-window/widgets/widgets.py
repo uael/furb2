@@ -696,14 +696,7 @@ ROLLS = 7  # the rows of a longer program while it works, with the signs that mo
 
 @functools.lru_cache(200)
 @widget("inked")
-def inked(code):
-  """Each line of a program as pieces: colored as one text, since a line inside of a long string says nothing of that by itself."""
-  made = [[]]
-  for part, *look_ in python(code):
-    for k, row_ in enumerate(part.split("\n")):
-      if k: made.append([])
-      if row_: made[-1].append([row_, *look_])
-  return made
+def inked(code): return by_line(python(code))
 
 @functools.lru_cache(200)
 def strings(code):
@@ -1113,10 +1106,9 @@ def wrote_file(a, named=False, whole=False):
   whole = whole or folds.get(f"{a.agent} {a.name}")
   most = 400 if whole else 10
   looks, fills = {"+": "good", "-": "bad"}, {"+": "plus", "-": "minus"}
-  code = a.words[0].rsplit(".", 1)[-1] in ("py", "js", "ts", "tsx", "rs", "go", "c", "h", "sh", "toml", "java", "rb")
   def painted(s, those):
     if s == " ": return [[those[0][0], "dim"]]
-    return [[p, f"{look} {word}".strip()] for part_, word in those for p, look in (python(part_) if code else [[part_, ""]])]
+    return [[p, f"{look} {word}".strip()] for part_, word in those for p, look in code(part_, a.words[0].rsplit(".", 1)[-1])]
   high_ = len(str(max((r[1] for r in rows[:most]), default=0)))
   drawn = [text(*painted(s, those), lead=[(f"{n or '':>{high_}} ", "faint aside"), ({"-": "−", "…": "⋮"}.get(s, s) + " ", looks.get(s, "faint") + " aside")], cut=not whole, char=True, fill=fills.get(s, "")) for s, n, those in differs(rows[:most], a.words[0])]
   return column(head, *drawn, text((f"… {many(len(rows) - most, 'more line')}", "faint"), lead=" " * (high_ + 3), on=f"open {a.agent} {a.name}") if len(rows) > most else None)

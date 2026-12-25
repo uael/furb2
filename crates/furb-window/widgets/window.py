@@ -129,20 +129,29 @@ def short(value, most=200):
   whole = str(value)
   line = " ".join(whole[:most * 20].split())  # a long text is cut first, since each frame asks
   return line if len(line) <= most and len(whole) <= most * 20 else line[:most - 1] + "…"
-def plain(value): return (re.sub(r"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|.)", "", value) if "\x1b" in value else value).replace("\r\n", "\n")
+def plain(value):  # nothing that steers a terminal stays, and of a line that was written over, as a progress bar, its last state
+  if "\x1b" in value: value = re.sub(r"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|.)", "", value)
+  return re.sub(r"(?m)^[^\n]*\r(?=[^\r\n])|\r+$", "", value.replace("\r\n", "\n")) if "\r" in value else value
 
-INLINE = re.compile(r"`([^`\n]+)`|\*\*(.+?)\*\*|(?<![\w*])\*([^*\s][^*\n]*)\*(?!\w)|\[([^\]\n]+)\]\(([^)\s]+)\)|(https?://[^\s)>\]]+)|~~(?=\S)(.+?)~~|\[\^(\w+)\]")
+INLINE = re.compile(r"\\(?P<sign>[!-/:-@\[-`{-~])|(?P<ticks>`+)(?!`)(?P<code>[^\n]+?)(?<!`)(?P=ticks)(?!`)"
+  r"|(?P<two>\*\*|(?<![\w/.])__)(?=\*?[^\s*])(?P<bold>(?:`[^`\n]+`|[^`\n])+?)(?<=\S)(?P=two)(?!\*)(?:(?<=\*)|(?!\w|\.\w|\())"
+  r"|(?P<one>(?<![\w*])\*|(?<![\w/.])_)(?=[^\s*_])(?P<italic>(?:`[^`\n]+`|(?!(?P=one))[^`\n])+)(?<=\S)(?P=one)(?!\w)"
+  r"|~~(?=\S)(?P<strike>.+?)~~|\[\^(?P<note>\w+)\]|\[(?P<label>(?:`[^`\n]+`|\\.|\[[^\[\]\n]*\]|[^\[\]\\`\n])+)\]"
+  r"\(<?(?P<link>(?:[^\s()<>]|\([^\s()]*\))+)>?(?:\s+[\"'][^\n)]*)?\)|<?(?P<bare>https?://[^\s<>\]|`]+?)(?:>|(?=[.,;:!?*_'\"…)]*(?:[\s<>\]|`]|$)))")
 RAISED = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
-def inline(line, base=""):
+def inline(line, base="", on=None):  # what stands in bold, leaning and struck words and in the name of a link is read the same way
   made, at = [], 0
   for m in INLINE.finditer(line):
-    code, bold, italic, label, link, bare, struck, note = m.groups()
-    how = "code" if code else "bold" if bold else "italic" if italic else "strike" if struck else "faint" if note else "link"
-    made += [[homed(line[at:m.start()]), base], [homed(code or bold or italic or label or bare or struck or note.translate(RAISED)), f"{base} {how}".strip()]]
-    if link or bare: made[-1].append(f"link {link or bare}")
-    elif code and re.fullmatch(r"[\w./-]*\w\.\w{1,6}(:\d+)?", code) and not code[0].isdigit(): made[-1].append(f"file {code}")
-    at = m.end()
-  return [p for p in [*made, [homed(line[at:]), base]] if p[0]]
+    how, said = m.lastgroup, m[m.lastgroup]
+    ink = base if how == "sign" else f"{base} { {'note': 'faint', 'bare': 'link'}.get(how, how)}".strip()
+    made.append([homed(line[at:m.start()]), base, on]); at = m.end()
+    if how in ("bold", "italic", "strike"): made += inline(said, ink, on)
+    elif how == "link": made += inline(m["label"], ink, f"link {said}")
+    else:
+      said = said.translate(RAISED) if how == "note" else re.sub(r"^ (.*\S.*) $", r"\1", said)
+      file = how == "code" and re.fullmatch(r"(?!\d)[\w./-]*\w\.\w{1,6}(:\d+)?", said)
+      made.append([homed(said), ink, on or (f"link {said}" if how == "bare" else f"file {said}" if file else None)])
+  return [p if p[-1] else p[:2] for p in [*made, [homed(line[at:]), base, on]] if p[0]]
 
 PYTHON = re.compile(r"(#[^\n]*)|([rbf]{0,2}(?:'''[\s\S]*?(?:'''|$)|\"\"\"[\s\S]*?(?:\"\"\"|$)|'(?:\\.|[^'\\\n])*'?|\"(?:\\.|[^\"\\\n])*\"?))|\b(and|as|assert|async|await|break|case|class|continue|def|del|elif|else|except|finally|for|from|if|import|in|is|lambda|match|not|or|pass|raise|return|try|while|with|yield|None|True|False)\b|\b(\d[\w.]*)|(\w+)(?=\()")
 @functools.lru_cache(4000)
@@ -212,14 +221,14 @@ MARKS = [chr(int(one, 16)) for one in """0305 030D 030E 0310 0312 033D 033E 033F
   0659 065A 065B 065D 065E 06D6 06D7 06D8 06D9 06DA 06DB 06DC 06DF 06E0 06E1 06E2 06E4 06E7 06E8 06EB 06EC 0730 0732 0733 0735 0736 073A 073D 073F 0740 0741 0743""".split()]
 shots, painted = {}, {}  # what came of each path, and when each image that the terminal holds was drawn last
 
-def picture(path, name="", wide=0, tall=0):
+def picture(path, name="", wide=0, deep=0):
   """A PNG of the machine of the session as the terminal draws it, over its name, which opens it. The name alone stands there until it came, and where no file or no such terminal is."""
   shot = shots.setdefault(path, types.SimpleNamespace(asked=0, sha="", bytes="", size=None, why=""))
   if me.cell and me.linked and me.now - shot.asked > 10: shot.asked = me.now; do("send", {"look": f"picture {path}", "bytes": path, "known": shot.sha})
   said = text((name or path, "link", f"file {path}"), (f"  {shot.why}", "faint"))
   if not me.cell or not shot.size: return said
   (across, down), (x, y) = shot.size, me.cell
-  wide, high = min(wide or READS, me.width - 2 * edge() - 6, len(MARKS)), min(tall or max(4, me.height // 3 - 2), len(MARKS))
+  wide, high = min(wide or READS, me.width - 2 * edge() - 6, len(MARKS)), min(max(4, me.height // 3 - 2), len(MARKS))
   part = min(1, wide * x / across, high * y / down)
   wide, high = max(1, min(wide, round(across * part / x))), max(1, min(high, round(down * part / y)))
   number = int(shot.sha[:6], 16) ^ (wide << 7 | high) or 1  # one that has another size there is another image to the terminal
@@ -245,32 +254,48 @@ def forgets():
   for number in [n for n, at in painted.items() if me.now - at > held_for.images]: del painted[number]; do("image", [number, 0, 0], "")
   if not painted: shots.clear()
 
-def markdown(said, wide=0):
+def by_line(said):  # of a text that was colored as one, since a line inside of a long string says nothing of that by itself
+  made = [[]]
+  for part_, *look_ in said:
+    first, *rest = part_.split("\n")
+    made[-1].append([first, *look_]); made += [[[one, *look_]] for one in rest]
+  return [[p for p in line if p[0]] for line in made]
+def fenced(said, name, first=1):  # a line that is too long goes on below its own indent
+  made, rows = [], by_line(code(said, name or "py"))
+  for n, line in enumerate(rows, first):
+    if pad := re.match(" {0,24}", line[0][0] if line else "")[0]: line[0][0] = line[0][0][len(pad):]
+    lead = [(f"{n:>3}  " if any(p[0] for p in line) else " " * 5, "faint aside")] * (len(rows) > 1 and name.lower() in LANGUAGES) + [(pad, "")]  # a number alone in its row is no line of a copy
+    made.append(text(*line, lead=lead, right=(f"  {name}", "faint aside") if n == first and name else None))
+  return column(*made)
+def markdown(said, wide=0, base="", deep=0):
   """A text as people and models write it: headings, lists, quotes, tables and code. A row that is ![name](shot.png) shows that image, and a press opens what stands in <details>."""
-  made = marked(said)
-  return ["c", made[1], [picture(*x[1:], wide) if x[0] == "picture" else part(*x[1:], wide) if x[0] == "part" else x for x in made[2]]] if "![" in said or "<details" in said else made
-def part(shown, head, body, wide=0):
+  if deep > 8: return text(("nested too deep to show", "faint"))
+  made, late = marked(said, base), {"picture": picture, "part": part, "quote": quoted}
+  return [*made[:2], [late[x[0]](*x[1:], wide, deep + 1) if x[0] in late else x for x in made[2]]] if "![" in said or ">" in said else made
+def part(shown, head, body, wide=0, deep=0):
   key = f"part {shown:d} {head}"
   open_ = state("folds").get(key, shown)
   row_ = text(*inline(head), lead=("▾ " if open_ else "▸ ", "faint"), cut=True, on=key)
-  if not open_: return row_
-  part.deep += 1
-  try: inner = markdown(body, wide) if part.deep < 9 else text(("nested too deep to show", "faint"))
-  finally: part.deep -= 1
-  return column(row_, box(inner, edge="none", left=2, inset=2))
-part.deep = 0
+  return column(row_, box(markdown(body, wide, "", deep), edge="none", left=2, inset=2)) if open_ else row_
+def quoted(head, hue, body, wide=0, deep=0):  # a note has a head and its hue. Each level has a bar of its own
+  inside = column(*[text((head, f"bold {hue}".strip()))] * bool(head), markdown(body, wide, "" if head else "dim", deep))
+  return ["b", {"before": [["▎ ", (hue or ("dim" if head else "faint")) + " aside"]]}, inside]
+REFERS = re.compile(r"^ {0,3}\[([^\]^\n]+)\]:[ \t]+<?(\S+?)>?(?:[ \t]+[\"'(].*)?(?:\n|\Z)", re.M)
+LINKS = re.compile(r"(^[ >]*(```+|~~~+)[\s\S]*?(?:^[ >]*\2|\Z)|`[^`\n]+`)|(?:^ {0,3}\[[^\]^\n]+\]:[ \t]+\S+(?:[ \t]+[\"'(].*)?(?:\n|\Z))+\n*|\[([^\[\]\n]+)\](?:\[([^\[\]\n]*)\])?(?![\[(:])", re.M)  # code stays as it is
 @functools.lru_cache(400)  # each frame shows each text again, and nearly all of them stand as they stood
-def marked(said):
+def marked(said, base=""):
+  if refs := dict(REFERS.findall(said)):  # a link whose address stands in a line of its own
+    said = LINKS.sub(lambda m: m[0] if m[1] else "\n" * (m.string[max(m.start() - 2, 0):m.start()] not in ("", "\n\n")) if not m[3] else f"[{m[3]}]({refs[m[4] or m[3]]})" if (m[4] or m[3]) in refs else m[0], said)
   made, lines = [], said.rstrip().expandtabs(4).split("\n")
   while lines:
     line = lines.pop(0)
-    if m := re.match(r"\s*(```+|~~~+)\s*(\w*)", line):
+    if m := re.match(r"(\s*)(```+|~~~+)\s*(\w*)(?: (\d+)$)?", line):
       inner = []
-      while lines and not lines[0].strip().startswith(m[1]): inner.append(lines.pop(0))
+      while lines and not lines[0].strip().startswith(m[2]): inner.append(re.sub(rf"^ {{0,{len(m[1])}}}", "", lines.pop(0)))
       if lines: lines.pop(0)
       while made and made[-1][0] == "t" and not made[-1][2]: made.pop()  # the plate brings its own air
       while lines and not lines[0].strip(): lines.pop(0)
-      made.append(aired(text(*code("\n".join(inner), m[2] or "py"), char=True), "quiet", edge="none", pad=2))
+      made.append(aired(fenced("\n".join(inner), m[3], int(m[4] or 1)), "quiet", edge="none", pad=2))
     elif m := re.match(r"\s*<details( open)?[^>]*>", line):
       body, level = [line[m.end():]], line.count("<details") - line.count("</details>")
       while lines and level > 0: body.append(lines.pop(0)); level += body[-1].count("<details") - body[-1].count("</details>")
@@ -280,25 +305,26 @@ def marked(said):
       head = re.match(r"\s*<summary[^>]*>([\s\S]*?)(</summary>|$)", body)
       made.append(["part", bool(m[1]), short(re.sub(r"</?\w[^>]*>", "", head[1]) if head else "Details"), body[head.end() if head else 0:].strip("\n")])
     elif m := re.fullmatch(r"\s*!\[([^\]]*)\]\(([^)]+)\)\s*", line): made.append(["picture", m[2], m[1]])
-    elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], "bold")))
-    elif m := re.match(r"(\s*)[-*+]\s+\[([ xX])\]\s+(.*)", line): made.append(text(*inline(m[3]), lead=(m[1] + "☐ ", "") if m[2] == " " else (m[1] + "✓ ", "dim"), measure=READS))
+    elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], f"{base} bold".strip())))
+    elif m := re.match(r"(\s*)[-*+]\s+\[([ xX])\]\s+(.*)", line): made.append(text(*inline(m[3], base), lead=(m[1] + "☐ ", "") if m[2] == " " else (m[1] + "✓ ", "dim"), measure=READS))
     elif m := re.match(r"\s*\[\^(\w+)\]:\s+(.*)", line): made.append(text(*inline(m[2], "dim"), lead=(m[1].translate(RAISED) + " ", "faint"), measure=READS))
-    elif m := re.match(r"\s*>\s?\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$", line):
-      hue = {"WARNING": "warn", "CAUTION": "bad"}.get(m[1], "")
-      made.append(text((m[1].capitalize(), f"bold {hue}".strip()), lead=("▎ ", hue or "dim")))
-      while lines and (m := re.match(r"\s*>\s?(.*)", lines[0])): made.append(text(*inline(m[1]), lead=("▎ ", hue or "dim"), measure=READS)); lines.pop(0)
-    elif m := re.match(r"(\s*)([-*+]|\d+[.)])\s+(.*)", line): made.append(text(*inline(m[3]), lead=(m[1] + ("•" if m[2] in "-*+" else m[2]) + " ", "dim"), measure=READS))
-    elif m := re.match(r"\s*>\s?(.*)", line): made.append(text(*inline(m[1], "dim"), lead=("▎ ", "faint"), measure=READS))
+    elif re.match(r"\s*>", line):
+      body = [line]
+      while lines and re.match(r"\s*>", lines[0]): body.append(lines.pop(0))
+      head, *rest = body = [re.sub(r"^\s*> ?", "", one) for one in body]
+      kind = "".join(re.findall(r"^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$", head))
+      made.append(["quote", kind.capitalize(), {"WARNING": "warn", "CAUTION": "bad"}.get(kind, ""), "\n".join(rest if kind else body)])
+    elif m := re.match(r"(\s*)([-*+]|\d+[.)])\s+(.*)", line): made.append(text(*inline(m[3], base), lead=(m[1] + ("•" if m[2] in "-*+" else m[2]) + " ", "dim"), measure=READS))
     elif re.match(r"\s*\|.*\|\s*$", line):
       rows = [line]
       while lines and re.match(r"\s*\|.*\|\s*$", lines[0]): rows.append(lines.pop(0))
-      rows = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
+      rows = [[c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", r.strip().strip("|"))] for r in rows]
       ends = [("middle" if c[0] == ":" else "right") if c[-1:] == ":" else "" for c in rows[1]] if rows[1:] and all(re.fullmatch(":?-+:?", c) for c in rows[1]) else []
       rows = [r for r in rows if not all(re.fullmatch(":?-*:?", c) for c in r)]
       wide = max(map(len, rows)) if rows else 0
-      if rows: made.append(table([[inline(c) for c in r + [""] * (wide - len(r))] for r in rows], ends))
-    elif re.match(r"\s*([-*_])(\s*\1){2,}\s*$", line): made.append(text(("─" * 12, "faint")))
-    else: made.append(text(*inline(line), measure=READS))
+      if rows: made.append(table([[inline(c, base) for c in r + [""] * (wide - len(r))] for r in rows], ends))
+    elif re.match(r"\s*([-*_])(\s*\1){2,}\s*$", line): made.append(text(rest=("─", "line")))
+    else: made.append(text(*inline(line, base), measure=READS))
   return column(*made)
 
 # The doors of a kit.
@@ -363,14 +389,6 @@ def fault(why):
   line = next((f" at line {t.lineno} of {t.filename}" for t in reversed(where) if t.filename in files), "")
   return f"{type(why).__name__}: {why}{line}"
 
-def owned(kit, below, made_):
-  """What a kit adds to the foot opens the settings of that kit by a press, where it names no act of its own."""
-  if not isinstance(made_, list) or made_ is below or made_[0] not in "cr": return made_
-  old = [below, *(below[2] if isinstance(below, list) and below[0] in "cr" else [])]
-  for one in made_[2]:
-    if one not in old and one[0] == "t" and "on" not in one[1] and any(p[0].strip() for p in one[2]) and all(len(p) < 3 for p in one[2]): one[1]["on"] = f"kit {kit}"
-  return made_
-
 def show(name, *x):
   """What a widget shows now, through each kit that wraps it. A widget that fails says so once, and the one below it stands in."""
   layers = brought.get(("widget", name), [])
@@ -380,7 +398,7 @@ def show(name, *x):
     kit, _, _, f, wraps = layers[i]
     below = at(i - 1) if wraps else None
     if kit != "furb": blame(kit)
-    try: return owned(kit, below, f(below)) if name == "foot" and wraps and kit != "furb" else f(below, *x) if wraps else f(*x)
+    try: return f(below, *x) if wraps else f(*x)
     except Exception as why:
       notice(f"{name} of {kit} failed: {fault(why)}", "bad")
       return below if wraps else at(i - 1)
@@ -786,7 +804,7 @@ def breadth():
 def spent(agent=""):
   """What an agent cost so far, or all of them, over each compaction, at list price."""
   those = [m["usd"] for name, m in agents.items() if m.get("usd") is not None and agent in ("", name)]
-  return "less than a cent" if 0 < sum(those) < 0.01 else f"${sum(those):,.2f}" if those else "no price known" if any(m.get("used") and agent in ("", name) for name, m in agents.items()) else ""
+  return f"${sum(those):,.2f}" if those else ""
 missed_models = set()  # each is asked for once
 def ready(model):
   """What the kit of a model says of it: whether it is ready, and who answers for it."""
@@ -1212,7 +1230,7 @@ def receive(kind, *x):
     case ["release" | "releases", *_]: me.releases = True
     case ["key", name]: press(name, over=True)
     case ["type", said]: press("type", said, over=True)
-    case ["paste", said]: press("paste", plain(said).replace("\r", "\n"), over=True)
+    case ["paste", said]: press("paste", plain(said.replace("\r\n", "\n").replace("\r", "\n")), over=True)
     case ["click", name, *_]: pressed(name)
     case ["rest", name]:
       me.rests = name
