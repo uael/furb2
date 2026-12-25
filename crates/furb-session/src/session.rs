@@ -19,14 +19,16 @@ use stream::LOST;
 
 /// No sandbox takes less, in bytes.
 const LEAST: u64 = 25 << 20;
-/// After so much work, in instructions of the interpreter, the pages of a sandbox are saved, so a start plays at most so much again.
-const WORK: u64 = 400_000_000;
+/// After so much work, in instructions of the interpreter, the pages of a sandbox are saved, so a start plays at most so much again, a third of a
+/// second. A save writes some 60 MB, so after a fifth of this the agents of one session wrote 1.5 GB a minute, and the disk gave back what each
+/// save replaced more slowly than they wrote: it lost 0.8 GB a minute.
+const WORK: u64 = 2_000_000_000;
 /// An agent that has no pages yet gets them after so much, some quarter of a second. To begin takes half of it, so one that did little else needs no
 /// 23 MB on the disk.
 const YOUNG: u64 = 1_500_000_000;
 /// After a play of so much, a second or more, the pages go to the disk before the next event. A step that is cut opens the agent from there again, and up to
 /// four times the whole past of a long day played, for minutes each.
-const LONG: u64 = 20 * WORK;
+const LONG: u64 = 4 * WORK;
 /// So many jobs of each kind keep their folder after their end. That of a reply holds its whole conversation.
 const LAST: [(&str, usize); 2] = [("bash", 64), ("reply", 4)];
 /// So much of what an agent is asked stands beside its name.
