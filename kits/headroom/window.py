@@ -18,7 +18,7 @@ def _stands(below, b):
 @wrap("hides")
 def housekeeping(below, a):
   """The program that guards the machine runs as long as the session, for nobody in particular: an agent at rest read as working for hours."""
-  return below or not a.by and a.kind == "bash" and "${FURB_SESSION%/*}" in str(a.words[0])
+  return below or not a.by and a.kind == "bash" and "headroom.py" in str(a.words[0])
 
 its = types.SimpleNamespace(got=None, at=0.0, last=None)  # what the last look at a full machine found, and when
 
