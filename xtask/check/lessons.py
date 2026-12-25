@@ -49,7 +49,7 @@ def missing(law):
     own = ROOT / "xtask/check" / {"xtask/check/breaks.py": "cases", "xtask/check/window.py": "scenes"}.get(check, "") / f"{name}.py"
     if own.parent.name in ("cases", "scenes") and own.is_file(): text += "\n" + own.read_text()
     if not text: told.append(f"no check stands at {check}")
-    elif name and not re.search(rf"[\"']{re.escape(name)}[\"']", text) and name not in (one.name for one in ast.parse(text).body if isinstance(one, ast.FunctionDef)): told.append(f"{check} has no case {name!r}")
+    elif name and not re.search(rf"[\"']{re.escape(name)}[\"']", text) and name not in (one.name for one in ast.parse(text).body if isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef))): told.append(f"{check} has no case {name!r}")
     elif not check.startswith("kits/") and not runs(ROOT / check): told.append(f"no landing runs {check}")
   if at := law.get("at"):
     if not (found := holds(law)): told.append(f"{at} holds no {law['line']!r}")
