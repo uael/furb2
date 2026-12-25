@@ -10,7 +10,6 @@ A line that is played can still be wrong: `mutants.py` says what no law sees in 
 # requires-python = "==3.15.*"
 # [tool.furb.unplayed]
 # when = "after"
-# on = "mac"
 # reads = ["xtask/check/unplayed.py", "xtask/check/unplayed.toml", "xtask/check/orders.py", "crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "kits"]
 # ///
 import os, sys
