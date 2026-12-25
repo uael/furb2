@@ -25,13 +25,11 @@ TOPS = [f"{'../' * n}.git{head}" for n in (*UP, 0) for head in ("", "/HEAD")]  #
 
 NEEDS = "~/.claude/plugins/installed_plugins.json", "~/.codex/config.toml", "$TMPDIR/../../.furb/kits/*/skills/*/SKILL.md"  # with none of these the machine has nothing to tell of plugins or of a kit of this session
 
-def _files(paths, known=None, most=0): return _holds(call("files", paths, known or {}, most, ".", before_reply=True))
-def _holds(a):
+def _files(paths, known=None, most=0, at="."): return call("files", paths, known or {}, most, at, before_reply=_holds())
+def _holds():
   """A look holds the next reply. Once this agent has its list that ends after two seconds: on a busy disk a person waited minutes for a word, and what the look finds is told with the turn after. A copy that begins before its source read the list has none. While a skill that a message names is on its way every look holds to its end, since who names one wants an answer that knows it."""
-  if hasattr(me, "skills") and (in_history("skills") or not me.skills or me.given.get("bare")):
-    late = loop().call_later(2, lambda: any(name in me.skills and name not in _on() for name in getattr(me, "named", ())) or (setattr(a, "before_reply", False), _offer()))
-    a.add_done_callback(lambda _: late.cancel())
-  return a
+  has = hasattr(me, "skills") and (in_history("skills") or not me.skills or me.given.get("bare"))
+  return 2 if has and not any(name in me.skills and name not in _on() for name in getattr(me, "named", ())) else True
 def _ours(paths):
   """Those of the repository of this folder, and none of the folders above it. All that is not found by going up has its place by itself."""
   tops = [path.partition(".git")[0] for path in paths if re.search(r"(^|/)\.git(/HEAD)?$", path)]
@@ -136,14 +134,11 @@ async def _given(name="", *_):
 @on("created", "forget", "back")
 async def listed(*event):
   """Say what each skill is for, when that changed, and give each as (what is said of it, its path, that of its code). The last place that holds a name wins, and what is on is read again."""
-  kit_on = config("kits")
-  kit_on.before_reply = True
-  _holds(kit_on)
+  kit_on = call("config", "kits", "", "", before_reply=_holds())
   me.glances = mine = getattr(me, "glances", 0) + 1
   me.listed = me.cwd
   here = lambda path: path if path[0] in "/~$" or path[:7] == "furb://" else _os.path.normpath(f"{me.cwd}/{path}")
-  there = call("files", ALONE + [f"{top}/skills/*/SKILL.md" for top in (*FAR, *NEAR)] + TOPS, {}, 1, me.cwd, before_reply=True)
-  _holds(there)
+  there = _files(ALONE + [f"{top}/skills/*/SKILL.md" for top in (*FAR, *NEAR)] + TOPS, None, 1, me.cwd)
   machine = await _machine() if hasattr(me, "about") or await _files(NEEDS, most=1) else {}  # held here, since a reload takes it from me while this look waits
   tops = {top: name for name, top in machine.get("plugins", {}).items()}
   me.plugs = [*tops]

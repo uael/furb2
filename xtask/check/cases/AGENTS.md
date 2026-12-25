@@ -15,7 +15,7 @@ How a check is written and played stands in `xtask/check/AGENTS.md`. Here is wha
 
 ## What it reads
 
-- The log only through `Session.rows()`, and that of a real session by its view `entry`. Leave out the kinds `commands`, `files` and `reply`. After a harm use `s.rows(.., agent)` of the others, since `rest()`, `calls()` and `agents()` read each log.
+- The log by `Session.rows()` only, that of a real session by its view `entry`. Skip the kinds `commands`, `files` and `reply`. After a harm use `s.rows(.., agent)` of the others, since `rest()`, `calls()` and `agents()` read and open each log: judge first which the daemon opened.
 - Words that the command does not hold, as `echo a red door | tr a-z A-Z`, since the program stands in the log and in the window too. What a program awaited stands under `from <the program>`: seek it by its text.
 - What a window drew, by the row as it stands and never by its bytes: words that glow come one letter at a time, so `was removed` stood on the screen and never in the output. `head()` in `removed.py` puts the first row together.
 - The first `bash` of `s.calls()` can be one of a kit: take the one that holds your command, as `orphan` in `xtask/check/breaks.py`. What a scripted model says in parts ends each statement by `\n\f`: with `\f` alone it did not run yet, and that `bash` of a kit hid it.

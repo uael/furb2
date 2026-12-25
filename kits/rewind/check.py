@@ -40,7 +40,7 @@ PLANTS = [
   ("the files of a word of a person are not kept, since they were read a short time before", 'if kind != "ask" and began', 'if began'),
   ("a message of an agent has the files read at once, however long that takes", '"ask" if by[:1] == "@" else "reply"', '"ask"'),
   ("the files of an ask of a person are not kept, since it is taken for one of an agent", "by = who if len(text) == 1 else text[-1]", "by = who"),
-  ("the first answer waits until all files are read", "loop().call_later(hold,", "loop().call_later(99,"),
+  ("the first answer waits until all files are read", "before_reply=hold)", "before_reply=bool(hold))"),
   ("files that were read while a program worked count for the moment before it", 'if a.before_reply or works == b["works"]:', "if True:"),
   ("a command that a kit runs for itself counts as work", "if a.by and a.what == (kind, words)), None)", "if a.what == (kind, words)), None)"),
   ("files that were not kept come back as another moment had them", " or then and not then[0][0]:", ":"),

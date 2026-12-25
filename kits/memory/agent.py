@@ -18,11 +18,7 @@ _order, _last = _itertools.count(1), {}  # two looks can run at once, so each te
 
 def _find(paths, known=None, most=0, first=True):
   """A look, whose paths count from the folder of the session, wherever this agent works. It holds the next reply. Once this agent has its files that ends after two seconds: on a busy disk a person waited minutes for a word, and what the look finds is told with the turn after."""
-  a = call("files", paths, known or {}, most, ".", before_reply=first)
-  if first and getattr(me, "risen", False):
-    late = loop().call_later(2, lambda: (setattr(a, "before_reply", False), _offer()))
-    a.add_done_callback(lambda _: late.cancel())
-  return a
+  return call("files", paths, known or {}, most, ".", before_reply=first and (2 if getattr(me, "risen", False) else True))
 def _named(tops): return [path for top in tops for name in _FILES if not _left_out(path := f"{top}/{name}.md")]
 def _left_out(path):
   """Whether this file speaks to somebody else: the settings say so, or it is the ledger of a folder that another agent owns."""
@@ -37,9 +33,9 @@ def _keeps(top):
   return (why := _tops.get(top, "")) in ("up", "own") or why == "wrote" and _mine(top)
 def _sha(text): return _hashlib.sha256(text.encode()).hexdigest()
 def _top(path): return path.rpartition("/")[0]
-def _folders(path, cwd="."):
+def _folders(path, cwd=""):
   """Each folder above a path, and the path itself when it can be one."""
-  path = _pathlib.PurePath(_os.path.normpath(_os.path.join(cwd, path)))
+  path = _pathlib.PurePath(_place(path, cwd))
   return [f"{top}" for top in (*path.parents[::-1], *[path] * (not path.suffix))]
 
 def _copies(heads):
@@ -98,9 +94,9 @@ def _below(first):
 
 async def _works_in():
   """The folders of this agent. One that works in a copy of the project works in what it is a copy of."""
-  tops = _folders(me.cwd)
-  root = me.cwd[:1] in "/~." and await _copy_in(tops)
-  return _folders(me.cwd[len(root) + 1:] or ".") if root else tops
+  tops = _folders(at := _place(me.cwd, ""))
+  root = at[:1] in "/~." and await _copy_in(tops)
+  return _folders(at[len(root) + 1:] or ".") if root else tops
 
 async def _copy_in(tops, heads=None):
   """The nearest of these folders that is a copy of this project."""
@@ -184,7 +180,7 @@ def follow(kind, *words):
   bare = _bare()
   if bare: me.worked = True
   if bare and not mine: return look_above()
-  at = kind != "bash" and _os.path.normpath(_os.path.join(words[1 if kind == "read" else 2], words[0]))
+  at = kind != "bash" and _place(words[0], words[1 if kind == "read" else 2])
   if at and (root := next((top for top, copy in _roots.items() if copy and at.startswith(top + "/")), None)): at = at[len(root) + 1:]  # a step in a copy is one in the folder that it is a copy of
   if bare: return _hold(a, _begins(at))
   if at and at.startswith(("/", "~", "..")): return _hold(a, _far(at, True)) if mine and _unlooked(_folders(at)) else _far(at, kind == "write")
@@ -318,7 +314,7 @@ def _mentions(command, cwd, goes=True):
   for name in re.findall(r"\s(?:-p|--package|--filter|--workspace)[ =]+([^\s;&|]+)", command): found |= dict.fromkeys(top for top in tops if _top(top) and top.rpartition("/")[2] == name)
   for begins, to, word in re.findall(r"([;&|(]\s*)?(?:(?<![^\s;&|(])(cd|-C)\s+)?([^\s;&|<>()=]+)", ";" + command):
     if not to and (begins or "/" not in word and word not in tops) or "://" in word: continue  # the first word is a program, also when it is a path or a folder has its name
-    path = _os.path.normpath(_os.path.join(cwd, word))
+    path = _place(word, cwd)
     if to == "cd": cwd = path
     if to and not goes: continue
     found |= dict.fromkeys(top for top in tops if f"/{top}/" in f"/{path}/")

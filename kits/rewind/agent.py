@@ -155,10 +155,8 @@ async def _keep(kind, place="", row=0, hold=0):
   works_on = b["dirty"]
   b["marks"].append([row, kind, kept])
   try:
-    a = _shell("keep", place, *[was] * bool(was), before_reply=bool(hold))
-    late = loop().call_later(hold, setattr, a, "before_reply", False)
-    try: got = (await a).split("\n")
-    finally: late.cancel()
+    a = _shell("keep", place, *[was] * bool(was), before_reply=hold)
+    got = (await a).split("\n")
     if len(got) < 6: raise Refused(got[0])
   except Refused as why: b["dirty"], b["off"][place], kept[4:] = True, [f"{why}", loop().time() + max(60, 20 * (loop().time() - began)), *[works] * f"{why}".startswith("no git")], [f"{why}"]
   else:

@@ -614,8 +614,11 @@ Text.__add__ = lambda self, more: Text(self.path, str.__add__(self, more), self)
 Text.__radd__ = lambda self, more: Text(self.path, str.__add__(more, self), self)
 
 def _place(path, at):
-  """The one name of a file, from whichever folder it was read."""
-  return path if at in ("", ".") or re.match(r"[/~$]|\w+:", path) else _paths.normpath(f"{at}/{path}")
+  """The one name of a file, from whichever folder it was read and in whichever way its path was written."""
+  if re.match(r"\$|\w+:", path): return path
+  here, home = getattr(me, "places", ("", "~"))
+  whole = _paths.normpath(_paths.join(here, *(re.sub("^~(?=/|$)", lambda _: home, one) for one in (at, path))))
+  return next((name + whole[len(top) + 1:] or "." for top, name in ((here, ""), (home, "~/")) if f"{whole}/".startswith(f"{top}/") and top), whole)
 
 def _held(path, at, wrote=None):
   """What makes the Text of a file as it stands after a read or a write. A text that a program makes for this path, in any way, replaces this one alone."""
@@ -768,7 +771,7 @@ def _untaken(path, why):
   send("say", "@people", "", f"The last change of {path} has a fault and is not in use. The version before it runs on, and {me.name} repairs it.")
 
 def _takes_name(new, who=""):
-  """An agent that lives goes on under another name. What a kit keeps for it alone names it as `of`. After a way back the same name can come twice."""
+  """An agent goes on under another name, which can come twice after a way back. What a kit keeps for it alone names it as `of`."""
   was, me.name = me.name, new
   if new == was: return
   for p in asks.values():
@@ -788,7 +791,7 @@ def _named(x):
 
 Call.__repr__ = Ask.__repr__ = _named
 Call.got = Call.rest = Call.lost = Call.late = ""
-Call.kit = Call.ask = Call.parts = Call.needs = Call._asyncio_future_blocking = None  # the last one, so that gather and wait_for go by __await__
+Call.kit = Call.ask = Call.parts = Call.needs = Call._asyncio_future_blocking = None  # the last, so gather and wait_for go by __await__
 
 def _foreign(a, p):
   """Whether a program that is not of this ask awaits a call."""
@@ -1070,12 +1073,12 @@ def _stuck(p, idle):
   if idle == 4: to_inbox("idle", f"Three replies brought nothing new, and nobody reads what you print. {'say() speaks to the room' if len(asks) == 1 else 'answer(value) gives who asked what he waits for, and ends his ask'}. Or try another way, wait in one program, or answer(Refused(why)).")
 
 def _set(key, value):
-  if key == "machine": me.machine = value
+  if key in ("machine", "places"): setattr(me, key, value)
   if key == "model" and "by" not in me.given: _take(value)  # a task keeps its model
   if key[:5] in ("kits.", "model"): _goes_on("no kit ")  # one may answer for the model now
 
 def _take(name):
-  """This model answers from now on, also what waits for the one before, such as at its limit. The same one again tries once more what was stuck."""
+  """This model answers from now on, also what waits for the one before, such as at its limit. The same one again tries what was stuck."""
   new, me.model = name != me.model, name
   _goes_on()
   if new: _again()
@@ -1145,7 +1148,7 @@ class _Near(dict):
 names["__builtins__"] = _Near(vars(__import__("builtins")))
 
 def _fault(x):
-  """A fault as you read it: the lines of your programs and of kits that led there, and the place itself, unless furb refused what they asked."""
+  """A fault as you read it: the lines of your programs and of kits that led there, and the place itself unless furb refused."""
   if getattr(x, "filename", "") == (program.get() or None): x.add_note("A reply is one Python program, with no prose" + ", and answer(value) ends your ask" * (len(asks) > 1))
   told = [traceback.TracebackException.from_exception(x)]
   for one in told:
@@ -1223,7 +1226,7 @@ def _swap(name, new=None):
 _both = set()  # each verb that two kits give, as told
 
 def _shared():
-  """One of two kits with a verb of the same name hides the other, so that is told once: by the first agent to the people, and to each other agent."""
+  """One of two kits with a verb of the same name hides the other, so that is told once: by the first agent to the people, and to each agent."""
   now, by = set(), {}
   for name, one in kits.items():
     for k in _verbs(one):

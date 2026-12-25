@@ -4,7 +4,7 @@ use crate::{Kit, Known, Mark, Shipped, Stamp, TRUST, Wish};
 use furb_machine::files::{self, Outcome, Places};
 use serde::{Deserialize as _, Serialize, de::{DeserializeOwned, IntoDeserializer as _}};
 use serde_json::{Map, Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, iter, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}, slice, time::Duration};
+use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}, slice, time::Duration};
 use toml_edit::{Document, DocumentMut, Item, Table, TableLike, TomlError, Value as Toml, ser::ValueSerializer};
 use trust::{ELSEWHERE, Thing, Trust, way};
 
@@ -782,13 +782,13 @@ impl Config {
   pub(crate) fn changes(&self, known: &mut Known) -> Vec<(String, Value)> {
     let real = |key: &Key| if key.one.key == "model" { json!(self.model()) } else { key.value.clone() };
     let keys = self.keys.iter().map(|key| (key.one.key.as_str(), real(key), &key.one.default, key.from.clone()));
-    let all = iter::once(("machine", json!(self.machine), &Value::Null, None)).chain(keys);
+    let own = [("machine", json!(self.machine)), ("places", json!([self.places.folder, self.places.home]))];
     let change = |(key, value, default, from): (&str, Value, &Value, Option<(String, usize)>)| {
       let was = known.insert(key.to_owned(), value.clone()).unwrap_or_else(|| default.clone());
       let (file, line) = from.unzip();
       (was != value).then(|| (key.to_owned(), json!(["set", key, value, was, file, line])))
     };
-    all.filter_map(change).collect()
+    own.into_iter().map(|(key, value)| (key, value, &Value::Null, None)).chain(keys).filter_map(change).collect()
   }
 
   /// As the socket gives it.

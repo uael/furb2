@@ -43,7 +43,7 @@ PLANTS = [
   ("a build with no top is no copy", "bool(heads.get(path)) and heads[path][:100] ==", "False and heads[path][:100] =="),
   ("a folder that moved is a copy of its old place for good", 'not in names: del _roots[root]', "not in names: pass"),
   ("two folders with one title are copies", "heads[path][:100] == heads.get(one, '')[:100]", "heads[path][:5] == heads.get(one, '')[:5]"),
-  ("an agent that works in a copy reads its files twice", 'root = me.cwd[:1] in "/~." and await', "root = False and await"),
+  ("an agent that works in a copy reads its files twice", 'root = at[:1] in "/~." and await', "root = False and await"),
   ("a look into a folder brings its files", 'else new if kind == "write" or asked else []', "else new"),
   ("a program that goes over many files of rules reads each whole", ' and any(name == "rules" and at in text for name, text in history)', ""),
   ("a command that looks brings the files", "_mentions(_writes_in(words[0]), words[3], False)", "_mentions(words[0], words[3])"),
@@ -73,7 +73,7 @@ PLANTS = [
   ("a look that ends after a compaction brings back what that let go", "[*places, *by, *gone] if (_brought.get(path) or _top(path)) in _tops]", "[*places, *by, *gone]]"),
   ("what an older kit kept for good stays", " and not _keeps(_brought.get(path) or _top(path))]: del", " and False]: del"),
   ("a text that stands under two names stays under both", '    elif not twin and (held or', '    elif (held or not twin and'),
-  ("a slow look holds the words of a person", '  if first and getattr(me, "risen", False):', "  if False:"),
+  ("a slow look holds the words of a person", 'first and (2 if getattr(me, "risen", False) else True)', "first"),
   ("a copy is asked before it read its rules", 'me.risen = getattr(me, "risen", False) and any(map(_known, _seen))', 'pass'),
   ("rules that an agent read by itself come again", "(part := _read_whole(text))", "(part := None)"),
   ("the files that the settings name beside the agent files are read by nobody", "({} if by else also).items()", "{}.items()"),
@@ -479,6 +479,19 @@ def owner(texts, Walk):
   got = w.do("await write('b', 'x')")
   if ("write", "b") not in w.did: return f"its write is refused: {got}"
 
+def one_name(texts, Walk):
+  """An agent names a file by its short and by its whole path, and works in the folder of the session by its whole path. A change of the file is told once, and its own change of a rule never."""
+  w = tree(texts, Walk, {**HOMES, "src/a.rs": "one", "/w/src/a.rs": "one"}); w.step("set", "places", ["/w", "/home/a"], None, None, None)
+  w.do("me.cwd = '/w'\nawait write('lone/a', 'x')"); w.do("t = await read('lone/AGENTS.local.md')\nawait write(t + chr(10) + 'of mine')")
+  if ("write", "lone/AGENTS.local.md") not in w.did: return f"its write did not go out: {w.did}"
+  w.disk["lone/AGENTS.local.md"] += "\nof mine"; w.now += 700; w.do("await bash('x')"); w.do("await bash('y')")
+  if len(told := said(w, "lone/AGENTS.local.md")) != 1: return f"its own change of a rule is told back: {told[1:]}"
+  w.do("me.cwd = '.'")
+  for path in ("src/a.rs", "./src/a.rs", "/w/src/a.rs"): w.do(f"await read({path!r}, span())")
+  w.do("me.cwd = '/w'\nawait read('src/a.rs', span())")
+  w.disk["src/a.rs"] = w.disk["/w/src/a.rs"] = "one\nof another"; w.step("message", "@ada", "", "", "go on"); w.settle()
+  if (n := "".join(text for name, text in w.furb.history + w.furb.inbox if name == "files").count("+of another")) != 1: return f"one change is told {n} times"
+
 def works(texts, Walk):
   """A file changes while an agent works for long with no message: it reads the change within a minute of work, and what it does with it stays one text."""
   w = tree(texts, Walk, HOMES); w.do("await write('lone/a', 'x')")
@@ -643,4 +656,5 @@ def itself(texts, Walk):
 
 SCENES = {"a file of the person has a second name": linked, "many words come in a minute": seldom, "the rules of a project stand in files of another program": more, "the look below ends before that above": behind, "a copy of an agent that was not asked yet": fresh, "a person speaks during the first look": rises, "others change files that an agent has before it": away, "a compaction keeps a file that others changed": cut, "a compaction keeps the older of two reads": older, "an agent reads the rules by itself": itself, "a look ends after a compaction": crossed, "one file has several names": named, "a landing on a busy disk": slow, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a copy of one folder": part, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a program goes over all files of rules": counts, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
-  "an older look answers last": late, "rules outlive a compaction": forgets}
+  "an older look answers last": late, "rules outlive a compaction": forgets,
+  "a file has a short path and a whole one": one_name}

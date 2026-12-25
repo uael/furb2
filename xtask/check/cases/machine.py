@@ -11,6 +11,8 @@ def machine(s):
   _, _, place = first[0][1].partition(", in ")
   home = s.env.get("HOME") or os.environ["HOME"]
   law(place and os.path.realpath(home + place[1:] if place[0] == "~" else place) == os.path.realpath(s.work), "the folder of the session is told as", first[0])
+  s.answer(s.ask("places", "say(f'one name: {_place(me.places[0] + \"/a/../b\", \"c\")}, {_place(me.places[1] + \"/b\", \"\")}'); answer(1)"))
+  law("one name: b, ~/b" in str(s.said("say")), "a file of this folder and one of the home, by their whole paths, are named", s.said("say"))
   s.again(); s.answer(s.ask("b", "answer(1)"))
   law(told() == first, "a start that changed nothing tells it again", told())
 

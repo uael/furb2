@@ -187,7 +187,8 @@ impl Config {
 
   /// Each setting that is not what `known` says, by its key, with the event that tells it to a session. `known` then holds the new values.
   /// The first is `machine`, which nobody sets: the system that furb runs on, the time zone and the folder of the
-  /// session, such as `macos aarch64, Europe/Paris, in ~/src/shop`.
+  /// session, such as `macos aarch64, Europe/Paris, in ~/src/shop`. The second is `places`: that folder and the home of the person, each whole,
+  /// so that an agent knows a file by one name in whichever way its path was written.
   pub fn changes(&self, known: &mut Known) -> Vec<(String, Value)> { self.0.changes(known) }
 
   /// The model with which an agent begins that was given none.
