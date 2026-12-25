@@ -7,7 +7,7 @@ import io, pathlib, re, subprocess, tarfile
 
 WIDE = 140
 ALLOWED = {"Rust": 15_600, "Python": 8_000}  # the owner alone moves these, and from here they only fall. Each has its own, so what goes from one language into the other is no cut
-TEXTS = {"AGENTS.md": 8_000, "SKILL.md": 24_000}  # the most signs of each, four to a token: skills.py tells one that has more, and land.py refuses what adds to it
+TEXTS = {"AGENTS.md": 8_000, "SKILL.md": 24_000, "kits/README.md": 14_200}  # the most signs of each, four to a token: skills.py tells one that has more, and land.py refuses what adds to it. That of the kits has 2,500 words by its criterion
 DOC = re.compile(r"//(!|/(?!/))")  # rustc takes four slashes for a plain comment
 
 def split(name, text):

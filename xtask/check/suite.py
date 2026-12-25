@@ -6,13 +6,17 @@
   watch         here: what became red since the last look, as [name of an agent, text] in JSON. A run that goes on is read too, group by group
   held NAME..   here: ends with 0 when these checks held there on the files that they read now, and else says which did not
 
+  reds          here: what is red on main now, by who owes it. land.py takes from who broke one nothing but its repair
+  gives NAME WHO  here: hands a red check to who broke it
+  green N       here: ends with 0 when the last N whole runs held with nothing red and nothing by chance
+
 A check that held is not played again before a file that it reads changes: its proof goes from run to run in a cache. `on = "mac"` in the head of a check plays it on macOS, `on = "cargo"` beside the tests, whose machine keeps what cargo compiled for the next run, and `on = "here"` never there,
 since it needs a login or a session of this machine. While a run goes on GitHub holds the newest push alone back, and that one proves those before it too."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: the workflow and the expert of the tools call it
 # ///
-import importlib, json, math, os, pathlib, re, subprocess, sys, time
+import fcntl, importlib, json, math, os, pathlib, re, subprocess, sys, time
 sys.dont_write_bytecode = True
 import cloud
 door = importlib.import_module("all")  # all.py, whose name is also a function of Python
@@ -22,7 +26,9 @@ GOAL = 45  # seconds that a group shall take
 AGAIN = 60  # seconds after which no red check of a group begins its second play, so many that are red hold back no verdict
 CORES = {"ubuntu-latest": 4, "macos-15": 3}
 STEADY = 8  # runs on end in which a check that broke must hold, before a commit is named as what broke it
+DAY = 86400  # seconds for which one that chance broke stands on the list
 READS = 30  # seconds after which a look keeps what it read and leaves the rest to the next one
+LOCKS = []
 SHELF = "refs/verdicts/"  # RUN-ATTEMPT-GROUP at origin: `verdicts`, and `out` with all that the checks said
 
 def due():
@@ -71,7 +77,7 @@ def words():
   """git in the repository that holds the verdicts alone, as they stand at origin now. In that of the work each look took the lock of its packed refs, for which a commit of a landing then waited in vain."""
   home = above()
   while (origin := subprocess.run(["git", "remote", "get-url", "origin"], cwd=home, capture_output=True, text=True).stdout.strip()) and (pathlib.Path(origin) / ".git").is_dir(): home = pathlib.Path(origin)  # the copy of a try
-  if not (at := cloud.shelf(home) / "verdicts.git").exists(): subprocess.run(["git", "init", "-q", "--bare", at], check=True)
+  if not (at := cloud.shelf(home) / "verdicts.git").exists(): subprocess.run(["git", "init", "-q", "--bare", at], check=True); subprocess.run(["git", "--git-dir", at, "config", "maintenance.auto", "false"], check=True)  # tidy() of land.py packs it
   subprocess.run(["git", "--git-dir", at, "fetch", "-q", "--no-tags", "--prune", origin, f"+{SHELF}*:{SHELF}*"], check=True, timeout=50)
   return at, lambda *asked, **more: subprocess.run(["git", "--git-dir", at, *asked], stdout=subprocess.PIPE, **{"text": True, "check": True} | more).stdout
 
@@ -121,25 +127,64 @@ def end():
 
 def kept(home): return cloud.shelf(home) / "suite.json"
 
-def known(home): return {"seen": [], "green": {}, "red": {}, "shaky": {}, "once": {}} | json.loads(kept(home).read_text() if kept(home).exists() else "{}")
+def known(home): return {"seen": [], "green": {}, "red": {}, "shaky": {}, "once": {}, "owes": {}} | json.loads(kept(home).read_text() if kept(home).exists() else "{}")
+
+def alone(home):
+  """Takes the lock of the note for who reads it and writes it again, until this program ends."""
+  LOCKS.append(open(cloud.shelf(home) / "suite.lock", "a")); fcntl.flock(LOCKS[-1], fcntl.LOCK_EX)
+
+def keeps(home, state): new = kept(home).with_suffix(".new"); new.write_text(json.dumps(state)); new.replace(kept(home))
+
+def reds():
+  """Each check that is red on main, by who owes it, and each that chance broke in the last day."""
+  state = known(above()); ago = lambda at: f"{(time.time() - at) / 3600:.1f} h"
+  for who in sorted({who for row in state["owes"].values() for who in row["who"]}):
+    print(who, *(f"  {name}, {ago(row['since'])}{', and holds his landings' * row['made']}: {row['fault'][:160]}" for name, row in state["owes"].items() if who in row["who"]), sep="\n")
+  if chance := {name: row for name, row in state["once"].items() if time.time() - row[1] < DAY}: print("by chance, and held alone", *(f"  {name}, {row[0]} times, the last {ago(row[1])} ago: {row[2][:160]}" for name, row in chance.items()), sep="\n")
+  print(f"{len(state['owes'])} red, {sum(row['made'] for row in state['owes'].values())} hold who broke them")
+
+def gives(name, who):
+  """Hands a red check to who broke it, when watch() named another."""
+  home = above(); alone(home); state = known(home)
+  if name not in state["owes"]: sys.exit(f"no check {name} is red. Red are {' '.join(state['owes'])}")
+  state["owes"][name] |= {"who": [who], "made": True}; keeps(home, state); print(f"{who} owes {name} now, and lands nothing else before it")
+
+def green(many):
+  """Whether each of the last runs of the suite that went to their end held whole, those on Linux and those on macOS: no check red, none by chance, none with no verdict. A check with a proof on the same files is not played again."""
+  look = words()[1]; refs = look("for-each-ref", "--format=%(refname)", SHELF).split(); good = True
+  runs = sorted((ref[:-4] for ref in refs if ref.endswith("-end")), key=lambda run: -int(run[len(SHELF):].split("-")[0])); seen = {"Linux": 0, "macOS": 0}
+  for run in runs:
+    last = json.loads(look("show", f"{run}-end:verdicts")); groups = last["groups"]
+    kind = "macOS" if groups and all(group["machine"].startswith("macos") for group in groups) else "Linux"
+    if "cancelled" in last["jobs"].values() or seen[kind] >= many: continue
+    seen[kind] += 1; found = {}
+    for n in range(len(groups)):
+      if f"{run}-{n}" in refs: found |= json.loads(look("show", f"{run}-{n}:verdicts"))["found"]
+    lacks = [f"{name}: {one['head'][:100]}" for name, one in found.items() if not one["held"]] + [f"{name}: held at the second play" for name, one in found.items() if one.get("once")] + [f"{name}: no verdict" for group in groups for name in group["checks"].split() if name not in found]
+    good &= not lacks; print(f"{kind} {last['sha'][:9]} run {run[len(SHELF):]}: {len(found)} played, {len(lacks)} wrong", *(f"  {one}" for one in lacks), sep="\n")
+  return not (good and seen["Linux"] >= many)
 
 def above(): return pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
 
 def watch():
-  home, told, state = above(), {}, known(above())
-  cloud.going(home); at, look = words()
-  landed = {row["title"]: row["who"] for row in map(json.loads, (home / ".git/team/lines.jsonl").read_text().splitlines()[-6000:]) if row.get("kind") == "landed" and row.get("ok")}
+  home, told = above(), {}
+  cloud.going(home); at, look = words(); alone(home); state = known(home)
+  landed = {row["title"].partition("\n")[0]: row["who"] for row in map(json.loads, (home / ".git/team/lines.jsonl").read_text().splitlines()[-6000:]) if row.get("kind") == "landed" and row.get("ok")}
   address = re.sub(r"^git@([^:]+):|\.git$", lambda m: f"https://{m[1]}/" if m[1] else "", git("remote", "get-url", "origin"))
   def red(name, one, sha, ref):
     """Who made it red: of the commits since it held those that changed a file that its fault names, else what it reads. The owner of the check alone hears of one that never held there, that was stopped at its bound, or that more than two could have broken: one stopped check had once told eight agents."""
-    if name in state["red"]: return
+    if name in state["red"]:
+      if name in state["owes"]: state["owes"][name]["sha"] = sha  # a repair counts until a run that holds it is red
+      return
     state["red"][name] = sha
     held = state["green"].get(name + one.get("on", ""))  # one that moved to another machine never held there
     since = lambda places: [row.split("\t") for row in git("log", "--no-merges", "--format=%h\t%s", f"{held}..{sha}", "--", *places).split("\n") if row] if held and places else []
     named = sorted({path for line in one["said"] for path in re.findall(r"[\w.-]+(?:/[\w.-]+)+\.\w+", line)} - {one["file"]})
-    makers, shaky = {}, state["shaky"].get(name, 0) or "stopped" in one["head"]
+    makers, stopped = {}, "stopped" in one["head"]; shaky = stopped or state["shaky"].get(name, 0)
     for commit, title in since(named) or since([*filter(None, one["places"])]): makers.setdefault(landed.get(title, door.owner((named or [one["file"]])[0])), []).append(f"{commit} {title}")
-    if shaky or len(makers) > 2: makers = {door.owner(one["file"]): [row for rows in makers.values() for row in rows]}
+    made = held and makers and not shaky and len(makers) < 3
+    if not made: makers = {"dx" if stopped else door.owner(one["file"]): [row for rows in makers.values() for row in rows]}  # a bound that is met is the work of the tools
+    state["owes"][name] = {"who": [*makers], "made": bool(made), "first": sha, "sha": sha, "since": int(time.time()), "fault": next((line for line in one["said"] if "no fault" not in line), one["head"])[:300], "ref": ref}
     first = "\n".join(f"  {line}" for line in one["said"][:8])
     why = f"It held on {held[:9]}{', but chance or its bound breaks it too' * bool(shaky)}" if held else "It never held there, so the check itself can be wrong on that machine, and .github/AGENTS.md says what it lacks"
     for who, own in (makers or {door.owner(one["file"]): []}).items():
@@ -155,16 +200,21 @@ def watch():
     one = json.loads(look("show", f"{ref}:verdicts")); run = ref[:-4]
     if not ref.endswith("-end"):
       for name, row in one["found"].items():
-        if not row["held"]: red(name, row, one["sha"], ref); state["shaky"][name] = STEADY; continue
-        state["green"][name + row.get("on", "")] = one["sha"]; state["red"].pop(name, None)
-        state["shaky"][name] = STEADY if row.get("once") else max(0, state["shaky"].get(name, 0) - 1)
-        if row.get("once"): state["once"][name] = state["once"].get(name, 0) + 1
-        if row.get("once") and state["once"][name] % 3 == 0: told.setdefault("dx", []).append(f"`{name}` failed once at GitHub in {state['once'][name]} runs, the last on {one['sha'][:9]}, and held each time when it played alone: {' | '.join(row['once'])[:600]}")
+        if not row["held"]: red(name, row, one["sha"], ref); continue
+        was = state["red"].pop(name, None); state["owes"].pop(name, None); state["green"][name + row.get("on", "")] = one["sha"]
+        chance = row.get("once") or was and not git("log", "-1", "--format=%h", f"{was}..{one['sha']}", "--", *row["places"])  # red and then green with nothing changed
+        state["shaky"][name] = STEADY if chance else max(0, state["shaky"].get(name, 0) - 1)
+        if not row.get("once"): continue
+        many, at_, _ = state["once"].get(name, [0, 0, ""]); state["once"][name] = [many + 1, int(time.time()), row["once"][0]]
+        if time.time() - at_ > DAY: told.setdefault(door.owner(row["file"]), []).append(f"`{name}` failed once at GitHub on {one['sha'][:9]} and held when it played alone, so chance breaks it and it proves nothing. It counts as red until it held for a day: {' | '.join(row['once'])[:600]}")
     else:
       silent = [group["checks"] for n, group in enumerate(one["groups"]) if f"{run}-{n}" not in refs]
       if silent or "failure" in [one["jobs"][name] for name in ("plan", "furb-mac")]: told.setdefault("dx", []).append(f"The suite on {one['sha'][:9]} gave no verdict on {'; '.join(silent) or 'any check'}: {one['jobs']}. {address}/actions/runs/{run[len(SHELF):].split('-')[0]}")
+  if {*state["red"]} and seen - {*state["seen"]}:  # a check that has another name now is red for nobody
+    names = {name for name, check in door.found(door.tree("plan")).items() if check.get("shares", [name]) == [name]}  # one that plays in parts has no verdict of its own
+    for part in ("red", "owes", "once"): state[part] = {name: one for name, one in state[part].items() if name in names}
   state["seen"] = [ref for ref in refs if ref in seen]
-  new = kept(home).with_suffix(".new"); new.write_text(json.dumps(state)); new.replace(kept(home))
+  keeps(home, state)
   print(json.dumps([[who, "\n\n".join(texts)] for who, texts in told.items()]))
 
 def held(names):
@@ -186,4 +236,7 @@ if __name__ == "__main__":
     case ["end"]: end()
     case ["watch"]: watch()
     case ["held", *names] if names: sys.exit(held(names))
+    case ["reds"]: reds()
+    case ["gives", name, who]: gives(name, who)
+    case ["green", many]: sys.exit(green(int(many)))
     case _: sys.exit(__doc__)

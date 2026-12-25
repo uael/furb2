@@ -13,6 +13,7 @@ the index of the folder again and again. Each planted fault is one in land.py or
 import ast, itertools, os, re, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
+import lines
 from kills import ROOT, TMP, goes, sweep
 from placed import CP, begins, edits, ended, small
 
@@ -223,8 +224,9 @@ def walls(box, plant=None):
   whole, fresh = count.read_text(), itertools.count(); rust.parent.mkdir(parents=True)
   def wall(n, kind="Rust"): count.write_text(re.sub(rf'(?m)^(ALLOWED = .*"{kind}": )[\d_]+', rf"\g<1>{n}", whole))
   def holds(n): rust.write_text("".join(f"fn a{next(fresh)}() {{}}\n" for _ in range(n)))  # new ones each time, since a line that comes back as it was is one that a landing took out by mistake
-  for n, ago in (9, 6), (4, 5): holds(n); git("add", rust, at=main); git("commit", "-qm", f"feat: {n} lines, {ago} hours ago", "--", rust, at=main, GIT_COMMITTER_DATE=f"{int(time.time()) - ago * 3600} +0000")
-  wall(1); holds(8); stands = git("rev-parse", "main", at=main); code, said = land("feat: Four lines", "crates/furb-wall")
+  holds(4); git("add", rust, at=main); git("commit", "-qm", "feat: Four lines", "--", rust, at=main)
+  high = lines.held("main", main)["Rust"]
+  wall(high); holds(8); stands = git("rev-parse", "main", at=main); code, said = land("feat: Eight lines", "crates/furb-wall")
   if not code or "adds 4 lines of Rust" not in said or "0 stood free" not in said or git("rev-parse", "main", at=main) != stands: return f"four lines above the wall gave {code}: {said}"
   holds(1); code, said = land("chore: A cut", "crates/furb-wall")
   if code: return f"a cut gave {code}: {said}"
@@ -232,13 +234,9 @@ def walls(box, plant=None):
   if code: return f"two lines where a cut had made room gave {code}: {said}"
   holds(6); code, said = land("feat: Three lines", "crates/furb-wall")
   if not code or "1 stood free" not in said: return f"three lines where one stood free gave {code}: {said}"
-  wall(12_000); holds(8); code, said = land("feat: Below the wall", "crates/furb-wall")
-  if code: return f"five lines below the wall gave {code}: {said}"
-  wall(1); holds(2); code, said = land("chore: Another cut", "crates/furb-wall")
-  if code: return f"a second cut gave {code}: {said}"
-  holds(8); code, said = land("feat: What stood a moment ago", "crates/furb-wall")
-  if code: return f"six lines that a cut had just taken out gave {code}: {said}"
-  wall(1); rust.write_text("//! What it is.\n" * 9 + "fn b() {}\n" * 8 + "#[cfg(test)]\nmod tests {\n  fn c() {}\n}\n")
+  wall(1); holds(4); code, said = land("feat: What stood a moment ago", "crates/furb-wall")
+  if not code or "adds 1 lines of Rust" not in said: return f"a line that a cut had just taken out, above the wall, gave {code}: {said}"
+  rust.write_text("//! What it is.\n" * 9 + "fn b() {}\n" * 3 + "#[cfg(test)]\nmod tests {\n  fn c() {}\n}\n")
   code, said = land("fix: As many lines as go", "crates/furb-wall")
   if code: return f"as many lines as go, with a test and words, gave {code}: {said}"
   wall(1, "Python"); text = main / "crates/furb-wall/a.py"; text.write_text("# one\n"); rust.unlink()
@@ -266,10 +264,7 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("a law begins with a line that stands nowhere", ' or (law["at"], law["line"]) not in known)', ")", "a law that quotes no line", laws),
   ("Rust grows above the wall", "if free < 0", "if free < -10 ** 9", "above the wall gave", walls),
   ("Rust below the wall is refused", "if free < 0", "if free < 10 ** 6", "had made room gave", walls),
-  ("a cut gives no room to others", 'f"--before={ROOM} hours ago", ', "", "had made room gave", walls),
   ("Python has no wall", '"crates/*.rs", "crates/*.py")', '"crates/*.rs")', "from one language into the other", walls),
-  ("a cut gives no room when main rose since", "*since})]", "})]", "had just taken out gave", walls),
-  ("a height of long ago gives room", 'f"--since={ROOM} hours ago"', '"--since=9 hours ago"', "above the wall gave", walls),
   ("a change of the window waits for each build", 'program, fault = (last / "furb", "") if same', 'program, fault = (last / "furb", "") if []', "waits for the build of a program", beside),
   ("a window is given to all before it was looked at", 'fault = looked(at, last, said.append)', 'stand(at, ready); fault = looked(at, last, said.append)', "a window that is slower", beside),
   ("a build lands on the main from which it began", 'if not brings and on == made(', 'if not brings or on == made(', "that text had moved", beside),

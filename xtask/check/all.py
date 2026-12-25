@@ -410,10 +410,11 @@ def main(words):
   return not (played(sorted(left, key=lambda row: -cost(row[0])[0]), FREE if bench or "CI" in os.environ else None) and good)
 
 def hooked(folder):
-  """Puts the hooks of this repository in place, since git takes none from a clone. One that a person has there stays his: it gets another name, and ours calls it first."""
+  """Puts the hooks of this repository in place, since git takes none from a clone, and turns off the packing that git begins by itself after a commit or a fetch: nine ran at once in one folder, and the commit of main was gone for two minutes. land.py packs, one at a time. One that a person has there stays his: it gets another name, and ours calls it first."""
   folder.mkdir(exist_ok=True)
   with open(PROOFS / "hooks.lock", "w") as lock:
     if fcntl: fcntl.flock(lock, fcntl.LOCK_EX)  # two first checks at once would take ours for his
+    if git("config", "--default", "", "maintenance.auto").strip() != "false": git("config", "maintenance.auto", "false")
     for name, text in ("post-commit", HOOK), ("pre-commit", GUARD), ("reference-transaction", REFS):
       hook, own = folder / name, folder / f"{name}.own"
       stands = hook.read_text(errors="replace") if hook.exists() else ""

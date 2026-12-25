@@ -103,6 +103,7 @@ def played(source, only=""):
       """A person has a hook of his own there, which refuses one commit."""
       own = root / ".git/hooks/pre-commit"; own.parent.mkdir(exist_ok=True); own.write_text(f"#!/bin/sh\necho mine >> {root.parent}/hooked\n[ ! -e {root.parent}/refuse ]\n"); own.chmod(0o755)
       ran, code, told = check(); again = check()[2]
+      if subprocess.run(["git", "-C", root, "config", "maintenance.auto"], capture_output=True, text=True).stdout.strip() != "false": told += "git packs by itself"
       git("commit", "-q", "--allow-empty", "-m", "two"); (root.parent / "refuse").write_text("")
       try: git("commit", "-q", "--allow-empty", "-m", "three"); told += "it took a commit that his hook refuses"
       except subprocess.CalledProcessError: pass
@@ -112,7 +113,7 @@ def played(source, only=""):
       except ProcessLookupError: return False
       return True
     laws = [
-      ("his hook", hooks, lambda ran, code, told: ran == ["mine", "mine"] and code == 1 and "told twice" not in told and "his hook refuses" not in told and (root / ".git/hooks/pre-commit.own").exists()),
+      ("his hook", hooks, lambda ran, code, told: ran == ["mine", "mine"] and code == 1 and "told twice" not in told and "git packs by itself" not in told and "his hook refuses" not in told and (root / ".git/hooks/pre-commit.own").exists()),
       ("the first run", lambda: check(), lambda ran, code, told: ran == ["falls", "holds", "killed"] and code and "the bridge is out" in told and "holds: holds (" in told),
       ("what held", lambda: check(), lambda ran, code, told: "holds" not in ran and "held before on the same files: holds" in told),
       ("a kill", lambda: (root.parent / "calm").write_text("x") and check(), lambda ran, code, told: "killed" in ran and "killed: holds (" in told),

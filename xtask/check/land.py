@@ -97,25 +97,29 @@ def takes_back(base, now):
       came, went = brought - gone, gone - brought - was
       if len(came) > 1 and came <= was and not came & new and went and went <= new: yield name, old
 
-ROOM = 3  # hours for which a cut of lines is room for others
-
 def fattens(before, now):
-  """What to say when these commits add more lines that ship than they take out, of Rust or of the Python outside of the kits, and the tree then stands above the wall of lines.py and above the most that main held in the last ROOM hours: so a cut is room for others until then, and for nobody after. The wall alone was red after each landing, stopped none, and was passed by 5,000 lines in 17 hours before the owner saw it."""
+  """What to say when these commits add more lines that ship than they take out, of Rust or of the Python outside of the kits, and the tree then stands above the wall of lines.py. What main held before gives no room: while it did, for three hours, main stood at 15,692 of 15,600 lines, and only a check that stops nobody said so."""
   def ships(commit, name): code, text = ran("git", "show", f"{commit}:{name}"); return {} if code else lines.ships(name, text)
   counted, came = ("--", "crates/*.rs", "crates/*.py"), {kind: {} for kind in lines.ALLOWED}
   for name in must("git", "diff", "--name-only", "--no-renames", before, now, *counted).splitlines():
     was, new = ships(before, name), ships(now, name)
     for kind in {*was, *new}: came[kind][name] = new.get(kind, 0) - was.get(kind, 0)
   more = {kind: sum(files.values()) for kind, files in came.items() if sum(files.values()) > 0}
-  if not more: return ""
-  whole = lines.held(now, ROOT)
-  since = ran("git", "rev-list", f"--since={ROOM} hours ago", before, *counted)[1].split()
-  old = ran("git", "rev-list", "-1", f"--before={ROOM} hours ago", before)[1].strip()
-  with ThreadPoolExecutor(8) as pool: stood = [*pool.map(lambda commit: lines.held(commit, ROOT), {before, old or before, *since})]
+  whole = lines.held(now, ROOT) if more else {}
   for kind, n in more.items():
-    wall = max(lines.ALLOWED[kind], *(one[kind] for one in stood)); free = wall - whole[kind]
-    if free < 0: return f"nothing moved: this adds {n} lines of {kind} that ship, and then main holds {whole[kind]:,}, where it may hold {wall:,} now and the owner allows {lines.ALLOWED[kind]:,}. {max(0, free + n):,} stood free. Find the simpler idea that needs fewer, or wait for a cut that lands: {', '.join(f'{name} {n:+}' for name, n in sorted(came[kind].items(), key=lambda one: -one[1]) if n)}"
+    free = lines.ALLOWED[kind] - whole[kind]
+    if free < 0: return f"nothing moved: this adds {n} lines of {kind} that ship, and then main holds {whole[kind]:,}, where the owner allows {lines.ALLOWED[kind]:,}. {max(0, free + n):,} stood free. Find the simpler idea that needs fewer, take out as many with this, or wait for a cut that lands: {', '.join(f'{name} {n:+}' for name, n in sorted(came[kind].items(), key=lambda one: -one[1]) if n)}"
   return ""
+
+def owes(before, one):
+  """What to say to who broke a check that is red on main, by the note that suite.py keeps, when he lands something else than its repair: a red check that stopped nobody stayed red, and new ones hid behind it. `Mends: NAME` in the body lets a repair pass, that of somebody else too, and frees who broke it until a run that holds this repair is red again. An agent and those that it copied from itself, as window and window-rest, are one here, since a copy ends and its fault stays."""
+  who, note = os.environ.get("FURB_BY", "").partition("@")[0].partition("-")[0], ROOT / ".git/cloud/suite.json"
+  red = json.loads(note.read_text()).get("owes", {}) if who and note.exists() else {}
+  mends = lambda text: {name for row in re.findall(r"(?m)^Mends: (.+)$", text) for name in re.findall(r"[\w-]+", row)}
+  if mends(must("git", "log", "-1", "--format=%B", one)) & {*red}: return ""
+  for name, row in red.items():
+    if not row["made"] or who not in {by.partition("-")[0] for by in row["who"]} or name in mends(ran("git", "log", "--format=%B", f"{row['sha']}..{before}")[1]): continue
+    return f"nothing moved: the check `{name}` is red on main, and by its fault you broke it: {row['fault']}\nIts repair comes before anything else of yours: land it with a line `Mends: {name}` below the title. See the fault here: `cargo xtask try main -- cargo xtask check {name}`, and at GitHub: `cargo xtask try main --cloud -- 'cargo xtask check {name}'`. When a commit of somebody else broke it, `python3 xtask/check/suite.py gives {name} WHO` hands it to him, with your reason in a word to him"
 
 def torn(base, now):
   """Each file into which this one brings the marks of a conflict that nobody settled."""
@@ -206,7 +210,7 @@ def joined(own, on, brings=False):
 def swells(before, now):
   """Each AGENTS.md and each skill that these commits make longer than it may be, or longer still. Told alone, eight of them grew on for an afternoon, and each agent that changes something there reads all of it."""
   for name in must("git", "diff", "--name-only", "--no-renames", "--diff-filter=AM", before, now, "--", *(f":(glob)**/{one}" for one in lines.TEXTS)).splitlines():
-    most, (gone, old), (_, text) = lines.TEXTS[name.rsplit("/", 1)[-1]], *(ran("git", "show", f"{at}:{name}") for at in (before, now))
+    most, (gone, old), (_, text) = next(most for one, most in lines.TEXTS.items() if name.endswith(one)), *(ran("git", "show", f"{at}:{name}") for at in (before, now))
     was, new = 0 if gone else len(old), len(text)
     if new > max(was, most): yield f"{name} has {new // 4:,} tokens and may hold {most // 4:,}: take out as much as you add"
 
@@ -216,8 +220,9 @@ def sound(one):
   with ThreadPoolExecutor(8) as pool:
     names, texts, shown = pool.submit(misnamed, one), pool.submit(judged, one), pool.submit(public.faults, ROOT, f"{before}..{one}")
     long, laws = pool.submit(lambda: [*swells(before, one)]), pool.submit(unheld, before, one)
-    fat, marks, said, undone = pool.submit(fattens, before, one), pool.submit(torn, before, one), pool.submit(must, "git", "log", "--format=%B", f"{before}..{one}"), pool.submit(lambda: [*takes_back(before, one)])
+    owed, fat, marks, said, undone = pool.submit(owes, before, one), pool.submit(fattens, before, one), pool.submit(torn, before, one), pool.submit(must, "git", "log", "--format=%B", f"{before}..{one}"), pool.submit(lambda: [*takes_back(before, one)])
   if shown := shown.result(): sys.exit(f"nothing moved: {public.refusal(shown)}")
+  if owed := owed.result(): sys.exit(owed)
   if fat := fat.result(): sys.exit(fat)
   if long := long.result(): sys.exit(f"nothing moved: {'. '.join(long)}")
   if laws := laws.result(): sys.exit(f"nothing moved: xtask/check/lessons.toml rests a law on a line that stands nowhere there with this, so its fault could come back unseen: {'; '.join(laws)}. Name there the line that holds it, or bring it back, and land that file with this")
@@ -328,6 +333,7 @@ def land(own, brings=False, draft=False, urgent=False):
 
 NOTE = ROOT / ".git/ready.json"  # which main was tried last, whether it has a fault that the one before had not, and what all hear of it
 NOW = ROOT / ".git/ready.now"  # the last commit that mends what stops people: target/ready takes it at once
+LOOSE = 3000  # objects of git in files of their own, above which they are packed
 EACH = 1800  # seconds between two moves of target/ready: each stops the session in which a person works for up to a minute
 
 def tried(): return json.loads(NOTE.read_text()) if NOTE.exists() else {"main": "", "fault": False}
@@ -446,8 +452,10 @@ def tidies():
   if lock := grabs("tidy"): subprocess.Popen([sys.executable, "-B", __file__, "tidy"], stdin=subprocess.DEVNULL, stdout=open(ROOT / ".git/tidied", "w"), stderr=subprocess.STDOUT, pass_fds=[lock.fileno()], start_new_session=True)
 
 def tidy(ready, builds):
-  """Takes away the builds of before but two, for who read the name a moment ago, and those that a landing can still try."""
+  """Takes away the builds of before but two, for who read the name a moment ago, and those that a landing can still try. Then it packs what git wrote loose, as the one program here that may: all.py turns off the maintenance that git begins by itself, of which nine ran side by side, each with -d, and took the commit of main away."""
   clear(sorted((one for one in builds.iterdir() if one != ready.resolve() and time.time() - one.stat().st_mtime > REST), key=lambda one: one.stat().st_mtime)[:-2])
+  for at in filter(pathlib.Path.exists, (ROOT / ".git", ROOT / ".git/cloud/verdicts.git")):
+    if int(must("git", "--git-dir", at, "count-objects").split()[0]) > LOOSE: must("git", "--git-dir", at, "repack", "-d", "-l", "-q", "--geometric=2", "--write-midx")
 
 def clear(olds):
   """Take away each of these builds that nobody needs. No other line deletes one."""

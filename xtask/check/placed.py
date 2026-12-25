@@ -357,6 +357,25 @@ def swells(box, plant=None):
     code, said = landing("text", "x\n" * rows, name)
     if code: return f"a text that {how} is refused: {said}"
 
+def owes(box, plant=None):
+  """What is wrong when somebody broke a check that is red at GitHub: he lands its repair and nothing else before it, and so do the copies of him. Everybody else lands on, and so does he after his repair, until a run that holds it is red again."""
+  main, landing = laid(box, plant); note = main / ".git/cloud/suite.json"; note.parent.mkdir(exist_ok=True); file = "crates/furb-agent/text/engine.py"
+  def red(made=True): note.write_text(json.dumps({"owes": {"tells": {"who": ["maker"], "made": made, "sha": git("rev-parse", "main", at=main), "fault": "planted: it fell"}}}))
+  red(made=False); code, said = landing("guess", "# guess\n", FURB_BY="maker@1")
+  if code: return f"one of whom it is only a guess that he broke it gets {code}: {said}"
+  red(); stands = git("rev-parse", "main", at=main)
+  for who in "maker", "maker-rest":
+    code, said = landing("more", f"# more of {who}\n", FURB_BY=f"{who}@1")
+    if code != 1 or "planted: it fell" not in said or git("rev-parse", "main", at=main) != stands: return f"{'a copy of ' * (who != 'maker')}who broke a check lands something else, with {code}: {said}"
+  code, said = landing("another", "# another\n", FURB_BY="another@1")
+  if code: return f"who broke nothing gets {code}: {said}"
+  (main / file).write_text("# mended\n"); code, said = alone(box, main, "test: A repair\n\nMends: tells", file, FURB_BY="maker@1")
+  if code: return f"a repair of who broke it gets {code}: {said}"
+  code, said = landing("later", "# later\n", FURB_BY="maker@1")
+  if code: return f"who broke it gets this after his repair: {code}: {said}"
+  red(); code, said = landing("again", "# again\n", FURB_BY="maker@1")
+  if code != 1: return f"a check that is red again with its repair stops nobody: {code}: {said}"
+
 def told(box, plant=None):
   """What is wrong when a landing breaks a check of texts whose file it brings: it is refused with the words of that check, and one that main breaks already stops nobody."""
   main, landing = laid(box, plant); name = "kits/web/tells.md"
@@ -472,13 +491,18 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("what others save while a landing writes is lost", "if open_(name) == stands:", "if True:", "saved meanwhile is lost", saves),
   ("a link that is still holds a build back", "pushed(push, until, now)", "pushed(push, until + 10 ** 6, now)", "a link that is still", links),
   ("nobody learns what origin has", '"main..origin/main"', '"main..main"', "what origin has", links),
+  ("who broke a check lands on", "if owed := owed.result()", "if owed := []", "who broke a check lands something else", owes),
+  ("a copy of who broke it lands on", '.partition("@")[0].partition("-")[0]', '.partition("@")[0]', "a copy of who broke a check", owes),
+  ("a repair frees for good", "f\"{row['sha']}..{before}\"", "before", "is red again with its repair", owes),
+  ("a repair frees nobody", " or name in mends(ran(", " or [] == mends(ran(", "after his repair", owes),
+  ("a guess holds who broke nothing", 'not row["made"] or', "[] or", "only a guess", owes),
   ("a new interpreter reaches nobody", ".read_bytes() != (new", ".read_bytes() != (last", "another interpreter", kept),
 ]
 
 def main():
   base = goes(TMP / f"furb-placed/{os.getpid()}"); sweep(base.parent)
   try:
-    parts = [part for part in (turns, refuses, judges, kept, together, broken, hears, stands, misnamed, swells, told, reuses, saves, links) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    parts = [part for part in (turns, refuses, judges, kept, together, broken, hears, stands, misnamed, swells, owes, told, reuses, saves, links) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
     plants = [plant for plant in PLANTS if plant[4] in parts]
     plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]
