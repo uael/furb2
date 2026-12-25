@@ -63,7 +63,7 @@ class Palette(Dialog):
   def takes(self, value):
     line_ = self.stem + value
     more_ = [g for g in call("complete", sorts("complete")[f"/{self.of}"], line_ + " ") or [] if g[0].startswith(line_ + " ")]
-    if (way := self.of == "model" and mending(line_)) or not more_: return self.runs(way or f"/{self.of} {line_}")
+    if (way := self.of == "model" and mending(line_)) or not more_: return self.runs(way or f"/{self.of} {with_level(line_) if self.of == 'model' else line_}")
     self.stem = line_ + " "
     self.sets("")
   def choices(self):
@@ -128,6 +128,7 @@ class Palette(Dialog):
       case "enter" if those: self.does(those[self.pick % len(those)])
       case "click" if x[0].startswith("choose ") and int(x[0][7:]) < len(those): self.does(those[int(x[0][7:])])
       case "up" | "down" | "ctrl+r" if those: self.pick = (self.pick + (-1 if name == "up" else 1)) % len(those)
+      case "left" | "right" if self.caret == len(self.value) and leveler(1 if name == "right" else -1): pass
       case "tab" if those and not self.of and (also := those[self.pick % len(those)].also): also()
       case "wheelup" | "wheeldown" | "pageup" | "pagedown" if those: self.pick = max(0, min(len(those) - 1, self.pick + (3 if name[:5] == "wheel" else 8) * (1 if name.endswith("down") else -1)))
       case "enter" | "click" | "up" | "down" | "tab" | "shift+tab": pass
@@ -192,7 +193,7 @@ def listed_deeds(below):
     name_ = text(*called_, cut=True, right="  " if roomy or p.of else None, **({"w": min(p.broad, 60, me.width - 22)} if p.of else {"w": max(32, min(54, me.width * 3 // 10))} if roomy else {"grow": True}))
     slash_, key_, *ink_ = one.tells or (one.slash, keyed(one.key))
     slash_ = [text((slash_, ink_ and ink_[0] or ("" if on_ else "faint")), w=tells_, cut=True)] * (not p.of)
-    return row(text("  ", *[one.sign] * bool(one.sign and not one.under), w=4), name_, *slash_, *[rest_] * (roomy or bool(p.of)), *[text((f"{key_:>{keys_}}", "" if on_ else "dim"), w=keys_)] * (not p.of and keys_ > 2), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
+    return row(text("  ", *[one.sign] * bool(one.sign and not one.under), w=4), name_, *slash_, *[rest_] * (roomy or bool(p.of)), *(level_bar(one.name) if on_ and p.of == "model" else []), *[text((f"{key_:>{keys_}}", "" if on_ else "dim"), w=keys_)] * (not p.of and keys_ > 2), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
   return plate(column(*[drawn_(*one) for one in lines[p.first:p.first + high]]), "float", edge="level", pad=0)
 
 @wrap("dialog")
@@ -215,7 +216,7 @@ def _(below):
   if not (p := palette_()) or not p.on or me.tip: return below
   those = fitting()
   one = those[p.pick % len(those)] if those else None
-  return hints(("↑ ↓", "move", ""), ("enter", "select" if p.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
+  return hints(("↑ ↓", "move", ""), ("enter", "select" if p.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("← →", "effort", "")] * bool(levels_of(lit_model())[0]), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
 
 @wrap("offers")
 def _(those): return [("ctrl+p", "sessions" if beside_others() else "palette", "ctrl+p"), *(those or [])]

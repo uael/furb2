@@ -472,6 +472,9 @@ def effort(w):
   w.until("high +in use"); w.until("default +chosen by script")
   w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default"); w.until("┃ half a message")
   w.type("\x15/effort default\r"); w.until(r"to main +script +default effort"); w.press(*w.find("default effort")); w.until("default +chosen by script, in use")
+  w.type("\x1b"); w.until("Search commands"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search commands)"); w.press(*w.find("(?<=to main   )script")); w.type("scrip"); w.until("← default effort →"); w.until("← → effort"); w.type("\x1b[C\x1b[C"); w.until("← high →"); w.shown("levels")  # one list settles both
+  w.type("\r"); w.until("to main +script +high")
+  w.type("/model scrip"); w.until("← high →"); w.press(*w.find("←(?= high)")); w.until("← low →"); w.type("\r"); w.until("/model script/low"); w.type("\r"); w.until("to main +script +low")
 
 def paused(w):
   """A paused agent stands as paused beside its name, with why and one press that lets it go on, and never as a question above the input. What he says to it ends the pause."""
@@ -1127,6 +1130,7 @@ PLANTS = {
   "pictures": '@wrap("screen")\ndef _(page): painted.clear(); return page\n',
   "paused": '@widget("top")\ndef silent(): return text("furb", right=("to main   script", "dim"))\n',
   "lands": '@on("open")\ndef lost(*_): state("draft").text = ""\n',
+  "effort": '@click("level")\ndef dead(by): pass\n',
   "versions": '@wrap("side")\ndef same(below):\n  for a in calls.values():\n    if a.kind == "reply" and a.value and len(a.value) > 2: a.value[2].pop("version", None)\n  return below\n',
   "tilde": '@wrap("screen")\ndef whole(page): me.home = ""; return page\n',
   "homed": "",  # main() takes the HOME of its own away
