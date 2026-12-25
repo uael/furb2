@@ -1,0 +1,7 @@
+reload_memory: holds (39.9 s, 15 of processor)
+breaks-8: holds (80.7 s, 80 of processor)
+run: holds (29.7 s, 9 of processor)
+plants-1: holds (76.4 s, 80 of processor)
+stories: holds (2.8 s, 1 of processor)
+breaks-5: holds (121.3 s, 239 of processor)
+walks-1: holds (13.3 s, 24 of processor)
