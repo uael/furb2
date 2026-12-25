@@ -34,7 +34,8 @@ PLANTS = [
   ("a file that is gone shifts the times of the others", "|| echo 0; done", "|| true; done"),
   ("a git that ended early is told as no change", "ended() {", "ended() { return 0; } # {"),
   ("a file that nobody can read fails the look", "|| [ $? -lt 128 ] || ended\nbig=", "|| ended\nbig="),
-  ("two first looks at once in a folder without git lose one", "until git init -q --template= >/dev/null 2>&1 || [ $n = 50 ]; do n=$((n + 1)); sleep 0.1; done", "git init -q --template= >/dev/null 2>&1"),
+  ("two first looks at once in a folder without git lose one", "until git init -q --template= >/dev/null 2>&1 || [ $n = 50 ] || [ ! -d \"$shelf\" ]; do n=$((n + 1)); sleep 0.1; done", "git init -q --template= >/dev/null 2>&1"),
+  ("a look makes the folder of a session anew that somebody moved", '(cd "$TMPDIR/../.." && mkdir -p ".furb/rewind/${shelf##*/}/info")', 'mkdir -p "$shelf/info"'),
   ("a large file that furb writes for a moment is named", "--exclude-standard -- . ''' + _OURS + ''' >", "--exclude-standard >"),
 ]
 
@@ -46,7 +47,7 @@ class Place:
       if isinstance(one, ast.Assign) and one.targets[0].id in ("_MARK", "_TOP", "_FITS", "_STORE", "_OURS", "_ALL", "_KEEP", "_DIFF", "_TIMES", "_DROP", "_PUT"): exec(ast.unparse(one), names)
     self.scripts = names
     (base / "bin").mkdir(parents=True); (self.work / "deep").mkdir(parents=True); (base / "s/ada/tmp").mkdir(parents=True); (base / "home").mkdir()
-    (base / "bin/du").write_text(f'#!/bin/sh\nfor one; do [ -d "$one" ] && echo "$one" >> "{base}/walked"; done\nexec /usr/bin/du "$@"\n'); (base / "bin/du").chmod(0o755)
+    (base / "bin/du").write_text(f'#!/bin/sh\n[ ! -e "{base}/moves" ] || mv "{base}/s" "{base}/away"\nfor one; do [ -d "$one" ] && echo "$one" >> "{base}/walked"; done\nexec /usr/bin/du "$@"\n'); (base / "bin/du").chmod(0o755)
     self.git("init", "-q"); (self.work / "a").write_text("one\n"); (self.work / ".gitignore").write_text("free\n"); (self.work / "deep/own").write_text("own\n")
     self.git("add", "."); self.git("-c", "user.name=ada", "-c", "user.email=ada@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "first")
 
@@ -185,6 +186,14 @@ def both(at):
     with concurrent.futures.ThreadPoolExecutor(4) as looks: got = [*looks.map(lambda _: at.run("_KEEP"), range(4))]
     assert all(not code and out.split("\n")[-4] == got[0][1].split("\n")[-4] for code, out in got), got
 
+def moved(at):
+  """A person moves or deletes the session while a look runs. The look ends, and makes nothing at the place where the session stood."""
+  at.work = at.base / "moving"; (at.work / "deep").mkdir(parents=True); (at.work / "deep/list.csv").write_text("a\n"); (at.base / "moves").touch()
+  for n in range(2):  # the store is not made yet, and then it stands
+    code, out = at.run("_KEEP"); assert code and not (at.base / "s").exists(), (n, code, out, [*(at.base / "s").rglob("*")][:9])
+    (at.base / "moves").unlink(); (at.base / "away").rename(at.base / "s")
+    assert not at.run("_KEEP")[0]; (at.base / "moves").touch(); (at.work / "deep/list.csv").write_text("a\nb\n")
+
 def stuck(at):
   """A file that git may not read is passed over. When git ends early, as at a filter that is not there, the look fails with the words of git, and an older tree is never told as that of now."""
   was, _ = at.keep(); (at.work / "a").write_text("two\n"); (at.work / "shut").write_text("x\n"); (at.work / "shut").chmod(0)
@@ -196,7 +205,7 @@ def stuck(at):
     assert code and "could not read them: fatal" in out and "gone" in out, (code, out)
 
 PLANTS = [one for one in PLANTS if not sys.argv[1:] or any(words in one[0] for words in sys.argv[1:])]  # all of them take over two minutes, so name yours while you repair
-CASES = above, bare, both, clean, one_change, times, told, weeks, large, inside, stuck
+CASES = above, bare, both, moved, clean, one_change, times, told, weeks, large, inside, stuck
 
 def fault(case, text):
   with tempfile.TemporaryDirectory(prefix="furb-rewind-") as base:

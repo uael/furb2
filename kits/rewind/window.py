@@ -273,7 +273,7 @@ def begins():
 
 def rests():
   """Whether esc twice takes a message back here: else it stops what runs, or leaves a view."""
-  lies = not me.beside and (show("list open") or getattr(state("context"), "open", False))  # what lies over a narrow window goes first
+  lies = not me.beside and show("list open")  # what lies over a narrow window goes first
   return not (lies or draft.text or dialogs or view.agent != me.first or begins() or any(a.by for a in running() if a.kind != "ask"))
 
 @wrap("offers")

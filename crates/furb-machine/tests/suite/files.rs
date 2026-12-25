@@ -176,6 +176,15 @@ fn a_link_to_nothing_yet_leads_to_its_file() {
   }
 }
 
+/// Going back deleted a file that had stood there before the write, since nothing said so.
+#[test]
+fn a_write_says_what_stood_there() {
+  let path = place("before").join("p");
+  let put = |text: &str, seen: Option<&str>| plan(path.clone(), "p", text.to_owned(), &Basis::Seen(seen.map(|old| digest(old.as_bytes())))).unwrap().make(MARK, || false).unwrap().value;
+  assert!(put("one", None)["before"].is_null());
+  assert_eq!(put("two", Some("one"))["before"], digest(b"one"));
+}
+
 /// A text of more than 4 MiB stood on the disk, and after a kill the agent read that its write had failed.
 #[test]
 fn a_large_write_that_stands_is_told_so() {

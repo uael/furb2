@@ -600,6 +600,7 @@ class Walk:
     self.saw[path] = sha(text)
 
   def give(self, name, value=None, error=None):
+    if self.open[name][0] == "write" and error is None and not isinstance(value, dict): value = {"before": self.basis[name]}  # as the machine says what stood there
     if self.open[name][0] == "write" and error is None and (error := self.put(*self.open[name][2][:3], self.basis[name])): value = None
     if error is None and self.open[name][0] in ("read", "files"): self.saw |= {path: sha(text) for path, text in (value if self.open[name][0] == "files" else [(self.open[name][2][0], value)] * isinstance(value, str))}
     if self.open[name][0] == "read" and self.open[name][2][0] == "shown" and error is None: self.looks["asked"] += 1

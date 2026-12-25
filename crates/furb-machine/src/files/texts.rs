@@ -91,7 +91,8 @@ pub(crate) fn make(change: Change, mark: &str, stopped: impl FnOnce() -> bool) -
   let path = real.display();
   // Something else than furb can write here too, such as a command.
   match Write::new(&real, before.as_deref(), &after, mark).put(&text, stopped).map_err(|why| format!("{path}: {why}"))? {
-    Put::Stands => Ok(Got { value: json!(text.len()), seen: vec![(path.to_string(), after)] }),
+    // Who takes the write back later deletes a file only when nothing stood there.
+    Put::Stands => Ok(Got { value: json!({"before": before}), seen: vec![(path.to_string(), after)] }),
     Put::Stopped => Err(format!("{path}: it was stopped before it changed anything")),
     Put::Other => Err(format!("{path} changed while it was written: read it again")),
     Put::Aside(at) => Err(format!("{path} changed while it was written: read it again. {}", lost(&at))),

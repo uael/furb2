@@ -16,28 +16,33 @@ async def revert(name, back=False):
   for one in those:
     if one not in b: raise Refused(f"What stood in the file before {one} is not known here. rewind(row, talk=False) takes back all files since a row")
     path, at, new, hunks, *_ = b[one]
+    if hunks is None: raise Refused(f"{path} stays as it is, since what stood there before {one} is not known here")
     if (key := _place(path, at)) not in files:
       try: now = await call("read", path, at, made=_held(path, at), before_reply=True)
       except Refused:
         if not (new and back): raise
         now = None
-      files[key] = [now, now, path, at]
+      files[key] = [now, now, path, at, []]
     now = files[key][1]
+    files[key][4].append(one)
     if new and back:
       if now is not None: raise Refused(f"{path} stands there already")
       files[key][1] = "".join(hunks[0][3])
     elif new:
-      if now.splitlines(True) != hunks[0][3]: raise Refused(f"{path} was new with {one} and changed since, so it stays: take back the later changes first")
+      if now is not None and now.splitlines(True) != hunks[0][3]: raise Refused(f"{path} was new with {one} and changed since, so it stays: take back the later changes first")
       files[key][1] = None
+    elif now is None: raise Refused(f"{path} was gone between {one} and a later change, so it stays as it is")
     else: files[key][1] = _patched(one, now, hunks, back)
   if not files: raise Refused("Name a write, such as write12")
-  for was, then, path, at in files.values():
-    if then is not None: await call("write", path, then, at, was.base if was is not None else None, made=_held(path, at, then), before_reply=True); continue
-    await call("bash", _GONE, path, 60, at, before_reply=True)
-    _bases.pop(_place(path, at), None)
-    me.rewind["dirty"] = True
-  for one in those: b[one][4:] = [] if back else ["gone"]
-  paths, name = _few([path for *_, path, _ in files.values()]), " ".join(those)
+  for was, then, path, at, ids in files.values():
+    if then is not None: await call("write", path, then, at, was.base if was is not None else None, made=_held(path, at, then), before_reply=True)
+    else:
+      got = await call("bash", _GONE, path, 60, at, before_reply=True)
+      if got[0]: raise Refused(f"{path} stays: {got[1].strip()[-200:]}")
+      _bases.pop(_place(path, at), None)
+      me.rewind["dirty"] = True
+    me.rewind.setdefault("turns", []).extend([loop().row, one, back] for one in ids)
+  paths, name = _few([one[2] for one in files.values()]), " ".join(those)
   return f"Brought back what {name} changed in {paths}" if back else f"Reverted {paths}: {name} had made it, so it is gone" if then is None and len(files) == 1 else f"Reverted {paths}: what {name} changed is gone, and all else stays"
 
 def _patched(name, now, hunks, back):
@@ -55,13 +60,33 @@ def _patched(name, now, hunks, back):
     rows[spot:spot + len(lines)] = one[put]
   return "".join(rows)
 
-def _wrote(id, path, text, at, base):
-  """Keep what a write changed, as [first line, the lines there, first line, the lines in their place] with three lines around. The texts themselves go from the memory with a compaction."""
+def _row(id): return int(re.sub(r"\D", "", id) or 0)
+def _there(id, to=float("inf")):
+  """Whether a change of this agent stands in its file, now or as it was at a row. turns holds each time that one was taken back or made again."""
+  return _row(id) <= to and next((back for row, one, back in reversed(me.rewind.get("turns", [])) if one == id and row <= to), True)
+
+def _text_of(sha):
+  """The text of that digest, when this agent holds it still."""
   held = (one.result() if isinstance(one, Call) and one.done() and not one.cancelled() and not one.exception() else one for one in [*names.values()])
-  old = next((one for one in held if isinstance(one, Text) and one.base == base), None) if base else ""
-  if old is None or len(text) > 1_000_000: return
-  was, now, b = old.splitlines(True) if base else [], text.splitlines(True), me.rewind.setdefault("wrote", {})
-  b[id] = [path, at, not base, [[i, was[i:j], k, now[k:l]] for g in _matcher(was, now).get_grouped_opcodes(3) for i, j, k, l in [(g[0][1], g[-1][2], g[0][3], g[-1][4])]] or [[0, [], 0, []]]]
+  return next((f"{one}" for one in held if isinstance(one, Text) and one.base == sha), None)
+
+def _writes(id, path, text, at, base):
+  """A write begins. What stood there is told by its end alone, and by then a program can have let that text go."""
+  small = len(text) <= 1_000_000
+  me.rewind.setdefault("going", {})[id] = [path, at, f"{text}" if small else None, _text_of(base or _bases.get(_place(path, at))) if small else None]
+
+def _wrote(id, value=None, error=None):
+  """Keep what a write changed once it stands, as [first line, the lines there, first line, the lines in their place] with three lines around. The texts themselves go from the memory with a compaction.
+  Only the machine knows whether a file stood there, so without its word the change is kept as one that nobody can take back: it would delete the file of somebody else."""
+  if not (one := me.rewind.get("going", {}).pop(id, None)) or error: return
+  path, at, text, old = one
+  before = value.get("before", "unknown") if isinstance(value, dict) else "unknown"
+  if before and (old is None or _hashlib.sha256(old.encode()).hexdigest() != before): old = _text_of(before)
+  b = me.rewind.setdefault("wrote", {})
+  b[id] = [path, at, before is None, None]
+  if text is not None and (before is None or old is not None):
+    was, now = [] if before is None else old.splitlines(True), text.splitlines(True)
+    b[id][3] = [[i, was[i:j], k, now[k:l]] for g in _matcher(was, now).get_grouped_opcodes(3) for i, j, k, l in [(g[0][1], g[-1][2], g[0][3], g[-1][4])]] or [[0, [], 0, []]]
   for one in [*b][:-400]: del b[one]
 
 async def unsay(row=0):
@@ -88,7 +113,7 @@ async def unsay(row=0):
   _moved()  # what waited for the answer to it goes on
   for f in hooks["unsaid"]: start(f, row, who, text)
 
-import shlex, time as _time
+import hashlib as _hashlib, shlex, time as _time
 # marks holds a row, "ask" or "rest", and what was kept there: the tree and the commit, the top of the repository, the folder, and the time and size of each file too large to keep
 vars(me).setdefault("rewind", {"said": [], "marks": [], "dirty": True, "off": {}, "since": 0, "works": 0, "ran": []})
 # spans: when a command or a write of this agent ran, as [begin, end], with 0 and its name while it runs. What changed at no such time is of another hand. watch: since when they are known
@@ -124,13 +149,14 @@ case "$(cd; pwd -P)/" in "${here%/}"/*) echo "no git repository holds them, and 
 each() { find . \\( -name node_modules -o -name .venv -o -name __pycache__ -o -name .DS_Store \\) -prune -o "$@" 2>/dev/null || true; }
 [ "$(each -print | head -n 2001 | wc -l)" -le 2000 ] && [ "$(each -type f -print0 | xargs -0 -r du -k -- 2>/dev/null | awk '$1 <= 20000 { sum += $1 } END { print sum + 0 }' || true)" -le 50000 ] ||
   { echo "no git repository holds them, and without one furb keeps no more than 2,000 files and 50 MB"; exit 1; }
-[ -e "$shelf/made" ] || { mkdir -p "$shelf/info"; printf '%s\\n' node_modules/ .venv/ __pycache__/ .DS_Store > "$shelf/info/exclude"; n=0
+# From inside the folder of the session: by its whole path this would make that folder anew, once a person moved or deleted the session meanwhile
+[ -e "$shelf/made" ] || { (cd "$TMPDIR/../.." && mkdir -p ".furb/rewind/${shelf##*/}/info"); printf '%s\\n' node_modules/ .venv/ __pycache__/ .DS_Store > "$shelf/info/exclude"; n=0
 # Two first looks at once meet at the lock of its settings, where git ends with 128 for one of them: that one waits and tries again
-until git init -q --template= >/dev/null 2>&1 || [ $n = 50 ]; do n=$((n + 1)); sleep 0.1; done; touch "$shelf/made"; }
+until git init -q --template= >/dev/null 2>&1 || [ $n = 50 ] || [ ! -d "$shelf" ]; do n=$((n + 1)); sleep 0.1; done; touch "$shelf/made"; }
 fi
 '''
 _STORE = '''export GIT_OBJECT_DIRECTORY="$all/furb/$week" GIT_ALTERNATE_OBJECT_DIRECTORIES="$all/objects" GIT_INDEX_FILE="$own/furb.index.$$"
-[ -d "$GIT_OBJECT_DIRECTORY" ] || mkdir -p "$GIT_OBJECT_DIRECTORY"
+[ -d "$GIT_OBJECT_DIRECTORY" ] || { mkdir "$all/furb" 2>/dev/null || true; mkdir "$GIT_OBJECT_DIRECTORY" 2>/dev/null || [ -d "$GIT_OBJECT_DIRECTORY" ] || { echo "the folder in which furb keeps files is gone"; exit 1; }; }
 '''
 _OURS = " ".join(f"':(exclude,glob)**/.*{mark}'" for mark in ("[0-9a-f]" * 8 + ".part", "[0-9a-f]" * 8 + ".new", ".[0-9]*-[0-9]*.part"))  # what furb writes beside a file for a moment, as crates/furb-machine names it
 _KEEP = _TOP + _FITS + _STORE + '''began="$GIT_OBJECT_DIRECTORY/began"; last= found='? ' big=
@@ -240,8 +266,9 @@ def _elsewhere(at):
   return at >= b["watch"] and not any(begin - 2 <= at and (len(ends) > 1 or at <= ends[0] + 2) for begin, *ends in b["spans"])
 
 @on("done")
-def _ends(id, value=None, *_):
+def _ends(id, value=None, error=None, *_):
   """A command that left a part of it running goes on changing files, so its time has no end."""
+  _wrote(id, value, error)
   for one in [one for one in me.rewind["spans"] if one[2:] == [id]]:
     if not (isinstance(value, list) and any("still runs" in f"{told}" for told in value[3:])): one[1:] = [_now()]
 
@@ -250,15 +277,20 @@ def _names(text):
   rows = text.split("\0")[:-1]
   return dict(zip(rows[1::2], rows[::2]))
 
+def _open():
+  """The writes that still run: whether they reach their file is not known, so nobody takes them back."""
+  return {id: [*one[:2], False, None] for id, one in me.rewind.get("going", {}).items() if id in calls}
+
 async def _unwrite(to, undo, why):
-  """With no copy of all files from then each write of this agent is taken back by itself, as far as its lines still stand."""
-  went, left, wrote = {}, [], {}
-  for id, (path, at, _, _, *gone) in me.rewind.get("wrote", {}).items():
-    if int(re.sub(r"\D", "", id)) > to and not gone: wrote.setdefault(_place(path, at), (path, []))[1].append(id)
-  if not wrote: return f"The files stay as they are, since furb has no copy of them from then{why}."
+  """With no copy of all files from then each write of this agent is taken back by itself, as far as its lines still stand. What was taken back by then and stood at that row comes again, so it is undone the same way."""
+  went, left, turns = {}, [], {}
+  b = me.rewind["wrote"] = me.rewind.get("wrote", {}) | _open()
+  for id, (path, at, *_) in b.items():
+    if (now := _there(id)) != _there(id, to): turns.setdefault((not now, _place(path, at)), (path, []))[1].append(id)
+  if not turns: return f"The files stay as they are, since furb has no copy of them from then{why}."
   await _keep("ask", me.cwd, undo, hold=120)  # so going back can be undone
-  for path, ids in wrote.values():
-    try: await revert(" ".join(ids)); went[path] = ids
+  for (back, _), (path, ids) in sorted(turns.items(), key=lambda one: one[0][0]):
+    try: await revert(" ".join(ids), back); went[path] = ids
     except Refused as x: left.append(f"{x}.")
   if went: left.insert(0, f"Files restored: {_few(went)}. furb has no copy of all files from then{why}, so only what the agent wrote went back, and what a command changed stays.")
   return "\n".join(left)
@@ -275,7 +307,7 @@ async def _restore(to, undo, put=True):
   for place in dict.fromkeys([me.cwd, *(kept[3] for *_, kept in b["marks"])]):
     b["dirty"] = True; await _keep("ask", place, undo, hold=120)
     if not (now := b["marks"][-1][2])[0]: unread[place] = now[4]
-  told, marks = [], [m for m in b["marks"] if m[2][0]]
+  told, stay, marks = [], [], [m for m in b["marks"] if m[2][0]]
   for top in dict.fromkeys(m[2][2] for m in marks):
     here = [m for m in marks if m[2][2] == top]
     at = max((i for i, m in enumerate(here) if m[0] <= to), default=0)
@@ -308,7 +340,9 @@ async def _restore(to, undo, put=True):
     if left := [path for path in change if path in others]: told.append(f"These stay as they are, since they also changed while you were at rest: {_few(left)}.")
     if away: told.append(f"These stay as they are, since no command or write of yours ran when they last changed: {_few(away)}.")
     if was[1] != now[1]: told.append(f"Commits stay in git: HEAD was {was[1][:10] or 'none'} then and is {now[1][:10] or 'none'}.")
+    stay += [f"/{top}/{path}" for path in [*away, *(path for path in change if path in others)]]
   if not put: return "\n".join([*told, DONE]) if told else "The files stay as they are, and none changed since then."
+  if not unread: b.setdefault("turns", []).extend([[loop().row, id, _there(id, to)] for id, (path, at, *_) in b.get("wrote", {}).items() if _there(id) != _there(id, to) and not any(one.endswith("/" + _place(path, at).lstrip("./~")) for one in stay)])
   b["dirty"] = True
   await _keep("ask", hold=120)
   if not told and b["off"].get(me.cwd): return f"The files stay as they are, since furb has no copy of them: {b['off'][me.cwd][0]}."
@@ -341,7 +375,7 @@ async def _go(to, note, files, past, copy):  # talk is a verb of the engine
   if not past: await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
   # With the talk nothing is waited for before the call: what a person sends meanwhile would stand in the way that is left, and nobody would answer it. A look that this cuts was of work that is looked at again
   if not past: return f"{(told := await _restored(row, undo))}\n{_stays(_since(row))}{f'rewind({undo}, talk=False) undoes it.' * ('Files restored' in told)}".strip()
-  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "wrote": {id: one for id, one in me.rewind.get("wrote", {}).items() if int(re.sub(r"\D", "", id)) > row}, "ran": me.rewind.get("ran", []), "spans": me.rewind["spans"], "watch": me.rewind["watch"], "who": asking.get().who, "said": next((said for at, _, said in me.rewind["said"] if at == row), ""), "again": row == me.rewind.get("undo"), "undos": [*me.rewind.get("undos", []), undo], "about": own, "by": asking.get().id})
+  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "wrote": {id: one for id, one in (me.rewind.get("wrote", {}) | _open()).items() if _row(id) > row}, "turns": me.rewind.get("turns", []), "ran": me.rewind.get("ran", []), "spans": me.rewind["spans"], "watch": me.rewind["watch"], "who": asking.get().who, "said": next((said for at, _, said in me.rewind["said"] if at == row), ""), "again": row == me.rewind.get("undo"), "undos": [*me.rewind.get("undos", []), undo], "about": own, "by": asking.get().id})
 
 def _stood_at(to, given):
   """Where the agent stands again, in words of a person."""
@@ -353,15 +387,13 @@ async def _came(to, given):
   """Here again: the files follow, and then who asked for it hears."""
   if not given: return
   ran = given.get("ran", [])
-  me.rewind |= {"marks": given["marks"], "wrote": me.rewind.get("wrote", {}) | given.get("wrote", {}), "ran": ran, "spans": given.get("spans", []), "watch": given.get("watch", _now()), "dirty": True, "undo": given["undo"], "undos": given.get("undos", [])}  # undos: each row that brings back a way, also one left long ago
+  me.rewind |= {"marks": given["marks"], "wrote": me.rewind.get("wrote", {}) | given.get("wrote", {}), "turns": [*given.get("turns", [])], "ran": ran, "spans": given.get("spans", []), "watch": given.get("watch", _now()), "dirty": True, "undo": given["undo"], "undos": given.get("undos", [])}  # undos: each row that brings back a way, also one left long ago
   for one in me.rewind["spans"]:
     if one[2:] and int(re.sub(r"\D", "", one[2])) >= to: one[1:] = [_now()]  # what ran since then is stopped by now
   hears = lambda told: given["who"] and send("say", given["who"], given["about"], f"{_stood_at(to, given)}. {told}", False)  # how to undo it stands in the window, where he presses it
   told, again = "The files stay as they are.", given.get("again")
   if not given["files"]: hears(told)  # he chose that, and the names are for the agent, which no longer knows its work
   if given["files"] or not again: told = await _restored(given["to"], given["undo"], given["files"])
-  if given["files"]:
-    for one in given.get("wrote", {}): me.rewind["wrote"][one][4:] = ["gone"]
   if not again: told = f"{told}\n{_stays(_since(given['to'], ran))}".strip()
   to_inbox("back", f"{told}\nrewind({given['undo']}) undoes it.\n{given['note']}".strip())
   if given["files"]: hears(told)
@@ -385,8 +417,8 @@ async def _said(who, to, about, *text):
 async def _did(kind, *words):
   if kind in ("bash", "write") and not _own(kind, *words):
     me.rewind["dirty"] = True
-    if one := next((a for a in calls.values() if a.by and a.what == (kind, words)), None):  # what a kit runs for itself is no work of the agent
-      if kind == "write" and one.kit not in kits: _wrote(one.id, *words)
+    if one := next((a for a in reversed([*calls.values()]) if a.by and a.what == (kind, words)), None):  # what a kit runs for itself is no work of the agent
+      if kind == "write" and one.kit not in kits: _writes(one.id, *words)
       me.rewind["works"] += 1
       me.rewind["spans"].append([_now(), 0, one.id])
       if len(me.rewind["spans"]) > 3000: del me.rewind["spans"][:1000]; me.rewind["watch"] = me.rewind["spans"][0][0]

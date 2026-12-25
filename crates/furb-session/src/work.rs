@@ -182,7 +182,7 @@ pub(crate) async fn run(task: Task) -> Done {
     Task::Plan { call, real, new, basis, was } => {
       let planned = apart(move || {
         if let Some((path, before, after, mark)) = was && files::stands(&path, before.as_deref(), &after, &mark)? {
-          return Ok(Err(Got { value: json!(true), seen: vec![(path.display().to_string(), after)] }));
+          return Ok(Err(Got { value: json!({"before": before}), seen: vec![(path.display().to_string(), after)] }));
         }
         files::plan(real, &new.path, new.text, &basis).map(Ok)
       }).await;
@@ -313,4 +313,27 @@ async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
       How::Stopped => Err(format!("it was stopped. It wrote:\n{out}")),
     }
   }).await
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use compio::runtime::Runtime;
+  use furb_machine::files::digest;
+  use std::{env, process};
+
+  /// Who goes back deletes a file only when the end of its write says that nothing stood there, and after a kill nothing else tells it.
+  #[test]
+  fn a_write_that_stood_before_a_kill_says_what_it_replaced() {
+    let path = env::temp_dir().join(format!("furb-{}-planned", process::id()));
+    files::replace(&path, b"new").unwrap();
+    for before in [None, Some(digest(b"old"))] {
+      let new: call::Write = serde_json::from_str(r#"["write", null, "p", "new", ".", null]"#).unwrap();
+      let was = Some((path.clone(), before.clone(), digest(b"new"), "one".to_owned()));
+      let done = Runtime::new().unwrap().block_on(run(Task::Plan { call: "write1".to_owned(), real: path.clone(), new, basis: Basis::Seen(before.clone()), was }));
+      let Done::Ended { got: Ok(got), .. } = done else { panic!("the text stands, so the write has ended") };
+      assert_eq!(got.value, json!({"before": before}));
+    }
+    fs::remove_file(&path).unwrap();
+  }
 }

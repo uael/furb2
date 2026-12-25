@@ -23,8 +23,13 @@ PLANTS = [
   ("a row where nothing waits is taken as one", "if row not in b or b[row][0] != who", 'if b.get(row, [""])[0] != who'),
   ("a change is taken back over a later one", "if spot not in spots and len(spots) != 1:", "if False:"),
   ("several changes are taken back in the order in which they came", "reverse=not back)", "reverse=False)"),
-  ("a new file that changed since goes", "if now.splitlines(True) != hunks[0][3]: raise", "if False: raise"),
-  ("a new file is taken for a change of an old one", "[path, at, not base,", "[path, at, False,"),
+  ("a new file that changed since goes", "if now is not None and now.splitlines(True) != hunks[0][3]: raise", "if False: raise"),
+  ("a new file is taken for a change of an old one", "b[id] = [path, at, before is None, None]", "b[id] = [path, at, False, None]"),
+  ("a write that was refused counts as one that made its file", 'pop(id, None)) or error: return', 'pop(id, None)): return'),
+  ("a write over a file that stood there counts as one that made it", 'else "unknown"\n', 'else None\n  before = None\n'),
+  ("a file whose text of before is not known is taken back", "if hunks is None: raise", "if False: raise"),
+  ("a file that rm could not delete counts as gone", "      if got[0]: raise", "      if False: raise"),
+  ("what one change after the other took back is not undone", 'if (now := _there(id)) != _there(id, to)', 'if _there(id) and not (now := _there(id, to)) and (now := True)'),
   ("the room waits for an answer to words that he took back", "  if text in p.words:", "  if False:"),
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
   ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),
@@ -290,6 +295,40 @@ def reverts(texts, Walk):
   if "new" not in disk: return "a new file that changed since is deleted"
   if "is not known here" not in takes("/revert write9999"): return "a change that nobody kept is taken back"
 
+def unkept(texts, Walk):
+  """No copy of all files can be made, so each write is taken back by itself. No file goes that another hand made or that the agent only wrote over, one that stays is named, and going back is undone."""
+  import hashlib
+  def tried(disk, code, refuses=(), stuck=(), knows=True):
+    """An agent works with a disk of its own, then it goes back, and then it undoes that."""
+    w, seen = Walk(texts, ["rewind"]), []
+    def settle():
+      while one := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None):
+        name, (kind, _, words) = one; held = disk.get(words[0]) if kind in ("read", "write") else None
+        if kind == "write" and words[0] in refuses: w.give(name, None, f"{words[0]} is read-only: chmod u+w it first, if you may")
+        elif kind == "write": disk[words[0]] = f"{words[1]}"; w.give(name, {"before": None if held is None else hashlib.sha256(held.encode()).hexdigest()} if knows else {})
+        elif kind == "read": w.give(name, held, None if held is not None else "no such file")
+        elif kind == "bash" and "rm -f" in words[0]: w.give(name, [1, "rm: Permission denied"] if words[1] in stuck else [0, disk.pop(words[1], "") and ""])
+        else: w.give(name, [1, "20001 files are new to it"] if kind == "bash" else w.good(kind, words))
+    def takes(row): name = f"command{w.rows + 1}"; w.command(f"/rewind {row} talk=no"); settle(); seen.append({**disk}); return " ".join(f"{x}" for x in w.asks[name][1])
+    w.say(""); settle(); to = w.furb.me.rewind["said"][-1][0]
+    for one in code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [one + "\nprint('on')", 100]); settle()
+    seen.append({**disk}); said = takes(to); stuck = ()
+    undo = re.search(r"rewind\((\d+), talk=False\) undoes", said)
+    again = takes(undo[1]) if undo else ""
+    return seen, said, again, takes, to
+  for name, disk, code, more, goes, word in (
+    ("a write that was refused", {"i": ""}, ["try: await write('i', '')\nexcept Refused as x: print(x)"], {"refuses": ["i"]}, {"i": ""}, "stay as they are"),
+    ("a plain text over a file that it read", {"a": "old\n"}, ["print(await read('a', span()))", "await write('a', 'new\\n')"], {}, {"a": "old\n"}, "Files restored: a"),
+    ("a text over a file whose name it knew otherwise", {"a": "old\n"}, ["await write('a', 'new\\n')"], {}, {"a": "new\n"}, "a stays as it is"),
+    ("a machine that says nothing of what stood there", {}, ["await write('a', 'new\\n')"], {"knows": False}, {"a": "new\n"}, "a stays as it is"),
+    ("two writes of a new file", {}, ["await write('b', 'first')\nawait write('b', 'second')"], {}, {}, "Files restored: b"),
+    ("one change of a file", {"a": "old\n"}, ["await write((await read('a')).replace('old', 'new'))"], {}, {"a": "old\n"}, "Files restored: a"),
+    ("a file that nobody may delete", {}, ["await write('b', 'first')"], {"stuck": ["b"]}, {"b": "first"}, "b stays: rm")):
+    was = {**disk}; seen, said, again, takes, to = tried(disk, code, **more)
+    if seen[1] != goes or word not in said: return f"after {name} it goes back from {was}, the files are {seen[1]}, and it reads {said}"
+    if "Files restored" in said and (seen[2] != seen[0] or "Files restored" not in again): return f"after {name} that is undone, the files are {seen[2]} and not {seen[0]}, and it reads {again}"
+    if "Files restored" in said and (takes(to) and seen[-1]) != goes: return f"after {name} it goes back once more, and the files are {seen[-1]}"
+
 def begins(texts, Walk):
   """A folder that is too much to keep is looked at again once the agent worked there, as after it began a repository, and with no minute to wait."""
   w = Walk(texts, ["rewind"]); w.say(""); got = [1, "no git repository holds them, and it is large"]
@@ -321,7 +360,7 @@ def counted(texts, Walk):
     step()
     if (seen := got["commanded"]()) != want: return f"it counts {seen} and not {want}"
 
-SCENES = {"an agent begins where files take long to read": quick, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins}
+SCENES = {"an agent begins where files take long to read": quick, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins, "files of which no copy could be made go back": unkept}
 
 def rewinds(w, git=True, name="main"):
   """Esc twice takes a message back with the files, in a repository or in a folder that is none. What was left folds into one line, which a click opens and /rewind brings back."""
@@ -334,7 +373,7 @@ def rewinds(w, git=True, name="main"):
   while file.read_text() != "two\n":  # his words stand in the program too, which the window shows while it runs
     assert time.monotonic() < end, w.text()
     w.rest(0.2)
-  w.until("wrote it"); w.until("esc esc rewind"); w.rest(0.5)
+  w.until("wrote it"); w.until("(?m)^ +Done"); w.rest(0.5)
   w.type("\x1b"); w.until("esc again to rewind"); w.type("\x1b")
   w.until("Rewind to before[^│]*(.|\n)*Write two"); w.type("\r")
   w.until("Rewind to before “Write two”"); w.until("1 command ran since. What it changed elsewhere"); w.shown("asked"); w.type("\r")
@@ -353,8 +392,7 @@ def rewinds(w, git=True, name="main"):
     assert time.monotonic() < end, w.text()
     w.rest(0.2)
   w.until("wrote it"); w.rest(0.5)
-  w.until("esc esc rewind")  # nothing runs any more
-  w.until("Restored what was rewound"); assert "0 messages" not in w.text()
+  w.until("Restored what was rewound"); w.until(r"(?s)\A(?!.*(Working|esc esc stop))"); assert "0 messages" not in w.text()
   assert w.text().partition("\n")[2].count("Write two") == 1, w.text()  # it stands in the page again, and no more in the input. The first line names the session by it
   w.shown("undone")
 
@@ -362,7 +400,7 @@ def rewinds_on(w):
   """He goes back and sends the next message at once, while furb still reads the files. It is answered there, and what he left holds the one message before it."""
   file = w.base / "room/a"; file.write_text("one\n")
   subprocess.run("git init -q && git add a && git config filter.slow.clean 'sleep 1; cat' && mkdir -p .git/info && echo 'a filter=slow' > .git/info/attributes", shell=True, cwd=file.parent, check=True)  # so each look at a changed file takes seconds
-  w.until("to main +script"); w.type("Write two\r"); w.until("I read Write two"); w.until("esc esc rewind")
+  w.until("to main +script"); w.type("Write two\r"); w.until("I read Write two"); w.until("(?m)^ +Done")
   w.type("\x1b"); w.until("esc again to rewind"); w.type("\x1b"); w.until("Rewind to before[^│]*(.|\n)*Write two"); w.type("\r")
   w.until("Rewind to before “Write two”"); w.type("\r"); w.until("┃ Write two")
   w.type("\x15And the orchard\r"); w.until("I read And the orchard"); w.rest(0.5)
@@ -373,7 +411,7 @@ def rewinds_unkept(w):
   """A file was changed before furb had read the files of that moment, as on a busy machine. Going back takes away what the agent wrote there, says that no copy was, and brings it again."""
   file = w.base / "room/a"; file.write_text("one\n")
   subprocess.run("git init -q && git config filter.slow.clean 'sleep 4; cat' && mkdir -p .git/info && echo 'a filter=slow' > .git/info/attributes", shell=True, cwd=file.parent, check=True)
-  w.until("to main +script"); w.type("Write two\r"); w.until("wrote it"); w.until("esc esc rewind"); assert file.read_text() == "two\n", w.text()
+  w.until("to main +script"); w.type("Write two\r"); w.until("wrote it"); w.until("(?m)^ +Done"); assert file.read_text() == "two\n", w.text()
   w.type("\x1b"); w.until("esc again to rewind"); w.type("\x1b"); w.until("Rewind to before[^│]*(.|\n)*Write two"); w.type("\r")
   w.until("Rewind to before “Write two”: changes of 1 file go"); w.type("only the files\r"); w.until("Files restored: a"); w.rest(0.5)
   assert file.read_text() == "one\n" and "stay as they are" not in w.text(), w.text()
@@ -382,33 +420,33 @@ def rewinds_unkept(w):
 def rewinds_anew(w):
   """The window begins anew after a rewind, as each time that a new furb lands. The undo still takes the message out of the input, where it was about to go out twice."""
   file = w.base / "room/a"; file.write_text("one\n")
-  w.until("to main +script"); w.type("Write two\r"); w.until("wrote it"); w.until("esc esc rewind")
+  w.until("to main +script"); w.type("Write two\r"); w.until("wrote it"); w.until("(?m)^ +Done")
   w.type("\x1b"); w.until("esc again to rewind"); w.type("\x1b"); w.until("Rewind to before[^│]*(.|\n)*Write two"); w.type("\r")
   w.until("Rewind to before “Write two”"); w.type("\r"); w.until("┃ Write two"); w.until("Rewound to before “Write two”"); w.rest(1)
   before = w.raw.count(b"\x1b[>3u"); w.type("\x1b[18~")
   while w.raw.count(b"\x1b[>3u") == before: w.read(0.05)  # the bound of the check ends it
   w.until("┃ Write two"); w.until("Rewound to before “Write two”"); w.rest(0.5)
   at, line = next((n, line) for n, line in enumerate(w.text().split("\n")) if "restore" in line)
-  w.press(line.index("restore") + 3, at + 1); w.until("Restored what was rewound"); w.until("esc esc rewind")
+  w.press(line.index("restore") + 3, at + 1); w.until("Restored what was rewound"); w.until(r"(?s)\A(?!.*(Working|esc esc stop))")
   assert w.text().partition("\n")[2].count("Write two") == 1, w.text()
   w.shown("anew")
 
 def rewinds_over(w):
   """What lies over a narrow window goes by one esc, and that one is no first step of going back."""
-  w.until("to main +script"); w.resize(66, 32); w.type("go\r"); w.until("I read go"); w.until("esc esc rewind")
-  w.type("/context\r"); w.until("esc close the context"); w.shown("over"); w.type("\x1b"); w.until(r"(?s)\A(?!.*close the context)")
+  w.until("to main +script"); w.resize(66, 32); w.type("go\r"); w.until("I read go"); w.until("(?m)^ +Done")
+  w.type("/context\r"); w.until("esc close the"); w.shown("over"); w.type("\x1b"); w.until(r"(?s)\A(?!.*esc close the)")
   assert "esc again to rewind" not in w.text(), w.text()
   w.type("\x1b"); w.until("esc again to rewind"); w.type("\x1b"); w.until("Rewind to before")
 
 def rewinds_late(w):
   """While a reply is being written, esc twice stops it: no message goes back, and the foot never says that one would."""
   script = w.base / "home/kits/script/script.py"; said = script.read_text(); at = "text = words["; assert said.count(at) == 1, "the script takes its words at another place"
-  w.until("to main +script"); w.type("one\r"); w.until("I read one"); w.until("esc esc rewind"); w.rest(0.5)
+  w.until("to main +script"); w.type("one\r"); w.until("I read one"); w.until("(?m)^ +Done"); w.rest(0.5)
   script.write_text(said.replace(at, "time.sleep(90)\n" + at)); w.type("two\r"); w.until("┃ two"); late = time.monotonic() + 30
   while "Press esc again to stop main" not in w.text():  # also before the reply begins, for some tenths of a second
     assert time.monotonic() < late and not re.search("Rewind to before|esc (again to|esc) rewind", w.text()), w.text()
     w.type("\x1b"); w.rest(0.15)
-  w.type("\x1b"); w.until("(?s)\\A(?!.*esc esc stop)"); w.until("esc esc rewind"); assert "Rewind to before" not in w.text(), w.text()
+  w.type("\x1b"); w.until("(?s)\\A(?!.*esc esc stop)"); w.until("(?m)^ +(Done|Stopped)"); assert "Rewind to before" not in w.text(), w.text()
   w.shown("late")
 
 def reverts(w):
