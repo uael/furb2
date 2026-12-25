@@ -1,38 +1,31 @@
-"""steady: is the one command that checks all fast, and does it say the same each time?
+"""steady: does the one command that checks a change say the same each time, and how long does it take?
 
-It runs each check of `cargo xtask check` on one tree again and again, by name, since one that held is else not run twice, half of the runs at rest and half while other processes keep each core busy, and wants one
-verdict and at most 30 seconds for each run. The machine is part of the measure, so it tells the load that it found. It takes the machine from
-all others: so it begins only while nobody else checks, builds or waits for a place, and it loads the cores for a minute at most in all.
+  python3 -B xtask/check/steady.py [RUNS]       40 runs, which the owner set, on machines at GitHub: half of them with nothing beside it, and half while other processes keep each core busy
+  python3 -B xtask/check/steady.py --share rest|load RUNS       the part of one machine, which the first form starts there
+  python3 -B xtask/check/steady.py --control    two verdicts, a slow run and good runs: only the good ones may hold. A load must end by its time and with who began it. It loads nothing
 
-  python3 -B xtask/check/steady.py [runs] [seconds]    40 runs and 30 seconds, which the owner set
-  python3 -B xtask/check/steady.py --control           two verdicts, a slow run and good runs: only the good ones may hold. A load must end by its time and
-                                                 with who began it, and a check of somebody else must be seen. It loads nothing"""
+Each run plays each check of `cargo xtask check` on one tree by its name, since one that held is else not run twice, and it wants one verdict and at most 30 seconds. The two are told apart: a machine there has 4 cores, so what takes
+longer there can hold on that of a person, while a verdict that changes is a fault on each. The first run of a machine compiles and does not count. A check that needs macOS does not play there, and is named."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.steady]
 # when = "asked"
 # ///
-import collections, os, pathlib, re, statistics, subprocess, sys, time
+import collections, contextlib, importlib, io, json, os, pathlib, re, statistics, subprocess, sys, time
+sys.dont_write_bytecode = True
+import cloud
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-BUSY = 60  # seconds of load at most in one call
+MOST = 30  # seconds for a run
+SHARE = 5  # runs of one machine, since a command there ends after 18 minutes
 # It ends by its time, and at once when who began it is gone, however that ended.
 LOAD = """import os, sys, time
 rank = os.getpriority(os.PRIO_PROCESS, 0)
 if rank < 10: os.nice(10 - rank)  # macOS lets nobody go further down who stands at its end already
 end, parent = time.monotonic() + float(sys.argv[1]), int(sys.argv[2])
 while time.monotonic() < end and os.getppid() == parent: pass"""
-WORK = re.compile(r"\S*[Pp]ython\S* (-\S+ )*\S*team\.py heavy (?!--queue)|\S*xtask check\b|\S*cargo\S* .*\b(build|test|clippy|doc|xtask)\b")
 
-def others(rows, me):
-  """The commands of others that check, build or wait for a place, among rows of (pid, parent, command)."""
-  parents, mine = {pid: parent for pid, parent, _ in rows}, {me}
-  while (me := parents.get(me, 0)) > 1: mine.add(me)
-  return [command for pid, parent, command in rows if WORK.match(command) and not {pid, parent} & mine]
-
-def rows():
-  told = subprocess.run(["ps", "-axwwo", "pid=,ppid=,command="], capture_output=True, text=True, errors="replace").stdout
-  return [(int(row[0]), int(row[1]), row[2]) for line in told.splitlines() if len(row := line.split(None, 2)) == 3]
+def lives(pid): return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1] not in ("", "Z")
 
 def guarded():
   """Whether a load ends by its time and with who began it. It sleeps here in place of its work, so it takes nothing from anybody."""
@@ -42,59 +35,86 @@ def guarded():
   wrong = [] if time.monotonic() - began >= 0.3 else ["a load does not last"]
   parent = subprocess.Popen([sys.executable, "-c", f"import os, subprocess, sys, time\nprint(subprocess.Popen([sys.executable, '-c', {still!r}, '60', str(os.getpid())], stdout=subprocess.DEVNULL).pid, flush=True)\ntime.sleep(60)"], stdout=subprocess.PIPE, text=True)
   child = int(parent.stdout.readline())
-  if not any(pid == child for pid, *_ in rows()): wrong.append("the load ended before who began it")
+  if not lives(child): wrong.append("the load ended before who began it")
   parent.kill(); parent.wait()
   end = time.monotonic() + 10
-  while any(pid == child and "defunct" not in command for pid, _, command in rows()) and time.monotonic() < end: time.sleep(0.05)
+  while lives(child) and time.monotonic() < end: time.sleep(0.05)
   return wrong + ["a load outlives who began it"] * (time.monotonic() >= end)
 
 def names():
-  """The checks that each change must pass."""
-  told = subprocess.run(["cargo", "xtask", "check", "--list"], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout
-  return [line.split()[0] for line in told.splitlines() if line.split()[1] in ("commit", "change")]
+  """The checks that each change must pass and that play on this system, and those that need another one."""
+  door = importlib.import_module("all")  # all.py, whose name is also a function of Python
+  rows = [(name, check.get("on")) for name, check in door.found(door.tree("steady")).items() if check["when"] in ("commit", "change")]
+  plays = [name for name, on in rows if not on or sys.platform == "darwin"]
+  return plays, [name for name, _ in rows if name not in plays]
 
 def once(names):
-  """One run: its seconds, and the checks that failed."""
+  """One run: its seconds, the checks that failed, and the seconds of each."""
   began = time.monotonic()
-  got = subprocess.run(["cargo", "xtask", "check", *names], cwd=ROOT, capture_output=True, text=True)
-  parts = {name: float(took) for name, took in re.findall(r"(?m)^(\w+): .*\((\d+\.\d) s, \d+ of processor\)$", got.stdout)}
-  failed = tuple(re.findall(r"(?m)^(\w+): fails\b", got.stdout)) or (("the command itself",) if got.returncode or not parts else ())
-  return time.monotonic() - began, failed, parts
+  got = subprocess.run(["cargo", "xtask", "check", *names], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace")
+  parts = {name: float(took) for name, took in re.findall(r"(?m)^([\w-]+): .*\((\d+(?:\.\d+)?) s, \d+ of processor\)$", got.stdout)}
+  failed = tuple(sorted(re.findall(r"(?m)^([\w-]+): fails\b", got.stdout))) or (("the command itself",) if got.returncode or not parts else ())
+  return time.monotonic() - began, failed, parts, got.stdout + got.stderr
 
-def judged(runs, most):
-  """What is wrong with runs of (seconds, the checks that failed)."""
-  wrong, verdicts = [], collections.Counter(failed for _, failed, *_ in runs)
-  if len(verdicts) > 1: wrong.append(f"{len(verdicts)} verdicts on one tree: {dict((' '.join(v) or 'holds', n) for v, n in verdicts.items())}")
-  elif verdicts and [*verdicts][0]: wrong.append(f"each run fails: {[*verdicts][0]}")
-  if late := [took for took, *_ in runs if took > most]: wrong.append(f"{len(late)} of {len(runs)} runs take longer than {most:.0f} s, the longest {max(late):.0f} s")
-  return wrong
-
-def main():
-  if "--control" in sys.argv:
-    cases = {"good": ([(9, ()), (8, ())], 0), "two verdicts": ([(9, ()), (8, ("kills",))], 1), "slow": ([(9, ()), (31, ())], 1), "always bad": ([(9, ("lint",))] * 2, 1)}
-    bad = [name for name, (runs, want) in cases.items() if len(judged(runs, 30)) != want] + guarded()
-    table = [(1, 0, "launchd"), (5, 1, "python team.py heavy steady"), (6, 5, "python steady.py"), (7, 5, "python team.py heavy steady"), (8, 1, "python team.py heavy cargo xtask check"), (9, 1, "vim")]
-    if [*(told := once(["apart"]))[2]] != ["apart"] or told[1] not in ((), ("apart",)): bad.append(f"what a run of cargo xtask check says: {told}")
-    if others(table, 6) != ["python team.py heavy cargo xtask check"]: bad.append("the work of others")
-    print(f"FAULT the judge is wrong on {bad}" if bad else f"the control is seen: {len(cases)} cases of the judge hold, a load ends in time and with who began it, and the work of others is seen")
-    return bool(bad)
-  words = [float(word) for word in sys.argv[1:]]
-  many, most = int((words + [40])[0]), (words + [40, 30][len(words):])[1]
-  if busy := others(rows(), os.getpid()): sys.exit("FAULT it would take the machine from others, so it did not begin:\n  " + "\n  ".join(one[:160] for one in busy[:5]))
-  runs, loads, checks = [], [], names()
-  for n in range(many):
-    busy = [subprocess.Popen([sys.executable, "-c", LOAD, str(BUSY / (many - many // 2)), str(os.getpid())]) for _ in range((os.cpu_count() or 4) if n >= many // 2 else 0)]
-    loads.append(os.getloadavg()[0])
-    try: runs.append(once(checks))
+def share(kind, many):
+  """The runs of one machine, one line of JSON for each."""
+  checks, left = names()
+  took, failed, _, said = once(checks)
+  print(f"{len(checks)} checks play. These need another machine: {' '.join(left) or 'none'}\nThe first run took {took:.0f} s and does not count: {' '.join(failed) or 'holds'}", *said.splitlines()[-40:] * bool(failed), sep="\n", flush=True)
+  for _ in range(many):
+    busy = [subprocess.Popen([sys.executable, "-c", LOAD, "600", str(os.getpid())]) for _ in range((os.cpu_count() or 4) if kind == "load" else 0)]
+    try: took, failed, parts, _ = once(checks)
     finally:
       for one in busy: one.kill(); one.wait()
-    print(f"{n + 1}: {runs[-1][0]:.1f} s, load {loads[-1]:.0f}, {' '.join(runs[-1][1]) or 'holds'}", flush=True)
-  wrong, slow = judged(runs, most), collections.defaultdict(list)
-  for *_, parts in runs:
-    for name, took in parts.items(): slow[name].append(took)
-  print("medians:", ", ".join(f"{name} {statistics.median(took):.0f} s" for name, took in sorted(slow.items(), key=lambda one: -statistics.median(one[1]))[:6]))
-  for one in wrong: print("FAULT", one)
-  if not wrong: print(f"{many} runs, half of them on busy cores, {statistics.median(r[0] for r in runs):.0f} s at the median, one verdict")
+    print("RUN " + json.dumps([kind, took, failed, parts]), flush=True)
+
+def shares(many):
+  """What each machine plays: half of the runs at rest and half under load, and no machine more than its share."""
+  for kind, half in ("rest", many - many // 2), ("load", many // 2):
+    machines = -(-half // SHARE)
+    for n in range(machines): yield kind, half // machines + (n < half % machines)
+
+def judged(runs):
+  """What is wrong with the verdicts of runs of (kind, seconds, the checks that failed), and with their seconds."""
+  verdicts = collections.Counter(" ".join(failed) or "holds" for _, _, failed, *_ in runs)
+  late = [took for _, took, *_ in runs if took > MOST]
+  said = [f"{len(verdicts)} verdicts on one tree: {dict(verdicts.most_common())}"] if len(verdicts) > 1 else [f"each run fails: {verdict}" for verdict in verdicts if verdict != "holds"]
+  return said, [f"{len(late)} of {len(runs)} runs take longer than {MOST} s, the longest {max(late):.0f} s"] if late else []
+
+def control():
+  good, slow, bad = ("rest", 9, ()), ("load", 31, ()), ("load", 8, ("kills",))
+  cases = {"good": ([good, good], (0, 0)), "two verdicts": ([good, bad], (1, 0)), "slow": ([good, slow], (0, 1)), "always bad": ([bad, bad], (1, 0))}
+  wrong = [name for name, (runs, want) in cases.items() if tuple(map(len, judged(runs))) != want] + guarded()
+  for many in (1, 2, 7, 40):
+    parts = [*shares(many)]
+    if sum(n for _, n in parts) != many or any(not 0 < n <= SHARE for _, n in parts): wrong.append(f"{many} runs go to machines as {parts}")
+  _, failed, parts, _ = once(["apart"])
+  if [*parts] != ["apart"] or failed not in ((), ("apart",)): wrong.append(f"what a run of cargo xtask check says: {failed} {parts}")
+  print(f"FAULT the judge is wrong on {wrong}" if wrong else f"the control is seen: {len(cases)} cases of the judge hold, and a load ends in time and with who began it")
   return bool(wrong)
 
-if __name__ == "__main__": sys.exit(main())
+def main(words):
+  if words == ["--control"]: return control()
+  if words[:1] == ["--share"]: return share(words[1], int(words[2]))
+  many, said = int((words + [40])[0]), io.StringIO()
+  git = lambda *more: subprocess.run(["git", *more], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+  at, home = git("rev-parse", "HEAD"), pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
+  commands = [f"uv run -q --no-project -p 3.14 python -u -B xtask/check/steady.py --share {kind} {n}  # it calls cargo, alone" for kind, n in shares(many)]  # by the first word a machine there takes what cargo built before, and by the last one nothing plays beside it
+  try:
+    with contextlib.redirect_stdout(said): cloud.plays(at, ROOT, home, commands, raw=True)
+  except cloud.Nothing as why: print(f"FAULT not all of it played: {why}")
+  lines = said.getvalue().splitlines(); runs = [json.loads(line[4:]) for line in lines if line.startswith("RUN ")]
+  print(*dict.fromkeys(line for line in lines if not line.startswith("RUN ")), sep="\n")
+  if len(runs) != many: print(f"FAULT {len(runs)} of {many} runs came"); return 1
+  slow = collections.defaultdict(list)
+  for *_, parts in runs:
+    for name, took in parts.items(): slow[name].append(took)
+  for kind in ("rest", "load"):
+    if took := sorted(took for one, took, *_ in runs if one == kind): print(f"{kind}: {len(took)} runs, {statistics.median(took):.0f} s in the middle, {took[0]:.0f} to {took[-1]:.0f}")
+  print("the longest, in the middle:", ", ".join(f"{name} {statistics.median(took):.0f} s" for name, took in sorted(slow.items(), key=lambda one: -statistics.median(one[1]))[:8]))
+  said, late = judged(runs)
+  print(f"the verdict on {at[:9]}: " + ("; ".join(f"FAULT {one}" for one in said) or f"{many} runs say the same, that it holds"))
+  print("the time on 4 cores: " + ("; ".join(f"FAULT {one}" for one in late) or f"each run ends within {MOST} s"))
+  return bool(said or late)
+
+if __name__ == "__main__": sys.exit(main(sys.argv[1:]))
