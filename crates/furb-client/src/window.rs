@@ -1,0 +1,342 @@
+//! window: the loop. It waits for a key, a line of the daemon or the next moment that is due, lets the widgets make one step, and shows the page that they give.
+//! It blocks on one `poll`, since it serves one person.
+mod draw;
+mod hand;
+mod link;
+
+use crate::{Fault, Here, Result, face::{Act, Face, HANDED, Room}, tree::Tree};
+use bumpalo::Bump;
+use draw::Painter;
+use furb_agent::{Interpreter, Sandbox, Start, Stopped};
+use furb_machine::now;
+use hand::Hand;
+use link::Link;
+use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
+use serde::{Deserialize, Serialize, de::IgnoredAny};
+use serde_json::{json, value::RawValue};
+use sha2::{Digest as _, Sha256};
+use std::{env, ffi::OsStr, fs::{self, File}, io::Write as _, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, thread, time::{Duration, SystemTime}};
+
+/// The longest wait. The clock of a wait stands still while the machine sleeps, so what is due is looked up again.
+const LOOK: f64 = 10.0;
+/// The seconds between two pictures of what moves by itself, here and where the terminal stands behind ssh.
+const PICTURE: f64 = 1.0 / 30.0;
+const FAR: f64 = 0.1;
+/// A step of the widgets that computes longer than this is cut: about a second.
+const FUEL: u64 = 10_000_000_000;
+/// After so many faults of its widgets, each within so many seconds of the one before, a window ends and says why.
+const FAULTS: u32 = 3;
+const CALM: f64 = 30.0;
+/// So many snapshots of widgets stay, those that were used last. Each is some 25 MB.
+const SNAPSHOTS: usize = 3;
+
+/// What the widgets must hear in one step, as the list of JSON that it becomes. It keeps its memory from one step to the next.
+#[derive(Default)]
+struct Events(Vec<u8>);
+
+impl Events {
+  fn add(&mut self, event: &impl Serialize) -> Result<()> {
+    self.0.push(b',');
+    Ok(serde_json::to_writer(&mut self.0, event)?)
+  }
+
+  /// Puts one before all others.
+  fn first(&mut self, event: &str) { self.0.splice(..0, iter::once(b',').chain(event.bytes())); }
+
+  fn whole(&mut self) -> &[u8] {
+    // The comma before the first one keeps the place of the bracket.
+    if let Some(first) = self.0.first_mut() { *first = b'['; } else { self.0.push(b'['); }
+    self.0.push(b']');
+    &self.0
+  }
+}
+
+/// What the widgets answer to a step.
+#[derive(Deserialize)]
+struct Answer<'a> {
+  /// When they want the next step, if nothing comes before.
+  clock: Option<f64>,
+  #[serde(borrow)]
+  calls: Vec<(String, &'a RawValue, IgnoredAny)>,
+  /// The whole page, or nothing when it stays as it is.
+  #[serde(borrow)]
+  page: Option<&'a RawValue>,
+}
+
+enum Goes {
+  On,
+  /// The person closed it, or it cannot go on for this reason.
+  Out(String),
+  /// The program begins again in this face.
+  Anew,
+}
+
+struct Window<'a> {
+  here: &'a Here<'a>,
+  interpreter: Interpreter,
+  /// The text of their kernel and of the widgets.
+  texts: [String; 2],
+  sandbox: Sandbox,
+  face: Box<dyn Face>,
+  painter: Painter,
+  hand: Hand,
+  link: Link,
+  room: Room,
+  row: i64,
+  clock: Option<f64>,
+  /// What the window itself has to tell the widgets.
+  next: Events,
+  /// How many sandboxes failed, how many of them one soon after the other, and when the last one did.
+  cuts: u32,
+  faults: u32,
+  failed: f64,
+  /// When what moves by itself is drawn next, and the seconds between two pictures.
+  picture: f64,
+  pace: f64,
+  /// What a widget asked last that the window could not do.
+  wrong: String,
+  goes: Goes,
+}
+
+/// The kernel of the widgets, and all of them as one text, each behind its name, so that a fault says where it stands.
+fn texts(root: &Path) -> Result<[String; 2]> {
+  let folder = root.join("crates/furb-client/widgets");
+  let read = |name: &str| fs::read_to_string(folder.join(name)).map_err(Fault::at(folder.join(name)));
+  let mut names: Vec<String> = fs::read_dir(&folder).map_err(Fault::at(&folder))?.flatten().filter_map(|one| one.file_name().into_string().ok()).filter(|name| Path::new(name).extension() == Some(OsStr::new("py")) && name != "kernel.py").collect();
+  names.sort_unstable_by_key(|name| (name != "window.py", name != "widgets.py", name.clone()));
+  let mut all = String::new();
+  for name in names {
+    all.extend(["\u{c}", &name, "\n", &read(&name)?, "\n"]);
+  }
+  Ok([read("kernel.py")?, all])
+}
+
+/// A sandbox that has seen nothing yet, out of the snapshot of these texts. One that is missing is made, which takes seconds.
+fn fresh(here: &Here<'_>, interpreter: &Interpreter, [kernel, engine]: &[String; 2]) -> Result<Sandbox> {
+  let snapshot = snapshot(here, interpreter.name(), kernel, engine);
+  let sandbox = interpreter.open(&Start { memory: None, snapshot: &snapshot, kernel, engine, chance: 0 })?;
+  // The clock of its file says when it was used last. One that is open keeps what it holds, also when its file goes.
+  let _old = File::open(&snapshot).and_then(|file| file.set_modified(SystemTime::now()));
+  let used = |path: &PathBuf| fs::metadata(path).and_then(|file| file.modified()).ok();
+  let mut all: Vec<PathBuf> = fs::read_dir(&here.place.cache).into_iter().flatten().flatten().map(|one| one.path()).filter(|path| path.file_name().is_some_and(|name| name.to_string_lossy().starts_with("window."))).collect();
+  all.sort_by_cached_key(used);
+  for old in all.iter().rev().skip(SNAPSHOTS) {
+    let _gone = fs::remove_file(old);
+  }
+  Ok(sandbox)
+}
+
+fn snapshot(here: &Here<'_>, interpreter: &str, kernel: &str, engine: &str) -> PathBuf {
+  let sign = Sha256::new().chain_update(kernel).chain_update([0]).chain_update(engine).finalize();
+  let name = sign.iter().take(8).fold(0, |all, byte| all << 8 | u64::from(*byte));
+  here.place.cache.join(format!("window.{name:016x}.{interpreter}"))
+}
+
+pub(crate) fn open(here: &Here<'_>) -> Result<()> {
+  let cache = &here.place.cache;
+  fs::create_dir_all(cache).map_err(Fault::at(cache))?;
+  let (link, mut face, texts) = (Link::start(here.place)?, (here.face)()?, texts(&here.place.root)?);
+  let room = face.room();
+  // To compile the interpreter and to read the widgets for the first time takes seconds, and a screen with nothing on it reads as a crash.
+  if !fs::read_dir(cache).is_ok_and(|all| all.flatten().any(|one| one.file_name().to_string_lossy().starts_with("window."))) {
+    face.does(Act::Waits("Getting furb ready for its first start".to_owned()))?;
+  }
+  let interpreter = Interpreter::new(&here.place.interpreter, cache)?.with_fuel(FUEL);
+  let sandbox = fresh(here, &interpreter, &texts)?;
+  let mut window = Window {
+    here, interpreter, texts, sandbox, face, painter: Painter::default(), hand: Hand::default(), link, room, row: 0, clock: None, next: Events::default(), cuts: 0, faults: 0, failed: 0.0,
+    picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, wrong: String::new(), goes: Goes::On,
+  };
+  window.begin()?;
+  window.live()?;
+  window.link.end();
+  let Window { goes, mut face, .. } = window;
+  match goes {
+    Goes::Anew => {
+      face.does(Act::Over)?;
+      drop(face);
+      Err(Fault::at(&here.place.program)(Command::new(&here.place.program).args(env::args_os().skip(1)).env(HANDED, "1").exec()))
+    }
+    Goes::Out(why) if !why.is_empty() => Err(Fault(why)),
+    Goes::Out(_) | Goes::On => Ok(()),
+  }
+}
+
+/// Opens a thing by the program with which this machine does so. An address goes to the one that `BROWSER` names first, since a terminal that he uses
+/// from elsewhere names one there that opens it where he sits.
+const OPENS: &str = r#"case $1 in http*) [ "$BROWSER" ] && "$BROWSER" "$1" && exit;; esac; exec "$0" "$1""#;
+
+impl Window<'_> {
+  /// What a new sandbox hears first. Its name is in the key of each line that it sends, and two lines with one key count once.
+  fn begin(&mut self) -> Result<()> {
+    self.face.does(Act::Asks)?;
+    let id = format!("{:x}{:x}.{}", process::id(), now().to_bits() >> 12, self.cuts);
+    let room = self.room;
+    self.next.add(&("open", json!({"id": id, "session": self.here.session, "folder": env::current_dir()?, "width": room.wide / room.column, "height": room.high, "cell": room.cell, "cuts": self.cuts})))
+  }
+
+  fn live(&mut self) -> Result<()> {
+    let (mut bump, mut events) = (Bump::new(), Events::default());
+    while matches!(self.goes, Goes::On) {
+      bump.reset();
+      self.wait(&mut events, &bump)?;
+      // What he does comes before all that the daemon has to say.
+      if !events.0.is_empty() {
+        self.step(&mut events, &bump)?;
+      }
+      mem::swap(&mut events, &mut self.next);
+      self.link.hears(&mut events)?;
+      self.hand.passed(&self.painter, &mut events)?;
+      if !events.0.is_empty() || [self.clock, self.painter.tells].into_iter().flatten().any(|due| due <= now()) {
+        self.step(&mut events, &bump)?;
+      }
+      self.painter.time = now();
+      if mem::take(&mut self.hand.redraw) || self.painter.lives() && self.picture <= self.painter.time {
+        self.picture = self.painter.time + self.pace;
+        self.face.shows(&self.painter.again())?;
+      }
+    }
+    events.add(&["goes"])?;
+    self.step(&mut events, &bump)
+  }
+
+  /// Waits for a key, for the daemon or for the next moment at which something is due, and gives what the person did.
+  fn wait(&mut self, events: &mut Events, arena: &Bump) -> Result<()> {
+    let at = now();
+    let dues = [self.clock, self.painter.tells, self.hand.due(), self.face.due(), (self.link.more || !self.next.0.is_empty()).then_some(at), self.painter.lives().then_some(self.picture)];
+    let most = Timespec::try_from(Duration::from_secs_f64((dues.into_iter().flatten().fold(at + LOOK, f64::min) - at).max(0.0)))?;
+    let [keys, ends] = self.face.waits().map(|one| PollFd::from_borrowed_fd(one, PollFlags::IN));
+    let mut all = [keys, ends, PollFd::new(&self.link.wakes, PollFlags::IN)];
+    match poll(&mut all, Some(&most)) {
+      Ok(_) | Err(Errno::INTR) => {}
+      Err(why) => return Err(Fault::at("the terminal")(why)),
+    }
+    let [keys, ..] = &all;
+    let came = !keys.revents().is_empty();
+    let Some(inputs) = self.face.read(came, arena) else {
+      self.goes = Goes::Out(String::new());
+      return Ok(());
+    };
+    for input in inputs {
+      match input.what {
+        "draws" | "resized" => self.sized()?,
+        "turned" => self.face.does(Act::Asks)?,
+        _ => {
+          // A terminal that does not tell when it turns light or dark is asked each time that a person comes back to it.
+          if input.what == "focused" && !input.text.is_empty() {
+            self.face.does(Act::Asks)?;
+          }
+          self.hand.said(input, self.room, &mut self.painter, events)?;
+        }
+      }
+    }
+    self.hand.moved(self.room, &mut self.painter, &mut *self.face, events)
+  }
+
+  /// Takes the size of the face. What it tells of its cells once it draws images moves nothing.
+  fn sized(&mut self) -> Result<()> {
+    let room = self.face.room();
+    let had = mem::replace(&mut self.room, room);
+    if (Room { cell: room.cell, ..had }) != room {
+      self.next.add(&("size", room.wide / room.column, room.high))?;
+    }
+    if had.cell != room.cell {
+      self.next.add(&("cell", room.cell))?;
+    }
+    Ok(())
+  }
+
+  /// Gives the events of one moment to the widgets, does what they ask, and shows what they give.
+  fn step(&mut self, events: &mut Events, arena: &Bump) -> Result<()> {
+    self.row += 1;
+    if let Some(news) = self.painter.news() {
+      events.first(news);
+    }
+    let said = self.sandbox.hear(now(), self.row, events.whole()).map(|text| &*arena.alloc_str(text));
+    events.0.clear();
+    let answer = said.and_then(|text| serde_json::from_str::<Answer<'_>>(text).map_err(|why| Stopped::Raised(why.to_string())));
+    let Answer { clock, calls, page } = match answer {
+      Ok(answer) => answer,
+      Err(Stopped::Cut(why) | Stopped::Raised(why)) => return self.fails(&why),
+    };
+    self.clock = clock;
+    for (kind, one, _) in calls {
+      // A widget that asks so at each step would make a new step by each word on it.
+      if let Err(why) = self.call(&kind, one.get(), arena) && self.wrong != why.0 {
+        self.next.add(&("note", format!("a window cannot do {kind}: {why}")))?;
+        self.wrong = why.0;
+      }
+    }
+    let Some(page) = page else { return Ok(()) };
+    self.painter.time = now();
+    self.picture = self.painter.time + self.pace;
+    let page = self.painter.frame(Tree::of(page.get(), arena)?, (self.room, &mut |text, marks, tell| self.face.measure(text, marks, tell)), arena)?;
+    self.face.shows(&page)?;
+    if self.painter.moved != 0 {
+      self.hand.slides();
+    }
+    self.hand.redraw = false;
+    Ok(())
+  }
+
+  /// A step with no answer: the widgets begin again in a new sandbox, and hear the daemon from the start. The page stays until they give another one.
+  fn fails(&mut self, why: &str) -> Result<()> {
+    self.faults = if now() - self.failed < CALM { self.faults + 1 } else { 1 };
+    (self.failed, self.cuts) = (now(), self.cuts + 1);
+    let faults = self.here.place.home.faults();
+    File::options().create(true).append(true).open(&faults).and_then(|mut file| writeln!(file, "{:.0} the window: {why}", now())).map_err(Fault::at(&faults))?;
+    let last = why.lines().last().unwrap_or_default();
+    if self.faults >= FAULTS {
+      return Err(Fault(format!("the window failed {FAULTS} times in a row: {last}\nAll of it stands in {}", faults.display())));
+    }
+    self.next.0.clear();
+    self.sandbox = fresh(self.here, &self.interpreter, &self.texts)?;
+    self.link.anew();
+    self.begin()?;
+    self.next.add(&("note", format!("the window failed and began again: {last}")))
+  }
+
+  /// Does what a widget asks for.
+  fn call(&mut self, kind: &str, one: &str, arena: &Bump) -> Result<()> {
+    let text = || Tree::of(one, arena).map(Tree::text);
+    match kind {
+      "send" => self.link.give(one),
+      "theme" => self.painter.dress(Tree::of(one, arena)?),
+      "act" => self.face.does(serde_json::from_str(one)?)?,
+      "open" => self.opens(text()?)?,
+      "editor" => self.edits(text()?)?,
+      "anew" => self.goes = Goes::Anew,
+      "quit" => self.goes = Goes::Out(text()?.to_owned()),
+      _ => return Err(Fault("nothing here has that name".to_owned())),
+    }
+    Ok(())
+  }
+
+  /// Opens what a person pressed: an address, or a file of this machine.
+  fn opens(&mut self, what: &str) -> Result<()> {
+    if !(what.starts_with("https://") || what.starts_with("http://") || Path::new(what).exists()) {
+      return self.next.add(&("note", format!("there is no {what}")));
+    }
+    let by = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    let mut child = Command::new("/bin/sh").args(["-c", OPENS, by, what]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn().map_err(Fault::at("/bin/sh"))?;
+    // Somebody has to take its end, however long it lives.
+    thread::spawn(move || child.wait());
+    Ok(())
+  }
+
+  /// Lets him write a text in his own editor. The file goes once its words are here, and stays when the editor failed.
+  fn edits(&mut self, text: &str) -> Result<()> {
+    let path = self.here.place.home.0.join(format!("edit.{}.md", process::id()));
+    fs::write(&path, text).map_err(Fault::at(&path))?;
+    let done = self.face.does(Act::Edit(path.clone())).and_then(|()| fs::read_to_string(&path).map_err(Fault::at(&path)));
+    self.hand.redraw = true;
+    self.sized()?;
+    match done {
+      Ok(said) => {
+        self.next.add(&("edited", said.trim_end_matches('\n')))?;
+        fs::remove_file(&path).map_err(Fault::at(&path))
+      }
+      Err(why) => self.next.add(&("note", format!("{why}, so your message is as it was. What you saved there stands in {}", path.display()))),
+    }
+  }
+}
