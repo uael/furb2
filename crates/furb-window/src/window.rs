@@ -577,8 +577,8 @@ impl Window<'_> {
           typed.add(&(if text == "enter" { "click" } else { "menu" }, self.painter.at(x, y), x, y))?;
           return Ok(true);
         }
-        _ if by => self.pointer.at = None,
-        _ => {}
+        // The hand is at the keys, so nothing stays lit under a pointer that rests where it was left.
+        _ => self.pointer.at = None,
       }
       if by && text == "esc" {
         return Ok(false);
