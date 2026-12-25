@@ -199,10 +199,16 @@ def turned_on(w):
   told = one.kit("off"); assert "not in your tailnet" in told, told
   assert not [*(one.at / "Library/LaunchAgents").glob("*")] and not (one.home / "tailnet/socket").exists()
 
+def go():
+  """The Go of this machine. macOS at GitHub has some, and none of them in the PATH. An older one brings the version that go.mod names."""
+  kept = sorted(pathlib.Path(os.environ.get("RUNNER_TOOL_CACHE") or pathlib.Path.home() / "hostedtoolcache").glob("go/*/*/bin/go"), key=lambda one: [int(n) for n in re.findall(r"\d+", one.parts[-4])])
+  return shutil.which("go") or (str(kept[-1]) if kept else sys.exit("no Go stands here: brew install go"))
+
 CASES = lets_in, refuses, ends_one, comes_back, turned_on
 def main():
-  bad, built = 0, pathlib.Path(tempfile.mkdtemp(prefix="tn"))
-  for words in (["build", "-tags", (HERE / "node/tags").read_text().strip(), "-o", built / "node", "."], ["test", "-c", "-o", built / "stand", "."]): subprocess.run(["go", *words], cwd=HERE / "node", check=True)
+  bad, built, tool = 0, pathlib.Path(tempfile.mkdtemp(prefix="tn")), go()
+  os.environ["PATH"] = f"{os.path.dirname(tool)}:{os.environ['PATH']}"  # the kit builds with it too
+  for words in (["build", "-tags", (HERE / "node/tags").read_text().strip(), "-o", built / "node", "."], ["test", "-c", "-o", built / "stand", "."]): subprocess.run([tool, *words], cwd=HERE / "node", check=True)
   for case in CASES:
     if sys.argv[1:] and case.__name__ not in sys.argv[1:]: continue
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="tn") as at:
