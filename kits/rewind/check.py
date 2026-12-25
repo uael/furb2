@@ -471,10 +471,12 @@ def rewinds_anew(w):
   w.shown("anew")
 
 def rewinds_over(w):
-  """What lies over a narrow window goes by one esc, and that one is no first step of going back."""
+  """What lies over a narrow window goes by one esc, and what the model reads too. That one is no first step of going back."""
   w.until("to main +script"); w.resize(66, 32); w.type("go\r"); w.until("I read go"); w.until("(?m)^ +Done")
   w.type("/context\r"); w.until("Everything"); w.until("esc close"); w.shown("over"); w.type("\x1b"); w.until(r"(?s)\A(?!.*esc close)")
   assert "esc again to rewind" not in w.text(), w.text()
+  w.type("/context\r"); w.until("Everything"); w.press(*w.find("Everything")); w.until("esc back to the"); w.shown("reads")
+  w.type("\x1b"); w.until(r"(?s)\A(?!.*esc back to the)"); assert "esc again to rewind" not in w.text(), w.text()
   w.type("\x1b"); w.until("esc again to rewind"); w.type("\x1b"); w.until("Rewind to before")
 
 def rewinds_late(w):
