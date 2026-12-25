@@ -443,9 +443,9 @@ list = '''tasks window 4 | Each thing that he asked for stands as in work, ready
 none = '''tasks window 4 | When no agent works one row says why: all is done, or what is open and who must act'''
 long = '''tui window 9 | A command that runs longer than its agent expected says so, with the time that it may take
 $ echo 2.2 > n
-model await bash("sleep $(cat n)")\nsay("one")
+model await bash("sleep $(cat n)")\nsay("o" + "ver")
 say Go
-see/9 one
+see/9 over
 $ echo 20 > n
 model await bash("sleep $(cat n)")
 open 100x40
@@ -556,8 +556,15 @@ press 2  blue
 see so blue'''
 clear = '''choose real 1 | An answer that leads clearly is taken by itself, he reads that it was, and can take another one
 model v = await choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]})\nsay("so " + v)
-say Go
-see so red'''
+open 120x40
+type Go
+key enter
+see so red
+see red taken for you by 90 to 20
+gone Your answer
+press Asked Which color?
+see It is calm
+see red holds'''
 shows = '''choose window 1 | It can hold an image, a change in its colors, a file that scrolls whole in the card, or several parts one after another
 $ python3 -c "print(chr(10).join(f'line {n}' for n in range(60)))" > plan.md
 model t = await read("plan.md")\nv = await choose("Which plan?", {"old": [60, "It is short", "```diff\\n-a door\\n+a red door\\n```"], "new": [55, "It is long", t]})\nsay("so " + v)
@@ -834,17 +841,19 @@ key ctrl+u
 type Hello
 key enter
 see heard: Hello'''
-progress = '''painter window 9 | While a long session is read the window says at once that it opens and how far it is
+progress = '''painter window 9 | While a long session is read the window says within a second that it opens, and takes what he types
 say Hello
 state heard: Hello
 $ kill -STOP $(lsof -t "$FURB_HOME/socket" | head -1) && echo held
 see held
 open
 see/3 Loading
+type early
 $ kill -CONT $(lsof -t "$FURB_HOME/socket" | head -1) && echo goes
 see goes
 window 1
-see heard: Hello'''
+see heard: Hello
+see early'''
 shell = '''painter window 7 | However the window ends, by a key, a fault or a signal, the shell has its keys, pointer and screen as before
 open
 type Hello
@@ -868,7 +877,7 @@ see my draft
 type s
 see/1 my drafts'''
 ended = '''painter window 7 | It calls a session ended only once nothing of it runs and no link can come back
-model await bash("sleep 29.25")
+model await bash("echo $$ > pid; exec sleep 29.25")
 open
 type Go
 key enter
@@ -880,8 +889,7 @@ see sleep 29.25
 do {"do":"end"}
 window 1
 see ended
-$ pgrep -f "sleep 29.2[5]" || echo nothing of it runs
-see nothing of it runs'''
+holds test -s pid && ! kill -0 $(cat pid)'''
 
 [light]
 bound = '''daemon real 9 | What an agent starts has a bound of memory that furb holds'''
@@ -1335,7 +1343,7 @@ say Go
 open
 see told
 gone not read yet
-see main to two read'''
+see Look at this read'''
 where = '''core real 9 | He asks in any session where a piece of work is done, and is told which one has it and since when
 do {"do": "begin", "folder": "$P", "name": "two"}
 do {"do": "say", "in": "two", "text": "The red door"}
@@ -1536,8 +1544,7 @@ key enter
 see Waiting for judge
 type /sessions
 key enter
-see judge of main
-see Ran sleep 30.9
+see judge of main sleep 30.9
 type judge
 see main began it
 see Is it red?'''
@@ -1864,7 +1871,7 @@ open 120x40
 type Go
 key enter
 see so red
-see taken for you with 90, the next has 20
+see red taken for you by 90 to 20
 type /decisions
 key enter
 see It is calm
