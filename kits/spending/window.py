@@ -89,11 +89,11 @@ def listed(got):
     return [of[head] for head in heads]
   return heads, [(name, *called(own.by, name, got["here"]), [("dim", s[1] / most), ("", s[2] / most)], numbers(s)) for name, s in rows]
 
-def inside(): return me.width - 2 * edge() - 4  # the words stand two columns within the ground of a row, on both sides
+def inside(): return me.width - 2 * edge() - 8  # the words stand two columns within the ground of a row, on both sides, and that within the sheet
 def told_(*pieces, right=None, **o): return text(*pieces, lead="  ", right=[*(right or []), "  "], **o)
 def widest(rows, heads):
   """The columns of the names: what the longest needs, while the numbers have theirs. In a narrow window the bar goes first, since names cut alike tell no row from another."""
-  return min(inside() - sum(WIDTH[head] for head in heads) - 2, inside() - 26 if own.by == "wish" else 44, max(len(label) + len(note) + 4 for _, label, note, _, _ in rows))
+  return min(inside() - sum(WIDTH[head] for head in heads), inside() - 26 if own.by == "wish" else 44, max(len(label) + len(note) + 4 for _, label, note, _, _ in rows))
 def line(one, heads, size, on):
   """One row: its name, a bar when there is room, and its numbers in columns. A name that is too long is cut, and where it belongs stays."""
   name, label, note, bar, numbers = one
@@ -107,27 +107,26 @@ def line(one, heads, size, on):
 WIDTH = {"covered": 11, "to pay": 10, "no price": 13, "share": 7, "used": 7, "resets": 12, "took": 13}
 
 def headed(got):
-  """The title and what it comes to. What he has to pay stands first and alone in bold, so that nobody takes a list price for a bill."""
-  into = [piece for by, name in own.only for piece in ((" › ", "faint"), (" ".join(filter(None, called(by, name, got["here"]))), ""))]
+  """What it comes to. What he has to pay stands first and alone in bold, so that nobody takes a list price for a bill."""
   chosen = lambda on: "bold accent" if on else "dim"
   one, listed_ = limit(got), own.by in ("limit", "wish") and not own.only
   span = [] if own.by == "limit" or one else [("today", chosen(not own.week), "costing today"), "   ", ("7 days", chosen(own.week), "costing week")]
   _, covered, pays, unknown = [sum(s[n] for _, s in ([] if listed_ else sums(got))) for n in range(4)]
-  title, below = [("Spending", "bold"), *into], []
+  title, below = [], []
   if own.by == "wish":
     if done := came(got):
       took, (used, _, usd) = sorted(one[3] - one[2] for one in done), [sum(day[n] for day in got["spent"][:7 if own.week else 1]) for n in range(3)]
-      title.append((f"  {lasted((took[(len(took) - 1) // 2] + took[len(took) // 2]) / 2)} from wish to done", "bold"))
+      title.append((f"{lasted((took[(len(took) - 1) // 2] + took[len(took) // 2]) / 2)} from wish to done", "bold"))
       below = [(f"{many(len(done), 'thing')} asked for here {'is' if len(done) == 1 else 'are'} finished{', half of them sooner' * (len(done) > 1)}. All work of this folder took {tokens(used / len(done))} tokens for each{f', {money(usd / len(done))} at list price' * bool(usd)}.", "dim")]
   elif listed_: below = [("How much of each limit is used. Click to see by whom.", "dim")]
   elif one: below = [(f"{one[2]:.0%} used, resets {clock(one[3])}. furb spent {money(covered) or 'nothing'} there since {clock(one[4])}, at list price.", "dim")]
   else:
-    if covered or pays: title.append((f"  {money(pays)} to pay" if pays else "  nothing to pay", "bold"))
+    if covered or pays: title.append((f"{money(pays)} to pay" if pays else "nothing to pay", "bold"))
     said = f"{money(covered)} covered by subscriptions, at list price" if covered else ""
     if said and sum(len(p[0]) for p in title) + len(said) + 21 <= inside(): title.append((f"   {said}", "dim"))
     elif said: below.append((f"{said}. ", "dim"))
     if unknown: below.append((f"No price is known for {many(unknown, 'reply').replace('replys', 'replies')}.", "dim"))
-  return [told_(*title, right=["  ", *span] if span else None, cut=True)] + [told_(*below)] * bool(below) + missing(got)
+  return [told_(*title, right=["  ", *span] if span else None, cut=True)] * bool(title or span) + [told_(*below)] * bool(below) + missing(got)
 
 def missing(got):
   """Whose past is in no sum, and why."""
@@ -137,66 +136,58 @@ def missing(got):
   few = lambda n: f"{many(n, 'agent')} {'is' if n == 1 else 'are'} left out"
   return [told_((f"{few(len(left))}, {'its record' if len(left) == 1 else 'their records'} {'is' if len(left) == 1 else 'are'} {'damaged' if whole else 'not readable'}: {who}", "warn"))] * bool(left) + [told_((f"{few(late)}, since there was no time to read more.", "warn"))] * bool(late)
 
-@wrap("room")
-def view_(room):
-  if panel not in dialogs: return room
-  got = told()
-  if got is None: return middle(text(*shine("reading what each agent spent")))
-  if "why" in got:
-    again(10)
-    why = got["why"].rpartition("failed: ")[2]
-    return column(paged(column(told_(("Spending", "bold")), "", told_((f"The costs could not be read: {why}", "")), told_(("furb tries again every 10 seconds.", "dim")))), middle(""))
-  again(10 if got["late"] else 60)
-  if own.by not in ways() and ways(): own.by = ways()[0]
-  heads, rows = listed(got)
-  names = [one[0] for one in rows]
-  here, chosen = names.index(own.on) if own.on in names else 0, lambda on: "bold accent" if on else "dim"
-  gap = " " * max(1, min(3, (inside() - sum(len(BY[by]) for by in ways())) // max(1, len(ways()) - 1)))
-  tabs = [piece for by in ways() for piece in (("Days" if by == "hour" and own.week else BY[by], chosen(by == own.by), f"costing {by}"), gap)][:-1]
-  head = [*headed(got), "", *[told_(*tabs, cut=True)] * bool(tabs)]
-  if not rows: return column(paged(column(*head, "", told_((empty(), "dim")))), middle(""))
-  head.append(told_("", right=[(f"{head_:>{WIDTH[head_]}}", "faint") for head_ in heads], cut=True))
-  high, size = max(3, me.height - 9 - len(head)), widest(rows, heads)  # what the top, the head, the foot and the least of middle("") leave
-  own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
-  shown = [line(one, heads, size, n == here) for n, one in enumerate(rows[own.first:own.first + high], own.first)]
-  if hidden := len(rows) - own.first - len(shown): shown.append(told_((f"…+{hidden} below", "faint")))
-  return column(paged(column(*head, *shown)), middle(""))
-
+class Costs(View):
+  """What all cost, by agent, session, account, model and hour. enter shows what a row is made of, and esc goes back one step."""
+  back = property(lambda self: "back" if own.only else "close")
+  def sheet(self):
+    got = told()
+    if got is None: return sheet("Spending", text(*shine("reading what each agent spent")))
+    if "why" in got:
+      again(10)
+      return sheet("Spending", text(f"The costs could not be read: {got['why'].rpartition('failed: ')[2]}"), text(("furb tries again every 10 seconds.", "dim")))
+    again(10 if got["late"] else 60)
+    if own.by not in ways() and ways(): own.by = ways()[0]
+    heads, rows = listed(got)
+    those = [one[0] for one in rows]
+    here, chosen = those.index(own.on) if own.on in those else 0, lambda on: "bold accent" if on else "dim"
+    gap = " " * max(1, min(3, (inside() - sum(len(BY[by]) for by in ways())) // max(1, len(ways()) - 1)))
+    tabs = [piece for by in ways() for piece in (("Days" if by == "hour" and own.week else BY[by], chosen(by == own.by), f"costing {by}"), gap)][:-1]
+    head, into = [*headed(got), "", *[told_(*tabs, cut=True)] * bool(tabs)], " › ".join(" ".join(filter(None, called(by, name, got["here"]))) for by, name in own.only)
+    if not rows: return sheet("Spending", *head, "", told_((empty(), "dim")), told=into)
+    head.append(told_("", right=[(f"{head_:>{WIDTH[head_]}}", "faint") for head_ in heads], cut=True))
+    high, size = max(3, me.height - 12 - len(head)), widest(rows, heads)
+    own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
+    shown = [line(one, heads, size, n == here) for n, one in enumerate(rows[own.first:own.first + high], own.first)]
+    if hidden := len(rows) - own.first - len(shown): shown.append(told_((f"…+{hidden} below", "faint")))
+    return sheet("Spending", *head, *shown, told=into)
+  def move(self, by):
+    if those := names(): own.on = those[max(0, min((those.index(own.on) if own.on in those else 0) + by, len(those) - 1))]
+  def keys(self):
+    those, into = names(), deeper()
+    if told() is None or "why" in told(): return []
+    return [*[("↑ ↓", "move", "")] * bool(those), *[("enter", "show who" if own.by == "limit" else f"show its {BY.get(into, '').lower()}", lambda: enters(own.on if own.on in those else those[0]))] * bool(those and into is not None),
+      *[("← →", "by what", lambda: beside(1))] * (len(ways()) > 1), *[("t", "today" if own.week else "7 days", lambda: spanned(not own.week))] * (own.by != "limit" and "limit" not in {by for by, _ in own.only})]
+  def end(self):
+    if own.only: (by, name), own.only = own.only[-1], own.only[:-1]; goes(by); own.on = name
+    else: super().end()
+  def __call__(self, key, *x):
+    if key in ("left", "right", "tab", "shift+tab"): return beside(1 if key in ("right", "tab") else -1)
+    if key in ("home", "end"): return self.move(10**6 if key == "end" else -10**6)
+    return super().__call__(key, *x)
 
 def empty():
   if own.by == "wish": return f"No wish was finished {'in the last 7 days' if own.week else 'today yet. Press t for the last 7 days'}. /wishes shows what is open."
   if own.by == "limit" or own.only and own.only[0][0] == "limit": return "No limit is known yet. Limits show after the first reply of a subscription."
   return "No model replied in the last 7 days." if own.week else "No model has replied yet today. Press t for the last 7 days."
 
-@wrap("input")
-def waits_(box):
-  """What he began to write stays, and the view says so."""
-  if panel not in dialogs: return box
-  said = state("draft").text
-  return text(("your draft  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
-
-@wrap("foot")
-def keys(foot):
-  if panel not in dialogs or me.tip: return foot
-  got, into = told(), deeper()
-  if got is None or "why" in got: return hints(last=[("esc", "close", "esc")])
-  there = bool(listed(got)[1])
-  return hints(*[("↑ ↓", "move", "")] * there, *[("enter", "show who" if own.by == "limit" else f"show its {BY.get(into, '').lower()}", "enter")] * (there and into is not None), *[("← →", "by what", "right")] * (len(ways()) > 1), *[("t", "today" if own.week else "7 days", "type t")] * (own.by != "limit" and "limit" not in {by for by, _ in own.only}), last=[("esc", "back" if own.only else "close", "esc")])
-
 def goes(by): own.by, own.on, own.first = by, None, 0
-def panel(key, *x):
-  """The keys while the view is open. esc goes back one step at each press."""
+def names():
+  """The rows that stand, by their names."""
   got = told()
-  names = [one[0] for one in listed(got)[1]] if got and "why" not in got else []
-  here = names.index(own.on) if own.on in names else 0
-  if key == "type": key = x[0][:1]
-  if (step := {"up": -1, "wheelup": -3, "pageup": -(me.height // 2), "down": 1, "wheeldown": 3, "pagedown": me.height // 2, "home": -len(names), "end": len(names)}.get(key)) and names: own.on = names[max(0, min(here + step, len(names) - 1))]
-  match key:
-    case "left" | "right" | "tab" | "shift+tab" if own.by in ways(): goes(ways()[(ways().index(own.by) + (1 if key in ("right", "tab") else -1)) % len(ways())])
-    case "enter" if names: enters(names[here])
-    case "t" if own.by != "limit" and "limit" not in {by for by, _ in own.only}: spanned(not own.week)
-    case "esc" | "ctrl+c" if own.only: (by, name), own.only = own.only[-1], own.only[:-1]; goes(by); own.on = name
-    case "esc" | "ctrl+c": dialogs.remove(panel)
+  return [one[0] for one in listed(got)[1]] if got and "why" not in got else []
+def beside(by):
+  """The same costs by the next thing."""
+  if own.by in ways(): goes(ways()[(ways().index(own.by) + by) % len(ways())])
 
 def spanned(week):
   own.week, own.first = week, 0
@@ -210,7 +201,7 @@ def enters(name):
 @click("costing")
 def _(what): spanned(what == "week") if what in ("today", "week") else goes(what)
 @wheel("cost")
-def turns(rows): panel("wheelup" if rows < 0 else "wheeldown")
+def turns(rows): Costs().move(-3 if rows < 0 else 3)
 @tip("cost")
 def tells(name):
   if own.by == "wish": return [(next((" ".join(one[1].split()) for one in (told() or {}).get("wishes", []) if one[0] == name), name), "dim")]
@@ -224,12 +215,12 @@ def spending(by="agent", days=1):
   """See what today and the last seven days cost, by agent, session, account, model and hour, who uses up each limit, and with /spending wish how long a feature takes."""
   if by not in BY: return notice(f"/spending takes {', '.join(BY)}, and not {by}", "warn")
   own.only, own.week = [], str(days) != "1"; goes(by)
-  if panel not in dialogs: dialogs.append(panel)
+  Costs.open()
 
 @click("spending")
-def _(_): dialogs.remove(panel) if panel in dialogs else spending()
+def _(_): one.end() if (one := Costs.shown()) else spending()
 @tip("spending")
-def _(_): return [("at list price", "dim"), ("   click to close" if panel in dialogs else "   click for today and the last 7 days, by agent and account", "faint")]
+def _(_): return [("at list price", "dim"), ("   click to close" if Costs.shown() else "   click for today and the last 7 days, by agent and account", "faint")]
 
 def door(node):
   """The same node, where a press on a price opens this."""

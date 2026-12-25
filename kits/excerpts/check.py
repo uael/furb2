@@ -2,7 +2,7 @@
 def takes_points(w):
   """/quote lists the points of the last answer. Those that he ticks by a key or a press come into his message as quotes, with the caret below the first, and the agent gets each reply with its point."""
   w.resize(80, 40); w.until("to main +script"); w.type("go\r"); w.until("The last word"); w.until("Done")
-  w.type("a draft"); w.rest(0.3); w.type("\x15/quote\r"); w.until(r"\[ \] Paint the door red"); w.until(r"\[ \] Oil the hinge"); assert "x = 1" not in w.text() and "[ ] Work" not in w.text(), w.text()
+  w.type("a draft"); w.rest(0.3); w.type("\x15/quote\r"); w.until(r"\[ \] Paint the door red"); w.until(r"\[ \] Oil the hinge"); assert "x = 1" not in w.text().partition("Quote  ")[2] and "[ ] Work" not in w.text(), w.text()
   w.type("\x1b[B "); w.until(r"\[✓\] Paint the door red"); w.press(*w.find(r"\[ \] Sand the wall")); w.until("2 chosen"); w.shown("points")
   w.type("\r"); w.until("┃ > Paint the door \\*\\*red"); w.until("┃ > Sand the wall"); w.type("in blue"); w.until(r"(?s)┃ > Paint the door[^\n]*\n\W*in blue\W*> Sand the wall"); w.shown("quoted")
   w.type("\x1b[1;5F\x05"); w.type("\r"); w.until("It got both"); w.until("Done")

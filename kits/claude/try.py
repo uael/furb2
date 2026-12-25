@@ -529,7 +529,8 @@ def doors(source, **more):
   flat = lambda x: x if isinstance(x, str) else ''.join(map(flat, x[:1] if len(x) in (2, 3) and all(isinstance(one, str) for one in x) else x)) if x else ''
   space = dict(dict.fromkeys(('wrap', 'click', 'tip', 'wheel', 'on', 'known_as', 'complete'), bare), command=lambda part: part, state=lambda name, **first: types.SimpleNamespace(**first), functools=functools,
     types=types, re=re, json=json, time=types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime, strptime=time.strptime, mktime=calendar.timegm), dialogs=[], agents={}, again=lambda wait: None, calls={}, live={}, running=lambda: [],
-    spent_ink=lambda share: '' if share is None or share < 0.75 else 'warn' if share < 0.95 else 'bad', view=types.SimpleNamespace(agent='main'), pieces=lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x], paged=lambda x: x, middle=lambda x: [],
+    spent_ink=lambda share: '' if share is None or share < 0.75 else 'warn' if share < 0.95 else 'bad', view=types.SimpleNamespace(agent='main'), pieces=lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x], sheet=lambda title, *rows, **_: [one for row in rows for one in (row if isinstance(row, list) else [row])],
+    View=type('View', (), {'up': False, 'shown': classmethod(lambda kind: kind.up), 'open': classmethod(lambda kind: setattr(kind, 'up', True))}),
     text=lambda *said, lead='', right='', **_: [flat(lead) + flat(said) + (' |' + flat(right) if flat(right).strip() else '')],
     column=lambda *rows: [row for one in rows for row in (one if isinstance(one, list) else [one])])
   space.update(more)
@@ -597,21 +598,21 @@ def listed(source):
     files = [('/x/%s/%s.json' % (name, part), json.dumps(known)) for name in names for part, known in KNOWN[name].items()] + [('/x/a/other.json', '{"wind')] + [('/x/API_key/loose.json', json.dumps(loose))] * bool(loose)
     space = doors(source, look=lambda **what: files, agents={'main': {'who': last, 'model': model}}, sent=[], notice=lambda *said: None, state=lambda name, **first: types.SimpleNamespace(**first, text=''),
       text=lambda *said, lead='', right=(), **_: [marked(lead) + ''.join(map(marked, said)) + ' |' * bool(marked(right).strip()) + marked(right).rstrip()],
-      me=types.SimpleNamespace(now=1e6, width=60, height=high, offset=0, tip=None, config=keyed(names, order=order, **more)))
+      me=types.SimpleNamespace(now=1e6, width=70, height=high, offset=0, tip=None, config=keyed(names, order=order, **more)))
     space.update(send=lambda **said: space['sent'].append(said), calls={one.name: one for one in ran}, live={('main', one.name): one for one in ran})
     space['claude_accounts']()
     return space
   for names, order, model, last, more, want in LISTS:
-    got = play(names, order, model, last, **more)['listed']('the talk')
-    got = got[1:-2]  # the last row and the air below it
-    if got != want + ['']:
+    got = play(names, order, model, last, **more)['Accounts']().sheet()[:-1]  # the last row adds an account
+    if got != want[not want[0]:] + ['']:
       return 'of %s it shows\n%s\nand not\n%s' % (names, '\n'.join(got), '\n'.join(want))
   space = play('acd', 'list', high=15)
+  panel = space['Accounts']()
   for _ in range(5):
-    space['panel']('down')
-  if 'Add an account' not in ''.join(space['listed']('')) or len(space['listed']('')) > 9:
-    return 'the chosen row is not on a low screen: %s' % space['listed']('')
-  space['panel']('up'), space['panel']('enter'), space['claude_accounts']('a', '~/new.token')
+    panel.move(1)
+  if 'Add an account' not in ''.join(panel.sheet()) or len(panel.sheet()) > 6:
+    return 'the chosen row is not on a low screen: %s' % panel.sheet()
+  panel.move(-1), panel.keys()[1][2](), space['claude_accounts']('a', '~/new.token')
   if space['sent'] != [{'command': '/claude_accounts d', 'to': 'main'}, {'command': '/claude_accounts a ~/new.token', 'to': 'main'}]:
     return 'a press says %s' % space['sent']
   space = play('', 'reset', loose='offered')
@@ -622,15 +623,13 @@ def listed(source):
   signing = ['     Sign in on the page that opens in your browser.', '     <accent open the page again>   <accent enter the code from the page>']
   for name, end, want in ('b', None, ['  1  b |  <accent signing in>'] + signing), ('b', 1e6 - 1, ['  1  b |  <bad signed out>', '     Sign-in failed: the code is wrong']), ('b', 1e6 - 9000, ['  1  b |  <bad signed out>', '     no token in file ~/b']), ('new', None, ['  1  b |  <bad signed out>', '     no token in file ~/b', '', '  2  new |  <accent signing in>'] + signing):
     one = play('b', 'list', ran=[ran(name, end, end and [1, 'https://x.y\nthe code is wrong'])])
-    got = one['listed']('')[3:-2]
+    got = one['Accounts']().sheet()[2:-1]
     if got != want + ['']:
       return 'while %s signs in it shows\n%s\nand not\n%s' % (name, '\n'.join(got), '\n'.join(want))
     pressed = one['puts']('b')
     hasattr(pressed, 'close') and pressed.close()  # it asks for a code, and nobody gives one here
     if end and one['sent'] != [{'command': '/claude_login b', 'to': 'main'}]:
       return 'a press on an account that is signed out says %s' % one['sent']
-  space['panel']('esc')
-  return space['listed']('the talk') != 'the talk' and 'esc does not close it'
 
 
 def offers(folder, program):

@@ -132,57 +132,37 @@ def asks_him(a, o):
   return [text(("Sign in on the page that opens in your browser.", ""), lead="     ", cut=True, **o),
     text(("open the page again", "accent", f"link {page}"), "   ", ("enter the code from the page", "accent", f"code {a.name}"), lead="     ", cut=True, **o)]
 
-@wrap("room")
-def listed(room):
+def names(): return [*(a.name for a in accounts()), "+"]
+class Accounts(View):
   """/claude_accounts: who is used now and next, and how much of each limit is used."""
-  if panel not in dialogs: return room
-  again(10)  # what other sessions use moves the limits too
-  those = accounts()
-  (last, after), names = serves(those), [*(a.name for a in those), "+"]
-  here = names.index(own.on) if own.on in names else 0
-  every = [rows_of(a, n + 1, n == here, me.width, last, after) for n, a in enumerate(those)]
-  every += [[text(("Add an account", "dim"), ("  opens a page in your browser" if me.width >= 70 else "  in your browser", "faint"), lead="  +  ", cut=True, rest=" ", on="account +", fill="mark" if own.on == "+" else "")]]
-  shut = after is None and min((a for a in those if a.opens), key=lambda a: a.opens, default=None)
-  how = "furb uses the first one that is free" if given("order") == "list" else "furb uses the one that resets first"
-  head = [text(("Accounts  ", "bold"), (str(len(those)), "dim"), right=(how, "faint") if me.width >= 70 else (), cut=True)]
-  if after is None: head += [text((f"{called(shut.name)} resets first, {hour(shut.opens)}. " + (f"{given('fallback')} is used until then." if given("fallback") else "Then the work continues by itself.") if shut else "Sign in to use them.", "warn"))]
-  high = max(4, me.height - 8 - len(head))  # what the top, the head, the foot and the least of middle("") leave
-  gap = sum(map(len, every)) + len(every) <= high
-  size = [len(rows) + gap for rows in every]
-  own.first = 0 if sum(size) <= high else min(own.first, here)
-  while own.first < here and sum(size[own.first:here + 1]) > high: own.first += 1
-  shown, room_ = [], high
-  for rows, much in [*zip(every, size)][own.first:]:
-    if (room_ := room_ - much) < 0: break
-    shown += [*rows, *[""] * gap]
-  if hidden := len(every) - own.first - sum(1 for n in range(own.first, len(every)) if sum(size[own.first:n + 1]) <= high): shown.append(text((f"…+{hidden} below", "faint"), lead="     "))
-  return column(paged(column(*head, "", *shown)), middle(""))
-
-@wrap("input")
-def waits(box):
-  """What he began to write stays, and the list says so."""
-  if panel not in dialogs: return box
-  said = state("draft").text
-  return text(("your draft  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
-
-@wrap("foot")
-def keys(foot):
-  if panel not in dialogs or me.tip: return foot
-  return hints(("↑ ↓", "move", ""), ("enter", does_to(own.on), "enter"), ("esc", "close", "esc"))
+  def sheet(self):
+    again(10)  # what other sessions use moves the limits too
+    those = accounts()
+    last, after = serves(those)
+    here = names().index(own.on) if own.on in names() else 0
+    every = [rows_of(a, n + 1, n == here, me.width - 10, last, after) for n, a in enumerate(those)]
+    every += [[text(("Add an account", "dim"), ("  opens a page in your browser" if me.width >= 70 else "  in your browser", "faint"), lead="  +  ", cut=True, rest=" ", on="account +", fill="mark" if own.on == "+" else "")]]
+    shut = after is None and min((a for a in those if a.opens), key=lambda a: a.opens, default=None)
+    head = [] if after else [text((f"{called(shut.name)} resets first, {hour(shut.opens)}. " + (f"{given('fallback')} is used until then." if given("fallback") else "Then the work continues by itself.") if shut else "Sign in to use them.", "warn")), ""]
+    high = max(4, me.height - 11 - len(head))
+    gap = sum(map(len, every)) + len(every) <= high
+    size = [len(rows) + gap for rows in every]
+    own.first = 0 if sum(size) <= high else min(own.first, here)
+    while own.first < here and sum(size[own.first:here + 1]) > high: own.first += 1
+    shown, room_ = [], high
+    for rows, much in [*zip(every, size)][own.first:]:
+      if (room_ := room_ - much) < 0: break
+      shown += [*[""] * bool(gap and shown), *rows]
+    if hidden := len(every) - own.first - sum(1 for n in range(own.first, len(every)) if sum(size[own.first:n + 1]) <= high): shown.append(text((f"…+{hidden} below", "faint"), lead="     "))
+    return sheet("Accounts", *head, *shown, told=("the first one that is free is used" if given("order") == "list" else "the one that resets first is used") if me.width >= 70 else "", count=len(those))
+  def move(self, by): own.on = names()[max(0, min((names().index(own.on) if own.on in names() else 0) + by, len(names()) - 1))]
+  def keys(self): return [("↑ ↓", "move", ""), ("enter", does_to(own.on), lambda: puts(own.on if own.on in names() else names()[0]))]
 
 def does_to(name):
   """What enter does to a row, in the words of the foot."""
   those = {a.name: a for a in accounts()}
   a = None if name == "+" else those.get(name) or next(iter(those.values()), None)  # with none chosen the first one is lit
   return "add an account" if not a else "enter the code" if a.sign and a.sign.end is None else "sign in" if a.state in ("signed out", "not signed in") else "use it first"
-
-def panel(key, *x):
-  """The keys while the list is open."""
-  names = [*(a.name for a in accounts()), "+"]
-  here = names.index(own.on) if own.on in names else 0
-  if step := {"up": -1, "wheelup": -1, "pageup": -3, "down": 1, "wheeldown": 1, "pagedown": 3}.get(key): own.on = names[max(0, min(here + step, len(names) - 1))]
-  if key in ("esc", "ctrl+c"): dialogs.remove(panel)
-  if key == "enter": return puts(names[here])
 
 @click("account")
 def puts(name):
@@ -211,7 +191,7 @@ async def codes(name):
 def codes_tip(_): return [("click to enter the code, if the page shows one", "faint")]
 
 @wheel("account")
-def turns(rows): panel("wheelup" if rows < 0 else "wheeldown")
+def turns(rows): Accounts().move(-1 if rows < 0 else 1)
 @tip("account")
 def tells(name): return [({"add an account": "click to add an account", "use it first": f"click to use {called(name)} first from the next reply on"}.get(does := does_to(name), f"click to {does}"), "faint")]
 @tip("accounts")
@@ -222,19 +202,19 @@ def _(_): claude_accounts()
 @on("told")
 def fails(line, said):
   """The list shows what a command changed, so only what went wrong is said beside it."""
-  if panel in dialogs and line.startswith("/claude_login") and " is not signed in: " not in said: notice(said, "dim" if " is signed in" in said or "looks at" in said else "bad", 3 if "looks at" in said else 20)
-  if panel in dialogs and line.startswith("/claude_accounts ") and " is used first now." not in said: notice(said, "bad", 20)
+  if Accounts.shown() and line.startswith("/claude_login") and " is not signed in: " not in said: notice(said, "dim" if " is signed in" in said or "looks at" in said else "bad", 3 if "looks at" in said else 20)
+  if Accounts.shown() and line.startswith("/claude_accounts ") and " is used first now." not in said: notice(said, "bad", 20)
 
 @command
 def claude_accounts(name="", token="", free="", key=""):
   """Look at each account of Claude and its limits, or put one first by its name. With the file of a token it is added, and free=2026-12-31 says until when it has a free reset. key=ANTHROPIC_API_KEY adds a key of the API by its variable or its file."""
   if name: return send(command=f"/claude_accounts {name} {token}".strip() + f" free={free}" * bool(free) + f" key={key}" * bool(key), to=view.agent)
-  if panel not in dialogs: dialogs.append(panel); own.on, own.first = "", 0
+  if not Accounts.shown(): Accounts.open(); own.on, own.first = "", 0
 
 @command
 def claude_login(name="", code=""):
   """Sign in to an account of Claude in your browser, or add one by a new name."""
-  if not code and panel not in dialogs: dialogs.append(panel); own.on, own.first = name or "login", 0
+  if not code and not Accounts.shown(): Accounts.open(); own.on, own.first = name or "login", 0
   send(command=f"/claude_login {name}".strip() + f" code={code}" * bool(code), to=view.agent)
 
 def paid(a):

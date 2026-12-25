@@ -58,10 +58,10 @@ def _gone(*words): return r"\A" + "".join(rf"(?![\s\S]*{word})" for word in word
 def spends(w):
   """What a subscription covers, what is to pay and what told no price stand apart. A press goes into a row, esc comes back to it, and the week is one key away."""
   _fill(w, ("shop", "main", 4, "opus", "work", 0), ("shop", "main", 2, "opus", "work", 2), ("shop", "writer", 1.5, "sonnet", "work", 0), ("garden", "main", .75, "router/x", None, 0), ("garden", "main", None, "codex/y", None, 0))
-  w.until("to main +script"); w.type("a draft"); w.until("a draft"); w.type("\x15/spending\r"); w.until(r"Spending  \$0\.75 to pay"); w.until(DAY); w.until("No price is known for 1 reply")
+  w.until("to main +script"); w.type("a draft"); w.until("a draft"); w.type("\x15/spending\r"); w.until(r"Spending +esc[\s\S]*?\$0\.75 to pay"); w.until(DAY); w.until("No price is known for 1 reply")
   rows = w.text().split("\n"); places = [next(n for n, row in enumerate(rows) if all(one in row for one in each)) for each in (("main", "in shop", "$4.00"), ("writer", "in shop", "$1.50"), ("main", "in garden", "$0.75", "1 reply"))]
   assert places == sorted(places), f"the largest does not stand first: {places}\n{w.brief()}"
-  w.press(*w.find("writer +in shop")); w.until("Spending › writer in shop  nothing to pay"); w.until(r"sonnet .*\$1\.50"); assert "opus" not in w.text(), w.brief()
+  w.press(*w.find("writer +in shop")); w.until(r"Spending  writer in shop +esc[\s\S]*?nothing to pay"); w.until(r"sonnet .*\$1\.50"); assert "opus" not in w.text(), w.brief()
   w.type("\x1b"); w.until(DAY)
   x, y = w.find("writer +in shop"); _, other = w.find("main +in shop"); w.point(1, 1); w.rest(0.2)
   assert w.fills(y)[x] != w.fills(other)[x], "esc does not come back to the row"
@@ -69,8 +69,8 @@ def spends(w):
   w.press(*w.find("Sessions")); w.until(r"shop .*\$5\.50")
   w.press(*w.find("Accounts")); w.until(r"unknown account .*\$0\.75"); w.point(1, 1); w.rest(0.2)
   (x, first), (_, second) = w.find(r"work .*\$5\.50"), w.find("unknown account")
-  assert w.fills(first)[x] != w.fills(second)[x] == w.fills(second + 2)[x], "the first row of a list is not the chosen one"
-  w.press(*w.find("unknown account")); w.until(r"Spending › unknown account  \$0\.75 to pay"); w.until("garden|router/x"); w.type("\x1b"); w.until(DAY)
+  assert w.fills(first)[x] != w.fills(second)[x] == w.fills(second + 1)[x], "the first row of a list is not the chosen one"
+  w.press(*w.find("unknown account")); w.until(r"Spending  unknown account +esc[\s\S]*?\$0\.75 to pay"); w.until("garden|router/x"); w.type("\x1b"); w.until(DAY)
   w.type("\x1b"); w.until(_gone("Spending  "))
 
 def alike(w):
@@ -87,7 +87,7 @@ def uses_up(w):
   script.write_text(said.replace('"used": 1000', '"used": 1000, "usd": 2.5, "plan": True, "who": "spare (Acme)"'))
   _fill(w, ("shop", "main", 3, "opus", "work", 0), ("shop", "writer", 1, "opus", "work", 0))
   w.until("to main +script"); w.type("Go\r"); w.until("heard"); w.until(r"\$2\.50")
-  w.press(*w.find(r"\$2\.50")); w.until(r"Spending  nothing to pay +\$6\.50 covered by"); w.until(r"main  in this session .*\$2\.50")
+  w.press(*w.find(r"\$2\.50")); w.until(r"Spending +esc[\s\S]*?nothing to pay +\$6\.50 covered by"); w.until(r"main  in this session .*\$2\.50")
   w.type("\x1b[D\x1b[D"); w.until(r"work  5 h.*62%"); assert "Acme" not in w.text(), "an organization is named"
   w.type("\r"); w.until("62% used, resets"); w.until(r"main  in shop.*75%"); w.until(r"writer  in shop.*25%")
   w.type("\x1b"); w.until(r"work  5 h.*62%"); w.type("\x1b"); w.until(_gone("5 h"))
@@ -103,7 +103,7 @@ def features(w):
   said = script.read_text(); assert said.count('"used": 1000') == 1, "the script tells its price at another place"
   script.write_text(said.replace('"used": 1000', '"used": 1000, "new": 4000'))
   w.until("to main +script"); w.type("Go\r"); w.until("heard")
-  w.type("/spending wish\r"); w.until("Spending  1 h 20 min from wish to done"); w.until("2 things asked for here are finished, half of them sooner"); w.until(r"took\s+2k\s+tokens")
+  w.type("/spending wish\r"); w.until(r"Spending +esc[\s\S]*?1 h 20 min from wish to done"); w.until("2 things asked for here are finished, half of them sooner"); w.until(r"took\s+2k\s+tokens")
   w.until(r"A map of the garden .*2 h 0 min"); w.until(r"A list of birds .*40 min")
   assert "boat" not in w.text() and "barn" not in w.text(), w.brief()
   w.type("t"); w.until("1 h 20 min from"); assert "barn" not in w.text(), w.brief()

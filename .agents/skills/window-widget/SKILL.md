@@ -10,7 +10,7 @@ Read `window` first for what it should look like, and see each change by `window
 
 ## Where it goes
 
-Put a fact into a row that exists before you add a row, and a row beside a part before you make a view. A view of its own is one class, a `View`. Older kits still have a `@wrap` of `room`, `input` and `foot` beside a function in `dialogs`: that way ends once the last of them has moved, so write none. For these a door alone does not say how:
+Put a fact into a row that exists before you add a row, and a row beside a part before you make a view. A view of its own is one class, a `View`. What he chooses or does something in has a `sheet()`, which gives `sheet(title, *rows, count=, told=, field=)`: a plate over the page with `esc ×`, some 13 rows less than the screen and 8 columns less than the page. What is read for long has a `room()` in place of the page. Older kits still have a `@wrap` of `room`, `input` and `foot` beside a function in `dialogs`: write none, and move one that you change. For these a door alone does not say how:
 
 - What he wrote with spaces in it goes to a command as a plain argument, as `/progress id=wish1 ['Paint it']`, since `key=value` takes one word.
 - While `me.beside` the side tells the accounts, so your foot says nothing of them.
@@ -59,6 +59,8 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 
 ## A view that takes the keys
 
+- `show()` lays the `sheet()`, `room()`, `input()` and `foot()` of the view that stands over all wraps, so a `@wrap("sheet")` or a planted fault in one never runs, and its scene is `NOT SEEN`. Plant `Dialog.sheet = lambda self: None`.
+- Behind a sheet the talk stands still, so a scene that asks whether a word is on the page finds it there too: seek the words with what only the sheet has beside them.
 - The newest view gets each key, and one that is held as one press. What it does not know does nothing, so no letter falls into the draft behind it. What an agent opens goes under the view and the draft of the person, by `Stack` of `window.py`: set no `on` yourself.
 - A view comes back over a new version of its file, a restart and a kill, by the name of its class at the top of your file. What it shows must stand in `state()`, or set `lasts = False`. A function made inside another one, or an `await choose(...)`, does not come back, so a newer build waits while one is open.
 - `esc` takes one step back, by an `end()` of yours that ends with `super().end()`, and `back` is its word in the foot.

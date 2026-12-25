@@ -21,15 +21,14 @@ def plainly(said): return re.sub(r"\*\*|__|`", "", re.sub(r"\[([^\]]+)\]\([^)]+\
 
 class Quote(View):
   """The points of one answer. Space or a press ticks one, and enter takes those that are ticked."""
-  def room(self):
+  def sheet(self):
     i = answer_()
-    if not i: return middle(text(("The answer is gone. esc closes", "dim")))
-    those, high = points(i.text), max(3, me.height - 14)
+    if not i: return sheet("Quote", text(("The answer is gone", "dim")))
+    those, high = points(i.text), max(3, me.height - 15)
     own.on = min(own.on, len(those) - 1)
     own.first = max(0, min(max(own.first, own.on - high + 1), own.on, len(those) - high))
-    head = text(("Quote  ", "bold"), (f"points of {i.who}, {clock(i.at)}", "dim"), right=(f"{len(own.ticks)} chosen" if own.ticks else f"{own.on + 1} of {len(those)}", "faint"), cut=True)
-    def one(n): return text((plainly(those[n]), "bold" if n == own.on else ""), lead=("[✓] ", "accent") if [own.of, n] in own.ticks else ("[ ] ", "dim"), fill="pick" if n == own.on else "", on=f"point {n}", **({"most": 5} if n == own.on else {"cut": True}))
-    return column(paged(column(head, "", *map(one, range(own.first, min(len(those), own.first + high))))), middle(""))
+    def one(n): return text((plainly(those[n]), "bold" if n == own.on else ""), lead=("[✓] ", "accent") if [own.of, n] in own.ticks else ("[ ] ", "dim"), fill="mark" if n == own.on else "", on=f"point {n}", **({"most": 5} if n == own.on else {"cut": True}))
+    return sheet("Quote", *map(one, range(own.first, min(len(those), own.first + high))), told=f"points of {i.who}, {clock(i.at)}", count=f"{len(own.ticks)} chosen" if own.ticks else f"{own.on + 1} of {len(those)}")
   def move(self, by): own.on = max(0, min(own.on + by, many_() - 1))
   def keys(self):
     if not many_(): return []
