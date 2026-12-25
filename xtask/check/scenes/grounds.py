@@ -2,7 +2,7 @@ WORDS = 'say("All is ready.")'
 PLANT = """@wrap("sheet")
 def _(below): return below
 def bare(node):
-  if type(node) is list and len(node) > 1 and type(node[1]) is dict and node[1].get("on") == "tell float" and node[1].get("role") == "sheet": node[1].pop("on")
+  if type(node) is list and len(node) > 1 and type(node[1]) is dict and node[1].get("on") == "tell plate" and node[1].get("role") == "sheet": node[1].pop("on")
   for one in node if type(node) is list else []: bare(one)
 @wrap("screen")
 def _(below): bare(below); return below
@@ -14,4 +14,4 @@ def grounds(w):
   x, y = w.find("Go to  ")
   for at in (x, y), (x + 8, y + 1), w.find("(?<= )Here {4}"):
     w.press(*at); w.rest(1); assert "Search commands" in w.text(), f"a press at {at} closed the list:\n" + w.text()
-  w.press(*w.find("All is ready")); w.until(r"(?s)\A(?!.*Search commands)")
+  w.press(*w.find("furb  ")); w.until(r"(?s)\A(?!.*Search commands)")

@@ -210,6 +210,8 @@ def floats(change):
   h.key("ctrl+p"); h.step(["click", "effort"]); assert not h.own["palette_"](), "a press beside the list does more than shut it"
   h.key("ctrl+p"); h.step(["menu", "nothing", 5, 5]); did = []; h.furb.brought["click", "probe"] = [("furb", "click", "probe", did.append, False)]
   h.own["now"].menu.those[0] = "Go", lambda: h.own["pressed"]("probe it"); h.step(["click", "do 0"]); assert did == ["it"], "what a menu over a list does is lost"
+  if not h.own["palette_"](): h.key("ctrl+p")
+  h.step(["menu", "nothing", 5, 5]); h.step(["click", "tell plate"]); assert not h.own["now"].menu and h.own["palette_"](), "a press on the ground of the list leaves the menu over it, or shuts both"
 
 def works(change):
   """With an agent lit in the list behind @, the arrow to the right opens its work, and what he wrote before that name stays."""
@@ -306,7 +308,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-client/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
   (works, None, {R: [('[3:] == ["agent"]: name', '[3:] == [""]: name')]}), (taken, ("projects",), {"kits/projects/window.py": [("past.said, from_here.took = [*dict.fromkeys(said_), *past.said]", "past.said, from_here.took = [*past.said]")]}),
   (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
-  (floats, None, {"crates/furb-client/widgets/window.py": [('"shuts", lambda _: False)(what))): pressed', '"shuts", lambda _: False)(what)) or 1): pressed')]}),
+  (floats, None, {"crates/furb-client/widgets/window.py": [('"shuts", lambda _: False)(what)) and what', '"shuts", lambda _: False)(what) and 0) and what')]}),
   (stacked, ("theme", "schedule"), {K: [("else self.index(over)", "else len(self)")]}), (stacked, ("theme", "schedule"), {K: [("return None if taker() else next(", "return next(")]}),
   (signed_in, None, {W: [('(got[0][0][:1] != "/" or at[0] == "@")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
   (apart, None, {W: [("if i.call.value else not i.call.error or i.call.error == \"stopped\" and not stopper(i.call))", "if i.call.value else 0)")]}),

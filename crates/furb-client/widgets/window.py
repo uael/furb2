@@ -133,7 +133,7 @@ def toggle(on, *ways, keyed_="", air=2):
 def sheet(title, *rows, count="", told="", field=None, said=None, under=""):
   """A panel over the page, one plate that grows up from the input: its title, the way out, its rows, under them what the last one hides, then the field in which he types."""
   head = text((title, "bold"), (f"  {told}" * bool(told), "dim"), (f"  {count}" * (count != ""), "faint"), right=[("      esc", "faint", "key esc"), (*(icon(" close") if (way := getattr(lies("sheet"), "back", "close")) == "close" else (f" {way}", "faint")), "key esc")])
-  return plate(column(head, row(text("", grow=True), text("", w=11, on="key esc")), *[*rows, under] * bool(rows), *[parted()] * bool(rows and field), *[field, said] * bool(field)), "fill", role="sheet", on="tell float")
+  return plate(column(head, row(text("", grow=True), text("", w=11, on="key esc")), *[*rows, under] * bool(rows), *[parted()] * bool(rows and field), *[field, said] * bool(field)), "fill", role="sheet", on="tell plate")
 def hints(*those, right=None, last=(), on="key", left=None):
   """The keys that do something now, as many as fit, each a button too. left stands before them, what the agent does now when none is given, its first piece in the column of signs."""
   size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
@@ -750,7 +750,7 @@ class Dialog(View):
     self.pick, self.caret, self.done = 0, len(value), loop.create_future()
     dialogs.append(self)
   def shuts(self, what):
-    if self.on and not self.lines and what not in ("choose", "level"): self.end(None); return True
+    if self.on and not self.lines and what not in ("choose", "level", "plate"): self.end(None); return True
   def end(self, value):
     super().end()
     if value is not None: half.texts = {k: v for k, v in half.texts.items() if k != self.of}
@@ -1459,7 +1459,7 @@ def receive(kind, *x):
     case ["paste", said]: press("paste", plain(said.replace("\r\n", "\n").replace("\r", "\n")), over=True)
     case ["click", name, *_]:  # beside what stands over the page a press of his shuts that alone
       what = name.removeprefix("tell ").partition(" ")[0]
-      if what != "float" and (what == "key" or not (dialogs and getattr(dialogs[-1], "shuts", lambda _: False)(what))): pressed(name)
+      if what != "float" and (what == "key" or not (dialogs and getattr(dialogs[-1], "shuts", lambda _: False)(what)) and what != "plate"): pressed(name)
     case ["rest", name]:
       me.rests = name
       tipped()
