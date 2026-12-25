@@ -28,7 +28,7 @@ class Quote(View):
     own.on = min(own.on, len(those) - 1)
     own.first = max(0, min(max(own.first, own.on - high + 1), own.on, len(those) - high))
     head = text(("Quote  ", "bold"), (f"points of {i.who}, {clock(i.at)}", "dim"), right=(f"{len(own.ticks)} chosen" if own.ticks else f"{own.on + 1} of {len(those)}", "faint"), cut=True)
-    def one(n): return text((plainly(those[n]), "bold" if n == own.on else ""), lead=("☑ ", "accent") if [own.of, n] in own.ticks else ("☐ ", "dim"), fill="pick" if n == own.on else "", on=f"point {n}", **({"most": 5} if n == own.on else {"cut": True}))
+    def one(n): return text((plainly(those[n]), "bold" if n == own.on else ""), lead=("[✓] ", "accent") if [own.of, n] in own.ticks else ("[ ] ", "dim"), fill="pick" if n == own.on else "", on=f"point {n}", **({"most": 5} if n == own.on else {"cut": True}))
     return column(paged(column(head, "", *map(one, range(own.first, min(len(those), own.first + high))))), middle(""))
   def move(self, by): own.on = max(0, min(own.on + by, many_() - 1))
   def keys(self):
