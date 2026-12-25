@@ -38,7 +38,7 @@ A title says what is so now, in one plain sentence. `fix: ` in front means that 
 | To | Do |
 |---|---|
 | have the bounds judge each commit, once in a new clone | `git config core.hooksPath check/hooks` |
-| build, and see each warning | `cargo build` |
+| build, and see what the lints say | `cargo build`, then `cargo clippy -p furb --all-targets` |
 | test one crate | `cargo test -p furb-log` |
 | play one story, and see what stood there at its fault | `uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.beside` |
 | know what is green, what is red and why, by owner | the same with `check/wall.py`, or `check/wall.py daemon` |
@@ -51,7 +51,7 @@ A title says what is so now, in one plain sentence. `fix: ` in front means that 
 ## What no check can hold for you
 
 - **A second special case for one idea means that the idea is wrong.** Replace it, and let the cases go with it.
-- **A change takes out at least what it adds.** What nobody uses any more goes in the same commit: code, setting, test and text.
+- **A repair and a text take out at least what they add**, and a new power takes out what it replaces. What nobody uses any more goes in the same commit: code, setting, test and text.
 - **A bound says how large a part is allowed to be, and no owner moves his own.** That holds for its number, for what is counted and for where the counted things stand. When a power does not fit, say which one and what it costs. Never drop it in silence, and never pack code tighter: a line that nobody can read is no cut.
 - **When you cannot do all of what was asked, say so at once**, with what does not fit. Several orders that exclude each other go back to who gave them.
 - **It holds when the real program showed it**, and not a stand-in or a word of an agent. A check that never failed on a planted fault has proved nothing.

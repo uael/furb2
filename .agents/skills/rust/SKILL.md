@@ -5,7 +5,7 @@ description: Use before you write, change or review any Rust of furb, also one f
 
 # Rust in furb
 
-A stranger reads the code once, finds nothing to take away, and can name the faults that it cannot have. `Cargo.toml` and `clippy.toml` hold what a machine can hold, each with its reason. When a lint is wrong in one place, put `#[expect(<lint>, reason = "<why it is safe here>")]` on the smallest item, and never pass it by another spelling. Nothing formats this code: two spaces, and a line that ends where a thought does, 140 signs at most.
+A stranger reads the code once, finds nothing to take away, and can name the faults that it cannot have. The lints in `Cargo.toml` hold what a machine can hold, each with its reason. When a lint is wrong in one place, put `#[expect(<lint>, reason = "<why it is safe here>")]` on the smallest item, and never pass it by another spelling. Nothing formats this code: two spaces, and a line that ends where a thought does, 140 signs at most.
 
 ## The order
 
