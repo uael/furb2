@@ -1,0 +1,7 @@
+reload_memory: holds (64.6 s, 17 of processor)
+states_seen: holds (22.6 s, 11 of processor)
+skills: holds (0.8 s, 1 of processor)
+backends: holds (0.0 s, 0 of processor)
+installs: holds (91.9 s, 27 of processor)
+smooth: holds (102.2 s, 17 of processor)
+editor: holds (111.3 s, 31 of processor)
