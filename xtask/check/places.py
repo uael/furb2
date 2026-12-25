@@ -2,16 +2,16 @@
 
   uv run -q --no-project xtask/check/places.py
 
-It plays nothing. It reads the planted faults of hands.py, of orders.py and of each check.py of a kit, for its agent and for its window, and says which place stands no more, or more than once, and which fault only leaves words that no Python reads, so that its check is red for another reason.
+It plays nothing. It reads the planted faults of hands.py, of orders.py and of each check.py of a kit, for its agent and for its window, and the lines on which the questions of aware.toml rest, and says which place stands no more, or more than once, and which fault only leaves words that no Python reads, so that its check is red for another reason.
 Its control reads every file as empty and then twice, and must miss each place both times, and it puts an open bracket at some places."""
 # /// script
 # requires-python = "==3.15.*"
 # [tool.furb.places]
 # when = "change"
-# reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits", "xtask/check/hands", "xtask/check/hands.py", "xtask/check/orders.py"]
-# lands = ["crates/furb-agent/*.py", "crates/furb-window/widgets/*.py", "kits/*.py", "xtask/check/hands/*.py", "xtask/check/hands.py", "xtask/check/orders.py"]
+# reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits", "xtask/check/hands", "xtask/check/hands.py", "xtask/check/orders.py", "xtask/check/aware.toml"]
+# lands = ["crates/furb-agent/*.py", "crates/furb-window/widgets/*.py", "kits/*.py", "xtask/check/hands/*.py", "xtask/check/hands.py", "xtask/check/orders.py", "xtask/check/aware.toml"]
 # ///
-import ast, functools, pathlib, sys
+import ast, functools, pathlib, sys, tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "xtask/check"))
@@ -49,8 +49,13 @@ def torn(those):
     try: ast.parse(whole[lo:at] + new + whole[at + len(old):hi])
     except SyntaxError as why: yield f"{who} plants {name!r} in {place}, and what it leaves is no program: {why}: {new[:160]!r}"
 
+def unasked(reads):
+  """Which question of aware.toml has its cause in lines that stand no more, so that its right answer can be another one now."""
+  return [f"aware.toml: judge the answer of {one['name']!r} again, since {one['at']} holds no {one['line']!r}" for one in tomllib.loads((ROOT / "xtask/check/aware.toml").read_text())["question"] if "line" in one and one["line"] not in reads(one["at"])]
+
 def main():
-  many, wrong = [*places()], lost(); wrong += torn(many)
+  many, wrong = [*places()], lost(); wrong += [*torn(many), *unasked(lambda path: (ROOT / path).read_text())]
+  if len(unasked(lambda path: "")) < 9: wrong.append("the control is not seen: no question misses its cause in empty files")
   if len([*torn([(*one[:4], "(") for one in many[:9]])]) != 9: wrong.append("the control is not seen: an open bracket is a program")
   if len(kinds := {who.split(" of ")[0] for who, *_ in many}) != 4: wrong.append(f"it read the planted faults of {sorted(kinds)} alone")
   for how, reads in ("empty", lambda place: ""), ("twice", lambda place: text(place) * 2):
