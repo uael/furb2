@@ -973,7 +973,7 @@ def moment(texts, Walk):
 
 @own("one look for all kits")
 def one_look(texts, Walk):
-  """A landing gives an agent sixteen kits, and each kit looked at the disk for each of them: ten minutes of a busy one. They look once, a second after the last, and as the agent is copied or compacts."""
+  """A landing gives an agent sixteen kits, and each kit looked at the disk for each of them: ten minutes of a busy one. They look once, a second after the last, and as an agent is copied or forgets."""
   w = Walk(texts, []); w.step("kit", "looks", "@on('look')\ndef _looks(*_): call('bash', 'look', '', 9, '.')", {})
   looks = lambda: sum(a[2][:1] == ["look"] for a in w.open.values())
   def later(seconds): w.now += seconds; w.step("tick")
