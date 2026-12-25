@@ -9,7 +9,7 @@ def otherform(w):
   for n, (kind, form) in enumerate(forms, 1):
     w.type(f" {n}"); w.until(rf"half.* {n}\b"); w.rest(1.2); w.kill()
     [at] = w.session().rglob("slot.*.json"); text = json.dumps(form(json.loads(at.read_bytes()[1 << 16:]))).encode()
-    to = at.with_name(at.name.replace("slot", kind)); w.rest(0.1); to.write_bytes((b"furb %s 1 %012d\n" % (kind.encode(), len(text))).ljust(1 << 16, b"\0") + text)
+    to = at.with_name(at.name.replace("slot", kind)); w.rest(0.1); to.write_bytes((b"furb %s 1 %012d\n" % (kind.encode(), len(text) + (1 << 16) - len(kind) - 21)).ljust(1 << 16, b"\0") + text)  # its head tells the bytes behind that
     w.open(); w.until("this window lost what it kept"); w.until("[┃▕] half")  # the daemon had the draft too
     assert len([*at.parent.glob("*.aside*")]) == n, "the file of another form is gone"
   apart = w.base / "apart"; apart.mkdir(); his = sorted(one.name for one in w.session().iterdir())

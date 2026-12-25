@@ -257,8 +257,8 @@ def first(planted=""):
     for path in snapshots(base): path.unlink()
     for path in (base / "home/sessions").rglob("slot.*.json"):
       if not planted: path.unlink(); continue
-      before, shown = path.read_bytes().rsplit(b',"', 1); shown, after = shown.rsplit(b'"', 1)
-      path.write_bytes(before + b',"' + re.sub(rb"(?s)(\\u001b\[[^a-zA-Z]*[a-zA-Z])|\\?.", lambda one: one[1] or planted.encode() * len(one[0]), shown) + b'"' + after)
+      before, shown = path.read_bytes()[1 << 16:].rsplit(b',"', 1); kept = before + b',"' + planted.encode() + b'"' + shown.rsplit(b'"', 1)[1]
+      path.write_bytes((b"furb slot 1 %012d\n" % (len(kept) + (1 << 16) - 25)).ljust(1 << 16, b"\0") + kept)  # its head tells the bytes behind that, or the window sets it aside
     w.open(); late = time.monotonic() + window.LAST
     while not re.search(r"\w", w.text()): w.read(0.01); assert time.monotonic() < late, "opens: the window never said a word"
     if made := snapshots(base): return [f"opens: the screen stood empty until {made[0].name} was made"]
