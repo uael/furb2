@@ -59,11 +59,11 @@ Between two rows `turn` all rows `program ..` are the words of the model, joined
  "accounts": [{"name": "second", "of": "claude", "who": "ada@example.com", "why": "at its weekly limit", "until": 1766700000, "limits": {"week": [1, 1766700000]}}]}
 ```
 
-`by` is the account that would answer now, else null and `why`. `first` is the model of a person who chose none. `services` maps each service that he can sign in to by a key to the page where he makes one. `ask.py lift SERVICE NAME` forgets a limit that a person lifted.
+`by` is the account that would answer now, else null and `why`. `first` is the model of a person who chose none. `services` maps each service that he can sign in to by a key to the page where he makes one.
 
 ## Sign in
 
-`ask.py login SERVICE [NAME]` reads the same object as the first line of stdin and talks in lines: `{"open": "https://..", "says": "Sign in on this page"}`, `{"asks": "The code that the page shows"}`, whose answer it takes as a line on stdin, and which no log may keep, since it can be a key, `{"set": {"accounts": [..]}}`, settings of the kit that the host writes for this person, and at last `{"done": "", "says": "second is signed in"}` or `{"done": "why not"}`. No line that it writes holds one.
+`ask.py login SERVICE [NAME]` reads the same object as the first line of stdin and talks in lines: `{"open": "https://..", "says": "Sign in on this page"}`, `{"asks": "The code that the page shows"}`, whose answer it takes as a line on stdin and which no log may keep, since it can be a key, `{"set": {"accounts": [..]}}`, settings of the kit that the host writes for this person, and at last `{"done": "", "says": "second is signed in"}` or `{"done": "why not"}`.
 
 ## What `kits/models` is told
 
