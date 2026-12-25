@@ -1,0 +1,5 @@
+builds: holds (93.5 s, 162 of processor)
+plants-7: holds (163.3 s, 130 of processor)
+limits: holds (71.5 s, 16 of processor)
+drives-4: holds (6.9 s, 1 of processor)
+breaks-5: holds (190.3 s, 381 of processor)
