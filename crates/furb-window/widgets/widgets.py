@@ -1471,7 +1471,7 @@ def commands(so):
     if word.startswith(low) and (n not in same or word == low): same[n] = word
   got = [(fit, not label, [n, label or about, keyed(HAS_KEY.get(n, "")) or of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None and (fit < 1 or n not in same)]
   got += [(0.5 if same[n] == low else 2.5, not label, [n, label or about, f"/{same[n]}"]) for n, (_, about, _, label) in every.items() if n in same and not n.lower().startswith(low)]
-  got += [(1.5 if n.startswith(low) else 2.2, False, [n, f"Off now. {about}", "turn on"]) for n, (_, about) in sleeping().items() if low in n]
+  got += [(1.5 if n.startswith(low) else 2.2, False, [n, about, does]) for n, (about, does, _) in (show("asleep") or {}).items() if low in n]
   got += [(fit, False, [n, about, what.removesuffix("s")]) for n, about, what in signed_names(low) if n not in every and (fit := rank(n, "", about)) is not None and (fit < 3 or len(low) > 2)]
   if not got and low[1:]:  # letters that lie apart are a guess, so enter only puts it in
     seek = re.compile("(?:^|_)" + ".*?".join(map(re.escape, low)))
@@ -1872,7 +1872,7 @@ def enter():
   name = (row_ := got[now.pick % len(got)] if got else [""])[0]
   if at and at[0] == "/model" and (way := mending(name or at[1])): fill(""); return order(way)
   if early(got, at): return
-  if at and at[0] == "/" and (name or at[1]) in sleeping(): fill(""); return turns_on(name or at[1])
+  if at and at[0] == "/" and (one := (show("asleep") or {}).get(name or at[1])): fill(""); return one[2]()
   if got and at[1] != (with_level(name) if at[0] == "/model" else name):
     if at[0] == "@" and row_[3:] == ["agent"] and draft.text.strip() == "@" + at[1]: go(name); return fill("")  # no word for it
     tab()
