@@ -1,0 +1,8 @@
+plants-4: holds (66.7 s, 140 of processor)
+breaks-5: holds (71.6 s, 81 of processor)
+laws-5: holds (20.2 s, 17 of processor)
+handover: holds (92.2 s, 25 of processor)
+awarely: holds (2.7 s, 2 of processor)
+replies: holds (3.2 s, 3 of processor)
+import_sessions: holds (11.3 s, 11 of processor)
+night: holds (38.8 s, 16 of processor)
