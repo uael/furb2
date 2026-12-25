@@ -34,7 +34,8 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 - `takes-over` and `one-check` hold only on files that stand still: one commit is the candidate, and nobody lands.
 - Before you tell a person a number of an expert, play it on the session that he uses: a page that came after 2 to 8 s stood empty for over 60 s an hour later, on a newer build, and he had read the first number. With a share say what the whole is: 198 of 225 weak points sounded like nine tenths of his words, and all 225 had been picked as weak before.
 - Of many rows that a reader found, seek the one cause and send that, with the rows as examples.
-- A large reading: the best model reads whole, code counts that no row is missing, and a second reader of another maker judges with wrong places planted.
+- A large reading: the best model reads whole, code counts that no row is missing, and a second reader of another maker judges with wrong places planted. When more than one of twenty is weak he reads all: 7 of 20 were, and of the other 154 rows 27 had lost a measure, a case or who begins it.
+- Before a candidate fresh readers go over what landed since the last review, one for each part, with leave to change nothing. After ten minutes one had a session that stands still for ever when a newer furb takes over, while every check held.
 
 ## Where furb goes
 
