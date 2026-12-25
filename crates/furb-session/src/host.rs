@@ -350,7 +350,7 @@ impl Host {
       return Memory::copy(&self.folder.join(&*source.id).join("log"), &path);
     }
     let texts = first(&self.home, birth.first)?;
-    Log::begin(&path, birth, &texts.digest(), &texts.said())
+    Log::begin(&path, birth, &texts.said())
   }
 
   /// See what the disk holds now: room, the settings, each text of furb, and a newer build. The key of the word that the disk is nearly full holds

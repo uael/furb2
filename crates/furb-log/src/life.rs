@@ -1,6 +1,7 @@
 //! What brings an agent back.
 
 use crate::{Fault, Life, Past, Result, events::digested};
+use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _};
 use serde_json::value::RawValue;
 
@@ -11,7 +12,8 @@ pub(crate) fn life(db: &Connection) -> Result<Life> {
   }))?)
 }
 
-pub(crate) fn renew(db: &Connection, base: &str, texts: &str) -> Result<bool> {
+pub(crate) fn renew(db: &Connection, texts: &str) -> Result<bool> {
+  let base = &digest(texts.as_bytes());
   digested(db, base, texts)?;
   Ok(db.execute("update life set base = ?1 where base <> ?1 and not exists (select 1 from log)", [base])? > 0)
 }

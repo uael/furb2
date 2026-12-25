@@ -14,7 +14,7 @@ fn born(name: &str) -> PathBuf {
   fs::create_dir_all(&place).unwrap();
   let path = place.join("log");
   // Texts so long that they fill whole pages of the file.
-  Log::begin(&path, Birth { made: "made", first: r#"["created","a","m",{}]"#, source: "" }, "base", &"x".repeat(200_000)).unwrap();
+  Log::begin(&path, Birth { made: "made", first: r#"["created","a","m",{}]"#, source: "" }, &"x".repeat(200_000)).unwrap();
   path
 }
 

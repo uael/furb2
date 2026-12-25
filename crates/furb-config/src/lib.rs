@@ -309,9 +309,6 @@ impl Texts {
   #[must_use]
   pub fn placed(self, at: &[PathBuf; 2]) -> Self { shipped::placed(self, at) }
 
-  /// The digest of these texts, which names the snapshot that they give.
-  pub fn digest(&self) -> String { shipped::digest(self) }
-
   /// The texts that [`said`](Self::said) gave.
   pub fn of(said: &str) -> Result<Self> { shipped::of(said) }
 

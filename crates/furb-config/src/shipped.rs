@@ -1,6 +1,5 @@
 //! shipped: what furb is made of beside this program: the texts that an agent runs on, of furb and of the kits that run.
 use crate::{Config, Fault, KERNEL, Result, Shipped, Source, Stamp, Texts, stamp};
-use furb_machine::files;
 use rustix::fs::{Access, access};
 use serde_json::{Value, json};
 use std::{fs, path::{Path, PathBuf}};
@@ -49,10 +48,6 @@ fn text(path: &Path) -> Result<String> {
 /// As the interpreter takes them, which is also what names the snapshot that they give.
 pub(crate) fn said(texts: &Texts) -> String {
   json!([texts.kernel, texts.engine, texts.kits]).to_string()
-}
-
-pub(crate) fn digest(texts: &Texts) -> String {
-  files::digest(said(texts).as_bytes())
 }
 
 /// Below the home the kits of the person stand in `kits`, and below a session each folder with kits begins with a dot.

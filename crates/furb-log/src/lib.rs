@@ -297,8 +297,8 @@ impl Log {
   /// it is gone, its newest whole spare takes its place first.
   pub fn open(path: &Path) -> Result<Self> { tables::open(path) }
 
-  /// Makes the log of an agent that runs on `texts`, whose digest is `base`. A kill leaves a whole file at `path` or none.
-  pub fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> { tables::begin(path, birth, base, texts) }
+  /// Makes the log of an agent that runs on `texts`. A kill leaves a whole file at `path` or none.
+  pub fn begin(path: &Path, birth: Birth, texts: &str) -> Result<()> { tables::begin(path, birth, texts) }
 
   /// Makes a log at `path` that holds this one up to the end of the step of the event `row`, or all of it with no row. The new agent hears
   /// `birth` next. What runs here and what was asked here stays here, and a key that was used here is free there. A kill leaves a whole file at
@@ -420,9 +420,9 @@ impl Log {
   /// The agent itself.
   pub fn life(&self) -> Result<Life> { life::life(self.db()?) }
 
-  /// Lets an agent that heard nothing yet run on other `texts`, whose digest is `base`. It says whether that changed something, which it never does
-  /// once a row stands here.
-  pub fn renew(&self, base: &str, texts: &str) -> Result<bool> { life::renew(self.db()?, base, texts) }
+  /// Lets an agent that heard nothing yet run on other `texts`. It says whether that changed something, which it never does once a row
+  /// stands here.
+  pub fn renew(&self, texts: &str) -> Result<bool> { life::renew(self.db()?, texts) }
 
   /// Says since when the agent rests, or with nothing that somebody uses it again.
   pub fn rest(&self, since: Option<f64>) -> Result<()> { life::rest(self.db()?, since) }

@@ -369,7 +369,7 @@ impl Session {
   /// whether they are others.
   fn begins(&mut self) -> Result<bool> {
     let texts = first(&self.home, &self.log.life()?.first)?;
-    let others = self.log.renew(&texts.digest(), &texts.said())?;
+    let others = self.log.renew(&texts.said())?;
     if others {
       self.queue.retain(|(event, _)| !matches!(kind(&event.said), "furb" | "kit"));
     }

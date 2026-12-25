@@ -145,7 +145,8 @@ pub(crate) fn damage(path: &Path) -> Result<Option<String>> {
 
 pub(crate) fn ours(db: &Connection) -> rusqlite::Result<bool> { db.query_row("pragma application_id", [], |r| Ok(r.get::<_, i32>(0)? == FURB)) }
 
-pub(crate) fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> {
+pub(crate) fn begin(path: &Path, birth: Birth, texts: &str) -> Result<()> {
+  let base = &files::digest(texts.as_bytes());
   whole(path, |new| {
     // The disk need not hold it yet: it gets its name only once it is whole.
     Connection::open(new)?.execute_batch(&format!("pragma synchronous = off; begin; pragma application_id = {FURB}; pragma user_version = {VERSION}; commit;"))?;
