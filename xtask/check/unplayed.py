@@ -66,7 +66,7 @@ def main(words):
     KEPT.write_text("# The lines of each text that nothing plays, by `python3 xtask/check/unplayed.py --keep`. A number only falls.\n" + "".join(f"{json.dumps(name)} = {min(len(those), bounds.get(name, len(those)))}\n" for name, those in sorted(left.items()) if those))
     return 0
   more = {name: those for name, those in left.items() if len(those) > bounds.get(name, 0)}
-  for name, those in more.items(): print(f"{name}: nothing plays {len(those)} lines, and {bounds.get(name, 0)} may be so. `python3 xtask/check/unplayed.py {name}` names them: give each new one a scene, or take it away")
+  for name, those in more.items(): rows = TEXTS[name].splitlines(); print(f"{name}: nothing plays {len(those)} lines, and {bounds.get(name, 0)} may be so. Give each new one a scene, or take it away:", *(f"  {n} {rows[n - 1].strip()[:160]}" for n in those[:12]), sep="\n")
   if not control: print("the planted function that nothing calls was not seen")
   whole = sum(len(lines(text)) for text in TEXTS.values())
   print(f"{whole} lines in {len(TEXTS)} texts, {sum(map(len, left.values()))} of them played by nothing")
