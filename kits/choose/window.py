@@ -419,7 +419,7 @@ def cards():
   f, on = form(a), takes.on
   # What his silence decides stands whole at the right. How he answers gets the room that is left, in the head, so the card keeps its height when it takes the keys.
   ends = (f"{short(told(f.best), 24)} is chosen in {seconds(int(f.until - me.now))}", "warn") if f.until and f.until > me.now else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")
-  over = not on and (kept.get("form") or (me.shown.get("room") or " ")[0] in "cm" and dialogs[1:])  # a view is open
+  over = not on and (me.shown.get("room") or " ")[0] in "cm" and dialogs[1:]  # a view is open
   if over or elsewhere(a):
     more = f"  and {len(those) - 1} more" * (len(those) > 1)
     room = width() - len(a.agent) - len(" asks you  ") - len(more) - len(ends[0]) - 4
