@@ -1,0 +1,6 @@
+laws-7: holds (21.7 s, 12 of processor)
+breaks-6: holds (63.8 s, 90 of processor)
+reload_kills: holds (45.9 s, 23 of processor)
+plants-1: holds (71.8 s, 116 of processor)
+walks-2: holds (11.9 s, 25 of processor)
+drives-1: holds (9.4 s, 0 of processor)
