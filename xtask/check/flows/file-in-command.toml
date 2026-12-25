@@ -1,15 +1,14 @@
 goal = "He names a file by @ inside of the words of a command, with a value after it: both reach the command."
 model = "await bash(\"echo x > notes.txt\")\nsay(\"The file is there.\")"
+size = "160x46"
 steps = [
   "keys=go<enter>",
   "until=The file is there",
   "type=/pause main read @not",
   "until=notes.txt",
   "keys=<tab>",
-  "type=minutes=7",
+  "type=minutes=0.1",
   "keys=<enter>",
-  "until=paused",
-  "wait=1",
-  "until=/pause main read @notes.txt minutes=7",
-  "until=paused +go on",
+  "until=paused .*read @notes\\.txt",
+  "gone=paused",
 ]
