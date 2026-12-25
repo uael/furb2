@@ -8,7 +8,16 @@ furb: top, side, room, input, foot and more."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
 me = types.SimpleNamespace(title="", leaves=0, moved=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, changed=0.0, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
-out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
+class Stack(list):
+  """The views over the page, the newest last. What an agent opens goes under the one that has the keys, else under his draft, so it takes no letter that he types."""
+  def append(self, d):
+    d.on, d.asks = me.acting, not me.acting
+    over = None if me.acting else taker()
+    self.insert(len(self) if over is None else self.index(over), d)
+  def lift(self, d):
+    """He goes to this one, by tab or a press."""
+    self[:] = [*(one for one in self if one is not d), d]; d.on = True
+out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], Stack()
 loading = "furb"
 
 # What a widget is made of. Rust lays it out, and it alone knows how wide a text is.
@@ -393,7 +402,7 @@ def load(name, code):
   """Take a kit in place of its version before, over all that came before it. An empty text takes it away. One that raises gives nothing."""
   global loading
   loading, made[:] = name, [m for m in made if m[0] != name]
-  had, dialogs[:] = len(made), [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
+  had, dialogs[:] = len(made), [d for d in dialogs if isinstance(d, Dialog) or d.__module__ != name]
   for one in helpers.values():
     if one.kit == name: one.heard = lambda line: None; one.end()
   blame(name)
@@ -406,8 +415,7 @@ def load(name, code):
     notice(f"window.py of {name} has an error, so it is off until it changes: {fault(why)}", "bad")
   finally: loading = "furb"; blame("")
   kits[name] = code
-  for kit, what, on in panels.those:
-    if kit == name and callable(d := space.get(what)): dialogs.append(d); d.on = on
+  dialogs.extend(stood({name: space}))
   brought.clear()
   for one in made:
     found = brought.setdefault(one[1:3], [])
@@ -430,7 +438,9 @@ def owned(kit, below, made_):
 def show(name, *x):
   """What a widget shows now, through each kit that wraps it. A widget that fails says so once, and the one below it stands in."""
   layers = brought.get(("widget", name), [])
-  if name == "foot" and any(type(d) is Dialog and d.on for d in dialogs[-1:]) or name in ("foot", "input") and asks_keys(): layers = [one for one in layers if one[0] == "furb"]  # a plain question has the keys, so no view below it says its own
+  d = lies(name) if name in ("room", "input", "foot") else None
+  if name == "foot" and me.tip and d or name in ("foot", "input") and asks_keys(): layers = [one for one in layers if one[0] == "furb"]
+  elif d: layers = [*layers, (d.__module__, "widget", name, getattr(d, name), False)]
   def at(i):
     if i < 0: return None
     kit, _, _, f, wraps = layers[i]
@@ -443,6 +453,14 @@ def show(name, *x):
     finally:
       if kit != "furb": blame("")
   return at(len(layers) - 1)
+
+def lies(name):
+  """The view that draws this part of the page, or None. The foot tells the keys, so it is that of who has them. A view of a kit that is a function draws by its wraps, over all that lies below it."""
+  if name == "foot": return d if isinstance(d := taker(), View) else None
+  for d in reversed(dialogs):
+    if isinstance(d, View):
+      if getattr(d, name) and (d.on or name == "room"): return d
+    elif d.__module__ != "furb" and getattr(d, "on", True): return None
 
 def has(name): return ("widget", name) in brought
 
@@ -460,8 +478,17 @@ def state(name, **first):
 me.dirty = me.acting = False
 view = state("view", agent="main", read=None)  # whose work the window shows, who hears words with no name, and which part of its context
 places = state("places")  # where each view was left, as the last thing on the screen and how many of its rows were below, None at its end
-panels = state("panels", those=[])  # the views that take the keys, each as its kit, its function and whether it takes them now
-def lasts(d): return isinstance(d, types.FunctionType) and d.__globals__.get(d.__name__) is d and getattr(d, "lasts", True)
+panels = state("panels", those=[])  # the views that stand, each as its kit, its name, whether it lies over his draft and whether an agent opened it
+def stood(spaces):
+  """The views that stood in the window before, made anew from the names of their kits."""
+  those = []
+  for kit, what, on, *asks in panels.those:
+    if callable(d := spaces.get(kit, {}).get(what)): d = d() if isinstance(d, type) else d; d.on, d.asks = on, any(asks); those.append(d)
+  return those
+def taker():
+  """What has the keys: the newest view that he opened or went to. With none it is his draft."""
+  return next((d for d in reversed(dialogs) if getattr(d, "on", True)), None)
+def lasts(d): return d.lasts if isinstance(d, View) else isinstance(d, types.FunctionType) and d.__globals__.get(d.__name__) is d and getattr(d, "lasts", True)
 looks = state("looks", away=False, told="")  # whether he looks at another window of his machine, and the last question that called him
 
 def title(text):
@@ -499,7 +526,7 @@ async def run(name, work):
 
 def call(name, f, *x):
   """Run a function of furb or of a kit. A kit that computes without end in it is off afterwards, and the window goes on."""
-  kit = getattr(getattr(f, "__func__", f), "__globals__", {}).get("__name__", "furb")
+  kit = type(f).__module__ if isinstance(f, View) and not isinstance(f, Dialog) else getattr(getattr(f, "__func__", f), "__globals__", {}).get("__name__", "furb")
   if kit != "furb": blame(kit)
   try: got = f(*x)
   except Exception as why: return notice(f"{name} failed: {fault(why)}", "bad")
@@ -513,7 +540,7 @@ def press(name, *x, over=False):
   no other took, with its name. Those of @key(over=True) come before a dialog, and one that hands a key on by press() asks them no more."""
   took = lambda sort, asked, *also: any(call(name, m[3], *also, *x) is not False for m in reversed(brought.get((sort, asked), [])))
   if over and (took("over", name) or took("over", "*", name)): return True
-  if taker := next((d for d in reversed(dialogs) if getattr(d, "on", True)), None): return call(name, taker, name, *x)
+  if d := taker(): return call(name, d, name, *x)
   return took("key", name) or took("key", "*", name)
 
 def as_typed(p, said):
@@ -653,21 +680,48 @@ def edit_by(said, at, *key):
   lo, hi, new = edits(said, at, *key) or (at, at, "")
   return said[:lo] + new + said[hi:], lo + len(new)
 
+STEPS = {"up": -1, "wheelup": -1, "pageup": -5, "down": 1, "wheeldown": 1, "pagedown": 5}
+class View:
+  """What lies over the page, with its keys. A kit writes one class at the top of its file: room() and foot() draw in place of those of the page, open() puts it up and end() takes it away. What it knows stands in state(), so it comes back over a new version of its file, a restart and a kill."""
+  lasts, room, back = True, None, "close"  # back: what esc does, in the foot
+  @classmethod
+  def shown(cls): return next((d for d in dialogs if type(d) is cls), None)
+  @classmethod
+  def open(cls):
+    if not cls.shown(): dialogs.append(cls())
+  def end(self):
+    if self in dialogs: dialogs.remove(self)
+  def keys(self):
+    """Each key that does something now: its name, its word in the foot, and what it does."""
+    return []
+  def move(self, by): """What the arrows, the wheel and the keys of a page do, as so many steps."""
+  def input(self):
+    said = state("draft").text
+    return text(("your message waits  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
+  def foot(self): return hints(*[(key_, word, does and (key_ if len(key_) > 1 else f"type {key_}")) for key_, word, does in self.keys()], last=[("esc", self.back, "esc")])
+  def __call__(self, name, *x):
+    if name == "type": name = x[0][:1]  # one that is held comes as several at once
+    if name in ("esc", "ctrl+c"): return self.end()
+    if name in STEPS: return self.move(STEPS[name])
+    if does := next((does for key_, _, does in self.keys() if key_ == name), None): return does()
+
 half = state("half", texts={})  # what he wrote in a dialog of several rows and did not give yet
-class Dialog:
+class Dialog(View):
   """A question of this window. One that a key or a click opened takes the keys. Any other waits for tab or a click, so typing goes on."""
+  lasts, input = False, None
   def __init__(self, title, options=None, value="", lines=False, hint=""):
     self.title, self.options, self.value, self.lines, self.hint = title, options, value, lines, hint
     self.of = f"{title} {value}" * lines
     self.value = value = half.texts.get(self.of, value)
-    self.pick, self.caret, self.on, self.done = 0, len(value), me.acting, loop.create_future()
+    self.pick, self.caret, self.done = 0, len(value), loop.create_future()
     dialogs.append(self)
   def end(self, value):
-    if self in dialogs: dialogs.remove(self)
+    super().end()
     if value is not None: half.texts = {k: v for k, v in half.texts.items() if k != self.of}
     elif self.of in half.texts: notice("What you wrote is kept, and stands there when you open this again")
     if not self.done.done(): self.done.set_result(value)
   def found(self): return [o for o in self.options if self.value.lower() in str(o).lower()]
+  def foot(self): return hints(*[("↑ ↓", "move", "")] * bool(self.options and len(self.found()) > 1), ("enter", "select" if self.options else "save", "enter"), *[("shift+enter" if me.releases else "ctrl+j", "new line", "")] * self.lines, ("esc", "close", "esc"))
   def __call__(self, name, *x):
     lo, hi = self.value[:self.caret], self.value[self.caret:]
     match name:
@@ -1259,14 +1313,14 @@ def tipped():
 
 def asks_keys():
   """The view that an agent opened: it takes no key before tab or a click, as a Dialog, and his input stands below it meanwhile."""
-  return next((d for d in dialogs if getattr(d, "asks", False) and not d.on), None)
+  return None if taker() else next((d for d in reversed(dialogs) if getattr(d, "asks", False) and type(d) is not Dialog), None)
 def pressed(name):
   """A press on a thing. The function of its first word takes it, else the newest dialog or key that asked for a click."""
   what, _, rest = name.removeprefix("tell ").partition(" ")  # a large ground takes a press and lights nothing
   me.tip = None
   emit("pressed", name)
   f = sorts("click").get(what)
-  if name and what != "key" and (d := asks_keys()) and (not f or f.__globals__ is getattr(d, "__globals__", None)): d.on = True
+  if name and what != "key" and (d := asks_keys()) and (not f or f.__module__ == d.__module__): dialogs.lift(d)
   if f: call(name, f, rest)
   elif name: press("click", name)
 
@@ -1278,7 +1332,7 @@ def receive(kind, *x):
   me.seq += "flow" not in said  # what one frame worked out holds no more, also when the next one comes later
   gap = (0.2 if view.agent in its else 1) if its else 1 if "seen" in said and "bytes" not in said else 0
   me.quiet = gap if me.quiet is None else min(me.quiet, gap)
-  me.acting, stood = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel", [*dialogs]
+  me.acting = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel"
   if me.acting: me.promised, me.focused, looks.away = None, True, False
   if me.acting or kind == "wheel": me.moved = me.now
   if me.acting and kind != "type" and x[0][:7] != "notice ": notices[:] = [n for n in notices if n[1] != "bad"]  # what failed is over with his next act
@@ -1335,8 +1389,6 @@ def receive(kind, *x):
       what, rows = on.removeprefix("tell ").split(" ")[0], -3 if name == "wheelup" else 3
       if f := sorts("wheel").get(what): call(f"wheel over {what}", f, rows)
       else: press(name)  # a dialog has the keys, and the wheel too
-  if me.acting or kind == "line":
-    for d in [d for d in dialogs if d not in stood and isinstance(d, types.FunctionType)]: d.on, d.asks = me.acting, not me.acting
   emit("read" if kind == "line" and str(x[0].get("seen") or "").startswith("reads ") else kind, *x)  # a text to read is no line of the talk
 
 def _opens(about, old, others):
@@ -1347,8 +1399,7 @@ def _opens(about, old, others):
   for name, had in old.items(): state(name).update(had)
   notices[:] = [n for n in state("said", those=[]).those if n[2] > me.now] + [[said, style, at + me.now] for said, style, at in notices]
   spaces = {m[0]: m[3].__globals__ for m in made}
-  dialogs[:] = [d for kit, what, on in panels.those if callable(d := spaces.get(kit, {}).get(what))]
-  for d, (_, _, on) in zip(dialogs, panels.those): d.on = on
+  dialogs[:] = stood(spaces)
   if me.anew and me.opened: view.agent = me.opened
   me.focused = me.anew or not looks.away  # a terminal tells only a change of it, and a new sandbox heard none
   if left and [left.get("session"), left["view"], left["size"]] == [me.session, view.agent, [me.wide, me.height]]: me.held = left["parts"]
@@ -1410,7 +1461,7 @@ def drawn():
     elif not me.leaves: me.leaves = me.now + 4; again(4)
     if me.moved: again(0.3)
   if me.whole: emit("drawn", view.agent)  # what must outlive a kill is kept as it changes, since a kill says no word before it
-  if me.whole: panels.those = [[d.__globals__["__name__"], d.__name__, getattr(d, "on", True) or getattr(d, "asks", False)] for d in dialogs if lasts(d)]
+  if me.whole: panels.those = [[d.__module__, getattr(d, "__name__", type(d).__name__), getattr(d, "on", True), getattr(d, "asks", False)] for d in dialogs if lasts(d)]
   if me.dirty: me.dirty = False; do("keep", kept, False)
   if {n[0] for n in notices} - known: again(0)  # a widget failed after the row that tells it was drawn
   return tree

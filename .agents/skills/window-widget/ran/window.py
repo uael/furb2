@@ -21,18 +21,6 @@ def one(a, on=False):
   who = [(a.agent + "  ", "dim")] * (len(living()) > 1)
   return text(short(a.words[0]), lead=sign, right=["  ", *who, (f"exit {code}" if code else "", "warn"), (f"{seconds(int(a.lasted) if a.end is None else a.lasted):>8}", "faint")], cut=True, char=True, fill="mark" if on else "", on=f"ran {name(a)}")
 
-@wrap("room")
-def listed(room):  # and not view, me or calls, since that name hides the one of furb in this file
-  if panel not in dialogs: return room
-  rows, high = those(), max(3, me.height - 9)  # what the top, the head, the foot and the least of middle("") leave
-  if not rows: return middle(column(text(("No command ran yet", "bold")), "", text(("Each one stands here as soon as an agent starts it.", "dim"))))
-  here, runs = at(rows), sum(a.end is None for a in rows)
-  if runs: again(1 - me.now % 1)  # a second passes: only while something runs
-  if own.open: return column(paged(whole(rows[here], high)), middle(""))
-  own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))  # it moves only when his row would leave the screen
-  head = text(("Commands  ", "bold accent"), (str(len(rows)), "dim"), (f"  {runs} run" + "s" * (runs == 1) if runs else "", "accent"), right=(f"{here + 1} of {len(rows)}", "faint"), cut=True)
-  return column(paged(column(head, "", *[one(a, n == here) for n, a in enumerate(rows[own.first:own.first + high], own.first)])), middle(""))
-
 def whole(a, high):
   """One command with the end of what it wrote."""
   rows, high = wrote(a).split("\n"), high - 2
@@ -42,37 +30,37 @@ def whole(a, high):
   else: said = [text(r, cut=True, char=True) for r in rows[max(0, end - high):end]]
   return column(one(a), "", *said)
 
-@wrap("input")
-def waits(box):
-  """What he began to write stays, and the view says so."""
-  if panel not in dialogs: return box
-  said = state("draft").text
-  return text(("your message waits  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
-
-@wrap("foot")
-def keys(foot):
-  if panel not in dialogs or me.tip: return foot  # the foot tells the tip of what is under the pointer
-  if own.open: does = [("↑ ↓", "scroll", ""), ("c", "copies it", "type c"), ("esc", "all commands", "esc")]
-  else: does = [("↑ ↓", "choose", ""), ("enter", "shows it", "enter"), ("c", "copies it", "type c"), ("esc", "closes", "esc")]
-  return row(text("  "), *[text((k, "dim"), (f" {what}   ", "faint"), on=f"key {press_}" if press_ else "") for k, what, press_ in does])
-
-def panel(key, *x):
-  """The keys while the view is open. esc goes back one step at each press."""
-  rows = those()
-  if key == "type": key = x[0][:1]
-  step = {"up": -1, "wheelup": -3, "pageup": -(me.height // 2), "down": 1, "wheeldown": 3, "pagedown": me.height // 2}.get(key)
-  if step and own.open: own.up = max(0, own.up - step)
-  elif step and rows: own.on = name(rows[max(0, min(at(rows) + step, len(rows) - 1))])
-  match key:
-    case "esc" | "ctrl+c" if own.open: own.open = False
-    case "esc" | "ctrl+c": dialogs.remove(panel)
-    case "enter" if rows: shows(name(rows[at(rows)]))
-    case "c" if rows: copy(wrote(rows[at(rows)]) or rows[at(rows)].words[0])
+class Ran(View):
+  """The list, or one command of it. An arrow, the wheel or a page chooses, or scrolls what one wrote. Each key stands once, in keys(): the foot tells it, and a press on it there is that key."""
+  def room(self):
+    rows, high = those(), max(3, me.height - 9)  # what the top, the head, the foot and the least of middle("") leave
+    if not rows: return middle(column(text(("No command ran yet", "bold")), "", text(("Each one stands here as soon as an agent starts it.", "dim"))))
+    here, runs = at(rows), sum(a.end is None for a in rows)
+    if runs: again(1 - me.now % 1)  # a second passes: only while something runs
+    if own.open: return column(paged(whole(rows[here], high)), middle(""))
+    own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))  # it moves only when his row would leave the screen
+    head = text(("Commands  ", "bold accent"), (str(len(rows)), "dim"), (f"  {runs} run" + "s" * (runs == 1) if runs else "", "accent"), right=(f"{here + 1} of {len(rows)}", "faint"), cut=True)
+    return column(paged(column(head, "", *[one(a, n == here) for n, a in enumerate(rows[own.first:own.first + high], own.first)])), middle(""))
+  def move(self, by):
+    rows = those()
+    if own.open: own.up = max(0, own.up - by)
+    elif rows: own.on = name(rows[max(0, min(at(rows) + by, len(rows) - 1))])
+  def keys(self):
+    those_ = those()
+    if not those_: return []
+    a = those_[at(those_)]
+    return [("↑ ↓", "scroll" if own.open else "choose", ""), *[("enter", "shows it", lambda: shows(name(a)))] * (not own.open), ("c", "copies it", lambda: copy(wrote(a) or a.words[0]))]
+  @property
+  def back(self): return "all commands" if own.open else "close"
+  def end(self):
+    """esc goes back one step at each press."""
+    if own.open: own.open = False
+    else: super().end()
 
 @click("ran")
 def shows(which): own.on, own.open, own.up = which, True, 0  # it only looks, so one press does it
 @wheel("ran")
-def turns(rows): panel("wheelup" if rows < 0 else "wheeldown")
+def turns(rows): Ran().move(rows)
 @tip("ran")
 def tells(which):
   a = calls[tuple(which.split(" "))]
@@ -85,7 +73,7 @@ def offers(which):
 @command
 def ran():
   """Look at each command that ran, and at what it wrote."""
-  if panel not in dialogs: dialogs.append(panel); own.on, own.open = "", False
+  if not Ran.shown(): own.on, own.open = "", False; Ran.open()
 
 @click("commands")
 def _(_): ran()

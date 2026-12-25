@@ -6,11 +6,11 @@ description: Use before you write or change code of the window of furb, such as 
 # A widget of the window
 
 Read `window` first for what it should look like, and see each change by `window-judge`.
-`ran/window.py` in the folder of this skill is a whole view in some 130 lines, with each door that a view needs. Read it before you write one, and begin a view from a copy of it. `furb://kits/README.md` lists every door, part, event and node, so none stands here again. The code of `crates/furb-window/widgets/window.py` is short: read the function that you call.
+`ran/window.py` in the folder of this skill is a whole view in some 85 lines, with each door that a view needs. Read it before you write one, and begin a view from a copy of it. `furb://kits/README.md` lists every door, part, event and node, so none stands here again. The code of `crates/furb-window/widgets/window.py` is short: read the function that you call.
 
 ## Where it goes
 
-Put a fact into a row that exists before you add a row, and a row beside a part before you make a view. A view of its own is a `@wrap` of `room`, `input` and `foot` while a function of yours stands in `dialogs`. For these a door alone does not say how:
+Put a fact into a row that exists before you add a row, and a row beside a part before you make a view. A view of its own is one class, a `View`. Older kits still have a `@wrap` of `room`, `input` and `foot` beside a function in `dialogs`: that way ends once the last of them has moved, so write none. For these a door alone does not say how:
 
 - What he wrote with spaces in it goes to a command as a plain argument, as `/progress id=wish1 ['Paint it']`, since `key=value` takes one word.
 - While `me.beside` the side tells the accounts, so your foot says nothing of them.
@@ -56,12 +56,12 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 
 ## A view that takes the keys
 
-- The newest function in `dialogs` gets each key, and one that is held as `("type", "jjj")` at once. What it does not know does nothing, so no letter falls into the draft behind it.
-- A plain function that stands in `dialogs` comes back over a new version of its file, a restart and a kill, by its name. What it shows must stand in `state()`, or set `panel.lasts = False`. A function made inside another one, or an `await choose(...)`, does not come back, so a newer build waits while one is open.
-- `esc` takes one step back, and `dialogs.remove(panel)` is the last one.
+- The newest view gets each key, and one that is held as one press. What it does not know does nothing, so no letter falls into the draft behind it. What an agent opens goes under the view and the draft of the person, by `Stack` of `window.py`: set no `on` yourself.
+- A view comes back over a new version of its file, a restart and a kill, by the name of its class at the top of your file. What it shows must stand in `state()`, or set `lasts = False`. A function made inside another one, or an `await choose(...)`, does not come back, so a newer build waits while one is open.
+- `esc` takes one step back, by an `end()` of yours that ends with `super().end()`, and `back` is its word in the foot.
 - Keep the first row that shows as a state, and move it only when the chosen row would leave the screen. A window that centers the chosen row moves each row at each key, and the second press meets another thing.
 - What your kit adds to the foot of the page stays away while anything stands in `dialogs`: at 64 columns the limits of the accounts pushed the keys of a list out of it.
-- The foot: when `me.tip` is set, give the foot below, which tells it. Each key there is a piece with `on="key enter"`, so it is a button.
+- The foot of a `View` comes from its `keys()`, each key a button, and what the pointer tells stands there in its place by itself. A `foot()` of your own gives `hints(...)`.
 - `link`, `file`, `key` and `open` have an act already.
 - `@wheel` alone gets no name but the rows, below zero upward, as `def _(rows)`. `on="tell ran"` takes the wheel and a tip, and no press.
 - One step can hold many keys and turns of the wheel, and nothing is drawn between them. So a function that moves by what the last frame measured writes the new place into that measure too.

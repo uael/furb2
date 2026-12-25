@@ -131,7 +131,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | `@click("bed")`, `@tip("bed")`, `@menu("bed")`, `@wheel("bed")` | what a press, a rest of the pointer, the second button and the wheel do on what was drawn with `on="bed 3"`. They get `"3"`, and the wheel its rows. A tip gives text, and a menu `[label, function]` pairs |
 | `@complete("#")` | what a sign, `"/name"` or a kind of `WORDS` completes: from the word so far to `[name, about]` pairs |
 | `@on("line")` | hears an event, see below |
-| `dialogs.append(panel)` | `panel(name, *words)` gets each key, as `("type", "a")` or `("click", "bed 3")`, until `dialogs.remove(panel)` |
+| `class Jobs(View)` | a view over the page: `room()` draws it, `keys()` gives each key as `(key, word, what it does)` for the foot and for the press, `move(by)` hears the arrows and the wheel, `foot()`, `input()` and `end()` can be your own. `Jobs.open()` puts it up, `Jobs.shown()` gives it or `None`, and one that an agent opens waits under his draft for tab or a click |
 | `await choose(title, options)`, `sure(title)`, `ask(title, text, lines=True)` | a question to this person, `None` after esc |
 | `state("todo", open=False)` | your state, kept through a new version and a restart, once an attribute gets another value |
 | `send(say=, to=)`, `send(command=)`, `send(stop=)`, `send(answer=, value=)` | speaks for the person, in the step of his key or press alone. `promise(to=)` at a key gives the right to do so once within 10 seconds |

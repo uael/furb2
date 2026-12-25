@@ -147,6 +147,28 @@ def called(change):
   h = Hand(change); h.line(agents={"kid": {"model": "opus/high"}}); h.types("@kid"); h.key("enter"); h.step(["lost", "gone"]); h.types("delete it"); h.key("enter")
   h.types("@main"); h.key("enter", "esc"); assert h.draft == "@kid delete it", h.draft
 
+JOBS = [{"state": "jobs", "goes": True, "over": {}, "jobs": {f"job{n}": {"what": what, "text": "", "form": "every 30m", "in": 600, "paused": False, "why": "", "run": None, "by": "@ada"} for n, what in enumerate(("read the issues", "count the tests"), 1)}}]
+
+def stacked(change, kits=()):
+  """What an agent opens takes no letter that he types: a question, a list and a view stand under his draft, and under the view that he works in, whose keys the foot goes on telling. A window that begins anew keeps them there."""
+  def begins(): h = Hand(change, kits); h.entry("ask", "room", "@people", "None", "", JOBS); h.line(config=config("alpha", "beta")); return h
+  def opens(h, line): h.entry("reply", "room", "opus/high", 0, [], []); h.entry("say", "room", "", "/", line)
+  foot = lambda h: json.dumps(h.furb.show("foot"), ensure_ascii=False)
+  h = begins(); h.types("one ")
+  for line, word in ("/help", "two "), ("/schedule", "three "), ("/config alpha", "four"): opens(h, line); h.types(word)
+  assert h.draft == "one two three four", f"his draft is {h.draft!r}"
+  n = Hand(change, kits, closed=json.loads(json.dumps(h.furb.kept))); n.types(" five"); assert "five" in n.draft, "after a restart the view of an agent took his letters"
+  h = begins(); h.types("/config"); h.key("enter", "down"); was = foot(h); opens(h, "/schedule"); h.step()
+  assert foot(h) == was, f"he works in his settings, and the foot tells the keys of another view: {foot(h)}"
+  h.key("esc"); assert "use this view" in foot(h), f"the view of the agent does not wait behind his: {foot(h)}"
+  h.key("tab", "down"); assert h.own["state"]("schedule").on == "main job2", "after tab the view takes no key"
+  h = begins(); h.key("ctrl+p"); h.types("mo"); opens(h, "/schedule"); h.types("del"); assert h.own["palette_"]().value == "model", "the list that he types in lost his letters"
+  assert "use this view" not in foot(h), "he types in a list, and the foot names a key that does another thing there"
+  h = begins(); h.step(["kit", "other", "class Other(View):\n  def room(self): return text('of the agent')\n@command\ndef other(): Other.open()"]); h.types("/schedule"); h.key("enter"); opens(h, "/other"); h.step()
+  room = lambda: json.dumps(h.furb.show("room")); assert "read the issues" in room(), f"he works in one view, and that of the agent stands in its place: {room()}"
+  h.key("esc"); assert "of the agent" in room(), f"the view of the agent is not there after his: {room()}"; h.key("esc"); assert "of the agent" in room(), "esc of a draft shut the view of the agent"
+  h.key("tab", "esc"); assert "of the agent" not in room() and not h.furb.dialogs, "esc shuts no view"
+
 def signed_in(change):
   """A sign-in that is lit behind /model only since no model was known yet gives way to the first model, and one that he chose stays."""
   for moved in False, True:
@@ -213,6 +235,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (opened, ("preferences",), {K: [("d.on, d.asks = me.acting, not me.acting", "pass")]}), (fields, ("preferences",), {PREFER: [("and form.edit is None: form.update(", ": form.update(")]}),
   (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
   (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
+  (stacked, ("preferences", "schedule"), {K: [("else self.index(over)", "else len(self)")]}), (stacked, ("preferences", "schedule"), {K: [("return None if taker() else next(", "return next(")]}),
   (signed_in, None, {W: [('(now.pick or on_row.name[:1] != "/" or got[0][0][:1] == "/")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
   (apart, None, {W: [("if i.call.value else not i.call.error or i.call.error == \"stopped\" and anew(i.call))", "if i.call.value else 0)")]}),
   (leads, ("projects",), {"kits/projects/window.py": [("notice(f\"Opening {headed(one)", "str(f\"Opening {headed(one)")]}),

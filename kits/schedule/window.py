@@ -57,44 +57,28 @@ def one(r, on):
     text((f"{form}  " * far, "dim"), (said, style), lead="  ", right=[("  " + ago if ago and (not on or me.width > 80) else "", "faint"), *[piece for _, word, does in on * acts(r) for piece in ("  ", (f" {word} ", "pick", f"dojob {does} {name(r)}"))], "  "], **{"most": 6} if on else {"cut": True}),
     fill="mark" if on else "", on=name_)
 
-@wrap("room")
-def planned(room):
-  if panel not in dialogs: return room
-  rows = those()
-  if not rows: return middle(column(text(("Nothing is planned", "bold")), "", text(("Say what you want and when, such as: read the new issues each weekday at nine.", "dim"), measure=READS)))
-  here = at(rows)
-  tall = lambda said, wide, most: min(most, -(-len(said) // max(20, wide)) or 1)
-  high = max(1, (me.height - 8 - tall(rows[here].what, me.width - 30, 3) - tall(ended(rows[here])[0][0], me.width - 12, 6)) // 3)  # the chosen one is told whole
-  if not all(r.over for r in rows): again(1 - me.now % 1)
-  own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
-  plans = sum(not r.over for r in rows)
-  head = text(("Schedule  ", "bold"), (str(plans), "dim"), lead="  ", right=(f"{here + 1} of {len(rows)}  ", "faint"), cut=True)
-  shown, last = [], own.first and rows[own.first - 1].over
-  for n, r in enumerate(rows[own.first:own.first + high], own.first):
-    shown += ["", *[text(("Over", "dim"), lead="  ")] * (r.over and not last), one(r, n == here)]
-    last = r.over
-  return column(paged(column(head, *shown)), middle(""))
-
-@wrap("input")
-def waits(box):
-  if panel not in dialogs: return box
-  said = state("draft").text
-  return text(("your message waits  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
-
-@wrap("foot")
-def keys(foot):
-  if dialogs[-1:] != [panel] or me.tip: return foot  # what is asked over the list has keys of its own
-  rows = those()
-  does = [(key_, word, key_ if key_ == "enter" else f"type {key_}") for key_, word, _ in (acts(rows[at(rows)]) if rows else [])]
-  return hints(*[("↑ ↓", "move", "")] * (len(rows) > 1), *does, last=[("esc", "close", "esc")])
-
-def panel(key, *x):
-  rows = those()
-  if key == "type": key = x[0][:1]
-  step = {"up": -1, "wheelup": -1, "pageup": -5, "down": 1, "wheeldown": 1, "pagedown": 5}.get(key)
-  if step and rows: own.on = name(rows[max(0, min(at(rows) + step, len(rows) - 1))])
-  if key in ("esc", "ctrl+c"): dialogs.remove(panel)
-  elif rows and (does := next((does for key_, _, does in acts(rows[at(rows)]) if key_ == key), None)): return act(does, rows[at(rows)])
+class Jobs(View):
+  """The list of what is planned. An arrow chooses one, whose keys then act on it."""
+  def room(self):
+    rows = those()
+    if not rows: return middle(column(text(("Nothing is planned", "bold")), "", text(("Say what you want and when, such as: read the new issues each weekday at nine.", "dim"), measure=READS)))
+    here = at(rows)
+    tall = lambda said, wide, most: min(most, -(-len(said) // max(20, wide)) or 1)
+    high = max(1, (me.height - 8 - tall(rows[here].what, me.width - 30, 3) - tall(ended(rows[here])[0][0], me.width - 12, 6)) // 3)  # the chosen one is told whole
+    if not all(r.over for r in rows): again(1 - me.now % 1)
+    own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
+    plans = sum(not r.over for r in rows)
+    head = text(("Schedule  ", "bold"), (str(plans), "dim"), lead="  ", right=(f"{here + 1} of {len(rows)}  ", "faint"), cut=True)
+    shown, last = [], own.first and rows[own.first - 1].over
+    for n, r in enumerate(rows[own.first:own.first + high], own.first):
+      shown += ["", *[text(("Over", "dim"), lead="  ")] * (r.over and not last), one(r, n == here)]
+      last = r.over
+    return column(paged(column(head, *shown)), middle(""))
+  def move(self, by):
+    if rows := those(): own.on = name(rows[max(0, min(at(rows) + by, len(rows) - 1))])
+  def keys(self):
+    rows = those()
+    return [*[("↑ ↓", "move", "")] * (len(rows) > 1), *[(key_, word, lambda does=does: act(does, r)) for r in rows[at(rows):][:1] for key_, word, does in acts(r)]]
 
 async def act(does, r):
   """His word goes to the agent whose job it is. An end takes the job away for good, so that one is asked."""
@@ -108,7 +92,7 @@ def _(which):
 @click("job")
 def _(which): own.on = which
 @wheel("job")
-def _(rows): panel("wheelup" if rows < 0 else "wheeldown")
+def _(rows): Jobs().move(-1 if rows < 0 else 1)
 @menu("job")
 def _(which):
   r = next((r for r in those() if name(r) == which), None)
@@ -120,14 +104,14 @@ def _(which):
 
 @on("told")
 def says(line, said):
-  if panel in dialogs and str(line).startswith("/schedule"): notice(said, "", 6)
+  if Jobs.shown() and str(line).startswith("/schedule"): notice(said, "", 6)
 
 @command
 def schedule(*what, every="", at="", after="", off="", now="", pause="", resume=""):
   """See what begins by itself, or plan it"""
   given = {"every": every, "at": at, "after": after, "off": off, "now": now, "pause": pause, "resume": resume}
   if line := " ".join([*(f"{k}={v}" for k, v in given.items() if v), *what]): return send(command=f"/schedule {line}", to=view.agent)
-  if panel not in dialogs: own.on, own.first = "", 0; dialogs.append(panel)
+  if not Jobs.shown(): own.on, own.first = "", 0; Jobs.open()
 known_as("schedule", "jobs", "cron", "loop", "routines")
 
 def kind(fits): return lambda _: [[r.id, r.what[:100]] for r in those() if r.agent == view.agent and not r.once and fits(r)]

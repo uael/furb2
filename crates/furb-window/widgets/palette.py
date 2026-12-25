@@ -58,7 +58,6 @@ def maker(name, about):
 class Palette(Dialog):
   """The list while open. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
   of = stem = had = only = ""
-  asks = True  # one that an agent opened takes no key before tab or a click
   first, saw, gives, kept, broad = 0, None, None, None, 0  # broad: the longest name that he saw. saw: the place of the lit row and what it is. gives: the list of a kit. kept: the things in the order in which he first saw them
   def sets(self, value): self.value, self.caret, self.pick, self.first, self.saw, self.kept = value, len(value), 0, 0, None, None
   def goes(self, n): self.of, self.stem, self.had, self.broad = n, "", self.value, 0; self.sets("")
@@ -130,6 +129,10 @@ class Palette(Dialog):
       if one.group not in "Settings Sessions Messages" and one.name[:1] not in "“": lately.used = [id, *[u for u in lately.used if u != id]][:12]
       if not (one.stays and self.only) and (one.slash[:1] != "/" or one.group in ("", "Settings")): self.end(None)
     one.does()
+  def foot(self):
+    those = fitting()
+    one = those[self.pick % len(those)] if those else None
+    return hints(("↑ ↓", "move", ""), ("enter", "select" if self.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("← →", "effort", "")] * bool(levels_of(lit_model())[0]), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not self.of), ("esc", "back" if self.of else "close", "esc"))
   def __call__(self, name, *x):
     if name == "ctrl+p" or name == "esc" and not self.of: return self.end(None)
     those = self.rows()
@@ -221,13 +224,6 @@ def sought(below):
 @tip("choose")
 def _(n):
   if palette_() and int(n) < len(those := fitting()): return [(those[int(n)].about or those[int(n)].name, "")]
-
-@wrap("foot")
-def _(below):
-  if not (p := palette_()) or not p.on or me.tip: return below
-  those = fitting()
-  one = those[p.pick % len(those)] if those else None
-  return hints(("↑ ↓", "move", ""), ("enter", "select" if p.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("← →", "effort", "")] * bool(levels_of(lit_model())[0]), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
 
 @wrap("offers")
 def _(those): return [("ctrl+p", "sessions" if show("session name", "", True) else "palette", "ctrl+p"), *(those or [])]

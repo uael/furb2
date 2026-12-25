@@ -1345,7 +1345,7 @@ def dialog():
   shown = []
   for d in dialogs:
     if not isinstance(d, Dialog): continue
-    if not d.on: shown.append(text((d.title, "warn"), ("  tab to choose, or click an option" if d.options else "  tab or click to answer", "faint"), lead="  ", on="dialog")); continue
+    if not d.on: shown.append(text((d.title, "warn"), ("  click to answer" if taker() else "  tab to choose, or click an option" if d.options else "  tab or click to answer", "faint"), lead="  ", on="dialog")); continue
     those = d.found() if d.options else []
     fit = max(1, min(9, me.height - 8))  # the chosen one stays on a screen of any height
     lo = max(0, min(d.pick % len(those) - fit // 2, len(those) - fit)) if those else 0
@@ -1782,7 +1782,6 @@ def foot():
   if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "close", "esc"), right=shine("searching further back", "warn")[0] if now.looks else (now.none, "warn"))
   if a := turned(): return hints(*[("↑ ↓", "move", "")] * bool(picks(a)), ("enter", "answer", "enter"), ("esc", "write a message instead", "esc"))
   if faced(): return hints(("enter", "answer", "enter"), ("↑ ↓", "move", ""), ("ctrl+c", "refuse", "ctrl+c"), ("esc", "write your own words", "esc"))
-  if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "move", "")] * bool(d.options and len(d.found()) > 1), ("enter", "select" if d.options else "save", "enter"), *[("shift+enter" if me.releases else "ctrl+j", "new line", "")] * d.lines, ("esc", "close", "esc"))
   if got := found():
     at, name = word(), got[now.pick % len(got)][0]
     if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"run {way}", "enter"), *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"))
@@ -1898,7 +1897,7 @@ def tab():
     name += " " * (name[-1:] not in "-/=")
     end += name[-1] == " " == draft.text[end:end + 1]
     return change(at[2] - bool(getattr(sorts("complete").get(at[0]), "whole", False)), end, name)
-  if quiet := next((d for d in dialogs if not getattr(d, "on", True)), None): quiet.on = True; return
+  if quiet := asks_keys() or next((d for d in dialogs if not getattr(d, "on", True)), None): return dialogs.lift(quiet)
   those = [(a.agent, a.name) for a in questions()] + [None]
   now.answers, now.pick = those[(those.index(now.answers) + 1) % len(those) if now.answers in those and now.answers else 0], 0
 
@@ -2258,7 +2257,7 @@ def menu_():
 
 @on("caret")
 def pointed(at, how):
-  if d := next((d for d in dialogs if getattr(d, "on", True)), None): return isinstance(d, Dialog) and setattr(d, "caret", min(at, len(d.value)))
+  if d := taker(): return isinstance(d, Dialog) and setattr(d, "caret", min(at, len(d.value)))
   at = min(at, len(draft.text))
   if how == "drag": draft.start = draft.caret if draft.start is None else draft.start; draft.caret = at; return
   draft.start = None

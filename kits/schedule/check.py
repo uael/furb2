@@ -282,4 +282,4 @@ def ends_job(w):
 
 WINDOWS = {"ends_job": ("""for which in "hotels", "crates": await schedule(f"Check the sum of all the receipts in the {which} and flag each one with no date", every="weekdays", at="09:00")
 say("2 are planned")""", ends_job)}
-WINDOW_PLANTS = {"ends_job": ("if dialogs[-1:] != [panel] or me.tip", "if panel not in dialogs or me.tip")}
+WINDOW_PLANTS = {"ends_job": ('if does == "off" and not await sure(', 'if does == "off" and 0 and not await sure(')}
