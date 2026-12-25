@@ -790,7 +790,7 @@ def coded(a, code, those, bad, shown, whole, key):
     for b in runs_: lit_at.setdefault((b.agent, b.name), me.now)
     lit_ = bool(runs_) or any(me.now - lit_at.get((b.agent, b.name), 0) < 0.3 for b in here)  # what ends a moment after it showed keeps its ground that long, or the line flashes
     if lit_ and not runs_: again(0.3)
-    lead = [(" " * (wide - 1) + spin() + "  ", "accent aside turns")] if runs_ else [(" " * (wide - 1) + "✗  ", "bad aside")] if fails else [(f"{n:>{wide}}  ", "faint aside")]
+    lead = [(" " * (wide - 1) + (s := sign(max(runs_, key=on_him)))[0] + " ", s[1])] if runs_ else [(" " * (wide - 1) + "✗  ", "bad aside")] if fails else [(f"{n:>{wide}}  ", "faint aside")]
     got = came_of(here[0]) if len(here) == 1 and not (runs_ and here[0].kind == "bash") else overdue(here[0]) if len(here) == 1 else (len(runs_) == 1 and runs_[0].kind == "bash" and overdue(runs_[0]) or [(f"  {len(here) - len(runs_)} of {len(here)}", "dim")]) if runs_ and len(here) > 1 else came_of(here[-1]) if here and not runs_ else []
     took = (seconds(int(lasted) if runs_ else lasted)) if lasted >= 1 else ""
     beside_ = open_ and len(here) == 1 and here[0].kind == "write" and not here[0].error
@@ -1067,8 +1067,9 @@ def label(a):
     case "talk", [to, *_]: return [("talk to ", "dim"), to]
   return [(a.kind + " ", "dim"), short(" ".join(map(str, a.words)))]
 
+def on_him(a): return a.kind == "ask" and (str(a.words[0])[:1] == "@" or any(q.agent == a.words[0] for q in questions()))  # nothing goes on there until he answers
 def sign(a):
-  if a.end is None: return (spin() + " ", "accent aside turns")
+  if a.end is None: return ("? ", "warn aside") if on_him(a) else (spin() + " ", "accent aside turns")
   if a.error and a.error != "stopped": return ("✗ ", "bad aside")
   return ("└ ", "faint aside")
 
@@ -1585,7 +1586,7 @@ def listed():
     return plate(text((f"/{name} ", "bold"), *((w["name"] + " " if w["must"] else f"{w['name']}={w.get('default') or ''} ", "accent" if w["must"] else "dim") for w in takes), (" " + about, "dim"), cut=True), "float", edge="level", soft=False)
   now.pick %= len(got)
   if on_row.at != (at, now.pick): on_row.since = me.now
-  if (now.pick or on_row.late or me.now - on_row.since >= 0.3) and on_row.at == (at, now.pick) and got[now.pick][0] != on_row.name and (to := next((i for i, g in enumerate(got) if g[0] == on_row.name), 0)): now.pick = to  # rows came in above the one that he chose or had time to see
+  if (now.pick or on_row.late or me.now - on_row.since >= 0.3) and on_row.at == (at, now.pick) and got[now.pick][0] != on_row.name and (now.pick or on_row.name[:1] != "/" or got[0][0][:1] == "/") and (to := next((i for i, g in enumerate(got) if g[0] == on_row.name), 0)): now.pick = to  # rows came in above the one that he chose or had time to see
   on_row.at, on_row.name, on_row.late = (at, now.pick), got[now.pick][0], bool(late)
   lo = max(0, min(now.pick - 3, len(got) - 8))
   of = at[0] if len(at[0]) == 1 and not getattr(sorts("complete").get(at[0]), "whole", False) else ""
@@ -2250,7 +2251,7 @@ def stop(name="", agent=""):
   which = his_work() if name == "everything" else [a for a in running() if a.name == name] if name else own_work(agent or view.agent)
   if not which: return notice(f"nothing named {name} is running" if name not in ("", "everything") else "nothing is running", "warn")
   halt(which)
-stop.words = {"agent": "agent"}
+stop.words = {"name": "what runs", "agent": "agent"}
 
 @command
 def resume(agent=""):

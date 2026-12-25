@@ -50,9 +50,10 @@ def still_(_):
   return rows + [[name, "stopped"] for name in dict.fromkeys(one[0] for one in halts.those) if name not in [row_[0] for row_ in rows]]
 still_.none = "No agent is paused or stopped"
 @complete("what runs")
-def _(_):
+def runs_(_):
   """Programs and calls of the agent that he looks at, the newest first."""
   return [[a.name, "".join(p if isinstance(p, str) else p[0] for p in label(a))] for a in reversed(seen_running()) if a.agent == view.agent]
+runs_.none = "Nothing is running"
 @complete("question")
 def offered_(_):
   """The questions to people of the agent that he looks at, those that are put off last, since only /later on=no wants them."""

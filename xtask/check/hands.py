@@ -146,6 +146,27 @@ def called(change):
   h = Hand(change); h.line(agents={"kid": {"model": "opus/high"}}); h.types("@kid"); h.key("enter"); h.step(["lost", "gone"]); h.types("delete it"); h.key("enter")
   h.types("@main"); h.key("enter", "esc"); assert h.draft == "@kid delete it", h.draft
 
+def signed_in(change):
+  """A sign-in that is lit behind /model only since no model was known yet gives way to the first model, and one that he chose stays."""
+  for moved in False, True:
+    h = Hand(change); h.own["usage"] = lambda: {"ada_login": [[], "Sign in"], "bob_login": [[], "Sign in by hand"]}
+    h.types("/model "); h.rests(); h.key(*["down"] * moved); h.step(far=1)
+    key = next(c[1]["look"] for c in h.out if c[0] == "send" and "models" in str(c[1].get("look")))
+    h.line(seen=key, models=[{"name": "opus", "ready": True, "why": "", "has": {}}]); h.step(far=1)
+    lit = h.own["found"]()[h.own["now"].pick][0]; assert lit == ("/bob_login" if moved else "opus"), (moved, lit)
+
+def stopped(change):
+  """Behind /stop stands what runs."""
+  h = Hand(change); reply = h.entry("reply", "room", "opus/high", 0, [], []); h.entry("bash", f"reply{reply}", "make the lamp", "", 600, "."); h.types("/stop "); h.step()
+  assert any("make the lamp" in one[1] for one in h.own["found"]()), h.own["found"]()
+
+def on_him(change):
+  """A request to an agent that waits for a person bears the sign of a question, and turns while the agent works."""
+  h = Hand(change); h.line(agents={"kid": {"model": "opus/high"}}); reply = h.entry("reply", "room", "opus/high", 0, [], []); h.entry("ask", f"reply{reply}", "kid", "str", "Dig", []); h.step()
+  one = next(a for a in h.own["calls"].values() if a.kind == "ask"); was = h.own["sign"](one)[0]
+  h.line(entry={"agent": "kid", "row": 1, "cause": "room", "at": h.now[0], "said": ["ask", "room", "@people", OFFERS, "Which database?", []]}); h.step()
+  assert was != "? " == h.own["sign"](one)[0], (was, h.own["sign"](one))
+
 W, P, K = "crates/furb-window/widgets/widgets.py", "crates/furb-window/widgets/palette.py", "crates/furb-window/widgets/window.py"
 LAWS = [  # each with what it is played with, and the lines of its planted fault
   (twice, (), {W: [("  if me.now - now.since < 1:", "  if a.lasted < 1:")]}), (twice, ("choose",), {CHOOSE: [("and me.now - takes.since < 0.5: takes.since", "and 0: takes.since")]}),
@@ -156,6 +177,8 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (opened, ("preferences",), {K: [("d.on, d.asks = me.acting, not me.acting", "pass")]}), (fields, ("preferences",), {PREFER: [("and form.edit is None: form.update(", ": form.update(")]}),
   (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
   (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
+  (signed_in, None, {W: [('(now.pick or on_row.name[:1] != "/" or got[0][0][:1] == "/")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
+  (on_him, None, {W: [("if on_him(a) else (spin()", "if 0 else (spin()")]}),
   (waits, None, {"crates/furb-window/widgets/side.py": [("max(min([a.at for a in on] or open_), getattr(", "max(min([a.at for a in on] or open_), 0 and getattr(")]}),
 ]
 
