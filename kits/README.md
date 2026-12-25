@@ -272,7 +272,7 @@ What an agent does belongs into `agent.py`, and both sides meet in a file, a not
 ## See it
 
 ```sh
-uv run -q --no-project -p 3.14 --with pyte python -B check/look.py kits/branch 'open 120x24' 'wait 1' look 'type /branches' 'key enter' 'wait 1'
+uv run -q --no-project -p 3.14 --with pyte --with pillow python -B check/look.py kits/branch 'open 120x24' 'wait 1' look 'type /branches' 'key enter' 'wait 1' 'png /tmp/a.png'
 ```
 
-It opens the real window on the real furb with your kit on, does each step of [`check/play.py`](../check/play.py), and prints the screen at each `look` and at the end. Look at `open 70x28` too.
+It opens the real window on the real furb with your kit on, does each step of [`check/play.py`](../check/play.py), and prints the screen at each `look` and at the end. `png` draws it as a person sees it: look at that image before you call a view good, and at `open 70x28` too.

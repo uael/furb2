@@ -474,7 +474,9 @@ say Hi
 read Two of it.
 run print(twice(21))
 see 42'''
-offers = '''core count 9 | The skills of a person, a project and his plugins are one list of 3,000 tokens at most'''
+offers = '''core count 9 | The skills of a person, a project and his plugins are one list of 3,000 tokens at most
+$ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/skills/check.py
+see holds The list has 3,000 tokens at most'''
 wishes = '''tasks real 5 | What he asked for stays known until a run shows it done, through each compact and in the next session, with its images'''
 earlier = '''tui window 3 | From /context he goes to each earlier past of the agent'''
 better = '''knowledge model 9 | He sees whether an agent gets better from one compact to the next'''
@@ -640,7 +642,18 @@ key enter
 raw \x1b\[\?1049l
 raw \x1b\[\?25h
 raw \x1b\[\?2004l'''
-fault = '''painter window 7 | After a fault of its own the window stands there again by itself with the draft'''
+fault = '''painter window 7 | After a fault of its own the window stands there again by itself with the draft
+file tried/kit.toml title = "Tried"\nabout = "A part of the window"\n
+file tried/window.py @key("f9")\ndef loops():\n  """computes without end"""\n  while True: pass
+$ ln -s "$P/tried" "$FURB_HOME/kits/tried"; printf "[kits.tried]\non = true\n" >> "$FURB_HOME/furb.toml"
+open
+type my draft
+wait 1
+key f9
+see began again
+see my draft
+type s
+see/1 my drafts'''
 ended = '''painter window 7 | It calls a session ended only once nothing of it runs and no link can come back'''
 
 [light]
@@ -975,6 +988,7 @@ read = '''tui window 5 | A message to another session says at its row whether it
 where = '''core real 9 | He asks in any session where a piece of work is done, and is told which one has it and since when
 do {"do": "begin", "folder": "$P", "name": "two"}
 do {"do": "say", "in": "two", "text": "The red door"}
+holds/9 ls $P/../m/ask*.json
 wait 1
 model print(await agents("red door"))
 say Who has the door?
@@ -1043,7 +1057,9 @@ key tab
 type  please
 key enter
 read a.py please'''
-order = '''core real 2 | The model gets words, files and images in the order in which he put them'''
+order = '''core real 2 | The model gets words, files and images in the order in which he put them
+say Compare [image $P/one.png] with $P/a.py and then [image $P/two.png]
+read Compare [image $P/one.png] with $P/a.py and then [image $P/two.png]'''
 cd = '''core real 2 | /cd sends the agent to another folder, the top of the window shows it, and one that is not there is refused with the reason
 $ mkdir sub
 open
@@ -1104,11 +1120,14 @@ unread Hello'''
 
 [many-agents]
 free = '''core real 5 | Long work goes to another agent, and the one that he talks with stays free
-model await start_agent("long")\nbash("sleep 0")\nv = await ask(str, "A long work", "long")\nsay("it came: " + v)
+model bash("sleep 0")\nv = await ask(str, "A long work", await start_agent("long"))\nsay("it came: " + v)
+model pause 3\nanswer("a door", [*asks][0])
 say Go
+state A long work
+wait 1
 say Are you there
-see heard: Are you there
-see it came: heard: A long work'''
+see/3 heard: Are you there
+see/9 it came: a door'''
 opens = '''tui window 5 | He presses an agent, sees its work alone, talks with it, and goes back'''
 uses = '''core model 9 | A real model uses other agents well with the text of furb alone'''
 rests = '''daemon year 9 | Agents that nobody uses leave the list by themselves after a time that he sets, their disk goes, and their words can still be read'''
@@ -1126,7 +1145,7 @@ key enter
 see heard: Hello
 type /btw Which color?
 key enter
-see/9 Which color?
+see/9 heard: Which color?
 type And now
 key enter
 see/9 heard: And now
@@ -1150,7 +1169,12 @@ see two
 see heard: Which color?'''
 
 [strong-hands]
-same = '''core real 9 | What a person can do an agent can do, and the other way round'''
+same = '''core real 9 | What a person can do an agent can do, and the other way round
+model one = await call("furb", {"do": "begin", "folder": me.cwd, "name": "helper"})\nawait call("furb", {"do": "name", "in": one["name"], "name": "red-door"})\nsay("it is " + (await call("furb", {"do": "sessions"}))[-1]["name"])
+say Go
+see it is red-door
+do {"do": "sessions"}
+see red-door'''
 so-far = '''core real 9 | It reads what a command wrote so far, without a stop
 model a = bash("echo first; sleep 20; echo second")\nawait bash("sleep 1")\nsay("so far " + await bash(f'cat "$TMPDIR/../jobs/{a}/out"'))\nstop(a)
 say Go
@@ -1188,10 +1212,10 @@ say Go
 read timeout
 holds test ! -e ran'''
 def = '''core engine 9 | It changes a function that it wrote by naming the words to change
-model def f(): return 1
+model def f(): return 1\nsay("made")
 model await write((await read(f)).replace("1", "2"))\nsay(f"gives {f()}")
 say Go
-wait 1
+see made
 say Now
 see gives 2'''
 swap = '''core engine 9 | A def that is written anew counts from its next call on, also in a program that runs
@@ -1239,7 +1263,10 @@ say Go
 do {"do": "set", "name": "kits.scripted.on", "value": false, "place": "person"}
 wait 4
 holds test ! -e ran'''
-loops = '''core real 9 | A reply that writes the same statement again and again is cut after a few of them'''
+loops = '''core real 9 | A reply that writes the same statement again and again is cut after a few of them
+model x = 1\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nsay("late")
+say Go
+read came five times'''
 key = '''models count 9 | With only a key in the environment he uses Claude at once, and beside a subscription that key costs nothing until he says so
 $ python3 -B $R/kits/models/try.py machine
 see exit 0'''
@@ -1248,7 +1275,13 @@ $ python3 -B $R/kits/models/try.py fallback models
 see exit 0'''
 adds = '''models window 9 | He adds a provider by its name alone, with its address, prices and sizes'''
 kinds = '''daemon real 9 | He names a cheap model for small work, the next of his list when it is not there, and one for a project that each agent takes from its next reply on'''
-reads = '''core real 9 | The bound on what a model reads starts at what its maker gives and follows a change of the model at once'''
+reads = '''core real 9 | The bound on what a model reads starts at what its maker gives and follows a change of the model at once
+say Hello
+see heard: Hello
+state 200000
+model say(f"it reads {me.window}")
+say And now
+see it reads 200000'''
 
 [worth-it]
 small = '''core count 8 | Before the first word stand 6,000 tokens of engine and kernel and 1,000 of each kit at most
@@ -1269,8 +1302,26 @@ $ uv run -q --no-project -p 3.14 python -B check/test_bounds.py
 see exit 0'''
 
 [makes-it-his]
-part = '''painter window 9 | A part of the window shows half a second after its text ends, and the draft and the caret stay'''
-broken = '''painter window 9 | A part that is wrong, computes without end or asks to be drawn without end shows its fault in its place, and all else works'''
+part = '''painter window 9 | A part of the window shows half a second after its text ends, and the draft and the caret stay
+file tried/kit.toml title = "Tried"\nabout = "A part of the window"\n
+file tried/window.py @draws("top")\ndef top(below): return column(below(), text("the first word"))
+$ ln -s "$P/tried" "$FURB_HOME/kits/tried"; printf "[kits.tried]\non = true\n" >> "$FURB_HOME/furb.toml"
+open
+see the first word
+type my dra
+file tried/window.py @draws("top")\ndef top(below): return column(below(), text("another word"))
+see/2 another word
+type ft
+see/1 my draft'''
+broken = '''painter window 9 | A part that is wrong, computes without end or asks to be drawn without end shows its fault in its place, and all else works
+file tried/kit.toml title = "Tried"\nabout = "A part of the window"\n
+file tried/window.py @draws("top")\ndef top(below): raise ValueError("planted")\n@draws("foot")\ndef foot(below):\n  again(0)\n  return column(below(), text("again and again"))
+$ ln -s "$P/tried" "$FURB_HOME/kits/tried"; printf "[kits.tried]\non = true\n" >> "$FURB_HOME/furb.toml"
+open
+see planted
+see again and again
+type my draft
+see/0.5 my draft'''
 pi = '''tui window 9 | A kit can do with the window what an extension of Pi can'''
 asks = '''tui model 9 | He asks for a part in his own words, and a real model makes it in the open window within a minute'''
 where = '''core real 9 | A kit can be for one session, a project or the person, from any folder, and a change of its file acts at once
@@ -1310,7 +1361,13 @@ key esc
 key esc
 see Describe a task'''
 forms = '''tui window 9 | A setting with parts is a form, a list has a row for each value, and what he did not save waits there'''
-codes = '''core real 9 | He says once which exit codes of a command are no failure'''
+codes = '''core real 9 | He says once which exit codes of a command are no failure
+file AGENTS.md Exit code 3 of ./lint is no failure.\n
+file lint exit 3
+model await bash("sh lint", ok=(0, 3))\nsay("went on")
+say Go
+read Exit code 3 of ./lint is no failure.
+see went on'''
 not-ready = '''tui window 2 | A model that cannot answer yet says why in the list, and enter leads to what makes it ready'''
 skills = '''core window 2 | /skills has those that are on with their size and then each other one, found by a word and turned by a key
 file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
@@ -1337,11 +1394,16 @@ read Say it softly.'''
 night = '''proofs year 9 | Eight hours go by with nobody there, through limits, a lost network, hung replies and kills, and each item ends or names who must act'''
 goal = '''tasks real 4 | He names a goal and the command that shows it, and the work goes on until that ends well or says why it cannot'''
 none = '''choose real 9 | /away begins a task that asks nobody: each choice takes what is recommended, and he reads which ones'''
-asks-itself = '''core real 9 | When what an agent began runs for 15 minutes without it, it asks itself whether that is right'''
+asks-itself = '''core real 9 | When what an agent began runs for 15 minutes without it, it asks itself whether that is right
+$ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/agents/check.py
+see holds A command that runs long is told once'''
 issues = '''git real 9 | Issues that he wrote or approved come by themselves, an agent takes each, and its answer stands under it'''
 planned = '''schedule real 9 | /schedule has what begins by itself and when, how the last run ended, and a press starts, pauses or ends it'''
 decided = '''choose window 1 | /decisions has what was decided without him with its ways and weights, and one press takes one back'''
-absence = '''core real 9 | After an absence an agent reads how long it was, which files that it knew were changed, and where git stands'''
+absence = '''core real 9 | After an absence an agent reads how long it was, which files that it knew were changed, and where git stands
+$ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/memory/check.py
+see holds After an absence the agent reads how long it was
+see holds What others change in a file that the agent read comes with the next word'''
 
 [together]
 two = '''daemon real 9 | Two people and two agents work in one session: each author is right, a lost right acts at once, and talk between people wakes no model'''
