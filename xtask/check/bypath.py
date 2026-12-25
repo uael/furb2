@@ -19,8 +19,8 @@ from placed import CP, small
 OWNERS, TIMES = 8, 3
 JUDGED = 'import pathlib, sys\nview = pathlib.Path(sys.argv[1]).parent / "crates/furb-window/widgets/seen.py"\nsys.exit(3 if view.exists() and "slow" in view.read_text() else 0)\n'
 CARGO = """#!/bin/sh
-grep -q SLOW crates/furb-agent/interpreter/kernel.py && while [ ! -e "$(dirname "$0")/../go" ]; do sleep 0.1; done
-grep -q BROKEN crates/furb-agent/interpreter/kernel.py && { echo "it is BROKEN"; exit 1; }
+grep -q SLOW crates/furb-agent/interpreter/renew.py && touch "$(dirname "$0")/../slow" && while [ ! -e "$(dirname "$0")/../go" ]; do sleep 0.1; done
+grep -q BROKEN crates/furb-agent/interpreter/renew.py && { echo "it is BROKEN"; exit 1; }
 mkdir -p target/release; printf '#!/bin/sh\\nexit 0\\n' > target/release/furb; chmod +x target/release/furb
 """
 
@@ -102,7 +102,7 @@ def words(box, plant=None):
   if git("log", "-1", "--format=%s", at=copy) != "wip": return f"a copy for a try refuses a commit: {said}"
   if (copy / "called").exists(): return "a commit in a copy for a try waits for the checks"
 
-  built = "crates/furb-agent/interpreter/kernel.py"; (main / built).write_text("BROKEN\n")
+  built = "crates/furb-agent/interpreter/renew.py"; (main / built).write_text("BROKEN\n")
   code, said = land("feat: One that does not build", built)
   if not code or git("rev-parse", "main", at=main) != stands or f" M {built}" not in git("status", "--porcelain", at=main): return f"one that does not build ended with {code} and moved something: {said}"
   git("checkout", "--", built, at=main)
@@ -162,15 +162,16 @@ def overs(box, plant=None):
 def beside(box, plant=None):
   """What is wrong when a change of the window and of a kit lands while another landing still builds: it is with who uses furb before that build ends, and that one then brings both."""
   main, _, _, land = laid(box, plant)
-  view, kit, built, ready = "crates/furb-window/widgets/seen.py", "kits/owner2/agent.py", "crates/furb-agent/interpreter/kernel.py", main / "target/ready"
+  view, kit, built, ready = "crates/furb-window/widgets/seen.py", "kits/owner2/agent.py", "crates/furb-agent/interpreter/renew.py", main / "target/ready"
   (main / built).write_text("# 1\n")
   if (got := land("feat: The first build", built))[0]: return f"the first build did not land: {got[1]}"
+  shutil.rmtree(box / ".tmp/furbs")  # an hour later nobody has the program of before any more
   (main / built).write_text("# SLOW\n")
   with ThreadPoolExecutor(1) as pool:
     builds = pool.submit(land, "feat: A slow build", built)
     try:
       late = time.monotonic() + 20
-      while not (main / ".git/land.lock").exists() or not [*(main / ".git/line").glob("*.json")]:
+      while not (box / "slow").exists():
         if time.monotonic() > late: return "the slow build did not begin"
         time.sleep(0.05)
       for one in (view, kit): (main / one).write_text(text := "# seen\n")
@@ -220,14 +221,14 @@ def walls(box, plant=None):
 PLANTS = [  # what stands there, what takes its place, the law that must see it, and the part that holds this law
   ("a landing takes what others have open", "parts.put(names, ROOT", 'parts.put(["."], ROOT', "holds more than its path", race),
   ("another git stops a landing", "range(600)", "range(1)", "did not land", race),
-  ("the folder keeps the index of before", "if mine: must(", "if False: must(", "did not land", race),
-  ("an open edit is found after the build alone", "& open_:", "& set():", "is not told", words),
+  ("the folder keeps the index of before", 'must("git", "reset", "-q", "--no-refresh", now', 'must("git", "rev-parse", now', "open were", race),
+  ("an open edit is met with no word", 'if code: sys.exit(f"nothing moved: these files', 'if []: sys.exit(f"nothing moved: these files', "is not told", words),
   ("a branch begins", '"refs/heads/main "*|', '"refs/heads/"*|', "a branch began", words),
   ("a commit by hand moves main", '!= main ] ||', '!= none ] ||', "by hand", words),
   ("a copy for a try is held as main is", 'in *:*) [', 'in *) [', "refuses a commit", words),
   ("a copy for a try plays the checks at each commit", 'in *:*) ;; *) exit 0', 'in *) ;; no) exit 0', "waits for the checks", words),
   ("a draft is older than main", "base = min(reversed(bases)", "base = now or min(reversed(bases)", "takes back what landed", drafted),
-  ("a draft lies over open lines", 'parts.merged(stands, olds[name] or b"", lands[name])', "lands[name]", "takes the open line", drafted),
+  ("a draft lies over open lines", 'parts.merged(stands, old or b"", lands)', "lands", "takes the open line", drafted),
   ("a text from before takes back what landed", "and went and went <= new", "and not went and went <= new", "over an older text", overs),
   ("an older copy takes one line of another out", "if large and all(", "if False and all(", "undoes one line of another", overs),
   ("nobody may take a commit back", "if old not in said.result()]", "]", "names what he takes back", overs),
@@ -238,9 +239,9 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("Python has no wall", '"crates/*.rs", "crates/*.py")', '"crates/*.rs")', "from one language into the other", walls),
   ("a cut gives no room when main rose since", "*since})]", "})]", "had just taken out gave", walls),
   ("a height of long ago gives room", 'f"--since={ROOM} hours ago"', '"--since=9 hours ago"', "above the wall gave", walls),
-  ("a change of the window stands in the line of the builds", 'lane = "text" if all(', 'lane = "land" if all(', "waits for the build", beside),
-  ("a window is given to all before it was looked at", 'fault = looks(tell) if looks else ""', 'stand(at, ready); fault = looks(tell) if looks else ""', "a window that is slower", beside),
-  ("a build lands on the main from which it began", 'if must("git", "rev-parse", "main") != base:', "if False:", "that text had moved", beside),
+  ("a change of the window waits for each build", 'program, fault = (last / "furb", "") if same', 'program, fault = (last / "furb", "") if []', "waits for the build", beside),
+  ("a window is given to all before it was looked at", 'fault = looked(at, last, said.append)', 'stand(at, ready); fault = looked(at, last, said.append)', "a window that is slower", beside),
+  ("a build lands on the main from which it began", 'if not brings and on == must(', 'if not brings or on == must(', "that text had moved", beside),
   ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside", words),
 ]
 

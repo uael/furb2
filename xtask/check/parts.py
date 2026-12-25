@@ -5,18 +5,20 @@
 # requires-python = ">=3.9"
 # [tool.furb]  # no check: land.py and `cargo xtask try` call it, and tries.py proves it
 # ///
-import collections, ctypes, hashlib, os, pathlib, re, subprocess, sys, tempfile
+import collections, ctypes, fnmatch, hashlib, os, pathlib, re, subprocess, sys, tempfile
 
 RUST = ["crates/*.rs", "crates/*.sql", "crates/*/Cargo.toml", "crates/furb-agent/interpreter/renew.py", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]  # all that a build of furb reads, also the texts that a crate takes by include_str!
 
-def shelved(tree):
-  """Where the furb of the Rust in this working copy lies for an hour once a try built it, whether that Rust is committed or open there: so a landing finds what the try before it built."""
-  names, same = subprocess.run(["git", "ls-files", "-coz", "--exclude-standard", "--", *RUST], cwd=tree, check=True, stdout=subprocess.PIPE).stdout.split(b"\0")[:-1], hashlib.sha256()
-  for name in sorted({*names}):
-    path = os.path.join(os.fsencode(tree), name)
-    if os.path.isfile(path): text = pathlib.Path(os.fsdecode(path)).read_bytes(); same.update(b"%s %d\n" % (name, len(text)) + text)
-  return pathlib.Path(tree).parent / "furbs" / same.hexdigest()[:16]
+def rust(tree, commit=""):
+  """A name for the Rust in this working copy, whether that is committed or open there, or for that of a commit. The same files give the same one."""
+  def git(*words): return subprocess.run(["git", *words], cwd=tree, check=True, stdout=subprocess.PIPE).stdout.decode().split("\0")[:-1]
+  if commit: found = {name: row.split()[2] for row, name in (each.split("\t", 1) for each in git("ls-tree", "-rz", commit)) if any(fnmatch.fnmatchcase(name, one) or name.startswith(f"{one}/") for one in RUST)}
+  else: found = {name: hashlib.sha1(b"blob %d\0" % len(text) + text).hexdigest() for name in {*git("ls-files", "-coz", "--exclude-standard", "--", *RUST)} if (path := pathlib.Path(tree, name)).is_file() for text in [path.read_bytes()]}
+  return hashlib.sha256(repr(sorted(found.items())).encode()).hexdigest()[:16]
 
+def shelved(tree):
+  """Where the furb of the Rust in this working copy lies for an hour once a try built it: so a landing finds what the try before it built."""
+  return pathlib.Path(tree).parent / "furbs" / rust(tree)
 def cloned(folder, to):
   """A copy of a folder, which takes room on the disk only where one of the two changes. macOS makes it by one call: `cp -Rc` makes one for each file, and took over 3 minutes for a target of 134,000."""
   if sys.platform == "darwin" and not ctypes.CDLL(None).clonefile(os.fsencode(folder), os.fsencode(to), 0): return
