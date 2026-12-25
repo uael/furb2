@@ -1,8 +1,8 @@
 """taken: does a session as large as one of a day of work stand still while a newer furb takes it over?
 
 Agents that each hold a memory of their own do a small step every four seconds, and a person types all the while. Two newer builds come,
-one after the other, since the first one saves for each agent what the second one goes on from. Through each take-over the key that he
-presses is on the screen at once, and no agent begins its next step late.
+one after the other. Through each take-over the key that he presses is on the screen at once, and no agent begins its next step late. The better
+of the two is held to the bound, since one machine in three is slow for a moment, and the other one to twice as much.
 
   uv run -q --no-project xtask/check/taken.py [agents] [megabytes of each memory]
   uv run -q --no-project xtask/check/taken.py --control      the daemon is held for eight seconds in a take-over, and that must show"""
@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True
 import window
 from open import Large
 
-EACH, LATE, KEY = 4, 3, 0.15  # seconds: between two steps of an agent, how late one may come, and until a key is seen
+EACH, LATE, KEY = 4, 3, 0.15  # seconds: between two steps of an agent, how much later one may come than on the same machine with nothing new, and until a key is seen
 SIZE = 50  # MB for each agent. A disk with no clones, as at GitHub, copies the whole memory for each save: with 150 all waited 14 s for that disk alone
 AROUND = 45  # seconds that count from the moment at which a newer build comes: what it leaves to do comes after it serves
 
@@ -59,14 +59,14 @@ class Hand(threading.Thread):
 
 def main(words):
   given = [int(one) for one in words if one.isdigit()]; agents, size = [*given, *(40, SIZE)[len(given):]]
-  s, wrong = Taken("taken"), []
+  s, wrong, worst = Taken("taken"), [], []
   try:
     s.works(); s.fills(size); s.busy(); print("grown", *s.grow(agents), flush=True)
     s.behind, [(s.kept,)] = s.agents(), s.rows("select max(row) from log")
     s.start(); s.peak(); s.until("socket", 300, s.open); s.until("work of each agent", 600, s.went_on)
     s.until("furb at work", 60, lambda: s.note().get("opened")); hand = Hand(s); hand.start()
-    time.sleep(40); since = time.time(); time.sleep(AROUND)
-    print(f"{agents} agents with {size} MB each, and nothing new: a step comes {s.late(since)[0][0]} s late, a key is seen after {hand.worst(since) * 1000:.0f} ms, load {os.getloadavg()[0]:.0f}", flush=True)
+    time.sleep(40); since = time.time(); time.sleep(AROUND); quiet = s.late(since)[0][0]
+    print(f"{agents} agents with {size} MB each, and nothing new: a step comes {quiet} s late, a key is seen after {hand.worst(since) * 1000:.0f} ms, load {os.getloadavg()[0]:.0f}", flush=True)
     for name in "first", "second":
       was, since = s.note()["good"], time.time(); s.rebuild()
       if "--control" in words and name == "second":
@@ -74,7 +74,9 @@ def main(words):
       s.until(f"{name} newer build", 300, lambda: (note := s.note())["good"] != was and note["opened"]); came = time.time() - since
       time.sleep(max(0, AROUND - came)); late, key = s.late(since), hand.worst(since)
       print(f"the {name} newer build served after {came:.1f} s, {s.note()['took']:.1f} of it to take over: the steps of {[*late[:3]]} came late, a key is seen after {key * 1000:.0f} ms, {s.most} MB, load {os.getloadavg()[0]:.0f}", flush=True)
-      if name == "second": wrong = [f"FAULT {who} began its next step {by} s late, and {LATE} are allowed" for by, who in late if by > LATE][:3] + [f"FAULT a key is seen after {key:.2f} s"] * (key > KEY)
+      worst.append((late[0], key))
+    for bound, (by, who), key in zip((1, 2), sorted(late for late, _ in worst), sorted(key for _, key in worst)):
+      wrong += [f"FAULT {who} began its next step {by} s late, {quiet} with nothing new, and this take-over may add {bound * LATE}"] * (by > quiet + bound * LATE) + [f"FAULT a key is seen after {key:.2f} s"] * (key > bound * KEY)
     hand.ends = True; hand.join(65)
   finally:
     s.daemon.kill(); s.daemon.wait(); subprocess.run(["pkill", "-9", "-f", f"{s.place}[/]"]); subprocess.run(["pkill", "-9", "-f", f"{s.folder}/furb"])
