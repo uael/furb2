@@ -1,0 +1,6 @@
+walks_all-1: holds (45.4 s, 47 of processor)
+plants-7: holds (68.0 s, 80 of processor)
+taught: holds (24.6 s, 27 of processor)
+patterns: holds (9.8 s, 14 of processor)
+breaks-3: holds (89.5 s, 137 of processor)
+laws-5: holds (21.9 s, 12 of processor)
