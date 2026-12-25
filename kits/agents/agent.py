@@ -5,10 +5,6 @@ def start_agent(label, model="", first_programs=(), bare=False):
   One that answered rests out of sight until you ask again. await agents() lists all, read("agent://judge", span(-40)) shows what one did, and retire("judge") ends it."""
   return _begin(label, "", model, None, first_programs, bare)
 
-async def models():
-  """The models that can answer now, as {name: its efforts}. One of another maker sees what you overlook."""
-  return await _models()
-
 def fork(label="", keep=None, source="", model="", first_programs=()):
   """Begin a copy of you as you stand, for its name, as main2, or of source, an agent that has read much. keep picks what your copy reads of your past, as in forget(): fork(keep=lambda history: history[:40]) is you at an earlier point."""
   return _begin(label, source or me.name, model, keep, first_programs)
@@ -16,6 +12,15 @@ def fork(label="", keep=None, source="", model="", first_programs=()):
 async def consult(answer_type, message, who=""):
   """Ask an agent for one answer, which ends it: a fresh bare one, or who, such as start_agent("judge", "cheap"). Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
   return await _consult(answer_type, message, who)
+
+# What follows is in no text that you read at your start. await read("furb://kits/agents/agent.py", span()) shows it.
+COMMANDS = {"agents": "See the agents and their work. Who works, who waits and for what, with the model of each", "models": "List the models. Those that can answer now, with the efforts of each", "cost": "See the tokens that were used. What each agent used on each model", "pause": "Pause the agent. It and those that it began ask no model until /resume or your next word", "resume": "Go on after a pause. The paused agent works again, and so do those that it began", "rename": "Rename an agent. It stays the same agent, with its past and its work", "recap": "See what happened since a moment. What was done, what is in work and what waits for you", "btw": "Ask something aside. A copy of the agent answers, and the work goes on", **dict.fromkeys("start_agent fork consult handover retire step".split(), ""), "wake": "/resume"}
+WORDS = {"pause": {"name": "agent that goes on", "why": ""}, "resume": {"name": "paused agent"}, "step": {"name": "paused agent"}, "retire": {"name": "agent"}, "recap": {"since": ["today", "2h", "yesterday"]}, "btw": {"question": ""}, "rename": {"name": "agent", "new": ""}, "fork": {"source": "agent", "model": "model"}, "consult": {"who": "agent"}, "start_agent": {"model": "model"}}
+import json, shlex as _shlex, time as _time
+
+async def models():
+  """The models that can answer now, as {name: its efforts}. One of another maker sees what you overlook."""
+  return await _models()
 
 async def handover(label="work", keep=None):
   """Hand each ask that you owe to a fork, so that you are free to talk, as for long work. Its answers are yours."""
@@ -28,11 +33,6 @@ def pause(name="", why="", minutes=0):
 def resume(name=""):
   """End a pause."""
   return _pause(name, "resume")
-
-# What follows is in no text that you read at your start. await read("furb://kits/agents/agent.py", span()) shows it.
-COMMANDS = {"agents": "See the agents and their work. Who works, who waits and for what, with the model of each", "models": "List the models. Those that can answer now, with the efforts of each", "cost": "See the tokens that were used. What each agent used on each model", "pause": "Pause the agent. It and those that it began ask no model until /resume or your next word", "resume": "Go on after a pause. The paused agent works again, and so do those that it began", "rename": "Rename an agent. It stays the same agent, with its past and its work", "recap": "See what happened since a moment. What was done, what is in work and what waits for you", "btw": "Ask something aside. A copy of the agent answers, and the work goes on", **dict.fromkeys("start_agent fork consult handover retire step".split(), ""), "wake": "/resume"}
-WORDS = {"pause": {"name": "agent that goes on", "why": ""}, "resume": {"name": "paused agent"}, "step": {"name": "paused agent"}, "retire": {"name": "agent"}, "recap": {"since": ["today", "2h", "yesterday"]}, "btw": {"question": ""}, "rename": {"name": "agent", "new": ""}, "fork": {"source": "agent", "model": "model"}, "consult": {"who": "agent"}, "start_agent": {"model": "model"}}
-import json, shlex as _shlex, time as _time
 
 if (_asks := "# Who can answer beside you: ask() and start_agent() take these names\nprint(*await models())") not in _START: _START.append(_asks)
 
@@ -397,17 +397,3 @@ async def _hand(p, name):
     if p.id in asks: to_inbox(p.id, f"{name} gave no answer to it: {why}")
   else:
     if p.id in asks: answer(got, p.id)
-
-def _renews():
-  """An agent that lived before this text has its sources in _stood, the files that it read in me.files_held, and plain lists as parts. It stands here since it is no part of the core, and the next landing takes it out."""
-  gives, held = defaultdict(dict), vars(me).pop("files_held", {})
-  note = lambda part, *given: (_give(one := _Part("", ""), *given), gives[id(part)].update(one.gives), one.gives[given[0]])[2]
-  for name, told in receive.__globals__.pop("_stood", {}).items():
-    one = None
-    for part, text in told: one = note(part, name, text, one)
-  for at, one in held.items():
-    shows = re.compile(rf"(?m)^(?:A PART of )?{re.escape(one.path)}, \d+ (?:of \d+ )?lines\b").search
-    if part := next((t for t in reversed(history + inbox) if t[0] not in calls and (shows(t[1]) or one.wrote and t[0] == one.by)), None): note(part, f"lines {at}", one.told, None, one.sha, one.path)
-  new = {id(t): _Part(*t, _gives(t) | gives[id(t)]) for t in history + inbox if id(t) in gives}
-  for those in history, inbox, sent: those[:] = [new.get(id(t), t) for t in those]
-_renews()
