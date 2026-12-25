@@ -51,10 +51,12 @@ def screen():
     last = max((n for n, i in enumerate(items) if i.key in had), default=len(items))
     room = [*room[:2], room[2] + [[i.key, node] for i in [*items[last + 1:], *unsent()] if (node := kept_node(i))]]
   if fresh(): return opening(works_, said)
-  far = lambda x: behind_it(x, over_page())
-  page = room[2] if room and room[0] == "c" else [room]  # a view of a kit: its middle("") takes what is free, so the foot stays down
+  over, menu_, sheet_ = over_page(), bool(now.menu), show("sheet")  # one that has the keys covers his draft. What is lifted lies over a menu, so it stands in the flow then
+  sheet_ = paged(sheet_, lift=not menu_)
+  far = lambda x: behind_it(x, over)
+  put, page = show("input"), room[2] if room and room[0] == "c" else [room]  # its middle("") takes what is free, so the foot stays down
   # what is told ends on the empty row under the room, and more of it lies over the room, so nothing moves
-  return column(far(paged(show("top") if late() else held("top"))), "", *map(far, page), *([paged(said, lift=True), far(paged(works_))] if works_ else ["", paged(said, lift=True)]), far(paged(held("questions"))), paged(show("list"), lift=True), paged(show("dialog")), paged(put := show("input")), *[""] * bool(put and len(page) == 1 and me.height >= 24), paged(show("foot")), show("menu"))
+  return column(far(paged(show("top") if late() else held("top"))), "", *map(far, page), *([paged(said, lift=True), far(paged(works_))] if works_ else ["", paged(said, lift=True)]), far(paged(held("questions"))), None if over else sheet_ or paged(show("list"), lift=True), paged(show("dialog")), None if over and menu_ else far(paged(put)), sheet_ if over else None, *[""] * bool(put and len(page) == 1 and me.height >= 24), paged(show("foot")), show("menu"))
 
 def leveled(model):
   """A model without its effort, and that effort, which is the end of its name."""
@@ -981,7 +983,7 @@ def ran_as(run):
 SEEKS = re.compile(r"\s*(?:grep|egrep|fgrep|rg|pgrep|git grep|git diff|git merge-base|diff|cmp|test|\[|which|command -v)\b|\s*\[")
 ENDS_AS = {124: "ran out of time", 126: "may not be run", 127: "no such command", 130: "interrupted", 137: "killed", 139: "crashed", 143: "ended from outside"}
 def mended(a, acts):
-  """Whether the command at which a program failed ran well later in that row, so that nothing of it is left to tell: the same words, or the same script."""
+  """Whether the command at which a program failed ran well later in that row: the same words, or the same script."""
   if not (bad := culprit(programs.get((a.agent, a.name), []), fell(a))) or bad.kind != "bash": return False
   run, name = str(bad.words[0]), tool(str(bad.words[0]))
   return any(b.kind == "bash" and b.at > bad.at and b.value and b.value[0] == 0 and (str(b.words[0]) == run or "." in name and tool(str(b.words[0])) == name) for b in acts)
@@ -1349,16 +1351,11 @@ def _(_): return [("click to fold or open it", "faint")]
 
 @widget("dialog")
 def dialog():
-  """The questions of this window, the newest last. The one that has the keys stands in place of the input."""
+  """The questions of this window that wait for him, the newest last. The one that has the keys is a sheet."""
   shown = []
   for d in dialogs:
-    if not isinstance(d, Dialog): continue
-    if not d.on: shown.append(text((d.title, "warn"), ("  click to answer" if taker() else "  tab to choose, or click an option" if d.options else "  tab or click to answer", "faint"), lead="  ", on="dialog")); continue
-    those = d.found() if d.options else []
-    fit = max(1, min(9, me.height - 8))  # the chosen one stays on a screen of any height
-    lo = max(0, min(d.pick % len(those) - fit // 2, len(those) - fit)) if those else 0
-    rows = [text(str(o), lead=("› " if i == d.pick % len(those) else "  ", "bold accent"), fill="mark" if i == d.pick % len(those) else "", on=f"choose {i}", cut=True) for i, o in enumerate(those[lo:lo + fit], lo)]
-    shown.append(plate(column(text((d.title, "bold"), right=(f"{d.pick % len(those) + 1} of {len(those)}" if len(those) > fit else "", "faint")), *rows, edit(d.value, d.caret, hint=d.hint or ("Type to filter" if d.options else "Type a value, then press enter"), most=max(3, me.height // 3))), "fill", edge="bar", style="accent"))
+    if not isinstance(d, Dialog) or d.on: continue
+    shown.append(text((d.title, "warn"), ("  click to answer" if taker() else "  tab to choose, or click an option" if d.options else "  tab or click to answer", "faint"), lead="  ", on="dialog"))
   return column(*shown) if shown else None
 
 @widget("status")
@@ -1409,7 +1406,7 @@ def found():
   return stay(got if not at or getattr(f, "sorts", False) else [rows[one] for one in nearest(rows, at[1])][:200], at)  # one with sorts filters and sorts by itself
 
 def stay(got, at):
-  """The rows of a word as they stood once he had time to see them, with what came since below those in sight, so none moves from under his finger."""
+  """The rows of a word as he saw them, with what came since below those in sight, so none moves from under his finger."""
   if at != on_row.of: on_row.of, on_row.first, on_row.stood = at, None, {}
   rows = {(g[0], *g[3:]): g for g in got}
   if on_row.stood and (now.pick or on_row.first and me.now - on_row.first >= 0.3): got = [*[rows.pop(one, was) for one, was in on_row.stood.items()], *rows.values()]
@@ -1615,7 +1612,7 @@ def places_of(so, name):
   return places
 
 def lettered(name, so, room, look, folder):
-  """The pieces of a name in a list with the letters that he typed marked. One that is too long keeps its end. folder is the look of what stands before its last part."""
+  """The pieces of a name in a list with his letters marked. A long one keeps its end. folder is the look before its last part."""
   shown = clip_front(name, room)
   end, found_ = shown[:-1].rfind("/") + 1, {n - len(name) + len(shown) for n in places_of(so, name)} - {0 if shown != name else -1}
   inks = ["bold accent" if n in found_ else folder if n < end else look for n in range(len(shown))]
@@ -1634,7 +1631,7 @@ def lit_model():
   got = found() if (word() or "?")[0] == "/model" else []
   return got[now.pick % len(got)][0] if got else ""
 def worded_row(i, sign, name, about, kit, so, wide, model):
-  """A row of any other list: a name of so many columns with the letters that he typed marked, then what it is for, and the key, the kit or the levels that it has."""
+  """A row of any other list: a name of so many columns with his letters marked, what it is for, and its key, kit or levels."""
   look, ink = dict(SORT_SIGNS.values()).get(sign, "") + " bold" * (i == now.pick), "dim" * (i != now.pick)
   bar, wide, about = level_bar(i, name * model, i == now.pick, wide, 6, about)
   own = [text((sign, look), *lettered(name, so, wide - 2 - len(sign), look, look), w=wide - 2, cut=True), text(" ", w=2), text((about.replace("**", ""), ink), grow=True, cut=True)] if about or kit or bar else [text((sign, look), *lettered(name, so, me.width - 10, look, look), grow=True, cut=True)]
@@ -1689,7 +1686,7 @@ def _(said):
 @widget("list")
 def listed():
   got, at = found(), word()
-  if me.linked and me.whole and not asked_paths(""): look(paths="", to=view.agent)  # so the first page behind @ stands before he asks for it
+  if me.linked and me.whole and not asked_paths(""): look(paths="", to=view.agent)  # so the first page behind @ stands before he asks
   if (p.of if (p := palette_()) else (at or "?")[0]) not in ("model", "/model"): on_row.levels = {}
   one = (asked_paths if at[0] == "@" else getattr(sorts("complete").get(at[0]), "looks", lambda _: {}))(at[1]) if at else {}
   late = "came" not in one and me.now - one.get("since", me.now) >= 0.3 and text(*shine(f"looking for {one.get('of', 'files')}"), lead="  ")
@@ -1746,7 +1743,6 @@ def steered(agent, person, soon):
 @widget("input")
 def typed():
   """What this person types. It looks as his message will: a plate with a bar beside it."""
-  if any(isinstance(d, Dialog) and d.on for d in dialogs): return None
   if a := turned() or faced(): return plate(column(edit(draft.text, draft.caret, hint="Press enter to answer, or write your own words" if not turned() else "Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"), right=quiet())]) * (me.height >= 20)), "fill", edge="bar", style="warn")
   goes = aimed(draft.text)
   if now.seek is not None and not asks_keys(): return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")

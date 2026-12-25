@@ -1,7 +1,7 @@
 import re
 WORDS = "pass"
 KITS = "the models of more than one provider"
-PLANT = '@wrap("list")\ndef _(below): [setattr(d, "broad", 40) for d in dialogs]; again(0.2); return below'
+PLANT = '@wrap("side")\ndef _(below): [setattr(d, "broad", 40) for d in dialogs]; return below'
 
 def columns(w):
   """What a list says of each choice begins right behind the longest name, so a narrow window cuts neither for the empty columns between them. The first one is lit, also when the choices come later than the list."""

@@ -93,7 +93,6 @@ def used(wide, name, note, span, share, on, names, one_span):
   return text((name.ljust(names) + "  ", "bold" if name == payer(agents.get(view.agent, {})) else "dim"), ("━" * part, look_ or "dim"), ("━" * (room - part), "line"), (says, "faint"), right=(f"{share:>5.0%}", look_) if share is not None else ("  not used yet", "faint"), cut=True, on=on)
 def nears(note, share): return note if (share or 0) >= 0.75 else ""  # when it opens again matters once it comes near
 
-@widget("paid rows")
 def paid_rows(wide):
   """The accounts one under the other, or None."""
   if not (own := show("accounts", wide)): return None

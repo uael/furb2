@@ -9,7 +9,7 @@ import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json,
 
 me = types.SimpleNamespace(title="", leaves=0, moved=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, changed=0.0, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
 class Stack(list):
-  """The views over the page, the newest last. What an agent opens goes under the one that has the keys, else under his draft, so it takes no letter that he types."""
+  """The views over the page, the newest last. What an agent opens goes under the one that has the keys, else under his draft."""
   def append(self, d):
     d.on, d.asks = me.acting, not me.acting
     over = None if me.acting else taker()
@@ -28,7 +28,7 @@ def homed(said):
   """A text with ~ for the home of the machine of the session. A list [text, style] is drawn as it was written, as code is."""
   return at_home(me.home).sub("~", said) if me.home and me.home in said else said
 TEMPS = re.compile(r"(?<![\w.~}/-])(?:(?:/private)?(?:/tmp/|/var/folders/\w+/[\w+]+/T/)(?:tmp[\w.]+/)?|[~\w./-]*/\.furb/sessions/\w+/[\w.-]+/tmp/)(?=\w)")
-def untemp(said): return TEMPS.sub("", said) if "/tmp/" in said or "/T/" in said else said  # what lies in a temporary folder is named by what it is
+def untemp(said): return TEMPS.sub("", said) if "/tmp/" in said or "/T/" in said else said  # a file is named by what it is
 def pieces(x):
   """A text, a (text, style), a (text, style, on) that takes a press, or a list of them, as the pieces of one paragraph."""
   if x is None: return []
@@ -79,7 +79,7 @@ def aired(x, fill, **o):
   """A box on a paper of its own, with half a row of it above and below, and a whole one beside a bar: no line is half a row high."""
   air = lambda sign: text(rest=(sign, (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"))
   if o.get("edge") == "bar": return box(column("", x, ""), fill=fill, **o)
-  if o.get("edge") == "level": return column(row(text(" ", w=1), air("▄")), box(x, fill=fill, **o), row(text(" ", w=1), air("▀")), **{k: o[k] for k in ("w", "grow") if k in o})
+  if o.get("edge") == "level": return column(row(text((" ", "on:none"), w=1), air("▄")), box(x, fill=fill, **o), row(text((" ", "on:none"), w=1), air("▀")), **{k: o[k] for k in ("w", "grow") if k in o})
   return column(air("▄"), box(x, fill=fill, **o), air("▀"), **{k: o[k] for k in ("w", "grow") if k in o})  # a row measures this one
 def edge():
   """How far the page stands from each side: two columns, and more where the window is wider than any page."""
@@ -113,10 +113,15 @@ def keyed(name):
   *held, last = name.split("+")
   return "".join({"ctrl": "⌃", "shift": "⇧", "alt": "⌥"}.get(k, k + "+") for k in held) + (last.upper() if len(last) == 1 else keyed(last))
 
+def sheet(title, *rows, count="", told="", field=None, said=None):
+  """A panel over the page, one plate that grows up from the input: its title, the way out for who has no keyboard, its rows, and below a line the field in which he types."""
+  head = text((title, "bold"), (f"  {told}" * bool(told), "dim"), (f"  {count}" * (count != ""), "faint"), right=[("      esc", "faint", "key esc"), (" ×", "dim", "key esc")])
+  return plate(column(head, row(text("", grow=True), text("", w=11, on="key esc")), *[*rows, ""] * bool(rows), *[parted()] * bool(rows and field), *[field, said] * bool(field)), "fill", role="sheet")
 def hints(*those, right=None, last=(), on="key", left=None):
   """The keys that do something now, as many as fit, each a button too. left stands before them, what the agent does now when none is given, its first piece in the column of signs."""
   size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
   if left is None: left, those, last = show("standing") or [], those if last else those[:-1], last or those[-1:]  # of the keys of a view the last one is the way out
+  if over_page() and me.width < 90: last = [one for one in last if one[0] != "esc"]  # the corner of the sheet has it
   if left and me.width < 80 and sum(len(p[0]) for p in left) + sum(map(size, [*those[:1], *last])) + 5 + 2 * edge() > me.width: left = []  # what he can do goes first
   shown, fixed = [], 2 + 2 * edge() + 3 * bool(left) + sum(len(p[0]) for p in [*pieces(right or []), *(left or [])]) + sum(map(size, last))
   fit = [one for n, one in enumerate(those, 1) if fixed + sum(map(size, those[:n])) - 3 * (not right) <= me.width]
@@ -439,7 +444,7 @@ def owned(kit, below, made_):
 def show(name, *x):
   """What a widget shows now, through each kit that wraps it. A widget that fails says so once, and the one below it stands in."""
   layers = brought.get(("widget", name), [])
-  d = lies(name) if name in ("room", "input", "foot") else None
+  d = lies(name) if name in ("room", "sheet", "input", "foot") else None
   if name == "foot" and me.tip and d or name in ("foot", "input") and asks_keys(): layers = [one for one in layers if one[0] == "furb"]
   elif d: layers = [*layers, (d.__module__, "widget", name, getattr(d, name), False)]
   def at(i):
@@ -460,7 +465,7 @@ def lies(name):
   if name == "foot": return d if isinstance(d := taker(), View) else None
   for d in reversed(dialogs):
     if isinstance(d, View):
-      if getattr(d, name) and (d.on or name == "room"): return d
+      if getattr(d, name) and (d.on or name == "room" or name == "sheet" and not isinstance(d, Dialog)) and not (name == "input" and d.sheet): return d
     elif d.__module__ != "furb" and getattr(d, "on", True): return None
 
 def has(name): return ("widget", name) in brought
@@ -683,8 +688,8 @@ def edit_by(said, at, *key):
 
 STEPS = {"up": -1, "wheelup": -1, "pageup": -5, "down": 1, "wheeldown": 1, "pagedown": 5}
 class View:
-  """What lies over the page, with its keys. A kit writes one class at the top of its file: room() and foot() draw in place of those of the page, open() puts it up and end() takes it away. What it knows stands in state(), so it comes back over a new version of its file, a restart and a kill."""
-  lasts, room, back = True, None, "close"  # back: what esc does, in the foot
+  """What lies over the page, with its keys. A kit writes one class at the top of its file: sheet() stands over the page, room() in its place, foot() gives its keys, open() puts it up and end() takes it away. What it knows stands in state(), so it comes back over a new version of its file, a restart and a kill."""
+  lasts, room, sheet, back = True, None, None, "close"  # back: what esc does, in the foot
   @classmethod
   def shown(cls): return next((d for d in dialogs if type(d) is cls), None)
   @classmethod
@@ -723,6 +728,14 @@ class Dialog(View):
     if not self.done.done(): self.done.set_result(value)
   def found(self): return [o for o in self.options if self.value.lower() in str(o).lower()]
   def foot(self): return hints(*[("↑ ↓", "move", "")] * bool(self.options and len(self.found()) > 1), ("enter", "select" if self.options else "save", "enter"), *[("shift+enter" if me.releases else "ctrl+j", "new line", "")] * self.lines, ("esc", "close", "esc"))
+  def sheet(self):
+    those, fit = self.found() if self.options else [], max(1, min(9, me.height - 13))  # the chosen one stays on a screen of any height
+    at = self.pick % max(1, len(those))
+    lo = max(0, min(at - fit // 2, len(those) - fit))
+    rows = [text((str(o), "bold" if i == at else ""), lead="  ", fill="mark" if i == at else "", on=f"choose {i}", cut=True) for i, o in enumerate(those[lo:lo + fit], lo)]
+    hint = self.hint or ("Type to filter" if self.options else "Type a value, then press enter")
+    field = edit(self.value, self.caret, hint=hint, lead=pieces(("› ", "accent")), most=max(3, me.height // 3)) if self.value or len(self.options or ()) != 2 else None
+    return sheet(self.title, *rows, count=f"{at + 1} of {len(those)}" if len(those) > fit else "", field=field)
   def __call__(self, name, *x):
     lo, hi = self.value[:self.caret], self.value[self.caret:]
     match name:
@@ -933,10 +946,10 @@ def opens(agent): return [*me.words, "--agent", agent] if me.words else []
 
 # What a kit needs of the page too.
 def clock(at):
-  """When something was or will be, as short as is clear: the hour today, with its weekday within six days, then the day and the month, and the year when it is another."""
+  """When something was or will be: the hour today, with its weekday within six days, then the day and the month, and another year."""
   then, today = (time.localtime(one + me.offset) for one in (at, me.now))
   return time.strftime("%H:%M" if then[:3] == today[:3] else "%a %H:%M" if abs(at - me.now) < 6 * 86400 else f"{then[2]} %b" + " %Y" * (then[0] != today[0]), then)
-def when(at): return time.strftime("%H:%M:%S" if clock(at)[2:3] == ":" else "%a %d %b %Y %H:%M:%S", time.localtime(at + me.offset))  # whole, for what the pointer tells
+def when(at): return time.strftime("%H:%M:%S" if clock(at)[2:3] == ":" else "%a %d %b %Y %H:%M:%S", time.localtime(at + me.offset))  # whole
 where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and how many of its rows are below, or None at the end
 now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, aim=None, marked="", looks=False, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
 def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k" if n < 1_000_000 else f"{n / 1_000_000:.1f}M".replace(".0M", "M")
@@ -1432,8 +1445,8 @@ def draw():
     again(me.began + 1 - me.now)  # after a kill nothing of the last page stands here, so the first one comes with what its parts ask for
   finally: me.frame, me.then, me.drawn = None, me.due, me.now
 def over_page():
-  """Whether a dialog that has the keys, or the list of all that he can do, stands over the page."""
-  return any(isinstance(d, Dialog) and d.on for d in dialogs)
+  """Whether a sheet that has the keys stands over the page."""
+  return any(getattr(d, "sheet", None) and d.on for d in dialogs)
 def drawn():
   notices[:] = [n for n in notices if n[2] > me.now]
   if me.tip: tipped()

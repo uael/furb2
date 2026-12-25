@@ -87,7 +87,7 @@ def nearby(every=5):
   if not siblings.runs and me.now - siblings.at >= every: asks_near()
   again(every)
   rank = {"asks": 0, "works": 1}
-  return siblings.rows and sorted((one for one in rows_of() if one["id"] != me.session and one["name"]), key=lambda one: (rank.get(one.get("state"), 2), -(one.get("at") or 0)))
+  return siblings.rows and sorted((one for one in rows_of() if one["id"] != me.session and one["name"]), key=lambda one: ("/" in one["id"] and one.get("state") != "asks", rank.get(one.get("state"), 2), -(one.get("at") or 0)))  # a session goes before its agents
 
 def headed(one):
   """What a session is called. One with no name of its own has the last part of its folder, or its first words."""
@@ -331,6 +331,7 @@ def several(*last):
 # The same sign before the name of a project wherever he reads it, and the list of all sessions under these names.
 
 def signed(one): return sign(titled(whose_(one)))
+def at_it(one): return sum(t.get("state") == "works" for t in one.get("talks") or []) * ("/" not in one["id"])  # how many of its agents work
 def at_work(one):
   """The one thing that he wants to know of a session, in plain words: what it asks him, what it does and with how many, or at rest what it was for."""
   (_, kind_, said), asks, first_ = one.get("does") or ("", "", ""), one.get("asks") or [], (one["first"] or "").strip()
@@ -339,8 +340,9 @@ def at_work(one):
   if one.get("state") == "silent": return "not answering now"
   if one["stands"][0]: return one["stands"][1] + f": {one['why']}" * bool(one.get("why") and one["stands"][1] != "paused")
   if not kind_ and one.get("state") == "works": return "at work"
+  many = at_it(one)
+  if not kind_ and many: return f"{many} agents at work" if many > 1 else "1 agent at work"
   if not kind_: return "" if first_[:1] in "~/" or first_ == one["called"] else first_.split("\n")[0]
-  many = sum(t.get("state") == "works" for t in one.get("talks") or []) * ("/" not in one["id"])
   return {"reply": "thinking", "bash": "running a command", "ask": "waiting for " + said.lstrip("@").split(" ")[0]}.get(kind_, f"at work on {kind_}") + f", {many} agents at work" * (many > 1)
 
 @wrap("deeds")
@@ -351,7 +353,9 @@ def _(below):
   for a in mine:
     one = rows[a.thing]
     a.sign = signed(one)
-    if not p: continue
+    if not p:
+      if at_it(one) and a.tells: a.tells = "working", *a.tells[1:]
+      continue
     new_, state_, whose = unread(one) and (not one["stands"][0] or one.get("state") == "silent") and not one["archived"], one.get("state"), titled(whose_(one))
     sign_ = one["stands"]
     if not p.value.strip() and not one["archived"]: a.name = plainly(one)
@@ -360,7 +364,7 @@ def _(below):
     a.about = "new answer" if new_ and not one.get("does") else at_work(one)
     a.tells = "", (ago(one["at"]) if one.get("at") else ""), "accent" if new_ else a.tells[2] if state_ in ("asks", "halted") else ""
     p.heads = getattr(p, "heads", None) or {}  # a row keeps its place while he looks
-    if not p.value.strip(): a.under = "Archived" if one["archived"] else p.heads.setdefault(a.thing, "Waits for you" if new_ or one.get("asks") or state_ in ("asks", "halted") else "Working" if state_ == "works" else "Idle")
+    if not p.value.strip(): a.under = "Archived" if one["archived"] else p.heads.setdefault(a.thing, "Waits for you" if new_ or one.get("asks") or state_ in ("asks", "halted") else "Working" if state_ == "works" or at_it(one) else "Idle")
   if not p or p.value.strip(): return below
   place = {id: n for n, id in enumerate(order_())}  # those at work keep their place while they work
   rank = lambda a, one: (bool(one["archived"]), {"asks": 0, "works": 1}.get(one.get("state"), 2), place.get(one["id"], -1) if one.get("state") == "works" else -(one.get("at") or 0))

@@ -448,12 +448,14 @@ def ask_again(since=""):
 async def writes(title, value="", hint=""):
   """What he writes, in a field right below the chosen line, so the line stays in sight."""
   rows = seen_rows()
-  own.box, own.boxed = Dialog(title, None, value, True, hint), name(rows[view.pick]) if view.pick < len(rows) else ""
+  own.box, own.boxed = Field(title, None, value, True, hint), name(rows[view.pick]) if view.pick < len(rows) else ""
   got, own.box = await own.box.done, None
   return got
 
-@wrap("dialog")
-def elsewhere(below): return None if panel in dialogs and own.box in dialogs and any(name(r) == own.boxed for r in seen_rows()) else below
+class Field(Dialog):
+  """It stands below its line and needs no sheet, as long as that line is there."""
+  @property
+  def sheet(self): return None if panel in dialogs and any(name(r) == own.boxed for r in seen_rows()) else super().sheet
 
 async def noted(those_):
   """What this person thinks of these lines. It waits until he sends all of it, and no words take it away."""

@@ -134,6 +134,14 @@ class Palette(Dialog):
     one = those[self.pick % len(those)] if those else None
     if self.of == "model" and one: return model_foot(one.name, "back")
     return hints(("↑ ↓", "move", ""), ("enter", "select" if self.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not self.of), *[("esc", "back" if self.of else "close", "esc")] * bool(self.of or me.width >= 90))
+  def sheet(self):
+    those = fitting()
+    one, rows = those[self.pick % len(those)] if those else None, rows_of(self, those)
+    hint = self.hint if not self.of else "Type to filter" if sorts("complete").get(f"/{self.of}") else " ".join(w["name"] for w in usage()[self.of][0])
+    said = one.about if one and self.of == "model" and me.width < 120 else usage()[self.of][1] if self.of else "" if not one or one.tells and not one.tells[0] or me.width >= 90 else one.about
+    at = "  draft saved" * bool(self.on and draft.text and me.width > 89) + f"  {self.pick + 1} of {len(those)}" * bool(those and (self.cut or self.pick))
+    field, said = edit(self.value, self.caret, hint=hint, lead=pieces(("› ", "accent"))), text((said, "dim"), lead="  ", right=(at, "faint"), cut=True)
+    return sheet(wording(self.of, usage()) if self.of else self.only or "Go to", *rows, count=len(those), told=self.of and self.stem.strip(), field=field, said=said)
   def __call__(self, name, *x):
     if name == "ctrl+p" or name == "esc" and not self.of: return self.end(None)
     those = self.rows()
@@ -182,10 +190,6 @@ for name_, one_ in KEYS.items(): by_key(name_, one_)
 def _(name):
   if (p := palette_()) and name and name.split(" ")[0] not in ("choose", "level", "key", "tell", "do"): p.end(None)
 
-def head_(p, those):
-  """What the panel is, how much it holds, and the way out for who has no keyboard."""
-  called_ = wording(p.of, usage()) if p.of else p.only or "Go to"
-  return text((called_, "bold"), (f"  {p.stem.strip()}" if p.of and p.stem else "", "dim"), (f"  {len(those)}", "faint"), right=[("      esc", "faint", "key esc"), (" ×", "dim", "key esc")], cut=True), row(text("", grow=True), text("", w=11, on="key esc"))
 def rows_of(p, those):
   if not those: return [text(((f"No {p.only.lower()} fit" if p.value else f"No other {p.only.lower()} yet") if p.only else "Type a value, then press enter" if not sorts("complete").get(f"/{p.of}") else "No suggestions yet", "dim"), lead="  ")]
   p.pick %= len(those)
@@ -198,9 +202,10 @@ def rows_of(p, those):
   if here >= p.first + high: p.first = here - high + 1
   p.first, p.cut = max(0, min(p.first, len(lines) - high)), len(lines) > high
   room, beside = me.width - 2 * edge() - 4, lambda one: getattr(one, "beside", "")
-  p.broad = max(p.broad, max(len(one.name) + len(beside(one)) + 2 * bool(beside(one)) for one in those) + 2)
+  long = [len(one.name) + len(beside(one)) + 2 * bool(beside(one)) for one in those]
+  p.broad = max(p.broad, max([n for n in long if n <= (24 if room < 86 else 44)] or [22]) + 2)  # a longer one moves what stands behind it in its own row alone
   keys_ = max(len(one.tells[1]) if one.tells else len(keyed(one.key)) for one in those) + 2
-  slashes = 0 if p.of or all(one.tells and not one.tells[0] for one in those) else max(len(one.tells[0]) if one.tells else 12 for one in those) + 2
+  slashes = 0 if p.of or all(one.tells and not one.tells[0] for one in those) else min(20, max(len(one.tells[0] if one.tells else one.slash or "") for one in those) + 2)
   def drawn_(one, n):
     if n is None: return text((one, "warn" if one == "Waits for you" else "dim"), cut=True)
     on_ = n == p.pick
@@ -212,27 +217,11 @@ def rows_of(p, those):
     about_ = text((one.now + "  " * bool(one.now and says_), "accent" if one.now == "current" else ""), (says_, ink_[0] if ink_ and ink_[0] else "" if on_ else "dim"), grow=True, cut=True)
     sign_, key_ = text(*[one.sign or ("  ", "")], w=2), text((f"{key_:>{keys_}}", "" if on_ else "faint"), w=keys_)
     o = {"fill": "mark" if on_ else "", "on": f"choose {n}"}
-    slash_ = [text((slash_, "faint"), w=slashes, cut=True)] * bool(slashes)
-    if slashes and room < 86 and not p.of: return row(sign_, text(*called_, grow=True, cut=True), *slash_, key_, text(" ", w=1), **o)
+    slash_ = [text((short(slash_ or "", slashes - 2), "faint"), w=slashes)] * bool(slashes)
+    if slashes and room < 86: return row(sign_, text(*called_, grow=True, cut=True), *slash_, key_, text(" ", w=1), **o)
     return row(sign_, text(*called_, w=wide_ - (len(one.now) + 2) * bool(bar and one.now and not says_), cut=True), *slash_, about_, *bar, key_, text(" ", w=1), **o)
-  return [drawn_(*one) for one in lines[p.first:p.first + high]]
-
-@wrap("list")
-def listed_deeds(below):
-  """The things that fit, over the page, so nothing below or above them moves. With the place where he types they are one surface."""
-  if not (p := palette_()): return below
-  return ["c", {}, plate(column(*head_(p, fitting()), *rows_of(p, fitting()), ""), "fill")[2][:2]]
-
-@wrap("dialog")
-def sought(below):
-  """The place where he types stands on that of the input, which keeps what he wrote there."""
-  if not (p := palette_()): return below
-  those = fitting()
-  one = those[p.pick % len(those)] if those else None
-  hint = p.hint if not p.of else "Type to filter" if sorts("complete").get(f"/{p.of}") else " ".join(w["name"] for w in usage()[p.of][0])
-  said = one.about if one and p.of == "model" and me.width < 120 else usage()[p.of][1] if p.of else "" if not one or one.tells and not one.tells[0] or me.width >= 90 else one.about
-  at = "  draft saved" * bool(p.on and draft.text and me.width > 89) + f"  {p.pick + 1} of {len(those)}" * bool(those and (p.cut or p.pick))
-  return ["c", {}, plate(column(parted(), edit(p.value, p.caret, hint=hint, lead=pieces(("› ", "accent"))), text((said, "dim"), lead="  ", right=(at, "faint"), cut=True)), "fill")[2][1:]]
+  seen = lines[p.first:p.first + high]
+  return [drawn_(*one) for one in (seen[:-1] + [("", None)] if seen[-1][1] is None else seen)]  # no head at the end with nothing below it
 
 @tip("choose")
 def _(n):

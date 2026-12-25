@@ -1,5 +1,5 @@
 WORDS = """await bash("echo begun; sleep 200")"""
-PLANT = '@wrap("dialog")\ndef _(below): return None\n'
+PLANT = 'Dialog.sheet = lambda self: None\n'
 
 def ended(w):
   try: w.until("this never stands there", 5)
