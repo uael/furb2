@@ -1,0 +1,6 @@
+walks_all-1: holds (130.5 s, 77 of processor)
+breaks-6: holds (130.8 s, 117 of processor)
+walks-2: holds (14.2 s, 28 of processor)
+patterns: holds (15.1 s, 28 of processor)
+size: holds (1.3 s, 1 of processor)
+editor: holds (149.7 s, 42 of processor)
