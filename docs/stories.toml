@@ -1014,6 +1014,7 @@ lines = [
   { says = "He says once which exit codes of a command are no failure, and each agent goes on.", run = "paid: teach:exits", at = "crates/furb-agent/text" },
   { says = "What asks him for a key or a token that only he can make says step by step where he makes it and where he puts it.", run = "flows:key-page", at = "crates/furb-window/widgets" },
   { says = "The settings are one calm page in groups, one for each kit, with a search, and each value is changed in its own row by a choice, a switch or a word.", run = "flows:sets-values", at = "kits/preferences" },
+  { says = "A setting that is a list has a row for each of its values, to add one, change it or take it away, and what he wrote there and did not save waits in its row, also after a restart.", run = "window:corrects", at = "kits/preferences" },
   { says = "A model that cannot answer yet says why in the list of models, and enter leads to what makes it ready.", run = "window:versions", at = "crates/furb-window/widgets" },
   { says = "One list shows the skills that are on with their size, then each other one with what it is for: a word of that finds it, there and behind $, and a key turns it on or off.", run = "window:lists_skills", at = "kits/skills" },
 ]

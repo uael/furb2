@@ -1,10 +1,10 @@
 """preferences: every setting with its value and where it comes from, and a change of it in its place."""
-form = state("form", so="", edit=None, caret=0, pick=0, was={}, of=None)  # so: what he seeks. edit: what he writes in the field, whose setting is of
+form = state("form", so="", edit=None, caret=0, pick=0, was={}, of=None, kept={})  # so: what he seeks. edit: what he writes in the field, whose setting is of. kept: what he left there unsaved, by its setting
 
 def toml(v): return re.sub(r'"([\w-]+)": ', r"\1 = ", json.dumps(v, ensure_ascii=False))  # as the file holds it
 
 def retabled(k, *said):
-  """A list of tables with one of them changed, added or taken away."""
+  """A list with one of its values changed, added or taken away."""
   every, at = [*map(toml, k.get("every", k["value"]) or [])], k.get("at", 10**6)
   return f"[{', '.join([*every[:at], *said, *every[at + 1:]])}]"
 
@@ -21,7 +21,7 @@ def config(change=""):
   """Show every setting and change it in its place, or change one: /config key value."""
   key, _, value = change.partition(" ")
   if value: return put_setting(key, value.strip())
-  aims(key)
+  leaves_it(); aims(key)
   if settle not in dialogs: dialogs.append(settle)
 
 def sought_(k): return all(w in f"{k['key']} {k.get('title')} {k['about']}".lower() for w in form.so.lower().split())
@@ -32,15 +32,16 @@ def aims(so):
   form.pick = min(enumerate(formed()), key=lambda one: (not named_(one[1]), not sought_(one[1])), default=[0])[0] if so.strip() else 0
 
 def formed():
-  """The settings that hold what is sought. Each table of a list has a row of its own below it."""
+  """The settings that hold what is sought. Each value of a list has a row of its own below it."""
   group = lambda k: k["key"].rpartition(".")[0]
   own = lambda k, one: {f["key"]: one[f["key"]] for f in k["fields"] if f["key"] in one}  # in the order that its kit gives them
-  rows = lambda k: [{**k, "type": "table", "value": own(k, one), "every": k["value"], "at": n} for n, one in enumerate(k["value"] or [])]
+  rows = lambda k: [{**k, "type": k["type"][8:-1], "value": own(k, one) if k["fields"] else one, "every": k["value"], "at": n} for n, one in enumerate(k["value"] or [])]
   those = me.config["keys"]
   if form.so.strip():  # each under the head of its kit, and first the group with a name that holds just these words
     of = {group(k): 0 for k in those if sought_(k)} | {group(k): 1 for k in those if sought_(k) and named_(k)}
     those = sorted((k for k in those if sought_(k) or group(k) in of and k["key"] == f"{group(k)}.on"), key=lambda k: -of[group(k)])
-  return [one for k in those for one in (k, *(rows(k) if k["type"] == "list of tables" else []))]
+  return [one for k in those for one in (k, *(rows(k) if listed(k) else []))]
+def listed(k): return k["type"][:8] == "list of "
 
 def edited():
   """The settings that show, and the one that he edits stays chosen when another window takes a row away: no value goes into another row."""
@@ -51,6 +52,27 @@ def edited():
   else: notice(f"another window took that row away, so this was not saved: {f.edit}", "warn", 15); f.edit = None
   return those
 def named_by(k): return [k["key"], toml(k["value"]) if "at" in k else ""]
+def kept_of(k): return form.kept.get(" ".join(named_by(k)))
+
+def begins(k):
+  """What the field of a setting holds first: that of a list takes one more value, and of a table the first two parts that its kit names."""
+  if k["type"] == "list of tables": return f"{{{', '.join(o['key'] + ' = ' + '""' * (o['type'] not in ('number', 'secret')) for o in k['fields'][:2])}}}"
+  return "" if listed(k) else k["value"] if isinstance(k["value"], str) else toml(k["value"])
+
+def leaves_it():
+  """What he wrote in a field and did not save stays in its row, also through a restart, but for one that can hold a secret."""
+  f, k = form, next((k for k in formed() if named_by(k) == form.of), None)
+  if f.edit is not None and k:
+    f.kept = {name: said for name, said in f.kept.items() if name != " ".join(f.of)}
+    if f.edit.strip() not in ("", begins(k)):
+      if "secret" in (k["type"], *(o["type"] for o in k["fields"])): notice("what you wrote was not kept, since a secret can stand in it", "", 8)
+      else: f.kept = {**f.kept, " ".join(f.of): f.edit}
+  f.edit = None
+
+def given(k, new):
+  """What the session gets for what he wrote: a list has it as one of its values, or is all of it when it begins with a bracket."""
+  if not listed(k) and "at" not in k or listed(k) and new[0] == "[": return new
+  return retabled(k, json.dumps(new, ensure_ascii=False) if k["type"].endswith(("text", "texts")) and new[0] != '"' else new)
 
 def settle(name, *x):
   """The keys while the settings are open."""
@@ -59,10 +81,10 @@ def settle(name, *x):
   if name in ("esc", "ctrl+c") and f.edit is None: dialogs.remove(settle); return
   if f.edit is not None:
     match name:
-      case "esc" | "ctrl+c": f.edit = None
+      case "esc" | "ctrl+c": leaves_it()
       case "enter":
         f.was = {"pick": f.pick, "edit": f.edit, "caret": f.caret, "of": named_by(k)}
-        if (new := f.edit.strip()) and put_setting(k["key"], retabled(k, new) if new[0] == "{" and "table" in k["type"] else new): f.edit = None
+        if (new := f.edit.strip()) and put_setting(k["key"], given(k, new)): f.edit, f.kept = None, {name: said for name, said in f.kept.items() if name != " ".join(named_by(k))}
       case _: f.edit, f.caret = edit_by(f.edit, f.caret, name, *x)
     return
   match name:
@@ -70,6 +92,7 @@ def settle(name, *x):
     case "down" | "wheeldown": f.pick += 1
     case "pageup" | "pagedown": f.pick = min(max(f.pick + (10 if name == "pagedown" else -10), 0), max(len(those) - 1, 0))
     case "click" if x[0].startswith("set "): f.pick = int(x[0][4:]); return settle("enter")
+    case "delete" | "ctrl+d" if k and kept_of(k): f.kept = {name: said for name, said in f.kept.items() if name != " ".join(named_by(k))}
     case "delete" | "ctrl+d" if k: put_setting(k["key"], retabled(k) if "at" in k else "default")
     case "enter" | "left" | "right" if k:
       those, value = choices(k), k["value"]
@@ -77,10 +100,14 @@ def settle(name, *x):
         at = those.index(said) if (said := json.dumps(value) if isinstance(value, bool) else value) in those else -1
         put_setting(k["key"], those[(at + (-1 if name == "left" else 1)) % len(those)])
       elif name == "enter":
-        new = f"{{{', '.join(o['key'] + ' = ' + '""' * (o['type'] not in ('number', 'secret')) for o in k['fields'][:2])}}}"
-        f.edit = new if k["type"] == "list of tables" else value if isinstance(value, str) else toml(value)  # the first two of its kit
-        f.caret, f.of = f.edit.find('""') + 1 or len(f.edit), named_by(k)
+        f.edit, f.of = kept_of(k) or begins(k), named_by(k)
+        f.caret = "at" not in k and not kept_of(k) and f.edit.find('""') + 1 or len(f.edit)
     case _ if (so := edit_by(f.so, len(f.so), name, *x)[0]) != f.so: aims(so)
+
+def told(k):
+  """The value of a setting in its row, or what he wrote there and did not save. A list says how many it has, since each stands below it."""
+  if kept := kept_of(k): return [("not saved  ", "warn"), (kept, "")]
+  return [(valued({**k, "type": "list of tables"} if listed(k) else k), "accent" if k["file"] is not None else ""), *[("   add one", "faint")] * listed(k)]
 
 def settings():
   f, those = form, edited()
@@ -93,17 +120,17 @@ def settings():
     if sum(space[lo - up:hi + (not up)]) > high: break
     lo, hi = lo - up, hi + (not up)
   heads = {k["key"][:-2] for k in those if re.fullmatch(r"kits\.[^.]+\.on", k["key"])}
-  names = [f"    {next(iter(k['value'].values()), 'empty')}" if "at" in k else (k.get("title") or k["key"][5:-3]) if k["key"][:-2] in heads and k["key"].endswith(".on") else "  " + (k.get("title") or k["key"].rsplit(".", 1)[1]) if k["key"].rpartition(".")[0] + "." in heads else k.get("title") or k["key"] for k in those]
+  names = [f"    {next(iter(k['value'].values()), 'empty') if k['fields'] else k['at'] + 1}" if "at" in k else (k.get("title") or k["key"][5:-3]) if k["key"][:-2] in heads and k["key"].endswith(".on") else "  " + (k.get("title") or k["key"].rsplit(".", 1)[1]) if k["key"].rpartition(".")[0] + "." in heads else k.get("title") or k["key"] for k in those]
   told_ = me.width >= 150  # below that a row has its name and its value alone, since what is left for the words would cut each of them
   wide = min(max(map(len, names), default=0) + 3, me.width // 3 if told_ else me.width * 5 // 8)
-  worth = min(max([14, *(len(valued(k)) for k in those)]) + 3, me.width // 4) if told_ else me.width - wide - 8
+  worth = min(max([14, *(len("".join(said for said, _ in told(k))) for k in those)]) + 3, me.width // 4) if told_ else me.width - wide - 8
   rows, full = [], []
   for i, k in enumerate(those[lo:hi], lo):
     on, own = i == f.pick, k["file"] is not None
     from_ = f"{k['file'].rsplit('/', 1)[-1]}:{k['line']}" if own else ""
     head = names[i][:1] != " "
     if head and rows and k["key"].endswith(".on"): rows.append("")
-    value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text((valued(k), "accent" if own else ""), *[("   add one", "faint")] * (k["type"] == "list of tables"), w=worth - 2, cut=True)
+    value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text(*told(k), w=worth - 2, cut=True)
     says = None if on and f.edit is not None or not told_ else text(("" if "at" in k else k["about"].split("\n")[0], "dim"), right=(from_, "dim", f"file {k['file']}") if own else None, grow=True, cut=True)
     rows.append(row(text(" ", w=2), text((names[i] if len(names[i]) < wide - 1 else names[i][:wide - 3] + "…", "bold" if head else ""), w=wide), value, *[text(" ", w=2), says] * bool(says), text(" ", w=2), fill="pick" if on else "", on=f"set {i}"))
     if on:
@@ -122,9 +149,9 @@ def _(box_): return None if settle in dialogs else box_
 @wrap("foot")
 def _(foot):
   if settle not in dialogs or me.tip: return foot
-  if form.edit is not None: return hints(("enter", "save", "enter"), ("esc", "cancel", "esc"))
+  if form.edit is not None: return hints(("enter", "save", "enter"), ("esc", "leave", "esc"))
   k = dict(enumerate(formed())).get(form.pick, {})
-  return hints(("enter", "add one" if k.get("type") == "list of tables" else "change", "enter"), ("delete", "take away" if "at" in k else "reset", "delete"), ("esc", "close", "esc"))
+  return hints(("enter", "add one" if k and listed(k) else "change", "enter"), ("delete", "forget what you wrote" if k and kept_of(k) else "take away" if "at" in k else "reset", "delete"), ("esc", "close", "esc"))
 
 @on("caret")
 def _(at, how):
