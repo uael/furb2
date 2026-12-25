@@ -2,8 +2,8 @@ goal = "He drops several files at once, one with letters of another script: each
 model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
 steps = [
   "paste=/tmp/furb-flow/a.txt /tmp/furb-flow/été-画.md",
-  "until=@/tmp/furb-flow/a.txt @/tmp/furb-flow/été-画.md",
+  "until=≡/tmp/furb-flow/a.txt ≡/tmp/furb-flow/été-画.md",
   "keys=<backspace><backspace>",
   "gone=été",
-  "until=@/tmp/furb-flow/a.txt",
+  "until=≡/tmp/furb-flow/a.txt",
 ]

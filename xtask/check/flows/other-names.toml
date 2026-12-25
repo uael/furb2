@@ -8,6 +8,7 @@ steps = [
   "type=/status",
   "wait=1",
   "until=/status(.*\\n)*.*recap|recap(.*\\n)*.*/status",
+  "until=/doctor .*/status",
   "keys=<ctrl+a><ctrl+k>",
   "type=/threads",
   "until=/pr_threads .*/threads",

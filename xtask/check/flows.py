@@ -195,7 +195,7 @@ def window(program, size=(120, 40), plant="", laws=(), kind=Walker, all_kits=Fal
   """A new window, with no kit that reaches out of the machine."""
   w = eye.staged(program, size, plant, outside=all_kits)
   hand = kind(w, laws) if kind is Walker else kind(w)
-  hand.most = int(os.environ.get("TRY_LAST", 12))
+  hand.most = int(os.environ.get("TRY_LAST", 40 if BUSY() else 12))
   with contextlib.suppress(AssertionError): w.until("Or begin with", 5)  # what git holds comes to the first page a moment after it: a press before that seemed to change the page
   try: yield hand
   finally: w.over()

@@ -1442,7 +1442,7 @@ def stay(got, at):
   """The rows of a word as he saw them, with what came since below those in sight, so none moves from under his finger."""
   if at != on_row.of: on_row.of, on_row.first, on_row.stood = at, None, {}
   rows = {(g[0], *g[3:]): g for g in got}
-  if on_row.stood and (now.pick or on_row.first and me.now - on_row.first >= 0.3): got = [*[rows.pop(one, was) for one, was in on_row.stood.items()], *rows.values()]
+  if on_row.stood and (now.pick or on_row.first and me.now - on_row.first >= 0.3): got = [*[rows.pop(one, 0) or (g if g[3:] or not got or not g[1] else [g[0], "no longer", *g[2:]]) for one, g in on_row.stood.items()], *rows.values()]
   elif got and on_row.first is None and (got[0][0][:1] != "/" or at[0] == "@"): on_row.first = me.now  # a sign-in gives way to a model
   on_row.stood = {(g[0], *g[3:]): g for g in got[:max(8, now.pick + 5)]}
   return got
@@ -1497,7 +1497,7 @@ def commands(so):
   if colon: return sorted([[f"{of}:{n.rpartition(':')[2]}", label or about, ""] for n, (_, about, of, label) in every.items() if of.lower() == kit and name in n.rpartition(":")[2].lower()], key=lambda g: not g[0].lower().startswith(low))
   def rank(n, of, label): return 0 if n.lower().startswith(low) else 1 if of.lower().startswith(low) else 2 if low in n.lower() else 3 if low in label.lower() else None
   same = {}  # by the names of other programs and by older ones too: the one that he types stands at the right of the row
-  for word, n in ({word: f() for word, f in sorts("as").items()} | older_names()).items():
+  for word, n in [*as_known(), *older_names().items()]:
     if word.startswith(low) and (n not in same or word == low): same[n] = word
   got = [(fit, not label, [n, label or about, keyed(HAS_KEY.get(n, "")) or of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None and (fit < 1 or label and n not in same)]  # one that says nothing to people comes by its own name alone
   got += [(0.5 if same[n] == low else 2.5, not label, [n, label or about, f"/{same[n]}"]) for n, (_, about, _, label) in every.items() if n in same and not n.lower().startswith(low)]

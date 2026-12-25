@@ -407,6 +407,7 @@ def command(f): return bring("command", f.__name__.strip("_"), f)
 def known_as(name, *words):
   """The words by which other programs name this command, as known_as("quit", "exit"): who types one is offered the command."""
   for word in words: bring("as", word, lambda: name)
+def as_known(): return [(word, one[3]()) for (sort, word), those in brought.items() if sort == "as" for one in those]
 def complete(sign): return lambda f: bring("complete", sign, f)
 def key(*names, over=False): return lambda f: [bring("over" if over else "key", n, f) for n in names] and f
 def on(*kinds): return lambda f: [bring("on", k, f) for k in kinds] and f
@@ -605,9 +606,9 @@ def order(line):
   name, rest = (line[1:].split(None, 1) + ["", ""])[:2]
   known, given = sorts("command"), {c["name"] for c in me.commands.get(view.agent, [])}
   if not (own := window_command(name)):
-    same, near = sorts("as").get(name), difflib.get_close_matches(name, known, 1, 0.8)
-    if name in given or not (same and same() in known.keys() | given or near): return send(command=line, to=view.agent) or True  # the session says which one is none, and which one comes with a kit that is off
-    notice(f"no command has the name /{name}. " + (f"/{same()} does it" if same else f"Did you mean /{near[0]}?"), "bad")
+    near = [n for word, n in as_known() if word == name and n in known.keys() | given] or difflib.get_close_matches(name, known, 1, 0.8)
+    if name in given or not near: return send(command=line, to=view.agent) or True  # the session tells none from one whose kit is off
+    notice(f"no command has the name /{name}. Did you mean {' or '.join(f'/{n}' for n in near)}?", "bad")
     return False
   name = own
   got, named = words(known[name], rest)
