@@ -22,6 +22,7 @@ GOAL = 45  # seconds that a group shall take
 AGAIN = 60  # seconds after which no red check of a group begins its second play, so many that are red hold back no verdict
 CORES = {"ubuntu-latest": 4, "macos-15": 3}
 STEADY = 8  # runs on end in which a check that broke must hold, before a commit is named as what broke it
+READS = 30  # seconds after which a look keeps what it read and leaves the rest to the next one
 SHELF = "refs/verdicts/"  # RUN-ATTEMPT-GROUP at origin: `verdicts`, and `out` with all that the checks said
 
 def due():
@@ -121,8 +122,11 @@ def watch():
       told.setdefault(who, []).append(f"`{name}` is red on main at {sha[:9]}, {'twice in a row' if one.get('once more', True) else 'at its one play'} at GitHub: {one['head']}. {why}.{since}\n{first}\n  See it here: `cargo xtask try main -- cargo xtask check {name}`. All that it said there: `git show {ref}:out`")
   order = lambda ref: (int(ref[len(SHELF):].split("-")[0]), ref.endswith("-end"))
   refs = sorted(filter(None, git("for-each-ref", "--format=%(refname)", SHELF).split("\n")), key=order)
+  began, seen = time.monotonic(), {*state["seen"]}
   for ref in refs:
-    if ref in state["seen"]: continue
+    if ref in seen: continue
+    if time.monotonic() - began > READS: break  # the next look goes on from here. With no such bound each look at a load of 300 was cut, kept nothing of what it had read, and nobody heard of any fault for an hour
+    seen.add(ref)
     one = json.loads(git("show", f"{ref}:verdicts")); run = ref[:-4]
     if not ref.endswith("-end"):
       for name, row in one["found"].items():
@@ -134,7 +138,7 @@ def watch():
     else:
       silent = [group["checks"] for n, group in enumerate(one["groups"]) if f"{run}-{n}" not in refs]
       if silent or "failure" in [one["jobs"][name] for name in ("plan", "furb", "furb-mac")]: told.setdefault("dx", []).append(f"The suite on {one['sha'][:9]} gave no verdict on {'; '.join(silent) or 'any check'}: {one['jobs']}. {address}/actions/runs/{run[len(SHELF):].split('-')[0]}")
-  state["seen"] = refs
+  state["seen"] = [ref for ref in refs if ref in seen]
   new = kept(home).with_suffix(".new"); new.write_text(json.dumps(state)); new.replace(kept(home))
   print(json.dumps([[who, "\n\n".join(texts)] for who, texts in told.items()]))
 
