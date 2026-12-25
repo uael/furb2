@@ -30,14 +30,14 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - With no `TERM` the daemon asks the login shell for its PATH, once, on the thread that lays the first job (84; always 70).
 - A furb is one folder, program and texts, and `build.json` names the one that serves and the one before (93). A newer one begins by `exec` between two steps. When an agent does not open in it, or its own text fails at a step, the session goes back, whole, says why once and takes it no more. To open a copy of each agent first (30) took 15 to 35 minutes.
 - The one to go back to is 1 to 2 hours old, whatever landed since (88), and `later` is next in its place. The last one before (60) had the fault too in 88 of 100 plays.
-- Before it takes over, a newer furb runs once as `furb warm`: its interpreter and one agent (90; without 60). What fails in the one before too is the fault of the event, by `events` in the note (86; one mark 40).
+- Before it takes over, a newer furb runs once as `furb warm`: its interpreter, one agent, and what its start asks of each log (90; without 60). What fails in the one before too is the fault of the event, by `events` in the note (86; one mark 40).
 - `held` of `furb-machine` gives nobody a lock whose last signer lives, since an `exec` lets go of it (90; a wait in who looks 45).
 - Who deletes a furb leaves each folder that a `build.json` or a `.build` names: `clear` in `land.py`, `sweep` in `install.sh`. With none before, the failed step is undone. A landing of texts alone keeps the build (92).
 - A text outside of that folder, or changed in place, is tried in an agent that lived nothing, then given to all (84). One that fails is left out until its file changes.
 - Of a new text an agent reads the lines that changed, as a turn, so the cache holds (90). A new field of what stays needs a value on its class, since `__init__` runs no second time (82).
-- A session that nobody needs ends its process after ten minutes, the setting `close` (85). `needs_nothing` says what needs it, and in `src/host.rs` each client does. A paused agent does not. What a command left behind goes on.
+- A session that nobody needs ends its process after ten minutes, the setting `close` (85). `needs_nothing` says what needs it, and in `src/host.rs` each client does. What a command left behind goes on.
 - `"end": "rest"` lets the sandbox go and keeps all else (91). What wakes it stands in `uses`.
-- What a start asks of each log it asks in `opened` of `src/host.rs` first, on 16 threads: on a cold disk the loop alone took 30 s.
+- What a start asks of each log stands in `opened` of `src/host.rs`, on 16 threads (30 s of a cold disk).
 - A save asks the system which pages were written (`written`, 90).
 - 12 sandboxes stay open (`OPEN`, 88; 32 60), together a part of the machine, and an idle one goes after 10 s (`STAYS`). Each way to open one goes through `waits_for_place`, or it holds gigabytes.
 - The words of a person open an agent that ended, and it plays its past (88, 72). An agent, a question and a command open nothing.

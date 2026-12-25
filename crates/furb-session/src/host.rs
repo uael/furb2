@@ -184,7 +184,7 @@ const OPENERS: usize = 16;
 
 /// Opens the logs in these folders side by side, and reads what an agent begins with, so it stands in memory for the loop. An open mostly waits
 /// for the disk, which serves many at once: one after the other some hundred agents took most of a start.
-#[expect(clippy::disallowed_methods, reason = "it runs before the loop, so no future stands still until these threads end")]
+#[expect(clippy::disallowed_methods, reason = "it runs before the loop or beside it, so no future waits meanwhile")]
 fn opened(folders: &[PathBuf]) -> Vec<(&Path, Result<Log>)> {
   let open = |folder: &Path| {
     let log = Log::open(&folder.join("log"))?;
@@ -205,6 +205,14 @@ fn opened(folders: &[PathBuf]) -> Vec<(&Path, Result<Log>)> {
     let threads: Vec<_> = (0..OPENERS).map(|from| all.spawn(move || folders.iter().skip(from).step_by(OPENERS).map(|folder| (folder.as_path(), open(folder))).collect::<Vec<_>>())).collect();
     threads.into_iter().flat_map(|one| one.join().unwrap_or_else(|why| panic::resume_unwind(why))).collect()
   })
+}
+
+/// Has the system read what a start asks of each log of this session, so the furb that begins next finds it in memory: on a cold disk 333 logs held
+/// a session for 49 s. It stands in another process than the one that serves, since a file that closes frees all locks of its process. What does
+/// not open stays for that start to say.
+pub(crate) fn reads(session: &Path) -> Result<()> {
+  let folders: Vec<_> = fs::read_dir(session)?.flatten().map(|one| one.path()).filter(|one| one.join("log").is_file()).collect();
+  folders.chunks(2 * OPENERS).flat_map(opened).filter_map(|(_, log)| log.ok()).try_for_each(|mut log| log.close())
 }
 
 /// Do this with a log, and once more on its spare when the log proves to be damaged. It gives nothing where none stands, also when a damaged one
@@ -268,7 +276,7 @@ fn clear(folder: &Path) -> io::Result<()> {
 
 impl Host {
   pub(crate) fn new(places: Places, shipped: Shipped, interpreter: Rc<Interpreter>, build: Build) -> Result<Self> {
-    let folder = build.place();
+    let folder = build.place.clone();
     let main = folder.join(MAIN).join("log");
     // A person finds his session again in any case, and its agent reads where the rest of its past stands.
     mended(&main, || Log::open(&main).and_then(|log| log.last().map(drop)))?;
@@ -395,7 +403,8 @@ impl Host {
     }
     self.agents.values_mut().try_for_each(Session::tries)?;
     self.texts()?;
-    self.jobs.extend(self.build.newer().map(|program| rare(async move { look::warm(&program).await }, |host, got| host.build.ready(got))));
+    let place = self.folder.clone();
+    self.jobs.extend(self.build.newer().map(|program| rare(async move { look::warm(&program, &place).await }, |host, got| host.build.ready(got))));
     Ok(())
   }
 

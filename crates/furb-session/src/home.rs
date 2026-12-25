@@ -1,6 +1,6 @@
 //! home: what all agents of a folder run on: the interpreter, the settings, and one text of the kernel, of the engine and of each kit. A change of
 //! any of them makes a new one, and [`Home::lacks`] says what brings an agent there.
-use crate::{Fault, Result};
+use crate::{Fault, Result, host, work::apart};
 use furb_agent::{Interpreter, Start};
 use furb_config::{Config, KERNEL, Kit, Run, Shipped, Texts, event};
 use furb_machine::files::{Outcome, Places, digest};
@@ -19,14 +19,15 @@ pub(crate) struct Home {
   pub(crate) instructions: String,
 }
 
-/// Make what the first start of this furb waits for, and say whether its texts run here. What stands outside of its folder is no part of it, so that
-/// never speaks against it.
-pub(crate) async fn warm(places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<()> {
+/// Make what the first start of this furb in `session` waits for, and say whether its texts run here. What stands outside of its folder is no part
+/// of it, so that never speaks against it.
+pub(crate) async fn warm(places: Places, shipped: Shipped, interpreter: Rc<Interpreter>, session: PathBuf) -> Result<()> {
   let config = Arc::new(Config::read(&shipped, &places));
   let (instructions, sources, _) = config.sources()?;
   let texts = sources.into_iter().filter(|one| one.path.starts_with(&shipped.root)).map(|one| (one.kit, one.text)).collect();
   let home = Home { interpreter, shipped, places: Arc::new(places), config, texts, instructions };
-  home.boots(&home.all()).await.map_err(Fault)
+  home.boots(&home.all()).await.map_err(Fault)?;
+  apart(move || host::reads(&session).map_err(|why| why.to_string())).await.map_err(Fault)
 }
 
 impl Home {

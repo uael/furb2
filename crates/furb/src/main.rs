@@ -174,10 +174,10 @@ impl Here {
 }
 
 /// Make ready what the first start of this furb waits for. Who hears a word back knows that it runs here.
-fn warm() -> Result<()> {
+fn warm(session: Option<PathBuf>) -> Result<()> {
   let here = Here::find(Path::new("."), None)?;
   let interpreter = Rc::new(here.python()?);
-  Runtime::new().map_err(Fault::at("furb"))?.block_on(furb_session::warm(here.places(), here.shipped, interpreter))?;
+  Runtime::new().map_err(Fault::at("furb"))?.block_on(furb_session::warm(here.places(), here.shipped, interpreter, session.unwrap_or(here.site.session)))?;
   print("[]")
 }
 
@@ -204,7 +204,7 @@ fn serve(mut here: Here) -> Result<()> {
   furb_machine::sign(&lock).map_err(Fault::at("the lock of the session"))?;
   let build = Build::begin(&site.session, &here.shipped.root)?;
   build.root().clone_into(&mut here.shipped.root);
-  let shipped = Shipped { root: build.texts().to_owned(), ..here.shipped.clone() };
+  let shipped = Shipped { root: build.texts(), ..here.shipped.clone() };
   let served = runtime.block_on(async {
     let places = Places { furb: shipped.root.clone(), ..here.places() };
     let interpreter = Rc::new(here.python()?);
@@ -222,7 +222,7 @@ fn serve(mut here: Here) -> Result<()> {
     if site.stays { Ok(()) } else { talk::stop_jobs(&site.session).map_err(Fault::at(&site.session)) }
   });
   if let Err(why) = &served {
-    Build::failed(&why.to_string())?;
+    Build::failed(&site.session, &why.to_string())?;
   }
   served
 }
@@ -350,7 +350,7 @@ enum Alone {
   Compile { folder: PathBuf, target: String },
   /// Make ready what the first start of this furb waits for, and say whether it runs here. A session says it before it goes on as a newer furb
   #[command(hide = true, alias = "take")]
-  Warm { #[arg(trailing_var_arg = true, allow_hyphen_values = true)] _words: Vec<String> },
+  Warm { session: Option<PathBuf>, #[arg(trailing_var_arg = true, allow_hyphen_values = true)] _words: Vec<String> },
 }
 
 /// What `furb sessions` does beside its list.
@@ -515,7 +515,7 @@ impl Alone {
       }
       Self::Move { session } => print(&sessions::take(&session)?),
       Self::Serve { folder, run } => serve(Here::new(&folder, run.as_deref())?),
-      Self::Warm { .. } => warm(),
+      Self::Warm { session, .. } => warm(session),
       Self::Socket { person } => {
         furb_machine::goes_first();
         far::socket(person.as_deref())

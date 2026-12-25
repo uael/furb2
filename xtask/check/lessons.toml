@@ -221,7 +221,7 @@ held = [
   { law = "A session that ends by a fault reads no log whole that has nothing to do with it, since people wait meanwhile.", case = "xtask/check/breaks.py looksat", at = "crates/furb-session/src/host.rs", line = "if named.is_empty() && harmed(why) { others } else { named }", instead = "if named.is_empty() { others } else { named }" },
   { law = "A client that does not read cannot fill the memory.", case = "xtask/check/breaks.py deaf", at = "crates/furb-session", line = 'self.said.len() > UNREAD || self.looks >= LOOKS', instead = '(self.said.len() > UNREAD || self.looks >= LOOKS) && false' },
   { law = "A step has a bound of work and of memory.", at = "crates/furb-agent", line = "config.consume_fuel(true)" },
-  { law = "A build that changed no text brings no agent its kits again.", case = "xtask/check/breaks.py grows", at = "crates/furb", line = 'Shipped { root: build.texts().to_owned(), ..here.shipped.clone() }', instead = 'here.shipped.clone()' },
+  { law = "A build that changed no text brings no agent its kits again.", case = "xtask/check/breaks.py grows", at = "crates/furb", line = 'Shipped { root: build.texts(), ..here.shipped.clone() }', instead = 'here.shipped.clone()' },
   { law = "A landing that changed texts alone begins no session again.", case = "xtask/check/builds.py moves", at = "crates/furb-session", line = "if new.good == was.now.good {", instead = "if new == was.now {" },
   { law = "The same answer stands once in a log, whatever call it ends.", case = "xtask/check/breaks.py grows", at = "crates/furb-log", line = 'if kind(said) == "done" {', instead = 'if kind(said) == "done" && false {' },
   { law = "A client that follows a session is not sent what its agents found in files.", case = "xtask/check/breaks.py grows", at = "crates/furb-log", line = "octet_length(said) > 1024,", instead = "octet_length(said) > 1024000000," },
@@ -301,6 +301,7 @@ held = [
   { law = "Whatever a provider says that a reply cost, the log takes the reply, and a session that ended at one opens again.", case = "xtask/check/breaks.py costly", at = "crates/furb-log", line = "iif(cost ->> 'new' between 0 and 1e12, cast(cost ->> 'new' as integer), 0)", instead = "cost ->> 'new'" },
   { law = "A helper whose log or sandbox does not open is left as it is and told once with the place of its log, and all others go on.", case = "xtask/check/breaks.py shut", at = "crates/furb-session", line = "Err(why) if name != MAIN => {", instead = "Err(why) if name != MAIN && false => {" },
   { law = "A helper that opens in no furb keeps no newer one from its session: what fails in the one before as well is the fault of neither.", case = "xtask/check/breaks.py shuttake", at = "crates/furb-session", line = "if self.build.excuses(&event)? {", instead = "if self.build.excuses(&event)? && false {" },
+  { law = "What makes a newer furb ready reads what its start asks of each log, so that start waits for no cold disk while people wait for it.", case = "xtask/check/breaks.py warmlogs", at = "crates/furb-session", line = 'filter(|one| one.join("log").is_file())', instead = 'filter(|one| one.join("log").is_dir())' },
 ]
 
 [[mistake]]

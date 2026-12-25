@@ -98,13 +98,13 @@ impl Build {
   ///
   /// Read them from here alone. The folder of a kit is a part of what an agent was given, so with a path for each furb a landing that changed
   /// nothing gives each agent all of its kits again.
-  pub fn texts(&self) -> &Path { self.0.texts() }
+  pub fn texts(&self) -> PathBuf { self.0.texts() }
 
   /// The folder of the furb that serves the session.
   pub fn root(&self) -> &Path { self.0.root() }
 
-  /// The session ended with this fault. When it was not open yet, this process becomes the furb before.
-  pub fn failed(why: &str) -> Result<()> { build::failed(why) }
+  /// The session in `place` ended with this fault. When it was not open yet, this process becomes the furb before.
+  pub fn failed(place: &Path, why: &str) -> Result<()> { build::failed(place, why) }
 
   /// Gives the session in `place` to the furb before, once its daemon ends, and says which program that is. A session that went back goes forth again, and
   /// one that never had another furb takes the newest one in which another session was open. End the daemon after this call, and look by [`Build::rolled`]
@@ -127,6 +127,8 @@ pub fn folder(program: &Path) -> Option<&Path> { build::folder(program) }
 /// What keeps the jobs of a session: this furb, or the newest one when its folder is gone.
 pub fn supervisor() -> Outcome<Supervisor> { build::supervisor() }
 
-/// Makes what the first start of this furb waits for, and says whether its texts run on this machine. It writes into the home of furb alone, and a
-/// drop leaves nothing half done.
-pub async fn warm(places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<()> { home::warm(places, shipped, interpreter).await }
+/// Makes what the first start of this furb in the folder `session` waits for, and says whether its texts run on this machine. It writes into the home
+/// of furb alone, and a drop leaves nothing half done.
+pub async fn warm(places: Places, shipped: Shipped, interpreter: Rc<Interpreter>, session: PathBuf) -> Result<()> {
+  home::warm(places, shipped, interpreter, session).await
+}

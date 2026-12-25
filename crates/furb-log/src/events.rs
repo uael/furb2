@@ -76,8 +76,11 @@ pub(crate) fn place<T>(db: &Connection, key: &str, look: impl FnOnce(i64, &str) 
   Ok(db.prepare_cached("select row, said from entry where row = (select row from log where key = ?) and key is not null")?.query_row([key], |r| Ok(look(r.get(0)?, r.get_ref(1)?.as_str()?))).optional()?)
 }
 
+/// Through the view each start read all rows of each agent that ended.
+const PEOPLE: &str = "select key from log where key glob '@*' and row > coalesce((select upto from inherited), 0)";
+
 pub(crate) fn people(db: &Connection) -> Result<HashSet<String>> {
-  Ok(db.prepare("select key from entry where key glob '@*'")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+  Ok(db.prepare(PEOPLE)?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
 }
 
 pub(crate) fn said(db: &Connection, row: i64) -> Result<Option<String>> {
@@ -141,4 +144,22 @@ pub(crate) fn asks(kind: &str) -> bool {
 
 pub(crate) fn kind(said: &str) -> &str {
   said.split('"').nth(1).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+  use super::PEOPLE;
+  use crate::tables::TABLES;
+  use rusqlite::{Connection, StatementStatus};
+
+  /// A start asks it of each agent that ended, so it must not read the rows of a long past.
+  #[test]
+  fn who_spoke_is_found_by_the_index() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(TABLES).unwrap();
+    db.execute_batch("insert into log(row, cause, at, kind, key) values(1, 0, 0, 'say', '@one 1'), (2, 0, 0, 'done', 'done bash1')").unwrap();
+    let mut ask = db.prepare(PEOPLE).unwrap();
+    assert_eq!(ask.query_row([], |r| r.get::<_, String>(0)).unwrap(), "@one 1");
+    assert_eq!(ask.get_status(StatementStatus::FullscanStep), 0);
+  }
 }

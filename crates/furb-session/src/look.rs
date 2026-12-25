@@ -75,10 +75,11 @@ async fn told(session: &Path, places: &Places, config: &Config, (kit, said): (&s
   })
 }
 
-/// Whether the furb of this program runs here, once it made ready what its first start waits for.
-pub(crate) async fn warm(program: &Path) -> Outcome<()> {
+/// Whether the furb of this program runs here, once it made ready what its first start in this session waits for.
+pub(crate) async fn warm(program: &Path, session: &Path) -> Outcome<()> {
   let mut command = Command::new(program);
-  command.arg("warm");
+  // The folder in which this process began can be gone by now.
+  command.arg("warm").arg(session).current_dir(session);
   let (printed, wrong) = printed("it", command, String::new(), WARM).await?;
   if printed.is_empty() { Err(String::from_utf8_lossy(&wrong).trim().to_owned()) } else { Ok(()) }
 }

@@ -4,7 +4,7 @@
 use crate::{Fault, Result, disk, look};
 use furb_machine::{files::{self, Outcome, there}, job::Supervisor, now};
 use serde::{Deserialize, Serialize};
-use std::{env, fs, mem, os::unix::{fs::symlink, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, sync::{Arc, OnceLock}, time::{Duration, UNIX_EPOCH}};
+use std::{env, fs, mem, os::unix::{fs::symlink, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, sync::OnceLock, time::{Duration, UNIX_EPOCH}};
 
 /// So many times a furb may begin and end before the session is open.
 const STARTS: u32 = 5;
@@ -21,20 +21,13 @@ const WHOLE: Duration = Duration::from_secs(1);
 /// What the note says of a furb that a person went back from, and what people read in the session.
 pub(crate) const ROLLED: &str = "This session went back to the furb before the newest one. `furb restart` tries that one again, and a newer one comes by itself";
 
-static OWN: OnceLock<Arc<Own>> = OnceLock::new();
+/// Where a newer furb appears, for what this process starts by the program of furb.
+static LINK: OnceLock<PathBuf> = OnceLock::new();
 
 /// What names the build of furb in a file: when it was written, and its size.
 fn id(program: &Path) -> Option<String> {
   let file = fs::metadata(program).ok()?;
   Some(format!("{:x}-{:x}", file.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_nanos(), file.len()))
-}
-
-/// What stays the same while this process lives.
-struct Own {
-  /// The folder of the session.
-  place: PathBuf,
-  /// Where a newer furb appears.
-  link: PathBuf,
 }
 
 /// A furb: its program, what names the build of that, and the folder of its texts.
@@ -135,13 +128,13 @@ pub(crate) fn folder(program: &Path) -> Option<&Path> {
 pub(crate) fn supervisor() -> Outcome<Supervisor> {
   let runs = env::current_exe().map_err(|why| format!("the program of furb: {why}"))?;
   // Its folder can be gone, and then the newest one keeps the jobs.
-  Ok(Supervisor(OWN.get().filter(|_| !runs.is_file()).map_or(runs, |own| own.link.clone())))
+  Ok(Supervisor(LINK.get().filter(|_| !runs.is_file()).cloned().unwrap_or(runs)))
 }
 
 /// The PATH of what runs for a session. A daemon that no terminal started, as over ssh or from an app, has none that finds the tools of the person, so
 /// that of his login shell goes before it. Its caller stands on a thread that may block.
 pub(crate) fn path() -> Option<String> {
-  let program = OWN.get().map_or_else(|| env::current_exe().ok(), |own| Some(own.link.clone()))?;
+  let program = LINK.get().cloned().or_else(|| env::current_exe().ok())?;
   furb_protocol::path(env::var_os("TERM").is_none().then(look::login).flatten(), &program)
 }
 
@@ -174,16 +167,15 @@ pub(crate) fn again(place: &Path) -> Result<()> {
 }
 
 /// The loop ended with a fault. When the session was not open yet, the furb before may do better, and this process becomes that one.
-pub(crate) fn failed(why: &str) -> Result<()> {
-  let Some(own) = OWN.get() else { return Ok(()) };
-  let note = Note::read(&own.place);
-  if note.opened { Ok(()) } else { Build::of(Arc::clone(own), note).back(why, None, None) }
+pub(crate) fn failed(place: &Path, why: &str) -> Result<()> {
+  let note = Note::read(place);
+  if note.opened { Ok(()) } else { Build::of(place, note).back(why, None, None) }
 }
 
 /// The furb that serves the session, and what comes after it.
 pub(crate) struct Build {
-  own: Arc<Own>,
-  texts: PathBuf,
+  /// The folder of the session.
+  pub(crate) place: PathBuf,
   note: Note,
   next: Next,
   /// When the next one was first seen.
@@ -204,8 +196,8 @@ enum Next {
 }
 
 impl Build {
-  fn of(own: Arc<Own>, note: Note) -> Self {
-    Self { texts: own.place.join(TEXTS), tells: note.bad().is_some(), own, note, next: Next::Stays, seen: 0.0 }
+  fn of(place: &Path, note: Note) -> Self {
+    Self { place: place.to_owned(), tells: note.bad().is_some(), note, next: Next::Stays, seen: 0.0 }
   }
 
   /// Say that this furb begins, with its texts in `root`. When the session left it, this process becomes the one that the note names.
@@ -221,9 +213,8 @@ impl Build {
       // FURB_ROOT names the texts of the one that it left.
       mine.root.clone_from(&note.now.root);
     }
-    let own = Arc::new(Own { place: place.to_owned(), link: note.link.clone() });
-    OWN.get_or_init(|| Arc::clone(&own));
-    let mut build = Self::of(own, note);
+    LINK.get_or_init(|| note.link.clone());
+    let mut build = Self::of(place, note);
     if build.note.bad().is_some_and(|left| left.furb == mine) && build.note.now != mine && build.note.now.stands() {
       disk::note(&build.becomes().to_string());
     }
@@ -239,14 +230,7 @@ impl Build {
     Ok(build)
   }
 
-  /// The folder of the session.
-  pub(crate) fn place(&self) -> PathBuf {
-    self.own.place.clone()
-  }
-
-  pub(crate) fn texts(&self) -> &Path {
-    &self.texts
-  }
+  pub(crate) fn texts(&self) -> PathBuf { self.place.join(TEXTS) }
 
   pub(crate) fn root(&self) -> &Path {
     &self.note.now.root
@@ -259,17 +243,17 @@ impl Build {
 
   /// Keep the note, and let the one path that the session has for its texts lead to those of now.
   fn keep(&self) -> Result<()> {
-    self.note.keep(&self.own.place)?;
-    let new = self.own.place.join(".build.new");
+    self.note.keep(&self.place)?;
+    let new = self.place.join(".build.new");
     there(fs::remove_file(&new)).map_err(Fault::at(&new))?;
-    symlink(self.root(), &new).and_then(|()| fs::rename(&new, &self.texts)).map_err(Fault::at(&self.texts))
+    symlink(self.root(), &new).and_then(|()| fs::rename(&new, self.texts())).map_err(Fault::at(&self.texts()))
   }
 
   /// Become the furb that the note names. It gives why that cannot be. The first word says where newer ones appear.
   #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
   fn becomes(&self) -> Fault {
     let program = &self.note.now.program;
-    Fault::at(program)(Command::new(program).arg0(&self.own.link).args(env::args_os().skip(1)).exec())
+    Fault::at(program)(Command::new(program).arg0(&self.note.link).args(env::args_os().skip(1)).exec())
   }
 
   /// Go back to the furb before, whole. It returns only when none stands there, or when that one does not begin.
@@ -277,7 +261,7 @@ impl Build {
     let Some(before) = self.note.before.clone().filter(Furb::stands) else { return Ok(()) };
     let mut was = self.note.clone();
     // The path of the session for its texts leads to the other furb from here on.
-    let path = path.map(|path| path.strip_prefix(&self.texts).map_or_else(|_| path.clone(), |within| was.now.root.join(within)));
+    let path = path.map(|path| path.strip_prefix(self.texts()).map_or_else(|_| path.clone(), |within| was.now.root.join(within)));
     let left = Left { path: path.unwrap_or_else(|| was.now.root.clone()), furb: was.now.clone(), why: why.trim().to_owned(), at: now() };
     self.note = Note { now: before, opened: true, left: Some(left), events: was.events.iter().cloned().chain(event).collect(), link: was.link.clone(), ..Note::default() };
     self.keep()?;
@@ -319,7 +303,7 @@ impl Build {
 
   /// The program of another furb that stands there now, unless the session left that one. It has to be made ready first.
   pub(crate) fn newer(&mut self) -> Option<PathBuf> {
-    let link = &self.own.link;
+    let link = &self.note.link;
     let old = fs::metadata(link).ok()?.modified().ok()?.elapsed().ok()? >= WHOLE;
     if !old || !matches!(self.next, Next::Stays) {
       return None;
