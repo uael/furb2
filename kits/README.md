@@ -1,8 +1,8 @@
 # Write a kit
 
-A kit is a folder with a little Python. It gives the agents a function, you a command, and the window a new part. It works in every open session about a second after you save it.
+A kit is a folder with a little Python. It gives the agents a function, you a command, and the window a new part. It works in every open session a second after you save it.
 
-The quickest way is to ask: "Make a kit that lists what the code still has to do." Here is what comes of it, by hand. All that a kit can do stands below.
+The quickest way is to ask: "Make a kit that lists what the code still has to do." By hand it goes so.
 
 ## A command and a function
 
@@ -26,7 +26,7 @@ async def todo(folder: str = ".") -> str:
   return await bash(f"git grep -n TODO -- {folder}")
 ```
 
-Now `/todo src` works in the window, `furb say "/todo src"` in a shell, and `await todo("src")` in each program that a model writes. The model learns of it from the first line and the line below `def`, so write both for a reader who knows nothing else.
+Now `/todo src` works in the window, `furb say "/todo src"` in a shell, and `await todo("src")` in each program that a model writes. The model knows it by the first line and the line below `def` alone.
 
 ## A part of the window
 
@@ -40,7 +40,7 @@ def hour(top):
   return column(top, text((clock(me.now), "dim")))
 ```
 
-A fault in it shows as one line, and the part below stands in for it, so you cannot break your window.
+A fault in it shows as one line, and your window goes on without it.
 
 ## A theme
 
@@ -58,15 +58,9 @@ type = "list of texts"
 default = ["ink=#f3e9dc/#2b2118", "accent=#ff9e64/#a8480f", "you=#7fb4ca/#1f5f7a", "good=#98bb6c/#4a6b1f", "bad=#ff7b72/#b3262e", "warn=#e6c384/#7d5a00"]
 ```
 
-The first color of each is for dark paper and the second one for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link, and one that you leave out comes from the others or from furb. The theme goes away with its kit. For yourself alone, the same colors stand in your `furb.toml` with no kit:
+The first color is for dark paper, the second one for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link. Any other comes from these or from furb. With no kit, `[[kits.theme.themes]]` in your `furb.toml` takes a `name` and `colors`.
 
-```toml
-[[kits.theme.themes]]
-name = "Sunset"
-colors = ["accent=#ff9e64/#a8480f", "you=#7fb4ca/#1f5f7a"]
-```
-
-To bring a kit from git: `/install owner/repo`, and `/upgrade` for its newest version. Good examples are [`kits/ceiling`](ceiling/agent.py), which stops an agent at a budget, and [`kits/git`](git/agent.py), which has a view of its own.
+To bring a kit from git: `/install owner/repo`, and `/upgrade` for its newest version. Examples: [`kits/ceiling`](ceiling/agent.py) stops an agent at a budget, and [`kits/git`](git/agent.py) has a view.
 
 # All doors
 
@@ -76,68 +70,68 @@ How to use them well stands in the skills [`kits`](../.agents/skills/kits/SKILL.
 
 | File | What it is |
 |---|---|
-| `kit.toml` | what the kit is, its settings and its models. The only file that must be there |
+| `kit.toml` | its name, settings and models. Only this file must be there |
 | `agent.py` | runs inside each agent: verbs, commands and hooks. A model reads it down to the line that begins `# What follows is in no text` |
 | `window.py` | runs in each open window |
-| `look.py` | what the window asks of the machine of the session: `said` comes as JSON on stdin, and it prints JSON. Its first line names what runs it, else `python3` does |
-| `skills/NAME/SKILL.md` | a text that an agent loads when its work needs it. `metadata: {furb: code.py}` in its head runs that file of its folder then |
+| `look.py` | what the window asks of the machine of the session: it reads `said` as JSON and prints JSON. Its first line names what runs it, else `python3` |
+| `skills/NAME/SKILL.md` | a text for the work that needs it. `metadata: {furb: code.py}` in its head runs that file with it |
 | any other program | started by `bash()` from `settings["folder"]`, by `Program()` in the window, or as `[provider]` |
 
-Of two kits with one name the first of these places wins: the session, `.furb/kits` of the project, `~/.furb/kits`, furb itself. What a project brings runs only once a person said yes to it by `/config trust`, and what an agent made in its session starts no program beside the window before he turned it on.
+Of two kits with one name the first of these places wins: the session, `.furb/kits` of the project, `~/.furb/kits`, furb itself. What a project brings waits for `/config trust` of a person, and a program beside the window that an agent made waits until he turns that kit on.
 
 `kit.toml` takes these:
 
 | Key | What it says |
 |---|---|
-| `title`, `about` | the name and the line that a person reads in the list of kits |
+| `title`, `about` | what a person reads in the list of kits |
 | `default` | whether it is on for all. `/config kits.NAME.on` turns it on and off |
-| `[settings.KEY]` | a setting: `type`, `default`, `about`, `title`, `words` for what a person reads and types in place of a value, `least` for a number that can be below 0. The types are yes or no, text, model, which offers those that answer and refuses the name of no kit, number, percent, seconds, secret, several words with `or` between them, and lists of texts, of models, of numbers and of tables, each with `[settings.KEY.fields]` |
+| `[settings.KEY]` | a setting: `type`, `default`, `about`, `title`, `words` that a person reads and types in place of a value, `least` for a number below 0. Types: yes or no, text, model, number, percent, seconds, secret, words with `or` between them, and list of texts, models, numbers or tables, these with `[settings.KEY.fields]` |
 | `[provider]` | `program` asks the models that match `models`, such as `["desk/*"]`. `names` is the setting whose tables name more of them, `efforts` maps a pattern to its levels, `who = true` lets the program say whose account answers, and `first = true` which model the person used elsewhere |
 
 ## The doors of an agent
 
-`agent.py` has each name of furb that a program of a model has, such as `bash`, `read`, `write`, `ask`, `say`, `config` and `asks`, and these:
+`agent.py` has each name that a program of a model has, such as `bash`, `read`, `write`, `ask`, `say`, `config` and `asks`, and these:
 
 | Door | What it does |
 |---|---|
-| a public `def` or `async def` | a verb of each agent and a command of people, who write its arguments as `/todo src` or `/todo folder=src`. A name with `_` in front is yours alone |
+| a public `def` or `async def` | a verb of each agent and a command of people, as `/todo src` or `/todo folder=src`. `_name` is yours alone |
 | `COMMANDS = {"todo": "What it does"}` | what a person reads of it. `""` leaves it to agents, and `"/new"` leads there from an older name |
-| `WORDS = {"todo": {"folder": "folder"}}` | what fits an argument: a kind that a window completes, a list of values, or `""` for his own words |
+| `WORDS = {"todo": {"folder": "folder"}}` | what fits an argument: a kind that a window completes, a list, or `""` for any words |
 | `settings` | the values of now, with `settings["folder"]` for the place of the kit |
 | `vars(me).setdefault("todo", {})` | your state. It outlives off and on, and a copy of the agent takes it along |
 | `call(kind, *words, made=, show=, before_reply=)` | begins something outside. `made` turns the raw value into the result, `show` picks what the model reads, and `before_reply=True` holds the next reply until it ends |
 | `talk(name, **line)` | says a line to another agent, as each client does |
-| `call("trusts", {name: text})` | whether a command or code that you found in the folder may run: `""` for yes, else why not |
+| `call("trusts", {name: text})` | whether code that you found in the folder may run: `""`, or why not |
 | `call("back", ...)`, `call("cost")`, `call("model", name)`, `reload()` | go back to an earlier row, what was spent, another model, all kits anew |
 | `to_inbox(who, text)` | the next turn holds it. It wakes nobody |
-| `stand(name, text)` | a text that stays, also after a compaction. Only what changed of it is told again, and `""` ends it |
+| `stand(name, text)` | a text that stays, also after a compaction, until `""`. Only its changes are told again |
 | `hearer(a.by).unread = True` | wakes who began the call `a`. `asks["room"].unread = True` wakes the agent |
 | `raise Refused(why)` | ends the call with words for who made it |
-| `ask("@people", ...)` | asks people. As `call("ask", "@people", "None", words, [{"state": "NAME", "goes": True}])` with its `by` set to `None` it tells each window how the agent stands |
+| `ask("@people", ...)` | asks people. `call("ask", "@people", "None", words, [{"state": "NAME", "goes": True}])` with `by` set to `None` tells each window how the agent stands |
 | `kits["other"].verb`, `await kit("other")` | another kit, at the moment of use. `"other" in kits` says whether it is on |
-| `loop().time()`, `asyncio.sleep()`, `loop().call_later()` | the clock. A kit reaches files, chance and the network by calls alone |
+| `loop().time()`, `asyncio.sleep()`, `loop().call_later()` | the clock. Files, chance and the network come by calls alone |
 
-`@on(kind, ...)` runs a function after an event, with its words:
+`@on("message")` runs a function after that event:
 
-| Event | Its words | When |
-|---|---|---|
-| `created` | name, model, given, at | the agent begins, fresh or as a copy |
-| `message` | who, to, about, text | somebody speaks. A name with `@` is a person |
-| `ask` | id, answer_type, text, first_programs, who | it is asked |
-| `call`, `done` | kind and its words; id, value, error | a call begins, and one ended, also a question by its answer |
-| `say` | to, about, text | the agent speaks |
-| `stop` | id, and who when a person sent it | something was stopped |
-| `command` | who, line | a person typed a command, which has begun |
-| `rest` | | the last thing that ran for an ask ended |
-| `tick` | | a time came for which something waits |
-| `kit` | name, code, settings | a kit came, changed or went, then with no code |
-| `set` | key, value, was, file, line | a setting has another value |
-| `compact` | | before a compaction: give work to wait for, or a question for the model |
-| `forget` | | a part of the past went |
-| `back`, `undone` | to, model, stands, given; why, program | the agent went back, and a step was cut and undone |
-| `named` | name, who | the agent has another name |
-| `unsaid` | row, who, text | a person took words back |
-| `untaken` | path, why | a text of furb or of a kit does not run |
+| Event with its words | When |
+|---|---|
+| `created(name, model, given, at)` | the agent begins, fresh or as a copy |
+| `message(who, to, about, text)` | somebody speaks. A name with `@` is a person |
+| `ask(id, answer_type, text, first_programs, who)` | it is asked |
+| `call(kind, *words)`, `done(id, value, error)` | a call begins, and one ended, also a question by its answer |
+| `say(to, about, text)` | the agent speaks |
+| `stop(id, who)` | something was stopped, `who` when a person did |
+| `command(who, line)` | a person typed a command, which has begun |
+| `rest()` | the last thing that ran for an ask ended |
+| `tick()` | a time came for which something waits |
+| `kit(name, code, settings)` | a kit came, changed or went, then with no code |
+| `set(key, value, was, file, line)` | a setting has another value |
+| `compact()` | before a compaction: give work to wait for, or a question for the model |
+| `forget()` | a part of the past went |
+| `back(to, model, stands, given)`, `undone(why, program)` | the agent went back, and a step was cut and undone |
+| `named(name, who)` | the agent has another name |
+| `unsaid(row, who, text)` | a person took words back |
+| `untaken(path, why)` | a text of furb or of a kit does not run |
 
 ## The doors of the window
 
@@ -145,28 +139,28 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 
 | Door | What it does |
 |---|---|
-| `@widget("clock")` | `show("clock")` gives what this function gives. The same name again replaces the widget |
-| `@widget("picture")` | draws what `![name](path)` names in a message, from its path, its name and the columns. `None` leaves it as it was |
+| `@widget("clock")` | `show("clock")` gives what this function gives. The same name replaces it |
+| `@widget("picture")` | draws `![name](path)` of a message, from path, name and columns. `None` leaves it |
 | `@widget("opens")` | whether the kit takes a press on a link or a file, by its words, such as `src/a.rs:12`. What none takes goes to its own program |
 | `show("heights", nodes, wide)`, `show("part of", node, wide, lo, hi)` | the rows that each of these takes, and one with its rows `lo` to `hi` alone, for a long text |
-| `@widget("fence chart")` | draws each fence with that word in what an agent says, from its text and the columns it may take, and `"fence rows"` each table. `None` leaves it as it was |
-| `@wrap("top")` | gets what stands there, which can be `None`, and gives something around it or in its place. `hide("top")` shows nothing there |
-| `@command` | the function is a command in this window, by its name. Its first line is its help |
+| `@widget("fence chart")` | draws each fence with that word, from its text and columns, and `"fence rows"` each table. `None` leaves it |
+| `@wrap("top")` | gets what stands there, or `None`, and gives what stands there now. `hide("top")` empties it |
+| `@command` | a command in this window. Its first line is its help |
 | `known_as("todo", "tasks")` | other words by which he finds a command |
 | `@key("ctrl+g")` | runs at a key. `False` passes the key on, and with `over=True` it comes before what has the keys |
-| `@click("bed")`, `@tip("bed")`, `@menu("bed")`, `@wheel("bed")` | what a press, a rest of the pointer, the second button and the wheel do on what was drawn with `on="bed 3"`. They get `"3"`, and the wheel its rows. A tip gives text, and a menu `[label, function]` pairs |
+| `@click("bed")`, `@tip("bed")`, `@menu("bed")`, `@wheel("bed")` | the press, the resting pointer, the second button and the wheel on what has `on="bed 3"`. They get `"3"`, the wheel its rows too. A tip gives text, a menu `[label, function]` pairs |
 | `@complete("#")` | what a sign, `"/name"` or a kind of `WORDS` completes: from the word so far to `[name, about]` pairs |
 | `@on("line")` | hears an event, see below |
 | `class Jobs(View)` | a view over the page: `room()` draws it, `keys()` gives each key as `(key, word, what it does)`, `move(by)` hears the arrows and the wheel. `foot()`, `input()` and `end()` can be your own. `Jobs.open()` puts it up, `Jobs.shown()` gives it or `None` |
 | `await choose(title, options)`, `sure(title)`, `ask(title, text, lines=True)` | a question to this person, `None` after esc |
 | `state("todo", open=False)` | your state, kept through a new version and a restart, once an attribute gets another value |
 | `send(say=, to=)`, `send(command=)`, `send(stop=)`, `send(answer=, value=)` | speaks for the person, in the step of his key or press alone. `promise(to=)` at a key gives the right to do so once within 10 seconds |
-| `look(kit="todo", said={})`, `look(files=[])`, `look(paths="word")` | asks the machine of the session. It gives what was last seen, and draws again at the answer |
-| `Program("ear.py", heard, *words)` | runs a file of the kit where he sits. `heard` gets each line of JSON that it writes, and `None` at its end. `.say(**line)` and `.end()` |
+| `look(kit="todo", said={})`, `look(files=[])`, `look(paths="word")` | asks the machine of the session: it gives what was last seen, and draws again at the answer |
+| `Program("ear.py", heard, *words)` | runs a file of the kit where he sits. `heard` gets its lines of JSON, and `None` at its end. `.say(**line)` and `.end()` |
 | `opens(agent)` | the words of a command that opens one more window on this session |
-| `notice(text, style)`, `copy(text)`, `again(seconds)` | a line that goes by itself, the clipboard, and a new frame after that time |
+| `notice(text, style)`, `copy(text)`, `again(seconds)` | a line that goes by itself, the clipboard, a frame after that time |
 
-These parts take a `@wrap`, also from the kit that fills one alone: its `@widget` would take away what a kit that was read before it wrapped. A name in brackets is a word that it gets after what stands there:
+These parts take a `@wrap`, and never a `@widget`, which takes the wraps of other kits away. In brackets stands what it gets beside:
 
 | Where | Parts |
 |---|---|
