@@ -22,11 +22,11 @@ What only one kit needs stands in that kit. `crates/furb-window/widgets/AGENTS.m
 
 It gets nothing but its item, reads the session, and gives a node. It keeps no copy of the session, for the next frame asks again.
 
-- `calls` holds each `Call` by `(agent, name)`: `kind`, `words`, `at`, `end`, `value`, `error`, `lasted`. The value of a `bash` is `[code, text]`, that of a `read` is the text. `live[agent, name].text` is what one that runs wrote so far. `me.commands[agent]` holds each verb of furb and its kits, with its words, their defaults and its docstring, so no program has to read `agent.py` for them.
-- `items` is what the room shows now, `every` is all of it. `agents`, `running()`, `questions()` and `living()` say who is there. `me` holds `width`, the columns that the side leaves, `height`, `now` and `linked`.
+- The `value` of a `bash` in `calls` is `[code, text]`, that of a `read` is the text. `me.commands[agent]` holds each verb of furb and its kits, with its words, their defaults and its docstring, so no program has to read `agent.py` for them.
+- `items` is what the room shows now, `every` is all of it. `me.width` is the columns that the side leaves.
 - The row of an act shows the last line that its command wrote, while it runs too, when that has 48 signs at most. A longer one shows as `1 line`. So what a program of a kit must tell the person in that row is short.
-- `look(files=[...])` gives files of the session as they were last seen, and draws again once they come. Before that it gives `[]`, so tell "not here yet" from "none". What a press depends on is looked at when the thing that he can press is drawn, and not at the press: one that came first found `[]` and only opened its view, in 4 of 6 runs on a busy machine.
-- `look(kit="git", said={"cwd": folder})` gives what the program `look.py` of that kit says on the machine of the session, `{"why": ...}` when it failed, and `None` before it came. While the window draws it is asked again after 10 seconds, and `kits/git/window.py` shows how to ask sooner after a command, or later of a program that needs the network.
+- `look(files=[...])` gives `[]` before the files come, so tell "not here yet" from "none". What a press depends on is looked at when the thing that he can press is drawn, and not at the press.
+- `look(kit="git", said={...})` gives `{"why": ...}` when `look.py` failed, and `None` before it came. While the window draws it is asked again after 10 seconds, and `kits/git/window.py` shows how to ask sooner after a command, or later of a program that needs the network.
 - A `look()` in the first frames holds the page of a new window until it was answered, ten seconds at most. Ask in `@on("drawn")` for what the page does not need to stand.
 - Name a thing by what it is, as `f"{a.agent} {a.name}"`, and never by its place in a list. Older entries come in before the others at any moment, and a place then names something else.
 
@@ -39,9 +39,9 @@ text("cargo test", lead=("✓ ", "dim"), right=["  ", ("exit 1", "warn"), (f"{'6
 - `aside` in the style of a `lead` keeps it out of a copy. The text gives way to `right` and can touch it, so begin that with two spaces. It gets half of the row at most and is cut after that: fill the text with blanks by `ljust` where the end matters more.
 - One row can hold several things to press, each a piece of its own. Give code and the output of a command as `[text, style]`, so what he copies stays whole. All cells with one name light together, so give the whole row one name, and a second name only to a second act, as `■ stop`.
 - Give a column of a table its `w`, or each row has other columns.
-- `plate(x, "fill", edge="bar", style="you")` is a card, `plate(x, "float", soft=False)` a menu, `box(x, title=...)` a frame, `paged(x)` a view, `middle(x)` the center.
-- `edit(value, caret, hint=..., most=...)` goes to Rust as it is: its `lead` must be `pieces(("› ", "warn"))`, since a bare pair shows nothing.
-- `markdown(said)`, `python(code)`, `inline(line)` and `table(rows)` stand ready. What they give is kept for the next frame, so make a changed copy of such a node: a time that was put into one in place stood there twice. Text from a command goes through `plain()`, which takes out the signs that steer a terminal.
+- `plate(x, "fill", edge="bar", style="you")` is a card, `plate(x, "float", soft=False)` a menu.
+- The `lead` of an `edit` must be `pieces(("› ", "warn"))`: a bare pair shows nothing.
+- What `markdown`, `python`, `inline` and `table` give is kept for the next frame, so make a changed copy of such a node: a time that was put into one in place stood there twice. Text from a command goes through `plain()`, which takes out the signs that steer a terminal.
 - Give `python()` the whole statement and cut the pieces after it: a text that was cut first colors all that follows it wrong.
 - A sign can take two columns, so `len()` is no width. Let `w`, `cut` and `right` do it.
 - `column` gives what is left of the height to its one `feed` or `middle`. With too little room it cuts its tallest part. So a view counts its rows itself, and ends with `middle("")`:
@@ -53,15 +53,15 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 
 ## A view that takes the keys
 
-- It is open while its function stands in `dialogs`. The newest one gets each key as `panel(name, *x)`: a typed text comes as `("type", "a")`, a key that is held as `("type", "jjj")` at once, a press as `("click", "ran main bash12")`. What it does not know does nothing, so no letter falls into the draft behind it.
+- The newest function in `dialogs` gets each key, and one that is held as `("type", "jjj")` at once. What it does not know does nothing, so no letter falls into the draft behind it.
 - A plain function that stands in `dialogs` comes back over a new version of its file, a restart and a kill, by its name. What it shows must stand in `state()`, or set `panel.lasts = False`. A function made inside another one, or an `await choose(...)`, does not come back, so a newer build waits while one is open.
 - `esc` takes one step back, and `dialogs.remove(panel)` is the last one.
 - Keep the first row that shows as a state, and move it only when the chosen row would leave the screen. A window that centers the chosen row moves each row at each key, and the second press meets another thing.
 - What your kit adds to the foot of the page stays away while anything stands in `dialogs`: at 64 columns the limits of the accounts pushed the keys of a list out of it.
 - The foot: when `me.tip` is set, give the foot below, which tells it. Each key there is a piece with `on="key enter"`, so it is a button.
-- These names have an act already: `link ADDRESS` opens it in the browser, `file PATH` with its program, and `open AGENT CALL` folds a call. A pull request named `open https://…` was a press that did nothing.
-- `@click("ran")`, `@tip("ran")`, `@menu("ran")` and `@wheel("ran")` hear each thing whose name begins with that word, and get the rest of it. `@wheel` alone gets no name but the rows, below zero upward, as `def _(rows)`. `on="tell ran"` takes the wheel and a tip, and no press.
-- One step can hold many keys and turns of the wheel, and nothing is drawn between them. So a function that moves by what the last frame measured writes the new place into that measure too: 40 turns moved a text by one, and 40 of `pagedown` opened a view 40 times.
+- `link`, `file`, `key` and `open` have an act already.
+- `@wheel` alone gets no name but the rows, below zero upward, as `def _(rows)`. `on="tell ran"` takes the wheel and a tip, and no press.
+- One step can hold many keys and turns of the wheel, and nothing is drawn between them. So a function that moves by what the last frame measured writes the new place into that measure too.
 
 ## State
 
@@ -70,15 +70,15 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 | what he chose, folded, wrote | `own = state("ran", on="", open=False)` | through a new version of the file, a restart and a kill |
 | what is computed again | `cache = types.SimpleNamespace(key=None, rows=[])`, and an attribute that you put on a `Call` or an `Item`, which lives as long as the window | until the file changes |
 
-What the agent of your kit holds, such as a mode or a bound, reaches each window as one open call of `agent.py`: `a = call("ask", "@people", "None", words, [{"state": NAME, "goes": True}])` with your values beside these two, then `a.by = None`, or its ask waits for it and the agent is asked no more. `posture(a.words)` gives that dict here. `goes` says that the agent works on. When it changes, end the old call and make a new one, as `_tell` in `kits/ceiling/agent.py`.
-In the first frames after a restart `calls` is still empty, so nothing seems to be open: empty no state there. A card that cleared the numbers of its questions in that frame came back without its keys, in 2 of 2 plays.
+What the agent of your kit holds, such as a mode or a bound, reaches each window as one open call to `@people`, as `_tell` in `kits/ceiling/agent.py`: put your values beside `state` and `goes`, which says that the agent works on. Without `a.by = None` its ask waits for it, and the agent is asked no more. `posture(a.words)` gives that dict here. When it changes, end the old call and make a new one.
+In the first frames after a restart `calls` is still empty, so nothing seems to be open: empty no state there.
 Each part of the state is changed by functions of one file alone, so one search finds what an event changes. `state()` holds what JSON can, and is kept once an attribute gets another value: `own.shut = [*own.shut, path]` is kept, and `own.shut.append(path)` is not. A field that a new version adds comes with its first value.
 A dict that `@on("line")` fills is empty after each save of the file, since no line comes twice. So take what was said from `calls`, `asked` and `orders`: an effect of row 12 is the call `answer12` or `forget12`, with its words.
 
 ## What it says for him
 
-`send(say=..., to=agent)`, `send(command="/stop bash12", to=agent)`, `send(stop=name, to=agent)` and `send(answer=name, to=agent, value=...)` speak in his name. The window lets such a line out only in the step of a key or a press of his, and refuses it from a timer, from a line of the session or from a first draw. An `await choose(...)` goes on in the step of his answer, so a `send` after it goes out. For words that come after the key, `later = promise(...)` in that step, then `later("words")`.
-What he does right behind an act of his is judged by what he sent, and not by what the session has confirmed: `/resume` a moment after a stop said that nothing was stopped, in 2 of 3 runs on a busy machine, since the end of the command had not come back.
+The window lets a `send()` out only in the step of a key or a press of his, and refuses it from a timer, from a line of the session or from a first draw. An `await choose(...)` goes on in the step of his answer, so a `send` after it goes out. For words that come after the key, `later = promise(...)` in that step, then `later("words")`.
+What he does right behind an act of his is judged by what he sent, and not by what the session has confirmed: that comes later.
 Each act of a person is one function, named by what he wants: its press, its key and its command all call that one.
 Before you change words, look for each old one in all of the repository, by one search and not one for each: a check waits for it, `window.py` compares it with what a program of its kit printed, and a short word in quotes can also be a key of `state()` or an attribute, as `answers`, `marks` and `put by` were. Such a one stays, or what it is compared with changes in the same landing.
 A command of your kit's `agent.py` does what the session must do. The widget sends the command and shows what comes back, by `@on("told")`.
@@ -96,8 +96,8 @@ key = len(calls), len(running())
 if key != cache.key: cache.key, cache.rows = key, sorted(...)
 ```
 
-- What many widgets ask in one frame, such as what runs, is worked out once in it: put `@once` on a function that takes no words. Multiply before you write a filter with `show()` in it: agents, times calls, times the kits that have a say. The list of the agents asked each kit whether to hide each open call, twice for each agent: 14,750 questions and 290 ms for one frame, and 11 ms with `@once`.
-- **No frame reads the whole of a text that a call wrote, printed or gave.** What has ended changes no more, so put `@lasting` on a function of a call: it is worked out anew only when something came to that call. `short()` cuts before it reads. A widget that compared all that a program printed with all that its calls gave held a core at 96 % and made each key wait: 27.8 ms a frame, and 1.9 once it was kept.
+- What many widgets ask in one frame, such as what runs, is worked out once in it: put `@once` on a function that takes no words. Multiply before you write a filter with `show()` in it: agents, times calls, times the kits that have a say. One list took 290 ms a frame, and 11 with `@once`.
+- **No frame reads the whole of a text that a call wrote, printed or gave.** What has ended changes no more, so put `@lasting` on a function of a call: it is worked out anew only when something came to that call. `short()` cuts before it reads. One widget took 27.8 ms a frame, and 1.9 once it was kept.
 - The first draw of a thing counts too, for a turn of the wheel brings it: 1,290 million instructions where the bound is 200. Do not seek a line within a long text, `line in text`, but its words in a set of the words of that text, and only for the lines that show. A median over many turns hides such a one, so look at each turn alone.
 - Draw only the rows that fit. Slice the list first, then make the nodes.
 - `again(1 - me.now % 1)` draws at the next second, for seconds that show, and only while something runs. `spin()` of `widgets.py` asks for the next turn itself. A kit does not see the names of that file, so it writes one of its own from `again(0.12)`, as `kits/git/window.py` does. A widget that calls `again()` with nothing to show keeps a core busy all night. It holds for this step alone, since each step begins with none: in `@on` keep the hour in your state, and let the widget call `again()` until then.
@@ -106,14 +106,14 @@ if key != cache.key: cache.key, cache.rows = key, sorted(...)
 ## A wrap meets other kits
 
 - `below` can be `None`, and another kit can have made it something else. Look at `below[0]` before you go into it, and give it back untouched when it is not what you know.
-- The foot is a `row` of keys, and one `text` only while the pointer tells something. Its last cell is the free one, and who adds at the right takes that away: end a foot of your own with `text("")`, or its last key goes, such as `esc`. The foot shows its keys in order as long as they fit, so an offer that matters goes before `below`: one behind it was right in the code and never seen beside a command that ran. What `@wrap("counts")` adds goes first of all: at 66 columns it is gone as soon as something runs, so a word about work stands in `top` there. What you add at its right is a `text(..., w=...)` of its own after a `text("", grow=True)`, since `right` of a cell in a row gets only what that cell has. A kit that asked for a `text` there showed nothing for days, and no check saw it: seek its words in the real window.
+- The foot is a `row` of keys, and one `text` only while the pointer tells something. Its last cell is the free one, and who adds at the right takes that away: end a foot of your own with `text("")`, or its last key goes, such as `esc`. The foot shows its keys in order as long as they fit, so an offer that matters goes before `below`. What `@wrap("counts")` adds goes first of all: at 66 columns it is gone as soon as something runs, so a word about work stands in `top` there. What you add at its right is a `text(..., w=...)` of its own after a `text("", grow=True)`, since `right` of a cell in a row gets only what that cell has. Seek its words in the real window.
 - To change a node inside, search it by its kind and its value, as the node `"e"` whose value is the draft, and never by its place: a new frame around the input hid the words of a kit that counted places.
 - What you add to a row takes room from it. At 60 columns, leave it out.
-- A fault in a widget shows as a line and the part below stands in. It says the line of your file: read it in the images, since the window goes on.
+- A fault shows as a line that names that of your file: read it in the images, since the window goes on.
 
 ## Its check
 
-A kit holds what a person must be able to do in `WINDOWS` of its `check.py`: a name to the program of the model and a function that gets the window. `cargo xtask check window:<name>` plays it, and `window:<name>!` with its planted fault alone. Play both: a scenario that is broken itself holds under `!`, as one did for hours whose words never came.
+A kit holds what a person must be able to do in `WINDOWS` of its `check.py`: a name to the program of the model and a function that gets the window. `cargo xtask check window:<name>` plays it, and `window:<name>!` with its planted fault alone. Play both, since a scenario that is broken itself holds under `!`.
 Play `cargo xtask check names` before the first scenario, 3 s. A kit sees the names of `window.py` alone, so a name of `widgets.py`, such as `draft` for `state("draft")`, raises. When an agent gives the command, the row that says so is gone after 8 s, and the scenario tells only of words that did not come: that cost six runs.
 
 ```python
@@ -133,4 +133,3 @@ A scenario that needs files of a person gives them as a third part, `{"path belo
 What `state()` keeps goes to the disk a moment later: `w.rest(1.5)` before a `w.kill()` that it must outlive.
 After `w.type("\x1b")` wait until the view is gone before you type on: an `esc` with a letter right behind it is `alt` and that letter, so the view stays and takes all that follows. `until()` seeks in rows without the blanks at their end, and `find()` in rows with them, so a `$` never fits there. From 110 columns on the side stands in the same rows as the room and the input: a row does not end with the last word of the page.
 Seek what only the wanted state draws, since a program shows its own lines while it is written and while it runs: what an agent said is found by `\n    words`, for in the program they stand behind a line number. `find()` takes the first row that fits, so `writer +\d` finds the message `/start_agent writer` with its hour before the row of the agent. In a wide window the list stands beside the room, and the top no longer says `2 agents`. `to main +script` in the input says that the window is ready. See the check fail once, with the act that it holds taken out.
-A kit also has a `kit.toml` with `about` and `default`. The skill `kits` says the rest.

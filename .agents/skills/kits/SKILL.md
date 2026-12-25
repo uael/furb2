@@ -5,7 +5,7 @@ description: Use before you write or change a kit of furb (a folder in kits/ wit
 
 # Kits
 
-A kit gives furb one power, and furb is whole without it. This folder holds a small one that runs, `green`: it keeps a command true while the agent works. Read `green/agent.py` and `green/check.py` whole now. Each rule below names the part of it that follows the rule.
+A kit gives furb one power, and furb is whole without it. This folder holds a small one that runs, `green`: it keeps a command true while the agent works. Read `green/agent.py` and `green/check.py` whole now.
 
 See it run before you write yours. This needs no build, no daemon and no model, and takes seconds:
 
@@ -20,13 +20,13 @@ $KIT .agents/skills/kits/green --play "say(await green('make'))" hold "say('done
 
 ## 1. Is it a kit?
 
-Ask: does furb still work without it? Then it is a kit, however useful it is. The core names no kit, and `xtask/check/apart.py` breaks when it does.
+Ask: does furb still work without it? Then it is a kit, however useful it is. `xtask/check/apart.py` breaks when the core names a kit.
 When your kit needs something that the core does not give, look for the hook, the call or the `made` that gives it already. When there is none, add the general form to the core, one that a second kit would use in the same words, and never a door for yours.
 Look at what stands in `kits/` first. A verb more on a kit that has the subject is better than a second kit about it.
 
 ## 2. The files
 
-`cargo xtask new kit NAME` writes the first three. With no build, begin from a copy of `green`. A name has small letters and `_`, and is no word that `crates/furb-agent/text`, `xtask/check/orders.py` or a string of the core holds already, also without its last `s`, or `apart` is red there: `why` had 131 hits, and `git grep -i` names them in a second.
+`cargo xtask new kit NAME` writes `kit.toml`, `agent.py` and `check.py`. With no build, begin from a copy of `green`. A name has small letters and `_`, and is no word of the core, also without its last `s`: `apart` is red then, and `git grep -i` names the places first.
 
 `kits/README.md` lists each file, key, door, event and part that a kit can have. Read it whole before you write one: it takes ten minutes, and nothing of it stands again here. This is what the craft adds to it:
 
@@ -62,10 +62,10 @@ async def green(command: str, keep=True) -> str:
 - One verb does one thing that the agent wants. Turn off by an argument of the same verb, or by `stop(name)` when what runs is a call, and not by a second verb.
 - The types of a command, as `/green cargo test`, come from the annotation, else from the default, so give each argument one of them. An argument named `id`, `to`, `name`, `key` or `label` takes one word, and the text after it goes to the next one. A yes or no behind it takes nothing so: `/later ask12 no` asked for one named `ask12 no`, so a window sends `/later on=no ask12`.
 - The first sentence in `COMMANDS` puts a verb into the list of people, in a few words. A second one says to them what it does, `"Keep a command true. It runs after each change"`, since the docstring is for a model. `cargo xtask check commands` fails on a listed word that says nothing.
-- A name says what the verb does to a person who read no guide, as `drop_wish` and `pr_threads`, since names of all kits stand in one list and one program: `drop` or `account` says neither of what nor whose. When you change a name, `"old": "/new"` in `COMMANDS` still leads who types the old one. Look for the old word alone in quotes too: a line that is put together, as `"/" + what`, holds no `/old` for a search, and a pause then ended by a name that was gone.
+- A name says what the verb does to a person who read no guide, as `drop_wish` and `pr_threads`, since names of all kits stand in one list and one program: `drop` or `account` says neither of what nor whose. When you change a name, `"old": "/new"` in `COMMANDS` still leads who types the old one. Look for the old word alone in quotes too, since a line can be put together, as `"/" + what`.
 - Each name with no `_` in front that is no module goes to the agent, as a verb that it did not ask for. So `from asyncio import Event as _Event`, and `def _runs(...)`.
 - What a verb returns is told to the person who typed it, so a `say()` of the same words beside it tells him twice. Say it only when a hook ends the thing by itself.
-- An agent seldom prints what a verb returned, and then never reads it. What it needs at a later step, such as the call that comes next, goes by `to_inbox`: a small model made a kit, never saw how to hand it on, and asked the person instead.
+- An agent seldom prints what a verb returned. What it needs at a later step, such as the call that comes next, goes by `to_inbox`.
 - What cannot be done raises `Refused` with the call that works, and with the real names in it: `` `cargo tset` is not kept. Kept true, …: `cargo test` holds ``. An answer such as `False` or "nothing found" is read as done.
 - What the text says must be true at each moment. `green` awaits the first run before it says "holds".
 
@@ -75,7 +75,7 @@ The words themselves are a craft of their own: the skill `model-text`.
 
 ```python
 _kept = {}                                   # bad: empty after off and on, and a copy of the agent starts with none
-_kept = vars(me).setdefault("green", {})     # good: `me` outlives the kit, and a copy takes it along
+_kept = vars(me).setdefault("green", {})     # good
 ```
 
 Keep there what is true of the agent, in plain values. What stands in the calls, the asks or the history is read from there each time: a note beside them says something else after a copy or a compaction.
@@ -83,12 +83,12 @@ Read a setting where you use it. New settings replace `settings` and run nothing
 
 ## 5. Calls: all that is outside
 
-A file, a command, the clock, the network and chance are met through a call only: `read`, `write`, `bash`, or your own `call(kind, ..., made=...)`. So the daemon does it, a stop reaches it, and a scene can end it in any order. `open()`, `time.time()` and `random` in `agent.py` do none of that. The time is `loop().time()`, and a timer is `await asyncio.sleep(seconds)` in a program or a hook, as in `kits/patience`. A wait that must hold an ask open is a call: an ask for which nothing runs is asked again at once.
+What is outside goes through a call, so the daemon does it, a stop reaches it, and a scene can end it in any order. `open()`, `time.time()` and `random` in `agent.py` do none of that. A wait that must hold an ask open is a call: an ask for which nothing runs is asked again at once.
 
 - A raise in `made` reaches the one who awaits, so check the value there.
 - `before_reply=True` is only for what the model must have read before it goes on.
-- What a person sends can name a thing that is still being made, as a picture that gets small: give it its name at his key, since the window lets no other words go later, and let a hook on `message` and `ask` hold the reply until it stands there, by `a = bash(...); a.before_reply = True`. The wait has an end of its own and reads why nothing came, as `_comes` in `kits/sight`. To hold his message or his `enter` instead costs him the order of his words, or the words.
-- Do not follow a call with `add_done_callback`: it counts as a program that awaits it. Wrap `made`, or await it in a hook. What waits for an end reads each name as it stands then: bind it, as `def made(got, path=path)`, when a loop below gives it another value. One in `kits/memory` noted a change for another file, and each agent got that file whole again.
+- What a person sends can name a thing that is still being made, as a picture that gets small: name it at his key, and let a hook on `message` and `ask` hold the reply until it is there, with an end of its own, as `_comes` in `kits/sight`. Never hold his message or his `enter`.
+- A `made` in a loop binds each name that the loop changes, as `def made(got, path=path)`, since it runs later.
 - What a verb starts and nobody awaits is told at its end and wakes the model. What a hook starts and nobody awaits is told only when it fails, under a name that says nothing. So await each call where you know what its end means, as `_again` does.
 - An agent that begins hears `created`, then `set` for each value that differs from its default, all in half a second. So a look that begins at both finds the call of the first one in `calls` and awaits that, as `_told_by` in `kits/skills` does.
 - A timer that nobody cancels keeps a program alive that nothing can wake any more. Cancel it when what it waits for ended (`kits/patience`).
@@ -120,18 +120,12 @@ Never catch `BaseException` or a bare `except`: it eats the stop.
 
 ## 8. Another kit
 
-Reach it at the moment of use, and do without it when it is off:
-
-```python
-if "threads" in kits: kits["threads"].thread(...)
-```
-
-A name taken from it at the top is one of a kit that may be off by now, or was off when yours began. When a verb of yours is nothing without the other, begin it by `await kit("threads")`, which gives it to this agent or raises why not. The event `kit` says that one came or went.
+Reach it at the moment of use, by `if "threads" in kits:`, and do without it when it is off. A name taken from it at the top is one of a kit that may be off by now, or was off when yours began. When a verb of yours is nothing without the other, begin it by `await kit("threads")`, which gives it to this agent or raises why not.
 
 ## 9. A program of the kit
 
-What `agent.py` cannot do, such as to open a connection, stands in a program beside it, which a verb starts by `bash` from `settings['folder']`, as `kits/web` does. It runs on the Python of the machine, which can be 3.9, with nothing installed: use the standard library, and no newer syntax. It says why it failed on stderr in words that the agent can act on, and exits with 1. A program that answers for a model prints lines of JSON: read `kits/openai/openai.py` before you write one.
-What takes a second or more to open, such as a browser or a login, or must outlive one call, is held by a process that the first call starts and that answers the others at a socket, as `mcp.py hold` in `kits/mcp`: it pays from the second call on. A call still starts a Python to reach that socket, 0.1 to 0.3 s on a busy Mac, so holding what opens faster gains nothing. No session ends that process: it ends itself after ten minutes with no request, so also after a kill, and one that finds its socket dead starts the next.
+What `agent.py` cannot do, such as to open a connection, stands in a program beside it, as in `kits/web`. It says why it failed on stderr in words that the agent can act on, and exits with 1. A program that answers for a model prints lines of JSON: read `kits/openai/openai.py` before you write one.
+What takes a second or more to open, such as a browser or a login, or must outlive one call, is held by a process that the first call starts and that answers the others at a socket, as `mcp.py hold` in `kits/mcp`: it pays from the second call on. No session ends that process: it ends itself after ten minutes with no request, and one that finds its socket dead starts the next.
 A request that ran out of time may have been done there: before a verb tries again, let it ask the server for the thing, or send a key that makes the second try the same one.
 `try.py` runs it against a stand-in server on this machine, with a planted fault for each case: it closes in the middle, answers late, answers nonsense. The head of `kits/web/try.py` shows how `cargo xtask check` finds it.
 
@@ -169,6 +163,6 @@ All that `check.py` may define. These names are taken, so a scene that is called
 
 1. `--play` the whole life once: use it, let it fail, `off`, `on`, `copy`, a compaction. Read what the agent reads.
 2. Show the verb with its docstring alone to a fresh model and ask when it would call it and what it gets (`model-text` says how).
-3. `cargo xtask check` proves what you touched. With no build, `cargo xtask check kit:NAME commands apart names size` says most of it. When `size` says that an agent carries too much, move what no model calls below the line, before you cut a power.
+3. `cargo xtask check` proves what you touched. When `size` says that an agent carries too much, move what no model calls below the line, before you cut a power.
 4. Write a skill into `skills/` when a verb needs more than its docstring: how to do the work well with it, and not what the verb does.
 5. Ask one last time what a person sees of it: a kit that works in silence is one that nobody trusts, and one that tells each step is one that is turned off.
