@@ -37,7 +37,7 @@ def _begun(texts, Walk, name, *given):
 def speaker(texts, Walk):
   """The first agent, whatever its name, makes the one that speaks once, and no other agent does."""
   w = _begun(texts, Walk, "product")
-  if [w.open[n][2] for n in w.runs("talk")] != [["voice", {"begin": {"model": "sonnet/low", "given": {"by": "product", "voice": True, "kept": True}, "source": "", "row": 0}}]]: return f"it makes {w.open}"
+  if [w.open[n][2] for n in w.runs("talk")] != [["voice", {"begin": {"model": "sonnet/low", "given": {"by": "product", "voice": True, "kept": True, "kit": "voice"}, "source": "", "row": 0}}]]: return f"it makes {w.open}"
   w.comes("\n# newer"); w.give(w.runs("talk")[0], "voice"); w.comes("\n# newest")
   if w.runs("talk") or w.runs(): return f"it makes one more: {w.open}"
   w = _begun(texts, Walk, "main")
