@@ -18,7 +18,7 @@ def models_():
   names = {how.get("model") for how in agents.values() if not how.get("ended")} | {k["value"] for k in me.config["keys"] if k["key"] == "model"}
   for name in sorted(filter(None, names - {of[0] for of in stuck})):
     one = ready(name)
-    if every and not one.get("ready"): way = show("mends", one) if one else ""; yield wrong_(name, one.get("why") or "no kit that is on answers for this model", "repair it" if way else "change model", None if way else lambda: press("f2"), way or "/model", goes=True)
+    if every and not one.get("ready"): way = show("mends", one) if one else ""; yield wrong_(name, one.get("why") or "no kit answers for this model", "repair it" if way else "change model", None if way else lambda: press("f2"), way or "/model", goes=True)
 def named_(those): return ("Agent" + "s" * (len(those) > 1) + " ") * (len(those) < 4) + listed_(those)
 def listed_(those): return " and ".join(filter(None, [", ".join(those[:-1]), those[-1]])) if len(those) < 4 else many(len(those), "agent")
 
@@ -134,7 +134,12 @@ def _(*_):
   if p: own.find = p.value
 @on("drawn")
 def _(*_):
-  """Why a kit is off is told in a notice alone, and is kept here. A repair can load the kits anew, which ends each list: his comes back."""
+  """A repair can load the kits anew, which ends each list: his comes back."""
+  if own.open and not list_() and not dialogs: show("lists", "Doctor", "Search what does not work", own.find); list_().on = True; again(0)
+
+@on("line", "key", "drawn")
+def hears_(*_):
+  """Why a kit is off is told in a notice alone, which a slow machine can end before the first frame. So it is kept as soon as anything comes."""
   for said, *_ in notices:
     if (m := re.match(r"window\.py of (\w+) has an error, so it is off until it changes: ", said)) and own.drawn.get(m[1]) != said[m.end():]: own.drawn = {**own.drawn, m[1]: said[m.end():]}
-  if own.open and not list_() and not dialogs: show("lists", "Doctor", "Search what does not work", own.find); list_().on = True; again(0)
+hears_()

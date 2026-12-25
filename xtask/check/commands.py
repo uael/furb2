@@ -207,13 +207,13 @@ def uncounted(text):
 
 def doors(walk, seen, name, f):
   """What is wrong with one function, through both of its doors."""
-  if name in HIS:
+  if name in HIS:  # with TELLS he reads more than "done", which its kit judges in a scene
     after = lambda work, *words: apart(lambda: (HIS[name] and given(walk, HIS[name]), walk.sent.clear(), work(walk, *words))[2])
     for line, words in cases(walk, name, f):
       (sent, (how, end)), (_, answers) = after(called, name, words), after(given, line)
       seen[how if how != "refuses" else "ends"] += 1  # its good end is that of the person
       if how != "refuses" or without(walk, sent): yield f"{name}(**{words}) is of a person alone, and a program {how} with {end!r} and sends {sent}"[:700]
-      if answers != ["done"]: yield f"{line} of a person is answered {answers}"[:700]
+      if answers != ["done"] and name not in TELLS: yield f"{line} of a person is answered {answers}"[:700]
     return
   ends, end = [], ""
   for line, words in cases(walk, name, f):

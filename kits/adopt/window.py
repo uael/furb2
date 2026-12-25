@@ -1,0 +1,157 @@
+"""adopt, in the window: /import shows what another program holds in this project and furb can take over. Each change stands there whole before it is written, and /import undo takes all of it back."""
+own = state("adopt", open=False, find="", page="", up=0, more=False, last=None)  # last: what the folder gave, so nothing goes from the screen while it is read again, also when a setting loads the kits anew
+had = types.SimpleNamespace(sent={}, wrong={}, said="", since=0.0, got=None, old=None, told=False)  # sent: when he asked for what, by the id of the proposal. wrong: why it was not done, till he asks again, and said the last answer. got: the last answer, and old the one before he asked again at since. told: a command of his ended, and what it did is read
+KEYS_ = "kits.guard.rules", "kits.guard.on", "kits.guard.keeps", "kits.guard.others", "kits.mcp.on", "kits.mcp.servers", "kits.memory.also"  # those of _KEYS in agent.py
+FIRST_ = "furb can take over"  # its rows are the ones that wait for him
+UNDOES = "Taking it back"
+HEADS = {"kits.guard.rules": "Commands", "kits.guard.on": "The rules hold", "kits.mcp.servers": "Servers", "kits.mcp.on": "Agents can use them"}  # shorter than the names of the settings, below the title of a change
+ASKS = "Look at how this project works and propose in /import what furb can take over or do better here. Read furb://kits/adopt/guide.md first: it says how."
+
+def got_():
+  """What stands in the folder of the session, by the settings of now. A proposal of an agent can name more settings, and look.py then says it all once more."""
+  more = [key for one in (own.last or {}).get("kept", {}).get("proposed", {}).values() for key, *_ in one["sets"]]
+  names_ = {*KEYS_, *more}
+  got = look(kit="adopt", said={"keys": {k["key"]: [k["value"], k["file"] or ""] for k in me.config["keys"] if k["key"] in names_}})
+  if got and got is not had.got:
+    had.got = own.last = got
+    if had.told: had.told = False; had.sent.clear()
+  return own.last
+def anew_():
+  for key, one in seen.items():
+    if key.startswith('{"kit": "adopt"'): one["at"] = 0
+  had.old, had.since = had.got, me.now
+def reads_(else_=""): return "Reading it again" if had.got is had.old and me.now - had.since < 10 else else_
+def every_(): got = got_() or {}; return [*got.get("found", []), *got.get("left", [])]
+def page_(): return next((one for one in every_() if one["id"] == own.page), None)
+def list_(): return next((d for d in dialogs if getattr(d, "only", "") == "Import"), None)
+
+def sends(line, does, *ids):
+  """Send a command for him, and show at its rows what it does meanwhile."""
+  for id in ids: had.sent[id] = me.now, does; had.wrong.pop(id, None)
+  send(command=line, to=view.agent)
+def takes(*those): sends(f"/take_import at={time.strftime('%Y-%m-%d', time.localtime(me.now + me.offset))} " + " ".join(f"{one['id']}:{one['sha']}" for one in those), "Writing it", *[one["id"] for one in those])
+def works_on(id):
+  """What a command of his does to this one at the moment, or ""."""
+  at, does = had.sent.get(id, (-99, ""))
+  return does if me.now - at < 60 else ""
+def closes_():
+  own.open, own.page = False, ""
+  for p in [p for p in dialogs if p is list_() or type(p).__name__ == "Offer"]: dialogs.remove(p)
+def changes(one): closes_(); emit("fill", f"Change the proposal “{one['title']}” of /import: ")
+def asks_(): closes_(); send(say=ASKS, to=view.agent)
+
+def heads_(said):
+  """Where the lines below it go: a setting by its name for people, or a file."""
+  key, _, at = said.partition(" in ")
+  if key in HEADS: return text((HEADS[key], "bold"), (f"  {said}", "faint"), lead="  ", cut=True)
+  title = next((k["title"] for k in me.config["keys"] if k["key"] == key and k.get("title")), "")
+  return text((title or said, "bold"), (f"  {said}" * bool(title), "faint"), lead="  ", cut=True)
+
+def turns_(said, how):
+  """A kit that goes on or off, in one row."""
+  key, was, now_ = said.partition(" in ")[0], *how.split(" > ")
+  return text((HEADS.get(key) or f"The kit {key[5:-3]}", "bold"), (f"  {was} ", "dim"), icon("next"), (now_, "good" if now_ == "on" else "bad"), (f"  {said}", "faint"), lead="  ", cut=True)
+
+class Offer(View):
+  """One change, whole: why, and each line that it writes. enter takes it."""
+  back = "back"
+  def sheet(self):
+    if not (one := page_()): return sheet("Import", text(("This is no longer proposed" if own.last else "Reading this project", "dim"), lead="  "))
+    ids = [each["id"] for each in got_()["found"]]
+    at = ids.index(one["id"]) if one["id"] in ids else -1
+    wrong = had.wrong.get(one["id"], "")
+    rows, high = one["diff"].split("\n"), max(4, me.height - 20 - len(one["not"]) - 4 * bool(wrong or works_on(one["id"])))
+    rows = [each for n, row in enumerate(rows) for each in ([""] * (n > 0 and row[:2] in ("@ ", "= ")) + ([row + "\n" + rows[n + 1]] if row[:2] == "= " else [] if n and rows[n - 1][:2] == "= " else [row]))]  # how a switch stands goes into its own row
+    own.up = max(0, min(own.up, len(rows) - high))
+    lines = [heads_(row[2:]) if row[:2] == "@ " else turns_(*row[2:].split("\n")) if row[:2] == "= " else text((row, {"+": "good", "-": "bad"}.get(row[:1], "dim")), lead="  ", cut=True, char=True) for row in rows[own.up:own.up + high]]
+    more = len(rows) - own.up - high; own.more = more > 0
+    under = [text((f"{many(more, 'more line')} below", "faint"), lead="  ")] * (more > 0) + ["", *[text((f"Not taken: {why}", "warn"), lead="  ", measure=READS) for why in one["not"]]] * bool(one["not"]) + ["", text((works_on(one["id"]), "dim") if works_on(one["id"]) else (wrong, "bad"), lead="  ", measure=READS)] * bool(wrong or works_on(one["id"]))
+    return sheet(one["title"], text(one["why"], lead="  ", measure=READS), "", *lines, *under, told=f"{at + 1} of {len(ids)}" * (at >= 0 and len(ids) > 1))
+  def move(self, by): own.up += by
+  def keys(self):
+    if not (one := page_()) or works_on(one["id"]): return []
+    left = [each for each in got_()["found"] if each["id"] != one["id"]]
+    out = one["id"] in [each["id"] for each in got_()["left"]]
+    keys_ = [("enter", "take", lambda: takes(one)), ("c", "change", lambda: changes(one)), ("l", "propose again" if out else "leave", lambda: (sends(f"/leave_import id={one['id']}" + " on=no" * out, "Bringing it back" if out else "Leaving it out", one["id"]), self.end()))]
+    return keys_ + [("a", f"take all {len(left) + 1}", lambda: takes(one, *left))] * bool(left and not out) + [("pagedown", "read on", lambda: self.move(5))] * own.more
+  def end(self): super().end(); own.page = ""; opens_()
+def looks(id): own.page, own.up = id, 0; Offer.open()
+
+def row_(name, does, about, under, says=("look at it", ""), also=None, stays=True):
+  one = deed(name, does, about=about, group="Import", rare=True, stays=stays, tells=("", ""), says=says, also=also)
+  one.under = under
+  return one
+
+@wrap("deeds")
+def _(below):
+  """What furb can take over comes first, then what only an agent can judge, what was taken and what works already."""
+  if not (p := list_()): return below
+  p.counts = lambda those: f"{len([one for one in those if one.under == FIRST_])} to take"
+  if not me.config["keys"]: again(0.3); return below
+  for n, head in enumerate((FIRST_, "What needs judgment", "Taken", "Left out", "Works already")): p.kept.setdefault(head, n)
+  if not (got := got_()): again(0.5); return [*(below or []), row_("Reading this project", lambda: None, "", "Import", ("", ""))]
+  if "why" in got: return [*(below or []), row_("This project cannot be read", anew_, reads_(got["why"]), "Import", ("look again", ""))]
+  rows = []
+  for head, those in (FIRST_, got["found"]), ("Left out", got["left"]):
+    for one in those:
+      if works_on(one["id"]): again(1)
+      rows.append(row_(one["title"], lambda id=one["id"]: looks(id), had.wrong[one["id"]] if one["id"] in had.wrong else does if (does := works_on(one["id"])) and does != UNDOES else one["brief"][:1].upper() + one["brief"][1:] if " " in one["brief"].split(",")[0] else one["brief"], head, ("look at it", "take it"), lambda one=one: takes(one)))
+  asks = got["asks"]
+  rows.append(row_("Ask an agent to look", asks_, (" and ".join(filter(None, [", ".join(asks[:-1]), asks[-1]])) if asks else "Habits that a setting or a kit can hold") + ". It proposes and writes nothing", "What needs judgment", ("ask it", ""), stays=False))
+  rows += [row_(one["title"], lambda id=one["id"]: sends(f"/undo_import id={id}", UNDOES, id), UNDOES if works_on(one["id"]) == UNDOES else had.wrong[one["id"]] if one["id"] in had.wrong else time.strftime("On %-d %B", time.strptime(one["at"], "%Y-%m-%d")) if one["at"] else "", "Taken", ("take it back", "")) for one in got["taken"]]
+  if got["works"]: rows.append(row_(", ".join(got["works"]), anew_, reads_(), "Works already", ("look again", "")))
+  return [*(below or []), *rows]
+
+def opens_():
+  own.open = True
+  if not list_(): show("lists", "Import", "Search what furb can take over", own.find)
+  list_().on = True
+
+@command
+def import_(what=""):
+  """Bring a project from Claude Code, Codex, Cursor or another program. Each change is shown before it is written, and undo takes them back"""
+  if what.strip() == "undo": return sends("/undo_import", UNDOES, *[one["id"] for one in (own.last or {}).get("taken", [])])
+  if not own.open: own.last = None
+  own.find = what; anew_(); opens_()
+known_as("import", "migrate", "adopt")
+
+@on("told")
+def _(line, said):
+  """What a command did stands in the folder now, so it is read again."""
+  if re.match(r"/(take|leave|undo)_import\b", str(line)): had.told = True; anew_(); again(0); own.page and not Offer.shown() and Offer.open(); goes_on(); wrong_(plain(str(said)).strip())
+@on("ran")
+def _(line, failed):
+  """What was not done says why at its own rows, since the answer stands behind them."""
+  if failed and re.match(r"/(take|leave|undo)_import\b", str(line)): had.wrong.update({id: had.said for id in had.sent if id not in had.wrong})
+def wrong_(said):
+  """Of several that he took at once each has a line, by its title, with 'taken' or why not."""
+  first = lambda text: text[:1].upper() + text[1:]
+  had.said = first(said)
+  for one in every_():
+    for row in said.split("\n") if one["id"] in had.sent else []:
+      if row.startswith(f"{one['title']}: ") and not row.startswith(f"{one['title']}: taken"): had.wrong[one["id"]] = first(row[len(one["title"]) + 2:].rstrip("."))
+def goes_on():
+  """The page of what he took gives way to the next one, and the list comes back after the last."""
+  if (p := Offer.shown()) and page_() is None: p.end()
+
+@on("key", "type", "click")
+def _(*_):
+  p = list_(); own.open = bool(p or Offer.shown())
+  if p: own.find = p.value
+@on("drawn")
+def _(*_):
+  """A setting that changes loads the kits anew, which ends the list: his comes back, below the page that he reads. A page whose proposal is gone gives way."""
+  if own.open and not list_() and not Offer.shown() and not dialogs: opens_(); again(0)
+  if Offer.shown() and own.last and not page_() and not works_on(own.page): Offer.shown().end(); again(0)
+
+@wrap("hides")
+def _(below, a):
+  """The record that undo needs is no change of his files."""
+  return below or a.kind == "write" and "/imports/" in str(a.words[0]) and str(a.words[0]).endswith(".json")
+
+@wrap("talk")
+def answers_only(below, i, on=False, high=0):
+  """What /import sends for him leaves no row with its digests: the answer names what came of it. The list shows what is left out, so of that no answer stays either. What went wrong stays."""
+  if getattr(i, "plain", False) and i.text.startswith(("/take_import ", "/leave_import ", "/undo_import")): return None
+  if getattr(i, "answers", False) and i.about.startswith("/leave_import") and not getattr(i, "failed", False): return None
+  return below
