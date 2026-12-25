@@ -487,8 +487,9 @@ impl Log {
   /// The text of a question that the agent was asked, by its name, and who asked it.
   pub fn heard(&self, name: &str) -> Result<Option<(String, String)>> { entries::heard(self.db()?, name) }
 
-  /// What the agent heard and did since its model was last asked, which [`Log::sent`] does not hold yet, each with its row.
-  pub fn since(&self) -> Result<Vec<(i64, String)>> { entries::since(self.db()?) }
+  /// What the agent heard and did since its model was last asked, which [`Log::sent`] does not hold yet, each with its row, and before them
+  /// the row of that request, or 0. What [`Log::sent`] gives with no `before` changes only when that row does. With `kind` only the entries of that kind.
+  pub fn since(&self, kind: Option<&str>) -> Result<(i64, Vec<(i64, String)>)> { entries::since(self.db()?, kind) }
 
   /// Each time that the agent let go of its past, the oldest first: the row, its time, and how many tokens the last reply that had ended had read,
   /// or 0 when the agent told none. What it left when it went back is not among them. [`Log::sent`] before such a row gives the past that it cut.

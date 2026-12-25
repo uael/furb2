@@ -67,22 +67,20 @@ pub(crate) fn heard(db: &Connection, name: &str) -> Result<Option<(String, Strin
   Ok(ask.query_row(params![calls::row(name).unwrap_or(0), name], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
 }
 
-/// The rows since the last request of its model, on the line that the agent goes on from.
-pub(crate) fn since(db: &Connection) -> Result<Vec<(i64, String)>> {
+/// The row of the last request of its model, or 0, and the rows since then on the line that the agent goes on from. They come first and in order, as in
+/// `CHANGES`: the texts are the answers of commands, and SQLite wrote them to the disk to sort them.
+pub(crate) fn since(db: &Connection, kind: Option<&str>) -> Result<(i64, Vec<(i64, String)>)> {
   let mut last = db.prepare_cached("select max(row) from log where row between ? and ? and kind = 'reply' and cause > 0")?;
-  let mut ask = db.prepare_cached("select row, said from entry where row between ? and ? and undone is null and kind in ('ask', 'message', 'command', 'answered', 'done', 'bash', 'write', 'answer', 'forget') order by row desc")?;
-  let mut told = Vec::new();
+  let mut ask = db.prepare_cached("select row, said from entry where row in (select row from log where row between ?1 and ?2 and undone is null
+    and kind in ('ask', 'message', 'command', 'answered', 'done', 'bash', 'write', 'answer', 'forget') and (?3 is null or kind = ?3)) order by row desc")?;
+  let (mut asked, mut told) = (None, Vec::new());
   for (from, upto) in line(db, None)? {
-    let asked: Option<i64> = last.query_row([from, upto], |r| r.get(0))?;
-    for one in ask.query_map([asked.map_or(from, |row| row + 1), upto], |r| Ok((r.get(0)?, r.get(1)?)))? {
-      told.push(one?);
-    }
-    if asked.is_some() {
-      break;
-    }
+    if asked.is_some() { break }
+    asked = last.query_row([from, upto], |r| r.get(0))?;
+    told.extend(ask.query_map(params![asked.map_or(from, |row: i64| row + 1), upto, kind], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?);
   }
   told.reverse();
-  Ok(told)
+  Ok((asked.unwrap_or(0), told))
 }
 
 /// Each time that the agent let go of its past, on the line that it goes on from. `sizes` keeps how large its past was at each, since that stands
@@ -174,7 +172,7 @@ pub(crate) fn first(db: &Connection, after: i64) -> Result<Option<(String, Optio
 #[cfg(test)]
 mod tests {
   use crate::tables::{ENTRY, TABLES};
-  use super::{WORKS, first};
+  use super::{WORKS, first, since};
   use rusqlite::{Connection, StatementStatus};
 
   /// What an agent works with is asked at each of its replies, so it must cost the same after ten answers and settings as after ten thousand.
@@ -213,5 +211,19 @@ mod tests {
     db.execute(r#"insert into log(row, cause, at, kind, key, said) values(4, 0, 0, 'message', '@bob 1', '["message","@bob","","","two"]')"#, []).unwrap();
     assert_eq!(first(&db, 0).unwrap(), Some(("one".to_owned(), Some("@ann".to_owned()))));
     assert_eq!(first(&db, 3).unwrap(), Some(("two".to_owned(), Some("@bob".to_owned()))));
+  }
+
+  #[test]
+  fn what_came_since_the_last_request_comes_in_order_and_by_its_kind() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(TABLES).unwrap();
+    db.execute_batch(ENTRY).unwrap();
+    for (row, cause, kind) in [(1, 0, "message"), (2, 1, "reply"), (3, 0, "done"), (4, 3, "forget"), (5, 0, "message"), (6, 0, "kit")] {
+      db.execute("insert into log(row, cause, at, kind, said) values(?1, ?2, 0, ?3, ?1)", (row, cause, kind)).unwrap();
+    }
+    let rows = |kind| since(&db, kind).unwrap().1.into_iter().map(|(row, _)| row).collect::<Vec<_>>();
+    assert_eq!(rows(None), [3, 4, 5]);
+    assert_eq!(rows(Some("forget")), [4]);
+    assert_eq!(since(&db, None).unwrap().0, 2);
   }
 }

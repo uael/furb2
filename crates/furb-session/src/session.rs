@@ -176,6 +176,9 @@ pub(crate) struct Session {
   /// What it ran on as it gave its place away, so its wake asks the log for none of it: from a cold disk that held the loop for up to 0.2 s.
   /// One that rests keeps none, since it can do so for days and there can be hundreds.
   texts: Option<Texts>,
+  /// The name and the length of each turn of the request in this row. A window asks again and again how full an agent is, and its some 200 requests
+  /// come from as many places of the disk, up to a second for the loop.
+  sizes: (i64, Vec<(String, usize)>),
   queue: VecDeque<(Event, u8)>,
   /// How often the event of this step was cut before.
   cuts: u8,
@@ -345,7 +348,7 @@ impl Session {
     let mut session = Self {
       names, also: also(&name), name, id, known, works: News::new(works), commands: 1, writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, places, held: Held::new(folder.join("log")), size: Memory::size(&folder.join("log")), folder, row, at, streams: BTreeMap::new(), tails: BTreeMap::new(),
-      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, said: None, first, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, long: None, life: None, texts: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
+      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, said: None, first, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, long: None, life: None, texts: None, sizes: (0, Vec::new()), queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
     // It hears first that its log was lost, so no name of a call that was lost with it is given again.
@@ -1714,10 +1717,13 @@ impl Session {
   /// What its model reads, in bytes: each part that stands before its turns, then its turns by their names without the number at the end, and
   /// whether it let go of a part of them since its last reply. Then each time that it did so before.
   pub(crate) fn context(&mut self) -> Result<Value> {
-    let sent = self.log.sent(None)?;
-    let part = |turn: &RawValue| (serde_json::from_str::<(String, IgnoredAny)>(turn.get()).map_or_default(|(name, _)| name), turn.get().len());
-    let (mut parts, mut cut) = (sent.iter().map(|turn| part(turn)).collect::<Vec<_>>(), false);
-    for (_, said) in self.log.since()?.iter().filter(|(_, said)| kind(said) == "forget") {
+    let (asked, forgets) = self.log.since(Some("forget"))?;
+    if self.sizes.0 != asked {
+      let part = |turn: &RawValue| (serde_json::from_str::<(String, IgnoredAny)>(turn.get()).map_or_default(|(name, _)| name), turn.get().len());
+      self.sizes = (asked, self.log.sent(None)?.iter().map(|turn| part(turn)).collect());
+    }
+    let (mut parts, mut cut) = (self.sizes.1.clone(), false);
+    for (_, said) in &forgets {
       // The log of an older furb can hold one with other words.
       let Ok(Forgets(_, _, stay, text, _)) = serde_json::from_str(said) else { continue };
       parts.retain(|(name, _)| stay.contains(name));

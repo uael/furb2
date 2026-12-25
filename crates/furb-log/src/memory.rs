@@ -33,8 +33,8 @@ fn put(memory: &Memory, new: &Path) -> io::Result<()> {
     let (Some(first), Some(bytes)) = (run.first(), rest.split_off(..run.len() * PAGE)) else { return Err(ErrorKind::UnexpectedEof.into()) };
     file.write_all_at(bytes, (FRONT + first * PAGE) as u64)?;
   }
-  // It waits for no disk: after a loss of power its sum tells what is not whole, and its agent plays the past. A sync of each save held up those
-  // of the logs, on which every command and answer waits.
+  // It waits for no disk: after a loss of power its sum tells what is not whole, and its agent plays the past. A sync of each save held up
+  // those of the logs, on which every command and answer waits.
   Ok(())
 }
 

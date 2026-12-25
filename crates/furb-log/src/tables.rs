@@ -117,7 +117,7 @@ pub(crate) fn sync(log: &Path) -> Result<()> {
   // The words of people come there with it, since they stand in for its last rows when it is lost.
   let last = spares::beside(log, "-wal");
   files::sync(&[log.with_file_name("words.jsonl"), last.clone()]).map_err(|why| Fault(format!("the disk does not take the last writes of {}: {why}", log.display())))?;
-  // Not at the commit, since the loop of a session commits: 315 agents that went on at once held it up for a fifth of the first nine seconds.
+  // Not at the commit, since the loop of a session commits: 315 agents that went on at once held it up for a fifth of the first 9 seconds.
   // The folder can be gone by now, with its agent.
   files::there(lay(&last)).map(drop).map_err(Fault::at(&last))
 }
@@ -127,8 +127,8 @@ pub(crate) fn fold(log: &Path) -> Result<()> {
     let db = Connection::open_with_flags(log, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     db.execute_batch(COMMITS)?;
     db.query_row("pragma wal_checkpoint(passive)", [], |_| Ok(()))?;
-    // The first write after it begins that file anew, and waits until the disk has its head. In the next commit that took a third of the time of
-    // a loop with 300 agents, so it is this one, which changes nothing.
+    // The first write after it begins that file anew, and waits until the disk has its head. In the next commit that took a third of the
+    // time of a loop with 300 agents, so it is this one, which changes nothing.
     db.pragma_update(None, "user_version", VERSION)?;
   }
   Ok(())

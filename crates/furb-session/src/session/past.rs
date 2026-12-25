@@ -25,7 +25,7 @@ impl Session {
         parts.push(format!("#{part}\n{said}\n\n"));
       }
     }
-    let since = if upto.is_none() { self.log.since()? } else { Vec::new() };
+    let since = if upto.is_none() { self.log.since(None)?.1 } else { Vec::new() };
     parts.extend(since.iter().map(|(row, said)| plain(&self.name, *row, said)));
     Ok(Some(parts.concat()))
   }
