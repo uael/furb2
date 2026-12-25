@@ -203,11 +203,11 @@ class Accounts:
     return [key for key in ('all', self.model) if key in known['until']]
 
   def opens(self, name):
-    """When the account opens by what Claude said, while until() can be sooner, or None when nobody knows."""
+    """When the account opens by what Claude said, or None when nobody knows. until() can be sooner, and is later when an ask just tried the account: it did not open, and nobody asks before."""
     known = self.limits(name)
     ends = [(known.get('opens') or {}).get(key) for key in self.full(known)] + [self.out.get(name, (0, None))[1]] * (name in self.out)
     known = max(ends) if ends and None not in ends else None
-    return known if known is None or known > time.time() else self.until(name)  # it did not open, and one ask alone tries it: the time of that is over
+    return None if known is None else max(known, self.until(name))
 
   @contextlib.contextmanager
   def changes(self, name):

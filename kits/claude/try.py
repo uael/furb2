@@ -270,7 +270,7 @@ CASES = {
   'another model': ({'accounts': [A], 'fallback': 'openrouter/x'}, [], r'\Alimit: .*a is at its limit until .*\[\d+ openrouter/x\]', ("if settings.get('fallback')", "if None")),
   'lifted': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("and not sooner()", "")),
   'a reset that passed': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("5 if end > time.time() - 60 else 300", "300")),
-  'a limit that is over': ({'accounts': [A]}, REPLY, None, (" if known is None or known > time.time() else self.until(name)", "")),
+  'a limit that is over': ({'accounts': [A]}, REPLY, None, ("else max(known, self.until(name))", "else known")),
   'a full account is tried by one': ({'accounts': [A]}, REPLY, None, ("if account and not accounts.takes(account['name']):", "if False:")),
   'a full account is tried each minute': ({'accounts': [A]}, REPLY, None, ("if full and not free:", "if False:")),
   'a full account that opens': ({'accounts': [A]}, REPLY, None, ("tidy(begun, accounts.speaks, lambda: accounts.answers(name, since)", "tidy(begun")),
@@ -931,18 +931,21 @@ def wrong(folder, program, case):
     one, two = sorted(map(float, read(folder, 'times').split()))
     return two - one < 2.9 and 'two asks wrote the same start at once, %.2f s apart' % (two - one)
   if case == 'a limit that is over':  # one ask tries the account, and each other one names the time of its own try
-    known, now = os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'), time.time()
+    known = os.path.join(folder, 'state/furb/claude/accounts/a/limits.json')
     os.makedirs(os.path.dirname(known), exist_ok=True)
-    with open(known, 'w') as file:
-      json.dump({'resets': 0, 'until': {'all': now - 5}, 'opens': {'all': now - 5}, 'why': 'at its limit until X', 'asked': now, 'tried': now}, file)
-    child = ask(folder, program, case, GROWN[:3])
-    late = threading.Timer(15, lambda: child.poll() is None and os.killpg(child.pid, signal.SIGKILL))
-    late.start()
-    told = next((json.loads(line) for line in child.stdout if '"until"' in line), {})
-    late.cancel()
-    child.poll() is None and os.killpg(child.pid, signal.SIGKILL)
-    child.communicate()
-    return (told.get('until') or 0) <= now and 'an ask waits for a time that is over: %s' % told
+    for opens in -5, 20:  # also when it opens before that try
+      now = time.time()
+      with open(known, 'w') as file:
+        json.dump({'resets': 0, 'until': {'all': now - 5}, 'opens': {'all': now + opens}, 'why': 'at its limit until X', 'asked': now, 'tried': now}, file)
+      child = ask(folder, program, case, GROWN[:3])
+      late = threading.Timer(15, lambda: child.poll() is None and os.killpg(child.pid, signal.SIGKILL))
+      late.start()
+      told = next((json.loads(line) for line in child.stdout if '"until"' in line), {})
+      late.cancel()
+      child.poll() is None and os.killpg(child.pid, signal.SIGKILL)
+      child.communicate()
+      if (told.get('until') or 0) < now + 59:
+        return 'an ask names a time at which nobody asks: %s' % told
   if case.startswith('a full account'):  # four agents wait, and he lifts the limit by hand
     known, starts = os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'), lambda: len(read(folder, 'starts').split())
     def since():
@@ -1137,6 +1140,7 @@ PARTS = {  # what no single ask shows: what plays it, and its planted faults
   'accounts': (left, (("until=dict.fromkeys(known['until'], 0), ", ''), ("if self.settings['order'] == 'reset' else lambda", "if False else lambda"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"), ('yet\']) + free)', 'yet\']))'))),
 }
 MORE = {  # further planted faults of a case
+  'a limit that is over': (('max(known, self.until(name))', '(known if known > time.time() else self.until(name))'),),
   'pieces': (("save(path, json.dumps(dict(kept, **{model: one})))", "save(path, '{}')"), ('version=version, ', '')),  # which version answered
   'a long reply': (("self.child and self.child.kill()", "pass"), ("      self.since = at\n", ""), ("self.read.append(got)", "pass"), ("done['usd'] *=", "done['usd'] +="), ('0.05 if', '0.1 if')),
 }
