@@ -1,0 +1,18 @@
+smooth: holds (73.9 s, 19 of processor)
+builds: fails (74.8 s, 110 of processor)
+  soon: a newer build ran and had answered after [12.6, 3.8] seconds
+  hand: a window started a daemon by itself in 0.2 s after the one before was gone for good
+  a build that cuts a bash: the command was cut: ["done", "bash56", [137, ""], null]
+  three builds took over, and the door was shut for 1398 ms at most
+  three builds took over, and the door was shut for 1317 ms at most
+  three builds took over, and the door was shut for 1079 ms at most
+  a build that cuts a reply: a reply was cut: ["done", "reply103", null, "the program that asks the model ended with code 137 and gave no reason"]
+  a build that cuts a program: the answer is [('["answer", "ask21", "ask21", "0"]',)]
+  both: TimeoutError: no build de0b6b41e999400-1acde48 at work in 60 s, with the daemon alive. It wrote: . Open: 
+drives-4: holds (5.7 s, 1 of processor)
+control: holds (7.3 s, 6 of processor)
+accept: holds (1.1 s, 0 of processor)
+reload_places: holds (32.6 s, 24 of processor)
+laws-1: holds (120.3 s, 36 of processor)
+
+builds: holds, and failed before on the same files: chance or a busy machine breaks it (39.9 s, 100 of processor)
