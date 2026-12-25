@@ -1,0 +1,20 @@
+hands: fails (4.6 s, 5 of processor)
+  Traceback (most recent call last):
+    File "/home/runner/work/furb2/furb2/xtask/check/hands.py", line 368, in <module>
+      if __name__ == "__main__": main(sys.argv[1:])
+                                 ~~~~^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/hands.py", line 364, in main
+      elif not fault(law, kits, plant): bad.append(f"NOT SEEN {called}: what was planted")
+               ~~~~~^^^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/hands.py", line 291, in fault
+      try: law(change, *[kits] * (kits is not None))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/hands.py", line 296, in fades
+      h = Hand(change); h.entry("say", "room", "", "", "a red door"); h.step(); assert "dimmed" not in h.page and "red door" in h.page, h.page[:900]
+    File "/home/runner/work/furb2/furb2/xtask/check/hands.py", line 33, in __init__
+      kernel.begin(self.text(WIDGETS / "window.py"), [["furb", "".join(f"\x0c{p.name}\n{self.text(p)}" for p in own)]], {})
+                   ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/runner/work/furb2/furb2/xtask/check/hands.py", line 46, in text
+      if said.count(old) != 1: raise LookupError(f"the place of a planted fault stands {said.count(old)} times in {path.name}: {old}")  # no AssertionError: that one says that a law saw the fault
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  LookupError: the place of a planted fault stands 0 times in window.py: isinstance(d, Dialog) and d.on for d in dialogs
