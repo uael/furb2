@@ -1584,6 +1584,7 @@ def back(s):
   s.answer(s.ask("a", "x = 1\nanswer(1)")); s.rest()
   here = s.ask("b", "x = 2\n" + KEPT + "await bash('echo two > a; echo new > made; mkdir -p deep/er; echo d > deep/er/f')\nanswer(2)")
   s.answer(here); s.rest()
+  s.until("time between its commands and a change by hand, for the same clock", 10, lambda: time.time() > (s.work / "made").stat().st_ctime + 3)
   (s.work / "own").write_text("changed\n")
   s.until("time between that change and the next command, which a clock of whole seconds tells apart", 10, lambda: time.time() > (s.work / "own").stat().st_ctime + 3)
   s.answer(s.ask("c", "x = 3\nleft = bash('echo $$ > ../left; sleep 600')\nanswer(3)"))
