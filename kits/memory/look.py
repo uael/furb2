@@ -27,6 +27,7 @@ def now(cwd, wrote, names, known):
     deep = 0 if rest == "." else rest.count("/") + 1
     if deep: below += [os.path.normpath(os.path.join(cwd, rest, name)) for name in names if name in files]
     folders[:] = sorted(one for one in folders if one[0] != "." and one not in ("node_modules", "target", "vendor", "dist", "build")) if deep < 4 and time.time() < end else []
-  texts = {path: read(path) for path in known if path not in rules and os.path.isfile(os.path.expanduser(path))}
+  full = lambda path: os.path.abspath(os.path.expanduser(path))
+  texts = {path: read(path) for path in known if full(path) not in map(full, rules) and os.path.isfile(full(path))}
   new = {path: text for path, text in {**rules, **texts}.items() if (text or path in texts) and hashlib.sha256(text.encode()).hexdigest() != known.get(path)}
   return new, [path for path in below if path not in wrote][:80]

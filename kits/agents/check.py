@@ -67,7 +67,7 @@ def aside(w):
   """A question aside goes to a copy, and its answer to the people alone"""
   w.go("/btw('What is red?')")
   got = w.go('="A color"')
-  assert w.said == ["A color"] and "A color" not in w.past(), w.said
+  assert w.said == ["A color"] and "A color" not in w.past() and "What is red?" not in w.past(), w.past()
 
 @play
 def gives(w):

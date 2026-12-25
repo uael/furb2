@@ -1009,8 +1009,10 @@ wait 0.3
 key ctrl+c
 wait 0.3
 key ctrl+c
-raw \x1b\[\?1049l[\s\S]*my words and more
-$ chmod -R u+w "$FURB_HOME"'''
+wait 1
+$ chmod -R u+w "$FURB_HOME"
+window 1
+raw \x1b\[\?1049l[\s\S]*my words and more'''
 
 [by-key-or-press]
 back = '''tui window 2 | One key, a side button of the mouse or a press in the top row goes back and forward over all that he opened, and esc closes each dialog
@@ -1223,7 +1225,12 @@ images = '''sight window 2 | He pastes or drops an image: the model sees it and 
 
 [never-lags]
 key = '''painter window 1 | A key shows in the next frame and each turn of the wheel counts, in a session of any length, a folder of 100,000 files and a draft of 5,000 words
+$ mkdir many && cd many && seq 1 20000 | xargs touch
+model say(chr(10).join(f"- row {n} of the talk" for n in range(4000)))
 open
+type Go
+key enter
+see/20 row 3999 of the talk
 type a
 wait 1
 type b
@@ -1643,8 +1650,9 @@ say Go
 see refused
 see another way'''
 off = '''daemon real 9 | A provider that he turns off writes nothing more from that moment
-model pause 2\nawait bash("echo x >> ran")
+model say("begun")\npause 2\nawait bash("echo x >> ran")
 say Go
+see begun
 do {"do": "set", "name": "kits.scripted.on", "value": false, "place": "person"}
 wait 4
 holds test ! -e ran'''
@@ -1797,8 +1805,8 @@ read Say it softly.'''
 night = '''proofs year 9 | Eight hours go by with nobody there, through limits, a lost network, hung replies and kills, and each item ends or names who must act'''
 goal = '''tasks real 4 | He names a goal and the command that shows it, and the work goes on until that ends well or says why it cannot'''
 none = '''choose real 9 | /away begins a task that asks nobody: each choice takes what is recommended, and he reads which ones'''
-asks-itself = '''core real 9 | When what an agent began runs for 15 minutes without it, it asks itself whether that is right
-$ cd $R && PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/agents/check.py
+asks-itself = '''core count 9 | When what an agent began runs for 15 minutes without it, it asks itself whether that is right
+$ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/agents/check.py
 see holds A command that runs long is told once'''
 issues = '''git real 9 | Issues that he wrote or approved come by themselves, an agent takes each, and its answer stands under it'''
 planned = '''schedule real 9 | /schedule has what begins by itself and when, how the last run ended, and a press starts, pauses or ends it'''
@@ -1816,8 +1824,8 @@ press Which color?
 see What holds instead?
 key enter
 see heard: I take that back: blue, and not red'''
-absence = '''core real 9 | After an absence an agent reads how long it was, which files that it knew were changed, and where git stands
-$ cd $R && PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/memory/check.py
+absence = '''core count 9 | After an absence an agent reads how long it was, which files that it knew were changed, and where git stands
+$ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/memory/check.py
 see holds After an absence the agent reads how long it was
 see holds What others change in a file that the agent read comes with the next word'''
 

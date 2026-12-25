@@ -32,10 +32,17 @@ def changes(w):
   assert "+2" in got and "+one" not in got, got
 
 def rule(w):
-  """A rule that changes comes with the next word"""
+  """A rule that changes comes with the next word and only that once, and a change of the agent itself does not"""
+  w.go(f"me.cwd = {str(w.folder)!r}\nforget()")
   w.put("more.md", "Other rule")
   got = w.go("@Hello")
   assert "+Other rule" in got and "Root rule" not in got, got
+  w.go("t = await read('AGENTS.md', span())")
+  w.put("AGENTS.md", "Third rule @more.md")
+  w.go("@Go on")
+  assert "+Third rule" not in w.go("@And on") and w.past().count("+Third rule") == 1, w.past()
+  w.go("t = await read('AGENTS.md', span())\nawait write(t.replace('Third', 'Own'))")
+  assert "It changed" not in w.go("@And now"), w.past()
 
 def waits(w):
   """No model is asked before the changes stand there"""
@@ -56,6 +63,6 @@ prove("kits/memory", {
   refuses: ("if not last:", "if not near:"),
   stays: (" + wrote\n", "\n"),
   changes: ("(_whole(value[0]), value[1])", "(value[0], '')"),
-  rule: ("known = me.had | me.rules", "known = me.had"),
+  rule: ("full(path) not in map(full, rules)", "path not in rules"),
   waits: ('running["first memory"] =', "_ ="),
 }, files=FILES)

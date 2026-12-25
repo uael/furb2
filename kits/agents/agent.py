@@ -74,6 +74,7 @@ async def recap(since=""):
 
 async def btw(question: str):
   """Answer a person aside: a copy of you does it, and nothing of it stays here."""
+  history[me.sent:] = [t for t in history[me.sent:] if program.get() not in t[0]]
   say(await consult(str, question, fork()), "@people")
 
 @on("say")

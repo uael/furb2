@@ -6,7 +6,7 @@ vars(me).update({"rules": {}, "had": {}, "wrote": [], "below": [], "last": 1e12}
 async def rules():
   """The rules that hold in me.cwd. Those of a folder below come with your first write there, which is refused once."""
   me.rules = await _new({})
-  return "\n\n".join([f"{path}\n{text}" for path, text in me.rules.items()] + [f"Folders below have rules too: {', '.join(me.below)}"] * bool(me.below)) or None
+  return "\n\n".join([f"{path}\n{text}" for path, text in me.rules.items()] + [f"Folders below have rules too: {', '.join(one.removeprefix(me.cwd + '/') for one in me.below)}"] * bool(me.below)) or None
 
 async def _new(known):
   new, me.below = await call("look", "memory", "now", [me.cwd, me.wrote, settings["files"], {path: hashlib.sha256(text.encode()).hexdigest() for path, text in known.items()}])
@@ -36,7 +36,11 @@ async def _changed(*_):
     known = me.had | me.rules
     for path, new in (await _new(known)).items():
       old = known.get(path)
-      (me.had if path in me.had else me.rules)[path] = new
-      if old is not None: new = "It changed:\n" + "\n".join([*difflib.unified_diff(old.split("\n"), new.split("\n"), lineterm="", n=0)][2:])
+      (me.had if path in me.had and path not in me.rules else me.rules)[path] = new
+      if old is not None:
+        rows = [*difflib.unified_diff(old.split("\n"), new.split("\n"), lineterm="", n=0)][2:]
+        mine = [text.split("\n") for one, text in me.had.items() if path in me.rules and one.endswith(path.lstrip("~"))]
+        if mine and all(row[0] == "@" or (row[1:] in mine[0]) == (row[0] == "+") for row in rows): continue  # its own change
+        new = "It changed:\n" + "\n".join(rows)
       tell(path, shorten(new, 4000 if old else 40000), "reply" if path in me.wrote and old is None else "")
   finally: running.pop("first memory", None)
