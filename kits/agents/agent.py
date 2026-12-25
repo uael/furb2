@@ -330,11 +330,11 @@ def _quiet(*_):
   """One clock, from the moment since which nobody used this agent. What a kit does for itself or a new text of furb does not begin it again. At once is five seconds, so a second ask, or the first one of a new agent, finds it awake."""
   since, clock = getattr(me, "idle", None) or (None, None)
   if clock: clock.cancel()
-  if settings["rest"] < 0 or not _idle(): me.idle = None; return
+  if settings["rest"] < 0 or not _idle(): me.idle, me.refused = None, 0; return
   if since is not None and not clock: return  # it is at rest until somebody uses it
   since = loop().time() if since is None else since
   def rings(): me.idle = since, None; start(_rests)  # both in one step: an ask that came before the first line of _rests() had taken the time away
-  me.idle = since, loop().call_later(max(0, since + (60 * settings["rest"] or 5) - loop().time()), rings)
+  me.idle = since, loop().call_later(max(0, since + (60 * settings["rest"] or 5) * 2 ** min(getattr(me, "refused", 0), 9) - loop().time()), rings)
 
 async def _rests():
   """The daemon lets the sandbox go and keeps all else, so a word, an ask, the end of a call or a copy finds this agent as it was."""
@@ -343,7 +343,7 @@ async def _rests():
     try: await talk(me.name, end="rest")
     except Refused as why:
       if "so it does not rest now" not in str(why): raise
-      me.idle = None  # an ask came meanwhile
+      me.idle, me.refused = None, getattr(me, "refused", 0) + 1  # an ask came meanwhile. A cause that stays is asked about ever more seldom: three agents asked each 8 s for hours
       _quiet()
 
 @on("message")

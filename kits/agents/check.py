@@ -34,6 +34,7 @@ PLANTS = [
   ("an agent with which a person talks goes to rest", 'not getattr(me, "kept", False) and ', ""),
   ("an older daemon is told a word that ends the agent", 'if any("rests" in one for one in await talk("", look="", agents=True)):', "if True:"),
   ("an ask that meets the rest is told as a fault", 'if "so it does not rest now" not in str(why): raise', "raise"),
+  ("an agent that may not rest asks for ever at the same pace", 'getattr(me, "refused", 0) + 1', "0"),
   ("an ask that meets the rest ends the clock for good", "      _quiet()\n", ""),
   ("a chain of agents has no end", 'if not person and 0 < settings["deep"] < deep', "if False"),
   ("a person cannot begin one from a deep agent", "deep = 1 if person else", "deep ="),
@@ -400,6 +401,9 @@ def unused(texts, Walk):
   w, give = begins(made, rest=0); asked(w); give("answer(1)"); w.tick(); looks(w); w.give(waiting(w, "end")[0][0], None, "judge works, so it does not rest now")
   if w.clock is None: return "after a rest that an ask met no clock runs"
   if any("does not rest" in t[1] for t in w.furb.history + w.furb.inbox): return "an ask that came meanwhile is told as a fault of the rest"
+  waited = []
+  for _ in range(3): waited.append(w.clock - w.now); w.tick(); looks(w); w.give(waiting(w, "end")[0][0], None, "judge works, so it does not rest now")
+  if waited != [10, 20, 40]: return f"an agent that may not rest asks again after {waited} s"
   w, give = begins(made, rest=0); w.step("kit", "hears", "@on('ask')\nasync def _hears(*_): bash('look')", {}); asked(w); give("answer(1)")
   for name, _ in waiting(w, "bash"): w.give(name, [0, ""])
   w.now = 6.0; asked(w); looks(w)

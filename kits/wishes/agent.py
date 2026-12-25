@@ -3,7 +3,7 @@
 # What follows is in no text that you read at your start. await read("furb://kits/wishes/agent.py", span()) shows it.
 COMMANDS = {"goal": "Work until a command ends well. Each time the agent comes to rest the command runs, until it succeeds", "wishes": "See what was asked for. What is open, who has it, and what holds always", **dict.fromkeys("wish points progress prove_wish drop_wish reopen_wish assign_wish search_messages".split(), ""), "drop": "/drop_wish", "reopen": "/reopen_wish", "prove": "/prove_wish", "messages": "/search_messages"}
 WORDS = {"goal": {"command": "", "words": ""}, "prove_wish": {"id": "open wish"}, "progress": {"id": "open wish"}, "drop_wish": {"id": "wish that stands"}, "reopen_wish": {"id": "wish that is over"}, "assign_wish": {"id": "open wish", "to": "agent"}}
-import difflib as _difflib, hashlib as _hashlib, json as _json, posixpath as _posix, shlex as _shlex, time as _time, tomllib as _tomllib  # a name with _ is none of the agent, so it stays there when this kit goes
+import difflib as _difflib, functools as _functools, hashlib as _hashlib, json as _json, pickle as _pickle, posixpath as _posix, shlex as _shlex, time as _time, tomllib as _tomllib  # a name with _ is none of the agent, so it stays there when this kit goes
 _FOLDER = ".furb/wishes"  # where the list stands of a project that has one there
 _APART = "$FURB_HOME/wishes/at"  # where that of each other project stands, so that nobody finds a new folder in a repository of somebody else
 _RULES = "$FURB_HOME/wishes/rules.toml"  # what holds in each folder of a person
@@ -33,6 +33,11 @@ def _quotes(r): return [r["words"], *r.get("also", [])]
 def _parts(words): return [p.strip() for p in re.split(r"…|\.\.\.", _flat(words)) if p.strip()]
 
 def _rows(text, kind="wish"):
+  """The wishes of a file, for the caller to change. An agent at rest looks at them at each event, and a list of 127 KB took it 35 ms each time, so a text is read once."""
+  return _pickle.loads(_parsed(text, kind))
+
+@_functools.lru_cache(2)  # the list and the rules
+def _parsed(text, kind):
   """The wishes of a file. One that a person wrote there with no name gets one, and what is none is refused, since the next write would lose it."""
   try:
     got = _tomllib.loads(text)
@@ -43,7 +48,7 @@ def _rows(text, kind="wish"):
   except (_tomllib.TOMLDecodeError, AttributeError, TypeError) as why: raise Refused(f"{_path(kind)} cannot be read, so the list stands still until it is repaired: {why}") from None
   for r in rows:
     if not r.get("id"): r["id"] = _next(rows, kind)
-  return rows
+  return _pickle.dumps(rows)
 
 def _all(): return _rows(_own["text"]) + _rows(_own["rules"], "rule")
 
