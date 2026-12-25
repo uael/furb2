@@ -57,10 +57,6 @@ def _unlooked(tops):
   """Those of these folders where nobody looked for files yet. The list of the folders below ends at three levels and is up to ten minutes old, so it proves none."""
   return [top for top in tops if any(path not in _last for path in _named([top]))]
 
-def _ours_here():
-  """The files of this project that this agent read, and those of the folders below that it knows of."""
-  return [path for path in dict.fromkeys([*(path for path, text in _seen.items() if text), *_homes]) if path[0] not in "/~"]
-
 def _files(top): return _named([top]) + [path for path, by in _brought.items() if by == top]
 
 _WHOLE = 600  # seconds from one look at all names to the next. Between two a message brings only what changed in the files that this agent has: of 8,400 looks in an hour 85 of 100 found nothing

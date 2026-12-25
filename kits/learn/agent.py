@@ -57,23 +57,23 @@ async def _asks(question):
   me.stepped = {"of": me.name, "took": took if changed else {}}
   return changed
 
-def _places():
-  """The agent files and the skills of this project, by the kits that read them."""
-  files, own = ([one for one in kits[name]._ours_here()] if name in kits else [] for name in ("memory", "skills"))
-  return "; ".join([*files[:30], *own[-60:]])  # what it read stands first, and old builds in a folder that sorts late filled the list
+def _had():
+  """The skills and agents files that this agent had read."""
+  return ", ".join(dict.fromkeys(name for name, _ in history if name[:6] == "skill " and name != f"skill {settings['skill']}" or name.endswith(("AGENTS.md", "CLAUDE.md", ".local.md")) and name[:5] != "from "))
 
 def _teaches(skill, since, row, ends=False):
-  how = f"The skill {skill} is in front of you, and says how it is written. " * bool(skill)
+  how = f"The skill {skill} is in front of you and says how. " * bool(skill)
   mark = f"A line `captured until` names {me.name}/{row}. " * bool(skill and "captured until" in _known(f"skill {skill}"))
-  return (f"{'You are ended' if ends else 'Your context is compacted'} after this. What did your work teach that stands in no text yet? A rule, a wish or a correction that a person gave, in his words. A cause that was hard to find. A way that failed, and why. "
-    f"{how}Read first what the texts say already: a line that is wrong is changed, and no second one joins it. "
-    f"What is new since the last time stands after row {since} of agent://{me.name}, and all of it is in your past{', but for what an earlier compaction took' * bool(since)}. {mark}"
-    f"Write each point at the lowest place that all who need it load, and in this project first{', where these stand: ' * bool(places := _places())}{places}. What holds for one folder goes to the AGENTS.md of that folder, "
-    "also a new one, since each agent reads it as soon as it works there. What a kind of task needs goes to the skill of that, and what is private or under way to the AGENTS.local.md beside. "
-    "Only what would still help if this project were gone goes to ~/.agents, and nothing there has the name of a project. "
-    f"Other agents write there too, so read a file again right before you change it, and change it with write(). Commit nothing for these lines alone: they go with {'the next change of who ends you' if ends else 'your next change'}. "
+  had = f"First ask the texts that you had: {had}. Which line was wrong or sent you wrong? What was there for nothing, and what brought it? What did you need and not find? Change these lines. " if (had := _had()) else ""
+  # window.py and look.py know its first sentence
+  return (f"{'You are ended' if ends else 'Your context is compacted'} after this. Write down what your work taught. A bound of your task holds here too: when it lets you change no text, answer []. {how}{had}"
+    "Then take what a person said or corrected, a cause that was hard to find and a way that failed, and look for the line that comes nearest. Say it there, better than before. Add a line only when none comes near, and to a full text only when one leaves. "
+    "Write no incident, date or number that decides nothing. "
+    f"What is new since the last time stands after row {since} of agent://{me.name}. {mark}"
+    "A point goes to the lowest place that all who need it load: a check or a refusal, the AGENTS.md of the folder, the skill of the task. What is private or under way goes to the AGENTS.local.md beside, and only what helps without this project goes to ~/.agents. "
+    f"Others write there too, so read a file right before you change it. Commit nothing for these lines alone: they go with {'the next change of who ends you' if ends else 'your next change'}. "
     f"{_cost() * (not ends and _steps()['replies'] >= FEW and bool(settings['minutes']))}"
-    "Answer with the paths that you changed, or at once with [] when all of it stands already.")
+    "Answer with the paths that you changed, or with [], which is a good answer when all of it stands already.")
 
 FEW = 5  # replies that show no cost which comes again, and in which a person has his answer
 
@@ -90,9 +90,10 @@ def _helped():
   return f"Before your last change {what} took {seconds:.0f} s in {times} times, and since then {sum(took.get(what, ())):.0f} s in {len(took.get(what, ()))}: mend what you changed for it, or take it back, when it did not help. "
 
 def _cost():
-  now, most = _steps(), sorted(_steps()["took"].items(), key=lambda one: -sum(one[1]))[:6]
+  now, most = _steps(), sorted([one for one in _steps()["took"].items() if sum(one[1]) >= 60], key=lambda one: -sum(one[1]))[:3]
+  if not most: return ""
   told = "; ".join(f"{len(took)} times {what}, {sum(took):.0f} s in all" for what, took in most)
-  return (f"{_helped()}In the last {(loop().time() - now['at']) / 60:.0f} minutes these took the longest: {told or 'nothing was counted'}. "
+  return (f"{_helped()}In the last {(loop().time() - now['at']) / 60:.0f} minutes these took the longest: {told}. "
     "Which step cost you the most, in seconds, tokens or tries, by what your past shows? Change now what makes it cheaper from here on, when that pays for itself: a def, a tool, a kit, a skill or a text that you may change. ")
 
 @on("compact")

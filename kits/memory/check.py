@@ -339,7 +339,8 @@ def tried(texts, Walk):
   got = w.do("await read('/w/other/kits/y/a')")
   if [k for k in got if k in files] or "/w/other/AGENTS.md, /w/other/kits/y/AGENTS.md say " not in got.get("rules", ""): return f"after a look into another project the model reads {got}"
   if sorted(k for k in w.do("await write('/w/other/kits/y/a', 'x')") if k in files) != [*files][-2:]: return "a change in another project brings none of its files"
-  if any("target" in path for path in w.furb.kits["memory"]._ours_here()): return f"the files of a build are ours: {w.furb.kits['memory']._ours_here()} {w.furb.me.rules_named}"
+  own = w.furb.kits["memory"]
+  if ours := [path for path in (*own._homes, *(path for path, text in own._seen.items() if text)) if "target" in path]: return f"the files of a build are ours: {ours} {w.furb.me.rules_named}"
   w = tree(texts, Walk, files); w.do("me.cwd = '/w/copy/kits/y'"); w.do("await bash('x')"); held = [name for name, _ in w.furb.history + w.furb.inbox if name in files]
   if held != ["./AGENTS.md", "kits/y/AGENTS.md"]: return f"an agent that works in a copy holds {held}"
   w = tree(texts, Walk, {**files, "/w/copy/AGENTS.md": "# a draft\nhow"}); w.do("await write('/w/copy/a', 'x')")

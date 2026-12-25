@@ -39,9 +39,6 @@ def _called(path):
   """The name of a skill by its path."""
   *_, folder, file = path.split("/")
   return folder if file == "SKILL.md" else file[:-3]
-def _ours_here():
-  """The files of the skills of this project."""
-  return [path for name, (_, path, _) in getattr(me, "skills", {}).items() if ":" not in name and not path.startswith((*HOMES, "furb://", "$"))]
 def _on(): return [name[6:] for name in stays if name[:6] == "skill "]
 def _size(name): return len(_known(f"skill {name}")) / 3.1  # as the kit of compaction counts prose
 def _sizes(): return f"On: {', '.join(f'{name} {_size(name):,.0f} tokens' for name in sorted(_on(), key=_size, reverse=True))}." if _on() else "None is on."

@@ -55,6 +55,12 @@ You may change instructions, skills and tools, pause, end, split or begin agents
 
 ## 5. Go on
 
+Where several work, look each hour at who holds how much, by `print(await agents())`:
+- Who holds more than three asks is what all wait for. He keeps the three that hurt a person most, and the rest goes to others by name. A small one for which a person waits goes to somebody with nothing open.
+- A wish that begins "after" another one begins now, when its first step touches nothing of that one.
+- When the window of a person gets slow, let those rest whom nobody waits for, with an end of its own.
+- When a session asks for a quiet machine, ask first for the word of the person behind it, and let all else go on.
+
 `print(await trend())` begins with four numbers of all work, by the day or the week, and asks no model: the rounds until a person takes a thing, how often he came back to one, how many commits were repaired soon, and the minutes until then. Put a def of yours around it, and `await schedule(numbers, every="day", at="08:00")` runs it and wakes you only when it returns words: let it do so when a number got worse. Below them it shows people each change of `try_change()` with its number before and after.
 Keep the causes in one file, `$TMPDIR/../work.md`, and tell people only what changed for them.
 

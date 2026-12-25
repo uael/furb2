@@ -12,11 +12,11 @@ PLANTS = [
   ("the skill that says how stays after the question", "    if brings and name in own._on(): own._let_go(name)", "    if False: own._let_go(name)"),
   ("a skill that was on before the question goes with it", "has and name not in own._on()\n", "has\n"),
   ("what is asked before a past shrinks names no cost", "{_cost() * (not ends and _steps()['replies'] >= FEW and bool(settings['minutes']))}", ""),
+  ("a step of some seconds is named as one that costs", " if sum(one[1]) >= 60", ""),
   ("the wait that a kit makes counts as a step", " and a.kit not in kits:", ":"),
   ("a question that somebody stopped counts as answered", "  me.learned = row  #", "  pass  #"),
-  ("nobody says where this project keeps what it learned", "{places}. What holds", ". What holds"),
-  ("folders that nobody touched fill the list of places", "files[:30]", "files[-30:]"),
-  ("the files of the person are named as those of the project", 'return "; ".join([*files', 'return "; ".join([*map(str, me.rules[0]), *files'),
+  ("nobody asks about the texts that the agent had", "{how}{had}", "{how}"),
+  ("the skill that says how is asked about as one that it had", """ and name != f"skill {settings['skill']}\"""", ""),
   ("what the past taught before is asked again", "getattr(me, \"learned\", 0)", "0"),
   ("a past shrinks before it is asked what it taught", '@on("compact")\n', ""),
   ("work goes on and nobody steps back", '@on("done", "rest")', '@on("rest")'),
@@ -96,17 +96,18 @@ def spends(texts, Walk):
   if not re.search(r"0\.2 h +1 +600 s +1  window\.py\n\nBy", got.stdout): return f"what it waited for is told as {got.stdout}"
 
 def placed(texts, Walk):
-  """The question names the places of this project, those of the folders that the agent touched and its skills among them, and none of the person."""
-  w = Walk(texts, []); w.disk |= {"~/.agents/AGENTS.md": "of the person", "~/.agents/skills/own/SKILL.md": "---\nname: own\ndescription: d\n---\n", ".agents/skills/ours/SKILL.md": "---\nname: ours\ndescription: d\n---\n", "./AGENTS.md": "at the top", "lib/x/AGENTS.md": "of x", **{f"old/{n:02}/AGENTS.md": f"of the build {n}" for n in range(40)}}
+  """The question names the rules and the skills that the agent had read, and none that it never read, nor the skill that says how."""
+  w = Walk(texts, []); w.disk |= {"~/.agents/AGENTS.md": "of the person", "~/.agents/skills/own/SKILL.md": "---\nname: own\ndescription: d\n---\nhow", ".agents/skills/ours/SKILL.md": "---\nname: ours\ndescription: d\n---\nours", ".agents/skills/shut/SKILL.md": "---\nname: shut\ndescription: d\n---\nshut", "./AGENTS.md": "at the top", "lib/x/AGENTS.md": "of x"}
   def settle():
     while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], "" if found[1][0] == "config" else w.good(found[1][0], found[1][2]))
-  for kit in "learn", "memory", "skills": w.kits[kit] = [kit, texts[kit], {"folder": "/kits", "skill": "", "minutes": 0, "without": []}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
+  for kit in "learn", "memory", "skills": w.kits[kit] = [kit, texts[kit], {"folder": "/kits", "skill": "own" if kit == "learn" else "", "minutes": 0, "without": []}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
   w.now += 1.1; w.step("tick"); settle()
-  w.step("ask", "ask9", "int", "work", []); settle(); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await learn()", 100]); settle()
-  [words] = [a[2][2] for a in w.open.values() if a[0] == "ask"]
-  names = words.partition("these stand: ")[2].partition(". What holds")[0].split("; ")
-  if not {*names} > {".agents/skills/ours/SKILL.md", "./AGENTS.md", "lib/x/AGENTS.md"} or len(names) != 31 or any(name[0] == "~" for name in names): return f"of the places it names {names}"
-  if not all(one in words for one in ("lowest place", "AGENTS.local.md", "if this project were gone goes to ~/.agents")): return f"it says {words}"
+  w.step("ask", "ask9", "int", "work", []); settle()
+  for code in "await skill('ours')\nawait skill('own')", "await learn()": w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100]); settle()
+  [words] = [a[2][2] for a in w.open.values() if a[0] == "ask" and a[2][0] != "@people"]
+  names = words.partition("texts that you had: ")[2].partition(". Which line")[0].split(", ")
+  if not {*names} >= {"skill ours", "./AGENTS.md"} or {"skill own", "skill shut", "lib/x/AGENTS.md"} & {*names}: return f"of the texts that it had it names {names}"
+  if not all(one in words for one in ("lowest place", "AGENTS.local.md", "helps without this project goes to ~/.agents", "[]")): return f"it says {words}"
 
 def worker(texts, Walk, **settings):
   """An agent with this kit, and work(n): n replies, each with a command of 100 seconds, until a question comes. It gives the minutes of all that work."""
@@ -123,9 +124,11 @@ def worker(texts, Walk, **settings):
 def steps(texts, Walk):
   """Work of an hour: a question after 15 minutes with what took the longest, none while it is open, the next one 15 minutes after its end, and no timer in between."""
   w = worker(texts, Walk); w.step("ask", "ask9", "int", "work", [])
+  w.give(w.first("reply"), ["await bash('look')", 100]); w.now += 5; w.give(w.first("bash"), [0, "seen"])
   if not 15 <= w.work(20) < 17: return f"the first question comes after {w.now / 60:.1f} minutes"
   if w.clock is not None: return "a timer runs"
   if "9 times `build`, 900 s in all" not in w.open[w.first("ask")][2][2]: return f"the question is {w.open[w.first('ask')][2]}"
+  if "`look`" in w.open[w.first("ask")][2][2]: return "a step of 5 seconds is named as one that costs"
   for _ in range(12): w.give(w.first("reply"), ["a = bash('heavy'); a.command = 'build'; await a", 100]); w.now += 100; w.give(w.first("bash"), [0, f"after {w.now} s"])
   if (n := sum(a[0] == "ask" for a in w.open.values())) != 1: return f"{n} questions are open at once"
   w.give(w.first("ask"), ["a def"]); ended = w.now / 60
@@ -285,7 +288,7 @@ for more in {}, {'called': 'none'}:
   w.now += 86401; w.step("tick"); runs("8")
   if (kept[-1]["what"], kept[-1]["after"]) != ("one", 8) or "lowered nothing: one" in told(): return f"a change that helped is kept as {kept[-1]}"
 
-SCENES = {"a change that lowers nothing goes away": judges, "the numbers of all work": numbered, "a word in the logs": seeks, "one who improves the work": improves, "an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
+SCENES = {"a change that lowers nothing goes away": judges, "the numbers of all work": numbered, "a word in the logs": seeks, "one who improves the work": improves, "an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the texts that it had": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
 
 def steps_back(w):
   """A look at what slows the work is one row that says what the agent did, and a press names the files."""

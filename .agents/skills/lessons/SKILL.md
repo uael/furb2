@@ -1,6 +1,6 @@
 ---
 name: lessons
-description: Use when something broke, a test failed for a reason that was not expected, an agent did the wrong thing, or a person had to say the same thing twice, before you repair it, and when you write what a mistake taught.
+description: Use when something in furb broke or came back, or a test failed for a reason that was not expected, before you repair it.
 ---
 
 # Learn from a mistake
@@ -63,35 +63,7 @@ def _same():
 - `gap` is what can still happen: `law`, how to `see` it, and the `lane` that repairs it. An honest gap is worth more than a law that nothing proves.
 - A law is one sentence in the present that a reader can judge. It names no date and no incident. `once` alone says how it looked.
 
-## Where a lesson stands
-
-Take the first place that can hold it, and only that one.
-
-| Place | When | Not when |
-|---|---|---|
-| A type, or code that is gone | the mistake has a form that a compiler or an absence can refuse | |
-| A check, with its planted fault | code can see it, and only then | it needs taste |
-| The refusal or the docstring of the thing | who calls it wrongly reads it at that moment | the caller never sees it |
-| The `AGENTS.md` of a folder | only who works in that folder needs it, such as an invariant or a trap of its code | several folders need it, or it is needed before a file there is open |
-| A skill | a craft or a procedure that several folders need, before the first edit | each task needs it |
-| `AGENTS.md` | each task here needs it, and no other place can hold it | anything above can |
-| `crates/furb-agent/text/` or a kit | each person who uses furb needs it | it is about this repository: each of them would pay for it at each reply |
-
-Then take away the line that misled. Two texts that disagree are the next mistake. When a check holds the lesson now, the sentence that asked for it goes too.
-
-## When a person says a thing twice
-
-The second time is a fault of furb or of its texts, and never of the person. Find where the first time went:
-
-| What happened | What to repair |
-|---|---|
-| Nobody wrote it down | keep it at once, with the kit `wishes`, and find why it was passed over |
-| It stands somewhere, and the agent never read it | its place or the description that should have loaded it. Do not write it a second time |
-| The agent read it, and another line said otherwise | the other line |
-| The agent read it, it was clear, and it did otherwise | write no louder text. What code can see gets a check. What needs judgment becomes a trigger with the question to ask then |
-| It was done, and broke again | the proof: it ran on a toy, or not since. Run it on what the person uses |
-
-Then do the whole of what was asked, and answer with what will keep it so.
+What code cannot hold goes to the first place that `AGENTS.md` names, and there once. What each person who uses furb needs stands in `crates/furb-agent/text/` or in a kit, and nothing about this repository does: each of them would pay for it at each reply.
 What a person points at is a sample and no list. Say which rule it breaks, judge the whole part by that rule and by its neighbors, and repair all of it before he looks again.
 
 ## Before you say that no old mistake comes back
@@ -102,11 +74,3 @@ When furb broke the project, the settings or the kit of somebody, repair furb: a
 A landing takes the cause away and never hides it. A fault that keeps a person from his work is the one exception: free him first, by a workaround if needed, and land the repair of its cause in the same go. When you cannot, say what holds the cause in place and who can remove it. Who tells a person of a fault says what comes next, how sure the repair is, and why it cannot come again, each with the run or the line that shows it.
 A repair of what others make, such as a crate, lands alone with the case that shows it, so its makers can take it as it stands.
 
-## Write it as a rule
-
-A rule has a trigger, what to do, and the reason that lets a reader judge the case that you did not see:
-
-> Bad: be careful with timers in kits.
-> Good: cancel a timer when what it waits for ended, since one that is left keeps a program alive that nothing can wake any more.
-
-Write no name, no quote and no date of who said it. Keep a number only when it decides something.
