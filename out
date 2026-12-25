@@ -1,0 +1,7 @@
+walks_all-2: holds (21.4 s, 33 of processor)
+plants-8: holds (42.9 s, 84 of processor)
+starters: holds (1.7 s, 3 of processor)
+stories: holds (1.5 s, 1 of processor)
+reload_sees_more: holds (46.3 s, 21 of processor)
+reload_memory: holds (29.8 s, 14 of processor)
+taught: holds (9.8 s, 26 of processor)
