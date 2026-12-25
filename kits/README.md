@@ -58,7 +58,7 @@ type = "list of texts"
 default = ["ink=#f3e9dc/#2b2118", "accent=#ff9e64/#a8480f"]
 ```
 
-The first color is for dark paper, the second one for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link. Any other comes from these or from furb. With no kit, `[[kits.theme.themes]]` in your `furb.toml` takes a `name` and `colors`.
+The first color is for dark paper, the second for light. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link. Any other comes from these or from furb. With no kit, `[[kits.theme.themes]]` in your `furb.toml` takes a `name` and `colors`.
 
 `/install owner/repo` brings a kit, `/upgrade` its newest text, `/publish NAME` makes yours public. Examples: [`kits/spending`](spending/agent.py), a budget, [`kits/git`](git/agent.py), a view.
 
@@ -95,7 +95,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 
 | Door | What it does |
 |---|---|
-| a public `def` or `async def` | a verb of each agent and a command of people, as `/todo src` or `/todo folder=src`. `_name` is yours alone |
+| a public `def` or `async def` | a verb of each agent and a command of people, as `/todo folder=src`. `_name` is yours alone |
 | `COMMANDS = {"todo": "What it does"}` | what a person reads of it. `""` leaves it to agents, and `"/new"` leads there from an older name |
 | `WORDS = {"todo": {"folder": "folder"}}` | what fits an argument: a kind that a window completes, a list, or `""` for any words |
 | `settings` | its values now, with `settings["folder"]` for its place |
@@ -152,7 +152,6 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | `@key("ctrl+g")` | runs at a key. `False` passes the key on, and with `over=True` it comes before what has the keys |
 | `@click("bed")`, `@tip("bed")`, `@menu("bed")`, `@wheel("bed")` | the press, the resting pointer, the second button and the wheel on what has `on="bed 3"`. They get `"3"`, the wheel its rows too. A tip gives text, a menu `[label, function]` pairs |
 | `@complete("#")` | what a sign, `"/name"` or a kind of `WORDS` completes: from the word so far to `[name, about]` pairs |
-| `@on("line")` | hears an event, see below |
 | `class Jobs(View)` | a view over the page: `room()` draws it, `keys()` gives each key as `(key, word, what it does)`, `move(by)` hears the arrows and the wheel. `foot()`, `input()` and `end()` can be your own. `Jobs.open()` puts it up, `Jobs.shown()` gives it or `None` |
 | `await choose(title, options)`, `sure(title)`, `ask(title, text, lines=True)` | a question to this person, `None` after esc |
 | `state("todo", open=False)` | your state, kept through a new version and a restart, once an attribute gets another value |
@@ -172,7 +171,7 @@ These parts take a `@wrap`, and never a `@widget`, which takes the wraps of othe
 | small words | `counts` in the foot, `steers` (agent, person) beside the model, which gives pieces, `offers` for a draft, `asleep`, what is off and found behind `/`, as `{name: (about, word, does)}`, `logins`, `mends` (model), `undoes` (agent, names), `served` (acts, before), what folded work was for |
 | what is no row | `rows` (drawn), what the room shows of a view as `[key, node]`, the oldest first. `deeds`, the list of ctrl+p, of `deed(name, does, ...)`. `says` (line), what he sends, such as `{"say": words, "to": agent}`, given back with more. `hides` (call), whether a call is housekeeping. `inks` (dark), the colors from which all looks are made. `theme`, the looks |
 
-Events for `@on`: `line` (each line of the session), `told` (line, text) for what came of a command of his, `ran`, `kept` and `refused` for what became of what he sent, `drawn`, `shows` and `grown` for the view, `linked`, `lost`, `focused`, `size`, `pressed` (name), and `key`, `type`, `paste`, `click`, `release`, `wheel` and `caret` for his hands.
+`@on("line")` hears an event: `line` (each line of the session), `told` (line, text) for what came of a command of his, `ran`, `kept` and `refused` for what became of what he sent, `drawn`, `shows` and `grown` for the view, `linked`, `lost`, `focused`, `size`, `pressed` (name), and `key`, `type`, `paste`, `click`, `release`, `wheel` and `caret` for his hands.
 
 What it knows: `calls[agent, name]` with `kind`, `words`, `at`, `end`, `value`, `error` and `lasted`, `live[agent, name].text` for what a call wrote so far, `agents`, `items`, `running()`, `questions()`, `living()`, `posture(words)`. `me` has `now`, `width`, `height`, `who`, `may`, `people`, `folder`, `home`, `first`, `linked`, `focused`, `tip`, `beside` for a side that shows, `opened` for the agent that this window was opened on, `releases` for a terminal that tells when a key goes up, and `config["keys"]` with each setting. Put `@once` on what many ask in one frame, and `@lasting` on a function of a call.
 
