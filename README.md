@@ -102,7 +102,7 @@ Without a window, in a script or in CI:
 
 ```sh
 furb begin review
-{ echo "Review this change. Reply with only the worst problem."; git diff; } | furb ask review -
+git diff | furb ask review "Review this change. Reply with only the worst problem." -
 ```
 
 `furb ask` waits for the answer and prints it alone, `--type bool` or `--type 'list[str]'` gives it a form, and `furb --help` has the rest.
