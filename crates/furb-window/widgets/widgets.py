@@ -76,7 +76,8 @@ def top():
   some, at = living(), folder_of(view.agent)
   before, _, last = at.rstrip("/").rpartition("/") if (away := at != homed(me.folder) or not homeless(me.folder, getattr(me, "session", ""))) else ("", "", "no folder")
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
-  right = [] if me.linked and not (far := plays.get(view.agent)) and (me.whole or view.agent in dict(halted)) else [*shine(f"bringing back its past, {far}%" if me.linked and far else "loading the session" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
+  alone_ = not me.whole and not me.why and not items and not unsent() and not plays.get(view.agent) and view.agent not in dict(halted)  # the middle of the empty page says that it loads
+  right = [] if alone_ or me.linked and not (far := plays.get(view.agent)) and (me.whole or view.agent in dict(halted)) else [*shine(f"bringing back its past, {far}%" if me.linked and far else "loading the session" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
   if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:4]), ("   ", "")]
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
   if (fits_ := not right or me.width >= 80) and not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
@@ -126,7 +127,7 @@ def room():
   asks_, now.asks = getattr(now, "asks", 0), len(questions())
   full, now.full = now.full or now.asks < asks_, False  # what is opened, led to its end or answered has no empty rows under it
   sending[:] = sent = unsent()
-  if not me.whole and not items and not sent: return middle(text(("Loading the session", "dim")) if late() and view.agent not in dict(halted) else "")
+  if not me.whole and not items and not sent: return middle(text(*shine("Loading the session", "dim"), (f" {int(me.now - (me.since or me.began))}s", "faint")) if late() and view.agent not in dict(halted) else "")
   if not items and not sent and not behind(): return middle(show("welcome")) if me.known else middle("")
   if where.at is None: seen, skip = [*items, *sent], 0
   else: seen, skip = items[:where.at + 1], where.skip
