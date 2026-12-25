@@ -1,0 +1,6 @@
+plants-12: holds (64.3 s, 119 of processor)
+night: holds (73.5 s, 15 of processor)
+drives-3: holds (14.1 s, 12 of processor)
+walks-3: holds (11.0 s, 25 of processor)
+places: holds (6.2 s, 5 of processor)
+breaks-4: holds (88.2 s, 131 of processor)
