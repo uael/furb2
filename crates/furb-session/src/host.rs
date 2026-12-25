@@ -215,9 +215,9 @@ fn opened(folders: &[PathBuf]) -> Vec<(&Path, Result<Log>)> {
 
 /// Has the system read what a start asks of each log of this session, so the furb that begins next finds it in memory: on a cold disk 333 logs held
 /// a session for 49 s. It stands in another process than the one that serves, since a file that closes frees all locks of its process. What does
-/// not open stays for that start to say.
+/// not open stays for that start to say. Where no session stands there is nothing to read: a session took no newer furb since it was started from another folder.
 pub(crate) fn reads(session: &Path) -> Result<()> {
-  let folders: Vec<_> = fs::read_dir(session)?.flatten().map(|one| one.path()).filter(|one| one.join("log").is_file()).collect();
+  let folders: Vec<_> = fs::read_dir(session).into_iter().flatten().flatten().map(|one| one.path()).filter(|one| one.join("log").is_file()).collect();
   folders.chunks(2 * OPENERS).flat_map(opened).filter_map(|(_, log)| log.ok()).try_for_each(|mut log| log.close())
 }
 

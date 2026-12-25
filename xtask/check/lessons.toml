@@ -306,6 +306,7 @@ held = [
   { law = "A helper that opens in no furb keeps no newer one from its session: what fails in the one before as well is the fault of neither.", case = "xtask/check/breaks.py shuttake", at = "crates/furb-session", line = "if self.build.excuses(&event)? {", instead = "if self.build.excuses(&event)? && false {" },
   { law = "A wake finds the saved memory read by another thread, so no key of anybody waits for its pages.", case = "xtask/check/breaks.py coldwake", at = "crates/furb-session", line = "  match printed(&file) {", instead = '''  match printed(&file).inspect(|_| drop(std::process::Command::new("python3").args(["-c", "import os, sys; os.posix_fadvise(os.open(sys.argv[1], os.O_RDONLY), 0, 0, os.POSIX_FADV_DONTNEED)"]).arg(log.with_file_name("pages")).status())) {''' },
   { law = "What makes a newer furb ready reads what its start asks of each log, so that start waits for no cold disk while people wait for it.", case = "xtask/check/breaks.py warmlogs", at = "crates/furb-session", line = 'filter(|one| one.join("log").is_file())', instead = 'filter(|one| one.join("log").is_dir())' },
+  { law = "A session takes a newer furb also when it was started from a folder where no session stands.", case = "xtask/check/breaks.py warmlogs", at = "crates/furb-session", line = "fs::read_dir(session).into_iter().flatten().flatten()", instead = "fs::read_dir(session)?.flatten()" },
 ]
 
 [[mistake]]
