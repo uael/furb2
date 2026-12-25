@@ -237,13 +237,14 @@ def spare():
   return next((TMP / f"furb-v2-names-{n}", lock) for n in itertools.count() if (lock := grabs(f"names-{n}")))
 
 def judged(one):
-  """What the checks of texts say of this commit that they did not say before it. Those play here whose head names in `lands` a file that this commit brings, each within a second or two. Two landings that each added a line to one story, both right alone, left main red until a machine far away had told it."""
+  """What the checks of texts say of this commit that they did not say before it. Those play here whose head names in `lands` a file that this commit brings, each within a second or two, and each kit plays its own scenes. A check that is red before it too refuses only a fault that it did not name then, or one red line hides all that come after it. Two landings that each added a line to one story, both right alone, left main red until a machine far away had told it."""
   changed, asked = must("git", "diff", "--name-only", "--no-renames", "--diff-filter=d", f"{one}^", one).splitlines(), {}
   for own in pathlib.Path(__file__).parent.glob("*.py"):
     head = re.search(r"(?ms)^# /// script$(.*?)^# ///$", own.read_text())
     if head and "\n# lands = " in head[1]:
       for name, needs in tomllib.loads(re.sub(r"(?m)^#", "", head[1]))["tool"]["furb"].items():
         if any(fnmatch.fnmatchcase(path, place) for path in changed for place in needs.get("lands", [])): asked[name] = [own.name, *needs.get("args", [])]
+  asked |= {f"kit:{kit}": ["kit.py", kit, "--scenes"] for path in changed if (kit := (re.fullmatch(r"kits/([^/]+)/(?:agent|check)\.py", path) or [0, ""])[1])}
   if not asked: return ""
   at, lock = spare(); now, old = must("git", "rev-parse", one, f"{one}^").split()
   def red(commit, names):
@@ -253,7 +254,8 @@ def judged(one):
   after = red(now, asked); before = red(old, after) if after else {}; lock.close()
   for name, said in after.items():
     if said.startswith("it took too long"): print(f"{name} was not played: {said[-600:]}", flush=True)
-  return "\n".join(f"{name}: {said[-1500:]}" for name, said in after.items() if name not in before and not said.startswith("it took too long"))
+  bare = lambda said: {re.sub(r"\d+", "", line) for line in said.splitlines()}
+  return "\n".join(f"{name}: {said[:3000]}" for name, said in after.items() if (name not in before or bare(said) - bare(before[name])) and not said.startswith("it took too long"))
 
 def misnamed(one):
   """The names and calls that are wrong in this commit and not in the one before it, by a look of xtask/check/names.py at the files that changed and at those that take names from them. One reached the window of a person two hours before anybody read the check that had found it. What main has already stops nobody, nor does a look that cannot run."""

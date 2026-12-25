@@ -1,8 +1,9 @@
-"""kit.py KIT [--walks N] [--only WORDS]: is a kit right? In seconds, with no build and no daemon. KIT is a name in kits/, or a folder,
+"""kit.py KIT [--walks N] [--only WORDS] [--scenes]: is a kit right? In seconds, with no build and no daemon. KIT is a name in kits/, or a folder,
 such as the clone of a repository of its own: furb-NAME holds the kit NAME, as /install takes it.
 
 It plays the scenes of its check.py, then each planted fault against them, then N random orders (100) in which the kit is on, and says what breaks. A planted fault that no scene
-sees is named, since only luck would find it. --only plays the scenes and the planted faults whose name holds these words.
+sees is named, since only luck would find it. --only plays the scenes and the planted faults whose name holds these words, and --scenes the scenes
+alone, as each landing does that changes the kit.
 
   kit.py KIT --play STEP...    plays these steps in turn and prints all that the agent reads, and what is still open. A step is
     a program                  what the model answers, such as "print(await page('https://x.y'))". It is asked by a person who says "go on"
@@ -55,13 +56,14 @@ def unnamed(check):
   plays = {*getattr(check, "SCENES", {}).values(), *(f for f in those if any(f.__name__ in one.__code__.co_names for one in those))}
   return [k for k, f in vars(check).items() if k[0] != "_" and isinstance(f, types.FunctionType) and f.__module__ == check.__name__ and f.__code__.co_varnames[:f.__code__.co_argcount] == ("texts", "Walk") and f not in plays]
 
-def proved(name, walks, words):
+def proved(name, walks, words, alone=False):
   check, bad, faults = orders.CHECKS[name], 0, set()
   holds, scenes = {}, {one: f for one, f in getattr(check, "SCENES", {}).items() if words in one}
   for one, f in getattr(check, "SCENES", {}).items():
     if fault := bounded(f"the scene {one!r}", f, orders.TEXTS, orders.Walk): bad += 1; print(f"SCENE {one}: {'the same fault' if fault in faults else fault}"); faults.add(fault)
     else: holds[one] = f
   if bad: print(f"{bad} of {len(scenes)} scenes broke, so no planted fault and no walk was played: play these alone by --only, and the whole once they hold"); return True
+  if alone: print(f"{len(holds)} scenes hold"); return False
   plants = [plant for plant in getattr(check, "PLANTS", []) if words in plant[0]]
   missed = [f"SCENE {one}: it stands in no SCENES, so nothing plays it" for one in unnamed(check)]  # told last: one that stood above 126 that were seen was cut off by a `tail`, and the whole was played again for its name
   for fault, old, new in plants:
@@ -121,9 +123,9 @@ def main():
   if not words or words[0] in ("-h", "--help"): print(__doc__); return True
   name = taken(words[0])
   if "--play" in words: return play(name, words[words.index("--play") + 1:])
-  given = dict(zip(words[1::2], words[2::2]))
+  alone = "--scenes" in words; words = [word for word in words if word != "--scenes"]; given = dict(zip(words[1::2], words[2::2]))
   if wrong := given.keys() - {"--walks", "--only"}: sys.exit(f"there is no {', '.join(wrong)}. {__doc__}")
-  return proved(name, int(given.get("--walks", 100)), given.get("--only", ""))
+  return proved(name, int(given.get("--walks", 100)), given.get("--only", ""), alone)
 
 if __name__ == "__main__":
   if os.environ.get("PYTHONHASHSEED") != "0": os.execve(sys.executable, [sys.executable, "-B", *sys.argv], {**os.environ, "PYTHONHASHSEED": "0"})  # so a walk comes again as it was

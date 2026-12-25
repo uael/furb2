@@ -230,7 +230,7 @@ def drawn(name, size, light, plant, real):
     hand.play(steps); w.until(stands, 40); hand.rest(0.2, 1)
     rows, lit = steady(hand)
     if fault := re.search(r"\w+ of \w+ failed: .*", w.text()): wrong = fault[0].strip()
-  except (AssertionError, ValueError) as why: rows, wrong = hand.rows(), str(why).splitlines()[0]
+  except (AssertionError, ValueError) as why: rows, wrong = hand.rows(), (re.search(r"\w+ of [\w-]+ failed: .*", str(why)) or [str(why).splitlines()[0]])[0].strip()
   finally: caret = hand.caret(); door.close(); w.over()
   return rows, caret, lit, wrong
 

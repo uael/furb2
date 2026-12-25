@@ -26,6 +26,7 @@ Each rule has a planted fault that it must see, and a good crate in which it mus
 # [tool.furb.contracts]
 # when = "commit"
 # reads = ["crates/*.rs", "crates/*/Cargo.toml"]
+# lands = ["crates/*.rs"]
 # ///
 import pathlib, re, sys
 import tree_sitter, tree_sitter_rust

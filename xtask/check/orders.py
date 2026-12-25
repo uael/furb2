@@ -2618,7 +2618,7 @@ def walk(texts, seed, number, steps=30, Walk=Walk):
     w.finish()
   except Exception as x:
     held = [f"{p.id} {p.state} programs {len(p.live(w.furb.running))} idle {p.idle} news {p.unread}" for p in w.furb.asks.values()] + [f"{a.id} by {a.by and a.by.id}" for a in w.furb.calls.values()]
-    return f"walk {number} with {[*w.kits]}, on {sorted(w.on)}: {type(x).__name__} {x} | {'; '.join(held)}", w.told
+    return f"walk {number} breaks: {type(x).__name__} {x} | {'; '.join(held)} | with {[*w.kits]}, on {sorted(w.on)}", w.told  # the fault first, since who shows it cuts a long line
   return None, w.rows
 
 @own("a person asks while his agent owes an ask")

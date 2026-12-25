@@ -44,7 +44,7 @@ TELLS = """# /// script
 # ///
 import pathlib, sys
 text = pathlib.Path(__file__).resolve().parents[2].joinpath("kits/web/tells.md")
-sys.exit("planted: it is wrong" if text.exists() and "wrong" in text.read_text() else 0)
+sys.exit("\\n".join(f"planted: it is {word}" for word in ("wrong", "worse") if text.exists() and word in text.read_text()) or 0)
 """
 CP = """#!/bin/sh
 # A landing runs on macOS alone. Here `-c` goes, which only that one knows, so its laws are proved on Linux too.
@@ -78,7 +78,7 @@ def laid(box, plant):
   (box / "bin").mkdir(parents=True)
   for name, text in ("cargo", CARGO), ("rm", RM), *[("cp", CP)] * (sys.platform != "darwin"): (box / "bin" / name).write_text(text); (box / "bin" / name).chmod(0o755)
   small(main)
-  (main / "xtask/check/lives.py").write_text(LIVES); (main / "xtask/check/judged.py").write_text(JUDGED); (main / "xtask/check/names.py").write_text(NAMES); (main / "xtask/check/tells.py").write_text(TELLS)
+  (main / "xtask/check/lives.py").write_text(LIVES); (main / "xtask/check/judged.py").write_text(JUDGED); (main / "xtask/check/names.py").write_text(NAMES); (main / "xtask/check/tells.py").write_text(TELLS); (main / "xtask/check/kit.py").write_text("")
   (main / "Cargo.lock").write_text("one\n"); (main / BUILT).write_text("none\n")
   git("add", "xtask/check", "Cargo.lock", BUILT, at=main)
   git("-c", "core.hooksPath=/dev/null", "commit", "-qam", "test: The landing of this tree", at=main)
@@ -388,6 +388,8 @@ def told(box, plant=None):
   if code: return f"a text that holds is refused: {said}"
   theirs(main, name, "wrong\n"); code, said = landing("later", "wrong too\n", name)
   if code: return f"what main breaks already stops another: {said}"
+  code, said = landing("worse", "wrong and worse\n", name)
+  if code != 1 or "planted: it is worse" not in said: return f"a check that is red hides a new fault, and the landing ended with {code}: {said}"
 
 def reuses(box, plant=None):
   """What is wrong when a try built the very Rust that lands, from files that were open then: its furb is taken and nothing is built. Other Rust is built, and so is one whose Cargo.lock cargo would write anew."""
@@ -486,7 +488,8 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("a text that is too long grows on", "if new > max(was, most)", "if new > 10 ** 9", "over its bound that grows ended", swells),
   ("nobody can shorten a text in steps", "if new > max(was, most)", "if new > most", "gets shorter is refused", swells),
   ("a text that breaks its check lands", "if wrong := texts.result():", "if wrong := []:", "breaks its check ended", told),
-  ("what main breaks stops all texts", "if name not in before and", "if", "stops another", told),
+  ("what main breaks stops all texts", "if (name not in before or bare(said) - bare(before[name])) and", "if", "stops another", told),
+  ("a check that is red already hides a new fault", " or bare(said) - bare(before[name])", "", "hides a new fault", told),
   ("no text may grow", "if new > max(was, most)", "if new > was", "grows below its bound is refused", swells),
   ("each landing is a new program", "if same and (last / lock).read_bytes() != (new / lock).read_bytes()", "if True", "a text alone", kept),
   ("a program that is linked anew is a new one", 'last / "furb" if same else built', "built", "a text alone", kept),

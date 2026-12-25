@@ -44,7 +44,7 @@ def laid(box, plant):
   for name in ("land", "all", "parts"):
     if plant: (main / f"xtask/check/{name}.py").write_text((main / f"xtask/check/{name}.py").read_text().replace(plant[1], plant[2]))
   for n in range(OWNERS): (main / f"kits/owner{n}").mkdir(); (main / f"kits/owner{n}/agent.py").write_text("# 0\n")
-  (main / "xtask/check/lives.py").write_text(""); (main / "xtask/check/judged.py").write_text(JUDGED)  # its programs open no window
+  (main / "xtask/check/lives.py").write_text(""); (main / "xtask/check/kit.py").write_text(""); (main / "xtask/check/judged.py").write_text(JUDGED)  # its programs open no window
   git("add", "-A", at=main); git("commit", "-qm", "test: The landing of this tree", at=main)
   git("clone", "-q", "--bare", "--shared", main, box / "origin", at=TMP); git("remote", "add", "origin", f"file://{box / 'origin'}", at=main)
   git("clone", "-q", "-b", "main", box / "origin", work, at=TMP); (main / "target").mkdir()
