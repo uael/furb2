@@ -140,7 +140,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | `opens(agent)` | the words of a command that opens one more window on this session |
 | `notice(text, style)`, `copy(text)`, `again(seconds)` | a line that goes by itself, the clipboard, and a new frame after that time |
 
-These parts take a `@wrap`. A name in brackets is a word that it gets after what stands there:
+These parts take a `@wrap`, also from the kit that fills one alone: its `@widget` would take away what a kit that was read before it wrapped. A name in brackets is a word that it gets after what stands there:
 
 | Where | Parts |
 |---|---|
