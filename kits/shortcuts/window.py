@@ -35,7 +35,7 @@ def _(below, i):
   first = [True]
   def put(x):
     if not isinstance(x, (list, tuple)): return x
-    if len(x) > 2 and x[0] == "t" and isinstance(x[1], dict) and x[1].get("char") and first: first.clear(); return ["t", {k: v for k, v in x[1].items() if k != "char"}, [["!", "bold accent"], [ast.literal_eval(m[1]), ""]], *x[3:]]
+    if len(x) > 2 and x[0] == "t" and isinstance(x[1], dict) and x[1].get("role") == "code" and first: first.clear(); return ["t", {k: v for k, v in x[1].items() if k != "role"}, [["!", "bold accent"], [ast.literal_eval(m[1]), ""]], *x[3:]]
     return [put(y) for y in x]
   return put(below)
 
