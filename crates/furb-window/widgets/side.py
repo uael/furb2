@@ -84,23 +84,22 @@ def paid_by(wide):
   """What is used up where the models are paid: (name, a note such as when it opens again, the span of its limit, the share of it, or None before its first use, the name of a press) for each account, which each kit adds for its own."""
   return []
 
-def used(wide, name, note, span, share, on, names, one_span):
-  """An account in one row: the one that answers now has the ink, and the head names the span that all of them share."""
-  look_, note = spent_ink(share), nears(note, share)
-  while len(note) > wide - names - 10 and " " in note: note = note.partition(" ")[2]  # its end says when
-  says = f"  {note}" if note else f"  {span}" * (not one_span and share is not None)
-  room = wide - names - 2 - len(says) - (6 if share is not None else 16)
-  room = room if room >= 4 else 0  # with a note no bar fits in a narrow side
+def used(wide, name, note, share, on, names, tail):
+  """An account in one row: the one that answers now has the ink. tail stands behind each bar, so all have one full length."""
+  look_, room = spent_ink(share), wide - names - 2 - tail
+  room = room if room >= 4 else 0  # in a narrow side the words take the place of all bars
   part = min(room, max(round(room * share), 1)) if share is not None else 0
-  return text((name.ljust(names) + "  ", "bold" if name == payer(agents.get(view.agent, {})) else "dim"), ("━" * part, look_ or "dim"), ("━" * (room - part), "line"), (says, "faint"), right=(f"{share:>5.0%}", look_) if share is not None else ("  not used yet", "faint"), cut=True, on=on)
-def nears(note, share): return note if (share or 0) >= 0.75 else ""  # when it opens again matters once it comes near
+  return text((name.ljust(names) + "  ", "bold" if name == payer(agents.get(view.agent, {})) else "dim"), ("━" * part, look_ or "dim"), ("━" * (room - part), "line"), right=[(note + " ", "faint"), (f"{share:>5.0%}", look_)] if share is not None else ("  not used yet", "faint"), cut=True, on=on)
 
 def paid_rows(wide):
-  """The accounts one under the other, or None."""
+  """The accounts one under the other, or None. When a limit opens again matters once it is near."""
   if not (own := show("accounts", wide)): return None
-  names, spans = min(max(len(x[0]) for x in own), 14), {x[2] for x in own}
-  head = text(("Accounts", "dim"), right=("used" + " this week" * (spans == {"week"}), "faint"), cut=True, on=own[0][-1].partition(" ")[0])
-  return box(column(head, *(used(wide, short(name, 14), *more, names, spans == {"week"}) for name, *more in own)), edge="none")
+  names, week = min(max(len(x[0]) for x in own), 14), {x[2] for x in own} == {"week"}
+  notes = [note if (share or 0) >= 0.75 and note else span * (not week and share is not None) for _, note, span, share, _ in own]
+  if max(map(len, notes)) + names + 22 > wide: notes = [note.removeprefix("resets ") for note in notes]
+  tail = max(6 + max(len(note) + 2 * bool(note) for note in notes), 14 * any(x[3] is None for x in own))
+  head = text(("Accounts", "dim"), right=("used" + " this week" * week, "faint"), cut=True, on=own[0][-1].partition(" ")[0])
+  return box(column(head, *(used(wide, short(name, 14), note, share, on, names, tail) for (name, _, _, share, on), note in zip(own, notes))), edge="none")
 
 @widget("commanded")
 def commanded():

@@ -23,13 +23,12 @@ def _(agent): trouble.whole = None if trouble.whole == agent else agent
 def _(agent): return [("Click to fold it again" if trouble.whole == agent else "Click to read each step that led there", "dim")]
 
 def mistakes():
-  """What is wrong in the settings and somebody has to mend. A name that a project shares and this furb does not know yet is no mistake of his, and what waits for his trust has a row of its own that asks him."""
+  """What is wrong in the settings and somebody has to mend. A name that a project shares and this furb does not know yet asks nothing of him, so /doctor tells it, and what waits for his trust has a row of its own."""
   return [w for w in me.config["wrong"] if not w.get("unknown") and w["key"] != "trust"]
 
 def misread():
   """Each line of the settings that cannot be, with the click that reads the files again."""
-  those, newer = mistakes(), [w for w in me.config["wrong"] if w.get("unknown")]
-  rows = [text((f"This furb does not know {newer[0]['key'] if len(newer) == 1 else many(len(newer), 'setting')} yet: ", "dim"), (homed(newer[0]["file"]), "dim", f"file {newer[0]['file']}"), lead="  ", cut=True)] if newer else []
+  those, rows = mistakes(), []
   if not those: return rows
   for w in those[:3]:
     file = homed(w["file"])

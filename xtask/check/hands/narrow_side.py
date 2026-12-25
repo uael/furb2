@@ -32,6 +32,16 @@ def names_program(change):
   said = json.dumps(h.own["show"]("card", "reads-the-log", (1, ("  ", ""), h.now[0] - 15, [("running ", "dim"), ("echo 3 files; sleep 60", "")])), ensure_ascii=False)
   assert '"echo"' in said and "15s" in said, said
 
-LAWS = [(names_program, None, {SIDE: [("len(ran_) > 12 and", "0 and")]}), (narrow_side, None, {DOORS: [("else me.width - 2 * edge() - 4", "else min(34, me.width - 4)")]}),
+def one_length(change):
+  """Each account of the side has a bar of one full length, so he compares them by eye, and the time at which a limit opens has a column of its own."""
+  h = Hand(change); far = [("main", "", "week", 0.53, "a"), ("second", "", "week", 0.0, "a"), ("fallback", "resets 17:40", "5h", 1, "a"), ("Codex", "resets Tue 23:13", "week", 1, "a"), ("spare", "", "", None, "a")]
+  h.own["show"] = lambda name, *x: far
+  for wide in 58, 44, 36, 30:
+    bars = [json.dumps(row, ensure_ascii=False).count("━") for row in h.own["paid_rows"](wide)[2][2][1:]]
+    assert len({*bars}) == 1 and len(bars) == 5 and (bars[0] >= 9 or wide == 30), (wide, bars)
+    assert "Tue 23:13" in json.dumps(h.own["paid_rows"](wide)), wide
+
+LAWS = [(one_length, None, {SIDE: [("wide - names - 2 - tail", "wide - names - 8 - len(note)")]}),
+  (names_program, None, {SIDE: [("len(ran_) > 12 and", "0 and")]}), (narrow_side, None, {DOORS: [("else me.width - 2 * edge() - 4", "else min(34, me.width - 4)")]}),
   (keeps_number, None, {W: [("[(num_ + (s := sign(", "[(\" \" * wide + (s := sign(")]}),
   (tip_beside, None, {W: [("standing()[1:] if works() else []", "[]")]})]
