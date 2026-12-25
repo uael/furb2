@@ -514,7 +514,10 @@ class Changes(View):
     marked = {name(r) for r in picked(rows)} if view.mark else ()
     nodes_ = {}
     def node(n):
-      if n not in nodes_: nodes_[n] = beside(lines[n], rows, wide, marked) if two_sides() else drawn(n, rows[n], wide, name(rows[n]) in marked)
+      if n in nodes_: return nodes_[n]
+      nodes_[n] = beside(lines[n], rows, wide, marked) if two_sides() else drawn(n, rows[n], wide, name(rows[n]) in marked)
+      end_ = max(k for k in lines[n] if k is not None)
+      if rows[end_][0] not in ("f", "d") and rows[end_ + 1:] and rows[end_ + 1][0] in ("f", "d"): nodes_[n] = column(nodes_[n], "")  # air between two files
       return nodes_[n]
     size = lambda n: tall(node(n), wide - 6)
     n, left = min(at + 2, len(lines) - 1), high  # two lines of what follows stay in sight, where there is room
@@ -538,15 +541,16 @@ class Changes(View):
     r = rows[view.pick] if view.pick < len(rows) else None
     head, said, files_ = bool(r) and r[0] == "f", r and talk_at(r), f" {many(len(picks_), 'file')}" if picks_ else ""
     word = lambda says, when=True: says if when and not picks_ else ""  # a key with no word works too, and the foot leaves it out
+    rare = lambda says, when=True: word(says, when and me.width >= 80)  # two rows of keys are the most in a narrow window
     here_ = [("enter", ("open" if r[3] in view.shut else "fold") + files_ * (r[3] in picks_), lambda: folds(r[3])) if head else ("enter", "comment", lambda: noted(picked(rows))) if r[1] else ("enter", "answer" if r[0] == "d" else "", lambda: asks(picked(rows))),
       *[("space", "take out" if r[3] in picks_ else "choose", lambda: chooses(r[3]))] * head,
       ("a", f"ask about{files_}" if picks_ else "answer" if said else "ask here", lambda: asks([["f", 0, path, path] for path in picks_] or picked(rows))),
       ("d", "settle" if said else "", lambda: send(command=f"/discussions done=yes {said[0]}", to=said[1]) if said else notice("no discussion is open here", "warn", 4)),
-      ("shift+down", "more files" if head else "more lines" if r[1] else "", lambda: widens(rows, 1)), ("J", "", lambda: widens(rows, 1)), ("shift+up", "", lambda: widens(rows, -1)), ("K", "", lambda: widens(rows, -1)),
-      ("f", word("ask about the folder", head and "/" in r[3]), lambda: asks([], r[3].rpartition("/")[0]) if "/" in r[3] else None), ("m", word("where it was made", "maker" in sorts("click")), lambda: pressed(f"maker {r[3]}")),
+      ("shift+down", rare("more files" if head else "more lines" if r[1] else ""), lambda: widens(rows, 1)), ("J", "", lambda: widens(rows, 1)), ("shift+up", "", lambda: widens(rows, -1)), ("K", "", lambda: widens(rows, -1)),
+      ("f", rare("ask about the folder", head and "/" in r[3]), lambda: asks([], r[3].rpartition("/")[0]) if "/" in r[3] else None), ("m", rare("where it was made", "maker" in sorts("click")), lambda: pressed(f"maker {r[3]}")),
       ("left", "", lambda: crosses(rows, 1)), ("right", "", lambda: crosses(rows, -1))] if r else []
     return [*here_, ("s", f"send {many(notes, 'comment')}" if notes else "", told), ("g", "to GitHub" if notes else "", posted), ("l", word("files", len(own.kinds) > 1), seeks), ("tab", word("next file", len(own.kinds) > 1), lambda: leaps(rows, 1)), ("shift+tab", "", lambda: leaps(rows, -1)),
-      ("]", word("next change"), lambda: finds(1)), ("[", "", lambda: finds(-1)), ("t", word("review"), lambda: send(command="/pr_threads", to=own.agent)), ("c", f"commit{files_}", committed), ("p", word("pull request"), requested), ("r", word("refresh"), ask_again),
+      ("]", rare("next change"), lambda: finds(1)), ("[", "", lambda: finds(-1)), ("t", rare("review"), lambda: send(command="/pr_threads", to=own.agent)), ("c", f"commit{files_}", committed), ("p", rare("pull request"), requested), ("r", rare("refresh"), ask_again),
       *[(key_, "", lambda by=by: self.move(by)) for key_, by in (("wheelup", -3), ("wheeldown", 3), ("pageup", -page), ("pagedown", page))]]
   def __call__(self, name, *x):
     if name == "click": return self.presses(*x[0].partition(" ")[::2])
