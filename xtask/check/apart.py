@@ -95,7 +95,7 @@ def binds(p):
   return {d.name for d in ast.walk(ast.parse(p.read_text())) if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))} if p.suffix == ".py" else set()
 
 def named(bound=()): return re.compile(r"\b(%s)s?\b|\bkits[./](%s)\b|(?<!\basyncio\.)\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), "|".join(OURS), "|".join(v for v in verbs if v not in bound)), re.I)
-valued = re.compile(r"""(?<!\[)(?<!Command::new\()(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
+valued = re.compile(r"""(?<!\[)(?<!Command::new\()(?<!\bprinted\()(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
 offered = re.compile(r"\b(%s)s?\b|(?:^|/)(%s)$|/(%s)\b|\b(%s)\(|\bkits[./](%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), *["|".join(others)] * 3, "|".join(kits)), re.I)  # a verb is also English, as in `older messages`, so it counts as a whole name, a command or a call
 
 def lines(p): return enumerate(p.read_text().splitlines(), 1)
@@ -118,7 +118,7 @@ found = [*(hit for p in words for hit in hits([p], named(binds(p)))), *hits(rust
 missed = [plant for plant in [*names, *(f"kits/{k}" for k in OURS)] + [f"{v}()" for v in verbs] if not named().search(f"  x = {plant}")]
 missed += [plant for plant in [f'"{k}"' for k in names + [v for v in open_ if v not in FIELDS]] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
 missed += [plant for plant in foreign + [form.format(v) for v in others for form in ("{}", "/{} now", "x = {}()")] + [f"kits.{k}.on" for k in kits] if not offered.search(plant)]
-missed += ["a program that Rust starts is no kit"] * bool(valued.search('Command::new("git")'))
+missed += ["a program that Rust starts is no kit"] * any(valued.search(f'{door}("git", command') for door in ("Command::new", "= printed"))
 clashes = twice(texts) + pressed(views) + drawn(views)
 missed += ["two kits that set one name of me"] * (twice({"one": "me.word = 1", "two": "me.other, me.word = 2, 3"}) != ["me.word is set by one and two"])
 missed += ["two files that take one press"] * any(len(pressed({"one": '@click("aside")\ndef _(_): pass', "two": f'@key("click")\ndef _(name):\n  if {test}: return False'})) != 1 for test in ('name != "aside"', '"aside" == name', 'name not in ("aside", "other")'))
