@@ -12,6 +12,7 @@ import contextlib, io, json, os, pathlib, subprocess, sys, tempfile, time, types
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).parent
 FAULTS = {
+  "each command takes a machine": ("SIDE = 3", "SIDE = 1"),
   "a run that the list lacks has ended": ('or json.loads(api(f"runs/{run}", home))["status"]', 'or "completed"'),
   "the run of a killed play stays": ("for one in run: said(", "for one in []: said("),
 }
@@ -31,8 +32,8 @@ class GitHub:
       if self.looks == 5: self.kept = json.loads((self.home / f".git/cloud/{os.getpid()}.jobs").read_text())
       return json.dumps({"workflow_runs": [] if self.looks == 3 else [{"id": 7, "display_title": self.name, "status": status, "repository": {"private": False}}]})
     if line.endswith("/runs/7"): return json.dumps({"id": 7, "status": status})
-    if "/runs/7/jobs" in line: return json.dumps({"jobs": [{"id": 1, "name": "command 0", "status": status, "conclusion": "success" if over else None, "started_at": "2026-01-01T00:00:00Z", "completed_at": "2026-01-01T00:00:30Z" if over else None}]})
-    if "/jobs/1/logs" in line: return "2026-01-01T00:00:01.0Z == BEGIN\n2026-01-01T00:00:01.0Z hello\n2026-01-01T00:00:01.0Z == END 0\n" if over else ""
+    if "/runs/7/jobs" in line: return json.dumps({"jobs": [{"id": 1, "name": "machine 0", "status": status, "conclusion": "success" if over else None, "started_at": "2026-01-01T00:00:00Z", "completed_at": "2026-01-01T00:00:30Z" if over else None}]})
+    if "/jobs/1/logs" in line: return "".join(f"2026-01-01T00:00:01.0Z {row}\n" for n, word in enumerate(("hello", "red")) for row in (f"== BEGIN {n}", word, f"== END {n} {n * 3}")) if over else ""
     if "run view" in line: return ""
     raise AssertionError(f"the stand-in knows no {line}")
 
@@ -47,12 +48,13 @@ def faults(text):
     cloud = types.ModuleType("cloud"); exec(compile(text, "cloud.py", "exec"), cloud.__dict__)
     there = GitHub(cloud.said, home); cloud.said, cloud.LOOK = there.said, -1
     cloud.time = types.SimpleNamespace(sleep=lambda _: None, monotonic=time.monotonic, time=time.time)
-    with contextlib.redirect_stdout(io.StringIO()) as told, contextlib.redirect_stderr(io.StringIO()): code = cloud.plays("HEAD", home, home, ["echo hello"])
-    if code or "hello" not in told.getvalue(): found.append(f"a run that one list lacked gave {code} after {there.looks} looks: {told.getvalue()[:200]}")
-    if there.kept != [1, None, 7] and not code: found.append(f"a play keeps {there.kept}, so nobody can end its run")
+    with contextlib.redirect_stdout(io.StringIO()) as told, contextlib.redirect_stderr(io.StringIO()): code = cloud.plays("HEAD", home, home, ["echo hello", "echo red; exit 3"])
+    if code != 3 or not all(word in told.getvalue() for word in ("exit 0", "exit 3", "\nhello", "\nred")): found.append(f"a run that one list lacked gave {code} after {there.looks} looks: {told.getvalue()[:200]}")
+    if there.kept != [1, None, 7] and code == 3: found.append(f"a play keeps {there.kept}, so nobody can end its run")
     (home / ".git/cloud/99999999.jobs").write_text(json.dumps([2, None, 7]))
     count = cloud.going(home)
     if count or there.cancelled != ["7"]: found.append(f"after a play that was killed {count} machines count, and these runs are cancelled: {there.cancelled}")
+    if (split := cloud.machines(["a", "b # alone", "c", "d", "e"])) != [[1], [0, 2, 3], [4]]: found.append(f"five commands, one of them alone, go to {split}")
   tempfile.tempdir = None
   return found
 

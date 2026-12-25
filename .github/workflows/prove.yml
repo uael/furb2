@@ -1,4 +1,4 @@
-# Commands on one commit, each in a machine of its own, when somebody asks: cargo xtask try .. --cloud -- 'COMMAND' 'COMMAND'. xtask/check/cloud.py starts it and brings back what each said.
+# Commands on one commit, some side by side on each machine, when somebody asks: cargo xtask try .. --cloud -- 'COMMAND' 'COMMAND'. xtask/check/cloud.py starts it and brings back what each said.
 # suite.yml builds the furb of each push, so a play of main finds it.
 name: prove
 run-name: ${{ inputs.name }}
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       commit: { required: true, type: string }
-      commands: { required: true, type: string, description: A list in JSON }
+      commands: { required: true, type: string, description: A list in JSON for each machine }
       name: { required: true, type: string }
       key: { required: true, type: string, description: The name of the furb of this commit }
       built: { required: true, type: string, description: Whether that furb is kept already }
@@ -22,8 +22,8 @@ jobs:
   prove:
     needs: furb
     if: ${{ !cancelled() && needs.furb.result != 'failure' }}
-    name: command ${{ strategy.job-index }}
-    strategy: { fail-fast: false, matrix: { command: "${{ fromJSON(inputs.commands) }}" } }
+    name: machine ${{ strategy.job-index }}
+    strategy: { fail-fast: false, matrix: { group: "${{ fromJSON(inputs.commands) }}" } }
     runs-on: ${{ inputs.machine }}
     timeout-minutes: 20
     steps:
@@ -31,7 +31,7 @@ jobs:
         with: { ref: "${{ inputs.commit }}", fetch-depth: 0 }
       - uses: actions/cache/restore@v6
         with: { path: out, key: "${{ inputs.key }}", fail-on-cache-miss: true }
-      - if: contains(matrix.command, 'cargo')
+      - if: contains(join(matrix.group, ' '), 'cargo')
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -46,8 +46,16 @@ jobs:
           at=target/builds/$(git rev-parse --short=9 HEAD); mkdir -p "$at" target/debug
           git archive HEAD | tar -x -C "$at"; cp out/furb "$at/furb"; cp out/furb target/debug/furb; ln -s "builds/${at##*/}" target/ready; rm -rf out
           git config --global user.name prove; git config --global user.email prove@localhost; git branch -f main HEAD 2> /dev/null || true
-      - name: command
-        env: { COMMAND: "${{ matrix.command }}" }
+      - name: commands
+        env: { COMMANDS: "${{ toJSON(matrix.group) }}" }
         run: |
-          set +e; echo "== BEGIN"; $(command -v timeout > /dev/null && echo timeout -k 10 1080) bash -o pipefail -c "$COMMAND" < /dev/null 2>&1; code=$?
-          echo; echo "== END $code"; exit $code
+          set +e; runs=(); many=$(jq length <<< "$COMMANDS"); red=0
+          for ((n = 0; n < many; n++)); do
+            $(command -v timeout > /dev/null && echo timeout -k 10 1080) bash -o pipefail -c "$(jq -r ".[$n]" <<< "$COMMANDS")" < /dev/null > "$RUNNER_TEMP/$n.out" 2>&1 &
+            runs+=($!)
+          done
+          for ((n = 0; n < many; n++)); do
+            wait "${runs[n]}"; code=$?; [ $code = 0 ] || red=1
+            echo "== BEGIN $n"; cat "$RUNNER_TEMP/$n.out"; echo; echo "== END $n $code"
+          done
+          exit $red
