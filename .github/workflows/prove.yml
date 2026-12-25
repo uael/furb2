@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       commit: { required: true, type: string }
-      commands: { required: true, type: string, description: A list in JSON for each machine }
+      commands: { required: true, type: string, description: "A list in JSON for each machine, each command with its number before it" }
       name: { required: true, type: string }
       key: { required: true, type: string, description: The name of the furb of this commit }
       built: { required: true, type: string, description: Whether that furb is kept already }
@@ -26,6 +26,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { group: "${{ fromJSON(inputs.commands) }}" } }
     runs-on: ${{ inputs.machine }}
     timeout-minutes: 20
+    permissions: { contents: write }  # what a command said goes to refs/plays/ of this repository
     steps:
       - uses: actions/checkout@v7
         with: { ref: "${{ inputs.commit }}", fetch-depth: 0 }
@@ -47,15 +48,19 @@ jobs:
           git archive HEAD | tar -x -C "$at"; cp out/furb "$at/furb"; cp out/furb target/debug/furb; ln -s "builds/${at##*/}" target/ready; rm -rf out
           git config --global user.name prove; git config --global user.email prove@localhost; git branch -f main HEAD 2> /dev/null || true
       - name: commands
-        env: { COMMANDS: "${{ toJSON(matrix.group) }}" }
+        env: { COMMANDS: "${{ toJSON(matrix.group) }}", NAME: "${{ inputs.name }}" }
         run: |
           set +e; runs=(); many=$(jq length <<< "$COMMANDS"); red=0
-          for ((n = 0; n < many; n++)); do
-            $(command -v timeout > /dev/null && echo timeout -k 10 1080) bash -o pipefail -c "$(jq -r ".[$n]" <<< "$COMMANDS")" < /dev/null > "$RUNNER_TEMP/$n.out" 2>&1 &
-            runs+=($!)
-          done
-          for ((n = 0; n < many; n++)); do
-            wait "${runs[n]}"; code=$?; [ $code = 0 ] || red=1
-            echo "== BEGIN $n"; cat "$RUNNER_TEMP/$n.out"; echo; echo "== END $n $code"
-          done
+          play() {  # what a command said goes to origin as it ends: who waits finds it by git, with no call of the API and no wait for those beside it
+            n=${1%% *}; own=$RUNNER_TEMP/$n; began=$SECONDS
+            $(command -v timeout > /dev/null && echo timeout -k 10 1080) bash -o pipefail -c "${1#* }" < /dev/null > "$own.out" 2>&1; code=$?
+            echo "$code $((SECONDS - began))" > "$own.code"
+            tree=$(printf '100644 blob %s\t%s\n' "$(git hash-object -w --no-filters "$own.code")" code "$(git hash-object -w --no-filters "$own.out")" out | git mktree)
+            made=$(git commit-tree "$tree" -m "What a command said")
+            for _ in 1 2 3; do git push -q origin "$made:refs/plays/$NAME-$n" && break; sleep 3; done
+            return "$code"
+          }
+          for ((at = 0; at < many; at++)); do play "$(jq -r ".[$at]" <<< "$COMMANDS")" & runs+=($!); done
+          for one in "${runs[@]}"; do wait "$one" || red=1; done
+          for own in "$RUNNER_TEMP"/*.out; do echo "== $(cat "${own%.out}.code") ${own##*/}"; cat "$own"; done
           exit $red

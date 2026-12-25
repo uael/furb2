@@ -19,10 +19,11 @@ MOST = 1000  # minutes in a month while the repository is private: nobody pays f
 EACH = 20  # minutes that one machine can take, as prove.yml bounds it
 SLOTS = 20  # machines at once for an account that pays nothing. What is more waits there
 TAKES = 75  # seconds from the call to the verdict there, beside those of the command itself: 60 to 90 with a furb that is kept
-LOOK = 15  # seconds between two looks. All who wait share one, since a person has 5,000 calls in an hour: at one look a second for each play that the list lacked they were gone in ten minutes, and every play broke
+NEXT = 5  # seconds until a play asks git again which of its commands ended
+LOOK = 15  # seconds between two looks at the list of runs. All who wait share one, since a person has 5,000 calls in an hour: at one look a second for each play that the list lacked they were gone in ten minutes, and every play broke
 TAIL = 25  # lines of each command that are told, and its whole output lies in a file
 SIDE = 3  # commands side by side on one machine: most of ours wait more than they compute, and a play of nine had taken nine of the 20 machines. One with `# alone` at its end has its own
-DRAFTS = "refs/drafts/"
+DRAFTS, PLAYS = "refs/drafts/", "refs/plays/"  # a draft that plays, and what each command said: a commit with `out`, and `code` with its exit code and its seconds
 SOURCES = ["crates/*.rs", "crates/*.sql", "crates/*/Cargo.toml", "crates/furb-agent/interpreter/renew.py", "crates/furb-agent/interpreter/interpreter.lock", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]
 
 class Nothing(Exception):
@@ -73,17 +74,27 @@ def used(home):
   new = kept.with_name(f"minutes.{os.getpid()}"); new.write_text(json.dumps(known)); new.replace(kept)
   return total
 
+def ended(home, name):
+  """Which commands of a play ended, by their numbers, with the commit that holds what each said. It asks git and never the API."""
+  rows = [row.split("\t") for row in said("git", "ls-remote", "origin", f"{PLAYS}{name}-*", at=home, ok=True).splitlines()]
+  return {int(ref.rpartition("-")[2]): commit for commit, ref in rows}
+
+def forgets(home, names):
+  """Takes away what these plays left at origin: a draft, and what the commands said."""
+  rows = said("git", "ls-remote", "origin", *(ref for name in names for ref in (DRAFTS + name, f"{PLAYS}{name}-*")), at=home, ok=True).splitlines()
+  if rows: said("git", "push", "-q", "origin", *(":" + row.split("\t")[1] for row in rows), at=home, ok=True)
+
 def going(home):
   """How many machines our plays have now. The draft and the run of a play that was killed go, and suite.py watch asks each minute, so they go also when nobody plays again."""
   count, left = 0, []
   for path in shelf(home).glob("*.jobs"):
     with contextlib.suppress(FileNotFoundError):
-      n, branch, *run = json.loads(path.read_text() or "[0, null]")
+      n, name, *run = json.loads(path.read_text() or "[0, null]")
       try: os.kill(int(path.stem), 0); count += n
       except ProcessLookupError:
-        path.unlink(); left += [branch] * bool(branch)
+        path.unlink(); left += [name] * bool(name)
         for one in run: said("gh", "run", "cancel", one, at=home, ok=True)  # else it takes a machine there, and nobody reads it
-  if left: said("git", "push", "-q", "origin", *(f":{DRAFTS}{branch}" for branch in left), at=home, ok=True)
+  if left: forgets(home, left)
   return count
 
 def key(at, tree=".", mac=False):
@@ -121,45 +132,44 @@ def plays(at, tree, home, commands, mac=False, raw=False):
   found = [] if lands else public.faults(tree, at, "--not", known)
   if found := found + [f"a command holds {kind}" for kind, form in public.kinds(home).items() if form.search("\n".join(commands))]: raise Nothing(public.refusal(found))
   name, many = f"prove-{at[:9]}-{os.getpid()}", going(home)
-  mine, run, over = shelf(home) / f"{os.getpid()}.jobs", None, False
-  mine.write_text(json.dumps([len(groups), None if lands else name]))
+  mine, run, over, look = shelf(home) / f"{os.getpid()}.jobs", None, False, 0
+  codes, texts, folder = {}, {}, pathlib.Path(tempfile.gettempdir()) / name
+  mine.write_text(json.dumps([len(groups), name])); folder.mkdir()
   if many + len(groups) > SLOTS: told(f"{many} machines there are ours already, of {SLOTS}, so some of these wait there")
   try:
     if not lands: said("git", "push", "-q", origin, f"{at}:{DRAFTS}{name}", at=tree)
     furb = key(at, tree, mac)
     built = json.loads(api(f"caches?key={furb}&ref=refs/heads/main", home))["total_count"] > 0
-    given = {"commit": at, "name": name, "commands": json.dumps([[commands[n] for n in group] for group in groups]), "key": furb, "built": str(built).lower(), "machine": "macos-15" if mac else "ubuntu-latest"}
+    given = {"commit": at, "name": name, "commands": json.dumps([[f"{n} {commands[n]}" for n in group] for group in groups]), "key": furb, "built": str(built).lower(), "machine": "macos-15" if mac else "ubuntu-latest"}
     said("gh", "workflow", "run", "prove", "--ref", "main", *[word for one in given.items() for word in ("-f", "=".join(one))], at=home)
     until = time.monotonic() + 120
     while not run:
       if time.monotonic() > until: raise Nothing(f"GitHub began no run {name} in two minutes: gh run list -w prove")
       time.sleep(1); run = next((one["id"] for one in runs(home) if one["name"] == name), None)
-    mine.write_text(json.dumps([len(groups), None if lands else name, run]))
+    mine.write_text(json.dumps([len(groups), name, run]))
     told(f"{len(commands)} command{'s' * (len(commands) > 1)} on {at[:9]} at GitHub{'' if built else ', with a build of furb first'}: gh run view {run}")
-    while not over:  # with no bound: each machine ends after EACH minutes, and who is stopped while he waits begins anew at the end of the line
-      time.sleep(LOOK); over = (next((one["status"] for one in runs(home) if one["id"] == run), "") or json.loads(api(f"runs/{run}", home))["status"]) == "completed"  # the list lacks one at times that still waits
+    while len(codes) < len(commands) and not over:  # with no bound: each machine ends after EACH minutes, and who is stopped while he waits begins anew at the end of the line
+      time.sleep(NEXT); look += NEXT
+      if look >= 60: look = 0; over = (next((one["status"] for one in runs(home) if one["id"] == run), "") or json.loads(api(f"runs/{run}", home))["status"]) == "completed"  # the list lacks one at times that still waits
+      there = ended(home, name)
+      for n, commit in sorted(there.items()):
+        if n in codes: continue
+        said("git", "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", commit, at=home)
+        code, took = map(int, said("git", "show", f"{commit}:code", at=home).split())
+        texts[n], codes[n] = said("git", "show", f"{commit}:out", at=home).rstrip(), code
+        (folder / f"{n}.txt").write_text(texts[n]); own = texts[n].splitlines()
+        if not raw: print(f"== exit {code}, {took} s, all {len(own)} lines in {folder}/{n}.txt: {commands[n]}\n" + "\n".join(line[:600] for line in own[-TAIL:]), flush=True)
   finally:
-    if run and not over: said("gh", "run", "cancel", run, at=home, ok=True)
-    if not lands: said("git", "push", "-q", origin, f":{DRAFTS}{name}", at=tree, ok=True)
-    mine.unlink()
-  codes, folder, ended, texts = [], pathlib.Path(tempfile.gettempdir()) / name, {job["name"]: job for job in jobs(home, run)}, {}
-  folder.mkdir()
-  for n, group in enumerate(groups):
-    job = ended.get(f"machine {n}")
-    text = api(f"jobs/{job['id']}/logs", home, ok=True) if job else ""
-    lines = [re.sub(r"^\S+Z ", "", line) for line in text.lstrip("\ufeff").splitlines()]
-    for k, one in enumerate(group): texts[one] = job, lines, [i for i, line in enumerate(lines) if re.fullmatch(rf"== (BEGIN {k}|END {k} \d+)", line)]
-  for n, command in enumerate(commands):
-    job, lines, ends = texts[n]
-    if len(ends) < 2:
-      why = f"the machine ended as {job['conclusion']}" if job else "no furb was built for it"
-      if raw: raise Nothing(f"{why}: gh run view {run} --log-failed")
-      codes.append(69); print(f"== it did not play, for {why}: {command}\n" + "\n".join(lines[:next((i + 1 for i, line in enumerate(lines) if line.startswith("##[error]")), len(lines))][-TAIL:] or [said("gh", "run", "view", run, "--log-failed", at=home, ok=True)[-3000:]] * (n == 0)), flush=True); continue
-    own = lines[ends[0] + 1:ends[-1]]
-    (folder / f"{n}.txt").write_text("\n".join(own)); codes.append(int(lines[ends[-1]].split()[-1]))
-    if raw: print("\n".join(own).rstrip(), flush=True)
-    else: print(f"== exit {codes[-1]}, {minutes(job)} min, all {len(own)} lines in {folder}/{n}.txt: {command}\n" + "\n".join(line[:600] for line in own[-TAIL:]), flush=True)
-  return max(codes)
+    if run and not over and len(codes) < len(commands): said("gh", "run", "cancel", run, at=home, ok=True)
+    forgets(home, [name]); mine.unlink()
+  if silent := [n for n in range(len(commands)) if n not in codes]:  # their machine broke before they ended, or no furb was built
+    log = [re.sub(r"^[^\t]*\t[^\t]*\t\S+Z ", "", line) for line in said("gh", "run", "view", run, "--log-failed", at=home, ok=True).splitlines()]
+    first = next((i + 1 for i, line in enumerate(log) if line.startswith("##[error]")), len(log))
+    why = "\n".join(f"== it did not play to its end: {commands[n]}" for n in silent) + "\n" + "\n".join(line[:600] for line in log[:first][-TAIL:]) + f"\nAll of it: gh run view {run} --log-failed"
+    if raw: raise Nothing(why)
+    print(why, flush=True)
+  if raw: print(*(texts[n] for n in range(len(commands))), sep="\n", flush=True)
+  return max(codes.get(n, 69) for n in range(len(commands)))
 
 def elsewhere(command, home):
   """The exit code of a shell command whose tries play there, while all else of it runs here. 69 when nothing ran there: then it takes its place here."""

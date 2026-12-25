@@ -1,59 +1,84 @@
-"""clouds.py: what cloud.py makes of the words of GitHub, played with a stand-in of its API. A run that the list of runs lacks for one look still waits, and is no end.
-The run of a play that was killed is cancelled, since it would take a machine for nobody.
+"""clouds.py: what cloud.py makes of the words of GitHub, played with a stand-in of its API and with the step of .github/workflows/prove.yml itself as the machine. A run that the list of runs lacks for one look still waits, and is no end.
+What a command said comes as it ends, and a machine that broke is told. The run of a play that was killed is cancelled, since it would take a machine for nobody.
 
   uv run -q --no-project -p 3.14 python -B xtask/check/clouds.py"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.clouds]
 # when = "change"
-# reads = ["xtask/check/cloud.py", "xtask/check/public.py"]
+# reads = ["xtask/check/cloud.py", "xtask/check/public.py", ".github/workflows/prove.yml"]
 # ///
-import contextlib, io, json, os, pathlib, subprocess, sys, tempfile, time, types
+import concurrent.futures, contextlib, io, json, os, pathlib, subprocess, sys, tempfile, textwrap, time, types
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).parent
+STEP = textwrap.dedent((HERE.parents[1] / ".github/workflows/prove.yml").read_text().partition("- name: commands\n")[2].partition("run: |\n")[2])
+WAITS = "until [ -e go ]; do sleep .05; done; echo red; exit 3"  # the second command ends once the first was told
 FAULTS = {
-  "a play ends once our calls of the hour are used up": ('time.sleep(60); continue', "pass"),
+  "a play ends once our calls of the hour are used up": ("time.sleep(60); continue", "pass"),
   "each command takes a machine": ("SIDE = 3", "SIDE = 1"),
   "a run that the list lacks has ended": ('or json.loads(api(f"runs/{run}", home))["status"]', 'or "completed"'),
   "the run of a killed play stays": ("for one in run: said(", "for one in []: said("),
+  "what a command said waits for the others": ("if n in codes: continue", "if n in codes or len(there) < len(commands): continue"),
+  "what a play said stays at origin": ("forgets(home, [name]); mine.unlink()", "mine.unlink()"),
+  "a machine that broke counts as well": ("codes.get(n, 69)", "codes.get(n, 0)"),
 }
 
 class GitHub:
-  """Answers as the API does: a run waits for five looks, and the third list lacks it."""
-  def __init__(self, real, home): self.real, self.home, self.looks, self.name, self.cancelled, self.kept = real, home, 0, "", [], None
+  """Answers as the API does. The machine begins after a minute, when the list of runs lacks it for one look, and with `breaks` it ends before its second command."""
+  def __init__(self, real, home, told, breaks): self.real, self.home, self.told, self.breaks, self.looks, self.asks, self.name, self.cancelled, self.kept, self.machine, self.early = real, home, told, breaks, 0, 0, "", [], None, None, False
   def said(self, *words, at=".", ok=False, **env):
+    line = " ".join(map(str, words))
+    if "ls-remote" in line and "refs/plays/" in line and not "refs/drafts/" in line:
+      self.asks += 1; time.sleep(.02)
+      if self.asks == 4:
+        temp = self.home.parent / "temp"; temp.mkdir()
+        self.machine = subprocess.Popen(["bash", "-e", "-c", STEP], cwd=self.home, env={**os.environ, "RUNNER_TEMP": str(temp), "NAME": self.name, "COMMANDS": json.dumps(self.group[:1] if self.breaks else self.group)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+      self.early = self.early or "\nhello" in self.told.getvalue() and self.machine.poll() is None
+      if self.early or self.asks > 60: (self.home / "go").touch()
     if words[0] != "gh": return self.real(*words, at=at, ok=ok, **env)
-    line, over = " ".join(map(str, words)), self.looks > 5
-    status = "completed" if over else "queued"
-    if "workflow run" in line: self.name = next(word[5:] for word in words if str(word).startswith("name=")); return ""
+    status = "queued" if not self.machine else "in_progress" if self.machine.poll() is None else "completed"
+    if "workflow run" in line:
+      given = dict(word.split("=", 1) for word in words if "=" in str(word)); self.name, self.group = given["name"], json.loads(given["commands"])[0]; return ""
     if "run cancel" in line: self.cancelled.append(str(words[3])); return ""
     if "caches?" in line: return '{"total_count": 1}'
     if "prove.yml/runs" in line:
       self.looks += 1
-      if self.looks == 5: self.kept = json.loads((self.home / f".git/cloud/{os.getpid()}.jobs").read_text())
+      if self.looks == 3: self.kept = json.loads((self.home / f".git/cloud/{os.getpid()}.jobs").read_text())
       return json.dumps({"workflow_runs": [] if self.looks == 3 else [{"id": 7, "display_title": self.name, "status": status, "repository": {"private": False}}]})
     if line.endswith("/runs/7"): return json.dumps({"id": 7, "status": status})
-    if "/runs/7/jobs" in line: return json.dumps({"jobs": [{"id": 1, "name": "machine 0", "status": status, "conclusion": "success" if over else None, "started_at": "2026-01-01T00:00:00Z", "completed_at": "2026-01-01T00:00:30Z" if over else None}]})
-    if "/jobs/1/logs" in line: return "".join(f"2026-01-01T00:00:01.0Z {row}\n" for n, word in enumerate(("hello", "red")) for row in (f"== BEGIN {n}", word, f"== END {n} {n * 3}")) if over else ""
-    if "run view" in line: return ""
+    if "run view" in line: return "machine 0\tcommands\t2026-01-01T00:00:01.0Z ##[error]the disk is full\nmachine 0\tend\t2026-01-01T00:00:01.0Z cleans up"
     raise AssertionError(f"the stand-in knows no {line}")
+
+def played(text, breaks):
+  """A play by this text of cloud.py: its exit code, what it told, the stand-in, the module, and what is left at origin."""
+  own = pathlib.Path(tempfile.mkdtemp()); home, tempfile.tempdir = own / "home", str(own)
+  git = lambda *words: subprocess.run(["git", *words], cwd=home, check=True, capture_output=True, text=True).stdout
+  home.mkdir(); subprocess.run(["git", "init", "-q", "--bare", f"{own}/origin"], check=True)
+  git("init", "-q", "-b", "main"); git("config", "user.name", "a"); git("config", "user.email", "a@localhost")
+  (home / "a").write_text("a"); git("add", "a"); git("commit", "-q", "-m", "a"); git("remote", "add", "origin", f"{own}/origin"); git("push", "-q", "origin", "main")
+  (home / "a").write_text("b"); git("commit", "-q", "-am", "a draft")
+  cloud, clock = types.ModuleType("cloud"), [0]; exec(compile(text, "cloud.py", "exec"), cloud.__dict__)
+  def sleep(seconds): clock[0] += seconds
+  cloud.time = types.SimpleNamespace(sleep=sleep, monotonic=lambda: clock[0], time=time.time)
+  with contextlib.redirect_stdout(io.StringIO()) as told, contextlib.redirect_stderr(io.StringIO()):
+    there = GitHub(cloud.said, home, told, breaks); cloud.said, cloud.LOOK, cloud.NEXT = there.said, -1, 30
+    code = cloud.plays("HEAD", home, home, ["echo hello", WAITS])
+  if there.machine: (home / "go").touch(); there.machine.wait(30)
+  return code, told.getvalue(), there, cloud, git("ls-remote", "origin")
 
 def faults(text):
   """What is wrong with this text of cloud.py."""
-  found = []
+  found, before = [], tempfile.tempdir
   with tempfile.TemporaryDirectory() as own:
-    tempfile.tempdir, home = own, pathlib.Path(own) / "home"
-    git = lambda *words: subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@localhost", *words], cwd=home, check=True, capture_output=True)
-    home.mkdir(); subprocess.run(["git", "init", "-q", "--bare", f"{own}/origin"], check=True)
-    git("init", "-q", "-b", "main"); (home / "a").write_text("a"); git("add", "a"); git("commit", "-q", "-m", "a"); git("remote", "add", "origin", f"{own}/origin"); git("push", "-q", "origin", "main")
-    cloud = types.ModuleType("cloud"); exec(compile(text, "cloud.py", "exec"), cloud.__dict__)
-    there = GitHub(cloud.said, home); cloud.said, cloud.LOOK = there.said, -1
-    cloud.time = types.SimpleNamespace(sleep=lambda _: None, monotonic=time.monotonic, time=time.time)
-    with contextlib.redirect_stdout(io.StringIO()) as told, contextlib.redirect_stderr(io.StringIO()): code = cloud.plays("HEAD", home, home, ["echo hello", "echo red; exit 3"])
-    if code != 3 or not all(word in told.getvalue() for word in ("exit 0", "exit 3", "\nhello", "\nred")): found.append(f"a run that one list lacked gave {code} after {there.looks} looks: {told.getvalue()[:200]}")
-    if there.kept != [1, None, 7] and code == 3: found.append(f"a play keeps {there.kept}, so nobody can end its run")
-    (home / ".git/cloud/99999999.jobs").write_text(json.dumps([2, None, 7]))
-    count = cloud.going(home)
+    tempfile.tempdir = own
+    code, told, there, cloud, left = played(text, False)
+    if code != 3 or not all(word in told for word in ("exit 0", "exit 3", "\nhello", "\nred")): found.append(f"a run that one list lacked gave {code} after {there.looks} looks: {told[:200]}")
+    if code == 3 and not there.early: found.append("what the first command said came after the second one ended")
+    if code == 3 and there.kept != [1, there.name, 7]: found.append(f"a play keeps {there.kept}, so nobody can end its run")
+    if there.cancelled: found.append(f"a run whose commands all ended is cancelled: {there.cancelled}")
+    if "refs/plays/" in left or "refs/drafts/" in left: found.append(f"a play left at origin: {left}")
+    (there.home / ".git/cloud/99999999.jobs").write_text(json.dumps([2, "prove-dead", 7]))
+    count = cloud.going(there.home)
     if count or there.cancelled != ["7"]: found.append(f"after a play that was killed {count} machines count, and these runs are cancelled: {there.cancelled}")
     if (split := cloud.machines(["a", "b # alone", "c", "d", "e"])) != [[1], [0, 2, 3], [4]]: found.append(f"five commands, one of them alone, go to {split}")
     answers = iter([1] * 5 + [0])
@@ -61,17 +86,20 @@ def faults(text):
     try: got = there.real("gh", "api", "x")
     except cloud.Nothing as why: got = why
     if got != "yes": found.append(f"a play ends once our calls of the hour are used up: {got}")
-  tempfile.tempdir = None
+    tempfile.tempdir = own
+    code, told, *_ = played(text, True)
+    if code != 69 or "the disk is full" not in told or "cleans up" in told or "\nhello" not in told: found.append(f"a machine that broke gave {code}: {told[-300:]}")
+  tempfile.tempdir = before
   return found
 
 if __name__ == "__main__":
   for name in [name for name in os.environ if name.startswith(("GIT_", "FURB"))]: del os.environ[name]
   os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
   text, red = (HERE / "cloud.py").read_text(), 0
-  for name, (old, new) in FAULTS.items():
+  for name, (old, _) in FAULTS.items():
     if text.count(old) != 1: sys.exit(f"FAULT the planted fault finds its line {text.count(old)} times: {name}")
-    seen = faults(text.replace(old, new)); red += not seen
-    print(f"planted: {name}: {'seen' if seen else 'NOT SEEN'}")
-  for fault in (found := faults(text)): print("FAULT", fault)
+  with concurrent.futures.ProcessPoolExecutor() as pool: found, *wrong = pool.map(faults, [text, *(text.replace(old, new) for old, new in FAULTS.values())])
+  for name, seen in zip(FAULTS, wrong): red += not seen; print(f"planted: {name}: {f'seen, {seen[0][:160]!r}' if seen else 'NOT SEEN'}")
+  for fault in found: print("FAULT", fault)
   print(f"{len(FAULTS)} faults were planted, and the text of now has {len(found)}")
   sys.exit(bool(red or found))
