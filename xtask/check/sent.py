@@ -243,8 +243,9 @@ def scene(number, many, seed, plant):
 def busy(plant=0):
   """How long a message takes in a session where ten agents run commands and get replies. The control hands a message on only once a reply of an agent ended, which takes so many seconds."""
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-sent-", dir="/tmp")).resolve())
-  w, took = furnished(base, f"""await bash("seq 400; sleep " + ("{plant or 1}" if me.name == "kid0" else "0.5"))
-print(random.random())"""), []
+  w, took = furnished(base, f"""tag = "".join(random.choices("abcdefgh", k=16))  # letters, since the same words with other numbers are no progress, and after six such replies an agent asks what now and works no more
+await bash(f"echo {{tag}}; seq 400; sleep " + ("{plant or 1}" if me.name == "kid0" else "0.5"))
+print(tag)"""), []
   def replies(agent):
     with contextlib.closing(sqlite3.connect(f"file:{w.session() / agent / 'log'}?mode=ro", uri=True)) as db: return db.execute("select count(*) from entry where kind = 'reply'").fetchone()[0]
   try:
