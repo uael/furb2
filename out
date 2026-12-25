@@ -1,0 +1,6 @@
+plants-11: holds (39.8 s, 74 of processor)
+plants-4: holds (48.7 s, 101 of processor)
+walks_all-2: holds (11.3 s, 30 of processor)
+usage: holds (2.5 s, 1 of processor)
+installs: holds (35.7 s, 26 of processor)
+states_seen: holds (102.0 s, 13 of processor)
