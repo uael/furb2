@@ -195,7 +195,7 @@ class Graph(View):
         if (look_, on) == was: row_[-1][0] += sign
         else: row_.append([sign, look_, on]); was = look_, on
       rows.append(text(*[tuple(p) for p in row_], cut=True, char=True))
-    head = text(("Graph  ", "bold accent"), (many(len(living()), "agent"), "dim"), (f"  {works} working" if works else "", "faint"), right=[("  −  ", "dim" if near() else "faint", "key -"), (("far", "middle", "near")[near()], "faint"), ("  +  ", "dim" if near() < 2 else "faint", "key +")], cut=True)
+    head = text(("Graph  ", "bold accent"), (many(len(living()), "agent"), "dim"), (f"  {works} working" if works else "", "faint"), right=[("  −  ", "dim" if near() else "faint", "nearer -1"), (("far", "middle", "near")[near()], "faint"), ("  +  ", "dim" if near() < 2 else "faint", "nearer 1")], cut=True)
     return column(paged(column(head, "", *rows, *([""] + said) * bool(said))), middle(""))
   def keys(self):
     """In the order of what matters: what finds no room in the foot is left out there, and works all the same."""
@@ -238,6 +238,8 @@ def chooses(name, run=""):
 def nearer(by):
   own.near = max(0, min(near() + by, 2))
   if own.near < 2: own.run = ""
+@click("nearer")
+def _(by): nearer(int(by))
 
 def beside_(key):
   """The next card in that direction: the nearest one, where a way aside counts double."""
