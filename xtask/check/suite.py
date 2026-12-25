@@ -17,7 +17,7 @@ sys.dont_write_bytecode = True
 import cloud
 door = importlib.import_module("all")  # all.py, whose name is also a function of Python
 
-GROUPS, MACS = 14, 3  # machines at once. GitHub gives 20 to an account that pays nothing, 5 of them with macOS, and a play of somebody needs some
+GROUPS, RARE, MACS = 14, 9, 3  # machines at once, for a push, for what plays four times a day, whose 14 held back the run of a push, and with macOS. GitHub gives 20 to an account that pays nothing, 5 of them with macOS, and a play of somebody needs some
 GOAL = 45  # seconds that a group shall take
 AGAIN = 60  # seconds after which no red check of a group begins its second play, so many that are red hold back no verdict
 CORES = {"ubuntu-latest": 4, "macos-15": 3}
@@ -40,7 +40,7 @@ def spread(work, many):
   return [names for _, names in groups]
 
 def grouped(rows, machine, most):
-  work = {name: max(1, math.prod(door.cost(name))) / CORES[machine] for name, _ in rows}
+  work = {name: max(1, door.cost(name)[0] * door.weight((name, check), CORES[machine]) / CORES[machine]) for name, check in rows}  # by the clock, since most wait more than they compute
   return [{"machine": machine, "cargo": "", "checks": " ".join(names)} for names in spread(work, min(most, len(rows), math.ceil(sum(work.values()) / GOAL)))]
 
 def plan():
@@ -49,7 +49,7 @@ def plan():
   slow = [name for name, check in rows if rust(name, check)]
   groups = [{"machine": "ubuntu-latest", "cargo": kind, "checks": " ".join(names)} for kind, names in (("lint", [n for n in slow if n in ("lint", "docs")]), ("tests", [n for n in slow if n not in ("lint", "docs")])) if names]
   rest = [row for row in rows if row[0] not in slow]
-  groups += grouped([row for row in rest if row[1].get("on") != "mac"], "ubuntu-latest", GROUPS) + (macs := grouped([row for row in rest if row[1].get("on") == "mac"], "macos-15", MACS))
+  groups += grouped([row for row in rest if row[1].get("on") != "mac"], "ubuntu-latest", GROUPS if os.environ.get("GITHUB_EVENT_NAME") == "push" else RARE) + (macs := grouped([row for row in rest if row[1].get("on") == "mac"], "macos-15", MACS))
   print(f"{len(rows)} checks to play in {len(groups)} groups", *(f"  {group['machine']} {group['checks']}" for group in groups), sep="\n", file=sys.stderr)
   print(f"groups={json.dumps(groups)}\nmac={str(bool(macs)).lower()}\nkey={cloud.key('HEAD')}\nkey-mac={cloud.key('HEAD', mac=True)}")
 

@@ -48,7 +48,7 @@ PLANTS = [  # the law that sees it, and the edit
   ("a slow one", "self.signal(asked, signal.SIGUSR1)", "asked = []"), ("a slow one", "max(((len(place)", "min(((len(place)"),
   ("a slow one", '  if wrong and name in STOPPED: verdict += ", stopped"', '  if False: verdict += ", stopped"'),
   ("a split", 'checks[name].get("shares", [name])', "[name]"), ("a split", '"env": {"FURB_SHARE"', '"envs": {"FURB_SHARE"'),
-  ("a full machine", 'FREE if bench or "CI" in os.environ else None', "FREE if bench else None"), ("a full machine", 'CORES / 2 if "FURB_SHARE"', '1 if "FURB_SHARE"'),
+  ("a full machine", 'FREE if bench or "CI" in os.environ else None', "FREE if bench else None"), ("a full machine", 'cores / 2 if "FURB_SHARE"', '1 if "FURB_SHARE"'),
 ]
 
 APART = "his hook", "a slow one", "a large one", "a split", "a full machine"  # they wait, and need no run before them, so each plays beside the others

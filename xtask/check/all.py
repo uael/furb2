@@ -330,10 +330,10 @@ def short_of_memory():
   """Whether the system says that memory is short. Only macOS is asked, where each daemon and window of a check would push out what others use."""
   return sys.platform == "darwin" and subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True).stdout.strip() not in ("1", "")
 
-def weight(row):
+def weight(row, cores=CORES):
   """The cores that a check gets for itself. At GitHub a share of a split one gets half of them, since each plays several sessions at once: of seven side by side five met their bound of 240 s with 40 s of processor each, at a load of 34 to 61 on 4 cores."""
   if "CI" not in os.environ: return cost(row[0])[1]
-  return CORES / 2 if "FURB_SHARE" in row[1].get("env", {}) else 1
+  return cores / 2 if "FURB_SHARE" in row[1].get("env", {}) else 1
 
 def played(rows, room=None):
   """Plays checks side by side in their order, and says whether all hold. With no room given all start at once. Else one more starts while the cores that those of now keep busy leave room for it and memory is not short."""
