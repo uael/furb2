@@ -1,0 +1,6 @@
+walks_all-1: holds (52.5 s, 67 of processor)
+breaks-7: holds (79.8 s, 90 of processor)
+plants-6: holds (81.3 s, 124 of processor)
+laws-5: holds (30.0 s, 22 of processor)
+apart: holds (2.3 s, 2 of processor)
+drives-1: holds (7.0 s, 0 of processor)
