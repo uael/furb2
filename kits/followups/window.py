@@ -13,7 +13,7 @@ def waits_for(agent):
   how = all_waits().get(agent) or ({} if me.whole else own.last.get(agent, {}))
   return [one for one in how.get("those", ()) if (agent, one["id"]) not in its.gone], how.get("held", False)
 
-def named(words): return [one[:2] for one in show("named", [plainly(words), ""]) or [[plainly(words), ""]]]  # each name by its sign and ink, and a press on the row edits it
+def named(words): return [one[:2] for one in show("chipped", [plainly(words), ""]) or [[plainly(words), ""]]]  # each name by its sign and ink, and a press on the row edits it
 def plainly(words): return " ".join(re.sub(r"!\[([^\]\n]*)\]\([^)\n]*\)", r"\1", re.sub(r"(?s)<pasted lines=\"(\d+)\">.*?</pasted>", r"\1 pasted lines", words)).split())
 
 @key("alt+enter")

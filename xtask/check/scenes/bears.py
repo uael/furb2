@@ -6,7 +6,7 @@ say("They are " + "here.")
 say("Heard " + "first.")
 ---
 say("Heard " + "last.")"""
-PLANT = '@widget("named")\ndef _(piece, *_): return [piece]\n@wrap("theme")\ndef _(looks): return {**looks, "chip-agent": looks["chip-file"]}\n'
+PLANT = '@widget("chipped")\ndef _(piece, *_): return [piece]\n@wrap("theme")\ndef _(looks): return {**looks, "chip-agent": looks["chip-file"]}\n'
 NAMES = {"@winner": "◇winner", "@docs/note.md": "≡docs/note.md", "@Makefile": "≡Makefile", '@"docs/my notes.md"': '≡"docs/my notes.md"', "@docs/": "◧docs/", "@everyone": "◉everyone", "$paint": "$paint"}
 ALL = "ask @winner, read @docs/note.md. Then (@Makefile) or @docs/ and tell @everyone: $paint now"
 

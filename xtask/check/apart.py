@@ -1,4 +1,4 @@
-"""apart.py: the core names no kit, and no two kits keep a thing of their own under one name of `me`, nor two files of the window one name of a press. It exits 1 on a hit.
+"""apart.py: the core names no kit, and no two kits keep a thing of their own under one name of `me`, nor two files of the window one name of a press, or of a widget that takes other words. It exits 1 on a hit.
 It names no second agent either: one log is one agent, and a kit alone knows several.
 
 What an agent runs, the instructions, the kernel and the orders hold no name of a kit in any form, and call no verb that a kit binds and the file does not bind itself. In Rust and in the
@@ -68,6 +68,16 @@ def pressed(texts):
       for name in {*taken}: held.setdefault(name, set()).add(file)
   return [f"a press on {name!r} is taken by {' and '.join(sorted(files))}" for name, files in sorted(held.items()) if len(files) > 1]
 
+def drawn(texts):
+  """The names of a widget for which two files ask other words. The later one takes the place of the first, so each show() of the first fails or draws nothing."""
+  held = {}
+  for file, text in texts.items():
+    for d in ast.walk(ast.parse(text)):
+      for one in getattr(d, "decorator_list", ()):
+        if isinstance(one, ast.Call) and getattr(one.func, "id", "") == "widget" and isinstance(name := getattr(one.args[0], "value", None), str):
+          held.setdefault(name, {})[file] = len(d.args.posonlyargs + d.args.args) - len(d.args.defaults)
+  return [f"the widget {name!r} takes other words in {' and '.join(sorted(files))}" for name, files in sorted(held.items()) if len({*files.values()}) > 1]
+
 texts = {p.parent.name: p.read_text() for p in agents}
 views = {str(p.relative_to(root)): p.read_text() for p in [*window, *sorted((root / "kits").glob("*/window.py"))]}
 names = [k for k in kits if k != OURS]
@@ -108,9 +118,10 @@ missed = [plant for plant in [*names, f"kits/{OURS}"] + [f"{v}()" for v in verbs
 missed += [plant for plant in [f'"{k}"' for k in names + [v for v in open_ if v not in FIELDS]] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
 missed += [plant for plant in foreign + [form.format(v) for v in others for form in ("{}", "/{} now", "x = {}()")] + [f"kits.{k}.on" for k in kits] if not offered.search(plant)]
 missed += ["a program that Rust starts is no kit"] * bool(valued.search('Command::new("git")'))
-clashes = twice(texts) + pressed(views)
+clashes = twice(texts) + pressed(views) + drawn(views)
 missed += ["two kits that set one name of me"] * (twice({"one": "me.word = 1", "two": "me.other, me.word = 2, 3"}) != ["me.word is set by one and two"])
 missed += ["two files that take one press"] * any(len(pressed({"one": '@click("aside")\ndef _(_): pass', "two": f'@key("click")\ndef _(name):\n  if {test}: return False'})) != 1 for test in ('name != "aside"', '"aside" == name', 'name not in ("aside", "other")'))
+missed += ["two widgets of one name that take other words"] * (len(drawn({"one": '@widget("aside")\ndef _(a, n=0): pass', "two": '@widget("aside")\ndef _(a, n): pass'})) != 1)
 holds = 0
 for where, (form, plants) in SECOND.items():
   files = sorted(root.glob(where))

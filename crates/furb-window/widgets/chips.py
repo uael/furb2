@@ -193,7 +193,7 @@ def with_chips(said):
     made += one[3] if alone else one[0]
   return made
 
-@widget("named")
+@widget("chipped")
 def cells(piece, those={}, key=""):
   """A piece of a text as pieces, with each name and chip in it by the sign and the ink that its row in the list has."""
   said, look_, *on = piece
