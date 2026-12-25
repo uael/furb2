@@ -51,6 +51,7 @@ STILL = 15  # how long nobody has spoken before he is told of an answer that is 
 CALM = 1  # how long the voice waits once a phone is there again, since what he says at that moment comes only now
 LAST = 30  # so few letters at the end of an answer are not said again, and are no news to the agent
 REST = 20  # a new text of this kit waits in a call until nobody has spoken for so long
+OLD = 3600  # the seconds for which an answer to words that he typed is still read to him when he calls. An older one only shows
 STUCK = 6  # how long the session may give no proof of its work before the page says so
 # The page keeps these in the voice of the talk, and says them when no voice can come from here.
 PHRASES = {
@@ -153,7 +154,7 @@ class Phone:
 
   def __init__(self, heard):
     self.heard, self.epoch, self.socket, self.line, self.page, self.seen = heard, secrets.token_hex(4), None, None, None, 0  # line: the last that took the call, also while it says nothing
-    self.out, self.last, self.sent, self.wake = deque(), 0, 0, asyncio.Event()
+    self.out, self.last, self.sent, self.wake, self.far = deque(), 0, 0, asyncio.Event(), False
 
   @property
   def here(self):
@@ -410,6 +411,7 @@ class Talk:
     self.wake, self.ready, self.pieces, self.waits = asyncio.Event(), asyncio.Event(), [], asyncio.Queue()
     self.ears, self.fed, self.fed_at, self.behind, self.ended, self.began, self.amid = Ears(), 0, 0, False, 0, set(), False
     self.queue, self.mouth, self.owed, self.missed = deque(), None, {}, []  # owed is what he did not hear yet, by its entry
+    self.typed = {}  # when each answer came that waits for a call, though he did not speak
     self.stopped, self.calm = "", 0  # the rest of what he spoke over, and until when a phone that is just there again may still bring his words
     self.aloud, self.until, self.due = [], 0, 0  # the words that sound now and until when, and when the next sound of work may come
     self.first, self.aside = 0, set()  # when what sounds now began, and what came of something else than his last words
@@ -551,6 +553,9 @@ class Talk:
 
   def back(self):
     """He is there again, so he hears what became of his things meanwhile, with no question of his."""
+    old = [n for n in self.queue if time.time() - self.typed.get(n, time.time()) > OLD]
+    self.queue = deque(n for n in self.queue if n not in old)
+    self.heard(old)
     if news := self.room.news():
       self.store.turn(0, "news", news)
       self.store["news"] = []
@@ -558,12 +563,14 @@ class Talk:
 
   # What he hears.
 
-  def says(self, n, text, aside=False):
-    """The agent said something. What answers words that he typed is read on the screen, unless he is in a call now. Of what an earlier server
+  def says(self, n, text, aside=False, at=0):
+    """The agent said something. What answers words that he typed, or that came for him by another way, waits for his next call too. Of what an earlier server
     began to read he hears the rest alone. aside says that it came of something else than his last words, so their answer goes first."""
     begun, left = self.store["left"] or (0, 0)
     more = rest(text, left) if begun == n else text
-    if more.strip() and n not in self.owed and (self.store["spoken"] or self.phone.here):
+    typed = not (self.store["spoken"] or self.phone.here)
+    if more.strip() and n not in self.owed and not (typed and time.time() - at > OLD):
+      self.typed |= {n: at} if typed else {}
       self.owed[n] = more
       self.queue.append(n)
       if aside:
@@ -868,7 +875,12 @@ class Site:
     phone, got = talk.phone, lambda: talk.store["got " + client] or 0  # asked anew at each packet: after a gap the old line can give late what a new one gave
     await socket.send_json({"is_": "ready", "epoch": phone.epoch, "version": self.version(), "got": got(), "voices": [*VOICES], "all": bool(talk.store["all"])})
     # With no call the page only sends what waited on the phone, and the answer stands in the log for the next call.
+    far = "X-Forwarded-For" in request.headers  # it came through Tailscale, as a phone does
+    if "call" in given and phone.here and phone.far and not far:
+      await socket.close(code=4000)  # a program of this machine once ended a call in the middle of an answer
+      return socket
     if "call" in given:
+      phone.far = far
       if given["epoch"] != phone.epoch:
         talk.store["voice"] = given["voice"]
         talk.anew()

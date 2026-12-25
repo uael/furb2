@@ -5,7 +5,7 @@ DONE = "say", "answer", "stop", "forget", "first_programs", "commands", "bound" 
 # After how many seconds an answer is late, and how many times as long he waits before he hears of it again: 30 s, 90 s, 4.5 min, 13 min. On the day
 # from which this comes he asked after 3 and after 4 minutes whether his question had gone out.
 LATE, MORE = 30, 3
-DUE = 45  # the seconds after his last words in which their answer goes before what came of something else
+DUE = 10  # the seconds after his last words in which their answer goes before what came of something else. With 45, on a busy Mac whose reply took 77 s, a text that was ready stood there with no voice
 NEWS = 600  # the seconds that the oldest word of the others waits before he hears the news of it, so ten things that end at once are one talk
 
 
@@ -199,7 +199,7 @@ class Room:
         reply = int((re.match(r"reply(\d+)", line or "") or [0, 0])[1])
         if reply > self.spoke:
           self.due = 0
-        self.says(row, text, 0 < reply < self.spoke and not self.his.get(reply, True))
+        self.says(row, text, 0 < reply < self.spoke and not self.his.get(reply, True), at)
       case "reply", _ if cause:
         self.his[row], self.fresh = self.fresh, False
       case "done", [name, *_] if name.startswith("reply") and int(name[5:]) > self.spoke:

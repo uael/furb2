@@ -827,16 +827,44 @@ async def twice(yard, phone):
 
 
 async def typed(yard, phone):
-  """The same session in writing: what answers words that he typed is not read aloud when he calls later."""
+  """What came for him by another way than his voice, with no call open, is read to him once he calls."""
   await phone.drop()
   reader, writer = await asyncio.open_unix_connection(yard.session / "socket")
   writer.write(b'{"key": "k", "to": "voice", "say": "How many files?"}\n')
   await until("an answer", lambda: yard.log("say", True))
   await until("the server to read it", yard.told)  # it is read aloud to who is in a call by then
   await phone.call()
-  await asyncio.sleep(3)
+  await until("the voice", lambda: phone.told("rests"))
   writer.close()
-  assert not phone.told("furb") and not yard.services.read, phone.events
+  assert [text for _, text in {(event["n"], event["text"]) for event in phone.told("furb")}] == ["There are forty two files."] and len(yard.services.read) == 1, phone.events  # the page shows each by its number once
+
+
+async def ready(yard, phone):
+  """The model takes long over his last words: what stands ready of something else is read after ten seconds, so he never sits before a text with no voice."""
+  scripted = yard.home / "kits/scripted"
+  await phone.speak(speech("Please count all the files of the project."))
+  await until("the first answer", lambda: phone.told("rests"))
+  await until("the reply on what came of it", lambda: len(yard.log("reply", True)) == 2)
+  await phone.speak(speech("And how are you today my friend?"))
+  await until("a reply beside it", lambda: len(yard.log("reply", True)) == 3)
+  (scripted / "result").touch()
+  await until("the voice on what came of it", lambda: len(phone.told("rests")) == 2)
+  (scripted / "answer").touch()
+  await until("both", lambda: len(phone.told("rests")) == 3)
+  assert cases_of(yard) == ["I count them.", "There are forty two.", "Very well."], cases_of(yard)
+
+
+async def pieces(yard, phone):
+  """He goes on before the model said a word to his first piece: he gets one answer to all of it, and not one to each."""
+  await phone.speak(speech("Please count all the files of the project."))
+  await until("the first reply", lambda: len(yard.log("reply", True)) == 1)
+  await phone.speak(speech("Then run all of the tests that we have."))
+  await until("a reply to both", lambda: len(yard.log("message")) == 2 and len(yard.log("reply", True)) >= 2)
+  await asyncio.sleep(1)
+  for name in "one", "both": (yard.home / "kits/scripted" / name).touch()
+  await until("the voice", lambda: phone.told("rests"))
+  await asyncio.sleep(4)
+  assert phone.texts("furb") == ["Both are done."], phone.texts("furb")
 
 
 async def stranger(yard, phone):
@@ -850,6 +878,13 @@ async def stranger(yard, phone):
   ):
     async with phone.http.get(f"http://127.0.0.1:{yard.port}/", headers=heads) as got:
       assert got.status == wants, f"{heads} gets {got.status}"
+  words = {"client": "far", "page": "far", "voice": "Marie", "call": "1", "epoch": "", "got": "0"}
+  async with phone.http.ws_connect(f"http://127.0.0.1:{yard.port}/live", params=words, headers={**mine, "Tailscale-User-Login": "ada@example.com"}) as far:
+    await far.receive()
+    async with phone.http.ws_connect(f"http://127.0.0.1:{yard.port}/live", params={**words, "client": "near", "page": "near"}) as near:
+      got = [await asyncio.wait_for(near.receive(), 20) for _ in range(2)]
+      assert got[1].type == aiohttp.WSMsgType.CLOSE and got[1].data == 4000, f"a program of this machine takes the call of the phone: {got}"
+    assert not far.closed
   told = yard.furb("say", "/voice")
   assert told.startswith(f"Open https://mac.tail.ts.net:{yard.port}") and "ada@example.com" in told and told.count("█▀") > 5, told
 
@@ -922,7 +957,8 @@ GIVE = 'got = await bash(re.search(r"curl [^\\"]+", [text for name, text in hist
 CASES = {  # each with what is written down, and the programs of the agent that speaks and of the main one
   answers: (["Count the files.", "And the folders?"], [*FILES, 'say("There are six folders.")']), quick: (["Count the files."], FILES), long: (["In the first months", "and in the last ones."], FILES), nods: (["Tell me the story.", "Oui, d'accord."], [f"say({STORY!r})"]),
   beside: (["Count the files and", "run the tests and", "tell me.", "How are you?", "I got you."], ['say("It is done.")', 'say("Very well.")', 'say("Thank you.")']),
-  behind: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', {"How are you?": ["answer", 'say("Very well.")'], "": ["result", 'say("There are forty two.")']}], ['answer("42")']),
+  **dict.fromkeys([behind, ready], (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', {"How are you?": ["answer", 'say("Very well.")'], "": ["result", 'say("There are forty two.")']}], ['answer("42")'])),
+  pieces: (["Count the files.", "Run the tests."], [{"Run the tests.": ["both", 'say("Both are done.")'], "": ["one", 'say("The files are counted.")']}] * 3),
   pauses: (["Count the files and", "then run the tests."], ['say("Both are done.")']),
   works: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("Very well.")', 'say("There are forty two.")'], ['await bash("until [ -e go ]; do sleep 0.2; done")\nanswer("42")']),
   asked: (["Clean the folder.", "Yes."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")\n' + GIVE + 'say(got, "main")',
@@ -947,7 +983,7 @@ SET = {**dict.fromkeys([still, twice], [("voice.py", "BEAT, GONE = 3, 12", "BEAT
   taps: [("voice.py", "SURE, SHORT, LONG = 1.4, 2.2, 3.5", "SURE, SHORT, LONG = 60, 60, 60")],
   pauses: [("voice.py", "LONG = 1.4, 2.2, 3.5", "LONG = 1.4, 2.2, 12")],
   quick: [("voice.py", "SHORT, LONG = 1.4, 2.2, 3.5", "SHORT, LONG = 1.4, 60, 60")],  # what a case changes in the kit
-  news: [("room.py", "NEWS = 600", "NEWS = 3")],
+  news: [("room.py", "NEWS = 600", "NEWS = 3")], behind: [("room.py", "DUE = 10", "DUE = 60")],
   late: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 4, 3"), SOON], known: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 3, 3"), SOON]}
 NEVER = ("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 9999, 3")  # on a slow machine no other case hears that something is late
 PLANTS = [
@@ -996,7 +1032,10 @@ PLANTS = [
   (away, "voice.py", "min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)", "self.room.rows.get(self.room.agent, 0)"),
   (away, "voice.py", "with contextlib.suppress(ConnectionError):  # he can be gone", "with contextlib.nullcontext():  # he can be gone"),
   (still, "voice.py", '"call" in given and phone.comes(socket)', "False"),
-  (typed, "voice.py", '(self.store["spoken"] or self.phone.here)', "True"),
+  (typed, "voice.py", "typed and time.time() - at > OLD", "typed"),
+  (ready, "room.py", "DUE = 10", "DUE = 600"),
+  (pieces, "agent.py", "stop(old.id)", "pass"),
+  (stranger, "voice.py", "phone.here and phone.far and not far", "False"),
   (stranger, "voice.py", "or login != self.owner", ""),
   (stranger, "voice.py", 'head.get("Origin", "//" + host).partition("//")[2] != host', "False"),
 ]
@@ -1443,7 +1482,7 @@ async def main(names):
   other = HERE.parent / "dictation/terms.py"  # each kit can stand alone, so both hold it
   if other.exists() and other.read_text() != (HERE / "terms.py").read_text():
     return "terms.py is not the one of the kit dictation: a change of one belongs into both"
-  few, bad, watcher = asyncio.Semaphore(5), 0, asyncio.ensure_future(watch())
+  few, bad, watcher = asyncio.Semaphore(max(2, min(5, os.cpu_count() // 2))), 0, asyncio.ensure_future(watch())
 
   async def one(case, name, plant=None):
     nonlocal bad
