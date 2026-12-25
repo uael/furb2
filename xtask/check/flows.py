@@ -196,6 +196,7 @@ def window(program, size=(120, 40), plant="", laws=(), kind=Walker, all_kits=Fal
   w = eye.staged(program, size, plant, outside=all_kits)
   hand = kind(w, laws) if kind is Walker else kind(w)
   hand.most = int(os.environ.get("TRY_LAST", 12))
+  with contextlib.suppress(AssertionError): w.until("Or begin with", 5)  # what git holds comes to the first page a moment after it: a press before that seemed to change the page
   try: yield hand
   finally: w.over()
 
@@ -450,7 +451,7 @@ PLANTS = {
   "under": 'here = {"n": 0}\n@wrap("top")\ndef goes(top): return column(top, *[text("")] * here["n"], text(("   a thing that goes   ", "accent", "goes here")))\n@click("goes")\ndef _(rest): here["n"] = 3 - here["n"]\n',
   "flash": 'at = {"n": 0}\n@on("key", "type")\ndef _(*x): at["n"] = me.now\n@wrap("top")\ndef blinks(top):\n  gone = me.now - at["n"]\n  if gone < 9: again(0.05)\n  return column(top, text("" if gone < 9 and gone % 0.5 > 0.35 else "   a line that goes out and comes back"))\n',  # by the clock and some times: a slow machine draws few frames, and one that is empty for a single frame is never seen there
   "back": '@key("*")\ndef _(name, *x): return None if state("held", on=0).on else False\n@key("type")\ndef _(said):\n  if state("held", on=0).on or "delta" in state("draft").text: state("held").on = 1; return None\n  return False\n',
-  "late": '@on("type")\ndef slow(*x): sum(n * n for n in range(12_000_000))\n',
+  "late": 'was = {"at": -9, "page": None}\n@on("type")\ndef _(*x): was["at"] = me.now\n@wrap("input")\ndef lags(below):\n  if me.now - was["at"] < 1 and was["page"]: again(0.05); return was["page"]\n  was["page"] = below\n  return below\n',  # by the clock: work that took as long was cut by the sandbox, and then the word never stood there
 }
 STEPS = {"failed": ["keys=amber "], "draft": ["keys=amber ", "wheel=-1"], "cut": ["wait=0.1"], "hidden": ["wait=0.1"], "dead": ["press=nothing at all"], "under": ["press=a thing that goes"], "flash": ["keys=amber ", "wait=3"], "back": ["keys=delta ", "keys=x"], "late": ["keys=amber "]}
 NOISE = ["hover=furb", "wheel=1", "size=80x24", "size=120x40", "keys=<left>"]

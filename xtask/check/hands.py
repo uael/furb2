@@ -340,13 +340,13 @@ def hundreds(change):
   """Two hundred commands that began at once stand in the order in which they began, also while they end in another one, and a key costs hardly more beside them."""
   kept.cache_clear(); h = Hand(change); far = lambda n: n * 77 % 200
   def key(): at = time.process_time(); h.step(["type", "a"]); return time.process_time() - at
-  alone = statistics.median(key() for _ in range(9))
+  alone = min(key() for _ in range(9))  # the quickest of nine, since another check on the same core slows some of them
   reply = h.entry("reply", "room", "opus/high", 0, [], []); h.entry("done", f"reply{reply}", ['await asyncio.gather(*[bash(f"echo row{n}") for n in range(200)])', 100, {}], None, cause="")
   rows = [h.entry("bash", f"reply{reply}", f"echo row{n}", "", 600, "/home/ada/room") for n in range(200)]
   for n in range(120): h.entry("done", f"bash{rows[far(n)]}", [0, "ok"], None, cause="")
   h.step(["click", re.search(r'"(line main reply\d+ 1)"', h.page)[1]]); h.step(far=1); shown = [int(n) for n in re.findall(r"echo row(\d+)", h.page)]
   assert len(shown) > 99 and shown == sorted(shown), f"the rows stand as {shown[:30]}"
-  assert (beside := statistics.median(key() for _ in range(9))) < 15 * alone, f"a key takes {beside * 1000:.1f} ms, and {alone * 1000:.1f} with nothing beside it"
+  assert (beside := min(key() for _ in range(9))) < 15 * alone, f"a key takes {beside * 1000:.1f} ms, and {alone * 1000:.1f} with nothing beside it"
 
 def guards(change, kits=()):
   """The program that guards the machine for nobody in particular leaves an agent at rest as idle, and nothing says that it works."""
