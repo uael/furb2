@@ -1,3 +1,0 @@
-title = "Why it was asked"
-about = "A program that you open says what made the model be asked, and which messages and requests were still open."
-default = true  # whether each agent runs it from its start

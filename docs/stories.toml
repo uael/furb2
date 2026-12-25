@@ -112,7 +112,7 @@ way = [
 lines = [
   { says = "At each reply he can see what made the model be asked, and which messages and requests are still open.", run = "flows:asked-by", at = "crates/furb-window/widgets" },
   { says = "In the past of an agent he reads, in order, all that it was given and all that ran, also what furb and its kits did by themselves.", run = "flows:given", at = "crates/furb-window/widgets" },
-  { says = "When a model made up the result of a command, one row says so at that place, so he can tell it from a real result and from a fault of the window.", run = "window:invents", at = "kits/provenance" },
+  { says = "When a model made up the result of a command, one row says so at that place, so he can tell it from a real result and from a fault of the window.", run = "window:invents", at = "kits/reader" },
   { says = "A picture that an agent looked at stands small below its open program, and a press opens it.", run = "window:looked", at = "kits/sight" },
   { says = "After a program failed or was stopped, its lines that never ran are grey, so he sees how far it came.", run = "window:undone", at = "crates/furb-window/widgets" },
 ]
@@ -222,7 +222,7 @@ lines = [
   { says = "When a session ends or stands still with work open while he looks elsewhere, his terminal and Rex tell him within a minute, with the time and the cause.", run = "flows:ends-away", at = "crates/furb-window/widgets" },
   { says = "He asks what happened since a moment that he names, in this session or in all of the machine, and gets it in a few rows.", run = "flows:recap", at = "kits/agents" },
   { says = "What he reads when he comes back puts the large results first and folds the small ones into one row with their count.", run = "flows:while-away", at = "kits/wishes" },
-  { says = "When he comes back a mark shows where he last looked, so he reads on from there.", run = "window:returns", at = "kits/bookmark" },
+  { says = "When he comes back a mark shows where he last looked, so he reads on from there.", run = "window:returns", at = "kits/reader" },
   { says = "A session or an agent whose answer he has not read bears a mark until he looks at it, in each window and also after a restart.", run = "window:unseen + window:unread", at = "kits/projects" },
   { says = "The name of the terminal tab says which session stands there and how many questions wait for him.", run = "window:unseen", at = "crates/furb-window/widgets" },
 ]
@@ -567,9 +567,9 @@ lines = [
   { says = "Markdown, thoughts and changes are drawn as well as the best others draw them.", run = "window:draws", at = "crates/furb-window/widgets" },
   { says = "An answer stands as on a page: code in bold, lists and code inside of a quote, a block of code with its name and its numbers, and no sign of the source.", run = "window:markdown", at = "crates/furb-window/widgets" },
   { says = "Of a line that a command writes over and over he sees the newest state alone.", run = "window:rewrites", at = "crates/furb-window/widgets" },
-  { says = "What a command colored keeps its parts in the output that he opens, in inks that he can read on dark and on light paper, and no sign that steers a terminal shows.", run = "window:colored", at = "kits/ansi" },
+  { says = "What a command colored keeps its parts in the output that he opens, in inks that he can read on dark and on light paper, and no sign that steers a terminal shows.", run = "window:colored", at = "kits/reader" },
   { says = "A change below the line that made it has the colors of the language of its file.", run = "window:tints", at = "crates/furb-window/widgets" },
-  { says = "While a model thinks, one row shows its last words and how many tokens it took, a click opens all of it, and an opened program keeps what was thought before it.", run = "window:thinks", at = "kits/musings" },
+  { says = "While a model thinks, one row shows its last words and how many tokens it took, a click opens all of it, and an opened program keeps what was thought before it.", run = "window:thinks", at = "kits/reader" },
   { says = "One key opens all that the last command wrote, and folds it again.", run = "window:last_output", at = "kits/shortcuts" },
 ]
 
@@ -821,7 +821,7 @@ lines = [
   { says = "He renames or moves the folder of a project, and its sessions still stand there.", run = "breaks:renamed", at = "crates/furb" },
   { says = "An agent opens a new session for him in a pane, in the folder and with the model that he names, and says when it is ready.", run = "window:another", at = "kits/rex" },
   { says = "He begins a second session in a folder where one stands already.", run = "breaks:beside", at = "crates/furb" },
-  { says = "One command copies a whole talk as Markdown, with who said what.", run = "window:exports", at = "kits/transcript" },
+  { says = "One command copies a whole talk as Markdown, with who said what.", run = "window:exports", at = "kits/reader" },
   { says = "From any shell he prints all that an agent read and wrote, or what one call gave.", run = "breaks:shelled", at = "crates/furb" },
 ]
 
@@ -1447,8 +1447,8 @@ way = [
   "He reads a function that the agent wrote, and asks for a change at one of its lines.",
 ]
 lines = [
-  { says = "A name in a program tells under the pointer which line bound it, and how a function of the agent or a verb of furb is called, with the first sentence of what it does. A press on a function goes to that line, and alt+left leads back.", run = "window:leads", at = "kits/bindings" },
-  { says = "A name in a program shows under the pointer its type and what it holds, and never a key or a password. A press opens the parts of its value, each part opens too, and the last row leads to the line that bound it.", run = "window:leads", at = "kits/bindings" },
+  { says = "A name in a program tells under the pointer which line bound it, and how a function of the agent or a verb of furb is called, with the first sentence of what it does. A press on a function goes to that line, and alt+left leads back.", run = "window:leads", at = "kits/reader" },
+  { says = "A name in a program shows under the pointer its type and what it holds, and never a key or a password. A press opens the parts of its value, each part opens too, and the last row leads to the line that bound it.", run = "window:leads", at = "kits/reader" },
   { says = "He holds a program before one of its lines, and lets it go on.", at = "crates/furb-window/widgets" },
   { says = "The window can be drawn as it stood at an earlier moment, so that a fault that passed can still be looked at.", at = "crates/furb-window/widgets" },
   { says = "When an agent has recorded what it learned, one row says so, and a press shows what and in which file.", run = "flows:says-learned", at = "kits/learn" },

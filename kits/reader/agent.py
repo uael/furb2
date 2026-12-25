@@ -1,4 +1,4 @@
-"""bindings: a person who points at a name in a program of yours sees what it holds."""
+"""reader: a person who points at a name in a program of yours sees what it holds."""
 # What follows is in no text that you read at your start.
 import ast, asyncio, linecache, re
 

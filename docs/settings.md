@@ -29,9 +29,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | adopt | Reads how a project was used with Claude Code, Codex, Cursor or another program, and proposes what furb can take over: you see each change before it is written, and take it back when you like. | on |
 | [afar](#afar) | The sessions of your other machines stand in the list beside those of this one. Name them in the setting: each is asked by ssh, as `furb <machine>:<folder>` does, and one that sleeps is said to be away. | on |
 | [agents](#agents) | Agents beside yours, fresh or a copy of you: /graph draws them all, and one that waits long is asked whether that is right. | on |
-| ansi | What a command wrote keeps the parts that it colored once you open it, in the quiet colors of furb, on dark and on light paper. | on |
-| bindings | In a program that you open, the pointer on a name says its type, what it holds and how it was bound. A press opens its parts, with the way to the line that bound it, and alt+left leads back. | on |
-| bookmark | When you come back to the window after a while, a quiet row stands above the first thing that came since you left, and an agent whose words you did not read bears a mark. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
 | [choose](#choose) | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
 | [claude](#claude) | Claude, through the program Claude Code and your subscription, or a key of the API. | on |
@@ -51,15 +48,12 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [learn](#learn) | Saves what the work taught before the context is compacted, so that each task makes the next one easier, and makes the slowest step cheaper. | on |
 | [mcp](#mcp) | Servers of the Model Context Protocol: each tool of one is a function. | off |
 | [memory](#memory) | Gives each agent the instructions of the folders that it works in, from AGENTS.md or CLAUDE.md. | on |
-| musings | While a model thinks you read how much it thought and its last words, and a click opens all of it. | on |
 | [naming](#naming) | Names a session by what you first ask there, and lets you give it another name. | on |
-| occasions | A program that you open says what made the model be asked, and which messages and requests were still open. | on |
 | [openai](#openai) | Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough. | on |
 | plan | By ctrl+t or /plan the agent that you talk to only thinks and answers: no file changes and no command runs until you take it back. | on |
 | preferences | Shows every setting on one page, with its value and where it comes from, and changes it in its place. | on |
 | projects | The side lists your sessions under their projects, with the branch and the state of each. A right click on a session or an agent renames, groups, pauses or stops it, or keeps it at the top. | on |
-| provenance | Says when the name of a model stands for another version than before, and when a model made up a result that never came. | on |
-| reader | A press on a link to a text, such as Markdown, code or a log, opens it whole in the window, at the line that the link names. A key opens it in its own program | on |
+| reader | What you open shows where you are: a program with what the model thought and what each name in it holds, the colors of a command, a text behind a link, a mark where you stopped reading, and /export copies the whole talk. | on |
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
 | schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | on |
@@ -73,7 +67,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | tasks | A short list of what people asked for. A proof ends each task, and /goal works until a command ends well. | off |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
 | [theme](#theme) | /theme shows sets of colors, each on the page as you move through them. Every one is for dark and light terminals, and a kit or your furb.toml can add more. | on |
-| transcript | /export copies all that was said in a view as Markdown, with who said what and each program. | on |
 | upstream | The list of your projects also has your repositories on GitHub. Enter fetches one into the folder that its row names, and you go on in a new session there. It needs the program gh, signed in. | on |
 | visuals | An answer can hold a chart, a table that you sort by a press on its head, and buttons. What you press goes to the agent as your answer | on |
 | [voice](#voice) | Talk with a session from your phone: a page in your Tailscale network hears you, and one voice answers while the work goes on. | off |

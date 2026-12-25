@@ -1,3 +1,0 @@
-title = "Colors of commands"
-about = "What a command wrote keeps the parts that it colored once you open it, in the quiet colors of furb, on dark and on light paper."
-default = true  # whether each agent runs it from its start
