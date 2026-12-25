@@ -5,8 +5,8 @@
 It reads the log of each agent below ~/.furb and writes nothing. It builds the past of each reply again from the log, so it tells what the reply paid
 for: what it read from the cache, what was new, what was paid again since the cache had lost it, and what it wrote. What was read and what was new is
 shared among the parts of the past by their length, so a share of a kind of text is close and not exact. A model with no price here is counted alone.
-The control is planted at each run: a log of four replies whose dollars are known, with a compaction, a reply that found nothing new and a past that
-the cache had lost."""
+The control is planted at each run: a log of six replies whose dollars are known, with a compaction, a reply that found nothing new and a past that
+the cache had lost, and a rest that one reply kept warm."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.tokens]
@@ -19,6 +19,8 @@ PRICES = {"opus": (4, 5, .2, 20), "sonnet": (2, 2.5, .1, 10), "haiku": (.1, .125
 KINDS = {r"^@": "words of people", r"^reply\d": "own programs", r"^from ": "what programs print", r"^ask\d": "asks and answers", r"^kit ": "texts of kits", r"^skills$": "list of skills",
   r"^skill ": "skills", r"AGENTS|CLAUDE|^rules$": "rules", r"^(names|team|turn|past|wishes)$": "names, team, wishes, summary and turn"}
 
+WARM = "replies that only kept the cache warm while an agent was at rest"  # by the setting `keep` of kits/claude. They say nothing, and to drop them costs what they spare
+
 def kind(name): return next((what for how, what in KINDS.items() if re.search(how, name)), "the rest")
 
 def agent(log, since):
@@ -30,7 +32,7 @@ def agent(log, since):
     said = (db.execute("select said from system").fetchone() or ["[]"])[0]
     engine = sum(len(text) for _, text in json.loads(said)) if said[:1] == "[" else len(said)
     ends = {int(key.removeprefix("done reply")): json.loads(said)[2] for key, said in db.execute("select key, said from entry where kind = 'done' and key glob 'done reply*' and at >= ?", (since - 86400,))}  # those of the day before too, for the reply before the first one
-    past, before, programs, paid = [], None, {}, {}
+    past, before, programs, paid, kept, rests = [], None, {}, {}, set(), None  # rests: when the last ask of a rest was made that did more than keep the cache warm
     for row, at, said in db.execute("select row, at, said from entry where kind = 'reply' order by row"):
       _, _, model, same, turns, *_ = json.loads(said)
       new, old = [(name, len(text)) for name, text in turns], sum(n for _, n in past)
@@ -56,9 +58,13 @@ def agent(log, since):
       sums["count"]["replies"] += 1; sums["count"]["tokens read"] += size(used)
       if cut: sums["count"]["tokens after a compaction"] += size(used)
       paid[f"reply{row}"] = used["read"] * read + came + used["out"] * out
+      if any(name == "keep" for name, _ in new) and all(re.match(r"(reply\d+|turn|keep)$", name) for name, _ in new): kept.add(f"reply{row}"); sums["count"][WARM] += 1; sums["use"][f"of all these, by {WARM}"] += paid[f"reply{row}"]
+      else:
+        if rests and at - rests > 300 and used["read"] > .8 * size(last[2]): sums["count"]["rests that came back to a warm cache"] += 1; sums["count"]["cents spared"] += round(100 * used["read"] * (write - read))  # 300 s is how long Claude keeps it after one ask
+        rests = at
       if all(re.match(r"(reply\d+|turn)$", name) for name, _ in new): sums["count"]["replies that found nothing new"] += 1; sums["use"]["of all these, by replies that found nothing new"] += paid[f"reply{row}"]
     for name, usd in paid.items():
-      if programs.get(name, "?").strip() in ("", "pass"): sums["count"]["replies that did nothing"] += 1; sums["use"]["of all these, by replies that did nothing"] += usd
+      if name not in kept and programs.get(name, "?").strip() in ("", "pass"): sums["count"]["replies that did nothing"] += 1; sums["use"]["of all these, by replies that did nothing"] += usd
   except (sqlite3.OperationalError, TypeError): sums["count"]["logs of an older furb"] += 1
   finally: db.close()
   return sums
@@ -75,17 +81,18 @@ def told(sums):
   for head, name in ("What it went to", "use"), ("Which texts it paid for, without what the model wrote", "text"), ("Why something was paid again", "lost"):
     lines += [head + ":", *(f"  ${n:9,.2f}  {n / usd:5.1%}  {what}" + f", {count[what]:,} times" * (name == "lost") for what, n in sums[name].most_common())]
   if count["a compaction"]: lines.append(f"An agent begins again with {count['tokens after a compaction'] // count['a compaction']:,} tokens after a compaction, of which there were {count['a compaction']:,}.")
+  if count[WARM]: lines.append(f"{count[WARM]:,} {WARM}, for ${sums['use'][f'of all these, by {WARM}']:,.2f}. {count['rests that came back to a warm cache']:,} rests of over 5 minutes came back to it and wrote nothing anew, which spared ${count['cents spared'] / 100:,.2f}.")
   return [*lines, f"{count['replies that found nothing new']:,} replies found nothing new, and {count['replies that did nothing']:,} did nothing."]
 
 def planted():
-  """What a log of four replies gives, whose dollars are known."""
+  """What a log of six replies gives, whose dollars are known."""
   with tempfile.TemporaryDirectory() as folder:
     log = pathlib.Path(folder, "log"); db = sqlite3.connect(log)
     db.executescript("".join((pathlib.Path(__file__).parents[2] / "crates/furb-log/src" / name).read_text() for name in ("tables.sql", "entry.sql")))
     put = lambda row, at, kind, key, said: db.execute("insert into log(row, cause, at, kind, key, said) values(?, 0, ?, ?, ?, ?)", (row, at, kind, key, json.dumps(said)))
     db.execute("insert into life(base, chance, made, first) values('', 0, 'born', '')"); put(1, 0, "created", "born", ["created"])
     used = lambda read, written, out: ["", "", {"read": read, "written": written, "new": 0, "out": out, "keeps": 300}]
-    for row, at, same, turns, spent in (2, 10, 0, [["skill rust", "a" * 100]], used(0, 10**6, 0)), (4, 20, 1, [["reply2", "pass"], ["turn", "go"]], used(10**6, 0, 0)), (6, 900, 3, [["@ada", "b" * 100]], used(0, 10**6, 10**6)), (8, 910, 0, [["past", "c"]], used(0, 10**5, 0)):
+    for row, at, same, turns, spent in (2, 10, 0, [["skill rust", "a" * 100]], used(0, 10**6, 0)), (4, 20, 1, [["reply2", "pass"], ["turn", "go"]], used(10**6, 0, 0)), (6, 900, 3, [["@ada", "b" * 100]], used(0, 10**6, 10**6)), (8, 910, 0, [["past", "c"]], used(0, 10**5, 0)), (10, 1150, 1, [["reply8", "x = 1"], ["keep", ""]], used(10**5, 0, 0)), (12, 1390, 2, [["reply10", ""], ["@ada", "d"]], used(10**5, 0, 0)):
       put(row, at, "reply", f"reply {row}", ["reply", "ask1", "opus/high", same, turns]); put(row + 1, at + 1, "done", f"done reply{row}", ["done", f"reply{row}", spent, None])
     db.commit(); db.close()
     return agent(log, 5)
@@ -93,7 +100,7 @@ def planted():
 def main():
   sums = total(planted() for _ in range(1))
   got = {name: round(usd, 2) for name, usd in sums["use"].items() if not name.startswith("of all")}
-  if round(sum(got.values()), 2) != 30.7 or got["written by the model"] != 20 or got["read from the cache"] != .2 or {*sums["lost"]} != {"a first request", "a rest past the life of the cache", "a compaction"} or sums["count"]["replies that found nothing new"] != 1 or sums["count"]["replies that did nothing"] != 1: sys.exit(f"FAULT the planted log gives {sums}")
+  if round(sum(got.values()), 2) != 30.74 or got["written by the model"] != 20 or got["read from the cache"] != .24 or {*sums["lost"]} != {"a first request", "a rest past the life of the cache", "a compaction"} or sums["count"]["replies that found nothing new"] != 1 or sums["count"]["replies that did nothing"] != 1 or sums["count"][WARM] != 1 or sums["count"]["cents spared"] != 48: sys.exit(f"FAULT the planted log gives {sums}")
   days = float(sys.argv[1]) if len(sys.argv) > 1 else 1
   since = time.mktime((*time.localtime()[:3], 0, 0, 0, 0, 0, -1)) - (days - 1) * 86400
   those = [log for place in sorted((pathlib.Path.home() / ".furb/sessions").glob("*")) for log in logs(place) if max(one.stat().st_mtime for one in (log, log.with_name("log-wal")) if one.exists()) >= since]
