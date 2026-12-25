@@ -22,7 +22,7 @@ INNER = {"serve", "socket", "keep", "compile", "help"}  # commands that furb sta
 
 def furb(*words):
   """What the program says in a home that nobody used."""
-  with tempfile.TemporaryDirectory() as home:
+  with tempfile.TemporaryDirectory(dir="/tmp") as home:  # below the folder of an agent the path of its socket is too long
     env = {k: v for k, v in os.environ.items() if k[:5] != "FURB_"} | {"HOME": home, "FURB_HOME": f"{home}/furb", "FURB_ROOT": str(ROOT)}
     return subprocess.run([FURB, *words], env=env, cwd=home, check=True, capture_output=True, text=True).stdout
 
