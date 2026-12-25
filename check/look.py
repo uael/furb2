@@ -1,7 +1,7 @@
 """Look at the window of furb: plays steps of check/play.py on the real program, in a home of its own, and prints the screen at each `look` and at the end. `png /tmp/a.png` keeps it as an image too, as a person sees it: look at that before you call a view good.
 
 uv run -q --no-project -p 3.14 --with pyte --with pillow python -B check/look.py [KIT] 'open 70x28' 'wait 1' look 'type /branches' 'key enter' 'png /tmp/a.png' past
-KIT is a folder with a kit.toml, wherever it lies: it is on beside the kits of furb. `past` prints what the model read last. The steps stand at the top of check/play.py, and the model says "heard: .." unless a step `model` gives its program."""
+KIT is a folder with a kit.toml, wherever it lies: it is on beside the kits of furb. `past` prints what the model read last. The steps stand at the top of check/play.py, and the model says "heard: .." unless a step `model` gives its program, or FURB_ACCOUNTS names the furb.toml of a real one."""
 import functools, os, pathlib, sys, time
 import play
 
@@ -57,7 +57,7 @@ def shown(world): return "\n".join(f"{n:>3} {row}" for n, row in enumerate(world
 
 def main(steps):
   kits = [one for one in steps[:1] if (pathlib.Path(one).expanduser() / "kit.toml").exists()]
-  world, bad = play.World(kits=kits), False
+  world, bad = play.World("model" * ("FURB_ACCOUNTS" in os.environ), kits), False
   try:
     for step in [*steps[len(kits):], "wait 0.3", "look"]:
       begun = time.monotonic()

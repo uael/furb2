@@ -18,7 +18,23 @@ open/0
 type Hello
 key enter
 see/9 heard: Hello'''
-repair = '''models model 9 | A real model repairs a fault, runs its test and a slow command, and three kills on the way cost nothing'''
+repair = '''models model 9 | A real model repairs a fault, runs its test and a slow command, and three kills on the way cost nothing
+file calc.py def middle(values):\n  "The median."\n  values = sorted(values)\n  half = len(values) // 2\n  return values[half] if len(values) % 2 else (values[half] + values[half + 1]) / 2\n
+file test.sh python3 -c 'from calc import middle; assert middle([3, 1, 2]) == 2; assert middle([4, 1, 3, 2]) == 2.5; print("ok")'\n
+file slow.sh echo x >> slow-ran; sleep 15; echo "slow is over"\n
+say `sh test.sh` fails. Find the fault in calc.py and repair it, run the test, and then `sh slow.sh`, which takes a while. At the end say in one sentence what was wrong.
+state/60 reply
+wait 2
+kill daemon
+holds/120 sh test.sh
+kill daemon
+holds/120 test -e slow-ran
+wait 3
+kill daemon
+wait 14
+state/120 rests
+holds test $(wc -l < slow-ran) = 1
+holds sh test.sh'''
 beside = '''core real 1 | What he says while a command or a program runs is answered at once, and that work goes on
 model await bash("sleep 4; echo x")\nsay("long over")
 say Begin
@@ -1699,7 +1715,7 @@ open
 type /login deepseek
 key enter
 see/30 Make a key on this page
-see platform.deepseek.com
+see deepseek.com
 key esc
 see any other service
 $ python3 -B $R/kits/models/try.py login

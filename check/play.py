@@ -15,7 +15,7 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
   name REGEX            the same, and $1 is its group in all later steps. It takes the first place, and a kit runs a command of its own at the start: `name (bash\\d+) bash reply` is one of a reply
   read, unread          what the model was given with its last request has TEXT, or has it not
   file PATH TEXT, wait 1, kill daemon, kill window, kill all as a machine that goes down, kills 9 of the daemon by chance while the play goes on
-$P is the folder of the project and $R that of furb. The play of a number runs there, with the home of who runs it.
+$P is the folder of the project and $R that of furb. The play of a number runs there, with the home of who runs it. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
 """
 import base64, contextlib, difflib, fcntl, functools, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
 
@@ -147,7 +147,7 @@ class Window:
 
 class World:
   """A person, his home and one project, with nothing of who runs this."""
-  def __init__(self, counts=False, kits=()):
+  def __init__(self, way="", kits=()):
     self.at = pathlib.Path(tempfile.mkdtemp(prefix="fp", dir="/tmp"))
     self.home, self.folder, self.model = self.at / "h", self.at / "p", self.at / "m"
     for one in (self.home, self.folder, self.model, self.at / "u"): one.mkdir()
@@ -167,7 +167,8 @@ class World:
     subprocess.run("git init -qb main && git add a.py && git -c user.name=a -c user.email=a@b commit -qm one", shell=True, cwd=self.folder, check=True)
     self.told, self.names, self.windows, self.face, self.link_, self.programs, self.daemon = [], [], [], None, None, 0, None
     self.lock = threading.Lock()
-    if counts: self.folder, self.env = root, {**os.environ}
+    if way == "model": (self.home / "furb.toml").write_text(pathlib.Path(os.environ["FURB_ACCOUNTS"]).expanduser().read_text())
+    if way == "count": self.folder, self.env = root, {**os.environ}
   @property
   def link(self):
     if not self.link_: self.link_ = Link(self)
@@ -316,7 +317,8 @@ def stories():
 
 def play(story, kills=0, tell=lambda line: None, kits=()):
   """Why it is red, or nothing. FURB_KITS names folders of kits that are on in each play, with a colon between them, and kits those of this one."""
-  world, line = World(story.way == "count", kits), ""
+  if story.way == "model" and "FURB_ACCOUNTS" not in os.environ: return "a real model answers here: FURB_ACCOUNTS names a furb.toml with an account and a model", ""
+  world, line = World(story.way, kits), ""
   try:
     if kills:
       world.link

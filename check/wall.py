@@ -34,7 +34,7 @@ def main():
   those = [one for one in play.stories() if not asked or any(word in (owner(one), one.who) or one.name.startswith(word) for word in asked)]
   built = subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=play.root, env={**os.environ, "CARGO_BUILD_WARNINGS": "warn"}, capture_output=True, text=True) if "FURB_PLAYED" not in os.environ else None
   if built and built.returncode: print("It does not build:", *re.findall(r"(?m)^error.*(?:\n +-->.*)?", built.stderr)[:3], sep="\n")
-  plays, all_, why = [one for one in those if one.steps], {one.name: one for one in play.stories()}, {}
+  plays, all_, why = [one for one in those if one.steps and (one.way != "model" or "FURB_ACCOUNTS" in os.environ)], {one.name: one for one in play.stories()}, {}
   if "--deaf" in sys.argv:
     with concurrent.futures.ProcessPoolExecutor(8) as pool: blind = [one.name for one, got in zip(plays, pool.map(judged, plays)) if not got and one.way != "count"]
     sys.exit(f"BLIND: {blind}" if blind else f"{len(plays)} plays are red on a furb with nobody in it")
@@ -57,7 +57,7 @@ def main():
   with concurrent.futures.ProcessPoolExecutor(2) as pool:
     for one, got in zip(again, pool.map(judged, again, [kills] * len(again))): why[one.name] = got
   counts = collections.defaultdict(lambda: [0, 0, 0])
-  for one in those: counts[owner(one)][2 if not one.steps else 1 if why[one.name] else 0] += 1
+  for one in those: counts[owner(one)][2 if one.name not in why else 1 if why[one.name] else 0] += 1
   print(f"{time.strftime('%H:%M')}, {time.time() - begun:.0f} s\n{'':14}{'green':>6}{'red':>6}{'no play':>9}")
   for name, row in sorted(counts.items(), key=lambda one: EXPERTS.index(one[0]) if one[0] in EXPERTS else 9): print(f"{name:14}{row[0]:>6}{row[1]:>6}{row[2]:>9}")
   print(f"{'all':14}" + "".join(f"{sum(column):>{wide}}" for column, wide in zip(zip(*counts.values()), (6, 6, 9))))
