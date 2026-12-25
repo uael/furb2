@@ -1066,7 +1066,7 @@ def _take(name):
   new, me.model = name != me.model, name
   _goes_on()
   if new: _again()
-  return name
+  return name if new else f"{name}, as before"
 
 def _goes_on(words=""):
   """What was stuck tries again, since what it waited for may be there. words stand in why it could not go on."""

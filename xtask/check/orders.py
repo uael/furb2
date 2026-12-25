@@ -1954,11 +1954,14 @@ def switched(texts, Walk):
   w = Walk(texts, []); w.say(""); w.step("set", "model", "other", None, None, None)
   asked = [a[2][0] for a in w.open.values() if a[0] == "reply"]
   if asked != ["other"]: return f"the models that are asked are {asked}"
+  if (said := w.furb._take("other")) != "other, as before": return f"the model that answers already is told as {said}"
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
   for name in "one", "two":
     w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["pass", 100])
     if name == "one": w.step("set", "model", name, None, None, None)
   if not any(a[0] == "ask" for a in w.open.values()): return "a thought that was cut hides the replies that did nothing"
+
+PLANTS += [("a model that answers already is told as a new one", ' if new else f"{name}, as before"', "")]
 
 @own("a person speaks while the model works")
 def interrupts(texts, Walk):
