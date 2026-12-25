@@ -697,7 +697,7 @@ def replies(log):
   for at, words in said:
     if words[0] == "reply": began[names[len(began)]] = at, sum(len(text) for _, text in words[4])
     elif words[0] == "done" and words[1] in began and words[2] and words[2][2]: counted[words[1]], ended[words[1]] = words[2][2], at
-    elif words[0] == "stop" and words[2] in began and words[2] not in counted: ended[words[2]] = at
+    elif words[0] == "stop" and words[-1] in began and words[-1] not in counted: ended[words[-1]] = at
   speed, past, rows = sum(one["out"] for one in counted.values()) / max(1, sum(ended[name] - began[name][0] for name in counted)), 0, {}
   for name in began:
     if name in counted: one = counted[name]; past = sum(one.get(k) or 0 for k in ("read", "written", "new")); rows[name] = past, one.get("read") or 0, one["out"]

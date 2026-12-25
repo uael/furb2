@@ -26,6 +26,7 @@ Three scenes take about a minute, so give each call few of them. Its window begi
 4. The motion comes from xtask/check/real.py with a film for each step: a sheet of twelve frames for each, all frames as files, and what a count says of them, such as the first change and the longest gap.
 Read what a judge doubts beside his verdict, and look at that image: of two such doubts a missing row was a fault of the scene, and an empty page was one of furb, which stood there for two seconds.
 Between two rounds play the moments that were lost alone, with two new judges: of ten three had turned by work on other things.
+One page was taken by two judges and refused by two others within the hour, so a moment that no build changed can turn too: repair what all of them name, also where the moment is won.
 In a program of furb-land the work of an agent is `prompt(str, "..", on=chain("name"))`: with `to=` it waits for an actor that is not there, and says nothing."""
 import http.server, json, os, pathlib, pty, re, shutil, statistics, subprocess, sys, tempfile, threading, time
 sys.path[:0] = [os.getcwd() + "/xtask/check", os.path.dirname(os.path.abspath(__file__))]; sys.dont_write_bytecode = True
@@ -151,8 +152,13 @@ else:
     if fd in mine: to.sendall(got)
     return got
   pty.fork, os.read = forked, taken
-  def kept(w, side, name): time.sleep(0.25); subprocess.run(["screencapture", "-x", "-o", "-l", str(window()), str(out / f"{name}-{side}.png")], check=True)
+  def kept(w, side, name):
+    for _ in range(20):  # macOS refused every photo for some minutes at a load of 220, and the scenes of that time were lost
+      time.sleep(0.25)
+      if not subprocess.run(["screencapture", "-x", "-o", "-l", str(window()), str(out / f"{name}-{side}.png")]).returncode: return
+      time.sleep(1)
+    print(f"{side} {name}: failed, since macOS gives no photo", flush=True)
   for name in sys.argv[3:]:
     for side in ("furb", "furb-land"):
-      if f"us" in SCENES[name] and (side == "furb" or "them" in SCENES[name]):
+      if "us" in SCENES[name] and (side == "furb" or "them" in SCENES[name]):
         mine.clear(); to.sendall(b"\x1b[<u\x1b[?1049l\x1bc"); played(side, name, kept)

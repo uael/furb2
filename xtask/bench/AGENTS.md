@@ -32,6 +32,7 @@ The traps of a harness stand beside its function in `bench.py`, and what the hid
 - A number for a reader outside is a ratio whose range in `table` leaves out 1, with the revision, the count of tasks and tries, and what furb lost beside it, on tasks that no older furb had played.
 - Before you say why a harness is slower or dearer, lay `clock` of both runs side by side, on each model: `why` counts what was read, and hid a late first reply and a cache that was lost behind a long one.
 - **Seconds are lost between the replies.** Look first at the time in which no model writes. Codex gets its turn back while a long test runs, where furb waited for the end, and so lost a task on Opus and one on Sonnet with the change written and not committed.
+- **A run that ended at its limit is no loss of its harness yet**: look at what it waited for. Three features of one harness ended at 1,800 s while its tests ran at a load of 300, and the count of solved ones had already been told. Say who solves more only by runs that ended by themselves, and give the price with and without the others.
 - Read `judge.txt` before you say why a run failed: nearly each time it was a sentence of the task that the model had not followed to its edge.
 - When furb alone falls behind on one provider, look at `thought` in `calls.jsonl` first: its request once let the model think in 13 of 264 replies.
 - Read `after.txt` of all runs of furb side by side. A point that half of them name is a fault of furb, and one that comes once is a taste. Each is a claim until the log shows it.

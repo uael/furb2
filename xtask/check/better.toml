@@ -10,10 +10,10 @@ about = "From the command to a window that takes keys, while the daemon does not
 unit = "s, median of 5"
 better = "less"
 spread = 0.1
-old = { value = 0.59, at = 2026-12-24, revision = "0.4.2", by = "--feel in turn with furb at a load of 131 to 188: 0.67 and 0.51. At a load of 22 to 92 it was 0.29" }
+old = { value = 1.73, at = 2026-12-25, revision = "0.4.2", by = "--pairs 12, in turn with furb at a load of 185 to 285. At a load of 22 to 92 it was 0.29" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'a start ([\d.]+) s at the median'
-last = { value = 1.26, at = 2026-12-24, revision = "1b85d918f", load = 154, by = "1.16 and 1.37 in turn with furb-land, two plays each" }
+last = { value = 0.69, at = 2026-12-25, revision = "ba24971c8", load = 244, by = "--pairs 12: over furb-land 0.43 [0.34 0.54], and until it shows what is typed at once 1.50 beside 1.93 s, 0.81 [0.71 0.93]" }
 owner = "window"
 
 [key]
@@ -21,10 +21,10 @@ about = "From a key to its display"
 unit = "ms, median of 40"
 better = "less"
 spread = 5
-old = { value = 7, at = 2026-12-24, revision = "0.4.2", by = "--feel in turn with furb at a load of 131 to 188: 4.5 and 9.4. At a load of 22 to 92 it was 1.7" }
+old = { value = 9.4, at = 2026-12-25, revision = "0.4.2", by = "--feel in the same minutes as furb at a load of 151 to 179. At a load of 22 to 92 it was 1.7" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'a key ([\d.]+) ms'
-last = { value = 6, at = 2026-12-24, revision = "1b85d918f", load = 154, by = "7.4 and 4.7 in turn with furb-land, two plays each. Alone at a load of 253 it was 39" }
+last = { value = 6.4, at = 2026-12-25, revision = "77a06fc93", load = 179 }
 owner = "window"
 
 [switch]
@@ -44,10 +44,10 @@ about = "What an open window and its daemon take while nothing happens"
 unit = "% of a core"
 better = "less"
 spread = 0.05
-old = { value = 0.05, at = 2026-12-24, revision = "0.4.2", by = "--feel in turn with furb: 0.05 both times, for its window alone" }
+old = { value = 0.09, at = 2026-12-25, revision = "0.4.2", by = "--feel in the same minutes as furb, with its daemon, which older numbers left out" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'at rest ([\d.]+) %'
-last = { value = 0.38, at = 2026-12-24, revision = "1b85d918f", load = 154, by = "in turn with furb-land, two plays each" }
+last = { value = 0.26, at = 2026-12-25, revision = "77a06fc93", load = 179, by = "--feel. At GitHub on macOS 0.60" }
 owner = "window"
 
 [memory]
@@ -55,10 +55,10 @@ about = "Memory of the window and the daemon after one message"
 unit = "MB"
 better = "less"
 spread = 13
-old = { value = 40, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 3 rounds: 38 to 51" }
+old = { value = 63, at = 2026-12-25, revision = "0.4.2", by = "--feel in the same minutes as furb, with its daemon, which older numbers left out" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'after a message (\d+) MB'
-last = { value = 102, at = 2026-12-24, revision = "cdf56fa7c", load = 256 }
+last = { value = 58, at = 2026-12-25, revision = "77a06fc93", load = 179, by = "--feel. At GitHub on macOS 54" }
 owner = "sessions"
 note = "bb778daab and a9af2872a took it from 284 to 147 to 203. 99 MB of the 284 were buffers of the window that were freed and that macOS keeps: MALLOC_LARGE (empty) of vmmap -summary"
 
@@ -70,7 +70,7 @@ spread = 0.5
 old = { value = 1.9, at = 2026-12-24, revision = "987c7b83c", by = "footprint of `run`: 33 MB, and 70 MB with 20 agents that wait" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'each more agent ([\d.]+) MB'
-last = { value = 13.8, at = 2026-12-24, revision = "cdf56fa7c", load = 256 }
+last = { value = 2.5, at = 2026-12-25, revision = "77a06fc93", load = 179, by = "--feel, 45 s after 20 agents were asked for. At GitHub on macOS 0.9" }
 owner = "sessions"
 
 [disk]
@@ -78,10 +78,10 @@ about = "What the first session of a new home takes on the disk"
 unit = "MB"
 better = "less"
 spread = 0.5
-old = { value = 8.2, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 8.2 each" }
+old = { value = 8.7, at = 2026-12-25, revision = "0.4.2", by = "--feel in the same minutes as furb. 7 rounds of 23 December gave 8.2 each" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'and ([\d.]+) MB on the disk'
-last = { value = 1.7, at = 2026-12-24, revision = "ad78ba3fc", load = 240 }
+last = { value = 1.8, at = 2026-12-25, revision = "77a06fc93", load = 179 }
 owner = "sessions"
 note = "28 MB are the saved past of the window, 41 the two images of the interpreter that all sessions of a build share, and 19 a clone of the program, which takes no room on APFS"
 
@@ -101,10 +101,11 @@ note = "30 MB are the saved past of the window, which grows to 52 and 96 in a se
 about = "The largest session opens"
 unit = "s"
 better = "less"
-old = { value = 10, at = 2026-12-22, revision = "13e0b5610", by = "the start of the host of the owner from its saved image. Without the image it took 137 to 194 s" }
+old = { value = 37, at = 2026-12-25, revision = "0.4.2", by = "a made session of 2 agents with 29 replies each, opened in turn with furb: 18 to 40 s at a load near 200, 207 and 263 s at one near 240, with 1 to 7 s of processor. The largest of the owner took 10 s from its saved image, and 137 to 194 s without" }
 new = "python3 -B xtask/check/open.py"
-find = 'open after ([\d.]+) s'
+find = 'at work, .*open after ([\d.]+) s'
 long = "it holds a large session in memory"
+last = { value = 2.4, at = 2026-12-25, revision = "f9a83c53d", load = 243, by = "the same made session in turn with furb-land: 1.9 to 2.7 s, once 9.8, with 0.3 s of processor. The largest made one, 315 agents at work, took 11.7 s at GitHub on macOS with 3 cores, and 2.4 at rest" }
 owner = "sessions"
 
 [open-memory]
@@ -113,8 +114,9 @@ unit = "MB"
 better = "less"
 old = { value = 13312, at = 2026-12-23, revision = "13e0b5610", by = "footprint of the host of the owner at 11:43" }
 new = "python3 -B xtask/check/open.py"
-find = 'open after [\d.]+ s, with (\d+) MB'
+find = 'at work, .*open after [\d.]+ s, with (\d+) MB'
 long = "it holds a large session in memory"
+last = { value = 433, at = 2026-12-25, revision = "acd7fede1", by = "at GitHub on macOS with 3 cores, 315 agents at work. At rest 146 MB" }
 owner = "sessions"
 
 [scroll]
@@ -333,6 +335,7 @@ old = { value = 110, at = 2026-12-22, revision = "e1fe77681", by = "its check at
 new = "python3 -B xtask/check/steady.py 4"
 find = '(\d+) s at the median, one verdict'
 long = "it plays the whole check 4 times, and begins only while nobody else checks or builds"
+last = { value = 159, at = 2026-12-25, revision = "7889ad65a", by = "4 plays at GitHub on macOS with 3 cores: 153, 153, 165 and 692 s, each with some checks red there, so no verdict. The 110 s are of a machine with 14 cores" }
 owner = "dx"
 
 [landing]

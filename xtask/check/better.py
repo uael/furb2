@@ -15,16 +15,18 @@ A plain run measured all of them once: it took 13 minutes at a load of 200, nobo
   uv run -q --no-project xtask/check/better.py --feel PROGRAM READY [NAME=VALUE...]   the same of another program for a terminal, in a home of its own. READY is a
                                                      pattern that its screen shows once it takes keys. {base} in a VALUE names its folder
 
+  uv run -q --no-project xtask/check/better.py --pairs COUNT PROGRAM READY [NAME=VALUE...]   the start of furb and of that program in turn, with the ratio of each pair, which says who is faster also on a busy machine
+
 For furb-land: --feel <a folder with nothing but it>/furb-land 'Write below|Ask for a change' 'FURB_CONFIG_DIR={base}/conf' 'FURB_HOME={base}/furb' 'HOME={base}'. In a second folder it opens on its home page,
-which shows the second of these words. Play the two in turn, three times each: the start of furb alone went from 0.36 to 1.19 s with the load. Its daemon names no folder in its words, so what is said of the memory
-there is its window alone. An aspect that nobody measures is a loss that nobody sees: --feel had ended by a fault of its own for a day, and behind that furb took five times the memory of furb-land."""
+which shows the second of these words. Play the two in turn, three times each: the start of furb alone went from 0.36 to 1.19 s with the load. Until 25 December its daemon was never ended and
+never counted, since it is known by the folder in which it works alone: its older numbers are those of a start beside it and of the memory of its window. An aspect that nobody measures is a loss that nobody sees: --feel had ended by a fault of its own for a day, and behind that furb took five times the memory of furb-land."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["pyte", "tiktoken"]
 # [tool.furb.better]
 # when = "asked"
 # ///
-import collections, contextlib, datetime, fcntl, functools, os, pathlib, re, shutil, signal, statistics, struct, subprocess, sys, tempfile, time, tomllib
+import collections, contextlib, datetime, fcntl, functools, math, os, pathlib, random, re, shutil, signal, statistics, struct, subprocess, sys, tempfile, time, tomllib
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ASPECTS = ROOT / "xtask/check/better.toml"
@@ -104,8 +106,8 @@ def main(words):
   print(f"Of {wins.total()} aspects furb wins {wins['furb']}, {wins['equal']} are equal, it loses {wins['before']}, and {wins['nobody']} are not measured")
   return bool(faults)
 
-def feel(program="", ready="to main +script", *env):
-  """Measure a program in a terminal. The load of the machine stands beside the times, since they grow with it."""
+def sides(program, env):
+  """What opens one program in a terminal, in a home of its own: its folder, its window, a field of each of its processes, and what ends them all."""
   import window
   base = window.stage("better") if not program else pathlib.Path(tempfile.mkdtemp(prefix="better-", dir="/tmp")).resolve()
   if not program and (stands := pathlib.Path(window.FURB).resolve().parent).joinpath("kits").exists():  # as the installer puts it there, and what stands in its folder is measured by the aspect `program`
@@ -118,12 +120,40 @@ def feel(program="", ready="to main +script", *env):
       self.room = base / self.folder; self.room.mkdir(exist_ok=True)
       if program: self.words = [str(self.furb)]
       super().open()
-  def its(field):
-    """A field of each process of this side: its window, what names its folder, and what runs a program that stands there: a daemon that names none was never ended, so a start beside it counted as one without it."""
-    if sys.platform == "darwin": there = {int(pid) for pid, at in re.findall(r"^p(\d+)\n((?:[fn].*\n)*)", subprocess.run(["lsof", "-w", "-a", "-d", "txt", "-Fpn"], capture_output=True, text=True).stdout, re.M) if f"\nn{base}/" in "\n" + at}
-    else: there = {int(p.parent.name) for p in pathlib.Path("/proc").glob("[0-9]*/exe") if os.path.realpath(p).startswith(f"{base}/")}
+  def its(w, field):
+    """A field of each process of this side: its window, what names its folder, and what works in it or runs a program that stands there: the daemon of furb-land names none and runs from another place, so it was never ended, and each of its starts counted as one without a daemon."""
+    if sys.platform == "darwin": there = {int(pid) for pid, at in re.findall(r"^p(\d+)\n((?:[fn].*\n)*)", subprocess.run(["lsof", "-w", "-a", "-d", "txt,cwd", "-Fpn"], capture_output=True, text=True).stdout, re.M) if f"\nn{base}/" in "\n" + at}
+    else: there = {int(p.parent.name) for p in pathlib.Path("/proc").glob("[0-9]*/*") if p.name in ("exe", "cwd") and os.path.realpath(p).startswith(f"{base}/")}
     rows = [line.split(None, 2) for line in subprocess.run(["ps", "-axo", f"pid=,{field}=,args="], capture_output=True, text=True).stdout.splitlines()]
     return {int(pid): got for pid, got, args in rows if int(pid) in {w.pid, *there} or str(base) in args}
+  def end(w):
+    for pid in {*its(w, "pid")} - {w.pid}:  # its own child is ended and waited for by kill()
+      try: os.kill(pid, signal.SIGKILL)
+      except ProcessLookupError: pass
+    with contextlib.suppress(OSError): w.kill()  # one that never came is gone, and what it said is the fault to read
+  return base, Side, its, end
+
+def pairs(count, program, ready, *env):
+  """The start of furb beside that of another program in turn, A B B A, with no daemon of either. Each pair falls within some seconds, so the load of the machine falls on both, and the ratio of each pair counts."""
+  both = {"furb": (*sides("", ()), "to main +script"), "the other": (*sides(program, env), ready)}; rows = []
+  def start(name):
+    base, Side, its, end, ready = both[name]; began = time.monotonic(); w = Side()
+    try:
+      w.until(ready); shown = time.monotonic() - began; w.type("zqz"); w.until("zqz"); typed = time.monotonic() - began; w.type("\x15"); w.rest(0.3)
+    finally: end(w)
+    return shown, typed
+  try:
+    for name in both: start(name)  # the first one of a home makes what later ones find
+    for n in range(int(count)): rows.append({name: start(name) for name in [*both][::1 - n % 2 * 2]}); print(" ".join(f"{name} {shown:.2f} {typed:.2f}" for name, (shown, typed) in sorted(rows[-1].items())), f"load {os.getloadavg()[0]:.0f}", flush=True)
+  finally:
+    for base, *_ in both.values(): shutil.rmtree(base, ignore_errors=True)
+  for at, what in enumerate(("the window shows", "it shows what is typed at once")):
+    logs = [math.log(row["furb"][at] / row["the other"][at]) for row in rows]; drawn = sorted(statistics.mean(random.Random(n).choices(logs, k=len(logs))) for n in range(4000))
+    print(f"until {what}: furb {statistics.median(row['furb'][at] for row in rows):.3f} s, the other {statistics.median(row['the other'][at] for row in rows):.3f} s at the median of {len(rows)} pairs, furb over it {math.exp(statistics.mean(logs)):.2f} [{math.exp(drawn[100]):.2f} {math.exp(drawn[3899]):.2f}]")
+
+def feel(program="", ready="to main +script", *env):
+  """Measure a program in a terminal. The load of the machine stands beside the times, since they grow with it."""
+  base, Side, each, ends = sides(program, env); its, end = lambda field: each(w, field), lambda: ends(w)
   def cpu(): return sum(sum(float(part) * 60 ** n for n, part in enumerate(reversed(got.replace("-", ":").split(":")))) for got in its("time").values())
   def held():
     """The memory of its processes in MB, with what macOS compressed: the resident size leaves that out, and falls while nothing is freed."""
@@ -147,22 +177,23 @@ def feel(program="", ready="to main +script", *env):
     return total / 1e6
   def most(stood):
     """The largest files that came, with their MB."""
-    came = sorted(((p.lstat().st_size / 1e6, str(p.relative_to(base))) for p in own() if p not in stood), reverse=True)
+    def large(path):
+      with contextlib.suppress(FileNotFoundError): return path.lstat().st_size / 1e6  # a file of a moment, such as the end of a job, goes while this looks
+      return 0
+    came = sorted(((large(p), str(p.relative_to(base))) for p in own() if p not in stood), reverse=True)
     return ", ".join(f"{place} {large:.1f}" for large, place in came[:7])
-  def end():
-    for pid in {*its("pid")} - {w.pid}:  # its own child is ended and waited for by kill()
-      try: os.kill(pid, signal.SIGKILL)
-      except ProcessLookupError: pass
-    with contextlib.suppress(OSError): w.kill()  # one that never came is gone, and what it said is the fault to read
-  w, starts, beside, common, rounds = None, [], [], [], int(os.environ.get("STARTS", 5))
+  w, starts, typed, beside, common, rounds = None, [], [], [], [], int(os.environ.get("STARTS", 5))
   try:
     for n in range(rounds + 1):
-      began = time.monotonic(); w = Side(); w.until(ready); starts.append(time.monotonic() - began); w.rest(0.5)
+      began = time.monotonic(); w = Side(); w.until(ready); starts.append(time.monotonic() - began)
+      w.type("zqz"); w.until("zqz"); typed.append(time.monotonic() - began); w.type("\x15"); w.rest(0.5)  # a window can draw what it knows from before, and take no key yet
       began = time.monotonic(); subprocess.run([sys.executable, "-I", "-c", "import asyncio, http.client, json, sqlite3"], check=True); common.append(time.monotonic() - began)
       if n < rounds: end()
     for n in range(rounds): w.kill(); began = time.monotonic(); w = Side(); w.until(ready); beside.append(time.monotonic() - began); w.rest(0.5)
     print(f"the first start {starts[0]:.2f} s, a start {statistics.median(starts[1:]):.3f} s at the median of {rounds}, {min(starts[1:]):.3f} to {max(starts[1:]):.3f} s, at a load of {os.getloadavg()[0]:.0f}", flush=True)
+    print(f"what is typed at once shows {statistics.median(typed[1:]):.3f} s after a start. Each start {' '.join(f'{one:.2f}' for one in starts)}, and each key {' '.join(f'{one:.2f}' for one in typed)}", flush=True)
     print(f"beside a daemon that runs {statistics.median(beside):.3f} s, {min(beside):.3f} to {max(beside):.3f} s. A Python with four modules, to compare two machines: {statistics.median(common):.3f} s, {min(common):.3f} to {max(common):.3f} s", flush=True)
+    if os.environ.get("ONLY") == "start": return  # two programs in turn, each for less than a minute, meet the same load
     w.rest(5)
     keys = []
     for n in range(1, 41): w.type("x"); keys.append(w.until("x" * n + "(?!x)")); w.rest(0.03)
@@ -178,7 +209,7 @@ def feel(program="", ready="to main +script", *env):
     print("the largest there: " + most(()))
     if not program:
       print(f"its own folder then takes {size(True):.1f} MB")
-      w.type("\x15/run [start_agent(f'more{n}') for n in range(20)] and None\r"); w.rest(45)  # an agent gives its memory back 10 s after its last event, and on a full machine the last of them begins late: 20 s told 12.6 MB at a load of 198 and 1.5 at 124
+      w.type("\x15/run [start_agent(f'more{n}') for n in range(20)] and None\r"); w.rest(75)  # an agent gives its memory back 10 s after its last event, and on a full machine the last of them begins late: 20 s told 12.6 MB at a load of 198 and 1.5 at 124, and 45 s told 2.5 at 179
       print(f"each more agent {(held() - one) / 20:.1f} MB")
     end(); before, stood = size(), {*base.rglob("*")}; w = Side("other"); w.until(ready); w.type("hello\r"); w.rest(15)
     print(f"a second session, in another folder, {size() - before:.1f} MB on the disk, most of it " + most(stood))
@@ -188,5 +219,7 @@ def feel(program="", ready="to main +script", *env):
 
 if __name__ == "__main__":
   words = sys.argv[1:]
+  if words[:1] == ["--pairs"]:
+    with landed(): sys.exit(pairs(*words[1:]))
   if words[:1] != ["--feel"]: sys.exit(main(words))
   with contextlib.nullcontext() if words[1:] or os.environ.get("FURB") else landed(): sys.exit(feel(*words[1:]))  # by hand it once waited 7 minutes for its place, and then took a program of target/debug that was older than its source
