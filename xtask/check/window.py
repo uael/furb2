@@ -28,7 +28,7 @@ FREE = os.getloadavg()[0] < os.cpu_count()  # a time is judged only where a core
 SCRIPT = '''#!/usr/bin/env python3
 import json, os, sys, time
 if sys.argv[1:] == ["who"]:
-  print(json.dumps({"script": {"has": {"script-1-0": 1000000}}, "many/*": {"has": {f"many/maker{n % 3}/{kind}-{n}": 200000 for n in range(120) for kind in ("sonnet", "coder")}}, "shut/*": {"why": "no key"}, "local/*": {"who": "Ollama on this machine", "has": {"local/qwen3:8b": 32768}}})); sys.exit()
+  print(json.dumps({"script": {"has": {"script-1-0": 1000000}}, "many/*": {"has": {f"many/maker{n % 3}/{kind}-{n}": 200000 for n in range(120) for kind in ("sonnet", "coder")}}, "shut/*": {"why": "no key"}, "local/*": {"who": "Ollama on this machine", "has": {"local/qwen3:8b": 32768, "local/qwen3-coder-30b-a3b-instruct-mlx-4bit": 32768, "local/qwen3-coder-30b-a3b-instruct-mlx-8bit": 32768}}})); sys.exit()
 ask = json.load(open("ask.json"))
 words = open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "words")).read().split("\\n---\\n")
 text = words[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(words) - 1)]
@@ -488,16 +488,24 @@ def paused(w):
   assert "is paused" not in w.text(), "the foot tells a pause that is over:\n" + w.text()
 
 def versions(w):
-  """The list of models says which version a name stands for and how much it reads, a pattern opens to its models as he types, and the room says once when a name stands for another version."""
+  """The list of models says which version a name stands for and how much it reads, behind f2 below a head for each maker with whole names, a pattern opens to its models as he types, and the room says once when a name stands for another version."""
   w.until("to main +script"); w.type("/model script"); w.until("script +script-1-0, 1M context +in use")  # by its name: of the whole list the row that he saw first stays lit, which is the last one where the models come late
-  w.type("\x15/model local"); w.until("local/qwen3:8b +33k context.*Ollama on this machine")  # a few stand there by themselves, with no row for the pattern
+  w.type("\x15/model local"); w.until("local/qwen3:8b +33k context.*Ollama on this ma")  # a few stand there by themselves, with no row for the pattern
   w.type("\x15/model shut"); w.until("shut/ +not ready +enter to run /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
+  for wide in 100, 120:
+    w.resize(wide, 44); w.rest(0.5); w.type("\x1bOQ"); w.until("(?s)Script\n.*script +script-1-.*Yours\n +cheap"); w.shown(f"makers{wide}")
+    for sought in "(?s)Local\n.*mlx-4bit +33k.*mlx-8bit +33k", "(?s)More models\n.*_login":
+      for _ in range(12):  # how many stand before it hangs on the logins of this machine
+        if not re.search(sought, "\n".join(line.rstrip() for line in w.text().split("\n"))): w.type("\x1b[6~"); w.rest(0.3)
+      w.until(sought); w.shown(f"{sought[4:8].lower()}{wide}")
+    w.type("\x1b"); w.rest(0.5); w.type("\x1b"); w.until("to main +script"); w.rest(0.3)
+  w.type("\x1bOQ"); w.until("Yours"); w.type("shut"); w.until("shut/ +not ready"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken from the list"
   w.type("/model many"); w.until("many/ +240 models"); w.type("/son"); w.until("many/maker0/sonnet-0 +200k context"); w.until("1 of 120")
   assert "coder" not in w.text(), "a model that does not fit is offered"
-  w.type("\x15go\r"); w.until("heard one"); assert "is now script" not in w.text(), "the first version is told as a change"
-  w.type("/model many/maker0/sonnet-0\r"); w.until("to main +many/maker0/sonnet-0"); w.type("go\r"); w.until("heard two"); assert "is now script" not in w.text(), "another model is told as another version"
+  w.type("\x15go\r"); w.until("(?s)heard one.*Done"); assert "is now script" not in w.text(), "the first version is told as a change"
+  w.type("/model many/maker0/sonnet-0\r"); w.until("to main +many/maker0/sonnet-0"); w.type("go\r"); w.until("(?s)heard two.*Done"); assert "is now script" not in w.text(), "another model is told as another version"
   w.type("/model script\r"); w.until("to main +script")
-  w.type("go\r"); w.until("script is now script-2-0. It was script-1-0"); w.until("heard three")
+  w.type("go\r"); w.until("script is now script-2-0. It was script-1-0"); w.until("(?s)heard three.*Done")
   w.type("go\r"); w.until("heard four"); assert w.text().count("is now script") == 1, "it is told at each answer"
 
 def asks(w):

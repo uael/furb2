@@ -178,6 +178,7 @@ lines = [
   { says = "A skill that is broken, or whose code is gone, says so when it is turned on, with its file and what is wrong in it.", run = "walks:a skill that is broken", at = "kits/skills" },
   { says = "A widget that asks to be drawn again and again with nothing new is stopped alone, with an error that names it.", run = "window:spins", at = "crates/furb-window/widgets" },
   { says = "When the service of a model answers nobody, one row says since when and at what moment it is asked again, however many agents wait for it.", run = "window:outage", at = "crates/furb-window/widgets" },
+  { says = "At a fault that no new try mends, such as a key that is refused, a press beside it leads to another model, and the agent goes on with that one.", run = "window:stuck", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
@@ -958,6 +959,7 @@ way = [
 lines = [
   { says = "He changes the model and its effort of any agent at any time, by a press or a command.", run = "window:effort", at = "crates/furb-window/widgets" },
   { says = "The list of models is current, with what each can read, and an answer says once when a name stands for another version.", run = "window:versions", at = "kits/claude" },
+  { says = "The list of models stands by maker, the one in use first, with whole names, and what needs a sign-in or a key stands last beside the way to it.", run = "window:versions", at = "crates/furb-window/widgets" },
   { says = "He signs in to OpenRouter from the window.", run = "window:router_in", at = "kits/openai" },
   { says = "A model on his own machine works beside the others, and is found by itself.", run = "openai + window:own_model", at = "kits/openai" },
   { says = "The provider of a stranger works as those that come with furb.", run = "no-privilege", at = "kits" },

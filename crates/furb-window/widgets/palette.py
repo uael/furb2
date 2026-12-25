@@ -48,6 +48,12 @@ def named_file(path, said):
   one.lit = {n - len(path) + len(one.name) for n in places_of(said, path)} - ({0} if one.name != path else set())
   return one
 
+def maker(name, about):
+  """Over which head a model stands in its list: his own lists, who makes or serves it, or that it needs something first, such as a sign-in."""
+  if name[:1] == "/" or about[:9] == "not ready": return "More models"
+  kit_ = ready(name).get("kit", "")
+  return "Yours" if kit_ == "furb" else (name.split("/")[0] if "/" in name else kit_ or "Others").capitalize()
+
 class Palette(Dialog):
   """The list while open. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
   of = stem = had = only = ""
@@ -71,6 +77,10 @@ class Palette(Dialog):
     f, typed_ = sorts("complete").get(f"/{self.of}"), self.value.strip()
     got = [g for g in f and call("complete", f, self.stem + self.value) or [] if g[0].startswith(self.stem) and typed_.lower() in g[0][len(self.stem):].lower()]
     made = [deed(g[0][len(self.stem):], lambda g=g: self.takes(g[0][len(self.stem):]), about=re.sub(r"^it \w+ (so )?now(, )?", "", g[1]), now_="now" if re.match(r"it \w+ (so )?now", g[1]) else "") for g in got]
+    if self.of == "model" and not typed_ and not self.stem:
+      for one in made: one.under = maker(one.name, one.about)
+      heads = [*dict.fromkeys(one.under for one in made)]
+      made.sort(key=lambda one: ("More models" == one.under, heads.index(one.under), one.name[:1] != "/"))  # the maker of the one in use stands first
     if typed_ and all(typed_ != one.name for one in made): made.append(deed(f"Use “{short(typed_, 40)}” as typed", lambda: self.runs(f"/{self.of} {self.stem}{typed_}"), f"/{self.of}"))
     return made
   def found(self):
@@ -176,7 +186,7 @@ def listed_deeds(below):
   p.pick %= len(those)
   lines, group = [], None if p.value else ""
   for n, one in enumerate(those):
-    if not p.of and not (p.value and p.only) and (one.under or one.group) != group: group = one.under or one.group; lines += [("", None)] * bool(lines) + [(group or "With these words", None)]
+    if (one.under if p.of else not (p.value and p.only)) and (one.under or one.group) != group: group = one.under or one.group; lines += [("", None)] * bool(lines) + [(group or "With these words", None)]
     lines.append((one, n))
   high, here = max(3, min(20, me.height - 13)), next(k for k, (_, n) in enumerate(lines) if n == p.pick)
   if here < p.first + 1: p.first = max(0, here - (lines[here - 1][1] is None if here else 0))
