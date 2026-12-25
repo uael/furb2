@@ -289,18 +289,22 @@ def stacked():
 
 @still
 def gathers():
-  """What agents did between two messages to people is one row: the first of each such run with (its calls, the messages in it, when it ended), and each later one with the key of the first."""
+  """What agents did between two messages to people is one row: the first of each such run with (its calls, the messages in it, when it ended, what failed, what kits asked), and each later one with the key of the first."""
   first, under, run, now_ = {}, {}, None, items[-600:]
   for i in now_:
-    acts, words = (acts_of(i.call), []) if i.sort == "program" else ([], [i]) if between_(i) else (None, [])
-    if between_(i) and view.agent not in (i.who, i.to) or i.sort == "program" and i.call.end is not None and not i.call.value and not (i.call.error == "stopped" and anew(i.call)): continue  # it shows nothing here
-    if acts is None or inner_of(i): run = None; continue
+    own = inner_of(i)  # what a kit asked by itself and has its answer is a step as any other
+    if own and (own.end is None or own.by or own.error): run = None; continue
+    if own and nothing_(own): continue
+    acts, words = ([], []) if own else (acts_of(i.call), []) if i.sort == "program" else ([], [i]) if between_(i) else (None, [])
+    if not own and (between_(i) and view.agent not in (i.who, i.to) or i.sort == "program" and i.call.end is not None and not i.call.value and not (i.call.error == "stopped" and anew(i.call))): continue  # it shows nothing here
+    if acts is None: run = None; continue
     if run is None:
-      if not acts and not words: continue
-      run = first[i.key] = [[], [], 0, 0, []]
+      if not acts and not words and not own: continue
+      run = first[i.key] = [[], [], 0, 0, [], []]
     else: under[i.key] = next(reversed(first))
+    if own: run[2] = max(run[2], own.end); run[3] += own not in run[5]; run[5] += [own] * (own not in run[5]); continue
     run[0] += acts; run[1] += words if i.key not in shared()[0] else []; run[2] = max(run[2], i.at if words else i.call.end); run[3] += bool(acts or words); run[4] += [i.call] if not words and i.call.end is not None and fell(i.call) else []
-  first = {key: one for key, one in first.items() if one[3] > 1}
+  first = {key: one for key, one in first.items() if one[3] > 1 and (one[0] or one[1] or len(one[5]) > 2)}
   return first, {key: lead for key, lead in under.items() if lead in first}
 
 @once
@@ -344,8 +348,8 @@ def in_group(i):
   sought = (now.hit or [""])[0] if now.seek else ""  # what he seeks opens its group
   shows_ = lambda lead: folds.get("gather " + lead) or bool(sought) and under.get(sought, sought) == lead
   if i.key in under: return show(i.sort, i) if shows_(under[i.key]) else None
-  if i.key not in first or not first[i.key][0] and len(first[i.key][1]) == 1 and not first[i.key][4]: return show(i.sort, i)
-  acts, words, end, _, failed = first[i.key]
+  if i.key not in first or not first[i.key][0] and len(first[i.key][1]) == 1 and not first[i.key][4] and not first[i.key][5]: return show(i.sort, i)
+  acts, words, end, _, failed, own = first[i.key]
   open_ = shows_(i.key)
   files, rest = [b for b in acts if b.kind in ("write", "edit")], [b for b in acts if b.kind not in ("write", "edit")]
   told = summed(files, (), len({b.words[0] for b in files}) < 3) if files else []
@@ -356,6 +360,10 @@ def in_group(i):
   at_ = len(failed) == 1 and culprit(acts, fell(failed[0]))  # one that failed is named
   if failed: more += [(f", {tool(str(at_.words[0])) if at_ and at_.kind == 'bash' else len(failed)} failed", "")]
   if len(words) == 1: more += [(", " * bool(told or more) + f"{words[0].who} to {words[0].to}  {gist(words[0].text)}", "dim")]
+  asked_ = [one if isinstance(one := show("inner", a)[0], str) else one[0] for a in own]
+  for one in dict.fromkeys(map(str.strip, asked_)):
+    n = sum(one == other.strip() for other in asked_)
+    more += [((f", {one[:1].lower()}{one[1:]}" if told or more else one) + f" {n} times" * (n > 1), "dim")]
   last = last_wrote() if files and not open_ else None
   ways = show("undoes", view.agent, [*dict.fromkeys(b.by for b in files if b.agent == view.agent and not b.error)]) if last and under.get(last, last) == i.key else None
   head = text(*[(s, "dim" if look_ in ("", "bold") else look_) for s, look_, *_ in told + more], lead=("▸ " if not open_ else "  ", "faint"), right=[*[("  ", ""), *(ways or [])] * bool(ways), (f"  {seconds(end - min(b.at for b in acts)) if acts else clock(end)}", "faint"), (" ▾" * bool(open_), "faint")], cut=True, on=f"gather {i.key}")
