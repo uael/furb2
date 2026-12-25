@@ -4,7 +4,7 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.besi
 
 A play is the lines below the head of a story in check/stories.toml. Each line is a step, and /9 behind its verb gives it 9 seconds in place of 5:
   model CODE            the next reply of the model, with \n between its lines. A line `pause 2`, `thinks why` or `done cut: why` is no code. With none left it says "heard: " and the words
-  open [120x40]         a window of furb in the folder of the project, beside those that are open. `window 1` takes the first one again
+  open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again
   type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, the TEXT under the pointer, `up 3`. `menu` is the right button, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
   say, run, do          words, a program or {"do": ..} by a face with no window
   $ COMMAND             in a shell of that folder
@@ -37,7 +37,7 @@ def reply(ask):
     return
   turns = [n for n, (name, _) in enumerate(ask["history"]) if name == "turn"]
   new = [(name.split()[0], text) for name, text in ask["history"][turns[-2] if turns[1:] else 0:] if re.match(r"@|ask\d", name)]
-  yield "".join(f"answer({'heard: ' + text!r}, {name!r})\n" if name[0] != "@" else f"say({'heard: ' + text!r})\n" for name, text in new) or "pass\n"
+  yield "".join(f"answer({'heard: ' + text!r}, {name!r})\n" if re.search(r"ask\d+$", name) else f"say({'heard: ' + text!r})\n" for name, text in new) or "pass\n"
 """
 KEYS = {"enter": "\r", "esc": "\x1b", "tab": "\t", "shift+tab": "\x1b[Z", "space": " ", "backspace": "\x7f", "up": "\x1b[A", "down": "\x1b[B", "right": "\x1b[C", "left": "\x1b[D", "home": "\x1b[H", "end": "\x1b[F",
   "pageup": "\x1b[5~", "pagedown": "\x1b[6~", "delete": "\x1b[3~", "shift+enter": "\x1b[13;2u", "alt+enter": "\x1b\r", "alt+left": "\x1b[1;3D", "alt+right": "\x1b[1;3C", "alt+up": "\x1b[1;3A", "alt+down": "\x1b[1;3B", "f7": "\x1b[18~", "blur": "\x1b[O", "focus": "\x1b[I"}
@@ -207,6 +207,7 @@ class World:
       case "open":
         self.face = Window(self, *rest.split())
         self.windows.append(self.face)
+        time.sleep(min(seconds, 1))  # as a person looks first. open/0 types at once
       case "window": self.face = self.windows[int(rest) - 1]
       case "type": self.windows[-1:] and self.face.put(rest)
       case "paste": self.face.put(f"\x1b[200~{rest}\x1b[201~")

@@ -1,0 +1,57 @@
+# Each push on both systems, as a stranger has it: the bounds of each commit, the laws of the engine and of the kits, a year of one agent, the tests of each crate, and each story that has a play.
+name: prove
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: "0 2 * * *" }]
+  workflow_dispatch:
+permissions: { contents: read }
+env: { UV_NO_PROJECT: "1", UV_PYTHON: "3.14", PYTHONDONTWRITEBYTECODE: "1" }
+jobs:
+  text:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - name: Each commit stays within the bounds, which a hook of git that somebody left out cannot say
+        if: github.event_name != 'schedule'
+        env: { BEFORE: "${{ github.event.pull_request.base.sha || github.event.before }}" }
+        run: |
+          git cat-file -e "$BEFORE^{commit}" 2> /dev/null || BEFORE=HEAD^
+          uv run -q check/bounds.py --range "$BEFORE..HEAD"
+      - run: uv run -q check/bounds.py
+      - run: python3 -B docs/check.py
+      - run: uv run -q --with python-minifier==3.4.0 python check/engine.py 3000
+      - run: uv run -q python check/year.py
+      - run: for one in kits/*/check.py; do PYTHONPATH=check uv run -q python "$one"; done
+  furb:
+    strategy: { fail-fast: false, matrix: { machine: [macos-15, ubuntu-latest] } }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - name: The interpreter that interpreter.lock names, which only a Mac builds
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          at=~/.cache/furb/interpreter; mkdir -p "$at"; cd crates/furb-agent/interpreter
+          sums=$(sed -n '/^\[outputs\]/,$s/^"\(.*\)" = "\(.*\)"$/\2  \1/p' interpreter.lock); name=interpreter-$(echo "$sums" | head -c 12)
+          gh release download "$name" -D "$at" --clobber || { echo "No release holds it. On a Mac: crates/furb-agent/interpreter/build.sh && cd ~/.cache/furb/interpreter && gh release create $name interpreter.wasm library.json --latest=false --title $name --notes 'What interpreter.lock names'"; exit 1; }
+          cd "$at" && echo "$sums" | shasum -a 256 -c
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: prove-${{ matrix.machine }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: prove-${{ matrix.machine }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: cargo build -p furb
+      - run: cargo clippy --workspace --all-targets
+      - run: cargo test --workspace
+      - run: uv run -q --with pyte python check/wall.py --deaf
+      - run: uv run -q --with pyte python check/wall.py
+      - name: The same with a daemon that dies again and again
+        if: github.event_name == 'schedule'
+        run: uv run -q --with pyte python check/wall.py --kills

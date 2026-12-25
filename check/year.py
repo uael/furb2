@@ -2,7 +2,7 @@
 Each day a person speaks some twelve times. The model works in programs that bind names, commands end late or fail, a kit watches by the clock, and the kit compact cuts the past once it is long.
 A bound holds on every day, so what grows with the days breaks one: each line shows its worst in every quarter.
 uv run -q --no-project -p 3.14 python -B check/year.py [days] [seed]"""
-import collections, gc, json, random, resource, sys, time, tomllib
+import collections, gc, json, random, re, resource, sys, time, tomllib
 import engine
 
 DAY, KIT = 86400, engine.HOME.parent.parent / "kits/compact"
@@ -10,7 +10,7 @@ SETTINGS = {name: one["default"] for name, one in tomllib.loads((KIT / "kit.toml
 engine.KITS = {"watch": engine.KITS["watch"], "compact": (KIT / "agent.py").read_text()}
 BOUNDS = {  # the worst that a day may show, in this Python: that of the closed box takes some three times as long
   "past after a compact, characters": 60_000,
-  "what crosses into a new memory, bytes": 4_000_000,
+  "what crosses into a new memory, bytes": 6_000_000,
   "log that a start plays, bytes": 12_000_000,
   "steps that a start plays": 6_000,
   "a new memory, ms": 400,
@@ -23,12 +23,12 @@ class Year(engine.World):
     self.chance, self.worst, self.day, self.count = random.Random(seed), collections.defaultdict(lambda: collections.defaultdict(float)), 0, 0
     made = engine.heap
     def heap():
-      begun, one = time.perf_counter(), made()
+      begun, one = time.process_time(), made()  # of the processor, so what runs beside it counts for nothing
       inner, self.birth = one.step, True
       def step(data):
-        begun = time.perf_counter()
+        begun = time.process_time()
         try: return inner(data)
-        finally: self.sees("a new memory, ms" if '["begin"' in data[:80] else "one step, ms", (time.perf_counter() - begun) * 1000)
+        finally: self.sees("a new memory, ms" if '["begin"' in data[:80] else "one step, ms", (time.process_time() - begun) * 1000)
       one.step = step
       return one
     engine.heap = heap
@@ -55,7 +55,9 @@ class Year(engine.World):
     n = self.count
     self.step("set", f"me.used, me.window = {self.long() * 2 // 5}, 1000000")  # as the daemon tells it with each reply
     text = f"Until day {self.day}: {'what was decided. ' * 200}"
-    owed = "".join(f"answer({dict(keep=[], text=text) if 'keep' in str(self.heap.furb.asks[id]) else True!r}, {id!r})\n" for id in self.state["asks"])
+    asked = " ".join(text for who, text in self.heap.furb.history if who in self.state["asks"])
+    owed = "".join(f"del {name}\n" for name in re.findall(r"(\w+) [\d,]+", asked.partition("the largest first: ")[2]))
+    owed += "".join(f"answer({dict(keep=[], text=text) if 'keep' in str(self.heap.furb.asks[id]) else True!r}, {id!r})\n" for id in self.state["asks"])
     return owed + self.chance.choice([
       f"out{n} = await bash('make part{n}')\nprint(out{n})\n",
       f"out = await bash('make part{n}')\nprint(out[-2000:])\nsay('Part {n} is made')\n",

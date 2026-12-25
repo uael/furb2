@@ -13,6 +13,11 @@ see It is done
 see Change it
 press not-there
 see No such file'''
+at-once = '''painter window 1 | What he types and sends in the first moment, before anything stands there, is sent too
+open/0
+type Hello
+key enter
+see/9 heard: Hello'''
 repair = '''models model 9 | A real model repairs a fault, runs its test and a slow command, and three kills on the way cost nothing'''
 beside = '''core real 1 | What he says while a command or a program runs is answered at once, and that work goes on
 model await bash("sleep 4; echo x")\nsay("long over")
@@ -261,7 +266,15 @@ see sleep 62.3
 key esc esc
 see stopped
 holds ! pgrep -f "sleep 6[2].3"'''
-again = '''daemon real 3 | What he stopped goes on after one press, each program and ask where it stood'''
+again = '''daemon real 3 | What he paused goes on after one press, each program and ask where it stood
+model for n in "ab": await bash(f"sleep 1; echo {n} >> ran")\nsay("through")
+say Go
+state echo a
+run pause()
+wait 3
+holds test "$(cat ran)" = a
+run resume()
+see through'''
 who = '''tui window 3 | What somebody else stopped says at its row who did it and why
 model b = bash("sleep 68.2")\nstop(b)\nsay("ended it")
 open
@@ -427,7 +440,8 @@ file sub/AGENTS.md Only down here.\n
 file sub/b.py b = 1\n
 say Hi
 read Always whisper.
-model await read("sub/b.py", span())
+read sub/AGENTS.md
+model await write("sub/b.py", "b = 2")
 say Go
 read Only down here.'''
 defs = '''core engine 3 | What an agent wrote for itself with a docstring is listed after each compact, and runs
@@ -1064,7 +1078,10 @@ see heard: Which color?'''
 
 [strong-hands]
 same = '''core real 9 | What a person can do an agent can do, and the other way round'''
-so-far = '''core real 9 | It reads what a command wrote so far, its errors apart, and answers its prompt, without a stop'''
+so-far = '''core real 9 | It reads what a command wrote so far, without a stop
+model a = bash("echo first; sleep 20; echo second")\nawait bash("sleep 1")\nsay("so far " + await bash(f'cat "$TMPDIR/../jobs/{a}/out"'))\nstop(a)
+say Go
+see so far first'''
 knows = '''core real 9 | It knows from its start its system, folder, day, model and effort, and which models it can ask
 say Hi
 read $P'''
@@ -1091,7 +1108,13 @@ say Go
 wait 1
 say Now
 see gives 2'''
-swap = '''core engine 9 | A program that still runs can be changed, and the new one goes on from what the old one made'''
+swap = '''core engine 9 | A def that is written anew counts from its next call on, also in a program that runs
+model def part(): return "the old one"\nfor n in range(30):\n  say(part())\n  await asyncio.sleep(0.5)
+say Go
+see the old one
+run def part(): return "the new one"
+see the new one
+run stop()'''
 failed = '''core engine 9 | After a program failed he and the agent read the values of its names, those inside of the function too
 model x = 41\n1/0
 say Go
