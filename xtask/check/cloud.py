@@ -17,7 +17,8 @@ import public
 
 MOST = 1000  # minutes in a month while the repository is private: nobody pays for more than what the account has with no bill. A public one has no bound
 EACH = 20  # minutes that one machine can take, as prove.yml bounds it
-SLOTS = 20  # machines at once for an account that pays nothing. What is more waits there
+SLOTS = 20  # machines at once for an account that pays nothing
+OURS = {False: 10, True: 2}  # how many of them our plays take at once, of Linux and of macOS, which has 5 in all. The rest is for the suite after a push: with no bound 38 plays stood there before it, and a run waited 5 to 8 minutes for its first machine
 TAKES = 75  # seconds from the call to the verdict there, beside those of the command itself: 60 to 90 with a furb that is kept
 NEXT = 5  # seconds until a play asks git again which of its commands ended
 LOOK = 15  # seconds between two looks at the list of runs. All who wait share one, since a person has 5,000 calls in an hour: at one look a second for each play that the list lacked they were gone in ten minutes, and every play broke
@@ -89,13 +90,21 @@ def going(home):
   count, left = 0, []
   for path in shelf(home).glob("*.jobs"):
     with contextlib.suppress(FileNotFoundError):
-      n, name, *run = json.loads(path.read_text() or "[0, null]")
+      n, name, *run = json.loads(path.read_text() or "[0, null]"); run = [one for one in run if not isinstance(one, dict)]
       try: os.kill(int(path.stem), 0); count += n
       except ProcessLookupError:
         path.unlink(); left += [name] * bool(name)
         for one in run: said("gh", "run", "cancel", one, at=home, ok=True)  # else it takes a machine there, and nobody reads it
   if left: forgets(home, left)
   return count
+
+def ahead(home, began, mac):
+  """How many machines of this system the plays have or want that began before this one. Who began first goes first."""
+  rows = []
+  for path in shelf(home).glob("*.jobs"):
+    with contextlib.suppress(FileNotFoundError, ValueError): rows.append(json.loads(path.read_text()))
+  mine = lambda how: how.get("mac", False) == mac and how.get("began", 0) < began
+  return sum(n for n, _, *more in rows if mine(next((one for one in more if isinstance(one, dict)), {})))
 
 def key(at, tree=".", mac=False):
   """The name of the furb of a commit: its sources, and the system."""
@@ -131,12 +140,16 @@ def plays(at, tree, home, commands, mac=False, raw=False):
   if not lands: said("git", "fetch", "-q", "--no-tags", home, "refs/remotes/origin/main", at=tree)  # a clone lacks what others landed since it was made
   found = [] if lands else public.faults(tree, at, "--not", known)
   if found := found + [f"a command holds {kind}" for kind, form in public.kinds(home).items() if form.search("\n".join(commands))]: raise Nothing(public.refusal(found))
-  name, many = f"prove-{at[:9]}-{os.getpid()}", going(home)
+  name = f"prove-{at[:9]}-{os.getpid()}"; going(home)
   mine, run, over, look = shelf(home) / f"{os.getpid()}.jobs", None, False, 0
   codes, texts, folder = {}, {}, pathlib.Path(tempfile.gettempdir()) / name
-  mine.write_text(json.dumps([len(groups), name])); folder.mkdir()
-  if many + len(groups) > SLOTS: told(f"{many} machines there are ours already, of {SLOTS}, so some of these wait there")
+  how = {"began": time.time(), "mac": mac}; mine.write_text(json.dumps([len(groups), name, how])); folder.mkdir()
   try:
+    late = 0
+    while (before := ahead(home, how["began"], mac)) and before + len(groups) > OURS[mac]:
+      if not late: told(f"{before} machines are ahead of this, and plays take {OURS[mac]} at once, so that the suite after a push finds one")
+      time.sleep(NEXT); late += NEXT
+      if late % 60 < NEXT: going(home)  # the file of a play that was killed goes
     if not lands: said("git", "push", "-q", origin, f"{at}:{DRAFTS}{name}", at=tree)
     furb = key(at, tree, mac)
     built = json.loads(api(f"caches?key={furb}&ref=refs/heads/main", home))["total_count"] > 0
@@ -146,7 +159,7 @@ def plays(at, tree, home, commands, mac=False, raw=False):
     while not run:
       if time.monotonic() > until: raise Nothing(f"GitHub began no run {name} in two minutes: gh run list -w prove")
       time.sleep(1); run = next((one["id"] for one in runs(home) if one["name"] == name), None)
-    mine.write_text(json.dumps([len(groups), name, run]))
+    mine.write_text(json.dumps([len(groups), name, how, run]))
     told(f"{len(commands)} command{'s' * (len(commands) > 1)} on {at[:9]} at GitHub{'' if built else ', with a build of furb first'}: gh run view {run}")
     while len(codes) < len(commands) and not over:  # with no bound: each machine ends after EACH minutes, and who is stopped while he waits begins anew at the end of the line
       time.sleep(NEXT); look += NEXT

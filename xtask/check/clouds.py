@@ -20,6 +20,8 @@ FAULTS = {
   "the run of a killed play stays": ("for one in run: said(", "for one in []: said("),
   "what a command said waits for the others": ("if n in codes: continue", "if n in codes or len(there) < len(commands): continue"),
   "what a play said stays at origin": ("forgets(home, [name]); mine.unlink()", "mine.unlink()"),
+  "the plays leave no machine to the suite": ("while (before := ahead(home, how[\"began\"], mac)) and", "while (before := 0) and"),
+  "a play waits for those that began after it": ('how.get("began", 0) < began', 'how.get("began", 0) != began'),
   "a machine that broke counts as well": ("codes.get(n, 69)", "codes.get(n, 0)"),
 }
 
@@ -38,7 +40,7 @@ class GitHub:
     if words[0] != "gh": return self.real(*words, at=at, ok=ok, **env)
     status = "queued" if not self.machine else "in_progress" if self.machine.poll() is None else "completed"
     if "workflow run" in line:
-      given = dict(word.split("=", 1) for word in words if "=" in str(word)); self.name, self.group = given["name"], json.loads(given["commands"])[0]; return ""
+      given = dict(word.split("=", 1) for word in words if "=" in str(word)); self.name, self.group, self.began = given["name"], json.loads(given["commands"])[0], self.clock[0]; return ""
     if "run cancel" in line: self.cancelled.append(str(words[3])); return ""
     if "caches?" in line: return '{"total_count": 1}'
     if "prove.yml/runs" in line:
@@ -58,10 +60,13 @@ def played(text, breaks):
   (home / "a").write_text("a"); git("add", "a"); git("commit", "-q", "-m", "a"); git("remote", "add", "origin", f"{own}/origin"); git("push", "-q", "origin", "main")
   (home / "a").write_text("b"); git("commit", "-q", "-am", "a draft")
   cloud, clock = types.ModuleType("cloud"), [0]; exec(compile(text, "cloud.py", "exec"), cloud.__dict__)
-  def sleep(seconds): clock[0] += seconds
+  first = home / f".git/cloud/{os.getppid()}.jobs"; first.parent.mkdir(); first.write_text(json.dumps([10, "first", {"began": 0, "mac": False}, 6]))  # a play that lives and has all machines of ours for a minute
+  def sleep(seconds):
+    clock[0] += seconds
+    if clock[0] >= 60: first.unlink(missing_ok=True)
   cloud.time = types.SimpleNamespace(sleep=sleep, monotonic=lambda: clock[0], time=time.time)
   with contextlib.redirect_stdout(io.StringIO()) as told, contextlib.redirect_stderr(io.StringIO()):
-    there = GitHub(cloud.said, home, told, breaks); cloud.said, cloud.LOOK, cloud.NEXT = there.said, -1, 30
+    there = GitHub(cloud.said, home, told, breaks); there.clock = clock; cloud.said, cloud.LOOK, cloud.NEXT = there.said, -1, 30
     code = cloud.plays("HEAD", home, home, ["echo hello", WAITS])
   if there.machine: (home / "go").touch(); there.machine.wait(30)
   return code, told.getvalue(), there, cloud, git("ls-remote", "origin")
@@ -74,7 +79,11 @@ def faults(text):
     code, told, there, cloud, left = played(text, False)
     if code != 3 or not all(word in told for word in ("exit 0", "exit 3", "\nhello", "\nred")): found.append(f"a run that one list lacked gave {code} after {there.looks} looks: {told[:200]}")
     if code == 3 and not there.early: found.append("what the first command said came after the second one ended")
-    if code == 3 and there.kept != [1, there.name, 7]: found.append(f"a play keeps {there.kept}, so nobody can end its run")
+    if code == 3 and [there.kept[at] for at in (0, 1, -1)] != [1, there.name, 7]: found.append(f"a play keeps {there.kept}, so nobody can end its run")
+    if there.began < 60: found.append(f"a play begins after {there.began} s beside one that has all machines of ours")
+    (there.home / f".git/cloud/{os.getppid()}.jobs").write_text(json.dumps([3, "later", {"began": 5, "mac": False}]))
+    if (ahead := [cloud.ahead(there.home, 9, False), cloud.ahead(there.home, 9, True), cloud.ahead(there.home, 2, False)]) != [3, 0, 0]: found.append(f"before a later play, one of the other system and one that began first stand {ahead} machines")
+    (there.home / f".git/cloud/{os.getppid()}.jobs").unlink()
     if there.cancelled: found.append(f"a run whose commands all ended is cancelled: {there.cancelled}")
     if "refs/plays/" in left or "refs/drafts/" in left: found.append(f"a play left at origin: {left}")
     (there.home / ".git/cloud/99999999.jobs").write_text(json.dumps([2, "prove-dead", 7]))
