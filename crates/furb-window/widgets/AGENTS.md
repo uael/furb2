@@ -43,7 +43,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - A list made anew at each draw holds its lit row by name, as `rows()` of `palette.py`. What puts words into the input asks first whether a draft stands there.
 - A file is read once, into a snapshot that each window with the same texts begins from: no session, no size and no state stand then, and `me.now` is 0. So nothing at its top is worked out from `kept`, and what needs them waits for `@on("open")`, which a kit that is read into an open window calls once by itself. What must outlive a kill is kept as it changes, by `@on("drawn")`, since `goes` comes only at a good end.
 - Of a view that takes the keys a restart brings back only that it is open and its `on`: what else it knows of the keys stands in `state()`.
-- Python here may hold 8,000 lines or as many as main, and a line over 140 signs counts twice: `xtask/check/lines.py` tells your count, and each line where a word less wins one. What is new goes into a kit, and a small file here that takes only names of `window.py` can move into one whole, its scenes into its `check.py`.
+- Python here may hold 8,000 lines or as many as main, and a line over 140 signs counts twice: `xtask/check/lines.py` tells your count. For room move a hook into a kit: shorter lines clash. What is new goes into a kit, and a small file here that takes only names of `window.py` can move into one whole, its scenes into its `check.py`.
 - What is worked out from a text of the session has a bound by its size and is kept, as `amount()`. Lines go through `aligned()`.
 - A walk over the rows of an agent by their numbers has a bound of its own: `calls` holds nothing of an agent whose page is not open.
 
