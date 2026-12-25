@@ -12,7 +12,7 @@ use crate::{
   look,
   people::{People, account},
   pool::Pool,
-  session::{setting, Act, BORN, Session, Stand, Want, born_at, first, flows, named},
+  session::{setting, Act, BORN, Begun, Session, begun, Stand, Want, born_at, first, flows, named},
   work::{self, Done, Task, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
@@ -191,24 +191,10 @@ const OPENERS: usize = 16;
 /// Opens the logs in these folders side by side, and reads what an agent begins with, so it stands in memory for the loop. An open mostly waits
 /// for the disk, which serves many at once: one after the other some hundred agents took most of a start.
 #[expect(clippy::disallowed_methods, reason = "it runs before the loop or beside it, so no future waits meanwhile")]
-fn opened(folders: &[PathBuf]) -> Vec<(&Path, Result<Log>)> {
-  let open = |folder: &Path| {
-    let log = Log::open(&folder.join("log"))?;
-    let life = log.life()?;
-    log.works()?;
-    log.settings()?;
-    if !life.ended {
-      // The list of the sessions asks this of each agent that lives, before anybody is heard.
-      log.first(-1)?;
-    }
-    if log.open_calls()?.iter().any(|call| kind(&call.said) == "reply") {
-      log.sent(None)?;
-    }
-    Ok(log)
-  };
+fn opened(folders: &[PathBuf]) -> Vec<(&Path, Result<Begun>)> {
   thread::scope(|all| {
     #[expect(clippy::needless_collect, reason = "all threads begin before the first one is waited for")]
-    let threads: Vec<_> = (0..OPENERS).map(|from| all.spawn(move || folders.iter().skip(from).step_by(OPENERS).map(|folder| (folder.as_path(), open(folder))).collect::<Vec<_>>())).collect();
+    let threads: Vec<_> = (0..OPENERS).map(|from| all.spawn(move || folders.iter().skip(from).step_by(OPENERS).map(|folder| (folder.as_path(), Log::open(&folder.join("log")).and_then(begun))).collect::<Vec<_>>())).collect();
     threads.into_iter().flat_map(|one| one.join().unwrap_or_else(|why| panic::resume_unwind(why))).collect()
   })
 }
@@ -218,7 +204,7 @@ fn opened(folders: &[PathBuf]) -> Vec<(&Path, Result<Log>)> {
 /// not open stays for that start to say. Where no session stands there is nothing to read: a session took no newer furb since it was started from another folder.
 pub(crate) fn reads(session: &Path) -> Result<()> {
   let folders: Vec<_> = fs::read_dir(session).into_iter().flatten().flatten().map(|one| one.path()).filter(|one| one.join("log").is_file()).collect();
-  folders.chunks(2 * OPENERS).flat_map(opened).filter_map(|(_, log)| log.ok()).try_for_each(|mut log| log.close())
+  folders.chunks(2 * OPENERS).flat_map(opened).filter_map(|(_, read)| read.ok()).try_for_each(|(mut log, ..)| log.close())
 }
 
 /// Do this with a log, and once more on its spare when the log proves to be damaged. It gives nothing where none stands, also when a damaged one
@@ -307,11 +293,11 @@ impl Host {
       all.extend(Some(one.map_err(Fault::at(&host.folder))?.path()).filter(|folder| !folder.is_symlink()));
     }
     let stand: Vec<PathBuf> = all.iter().filter(|folder| Log::stands(&folder.join("log"))).cloned().collect();
-    for (folder, log) in opened(&stand) {
+    for (folder, read) in opened(&stand) {
       let (name, path) = (folder.file_name().unwrap_or_default().to_string_lossy().into_owned(), folder.join("log"));
-      let agent = |log| Session::new(&name, folder.to_owned(), log, Rc::clone(&host.home));
-      let mut read = Some(log);
-      let session = match mended(&path, || read.take().unwrap_or_else(|| Log::open(&path)).and_then(agent)) {
+      let agent = |read| Session::new(&name, folder.to_owned(), read, Rc::clone(&host.home));
+      let mut read = Some(read);
+      let session = match mended(&path, || read.take().unwrap_or_else(|| Log::open(&path).and_then(begun)).and_then(agent)) {
         Err(why) if name != MAIN => {
           host.goes_back((&name, "open"), None, &format!("the log of {name} does not open in it: {why}"))?;
           missed.push(shut(folder, &why));
@@ -322,7 +308,7 @@ impl Host {
       let session = match session {
         None if name == MAIN => {
           host.makes()?;
-          Some(agent(Log::open(&path)?)?)
+          Some(agent(begun(Log::open(&path)?)?)?)
         }
         got => got,
       };
@@ -985,7 +971,7 @@ impl Host {
       let first = self.birth((&name, &model, &begin.given), source)?;
       let log = self.folder.join(&name).join("log");
       let session = self.create(&name, Birth { made: &made, first: &first, source: "" }, source.map(|source| (source, row)))
-        .and_then(|()| Session::new(&name, self.folder.join(&name), Log::open(&log)?, Rc::clone(&self.home)));
+        .and_then(|()| Session::new(&name, self.folder.join(&name), begun(Log::open(&log)?)?, Rc::clone(&self.home)));
       let session = match session {
         Ok(session) => session,
         Err(why) if harmed(&why) => return Err(why),

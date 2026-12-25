@@ -1,6 +1,6 @@
 //! stands: what a session says of itself in one file, for whoever lists the sessions.
 use super::{Host, age, rare};
-use crate::{Result, call, disk, session::Session, work::apart};
+use crate::{Result, call, disk, session::{Session, short}, work::apart};
 use furb_log::kind;
 use furb_protocol::{Stands, State, Talk};
 use serde_json::Value;
@@ -27,7 +27,7 @@ fn firsts(session: &mut Session) -> Result<()> {
   let (seen, first, by) = &mut session.first;
   let open = *seen != session.row && (first.is_empty() || by.as_ref().is_some_and(|by| !by.starts_with('@')));
   if open && let Some((said, who)) = session.log.first((*seen).max(born))? && (first.is_empty() || who.as_deref().is_none_or(|who| who.starts_with('@'))) {
-    (*first, *by) = (said.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(Stands::LONGEST).collect(), who);
+    (*first, *by) = (short(&said), who);
   }
   *seen = session.row;
   Ok(())

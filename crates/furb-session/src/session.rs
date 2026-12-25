@@ -5,7 +5,7 @@ use furb_agent::{Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
 use furb_log::{Damage, Event, Log, Memory, Open, Rest, STOP, Step, kind};
 use furb_machine::{files::{self, Basis, Got, Outcome, Places, Wanted, digest}, job::{self, Spec}};
-use furb_protocol::{BY, MAIN, May};
+use furb_protocol::{BY, MAIN, May, Stands};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, HashSet, VecDeque}, fs, iter, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
@@ -340,18 +340,36 @@ pub(crate) fn known(log: &Log) -> Result<Known> {
 }
 
 /// Beginning, and coming back.
+/// The first words of a text on one line.
+pub(crate) fn short(said: &str) -> String { said.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(Stands::LONGEST).collect() }
+
+/// A log with its life, how its agent works, its settings, and what a person said to it first.
+pub(crate) type Begun = (Log, furb_log::Life, String, Known, (i64, String, Option<String>));
+
+/// Ask a log for what its agent begins with. A start does so for many side by side, and its loop asks none of this again: each question went to the
+/// disk once more, one after the other, for 14 of the 24 s in which a session of 85 agents stood still.
+pub(crate) fn begun(log: Log) -> Result<Begun> {
+  let (life, works, known, (row, _)) = (log.life()?, log.works()?, known(&log)?, log.last()?);
+  // The list of the sessions tells this of each agent that lives.
+  let first = if life.ended { None } else { log.first(-1)?.map(|(said, who)| (row, short(&said), who)).or(Some((row, String::new(), None))) };
+  if log.open_calls()?.iter().any(|call| kind(&call.said) == "reply") {
+    log.sent(None)?;
+  }
+  Ok((log, life, works, known, first.unwrap_or((-1, String::new(), None))))
+}
+
 impl Session {
   /// The agent of this log, which stands in this folder. Its sandbox opens when it must hear something.
-  pub(crate) fn new(name: &str, folder: PathBuf, log: Log, home: Rc<Home>) -> Result<Self> {
-    let (life, (row, at)) = (log.life()?, log.last()?);
+  pub(crate) fn new(name: &str, folder: PathBuf, (log, life, works, known, first): Begun, home: Rc<Home>) -> Result<Self> {
+    let (row, at) = log.last()?;
     let id: Rc<str> = name.into();
     let name = log.called(i64::MAX)?.map_or_else(|| Rc::clone(&id), |(name, _)| Rc::from(name));
     let places = Arc::new(Places { own: Some(folder.join(SCRATCH)), ..(*home.places).clone() });
     let names = iter::once(Rc::clone(&id)).chain(log.names()?.into_iter().map(Rc::from)).collect();
     let mut session = Self {
-      names, also: also(&name), name, id, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
+      names, also: also(&name), name, id, known, works: News::new(works), commands: 1, writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, places, held: Held::new(folder.join("log")), size: Memory::size(&folder.join("log")), folder, row, at, streams: BTreeMap::new(), tails: BTreeMap::new(),
-      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, said: None, first: (-1, String::new(), None), halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, long: None, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
+      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, said: None, first, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, long: None, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
     // It hears first that its log was lost, so no name of a call that was lost with it is given again.
