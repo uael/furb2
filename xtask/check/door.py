@@ -31,7 +31,7 @@ open("{out}/ran", "a").write(os.environ.get("FURB_SHARE", "whole") + " ")
 """
 CROWD = """
 import time
-ran, until = pathlib.Path("{out}/ran"), time.time() + 3
+ran, until = pathlib.Path("{out}/ran"), time.time() + 12  # the four begin seconds apart on a machine that plays twenty such at once
 open(ran, "a").write("in ")
 while ran.read_text().split().count("in") - ran.read_text().split().count("out") < 4 and time.time() < until: time.sleep(.05)
 open(ran, "a").write("out ")
