@@ -759,21 +759,16 @@ impl Session {
   fn known(&mut self, event: &Event) -> Result<bool> {
     let Some(key) = &event.key else { return Ok(false) };
     // By the command `/back` a person can take it back himself, and then its row says that it came back.
-    let got = self.log.place(key, |row, said| match kind(said) {
+    let Some(got) = self.log.place(key, |row, said| match kind(said) {
       "back" => Ok((row, "back")),
       _ if said != named(&event.said, row) => Err(format!("this key stands for another event already: {said:.200}")),
       "ask" => Ok((row, "ask")),
       // A command of an agent is answered by its call alone.
       "command" if key.split_once(' ').is_some_and(|(who, _)| who.contains('@')) => Ok((row, "command")),
       _ => Ok((row, "")),
-    })?;
-    let (ends, got) = match got {
-      Some(Ok((row, word))) => (Some((row, word)), Ok(row)),
-      Some(Err(why)) => (None, Err(why)),
-      None => return Ok(false),
-    };
-    self.tell(event, got);
-    if let (Some((client, key)), Some((row, word))) = (&event.client, ends) {
+    })? else { return Ok(false) };
+    self.tell(event, got.clone().map(|(row, _)| row));
+    if let (Some((client, key)), Ok((row, word))) = (&event.client, got) {
       match word {
         "" => {}
         "back" => self.wants.push(Want::Ends(*client, json!({"answered": key, "value": format!("{} is there now", self.name)}).to_string())),
@@ -796,7 +791,7 @@ impl Session {
       // A question that it came back to waits again, also when it had an answer before, so the log is not asked for each open one at each step.
       let got = if command { self.log.told(&name)? } else if waits { None } else { self.log.answer(&name)? };
       // A command has its answer although a part of it still runs.
-      if waits && got.is_none() {
+      if got.is_none() && (waits || command && self.halted.is_none() && !self.ended() && !self.log.left(&name)?) {
         self.asked.push((client, key, name));
         continue;
       }
@@ -808,10 +803,6 @@ impl Session {
             Some(why) => format!("cannot go on: {why}"),
             None if self.ended() => "has ended before it answered this".to_owned(),
             None if self.log.left(&name)? => "went back to before this task, so nobody works on it".to_owned(),
-            None if command => {
-              self.asked.push((client, key, name));
-              continue;
-            }
             None => "was told to stop this ask before it had an answer".to_owned(),
           };
           json!({"ended": key, "why": format!("{} {why}", self.name)})
