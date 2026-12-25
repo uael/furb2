@@ -154,15 +154,15 @@ about = "Moments of a day at which two judges who do not know which is which bot
 unit = "of 31 moments"
 better = "more"
 old = { value = 0, at = 2026-12-25, revision = "987c7b83c", by = "images of a real terminal by xtask/bench/duo.py, for two judges in turned order. They parted on 1, the view of the context. In the first round it won 9 of 27, and ours 17" }
-last = { value = 30, at = 2026-12-25, revision = "06d9ffcd3", by = "all 31 moments on one build, at a load of 80 to 300: one judge took ours in 31, the other in 30. Lost by one is the view of the context, which lies over the talk where theirs wraps the talk anew" }
+last = { value = 30, at = 2026-12-25, revision = "b93af1aae", by = "all 31 moments on one build: one judge took ours in 31, the other in 30. Three rounds in a row lost one vote of 62, each time at another moment" }
 owner = "window"
 
 [motion]
 about = "How it moves and answers the hand, on films of both"
 unit = "of 10, two judges"
 better = "more"
-old = { value = 0, at = 2026-12-24, revision = "987c7b83c", by = "films of a real terminal at a load of 42 by xtask/check/real.py: typing, a request that begins, the wheel up and down, the list of commands. One moment was a tie for both judges" }
-last = { value = 8, at = 2026-12-24, revision = "3583dd446", by = "the same films" }
+old = { value = 3, at = 2026-12-25, revision = "0.4.2", by = "the same films as ours, two in turned order of the programs: 6 of 20 votes, all for typing and the wheel down" }
+last = { value = 7, at = 2026-12-25, revision = "366b0c783", load = 109, by = "real.py, which counts from the key: 14 of 20 votes over two films in turned order. Won both times are a request that begins, the wheel up and the menu. Typing got no vote: the row of hints changes under the first letters" }
 owner = "window"
 
 # What holds when something goes wrong.
