@@ -1,7 +1,7 @@
-"""spending in the window: /spending, or a press on a price, shows what today and the last seven days cost, by agent, session, account, model and hour, and who uses up each limit. Beside the model of the agent that he talks to stands what it used of its budget, and a press gives it another one."""
+"""spending in the window: /spending, or a press on a price, shows what today and the last seven days cost, by agent, session, account, model and hour, who uses up each limit, and what each kit cost since it began. Beside the model of the agent that he talks to stands what it used of its budget, and a press gives it another one."""
 own = state("spending", by="agent", week=False, only=[], on=None, first=0)  # only: what he went into, each as [by, name]
 cache = types.SimpleNamespace(key=None, rows=[])
-BY = {"agent": "Agents", "session": "Sessions", "account": "Accounts", "model": "Models", "hour": "Hours", "limit": "Limits", "wish": "Features"}
+BY = {"agent": "Agents", "session": "Sessions", "account": "Accounts", "model": "Models", "kit": "Kits", "hour": "Hours", "limit": "Limits", "wish": "Features"}
 AT = {"hour": 0, "session": 1, "account": 3, "model": 4}  # where it stands in a row of look.py
 PRICE = re.compile(r"(?:all agents )?\$[\d,]+\.\d\d")
 
@@ -10,7 +10,7 @@ def told():
   """What look.py says. It reads the log of each agent, so it is asked once in a minute, and sooner while its time did not reach all."""
   said = {"since": midnight()}
   got = look(kit="spending", said=said)
-  if (one := seen.get(json.dumps({"kit": "spending", "said": said}))) and one["at"] == me.now and "why" not in (got or {}) and not (got or {}).get("late"): one["at"] += 50
+  if (one := seen.get(json.dumps({"kit": "spending", "said": said}))) and one["at"] == me.now and "why" not in (got or {}) and not (got or {}).get("late") and not ((got or {}).get("begun") or {}).get("late"): one["at"] += 50
   return got
 
 def limit(got):
@@ -32,7 +32,7 @@ def sums(got):
   made = {}
   if one := limit(got):
     for session, agent, usd in one[5]: made[f"{got['names'][session]}\t{got['names'][agent]}"] = [0, usd, 0, 0]
-  elif own.by != "limit":
+  elif own.by not in ("limit", "kit"):
     for row in got["rows"]:
       if row[0] < midnight() and not own.week or any(named(got, by, row) != name for by, name in own.only): continue
       sum_ = made.setdefault(named(got, own.by, row), [0, 0, 0, 0])
@@ -40,13 +40,17 @@ def sums(got):
   cache.key, cache.rows = key, sorted(made.items(), key=(lambda one: -int(one[0])) if own.by == "hour" else lambda one: (-one[1][1] - one[1][2], -one[1][0]))
   return cache.rows
 
+def kits_(got):
+  """What each kit cost since it began, in the form of sums()."""
+  return [(name, more) for name, _, *more in got["begun"]["rows"]]
+
 def ways():
   """By what the list can be told now: not by what he went into already."""
   gone = {by for by, _ in own.only}
-  return [] if "limit" in gone else [by for by in BY if by not in gone and not (gone and by in ("limit", "wish")) and not ("agent" in gone and by == "session")]
+  return [] if "limit" in gone else [by for by in BY if by not in gone and not (gone and by in ("limit", "wish", "kit")) and not ("agent" in gone and by == "session")]
 def deeper():
   """What a press on a row shows next, or None."""
-  return "" if own.by == "limit" else None if own.by == "wish" else next((by for by in ("agent", "model", "account", "hour", "session") if by in ways() and by != own.by and not (by == "session" and own.by == "agent")), None)
+  return "" if own.by == "limit" else None if own.by in ("wish", "kit") else next((by for by in ("agent", "model", "account", "hour", "session") if by in ways() and by != own.by and not (by == "session" and own.by == "agent")), None)
 
 def came(got):
   """What people asked for here and got in the days that he looks at."""
@@ -79,15 +83,16 @@ def listed(got):
   if own.by == "wish":
     most = max((one[3] - one[2] for one in came(got)), default=0) or 1
     return ["took"], [(one[0], " ".join(one[1].split()), "", [("dim", (one[3] - one[2]) / most)], [(lasted(one[3] - one[2]), "")]) for one in came(got)]
-  rows = sums(got)
+  rows = kits_(got) if own.by == "kit" else sums(got)
   whole, most = sum(s[1] + s[2] for _, s in rows), max((s[1] + s[2] for _, s in rows), default=0) or 1
   heads = [head for head, there in (("covered", any(s[1] for _, s in rows)), ("to pay", any(s[2] for _, s in rows)), ("no price", any(s[3] for _, s in rows)), ("share", whole)) if there]
   for less in "share", "no price":  # the numbers get half of a row at most, and what tells least goes first
     if less in heads and sum(WIDTH[head] for head in heads) > inside() // 2: heads.remove(less)
   def numbers(s):
-    of = {"covered": (money(s[1]), "dim"), "to pay": (money(s[2]), ""), "no price": (many(s[3], "reply").replace("replys", "replies") if s[3] else "", "faint"), "share": (part((s[1] + s[2]) / (whole or 1)) if s[1] + s[2] else "", "faint")}
+    of = {"covered": (money(s[1]), "dim"), "to pay": (money(s[2]), ""), "no price": (many(s[3], "use" if own.by == "kit" else "reply").replace("replys", "replies") if s[3] else "", "faint"), "share": (part((s[1] + s[2]) / (whole or 1)) if s[1] + s[2] else "", "faint")}
     return [of[head] for head in heads]
-  return heads, [(name, *called(own.by, name, got["here"]), [("dim", s[1] / most), ("", s[2] / most)], numbers(s)) for name, s in rows]
+  since = {one[0]: f"since {clock(one[1], '%d %b')}" for one in got["begun"]["rows"]} if own.by == "kit" else {}
+  return heads, [(name, *(called(own.by, name, got["here"]) if own.by != "kit" else (name, since[name])), [("dim", s[1] / most), ("", s[2] / most)], numbers(s)) for name, s in rows]
 
 def inside(): return me.width - 2 * edge() - 8  # the words stand two columns within the ground of a row, on both sides, and that within the sheet
 def told_(*pieces, right=None, **o): return text(*pieces, lead="  ", right=[*(right or []), "  "], **o)
@@ -108,10 +113,9 @@ WIDTH = {"covered": 11, "to pay": 10, "no price": 13, "share": 7, "used": 7, "re
 
 def headed(got):
   """What it comes to. What he has to pay stands first and alone in bold, so that nobody takes a list price for a bill."""
-  chosen = lambda on: "bold accent" if on else "dim"
   one, listed_ = limit(got), own.by in ("limit", "wish") and not own.only
-  span = [] if own.by == "limit" or one else [("today", chosen(not own.week), "costing today"), "   ", ("7 days", chosen(own.week), "costing week")]
-  _, covered, pays, unknown = [sum(s[n] for _, s in ([] if listed_ else sums(got))) for n in range(4)]
+  span = [] if own.by in ("limit", "kit") or one else toggle(f"costing {'week' if own.week else 'today'}", ("Today", "costing today"), ("7 days", "costing week"))
+  _, covered, pays, unknown = [sum(s[n] for _, s in ([] if listed_ else kits_(got) if own.by == "kit" else sums(got))) for n in range(4)]
   title, below = [], []
   if own.by == "wish":
     if done := came(got):
@@ -125,8 +129,9 @@ def headed(got):
     said = f"{money(covered)} covered by subscriptions, at list price" if covered else ""
     if said and sum(len(p[0]) for p in title) + len(said) + 21 <= inside(): title.append((f"   {said}", "dim"))
     elif said: below.append((f"{said}. ", "dim"))
-    if unknown: below.append((f"No price is known for {many(unknown, 'reply').replace('replys', 'replies')}.", "dim"))
-  return [told_(*title, right=["  ", *span] if span else None, cut=True)] * bool(title or span) + [told_(*below)] * bool(below) + missing(got)
+    if unknown: below.append((f"No price is known for {many(unknown, 'use' if own.by == 'kit' else 'reply').replace('replys', 'replies')}.", "dim"))
+    if own.by == "kit" and got["begun"]["rows"]: below.append((" " * bool(unknown) + "Each kit since it began. What it asks your agent counts as the agent's.", "dim"))
+  return [told_(*title, right=["  ", *span] if span else None, cut=True)] * bool(title or span) + [told_(*below)] * bool(below) + missing({**got, **got["begun"]} if own.by == "kit" else got)
 
 def missing(got):
   """Whose past is in no sum, and why."""
@@ -145,14 +150,13 @@ class Costs(View):
     if "why" in got:
       again(10)
       return sheet("Spending", text(f"The costs could not be read: {got['why'].rpartition('failed: ')[2]}"), text(("furb tries again every 10 seconds.", "dim")))
-    again(10 if got["late"] else 60)
+    again(10 if got["late"] or got["begun"]["late"] else 60)
     if own.by not in ways() and ways(): own.by = ways()[0]
     heads, rows = listed(got)
     those = [one[0] for one in rows]
-    here, chosen = those.index(own.on) if own.on in those else 0, lambda on: "bold accent" if on else "dim"
-    gap = " " * max(1, min(3, (inside() - sum(len(BY[by]) for by in ways())) // max(1, len(ways()) - 1)))
-    tabs = [piece for by in ways() for piece in (("Days" if by == "hour" and own.week else BY[by], chosen(by == own.by), f"costing {by}"), gap)][:-1]
-    head, into = [*headed(got), "", *[told_(*tabs, cut=True)] * bool(tabs)], " › ".join(" ".join(filter(None, called(by, name, got["here"]))) for by, name in own.only)
+    here, air = those.index(own.on) if own.on in those else 0, max(0, min(2, (inside() - sum(len(BY[by]) for by in ways())) // (2 * len(ways()) or 1)))
+    tabs = toggle(f"costing {own.by}", *[("Days" if by == "hour" and own.week else BY[by], f"costing {by}") for by in ways()], air=air)
+    head, into = [*headed(got), "", *[told_(*tabs)] * bool(tabs)], " › ".join(" ".join(filter(None, called(by, name, got["here"]))) for by, name in own.only)
     if not rows: return sheet("Spending", *head, "", told_((empty(), "dim")), told=into)
     head.append(told_("", right=[(f"{head_:>{WIDTH[head_]}}", "faint") for head_ in heads], cut=True))
     high, size = max(3, me.height - 12 - len(head)), widest(rows, heads)
@@ -166,7 +170,7 @@ class Costs(View):
     those, into = names(), deeper()
     if told() is None or "why" in told(): return []
     return [*[("up down", "move", "")] * bool(those), *[("enter", "show who" if own.by == "limit" else f"show its {BY.get(into, '').lower()}", lambda: enters(own.on if own.on in those else those[0]))] * bool(those and into is not None),
-      *[("left right", "by what", lambda: beside(1))] * (len(ways()) > 1), *[("t", "today" if own.week else "7 days", lambda: spanned(not own.week))] * (own.by != "limit" and "limit" not in {by for by, _ in own.only})]
+      *[("left right", "by what", lambda: beside(1))] * (len(ways()) > 1), *[("t", "today" if own.week else "7 days", lambda: spanned(not own.week))] * (own.by not in ("limit", "kit") and "limit" not in {by for by, _ in own.only})]
   def end(self):
     if own.only: (by, name), own.only = own.only[-1], own.only[:-1]; goes(by); own.on = name
     else: super().end()
@@ -176,6 +180,7 @@ class Costs(View):
     return super().__call__(key, *x)
 
 def empty():
+  if own.by == "kit": return "No kit has begun an agent or paid a service yet."
   if own.by == "wish": return f"No wish was finished {'in the last 7 days' if own.week else 'today yet. Press t for the last 7 days'}. /wishes shows what is open."
   if own.by == "limit" or own.only and own.only[0][0] == "limit": return "No limit is known yet. Limits show after the first reply of a subscription."
   return "No model replied in the last 7 days." if own.week else "No model has replied yet today. Press t for the last 7 days."
@@ -205,6 +210,7 @@ def turns(rows): Costs().move(-3 if rows < 0 else 3)
 @tip("cost")
 def tells(name):
   if own.by == "wish": return [(next((" ".join(one[1].split()) for one in (told() or {}).get("wishes", []) if one[0] == name), name), "dim")]
+  if own.by == "kit": return [(f"{name}: the agents that it began, and the services that it paid", "dim")]
   into = deeper()
   return [(" ".join(name.split("\t")[::-1]) if own.by == "agent" else name.replace("\t", " ") if own.by in ("session", "model", "account") else "", "dim"), *[("   click to see " + ("who used it" if own.by == "limit" else f"its {BY.get(into, '').lower()}"), "faint")] * (into is not None)]
 @tip("costing")
@@ -212,7 +218,7 @@ def _(what): return [({"today": "since midnight", "week": "today and the 6 days 
 
 @command
 def spending(by="agent", days=1):
-  """See what today and the last seven days cost, by agent, session, account, model and hour, who uses up each limit, and with /spending wish how long a feature takes."""
+  """See what today and the last seven days cost, by agent, session, account, model and hour, who uses up each limit, with /spending kit what each kit cost since it began, and with /spending wish how long a feature takes."""
   if by not in BY: return notice(f"/spending takes {', '.join(BY)}, and not {by}", "warn")
   own.only, own.week = [], str(days) != "1"; goes(by)
   Costs.open()

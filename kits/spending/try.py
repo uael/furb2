@@ -93,6 +93,25 @@ def lifted(home, program, now):
   told = [(got["names"][l[0]], l[1], l[2], l[3] - int(now), [(got["names"][a], usd) for _, a, usd in l[5]]) for l in got["limits"]]
   if told != [("work", "five_hour", .05, 3600, [("main", 3), ("b", 1)])]: return "the limits are %s" % told
 
+def kits(home, program, now):
+  """What a kit cost since it began, also before the seven days: each agent that it began, those that such an agent began, and what it paid a service. An agent of a person, one whose log is gone and one read twice change nothing."""
+  def made(session, agent, usd, given, plan=True, replies=2, ago=20):
+    db = log(home, session, agent, [], keep=True)
+    db.execute("update log set said = ?, at = ? where key = 'born'", (json.dumps(["created", agent, "opus", given]), now - ago * 86400))
+    db.execute("insert into spent(model, replies, read, written, new, out, usd, priced, plan) values('opus', ?, 0, 0, 0, 0, ?, ?, ?)", (replies, usd or 0, 0 if usd is None else replies, replies if plan else 0)); db.commit(); db.close()
+    for file in (home / "sessions" / session / agent).glob("log*"): os.utime(str(file), (now - ago * 86400,) * 2)
+  made("s1", "main", 90, {}); made("s1", "voice", 4, {"by": "main", "voice": True}); made("s1", "hands", 2, {"by": "voice", "kit": "voice"}, ago=30)
+  made("s1", "own", 1, {"by": "hands"}); made("s1", "mine", 50, {"by": "main"}); made("s2", "judge", None, {"by": "main", "kit": "learn"}, plan=False); made("s2", "hands", 70, {"by": "hands"})
+  (home / "state/paid").mkdir(parents=True)
+  (home / "state/paid/voice.jsonl").write_text('{"at": %d, "model": "x", "usd": 0.5}\n{"at": %d, "model": "x", "usd": null}\n{"at": 9, "us' % (now - 9, now - 9))
+  want = [["voice", 30, 8, 7, .5, 1], ["learn", 20, 2, 0, 0, 2]]
+  for when in "first", "again", "with a session gone":
+    if when == "with a session gone": shutil.rmtree(str(home / "sessions/s2"))
+    got = [[kit, round((now - at) / 86400), *more] for kit, at, *more in look(home, program, since=now - 3600)["begun"]["rows"]]
+    if got != want: return "%s the kits cost %s" % (when, got)
+  said = look(home, program, by="kit")
+  if "voice, since " not in said or "$7.00 on a subscription, $0.50 to pay, 1 with no known price in 8 uses" not in said: return "an agent reads %r" % said
+
 def features(home, program, now):
   """What a person got here since he asked is told with how long he waited, and with what all agents of the folder took. A worktree has the list of its main folder, and what is open, dropped or of another folder is not in it."""
   main, tree = pathlib.Path(os.path.realpath(str(home.parent)), "shop"), pathlib.Path(os.path.realpath(str(home.parent)), "tree")
@@ -150,7 +169,7 @@ def grows(home, program, now):
 def further(home, program, now):
   """A log too long for one look: each look gets further and says that it is not at the end, until one has all."""
   log(home, "s1", "main", [(now - 5, "opus", usage(1))] * 1500)
-  program.write_text(program.read_text().replace("          some = ends[", "          time.sleep(.4); some = ends[").replace("(25 if", "(1 if"))
+  program.write_text(program.read_text().replace("        some = ends[", "        time.sleep(.4); some = ends[").replace("(25 if", "(1 if"))
   for n in range(30):
     said = look(home, program, since=now - 3600, by="model")
     if not said.startswith("Each sum here is too low: the time did not reach 1 agent."): break
@@ -166,6 +185,7 @@ def stands(home, program, now):
   if not re.match(r"Each sum here is too low: the time did not reach 1 agent\..*\nToday, at list price: \$1\.00 on", said): return "it says %r" % said[:200]
 
 CASES = {
+  kits: [('given.get("kit") or ("voice" if given.get("voice") else None)', 'given.get("kit")'), ("while not kit and maker and maker not in met", "while False"), ("one.get(\"usd\") is None)", "0)"), ("total(replies) - total(priced)", "0"), ("[*db.execute(\"select * from begun\"), *read]", "read"), ("(ValueError, TypeError, KeyError)", "KeyError")],
   stands: [("job.result(max(0, until + 1 - time.time()))", "job.result()"), ("os._exit(0)", "pass")],
   grows: [("had[0] == mark and ", ""), ("if now != mark or last < upto:", "if False:"), ("file.unlink()", "pass"), ('in str(file), ":memory:":', "in [str(file)]:")],
   further: [("upto = some[-1]", "pass"), ("late += whole is False", "pass")],
