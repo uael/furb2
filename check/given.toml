@@ -4,5 +4,10 @@ tokens = 1500
 why = "One program asks every model: 30,590 tokens where three had 149,000. Below that the sign-in at OpenRouter by its page, or the models on this machine, would go"
 
 [engine]
+tokens = 6000
 lines = 500
-why = "450 held engine and kernel alone. The agent side of agents, compact, memory and skills, and the C and the build of the interpreter, take 480 more, where the agent side of these four alone had 32,433 tokens before"
+why = "29,900 tokens hold what had 151,000 in the four kits alone, and 4,000 of them are engine.min.py, which is made from engine.py. 450 lines held engine and kernel alone. The agent side of agents, compact, memory and skills, and the C and the build of the interpreter, take 480 more, where the agent side of these four alone had 32,433 tokens before"
+
+[texts]
+tokens = -6000
+why = "Lent until the owner has said yes to the count of bounds.py that knows kits/models: until then its 22,000 tokens fall to the reserve"
