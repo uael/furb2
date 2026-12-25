@@ -137,6 +137,9 @@ def laws(box, plant=None):
   if not code or "'one = 1' in kits/web (It counts to one.)" not in said or git("rev-parse", "main", at=main) != stands: return f"the line of a law goes away and gives {code}: {said}"
   list_.write_text(law % "first = 1")
   if (got := land("feat: The line and its law", "kits/web", "xtask/check/lessons.toml"))[0]: return f"a line that goes away with its law gives {got}"
+  stands = git("rev-parse", "main", at=main); list_.write_text(law % "first = 1" + law % "first <= 1")
+  code, said = land("feat: A law on no line", "xtask/check/lessons.toml")
+  if not code or "'first <= 1' in kits/web" not in said or git("rev-parse", "main", at=main) != stands: return f"a law that quotes no line of main gives {code}: {said}"
 
 def drafted(box, plant=None):
   """What is wrong with a landing from a folder of drafts, once main went on in the same file and another has a line open there."""
@@ -257,7 +260,8 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("an older copy takes one line of another out", "if large and all(", "if False and all(", "undoes one line of another", overs),
   ("nobody may take a commit back", "if old not in said.result()]", "]", "names what he takes back", overs),
   ("the marks of a conflict land", 'elif re.match(r"\\+(<{7}|>{7}) ", row)', "elif False", "marks of a conflict", words),
-  ("a law loses its line", 'if law["line"] in gone and', "if False and", "the line of a law goes away", laws),
+  ("a law loses its line", 'if (law["line"] in gone or', "if (False or", "the line of a law goes away", laws),
+  ("a law begins with a line that stands nowhere", ' or (law["at"], law["line"]) not in known)', ")", "a law that quotes no line", laws),
   ("Rust grows above the wall", "if free < 0", "if free < -10 ** 9", "above the wall gave", walls),
   ("Rust below the wall is refused", "if free < 0", "if free < 10 ** 6", "had made room gave", walls),
   ("a cut gives no room to others", 'f"--before={ROOM} hours ago", ', "", "had made room gave", walls),

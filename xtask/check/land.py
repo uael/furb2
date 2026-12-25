@@ -131,15 +131,15 @@ def torn(base, now):
   return [f"{name} ({row})" for name, row in found.items()]
 
 def unheld(before, now):
-  """Each law of lessons.toml whose line these commits take away, though no other place there holds it. The checks said so an hour after a landing, for six laws at once, and each fault could come back unseen until then."""
-  code, text = ran("git", "show", f"{now}:xtask/check/lessons.toml")
-  if code: return []
+  """Each law of lessons.toml whose line these commits take away or name anew, though no place there holds it. The checks said so an hour after a landing, for six laws at once, and each fault could come back unseen until then. A seventh had quoted `> most` from its first landing on, where the code said `<= most`."""
   gone = "\n".join(row[1:] for row in must("git", "diff", "-U0", "--no-renames", before, now, "--", ".", ":!xtask/check/lessons.toml").splitlines() if row[:1] == "-")
   def laws(one):
     if isinstance(one, dict) and "line" in one: yield one
     else:
       for part in one.values() if isinstance(one, dict) else one if isinstance(one, list) else (): yield from laws(part)
-  return [f"{law['line']!r} in {law['at']} ({law['law']})" for law in laws(tomllib.loads(text)) if law["line"] in gone and ran("git", "grep", "-qF", "-e", law["line"], now, "--", law["at"])[0] == 1]
+  def at(commit): code, text = ran("git", "show", f"{commit}:xtask/check/lessons.toml"); return [] if code else [*laws(tomllib.loads(text))]
+  known = {(law["at"], law["line"]) for law in at(before)}
+  return [f"{law['line']!r} in {law['at']} ({law['law']})" for law in at(now) if (law["line"] in gone or (law["at"], law["line"]) not in known) and ran("git", "grep", "-qF", "-e", law["line"], now, "--", law["at"])[0] == 1]
 
 def differ(*what): return {name for name in must("git", what[0], "-z", *what[1:]).split("\0") if name}
 
@@ -225,7 +225,7 @@ def sound(one):
   if shown := shown.result(): sys.exit(f"nothing moved: {public.refusal(shown)}")
   if fat := fat.result(): sys.exit(fat)
   if long := long.result(): sys.exit(f"nothing moved: {'. '.join(long)}")
-  if laws := laws.result(): sys.exit(f"nothing moved: xtask/check/lessons.toml rests a law on a line that this takes away, so its fault could come back unseen: {'; '.join(laws)}. Name there the line that holds it now, or bring it back, and land that file with this")
+  if laws := laws.result(): sys.exit(f"nothing moved: xtask/check/lessons.toml rests a law on a line that stands nowhere there with this, so its fault could come back unseen: {'; '.join(laws)}. Name there the line that holds it, or bring it back, and land that file with this")
   if marks := marks.result(): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
   if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in undone.result() if old not in said.result()]: sys.exit(f"nothing moved: this undoes in a file what a commit of the last day changed there, as a copy from before that commit does, also when it was merged since: {', '.join(gone)}. See `git show COMMIT -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
   if wrong := names.result(): sys.exit(f"nothing moved: these names or calls are wrong, and on main they are not. `cargo xtask check names` tells them too\n{wrong[:3000]}")
