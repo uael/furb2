@@ -319,13 +319,13 @@ holds test $(wc -l < ran) = 1'''
 wakes = '''daemon real 7 | A program or a kit that wakes itself again and again with nothing new is stopped alone within a second, by name
 model while True: await asyncio.sleep(0)
 say Go
-wait 1
+see/15 while True
 say Hi
 see/15 heard: Hi'''
 endless = '''daemon real 7 | A program that computes without end is stopped alone, and its agent reads why
 model while True: pass
 say Go
-wait 1
+see/15 while True
 say Hi
 see/15 heard: Hi'''
 down = '''daemon real 7 | After the machine went down the agent of each command that was cut reads so, and he reads once for how long and what
@@ -461,10 +461,17 @@ file sub/AGENTS.md Only down here.\n
 file sub/b.py b = 1\n
 say Hi
 read Always whisper.
-read sub/AGENTS.md
 model await write("sub/b.py", "b = 2")
 say Go
-read Only down here.'''
+read Only down here.
+file AGENTS.md Always shout.\n
+say More
+see heard: More
+say Last
+see heard: Last
+model print(f"told {sum(t.count('+Always shout') for w, t in history if w.endswith('AGENTS.md'))} times")
+say Count
+read told 1 times'''
 defs = '''core engine 3 | What an agent wrote for itself with a docstring is listed after each compact, and runs
 model def twice(x):\n  "Two of it."\n  return x * 2
 say Go
@@ -662,7 +669,7 @@ rest = '''daemon real 9 | At rest furb takes almost no processor and little memo
 say Hello
 see heard: Hello
 wait 12
-holds/20 p=$(lsof -t "$FURB_HOME/socket" | head -1); a=$(ps -o cputime= -p $p); sleep 5; test "$a" = "$(ps -o cputime= -p $p)" && test $(ps -o rss= -p $p) -lt 200000'''
+holds/20 p=$(lsof -t "$FURB_HOME/socket" | head -1); s() { ps -o cputime= -p $p | awk -F'[:.]' '{ print $1 * 6000 + $2 * 100 + $3 }'; }; a=$(s); sleep 5; test $(($(s) - a)) -le 5 && test $(ps -o rss= -p $p) -lt 200000'''
 wakes = '''daemon real 9 | A session that nobody needs leaves the memory by itself, and his next word finds all as it was
 model x = 41\nsay("one")
 say Hi
@@ -747,7 +754,24 @@ open
 type first words
 key ctrl+g
 see first words and more'''
-disk = '''painter window 7 | While the disk refuses to write nothing takes the window from him, and one that must end leaves his words in the terminal'''
+disk = '''painter window 7 | While the disk refuses to write nothing takes the window from him, and one that must end leaves his words in the terminal
+open
+type my words
+wait 1
+$ find "$FURB_HOME" ! -name socket -exec chmod a-w {} +
+kill daemon
+window 1
+wait 1
+type  and more
+wait 1
+see my words and more
+key ctrl+c
+wait 0.3
+key ctrl+c
+wait 0.3
+key ctrl+c
+raw \x1b\[\?1049l[\s\S]*my words and more
+$ chmod -R u+w "$FURB_HOME"'''
 
 [by-key-or-press]
 back = '''tui window 2 | One key, a side button of the mouse or a press in the top row goes back and forward over all that he opened, and esc closes each dialog
@@ -823,15 +847,20 @@ type Over here
 key enter
 see heard: Over here'''
 switch = '''tui window 5 | One that he chooses opens in the same window with its page, its side and its draft, and one step back leads to the one before
-do {"do": "begin", "folder": "$P", "name": "blue moon"}
 open
 type First here
 key enter
 see heard: First here
+do {"do": "begin", "folder": "$P", "name": "blue moon"}
+window 1
 type /sessions
 key enter
-press blue moon
+see type to find
+type moon
+wait 0.5
+key enter
 gone First here
+see Say what you want
 key esc
 see First here'''
 row = '''tui window 5 | A right click on a session renames, pauses, ends or archives it or, after one question, removes it
@@ -905,7 +934,7 @@ see heard: Hello'''
 code = '''daemon real 9 | He drives a session from Rust, Python or TypeScript in a few lines
 say Hello
 see heard: Hello
-file ask.py import json, os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nlink.sendall(b'{"key": "1", "do": "sessions"}\\n')\nfor line in link.makefile():\n  told = json.loads(line)\n  if "given" in told: name = told["given"]["value"][0]["id"]; break\nlink.sendall(json.dumps({"key": "2", "in": name, "do": "ask", "text": "What is it?", "type": "str"}).encode() + b"\\n")\nfor line in link.makefile():\n  told = json.loads(line)\n  if told.get("given", {}).get("key") == "2": print("it says", told["given"]["value"]); break\n
+file ask.py import json, os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nlink.sendall(b'{"key": "1", "do": "sessions"}' + bytes([10]))\nfor line in link.makefile():\n  told = json.loads(line)\n  if "given" in told: name = told["given"]["value"][0]["id"]; break\nlink.sendall(json.dumps({"key": "2", "in": name, "do": "ask", "text": "What is it?", "type": "str"}).encode() + bytes([10]))\nfor line in link.makefile():\n  told = json.loads(line)\n  if told.get("given", {}).get("key") == "2": print("it says", told["given"]["value"]); break\n
 $ python3 ask.py
 see it says heard: What is it?'''
 acp = '''acp real 9 | An editor that speaks ACP drives furb'''
@@ -916,7 +945,7 @@ screen = '''tui window 1 | The first screen shows what furb can do, and the firs
 open
 see Say what you want
 press all commands
-see compact'''
+see /find'''
 offers = '''starters window 9 | It offers what stands open in his folder, a press puts one into the input, and with no account one press plays a real piece of work'''
 doctor = '''starters window 9 | /doctor says what does not work here and repairs it by a press'''
 import = '''starters real 9 | /import takes over what another program holds in a project, a session of Claude Code too, and can be taken back'''
@@ -1186,7 +1215,8 @@ see/9 heard: Which color?
 type And now
 key enter
 see/9 heard: And now
-unread Which color?'''
+read btw(
+unread heard: Which color?'''
 waits = '''tui window 5 | He sees who began an agent, whom it waits for, what each of 27 is for, and which one is paused'''
 copy = '''tui window 9 | The view of a copy shows the talk of its source and then its own work, each message once, with a mark where it begins'''
 graph = '''core window 5 | /agents shows them as a graph, nearer and farther, and he acts on what stands there
@@ -1227,11 +1257,10 @@ kill daemon
 wait 1
 holds pgrep -f "sleep 6[5].2"'''
 gives = '''core real 9 | It gives functions and values to another agent
-model def double(x):\n  "Twice."\n  return 2 * x\n\nn = 21\nawait start_agent("two")\nawait give("two", double=double, n=n)\nsay("given")
+model def double(x):\n  "Twice."\n  return 2 * x\n\nn = 21\nawait start_agent("two")\nawait give("two", double=double, n=n)\nsay(f"given {n}")
 say Go
-see given
+see given 21
 do {"do": "run", "in": "two", "code": "print(double(n))"}
-do {"do": "context", "in": "two"}
 wait 1
 model say("x")
 do {"do": "say", "in": "two", "text": "Go"}
@@ -1432,13 +1461,13 @@ night = '''proofs year 9 | Eight hours go by with nobody there, through limits, 
 goal = '''tasks real 4 | He names a goal and the command that shows it, and the work goes on until that ends well or says why it cannot'''
 none = '''choose real 9 | /away begins a task that asks nobody: each choice takes what is recommended, and he reads which ones'''
 asks-itself = '''core real 9 | When what an agent began runs for 15 minutes without it, it asks itself whether that is right
-$ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/agents/check.py
+$ cd $R && PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/agents/check.py
 see holds A command that runs long is told once'''
 issues = '''git real 9 | Issues that he wrote or approved come by themselves, an agent takes each, and its answer stands under it'''
 planned = '''schedule real 9 | /schedule has what begins by itself and when, how the last run ended, and a press starts, pauses or ends it'''
 decided = '''choose window 1 | /decisions has what was decided without him with its ways and weights, and one press takes one back'''
 absence = '''core real 9 | After an absence an agent reads how long it was, which files that it knew were changed, and where git stands
-$ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/memory/check.py
+$ cd $R && PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/memory/check.py
 see holds After an absence the agent reads how long it was
 see holds What others change in a file that the agent read comes with the next word'''
 

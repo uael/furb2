@@ -17,7 +17,7 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
   file PATH TEXT, wait 1, kill daemon, kill window, kill all as a machine that goes down, kills 9 of the daemon by chance while the play goes on
 $P is the folder of the project and $R that of furb. The play of a number runs there, with the home of who runs it.
 """
-import base64, contextlib, fcntl, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
+import base64, contextlib, difflib, fcntl, functools, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
 
 root = pathlib.Path(__file__).resolve().parents[1]
 FURB = pathlib.Path(os.environ.get("FURB") or root / "target/debug/furb")
@@ -201,8 +201,14 @@ class World:
         self.kill()
     self.killer = threading.Thread(target=go, daemon=True)
     self.killer.start()
+  @functools.cached_property
+  def pace(self):
+    """How much longer all takes now than on a machine at rest, by the start of a Python. Others build and play beside this."""
+    begun = time.monotonic()
+    subprocess.run([sys.executable, "-Sc", ""])
+    return min(4, max(1, (time.monotonic() - begun) / 0.02))
   def until(self, holds, seconds, why):
-    end = time.monotonic() + seconds
+    end = time.monotonic() + seconds * self.pace
     while not (got := holds()):
       if time.monotonic() > end: raise Red(why)
       time.sleep(0.02)
@@ -336,11 +342,12 @@ def prove(kit, laws):
     print(f"holds: {name}", flush=True)
 
 if __name__ == "__main__":
-  asked, bad = [one for one in sys.argv[1:] if one[0] != "-"], 0
-  for story in stories():
-    if any(story.name.startswith(one) for one in asked) and story.steps:
+  asked, all_, bad = [one for one in sys.argv[1:] if one[0] != "-"], stories(), 0
+  for word in asked or [""]:
+    if not (those := [one for one in all_ if one.name.startswith(word)] if word else []): sys.exit(f"no story is named {word!r}. Near it: {', '.join(difflib.get_close_matches(word, [one.name for one in all_], 5, 0.3))}")
+    for story in those:
       print(f"{story.name}: {story.says}")
-      why = play(story, 5 if "--kills" in sys.argv else 0, lambda line: print("  " + line, flush=True))
+      why = play(story, 5 if "--kills" in sys.argv else 0, lambda line: print("  " + line, flush=True)) if story.steps else ("it has no play yet: write its steps below it in check/stories.toml", "")
       print(f"RED {why[0]}\n{why[1]}" if why else "green")
       bad += bool(why)
   sys.exit(bool(bad))
