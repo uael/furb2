@@ -24,7 +24,7 @@ item is answered or a question to the people names it. Then each has its one rig
 # ///
 import collections, json, os, pathlib, re, shutil, signal, socket, subprocess, sys, time
 
-SILENT = 6  # the most seconds for which a reply may have nothing and say nothing, with what a busy machine takes to start two programs
+SILENT = 20  # the most seconds for which a reply may have nothing and say nothing: furb itself speaks after 2, and a machine at a load of 230 took 5 to start its two programs
 SKIES = ["clear"] * 6 + ["limit", "both", "offline", "busy", "cut", "hang", "out"]
 
 def play(folder):
