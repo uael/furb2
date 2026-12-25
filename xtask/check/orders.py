@@ -252,7 +252,8 @@ PLANTS = [
   ("what a reply says waits for the one beside it", "== len(tree.body): return", "== -1: return"),
   ("a stop comes after what it stops", "  _moved()  # these go on after", "  _moved()\n  if name in calls: await asyncio.sleep(0)  # these go on after"),
   ("what waits for the words of a person never goes on", '"""What was asked before the last words of a person is held until the reply to them begins to act, or is over."""\n', '"""Held."""\n  if _older: return\n'),
-  ("the reply to new words is told to answer what one beside it answers", " if x not in _knew(_older)", ""),
+  ("the reply to new words is told to answer what one beside it answers", " if x not in _knew(p.known)", ""),
+  ("what a program that waits still answers is asked for again and again", "or _left(mine) and (", "or mine.words and ("),
   ("the reply to new words takes what one beside it still answers for answered", ' + _knew(one for one in asks["room"].known if one != name)', ""),
   ("a third message is asked for as a third", "(_older and a.id not in _older and not a.got if said", "(False if said"),
   ("the past has a reply behind the words that came after its turn", "if any(t is one for one in asked)", "if False"),
@@ -329,7 +330,7 @@ PLANTS = [
   ("a command that failed shows nothing of what was picked", '    seen = getattr(why, "out", None)\n', '    seen = None\n'),
   ("a pattern is refused after the command ran", '  find = re.compile(pattern).search\n', '  find = lambda row: re.search(pattern, row)\n'),
   ("half a character stops an agent for ever", 'else text).encode(errors="replace").decode()', 'else text)'),
-  ("a person who spoke is left with no answer", ' or mine.words and ("(" in code or not code) and not mine.live(calls)', ''),
+  ("a person who spoke is left with no answer", ' or _left(mine) and ("(" in code or not code) and not mine.live(calls)', ''),
   ("a program that catches its stop runs for ever", "    if t.cancelling() and t is not", "    if False and t is not"),
   ("a name that a program binds breaks each command", "await __import__('sys').modules['furb']._called", "await furb._called"),
 ]
@@ -2166,6 +2167,11 @@ def interrupts(texts, Walk):
   if w.furb.asks["room"].words != ("one",): return f"after an answer to the newer words there waits {w.furb.asks['room'].words}"
   w.give(first, ["bash('gone')", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "done"])
   if told() != ["'one'"]: return f"the first message had no answer, and the turn asks for one to {told()}"
+  w = Walk(texts, []); w.step("message", "@ada", "", "", "one"); first = on(w)[0]; w.step("message", "@ada", "", "", "two"); second = on(w)[1]
+  w.give(first, ["await asyncio.sleep(60)\nsay('to one')", 100]); w.give(second, ["say('to two')", 100])
+  if on(w): return f"while the program that answers the first message waits, a reply is asked for with {w.open[on(w)[0]][2][2][-1]}"
+  w.tick()
+  if w.furb.asks["room"].words or on(w): return f"once that program answered there waits {w.furb.asks['room'].words}, and asked is {on(w)}"
   w, first = begins(); second = on(w)[1]; w.wrote[second] = ["def f():\n  return 1\n", 9]; w.step("wrote", second, 0, "def f():\n"); w.say("", True)
   if on(w) != [first, second]: return f"a third message ends what is written, or is asked for as a third at once: {w.open}"
   w.give(first, ["bash('gone')", 100]); w.give(second, ["def f():\n  return 1\n", 100])

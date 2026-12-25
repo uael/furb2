@@ -276,7 +276,7 @@ async def run(p, name, parts):
   if a := calls.get(name):
     a.said[1] = code
     a.cancel()
-  if name in mine.loud or mine.words and ("(" in code or not code) and not mine.live(calls): mine.unread, mine.now = True, mine.now or p is not mine.on
+  if name in mine.loud or _left(mine) and ("(" in code or not code) and not mine.live(calls): mine.unread, mine.now = True, mine.now or p is not mine.on
   _wake(mine)
 
 # What follows is in no text that you read at your start. await read("furb://crates/furb-agent/text/engine.py", defined()) names it.
@@ -811,7 +811,7 @@ def _on(p):
   """The ask of the next program, which its stop ends: one that begins, the talk for words of a person that nobody answered yet, the newest that came, the last, or the newest that is open."""
   if on := _opens() or not p.called and _begins(): return on
   came = [asks[name] for name, _ in inbox if name in asks]
-  if p.called or p.words and not came: return p
+  if p.called or _left(p) and not came: return p
   return (_firsts() or came or [p.on if p.on and p.on is not p and asks.get(p.on.id) is p.on else [*asks.values()][-1]])[-1]
 
 def _begins_still(p):
@@ -845,7 +845,7 @@ def _turn(p):
   if p.on.id == "setup" and not running: return "Your turn"
   now, owed = loop().time(), [id for id in asks if id != "room"]
   runs = [x.id + f" of {x.ask.id}" * (x.ask is not p) + f" ({now - x.since:.0f} s)" for x in (running | calls).values() if x.by is p and x.id not in asks and x.id not in _older]
-  words = " and ".join(repr(" ".join(x.split())[:90]) for x in p.words if x not in _knew(_older))
+  words = " and ".join(repr(" ".join(x.split())[:90]) for x in _left(p))
   return "".join([f"Your turn{_clock(p.on)}", f": say() answers {words}" * bool(words), f". You owe {', '.join(owed[:9])}{f' and {len(owed) - 9} more, as asks tells' * (len(owed) > 9)}: {f'answer() ends {_meant(turn=True)}' if _meant(turn=True) else 'answer(value, id) ends one'}" * bool(owed), f". What runs: {', '.join(runs)}" * bool(runs), _beside()])
 
 def _unheard(name):
@@ -1096,6 +1096,9 @@ _older, _waits = [], []  # the replies that the last words of a person came afte
 
 def _replies(): return [a for a in calls.values() if a.id.startswith("reply")]
 def _knew(names): return [x for name in names if name in calls or name in running for x in asks["room"].known.get(name, ())]
+def _left(p):
+  """The words of people that wait for a reply. What an older program was asked for stays with it while it lives, also one that waits for long."""
+  return [x for x in p.words if x not in _knew(p.known)]
 
 def _asked():
   """Your turns as the model is asked with them. One that still grows is a copy here, so _same() finds that it changed."""
