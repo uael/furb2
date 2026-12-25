@@ -1,0 +1,59 @@
+alone-16: holds (74.5 s, 61 of processor)
+alone-3: holds (152.4 s, 60 of processor)
+window-12: fails (171.0 s, 110 of processor)
+  goes_past: holds (3.4 s)
+  loaded: holds (8.3 s)
+  recalls: holds (5.0 s)
+  stops_early: holds (4.6 s)
+  widths: holds (0.4 s)
+  keeps: holds (3.5 s)
+  folds_many: holds (3.8 s)
+  router_picked: holds (2.4 s)
+  asks_there: holds (7.5 s)
+  one_name: holds (13.6 s)
+  uses_up: holds (2.6 s)
+  added: FAULT a widget raised, though 'No theme is called sunset' came:
+    furb  /tmp/furb-client-8schls4e/room   1.0k  no price known
+     All is said, with code in it.
+    ▕ /config kits.theme.colors sunset   22:44
+     kits.theme.colors was "furb" and is "sunset" (/tmp/furb-client-8schls4e/home/furb.toml:6)
+    ▕ /config kits.theme.colors dawn   22:44
+     kits.theme.colors was "sunset" and is "dawn" (/tmp/furb-client-8schls4e/home/furb.toml:6)
+    ▕ /config kits.theme.colors sunset   22:44
+    ● tip of theme failed: KeyError: 'sunset' at line 129 of theme
+    ● No theme is called sunset, so the colors of furb stand. /theme shows those that there are
+    ● Press a line of the work to see what it did   hide
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+  context: sees what was planted: 'Context ▸.*[\\d.]+[k%]' did not come in 15 s:
+  bears: sees what was planted: two kinds have one ink: {'◇winner': '9fb6d0', '≡docs/note.md': '9fb6d0', '≡Makefile': '9fb6d0', '≡"docs/my notes.md"': '
+  flips: sees what was planted: 'to main +script' did not come in 15 s:
+  large: sees what was planted: a key over the files took [2470.5852920000034, 3415.6766560000033, 5936.730995999998, 6450.845786000005] million instruc
+  placed: sees what was planted:   furb  /tmp/furb-client-b_c860fv/room                                        1.0k  no price known
+  sleeps: sees what was planted: '/mcp +Off now' did not come in 15 s:
+  unreads: sees what was planted: '┃ half a thought' did not come in 15 s:
+  led: sees what was planted: 'took SQLite, 55 ahead of the next' did not come in 15 s:
+  counts_once: sees what was planted: 'Uncommitted  2 files +\\+3 −1' did not come in 15 s:
+  router_busy: sees what was planted: 'furb begins the sign-in' did not come in 5 s:
+  new_talk: sees what was planted: '┃ Paint' did not come in 15 s:
+  ends_job: sees what was planted: 'never runs again' did not come in 15 s:
+  first_page: sees what was planted: 'furb asks you before risky commands +undo' did not come in 60 s:
+  reopens: sees what was planted: 'Reopened: the hinge broke' did not come in 15 s:
+  29 scenarios, 1 faults
+window-4: holds (125.8 s, 87 of processor)
+alone-14: holds (43.9 s, 36 of processor)
+alone-48: holds (34.2 s, 37 of processor)
+alone-26: holds (52.1 s, 38 of processor)
+alone-10: holds (48.0 s, 59 of processor)
+alone-45: holds (58.8 s, 45 of processor)
+alone-4: fails, stopped (240.3 s, 62 of processor)
+  FAULT too slow: alone-4 did not end in 240 s, so it was stopped. It is of dx, who owns xtask/check/alone.py. It used 62 s of processor in 240 s, at a load of 3 on 4 cores
+  it stood at xtask/check/alone.py:82 in play < xtask/check/alone.py:112 in <lambda>
+  it stood at xtask/check/alone.py:112 in <genexpr> < xtask/check/alone.py:112 in each
+  it stood at xtask/check/alone.py:118 in judged < xtask/check/alone.py:132 in main < xtask/check/alone.py:142 in <module>
+  strangers: window idles holds (25.4 s)
+  strangers: window torn holds (4.6 s)
+  strangers: window few_keys holds (2.7 s)
+  strangers: window rewinds_on holds (6.3 s)
+  strangers: window closes holds (14.3 s)
