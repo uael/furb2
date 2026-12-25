@@ -18,7 +18,7 @@ const STACK: usize = 64 << 20;
 const MOST: usize = 1 << 30;
 const WASM_PAGE: usize = 1 << 16;
 /// The memory of an agent that has heard nothing yet.
-const SNAPSHOT: Kind = Kind { name: "snapshot", version: 3 };
+const SNAPSHOT: Kind = Kind { name: "snapshot", version: 2 };
 /// What stands in place of a kernel until the first step brings the real one, below the modules that it imports. `start` is the first Python of
 /// interpreter.c: its `boot` takes the texts and shuts the door `Early`, which `seal` opens again for them.
 const IMPORTS: &str = "
@@ -183,11 +183,12 @@ impl Interpreter {
     self.load(path, chance).await?.ok_or_else(|| interpreter("a snapshot changed as soon as it was made"))
   }
 
-  /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. Its note is the print of the memory.
+  /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. Its note is the print of the memory. One of before
+  /// holds its digest and stays as it is, since each agent that began from it plays its past on it.
   async fn load(&self, path: &Path, chance: i64) -> Result<Option<Sandbox>> {
     let Some(file) = kept(path, SNAPSHOT).map_err(Fault::at(path))?.filter(|file| file.size() <= MOST) else { return Ok(None) };
     let sandbox = self.mapped(&file, chance).await?;
-    let whole = sandbox.memory().get(..file.size()).is_some_and(|memory| print(memory) == file.note());
+    let whole = sandbox.memory().get(..file.size()).is_some_and(|memory| print(memory) == file.note() || digest(memory) == file.note());
     Ok(whole.then_some(sandbox))
   }
 }
