@@ -11,6 +11,7 @@ The control plants each name and each verb in each form, and each form of a seco
 # [tool.furb.apart]
 # when = "commit"
 # reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/*.rs", "crates/*/Cargo.toml", "crates/furb-client/widgets", "kits", "xtask/check/orders.py"]
+# lands = ["crates/*.rs", "crates/furb-agent/text/*", "crates/furb-agent/interpreter/kernel.py", "crates/furb-client/widgets/*.py", "kits/*/agent.py", "kits/*/window.py", "kits/*/kit.toml", "xtask/check/orders.py"]
 # ///
 import ast, pathlib, re, sys
 

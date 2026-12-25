@@ -5,6 +5,7 @@ The controls take one rule out of the grammar each: every one must be seen."""
 # [tool.furb.inks]
 # when = "commit"
 # reads = ["crates/furb-client/widgets/window.py"]
+# lands = ["crates/furb-client/widgets/window.py"]
 # ///
 import ast, collections, functools, pathlib, re, subprocess, sys
 

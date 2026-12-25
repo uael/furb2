@@ -8,6 +8,7 @@ The control plants such a color in each of these files, such a name at the end o
 # [tool.furb.onename]
 # when = "commit"
 # reads = ["crates/furb-client/widgets", "kits/*/*.py"]
+# lands = ["crates/furb-client/widgets/*.py", "kits/*/*.py"]
 # ///
 import ast, functools, gc, pathlib, re, sys
 
