@@ -119,7 +119,7 @@ def owes(before, one):
   if mends(must("git", "log", "-1", "--format=%B", one)) & {*red}: return ""
   for name, row in red.items():
     if not row["made"] or who not in {by.partition("-")[0] for by in row["who"]} or name in mends(ran("git", "log", "--format=%B", f"{row['sha']}..{before}")[1]): continue
-    return f"nothing moved: the check `{name}` is red on main, and by its fault you broke it: {row['fault']}\nIts repair comes before anything else of yours: land it with a line `Mends: {name}` below the title. See the fault here: `cargo xtask try main -- cargo xtask check {name}`, and at GitHub: `cargo xtask try main --cloud -- 'cargo xtask check {name}'`. When a commit of somebody else broke it, `python3 xtask/check/suite.py gives {name} WHO` hands it to him, with your reason in a word to him"
+    return f"nothing moved: the check `{name}` is red on main, and by its fault you broke it: {row['fault']}\nIts repair comes before anything else of yours: land it with a line `Mends: {name}` below the title. See the fault here: `cargo xtask try main -- cargo xtask check {name}`, and at GitHub: `cargo xtask try main --cloud -- 'cargo xtask check {name}'`. When a commit of somebody else broke it, `uv run -q --no-project xtask/check/suite.py gives {name} WHO` hands it to him, with your reason in a word to him"
 
 def torn(base, now):
   """Each file into which this one brings the marks of a conflict that nobody settled."""
