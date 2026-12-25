@@ -3,14 +3,24 @@
 # requires-python = ">=3.9"
 # [tool.furb]  # no check: size.py plants the texts that judge this count
 # ///
-import io, pathlib, re, subprocess, tarfile
+import fnmatch, io, pathlib, re, subprocess, tarfile
 
 WIDE = 140
 MAC, PHONE = "Rust of furb-macos", "Rust of furb-ios"
 ALLOWED = {"Rust": 15_600, MAC: 1_400, PHONE: 800, "Python": 8_000}  # the owner alone moves these, and from here they only fall. Each has its own, so what goes from one language into the other, or into the window of macOS or of the iPhone, is no cut
-TEXTS = {"text/engine.py": 16_000, "interpreter/kernel.py": 8_000, "agent.py": 4_000, "AGENTS.md": 8_000, "SKILL.md": 24_000, "kits/README.md": 14_200}  # the most signs of each file, whole, four to a token: skills.py tells one that has more, and land.py refuses what adds to it. size.py counts the tokens of the first three. That of the kits has 2,500 words by its criterion
-WHOLE, BYTES, NO_TEXT = 500_000, 3.37, (".png", ".webp", ".m4a")  # the most tokens of all text files together, and the bytes that land.py takes for one
+TEXTS = {"agent.py": 4_000, "AGENTS.md": 8_000, "SKILL.md": 24_000, "kits/README.md": 14_200}  # the most signs of each file, whole, four to a token: skills.py tells one that has more, and land.py refuses what adds to it. size.py counts the tokens of the first. That of the kits has 2,500 words by its criterion
+WHOLE, BYTES, NO_TEXT = "all text files", 3.37, (".png", ".webp", ".m4a")  # 3.37 bytes are a token for land.py
+TOKENS = {"instructions": (2_000, "crates/furb-agent/text/[a-z]*.md"), "engine": (4_000, "crates/furb-agent/text/*.py"), "kernel": (2_000, "crates/furb-agent/interpreter/*.py"), "agents": (1_000, "kits/agents/agent.py"),
+  "compaction, memory and skills": (1_000, "kits/compact/agent.py", "kits/memory/agent.py", "kits/skills/agent.py"), WHOLE: (500_000, "*")}  # the owner alone moves these. Each is the sum of all files at its places, so a second file beside one is no way past it
 DOC = re.compile(r"//(!|/(?!/))")  # rustc takes four slashes for a plain comment
+
+def among(name, places): return any(fnmatch.fnmatchcase(name, one) for one in places)
+
+def swollen(was, new):
+  """The bounds of TOKENS above which these files go further than those before did, from the bytes of each file by its name."""
+  for part, (most, *places) in TOKENS.items():
+    old, now = (sum(size for name, size in files.items() if among(name, places) and not name.endswith(NO_TEXT)) / BYTES for files in (was, new))
+    if now > max(old, most): yield f"{part}: {now:,.0f} tokens, and {most:,} is the bound. Take out as much as you add"
 
 def split(name, text):
   """The lines of a Rust file as (those that ship, those of tests, those of documentation that ship). An item under #[cfg(test)] ends at its own indent, as rustfmt writes it."""
@@ -37,7 +47,7 @@ def total(files):
   return {kind: sum(one.get(kind, 0) for one in found) for kind in ALLOWED}
 
 def held(commit, root):
-  """What a commit holds of each language, read by one call of git: one for each file took 30 s on a busy machine. Nobody writes this count down: two cuts at once met in the one line that held it, and a count of an older base refused each landing."""
+  """What a commit holds of each language, read by one call of git. Nobody writes this count down: two cuts at once would meet in that line."""
   whole = subprocess.run(["git", "archive", "--format=tar", commit, "crates"], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
   if whole.returncode: return total({})
   with tarfile.open(fileobj=io.BytesIO(whole.stdout)) as tar: return total({one.name: tar.extractfile(one).read().decode() for one in tar if one.isfile() and one.name.endswith((".rs", ".py"))})

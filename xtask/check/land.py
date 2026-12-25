@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import lines, parts, public
 from after import below, file, listed, programs
-os.environ["FURB_FIRST"] = "1"  # all others wait for a landing, so it and what it starts do not stand behind the checks: at a load of 260 each call of git took half as long again there
+os.environ["FURB_FIRST"] = "1"  # all others wait for a landing, so it and what it starts do not stand behind the checks
 from kills import TMP
 
 QUIET = re.compile(r"crates/furb-client/widgets/|kits/[^/]+/window\.py$|xtask/|docs/|\.agents/|\.github/|(.*/)?(AGENTS|README)\.md$")  # what keeps no daemon from its start when it is wrong
@@ -33,7 +33,7 @@ def ran(*command, at=ROOT, **env):
   return got.returncode, got.stdout
 
 def freed():
-  """Takes away the lock of the index that a git left when it was killed, since no git does. One held main for 28 minutes with 40 landings behind it. A git that lives has the empty file open."""
+  """Takes away the lock of the index that a git left when it was killed, since no git does. A git that lives has the empty file open."""
   one = ROOT / ".git/index.lock"
   if one.exists() and time.time() - one.stat().st_mtime > DEAD and (lock := grabs("freed")):
     with lock:
@@ -45,7 +45,7 @@ def must(*command, at=ROOT, **env):
   return out.strip()
 
 def head():
-  """The commit of main, with no git where one can do without: at a load of 270 each call took a second, and all who land wait for those that one makes while it moves main."""
+  """The commit of main, with no git where one can do without."""
   one = ROOT / ".git/refs/heads/main"
   return one.read_text().strip() if one.exists() else must("git", "rev-parse", "main")
 
@@ -77,13 +77,13 @@ def hunks(patch):
   return {name: [tuple("\n".join(row[1:] for row in hunk.split("\n") if row[:1] == sign) for sign in "-+") for hunk in re.split(r"(?m)^@@ .*$", body)[1:]] for name, _, body in files}
 
 def takes_back(base, now):
-  """Each commit of the last day that this one undoes in a file, as a copy from before it does, also once somebody merged that copy: it puts back each hunk of it, or takes out all of its lines while what they replaced stands again. In 900 landings some 15 were so, and one of them by mistake took out three changes of others."""
+  """Each commit of the last day that this one undoes in a file, as a copy from before it does, also once somebody merged that copy: it puts back each hunk of it, or takes out all of its lines while what they replaced stands again."""
   mine = hunks(must("git", "diff", "-U0", "--diff-filter=M", "--no-renames", base, now))
   if not mine: return
   text = lambda one: {row.strip() for row in ran("git", "show", f"{one[0]}:{one[1]}")[1].splitlines()}
   names = [name for name, own in mine.items() if any(gone.strip() for gone, _ in own)]  # one that loses no line puts nothing back
   with ThreadPoolExecutor(8) as pool:
-    # One call for all files: one for each commit and each file took 16 minutes for a line of 21 landings
+    # One call for all files
     past = pool.submit(must, "git", "log", "--first-parent", "--since=1.day", "-p", "-U0", "--no-renames", "--format=%x00%h", base, "--", *mine)
     texts = pool.map(text, [(at, name) for name in names for at in (base, now)])
     rows = {name: (was, new) for name, was, new in zip(names, texts, texts) if not was <= new}
@@ -99,7 +99,7 @@ def takes_back(base, now):
       if len(came) > 1 and came <= was and not came & new and went and went <= new: yield name, old
 
 def fattens(before, now):
-  """What to say when these commits add more lines that ship than they take out, of Rust or of the Python outside of the kits, and the tree then stands above the wall of lines.py. What main held before gives no room: while it did, for three hours, main stood at 15,692 of 15,600 lines, and only a check that stops nobody said so."""
+  """What to say when these commits add more lines that ship than they take out, of Rust or of the Python outside of the kits, and the tree then stands above the wall of lines.py. What main held before gives no room."""
   def ships(commit, name): code, text = ran("git", "show", f"{commit}:{name}"); return {} if code else lines.ships(name, text)
   counted, came = ("--", "crates/*.rs", "crates/*.py"), {kind: {} for kind in lines.ALLOWED}
   for name in must("git", "diff", "--name-only", "--no-renames", before, now, *counted).splitlines():
@@ -209,24 +209,29 @@ def joined(own, on, brings=False):
   return must("git", "commit-tree", out.strip(), "-p", on, *["-p", own] * brings, "-m", "Merge remote-tracking branch 'origin/main'" if brings else made(own)[1])
 
 def swells(before, now):
-  """What these commits make longer than it may be, or longer still: a file, or the whole repository."""
+  """What these commits make longer than it may be, or longer still: a file, or all files of one bound together."""
   for name in must("git", "diff", "--name-only", "--no-renames", "--diff-filter=AM", before, now, "--", *(f":(glob)**/{one}" for one in lines.TEXTS)).splitlines():
     most, (gone, old), (_, text) = next(most for one, most in lines.TEXTS.items() if name.endswith(one)), *(ran("git", "show", f"{at}:{name}") for at in (before, now))
     was, new = 0 if gone else len(old), len(text)
     if new > max(was, most): yield f"{name} has {new // 4:,} tokens and may hold {most // 4:,}: take out as much as you add"
-  was, new = (sum(int(row.split()[3]) for row in must("git", "ls-tree", "-r", "-l", at).splitlines() if not row.endswith(lines.NO_TEXT)) / lines.BYTES for at in (before, now))
-  if new > max(was, lines.WHOLE): yield f"the repository has {new:,.0f} tokens and may hold {lines.WHOLE:,}: take out as much as you add"
+  yield from lines.swollen(*({name: int(head.split()[3]) for head, _, name in (row.partition("\t") for row in must("git", "ls-tree", "-r", "-l", at).splitlines())} for at in (before, now)))
+
+def beside(before, now):
+  """What a commit that moves a bound, or the way in which it is counted, brings beside it. On 22 December one drew a line into the engine and stopped the count there: 4,684 tokens became 27,989 in three days, and the check was green."""
+  names = must("git", "diff", "--name-only", "--no-renames", before, now).splitlines()
+  if {"xtask/check/lines.py", "xtask/check/size.py"} & {*names} or re.search("(?m)^[+-]bound = ", must("git", "diff", "-U0", before, now, "--", "xtask/check/criteria.toml")): return [name for name in names if not name.startswith("xtask/check/")]
 
 def sound(one):
-  """Refuses a commit for what no build would tell. Its looks touch nothing that others use and go side by side: one after the other, 11 to 25 calls of git took up to 9 s on a busy machine."""
+  """Refuses a commit for what no build would tell. Its looks touch nothing that others use and go side by side."""
   before = f"{one}^"
   with ThreadPoolExecutor(8) as pool:
     names, texts, shown = pool.submit(misnamed, one), pool.submit(judged, one), pool.submit(public.faults, ROOT, f"{before}..{one}")
-    long, laws = pool.submit(lambda: [*swells(before, one)]), pool.submit(unheld, before, one)
+    long, laws, more = pool.submit(lambda: [*swells(before, one)]), pool.submit(unheld, before, one), pool.submit(beside, before, one)
     owed, fat, marks, said, undone = pool.submit(owes, before, one), pool.submit(fattens, before, one), pool.submit(torn, before, one), pool.submit(must, "git", "log", "--format=%B", f"{before}..{one}"), pool.submit(lambda: [*takes_back(before, one)])
   if shown := shown.result(): sys.exit(f"nothing moved: {public.refusal(shown)}")
   if owed := owed.result(): sys.exit(owed)
   if fat := fat.result(): sys.exit(fat)
+  if more := more.result(): sys.exit(f"nothing moved: a bound, or the way in which it is counted, changes alone, never beside what needs it. Land these apart: {', '.join(more)}")
   if long := long.result(): sys.exit(f"nothing moved: {'. '.join(long)}")
   if laws := laws.result(): sys.exit(f"nothing moved: xtask/check/lessons.toml rests a law on a line that stands nowhere there with this, so its fault could come back unseen: {'; '.join(laws)}. Name there the line that holds it, or bring it back, and land that file with this")
   if marks := marks.result(): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
@@ -239,7 +244,7 @@ def spare():
   return next((TMP / f"furb-v2-names-{n}", lock) for n in itertools.count() if (lock := grabs(f"names-{n}")))
 
 def judged(one):
-  """What the checks of texts say of this commit that they did not say before it. Those play here whose head names in `lands` a file that this commit brings, each within a second or two, and each kit plays its own scenes. A check that is red before it too refuses only a fault that it did not name then, or one red line hides all that come after it. Two landings that each added a line to one story, both right alone, left main red until a machine far away had told it."""
+  """What the checks of texts say of this commit that they did not say before it. Those play here whose head names in `lands` a file that this commit brings, each within a second or two, and each kit plays its own scenes. A check that is red before it too refuses only a fault that it did not name then, or one red line hides all that come after it."""
   changed, asked = must("git", "diff", "--name-only", "--no-renames", "--diff-filter=d", f"{one}^", one).splitlines(), {}
   for own in pathlib.Path(__file__).parent.glob("*.py"):
     head = re.search(r"(?ms)^# /// script$(.*?)^# ///$", own.read_text())
@@ -260,7 +265,7 @@ def judged(one):
   return "\n".join(f"{name}: {said[:3000]}" for name, said in after.items() if (name not in before or bare(said) - bare(before[name])) and not said.startswith("it took too long"))
 
 def misnamed(one):
-  """The names and calls that are wrong in this commit and not in the one before it, by a look of xtask/check/names.py at the files that changed and at those that take names from them. One reached the window of a person two hours before anybody read the check that had found it. What main has already stops nobody, nor does a look that cannot run."""
+  """The names and calls that are wrong in this commit and not in the one before it, by a look of xtask/check/names.py at the files that changed and at those that take names from them. What main has already stops nobody, nor does a look that cannot run."""
   changed = must("git", "diff", "--name-only", "--no-renames", f"{one}^", one, "--", "*.py", "kits/*/kit.toml").split()
   if not changed or "xtask/check/names.py" in changed: return ""  # another names.py has other rules, so what it finds is no fault of this landing
   at, lock = spare()
@@ -277,10 +282,10 @@ def misnamed(one):
   return "\n".join(row for row in after if left[bare(row)] < 0)
 
 def compiled(at, anew=False, whole=True):
-  """The furb of the Rust of a commit, or what is wrong with its build. One that a try or a landing built in the last hour lies in .tmp/furbs: the second build of the same files was 147 of the 180 s of a landing. at() names the commit, again each time that main moves while this waits. anew asks cargo itself, for a Cargo.lock that is not as it writes it. With whole=False it only says whether it compiles, in a tree of its own, which is all that a landing has to know: each once built a whole furb behind the others, 1,084 s in the middle, for a main that nobody then had."""
+  """The furb of the Rust of a commit, or what is wrong with its build. One that a try or a landing built in the last hour lies in .tmp/furbs. at() names the commit, again each time that main moves while this waits. anew asks cargo itself, for a Cargo.lock that is not as it writes it. With whole=False it only says whether it compiles, in a tree of its own, which is all that a landing has to know."""
   tree, how = (TREE, ["build", "--release"]) if whole else (CHECK, ["check"])
   lock, over, seen, main = [], [], None, ROOT / ".git/refs/heads/main"
-  def turn():  # who asked first gets it first: one that only asked again and again stood 63 minutes behind all who came later
+  def turn():  # who asked first gets it first
     lock.append(got := grabs("land" if whole else "check", "the build of another landing"))
     if over: got.close()
   waits = threading.Thread(target=turn, daemon=True)
@@ -487,7 +492,7 @@ def main():
   if words == ["tidy"]: return tidy(ROOT / "target/ready", ROOT / "target/builds")
   if must("git", "branch", "--show-current") != "main": sys.exit(f"{ROOT} does not stand on main. All work and each landing stands in the main folder, on main")
   if words == ["follow"]: return follow()
-  if now and len(urgent.split()) < 4: sys.exit("nothing moved: say what a person cannot do without this, as `--now 'no key is taken while a memory is saved'`, since each move of target/ready stops his session for some 20 s. What agents alone meet, or what is slow and stops nobody, comes there within 30 minutes without it")  # three landings in 37 minutes had said --now for what stopped nobody
+  if now and len(urgent.split()) < 4: sys.exit("nothing moved: say what a person cannot do without this, as `--now 'no key is taken while a memory is saved'`, since each move of target/ready stops his session for some 20 s. What agents alone meet, or what is slow and stops nobody, comes there within 30 minutes without it")
   if words == ["main"]:
     if urgent: NOW.write_text(head())
     with grabs("ready", "the trial that target/ready waits for, and `--now` begins it"):

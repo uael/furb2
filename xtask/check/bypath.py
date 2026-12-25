@@ -197,7 +197,7 @@ def beside(box, plant=None):
   main = laid(box, plant)[0]; edits(main, ("EACH = 1800 ", "EACH = 0 "))
   land = lambda *words: ended(main, begins(box, main, *words))  # with the trial that follows it
   view, kit, built, ready = "crates/furb-client/widgets/seen.py", "kits/owner2/agent.py", "crates/furb-agent/interpreter/renew.py", main / "target/ready"
-  (main / built).write_text("# 1\n")
+  (main / built).write_text("# first\n")  # no text here grows, or the bound of the kernel refuses it
   if (got := land("feat: The first build", built))[0]: return f"the first build did not land: {got[1]}"
   shutil.rmtree(box / ".tmp/furbs")  # an hour later nobody has the program of before any more
   (main / built).write_text("# SLOW\n")

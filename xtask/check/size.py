@@ -15,17 +15,17 @@ With a word it judges the texts or the code alone, as a criterion does: by what 
 # reads = ["crates/furb-agent/text", "kits", "crates/*.rs", "crates/*.py", "crates/*/Cargo.toml", "xtask/check/lines.py"]
 # lands = ["kits/README.md", "kits/*/agent.py", "crates/furb-agent/text/*"]
 # ///
-import ast, pathlib, subprocess, sys, tiktoken
-from lines import ALLOWED, WHOLE, WIDE, held, split, total
+import ast, pathlib, re, subprocess, sys, tiktoken
+from lines import ALLOWED, TOKENS, WHOLE, WIDE, among, held, split, total
 
 root = pathlib.Path(__file__).resolve().parents[2]
 stood = held("HEAD", root)
 WALLS = {kind: max(most, stood[kind]) for kind, most in ALLOWED.items()}  # what the last commit holds is no fault of what is open here, and no landing adds to it
-own = lambda *kits: [f"kits/{kit}/agent.py" for kit in kits]
-TOKENS = {"instructions": (2000, ["crates/furb-agent/text/instructions.md"]), "engine": (4000, ["crates/furb-agent/text/engine.py"]), "kernel": (2000, ["crates/furb-agent/interpreter/kernel.py"]),
-  "agents": (1000, own("agents")), "compaction, memory and skills": (1000, own("compact", "memory", "skills"))}  # the owner alone moves these, and each file counts whole
-TOKENS |= {f"kit {p.parent.name}": (1000, own(p.parent.name)) for p in sorted((root / "kits").glob("*/agent.py")) if p.parent.name not in ("agents", "compact", "memory", "skills")}
+def git(*words): return subprocess.run(["git", *words], cwd=root, capture_output=True, text=True, check=True).stdout.split("\0")
+tree = [name for name in git("ls-files", "-coz", "--exclude-standard") if (root / name).is_file()]
+KITS = {f"kit {name.split('/')[1]}": (1000, name) for name in tree if re.fullmatch("kits/(?!(agents|compact|memory|skills)/)[^/]+/agent.py", name)}
 code = tiktoken.get_encoding("o200k_base")
+read = lambda name: "" if b"\0" in (raw := (root / name).read_bytes()) else raw.decode(errors="replace")
 count = lambda text: len(code.encode(text, disallowed_special=()))
 long = lambda text: len(text.split()) > 2500
 
@@ -49,8 +49,6 @@ def grown(names, since):
   for all_, _, name in heavy(names):
     if (more := all_ - was.get(name, 0)) > 0: yield f"  {name} +{more}, now {all_}"
 
-LARGE = 300
-
 WALL = WALLS["Rust"]
 def beyond(files): return not files or any(n > WALLS[kind] for kind, n in total(files).items())
 
@@ -67,13 +65,15 @@ def unseen():
   return [name for name, (got, want) in cases.items() if got != want]
 
 asked, past, since = {"text", "code"} & {*sys.argv[1:]} or {"text", "code"}, 0, sys.argv[sys.argv.index("--since") + 1] if "--since" in sys.argv else "main"
-for part, (wall, names) in TOKENS.items() if "text" in asked else ():
-  sizes = {name: count((root / name).read_text()) for name in names}
-  now, most = sum(sizes.values()), wall if "text" in sys.argv[1:] else max(wall, sum(count(old("HEAD", name)) for name in names))
-  over = not sizes or now > most
+before = git("ls-tree", "-rz", "--name-only", "HEAD")
+for part, (wall, *places) in (TOKENS | KITS).items() if "text" in asked else ():
+  if part == WHOLE and "text" not in sys.argv[1:]: continue  # land.py refuses what adds to it
+  names = [name for name in tree if among(name, places)]
+  now, most = sum(count(read(name)) for name in names), wall if "text" in sys.argv[1:] else max(wall, sum(count(old("HEAD", name)) for name in before if among(name, places)))
+  over = not names or now > most
   past += over
-  print(f"{'FAULT ' * over}{part}: {now} of {wall}" + f", and {most} for now" * (most > wall))
-  if part[:4] == "kit ": continue
+  print(f"{'FAULT ' * over}{part}: {now:,} of {wall:,} in {len(names)}" + f", and {most:,} for now" * (most > wall))
+  if part in KITS or part == WHOLE: continue
   if over: print("heaviest:", ", ".join(f"{name} {all_} ({doc})" for all_, doc, name in heavy(names)[:16]))
   if over or "--since" in sys.argv: print(f"grew since {since}:", *grown(names, since), sep="\n")
 
@@ -83,12 +83,6 @@ if "text" in asked:
   doors = (root / "kits/README.md").read_text()
   past += long(doors)
   print(f"{'FAULT ' * long(doors)}kits/README.md: {len(doors.split())} of 2500 words")
-if "text" in sys.argv[1:]:
-  names = [root / name for name in subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=True).stdout.split("\0")]
-  texts = [raw.decode(errors="replace") for name in names if name.is_file() and b"\0" not in (raw := name.read_bytes())]
-  over = len(texts) < 100 or sum(map(count, texts)) > WHOLE
-  past += over
-  print(f"{'FAULT ' * over}all {len(texts)} text files: {sum(map(count, texts)):,} of {WHOLE:,}")
 if "code" not in asked: print("the control is seen: a text of one token too many, and one of a word too many"); sys.exit(past > 0)
 listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "crates/*.rs", "crates/*.py"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
 files = {name: (root / name).read_text() for name in sorted(set(listed)) if (root / name).is_file()}
@@ -98,7 +92,6 @@ over = {kind for kind, most in (ALLOWED if "code" in sys.argv[1:] else WALLS).it
 if over or "--since" in sys.argv:
   more = {name: n - split(name, old(since, name))[0] for name, (n, *_) in counts.items()}
   print(f"Rust grew since {since}:", ", ".join(f"{name} +{n}" for name, n in sorted(more.items(), key=lambda one: -one[1]) if n > 0))
-print("large files:", ", ".join(f"{name} {n}" for name, (n, *_) in sorted(counts.items(), key=lambda one: -one[1][0]) if n > LARGE))
 for kind, most in ALLOWED.items(): print(f"{'FAULT ' * (kind in over)}{kind} that ships: {whole[kind]} of {most} lines, and {WALLS[kind]} for now")
 if not missed: print("the control is seen: the count refuses each planted text that is too long")
 sys.exit(not files or past > 0 or bool(over or missed))

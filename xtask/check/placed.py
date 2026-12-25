@@ -66,11 +66,11 @@ BUILT = "crates/furb-agent/built.rs"  # the Rust of this copy, of which its prog
 def git(*words, at): return subprocess.run(["git", *words], cwd=at, check=True, capture_output=True, text=True).stdout.strip()
 
 def small(main):
-  """A repository with the few files that a landing reads or puts in place, as they stand here, committed or not. One with all files cost each landing some seconds of copies that prove nothing more."""
+  """A repository with the few files that a landing reads or puts in place, as they stand here, committed or not."""
   for name in git("ls-files", ":(glob)xtask/check/*.py", ":!xtask/check/names.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets/window.py", "kits/web", "kits/rex", ".gitignore", ".furb/furb.toml", at=ROOT).split("\n"):
     if (ROOT / name).is_file(): (main / name).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / name, main / name)
   for one in (main / "xtask/check").glob("*.py"): one.write_text(one.read_text().replace("\n# lands = ", "\n# plays_not = "))  # they judge files that this copy lacks
-  bound = main / "xtask/check/lines.py"; bound.write_text(bound.read_text().replace("= 500_000,", "= 10 ** 9,"))  # swells() alone plays it
+  bound = main / "xtask/check/lines.py"; bound.write_text(bound.read_text().replace("(500_000,", "(10 ** 9,"))  # swells() alone plays it
   git("init", "-q", "-b", "main", at=main); git("add", "-A", at=main)
 
 def laid(box, plant):
@@ -357,10 +357,15 @@ def swells(box, plant=None):
   for how, rows in ("gets shorter", 4100), ("goes below its bound", 3000), ("grows below its bound", 3900):
     code, said = landing("text", "x\n" * rows, name)
     if code: return f"a text that {how} is refused: {said}"
+  second = "crates/furb-agent/interpreter/second.py"
+  code, said = landing("second", "# more of the kernel\n" * 900, second); (main / second).unlink()
+  if code != 1 or "kernel: " not in said: return f"a second file beside the kernel ended with {code}: {said}"
   full = "xtask/check/lines.py"
-  code, said = landing("full", (main / full).read_text().replace("= 10 ** 9,", "= 1,"), full)
+  code, said = landing("full", (main / full).read_text().replace("(10 ** 9,", "(1,"), full)
+  if code != 1 or f"Land these apart: {BUILT}" not in said: return f"a bound that moves beside code ended with {code}: {said}"
+  if (made := alone(box, main, "test: A bound", full))[0]: return f"a bound that moves alone is refused: {made[1]}"
   code, said = landing("text", "x\n" * 3950, name)
-  if code != 1 or "the repository has" not in said: return f"a repository over its bound that grows ended with {code}: {said}"
+  if code != 1 or "all text files: " not in said: return f"a repository over its bound that grows ended with {code}: {said}"
 
 def owes(box, plant=None):
   """What is wrong when somebody broke a check that is red at GitHub: he lands its repair and nothing else before it, and so do the copies of him. Everybody else, another copy of the same agent too, lands on, and so does he after his repair, until a run that holds it is red again."""
@@ -411,7 +416,7 @@ def reuses(box, plant=None):
   if wrong or not builds: return wrong or "a Rust that nobody tried is not built"
   tries("# two\n"); wrong, builds, program = lands("# two\n")
   if wrong or builds or "tried # two" not in program: return wrong or "what a try built is built again"
-  wrong, builds, program = lands("# three\n")
+  wrong, builds, program = lands("# 3rd\n")
   if wrong or not builds or "tried" in program: return wrong or "a Rust that nobody tried gets the program of another"
   rust = "Cargo.lock"; tries("# four\n"); wrong, builds, _ = lands("# four\n")
   if wrong or not builds: return wrong or "a lock that cargo would write anew lands with no build"
@@ -496,7 +501,8 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("what main breaks stops all texts", "if (name not in before or bare(said) - bare(before[name])) and", "if", "stops another", told),
   ("a check that is red already hides a new fault", " or bare(said) - bare(before[name])", "", "hides a new fault", told),
   ("no text may grow", "if new > max(was, most)", "if new > was", "grows below its bound is refused", swells),
-  ("the repository may grow", "if new > max(was, lines.WHOLE)", "if []", "a repository over its bound", swells),
+  ("a bound moves with what needs it", "if more := more.result()", "if more := []", "a bound that moves beside code", swells),
+  ("a second file is no part of the kernel", "yield from lines.swollen(", "yield from [] and lines.swollen(", "a second file beside the kernel", swells),
   ("each landing is a new program", "if same and (last / lock).read_bytes() != (new / lock).read_bytes()", "if True", "a text alone", kept),
   ("a program that is linked anew is a new one", 'last / "furb" if same else built', "built", "a text alone", kept),
   ("what others save while a landing writes is lost", "if open_(name) == stands:", "if True:", "saved meanwhile is lost", saves),
