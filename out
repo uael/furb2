@@ -1,0 +1,7 @@
+breaks-7: holds (42.4 s, 61 of processor)
+reload_sees: holds (50.8 s, 17 of processor)
+walks-3: holds (15.3 s, 23 of processor)
+plants-3: holds (66.9 s, 124 of processor)
+example: holds (2.9 s, 3 of processor)
+sight: holds (33.6 s, 23 of processor)
+hands: holds (15.6 s, 16 of processor)
