@@ -1,0 +1,1 @@
+{"sha": "852188e4a1ba8fae2a943c78c251b19fc782a5b8", "found": {"placed": {"held": true, "head": "holds (141.6 s, 100 of processor)", "said": [], "places": ["xtask/check/kills.py", "xtask/check/land.py", "xtask/check/parts.py", "xtask/check/placed.py"], "file": "xtask/check/placed.py", "on": ""}}}
