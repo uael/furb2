@@ -81,6 +81,9 @@ def came(said):
   word, _, n = str(said.get("seen", "")).partition(" ") if isinstance(said, dict) else ("", "", "")
   if word != "image" or n not in runs or n not in own.those: return
   got = said.get("kit") or {}
+  if not got.get("path") and not got.get("over") and me.now - own.those[n]["at"] < 120:  # look.py did not run: a window has eight programs of kits at once, and others had them
+    runs[n].at = me.now - 11
+    return again(1)
   if not got.get("path"): return fails(n, got.get("why") or "the session could not save it")
   runs.pop(n)
   one = own.those[n]
