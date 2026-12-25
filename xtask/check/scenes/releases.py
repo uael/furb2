@@ -21,7 +21,7 @@ def releases(w):
   w.until("to main +script"); brings("early", KIT); w.until("WORD: tells of")
   brings("early", KIT.replace("WORD", "AGAIN")); w.until("AGAIN: tells of")
   brings("loops", '@wrap("top")\ndef raw(below):\n  while True: pass\n'); w.until("computed too long"); w.until("AGAIN: tells of")
-  w.type("\x10"); w.until("Search commands, agents and settings"); w.type("fi"); w.until("┃ fi"); w.type(" "); w.until("OVER 1", 20); w.type("x"); w.until("fi ?x")
+  w.type("\x10"); w.until("Search commands, agents and settings"); w.type("fi"); w.until("› fi"); w.type(" "); w.until("OVER 1", 20); w.type("x"); w.until("fi ?x")
   assert "fix" in w.text(), "the view had the space before the key over it:\n" + w.brief()
   w.type(" "); w.until("OVER 2", 20); w.type("y"); w.until("fix ?y")
   assert "fix y" in w.text(), "what the key gave back did not reach the view:\n" + w.brief()

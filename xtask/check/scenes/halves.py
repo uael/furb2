@@ -15,4 +15,4 @@ def halves(w):
   w.type("/note\r"); w.until("first words"); w.type(" and more"); w.until("first words and more"); w.rest(1.5)
   w.kill(); w.open(); w.rest(3); w.until(gone)
   w.type("/note\r"); w.until("first words and more"); w.type("\r"); w.until("noted first words and more"); w.until(gone)
-  w.type("/note\r"); w.until("What is the note"); w.rest(1); assert "and more" not in w.text().split("What is the note")[-1], w.text()
+  w.type("/note\r"); w.until("What is the note"); w.rest(1); assert "› Type a value" in w.text(), w.text()

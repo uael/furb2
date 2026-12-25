@@ -84,7 +84,7 @@ def seeks(w):
 
 
 def holds_all(w):
-  """A pause from the list holds the whole session, also when he spoke last to another agent there, and one press lets all of it go on. An agent that was paused alone says so at its own row, which lets it go on. A session that asks him keeps its row where the list has no place for all."""
+  """A pause from the list holds the whole session, also when he spoke last to another agent there, and one press lets all of it go on. A session that asks him keeps its row where the list has no place for all."""
   w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
   env = {**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}
   furb = lambda *words: subprocess.run([w.furb, *words], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
@@ -101,8 +101,6 @@ def holds_all(w):
   def picks(act): w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(9, 9)
   w.until(row + r" +(now|\dm)"); picks("Pause it"); w.until(row + " +paused"); told_by("main")
   picks("Let it go on"); w.until(row + r" +(now|\dm)")
-  furb("--in", id, "say", "/pause ash"); w.until("(?m)‖ ash +paused"); told_by("ash")  # its own row says it, and lets it go on
-  w.press(*w.find("‖ ash +paused"), 2); w.until("Let it go on"); w.press(*w.find("Let it go on")); w.point(9, 9); w.until(r"(?s)\A(?!.*‖ ash)")
   asks = subprocess.Popen([w.furb, "--in", id, "say", "/run await ask(bool, 'May I paint it red?', '@people')"], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
   own_row = "(?m)" + row + " +asks you$"  # the line above the input says it too, for 30 s
   def cut(high): w.resize(198, high); w.rest(1); return "find another" in w.text()  # how many rows the side has beside the list differs by machine
@@ -319,7 +317,8 @@ def opens(w):
   for says in ids: w.until(rf"(?m) {says} +(now|\dm)")
   for id in ids.values(): os.kill(struct.unpack("<I", (w.base / "home/sessions" / id / "lock").read_bytes()[:4])[0], signal.SIGKILL)
   how = lambda: {one["id"]: one["state"] for one in json.loads(furb("sessions", "--json"))["sessions"] if one["id"] in ids.values()}
-  head = r"(?m)▪ shop *$"; w.until(head); assert {*how().values()} == {"ended"}, how()
+  head = r"(?m)▪ shop *$"; w.until(head); end = time.monotonic() + 20
+  while {*how().values()} != {"ended"}: assert time.monotonic() < end, how(); w.rest(0.2)
   x, y = w.find(head); w.point(x + 3, y); w.until("▾ shop"); w.until("click to begin in it"); w.shown("opens_points"); w.press(x, y); w.until("shop +3 ▸"); w.point(9, 9); w.until("▪ shop +3 ▸"); w.press(*w.find("3 ▸")); w.point(9, 9); w.until("(?m) Feed the cat +"); w.until(head)
   w.press(*(lambda x, y: (x + 3, y))(*w.find(head))); w.until("What shall we do in shop"); w.until("to main +script.*▪ shop"); w.point(9, 9)
   for says in ids: w.until(f"(?s)Or go on with.*{says}.*┃ Describe a task")

@@ -24,14 +24,14 @@ def demo(w):
 
 def demo_stop(w):
   """/demo works from any session, and a press stops it for good: the kept words never tell of work that was cut."""
-  w.resize(60, 24); w.until("to main +script"); w.type("/demo\r")
+  w.resize(60, 24); w.until("What shall we do in"); w.type("/demo\r")
   w.until("[1-5] of 5|The demo stands", 90)
   if "The demo stands" in w.text(): w.press(*w.find("The demo stands"))
   w.until("[1-5] of 5", 60); w.shown("demo_low")
   w.until("4 of 5", 90); w.rest(2); w.press(*w.find("■  stop")); w.until("The demo stopped here", 60); w.rest(1); w.shown("demo_stopped")
   w.type("/resume\r"); w.until("This replay was stopped and does not go on", 60); w.until("The demo stopped here", 60)
   w.rest(8); assert "All 6 tests pass" not in w.text() and "4 of 5" not in w.text(), f"it tells what did not happen:\n{w.text()}"
-  w.press(*w.find("back  to your session")); w.until("to main +script", 60)
+  w.press(*w.find("back  to your session")); w.until("What shall we do in", 60)
 
 WINDOWS = {"demo": ('say("ok")', demo), "demo_stop": ('say("ok")', demo_stop)}
 WINDOW_PLANTS = {"demo": ('one["ready"] or me.far', 'True'), "demo_stop": ('order(f"/stop agent={me.first}")', 'pass')}
