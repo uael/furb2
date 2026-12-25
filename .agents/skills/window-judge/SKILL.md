@@ -46,7 +46,7 @@ $eye a.py 'keys=go<enter>' 'until=It is done' count=1 png=now.png
 
 `$eye live NAME SESSION ROOM 66x55`, with the folder of the session and that of the project, opens one more window on a session that goes on now, with your widgets, in seconds: look there at a change before you say that it is right, since a copy has no agent at work. All who look so share its draft and its view. It refuses each step that would reach an agent or a person, `<enter>` too, so open a view by its press.
 
-With no word it tells all others: `count=1` for edges, inks, contrasts and gaps, `map=1` and `each` for what a press does, `diff=` and `film=` for what changed, `panels=` and `sheet=` for states, widths and papers, `flow`, `odd` and `chaos` for a goal and what breaks beside it.
+With no word it tells all others: `diff=` and `film=` for what changed, `states` for all screens at once, the loading, empty and failed ones too, `panels=` and `sheet=` for states, widths and papers, `flow`, `odd` and `chaos` for a goal and what breaks beside it.
 
 A law that it prints as broken is a fault. That it prints none says nothing about beauty: for that open an image.
 

@@ -18,6 +18,7 @@ Beyond one window, each with a new one for each try, three at once:
       odd [NAME]... [out=FOLDER]        the same flows with something odd after each step: another size, a lost daemon, a press beside, a kill. The goal is still reached
       each WHO [out=OUT.png] STEP...    presses each thing of the state after these steps: what it does, whether esc or the same press takes it back, which is dead
       states out=OUT.png NAME... [sizes=60x24,120x40]   the last screen of each of these flows as one panel, for the states of one view
+      states out=OUT.png [WORD]...      each state of xtask/check/states.py with that word, or all: the first page, loading, empty, failed, asked, at work. No flow has to lead there
       beside OUT.png [furb pi opencode claude TREE]... [STEP...]   the same steps in other programs, each with a stand-in for its model, or in another working copy
       chaos SEEDS [steps=40] [but=flash,late] [out=FOLDER]   random walks from these seeds, as 1-20: the laws that broke, each with its shortest steps as a flow, and its film
 
@@ -559,7 +560,10 @@ def main(who, *rest):
         return not all([flows.play(name, f"{out}/{pathlib.Path(name).stem}.png" if "out" in named else None)[0] for name in rest or every])
       case "odd": return bool(flows.odd(rest or every, out))
       case "each": return bool(flows.each(script(rest[0]), rest[1:], out if "out" in named else None))
-      case "states": return flows.states(out, rest, named.get("sizes", "120x40"))
+      case "states":
+        if rest and {*rest} <= {*every}: return flows.states(out, rest, named.get("sizes", "120x40"))
+        import states
+        return states.states(f"{out.removesuffix('.png')}.png", rest, named.get("sizes", ""))
       case "chaos":
         first, _, last = (rest or ["1-6"])[0].partition("-")
         return bool(flows.chaos(range(int(first), int(last or first) + 1), int(named.get("steps", 40)), out, but=named.get("but", "").split(",")))

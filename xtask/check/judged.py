@@ -96,7 +96,7 @@ class Life:
         self.cut = not all_here
         self.first = got
       else:
-        mine = lambda said: said[:8] in (b'{"seen":', b'{"past":') and ("look" not in line or json.loads(said).get("seen") == line["look"])
+        mine = lambda said: b'"seen":' in said and said[:8] != b'{"entry"' and json.loads(said).get("seen") == line["look"] if "look" in line else said[:8] == b'{"past":'
         self.held(lambda: got.extend([said for _, said in self.lines[at:] if mine(said)][:1]) or got, 5)
       self.told[name] = got
       return got

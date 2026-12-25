@@ -33,6 +33,7 @@ For one that opens a session read `xtask/check/cases/AGENTS.md`, for one that op
 ## What makes a verdict wrong
 
 - A word also stands in its opposite: `"landed" in said` took `not landed`. Compare the exit code or the whole first word, and let a law name what its own fault alone says.
+- Read a line of the session as JSON, since its keys come in any order.
 - A bound on time breaks by the load: give each step 20 s to come at all, and hold the middle one of all to the bound. One on memory stands in the middle between with the fault and without.
 - A judge of silence counts from the last step of the one who has to move.
 - A law on what comes first compares the places of both in what was read, never whether the second is there yet at the moment of the look: that one is red on a quick machine alone.
