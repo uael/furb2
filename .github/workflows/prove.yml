@@ -33,7 +33,9 @@ jobs:
             ~/.cargo/registry
             target
           key: ${{ env.PARTS }}${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-newest
-          restore-keys: ${{ env.PARTS }}${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |  # what suite.yml keeps of its tests or its clippy, since the build of a release helps neither: a test of one crate compiled 60 s of what others wrote
+            ${{ startsWith(inputs.machine, 'macos') && env.PARTS || (contains(join(matrix.group, ' '), 'cargo test') || contains(join(matrix.group, ' '), 'cargo nextest')) && 'suite-tests-' || contains(join(matrix.group, ' '), 'cargo clippy') && 'suite-lint-' || env.PARTS }}${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+            ${{ env.PARTS }}${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - if: contains(join(matrix.group, ' '), 'cargo') || contains(join(matrix.group, ' '), '--plant')  # two commands that install it at the same moment break each other
         run: rustup toolchain install
       - name: What a landing puts in place, so a check takes this furb and builds none
