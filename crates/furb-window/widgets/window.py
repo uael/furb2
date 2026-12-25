@@ -1502,7 +1502,7 @@ def draw():
   finally: me.frame, me.then, me.drawn = None, me.due, me.now
 def over_page():
   """Whether a sheet that has the keys stands over the page. It is as the last window left it until the session told this one its page, since a view of a kit stands here later than furb."""
-  return me.held["over"] if not me.whole and "over" in me.held else me.shown.update(over=(over := any(getattr(d, "sheet", None) and d.on for d in dialogs))) or over
+  return me.held["over"] if not me.whole and "over" in me.held else me.shown.update(over=(over := bool((d := lies("sheet")) and d.on))) or over
 def drawn():
   notices[:] = [n for n in notices if n[2] > me.now]
   if me.tip: tipped()

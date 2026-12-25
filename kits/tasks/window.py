@@ -1,7 +1,7 @@
 """tasks in the window: what waits for you, what is new and what is open, at the top of the side, and all of it with your words in the panel of /tasks."""
 HERE = ".furb/tasks.jsonl"
 PLACES = [*(up + name for up in ("../" * n for n in range(7)) for name in (".git", ".git/HEAD")), HERE]  # as in agent.py
-own = state("tasks", on="", pick=0, text="", caret=0, names=False, since=0.0)  # on: the task that is open. names: he writes its title. since: what ended later is new to him
+own = state("tasks", on="", pick=0, lit="", text="", caret=0, names=False, since=0.0)  # on: the task that is open. names: he writes its title. pick, lit: the chosen row and what it is, since others come and go above it. since: what ended later is new to him
 cache = types.SimpleNamespace(text=None, rows=[], wrong="", did={}, first=0)  # did: what he did a moment ago, until the list says so
 SIGNS = {"asks": icon("asks"), "new": icon("new"), "open": ("  ", ""), "done": icon("done"), "dropped": ("  ", "")}
 HEADS = {"asks": "To review", "new": "Just done", "open": "Open", "done": "Done", "dropped": "Dropped"}
@@ -114,7 +114,7 @@ def acts(r):
   return [*[starts] * (how(r) != "asks" and not in_work(r)), ends, drops, title]
 
 def names(r): own.on, own.names, own.text, own.caret = r["id"], True, r["title"], len(r["title"])
-def goes(id=""): own.on, own.pick, own.text, own.caret, own.names, cache.first = id, 0, "", 0, False, 0
+def goes(id=""): own.on, own.pick, own.lit, own.text, own.caret, own.names, cache.first = id, 0, "", "", 0, False, 0
 def of_id(id): return next((r for r in those() if r["id"] == id), None)
 
 def fits(rows):
@@ -144,9 +144,14 @@ class Tasks(View):
     """What enter can take: an act of the open task, or a task and last the one that he types."""
     if own.on and (r := of_id(own.on)): return [] if own.text or own.names else acts(r)
     return [*fits(sorted_(those())), *[None] * bool(own.text.strip())]
+  def lit(self, by=0):
+    """The place of the chosen row, or so many rows from it. It stays the same act or task when others come or go."""
+    those_ = [one if one is None else one["id"] if "id" in one else one[0] for one in self.rows()]
+    own.pick = max(0, min((those_.index(own.lit) if own.lit in those_ else own.pick) + by, len(those_) - 1))
+    own.lit = those_[own.pick] if those_ else ""
+    return own.pick
   def sheet(self):
-    rows, r = self.rows(), of_id(own.on)
-    own_ = own.pick = max(0, min(own.pick, len(rows) - 1))
+    rows, r, own_ = self.rows(), of_id(own.on), self.lit()
     field = lambda hint: edit(own.text, own.caret, hint=hint, lead=pieces(("› ", "accent")))
     if own.on and r:
       lit = lambda n: {"fill": "mark" if n == own_ else "", "on": f"act {n}"}
@@ -174,10 +179,10 @@ class Tasks(View):
     empty = [text(("What outlives a reply of an agent stands here until a proof ends it. Type what you want, and enter adds it.", "dim"), lead="  ", most=3)] * (not rows)
     return sheet("Tasks", *[drawn(*one) for one in lines[cache.first:cache.first + high]], *empty, count=f"{own_ + 1} of {len(rows)}" if len(lines) > high else sum(map(bool, rows)) or "", field=field("Find or add a task"))
   def foot(self):
-    said = "save" if own.names else "add" if own.text and own.on or self.rows()[own.pick:own.pick + 1] == [None] else "select" if own.on else "open"
+    said = "save" if own.names else "add" if own.text and own.on or self.rows()[self.lit():][:1] == [None] else "select" if own.on else "open"
     return hints(*[MOVES] * (len(self.rows()) > 1), ("enter", said, "enter"), ("esc", self.back, "esc"))
   def input(self): return None
-  def move(self, by): own.pick = max(0, min(own.pick + by, len(self.rows()) - 1))
+  def move(self, by): self.lit(by)
   def end(self):
     """esc goes back one step at each press. Who closes the list has seen what was new."""
     if own.names or own.text: return goes(own.on)
@@ -200,11 +205,11 @@ class Tasks(View):
     goes()
   def __call__(self, name, *x):
     if name in ("esc", "ctrl+c"): return self.end()
-    if name == "enter": return self.takes(own.pick)
+    if name == "enter": return self.takes(self.lit())
     if name in ("up", "down", "wheelup", "wheeldown", "pageup", "pagedown"): return self.move({"up": -1, "down": 1, "wheelup": -1, "wheeldown": 1, "pageup": -10, "pagedown": 10}[name])
     was = own.text
     own.text, own.caret = edit_by(was, own.caret, name, *x)
-    if own.text != was: own.pick = 0
+    if own.text != was: own.pick, own.lit = 0, ""
 
 @click("task")
 def opens(id): goes(id); Tasks.open()

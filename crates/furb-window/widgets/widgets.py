@@ -52,11 +52,13 @@ def screen():
     room = [*room[:2], room[2] + [[i.key, node] for i in [*items[last + 1:], *unsent()] if (node := kept_node(i))]]
   if fresh(): return opening(works_, said)
   over, menu_, sheet_ = over_page(), bool(now.menu), held("sheet")  # one that has the keys covers his draft. What is lifted lies over a menu, so it stands in the flow then
+  asks_ = held("questions")
+  if sheet_ and asks_: sheet_, asks_ = column(asks_, sheet_), None  # what waits for him stands on the head of a sheet, as bright as that
   sheet_ = paged(sheet_, lift=not menu_)
   far, told_ = lambda x: behind_it(x, over), paged(said, lift=True)
   put, page = show("input"), room[2] if room and room[0] == "c" else [room]  # its middle("") takes what is free, so the foot stays down
   # what is told ends on the empty row under the room or under a sheet, and more of it lies over them, so nothing moves
-  return column(far(paged(show("top") if late() else held("top"))), "", *map(far, page), *([None if over else told_, far(paged(works_))] if works_ else ["", None if over else told_]), far(paged(held("questions"))), None if over else sheet_ or paged(show("list"), lift=True), paged(show("dialog")), None if over and menu_ else far(paged(put)), sheet_ if over else None, *[""] * bool(put and len(page) == 1 and me.height >= 24), told_ if over else None, paged(show("foot")), show("menu"))
+  return column(far(paged(show("top") if late() else held("top"))), "", *map(far, page), *([None if over else told_, far(paged(works_))] if works_ else ["", None if over else told_]), far(paged(asks_)), None if over else sheet_ or paged(show("list"), lift=True), paged(show("dialog")), None if over and menu_ else far(paged(put)), sheet_ if over else None, *[""] * bool(put and len(page) == 1 and me.height >= 24), told_ if over else None, paged(show("foot")), show("menu"))
 
 THINKS = {"none": "Answers at once with no thought", "minimal": "Hardly thinks, answers soonest", "low": "Thinks little, answers soon", "medium": "Thinks a while, takes longer", "high": "Thinks hard, takes long", "xhigh": "Thinks harder, takes much longer", "max": "Thinks all it can, slowest of all"}
 def leveled(model):

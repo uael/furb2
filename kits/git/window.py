@@ -497,6 +497,7 @@ def finds(by):
   if n is None: notice(f"no change {'below' if by > 0 else 'above'} this one", "dim", 3)
   else: view.mark, view.pick = None, n
 
+MOST = "enter", "a", "d", "s", "g", "t", "c", "p", "ctrl+p"
 class Changes(View):
   """What the work changed, line by line, with what is said there and what he writes to it."""
   back = property(lambda self: "clear" if view.mark or chosen() else "close")
@@ -537,20 +538,22 @@ class Changes(View):
     else: super().end()
   def move(self, by): view.mark = None; goes(seen_rows(), by)
   def keys(self):
+    """All that he can do, and in a narrow window the few that he needs most, so that the foot has two rows. ctrl+p lists the others."""
+    return self.all() if me.width >= 90 else [(key_, word if key_ in MOST else "", does) for key_, word, does in self.all()]
+  def all(self):
     rows, picks_, notes, page = seen_rows(), chosen(), len(view.notes), me.height // 2
     r = rows[view.pick] if view.pick < len(rows) else None
     head, said, files_ = bool(r) and r[0] == "f", r and talk_at(r), f" {many(len(picks_), 'file')}" if picks_ else ""
     word = lambda says, when=True: says if when and not picks_ else ""  # a key with no word works too, and the foot leaves it out
-    rare = lambda says, when=True: word(says, when and me.width >= 80)  # two rows of keys are the most in a narrow window
     here_ = [("enter", ("open" if r[3] in view.shut else "fold") + files_ * (r[3] in picks_), lambda: folds(r[3])) if head else ("enter", "comment", lambda: noted(picked(rows))) if r[1] else ("enter", "answer" if r[0] == "d" else "", lambda: asks(picked(rows))),
       *[("space", "take out" if r[3] in picks_ else "choose", lambda: chooses(r[3]))] * head,
       ("a", f"ask about{files_}" if picks_ else "answer" if said else "ask here", lambda: asks([["f", 0, path, path] for path in picks_] or picked(rows))),
       ("d", "settle" if said else "", lambda: send(command=f"/discussions done=yes {said[0]}", to=said[1]) if said else notice("no discussion is open here", "warn", 4)),
-      ("shift+down", rare("more files" if head else "more lines" if r[1] else ""), lambda: widens(rows, 1)), ("J", "", lambda: widens(rows, 1)), ("shift+up", "", lambda: widens(rows, -1)), ("K", "", lambda: widens(rows, -1)),
-      ("f", rare("ask about the folder", head and "/" in r[3]), lambda: asks([], r[3].rpartition("/")[0]) if "/" in r[3] else None), ("m", rare("where it was made", "maker" in sorts("click")), lambda: pressed(f"maker {r[3]}")),
+      ("shift+down", word("more files" if head else "more lines" if r[1] else ""), lambda: widens(rows, 1)), ("J", "", lambda: widens(rows, 1)), ("shift+up", "", lambda: widens(rows, -1)), ("K", "", lambda: widens(rows, -1)),
+      ("f", word("ask about the folder", head and "/" in r[3]), lambda: asks([], r[3].rpartition("/")[0]) if "/" in r[3] else None), ("m", word("where it was made", "maker" in sorts("click")), lambda: pressed(f"maker {r[3]}")),
       ("left", "", lambda: crosses(rows, 1)), ("right", "", lambda: crosses(rows, -1))] if r else []
     return [*here_, ("s", f"send {many(notes, 'comment')}" if notes else "", told), ("g", "to GitHub" if notes else "", posted), ("l", word("files", len(own.kinds) > 1), seeks), ("tab", word("next file", len(own.kinds) > 1), lambda: leaps(rows, 1)), ("shift+tab", "", lambda: leaps(rows, -1)),
-      ("]", rare("next change"), lambda: finds(1)), ("[", "", lambda: finds(-1)), ("t", rare("review"), lambda: send(command="/pr_threads", to=own.agent)), ("c", f"commit{files_}", committed), ("p", rare("pull request"), requested), ("r", rare("refresh"), ask_again),
+      ("]", word("next change"), lambda: finds(1)), ("[", "", lambda: finds(-1)), ("t", word("review"), lambda: send(command="/pr_threads", to=own.agent)), ("c", f"commit{files_}", committed), ("p", word("pull request"), requested), ("ctrl+p", "more" if me.width < 90 else "", lambda: show("lists", "Changes", "Search what you can do with the changes")), ("r", word("refresh"), ask_again),
       *[(key_, "", lambda by=by: self.move(by)) for key_, by in (("wheelup", -3), ("wheeldown", 3), ("pageup", -page), ("pagedown", page))]]
   def __call__(self, name, *x):
     if name == "click": return self.presses(*x[0].partition(" ")[::2])
@@ -566,6 +569,10 @@ class Changes(View):
     if r[0] == "f": return chooses(r[3]) if chosen() else folds(r[3])
     if was == view.pick: return self("enter")
 
+@wrap("deeds")
+def _(below):
+  one = Changes.shown()
+  return [*below, *[deed(word[0].upper() + word[1:], does, key=key_, group="Changes") for key_, word, does in one.all() if word and key_ != "ctrl+p"]] if one and isinstance(below, list) else below
 @menu("changed")
 def _(which): return [pair for one in brought["menu", "file"] for pair in one[3](which[5:])] if which[:5] == "file " else []
 @menu("change")

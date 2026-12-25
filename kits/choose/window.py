@@ -477,16 +477,17 @@ def cards():
   f, on = form(a), takes.on
   # What his silence decides stands whole at the right. How he answers gets the room that is left, in the head, so the card keeps its height when it takes the keys.
   ends = (f"{short(told(f.best), 24)} is chosen in {seconds(int(f.until - me.now))}", "warn") if f.until and f.until > me.now else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")
-  seen_ = not on and dialogs[1:] and (me.shown.get("room") or " ")[0] in "cm"  # a view is open
+  plated = lies("sheet")
+  seen_ = not on and dialogs[1:] and (plated or (me.shown.get("room") or " ")[0] in "cm")  # a view is open
   over = seen_ and taker()  # it has the place of his input too. One that an agent opened leaves the input to him, and then the row stands above that
   if seen_ or elsewhere(a):
     more = f"  and {len(those) - 1} more" * (len(those) > 1)
     room = width() - len(a.agent) - len(" asks you  ") - len(more) - len(ends[0]) - 4
     fits = lambda how: how if len(title(a, 400)) + len(how) + 3 <= room else ""  # the question goes before the way to answer it
     line = lambda how, **look: text(asker(a), (" asks you  ", "dim"), title(a, max(12, room - len(fits(how)))), (more, "dim"), right=[(f"  {fits(how)}   ", "faint"), ends, "  " * bool(over)], cut=True, **look)
-    # one row over the free ones of the view, so that it keeps all of its own
-    if over: return column(*late, above(edge(), me.height - 3, line("click to answer", lead=("? ", "warn"), on=f"choice turn {name(a)}"), me.width - 2 * edge()))
-    return column(*late, plate(line("click to answer" if seen_ else "tab or click to answer"), "fill", edge="bar", style="warn", on=f"choice turn {name(a)}"), *[""] * (me.height >= 30))  # apart from the input, which is a box of its own
+    # one row over the free ones of the view, so that it keeps all of its own. A sheet carries it on its head
+    if over and not plated: return column(*late, above(edge(), me.height - 3, line("click to answer", lead=("? ", "warn"), on=f"choice turn {name(a)}"), me.width - 2 * edge()))
+    return column(*late, plate(line("click to answer" if seen_ else "tab or click to answer"), "fill", edge="bar", style="warn", on=f"choice turn {name(a)}"), *[""] * (me.height >= 30 and not plated))  # apart from the input, which is a box of its own
   if on: which.at = name(a)
   if a.end is not None:
     why = f"{a.answered} answered first: {told(a.value)}" if a.answered else f"the question is closed: {a.error or told(a.value)}"
@@ -581,17 +582,6 @@ def named_by(one): return f"{one.agent} {one.id}"
 def stands(rows): return next((n for n, one in enumerate(rows) if named_by(one) == own.on), len(rows) - 1)
 def weight(one, way): return f"weight {one.weights[way]:g}" if way in one.weights else ""
 
-@wrap("room")
-def decisions_(room):
-  if ways not in dialogs: return room
-  rows, why = decided()
-  if not rows: return middle(column(text(*shine("Looking for the decisions") if why == "late" else [("The decisions cannot be read" if why else "No decision yet", "bold")]), "", text(("" if why == "late" else f"{why}. furb tries again every 10 seconds." if why else "What an agent weighs by choose() stands here, with the ways that it did not take.", "dim"))))
-  here, high = stands(rows), max(3, me.height - 9)
-  if own.open: return column(paged(of_one(rows[here], high)), middle(""))
-  own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
-  head = text(("Decisions  ", "bold"), (str(len(rows)), "dim"), lead="  ", right=(f"{here + 1} of {len(rows)}  ", "faint"), cut=True)
-  return column(paged(column(head, "", *[in_row(one, n == here) for n, one in enumerate(rows[own.first:own.first + high], own.first)])), middle(""))
-
 def in_row(one, on):
   """What was asked, then what holds. Who took it stands at the right, since one that nobody was asked for is what he looks for."""
   asked, taken = title(types.SimpleNamespace(words=["", "", one.asked]), 400), ", ".join(one.taken)
@@ -606,55 +596,50 @@ def of_one(one, high):
   for way in order:
     said, preview = [*one.looks[way], "", ""][:2]
     held_ = way in one.taken
-    rows.append(column(text((way, "bold" if held_ else ""), ("   holds" if held_ else "", "dim"), lead="  ", right=(weight(one, way), "" if held_ else "dim"), cut=True), *([text((said, "dim"), lead="  ")] if said else []), *([markdown(preview)] if preview and own.way == way else []), fill="mark" if own.way == way else "", on=f"way {way}"))
+    rows.append(column(text((way, "bold" if held_ else ""), ("   holds" if held_ else "", "dim"), lead="  ", right=(f"{weight(one, way)}  ", "" if held_ else "dim"), cut=True), *([text((said, "dim"), lead="  ")] if said else []), *([markdown(preview)] if preview and own.way == way else []), fill="mark" if own.way == way else "", on=f"way {way}"))
     rows.append("")
-  return column(*head, *rows, most=high)
+  return column(*head, *rows[:-1], most=high)
 
-@wrap("input")
-def beside_ways(box):
-  if ways not in dialogs: return box
-  said = state("draft").text
-  return text(("your message waits  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
-
-@wrap("foot")
-def ways_keys(foot):
-  if ways not in dialogs or me.tip: return foot
-  rows = decided()[0]
-  if not own.open: return hints(*[MOVES, ("enter", "the other ways", "enter")] * bool(rows), CLOSES)
-  other = rows and own.way and own.way not in rows[stands(rows)].taken
-  return hints(("up down", "choose a way", ""), *[("enter", f"take {short(own.way, 24)}", "enter")] * bool(other), ("esc", "all decisions", "esc"))
-
-def ways(key, *x):
-  """The keys while the decisions are open. Taking another way tells its agent, and closes the view, so he sees his message leave."""
-  rows = decided()[0]
-  step = {"up": -1, "wheelup": -3, "pageup": -(me.height // 2), "down": 1, "wheeldown": 3, "pagedown": me.height // 2}.get(key)
-  one = rows[stands(rows)] if rows else None
-  if step and own.open and one:
-    those = [*one.looks]
-    own.way = those[max(0, min((those.index(own.way) if own.way in those else -1) + (1 if step > 0 else -1), len(those) - 1))]
-  elif step and rows: own.on = named_by(rows[max(0, min(stands(rows) + step, len(rows) - 1))])
-  match key:
-    case "esc" | "ctrl+c" if own.open and own.came != 1: own.open = False
-    case "esc" | "ctrl+c": dialogs.remove(ways)
-    case "enter" if one and not own.open: opens_ways(named_by(one))
-    case "enter" if one and own.way in one.looks and own.way not in one.taken:
-      to = one.agent if one.agent in agents else me.first
-      send(say=f"On your decision “{title(types.SimpleNamespace(words=['', '', one.asked]), 100)}”: take {own.way} in place of {', '.join(one.taken)}. Change what rests on it, and say what that was.", to=to)
-      dialogs.remove(ways)
-ways.lasts = True  # it stands again after a restart
+class Decisions(View):
+  """Each choice with what holds, and of an open one the ways that there were. Taking another way tells its agent."""
+  back = property(lambda self: "all decisions" if own.open and own.came != 1 else "close")
+  def sheet(self):
+    rows, why = decided()
+    if not rows: return sheet("Decisions", text(*shine("Looking for the decisions") if why == "late" else ["The decisions cannot be read" if why else "No decision yet"]), *[text((f"{why}. furb tries again every 10 seconds." if why else "What an agent weighs by choose() stands here, with the ways that it did not take.", "dim"), measure=READS)] * (why != "late"))
+    here, high = stands(rows), max(3, me.height - 13)
+    if own.open: return sheet("Decisions", of_one(rows[here], high), told=f"{here + 1} of {len(rows)}")
+    own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
+    return sheet("Decisions", *[in_row(one, n == here) for n, one in enumerate(rows[own.first:own.first + high], own.first)], told=len(rows))
+  def end(self):
+    if self.back == "close": super().end()
+    else: own.open = False
+  def move(self, by):
+    if not (rows := decided()[0]): return
+    if not own.open: own.on = named_by(rows[max(0, min(stands(rows) + by, len(rows) - 1))]); return
+    those = [*rows[stands(rows)].looks]
+    own.way = those[max(0, min((those.index(own.way) if own.way in those else -1) + (1 if by > 0 else -1), len(those) - 1))]
+  def keys(self):
+    if not (rows := decided()[0]): return []
+    one = rows[stands(rows)]
+    if not own.open: return [MOVES, ("enter", "the other ways", lambda: opens_ways(named_by(one)))]
+    return [("up down", "choose a way", ""), *[("enter", f"take {short(own.way, 24)}", lambda: self.takes(one))] * (own.way in one.looks and own.way not in one.taken)]
+  def takes(self, one):
+    """It closes the view too, so he sees his message leave."""
+    send(say=f"On your decision “{title(types.SimpleNamespace(words=['', '', one.asked]), 100)}”: take {own.way} in place of {', '.join(one.taken)}. Change what rests on it, and say what that was.", to=one.agent if one.agent in agents else me.first)
+    super().end()
 
 def opens_ways(which_, came=0):
   own.on, own.open, own.way, own.came = which_, True, "", came
-  if ways not in dialogs: dialogs.append(ways)
+  Decisions.open()
 @click("decision")
-def _(which_): opens_ways(which_, own.came if ways in dialogs else 1)
+def _(which_): opens_ways(which_, own.came if Decisions.shown() else 1)
 @click("way")
 def _(way):
   """A press chooses, and a second one takes, as at a question."""
-  if own.way == way: ways("enter")
+  if own.way == way: press("enter")
   own.way = way
 @wheel("decision")
-def _(rows): ways("wheelup" if rows < 0 else "wheeldown") if ways in dialogs else None
+def _(rows): press("wheelup" if rows < 0 else "wheeldown")
 @tip("decision")
 def _(_): return "click shows the ways that there were"
 @tip("way")
@@ -664,7 +649,7 @@ def _(_): return "click chooses it, and a second click takes it"
 def decisions():
   """Look at what was decided, and take another way."""
   own.on, own.open, own.came = "", False, 0
-  if ways not in dialogs: dialogs.append(ways)
+  Decisions.open()
 
 @wrap("call ask")
 def was_choice(below, a, named=False, whole=False):

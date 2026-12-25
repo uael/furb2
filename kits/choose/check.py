@@ -500,17 +500,18 @@ def decided(w):
   """What was decided with nobody there shows the other ways at a press on its line, a second press on another way tells its agent once, and /decisions lists each one, also those of a task that asked nobody."""
   w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.press(*w.find("nobody answered")); w.until("n = globals"); w.press(*w.find("nobody answered")); w.until("many writers, but a server.*weight 71")
   w.press(*w.find("Postgres  many")); w.until("Nobody answered"); w.until("SQLite +holds.*weight 82")
-  w.press(*w.find("Postgres")); w.until("enter +take Postgres")  # one press takes nothing
-  w.press(*w.find("Postgres")); w.until("take Postgres in place of SQLite"); w.until("I take Postgres")
+  w.press(*w.find("Postgres +weight")); w.until("enter +take Postgres")  # one press takes nothing
+  w.press(*w.find("Postgres +weight")); w.until("take Postgres in place of SQLite"); w.until("I take Postgres")
   w.type("/away paint it\r"); w.until("I asked nobody and took 1 decision"); w.until("Which color.?: +red")
   assert "answers it" not in w.text(), f"he is asked all the same:\n{w.text()}"
   w.type("/decisions\r"); w.until("Decisions +2"); w.until("red +Which color.*nobody was asked"); w.type("\x1b[A\r"); w.until("SQLite +holds")
   w.type("\x1b"); w.until("Decisions +2"); w.type("\x1b"); w.until("Message main")
 def one_row(w):
   """While a view is open a question is one row that covers none of its rows, a press on it opens the card whole, and esc leads back to the view."""
-  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.until("blue.*weight 60"); w.type("/decisions\r"); w.until("Decisions +1"); w.until(r"\? main asks you +Which color.* click to answer")
+  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.until("blue.*weight 60"); w.type("/decisions\r"); w.until("Decisions +1"); w.until("main asks you +Which color.* click to answer")
   assert "weight 60" not in w.text(), f"the card stands below the view:\n{w.text()}"
-  w.press(*w.find("Which color")); w.until("blue.*weight 60"); w.type("\x1b"); w.until("Decisions +1"); w.until("click to answer"); w.type("\x1b"); w.until("Message main"); w.until("blue.*weight 60")
+  w.press(*w.find("asks you +Which color")); w.until("blue.*weight 60"); wide = w.size; w.resize(66, 40); w.until("later   esc back|esc back")  # the card has the keys, so no sheet lies over it and its foot tells the way out
+  w.resize(*wide); w.type("\x1b"); w.until("Decisions +1"); w.until("click to answer"); w.type("\x1b"); w.until("Message main"); w.until("blue.*weight 60")
 def overtaken(w):
   """What he types to a question that another window answers first is no order when he presses enter: it goes to nobody unasked."""
   two = type(w)(w.base)
@@ -639,7 +640,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
 WINDOW_PLANTS = {
   "tells_heard": ('b.known["heard"] = min(later)', 'b.known["heard"] = 0.0'),
   "one_row": ("  if seen_ or elsewhere(a):", "  if elsewhere(a):"),
-  "asks_long": ("  return column(*made)", "  return made[0]"), "above_input": ("over = seen_ and taker()", "over = seen_"),
+  "asks_long": ("  return column(*made)", "  return made[0]"), "above_input": ('plated = lies("sheet")', "plated = None"),
   "compares": ("if len(sizes) > 1 else {}", "if 0 else {}"),
   "folded": ("return a and a.end is None and not takes.on and view.agent", "return False and view.agent"),
   "card_edits": ("case _ if got := edited(key, s.text, s.caret):", "case _ if 0 and (got := edited(key, s.text, s.caret)):"), "kept_words": ("and k[7:] == which.at)]: saves(k); ", "and k[7:] == which.at)]: del kept[k]; "),
@@ -649,7 +650,7 @@ WINDOW_PLANTS = {
   "mine": ('p["line"].get("answer")): p for p', 'p["line"].get("answered")): p for p'),
   "pauses": ('.get("best") and how.get("until")', '.get("until")'),
   "lapses": ("return which.lent and not held", "return False and not held"),
-  "decided": ('  if own.way == way: ways("enter")\n  own.way = way', '  own.way = way; ways("enter")'),
+  "decided": ('  if own.way == way: press("enter")\n  own.way = way', '  own.way = way; press("enter")'),
   "typed": ("dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]", "dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]; takes.on = True"),
   "weighs": ('right=(side, "dim")', 'right=("", "dim")'),
   "asks_back": ("back = words and ", "back = not words and "), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),

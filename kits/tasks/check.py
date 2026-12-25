@@ -1,4 +1,5 @@
 """What people want outlives a reply, a compaction and a session on one short list. A proof ends a task, or the word of a person, and nothing asks an agent twice."""
+import re
 import json
 PATH = ".furb/tasks.jsonl"
 PROGRAMS = ["await task('Red door', 'message 0')", "await task('Red door', proof='true', result='it is red')", "await task('Blue gate', result='look at it')\nsay('look')", "await goal('false', 'Green wall')\nsay('I go on')", "await drop_task('Red door')", "say(await tasks(every=True))"]
@@ -270,14 +271,14 @@ def tasks(w):
   w.type("/tasks\r"); w.until("(?s)To review.*Paint the door.*Open.*Oil the hinge.*Done.*Sweep the hall")
   w.until(r"Paint the door.*  (\d\d:\d\d|[A-Z][a-z][a-z])\n")  # its hour stands whole
   w.type("\r"); w.until("(?s)“The door must be red”.*the door is red.*It is done")
-  w.type("\r"); w.until("(?s)Open\\n.*Oil the hinge.*Done.*Paint the door"); assert "To review" not in w.text(), w.text()
+  w.type("\r"); w.until("(?s)Open[\\s▐]*\\n.*Oil the hinge.*Done.*Paint the door"); assert "To review" not in w.text(), w.text()
   w.type("creaks"); w.until("Add “creaks”"); assert "Sweep" not in w.text(), w.text()
   w.type("\r"); w.until("“It creaks each morning”")
   w.type("The left one too\r"); w.until("“The left one too”")
   w.type("\x1b"); w.until("Find or add a task")
-  w.type("Wax the floor"); w.until("Add “Wax the floor”"); w.type("\r"); w.until("(?s)Open\\n.*Wax the floor.*Done")
+  w.type("Wax the floor"); w.until("Add “Wax the floor”"); w.type("\r"); w.until("(?s)Open[\\s▐]*\\n.*Wax the floor.*Done")
   w.rest(7)  # what he did shows at once for six seconds, and then the list alone says it
-  shown = w.text()
+  shown = re.sub(r"[ ▐]+\n", "\n", w.text())  # the bar of a long talk behind the sheet ends a row
   assert shown.rindex("Wax the floor") < shown.rindex("Done\n") < shown.rindex("Paint the door") and "To review" not in shown, shown
   w.type("\x1b"); w.until("to main +script"); assert "Find or add" not in w.text(), w.text()
 WINDOWS = {"tasks": (_LIST, tasks)}
