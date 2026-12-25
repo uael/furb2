@@ -1,0 +1,90 @@
+alone-46: holds (55.4 s, 25 of processor)
+alone-58: holds (28.0 s, 28 of processor)
+window-8: fails (188.8 s, 66 of processor)
+  promises: holds (15.8 s)
+  codes: holds (1.8 s)
+  brings: holds (28.2 s)
+  frees: holds (1.5 s)
+  lets_go: holds (12.4 s)
+  quietly: holds (12.7 s)
+  spins: holds (25.5 s)
+  updates: holds (22.3 s)
+  decided: holds (9.8 s)
+  discussions_row: holds (1.4 s)
+  mcp_signs: holds (3.9 s)
+  sorts_all: holds (9.9 s)
+  rewinds_bare: FAULT 'esc again to rewind' did not come in 90 s:
+    furb  /tmp/furb-client-1c_quhx5/room   1.0k  no price known
+    ▕ Write two   22:44
+     ▸ Ran echo two > a
+     wrote it
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+    came and went: ● Press a line of the work to see what it did                                               hide
+    came and went: Done         / commands   @ files   ⌃P palette
+  alike: holds (1.3 s)
+  heavy_waits: holds (6.9 s)
+  agent: sees what was planted: 'to writer +script' did not come in 90 s:
+  answers: sees what was planted: 'to ben +script' did not come in 15 s:
+  failed: sees what was planted: a text for the model stands there:
+  idles: sees what was planted: 'show fewer' did not come in 15 s:
+  outage: sees what was planted: 'main waits +next try in 4m \\d\\ds +change the model' did not come in 15 s:
+  settles: sees what was planted: 11 rows stand empty after an answer:
+  unknowns: sees what was planted:   furb  /tmp/furb-client-d9k_ijfq/room                    ≈ 7.5k
+  folded: sees what was planted: 'main asks you +Which door' did not come in 15 s:
+  discussions_typed: sees what was planted: '(?s)Discussions +1 .*why so\\?.*and now\\?' did not come in 15 s:
+  mcp_signs: sees what was planted: 'desk +2 tools' did not come in 15 s:
+  starts: sees what was planted: Mend the roof is not at the top while his choices are read:
+  rewinds_led: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  kits_cost: sees what was planted: 'to main +script' did not come in 15 s:
+  titles: sees what was planted: 'Of Make a red door nothing is left, and Paint the wall blue waits' did not come in 15 s:
+  29 scenarios, 1 faults
+window-14: holds (192.1 s, 70 of processor)
+window-15: holds (116.8 s, 61 of processor)
+alone-25: holds (60.4 s, 137 of processor)
+alone-34: holds (63.2 s, 31 of processor)
+alone-49: holds (55.2 s, 26 of processor)
+alone-35: holds (45.2 s, 46 of processor)
+alone-55: holds (39.7 s, 29 of processor)
+
+window-8: fails (171.8 s, 55 of processor)
+  promises: holds (13.2 s)
+  codes: holds (1.6 s)
+  brings: holds (13.8 s)
+  frees: holds (1.1 s)
+  lets_go: holds (9.9 s)
+  quietly: holds (12.0 s)
+  spins: holds (22.3 s)
+  updates: holds (15.7 s)
+  decided: holds (8.7 s)
+  discussions_row: holds (1.1 s)
+  mcp_signs: holds (3.0 s)
+  sorts_all: holds (9.9 s)
+  rewinds_bare: FAULT 'esc again to rewind' did not come in 90 s:
+    furb  /tmp/furb-client-8mfs75oe/room   1.0k  no price known
+    ▕ Write two   22:48
+     ▸ Ran echo two > a
+     wrote it
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+    came and went: ● Press a line of the work to see what it did                                               hide
+    came and went: Done         / commands   @ files   ⌃P palette
+  alike: holds (1.2 s)
+  heavy_waits: holds (6.0 s)
+  agent: sees what was planted: 'to writer +script' did not come in 90 s:
+  answers: sees what was planted: 'to ben +script' did not come in 15 s:
+  failed: sees what was planted: a text for the model stands there:
+  idles: sees what was planted: 'show fewer' did not come in 15 s:
+  outage: sees what was planted: 'main waits +next try in 4m \\d\\ds +change the model' did not come in 15 s:
+  settles: sees what was planted: 11 rows stand empty after an answer:
+  unknowns: sees what was planted:   furb  /tmp/furb-client-85ofwg4b/room                    ≈ 7.5k
+  folded: sees what was planted: 'main asks you +Which door' did not come in 15 s:
+  discussions_typed: sees what was planted: '(?s)Discussions +1 .*why so\\?.*and now\\?' did not come in 15 s:
+  mcp_signs: sees what was planted: 'desk +2 tools' did not come in 15 s:
+  starts: sees what was planted: Mend the roof is not at the top while his choices are read:
+  rewinds_led: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  kits_cost: sees what was planted: 'to main +script' did not come in 15 s:
+  titles: sees what was planted: 'Of Make a red door nothing is left, and Paint the wall blue waits' did not come in 15 s:
+  29 scenarios, 1 faults
