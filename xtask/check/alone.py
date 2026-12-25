@@ -114,7 +114,7 @@ def judged(base, those):
     said = "red with the kits of furb too, so no fault of this world" if own else "red once and not again" if not why else "red, as it must be" if one[1] else "FAULT"
     print(f"{tell(one)}: {said}{': ' + (own or why).splitlines()[-1][:400] if own or why else ''}{chr(10) + (own or why)[-1200:] if (own or why) and not one[1] else ''}", flush=True)
     if why and not own: faults.append(one)
-  with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as pool: [*pool.map(each, [one for one in those if one not in held])]
+  with concurrent.futures.ThreadPoolExecutor(2 if os.environ.get("CI") else os.cpu_count() or 4) as pool: [*pool.map(each, [one for one in those if one not in held])]
   return faults
 
 def main():
