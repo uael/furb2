@@ -1,5 +1,5 @@
 //! work: what an agent waits for or computes. Each piece is a future of the loop, and what blocks runs on another thread.
-use crate::{crash, disk::note, Fault, Result, build, call, far, look};
+use crate::{crash, disk::note, Fault, Result, build, call, look, session::Session};
 use compio::runtime::spawn_blocking;
 use foldhash::quality::FixedState;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
@@ -8,26 +8,32 @@ use furb_machine::{files::{self, Basis, Change, FRONT, Got, Kept, Outcome}, job:
 use memmap2::MmapMut;
 use rustix::param::page_size;
 use serde_json::{Value, json, value::RawValue};
-use std::{cell::Cell, fs, hash::{BuildHasher as _, Hasher as _}, io, iter, os::unix::fs::FileExt as _, path::{Path, PathBuf}, rc::Rc};
+use std::{cell::Cell, fs, hash::{BuildHasher as _, Hasher as _}, io, iter, os::unix::fs::FileExt as _, path::{Path, PathBuf}, pin::Pin, rc::Rc};
+
+/// A piece of work with what its end changes in an agent or in its host.
+pub(crate) type Rare<S> = Pin<Box<dyn Future<Output = Then<S>>>>;
+pub(crate) type Then<S> = Box<dyn FnOnce(&mut S) -> Result<()>>;
+
+/// Work that says at its one call what it waits for and what its end changes. What each step, command or message brings stands in an enum in place of
+/// that, since this takes two boxes from the allocator.
+#[expect(clippy::disallowed_methods, reason = "it is stored, and its type has no name")]
+pub(crate) fn rare<S: 'static, T: 'static>(waits: impl Future<Output = T> + 'static, then: impl FnOnce(&mut S, T) -> Result<()> + 'static) -> Rare<S> {
+  Box::pin(async move {
+    let got = waits.await;
+    Box::new(move |one: &mut S| then(one, got)) as Then<S>
+  })
+}
 
 /// What an agent waits for.
 pub(crate) enum Task {
-  Open(Box<Snapshot>),
   Step { sandbox: Box<Sandbox>, step: Step },
-  /// Find what changed in the memory since these prints, for a save. The agent lends its memory for that long.
-  Copy { sandbox: Box<Sandbox>, prints: Vec<u64>, row: i64, at: f64, by: String },
-  /// What changed in the memory since the last save, for the file beside this log.
-  Save { log: PathBuf, memory: Memory },
   Lay { call: String, folder: PathBuf, made: Made, work: Work },
   Job { call: String, folder: PathBuf, work: Work },
   /// What holds up the thread that does it, and gives the end of a call.
   Apart { call: String, work: Box<dyn FnOnce() -> Outcome<Got> + Send> },
-  /// A line for an agent of another session.
-  Far { call: String, session: String, line: Value, way: far::Way },
-  Plan { call: String, real: PathBuf, new: call::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String, String)> },
   Spare(Spare),
-  /// The folders of jobs whose end the log holds leave the disk.
-  Clear(Vec<PathBuf>),
+  /// What comes seldom, by [`rare`].
+  Rare(Rare<Session>),
 }
 
 /// What a job is for, which says how its end is read.
@@ -39,19 +45,12 @@ pub(crate) enum Work {
 
 /// The end of a [`Task`], with all that it took along.
 pub(crate) enum Done {
-  Opened(Result<Opened>),
   Stepped { sandbox: Box<Sandbox>, step: Step, said: Result<(), Stopped> },
-  /// The sandbox again, with the prints of its pages now and what a save writes. With an error it is lost.
-  Copied(Outcome<(Box<Sandbox>, Vec<u64>, Memory)>),
-  Saved(Outcome<()>),
   Laid { call: String, got: Outcome<()>, work: Work },
   Ended { call: String, got: Outcome<Got> },
-  /// The last line that came of one for another session.
-  Told { call: String, line: Value },
-  Planned { call: String, change: Change },
   /// A spare was read whole, with what is wrong in the log that it came from.
   Spared(Outcome<Option<Damage>>),
-  Cleared,
+  Rare(Then<Session>),
 }
 
 /// What a sandbox opens from: the memory beside its log over the snapshot that its texts gave, and the events since.
@@ -95,19 +94,20 @@ fn print(page: &[u8]) -> u64 {
   print.finish()
 }
 
-/// The pages of a memory after this step that differ from those of `before`, with the prints of all. `before` is of what this memory held since its
-/// file was mapped, so only what was written since is read.
-fn copied(whole: &[u8], before: &[u64], (row, at): (i64, f64), by: String) -> io::Result<(Vec<u64>, Memory)> {
+/// The sandbox again, with the prints of its pages now, and for a save those that differ from `before`. That is of what its memory held since its file
+/// was mapped, so only what was written since is read. With an error the sandbox is lost.
+pub(crate) fn copied(sandbox: Box<Sandbox>, before: &[u64], (row, at): (i64, f64), by: String) -> Outcome<(Box<Sandbox>, Vec<u64>, Memory)> {
+  let whole = sandbox.memory();
   let own = files::written(whole, PAGE).into_iter().zip(before.iter().map(Some).chain(iter::repeat(None)));
   let new: Vec<u64> = whole.chunks(PAGE).zip(own).map(|(page, own)| if let (false, Some(old)) = own { *old } else { print(page) }).collect();
   let places = whole_pages(&new, before, page_size().div_ceil(PAGE));
   // No `Vec`: macOS counts a large buffer that was freed as the process's own for good, 145 MB of them after 20 agents.
-  let mut bytes = MmapMut::map_anon(places.len() * PAGE)?;
+  let mut bytes = MmapMut::map_anon(places.len() * PAGE).map_err(|why| why.to_string())?;
   for (page, to) in places.iter().filter_map(|at| whole.chunks(PAGE).nth(*at)).zip(bytes.chunks_mut(PAGE)) {
     to.copy_from_slice(page);
   }
-  let sum = sum(&new);
-  Ok((new, Memory { row, at, by, size: whole.len(), sum, places, bytes }))
+  let memory = Memory { row, at, by, size: whole.len(), sum: sum(&new), places, bytes };
+  Ok((sandbox, new, memory))
 }
 
 /// The places where the prints differ, with each other place of the same `part`, a page of the machine. A write of less than one reads the rest
@@ -156,16 +156,10 @@ pub(crate) async fn apart<T: Send + 'static>(work: impl FnOnce() -> Outcome<T> +
 
 pub(crate) async fn run(task: Task) -> Done {
   match task {
-    Task::Open(from) => Done::Opened(opened(*from).await),
     Task::Step { mut sandbox, step } => {
       let said = sandbox.step(step.at, step.row, step.event.said.as_bytes()).await;
       Done::Stepped { sandbox, step, said }
     }
-    Task::Copy { sandbox, prints, row, at, by } => Done::Copied(apart(move || {
-      let (prints, memory) = copied(sandbox.memory(), &prints, (row, at), by).map_err(|why| why.to_string())?;
-      Ok((sandbox, prints, memory))
-    }).await),
-    Task::Save { log, memory } => Done::Saved(apart(move || memory.save(&log).map_err(|why| why.to_string())).await),
     Task::Lay { call, folder, made, work } => {
       let got = apart(move || {
         let Made { mut spec, file: (name, text), scratch } = made;
@@ -184,30 +178,21 @@ pub(crate) async fn run(task: Task) -> Done {
       Done::Laid { call, got, work }
     }
     Task::Spare(spare) => Done::Spared(apart(move || Log::prove(&spare).map_err(|why| why.to_string())).await),
-    Task::Clear(old) => {
-      let stays = |folder: &PathBuf| job::clear(folder).err().map(|why| format!("{} stays until the next look: {why}", folder.display()));
-      if let Err(why) = apart(move || old.iter().filter_map(stays).reduce(|all, one| format!("{all}\n{one}")).map_or(Ok(()), Err)).await {
-        note(&why);
-      }
-      Done::Cleared
-    }
     Task::Job { call, folder, work } => Done::Ended { got: worked(folder, work).await, call },
     Task::Apart { call, work } => Done::Ended { call, got: apart(work).await },
-    Task::Far { call, session, line, way } => Done::Told { line: far::says(&session, &line, way).await, call },
-    Task::Plan { call, real, new, basis, was } => {
-      let planned = apart(move || {
-        if let Some((path, before, after, mark)) = was && files::stands(&path, before.as_deref(), &after, &mark)? {
-          return Ok(Err(Got { value: json!({"before": before}), seen: vec![(path.display().to_string(), after)] }));
-        }
-        files::plan(real, &new.path, new.text, &basis).map(Ok)
-      }).await;
-      match planned {
-        Ok(Ok(change)) => Done::Planned { call, change },
-        Ok(Err(got)) => Done::Ended { call, got: Ok(got) },
-        Err(why) => Done::Ended { call, got: Err(why) },
-      }
-    }
+    Task::Rare(work) => Done::Rare(work.await),
   }
+}
+
+/// A write as it was planned before a kill: its file, the digests of what stood there and of the new text, and the mark of its files beside.
+pub(crate) type Was = (PathBuf, Option<String>, String, String);
+
+/// The change that a write makes, or its end when it stood there whole before a kill.
+pub(crate) fn planned(real: PathBuf, new: call::Write, basis: &Basis, was: Option<Was>) -> Outcome<Result<Change, Got>> {
+  if let Some((path, before, after, mark)) = was && files::stands(&path, before.as_deref(), &after, &mark)? {
+    return Ok(Err(Got { value: json!({"before": before}), seen: vec![(path.display().to_string(), after)] }));
+  }
+  files::plan(real, &new.path, new.text, basis).map(Ok)
 }
 
 /// What the disk holds of an agent: its saved memory with the prints of its pages, and the events since.
@@ -313,7 +298,6 @@ async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use compio::runtime::Runtime;
   use furb_machine::files::digest;
   use std::{env, process};
 
@@ -337,8 +321,7 @@ mod tests {
     for before in [None, Some(digest(b"old"))] {
       let new: call::Write = serde_json::from_str(r#"["write", null, "p", "new", ".", null]"#).unwrap();
       let was = Some((path.clone(), before.clone(), digest(b"new"), "one".to_owned()));
-      let done = Runtime::new().unwrap().block_on(run(Task::Plan { call: "write1".to_owned(), real: path.clone(), new, basis: Basis::Seen(before.clone()), was }));
-      let Done::Ended { got: Ok(got), .. } = done else { panic!("the text stands, so the write has ended") };
+      let Ok(Err(got)) = planned(path.clone(), new, &Basis::Seen(before.clone()), was) else { panic!("the text stands, so the write has ended") };
       assert_eq!(got.value, json!({"before": before}));
     }
     fs::remove_file(&path).unwrap();

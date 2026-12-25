@@ -36,7 +36,7 @@ fn a_reply_is_kept_whatever_its_provider_says_of_the_cost() {
     let [name] = &*hears(&mut log, row, (None, r#"["message","@ada","","","hi"]"#), &[r#"["reply","room","m",0,[]]"#]) else { panic!("no reply is open") };
     let said = format!(r#"["done","{name}",["pass",3,{cost}],null]"#);
     if row % 4 == 1 { log.stop(name, &said).unwrap(); } else { hears(&mut log, row + 2, (Some(&format!("done {name}")), &said), &[]); }
-    assert!(log.open_calls().unwrap().is_empty(), "the reply that cost {cost} never ended");
+    assert_eq!(log.about().unwrap()["open"], 0, "the reply that cost {cost} never ended");
     row += 3;
   }
   assert!(serde_json::from_str::<serde_json::Value>(&log.works().unwrap()).is_ok(), "{}", log.works().unwrap());

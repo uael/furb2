@@ -214,6 +214,13 @@ fn lay(like: &Path, at: &Path, text: &[u8]) -> io::Result<()> {
   whole.or_else(|why| cleared(at).and(Err(why)))
 }
 
+#[expect(clippy::disallowed_methods, reason = "it writes beside the file and then renames, so a kill leaves a whole one")]
+pub(crate) fn lays(path: &Path, text: &[u8]) -> io::Result<()> {
+  let new = path.with_extension("new");
+  fs::write(&new, text)?;
+  fs::rename(new, path)
+}
+
 pub(crate) fn room(path: &Path) -> io::Result<u64> {
   let disk = statvfs(path)?;
   Ok(disk.f_bavail.saturating_mul(disk.f_frsize))

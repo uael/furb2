@@ -22,17 +22,13 @@ impl Session {
       _ => Err("say /clear, /clear stop or /clear back".to_owned()),
     };
     let busy = if stops { Vec::new() } else { self.under_way()? };
-    match to {
-      Ok(row) if busy.is_empty() => {
+    match to.and_then(|row| if busy.is_empty() { Ok(row) } else { Err(format!("{} is still working, so nothing changed. /clear{} stop stops this first: {}", self.name, words.trim_end(), busy.join(", "))) }) {
+      Ok(row) => {
         if self.asleep.is_some() {
           self.dozes(None)?;
         }
         let model = self.named();
         self.leads(Way { to: row, model: Some(model), event, ..Way::default() })
-      }
-      Ok(_) => {
-        self.tell(&event, Err(format!("{} is still working, so nothing changed. /clear{} stop stops this first: {}", self.name, words.trim_end(), busy.join(", "))));
-        Ok(())
       }
       Err(why) => {
         self.tell(&event, Err(why));
@@ -59,8 +55,8 @@ impl Session {
 
   /// When the last thing that the agent heard is that it came back by the word of somebody, people read who said it and the way to undo it. The log
   /// alone says whether that is still to be told, so a kill between the two loses nothing.
-  pub(super) fn tells_way(&mut self) -> Result<()> {
-    let Some((row, key)) = self.log.returned()? else { return Ok(()) };
+  pub(super) fn tells_way(&mut self, returned: Option<(i64, String)>) -> Result<()> {
+    let Some((row, key)) = returned else { return Ok(()) };
     let (who, name) = (key.split(' ').next().unwrap_or_default(), &self.name);
     let text = match self.log.heard_since_birth(Some(row))? {
       Some((_, many)) if self.log.heard_since_birth(None)?.is_none() => format!("{who} began {name} anew. What was said before, {many} in all, is set aside and not deleted: /clear back {row} brings it back."),

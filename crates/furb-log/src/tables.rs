@@ -3,7 +3,7 @@
 use crate::{Birth, Fault, Log, Result, events::digested, memory, spares};
 use furb_machine::files;
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension as _, config::DbConfig, params};
-use std::{cell::OnceCell, collections::BTreeMap, fs, io::{self, Read as _, Write as _}, mem, path::{Path, PathBuf}, sync::Weak};
+use std::{cell::OnceCell, collections::BTreeMap, fs, io::{self, Write as _}, mem, path::{Path, PathBuf}, sync::Weak};
 
 /// The version of the tables, as `user_version` of the file. A log of another version is refused and stays as it is, so a new one leaves each log
 /// that stands behind. A new table needs none, since each start makes the tables that are missing, and neither does another view [`ENTRY`].
@@ -11,9 +11,6 @@ const VERSION: i64 = 6;
 
 /// What says that a file is a log of furb, as `application_id` of the file: the letters `furb`.
 const FURB: i32 = i32::from_be_bytes(*b"furb");
-
-/// How each file of SQLite begins.
-const SQLITE: &[u8] = b"SQLite format 3\0";
 
 /// The file with the last commits goes into the log once it is longer than this, in bytes. Each log has one of this length for good.
 const LARGE: usize = 1 << 18;
@@ -42,20 +39,26 @@ pub(crate) fn open(path: &Path) -> Result<Log> {
   if !path.exists() {
     spares::back(path)?;
   }
-  if let Some(what) = foreign(path)? {
-    return Err(Fault(format!("{} {what}. furb changed nothing. Put the log of this agent back there, or move the folder of its session away to begin a new one", path.display())));
-  }
-  let log = Log { db: OnceCell::new(), path: path.to_owned(), spared: spares::last(path), proof: Weak::new(), synced: None, cut: BTreeMap::new() };
+  let log = closed(path);
   log.db()?;
   Ok(log)
 }
 
-/// Opens a file that is a log or is still empty, and makes the tables that are missing. A log of another version stays as it is.
+pub(crate) fn closed(path: &Path) -> Log {
+  Log { db: OnceCell::new(), path: path.to_owned(), spared: spares::last(path), proof: Weak::new(), synced: None, cut: BTreeMap::new() }
+}
+
+/// Opens a log and makes the tables that are missing. A file of another program, or a log of another version, stays as it is.
 fn ready(path: &Path) -> Result<Connection> {
   let mut db = Connection::open(path)?;
-  let (version, stands): (i64, bool) = db.query_row("select user_version, exists(select 1 from sqlite_master) from pragma_user_version", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
-  if stands && version != VERSION {
-    return Err(Fault(format!("{}: this log has the version {version}, and this furb knows {VERSION} alone. It stays as it is: start the furb that made it, or move the folder of its session away to begin a new one", path.display())));
+  let what = match db.query_row("select application_id, user_version from pragma_application_id, pragma_user_version", [], |r| Ok((r.get(0)?, r.get(1)?))) {
+    Ok((FURB, VERSION)) => None,
+    Ok((FURB, version)) => Some(format!("has the version {version}, and this furb knows {VERSION} alone")),
+    Ok(_) => Some("is no log of furb".to_owned()),
+    Err(why) => Some(format!("cannot be read: {why}")),
+  };
+  if let Some(what) = what {
+    return Err(Fault(format!("{} {what}. furb changed nothing. Start the furb that made it, put the log of this agent back there, or move the folder of its session away to begin a new one", path.display())));
   }
   db.execute_batch(COMMITS)?;
   let to = db.transaction()?;
@@ -64,11 +67,6 @@ fn ready(path: &Path) -> Result<Connection> {
     to.execute_batch(&format!("drop view if exists entry; {ENTRY};"))?;
   }
   to.execute_batch(TABLES)?;
-  // To write them costs a sync of the disk, also when nothing changes, and a session opens each of its logs at each start.
-  if !stands {
-    to.pragma_update(None, "application_id", FURB)?;
-    to.pragma_update(None, "user_version", VERSION)?;
-  }
   to.commit()?;
   Ok(db)
 }
@@ -138,27 +136,19 @@ pub(crate) fn fold(log: &Path) -> Result<()> {
 pub(crate) fn damage(path: &Path) -> Result<Option<String>> {
   // SQLite alone looks into it: this process can have the log open, and to close a file of its own there would free its locks.
   let db = Connection::open(path)?;
-  let ours = db.query_row("pragma application_id", [], |r| r.get(0)).map(|id: i32| id == FURB);
-  match ours.and_then(|ours| if ours { db.query_row("pragma quick_check(1)", [], |r| r.get::<_, String>(0)) } else { Ok("it is no log of furb".to_owned()) }) {
+  match ours(&db).and_then(|ours| if ours { db.query_row("pragma quick_check(1)", [], |r| r.get::<_, String>(0)) } else { Ok("it is no log of furb".to_owned()) }) {
     Ok(said) => Ok((said != "ok").then(|| format!("is damaged: {said}"))),
     Err(why) if matches!(why.sqlite_error_code(), Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)) => Ok(Some(format!("is damaged: {why}"))),
     Err(why) => Err(why.into()),
   }
 }
 
-/// Why a file is no log of furb, by how it begins, or nothing when it is one. It changes nothing in it.
-pub(crate) fn foreign(path: &Path) -> Result<Option<String>> {
-  let mut head = Vec::new();
-  fs::File::open(path).and_then(|file| file.take(72).read_to_end(&mut head)).map_err(Fault::at(path))?;
-  let id = match head.last_chunk() {
-    Some(id) if head.len() == 72 && head.starts_with(SQLITE) => i32::from_be_bytes(*id),
-    _ => return Ok(Some(format!("is no log of furb: it begins with {:?}", String::from_utf8_lossy(head.get(..head.len().min(24)).unwrap_or_default())))),
-  };
-  Ok((id != FURB).then(|| "is a database of another program".to_owned()))
-}
+pub(crate) fn ours(db: &Connection) -> rusqlite::Result<bool> { db.query_row("pragma application_id", [], |r| Ok(r.get::<_, i32>(0)? == FURB)) }
 
 pub(crate) fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> {
   whole(path, |new| {
+    // The disk need not hold it yet: it gets its name only once it is whole.
+    Connection::open(new)?.execute_batch(&format!("pragma synchronous = off; begin; pragma application_id = {FURB}; pragma user_version = {VERSION}; commit;"))?;
     let db = ready(new)?;
     digested(&db, base, texts)?;
     db.execute("insert into life(one, base, chance, made, first) values(1, ?, random(), ?, ?)", params![base, birth.made, birth.first])?;

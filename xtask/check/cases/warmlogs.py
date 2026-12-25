@@ -3,8 +3,14 @@ def warmlogs(s):
   import ctypes, mmap, os, sqlite3, subprocess, sys
   warm = lambda *place: subprocess.run([s.program, "warm", *map(str, place)], env=s.env, cwd=s.folder, capture_output=True, text=True, timeout=120)
   law((got := warm()).returncode == 0 and got.stdout, "a session that was started from a folder with no session of its own takes no newer furb:", got.stderr[-400:])
-  if sys.platform != "linux": return  # only there can a check have the system let go of what it holds of a file
-  s.answer(s.ask("a", "answer(1)")); s.rest(); s.end(); log = s.place / "main/log"
+  s.answer(s.ask("lives", "answer(await start_agent('kid'))")); s.until("the creation of kid", 40, lambda: s.created("kid")); s.rest(); s.end()
+  law((got := warm(s.place)).returncode == 0, "it does not read the logs:", got.stderr[-400:])
+  for kid in "main", "kid":
+    # The furb that takes over reads this file alone, so it stands still for no log.
+    law((file := s.place / kid / "begins1.json").exists() and json.loads(file.read_text())[1]["last"][0] == s.rows("select max(row) from log", kid)[0][0], "beside the log of", kid, "stands not what a start asks")
+  if sys.platform != "linux": return s.begin_again()  # only there can a check have the system let go of what it holds of a file
+  for kid in "main", "kid": (s.place / kid / "begins1.json").unlink()
+  log = s.place / "main/log"
   db = sqlite3.connect(log); db.execute("pragma wal_checkpoint(truncate)").fetchall(); db.close()
   def held():
     """How many pages of the log are in memory."""

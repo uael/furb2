@@ -19,7 +19,8 @@ def openlogs(s):
   law("kept" in s.send({"key": "choice", "to": "one", "choose": True})[0] and (first := word()).get("agent") == "one", "a word to nobody goes not to who was chosen"); s.rest()
   for kid in kids: law("kept" in (got := s.send({"key": f"end {kid}", "to": kid, "end": "keep"})[0]), "it does not end:", got)
   s.rest(); closed("once they ended")
-  s.again(); s.rest(); closed("after a start")
+  was = opened(); s.again(); still(); closed("after a start")
+  law(opened() == was, "a start opened the logs of", [kid for kid, old, new in zip(kids, was, opened()) if old != new], "that ended before it")
   # What a window reads as it opens is the end of the talk, and the list of all agents: that opens none of them.
   law(s.answer(s.ask("main", "say('the last word')\nanswer([m['name'] for m in await agents()])")) == ["main"], "who lives:", s.said("answer")); s.rest()
   was = opened()
@@ -37,9 +38,11 @@ def openlogs(s):
   law({one["agent"] for one in past["past"] if one["said"][0] == "say"} == {"main", *kids} and past["before"] is None, "the past of all shows", past)
   law("walrus of two" in s.answer(s.ask("reads", "answer(str(await read('agent://two')))")), "what one of them did is lost"); still()
   law(opened() != was, "a read opened no log, so this proves nothing"); closed("after a read")
+  old = {kid: (s.place / kid / "begins1.json").read_bytes() for kid in kids}
   law((got := word()) == first, "a word to nobody that comes again after a kill, once its agent ended, gets", got, "and not", first); still(); closed("after that word")
   # A word of a person opens one again with all that it knew, for good.
   s.send({"key": "back", "to": "two", "say": "are you there"})
   law(s.answer(s.ask("knows", "answer(animal)", to="two"), "two", most=40) == "walrus of two", "it came back without its past"); s.rest()
   law(held() == ["main", "two"], "of one that lives again and two that ended these are open:", held())
-  s.again(); law(s.answer(s.ask("still", "answer(animal)", to="two"), "two", most=40) == "walrus of two", "after a kill it lost its past")
+  s.end(); (s.place / "two/begins1.json").write_bytes(old["two"]); s.begin_again()  # it still says that this one ended
+  law(s.answer(s.ask("still", "answer(animal)", to="two"), "two", most=40) == "walrus of two", "after a kill it lost its past, or an old file beside its log was believed")

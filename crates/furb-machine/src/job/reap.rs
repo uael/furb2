@@ -1,21 +1,19 @@
 //! The children that this process had before another program took its place. It keeps them over an `exec`, and nobody in it holds a handle of theirs.
 
-use rustix::{io::{Errno, retry_on_intr}, process::{Pid, WaitOptions, wait, waitpid}};
-use std::{io, process::{self, Command}, thread};
+use rustix::{io::{Errno, retry_on_intr}, process::{WaitOptions, wait, waitpid}};
+use super::processes::children;
+use std::{io, thread};
 
 #[expect(clippy::disallowed_methods, reason = "nothing runs here yet that a wait could stop, and each thread ends with its child")]
 pub(crate) fn reap() -> io::Result<()> {
   if !ended()? {
     return Ok(());
   }
-  // Without this program they stay until the next one that takes this place.
-  let Ok(living) = Command::new("pgrep").arg("-P").arg(process::id().to_string()).output() else { return Ok(()) };
-  // One that ended before the list was made does not stand in it.
-  ended()?;
-  for child in String::from_utf8_lossy(&living.stdout).lines().filter_map(|line| Pid::from_raw(line.trim().parse().ok()?)) {
+  for child in children() {
     thread::spawn(move || retry_on_intr(|| waitpid(Some(child), WaitOptions::empty())));
   }
-  Ok(())
+  // One that ended before the list was made does not stand in it.
+  ended().map(drop)
 }
 
 /// Takes the end of each child that is over, and says whether another one lives.

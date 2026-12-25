@@ -46,7 +46,7 @@ impl<F: Future<Output = Came>> Room<F> {
     // This client reads only between two turns of the loop, so all that the first line brings must fit, or each 8 KB of it waits for the next look at the files.
     set_socket_send_buffer_size(&listener, 1 << 20).unwrap();
     let mut work = Pool::new();
-    work.push(run(Job::Accept(Rc::new(listener))));
+    work.push(run(accepts(Rc::new(listener))));
     let client = Socket::connect(&socket).unwrap();
     client.set_nonblocking(true).unwrap();
     set_socket_recv_buffer_size(&client, 1 << 20).unwrap();

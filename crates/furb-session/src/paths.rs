@@ -2,11 +2,11 @@
 //!
 //! All that stands in the folder of an agent is kept as a list, since git takes seconds for 100,000 files and a key waits for none. A folder that
 //! he names is read from the disk as he asks.
-use crate::work::apart;
-use compio::{io::AsyncReadExt as _, process, time::timeout};
+use crate::{look::printed, work::apart};
+use compio::process::Command;
 use furb_machine::files::Outcome;
 use nucleo_matcher::{Config, Matcher, Utf32Str, pattern::{Atom, AtomKind, CaseMatching, Normalization}};
-use std::{cmp::Reverse, collections::HashSet, fs, io, ops::Range, path::{Component, Path, PathBuf}, process::Stdio, time::{Duration, SystemTime}};
+use std::{cmp::Reverse, collections::HashSet, fs, io, ops::Range, path::{Component, Path, PathBuf}, time::{Duration, SystemTime}};
 
 /// The most paths of an answer, and how many files that changed stand before all else while he typed no letter.
 const MOST: usize = 100;
@@ -190,30 +190,16 @@ impl Listed {
   }
 }
 
-/// What git holds of a folder, or nothing where it holds none. It ends once its time or its bytes are over.
+/// What git holds of a folder, or nothing where it holds none, as on a machine with no git, which has files all the same. Its exit code does not
+/// count: it closes its stdout before it ends, and is killed then.
 async fn git(folder: &Path, whole: bool) -> Outcome<Option<String>> {
-  let time = if whole { TIME } else { SOON };
-  let mut command = process::Command::new("git");
-  command.arg("--no-optional-locks").arg("-C").arg(folder).args(["ls-files", "-z", "-t", "--cached"]);
+  let mut command = Command::new("env");
+  command.args(["git", "--no-optional-locks", "-C"]).arg(folder).args(["ls-files", "-z", "-t", "--cached"]);
   if whole {
     command.args(["--others", "--modified", "--deleted", "--exclude-standard"]);
   }
-  let Ok(_) = command.stdin(Stdio::null()).and_then(|it| it.stdout(Stdio::piped())).and_then(|it| it.stderr(Stdio::null()));
-  // A machine with no git has files all the same.
-  let Ok(mut child) = command.spawn() else { return Ok(None) };
-  let Some(stdout) = child.stdout.take() else { return Err("git has no pipe".to_owned()) };
-  let mut stdout = stdout.take(WRITES);
-  let read = timeout(time, stdout.read_to_end(Vec::new())).await;
-  if read.is_err() || stdout.limit() == 0 {
-    child.kill().map_err(|why| format!("git does not end: {why:?}"))?;
-  }
-  let status = child.wait().await.map_err(|why| format!("git: {why}"))?;
-  let Ok(read) = read else { return Err(format!("git took more than {} seconds to name the files", time.as_secs())) };
-  if stdout.limit() == 0 {
-    return Err(format!("git names more than {} MB of files", WRITES >> 20));
-  }
-  read.0.map_err(|why| format!("git: {why}"))?;
-  Ok(status.success().then(|| String::from_utf8_lossy(&read.1).into_owned()))
+  let (told, wrong) = printed("git", command, String::new(), (if whole { TIME } else { SOON }, WRITES)).await?;
+  Ok((wrong.is_empty() || !told.is_empty()).then(|| String::from_utf8_lossy(&told).into_owned()))
 }
 
 /// Where a word of a person looks.

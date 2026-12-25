@@ -1,7 +1,8 @@
 //! keeps: what the owner keeps beside his talk, such as the draft of a message, so that it goes with him from one client to the next.
 //! One file holds it, and no log, no agent and no model reads it.
-use super::{Host, holder, stands::lays};
-use crate::{Result, client::{Client, One, refused}, disk};
+use super::{Host, Told, holder};
+use crate::{Result, client::{Client, One}, disk};
+use furb_machine::files::lays;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, value::RawValue};
 use std::{collections::BTreeMap, fs, io, path::PathBuf};
@@ -63,9 +64,9 @@ impl Keeps {
 
 impl Host {
   /// Keep a value of the owner in the place of the one with the number that he knows, or drop that one.
-  pub(super) fn keep(&mut self, (client, key): (u64, &str), (name, value): (&str, Option<&RawValue>), knows: (u64, Option<&str>)) -> Result<()> {
+  pub(super) fn keep(&mut self, (client, key): (u64, &str), (name, value): (&str, Option<&RawValue>), knows: (u64, Option<&str>)) -> Result<Told> {
     let (was, until) = knows;
-    let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };
+    let Some(one) = self.clients.get_mut(&client) else { return Ok(Ok(None)) };
     let owner = self.people.owner();
     let stood = self.keeps.all.get(name);
     let (is, text, waits) = stood.map_or((0, None, None), |keep| {
@@ -92,6 +93,6 @@ impl Host {
     }
     let is = if value.is_none() { 0 } else if same { is } else { self.keeps.last() };
     let why = why.or_else(|| self.keeps.write().err().map(|why| format!("{}: {why}", self.keeps.path.display())));
-    self.put(client, &why.map_or_else(|| json!({"kept": key, "is": is}).to_string(), |why| refused(key, &why)))
+    Ok(why.map_or_else(|| Ok(Some(json!({"kept": key, "is": is}))), Err))
   }
 }

@@ -12,8 +12,8 @@ use crate::{
   look,
   people::{People, account},
   pool::Pool,
-  session::{setting, Act, BORN, Begun, Session, begun, Stand, Want, born_at, first, flows, named},
-  work::{self, Done, Task, apart},
+  session::{setting, Act, BORN, Session, Stand, Want, born_at, first, flows, named},
+  work::{self, Done, Rare, Task, Then, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
 use furb_agent::Interpreter;
@@ -24,7 +24,7 @@ use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, MAIN, May, Refused, Sta
 use futures_util::{FutureExt as _, select_biased};
 use rustix::net::sockopt::set_socket_send_buffer_size;
 use serde_json::{Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs::{self, File}, future::pending, io, iter::Peekable, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, panic, path::{Path, PathBuf}, pin::{Pin, pin}, rc::Rc, sync::Arc, thread, time::Duration, vec::{Drain, IntoIter}};
+use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs::{self, File}, future::pending, io, iter::{self, Peekable}, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::{Drain, IntoIter}};
 
 mod change;
 mod counts;
@@ -67,40 +67,43 @@ const WENT: usize = 256;
 const SHOWS: usize = 8;
 
 /// What the loop waits for.
-#[expect(clippy::large_enum_variant, reason = "most are work for an agent, and a box for each asks the allocator once more at each step")]
 enum Job {
   /// Work for an agent.
   Of(Rc<str>, Task),
   /// The log of an agent comes onto the disk up to this row, and then what waited for that goes on.
   Sync { agent: Rc<str>, log: PathBuf, row: i64, wants: Vec<Want> },
-  Accept(Rc<UnixListener>),
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8>, most: Option<Duration> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8>, last: bool },
   /// What comes seldom, by [`rare`].
-  Rare(Pin<Box<dyn Future<Output = Then>>>),
+  Rare(Rare<Host>),
 }
 
-/// What the end of a rare piece of work changes.
-type Then = Box<dyn FnOnce(&mut Host) -> Result<()>>;
+/// The same as [`work::rare`] for the host itself.
+fn rare<T: 'static>(waits: impl Future<Output = T> + 'static, then: impl FnOnce(&mut Host, T) -> Result<()> + 'static) -> Job { Job::Rare(work::rare(waits, then)) }
 
-/// A piece of work that says at its one call what it waits for and what its end changes. What each step or message brings stands in [`Job`] and
-/// [`Came`] in place of that, since this takes two boxes from the allocator.
-#[expect(clippy::disallowed_methods, reason = "it is stored, and its type has no name")]
-fn rare<T: 'static>(waits: impl Future<Output = T> + 'static, then: impl FnOnce(&mut Host, T) -> Result<()> + 'static) -> Job {
-  Job::Rare(Box::pin(async move {
-    let got = waits.await;
-    Box::new(move |host: &mut Host| then(host, got)) as Then
-  }))
+/// Each connection that comes to this socket is a client.
+fn accepts(socket: Rc<UnixListener>) -> Job {
+  rare(async move { (socket.accept().await, socket) }, |host, (came, socket)| {
+    host.jobs.push(accepts(socket));
+    if let Ok((stream, _)) = came {
+      let stream = Rc::new(stream);
+      // macOS gives 8 KB, and each part more waits for a round of this loop. When it is refused, only that is so.
+      let _wide = set_socket_send_buffer_size(&*stream, ROOM);
+      host.came += 1;
+      host.clients.insert(host.came, Client::new(Rc::clone(&stream), Caller::new(host.people.owner())));
+      host.jobs.push(Job::Receive { client: host.came, stream, rest: Vec::new(), most: None });
+    }
+    Ok(())
+  })
 }
 
 /// The end of a [`Job`], with all that it took along.
 enum Came {
   Of(Rc<str>, Done),
   Synced { agent: Rc<str>, row: i64, wants: Vec<Want>, got: Outcome<Outcome<()>> },
-  Client { socket: Rc<UnixListener>, stream: Option<UnixStream> },
   Heard { client: u64, lines: Option<(usize, Vec<u8>)> },
   Sent { client: u64, well: bool, bytes: Vec<u8> },
-  Rare(Then),
+  Rare(Then<Host>),
 }
 
 /// What a client hears once no event of these waits: the agent of each, and its key.
@@ -165,16 +168,15 @@ pub(crate) struct Host {
   stood: (Option<(i64, usize)>, Stands),
 }
 
+/// What a client hears at once of what it asked, if anything, or why that cannot be.
+type Told = Outcome<Option<Value>>;
+
 async fn run(job: Job) -> Came {
   match job {
     Job::Of(agent, task) => Came::Of(agent, work::run(task).await),
     Job::Sync { agent, log, row, wants } => {
       let got = apart(move || Log::sync(&log).map(|()| Log::fold(&log).map_err(|why| why.to_string())).map_err(|why| why.to_string())).await;
       Came::Synced { agent, row, wants, got }
-    }
-    Job::Accept(socket) => {
-      let stream = socket.accept().await.ok().map(|(stream, _)| stream);
-      Came::Client { socket, stream }
     }
     Job::Receive { client, stream, rest, most } => Came::Heard { client, lines: receive(&stream, rest, most).await },
     Job::Send { client, stream, bytes, last } => {
@@ -185,26 +187,14 @@ async fn run(job: Job) -> Came {
   }
 }
 
-/// So many threads open the logs at a start.
-const OPENERS: usize = 16;
-
-/// Opens the logs in these folders side by side, and reads what an agent begins with, so it stands in memory for the loop. An open mostly waits
-/// for the disk, which serves many at once: one after the other some hundred agents took most of a start.
-#[expect(clippy::disallowed_methods, reason = "it runs before the loop or beside it, so no future waits meanwhile")]
-fn opened(folders: &[PathBuf]) -> Vec<(&Path, Result<Begun>)> {
-  thread::scope(|all| {
-    #[expect(clippy::needless_collect, reason = "all threads begin before the first one is waited for")]
-    let threads: Vec<_> = (0..OPENERS).map(|from| all.spawn(move || folders.iter().skip(from).step_by(OPENERS).map(|folder| (folder.as_path(), Log::open(&folder.join("log")).and_then(begun))).collect::<Vec<_>>())).collect();
-    threads.into_iter().flat_map(|one| one.join().unwrap_or_else(|why| panic::resume_unwind(why))).collect()
-  })
-}
-
-/// Has the system read what a start asks of each log of this session, so the furb that begins next finds it in memory: on a cold disk 333 logs held
-/// a session for 49 s. It stands in another process than the one that serves, since a file that closes frees all locks of its process. What does
-/// not open stays for that start to say. Where no session stands there is nothing to read: a session took no newer furb since it was started from another folder.
+/// Leaves beside each log of this session what a start asks of it, for the furb that begins next, while the one before still serves: on a cold disk 333
+/// logs held a session for 49 s. It stands in another process than that one, since a file that closes frees all locks of its process. What does not
+/// open stays for that start to say. Where no session stands there is nothing to read: a session took no newer furb since it was started from another folder.
 pub(crate) fn reads(session: &Path) -> Result<()> {
-  let folders: Vec<_> = fs::read_dir(session).into_iter().flatten().flatten().map(|one| one.path()).filter(|one| one.join("log").is_file()).collect();
-  folders.chunks(2 * OPENERS).flat_map(opened).filter_map(|(_, read)| read.ok()).try_for_each(|(mut log, ..)| log.close())
+  let logs: Vec<_> = fs::read_dir(session).into_iter().flatten().flatten().map(|one| one.path().join("log")).filter(|log| log.is_file()).collect();
+  // The first time takes seconds, in which agents go on. Each further one meets those alone, so few are left for the moment at which all wait.
+  let changed = iter::repeat_n(logs, 3).flatten().filter_map(|log| Log::begins(&log).ok()).filter(|(log, _)| log.is_open());
+  changed.map(|(mut log, _)| log.leaves().and(log.close())).reduce(Result::and).unwrap_or(Ok(()))
 }
 
 /// Do this with a log, and once more on its spare when the log proves to be damaged. It gives nothing where none stands, also when a damaged one
@@ -270,8 +260,6 @@ impl Host {
   pub(crate) fn new(places: Places, shipped: Shipped, interpreter: Rc<Interpreter>, build: Build) -> Result<Self> {
     let folder = build.place.clone();
     let main = folder.join(MAIN).join("log");
-    // A person finds his session again in any case, and its agent reads where the rest of its past stands.
-    mended(&main, || Log::open(&main).and_then(|log| log.last().map(drop)))?;
     let config = Arc::new(Config::read(&shipped, &places));
     let running = change::Running::new(&config)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
@@ -282,37 +270,27 @@ impl Host {
     for one in fs::read_dir(host.folder.join(GONE)).into_iter().flatten().flatten() {
       host.jobs.push(bury(&host.folder, one.path())?);
     }
-    if !Log::stands(&main) && !host.folder.join(MAIN).is_file() {
-      host.makes()?;
-      if !host.home.shipped.mine.exists() {
-        host.first_model();
-      }
-    }
     let (mut all, mut missed) = (Vec::new(), Vec::new());
     for one in fs::read_dir(&host.folder).map_err(Fault::at(&host.folder))? {
       all.extend(Some(one.map_err(Fault::at(&host.folder))?.path()).filter(|folder| !folder.is_symlink()));
     }
-    let stand: Vec<PathBuf> = all.iter().filter(|folder| Log::stands(&folder.join("log"))).cloned().collect();
-    for (folder, read) in opened(&stand) {
+    for folder in all.iter().filter(|folder| Log::stands(&folder.join("log"))) {
       let (name, path) = (folder.file_name().unwrap_or_default().to_string_lossy().into_owned(), folder.join("log"));
-      let agent = |read| Session::new(&name, folder.to_owned(), read, Rc::clone(&host.home));
-      let mut read = Some(read);
-      let session = match mended(&path, || read.take().unwrap_or_else(|| Log::open(&path).and_then(begun)).and_then(agent)) {
+      match mended(&path, || Log::begins(&path).and_then(|read| Session::new(&name, folder.to_owned(), read, Rc::clone(&host.home)))) {
         Err(why) if name != MAIN => {
           host.goes_back((&name, "open"), None, &format!("the log of {name} does not open in it: {why}"))?;
           missed.push(shut(folder, &why));
-          continue;
         }
-        got => got?,
-      };
-      let session = match session {
-        None if name == MAIN => {
-          host.makes()?;
-          Some(agent(begun(Log::open(&path)?)?)?)
-        }
-        got => got,
-      };
-      host.agents.extend(session.map(|session| (name, session)));
+        got => host.agents.extend(got?.map(|session| (name, session))),
+      }
+    }
+    // A person finds his session again in any case, and its agent reads where the rest of its past stands.
+    if !host.agents.contains_key(MAIN) && !host.folder.join(MAIN).is_file() {
+      host.makes()?;
+      host.agents.insert(MAIN.to_owned(), Session::new(MAIN, host.folder.join(MAIN), Log::begins(&main)?, Rc::clone(&host.home))?);
+      if !host.home.shipped.mine.exists() {
+        host.first_model();
+      }
     }
     missed.extend(all.iter().filter_map(|folder| gone_for_good(folder)));
     if let Some((key, text)) = crash::told(host.agents.values()) {
@@ -509,6 +487,7 @@ impl Host {
     // Hundreds of agents have ended after a day, so their logs close. What each window asks of all agents is read before.
     for session in self.agents.values_mut().filter(|one| one.ended() && one.log.is_open() && one.late.is_none() && !one.wakes()) {
       session.about()?;
+      session.leaves();
       session.log.close()?;
     }
     Ok(some)
@@ -664,19 +643,20 @@ impl Host {
     self.asks(client, &who, asked)
   }
 
-  /// Tell a client of each agent.
-  fn lists(&mut self, client: u64, key: &str) -> Result<()> {
-    let agents = self.agents.values_mut().map(Session::about).collect::<Result<Vec<_>>>()?;
-    self.put(client, &json!({"seen": key, "agents": agents}).to_string())
+  /// Do what `who` asks as this client, and tell what comes of it at once.
+  fn asks(&mut self, client: u64, who: &str, asked: Result<Asked, Refused>) -> Result<()> {
+    let (key, told) = match asked {
+      Ok(asked) => (asked.key.clone(), self.does(client, who, asked)?),
+      Err(Refused { key, why }) => (key, Err(why)),
+    };
+    match told {
+      Ok(line) => line.map_or(Ok(()), |line| self.put(client, &line.to_string())),
+      Err(why) => self.put(client, &refused(&key, &why)),
+    }
   }
 
-  /// Do what `who` asks as this client.
-  fn asks(&mut self, client: u64, who: &str, asked: Result<Asked, Refused>) -> Result<()> {
+  fn does(&mut self, client: u64, who: &str, Asked { key, to, by, what }: Asked) -> Result<Told> {
     let none = |to: &str| format!("no agent is named {to}");
-    let Asked { key, to, by, what } = match asked {
-      Ok(asked) => asked,
-      Err(Refused { key, why }) => return self.put(client, &refused(&key, &why)),
-    };
     let who = by.as_deref().unwrap_or(who);
     let own;
     // Once the agent `main` was deleted, a word to it is one to nobody.
@@ -686,10 +666,10 @@ impl Host {
       None => { own = if let What::Event(..) | What::Said(_) = what { self.unnamed(who, &key)? } else { self.first() }; (&*own).into() }
     };
     let (said, command, settles) = match what {
-      What::Nothing if client != CALL => return Ok(()),
-      What::Login(name) if let Some(one) = self.clients.get_mut(&client) => { one.login(&name, &self.people); return Ok(()); }
-      What::View { of, before, most } if let Some(one) = self.clients.get_mut(&client) => return view(one, &self.agents, &of, (before.as_ref(), most)),
-      What::Nothing | What::Login(_) | What::View { .. } => return self.put(client, &refused(&key, ONCE)),
+      What::Nothing if client != CALL => return Ok(Ok(None)),
+      What::Login(name) if let Some(one) = self.clients.get_mut(&client) => { one.login(&name, &self.people); return Ok(Ok(None)); }
+      What::View { of, before, most } if let Some(one) = self.clients.get_mut(&client) => return view(one, &self.agents, &of, (before.as_ref(), most)).map(|()| Ok(None)),
+      What::Nothing | What::Login(_) | What::View { .. } => return Ok(Err(ONCE.to_owned())),
       What::Look(look) => {
         if let Some(one) = self.clients.get_mut(&client) { one.looks += 1; }
         let key = key.into_owned();
@@ -701,68 +681,70 @@ impl Host {
           })?;
           host.resume(client)
         }));
-        return Ok(());
+        return Ok(Ok(None));
       }
-      What::Paths { word, folders, outside } => return self.finds((client, key.into_owned()), &to, (word, folders, outside)),
+      What::Paths { word, folders, outside } => return self.finds((client, key.into_owned()), &to, (word, folders, outside)).map(|()| Ok(None)),
       What::Keep { name, value, was, until } => return self.keep((client, &key), (&name, value), (was, until.as_deref())),
-      What::Show(kit, said) => return self.show((client, key.into_owned()), kit, said),
-      What::Agents => return self.lists(client, &key),
-      What::Context(part) => {
-        let line = self.agents.get_mut(&*to).map_or_else(|| Ok(refused(&key, &none(&to))), |session| context(session, &key, part.as_deref()))?;
-        return self.put(client, &line);
+      What::Show(kit, said) => return Ok(Ok(self.show((client, key.into_owned()), kit, said))),
+      What::Agents => {
+        let agents = self.agents.values_mut().map(Session::about).collect::<Result<Vec<_>>>()?;
+        return Ok(Ok(Some(json!({"seen": key, "agents": agents}))));
       }
-      What::People => return self.put(client, &json!({"seen": key, "people": self.people.all()}).to_string()),
+      What::Context(part) => return Ok(match (self.agents.get_mut(&*to), part) {
+        (None, _) => Err(none(&to)),
+        (Some(session), None) => Ok(Some(json!({"seen": key, "context": session.context()?}))),
+        (Some(session), Some(name)) => session.part(&name)?.map(|text| Some(json!({"seen": key, "part": text}))),
+      }),
+      What::People => return Ok(Ok(Some(json!({"seen": key, "people": self.people.all()})))),
       What::Past(row, upto) => {
         let past = self.agents.get(&*to).map(|session| session.past(row, upto)).transpose()?.flatten();
-        return self.put(client, &past.map_or_else(|| refused(&key, &if row == 0 { none(&to) } else { format!("{to} has no row {row}") }), |past| json!({"seen": key, "past": past}).to_string()));
+        return Ok(past.map(|past| Some(json!({"seen": key, "past": past}))).ok_or_else(|| if row == 0 { none(&to) } else { format!("{to} has no row {row}") }));
       }
       // It writes a new log here and now.
-      What::Begin(_) if let Some(why) = &self.full => { let line = refused(&key, why); return self.put(client, &line); }
+      What::Begin(_) if let Some(why) = &self.full => return Ok(Err(why.clone())),
       What::Begin(begin) => return self.begin((format!("{who} {key}"), (client, key.into_owned())), &to, &begin),
       What::End(how) => return self.end((client, &key), &to, how),
       What::Rename(name) => return self.rename((client, key.into_owned()), who, (&to, &name)),
-      What::Choose => { let line = self.choose(&key, who, &to); return self.put(client, &line); }
-      What::Stop => return self.stop((client, &key), who),
+      What::Choose => return Ok(self.choose(&key, who, &to)),
+      What::Stop => return self.stop((client, &key), who).map(Ok),
       What::Event(said, command) => (said, command, Vec::new()),
       What::Said(words) => match self.meant(client != CALL, (who, &key, to), &words)? {
         Ok((reader, said)) => { to = reader; (said, None, Vec::new()) }
-        Err(why) => return self.put(client, &refused(&key, &why)),
+        Err(why) => return Ok(Err(why)),
       },
       What::Answer(name, value) => match self.answered(who, &to, (&name, value))? {
         Ok(said) => (said, None, vec![name.into_owned()]),
-        Err(why) => return self.put(client, &refused(&key, &why)),
+        Err(why) => return Ok(Err(why)),
       },
     };
     self.comes((client, key), (who, client != CALL && by.is_none(), &to), (said, command, settles))
   }
 
   /// Give the agent `to` what somebody says, unless the session does it itself. A person speaks himself, and no agent through him.
-  fn comes(&mut self, (client, key): (u64, Cow<str>), (who, person, to): (&str, bool, &str), (said, command, settles): (String, Option<Cow<str>>, Vec<String>)) -> Result<()> {
-    if let Some(line) = command.as_deref() && self.itself((client, &key), (who, person), line)? {
-      return Ok(());
+  fn comes(&mut self, (client, key): (u64, Cow<str>), (who, person, to): (&str, bool, &str), (said, command, settles): (String, Option<Cow<str>>, Vec<String>)) -> Result<Told> {
+    if let Some(line) = command.as_deref() && let Some(told) = self.itself((client, &key), (who, person), line)? {
+      return Ok(told);
     }
     // A word of an agent waits in the queue of the other one instead.
-    if let Some(why) = self.full.clone().filter(|_| client != CALL) { return self.put(client, &refused(&key, &why)); }
+    if let Some(why) = self.full.clone().filter(|_| client != CALL) { return Ok(Err(why)); }
     // The key names who speaks too, so nobody takes the key of another or one of furb.
     let named = [who, " ", &key].concat();
     // A line that comes again says nothing new, so a session that was put away after it stays there.
     if person && self.archived.exists() && self.agents.get(to).is_some_and(|session| matches!(session.has_heard(&named), Ok(false))) && let Err(why) = fs::remove_file(&self.archived) && why.kind() != io::ErrorKind::NotFound {
       disk::note(&format!("{} stays: {why}", self.archived.display()));
     }
-    let Some(session) = self.agents.get_mut(to) else { return self.put(client, &refused(&key, &format!("no agent is named {to}"))) };
+    let Some(session) = self.agents.get_mut(to) else { return Ok(Err(format!("no agent is named {to}"))) };
     let event = Event { key: Some(named), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
-    session.hear(event, command.as_deref())
+    session.hear(event, command.as_deref()).map(|()| Ok(None))
   }
 
-  /// Whether the session does this command itself. Then it answers the client too, and else an agent takes it.
-  fn itself(&mut self, (client, key): (u64, &str), (who, person): (&str, bool), line: &str) -> Result<bool> {
+  /// What comes of a command that the session does itself. An agent takes each other one.
+  fn itself(&mut self, (client, key): (u64, &str), (who, person): (&str, bool), line: &str) -> Result<Option<Told>> {
     if let ["/allow", name, may] = line.split_whitespace().collect::<Vec<_>>().as_slice() {
-      let told = self.allow(who, key, (name, may))?;
-      self.put(client, &told)?;
-      return Ok(true);
+      return self.allow(who, key, (name, may)).map(Some);
     }
     // Only a person says yes to what a folder brings, and an agent that took this command could not tell who gave it.
-    let Some((TRUST, value, place)) = setting(line).filter(|(_, value, _)| person && !value.is_empty()) else { return Ok(false) };
+    let Some((TRUST, value, place)) = setting(line).filter(|(_, value, _)| person && !value.is_empty()) else { return Ok(None) };
     // A line that comes again, since its answer was lost, says no yes to what came meanwhile. The log knows the first one only once its
     // agent took it, which can be long after the setting changed, so until then the answer is owed and says so.
     let named = format!("trust {who} {key}");
@@ -772,10 +754,7 @@ impl Host {
       let told = if let Some(told) = first.flatten().flatten() { told } else {
         let told = match self.home.config.set(&Wish { key: TRUST.to_owned(), value: json!(value), place: place.to_owned() }) {
           Ok(told) => format!("{told}, by {who}"),
-          Err(why) => {
-            self.put(client, &refused(key, &why))?;
-            return Ok(true);
-          }
+          Err(why) => return Ok(Some(Err(why))),
         };
         self.looked = 0.0;
         self.tell(Some(named), ["@people", &told])?;
@@ -784,7 +763,7 @@ impl Host {
       json!({"kept": key, "text": told}).to_string()
     };
     self.owed.push(Owed { client, told, waits });
-    Ok(true)
+    Ok(Some(Ok(None)))
   }
 
   /// The event for the answer of `who` to a question of the agent `to`, or why it is not his to answer.
@@ -817,9 +796,9 @@ impl Host {
   }
 
   /// Keep that `who` speaks to this agent from now on, and give the line for him.
-  fn choose(&mut self, key: &str, who: &str, to: &str) -> String {
-    let Some(session) = self.agents.get(to).filter(|session| !session.ended()) else { return refused(key, &format!("no agent that lives is named {to}")) };
-    self.people.choose(who, &session.id, format!("{who} {key}")).map_or_else(|why| refused(key, &why), |()| json!({"kept": key, "agent": &*session.name}).to_string())
+  fn choose(&mut self, key: &str, who: &str, to: &str) -> Told {
+    let Some(session) = self.agents.get(to).filter(|session| !session.ended()) else { return Err(format!("no agent that lives is named {to}")) };
+    self.people.choose(who, &session.id, format!("{who} {key}")).map(|()| Some(json!({"kept": key, "agent": &*session.name})))
   }
 
   /// The agent that gets what `who` says, and the event for it: the one that the name in front means, or `to`, that of his line. An agent names
@@ -858,9 +837,9 @@ impl Host {
 
   /// Ask a kit to show something. Who asks for the same while its program runs waits for that one. A client that waits for many is answered at
   /// once, and is still heard, so a program that hangs holds up no message of a person.
-  fn show(&mut self, who: (u64, String), kit: String, said: Value) -> Result<()> {
+  fn show(&mut self, who: (u64, String), kit: String, said: Value) -> Option<Value> {
     if self.shows.values().flatten().filter(|(client, _)| *client == who.0).count() >= SHOWS {
-      return self.put(who.0, &json!({"seen": who.1, "kit": {"why": format!("{SHOWS} programs of kits run for this window already")}}).to_string());
+      return Some(json!({"seen": who.1, "kit": {"why": format!("{SHOWS} programs of kits run for this window already")}}));
     }
     let asked = json!([kit, said]).to_string();
     let waits = self.shows.entry(asked.clone()).or_default();
@@ -869,7 +848,7 @@ impl Host {
       self.jobs.push(rare(async move { look::show(&session, &places, &config, (&kit, &said)).await }, move |host, value| host.shown(&asked, &value)));
     }
     waits.push(who);
-    Ok(())
+    None
   }
 
   /// Give each client that waits for it what a kit shows.
@@ -883,10 +862,10 @@ impl Host {
   /// Change what somebody may do. The session does it itself, so it counts also while an agent computes or cannot go on. What he has no right
   /// to any more ends: his windows, what his commands and his asks still do, and each question that waits for him.
   /// The main agent reads of a change with its next turn, and no model is asked for that.
-  fn allow(&mut self, by: &str, key: &str, right: (&str, &str)) -> Result<String> {
+  fn allow(&mut self, by: &str, key: &str, right: (&str, &str)) -> Result<Told> {
     let (who, [was, may]) = match self.people.allow(by, right, format!("{by} {key}")) {
       Ok(right) => right,
-      Err(why) => return Ok(refused(key, &why)),
+      Err(why) => return Ok(Err(why)),
     };
     if may == May::Nothing {
       for one in self.clients.values_mut().filter(|one| one.caller.who == who) {
@@ -898,11 +877,11 @@ impl Host {
       let told = if may == May::Nothing { format!("the invitation of {who} ended, by {by}") } else { format!("{now}, by {by}") };
       self.tell(Some(format!("right {by} {key}")), ["@people", &told])?;
     }
-    Ok(json!({"kept": key, "text": now}).to_string())
+    Ok(Ok(Some(json!({"kept": key, "text": now}))))
   }
 
   /// End all that goes on in every agent, and name it. A kill can come before an agent kept its stop, so [`Self::pays`] tells it later.
-  fn stop(&mut self, (client, key): (u64, &str), who: &str) -> Result<()> {
+  fn stop(&mut self, (client, key): (u64, &str), who: &str) -> Result<Option<Value>> {
     let (mut names, mut waits) = (Vec::new(), Vec::new());
     for session in self.agents.values_mut() {
       for (name, own) in session.stops(who, key)? {
@@ -912,7 +891,7 @@ impl Host {
     }
     let text = if names.is_empty() { "nothing goes on here".to_owned() } else { format!("stopped {}", names.join(", ")) };
     self.owed.push(Owed { client, told: json!({"kept": key, "text": text}).to_string(), waits });
-    Ok(())
+    Ok(None)
   }
 
   /// Give each answer that is owed and whose events the disk holds now.
@@ -938,22 +917,15 @@ impl Host {
   }
 
   /// Begin an agent, once for each key. Who asks hears its name when its creation stands in its log.
-  fn begin(&mut self, (made, client): (String, (u64, String)), label: &str, begin: &Begin) -> Result<()> {
+  fn begin(&mut self, (made, client): (String, (u64, String)), label: &str, begin: &Begin) -> Result<Told> {
     let known = self.agents.values().find(|session| session.made == made).map(|session| session.id.to_string());
     let name = if let Some(name) = known { name } else {
-      let source = (!begin.source.is_empty()).then(|| find(&self.agents, &begin.source).filter(|source| !source.ended()).ok_or(&begin.source)).transpose();
-      let source = match source {
-        Ok(source) => source,
-        Err(name) => {
-          let line = refused(&client.1, &format!("no agent is named {name}"));
-          return self.put(client.0, &line);
-        }
-      };
+      let source = find(&self.agents, &begin.source).filter(|source| !source.ended());
+      if source.is_none() && !begin.source.is_empty() {
+        return Ok(Err(format!("no agent is named {}", begin.source)));
+      }
       let row = match source.filter(|_| begin.before > 0).map(|source| source.log.moment(begin.before)).transpose()? {
-        Some(None) => {
-          let line = refused(&client.1, &format!("row {} is no moment of {} that a copy can begin before", begin.before, begin.source));
-          return self.put(client.0, &line);
-        }
+        Some(None) => return Ok(Err(format!("row {} is no moment of {} that a copy can begin before", begin.before, begin.source))),
         Some(Some(event)) => event - 1,
         None => begin.row,
       };
@@ -967,23 +939,22 @@ impl Host {
       let first = self.birth((&name, &model, &begin.given), source)?;
       let log = self.folder.join(&name).join("log");
       let session = self.create(&name, Birth { made: &made, first: &first, source: "" }, source.map(|source| (source, row)))
-        .and_then(|()| Session::new(&name, self.folder.join(&name), begun(Log::open(&log)?)?, Rc::clone(&self.home)));
+        .and_then(|()| Session::new(&name, self.folder.join(&name), Log::begins(&log)?, Rc::clone(&self.home)));
       let session = match session {
         Ok(session) => session,
         Err(why) if harmed(&why) => return Err(why),
         // As with too many open files: the others go on, and the next start finds no agent of which nobody heard.
         Err(why) => {
           there(fs::remove_file(&log)).map_err(Fault::at(&log))?;
-          let line = refused(&client.1, &format!("no agent could begin: {why}"));
-          return self.put(client.0, &line);
+          return Ok(Err(format!("no agent could begin: {why}")));
         }
       };
       self.agents.insert(name.clone(), session);
       name
     };
-    let Some(session) = self.agents.get_mut(&name) else { return Ok(()) };
+    let Some(session) = self.agents.get_mut(&name) else { return Ok(Ok(None)) };
     let first = session.log.life()?.first;
-    session.hear(Event { key: Some(made), said: first, client: Some(client), ..Event::default() }, None)
+    session.hear(Event { key: Some(made), said: first, client: Some(client), ..Event::default() }, None).map(|()| Ok(None))
   }
 
   /// Whether an agent can have this name no more. The session keeps files of its own beside the agents, such as its socket. The disk is asked too: it can hold the folder of `main` as that of `Main`, and a log
@@ -993,9 +964,9 @@ impl Host {
   }
 
   /// Give an agent another name. All that has its first one keeps that, and no other agent gets either of the two.
-  fn rename(&mut self, (client, key): (u64, String), who: &str, (to, name): (&str, &str)) -> Result<()> {
+  fn rename(&mut self, (client, key): (u64, String), who: &str, (to, name): (&str, &str)) -> Result<Told> {
     let own = format!("{who} {key}");
-    let Some(session) = self.agents.get(to) else { return self.put(client, &refused(&key, &format!("no agent is named {to}"))) };
+    let Some(session) = self.agents.get(to) else { return Ok(Err(format!("no agent is named {to}"))) };
     // A line that comes again changes nothing, since the agent can have another name since.
     let (was, heard) = (Rc::clone(&session.name), session.kept(&own)?);
     let why = if heard {
@@ -1008,7 +979,7 @@ impl Host {
       self.full.clone()
     };
     if let Some(why) = why {
-      return self.put(client, &refused(&key, &why));
+      return Ok(Err(why));
     }
     if let Some(session) = self.agents.get_mut(to) {
       session.hear(Event { key: Some(own), said: text(&("named", name, who)), client: Some((client, key)), ..Event::default() }, None)?;
@@ -1019,27 +990,26 @@ impl Host {
         }
       }
     }
-    Ok(())
+    Ok(Ok(None))
   }
 
   /// End an agent, or let it rest. One that is gone has ended.
-  fn end(&mut self, (client, key): (u64, &str), to: &str, how: End) -> Result<()> {
+  fn end(&mut self, (client, key): (u64, &str), to: &str, how: End) -> Result<Told> {
     if how != End::Rest && self.agents.values().all(|session| session.ended() || *session.id == *to) {
       let name = self.agents.get(to).map_or(to, |last| &*last.name).to_owned();
-      return self.put(client, &refused(key, &format!("{name} is the last agent of this session, so it stays. Begin another one first, or archive the session")));
+      return Ok(Err(format!("{name} is the last agent of this session, so it stays. Begin another one first, or archive the session")));
     }
     let Some(session) = self.agents.get_mut(to) else {
-      let gone = json!({"kept": key, "agent": to, "row": 0}).to_string();
-      return self.put(client, &if how == End::Rest { refused(key, &format!("no agent is named {to}")) } else { gone });
+      return Ok(if how == End::Rest { Err(format!("no agent is named {to}")) } else { Ok(Some(json!({"kept": key, "agent": to, "row": 0}))) });
     };
     match how {
-      End::Rest => if let Err(why) = session.lay(now())? { return self.put(client, &refused(key, &why)) },
+      End::Rest => if let Err(why) = session.lay(now())? { return Ok(Err(why)) },
       End::Keep => session.finish()?,
       End::Delete => { session.finish()?; session.stand = Stand::Gone; }
     }
     let told = json!({"kept": key, "agent": &*session.name, "row": session.row}).to_string();
     session.wants.push(Want::Tell(client, told));
-    Ok(())
+    Ok(Ok(None))
   }
 
   fn came(&mut self, came: Came) -> Result<()> {
@@ -1062,16 +1032,6 @@ impl Host {
           self.look()?;
         }
         if let Some(session) = self.agents.get_mut(&*agent) { session.took(done)?; }
-      }
-      Came::Client { socket, stream } => {
-        self.jobs.push(Job::Accept(socket));
-        if let Some(stream) = stream.map(Rc::new) {
-          // macOS gives 8 KB, and each part more waits for a round of this loop. When it is refused, only that is so.
-          let _wide = set_socket_send_buffer_size(&*stream, ROOM);
-          self.came += 1;
-          self.clients.insert(self.came, Client::new(Rc::clone(&stream), Caller::new(self.people.owner())));
-          self.jobs.push(Job::Receive { client: self.came, stream, rest: Vec::new(), most: None });
-        }
       }
       Came::Heard { client, lines: Some((end, text)) } => self.heard(client, end, text)?,
       Came::Heard { client, lines: None } => drop(self.clients.remove(&client)),
@@ -1279,14 +1239,6 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
   Ok(())
 }
 
-/// How much of what the model of an agent reads is what, or the text of one part before its turns.
-fn context(session: &mut Session, key: &str, part: Option<&str>) -> Result<String> {
-  Ok(match part {
-    None => json!({"seen": key, "context": session.context()?}).to_string(),
-    Some(name) => session.part(name)?.map_or_else(|why| refused(key, &why), |text| json!({"seen": key, "part": text}).to_string()),
-  })
-}
-
 /// Give a client the end of the past of a view, before the rows that he has. Each agent gives the last of its rows, so one number for each says
 /// where the next part goes on. A copy shows what it took over in its own view alone: beside its source each row would stand twice.
 /// The past of an agent that is not there is told too, as empty: who loads it waits for this line.
@@ -1359,7 +1311,7 @@ fn harmed(why: &Fault) -> bool { ["malformed", "not a database", "disk I/O error
 
 async fn serve(host: &mut Host, socket: UnixListener, once: bool) -> Result<()> {
   let mut work = Pool::new();
-  work.push(run(Job::Accept(Rc::new(socket))));
+  work.push(run(accepts(Rc::new(socket))));
   let (mut gone, mut last) = (pin!(alone(once).fuse()), None::<f64>);
   loop {
     // Who began the run is gone once it was stopped, and the one who stopped it still waits for the word that it did.

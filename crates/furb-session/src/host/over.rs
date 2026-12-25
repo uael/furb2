@@ -25,6 +25,8 @@ impl Host {
       self.build.opened()?;
     }
     if self.build.comes() && self.agents.values().all(Session::rests) {
+      // What the next furb asks of each log is known here in a moment, and there only after the disk, while everybody waits.
+      self.agents.values().filter(|one| one.log.is_open() && one.late.is_none() && one.synced == one.row).for_each(Session::leaves);
       self.build.over()?;
       self.looked = 0.0;
     }

@@ -2,17 +2,10 @@
 use super::{Host, age, rare};
 use crate::{Result, call, disk, session::{Session, placed, short}, work::apart};
 use furb_log::kind;
+use furb_machine::files::lays;
 use furb_protocol::{Stands, State, Talk};
 use serde_json::Value;
 use std::{fs, io, path::Path};
-
-/// Puts a file in its place in one step, for what may be lost with the power: it waits for no disk.
-#[expect(clippy::disallowed_methods, reason = "it writes beside the file and then renames, so a kill leaves a whole one")]
-pub(super) fn lays(path: &Path, text: &[u8]) -> io::Result<()> {
-  let new = path.with_extension("new");
-  fs::write(&new, text)?;
-  fs::rename(new, path)
-}
 
 fn put(path: &Path, mut stands: Stands) -> io::Result<()> {
   for agent in fs::read_dir(path.with_file_name(""))?.collect::<io::Result<Vec<_>>>()? {

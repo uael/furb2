@@ -9,7 +9,7 @@
 //! 1. An agent hears an event and answers with its calls. That is one *step*.
 //! 2. [`Log::record`] keeps the event and the calls together. A kill leaves both in the log or neither.
 //! 3. [`Log::sync`] brings that onto the disk itself. Only then something outside does what the calls ask. Each of them is *open* until a later event names it in [`Event::settles`].
-//! 4. After a restart, [`Log::open_calls`] gives those that are still open, and the work goes on with them.
+//! 4. After a restart, [`Log::begins`] gives those that are still open, and the work goes on with them.
 //!
 //! # Rows and names
 //!
@@ -47,9 +47,11 @@ pub use furb_machine::{Fault, Result};
 use furb_machine::files::Kept;
 use memmap2::MmapMut;
 use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, value::RawValue};
 use std::{cell::OnceCell, collections::{BTreeMap, HashSet}, fs::File, path::{Path, PathBuf}, result, sync::{Arc, Weak}};
 
+mod begins;
 mod calls;
 mod entries;
 mod events;
@@ -147,7 +149,7 @@ pub struct Call<'a> {
 /// ```compile_fail,E0639
 /// let made_up = furb_log::Open { name: "bash1".to_owned(), said: r#"["bash","ls"]"#.to_owned(), state: None };
 /// ```
-#[derive(Debug)]
+#[derive(Debug, Serialize, Deserialize)]
 #[must_use = "a call that nobody starts stays open for ever"]
 #[non_exhaustive]
 pub struct Open {
@@ -184,10 +186,12 @@ pub struct Birth<'a> {
 }
 
 /// An agent, as its log knows it.
+#[derive(Serialize, Deserialize)]
 pub struct Life {
   /// The digest of the texts that it began with.
   pub base: String,
-  /// Those texts: the engine, and each kit.
+  /// Those texts: the engine, and each kit. None in what [`Log::leaves`] left.
+  #[serde(skip)]
   pub texts: String,
   /// When its next timer is due, in seconds since 1970.
   pub clock: Option<f64>,
@@ -199,10 +203,41 @@ pub struct Life {
   pub made: String,
   /// That event.
   pub first: String,
+  /// The row of that event, once the agent heard it.
+  pub born: Option<i64>,
   /// Whether it has ended, so that it only stands to be read.
   pub ended: bool,
   /// When it began, in milliseconds since 1970, or now when it heard nothing yet.
   pub since: i64,
+}
+
+/// All that a start asks of a log, in one go. Many a field is what the function of [`Log`] with its name gives.
+#[derive(Serialize, Deserialize)]
+pub struct Begins {
+  /// The last row, and its time.
+  pub last: (i64, f64),
+  /// Its texts are mostly missing.
+  pub life: Life,
+  /// At the last row.
+  pub called: Option<(String, Option<i64>)>,
+  /// Each one that somebody gave it, the oldest first, also one that a step back undid.
+  pub names: Vec<String>,
+  /// Its model, its folder and what its replies cost, as JSON.
+  pub works: String,
+  /// Each change of one that the agent heard, the oldest first.
+  pub settings: Vec<String>,
+  /// When it came to rest.
+  pub rests: Option<f64>,
+  /// The way back that it is on.
+  pub returned: Option<(i64, String)>,
+  /// The oldest first, so what a kill cut off is taken up again.
+  pub open_calls: Vec<Open>,
+  /// What the list of agents shows of it.
+  pub about: Value,
+  /// Since the birth of the agent.
+  pub first: Option<(String, Option<String>)>,
+  /// Empty for one that lives.
+  pub people: HashSet<String>,
 }
 
 /// The memory of an agent after a step, or the part of it that changed since the last save.
@@ -240,6 +275,14 @@ pub fn asks(kind: &str) -> bool { events::asks(kind) }
 
 /// Files.
 impl Log {
+  /// The log in this file with what its agent begins with. Where [`Log::leaves`] left that beside it and nothing changed since, the log stays closed until the
+  /// next word to it, and nobody looked whether it can be read. So a start takes as long as the work since the last one, and not as the whole past.
+  pub fn begins(path: &Path) -> Result<(Self, Begins)> { begins::begins(path) }
+
+  /// Leaves what its agent begins with in a file beside the log, for the next start, unless one stands there that still fits. All of the log must be on
+  /// the disk: after a loss of power that file would else tell of rows that are gone.
+  pub fn leaves(&self) -> Result<()> { begins::leaves(self) }
+
   /// Closes the files of a log that only stands to be read, and the next word to it opens them again. No sync of it may be under way.
   pub fn close(&mut self) -> Result<()> { tables::close(self) }
 
@@ -343,9 +386,6 @@ impl Log {
 
 /// Calls that something outside must do.
 impl Log {
-  /// Each call that is still open, the oldest first. Each start goes through them, so what a kill cut off is taken up again.
-  pub fn open_calls(&self) -> Result<Vec<Open>> { calls::open_calls(self.db()?) }
-
   /// Keeps what the next start must know of a call. It comes before anything outside changes.
   pub fn state(&self, name: &str, state: &str) -> Result<()> { calls::state(self.db()?, name, state) }
 
@@ -392,9 +432,6 @@ impl Log {
 
   /// Lets go of the questions that it keeps ready, some 60 kB, for an agent that hears nothing for a while. Each comes again with its first use.
   pub fn idles(&self) { tables::idles(self) }
-
-  /// Since when the agent rests, in seconds since 1970.
-  pub fn rests(&self) -> Result<Option<f64>> { life::rests(self.db()?) }
 
   /// Ends the agent. Its memory goes and its rows stay, so a person still reads what it did.
   pub fn end(&mut self) -> Result<()> { life::end(self.db()?) }
@@ -498,18 +535,12 @@ impl Log {
   /// What can be called in the agent as a command: the list that it last gave.
   pub fn commands(&self) -> Result<Option<Value>> { entries::commands(self.db()?) }
 
-  /// Each change of a setting that the agent heard, the oldest first.
-  pub fn settings(&self) -> Result<Vec<String>> { entries::settings(self.db()?) }
-
   /// The name that people gave the agent last before a row, and the row by which it came back to an earlier moment since, where it did not have it.
   pub fn called(&self, row: i64) -> Result<Option<(String, Option<i64>)>> { entries::called(self.db()?, row) }
 
-  /// Each name that somebody gave the agent, the oldest first, also one that a step back undid.
-  pub fn names(&self) -> Result<Vec<String>> { entries::names(self.db()?) }
-
   /// Its model as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens its last
   /// reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told one, and
-  /// `plan` says whether a subscription covers some of them. `rests` is what [`Log::rests`] says.
+  /// `plan` says whether a subscription covers some of them. `rests` is when it came to rest.
   /// `folder` is where its last command ran, as the agent wrote it, or null before the first one.
   pub fn works(&self) -> Result<String> { entries::works(self.db()?) }
 

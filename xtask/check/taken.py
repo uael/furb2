@@ -19,6 +19,7 @@ import window
 from open import Large
 
 EACH, LATE, KEY = 4, 3, 0.15  # seconds: between two steps of an agent, how late one may come, and until a key is seen
+SIZE = 50  # MB for each agent. A disk with no clones, as at GitHub, copies the whole memory for each save: with 150 all waited 14 s for that disk alone
 AROUND = 45  # seconds that count from the moment at which a newer build comes: what it leaves to do comes after it serves
 
 class Taken(Large):
@@ -57,7 +58,7 @@ class Hand(threading.Thread):
   def worst(self, since): return max((took for at, took in self.took if at > since), default=60)
 
 def main(words):
-  given = [int(one) for one in words if one.isdigit()]; agents, size = [*given, *(40, 150)[len(given):]]
+  given = [int(one) for one in words if one.isdigit()]; agents, size = [*given, *(40, SIZE)[len(given):]]
   s, wrong = Taken("taken"), []
   try:
     s.works(); s.fills(size); s.busy(); print("grown", *s.grow(agents), flush=True)

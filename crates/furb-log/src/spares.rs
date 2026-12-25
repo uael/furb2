@@ -11,7 +11,7 @@
 //!
 //! The names of the files say how far this came, so the next start finishes what a kill cut off between any two of them.
 
-use crate::{Damage, Event, Fault, Log, Result, Spare, events, tables::{both, damage, foreign}};
+use crate::{Damage, Event, Fault, Log, Result, Spare, events, tables::{both, damage, ours}};
 use furb_machine::{files, now};
 use rusqlite::Connection;
 use serde_json::json;
@@ -139,7 +139,7 @@ pub(crate) fn mend(log: &Path) -> Result<bool> { Ok(whole(log)?.is_some() && set
 
 pub(crate) fn set_aside(log: &Path) -> Result<bool> {
   // With no spare, a file that furb did not make stays where it is: it can be the only one of its kind.
-  if !log.exists() || damage(log)?.is_none() || (foreign(log)?.is_some() && whole(log)?.is_none()) {
+  if !log.exists() || damage(log)?.is_none() || (whole(log)?.is_none() && !ours(&Connection::open(log)?).unwrap_or(false)) {
     return Ok(false);
   }
   fs::rename(log, damaged(log)).map_err(Fault::at(log))?;

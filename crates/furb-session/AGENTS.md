@@ -28,8 +28,8 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - What an agent was given names no build, or each landing gives it all kits again. A kit is told its folder below `.build` (90), and all sessions share one first snapshot (90).
 - A window gets the last rows of what it shows (88), in the call that sets its place in each log, so none is lost or twice, and the commands of that agent alone.
 - With no `TERM` the daemon asks the login shell for its PATH, once, on the thread that lays the first job (84; always 70).
-- A furb is one folder, program and texts, and `build.json` names the one that serves and the one before (93). A newer one begins by `exec` between two steps. When an agent does not open in it, or its own text fails at a step, the session goes back, whole, says why once and takes it no more. To open a copy of each agent first (30) took 15 to 35 minutes.
-- The one to go back to is 1 to 2 hours old, whatever landed since (88), and `later` is next in its place. The last one before (60) had the fault too in 88 of 100 plays.
+- A furb is one folder, program and texts, and `build.json` names the one that serves and the one before (93). A newer one begins by `exec` between two steps. When an agent does not open in it, or its own text fails at a step, the session goes back, whole, says why once and takes it no more.
+- The one to go back to is 1 to 2 hours old, whatever landed since (88), and `later` is next in its place. The last one before (60) mostly had the fault too.
 - Before it takes over, a newer furb runs once as `furb warm`: its interpreter, one agent, and what its start asks of each log (90; without 60). What fails in the one before too is the fault of the event, by `events` in the note (86; one mark 40).
 - `held` of `furb-machine` gives nobody a lock whose last signer lives, since an `exec` lets go of it (90; a wait in who looks 45).
 - Who deletes a furb leaves each folder that a `build.json` or a `.build` names: `clear` in `land.py`, `sweep` in `install.sh`. With none before, the failed step is undone. A landing of texts alone keeps the build (92).
@@ -37,11 +37,11 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - Of a new text an agent reads the lines that changed, as a turn, so the cache holds (90). A new field of what stays needs a value on its class, since `__init__` runs no second time (82).
 - A session that nobody needs ends its process after ten minutes, the setting `close` (85). `needs_nothing` says what needs it, and in `src/host.rs` each client does. What a command left behind goes on.
 - `"end": "rest"` lets the sandbox go and keeps all else (91). What wakes it stands in `uses`.
-- What a start asks of each log stands in `opened` of `src/host.rs`, on 16 threads (30 s of a cold disk).
+- What a start asks of each log stands beside it in `begins1.json` (92; to ask all logs on 16 threads 40, 7 to 15 s). `furb warm`, `yields` and `release` write it. A new question of a start goes into `Begins` of `furb-log`.
 - 12 sandboxes stay open (`OPEN`, 88; 32 60), together a part of the machine, and an idle one goes after 10 s (`STAYS`). Each way to open one goes through `waits_for_place`, or it holds gigabytes.
 - The words of a person open an agent that ended, and it plays its past (88, 72). An agent, a question and a command open nothing.
 - An agent has no future of its own (84; 48), and its call is a client with the number `CALL` (88).
-- Where an agent stands say `stand`, `halted` and `life` (80; one enum 40; a table of what came and has no step yet 50).
+- Where an agent stands say `stand`, `halted` and `life` (80; one enum 40).
 - A way back opens the old moment first and stops what came later once that stands (92). Meanwhile no save, sleep or tick, as `way` says.
 - Kept at a cut of code: `lose` (90), the four forms of `again` (80), and a second supervisor for a command whose own was killed (80).
-- Behind `@` `nucleo-matcher` seeks in a list that stands in memory (88). A kit in the window (0) takes 94 ms for a key. What can do without the list goes to `opens`, since a new daemon has none for seconds.
+- Behind `@` `nucleo-matcher` seeks in a list that stands in memory (88). What can do without the list goes to `opens`, since a new daemon has none for seconds.
