@@ -180,9 +180,11 @@ def changes_empty(p):
 
 class Told:
   """What the session behind the states answered once, as its file holds it: so no daemon has to begin for an image."""
-  def __init__(self, path): self.told = json.loads(path.read_text())
+  def __init__(self, path): self.told, self.lacks = json.loads(path.read_text()), {}
   def named(asked): return re.sub(r'[^"\\]*/furb-states-\w+|\broom-\w{8}\b', "room", json.dumps(asked, sort_keys=True))  # the folder of each window has a name of its own
-  def answers(self, asked): return self.told.get(Told.named(asked), [])
+  def answers(self, asked):
+    if not (got := self.told.get(name := Told.named(asked), [])) and {"look", "entries"} & {*asked}: self.lacks[name] = "it answered nothing" if name in self.told else "it was never asked"
+    return got
 LIVES = {}
 def serves(door, page, life):
   """The socket of a session for one window, which says the lines of this page."""
@@ -240,8 +242,9 @@ def drawn(name, size, light, plant, real):
     hand.play(steps); w.until(stands, LAST); hand.rest(0.2, 1)
     rows, lit = steady(hand)
     if fault := re.search(r"\w+ of \w+ failed: .*", w.text()): wrong = fault[0].strip()
-  except (AssertionError, ValueError) as why: rows, wrong = hand.rows(), (re.search(r"\w+ of [\w-]+ failed: .*", str(why)) or [str(why).splitlines()[0]])[0].strip()
+  except (AssertionError, ValueError) as why: rows, wrong = hand.rows(), (re.search(r"\w+ of [\w-]+ failed: .*", str(why)) or [str(why)[:3000]])[0].strip()
   finally: caret = hand.caret(); door.close(); w.over()
+  if wrong and (lacks := getattr(life, "lacks", {})): wrong += "".join(f"\n    no answer stands for {name[:300]}: {why}" for name, why in lacks.items())
   return rows, caret, lit, wrong
 
 def stood():
@@ -280,7 +283,7 @@ def states(out, words=(), sizes="", light=False):
   asks = [(name, tuple(map(int, size.split("x"))), light) for name in names for size in (sizes or "x".join(map(str, STATES[name][3] or (100, 30)))).split(",")]
   real = stood(); at = time.monotonic() - began; got = draws(asks, real)
   drew = time.monotonic() - began
-  tiles = [paint.captioned(paint.view(rows, light, paint.em(), caret=caret), f"{name} {size[0]}x{size[1]}: {wrong or STATES[name][0].__doc__.strip()}") for (name, size, _), (rows, caret, _, wrong) in zip(asks, got)]
+  tiles = [paint.captioned(paint.view(rows, light, paint.em(), caret=caret), f"{name} {size[0]}x{size[1]}: {wrong.partition(chr(10))[0] or STATES[name][0].__doc__.strip()}") for (name, size, _), (rows, caret, _, wrong) in zip(asks, got)]
   told = paint.pages(tiles, out)
   print(f"{len(tiles)} states in {time.monotonic() - began:.1f} s, the session behind them {at:.1f}, the windows {drew - at:.1f}", *(f"FAULT {name} {size[0]}x{size[1]}: {wrong}" for (name, size, _), (*_, wrong) in zip(asks, got) if wrong), *told, sep="\n")
   return any(wrong for *_, wrong in got)

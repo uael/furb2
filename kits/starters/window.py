@@ -31,7 +31,7 @@ def _(*_):
   if not me.whole or not me.shown.get("fresh") or homeless_() or me.may != "command": return
   one = look_()
   if not one or me.now - one["at"] > (10 if (one.get("got") or {}) and "why" in one["got"] else 60): look(kit="starters", said=SAID)
-  if isinstance(got := look_().get("got"), list) and got != own.rows: own.rows = got; me.dirty = True
+  if isinstance(got := look_().get("got"), list) and got != own.rows: own.rows = got; me.dirty = True; again(0)  # the frame that found it was drawn already
 
 @wrap("foot")
 def _(below):

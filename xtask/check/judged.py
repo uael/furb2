@@ -64,15 +64,20 @@ class Life:
     except OSError: raise Unjudged("no session of this folder runs")
     finally: door.close()
     self.lock, self.told, self.lines, self.folder = threading.Lock(), {}, [], folder
-    self.link = subprocess.Popen([program, "socket"], cwd=folder, env={**os.environ, "FURB_HOME": str(home)}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    threading.Thread(target=self.reads, daemon=True).start()
-    self.give({"open": str(folder), "session": None})
-    if not self.held(lambda: self.lines, 20): self.end(); raise Unjudged("the session of this folder does not answer")
+    self.links = lambda: subprocess.Popen([program, "socket"], cwd=folder, env={**os.environ, "FURB_HOME": str(home)}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    self.begins()
+  def begins(self):
+    self.link = self.links()
+    threading.Thread(target=self.reads, args=[self.link], daemon=True).start()
+    at = len(self.lines); self.sends({"open": str(self.folder), "session": None})
+    if not self.held(lambda: len(self.lines) > at, 20): self.end(); raise Unjudged("the session of this folder does not answer")
+  def sends(self, line): self.link.stdin.write(json.dumps(line).encode() + b"\n"); self.link.stdin.flush()
   def give(self, line):
-    try: self.link.stdin.write(json.dumps(line).encode() + b"\n"); self.link.stdin.flush()
+    if self.link.poll() is not None: self.begins()  # the session closes a link that says nothing for half a minute, and a window says a word more often
+    try: self.sends(line)
     except OSError: raise Unjudged("the session of this folder went while it was asked")
-  def reads(self):
-    for line in self.link.stdout: self.lines.append((time.monotonic(), line))
+  def reads(self, link):
+    for line in link.stdout: self.lines.append((time.monotonic(), line))
   def held(self, what, most):
     end = time.monotonic() + most
     while not what():
