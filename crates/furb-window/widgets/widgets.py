@@ -1478,7 +1478,7 @@ def commands(so):
     seek = re.compile("(?:^|_)" + ".*?".join(map(re.escape, low)))
     close = [(len(m[0]), n, label) for n, (_, _, _, label) in every.items() if label and (m := seek.search(n))]
     return [[n, label, "similar"] for _, n, label in sorted(close)[:5]]
-  if any(one[0].lower() == low for _, _, one in got): got = [g for g in got if g[0] < 1]  # a name that stands there whole is no search
+  if any(one[0].lower() == low for _, _, one in got): got = [g for g in got if g[0] < 1 or g[2][0].lower() == low]  # a name that stands there whole is no search
   return [one for _, _, one in sorted(got, key=lambda g: g[:2])]
 commands.sorts = True
 

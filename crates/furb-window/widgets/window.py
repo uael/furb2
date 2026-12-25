@@ -600,14 +600,13 @@ def window_command(name):
 def order(line):
   """Run a line that starts with /. It gives False when no command has that name, so what was typed stays."""
   name, rest = (line[1:].split(None, 1) + ["", ""])[:2]
-  known, given = sorts("command"), me.commands.get(view.agent, [])
-  theirs = [c["name"] for c in given]
-  if not window_command(name) and (name in {*theirs, *(f"{c.get('kit')}:{c['name'].rpartition(':')[2]}" for c in given)} or name not in known and view.agent not in me.commands): return send(command=line, to=view.agent) or True  # until the session told its commands, it says itself which one is none
-  name = window_command(name) or name
-  if name not in known:
-    near = difflib.get_close_matches(name, [*known, *theirs], 1)
-    notice(f"unknown command /{name}" + (f". /{same()} does it" if (same := sorts("as").get(name)) and same() in known | {one["name"]: one for one in given} else f". Did you mean /{near[0]}?" if near else ". Type / to see all commands"), "bad")
+  known, given = sorts("command"), {c["name"] for c in me.commands.get(view.agent, [])}
+  if not (own := window_command(name)):
+    same, near = sorts("as").get(name), difflib.get_close_matches(name, known, 1, 0.8)
+    if name in given or not (same and same() in known.keys() | given or near): return send(command=line, to=view.agent) or True  # the session says which one is none, and which one comes with a kit that is off
+    notice(f"no command has the name /{name}. " + (f"/{same()} does it" if same else f"Did you mean /{near[0]}?"), "bad")
     return False
+  name = own
   got, named = words(known[name], rest)
   call(f"/{name}", known[name], *got, **named) if not named else call(f"/{name}", lambda: known[name](*got, **named))
   return True

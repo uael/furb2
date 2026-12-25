@@ -12,5 +12,5 @@ def slashes(w):
   w.type("/tidy"); w.until("/tidy-up +Tidy a folder.*skill")
   x, y = w.find("/tidy-up +Tidy"); typed, other = (w.screen.buffer[y - 1][x - 1 + n].fg for n in (1, 6)); assert typed != other, "the letters that he typed look like the others"
   w.shown("slashes"); w.type("\r"); w.until("┃ /tidy-up"); assert "It stands" in w.text()
-  w.type("now\r"); w.until("Done with it"); w.until("┃ /tidy-up now"); assert "unknown command" not in w.text(), w.text()
-  w.type("/tidy-app\r"); w.until("unknown command /tidy-app")
+  w.type("now\r"); w.until("Done with it"); w.until("┃ /tidy-up now"); assert "no command has the name" not in w.text(), w.text()
+  w.type("/tidy-app\r"); w.until("no command has the name /tidy-app")

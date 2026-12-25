@@ -578,7 +578,7 @@ def signs(w):
   w.until("to main +script")
   w.type("/"); w.until("/find +Find in this session")
   w.type("sto"); w.until("┃ /sto"); w.type("p x\r"); w.until("nothing named x is running")
-  w.type("\x15/nope\r"); w.until("unknown command /nope"); w.until("┃ /nope")
+  w.type("\x15/nope\r"); w.until("no command has the name /nope"); w.until("┃ /nope")
   w.type("\x15$kn"); w.until("knit +Knit")
   w.type("\t"); w.until(r"┃ \$knit")
   w.type("\x15@some"); w.until("≡ some_file.txt"); w.type("\t"); w.until("┃ ≡some_file.txt")
