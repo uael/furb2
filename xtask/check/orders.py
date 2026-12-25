@@ -350,6 +350,9 @@ KERNEL_PLANTS = [
   ("what is let go takes its results along", "        for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)\n", "        pass\n"),
   ("the code of furb is read as it was before its change", '  furb.source = code\n  source("furb", code)\n', "  furb.source = code\n"),
   ("another kernel loses what runs", '"program", "loop", "lost"', '"program", "lost"'),
+  ("a set of calls has another order in another memory", '  asyncio.tasks._GatheringFuture.__hash__ = furb.Call.__hash__ = turn\n  names.update({m.__name__: m for m in LIBRARY})', '  names.update({m.__name__: m for m in LIBRARY})'),
+  ("a set of tasks has another order in another memory", "class Task(asyncio.Task): __hash__ = turn", "class Task(asyncio.Task): pass"),
+  ("a set of an older text loses what it holds", "    if isinstance(one, asyncio.Future): one.turn = hash(one)", "    pass"),
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
   ("a loop of short sleeps goes on for ever", 'if getattr(h, "deep", 0) > 30: self.spins(h)', "if False: self.spins(h)"),
   ("each sleep counts as a short one", "self.deep + 1 if when - self.now < 0.05 else 0", "self.deep + 1"),
@@ -1057,6 +1060,28 @@ def spins(texts, Walk):
   if "all done" not in said(w): return "a program that says something each time is stopped"
   w = Walk(texts, []); w.kits["lent"] = ["lent", "def _again(): loop().call_later(0.001, _again)\n_again()", {}]; w.step("kit", *w.kits["lent"])
   if ticks(w, 200) > 33 or "_again woke itself 30 times" not in said(w): return "what a kit calls again and again goes on for ever"
+
+@own("a set of calls in a memory made anew")
+def anew(texts, Walk):
+  """The past of an agent plays again on a first memory in which each thing lies elsewhere. The order of a set of calls hung on their places, so `for one in done` behind asyncio.wait() began other commands, and a real past of 26,165 events stood still at its row 25,083."""
+  def order(pad):
+    w = Walk(texts, []); w.kernel.names["pad"] = pad; w.step("ask", "ask9", "int", "work", [])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["""async def one(n): return pad(), await bash(f'echo {n}')
+all_ = [x for n in range(5) for x in (asyncio.create_task(one(n)), pad(), bash(f'ls {n}'), pad(), asyncio.gather(bash(f'pwd {n}')), pad(), loop().create_future())]
+all_ = [x for x in all_ if x is not None]
+for x in all_[3::4]: x.set_result(1)
+done, _ = await asyncio.wait(all_)
+for x in done: bash(f'saw {all_.index(x)}')""", 100])
+    for n in [n for n, a in w.open.items() if a[0] == "bash"]: w.give(n, [0, ""])
+    return [a[2][0] for a in w.open.values() if a[0] == "bash"]
+  held = []
+  first, *others = [order(lambda: held.append(bytes(rnd.randrange(4000)))) for rnd in map(random.Random, range(4))]
+  if len(first) != 20 or not all(one.startswith("saw") for one in first): return f"it began {first}, so this proves nothing"
+  if any(one != first for one in others): return f"where each thing lies elsewhere it begins {others}, and not {first}"
+  w = Walk(texts, []); w.say(""); give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  w.furb.Call.__hash__ = asyncio.tasks._GatheringFuture.__hash__ = object.__hash__  # as an older text had it
+  give("held = {bash('one'), asyncio.gather(bash('two'))}\nprint(len(held))"); w.renew(); give("found = [one in held for one in [*held]]\nprint(found)")
+  if w.kernel.names.get("found") != [True, True]: return f"a set that an older text made finds what it holds: {w.kernel.names.get('found')}"
 
 @own("a text that comes before its agent is born")
 def unborn(texts, Walk):

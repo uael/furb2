@@ -55,9 +55,17 @@ def loosed(t):
   on.add_done_callback(lambda f: f.cancelled() or f.exception())  # nobody reads it any more
   return new
 
+def turn(self):
+  """The hash of what can be awaited: its turn among those that were hashed. By its address, as Python has it, a set of calls gives another order in each memory, and a past that plays again on one made anew makes other calls."""
+  if not hasattr(self, "turn"): loop.made += 1; self.turn = loop.made
+  return self.turn
+
+class Future(asyncio.Future): __hash__ = turn
+class Task(asyncio.Task): __hash__ = turn
+
 class Program(asyncio.Task):
   """A program of an agent. One that waits for others and is stopped ends alone and at once, where asyncio stops all that it waits for."""
-  others = None
+  others, __hash__ = None, turn
   def cancel(self, msg=None):
     if Program.others is not None: Program.others.append(self); return False
     Program.others = others = []
@@ -86,14 +94,14 @@ class Loop(asyncio.AbstractEventLoop):
     heapq.heappush(self.timers, (when, self.made, h))
     return h
   def _timer_handle_cancelled(self, h): pass
-  def create_future(self): return asyncio.Future(loop=self)
+  def create_future(self): return Future(loop=self)
   def create_task(self, coro, context=None, **k):
     if isinstance(coro, asyncio.Future): return coro  # a call runs since it was made, so it is its own task
     context = context or contextvars.copy_context()
     code = getattr(coro, "cr_code", None)
     if code is furb.run.__code__: context.run(program.set, coro.cr_frame.f_locals["name"])
     elif code and code.co_qualname == "start.<locals>.safe": context.run(program.set, "")  # a hook of a kit is of no program, also when one set it off
-    t = (Program if code is furb.run.__code__ else asyncio.Task)(coro, loop=self, context=context, **k)
+    t = (Program if code is furb.run.__code__ else Task)(coro, loop=self, context=context, **k)
     t.add_done_callback(self.ended.append, context=context)  # in its own, so the host need not hear of another program
     return t
   def call_exception_handler(self, context): furb.to_inbox("furb", f"{context.get('message')}: {context.get('exception')!r}")
@@ -386,7 +394,10 @@ def changed(what, *texts):
 
 def renewed(old, code):
   """Another text of this kernel ran in its place, sent by crates/furb-agent/interpreter/renew.py. What lives stays."""
+  for one in gc.get_objects():  # an older text hashed these by their address, and a set of then finds them by that alone
+    if isinstance(one, asyncio.Future): one.turn = hash(one)
   taken(globals(), old, ("out", "lines", "program", "loop", "lost", "caught"))
+  asyncio.tasks._GatheringFuture.__hash__ = furb.Call.__hash__ = turn
   lend()
   names.update({m.__name__: m for m in LIBRARY if m.__name__ not in names})
   names.setdefault("exec", with_source)
@@ -503,6 +514,7 @@ def begin(engine, kits, space):
   vars(furb).update(names=names, source=engine)
   lend()
   exec(compile(engine, "furb", "exec"), furb.__dict__)
+  asyncio.tasks._GatheringFuture.__hash__ = furb.Call.__hash__ = turn
   names.update({m.__name__: m for m in LIBRARY})
   names.update({k: v for k, v in vars(furb).items() if k[0] != "_"}, furb=furb, exec=with_source)
   close()
