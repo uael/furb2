@@ -204,15 +204,17 @@ def play(seconds, seed):
       if n % 6 == 0:
         up[0] = 0; s.end(); s.begin_again(); up[0] = time.time(); met["a kill"] += 1
     clients(s, judge)
-    limit = time.monotonic() + 90
-    while time.monotonic() < limit:  # a person answers what he is asked and stops what hangs, and then all must end
-      waits, calls, *_ = state(s.place)
+    began = time.monotonic()
+    while True:  # a person answers what he is asked and stops what hangs, and then all must end
+      waits, calls, moved, _ = state(s.place)
       for (agent, name), (said, _, at) in calls.items():
         if said[0] == "ask" and said[2][0] == "@": s.send({"key": f"a {agent} {name}", "to": agent, "answer": name, "value": 3 if said[3] == "int" else "this"}, who="ada"); met["an answer"] += 1
         if said[0] == "reply" and time.time() - at > 3: s.send({"key": f"e {agent} {name}", "to": agent, "stop": name})  # one reply is for all that an agent owes
       if not calls and not any(waits.values()): break
+      # One agent takes the refused and the stopped replies of all his asks one after the other, so a busy machine makes this long and loses nothing. Rows that go round without end stop at 600 s.
+      if (still := time.time() - max(moved.values(), default=time.time())) > 60 or time.monotonic() - began > 600:
+        judge.law(False, "end", f"{time.monotonic() - began:.0f} s after the last request, and {still:.0f} s after the last step of anybody, these still wait:", waits, [*calls]); break
       time.sleep(0.3)
-    else: judge.law(False, "end", "after 90 s these still wait:", waits, [*calls])
     time.sleep(1)
     waits = state(s.place)[0]
     judge.law(reader.waits == waits, "told", "the client was told", reader.waits, "and the store holds", waits)
