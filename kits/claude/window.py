@@ -96,7 +96,7 @@ def shares(below, wide):
   return [*(below or []), *made]
 
 def serves(those):
-  """Who last used to the agent on the page, and who gives the next: with an order of his own the first that is free, else the same one as long as it can."""
+  """Who gave the last answer to the agent on the page, and who gives the next: with an order of his own the first that is free, else the same one as long as it can."""
   last = re.sub(r" \(.*\)$", "", agents.get(view.agent, {}).get("who") or "")
   last, free = next((a for a in those if called(a.name) == called(last)), None), [a for a in those if a.free]
   return last, last if last in free and given("order") != "list" else next(iter(free), None)
@@ -130,7 +130,7 @@ def asks_him(a, o):
 
 @wrap("room")
 def listed(room):
-  """/claude_accounts: who in use and next, and how much of each limit is used."""
+  """/claude_accounts: who is used now and next, and how much of each limit is used."""
   if panel not in dialogs: return room
   again(10)  # what other sessions use moves the limits too
   those = accounts()
