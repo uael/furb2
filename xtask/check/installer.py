@@ -9,7 +9,7 @@ xtask/check/installs.py plays it with the real furb."""
 # on = "mac"
 # reads = ["xtask/dist.py", "xtask/install.sh", "xtask/packages.py"]
 # ///
-import functools, gzip, http.server, json, os, platform, shutil, subprocess, sys, threading, zipfile
+import functools, gzip, http.server, json, os, platform, shutil, subprocess, sys, threading, zipfile, pathlib
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP, goes
@@ -109,7 +109,8 @@ def updates(base, text):
   if code or "  - Doors open by themselves\n" not in said or "and 1 repair\n" not in said or "The first furb" in said or "Nothing for" in said: return "what is new", said
   offer(3); code, said = he.line()
   if code or NAMES[1] not in he.stands(): return "what a session reads", (said, he.stands())
-  shutil.rmtree(old); (runs := he.data / NAMES[1] / "furb").unlink(); subprocess.run(["cp", os.path.realpath(sys.executable), runs], check=True)
+  shutil.rmtree(old); (runs := he.data / NAMES[1] / "furb").unlink(); app = pathlib.Path(sys.base_prefix, "Resources/Python.app/Contents/MacOS/Python")  # the python3 of a framework of macOS only starts this one, and then the copy itself runs nowhere
+  subprocess.run(["cp", app if app.exists() else os.path.realpath(sys.executable), runs], check=True)
   window = subprocess.Popen(["furb", "-c", "import time; time.sleep(300)"], executable=runs, env={**he.env, "PYTHONHOME": sys.base_prefix, "LD_LIBRARY_PATH": f"{sys.base_prefix}/lib"})  # on Linux the most of this Python stands in a library beside it
   try: offer(2); he.line(); offer(3); code, said = he.line(); gone = window.poll()
   finally: window.kill(); window.wait()
