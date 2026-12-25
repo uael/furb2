@@ -700,7 +700,7 @@ way = [
 ]
 lines = [
   { says = "A session writes to another one and gets its answer.", run = "breaks:askedby", at = "crates/furb" },
-  { says = "A message to another session says at its own row whether an agent there has read it.", at = "crates/furb-window/widgets" },
+  { says = "A message to another session says at its own row whether an agent there has read it.", run = "window:carried", at = "kits/projects" },
   { says = "He asks in any session where a piece of work is done, and is told which session or agent has it and since when.", run = "agents:whose", at = "kits/agents" },
   { says = "The pane of a session that handed all its work on closes by itself once the other one says that it has it.", run = "kit:rex + window:one_name", at = "kits/rex" },
   { says = "An agent that takes over work from another session knows the name of that session and can look up anything in its past, also after it was closed.", at = "crates/furb-session" },
@@ -720,8 +720,8 @@ way = [
 lines = [
   { says = "He gives a session another name from its row or by a command.", at = "crates/furb-session" },
   { says = "One key opens from anywhere the list of all sessions under their projects: first those that work, then those that wait for him, then those that rest. A press leads to a session or to one agent in it.", run = "flows:allsessions", at = "crates/furb-window/widgets" },
-  { says = "A press on a project opens it with an empty input and its old sessions below, and opens or wakes none of these.", at = "crates/furb-window/widgets" },
-  { says = "A session that he chooses opens in the same window with its page, its side and its draft at once, and one step back leads to the one before.", at = "crates/furb-window/widgets" },
+  { says = "A press on a project opens it with an empty input and its old sessions below, and opens or wakes none of these.", run = "window:opens", at = "kits/projects" },
+  { says = "A session that he chooses opens in the same window with its page, its side and its draft at once, and one step back leads to the one before.", run = "window:goes_back", at = "kits/projects" },
   { says = "The name that furb gives a session comes within a minute, says in two to four words what it is about, and is never a number.", run = "breaks:names + kit:naming", at = "kits/naming" },
   { says = "A name that he gave to a session stands through each restart and each new furb, and none made by itself takes its place.", run = "breaks:names + breaks:naming", at = "crates/furb" },
   { says = "He puts an agent away from its row, and finds it again under what was put away.", run = "window:asides", at = "kits/projects" },

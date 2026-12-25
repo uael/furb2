@@ -22,12 +22,13 @@ def lists_far(w):
     furb("say", "Wash the car"); id = json.loads(furb("sessions", "--json"))["sessions"][0]["id"]; furb("sessions", "rename", id, "Clean car")
     w.size, w.env = (198, 50), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open(); w.until("to main +script")
     settings = w.base / "home/furb.toml"; settings.write_text((settings.read_text() if settings.exists() else "") + '\nkits.afar.machines = ["mini", "asleep"]\n')
-    w.until("Clean car on mini"); w.shown("lists_far")
+    w.until(r"▪ mini *\n.*Clean car +shop"); w.shown("lists_far")
+    w.press(*w.find("Clean car +shop"), 2); w.until("keep it at the top"); assert "rename it" not in w.text(), w.text(); w.shown("lists_far_menu"); w.type("\x1b"); w.until(r"(?s)\A(?!.*keep it at the top)")
     asks = subprocess.Popen([w.furb, "say", "/run await ask(bool, 'May I wax it?', '@people')"], cwd=shop, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try: w.until("(?m)Clean car on mini.* asks")
+    try: w.until("(?m)Clean car +shop.* asks")
     finally: asks.kill(); asks.wait()
-    w.type("/sessions\r"); w.until("Search sessions"); w.until("asleep.* away"); w.until("Clean car on mini"); w.shown("lists_far_all"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
-    w.press(*w.find("Clean car on mini")); w.until("Wash the car"); w.until("answers main"); w.type("\r"); w.until("to main +script"); w.type("And the wheels\r"); w.until("And the wheels")
+    w.type("/sessions\r"); w.until("Search sessions"); w.until("asleep.* away"); w.until(r"▪ mini *\n +(\? )?Clean car "); w.shown("lists_far_all"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
+    w.press(*w.find("Clean car +shop")); w.until("Wash the car"); w.until("answers main"); w.type("\r"); w.until("to main +script"); w.type("And the wheels\r"); w.until("And the wheels")
     for _ in range(200):
       if any("And the wheels" in said for said in _said(mini, id)): break
       w.rest(0.1)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""What a person sent in the other sessions of a project, for the arrow up and the grey rest in a new one. It only reads.
+"""What a person sent in the other sessions of a project, for the arrow up and the grey rest in a new one, and whether an agent there has read a message. It only reads.
 
-stdin: {"logos": [folders]} for the logos of projects, as logos.py finds them, or {"who": "@ann", "but": a pattern of what stays out, such as a key}. It prints {"said": [[text, id of the session], ..]}, the newest first and each text once. It runs on the python3 of the machine, 3.9 on macOS."""
+stdin: {"logos": [folders]} for the logos of projects, as logos.py finds them, or {"who": "@ann", "but": a pattern of what stays out, such as a key}. It prints {"said": [[text, id of the session], ..]}, the newest first and each text once. {"read": [session, agent, who wrote, when]} gives {"read": "read"}, "queued" while no reply of that agent began behind the message, "" before it came, and null where nothing tells it. It runs on the python3 of the machine, 3.9 on macOS."""
 import json, os, pathlib, re, sqlite3, sys, time
 
 MANY, MOST = 500, 200_000  # texts, and letters of all of them
@@ -47,7 +47,16 @@ def elsewhere(own, who, but, until):
     once[text] = id
   return [[text, id] for text, id in once.items()]
 
+def read(own, id, agent, who, at):
+  """How far a message to an agent of another session of this machine came."""
+  log = next((log for room in own.parent.glob("[!.]*") if room.name.startswith(id) and (log := room / agent / "log").is_file()), None)
+  if not log: return None
+  db = sqlite3.connect("file:%s?mode=ro" % str(log).replace("%", "%25").replace("?", "%3f").replace("#", "%23"), uri=True, timeout=1)
+  came = db.execute("select row from entry where kind = 'message' and at >= ? and json_extract(said, '$[1]') = ? order by row limit 1", (at - 1, who)).fetchone()
+  return "" if not came else "read" if db.execute("select 1 from entry where kind = 'reply' and row > ? limit 1", came).fetchone() else "queued"
+
 if __name__ == "__main__":
   asked = json.load(sys.stdin)
+  if "read" in asked: sys.exit(print(json.dumps({"read": read(pathlib.Path(os.path.realpath(os.environ["FURB_SESSION"])), *asked["read"])})))
   if "logos" in asked: import logos; sys.exit(print(json.dumps({"logos": logos.logos(asked["logos"])})))
   print(json.dumps({"said": elsewhere(pathlib.Path(os.path.realpath(os.environ["FURB_SESSION"])), asked["who"], asked["but"], time.monotonic() + LAST)}))

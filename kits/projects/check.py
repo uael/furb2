@@ -1,6 +1,14 @@
 """What the kit projects shows in the real window: his sessions under their projects, and what a right click does there."""
 import json, os, pathlib, pwd, re, shutil, signal, sqlite3, struct, subprocess, sys, time, zlib
 
+# What a scene here must wait for:
+# - In a scene the row of a question above the input says `Paint the door asks you` too, for 30 s: seek the row of the side with `(?m)` and `$`. A planted fault that took it away held without that. A new session comes in on top, so wait for all rows before the first press.
+# - How many rows the side has beside the list differs by machine, such as one with no limits of an account. A scene of a cut list tries one height after the other until it is cut: a fixed one held on macOS and never on Linux.
+# - A window that goes to another session shows the last page of that one until the new one is drawn. So a scene waits with `until()` for what is gone from it, and asserts nothing right behind the way.
+# - In a scene another agent asks by `furb --in ID say "/run talk('cedar', command='/run await ask(..)')"`: `furb say` names no agent. A pointer that rests where a dialog closed tells nothing new, so point elsewhere first. An empty new session has no name and stands in no list, so count others by what `ctrl+n` leads to and never by how many rows there are.
+# - The row of an agent at rest moves while the first programs of the others end late, up to ten seconds on a busy machine: between `find` and `press` another one stood there in five of nine plays. So a scene waits until the order stood for ten seconds, points again until the signs stand on that row, and takes `all` where it does not matter which.
+# - The page of the window before stands until the new one has the list of sessions, and a press on it does nothing. So a scene that came from another session points at a row first, waits for its `¶`, and presses then.
+
 
 def arranges(w):
   """Two worktrees of one repository stand under its name, each with its branch. A right click keeps one at the top, renames it and puts it into a group, several chosen at once are paused by one press, one whose furb ended offers no pause, and the cross that comes under the pointer archives one."""
@@ -14,7 +22,7 @@ def arranges(w):
   w.until("(?s)▪ shop.*(Paint the door( ▴)? +red.*Saw the wood( ▴)? +blue|Saw the wood( ▴)? +blue.*Paint the door( ▴)? +red)"); w.point(9, 9); w.shown("arranges")
 
   def picks(row, act):
-    w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)  # on the folder, since a rest that a press ended is told only once the pointer rests again
+    w.until(row); w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)  # on the folder, since a rest that a press ended is told only once the pointer rests again
   last = "Saw the wood" if w.find("Saw the wood( ▴)? +blue")[1] > w.find("Paint the door( ▴)? +red")[1] else "Paint the door"
   picks(last, "keep it at the top"); w.until(f"▪ shop.*\n.*{last} ▴")
   picks("Saw the wood", "put it into a group"); w.until("which group"); w.type("Winter\r"); w.until("(?s)▪ Winter.*Saw the wood")
@@ -57,7 +65,7 @@ def lists_all(w):
     w.until(r"(?s)▪ shop *\n +Saw the wood +working +running sleep 300" + how + r" *\n +Paint the door +idle" + how + r" *\n *\n.*▪ barn *\n +Feed the cat +idle" + how + r".*\n +Archived *\n +Mend the roof +archived"); w.shown("lists_all")
     w.type("cat"); w.until("▪ Feed the cat"); w.shown("lists_all_found"); w.type("\x1b"); w.until(r"(?s)\A(?!.*esc close)"); w.resize(68, 50); w.type("/sessions\r"); w.until(r"▪ shop *\n +Saw the wood"); w.shown("lists_all_narrow"); w.type("\x1b"); w.until(r"(?s)\A(?!.*esc close)")
     new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(w.base / "barn")))); new.until("(?s)Or go on with.*▪ Saw the wood"); new.shown("lists_all_first"); new.kill()
-    w.resize(198, 50); shutil.rmtree(w.base / "barn"); w.until("Feed the cat +folder gone"); w.press(*w.find("Feed the cat +folder gone")); w.until("Feed the cat cannot open, since its folder is gone"); w.shown("lists_all_gone")  # the window stays
+    w.resize(198, 50); shutil.rmtree(w.base / "barn"); w.until("Feed the cat +folder gone"); w.press(*w.find("Feed the cat +folder gone")); w.until("Feed the cat cannot open: its folder is gone from"); w.shown("lists_all_gone")  # the window stays
   finally: furb("--in", ids["Saw the wood"], "stop")  # what runs there holds the end of this play
 
 
@@ -76,7 +84,7 @@ def seeks(w):
 
 
 def holds_all(w):
-  """A pause from the list holds the whole session, also when he spoke last to another agent there, and one press lets all of it go on, also an agent that was paused alone. A session that asks him keeps its row where the list has no place for all."""
+  """A pause from the list holds the whole session, also when he spoke last to another agent there, and one press lets all of it go on. An agent that was paused alone says so at its own row, which lets it go on. A session that asks him keeps its row where the list has no place for all."""
   w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
   env = {**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}
   furb = lambda *words: subprocess.run([w.furb, *words], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
@@ -93,8 +101,8 @@ def holds_all(w):
   def picks(act): w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(9, 9)
   w.until(row + r" +(now|\dm)"); picks("pause it"); w.until(row + " +paused"); told_by("main")
   picks("(?<!you )let it go on"); w.until(row + r" +(now|\dm)")
-  furb("--in", id, "say", "/pause ash"); w.until(row + " +paused"); told_by("ash")
-  picks("(?<!you )let it go on"); w.until(row + r" +(now|\dm)")
+  furb("--in", id, "say", "/pause ash"); w.until("(?m)‖ ash +paused"); told_by("ash")  # its own row says it, and lets it go on
+  w.press(*w.find("‖ ash +paused"), 2); w.until("(?<!you )let it go on"); w.press(*w.find("(?<!you )let it go on")); w.point(9, 9); w.until(r"(?s)\A(?!.*‖ ash)")
   asks = subprocess.Popen([w.furb, "--in", id, "say", "/run await ask(bool, 'May I paint it red?', '@people')"], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
   own_row = "(?m)" + row + " +asks you$"  # the line above the input says it too, for 30 s
   def cut(high): w.resize(198, high); w.rest(1); return "find another" in w.text()  # how many rows the side has beside the list differs by machine
@@ -131,7 +139,7 @@ def tends(w):
   w.point(9, 9); w.until("9 more idle")
 
   def picks(row, act):
-    w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)  # on the folder, since a rest that a press ended is told only once the pointer rests again
+    w.until(row); w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)  # on the folder, since a rest that a press ended is told only once the pointer rests again
   w.press(*w.find("9 more idle")); w.until("show fewer"); w.point(9, 9)
   picks(" ash +idle", "put it into a group"); w.until("which group"); w.type("Trees\r"); w.until(" Trees.*\n.* ash +idle")
   picks(" birch +idle", "put it into a group"); w.until("which group"); w.type("Trees\r"); w.until(r"(?s) Trees.*\n.* ash +idle.*\n.* birch +idle")
@@ -260,6 +268,65 @@ def asides(w):
   finally: subprocess.run([w.furb, "--in", id, "stop"], env=env, stdin=subprocess.DEVNULL, capture_output=True); asks.wait()
 
 
+def talks(w):
+  """Two talks in one session of a folder are two rows in the list of another one: he names one, goes there, comes back, and puts it away after a question, while the first one stays."""
+  w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  (shop := w.base / "shop").mkdir(); id = furb("sessions", "new", str(shop)); furb("sessions", "rename", id, "Paint the door")
+  furb("--in", id, "say", "Paint the door"); furb("--in", id, "say", "/start_agent ash"); furb("--in", id, "say", "@ash saw the wood")
+  time = "( +(now|\\dm|working|idle))? *$"
+  w.until("(?m) Paint the door" + time); w.until("(?m) ash" + time); w.point(9, 9); w.shown("talks")
+
+  def picks(row, act):
+    w.until(row); w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)
+  picks("(?m) ash" + time, "rename it"); w.until("Name this agent"); w.type("\x15oak\r"); w.until("(?m) oak" + time); w.until(r"(?s)\A(?!.* ash )")
+  w.press(*w.find("(?m) oak" + time)); w.until("(?s)┃ saw the wood.*to oak +script"); w.point(9, 9); w.shown("talks_there")
+  w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script")
+  picks("(?m) oak" + time, "archive it"); w.until("oak is archived"); w.until(r"(?s)\A(?!.* oak +(now|\dm|idle))"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions"); w.until("oak +archived"); w.shown("talks_aside"); w.press(*w.find("oak +archived")); w.until("to oak +script")
+  w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script")
+  picks("(?m) oak" + time, "retire it"); w.until("Retire oak"); w.type("\r"); w.until(r"(?s)\A(?!.* oak )"); w.until("(?m) Paint the door" + time)
+
+
+def goes_back(w):
+  """He goes to another session and one step back leads to the one before, with its page, its side and the draft that he left there: by alt+left, by the side button of a mouse, also over a draft, and by the list, which names it. In a draft alt+left goes by a word."""
+  w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  (shop := w.base / "shop").mkdir(); id = furb("sessions", "new", str(shop)); furb("sessions", "rename", id, "Paint the door"); furb("--in", id, "say", "Saw the wood")
+  row = r"(?m) Paint the door +(now|\dm|working)"
+  def there(shows="back to"):
+    w.until(row); at = w.find(row); w.point(*at); w.until("Paint the door +¶"); w.press(*at)  # the page of before stands until this window has the list, and takes no press
+    w.until("(?s)┃ Saw the wood.*to main +script"); w.until(shows)
+  def back(): w.until("(?s)┃ Wash the car.*┃ half a draft.*to main +script"); w.until(row)
+  w.type("half a draft"); w.until("┃ half a draft"); there(); w.point(9, 9); w.shown("goes_back"); w.type("\x1b[1;3D"); back(); w.shown("goes_back_there")
+  there(); w.type("two words"); w.until("┃ two words"); w.type("\x1b[1;3D"); w.rest(1); assert "two words" in w.text(), w.text(); w.type("\x1b[<128;9;9M\x1b[<128;9;9m"); back()
+  there("┃ two words"); w.type("\x15"); w.until(r"(?s)\A(?!.*two words)"); w.type("\x10go back"); w.until(way := f"Go back to {w.room.name}"); w.shown("goes_back_list"); w.press(*w.find(way)); back()
+
+
+def opens(w):
+  """A press on a project opens it: an empty input, the project in its row, and the sessions of that project below. None of them opens or wakes. Its sign folds it, as the arrow says that comes there under the pointer."""
+  w.resize(198, 55); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  (shop := w.base / "shop").mkdir(); ids = {}
+  for says in ("Paint the door", "Saw the wood", "Feed the cat"): furb("sessions", "rename", ids.setdefault(says, furb("sessions", "new", str(shop))), says); furb("--in", ids[says], "say", says)
+  for says in ids: w.until(rf"(?m) {says} +(now|\dm)")
+  for id in ids.values(): os.kill(struct.unpack("<I", (w.base / "home/sessions" / id / "lock").read_bytes()[:4])[0], signal.SIGKILL)
+  how = lambda: {one["id"]: one["state"] for one in json.loads(furb("sessions", "--json"))["sessions"] if one["id"] in ids.values()}
+  head = r"(?m)▪ shop *$"; w.until(head); assert {*how().values()} == {"ended"}, how()
+  x, y = w.find(head); w.point(x + 3, y); w.until("▾ shop"); w.until("click to begin in it"); w.shown("opens_points"); w.press(x, y); w.until("shop +3 ▸"); w.point(9, 9); w.until("▪ shop +3 ▸"); w.press(*w.find("3 ▸")); w.point(9, 9); w.until("(?m) Feed the cat +"); w.until(head)
+  w.press(*(lambda x, y: (x + 3, y))(*w.find(head))); w.until("What shall we do in shop"); w.until("to main +script.*▪ shop"); w.point(9, 9)
+  for says in ids: w.until(f"(?s)Or go on with.*{says}.*┃ Describe a task")
+  w.shown("opens"); assert {*how().values()} == {"ended"}, how(); w.resize(68, 50); w.until("What shall we do in shop"); w.shown("opens_narrow")
+
+
+def carried(w):
+  """Words of an agent here to one in another session say at their own row that they wait there, and then that they were read."""
+  w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  (shop := w.base / "shop").mkdir(); id = furb("sessions", "new", str(shop)); furb("--in", id, "say", "Paint the door"); furb("--in", id, "say", "/pause main")
+  w.type(f"/run say('Is the barn red?', 'main@{id}')\r"); w.until("main to main@.*Is the barn red.* queued"); w.shown("carried"); assert " read " not in w.text(), w.text()
+  furb("--in", id, "say", "/resume main"); w.until("main to main@.*Is the barn red.* read "); w.shown("carried_read")
+
+
 def logo(w):
   """A project whose repository holds a logo stands with it, small, before its name, and one that has none with a mark. A terminal that draws nothing shows the mark for both."""
   part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
@@ -289,6 +356,10 @@ WINDOWS = {
   "unread": ('await bash("sleep 2")\nsay("You are welcome.")', unread),
   "new_talk": ('say("You are welcome.")', new_talk),
   "asks_there": ('say("You are welcome.")', asks_there),
+  "carried": ('say("You are welcome.")', carried),
+  "talks": ('say("You are welcome.")', talks),
+  "goes_back": ('say("You are welcome.")', goes_back),
+  "opens": ('say("You are welcome.")', opens),
 }
 WINDOW_PLANTS = {
   "logo": ("titled(path) == title), None) if me.cell", "titled(path) == title), None) if False"),
@@ -302,6 +373,10 @@ WINDOW_PLANTS = {
   "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'),
   "arranges": ('or not one["archived"] and one["id"] not in told.away or', "or True or"),
   "unread": ("return bool(seen) and one[", "return False and one["),
-  "asks_there": ("if asks <= 3 or", "if asks or"),
+  "asks_there": ('""] * (asks > 3)', '""] * (asks > 9)'),
+  "carried": ('if got == "read": reads.rows', 'if False: reads.rows'),
   "new_talk": ('(text_ := told.chosen.get("carried", {}).get(me.session))', '(text_ := "")'),
+  "talks": ('  if one["id"] == me.session or not more: return [one]', "  return [one]"),
+  "goes_back": ('if not gone and not back: tell(act="came"', 'if False: tell(act="came"'),
+  "opens": ("on=opens if placed(whose) else folds", "on=folds"),
 }
