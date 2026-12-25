@@ -444,10 +444,11 @@ def staged(program, size=(120, 40), plant="", outside=True):
     (kit := base / "home/kits/zz").mkdir()
     (kit / "window.py").write_text(plant); (kit / "kit.toml").write_text('about = "one more"\ndefault = true\n')
   if outside is not True and not bare:
-    calm = {"collections", "datetime", "fcntl", "functools", "glob", "hashlib", "json", "os", "pathlib", "re", "sqlite3", "subprocess", "sys", "time"}  # and of commands git alone, so the kit agents stays on with its look at the past
+    calm = {"collections", "datetime", "fcntl", "functools", "glob", "hashlib", "json", "os", "pathlib", "re", "sqlite3", "subprocess", "sys", "time", "uuid"}  # and of commands git and the furb of the bed alone, so the kit agents stays on with its look at the past
     takes = lambda one: [n.name for n in one.names] if isinstance(one, ast.Import) else [one.module or "sys"] if isinstance(one, ast.ImportFrom) else []
-    reaches = lambda said, beside: {name.split(".")[0] for one in ast.walk(ast.parse(said)) for name in takes(one)} - calm - beside or re.search(r"""os\.system|subprocess\.(?:run|Popen|call|check_\w+)\((?!\[["']git["'])""", said)
-    own = lambda kit: [p for p in kit.glob("*.py") if p.stem not in ("agent", "check", "window", "look") and not p.stem.startswith("try") and reaches(p.read_text(), {q.stem for q in kit.glob("*.py")})]
+    reaches = lambda said, beside: {name.split(".")[0] for one in ast.walk(ast.parse(said)) for name in takes(one)} - calm - beside or re.search(r"""os\.system|subprocess\.(?:run|Popen|call|check_\w+)\((?!\[(?:["']git["']|furb_\b))""", said)
+    looks = lambda kit: {name for one in ast.walk(ast.parse((kit / "look.py").read_text())) for name in takes(one)} if (kit / "look.py").exists() else set()  # a file that look.py imports only reads too
+    own = lambda kit: [p for p in kit.glob("*.py") if p.stem not in {"agent", "check", "window", "look"} | looks(kit) and not p.stem.startswith("try") and reaches(p.read_text(), {q.stem for q in kit.glob("*.py")})]
     with open(base / "home/furb.toml", "a") as to: to.write("".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml") if p.parent.name not in (outside or ()) and own(p.parent)))
   w = window.Window(base, *size)
   w.until("to main +script", 60)

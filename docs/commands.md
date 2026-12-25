@@ -27,17 +27,17 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/copy` | Copy the last thing that an agent said. A drag of the mouse copies any part, and /copy again takes what was copied last |  |
 | `/cost` | See the tokens that were used. What each agent used on each model | agents |
 | `/decisions` | Look at what was decided, and take another way | choose |
-| `/demo` | Watch one real piece of work, with each step in plain words and no account needed | demo |
+| `/demo` | Watch one real piece of work, with each step in plain words and no account needed | starters |
 | `/dictate` | Dictate, and choose how: with no word it opens the settings | dictation |
 | `/discussions` | See what is said at lines. What is still open at a line, a file or a command | discussions |
-| `/doctor` | See what does not work here, and repair it by one press | doctor |
+| `/doctor` | See what does not work here, and repair it by one press | starters |
 | `/find` | Find a text in this session, back in time. ctrl+f does the same |  |
 | `/goal` | Work until a command ends well. Each time the agent comes to rest the command runs, until it succeeds | wishes |
 | `/graph` | See all agents as one graph: who began whom, who asks whom, and what runs in each | agents |
 | `/help` | See what you can do here, with its key, and find the rest by a few letters |  |
 | `/history` | Search what you sent, in all sessions of this project, and put it into the input again. ctrl+r does the same | projects |
 | `/image` | Put an image into the message: that of the clipboard, or the file at a path on this machine | sight |
-| `/import` | Bring a project from Claude Code, Codex, Cursor or another program. Each change is shown before it is written, and undo takes them back. session goes on with one of Claude Code | adopt |
+| `/import` | Bring a project from Claude Code, Codex, Cursor or another program. Each change is shown before it is written, and undo takes them back. session goes on with one of Claude Code | starters |
 | `/improve_work` | Improve how the work is done. An agent finds why things take many tries, changes what causes it, and goes on by itself each day | learn |
 | `/install` | Add a kit from a repository. By owner/repo or any address of git, and it is on at once | store |
 | `/invite` | Invite a guest. By his name on GitHub or his public key through ssh, or by his login at Tailscale | invite |

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """What /import finds in the folder of the session: what works there already, what another program holds that furb can take over, and what was taken. It only reads.
 
 stdin {"keys": {KEY: [value, file]}}   what the settings hold now that a proposal can change, and the file that gives each, "" for the default
@@ -6,7 +5,7 @@ stdout {"of": [programs], "works": [words], "found": [proposal], "left": [the sa
 A proposal is {id, title, brief, why, sets: [[key, value, place]], files: {path: [text of now or null, new text]}, diff, not: [words], sha}: exactly what its yes writes. sha stands for all of it.
 The record stands in the home of furb and never in the project. It holds what an agent proposed, what the person left, and of what he took the text of before and after.
 It runs on the python3 of the machine, 3.9 on macOS."""
-import ast, difflib, glob, hashlib, json, os, pathlib, re, shlex, sys
+import ast, difflib, glob, hashlib, json, os, pathlib, re, shlex
 
 PROGRAMS = (("Claude Code", ".claude CLAUDE.md CLAUDE.local.md"), ("Codex", ".codex"), ("Cursor", ".cursor .cursorrules"), ("Gemini CLI", ".gemini GEMINI.md"),
   ("GitHub Copilot", ".github/copilot-instructions.md .github/instructions"), ("opencode", ".opencode opencode.json opencode.jsonc"), ("Pi", ".pi"), ("Windsurf", ".windsurfrules .windsurf"))
@@ -204,9 +203,6 @@ def works(value):
 
 
 def main(asks):
-  if "sessions" in asks:
-    import session  # beside this file. What it lists is asked for by the window alone
-    return session.main({"most": asks["sessions"]})
   keys, folder = asks.get("keys", {}), os.path.realpath(".")
   value = lambda key, none: none if keys.get(key, [None])[0] is None else keys[key][0]
   home = pathlib.Path(os.environ["FURB_SESSION"]).parents[1] if os.environ.get("FURB_SESSION") else pathlib.Path(os.environ["TMPDIR"]).parents[3]
@@ -218,9 +214,3 @@ def main(asks):
   return {"of": [name for name, places in PROGRAMS if any(map(os.path.exists, places.split()))], "works": list(works(value)), "found": [one for one in every if one["id"] not in kept_["left"]],
     "left": [one for one in every if one["id"] in kept_["left"]], "taken": [{"id": id, "title": one["title"], "at": one["at"]} for id, one in kept_["taken"].items()],
     "asks": list(judged()), "record": str(record), "kept": kept_, "base": hashlib.sha256(text(record).encode()).hexdigest() if record.exists() else None}
-
-
-if __name__ == "__main__":
-  try: got = main(json.load(sys.stdin))
-  except (OSError, ValueError, KeyError) as no: got = {"why": "%s: %s" % (type(no).__name__, no)}
-  print(json.dumps(got))

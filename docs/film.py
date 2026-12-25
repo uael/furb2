@@ -1,9 +1,9 @@
 """film: the film at the head of README.md, played on the real program and drawn as a real terminal draws it.
 
   uv run -q --no-project docs/film.py [OUT] [still=SECONDS]     plays the scene and writes OUT, docs/film.webp when no name is given. still= writes one frame of it as OUT.png
-  uv run -q --no-project docs/film.py record=FURB.TOML [model=sonnet]     lets a real model do the task by the accounts of that file, and keeps what it wrote in kits/demo/run.json
+  uv run -q --no-project docs/film.py record=FURB.TOML [model=sonnet]     lets a real model do the task by the accounts of that file, and keeps what it wrote in kits/starters/run.json
 
-The film plays kits/demo/run.json, as the kit demo does for a person: what a real model wrote in one run, at twice the pace at which it came. The session, its agents, its commands and its tests run anew each time. So the look of the window can change, and the film is made again for nothing."""
+The film plays kits/starters/run.json, as /demo does for a person: what a real model wrote in one run, at twice the pace at which it came. The session, its agents, its commands and its tests run anew each time. So the look of the window can change, and the film is made again for nothing."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["pyte", "pillow", "freetype-py", "uharfbuzz"]
@@ -11,7 +11,7 @@ The film plays kits/demo/run.json, as the kit demo does for a person: what a rea
 import concurrent.futures, json, pathlib, pickle, sqlite3, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-DEMO = ROOT / "kits/demo"
+DEMO = ROOT / "kits/starters"
 sys.path[:0] = [str(ROOT / "xtask/check"), str(DEMO)]
 import kills, motion, paint, window
 from PIL import Image, ImageDraw, ImageFilter

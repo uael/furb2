@@ -26,7 +26,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Kit | What it gives | At the start |
 |---|---|---|
 | [acp](#acp) | Other agents as models, such as acp/codex or acp/opencode/&lt;its model>: each works in the folder of the session with its own tools, and answers you. | on |
-| adopt | Reads how a project was used with Claude Code, Codex, Cursor or another program, and proposes what furb can take over: you see each change before it is written, and take it back when you like. | on |
 | [agents](#agents) | Agents beside yours, fresh or a copy of you: /graph draws them all, and one that waits long is asked whether that is right. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
 | [choose](#choose) | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
@@ -34,10 +33,8 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [codex](#codex) | The models of OpenAI, through your subscription of ChatGPT. | on |
 | [compact](#compact) | Compacts the context when it grows too long. The agent chooses what stays. | on |
 | [copies](#copies) | Copies each session to a second disk or another machine while it works, so that one lost disk loses at most some minutes. | off |
-| [demo](#demo) | /demo plays one real piece of work of a model again, in a small project of its own: the agents, the commands and the tests run on your machine, and no account is needed. | on |
 | [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
 | discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
-| doctor | /doctor finds what does not work here, such as an account, a setting that nobody reads or a full disk, and repairs it by one press. | on |
 | gauge | Shows how full the context of an agent is and what fills it, and opens each part of what it reads in the place of the talk. | on |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
@@ -59,7 +56,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | sight | Images: a screenshot, a photo or a drawing, as you see it. | on |
 | [skills](#skills) | Offers your skills to each agent, which loads one when a task needs it. | on |
 | [spending](#spending) | What the replies of all sessions cost, today and in the last seven days, who uses up each limit, and a budget at whose end an agent stands still until you say yes. | on |
-| starters | The first page of a session offers what stands open in the folder, such as changes with no commit. A click or ↓ puts one into the input, where you change it before you send it. | on |
+| [starters](#starters) | The first page offers what stands open in the folder, such as changes with no commit. A click or ↓ puts one into the input, where you change it before you send it. /demo plays one real piece of work of a model again, with no account. /doctor finds what does not work here, such as an account, a setting that nobody reads or a full disk, and repairs it by one press. /import reads how a project was used with Claude Code, Codex, Cursor or another program, and proposes what furb can take over: you see each change before it is written, and take it back when you like. | on |
 | store | Brings kits from repositories, updates them and takes them away. | on |
 | tailnet | Reach the sessions of this machine from your phone and your other machines, through your own Tailscale network. Nothing of it runs until you turn it on, and no port of this machine opens. | on |
 | tasks | A short list of what people asked for. A proof ends each task, and /goal works until a command ends well. | off |
@@ -138,12 +135,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 |---|---|---|
 | `kits.copies.minutes` | While an agent works its log is copied so often, whole each time, and once more after it came to rest. At rest nothing is copied | `10` |
 | `kits.copies.to` | A folder on another disk, such as /Volumes/Disk/furb, or one on another machine that ssh reaches with no question, such as home:furb. It must be there already. With none nothing is copied |  |
-
-### demo
-
-| Setting | What it does | At the start |
-|---|---|---|
-| `kits.demo.runs` | Set by /demo in the session that it begins, and nowhere else | `[]` |
 
 ### dictation
 
@@ -239,6 +230,12 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 |---|---|---|
 | `kits.spending.budget_tokens` | How many tokens that came from no cache each agent may spend before a person is asked, or 0 for no bound | `0` |
 | `kits.spending.budget_usd` | How many dollars each agent may spend at list price before a person is asked, or 0 for no bound | `0` |
+
+### starters
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.starters.runs` | Set by /demo in the session that it begins, and nowhere else | `[]` |
 
 ### team
 

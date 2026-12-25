@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""try.py: what an agent of furb gets of a session of Claude Code, made up in the form of real ones: each word of the person and none that a program wrote in his place, what was done, what was left, and where the rest stands. Each planted fault must break a case."""
+"""try_sessions.py: what an agent of furb gets of a session of Claude Code, made up in the form of real ones: each word of the person and none that a program wrote in his place, what was done, what was left, and where the rest stands. Each planted fault must break a case."""
 # /// script
-# [tool.furb.adopt]
+# [tool.furb.import_sessions]
 # when = "after"
-# reads = ["kits/adopt"]
+# reads = ["kits/starters"]
 # ///
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
@@ -131,7 +131,7 @@ PLANTS = [
 ]
 
 def fault(case, plant=None):
-  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-adopt-"))
+  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-sessions-"))
   try: case(Room(base, plant))
   except Exception as why: return "%s: %s: %s" % (case.__name__, type(why).__name__, str(why)[:1500])
   finally: shutil.rmtree(str(base), ignore_errors=True)

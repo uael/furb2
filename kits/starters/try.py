@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""try.py: does look.py offer what stands open in a folder? Real folders with the real git. Each case has planted faults."""
+"""try.py: does offers.py offer what stands open in a folder? Real folders with the real git. Each case has planted faults."""
 # /// script
 # [tool.furb.starters]
 # when = "after"
@@ -7,7 +7,7 @@
 # ///
 import concurrent.futures, json, os, pathlib, subprocess, sys, tempfile
 
-CODE = (pathlib.Path(__file__).resolve().parent / "look.py").read_text()
+CODE = (pathlib.Path(__file__).resolve().parent / "offers.py").read_text() + "\nimport json\nprint(json.dumps(main(json.load(sys.stdin))))"
 SLOW = ("signal.alarm(9)", "signal.alarm(60)")  # a machine full of work is no fault of a case
 BEGIN = "git init -q -b main . && git config user.email ada@example.com && git config user.name ada && echo x > AGENTS.md && "
 PAINT = BEGIN + "echo 1 > door.py && git add . && git commit -qm 'Paint the door'"
@@ -36,7 +36,7 @@ def played(case):
     subprocess.run(makes, shell=True, cwd=str(folder), env=env, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
     for old, new in [("", ""), *faults]:
       code = CODE.replace(*SLOW)
-      if old and code.count(old) != 1: failed.append(f"{case}: {old!r} stands {code.count(old)} times in look.py"); continue
+      if old and code.count(old) != 1: failed.append(f"{case}: {old!r} stands {code.count(old)} times in offers.py"); continue
       got = subprocess.run([sys.executable, "-B", "-c", code.replace(old, new) if old else code], input=json.dumps({"cwd": str(folder)}), cwd=str(base), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
       right = not got.returncode and json.loads(got.stdout) == want
       if not old and not right: return [f"{case}: {got.stdout.strip()} {got.stderr[-400:]} and not {want}"]

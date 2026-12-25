@@ -1,10 +1,9 @@
-#!/usr/bin/env python3
 """What /doctor asks of the machine of the session. It only reads.
 
 stdin {}                  {"free": bytes, "all": bytes, "git": "" or why it does not run, "gets": the command that brings git here, "writes": whether furb can keep something}
       {"files": [path]}   {"files": {path: when it last changed}}, without those that are gone
 It runs on the python3 of the machine, 3.9 on macOS."""
-import json, os, pathlib, shutil, subprocess, sys
+import os, pathlib, shutil, subprocess, sys
 
 BRINGS = ("apt-get", "sudo apt-get install -y git"), ("dnf", "sudo dnf install -y git"), ("pacman", "sudo pacman -S --noconfirm git"), ("zypper", "sudo zypper install -y git"), ("apk", "sudo apk add git"), ("brew", "brew install git")
 
@@ -27,9 +26,3 @@ def main(asks):
   disk = shutil.disk_usage(str(home))
   why, gets = git()
   return {"free": disk.free, "all": disk.total, "git": why, "gets": gets, "writes": os.access(str(home), os.W_OK), "home": str(home)}
-
-
-if __name__ == "__main__":
-  try: got = main(json.load(sys.stdin))
-  except (OSError, subprocess.SubprocessError) as no: got = {"why": str(no)}
-  print(json.dumps(got))

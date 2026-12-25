@@ -545,7 +545,7 @@ class Run:
       shutil.rmtree(self.room, ignore_errors=True)
       for part in ("home", "tmp"): (self.room / part).mkdir(parents=True)
     self.door = f"http://{self.id}:door@127.0.0.1:{given.get('door')}"
-    self.url, self.text = f"http://127.0.0.1:{port}/t/{self.id}", SMOKE if task == "smoke" else constants("kits/demo/shop.py", "SAYS")["SAYS"] if task == "film" else (SPECS / task / "instruction.md").read_text().strip()
+    self.url, self.text = f"http://127.0.0.1:{port}/t/{self.id}", SMOKE if task == "smoke" else constants("kits/starters/shop.py", "SAYS")["SAYS"] if task == "film" else (SPECS / task / "instruction.md").read_text().strip()
     self.window, self.longest = ROOMY.get(model, (0, 0)); self.token = pathlib.Path(given["token"]).expanduser().read_text().strip() if model in CLAUDE else ""
 
   def play(self):
@@ -605,7 +605,7 @@ class Run:
     for n, path in enumerate(self.logs()): shutil.copy(path, self.kept / f"log{n or ''}")
     if self.task == "smoke": row |= used(self, row["t"]) | {"done": "done" in sh("git", "log", "--all", "-p", "--format=", "--", "done.txt", cwd=self.room / "app").stdout}; row |= self.asked_after(row, "It " + ("holds." if row["done"] else "does not hold.")); row["done"] and shutil.rmtree(self.room, ignore_errors=True); return row  # the room of one that failed stays, with its logs
     if self.task == "film":  # its tests as they were, on what stands in the folder at the end
-      row |= used(self, row["t"]); put(self.room / "app/test_shop.py", constants("kits/demo/shop.py", "TESTS")["TESTS"]); row["done"] = self.runs(["python3", "-m", "unittest"], "tests.txt", 60) == 0; shutil.rmtree(self.room, ignore_errors=True); return row
+      row |= used(self, row["t"]); put(self.room / "app/test_shop.py", constants("kits/starters/shop.py", "TESTS")["TESTS"]); row["done"] = self.runs(["python3", "-m", "unittest"], "tests.txt", 60) == 0; shutil.rmtree(self.room, ignore_errors=True); return row
     base = tomllib.loads((SPECS / self.task / "task.toml").read_text())["metadata"]["base_commit_hash"]
     row["open_edits"] = len(sh("git", "status", "--porcelain", cwd=self.room / "app").stdout.splitlines())
     row |= used(self, row["t"]); why = self.broken(row); row |= {"broken": why} if why else {}; note(STORE / "unjudged.jsonl", row)
@@ -781,8 +781,8 @@ def smoke(harnesses):
 
 
 def film(rounds, harnesses):
-  """The project and the words of kits/demo/shop.py in each harness, side by side in each round, for the text on that film. Its lines bear the task `film`, which no table counts and `spent` does."""
-  names, app, told = harnesses.split(","), BASE / "film", constants("kits/demo/shop.py", "MAIN", "TESTS", "CHANGED"); port = served(names); shutil.rmtree(app, ignore_errors=True); app.mkdir(parents=True)
+  """The project and the words of kits/starters/shop.py in each harness, side by side in each round, for the text on that film. Its lines bear the task `film`, which no table counts and `spent` does."""
+  names, app, told = harnesses.split(","), BASE / "film", constants("kits/starters/shop.py", "MAIN", "TESTS", "CHANGED"); port = served(names); shutil.rmtree(app, ignore_errors=True); app.mkdir(parents=True)
   git = lambda *words: sh("git", "-c", "user.name=dev", "-c", "user.email=dev@example.com", *words, cwd=app, check=True); git("init", "-qb", "main")
   for says, files in ("The shop", told["MAIN"]), ("Tests of the discounts", {"test_shop.py": told["TESTS"]}), ("Discounts and invoices", told["CHANGED"]):
     if files is told["CHANGED"]: git("checkout", "-qb", "discounts")

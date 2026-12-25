@@ -1,3 +1,0 @@
-title = "Doctor"
-about = "/doctor finds what does not work here, such as an account, a setting that nobody reads or a full disk, and repairs it by one press."
-default = true  # whether each agent runs it from its start

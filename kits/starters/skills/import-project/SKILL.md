@@ -7,7 +7,7 @@ description: Use when /import asks what furb can take over in a project.
 
 The person asked you to look at how this project works and to propose what makes it better with furb. He decides: you change no file of the project, and `propose_import()` lays each change before him in `/import`, where he sees its difference and takes it, has it changed or leaves it.
 
-1. Read first: the instructions, `.claude/settings.json` with its hooks, `.cursor/hooks.json`, each skill with many commands, `.claude/agents/`, the scripts that people call, and what CI runs. `await kits["adopt"]._found()` gives what the rules, the servers and the instructions already bring, so propose none of that again.
+1. Read first: the instructions, `.claude/settings.json` with its hooks, `.cursor/hooks.json`, each skill with many commands, `.claude/agents/`, the scripts that people call, and what CI runs. `await kits["starters"]._found()` gives what the rules, the servers and the instructions already bring, so propose none of that again.
 2. Load the skill `kits` when furb has it, else read `furb://kits/README.md`, before you write a kit.
 3. Propose only what saves something each day, at most five things, the most useful first. Each stands alone, so he can take one and leave the next.
 

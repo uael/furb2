@@ -107,7 +107,7 @@ def looks(readme, mark, film):
 
 def judged(readme, kept, film, widgets):
   """What docs/readers.json holds of two readers of different makers who did not know furb: the words of README.md that they read, a sentence that both would strike, and what each took from the first screen. The film follows a window that changed within eight days."""
-  if hashlib.sha256(re.sub(r"\]\([^)]*\)|\d", "", readme).encode()).hexdigest() != kept["read"]: yield "README.md has other words, link targets and numbers aside, than the two readers of docs/readers.json judged: let two new ones read it"
+  if hashlib.sha256(re.sub(r"\]\([^)]*\)|href=\"[^\"]*\"|\d", "", readme).encode()).hexdigest() != kept["read"]: yield "README.md has other words, link targets and numbers aside, than the two readers of docs/readers.json judged: let two new ones read it"
   yield from (f"README.md still says what both readers would strike: {one}" for one in kept["struck"] if one in readme)
   if len(kept["first"]) < 2 or "not said" in kept["first"]: yield "a reader did not find on the first screen why furb and not another"
   if widgets - film > 8 * 86400: yield "the film is more than eight days older than the window that it shows: docs/film.py makes it anew"

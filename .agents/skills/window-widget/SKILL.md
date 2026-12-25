@@ -20,7 +20,7 @@ Put a fact into a row that exists before you add a row, and a row beside a part 
 - A list of what your kit has, to find by a word and to turn on or off, is `@wrap("deeds")` with `deed(name, does, about=.., group="Skills", rare=True, stays=True, says=("turn on", "mention"), also=..)`, then `show("lists", "Skills", "Search skills")` in your command, as `kits/skills/window.py`. That list ends when he presses a row that asks him by `choose()`, and when a kit goes on or off: keep in `state()` that it is open and its words, and open it again in `@on("drawn")`.
 
 - What a press opens below its row: `show("hold", KEY)`, with the key of its item, keeps that row in place. With `where.at` as `None` the page is at its end, so set only `me.dirty`, or what opened lies below the screen, as `stays()` in `kits/reader/window.py`.
-- The first page, before any word was said, draws `welcome` and no `dialog`: what must show there too, such as how far a beginning is, goes into both, as `begins_` in `kits/demo/window.py`.
+- The first page, before any word was said, draws `welcome` and no `dialog`: what must show there too, such as how far a beginning is, goes into both, as `begins_` in `kits/starters/window.py`.
 
 What only one kit needs stands in that kit. `crates/furb-window/widgets/AGENTS.md` says what holds for the widgets of furb itself.
 
