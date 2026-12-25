@@ -1227,7 +1227,7 @@ def pipe(s):
 def records(s):
   """The record of a real session, with what a person said in it, stood among the tests."""
   held = [ROOT / name for name in subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True).stdout.split("\0") if name]
-  bad = [str(p) for p in held if p.is_file() and p != ROOT / "xtask/bench/runs.jsonl" and (  # its lines are measures alone
+  bad = [str(p) for p in held if p.is_file() and p not in (ROOT / "xtask/bench/runs.jsonl", ROOT / "xtask/bench/chain.jsonl") and (  # the lines of these two are measures alone
     p.suffix in (".jsonl", ".sqlite", ".db") or p.read_bytes()[:15] == b"SQLite format 3")]
   law(len(held) > 40 and not bad, "of", len(held), "files these are records", bad)
 
