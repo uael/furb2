@@ -1,0 +1,6 @@
+builds: holds (49.4 s, 90 of processor)
+plants-7: holds (51.6 s, 76 of processor)
+laws-4: holds (13.5 s, 9 of processor)
+drives-2: holds (8.0 s, 0 of processor)
+plants-5: holds (25.5 s, 63 of processor)
+smooth: holds (80.1 s, 18 of processor)
