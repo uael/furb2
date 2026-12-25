@@ -1443,11 +1443,10 @@ key enter
 see tone
 see How to sound'''
 first = '''daemon real 9 | At the first start his model and effort are those that he set in Claude Code or Codex
-file ../h/furb.toml \n
-file ../u/.claude/settings.json {"model": "opus"}\n
-do {"do": "begin", "folder": "$P", "name": "two"}
+$ python3 -B $R/kits/models/try.py home login= && grep -v '^model' ../h/furb.toml > new && mv new ../h/furb.toml
+file ../u/.claude/settings.json {"model": "fable", "effortLevel": "medium"}\n
 do {"do": "sessions"}
-see opus'''
+state fable/medium'''
 
 [own-tools]
 mcp = '''mcp real 9 | His servers of MCP work, those of Codex too, also one that asks him to sign in, and one list shows how each stands'''

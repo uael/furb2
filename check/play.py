@@ -154,7 +154,7 @@ class World:
     (self.at / "u/.cache").mkdir()
     (cache := pathlib.Path.home() / ".cache/furb").mkdir(parents=True, exist_ok=True)
     (self.at / "u/.cache/furb").symlink_to(cache)  # the compiled interpreter, which bears the name of its bytes: each home compiled it anew for a minute
-    for name, code in {"pbcopy": f"cat > {self.at}/clip", "editor": """printf ' and more' >> "$1" """}.items():
+    for name, code in {"pbcopy": f"cat > {self.at}/clip", "editor": """printf ' and more' >> "$1" """, **dict.fromkeys(("open", "xdg-open"), f'echo "$1" >> {self.at}/opened')}.items():
       (self.at / name).write_text(f"#!/bin/sh\n{code}\n")
       (self.at / name).chmod(0o755)
     self.env = {"PATH": f"{self.at}:{FURB.parent}:{os.environ['PATH']}", "EDITOR": str(self.at / "editor"), "SSH_TTY": "/dev/null", "HOME": str(self.at / "u"), "FURB_HOME": str(self.home), "FURB_ROOT": os.environ.get("STILL", str(root)), "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8", "SHELL": "/bin/sh"}
