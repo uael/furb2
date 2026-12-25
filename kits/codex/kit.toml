@@ -36,6 +36,6 @@ about = "After how much silence of the model it is asked again"
 
 [settings.fallback]
 title = "Fallback model"
-type = "text"
+type = "model"
 default = ""
 about = "The model that goes on while ChatGPT is at its limit, such as openrouter/deepseek/deepseek-v4.1-flash. It can have a fallback of its own, in the settings of its provider, so several stand in a row. The first of them that is open again comes back by itself. With none, the work waits for the reset"

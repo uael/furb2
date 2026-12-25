@@ -1,5 +1,5 @@
 """preferences: every setting with its value and where it comes from, and a change of it in its place."""
-form = state("form", so="", edit=None, caret=0, pick=0, was={}, of=None, kept={})  # so: what he seeks. edit: what he writes in the field, whose setting is of. kept: what he left there unsaved, by its setting
+form = state("form", so="", edit=None, caret=0, pick=0, lit=0, was={}, of=None, kept={})  # so: what he seeks. lit: which of the models that fit what he writes. edit: what he writes in the field, whose setting is of. kept: what he left there unsaved, by its setting
 
 def toml(v): return re.sub(r'"([\w-]+)": ', r"\1 = ", json.dumps(v, ensure_ascii=False))  # as the file holds it
 
@@ -72,7 +72,23 @@ def leaves_it():
 def given(k, new):
   """What the session gets for what he wrote: a list has it as one of its values, or is all of it when it begins with a bracket."""
   if not listed(k) and "at" not in k or listed(k) and new[0] == "[": return new
-  return retabled(k, json.dumps(new, ensure_ascii=False) if k["type"].endswith(("text", "texts")) and new[0] != '"' else new)
+  return retabled(k, json.dumps(new, ensure_ascii=False) if k["type"].endswith(("text", "texts", "model", "models")) and new[0] != '"' else new)
+
+def offered(k):
+  """The models that fit what he writes in the field of a setting that takes one, as /model finds them: a few, each as [name, what is said of it]."""
+  if form.edit is None or not k or not k["type"].endswith(("model", "models")) or form.edit[:1] == "[": return []
+  there = k["value"] if listed(k) else []
+  return [g for g in call("complete", sorts("complete")["/model"], form.edit.strip()) or [] if g[0][:1] != "/" and g[0] not in there][:6]
+
+def lit_(k):
+  """The model that enter takes: the one that he spelled out, else the first, and none beside an empty field, where enter adds nothing."""
+  names, said = [g[0] for g in offered(k)], form.edit.strip()
+  return names.index(said) if said in names else 0 if said else -1
+
+def takes_model(those):
+  """The lit model comes into the field, whole and ready to be saved, or as the beginning of a longer name."""
+  form.edit = those[max(form.lit, 0) % len(those)][0]; form.caret, form.lit = len(form.edit), 0
+  return form.edit[-1:] != "/"
 
 class Settings(View):
   """Each setting with its value. Letters seek, enter changes the lit one."""
@@ -89,12 +105,19 @@ def settle(name, *x):
   k = those[f.pick % len(those)] if those else None
   if name in ("esc", "ctrl+c") and f.edit is None: return Settings.shown().end()
   if f.edit is not None:
+    models_ = offered(k)
+    match name:
+      case "up" | "down" if models_: f.lit = (f.lit + 1 if name == "down" else max(f.lit, 0) - 1) % len(models_); return
+      case "tab" if models_: takes_model(models_); return
+      case "click" if models_ and x[0].startswith("offer "): f.lit = int(x[0][6:])
+      case "click": return
+    if name in ("enter", "click") and models_ and f.lit >= 0 and not takes_model(models_): return
     match name:
       case "esc" | "ctrl+c": leaves_it()
-      case "enter":
+      case "enter" | "click":
         f.was = {"pick": f.pick, "edit": f.edit, "caret": f.caret, "of": named_by(k)}
         if (new := f.edit.strip()) and put_setting(k["key"], given(k, new)): f.edit, f.kept = None, {name: said for name, said in f.kept.items() if name != " ".join(named_by(k))}
-      case _: f.edit, f.caret = edit_by(f.edit, f.caret, name, *x)
+      case _: f.edit, f.caret = edit_by(f.edit, f.caret, name, *x); f.lit = lit_(k)
     return
   match name:
     case "up" | "wheelup": f.pick -= 1
@@ -109,7 +132,7 @@ def settle(name, *x):
         at = those.index(said) if (said := json.dumps(value) if isinstance(value, bool) else value) in those else -1
         put_setting(k["key"], those[(at + (-1 if name == "left" else 1)) % len(those)])
       elif name == "enter":
-        f.edit, f.of = kept_of(k) or begins(k), named_by(k)
+        f.edit, f.of = kept_of(k) or begins(k), named_by(k); f.lit = lit_(k)
         f.caret = "at" not in k and not kept_of(k) and f.edit.find('""') + 1 or len(f.edit)
     case _ if (so := edit_by(f.so, len(f.so), name, *x)[0]) != f.so: aims(so)
 
@@ -120,9 +143,10 @@ def told(k):
 
 def settings():
   f, those = form, edited()
+  models_ = offered(those[f.pick % len(those)]) if those else []
   if not me.config["keys"]: return sheet("Settings", text(("this session has no settings", "dim")))
   if those: f.pick %= len(those)
-  space, high = [1 + k["key"].endswith(".on") for k in those], max(3, me.height - 20 - len(me.config["wrong"]))
+  space, high = [1 + k["key"].endswith(".on") for k in those], max(3, me.height - 20 - len(me.config["wrong"]) - len(models_))
   lo, hi = f.pick, min(f.pick + 1, len(those))
   while lo > 0 or hi < len(those):
     up = lo > 0 and (hi == len(those) or f.pick - lo <= hi - f.pick)
@@ -141,7 +165,8 @@ def settings():
     if head and rows and k["key"].endswith(".on"): rows.append("")
     value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text(*told(k), w=worth - 2, cut=True)
     says = None if on and f.edit is not None or not told_ else text(("" if "at" in k else k["about"].split("\n")[0], "dim"), right=(from_, "dim", f"file {k['file']}") if own else None, grow=True, cut=True)
-    rows.append(row(text(" ", w=2), text((names[i] if len(names[i]) < wide - 1 else names[i][:wide - 3] + "…", "bold" if head else ""), w=wide), value, *[text(" ", w=2), says] * bool(says), text(" ", w=2), fill="mark" if on else "", on=f"set {i}"))
+    rows.append(row(text(" ", w=2), text((names[i] if len(names[i]) < wide - 1 else names[i][:wide - 3] + "…", "bold" if head else ""), w=wide), value, *[text(" ", w=2), says] * bool(says), text(" ", w=2), fill="mark" if on and not models_ else "", on=f"set {i}"))
+    if on: rows += [row(text(" ", w=2), text("", w=wide), text((name_, "bold" if n == f.lit else ""), w=min(max(len(g[0]) for g in models_) + 3, worth)), text((about_, "dim"), cut=True, grow=True), fill="mark" if n == f.lit else "", on=f"offer {n}") for n, (name_, about_, *_) in enumerate(models_)]
     if on:
       kind = "a list, each with " + ", ".join(one["key"] for one in k["fields"]) if "table" in k["type"] else k["type"]
       held = not told_ or "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
@@ -156,7 +181,25 @@ def _(at, how):
   if Settings.shown(): form.caret = min(at, len(form.edit or ""))
 @on("told")
 def _(line, said):
-  if Settings.shown(): notice(said, "", 6)
+  if Settings.shown(): notice(changed_to(said), "", 6)
+@on("ran")
+def _(line, bad):
+  """What a setting cannot be stands in its field again, above the words that say why."""
+  if bad and Settings.shown() and line.startswith("/config ") and form.edit is None: form.update(form.was)
+
+def changed_to(said):
+  """What a change did, by the title of the setting: the session names the key and the file, for who works in a terminal."""
+  got = re.fullmatch(r"(?s)(\S+) was (.*) and is (.*) \([^()]*\)", said)
+  k = next((k for k in me.config["keys"] if got and k["key"] == got[1]), None)
+  if not k: return said
+  title = k.get("title") or k["key"]
+  try: was, new = map(json.loads, got.groups()[1:])
+  except ValueError: return f"{title}: changed"
+  if not listed(k) or not isinstance(was, list) or not isinstance(new, list): return f"{title}: {valued({**k, 'value': new})}"
+  more, less = [one for one in new if one not in was], [one for one in was if one not in new]
+  named = lambda one: next(iter(one.values()), "one") if isinstance(one, dict) else one
+  if len(more) + len(less) == 1: return f"Added {named(more[0])} to {title}" if more else f"Took {named(less[0])} away from {title}"
+  return f"{title}: {valued({**k, 'value': new})}"
 @on("refused")
 def _(one, why):
   """What the session refused stands in its field again, but for one in which he writes by now."""

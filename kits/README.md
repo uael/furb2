@@ -91,7 +91,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 |---|---|
 | `title`, `about` | the name and the line that a person reads in the list of kits |
 | `default` | whether it is on for all. `/config kits.NAME.on` turns it on and off |
-| `[settings.KEY]` | a setting: `type`, `default`, `about`, `title`, `words` for what a person reads and types in place of a value, `least` for a number that can be below 0. The types are yes or no, text, number, percent, seconds, secret, several words with `or` between them, and lists of texts, of numbers and of tables, each with `[settings.KEY.fields]` |
+| `[settings.KEY]` | a setting: `type`, `default`, `about`, `title`, `words` for what a person reads and types in place of a value, `least` for a number that can be below 0. The types are yes or no, text, model, which offers the models that answer and refuses the name of no kit, number, percent, seconds, secret, several words with `or` between them, and lists of texts, of models, of numbers and of tables, each with `[settings.KEY.fields]` |
 | `[provider]` | `program` asks the models that match `models`, such as `["desk/*"]`. `names` is the setting whose tables name more of them, `efforts` maps a pattern to its levels, `who = true` lets the program say whose account answers, and `first = true` which model the person used elsewhere |
 
 ## The doors of an agent

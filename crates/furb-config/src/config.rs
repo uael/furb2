@@ -4,7 +4,7 @@ use crate::{Kit, Known, Mark, Shipped, Stamp, TRUST, Wish};
 use furb_machine::files::{self, Outcome, Places};
 use serde::{Deserialize as _, Serialize, de::{DeserializeOwned, IntoDeserializer as _}};
 use serde_json::{Map, Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, iter, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}, time::Duration};
+use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, iter, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}, slice, time::Duration};
 use toml_edit::{Document, DocumentMut, Item, Table, TableLike, TomlError, Value as Toml, ser::ValueSerializer};
 use trust::{ELSEWHERE, Thing, Trust, way};
 
@@ -12,7 +12,7 @@ mod trust;
 
 const HEAD: &str = "# Your settings of furb. `furb config` lists each key with what it does.\n";
 const SECRET: &str = "the place of a secret and never the secret: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }";
-const KINDS: &str = "text, number, percent, seconds, secret, yes or no, words with \" or \" between them, or list of texts, numbers or tables";
+const KINDS: &str = "text, model, number, percent, seconds, secret, yes or no, words with \" or \" between them, or list of texts, models, numbers or tables";
 /// The models by what they are for. Where a model is named, the name of such a list stands for the first one of it that answers now.
 const LISTS: [(&str, &str, &str); 2] = [
   ("cheap", "Models for simple tasks", "The models for small work, such as [\"haiku/low\", \"codex/gpt-6-luna\"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names"),
@@ -198,7 +198,7 @@ impl Setting {
     let mut one = Self::new(key, &kind, given(item.get("default"))?, given(item.get("about"))?);
     (one.title, one.words, one.least) = (given(item.get("title"))?, given(item.get("words"))?, given(item.get("least"))?);
     one.fields = Self::all(item.get("fields"), "")?;
-    let known = ["text", "number", "percent", "seconds", "secret", "list of texts", "list of numbers", "list of tables"];
+    let known = ["text", "model", "number", "percent", "seconds", "secret", "list of texts", "list of models", "list of numbers", "list of tables"];
     let why = if !known.contains(&kind.as_str()) && !kind.contains(" or ") {
       format!("has the type {kind:?}, and a type is {KINDS}")
     } else if kind == "list of tables" && one.fields.is_empty() {
@@ -220,7 +220,7 @@ impl Setting {
   /// Whether a value fits, or what would. A secret that stands where its place should is never said again.
   fn fits(&self, value: &Value) -> Outcome<()> {
     let such = match (self.kind.as_str(), value) {
-      ("text", Value::String(_)) | ("yes or no", Value::Bool(_)) => return Ok(()),
+      ("text" | "model", Value::String(_)) | ("yes or no", Value::Bool(_)) => return Ok(()),
       ("number" | "seconds", Value::Number(number)) if number.as_f64().is_some_and(|number| number >= self.least) => return Ok(()),
       ("percent", Value::Number(number)) if number.as_f64().is_some_and(|number| number > 0.0 && number <= 100.0) => return Ok(()),
       ("secret", place) => {
@@ -243,7 +243,7 @@ impl Setting {
       ("number", _) => return Err(format!("it takes a number, {} or more, and not {}", self.least, self.shown(value))),
       ("seconds", _) => ", such as 30",
       ("percent", _) => ", above 0 and at most 100",
-      ("list of texts", _) => ", such as [\"one\", \"two\"]",
+      ("list of texts" | "list of models", _) => ", such as [\"one\", \"two\"]",
       ("table" | "list of tables", _) => ", such as [{ name = \"work\" }]",
       _ => "",
     };
@@ -265,7 +265,7 @@ impl Setting {
     match (self.kind.as_str(), said) {
       ("yes or no", "yes" | "on") => json!(true),
       ("yes or no", "no" | "off") => json!(false),
-      (kind, _) if !said.starts_with('"') && (kind == "text" || kind != "yes or no" && kind.contains(" or ")) => json!(said),
+      (kind, _) if !said.starts_with('"') && (matches!(kind, "text" | "model") || kind != "yes or no" && kind.contains(" or ")) => json!(said),
       _ => {
         let read = said.parse::<Toml>().ok().and_then(|one| given(Some(&Item::Value(one))).ok());
         read.or_else(|| serde_json::from_str(said).ok()).unwrap_or_else(|| json!(said))
@@ -357,11 +357,11 @@ impl Config {
     let order = "The kits that come before the others, such as when two of them answer for one model".to_owned();
     let trust = "What you said yes to of all that this folder brings, each with its digest. Say yes, all or no".to_owned();
     let memory = "How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short".to_owned();
-    let core = [("model", "Model", "text", json!(MODEL), model), ("order", "Load order of kits", "list of texts", json!([]), order), ("memory", "Memory limit per command", "percent", json!(HALF), memory), (TRUST, "Trusted project files", "list of texts", json!([]), trust)];
+    let core = [("model", "Model", "model", json!(MODEL), model), ("order", "Load order of kits", "list of texts", json!([]), order), ("memory", "Memory limit per command", "percent", json!(HALF), memory), (TRUST, "Trusted project files", "list of texts", json!([]), trust)];
     let close = "How many minutes the process of a session stays once nothing runs in it, no window looks on, no timer is set and no question waits for you. Nothing is lost: your next word or window begins it again. -1 lets it stay".to_owned();
     let words = [("-1", "never"), ("0", "at once"), ("*", "* minutes")].map(|(value, word)| (value.to_owned(), word.to_owned()));
     let close = Setting { title: "Close an idle session after".to_owned(), least: -1.0, words: words.into_iter().collect(), ..Setting::new("close".to_owned(), "number", json!(CLOSE), close) };
-    let lists = LISTS.map(|(key, title, about)| (key, title, "list of texts", json!([]), about.to_owned()));
+    let lists = LISTS.map(|(key, title, about)| (key, title, "list of models", json!([]), about.to_owned()));
     let core = core.into_iter().chain(lists).map(|(key, title, kind, default, about)| Setting { title: title.to_owned(), ..Setting::new(key.to_owned(), kind, default, about) });
     let each = core.chain([close]).chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
     all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: Layer::Default }).collect();
@@ -710,9 +710,7 @@ impl Config {
   /// Why a kit cannot answer with this value of a setting.
   fn lacks(&self, Key { one, value, .. }: &Key) -> Option<String> {
     let word = |name: &str| value.get(name).and_then(Value::as_str);
-    if value.is_null() {
-      return Some(format!("{} has no value", one.key));
-    }
+    if value.is_null() { return Some(format!("{} has no value", one.key)); }
     if let Some(name) = word("env").filter(|name| env::var_os(name).is_none_or(|value| value.is_empty())) {
       return Some(format!("{}: the variable {name} is not set", one.key));
     }
@@ -842,24 +840,24 @@ impl Config {
   fn judged(&self, key: &str, said: &Value) -> Outcome<Option<Value>> {
     let waits = || self.waiting(key).filter(|name| on(name) == key).map(|_| Setting::new(key.to_owned(), "yes or no", Value::Null, String::new()));
     let one = self.setting(key).or_else(|why| waits().ok_or(why))?;
-    if said.as_str().is_some_and(|text| text.trim() == "default") {
-      return Ok(None);
-    }
+    if said.as_str().is_some_and(|text| text.trim() == "default") { return Ok(None); }
     if let Some(want) = said.as_str().filter(|_| key == TRUST).and_then(|word| self.meant(word.trim())) {
       return Ok((!want.is_empty()).then(|| json!(want)));
     }
     let value = said.as_str().map_or_else(|| said.clone(), |text| one.typed(text));
     one.fits(&value).map_err(|why| format!("{key}: {why}"))?;
-    if key == "model" && let Some(model) = value.as_str().filter(|model| self.list(model).is_none()) { self.takes(model)?; }
+    let (had, all) = (self.value(key).and_then(Value::as_array), value.as_array().map_or(slice::from_ref(&value), Vec::as_slice));
+    for model in all.iter().filter(|it| one.kind.contains("model") && **it != one.default).filter_map(Value::as_str) {
+      // One that stands there already can be of a kit that is off by now, and stops no other change of the list.
+      if !(had.is_some_and(|had| had.iter().any(|one| one == model)) || one.kind == "model" && lists(model)) { self.takes(model)?; }
+    }
     Ok(Some(value))
   }
 
   /// Write a setting into the file where it counts: the one that `place` names, else that of the session when it gives the value now, else
   /// yours, and there in the part of this folder when the project or that part gives the value now.
   pub(crate) fn set(&self, asked: &Wish) -> Outcome<String> {
-    if asked.key == TRUST {
-      return self.say(asked);
-    }
+    if asked.key == TRUST { return self.say(asked); }
     // To turn a kit on that waits, for this folder or for all who have it, takes what the folder brings as it is now.
     if self.waiting(&asked.key).is_some() && matches!(asked.place.as_str(), "here" | "project") && self.wants(&asked.key, &asked.value)? == Some(json!(true)) {
       let lock = self.lock()?;

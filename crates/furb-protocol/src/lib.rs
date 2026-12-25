@@ -124,10 +124,10 @@
 //!
 //! `{"config": {"keys": [{"key": "kits.clock.quiet", "value": 60, "default": 30, "type": "seconds", "title": text, "about": text, "file": path, "line": 7}],
 //! "wrong": [{"file": path, "line": 9, "key": key, "why": text, "unknown": false}]}}` holds every setting, at each change of one, whoever made it. `file` and
-//! `line` are null when the default holds. `unknown` tells a name of the project that a newer furb may know. A type is text, seconds, number, yes or no, secret,
-//! words with ` or ` between them, or `list of ` one of these. `list of tables` comes with `"fields": [{"key": "name", "type": "text", "about": text}]`. A secret
-//! is only its place: `{"file": path}`, `{"env": name}` or `{"keychain": service}`. `kits.<name>.on` turns a kit on and off. `commands` beside it lists those of
-//! a kit that is off. A wrong line counts as not there. `/config <key> <value>` changes a setting, and answers with its file and line.
+//! `line` are null when the default holds. `unknown` tells a name of the project that a newer furb may know. A type is text, model, seconds, number, yes or no,
+//! secret, words with ` or ` between them, or `list of ` one of these. `list of tables` comes with `"fields": [{"key": "name", "type": "text", "about":
+//! text}]`. A secret is only its place: `{"file": path}`, `{"env": name}` or `{"keychain": service}`. `kits.<name>.on` turns a kit on and off. `commands`
+//! beside it lists those of a kit that is off. A wrong line counts as not there. `/config <key> <value>` changes a setting, and answers with its file and line.
 
 pub use furb_machine::{Fault, Result};
 

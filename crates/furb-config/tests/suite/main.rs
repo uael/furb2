@@ -83,3 +83,24 @@ fn a_change_keeps_what_he_wrote() {
   assert!(!fs::read_to_string(&mine).unwrap().contains("Anna"), "he deleted the file, and a change brought it back");
   fs::remove_dir_all(&top).unwrap();
 }
+
+/// `son` was saved among the models for simple tasks, and nothing said that there is no such model.
+#[test]
+fn a_setting_that_names_a_model_takes_none_that_nobody_answers_for() {
+  let top = env::temp_dir().join(format!("furb-config-models-{}", process::id()));
+  let (root, mine) = (top.join("root"), top.join("mine.toml"));
+  kit(&root, "a");
+  let own = "about = \"The kit a.\"\ndefault = true\n[provider]\nprogram = \"a.py\"\nmodels = [\"haiku\", \"opus\"]\n[settings.fallback]\ntype = \"model\"\ndefault = \"\"\nabout = \"Another one.\"\n";
+  fs::write(root.join("kits/a/kit.toml"), own).unwrap();
+  fs::write(&mine, "cheap = [\"away/one\"]\n").unwrap();
+  let shipped = Shipped { root: root.clone(), home: top.join("home"), mine, own: top.join("own/furb.toml") };
+  let config = Config::read(&shipped, &Places { folder: top.join("work"), home: top.clone(), furb: root, kept: top.join("home"), own: None });
+  let wants = |key: &str, said: &str| config.wants(key, &json!(said));
+
+  for (key, said) in [("cheap", "[\"away/one\", \"son\"]"), ("kits.a.fallback", "son"), ("model", "son")] {
+    assert!(wants(key, said).unwrap_err().contains("answers for the model son"), "{key} takes a model that is none");
+  }
+  assert_eq!(wants("cheap", "[\"away/one\", \"haiku\"]").unwrap(), Some(json!(["away/one", "haiku"])), "what stood there stops a change");
+  assert_eq!(["", "cheap", "opus"].map(|said| wants("kits.a.fallback", said).unwrap()), ["", "cheap", "opus"].map(|said| Some(json!(said))));
+  fs::remove_dir_all(&top).unwrap();
+}
