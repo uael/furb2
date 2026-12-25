@@ -87,20 +87,22 @@ def named(row_, a, n):
   """A line of a program whose names take the pointer, each that something bound and each verb."""
   if a.end is None or not a.value: return None
   older, made, last, seen = learnt(a.agent), [], "", vars(a).setdefault("drawn_names", {})
-  if (got := seen.get(n)) and got[0] == [cache.turn, len(verbs(a.agent)), row_]: return [[*piece] for piece in got[1]]
+  key = [cache.turn, len(verbs(a.agent)), len(mine := holds.get((a.agent, a.name), {})), row_]
+  if (got := seen.get(n)) and got[0] == key: return [[*piece] for piece in got[1]]
   for said, look_, *on_ in row_:
     at = 0
     for m in NAME.finditer(said) if look_ in ("", "call") and not on_ else HOLE.finditer(said) if re.match("[rR]?f", said) and look_ == "string" else ():
       if (said[:m.start()] or last)[-1:] == "." or re.match(r"=(?!=)", said[m.end():]): continue  # a part of something, or the word of an argument
       held = held_by(a, n, m[0])
       bound_ = held or held is None and older.get(m[0], a.at) < a.at
-      if not bound_ and (held is False or m[0] not in verbs(a.agent)): continue
+      here_ = held is False and m[0] in mine and any(one[:2] == (m[0], n) for one in binds(str(a.value[0]))[0])
+      if not bound_ and not here_ and (held is False or m[0] not in verbs(a.agent)): continue
       if m.start() > at: made.append([said[at:m.start()], look_])
-      made.append([m[0], look_, f"{'name' if bound_ else 'verb'} {a.agent} {a.name} {n} {m[0]}"])
+      made.append([m[0], look_, f"{'name' if bound_ else 'value' if here_ else 'verb'} {a.agent} {a.name} {n} {m[0]}"])
       at = m.end()
     if said[at:]: made.append([said[at:], look_, *on_])
     last = said
-  seen[n] = [cache.turn, len(verbs(a.agent)), row_], made
+  seen[n] = key, made
   return [[*piece] for piece in made]
 
 
@@ -128,7 +130,14 @@ def _(which):
   if isinstance(made, DEFS[:2]): said, does = f"{name}({ast.unparse(made.args)})", ast.get_docstring(made) or ""
   else: said, does = " ".join(" ".join(code[line - 1:until]).split()), ""
   goes = f"   click to go to line {line}" + ("" if b.name == which.split(" ")[1] else f" of {time.strftime('%H:%M', time.localtime(b.at + me.offset))}")
+  if what := holds.get((b.agent, b.name), {}).get(name): said, does = f"{name}: {what}", said
   return tells(said, does, goes)
+
+
+@tip("value")
+def _(which):
+  agent, program, _, name = which.split(" ")
+  return tells(f"{name}: {holds.get((agent, program), {}).get(name, '')}", "")
 
 
 @tip("verb")
@@ -138,7 +147,7 @@ def _(which):
   return tells(f"{one['name']}({', '.join(w['name'] if w['must'] else f'{w['name']}={usual(w.get('default'))}' for w in one['words'])})", one["about"])
 
 
-@click("verb")
+@click("verb", "value")
 def _(which): pressed(f"line {line_of(which)}")
 
 
@@ -151,7 +160,7 @@ def _(which):
   pressed(f"leads {key}  {line}  " + plain(str(b.value[0])).split("\n")[line - 1][:end])
 
 
-@menu("name", "verb")
+@menu("name", "verb", "value")
 def _(which):
   agent, program, n, name = which.split(" ")
   those = sorts("menu")["line"](line_of(which)) if any(a.line == int(n) for a in programs.get((agent, program), [])) else []

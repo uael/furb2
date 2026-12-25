@@ -645,10 +645,10 @@ class Item:
   """One thing in the room: sort is talk, program, ask or note, and key names it for good."""
   def __init__(self, sort, at, key, **o): self.sort, self.at, self.key = sort, at, key; self.__dict__.update(o)
 
-calls, agents, asked, waits, live, halted, plays, ended, orders, programs = {}, {}, {}, {}, {}, [], {}, {}, {}, {}
+calls, agents, asked, waits, live, halted, plays, ended, orders, programs, holds = {}, {}, {}, {}, {}, [], {}, {}, {}, {}, {}
 every, items = [], []  # each thing of the session, and those of them that the view of now shows
 heights = []  # how many rows each of items takes, -1 for one never drawn. A sum over it costs nothing in any session
-DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is done once the log holds it
+DONE = "say", "answer", "stop", "forget", "first_programs", "commands", "bound"  # what is done once the log holds it
 me.did = me.drawn = 0  # when a command or a write ended last, since a list of files of before can lack one, and when a frame was made
 me.quiet, me.then, me.seq = None, None, 0  # how long what came can wait for a frame, and when the last frame wanted the next one
 me.last, me.past, me.asking = {}, {}, None  # of each agent the last row that is here, of each view the place before which more stands, None once all is here, and the view that waits for more
@@ -765,7 +765,7 @@ def takes_name(was, name):
   key = lambda old: name + old[len(was):] if old.startswith((f"{was}.", f"{was} ")) else old
   for those in agents, waits, backs, cleared, places, me.last, me.past, me.commands:
     if was in those: those[name] = those.pop(was)
-  for those in calls, asked, live, ended, orders, programs:
+  for those in calls, asked, live, ended, orders, programs, holds:
     for agent, id in [k for k in those if k[0] == was]: those[name, id] = those.pop((agent, id))
   for i in [*every, *calls.values()]:
     if i.agent == was: i.agent = name
@@ -940,6 +940,7 @@ def enters(agent, row, cause, at, said, undone=None, line=None, **_):
         if by: put("talk", at, key, agent, who=agent, text=f"It cannot be done: {why[0]}" if why else value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="" if by[:1] == "@" else by, about="")
       case "stop", [id, *_]: over(agent, id, at, error="stopped")
       case "ask", [to, *_] if to[:1] == "@" and not (line or agents.get(agent, {}).get("last") or posture(w[1:])): put("ask", at, key, agent, call=a)
+      case "bound", [program, held]: holds[agent, program] = held
       case ("forget" | "first_programs" | "commands"), _: pass
       case "reply", _:
         agents.setdefault(agent, State())["last"] = a.name

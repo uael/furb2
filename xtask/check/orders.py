@@ -487,7 +487,7 @@ class Walk:
           line, answers = self.asks[by]
           if (late := re.match(r"([a-z]+\d+): ", words[2])) and self.began.get(late[1]) == by: self.late.append(late[1]); continue
           answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2], words[2].partition(": ")[0]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
-        case "say" | "forget": pass
+        case "say" | "forget" | "bound": pass
         case "commands": self.can, self.labels = [one["name"] for one in words[0]], {one["name"]: one.get("label") for one in words[0]}
         case "stop":
           self.law(self.open.get(words[0], ("", ""))[1] is None or (event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or event[0] == "command" and event[2][:6] == "/unsay" or words[0] in self.wrote if event[0] != "message" else event[1][0] == "@" and not self.wrote.get(words[0], ["", 0])[1]), "answered", words[0], "was asked and is stopped by", event)

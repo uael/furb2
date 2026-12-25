@@ -130,9 +130,9 @@ pub(crate) fn spend(to: &Transaction, said: &str) -> Result<()> {
   Ok(())
 }
 
-/// Whether a call asks something of the world. What an agent forgot, and what can be called in it, is done once it stands in the log.
+/// Whether a call asks something of the world. What an agent forgot, what can be called in it, and what its names hold, is done once it stands in the log.
 pub(crate) fn asks(kind: &str) -> bool {
-  !matches!(kind, "forget" | "commands")
+  !matches!(kind, "forget" | "commands" | "bound")
 }
 
 pub(crate) fn kind(said: &str) -> &str {

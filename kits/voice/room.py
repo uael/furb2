@@ -1,7 +1,7 @@
 """room: the session as its voice sees it. It is a client of the socket like any window: it reads the log, and says what a person said in his name."""
 import asyncio, json, math, os, pwd, re, secrets, subprocess, time
 
-DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is over once the log holds it
+DONE = "say", "answer", "stop", "forget", "first_programs", "commands", "bound"  # what is over once the log holds it
 # After how many seconds an answer is late, and how many times as long he waits before he hears of it again: 30 s, 90 s, 4.5 min, 13 min. On the day
 # from which this comes he asked after 3 and after 4 minutes whether his question had gone out.
 LATE, MORE = 30, 3

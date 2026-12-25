@@ -12,7 +12,7 @@ import ast, base64, hashlib, itertools, json, os, re, shutil, socket, subprocess
 # An editor keeps this program for days, and an update of furb leads a folder link in this path to the next build and takes the first one away: only a link of the file itself is followed.
 ROOT = os.environ.get("FURB_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname((os.path.realpath if os.path.islink(__file__) else os.path.abspath)(__file__))))
 # Calls that say nothing to who looks on.
-STILL = {"answered", "created", "commands", "config", "first_programs", "files", "forget", "kit", "model", "reload", "send", "set", "take"}
+STILL = {"answered", "bound", "created", "commands", "config", "first_programs", "files", "forget", "kit", "model", "reload", "send", "set", "take"}
 TAIL = 20_000
 # What gives the servers of the editor to an agent. No model is asked before it ends, so the first reply knows them.
 GIVES = '/run await call("kit", "mcp", before_reply=True); await kits["mcp"]._given('
