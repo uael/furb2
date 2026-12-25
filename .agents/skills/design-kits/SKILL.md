@@ -11,22 +11,13 @@ How a decision is taken stands in `design`.
 The core holds programs, calls, asks, first programs, the room and who speaks next. Agents, compaction, memory, skills, each
 provider and each view are kits, and they use the same door as the kit of a stranger. The core answers an ask with no kit loaded.
 
-The core names none of them and works without any. A kit is a folder that holds all that it brings, and a built-in kit is no other thing:
+The core names none of them and works without any. A kit is a folder that holds all that it brings, and a built-in kit is no other thing.
 
-| File | What it holds |
-|---|---|
-| `agent.py` | Its code in the Python of each agent, which is also what a model reads of it |
-| `window.py` | Its widgets of the window |
-| `skills/` | The texts that a model loads when a task needs them |
-| a program | What answers its calls outside, such as a provider of models |
-| `kit.toml` | What it is for, its program and its settings with their defaults |
-| `check.py` | Its laws over random orders of events, with the faults that they must see |
+**All doors of a kit stand in one text, `kits/README.md`**, for the agent and for the window, and `xtask/check/size.py` holds it to 2,500 words (88). It is in each furb as `furb://kits/README.md`, since only `kits` and `crates` stand beside the program: a pointer to `furb://docs` leads nowhere. In `docs` (74): two more places to copy. In the head of `window.py` (25): it named an event that nothing gives. Who adds, changes or ends a door changes that text with it.
 
 No door of the core is made for one kit. A kit that needs files asks for files, and one that needs another agent asks for an agent.
 
-A skill can bring code too. Its frontmatter names a file of its folder under `metadata`, as `furb: code.py`, and reading the skill on an
-agent runs that code there from then on (86, against 60 for a skill that may only name a kit, which a person must install first). The list
-of skills marks such a skill, so nobody loads code without seeing it. Other programs that read skills should pass over `metadata`.
+A skill that brings code runs it on the agent that reads it (86, against 60 for a skill that may only name a kit, which a person must install first). The list of skills marks such a skill, so nobody loads code without seeing it.
 
 ## Kits that know each other
 

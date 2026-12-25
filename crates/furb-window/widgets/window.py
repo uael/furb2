@@ -1,27 +1,9 @@
 """window: what a person sees of a session, in Python that he can change while it is open.
 
-A widget is a function with a public name that gives what it shows. A kit brings its own from its window.py, by the same doors. Write
-.furb/kits/<name>/window.py in the folder of a session, or ~/.furb/kits/<name>/window.py for all, with a kit.toml beside it that holds
-about = "what it is for" and default = true. An open window shows it within a second, and each later change too. furb://crates/furb-window/widgets/widgets.py holds
-the widgets of furb: top, side, room, talk, work, call, requests, runs, questions, notices, list, input, foot, theme and more.
-  @widget("clock")       show("clock") now gives what this function gives. The same name again replaces the widget.
-  @wrap("top")         takes what the widget gives, and gives something around it or in its place. hide("top") shows nothing there.
-  @wrap("says")        takes what he sends as it leaves, such as {"say": words, "to": agent}, and gives it back with more, as an image.
-  @widget("call bash")    the look of one kind of call. "call <kind>" goes before "call".
-  @command             a function that a person calls as /name words. Its first line is its help.
-  @key("ctrl+g")       runs at a key. It gives False to pass the key on. With over=True it comes before what has the keys.
-  @on("entry")          hears each event of that kind, such as "release" with the key that went up. me.releases says whether this terminal
-                       tells these, soon after a window opens and before any key.
-  @click("bed")        runs at a press on what a widget drew with on="bed 3", and gets "3". @tip("bed") says what the foot tells while the
-                       pointer rests there, and @menu("bed") gives the [label, function] pairs of the second button, beside those of others. The window lights it.
-  Program("ear.py", f) runs a file of the kit where the person sits, for a microphone, and gives f each line of JSON that it writes.
-  @wheel("bed")        turns the wheel over such a thing: it gets the rows, below zero when it turns up. Elsewhere the wheel moves the room.
-  @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. The foot shows the sign
-                       with the name of the function. "/name" completes the words of a command.
-  opens("writer")      the words of a command that opens one more window on this session, on the work of an agent, from any folder.
-                       They are no line of a shell, and none when this furb tells no words. me.opened is the agent that a window was opened on, and me.first the one with which the session began, whatever its name is now.
-A text and (text, style) show ~ for the home of the machine of the session, and a list [text, style] shows what it holds, as code and the output of a command do.
-A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
+A widget is a function with a public name that gives what it shows: after @widget("clock"), show("clock") gives what this function gives. The same
+name again replaces the widget. @wrap("top") takes what a widget gives, and gives something around it or in its place. A kit brings its own from its
+window.py by the same doors, and an open window shows them within a second. A fault of a widget shows as a line, and the widget below stands in for it.
+furb://kits/README.md lists each door, and furb://crates/furb-window/widgets/widgets.py holds the widgets of furb: top, side, room, input, foot and more."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
 me = types.SimpleNamespace(title="", leaves=0, moved=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, changed=0.0, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")

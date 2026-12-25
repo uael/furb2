@@ -6,26 +6,15 @@ description: Use before you write or change code of the window of furb, such as 
 # A widget of the window
 
 Read `window` first for what it should look like, and see each change by `window-judge`.
-`ran/window.py` in the folder of this skill is a whole view in some 130 lines, with each door that a view needs. Read it before you write one, and begin a view from a copy of it. The head of `crates/furb-window/widgets/window.py` lists the doors, and its code is short: read the function that you call.
+`ran/window.py` in the folder of this skill is a whole view in some 130 lines, with each door that a view needs. Read it before you write one, and begin a view from a copy of it. `furb://kits/README.md` lists every door, part, event and node, so none stands here again. The code of `crates/furb-window/widgets/window.py` is short: read the function that you call.
 
 ## Where it goes
 
-| You want | You write |
-|---|---|
-| a fact in a row that exists | `@wrap("top")`, and put a piece into the node that you get |
-| a row beside a part | `@wrap("requests")`, which gives `column(below, text(...))` |
-| a word beside who reads him, the model and the effort, as for a mode | `@wrap("steers")`, with `(below, agent, person)`: `[*below, ("   ", ""), ("plan", "accent", "plan")]`, and `person` is empty when an agent reads him |
-| more in what he sends, as it leaves | `@wrap("says")`, with `(below, said)`: give `{**(below or said), "say": words}` |
-| the look of one kind of call | `@widget("call <kind>")`, with `(a, named=False, whole=False)` |
-| words for a question that your kit asks its own agent | `@wrap("inner")`, with `(below, a, whole=False)`: the pieces of its one row, and what a press opens |
-| no trace of what your kit does for itself | `@wrap("hides")`, which says yes for those calls |
-| a view of its own | `@wrap("room")`, `@wrap("input")` and `@wrap("foot")` while a function of yours stands in `dialogs` |
-| a question to this person | `await choose(title, options)`, `await sure(title)`, `await ask(title, text, lines=True)` for a text that he changes in several rows, each `None` after esc. What he wrote with spaces in it goes to a command as a plain argument, as `/progress id=wish1 ['Paint it']`, since `key=value` takes one word |
-| names that a sign completes | `@complete("#")` |
-| offer your command by the name that it has in other programs | `known_as("spending", "usage", "cost")` |
-| an account or a limit in the side | `@wrap("accounts")`, with `(below, wide)`: `[*(below or []), (name, note, span, share, press)]`. While `me.beside` the side tells it, so your foot says nothing |
-| a list of what your kit has, to find by a word and to turn on or off | `@wrap("deeds")` with `deed(name, does, about=.., group="Skills", rare=True, stays=True, says=("turn on", "mention"), also=..)`, then `show("lists", "Skills", "Search skills")` in your command, as `kits/skills/window.py` |
-| a thing that ctrl+p finds, or better words for a command of yours | `@wrap("deeds")`, which gives a list of `deed(...)` |
+Put a fact into a row that exists before you add a row, and a row beside a part before you make a view. A view of its own is a `@wrap` of `room`, `input` and `foot` while a function of yours stands in `dialogs`. For these a door alone does not say how:
+
+- What he wrote with spaces in it goes to a command as a plain argument, as `/progress id=wish1 ['Paint it']`, since `key=value` takes one word.
+- While `me.beside` the side tells the accounts, so your foot says nothing of them.
+- A list of what your kit has, to find by a word and to turn on or off, is `@wrap("deeds")` with `deed(name, does, about=.., group="Skills", rare=True, stays=True, says=("turn on", "mention"), also=..)`, then `show("lists", "Skills", "Search skills")` in your command, as `kits/skills/window.py`.
 
 What only one kit needs stands in that kit. `crates/furb-window/widgets/AGENTS.md` says what holds for the widgets of furb itself.
 
@@ -33,7 +22,7 @@ What only one kit needs stands in that kit. `crates/furb-window/widgets/AGENTS.m
 
 It gets nothing but its item, reads the session, and gives a node. It keeps no copy of the session, for the next frame asks again.
 
-- `calls` holds each `Call` by `(agent, name)`: `kind`, `words`, `at`, `end`, `value`, `error`, `lasted`. The value of a `bash` is `[code, text]`, that of a `read` is the text. `live[agent, name].text` is what one that runs wrote so far.
+- `calls` holds each `Call` by `(agent, name)`: `kind`, `words`, `at`, `end`, `value`, `error`, `lasted`. The value of a `bash` is `[code, text]`, that of a `read` is the text. `live[agent, name].text` is what one that runs wrote so far. `me.commands[agent]` holds each verb of furb and its kits, with its words, their defaults and its docstring, so no program has to read `agent.py` for them.
 - `items` is what the room shows now, `every` is all of it. `agents`, `running()`, `questions()` and `living()` say who is there. `me` holds `width`, the columns that the side leaves, `height`, `now` and `linked`.
 - The row of an act shows the last line that its command wrote, while it runs too, when that has 48 signs at most. A longer one shows as `1 line`. So what a program of a kit must tell the person in that row is short.
 - `look(files=[...])` gives files of the session as they were last seen, and draws again once they come. Before that it gives `[]`, so tell "not here yet" from "none". What a press depends on is looked at when the thing that he can press is drawn, and not at the press: one that came first found `[]` and only opened its view, in 4 of 6 runs on a busy machine.
@@ -47,18 +36,9 @@ It gets nothing but its item, reads the session, and gives a node. It keeps no c
 text("cargo test", lead=("✓ ", "dim"), right=["  ", ("exit 1", "warn"), (f"{'6s':>8}", "faint")], cut=True, char=True, fill="mark", on="ran main bash12")
 ```
 
-| Option of `text` | What it does |
-|---|---|
-| `lead` | stands before the first row and indents those after it. `aside` in its style keeps it out of a copy |
-| `right` | stands at the end of the first row. The text gives way to it and can touch it, so begin it with two spaces. It gets half of the row at most and is cut after that: fill the text with blanks by `ljust` where the end matters more |
-| `cut=True` | one row, with `…` where it was cut. Without it the text wraps at words, and with `char=True` anywhere, as code does |
-| `most=4` | at most so many rows, of which one says how many are hidden. `tail=True` keeps the last ones |
-| `measure=READS` | wraps at that many columns, for prose |
-| `fill`, `on` | the ground of the whole row, and the name that a press on it has |
-| `rest=("─", "line")` | fills what is free before `right` |
-
-- A piece is a text, a `(text, style)` or a `(text, style, on)`, so one row can hold several things to press. In these the home of the machine of the session shows as `~`. A list `[text, style]` shows what it holds: give code and the output of a command so, and what he copies stays whole. All cells with one name light together, so give the whole row one name, and a second name only to a second act, as `■ stop`.
-- `row(text(..., w=20), text(..., grow=True))` puts widgets side by side. Give a column of a table its `w`, or each row has other columns.
+- `aside` in the style of a `lead` keeps it out of a copy. The text gives way to `right` and can touch it, so begin that with two spaces. It gets half of the row at most and is cut after that: fill the text with blanks by `ljust` where the end matters more.
+- One row can hold several things to press, each a piece of its own. Give code and the output of a command as `[text, style]`, so what he copies stays whole. All cells with one name light together, so give the whole row one name, and a second name only to a second act, as `■ stop`.
+- Give a column of a table its `w`, or each row has other columns.
 - `plate(x, "fill", edge="bar", style="you")` is a card, `plate(x, "float", soft=False)` a menu, `box(x, title=...)` a frame, `paged(x)` a view, `middle(x)` the center.
 - `edit(value, caret, hint=..., most=...)` goes to Rust as it is: its `lead` must be `pieces(("› ", "warn"))`, since a bare pair shows nothing.
 - `markdown(said)`, `python(code)`, `inline(line)` and `table(rows)` stand ready. What they give is kept for the next frame, so make a changed copy of such a node: a time that was put into one in place stood there twice. Text from a command goes through `plain()`, which takes out the signs that steer a terminal.

@@ -3,7 +3,7 @@ owner moves. It exits 1 past one, and then it names the heaviest definitions, ea
 words, never for a lost power.
 Past a wall it also says which definitions grew since main, or since the revision that --since names, with the lines that came.
 Tests and documentation, the lines of `///` and `//!`, are counted apart. A line of Rust of more than 140 characters counts as two, so nobody passes the wall by longer lines. Each run
-first counts planted texts on both sides of that wall, and fails when it does not see the one past it.
+first counts planted texts on both sides of that wall, and fails when it does not see the one past it. kits/README.md holds all doors of a kit, and is read in ten minutes: 2,500 words.
 
 uv run --no-project --with tiktoken python xtask/check/size.py [text | code] [--since REVISION]
 
@@ -25,6 +25,7 @@ TOKENS = {"instructions": (2000, ["crates/furb-agent/text/instructions.md"]), "e
 code = tiktoken.get_encoding("o200k_base")
 shown = lambda text: text.partition("\n# What follows is in no text")[0]  # the engine says there what a model does not read at its start
 count = lambda text: len(code.encode(shown(text)))
+long = lambda text: len(text.split()) > 2500
 
 def heavy(names, read=lambda name: (root / name).read_text()):
   """The definitions of these files as (tokens, those of its docstring, name), the heaviest first."""
@@ -78,7 +79,12 @@ for part, (wall, names) in TOKENS.items() if "text" in asked else ():
   if over or "--since" in sys.argv: print(f"grew since {since}:", *grown(names, since), sep="\n")
 
 if count(" word" * 2001) <= 2000 or count(" word" * 2000) > 2000: sys.exit("FAULT the count of tokens judges a planted text wrong")
-if "code" not in asked: print("the control is seen: a text of one token too many"); sys.exit(past > 0)
+if not long(" word" * 2501) or long(" word" * 2500): sys.exit("FAULT the count of words judges a planted text wrong")
+if "text" in asked:
+  doors = (root / "kits/README.md").read_text()
+  past += long(doors)
+  print(f"{'FAULT ' * long(doors)}kits/README.md: {len(doors.split())} of 2500 words")
+if "code" not in asked: print("the control is seen: a text of one token too many, and one of a word too many"); sys.exit(past > 0)
 listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "crates/*.rs", "crates/*.py"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
 files = {name: (root / name).read_text() for name in sorted(set(listed)) if (root / name).is_file()}
 counts, crates, whole = {name: split(name, text) for name, text in files.items() if name.endswith(".rs")}, {}, total(files)

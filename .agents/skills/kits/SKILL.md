@@ -28,15 +28,18 @@ Look at what stands in `kits/` first. A verb more on a kit that has the subject 
 
 `cargo xtask new kit NAME` writes the first three. With no build, begin from a copy of `green`. A name has small letters and `_`, and is no word that `crates/furb-agent/text`, `xtask/check/orders.py` or a string of the core holds already, also without its last `s`, or `apart` is red there: `why` had 131 hits, and `git grep -i` names them in a second.
 
+`kits/README.md` lists each file, key, door, event and part that a kit can have. Read it whole before you write one: it takes ten minutes, and nothing of it stands again here. This is what the craft adds to it:
+
+- The `title` of a setting is one to seven plain words, which the window shows in place of the key.
+- `look.py` changes nothing of the person. The session runs it, so it works for a guest too. `kits/git/look.py` is one. Neither it nor the program of a model needs a `chmod`.
+- Before a `window.py` load the skill `window-widget` for its code, and `window` for how it looks.
+
+Beside what runs stand three files for who works on the kit:
+
 | File | What it is |
 |---|---|
-| `kit.toml` | `about`, one line that a person reads in the list of kits. `default`, whether it is on for all. `[settings.x]` with `type`, `default`, `about`, `title`, one to seven plain words that the window shows in place of the key, `words`, what a person reads and may type for a value that says nothing by itself, such as `{ "0" = "never", "*" = "* minutes" }` with `*` for each other value, and `least` for a number that may be below 0. A `title` at the head names the kit itself |
-| `agent.py` | the verbs and the hooks. It runs inside each agent |
 | `check.py` | scenes and planted faults, with no model. A kit with a `window.py` and no `agent.py` has only `WINDOWS` there: `xtask/check/window.py NAME` plays them, and `kit.py` knows no such kit |
-| `window.py` | a part of the window. Load the skill `window-widget` before you write one, for its code, and `window` for how it looks |
-| `look.py` | what the window asks of the machine by `look(kit="NAME", said={...})`: a program that gets `said` as JSON on stdin, prints JSON, and changes nothing of the person. The session runs it, so it works for a guest too. `kits/git/look.py` is one. Its first line says what runs it, and with none python3 does: neither it nor the program of a model needs a `chmod` |
 | `try.py` | the real program of the kit against a stand-in server |
-| `skills/NAME/SKILL.md` | what an agent needs only once it does the work of the kit |
 | `AGENTS.md` | what only who changes the kit needs: its decisions with their weights, and its traps |
 
 `default = true` costs each agent the text of your verbs in each request, so it is for what most work uses. A kit that needs an account, a server or a habit starts with `false`.
@@ -57,8 +60,8 @@ async def green(command: str, keep=True) -> str:
 ```
 
 - One verb does one thing that the agent wants. Turn off by an argument of the same verb, or by `stop(name)` when what runs is a call, and not by a second verb.
-- Each verb is a command of a person too: `/green cargo test`. The types come from the annotation, else from the default, so give each argument one of them. An argument named `id`, `to`, `name`, `key` or `label` takes one word, and the text after it goes to the next one. A yes or no behind it takes nothing so: `/later ask12 no` asked for one named `ask12 no`, so a window sends `/later on=no ask12`.
-- Whom a function is for stands in `COMMANDS` of `agent.py`, `{"green": "Keep a command true"}`: a few words put it into the list of people, `""` leaves it to agents. A second sentence there says to them what it does, `"Keep a command true. It runs after each change"`, since the docstring is for a model. What its words name stands beside it, `WORDS = {"green": {"command": ""}}`: a kind such as `"agent"` or `"open wish"`, a list of the few values, or `""` for what he writes himself. The window then offers what fits, and a `window.py` brings a kind of its own by `@complete("job")`, a function that gives rows of a name and a few words. `cargo xtask check commands` fails on a listed word that says nothing.
+- The types of a command, as `/green cargo test`, come from the annotation, else from the default, so give each argument one of them. An argument named `id`, `to`, `name`, `key` or `label` takes one word, and the text after it goes to the next one. A yes or no behind it takes nothing so: `/later ask12 no` asked for one named `ask12 no`, so a window sends `/later on=no ask12`.
+- The first sentence in `COMMANDS` puts a verb into the list of people, in a few words. A second one says to them what it does, `"Keep a command true. It runs after each change"`, since the docstring is for a model. `cargo xtask check commands` fails on a listed word that says nothing.
 - A name says what the verb does to a person who read no guide, as `drop_wish` and `pr_threads`, since names of all kits stand in one list and one program: `drop` or `account` says neither of what nor whose. When you change a name, `"old": "/new"` in `COMMANDS` still leads who types the old one. Look for the old word alone in quotes too: a line that is put together, as `"/" + what`, holds no `/old` for a search, and a pause then ended by a name that was gone.
 - Each name with no `_` in front that is no module goes to the agent, as a verb that it did not ask for. So `from asyncio import Event as _Event`, and `def _runs(...)`.
 - What a verb returns is told to the person who typed it, so a `say()` of the same words beside it tells him twice. Say it only when a hook ends the thing by itself.
@@ -82,8 +85,8 @@ Read a setting where you use it. New settings replace `settings` and run nothing
 
 A file, a command, the clock, the network and chance are met through a call only: `read`, `write`, `bash`, or your own `call(kind, ..., made=...)`. So the daemon does it, a stop reaches it, and a scene can end it in any order. `open()`, `time.time()` and `random` in `agent.py` do none of that. The time is `loop().time()`, and a timer is `await asyncio.sleep(seconds)` in a program or a hook, as in `kits/patience`. A wait that must hold an ask open is a call: an ask for which nothing runs is asked again at once.
 
-- `made` turns the raw value into what the agent gets. A raise in it reaches the one who awaits, so check the value there.
-- `show` is what the turn says of the call. `before_reply=True` holds the next request to the model until it ends: only for what the model must have read before it goes on.
+- A raise in `made` reaches the one who awaits, so check the value there.
+- `before_reply=True` is only for what the model must have read before it goes on.
 - What a person sends can name a thing that is still being made, as a picture that gets small: give it its name at his key, since the window lets no other words go later, and let a hook on `message` and `ask` hold the reply until it stands there, by `a = bash(...); a.before_reply = True`. The wait has an end of its own and reads why nothing came, as `_comes` in `kits/sight`. To hold his message or his `enter` instead costs him the order of his words, or the words.
 - Do not follow a call with `add_done_callback`: it counts as a program that awaits it. Wrap `made`, or await it in a hook. What waits for an end reads each name as it stands then: bind it, as `def made(got, path=path)`, when a loop below gives it another value. One in `kits/memory` noted a change for another file, and each agent got that file whole again.
 - What a verb starts and nobody awaits is told at its end and wakes the model. What a hook starts and nobody awaits is told only when it fails, under a name that says nothing. So await each call where you know what its end means, as `_again` does.
@@ -92,11 +95,11 @@ A file, a command, the clock, the network and chance are met through a call only
 
 ## 6. Hooks
 
-`@on("done")` and its like run your function at a moment. A call that a hook makes belongs to no ask, so its `by` is `None`. A fault in it goes to the inbox under the name of the function and stops nothing: the agent reads it, so a hook that fails at each event fills its context.
+A call that a hook makes belongs to no ask, so its `by` is `None`. A fault in it goes to the inbox under the name of the function and stops nothing: the agent reads it, so a hook that fails at each event fills its context.
 
 Ask three things at each hook:
 1. **Whose event is it?** `names` holds the calls of the agent alone and `calls` those of all. `_wrote` looks in `names`, else each file that a kit writes for itself would run the tests.
-2. **Who must know?** `to_inbox(name, text)` tells with the next request and wakes nobody. `p.unread = True` on the ask wakes it. Each wake is a paid request, so wake only for what changes the next step: `green` wakes when a command breaks, and says that it holds again without waking.
+2. **Who must know?** `to_inbox` tells it with the next request, and `unread = True` wakes. Each wake is a paid request, so wake only for what changes the next step: `green` wakes when a command breaks, and says that it holds again without waking.
 3. **Is it a person?** What a person starts by a command is his to the end, and no model may be paid for it, so wake by `hearer(call.by).unread = True`, which is he himself then. Only where to wake the agent is what he asks for, as with a reminder, wake `asks["room"]`.
 
 ## 7. What a kit lives through
