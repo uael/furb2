@@ -56,6 +56,25 @@ fn a_part_of_a_memory_with_nothing_under_it_is_no_save() {
   memory(vec![1], PAGE).save(&log).unwrap();
 }
 
+/// The first commit after the last ones had come into the log waited for the whole disk, a third of the time of a loop with 300 agents.
+#[test]
+fn no_commit_begins_the_file_of_the_last_ones_anew() {
+  let path = born("folded");
+  let mut log = Log::open(&path).unwrap();
+  // Its head changes only as it begins anew, and that write alone waits for the disk.
+  let head = || fs::read(path.with_file_name("log-wal")).unwrap()[..32].to_vec();
+  let text = format!(r#"["message","@ada","","","{}"]"#, "x".repeat(300_000));
+  hears(&mut log, 1, (None, &text), &[]);
+  let first = head();
+  Log::sync(&path).unwrap();
+  Log::fold(&path).unwrap();
+  let folded = head();
+  assert_ne!(first, folded, "the next commit has to begin the file anew");
+  hears(&mut log, 2, (None, r#"["message","@ada","","","hi"]"#), &[]);
+  assert_eq!(folded, head());
+  assert!(Log::prove(&log.spare(1000.0).unwrap().unwrap()).unwrap().is_none());
+}
+
 /// The folder of the spares could not be read, which counted as none, so a session began anew beside a good spare.
 #[test]
 fn spares_that_nobody_can_read_are_not_taken_for_none() {

@@ -97,7 +97,11 @@ fn copied(log: &Log) -> Result<()> {
   let new = folder(&log.path).join("new");
   files::there(fs::remove_dir_all(&new))?;
   fs::create_dir_all(&new)?;
-  files::copy(&both(&log.db, &log.path)?.1, &new.join("log"))?;
+  let (db, file) = both(&log.db, &log.path)?;
+  // What reads keeps the last writes in their file until both are copied: `fold` begins that one anew on another thread.
+  let reads = db.unchecked_transaction()?;
+  reads.query_row("select 1 from life", [], |_| Ok(()))?;
+  files::copy(file, &new.join("log"))?;
   Ok(files::copy(&File::open(beside(&log.path, "-wal"))?, &new.join("log-wal"))?)
 }
 

@@ -286,6 +286,7 @@ held = [
   { law = "What a client looks at changes nothing in the folder of the person.", case = "xtask/check/breaks.py look" },
   { law = "What a kit looks at for the window holds up nobody, and its process group ends with it.", case = "xtask/check/breaks.py looked", at = "crates/furb-session", line = 'kill_process_group(group, Signal::KILL)', instead = 'kill_process_group(group, Signal::CONT)' },
   { law = "Files are read and written beside the loop.", at = "crates/furb-session", line = "spawn_blocking(work).await" },
+  { law = "No commit waits for the disk, also the first one after the last ones came into the log: a sync of the whole disk there took a third of the time of the loop with 300 agents.", at = "crates/furb-log", line = "db.pragma_update(None, \"user_version\", VERSION)?;" },
   { law = "Keys are answered while a large output comes.", case = "xtask/check/window.py keys" },
   { law = "An agent reads what a command wrote so far and answers its prompt with no stop.", case = "xtask/check/breaks.py prompts" },
   { law = "A server that an agent leaves on purpose runs on after the end of its command, its ask and the daemon.", case = "xtask/check/breaks.py serves" },

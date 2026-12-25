@@ -124,7 +124,12 @@ pub(crate) fn sync(log: &Path) -> Result<()> {
 
 pub(crate) fn fold(log: &Path) -> Result<()> {
   if fs::metadata(spares::beside(log, "-wal")).is_ok_and(|one| one.len() > LARGE as u64) {
-    Connection::open_with_flags(log, OpenFlags::SQLITE_OPEN_READ_WRITE)?.execute_batch("pragma fullfsync = on; pragma wal_checkpoint(passive);")?;
+    let db = Connection::open_with_flags(log, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    db.execute_batch(COMMITS)?;
+    db.query_row("pragma wal_checkpoint(passive)", [], |_| Ok(()))?;
+    // The first write after it begins that file anew, and waits until the disk has its head. In the next commit that took a third of the time of
+    // a loop with 300 agents, so it is this one, which changes nothing.
+    db.pragma_update(None, "user_version", VERSION)?;
   }
   Ok(())
 }
