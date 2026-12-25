@@ -1,0 +1,4 @@
+stories: holds (2.3 s, 2 of processor)
+taught: holds (23.1 s, 32 of processor)
+reload_places: holds (41.3 s, 28 of processor)
+reload_sees_more: holds (45.6 s, 25 of processor)
