@@ -18,9 +18,18 @@ import collections, json, pathlib, sqlite3, sys, tempfile
 LEAST, SHARE = 20, .95
 CLAUDE = "claude", "opus", "sonnet", "haiku", "fable"
 
+def before(db, since):
+  """The row of a log after which all was written since then. `at` has no index, and to read each row of all logs for it took over 300 s at a load of 250."""
+  low, high = 0, int(db.execute("select max(row) from entry").fetchone()[0] or 0) + 1
+  while low < high:
+    middle = (low + high) // 2
+    at = db.execute("select at from entry where row > ? order by row limit 1", (middle,)).fetchone()
+    low, high = (middle + 1, high) if at and at[0] < since else (low, middle)
+  return low
+
 def replies(db, since=0):
   """Each reply of Claude that ended since then in a log: its row, when it was asked, its model and what it used."""
-  for row, said in db.execute("select row, said from entry where kind = 'done' and said like '[\"done\",\"reply%\"written\"%' and at >= ? order by row", (since,)).fetchall():
+  for row, said in db.execute("select row, said from entry where kind = 'done' and key glob 'done reply*' and said like '[\"done\",\"reply%\"written\"%' and row > ? order by row", (before(db, since),)).fetchall():
     _, name, value, *_ = json.loads(said)
     used = next((part for part in value or [] if isinstance(part, dict) and "written" in part), None) if isinstance(value, list) else None
     at, asked = db.execute("select at, said from entry where row = ?", (int(name.removeprefix("reply")),)).fetchone()

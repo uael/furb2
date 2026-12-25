@@ -24,10 +24,9 @@ def firsts(db, since):
   for done, at, _, used in cached.replies(db, since):
     said, = db.execute("select said from entry where row = ?", (done,)).fetchone()
     if (row := int(json.loads(said)[1].removeprefix("reply"))) > (born or 0): own.append((row, at, used))  # by when it was asked, since a compaction can come before its end
-  cuts = [row for row, in db.execute("select row from entry where kind = 'forget' and row > ? order by row", (born or 0,))]
-  fresh = lambda row: not db.execute("select 1 from entry where kind = 'reply' and row > ? and at < ? limit 1", (row, since)).fetchone()  # nothing was asked between it and the moment from which this looks
-  found = {next((one[0] for one in own if one[0] > cut), None): cut for cut in cuts if fresh(cut)}
-  if own and not source and fresh(born or 0): found.setdefault(own[0][0], 0)
+  last, = db.execute("select row from entry where kind = 'reply' and row <= ? order by row desc limit 1", (cached.before(db, since),)).fetchone() or (0,)  # a compaction before it had its first request before the moment from which this looks
+  found = {next((one[0] for one in own if one[0] > cut), None): cut for cut, in db.execute("select row from entry where kind = 'forget' and row > ? order by row", (max(born or 0, last),))}
+  if own and not source and last <= (born or 0): found.setdefault(own[0][0], 0)
   for row, at, used in own:
     if row not in found or at < since: continue
     said, = db.execute("select said from entry where row = ?", (row,)).fetchone()
@@ -48,7 +47,7 @@ def kinds(name, text):
 
 def grows(db, since):
   """The parts that each reply since then read for the first time. One that begins its past anew, as after a compaction, counts for nothing."""
-  for row, said in db.execute("select row, said from entry where kind = 'reply' and at > ? order by row", (since,)):
+  for row, said in db.execute("select row, said from entry where kind = 'reply' and row > ? order by row", (cached.before(db, since),)):
     _, _, _, same, turns = json.loads(said)
     for name, text in turns if same else (): yield from ((row, *one) for one in kinds(name, text))
 
@@ -59,13 +58,13 @@ def judged(name, those):
 def planted():
   """The log of an agent with a start, a compaction that leaves too much, and one that holds."""
   db = sqlite3.connect(":memory:")
-  db.executescript("create table entry (row, at, kind, said); create table log (key, row); create table life (source, first, made); insert into log values ('made', 1); insert into life values (null, '', 'made')")
+  db.executescript("create table entry (row, at, kind, said, key); create table log (key, row); create table life (source, first, made); insert into log values ('made', 1); insert into life values (null, '', 'made')")
   row = 1
   for size in 1000, BOUND + 900, None, BOUND + 1, BOUND + 2, None, BOUND, None, BOUND + 2000:
     row += 1; last = f"from reply{row - 2}" if size == BOUND + 2000 else "ask1"
-    if size is None: db.execute("insert into entry values (?, 50, 'forget', '[]')", (row,)); continue
-    db.execute("insert into entry values (?, 50, 'reply', ?)", (row, json.dumps(["reply", "ask1", "opus", 0, [["skill big", "x" * 90], [last, "x" * 4400]]])))
-    db.execute("insert into entry values (?, 51, 'done', ?)", (row + .5, json.dumps(["done", f"reply{row}", ["pass", size, {"read": size - 2, "written": 1, "new": 1}], None], separators=(",", ":"))))
+    if size is None: db.execute("insert into entry values (?, 50, 'forget', '[]', null)", (row,)); continue
+    db.execute("insert into entry values (?, 50, 'reply', ?, null)", (row, json.dumps(["reply", "ask1", "opus", 0, [["skill big", "x" * 90], [last, "x" * 4400]]])))
+    db.execute("insert into entry values (?, 51, 'done', ?, ?)", (row + .5, json.dumps(["done", f"reply{row}", ["pass", size, {"read": size - 2, "written": 1, "new": 1}], None], separators=(",", ":")), f"done reply{row}"))
   return db
 
 def main():
@@ -76,6 +75,7 @@ def main():
   for home in [pathlib.Path.home() / ".furb", *given.folder]:
     for place in sorted(home.glob("sessions/*")):
       for log in cached.logs(place):
+        if max(one.stat().st_mtime for one in (log, log.with_name(log.name + "-wal")) if one.exists()) < time.time() - 3600 * given.hours: continue  # nothing was written since: hundreds of these held a look at two hours for over 300 s
         db = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)
         try:
           if given.grows: read += [(log.parent.name, *one) for one in grows(db, time.time() - 3600 * given.hours)]
