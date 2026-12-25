@@ -9,7 +9,7 @@ import concurrent.futures, collections, json, os, pathlib, re, subprocess, sys, 
 if "--deaf" in sys.argv: os.environ["FURB"] = str(pathlib.Path(__file__).resolve().parent / "deaf/furb")
 import play
 
-EXPERTS = "core", "daemon", "tui", "models", "knowledge", "proofs"
+EXPERTS = "core", "daemon", "tui", "painter", "models", "knowledge", "proofs"
 FIRST = {"real": "work-day.thin", "window": "work-day.window"}  # without these no other play of that kind can hold, and each would wait for its time
 
 def owner(story): return story.who if story.who in EXPERTS else "kits outside"

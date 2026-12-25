@@ -54,7 +54,7 @@ thin = '''daemon real 1 | A word goes in, a model writes a program, a command ru
 model got = await bash("echo from the shell")\nsay("it says " + got)
 say Hello
 see it says from the shell'''
-window = '''tui window 1 | The same in the window that furb opens
+window = '''painter window 1 | The same in the window that furb opens
 model got = await bash("echo from the shell")\nsay("it says " + got)
 open
 type Hello
@@ -229,7 +229,13 @@ key esc esc
 see stopped
 holds ! pgrep -f "sleep 6[2].3"'''
 again = '''daemon real 3 | What he stopped goes on after one press, each program and ask where it stood'''
-who = '''tui window 3 | What somebody else stopped says at its row who did it and why'''
+who = '''tui window 3 | What somebody else stopped says at its row who did it and why
+model b = bash("sleep 68.2")\nstop(b)\nsay("ended it")
+open
+type Go
+key enter
+see ended it
+see stopped'''
 
 [gets-going]
 names = '''daemon real 7 | Each request that waits names what it waits for, since when, and who can act
@@ -298,7 +304,7 @@ mended = '''tui window 9 | When something that had failed works again one quiet 
 tells = '''tasks real 9 | While a wish of his is in work he is told what changed or what holds it up, so twenty minutes away never end with nothing'''
 
 [calls-me]
-elsewhere = '''tui window 9 | When a question waits, or work ends or stands still, and he looks elsewhere, his terminal tells him within a minute
+elsewhere = '''painter window 9 | When a question waits, or work ends or stands still, and he looks elsewhere, his terminal tells him within a minute
 model pause 1\nawait ask(str, "Which color?", "@people")
 open
 type Go
@@ -321,7 +327,7 @@ see/2 Which color?'''
 since = '''core real 9 | He asks by /recap what happened since a moment, here or on the whole machine, and gets a few rows'''
 mark = '''reader window 9 | A mark shows where he last looked, so he reads on from there'''
 unread = '''projects window 9 | A session whose answer he has not read bears a mark until he looks, in each window and after a restart'''
-tab = '''tui window 9 | The tab of the terminal says which session stands there and how many questions wait
+tab = '''painter window 9 | The tab of the terminal says which session stands there and how many questions wait
 open
 type /rename blue moon
 key enter
@@ -479,7 +485,9 @@ $ mv "$P" "$P.moved" && mkdir "$P"
 do {"do": "sessions"}
 see p.moved'''
 opens = '''daemon year 9 | The largest session opens in 15 seconds with 500 MB at most'''
-same = '''core engine 9 | The same events give the same agent, also from a memory that is made anew'''
+same = '''core count 9 | The same events give the same agent, also from a memory that is made anew
+$ uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 50
+see holds: The same events make the same agent'''
 spare = '''daemon real 9 | By a setting sessions are copied to a second disk or machine while they work'''
 files-gone = '''daemon real 7 | When the files of furb go away under an open session each kit goes on, and one line says what is gone'''
 
@@ -519,7 +527,7 @@ repair = '''daemon real 7 | One command repairs what does not start, or opens th
 starter = '''daemon real 7 | A new build that does not serve gives way by itself to the one before'''
 
 [comes-back]
-links = '''tui window 7 | The window links again by itself, says what it waits for, and keeps his draft
+links = '''painter window 7 | The window links again by itself, says what it waits for, and keeps his draft
 open
 type half
 see half
@@ -529,7 +537,7 @@ see half
 type _more
 key enter
 see/9 heard: half_more'''
-place = '''tui window 7 | After a kill of window, terminal or machine it stands there within a second with draft, caret, place, view and folds
+place = '''painter window 7 | After a kill of window, terminal or machine it stands there within a second with draft, caret, place, view and folds
 open
 type a draft that stays
 see a draft that stays
@@ -537,9 +545,19 @@ wait 1
 kill window
 open
 see/2 a draft that stays'''
-build = '''tui window 7 | He sees which build runs and whether a newer one waits, and a key takes it with the draft kept'''
-progress = '''tui window 9 | While a long session is read the window says at once that it opens and how far it is'''
-shell = '''tui window 7 | However the window ends, by a key, a fault or a signal, the shell has its keys, pointer and screen as before
+build = '''painter window 7 | He sees which build runs and whether a newer one waits, and a key takes it with the draft kept
+open
+type keep this
+see keep this
+key f7
+wait 1
+see/3 keep this
+key ctrl+u
+type Hello
+key enter
+see heard: Hello'''
+progress = '''painter window 9 | While a long session is read the window says at once that it opens and how far it is'''
+shell = '''painter window 7 | However the window ends, by a key, a fault or a signal, the shell has its keys, pointer and screen as before
 open
 type Hello
 see Hello
@@ -549,8 +567,8 @@ key enter
 raw \x1b\[\?1049l
 raw \x1b\[\?25h
 raw \x1b\[\?2004l'''
-fault = '''tui window 7 | After a fault of its own the window stands there again by itself with the draft'''
-ended = '''tui window 7 | It calls a session ended only once nothing of it runs and no link can come back'''
+fault = '''painter window 7 | After a fault of its own the window stands there again by itself with the draft'''
+ended = '''painter window 7 | It calls a session ended only once nothing of it runs and no link can come back'''
 
 [light]
 bound = '''daemon real 9 | What an agent starts has a bound of memory that furb holds'''
@@ -562,13 +580,22 @@ told = '''daemon real 9 | When the disk gets full he is told once, long before a
 [feels-finished]
 look = '''tui eye 1 | He accepts how it looks, on images of a real session'''
 lights = '''tui window 2 | Each part that takes a press lights under the pointer, says what it does, and answers to a key and a command too'''
-reads = '''tui window 2 | Each word can be read on dark and on light paper'''
+reads = '''painter window 2 | Each word can be read on dark and on light paper'''
 theme = '''theme window 9 | He moves through sets of colors with the page as the sample, enter keeps one, esc brings the old one back, and his own and those of kits stand beside them'''
 motion = '''tui window 9 | A light rolls over the word of what works, one at a time, and one setting stops all motion'''
 unknown = '''tui window 9 | A name behind a sign that nobody has says so while he types it'''
 side = '''tui window 9 | The list beside the talk is quiet, in a clear order, and shows only what lives'''
 queue = '''shortcuts window 9 | One key leaves what he writes above the input for the end of the work, where he edits it, sends it at once or drops it'''
-narrow = '''tui window 6 | In a narrow window each panel has the look and the order of the one at the side of a wide one'''
+narrow = '''tui window 6 | In a narrow window each panel has the look and the order of the one at the side of a wide one
+open 70x55
+key f4
+see tokens
+size 70x28
+see tokens
+key esc
+type Hello
+key enter
+see heard: Hello'''
 phone = '''tui window 6 | At 70 columns by 55 rows and by 28 he reads, types and answers as on a wide screen
 model v = await ask(typing.Literal["red", "blue"], "Which color?", "@people")\nsay("so " + v)
 open 70x55
@@ -601,12 +628,12 @@ type 7
 key enter
 see so 7'''
 dialog = '''tui window 7 | What he wrote in a dialog stands there again after esc and after a kill'''
-editor = '''tui window 7 | He writes his draft in his own editor and has it back, also when that editor fails
+editor = '''painter window 7 | He writes his draft in his own editor and has it back, also when that editor fails
 open
 type first words
 key ctrl+g
 see first words and more'''
-disk = '''tui window 7 | While the disk refuses to write nothing takes the window from him, and one that must end leaves his words in the terminal'''
+disk = '''painter window 7 | While the disk refuses to write nothing takes the window from him, and one that must end leaves his words in the terminal'''
 
 [by-key-or-press]
 back = '''tui window 2 | One key, a side button of the mouse or a press in the top row goes back and forward over all that he opened, and esc closes each dialog
@@ -624,7 +651,17 @@ key enter
 see ctrl+c
 key esc
 gone ctrl+c'''
-bar = '''tui window 2 | The context stands beside the input as a colored bar, a press opens it, a press on a part shows all of that part, and one key leads back'''
+bar = '''tui window 2 | The context stands beside the input as a colored bar, a press opens it, a press on a part shows all of that part, and one key leads back
+open
+type Hello
+key enter
+see heard: Hello
+key f4
+see tokens
+press program
+see heard: Hello
+key esc esc
+see heard: Hello'''
 palette = '''tui window 2 | One key opens the list of all that he can do, and a few letters find a command with its key, or a file
 open
 key ctrl+p
@@ -677,9 +714,6 @@ open
 type First here
 key enter
 see heard: First here
-type a draft
-type /sessions
-key ctrl+u
 type /sessions
 key enter
 press blue moon
@@ -785,14 +819,14 @@ visuals = '''visuals window 9 | An agent puts a chart, a table or a few buttons 
 images = '''sight window 2 | He pastes or drops an image: the model sees it and the window shows it, small below its program, and a film plays or stands as a sign'''
 
 [never-lags]
-key = '''tui window 1 | A key shows in the next frame and each turn of the wheel counts, in a session of any length, a folder of 100,000 files and a draft of 5,000 words
+key = '''painter window 1 | A key shows in the next frame and each turn of the wheel counts, in a session of any length, a folder of 100,000 files and a draft of 5,000 words
 open
 type a
 wait 1
 type b
 see/0.1 ab'''
-still = '''tui window 1 | Nothing flickers or jumps while text streams or the size changes'''
-terminal = '''tui year 9 | After months of rows what furb draws makes his terminal hold no more memory'''
+still = '''painter window 1 | Nothing flickers or jumps while text streams or the size changes'''
+terminal = '''painter year 9 | After months of rows what furb draws makes his terminal hold no more memory'''
 at-once = '''daemon year 9 | What he says goes to his agent at once, also while a slow disk reads the past of others'''
 opens = '''daemon real 9 | A session of usual size answers within a second after he opens it
 say Hello
@@ -821,7 +855,7 @@ wheel up 60
 see The top
 key end
 see The bottom'''
-mouse = '''tui window 2 | What the mouse takes is what was said, with no mark and no gutter
+mouse = '''painter window 2 | What the mouse takes is what was said, with no mark and no gutter
 open
 type Hello
 key enter
@@ -849,12 +883,21 @@ where = '''core real 9 | He asks in any session where a piece of work is done, a
 panes = '''rex real 9 | An agent opens a session in a pane by its name, one key opens any agent beside his window, and a pane whose session handed its work on closes'''
 
 [writes]
-paste = '''tui window 2 | A long paste stands as a few rows and slows no key
+paste = '''painter window 2 | A long paste stands as a few rows and slows no key
 open
 paste aaaa\nbbbb\ncccc\ndddd\neeee\nffff\ngggg\nhhhh\nLAST
 key enter
 read LAST'''
-python = '''tui window 2 | The input takes words or Python, and Python runs at once with its result below and a history of its own'''
+python = '''tui window 2 | The input takes words or Python, and Python runs at once with its result below and a history of its own
+open
+key ctrl+y
+type print(6 * 7)
+key enter
+see 42
+key ctrl+y
+type Hello
+key enter
+see heard: Hello'''
 stash = '''tui window 2 | ctrl+s puts the draft away with its files and brings it back whole, and one that he let go comes back by the key up
 open
 type put this away
@@ -998,7 +1041,7 @@ kill daemon
 wait 1
 holds pgrep -f "sleep 6[5].2"'''
 gives = '''core real 9 | It gives functions and values to another agent'''
-clipboard = '''tui window 9 | It puts a text into the clipboard of the person, at home and over ssh, and one line says what lies there
+clipboard = '''painter window 9 | It puts a text into the clipboard of the person, at home and over ssh, and one line says what lies there
 model await clipboard("for you")\nsay("done")
 open
 type Go
@@ -1060,7 +1103,9 @@ small = '''core count 8 | Before the first word stand 6,000 tokens of engine and
 $ uv run -q check/bounds.py | grep whole
 see engine whole
 gone ABOVE'''
-nothing = '''core engine 9 | No reply is paid that brings nothing, and after a few a person is asked'''
+nothing = '''core count 9 | No reply is paid that brings nothing, and after a few a person is asked
+$ uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 50
+see holds: Replies that bring nothing new end in a question to a person'''
 day = '''models model 9 | One or two agents at work all day stay well inside a subscription'''
 cost = '''spending window 9 | /usage shows the cost of each agent, session, kit and day, what a subscription covers, and which agent uses up a limit'''
 budget = '''spending real 9 | /budget binds an agent, the window shows what is used, and the agent reads it at half and at nine tenths'''
@@ -1072,8 +1117,8 @@ $ uv run -q --no-project -p 3.14 python -B check/test_bounds.py
 see exit 0'''
 
 [makes-it-his]
-part = '''tui window 9 | A part of the window shows half a second after its text ends, and the draft and the caret stay'''
-broken = '''tui window 9 | A part that is wrong, computes without end or asks to be drawn without end shows its fault in its place, and all else works'''
+part = '''painter window 9 | A part of the window shows half a second after its text ends, and the draft and the caret stay'''
+broken = '''painter window 9 | A part that is wrong, computes without end or asks to be drawn without end shows its fault in its place, and all else works'''
 pi = '''tui window 9 | A kit can do with the window what an extension of Pi can'''
 asks = '''tui model 9 | He asks for a part in his own words, and a real model makes it in the open window within a minute'''
 where = '''core real 9 | A kit can be for one session, a project or the person, from any folder, and a change of its file acts at once'''
