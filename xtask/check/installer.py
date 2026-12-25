@@ -110,9 +110,10 @@ def updates(base, text):
   offer(3); code, said = he.line()
   if code or NAMES[1] not in he.stands(): return "what a session reads", (said, he.stands())
   shutil.rmtree(old); (runs := he.data / NAMES[1] / "furb").unlink(); subprocess.run(["cp", os.path.realpath(sys.executable), runs], check=True)
-  window = subprocess.Popen(["furb", "-c", "import time; time.sleep(300)"], executable=runs, env={**he.env, "PYTHONHOME": sys.base_prefix})
-  try: offer(2); he.line(); offer(3); code, said = he.line()
+  window = subprocess.Popen(["furb", "-c", "import time; time.sleep(300)"], executable=runs, env={**he.env, "PYTHONHOME": sys.base_prefix, "LD_LIBRARY_PATH": f"{sys.base_prefix}/lib"})  # on Linux the most of this Python stands in a library beside it
+  try: offer(2); he.line(); offer(3); code, said = he.line(); gone = window.poll()
   finally: window.kill(); window.wait()
+  if gone is not None: return "a window that lives", f"it ended by {gone}, so this proves nothing"
   if code or NAMES[1] not in he.stands(): return "what an open window runs", (said, he.stands())
   offer(2); he.line(); offer(3); code, said = he.line()
   if code or he.stands() != [NAMES[2], NAMES[3]]: return "an older one goes", (said, he.stands())
