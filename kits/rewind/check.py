@@ -17,9 +17,13 @@ PLANTS = [
   ("a copy waits for a lock that its source holds", "  _coming = asyncio.Lock()\n", "  pass\n"),
   ("the files are read again at each program with which furb begins an agent", 'kind == "first_programs" and words[0] not in (*_START, "answer()")', 'kind == "first_programs"'),
   ("words that he took back are read", "if t is not turn and t[0] != program.get()]", "if t[0] != program.get()]"),
-  ("words that a reply answers are taken back", "elif a and not a.parts:", "elif a:"),
+  ("words that a reply answers are taken back", " and not any(_row(one) > row for one in read)", ""),
   ("what waited for words that he took back waits for ever", "  _moved()  # what waited", "  # what waited"),
   ("nobody else is answered once one took his words back", "  p.unread = bool(left)\n", "  p.unread = False\n"),
+  ("what he wrote right after a command counts as its work", "0.05 if at % 1 else 2", "2"),
+  ("words on which every reply failed stay for good", ' - {*me.rewind.get("failed", [])}', ""),
+  ("a reply that broke in its middle read nothing", 'not getattr(names.get(id), "parts", True)', "True"),
+  ("what asked for his words still names them", 't[0] != "turn" and (t[0][:5] != "reply" or t[0] in read)', "True"),
   ("no kit hears that words were taken back", '  for f in hooks["unsaid"]: start(f, row, who, text)\n', ""),
   ("a row where nothing waits is taken as one", "if row not in b or b[row][0] != who", 'if b.get(row, [""])[0] != who'),
   ("a change is taken back over a later one", "if spot not in spots and len(spots) != 1:", "if False:"),
@@ -272,6 +276,12 @@ def speaks(texts, Walk):
   if (told := other.furb.kits["rewind"]._stood_at(row, given)) != "Restored what was rewound": return f"after he brought back a way that he left before the last one he reads {told}"
   if "rewind(9) undoes it" not in " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back"): return "the agent does not read how it is undone"
 
+def by_hand(texts, Walk):
+  """What a person writes half a second after a command is his, where the disk tells the fraction of a second. By whole seconds alone nobody knows, so two are left."""
+  w = Walk(texts, ["rewind"]); told = lambda at, *spans: (w.furb.me.rewind.update(watch=90.5, spans=[*spans]), w.furb.kits["rewind"]._elsewhere(at))[1]
+  got = [told(at, [110.5, 111.25]) for at in (110.48, 110.7, 111.28, 111.9, 110.1, 112.0, 114.0, 80.2)] + [told(111.9, [110, 111]), told(300.5, [110.5, 0, "bash1"])]
+  if got != [False, False, False, True, True, False, True, False, False, False]: return f"whose the changes are is told as {got}"
+
 def unsaid(texts, Walk):
   """A person takes back words that no reply has begun on: nobody reads them, and what they held goes on. Once a reply has begun, or for the words of another, he reads why not."""
   w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]; heard = []
@@ -301,6 +311,14 @@ def unsaid(texts, Walk):
   w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]
   says("words before"); says("words of bob", "@bob"); says("words of ada"); takes()
   if len(replies()) != 2 or not reads("words of bob") or reads("words of ada"): return f"beside the words of another, {replies()} run"
+  w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]
+  says("words of bob", "@bob"); w.give(replies()[0], None, "sign in first"); quiet(); says("words of ada"); w.give(replies()[0], None, "sign in first"); quiet(); w.give(replies()[0], None, "sign in first"); quiet(); said = takes()
+  if "Too late" in said or reads("words of ada") or not reads("words of bob") or len(replies()) != 1: return f"when no model answered, the words that nobody read stay: {said}, and {replies()} run"
+  w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]
+  says("alone"); w.give(replies()[0], None, "sign in first"); quiet(); takes()
+  if replies() or reads("alone"): return f"words that no model answered are asked again after he took them back: {replies()}"
+  says("half"); one = replies()[0]; w.step("wrote", one, 0, "say('It is')\n"); w.give(one, None, "the line broke"); quiet()
+  if "Too late" not in takes(): return "words that a model had begun to answer are taken back"
   w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]
   says("go"); w.give(replies()[0], ["await unsay(90)", 100]); quiet()
   if not reads("Nothing that you said waits there") or reads("KeyError"): return "an agent that names a row where nothing waits reads no reason"
@@ -405,7 +423,7 @@ def counted(texts, Walk):
     step()
     if (seen := eval("commanded()", window)) != want: return f"it counts {seen} and not {want}"
 
-SCENES = {"an agent begins where files take long to read": quick, "files that take long to read are read seldom": spares, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a copy begins while the files go back": copied_back, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins, "files of which no copy could be made go back": unkept}
+SCENES = {"a person writes right after a command": by_hand, "an agent begins where files take long to read": quick, "files that take long to read are read seldom": spares, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a copy begins while the files go back": copied_back, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins, "files of which no copy could be made go back": unkept}
 
 def wrote(w, file):
   """Until the agent wrote the file."""

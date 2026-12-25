@@ -95,14 +95,16 @@ async def unsay(row=0):
   row = row or max((r for r in b if b[r][0] == who), default=0)
   if row not in b or b[row][0] != who: raise Refused("Nothing that you said waits there")
   _, turn, id, text = b[row]
-  a = next((a for a in calls.values() if a.what[0] == "reply" and any(t is turn for t in a.what[1][2])), None)
+  read = {t[0] for t in history if t[0][:5] == "reply"} - {*me.rewind.get("failed", [])}
+  asked = [a for a in _replies() if _row(a.id) > row]  # after one that failed the next is asked with nothing new, on a past that holds the words
   if any(t is turn for t in inbox): left = []
-  elif a and not a.parts:
-    left = [t for t in a.what[1][2] if t is not turn and t[0] != "turn" and t[0] not in _older]
-    since = max([n + 1 for n, t in enumerate(history) if t[0][:5] == "reply"] + [b.what[1][1] + len(b.what[1][2]) for b in _replies() if b is not a], default=0)
+  elif any(t is turn for t in history) and not any(_row(one) > row for one in read):  # one that began to write stands in the past at once
+    left = [t for a in asked for t in a.what[1][2] if t is not turn and t[0] != "turn" and t[0][:5] != "reply" and t[0] not in _older]
+    since = max([n + 1 for n, t in enumerate(history) if t[0] in read] + [a.what[1][1] + len(a.what[1][2]) for a in _replies() if a not in asked], default=0)
     left += [t for t in history[since:] if t[0][0] == "@" and t is not turn and not any(t is x for x in left)]  # one that joined others was asked with the last words alone
-    a.cancel()
-    del history[max(n for n, t in enumerate(history) if t[0] == "turn")]
+    for a in asked: a.cancel()
+    at = next(n for n, t in enumerate(history) if t is turn)
+    history[at:] = [t for t in history[at:] if t[0] != "turn" and (t[0][:5] != "reply" or t[0] in read)]  # what asked for his words names them too
   else: raise Refused("Too late: a reply to it has begun, so say what is new")
   for those in history, inbox: those[:] = [t for t in those if t is not turn and t[0] != program.get()]  # that it was called back is no news either
   p, left = asks["room"], [*left, *inbox]
@@ -117,7 +119,7 @@ import hashlib as _hashlib, shlex, time as _time
 # marks holds a row, "ask" or "rest", and what was kept there: the tree and the commit, the top of the repository, the folder, and the time and size of each file too large to keep
 vars(me).setdefault("rewind", {"said": [], "marks": [], "dirty": True, "off": {}, "since": 0, "works": 0, "ran": []})
 # spans: when a command or a write of this agent ran, as [begin, end], with 0 and its name while it runs. What changed at no such time is of another hand. watch: since when they are known
-def _now(): return int(_time.time())
+def _now(): return _time.time()
 if "watch" not in me.rewind: me.rewind |= {"watch": _now(), "spans": [[0, 0, id] for id, a in calls.items() if a.by and a.what[0] in ("bash", "write")]}
 if "rewind" not in kits: me.rewind["since"] = getattr(asyncio._get_running_loop(), "row", 0)  # no loop runs while an agent is made
 
@@ -167,9 +169,9 @@ async def _keep(kind, place="", row=0, hold=0):
     else: b["dirty"], kept[4:] = True, ["work began before all of them were read", got[-4]]  # so what was read is of no moment
 
 def _elsewhere(at):
-  """Whether a file that last changed then was changed by another hand. Two seconds are left for a clock of whole seconds."""
-  b = me.rewind
-  return at >= b["watch"] and not any(begin - 2 <= at and (len(ends) > 1 or at <= ends[0] + 2) for begin, *ends in b["spans"])
+  """Whether a file that last changed then was changed by another hand. The clock of a disk is some hundredths of a second behind, and one that tells whole seconds alone gets two."""
+  b, near = me.rewind, 0.05 if at % 1 else 2
+  return at >= b["watch"] and not any(begin - near <= at and (len(ends) > 1 or at <= ends[0] + (near if ends[0] % 1 else 2)) for begin, *ends in b["spans"])
 
 @on("done")
 def _ends(id, value=None, error=None, *_):
@@ -237,7 +239,7 @@ async def _restore(to, undo, put=True):
     mine = {path: how for path, how in change.items() if path not in others}
     there = [path for path, how in mine.items() if how != "A"]  # one that is gone has no time
     times = (await _shell("times", top, top, stdin="".join(path + "\0" for path in there), before_reply=True)).split() if there else []
-    away = [path for path, at in zip(there, times) if _elsewhere(int(at))]
+    away = [path for path, at in zip(there, times) if _elsewhere(float(at))]
     for path in away: del mine[path]
     listed = lambda how: "".join(path + "\0" for path, one in mine.items() if (one == "D") == how)
     if gone := listed(True): await _shell("drop", me.cwd, top, stdin=gone, before_reply=True)
@@ -323,6 +325,11 @@ async def _said(who, to, about, *text):
   b["dirty"] = True
   by = who if len(text) == 1 else text[-1]  # an ask names itself first and who asks last
   await _keep("ask" if by[:1] == "@" else "reply", hold=int(len(b["off"].get(me.cwd, "yes")) > 2))  # a repository that takes longer is read beside the reply, and counts when that is done before the first work
+
+@on("done")
+def _failed(id, value=None, error=None):
+  """A reply of which no program came: its reason stands in the past under its name, and nobody read what it was asked."""
+  if error and id[:5] == "reply" and not getattr(names.get(id), "parts", True): me.rewind["failed"] = [*me.rewind.get("failed", [])[-20:], id]
 
 @on("call")
 async def _did(kind, *words):

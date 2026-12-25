@@ -117,9 +117,10 @@ xargs -0 sh -c 'for path; do rm -f -- "$path"; rmdir -p -- "$(dirname -- "$path"
 mkdir -p -- "$here"
 }
 
-# times TOP: when each path of stdin last changed, 0 for one that is gone.
+# times TOP: when each path of stdin last changed, with the fraction of its second, by which what a person writes right after a command is told from what that one wrote. 0 for one that is gone.
 times() {
-cd "$1"; if stat -c %Z . >/dev/null 2>&1; then how="-c %Z"; else how="-f %c"; fi
+cd "$1"; export LC_ALL=C  # else the fraction can come behind a comma
+case $(stat -c %.9Z . 2>/dev/null) in [0-9]*.*) how="-c %.9Z";; *) if stat -c %Z . >/dev/null 2>&1; then how="-c %Z"; else how="-f %Fc"; fi;; esac
 how=$how xargs -0 sh -c 'said=$(stat $how -- "$@" 2>/dev/null) && printf "%s\n" "$said" || for path; do stat $how -- "$path" 2>/dev/null || echo 0; done' sh
 }
 

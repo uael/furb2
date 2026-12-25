@@ -31,6 +31,7 @@ PLANTS = [
   ("a repository inside is kept as a commit", "sed 's/^/:(exclude,top,literal)/'", "sed 's/^/:(exclude,top,literal)no/'"),
   ("a tree that changed since the last look counts as the same", 'if [ -n "$found" ]; then', 'if [ -z "$last" ]; then'),
   ("what furb writes beside a file for a moment is told as a change", 'git add $all_ --ignore-errors -- . "${ours[@]}"', "git add $all_ --ignore-errors -- ."),
+  ("a time is told in whole seconds", "how=$how xargs", 'how=$(echo "$how" | sed "s/F//;s/[.]9//") xargs'),
   ("a file that is gone shifts the times of the others", "|| echo 0; done", "|| true; done"),
   ("a git that ended early is told as no change", "ended() {", "ended() { return 0; } # {"),
   ("a file that nobody can read fails the look", "|| [ $? -lt 128 ] || ended; fi", "|| ended; fi"),
@@ -88,8 +89,9 @@ def times(at):
   """When each file last changed is told in the order in which they were asked for, with 0 for one that is gone."""
   (at.work / "new é").write_text("mine\n")
   code, out = at.run("times", str(at.work), stdin="a\0gone\0new é\0deep/own\0")
-  want = [0 if one == "gone" else int((at.work / one).stat().st_ctime) for one in ("a", "gone", "new é", "deep/own")]
-  assert not code and [*map(int, out.split())] == want, (want, out)
+  want = [0 if one == "gone" else (at.work / one).stat().st_ctime for one in ("a", "gone", "new é", "deep/own")]
+  got = [*map(float, out.split())]
+  assert not code and len(got) == 4 and all(abs(a - b) < 0.001 for a, b in zip(got, want)), (want, out)
 
 def told(at):
   """What changed since a tree is told with its lines, but nothing of what git ignores or .furb holds, and no more than 201 files of a checkout."""
