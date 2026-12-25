@@ -1,0 +1,7 @@
+walks_all-1: holds (43.9 s, 52 of processor)
+breaks-6: holds (64.6 s, 74 of processor)
+plants-4: holds (67.8 s, 117 of processor)
+replies: holds (2.5 s, 2 of processor)
+onename: holds (4.9 s, 5 of processor)
+night: holds (32.1 s, 13 of processor)
+limited: holds (15.7 s, 5 of processor)
