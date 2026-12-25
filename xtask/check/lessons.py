@@ -38,7 +38,7 @@ def holds(law, root=ROOT):
 
 def strays(names):
   """The Markdown that is no memory file, no skill, no text for models and no page for people, whose links pages.py proves."""
-  return [name for name in names if name.endswith(".md") and not re.search(r"(^|/)(AGENTS|SKILL)\.md$|^crates/furb-agent/text/|^(README|CONTRIBUTING)\.md$|^docs/[^/]+\.md$", name)]
+  return [name for name in names if name.endswith(".md") and not re.search(r"(^|/)(AGENTS|SKILL)\.md$|^crates/furb-agent/text/|^(README|CONTRIBUTING)\.md$|^docs/[^/]+\.md$|^kits/README\.md$", name)]
 
 def missing(law):
   """Why a law stands on nothing, or nothing when it stands."""
@@ -113,7 +113,7 @@ def main():
   wrong += [f"{name}: a gap needs its law, how to see it and a place that stands: {gap}" for name, gap in gaps if not {"law", "see", "where"} <= gap.keys() or not (ROOT / gap["where"]).exists()]
   tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
   wrong += [f"{name} is a loose Markdown file" for name in strays(tracked)]
-  if strays(["a/SKILL.md", "notes.md", "README.md", "docs/start.md", "docs/plans/later.md", "kits/web/README.md"]) != ["notes.md", "docs/plans/later.md", "kits/web/README.md"] or not missing({"case": "xtask/check/breaks.py no_such_case"}): wrong.append("the control is missed: a loose file or a case that does not exist")
+  if strays(["a/SKILL.md", "notes.md", "README.md", "docs/start.md", "kits/README.md", "docs/plans/later.md", "kits/web/README.md"]) != ["notes.md", "docs/plans/later.md", "kits/web/README.md"] or not missing({"case": "xtask/check/breaks.py no_such_case"}): wrong.append("the control is missed: a loose file or a case that does not exist")
   wrong += [f"{one['name']}: nothing holds it and no gap says so" for _, one in every if not one.get("held") and not one.get("gap")]
   names = [one["name"] for _, one in every]
   wrong += [f"{name} stands twice" for name in {n for n in names if names.count(n) > 1}]
