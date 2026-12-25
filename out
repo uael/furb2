@@ -1,0 +1,7 @@
+laws-2: holds (53.8 s, 27 of processor)
+kills: holds (23.0 s, 53 of processor)
+walks_all-3: holds (13.8 s, 35 of processor)
+claude: holds (94.2 s, 106 of processor)
+outside: holds (0.1 s, 0 of processor)
+drives-1: holds (6.3 s, 0 of processor)
+laws-1: holds (119.2 s, 34 of processor)
