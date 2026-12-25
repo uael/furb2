@@ -68,11 +68,6 @@ fn moved(mut texts: Texts, to: impl Fn(&Path) -> Option<PathBuf>) -> Texts {
   texts
 }
 
-pub(crate) fn of(said: &str) -> Result<Texts> {
-  let (kernel, engine, kits) = serde_json::from_str(said)?;
-  Ok(Texts { kernel, engine, kits })
-}
-
 pub(crate) fn after(texts: &mut Texts, said: &str) -> Result<()> {
   match brought(said)? {
     Some((kit, Some(text), _)) if kit.is_empty() => texts.engine = text,

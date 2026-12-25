@@ -37,6 +37,7 @@
 pub use furb_machine::{Fault, Result};
 
 use furb_machine::files::{Outcome, Places};
+use serde::Deserialize;
 use serde_json::Value;
 use std::{collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}, time::Duration};
 
@@ -118,7 +119,7 @@ pub type Stamp = (PathBuf, Mark);
 pub type Run = (String, String, Value);
 
 /// What an agent runs on: the code that steps the engine, the code that the model reads and calls, and that of each kit in its order.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[expect(missing_docs, reason = "the line above says each")]
 pub struct Texts {
   pub kernel: String,
@@ -310,7 +311,7 @@ impl Texts {
   pub fn placed(self, at: &[PathBuf; 2]) -> Self { shipped::placed(self, at) }
 
   /// The texts that [`said`](Self::said) gave.
-  pub fn of(said: &str) -> Result<Self> { shipped::of(said) }
+  pub fn of(said: &str) -> Result<Self> { Ok(serde_json::from_str(said)?) }
 
   /// Makes of these texts those that hold after an event of an agent. Most events change none.
   pub fn after(&mut self, said: &str) -> Result<()> { shipped::after(self, said) }
