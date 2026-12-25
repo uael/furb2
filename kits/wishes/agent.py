@@ -564,7 +564,9 @@ async def progress(id, steps: list = (), done=None, title=""):
     if not 0 <= reached <= len(those): raise Refused(f"{r['id']} has {len(those)} steps, and not {reached}")
     new = {**({"steps": those, "reached": reached} if those else {}), **({"title": _flat(title)} if title.strip() else {})}
     was[:] = r.get("steps", [])
-    if any(r.get(k) != v for k, v in new.items()): r.update(new, changed=int(loop().time()))
+    now = int(loop().time())
+    if those and (reached != r.get("reached") or not r.get("paced")): new["paced"] = _paced(r.get("paced", []), reached - r.get("reached", 0), now)
+    if any(r.get(k) != v for k, v in new.items()): r.update(new, changed=now)
     now_.update(r)
     return f"{r['id']}: {_far(r)}" if those else f"{r['id']} is called {r['title']}"
   said = await _rewrite(put, _id(id)[:4])
@@ -584,6 +586,11 @@ async def _replanned(r, who):
     elif name in living:
       try: await talk(name, say=text, about=r["id"])
       except Refused: pass  # it ended meanwhile
+
+def _paced(paced, more, now):
+  """When its steps began and when each since then was done, so that a window reckons when the rest will be. Several that are told at once share the time."""
+  if not paced or more < 0: return paced[:more] or [now]
+  return [*paced, *(round(paced[-1] + (now - paced[-1]) * n / more) for n in range(1, more + 1))]
 
 def _far(r):
   """How far the work on a wish is, in words."""

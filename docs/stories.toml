@@ -1152,7 +1152,7 @@ lines = [
   { says = "A goal stands in sight with what it checks, how many rounds it made and when the last one was.", run = "flows:goal-seen", at = "kits/wishes" },
   { says = "He can begin a task that asks nobody: each choice takes what is recommended, and at the end he reads which ones.", run = "walks:a task that asks nobody + window:decided", at = "kits/choose" },
   { says = "When what an agent began runs for 15 minutes without it, it asks itself whether that is right, stops what will not come and does what needs none of it, and he hears only what changed.", run = "kit:patience", at = "kits/patience" },
-  { says = "For work with an end in sight he reads, where he follows it, when it should be done, newly reckoned at each step.", at = "crates/furb-window/widgets" },
+  { says = "For work with an end in sight he reads, where he follows it, when it should be done, newly reckoned at each step.", run = "window:paces", at = "kits/wishes" },
   { says = "A goal that stopped says why, there where the goals stand.", run = "flows:goal-stopped", at = "kits/wishes" },
 ]
 

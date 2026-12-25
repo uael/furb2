@@ -791,6 +791,7 @@ def goes(texts, Walk):
     return rows(w)
   if (r := does("print(await progress('wish1', ['Sand it', 'Paint it', 'Dry it'], title='A red door'))")[0]).get("steps") != ["Sand it", "Paint it", "Dry it"] or r.get("reached") != 0 or r.get("title") != "A red door": return f"after progress() the list holds {r}"
   if (r := does("print(await progress('wish1', done=2))")[0]).get("reached") != 2 or len(r["steps"]) != 3 or r["title"] != "A red door": return f"two steps are done, and the list holds {r}"
+  if len(r["paced"]) != 3 or not r["paced"][0] <= r["paced"][1] <= r["paced"][2]: return f"when each step was done stands as {r['paced']}"
   if "2 of 3 steps are done, now: Dry it" not in str(w.furb.history + w.furb.inbox): return "nobody reads which step comes now"
   if does("await progress('wish1', done=4)")[0]["reached"] != 2: return "four of three steps are done"
   if does("await progress('wish1', done=3)")[0]["reached"] != 3: return "the last step can not end"
@@ -928,6 +929,15 @@ def replans(w):
   w.press(*w.find("  Dry it")); w.until("Drop it"); w.type("Drop\r"); w.rest(2); assert "  Dry it" not in w.text(), w.text(); w.press(*w.find("› Sand it")); w.rest(0.5); assert "Drop it" not in w.text(), w.text()
   w.type("\x1b"); w.until("I go by Sand it; Paint it blue; Hang it")
 
+def paces(w):
+  """For work with an end in sight he reads at the side when it should be done, and in the list too, reckoned anew at each step. Before the first step has ended no time stands there."""
+  w.resize(160, 44); w.until("to main +script"); w.type("Paint the doors.\r"); w.until("Paint the doors +0 of 60 steps")
+  (w.room / "one").touch(); w.until("Paint the doors +1 of 60 +~\\d\\d:\\d\\d")
+  due = lambda: (lambda h, m: (int(h) * 60 + int(m) - time.localtime().tm_hour * 60 - time.localtime().tm_min) % 1440)(*re.search(r"\d+ of 60 +~(\d\d):(\d\d)", w.text()).groups())
+  first = due(); (w.room / "many").touch(); w.until("Paint the doors +59 of 60 +~\\d\\d:\\d\\d"); w.rest(0.5)
+  assert first > 4 and due() < first - 2, f"after one step {first} minutes are left, after 59 {due()}:\n{w.text()}"
+  w.type("/wishes\r"); w.until("done about \\d\\d:\\d\\d, by the time that its steps took so far")
+
 def reopens(w):
   """A wish that opens again while he looks stands there once, with its reason, and as much air is under it as between other rows."""
   w.resize(88, 40); w.until("to main +script"); w.type("Make a red door.\r"); w.until("[●✓] Make a red door +\\d\\d:"); (w.room / "go").touch(); w.until("Reopened: the hinge broke"); w.rest(0.5)
@@ -947,7 +957,13 @@ WINDOWS = {"fits": ("""if "begun" not in globals():
   await prove_wish("wish1", "true", "Open it with one hand")
   await bash("until [ -e go ]; do sleep .1; done")
   await reopen_wish("wish1", "the hinge broke")
-await bash("sleep 600")""", reopens), "replans": ("""if "begun" not in globals():
+await bash("sleep 600")""", reopens), "paces": ("""if "begun" not in globals():
+  begun = True
+  await wish("Paint the doors"); await wish("")
+  await progress("wish1", [f"Paint door {n}" for n in range(60)])
+  await bash("sleep 6; until [ -e one ]; do sleep .1; done"); await progress("wish1", done=1)
+  await bash("until [ -e many ]; do sleep .1; done"); await progress("wish1", done=59)
+await bash("sleep 600")""", paces), "replans": ("""if "begun" not in globals():
   begun = True
   await wish("Make a red door"); await wish("")
   await progress("wish1", ["Cut it", "Sand it", "Paint it", "Dry it", "Hang it"], done=1)
@@ -977,7 +993,7 @@ else:
   answer("built")
 ---
 say("noted")""", held), "follows": ('kits["wishes"]._own["again"] = 0  # a minute goes by, after which a word looks where the list stands\nsay("noted")', follows)}
-WINDOW_PLANTS = {"fits": ("me.height - 8 - sum(", "me.height - 8 - 0 * sum("), "follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
+WINDOW_PLANTS = {"paces": ("(len(paced) - 1) // 2]", "(len(paced) - 1) // 2] + 60"), "fits": ("me.height - 8 - sum(", "me.height - 8 - 0 * sum("), "follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
 
 def silent(texts, Walk):
   """Who works on a wish and says nothing is asked after 20 minutes of work how it goes, once for all his wishes. A rest is no work, and with no wish nobody asks."""

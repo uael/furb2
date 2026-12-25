@@ -119,7 +119,20 @@ def has_(r):
   """Whether what he uses holds by now what ended here, when a setting says how to know."""
   return f"In use since {clock(r['used'])}" if r.get("used") else "Not in use yet" if r.get("unused") else ""
 
-def far_(r): return f"{r.get('reached', 0)} of {many(len(r['steps']), 'step')}" if r.get("steps") else ""
+def due_(r):
+  """When the work on it should be done, reckoned anew at each step by the middle time of those before. A step that takes longer than that moves it on, and a night in which nobody worked counts once."""
+  left, paced = len(r.get("steps", [])) - r.get("reached", 0), r.get("paced", [])
+  if left < 1 or len(paced) < 2 or r["state"] != "open" or not any(works_(name) for name in holders(r)): return ""
+  again(60)
+  each = sorted(b - a for a, b in zip(paced, paced[1:]))[(len(paced) - 1) // 2]
+  end = paced[-1] + max(each, 1.5 * (me.now - paced[-1])) + each * (left - 1)
+  part = 300 if end - me.now > 1800 else 60  # a time to the minute would claim more than it knows
+  return clock(-(-end // part) * part)
+
+def far_(r):
+  if not r.get("steps"): return ""
+  if (due := due_(r)) and breadth() < 40: return f"{r.get('reached', 0)}/{len(r['steps'])} ~{due}"  # half of a narrow row holds no more
+  return f"{r.get('reached', 0)} of {len(r['steps'])}  ~{due}" if due else f"{r.get('reached', 0)} of {many(len(r['steps']), 'step')}"
 
 def asks_(r): return any(a.words and any(str(said).startswith(f"Is this done? {r['words']}") for said in a.words) for a in questions())
 
@@ -138,7 +151,7 @@ def asked_for():
     far = clock(r["ended"]) if how == "look" else "" if how == "done" else far_(r) or "nobody" * nobody(r)  # how far it is and no more: who works on it stands in the tip and in the list
     who = f"   {', '.join(holders(r))}" if how in ("works", "left") and len(living()) > 1 else ""
     now_ = next((words for words, one in steps_(r) if one != "done"), "") if how in ("works", "left") else ""
-    rows.append((how, name_(r), far, f"ended {r['id']}", [(f"{now_}   " * bool(now_), ""), (short(flat(r.get("result") or r.get("why") or " … and: ".join(quotes(r))), 300), "dim" if now_ else ""), (f"   {has_(r)}" * bool(has_(r)), "dim"), (who, "dim")], steps_(r)))
+    rows.append((how, name_(r), far, f"ended {r['id']}", [(f"{now_}   " * bool(now_), ""), (f"done about {due}   " if how == "works" and (due := due_(r)) else "", ""), (short(flat(r.get("result") or r.get("why") or " … and: ".join(quotes(r))), 300), "dim" if now_ else ""), (f"   {has_(r)}" * bool(has_(r)), "dim"), (who, "dim")], steps_(r)))
   return sorted(rows, key=lambda r: STANDS.index(r[0]))
 
 def at_rest():
@@ -337,6 +350,7 @@ def whole(room):
   r, shown = one, [text(*inline(flat(words), "dim"), lead=("   and ", "faint"), most=4) for words in quotes(one)[1:]]
   if r["state"] == "done" and r.get("result"): shown.append(text(*inline(flat(r["result"])), lead="   ", most=4))
   if r["state"] == "done" and has_(r): shown.append(text((has_(r), "dim"), lead="   "))
+  if due := due_(r): shown.append(text((f"done about {due}", ""), (", by the time that its steps took so far", "faint"), lead="   "))
   shown += [text((words, "" if how == "works" else "dim"), lead=("   " + {"done": "✓ ", "works": "› "}.get(how, "  "), "dim"), cut=True, on=f"step {r['id']} {n}" if how == "left" and r["state"] == "open" else None) for n, (words, how) in enumerate(steps_(r))]
   shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {day_(r.get('at'))}{', done by ' * bool(r['state'] == 'done' and r.get('with'))}{' and '.join(r.get('with', [])) * (r['state'] == 'done')}{', from ' * bool(r.get('source'))}", "faint"), (r.get("source", ""), "dim" if r.get("writer") else "faint", f"link {r['source']}" if r.get("writer") else None), (f": {tally(r['report'])}" * bool(r.get("source")) if r.get("report") else "", "faint"), lead="   "))
   if r["state"] == "open": shown.append(text((f"until {short(r.get('until', ''), 60)} ends well, " * bool(r.get("until")) + ", ".join(f"{name} {does_(name, r)}" for name in holders(r)) + f", and it begins after {r.get('after')}" * bool(r.get("after")), "dim"), lead="   ", most=2))
