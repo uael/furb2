@@ -757,7 +757,7 @@ lines = [
   { says = "What he says goes to his agent at once: no command runs before it, and the session does little for each message, under a bound that a check holds.", run = "kit:wishes + counts", at = "crates/furb-session" },
   { says = "A session of usual size answers within a second after he opens it.", run = "breaks:usual", at = "crates/furb-session" },
   { says = "An open session of usual size runs the new build within seconds of a landing.", run = "builds:soon", at = "crates/furb-session" },
-  { says = "His open window runs the build of its session within seconds too, with his draft and his place, and what he chooses in it always takes hold.", at = "crates/furb-window" },
+  { says = "His open window runs the build of its session within seconds too, with his draft and his place, and what he chooses in it always takes hold.", run = "window:forth", at = "crates/furb-window" },
 ]
 
 [[story]]
@@ -1195,7 +1195,7 @@ way = [
 lines = [
   { says = "A model that he sets for the whole session is taken by the main agent and by each one that begins later.", run = "breaks:follows", at = "crates/furb-config" },
   { says = "The list of models names the exact version behind each name.", run = "window:versions", at = "kits/claude" },
-  { says = "Small work that furb does by itself, such as the name of a session, goes to a cheap model that he names, and to the next of his list when that one is not there.", at = "crates/furb-config" },
+  { says = "Small work that furb does by itself, such as the name of a session, goes to a cheap model that he names, and to the next of his list when that one is not there.", run = "breaks:lists + kit:naming", at = "crates/furb-config" },
   { says = "He changes for one model how much it may read before its past gets shorter, and the settings show it in a row of its own.", run = "flows:model-limit", at = "kits/compact" },
   { says = "Once he has signed in to a provider, the same view offers him the models of that account at once.", at = "crates/furb-window/widgets" },
   { says = "An agent that lives already takes a new model of the session from its next reply on, unless it was given one of its own.", run = "breaks:follows", at = "crates/furb-agent/text" },
