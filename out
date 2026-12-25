@@ -1,0 +1,6 @@
+plants-2: holds (78.2 s, 121 of processor)
+plants-11: holds (78.3 s, 120 of processor)
+drives-4: holds (4.9 s, 1 of processor)
+control: holds (5.7 s, 7 of processor)
+smooth: holds (91.0 s, 31 of processor)
+nightly: holds (21.8 s, 4 of processor)
