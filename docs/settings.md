@@ -29,6 +29,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [afar](#afar) | The sessions of your other machines stand in the list beside those of this one. Name them in the setting: each is asked by ssh, as `furb <machine>:<folder>` does, and one that sleeps is said to be away. | on |
 | [agents](#agents) | Agents beside yours, fresh or a copy of you. | on |
 | ansi | What a command wrote keeps the parts that it colored once you open it, in the quiet colors of furb, on dark and on light paper. | on |
+| bang | An exclamation mark before a command runs it in the folder at once, as !git status. You see what it wrote, and the agent knows it. | on |
 | bindings | In a program that you open, the pointer on a name says its type, what it holds and how it was bound. A press opens its parts, with the way to the line that bound it, and alt+left leads back. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
 | [ceiling](#ceiling) | Bounds what an agent may spend. | off |
@@ -41,6 +42,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
 | discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
 | emoji | A sign by its name in the input, as :rocket. Type a colon and two letters, and choose. | on |
+| excerpts | By /quote the points of the last answer stand in a list. Those that you tick come into your message as quotes, with room below each for your words. | on |
 | followups | By alt+enter a message waits until the agent has done its work, and the arrow up takes it back into the input. | on |
 | gauge | Shows how full the context of an agent is and what fills it, and opens each part of what it reads in the place of the talk. | on |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
@@ -66,12 +68,12 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | shortcuts | /keys shows what each key does. alt+pageup and alt+pagedown go from message to message, and ctrl+l opens what the last command wrote. | on |
 | sight | Images: a screenshot, a photo or a drawing, as you see it. | on |
 | [skills](#skills) | Offers your skills to each agent, which loads one when a task needs it. | on |
-| [skins](#skins) | /theme shows sets of colors, each on the page as you move through them. Every one is for dark and light terminals. | on |
 | spending | What the replies of all sessions cost today and in the last seven days: by agent, session, account, model and hour, and who uses up each limit. | on |
 | starters | The first page of a session offers what stands open in the folder, such as changes with no commit. A click or ↓ puts one into the input, where you change it before you send it. | on |
 | store | Brings kits from repositories, updates them and takes them away. | on |
 | strain | While the processors are full, the side says which agent and which of its commands takes the most of them. | on |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
+| [theme](#theme) | /theme shows sets of colors, each on the page as you move through them. Every one is for dark and light terminals, and a kit or your furb.toml can add more. | on |
 | transcript | /export copies all that was said in a view as Markdown, with who said what and each program. | on |
 | upstream | The list of your projects also has your repositories on GitHub. Enter fetches one into the folder that its row names, and you go on in a new session there. It needs the program gh, signed in. | on |
 | visuals | An answer can hold a chart, a table that you sort by a press on its head, and buttons. What you press goes to the agent as your answer | on |
@@ -256,13 +258,6 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 |---|---|---|
 | `kits.skills.without` | Skills that no agent is offered, each by its name. * stands for any part of a name, as in "old-*". A project can have its own list | `[]` |
 
-### skins
-
-| Setting | What it does | At the start |
-|---|---|---|
-| `kits.skins.colors` | The set of colors of each window. /theme shows them on the page before you choose. Each follows the paper of your terminal, dark or light, and is made to be read there. two-hues keeps blue and orange apart from each other for eyes that mix up red and green | `"furb"` |
-| `kits.skins.own` | Colors of yours, laid over each set and seen as you save, such as ["accent=#ff8800", "you=#9ab8f0/#2c5fb3"], where the second one is for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link | `[]` |
-
 ### team
 
 | Setting | What it does | At the start |
@@ -274,6 +269,14 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.team.land` | The command that brings a change to where all use it. The title and the paths follow it, such as "cargo xtask land". With none a change is committed, by its paths alone |  |
 | `kits.team.next` | The command that lists what is open in a part, the most wanted first, one line for each. {part} stands for each path of an expert. One who rested five minutes with nothing left runs it and takes the next work himself. With none he waits to be asked |  |
 | `kits.team.places` | How many of those run at once, for all agents of this repository. While a quarter of the processor is free, twice as many, but 1 stays one at a time | `4` |
+
+### theme
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.theme.colors` | The theme of each window: furb, catppuccin, gruvbox, nord, rose-pine, tokyo-night, two-hues, mono, or one that a kit or you add. /theme shows them on the page before you choose. Each follows the paper of your terminal, dark or light, and is made to be read there. two-hues keeps blue and orange apart from each other for eyes that mix up red and green | `"furb"` |
+| `kits.theme.own` | Colors of yours, laid over each set and seen as you save, such as ["accent=#ff8800", "you=#9ab8f0/#2c5fb3"], where the second one is for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link | `[]` |
+| `kits.theme.themes` | Themes that you add to the list of /theme, such as { name = "Dawn", colors = ["accent=#ff8800/#b04a00"] }. A color that you leave out comes from the others or from furb | `[]` |
 
 ### voice
 

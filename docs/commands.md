@@ -42,6 +42,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/kits` | See what furb can do here, each power as a kit, and turn it on or off | starters |
 | `/later` | Put a question off. It stays open, and you are not asked again until you take it up | choose |
 | `/login` | Sign in to a provider of models, or see where you are signed in |  |
+| `/made` | See what was changed in furb here, to keep, alter or drop each | store |
 | `/mcp` | List MCP servers and sign in. What each server gives the agent, and a page to sign in where one asks for it | mcp |
 | `/members` | Say who takes part, who is here, since when each other one is gone, and what each may do |  |
 | `/models` | List the models. Those that can answer now, with the efforts of each | agents |
@@ -49,6 +50,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/pause` | Pause the agent. It and those that it began ask no model until /resume or your next word | agents |
 | `/plan` | Think first and change nothing. The agent only thinks and answers until /plan no | plan |
 | `/queue` | Leave a message for later. The agent gets it once nothing runs any more | followups |
+| `/quote` | Take points of the last answer into your message, with room for your words below each | excerpts |
 | `/read_only` | Let the agent change no file. It only reads and looks until /read_only no | guard |
 | `/recap` | See what happened since a moment. What was done, what is in work and what waits for you | agents |
 | `/refresh` | Begin this window anew at once, with your message and your place as they are. f7 does the same |  |
@@ -63,7 +65,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/skills` | List or search the skills. Which are on, or all that is said of those that a word finds | skills |
 | `/spending` | See what all sessions cost. Today or in the last days, at list price | spending |
 | `/stop` | End what runs: one call by its name, all that an agent does, or everything |  |
-| `/theme` | Choose the colors of the window. Each set shows on the page as you move to it, enter keeps it and esc goes back | skins |
+| `/theme` | Choose the colors of the window. Each set shows on the page as you move to it, enter keeps it and esc goes back | theme |
 | `/trend` | See whether the agent gets better. The time and the tokens of each commit, and how many needed a repair soon after | learn |
 | `/unsay` | Take back your last message. As long as no reply has begun on it, nobody reads it | rewind |
 | `/voice` | Talk with it from a phone. The camera of the phone opens the page by a code | voice |
