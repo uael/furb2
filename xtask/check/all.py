@@ -1,4 +1,4 @@
-"""all.py [NAME[:CASE,..].. | --quick | --next | --list | --known NAME|FILE..] | --bench [NAME..]: what proves a change, as `cargo xtask check` and `cargo xtask bench` call it. It runs only what the change touches, all at once, and tells only faults.
+"""all.py [NAME[:CASE,..].. | --quick | --list | --known NAME|FILE..] | --bench [NAME..]: what proves a change, as `cargo xtask check` and `cargo xtask bench` call it. It runs only what the change touches, all at once, and tells only faults.
 
 A check is a file that says in its own head what it needs, in the form that `uv run` reads too (PEP 723). So a new check is one new file, no list names it, and a person runs it
 alone by `uv run xtask/check/size.py`. Each table under `tool.furb` is a check:
@@ -21,7 +21,6 @@ name plays it again.
 No command of xtask takes more than 60 s, since everyone waits for it. The checks of a change start all at once and each has that time, on a busy machine too. One that takes more is stopped with all that it
 started, and is red: it says where it stood, whose it is and what it used. That is no verdict on the files, so its owner splits it, or finds what it waits for. A build is told apart and has a bound of its own.
 
-`--next` is one round on main after a landing, of a minute too: of all checks that have no verdict on these files, those that were played longest ago, as many as fit. One that was too slow comes last, since it says nothing.
 `--known` plays nothing: it says what stands in the proofs, for a criterion or a table that rests on many checks."""
 # /// script
 # requires-python = "==3.14.*"
@@ -75,7 +74,6 @@ OWN = {  # what cargo itself proves. The tests of counts run apart. Clippy has a
 }
 USED, CODES = {}, {}  # the seconds of processor of each command that ran, with all that it started, and how it ended
 RUNS, STOPPED = {}, {}  # the checks that run, and what is told of each one that was stopped
-ROUND, CUT = [], set()  # when the first check of a round began, and those that its end stopped before they had their own time
 
 def git(*words, **env):
   got = subprocess.run(["git", *words], cwd=ROOT, env={**os.environ, **env}, capture_output=True, text=True)
@@ -158,9 +156,7 @@ class Run:
   """A check that runs, with all that it started, also what left its parent since."""
   def __init__(self, name, pid, file):
     self.name, self.pid, self.file, self.own, self.held, self.began = name, pid, file, {}, 0, time.monotonic()
-    self.whole = MOST * (10 if "FURB_ALONE" in os.environ else 4 if "CI" in os.environ else 1)  # nobody waits for a machine with four slow cores, or for the judge of xtask/check/repair.py
-    self.most = self.whole
-    if ROUND: self.most -= time.monotonic() - ROUND[0]  # what is left of the round
+    self.most = MOST * (10 if "FURB_ALONE" in os.environ else 4 if "CI" in os.environ else 1)  # nobody waits for a machine with four slow cores, or for the judge of xtask/check/repair.py
 
   def look(self, rows):
     """Those of its processes that live. A number that the system gave to another process since is none of them."""
@@ -206,7 +202,6 @@ def watch():
         threading.Thread(target=ended, args=[run, held]).start()
 
 def ended(run, held):
-  if held <= BIG and run.most < run.whole - 1: CUT.add(run.name)
   try: run.stop(held)
   finally: STOPPED[run.name] = STOPPED[run.name] or [f"FAULT too slow or too large: it did not end in {run.most:.0f} s or held {held:.1f} GB, and what it started could not be looked at"]
 
@@ -237,7 +232,7 @@ def said(name, *command, file=None, bound=False, most=0, **more):
   link = log.with_suffix(".link"); link.unlink(missing_ok=True); link.symlink_to(log.name); link.replace(LOGS / f"{name}.log")  # who follows it finds the last run under that name, and each run reads its own
   if bound or most:
     run = Run(name, ran.pid, file)
-    if most: run.most = run.whole = most
+    if most: run.most = most
     RUNS[ran.pid] = run
   _, status, use = os.wait4(ran.pid, 0)
   RUNS.pop(ran.pid, None)
@@ -331,35 +326,24 @@ def short_of_memory():
   return sys.platform == "darwin" and subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True).stdout.strip() not in ("1", "")
 
 def played(rows, room=None):
-  """Plays checks side by side in their order, and says whether all hold. With no room given all start at once. In a round one more starts while the cores that those of now keep busy leave room for it, memory is not short, and what is left of the round is enough for it."""
-  waits, runs, good, begun = [*rows], {}, True, 0
-  def fits(row):
-    if not runs and not ROUND or room is None: return True
-    secs, cores = cost(row[0])
-    left = MOST - (time.monotonic() - ROUND[0]) if ROUND else MOST
-    return (not begun or 1.5 * secs <= left) and (not runs or sum(runs.values()) + cores <= room and not short_of_memory())
+  """Plays checks side by side in their order, and says whether all hold. With no room given all start at once. Else one more starts while the cores that those of now keep busy leave room for it and memory is not short."""
+  waits, runs, good = [*rows], {}, True
+  fits = lambda row: room is None or not runs or sum(runs.values()) + cost(row[0])[1] <= room and not short_of_memory()
   with ThreadPoolExecutor(len(rows) or 1) as pool:
     while waits or runs:
       while row := next(filter(fits, waits), None):
-        waits.remove(row); begun += 1
+        waits.remove(row)
         runs[pool.submit(one, *row)] = cost(row[0])[1]
-      if not runs: break
       for ended in wait(runs, return_when=FIRST_COMPLETED).done:
         del runs[ended]
         good &= ended.result()
-  if waits: print(f"{len(waits)} wait for the next rounds: {' '.join(name for name, *_ in waits)}")
   return good
 
 def one(name, check, cases, digest):
   """Plays a check, says its verdict and keeps it with the files that it is of."""
   began = time.monotonic()
   wrong = faults(name, check, cases)
-  took, verdict, slow = time.monotonic() - began, "fails" if wrong else "holds", PROOFS / f"{name}.slow"
-  if name in CUT:  # no fault: it goes first in the next round
-    (PROOFS / f"{name}.cost").write_text(f"{MOST} 2\n")
-    print(f"{name}: the round ended after {took:.0f} s of it, so it goes first in the next one", flush=True)
-    return True
-  if not cases: (PROOFS / f"{name}.played").touch()
+  took, verdict = time.monotonic() - began, "fails" if wrong else "holds"
   if wrong and name in STOPPED: verdict += ", stopped"  # it says nothing of the files, so the next run plays it again
   elif wrong and not 0 <= CODES.get(name, 1) <= 128: verdict += ", ended by a signal, so this says nothing of the files"
   elif not cases and number(tree(name), check["places"]) == digest:  # an edit while it ran leaves it unknown which text this verdict is of
@@ -368,17 +352,9 @@ def one(name, check, cases, digest):
     if other.exists(): verdict += f", and {'held' if wrong else 'failed'} before on the same files: chance or a busy machine breaks it"
     now.write_text("\n  ".join([f"{took:.1f} s in {ROOT}", *wrong[:40]]) + "\n")
     if wrong: good.unlink(missing_ok=True)  # a proof that a later run broke is none. A fault stays known, so the next verdict on these files says that they gave both
-  if not cases and "stopped" in verdict: slow.write_text(check.get("file", "crates")); (PROOFS / f"{name}.cost").write_text(f"{MOST} 2\n")
-  elif not cases:
-    slow.unlink(missing_ok=True)
-    (PROOFS / f"{name}.cost").write_text(f"{took:.1f} {USED.get(name, 0) / max(took, 0.1):.2f}\n")
+  if not cases: (PROOFS / f"{name}.cost").write_text(f"{MOST} 2\n" if "stopped" in verdict else f"{took:.1f} {USED.get(name, 0) / max(took, 0.1):.2f}\n")
   print("\n  ".join([f"{name}: {verdict} ({took:.1f} s, {USED.get(name, 0):.0f} of processor)", *wrong[:40]]), flush=True)
   return not wrong
-
-def turn(name):
-  """Where a check stands in the line for a round: who was played longest ago goes first, and one that was too slow comes after all others, since it says nothing until its owner made it shorter."""
-  last = PROOFS / f"{name}.played"
-  return (PROOFS / f"{name}.slow").exists(), last.stat().st_mtime if last.exists() else 0
 
 def stand(files, checks, words):
   """What the last play on these files said of each check, named by itself or by its file, with nothing played. One that nobody played on them holds nothing."""
@@ -405,33 +381,23 @@ def main(words):
   checks = found(files, wrong := {})
   if words[:1] == ["--known"]: return not stand(files, checks, words[1:])
   if words == ["--list"]: return print(*(f"{name:<12}{check['when']:<8}{' '.join(check['places'])}" for name, check in checks.items()), sep="\n")
-  asked = named([word for word in words if word not in ("--quick", "--next")])
+  asked = named([word for word in words if word != "--quick"])
   if unknown := [name for name in asked if name not in checks]: sys.exit(f"nothing here has the name {unknown}. The checks are {' '.join(checks)}{''.join(f'. {why}' for why in wrong.values())}")
   asked = {part: cases for name, cases in asked.items() for part in (checks[name].get("shares", [name]) if not cases else [name])}
-  ahead = words == ["--next"]
-  wanted = ["bench"] if bench else ["commit", "change", "after"] if ahead else ["commit"] if "--quick" in words else ["commit", "change"]
+  wanted = ["bench"] if bench else ["commit"] if "--quick" in words else ["commit", "change"]
   due = [(name, check, asked.get(name), number(files, check["places"])) for name, check in checks.items() if name in asked or not asked and check["when"] in wanted]
   if not due: sys.exit("no check here says when = \"bench\", so nothing is measured")
   known = lambda name, digest, kind="": name not in asked and not bench and pathlib.Path(f"{proof(name, digest)}{kind}").exists()
   held = [name for name, _, _, digest in due if known(name, digest)]
   if held: print("held before on the same files:", *held, flush=True)
   broke = {name: proof(name, digest).with_suffix(".fault").read_text() for name, _, _, digest in due if name not in held and known(name, digest, ".fault")}
-  if ahead and broke: print("failed before on the same files:", *broke, flush=True)
-  else:
-    for name, fault in broke.items(): print(f"{name}: fails, as before on the same files, and cargo xtask check {name} plays it again. It took {fault}", end="", flush=True)
+  for name, fault in broke.items(): print(f"{name}: fails, as before on the same files, and cargo xtask check {name} plays it again. It took {fault}", end="", flush=True)
   if not asked and not bench: print(*(f"{path}: fails\n  {why}\n" for path, why in wrong.items()), sep="", end="", flush=True)
   good = not broke and (bool(asked) or bench or not wrong)
   left = [row for row in due if row[0] not in held and row[0] not in broke]
   threading.Thread(target=watch, daemon=True).start()
   if any(check["builds"] or name in OWN for name, check, *_ in left): warm(files)
-  if not ahead: return not (played(sorted(left, key=lambda row: -cost(row[0])[0]), FREE if bench else None) and good)
-  left.sort(key=lambda row: turn(row[0]))
-  if left and any(check["builds"] is True for _, check, *_ in left): build()  # before the clock of the round begins
-  if left and any(check["builds"] == "tests" or name == "tests" for name, check, *_ in left): compiled()
-  ROUND.append(time.monotonic())
-  good &= played(left, FREE)
-  if slow := [f"{name} ({owner(check['file'])})" for name, check, *_ in due if turn(name)[0]]: print(f"stopped at {MOST} s when they last played, so nobody knows whether they hold:", *slow)
-  return not good
+  return not (played(sorted(left, key=lambda row: -cost(row[0])[0]), FREE if bench else None) and good)
 
 def hooked(folder):
   """Puts the hooks of this repository in place, since git takes none from a clone. One that a person has there stays his: it gets another name, and ours calls it first."""

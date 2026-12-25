@@ -7,7 +7,7 @@ It plays xtask/check/all.py in a repository of its own, with checks of one line 
 # when = "change"
 # reads = ["xtask/check/all.py", "xtask/check/parts.py", "xtask/check/stacks"]
 # ///
-import os, pathlib, re, shutil, signal, subprocess, sys, tempfile
+import os, pathlib, shutil, signal, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from kills import ROOT, TMP
 
@@ -40,13 +40,13 @@ PLANTS = [  # the law that sees it, and the edit
   ("a slow one", "if (time.monotonic() - run.began > run.most or", "if (False or"), ("a large one", "or held > BIG)", "or False)"), ("a slow one", "self.signal(lives, signal.SIGKILL)", "self.signal([self.pid], signal.SIGKILL)"),
   ("a slow one", "self.signal(asked, signal.SIGUSR1)", "asked = []"), ("a slow one", "max(((len(place)", "min(((len(place)"),
   ("a slow one", '  if wrong and name in STOPPED: verdict += ", stopped"', '  if False: verdict += ", stopped"'),
-  ("a round", 'return (PROOFS / f"{name}.slow").exists(), ', "return False, "), ("a round", "or 1.5 * secs <= left)", "or True)"), ("a split", 'checks[name].get("shares", [name])', "[name]"), ("a split", '"env": {"FURB_SHARE"', '"envs": {"FURB_SHARE"'),
+  ("a split", 'checks[name].get("shares", [name])', "[name]"), ("a split", '"env": {"FURB_SHARE"', '"envs": {"FURB_SHARE"'),
 ]
 
-APART = "his hook", "a slow one", "a large one", "a round", "a split"  # they wait, and need no run before them, so each plays beside the others
+APART = "his hook", "a slow one", "a large one", "a split"  # they wait, and need no run before them, so each plays beside the others
 
 def played(source, only=""):
-  """The law that this all.py breaks first, with what was seen, or nothing. The one that stands still needs no run before it, so its planted faults play that law alone. A check has six seconds in place of 60 where one stands still, since a machine that begins forty of them at once needs three for a first line."""
+  """The law that this all.py breaks first, with what was seen, or nothing. The one that stands still needs no run before it, so its planted faults play that law alone. A check has twelve seconds in place of 60 where one stands still, since a machine that begins forty of them at once needs three for a first line."""
   with tempfile.TemporaryDirectory(dir=TMP, prefix="furb-door-") as at:
     root = pathlib.Path(at) / "r"
     (root / "xtask/check").mkdir(parents=True)
@@ -69,20 +69,13 @@ def played(source, only=""):
       (root / ".furb").mkdir(); (root / ".furb/furb.toml").write_text(EXPERTS)
       (root / "xtask/check/stands.py").write_text((HEAD + STANDS).format(name="stands", reads="a.txt", out=root.parent))
       shutil.copytree(ROOT / "xtask/check/stacks", root / "xtask/check/stacks")
-      (root / "xtask/check/all.py").write_text(source.replace("MOST = 60 ", "MOST = 6 "))
+      (root / "xtask/check/all.py").write_text(source.replace("MOST = 60 ", "MOST = 12 "))
       return check("stands")
     def eats():
       """One that holds more than it may, long before its time is over."""
       (root / "xtask/check/eats.py").write_text((HEAD + EATS).format(name="eats", reads="a.txt", out=root.parent))
-      (root / "xtask/check/all.py").write_text(source.replace("BIG = 6 ", "BIG = .3 ").replace("MOST = 60 ", "MOST = 9 "))
+      (root / "xtask/check/all.py").write_text(source.replace("BIG = 6 ", "BIG = .3 "))
       return check("eats")
-    def rounds():
-      """Three rounds on main: one check never ends, and two are quick. Before the last one all have new files."""
-      for name in CHECKS: (root / f"xtask/check/{name}.py").unlink()
-      for name in ("drags", "one", "two"): (root / f"xtask/check/{name}.py").write_text((HEAD.replace('"commit"', '"after"') + "import time; time.sleep(600)\n" * (name == "drags")).format(name=name, reads="a.txt", out=root.parent))
-      (root / "xtask/check/all.py").write_text(re.sub("(?m)^FREE = .*", "FREE = 2", source.replace("MOST = 60 ", "MOST = 4 ").replace("else (10.0, 2.0)", "else (0.1, 2.0)")))
-      seen = [check("--next"), check("--next"), (root / "a.txt").write_text("new\n") and check("--next")]
-      return [ran for ran, *_ in seen], seen[0][1], seen[0][2]
     def shares():
       """A check that its head splits: by its own name in all its shares, and one case of it once."""
       (root / "xtask/check/cut.py").write_text((HEAD.replace('"commit"\n', '"after"\n# split = 2\n') + SHARE).format(name="cut", reads="a.txt", out=root.parent))
@@ -115,9 +108,8 @@ def played(source, only=""):
       ("an edit", lambda: (root / "a.txt").write_text("two\n") and check(), lambda ran, code, told: ran == ["holds"]),
       ("two at once", lambda: (root / "target/xtask/all.index.lock").write_text("") or (root / "a.txt").write_text("three\n") and check(), lambda ran, code, told: ran == ["holds"] and "index.lock" not in told),
       ("an open file", opened, lambda ran, code, told: ran == ["holds"] and code == 1 and "holds: holds (" in told and "xtask/check/a_copy.py takes the name holds" in told and "xtask/check/half.py: fails" in told and "_try" not in told),
-      ("a slow one", stands, lambda ran, code, told: ran == ["stands"] and code == 1 and "stands: fails, stopped (" in told and "did not end in 6 s" in told and "It is of bob" in told and " in bridge" in told and not lives()),
+      ("a slow one", stands, lambda ran, code, told: ran == ["stands"] and code == 1 and "stands: fails, stopped (" in told and "did not end in 12 s" in told and "It is of bob" in told and " in bridge" in told and not lives()),
       ("a large one", eats, lambda ran, code, told: ran == ["eats"] and code == 1 and "too large: eats held 0." in told and "a check may hold 0.3" in told),
-      ("a round", rounds, lambda ran, code, told: ran == [["drags"], ["one", "two"], ["one", "two"]] and code and "2 wait for the next rounds: one two" in told and "nobody knows whether they hold: drags" in told),
       ("a split", shares, lambda ran, code, told: ran == [["1/2", "2/2", "cut", "cut"], ["cut:a", "whole"]] and not code and "cut-2: holds (" in told),
     ]
     try:

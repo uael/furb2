@@ -85,9 +85,6 @@ struct Check {
   /// What each commit runs
   #[arg(long, group = "which", num_args = 0, default_missing_value = "--quick")]
   quick: Option<String>,
-  /// A round of a minute on main: of all that has no verdict on these files, what was played longest ago
-  #[arg(long, group = "which", num_args = 0, default_missing_value = "--next")]
-  next: Option<String>,
   /// List each check, when it runs and what it reads
   #[arg(long, group = "which", num_args = 0, default_missing_value = "--list")]
   list: Option<String>,
@@ -150,7 +147,7 @@ impl Repo {
   /// Does a task, and says whether all held.
   fn does(&self, task: Task) -> Result<bool> {
     match task {
-      Task::Check(Check { names, quick, next, list }) => self.script("xtask/check/all.py", [quick, next, list].into_iter().flatten().chain(names)),
+      Task::Check(Check { names, quick, list }) => self.script("xtask/check/all.py", [quick, list].into_iter().flatten().chain(names)),
       Task::Lint { fix } => {
         if fix {
           self.cargo(&["clippy", "-q", "--target-dir", "target/lint", "--fix", "--allow-dirty", "--allow-staged", "--workspace", "--all-targets"])?;

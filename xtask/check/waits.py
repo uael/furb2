@@ -32,8 +32,7 @@ nice -n 10 python3 -B xtask/check/stories.py --play web
 cargo clippy --workspace
 cargo xtask check walks commands 2>&1 | tail -5
 python3 xtask/check/judged.py # there""",
-  "stays": """cargo xtask land --after
-cargo build -p furb
+  "stays": """cargo build -p furb
 cargo xtask check
 cargo xtask check 2>&1 | tail -5
 cargo xtask check web voice
