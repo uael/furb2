@@ -36,7 +36,7 @@ impl Parts {
     }
     let size = self.painter.frame(Tree::of(arena.alloc_str(said.waits.get()), arena).unwrap(), (100, 30), arena).unwrap().len();
     if let Some(news) = self.painter.news() {
-      self.next.made(&[news]);
+      self.next.first(news);
     }
     size
   }

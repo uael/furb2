@@ -1,13 +1,19 @@
 //! stands: what a session says of itself in one file, for whoever lists the sessions.
 use super::{Host, age, rare};
-use crate::{Result, call, disk, session::{Session, short}, work::apart};
+use crate::{Result, call, disk, session::{Session, placed, short}, work::apart};
 use furb_log::kind;
 use furb_protocol::{Stands, State, Talk};
 use serde_json::Value;
 use std::{fs, io, path::Path};
 
-/// Puts the file in its place in one step.
-#[expect(clippy::disallowed_methods, reason = "it waits for no disk: after a loss of power the next start writes it anew")]
+/// Puts a file in its place in one step, for what may be lost with the power: it waits for no disk.
+#[expect(clippy::disallowed_methods, reason = "it writes beside the file and then renames, so a kill leaves a whole one")]
+pub(super) fn lays(path: &Path, text: &[u8]) -> io::Result<()> {
+  let new = path.with_extension("new");
+  fs::write(&new, text)?;
+  fs::rename(new, path)
+}
+
 fn put(path: &Path, mut stands: Stands) -> io::Result<()> {
   for agent in fs::read_dir(path.with_file_name(""))?.collect::<io::Result<Vec<_>>>()? {
     // A link is a name that an agent had before. An agent can go meanwhile, and what is gone takes no room.
@@ -15,9 +21,7 @@ fn put(path: &Path, mut stands: Stands) -> io::Result<()> {
       stands.size += ["log", "log-wal"].iter().map(|log| fs::metadata(agent.path().join(log)).map_or(0, |file| file.len())).sum::<u64>();
     }
   }
-  let new = path.with_extension("new");
-  fs::write(&new, serde_json::to_vec(&stands)?)?;
-  fs::rename(new, path)
+  lays(path, &serde_json::to_vec(&stands)?)
 }
 
 /// Look for what a person said to an agent first. To read each question of it again and again kept the disk at work, so only what is new counts,
@@ -62,7 +66,7 @@ impl Host {
       let (mut does, mut asks, mut jobs) = (None, Vec::new(), Vec::new());
       // A call with no author is housekeeping of a kit. A reply has one, and holds too much to be read here.
       let own: Vec<_> = session.open.iter().filter(|(_, said)| kind(said) == "reply" || call::by(said).is_some()).collect();
-      if let Some((_, said)) = own.iter().max_by_key(|(call, _)| call.trim_start_matches(|sign: char| !sign.is_ascii_digit()).parse().unwrap_or(0_i64)) {
+      if let Some((_, said)) = own.iter().max_by_key(|(call, _)| placed(call)) {
         let words: Vec<Value> = if kind(said) == "reply" { Vec::new() } else { serde_json::from_str(said)? };
         let line = words.get(2).and_then(Value::as_str).and_then(|word| word.lines().next()).unwrap_or_default();
         does = Some((kind(said).to_owned(), line.chars().take(Stands::LONGEST).collect::<String>()));

@@ -241,16 +241,6 @@ fn ran(log: &Log, before: Option<i64>) -> Result<Texts> {
   Ok(texts)
 }
 
-/// The model that [`Log::works`] names, unless the agent never took one.
-pub(crate) fn model(works: &str) -> Option<Cow<'_, str>> {
-  #[derive(Deserialize)]
-  struct Works<'a> {
-    #[serde(borrow)]
-    model: Option<Cow<'a, str>>,
-  }
-  serde_json::from_str::<Works>(works).ok()?.model
-}
-
 /// What brings an agent back from its log. With `before` it is as it was before the event in that row, whose timers nobody knows.
 pub(crate) fn snapshot(log: &Log, home: &Home, before: Option<i64>) -> Result<(Snapshot, Texts)> {
   let life = log.life()?;
@@ -287,7 +277,7 @@ fn also(name: &str) -> String {
 }
 
 /// The row in the name of a call, an ask or a command.
-fn placed(name: &str) -> i64 {
+pub(crate) fn placed(name: &str) -> i64 {
   name.trim_start_matches(|sign: char| !sign.is_ascii_digit()).parse().unwrap_or(0)
 }
 
@@ -478,15 +468,16 @@ impl Session {
   }
 
   /// The model that the agent works with.
-  pub(crate) fn model(&self) -> Cow<'_, str> {
-    model(&self.works.now).unwrap_or_else(|| self.home.config.model().into())
+  pub(crate) fn model(&self) -> String {
+    let works: Option<Value> = serde_json::from_str(&self.works.now).ok();
+    works.and_then(|works| Some(works.get("model")?.as_str()?.to_owned())).unwrap_or_else(|| self.home.config.model())
   }
 
   /// The model that it has once it heard all that waits for it: a person can name a model and an effort in one breath.
-  fn named(&self) -> Cow<'_, str> {
+  fn named(&self) -> String {
     let model = |event: &Event| serde_json::from_str::<(IgnoredAny, IgnoredAny, Option<String>, IgnoredAny)>(&event.said).ok()?.2;
     let mut ends = self.queue.iter().rev().filter(|(event, _)| event.key.as_deref().is_some_and(|key| key.starts_with("done model")));
-    ends.find_map(|(event, _)| model(event)).map_or_else(|| self.model(), Cow::Owned)
+    ends.find_map(|(event, _)| model(event)).unwrap_or_else(|| self.model())
   }
 
   /// Give the agent each text that it lacks.
@@ -555,7 +546,7 @@ impl Session {
   }
 
   /// Let the agent rest until somebody uses it, or say what it still does.
-  pub(crate) fn lay(&mut self, now: f64) -> Result<Outcome<i64>> {
+  pub(crate) fn lay(&mut self, now: f64) -> Result<Outcome<()>> {
     if self.ended() {
       return Ok(Err(format!("{} has ended", self.name)));
     }
@@ -565,7 +556,7 @@ impl Session {
       }
       self.dozes(Some(now))?;
     }
-    Ok(Ok(self.row))
+    Ok(Ok(()))
   }
 
   fn dozes(&mut self, since: Option<f64>) -> Result<()> {
@@ -1095,10 +1086,10 @@ impl Session {
     }
   }
 
-  /// Tell each of these clients whose words still wait why they are not taken. What furb itself brings waits on.
-  pub(crate) fn refuse(&mut self, why: &str, whose: impl Fn(u64) -> bool) {
+  /// Tell each client why its words that still wait are not taken, when `why` gives a reason for them. All others wait on, as what furb itself brings.
+  pub(crate) fn refuse(&mut self, why: impl Fn(&Event) -> Option<String>) {
     for (event, cuts) in mem::take(&mut self.queue) {
-      if event.client.as_ref().is_some_and(|(client, _)| whose(*client)) { self.tell(&event, Err(why.to_owned())) } else { self.queue.push_back((event, cuts)) }
+      if let Some(why) = why(&event) { self.tell(&event, Err(why)) } else { self.queue.push_back((event, cuts)) }
     }
   }
 
@@ -1108,7 +1099,8 @@ impl Session {
       self.stand = Stand::Gone;
     }
     (self.halted, self.life) = (Some(why.to_owned()), None);
-    self.refuse(&format!("{} cannot go on: {why}", self.name), |_| true);
+    let told = format!("{} cannot go on: {why}", self.name);
+    self.refuse(|event| event.client.is_some().then(|| told.clone()));
     self.answered()
   }
 
@@ -1421,8 +1413,7 @@ impl Session {
 
   /// Each open call for a model or an effort that has no end yet, the oldest first.
   fn thinks(&self) -> Vec<(String, call::Model)> {
-    let ends = |call: &str| self.queue.iter().any(|(event, _)| event.key.as_deref().and_then(|key| key.strip_prefix("done ")) == Some(call));
-    let mut calls: Vec<(i64, String, call::Model)> = self.open.iter().filter(|(call, _)| !ends(call)).filter_map(|(call, said)| {
+    let mut calls: Vec<(i64, String, call::Model)> = self.open.iter().filter(|(call, _)| !self.ends(call)).filter_map(|(call, said)| {
       let row = call.strip_prefix("model")?.parse().ok()?;
       if let Ok(Call::Model(one)) = Call::of(said) { Some((row, call.clone(), one)) } else { None }
     }).collect();
@@ -1576,15 +1567,10 @@ impl Session {
     if self.ended() {
       return Ok(());
     }
-    for (event, cuts) in mem::take(&mut self.queue) {
-      let needs = needs(&event.said);
-      let who = event.key.as_deref().and_then(|key| key.split_once(' ')).map(|(who, _)| who);
-      if let Some(who) = who.filter(|who| who.starts_with('@') && may(who) < needs) {
-        self.tell(&event, Err(format!("{who} may not {} here any more", needs.word())));
-      } else {
-        self.queue.push_back((event, cuts));
-      }
-    }
+    self.refuse(|event| {
+      let (needs, who) = (needs(&event.said), event.key.as_deref()?.split_once(' ')?.0);
+      (who.starts_with('@') && may(who) < needs).then(|| format!("{who} may not {} here any more", needs.word()))
+    });
     let asked = |said: &str| if let Ok(Call::Ask(one)) = Call::of(said) { Some(one.to).filter(|who| who.starts_with('@') && who != "@people" && may(who) < May::Speak) } else { None };
     let sent: Vec<(String, String)> = self.open.iter().filter_map(|(name, said)| Some((name.clone(), asked(said)?))).collect();
     for (name, who) in sent {
@@ -1721,13 +1707,14 @@ impl Session {
     Ok(Task::Plan { call, real, new, basis, was })
   }
 
-  /// What stands before the turns of its model, in parts: as it was last sent, or as the next request sends it once the agent let its past go.
+  /// What stands before the turns of its model, in parts: as it was last sent, or as the next request sends it once the agent let its past go. The log
+  /// says what an agent with no sandbox runs on, so none opens for this: after a start hundreds can have a reply that was not laid yet.
   fn system(&self) -> Result<Vec<(String, String)>> {
     let home = &self.home;
     if let Some(sent) = self.log.system()? {
       return Ok(home.config.cut(&sent).into_iter().map(|(name, text)| (name, text.to_owned())).collect());
     }
-    let texts = self.life.as_ref().map_or_else(|| Cow::Owned(home.all()), |life| Cow::Borrowed(&life.texts));
+    let texts = self.life.as_ref().map_or_else(|| ran(&self.log, None).map(Cow::Owned), |life| Ok(Cow::Borrowed(&life.texts)))?;
     Ok(home.config.parts(&home.instructions, &texts))
   }
 
@@ -1790,12 +1777,7 @@ impl Session {
     }
     // What it read first stays as it was sent until it forgets its past, so its provider finds all of that in its cache.
     let system = if let Some(system) = self.log.system()? { system } else {
-      // No sandbox opens for it: after a start hundreds of agents can have a reply that was not laid yet.
-      let texts = match &self.life {
-        Some(life) => Cow::Borrowed(&life.texts),
-        None => Cow::Owned(snapshot(&self.log, &home, None)?.1),
-      };
-      let system: String = home.config.parts(&home.instructions, &texts).into_iter().map(|(_, text)| text).collect();
+      let system: String = self.system()?.into_iter().map(|(_, text)| text).collect();
       self.log.keep_system(&system)?;
       system
     };

@@ -43,6 +43,8 @@ struct Line<'a> {
   answer_type: Word<'a>,
   first_programs: Vec<Word<'a>>,
   value: Option<&'a RawValue>,
+  was: u64,
+  until: Option<Word<'a>>,
   why: Option<Word<'a>>,
   before: Option<&'a RawValue>,
   #[serde(borrow, flatten)]
@@ -69,6 +71,7 @@ enum Act<'a> {
   Answer(Word<'a>),
   Stop(Word<'a>),
   Choose(IgnoredAny),
+  Keep(Word<'a>),
   Begin(Begin),
   End(End),
   Rename(Word<'a>),
@@ -79,7 +82,7 @@ impl Line<'_> {
     match &self.act {
       Some(Act::Command(_) | Act::Begin(_) | Act::End(_) | Act::Rename(_) | Act::Kit(_)) => May::Command,
       Some(Act::Ask(_)) => May::asking(&self.answer_type.0, !self.first_programs.is_empty()),
-      Some(Act::Say(_) | Act::Answer(_) | Act::Stop(_) | Act::Choose(_)) => May::Speak,
+      Some(Act::Say(_) | Act::Answer(_) | Act::Stop(_) | Act::Choose(_) | Act::Keep(_)) => May::Speak,
       _ => May::Read,
     }
   }
@@ -233,6 +236,9 @@ impl Caller {
       Some(Act::Stop(Word(name))) if name.is_empty() => What::Stop,
       Some(Act::Stop(Word(name))) => What::Event(said(&("stop", name, who)), None),
       Some(Act::Choose(_)) => What::Choose,
+      Some(Act::Keep(_)) if self.who != owner => return Err(format!("only {owner} keeps something here")),
+      Some(Act::Keep(_)) if whole.len() > 1 << 20 => return Err("what is kept takes 1 MiB at most with its line".to_owned()),
+      Some(Act::Keep(Word(name))) => What::Keep { name, value: line.value, was: line.was, until: line.until.map(|Word(key)| key) },
       Some(Act::Begin(begin)) => What::Begin(begin),
       Some(Act::End(how)) => What::End(how),
       Some(Act::Rename(Word(name))) => What::Rename(name),

@@ -77,7 +77,7 @@ impl Program {
 
   /// Send what waits, and give each whole line that came to `each`, or nothing for one that is no JSON. It says whether the program is gone:
   /// one that closed what it writes has ended.
-  pub(super) fn receive(&mut self, mut each: impl FnMut(Option<&str>) -> Result<()>) -> Result<bool> {
+  pub(super) fn receive(&mut self, mut each: impl FnMut(Option<&RawValue>) -> Result<()>) -> Result<bool> {
     self.send();
     // It ends before so many bytes only when the other side is gone, or with the fault that says that nothing more is there now.
     let lost = match (&self.stream).take(MOST).read_to_end(&mut self.rest) {
@@ -90,7 +90,7 @@ impl Program {
       if said.is_none() {
         self.why = String::from_utf8_lossy(line).trim().to_owned();
       }
-      each(said.map(RawValue::get))?;
+      each(said)?;
     }
     self.rest.drain(..end);
     Ok(lost)

@@ -2,10 +2,10 @@
 use crate::{Here, print};
 use furb_config::Wish;
 use furb_machine::{Fault, Result, homed, job, now};
-use furb_protocol::{BY, Daemon, MAIN, key, talk};
+use furb_protocol::{BY, Daemon, MAIN, key, late, talk};
 use furb_session::Build;
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
+use std::{collections::BTreeSet, env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, time::Duration};
 
 /// Says a line on stderr. A terminal gets `~` for the home, since a person reads there, and a pipe gets each path whole, since a program does.
 pub(crate) fn tell(text: &str) -> io::Result<()> {
@@ -20,21 +20,12 @@ pub(crate) fn note(text: &str) -> Result<()> {
 }
 
 /// All that comes by a pipe or from a file, and nothing from a terminal. A pipe that stays open is said, since this process then waits.
-#[expect(clippy::disallowed_methods, reason = "nothing else can end a wait for a pipe, and this process has nothing else to do")]
 pub(crate) fn piped() -> Result<String> {
   if io::stdin().is_terminal() {
     return Ok(String::new());
   }
-  let (gives, takes) = mpsc::channel();
-  thread::spawn(move || gives.send(io::read_to_string(io::stdin())));
-  let got = match takes.recv_timeout(Duration::from_secs(2)) {
-    Err(RecvTimeoutError::Timeout) => {
-      note("it waits for the end of its input: </dev/null gives it none")?;
-      takes.recv().map_err(io::Error::other)
-    }
-    got => got.map_err(io::Error::other),
-  };
-  got.flatten().map_err(Fault::at("the input"))
+  let _waits = late(Duration::from_secs(2), "it waits for the end of its input: </dev/null gives it none".to_owned());
+  io::read_to_string(io::stdin()).map_err(Fault::at("the input"))
 }
 
 /// Say on stderr where words went that begin with a name, or that went by none to an agent with another name than `main`: it is not always where the person meant.

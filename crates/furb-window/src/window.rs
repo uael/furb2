@@ -92,14 +92,6 @@ impl Events {
     Ok(serde_json::to_writer(&mut self.0, event)?)
   }
 
-  /// An event that is JSON already.
-  fn made(&mut self, event: &[&str]) {
-    self.0.push(if self.0.is_empty() { b'[' } else { b',' });
-    for part in event {
-      self.0.extend_from_slice(part.as_bytes());
-    }
-  }
-
   /// Put one before all others.
   fn first(&mut self, event: &str) {
     let rest = self.0.len().min(1);
@@ -174,7 +166,6 @@ struct Window<'a> {
   painter: Painter,
   link: Link,
   size: (usize, usize),
-  id: String,
   row: i64,
   clock: Option<f64>,
   watch: f64,
@@ -375,9 +366,8 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let interpreter = Interpreter::new(here.interpreter, here.cache)?.with_fuel(FUEL);
   let sandbox = fresh(here, &interpreter, &mut texts, &mut next)?;
   let sent = Sent::open(slot.file("sent"))?;
-  let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let mut window = Window {
-    here, interpreter, sandbox, texts, config, page, parts: parts.to_owned(), term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, told,
+    here, interpreter, sandbox, texts, config, page, parts: parts.to_owned(), term, painter: Painter::default(), link, size, row: 0, clock: None, watch: 0.0, told,
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), later: None, news: None, redraw: false, picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, slot, others, sent,
     goes: Goes::On, wrong: String::new(), taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, stands: Some(stands), newer: Newer::Out,
   };
@@ -385,7 +375,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   if done.is_ok() && window.refused().is_none() && let Some(edit) = edit {
     drop(fs::remove_file(edit));
   }
-  let done = done.and_then(|()| window.live()).and_then(|()| window.leaves());
+  let done = done.and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   window.link.end();
   let lost = window.refused().map(|why| Fault(format!("what you wrote last is not kept: {why}. It stands here alone:\n{}", serde_json::from_str::<Value>(&window.slot.state.text).ok().as_ref().and_then(|all| all.pointer("/draft/text")?.as_str()).unwrap_or_default())));
@@ -396,7 +386,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   match goes {
     Goes::Over => again(here.program, env::args_os().skip(1), &slot.file("left")),
     Goes::To([id, agent]) => again(here.program, ["--agent", &agent, "--in"].into_iter().chain(id.splitn(2, ' ')).map(Into::into), &slot.file("left")),
-    Goes::Edits(path) => edits(here.program, &path),
+    Goes::Edits(path) => again(Path::new("/bin/sh"), ["-c", EDITS, "furb"].map(OsString::from).into_iter().chain([path.into(), here.program.into()]).chain(env::args_os().skip(1)), &slot.file("left")),
     Goes::On | Goes::Out => Ok(()),
   }
 }
@@ -412,13 +402,9 @@ fn again(program: &Path, words: impl IntoIterator<Item = OsString>, left: &Path)
   Err(Fault::at(program)(Command::new(program).args(words).env(UNDER, left).exec()))
 }
 
-/// Let a person write a text in his own editor. It takes the place of this window, and a new one comes behind it.
-#[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
-fn edits(program: &Path, path: &Path) -> Result<()> {
-  // Its name stands in words of a shell, since people set it with options, as `code --wait`. An interrupt is for the editor alone.
-  let runs = r#"trap : INT; eval "${VISUAL:-${EDITOR:-vi}} \"\$1\""; echo $? > "$1.end"; shift; exec "$@""#;
-  Err(Fault::at("/bin/sh")(Command::new("/bin/sh").args(["-c", runs, "furb"]).arg(path).arg(program).args(env::args_os().skip(1)).exec()))
-}
+/// Lets a person write a text in his own editor, and begins a window behind it. Its name stands in words of a shell, since people set it with
+/// options, as `code --wait`. An interrupt is for the editor alone.
+const EDITS: &str = r#"trap : INT; eval "${VISUAL:-${EDITOR:-vi}} \"\$1\""; echo $? > "$1.end"; shift; exec "$@""#;
 
 /// What he saved there, also when the terminal closed over the editor. It gives the file, which goes once a window keeps that text. When the editor
 /// failed, it stays in a file that he is told of.
@@ -447,19 +433,12 @@ impl Window<'_> {
     (self.goes, self.slot)
   }
 
-  /// Let the widgets keep the page as it stands, which the next sandbox shows until it knows the session.
-  fn leaves(&mut self) -> Result<()> {
-    let mut events = Events::default();
-    events.add(&["goes"])?;
-    self.step(false, &mut events, &Bump::new())
-  }
-
   /// Give a new sandbox what it needs before its first frame.
   fn begin(&mut self, old: &RawValue) -> Result<()> {
     let folder = self.here.site.folder.strip_prefix(&self.here.places.home).map_or_else(|_| self.here.site.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
     let folder = self.here.far.map_or(folder, str::to_owned);
     // A sandbox counts what it sends from one, so each sandbox needs a name of its own: two events with one key are one event to a session.
-    let id = format!("{}.{}", self.id, self.row);
+    let id = format!("{:x}{:x}.{}", process::id(), now().to_bits() >> 12, self.row);
     (self.slot.state.text, self.hands) = (old.get().to_owned(), Hands::Free);
     // A person opens it now, unless a newer build or a new sandbox goes on where he was.
     let (opened, anew, words) = (self.here.agent.unwrap_or_default(), self.row == 0 && !self.slot.mine, self.here.words);
@@ -506,7 +485,9 @@ impl Window<'_> {
         self.term.shows(self.painter.again())?;
       }
     }
-    Ok(())
+    // The widgets keep the page as it stands, which the next sandbox shows until it knows the session.
+    events.add(&["goes"])?;
+    self.step(false, &mut events, &bump)
   }
 
   /// Wait for a key, for the session or for the next moment at which something is due. It says whether a person did something.
@@ -542,7 +523,7 @@ impl Window<'_> {
     let mut gone = bumpalo::vec![in arena];
     for (name, (one, busy)) in &mut self.programs {
       let ended = one.receive(|line| {
-        let Some(said) = line.and_then(|line| serde_json::from_str::<Value>(line).ok()) else { return Ok(()) };
+        let Some(said) = line.and_then(|line| serde_json::from_str::<Value>(line.get()).ok()) else { return Ok(()) };
         *busy = said.get("busy").and_then(Value::as_bool).unwrap_or(*busy);
         self.next.add(&("said", name, said))
       })?;
@@ -809,7 +790,7 @@ impl Window<'_> {
     self.picture = self.painter.time + self.pace;
     self.term.shows(self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?)?;
     self.news = self.painter.tells().then(|| now() + STILL);
-    if self.painter.moved() {
+    if self.painter.moved {
       self.pointer.still = Some(now() + STILL);
     }
     self.redraw = false;

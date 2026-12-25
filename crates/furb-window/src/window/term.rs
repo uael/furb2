@@ -4,7 +4,7 @@ use crate::{Fault, List, Result};
 use bumpalo::Bump;
 use rustix::{io::{self as calls, Errno}, termios::{self, InputModes, LocalModes, OptionalActions, OutputModes, Termios}};
 pub(super) use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM, SIGUSR1}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}, low_level::raise};
-use std::{borrow::Cow, collections::BTreeSet, env, fmt::{self, Display}, io::{self, IsTerminal as _, Stdin, Stdout, Write as _}, mem, os::unix::net::UnixStream};
+use std::{borrow::Cow, collections::BTreeSet, env, fmt, io::{self, IsTerminal as _, Stdin, Stdout, Write as _}, mem, os::unix::net::UnixStream};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
 /// their names and with their release, then its own name, and whether it reports by OSC 7501 what a program waits for.
@@ -70,10 +70,6 @@ fn input<'a>(what: &'static str, text: &'a str) -> Input<'a> {
   Input { what, text, at: (0, 0) }
 }
 
-fn at(why: impl Display) -> Fault {
-  Fault::at("the terminal")(why)
-}
-
 /// Set how a terminal stands between two windows, or as each shell has it. All else stays as it was before the first one.
 fn hands(modes: &mut Termios, over: bool) {
   modes.output_modes.set(OutputModes::OPOST, !over);
@@ -99,7 +95,7 @@ impl Term {
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
-    let mut was = termios::tcgetattr(&stdin).map_err(at)?;
+    let mut was = termios::tcgetattr(&stdin).map_err(Fault::at("the terminal"))?;
     // Only a window leaves a terminal so: one that was killed, or the one whose place this one takes. That page stays on the screen.
     let held = !was.output_modes.contains(OutputModes::OPOST);
     if held {
@@ -108,7 +104,7 @@ impl Term {
     let mut raw = was.clone();
     raw.make_raw();
     let mut term = Self { stdin, stdout: io::stdout(), ends, was, rest: Rest::default(), reports: false, images: None, clears: "" };
-    termios::tcsetattr(&term.stdin, OptionalActions::Now, &raw).map_err(at)?;
+    termios::tcsetattr(&term.stdin, OptionalActions::Now, &raw).map_err(Fault::at("the terminal"))?;
     if !held || env::var_os(UNDER).is_none() {
       term.write(SCREEN)?;
     }
@@ -180,7 +176,7 @@ impl Term {
 
   pub(crate) fn write(&mut self, text: &str) -> Result<()> {
     let mut out = self.stdout.lock();
-    out.write_all(text.as_bytes()).and_then(|()| out.flush()).map_err(at)
+    out.write_all(text.as_bytes()).and_then(|()| out.flush()).map_err(Fault::at("the terminal"))
   }
 
   /// Call a person who looks elsewhere. A terminal that reports has his question by the status of the window already.

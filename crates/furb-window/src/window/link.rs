@@ -92,13 +92,13 @@ impl Link {
       match line {
         Some(line) if opened => {
           // A session that kept what the person said does its work, so its next end is the first one again.
-          if line.starts_with("{\"kept\"") {
+          if line.get().starts_with("{\"kept\"") {
             self.missed = 0;
           }
-          events.made(&["[\"line\",", line, "]"]);
+          events.add(&("line", line))?;
         }
         Some(line) => {
-          let said: Value = serde_json::from_str(line).unwrap_or_default();
+          let said: Value = serde_json::from_str(line.get()).unwrap_or_default();
           opened = said.get("opened").is_some();
           if opened {
             // The widgets write `~` for the home of the machine of the session, so they know it before its first line.

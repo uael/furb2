@@ -27,7 +27,7 @@ impl Session {
         if self.asleep.is_some() {
           self.dozes(None)?;
         }
-        let model = self.named().into_owned();
+        let model = self.named();
         self.leads(Way { to: row, model: Some(model), event, ..Way::default() })
       }
       Ok(_) => {

@@ -100,7 +100,7 @@
 //!
 //! `{"key": k, "to": agent, "choose": true}` says to whom a person speaks from now on: what he says, asks or commands with no `to` goes to that agent as
 //! long as it lives, also after a restart, and else to the first one. `people` has it beside his name as `agent`, by the name of its birth. Such a line that
-//! comes again goes where it went at first, whatever he chose since. An agent chooses nobody.
+//! comes again goes where it went at first, whatever he chose since. An agent chooses nobody. What he began to write goes with him by [`What::Keep`].
 //!
 //! An agent can be taken back to an earlier moment of its log. Its readers then get `["back", row, model, [names], given]`: it is as before that row, with
 //! that model and `me.given`, and of what was open only these names go on. What lies between stays in the log, and out of its past.
@@ -134,7 +134,7 @@ pub use furb_machine::{Fault, Result};
 use compio::net::UnixStream;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, value::RawValue};
-use std::{borrow::Cow, collections::BTreeMap, fs, io, os, path::{Path, PathBuf}, process::Child, result};
+use std::{borrow::Cow, collections::BTreeMap, fs, io, os, path::{Path, PathBuf}, process::Child, result, sync::mpsc::Sender, time::Duration};
 
 mod site;
 mod socket;
@@ -344,6 +344,23 @@ pub enum What<'a> {
   Rename(Cow<'a, str>),
   /// That this person speaks to the agent from now on when he names nobody.
   Choose,
+  /// `{"key": k, "keep": name, "value": any, "was": n, "until": key}`: a thing of the owner beside his talk, such as the draft of a message, for all his
+  /// clients. It wakes no agent and stands in no log. `{"kept": k, "is": n}` says that a kill of the daemon loses it no more, and `n` is the next `was`.
+  ///
+  /// Each client of his that reads entries hears `{"keeps": {name: {"value": any, "is": n, "until": key}}}` before the first entry, also when it is empty,
+  /// and then the names that another client changed, with null for what is over. A number is larger than each one before, also after a restart.
+  /// When another one stands there than he knows, `keeps` says it anew and the line is refused. What stands there already is kept already, whatever `was`
+  /// says. A line of more than 1 MiB is refused, and one of a guest or with `by` too.
+  Keep {
+    /// What each client calls it, such as `draft`.
+    name: Cow<'a, str>,
+    /// None drops it.
+    value: Option<&'a RawValue>,
+    /// The number that this client knows of it, or 0.
+    was: u64,
+    /// The key of the line by which it will be sent. Once a log holds that line the thing is over, and no later one can wait for the same key.
+    until: Option<Cow<'a, str>>,
+  },
   /// The end of all that goes on.
   Stop,
   /// An event as JSON, such as `["command", "@ada", "/model opus"]`, and the line of it when it is a command.
@@ -453,12 +470,18 @@ pub fn talk(daemon: &mut Daemon<'_>, event: Option<&Value>, last: Option<u32>, e
   site::talk(daemon, event, last, each)
 }
 
+/// Says `what` on stderr once `after` has passed, unless the value that it gives was dropped before: keep that one for as long as you wait.
+pub fn late(after: Duration, what: String) -> Sender<()> { site::late(after, what) }
+
 /// The path by which this process was called, such as a link that each update moves to a newer furb.
 ///
 /// `env::current_exe` names the file behind a link on Linux. The first call finds it, so it comes before an update can move that link.
 pub fn program() -> Result<PathBuf> {
   site::program()
 }
+
+/// What `look` finds, which looks so many times at most, 10 ms apart. It blocks, so nothing of a loop may run on this thread yet.
+pub fn soon<T>(looks: u32, look: impl FnMut() -> Option<T>) -> Option<T> { site::soon(looks, look) }
 
 /// The PATH of a program that furb starts for a person, also one beside his window.
 ///

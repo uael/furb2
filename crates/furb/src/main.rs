@@ -5,19 +5,19 @@ mod talk;
 
 use crate::far::Far;
 use clap::{Args, CommandFactory as _, builder::NonEmptyStringValueParser, Parser, Subcommand, error::ErrorKind};
-use compio::{driver::ProactorBuilder, net::UnixListener, runtime::Runtime, time::{sleep, timeout}};
+use compio::{driver::ProactorBuilder, net::UnixListener, runtime::Runtime};
 use furb_agent::Interpreter;
 use furb_config::{Config, Shipped, Wish, near};
 use furb_machine::{Fault, Result, files::{Places, digest, there}, job};
-use furb_protocol::{Daemon, STANDS, Site};
+use furb_protocol::{Daemon, STANDS, Site, soon};
 use furb_session::{Build, Session};
 use serde_json::{Value, json};
-use std::{env, fs::{self, Permissions}, io::{self, IsTerminal as _, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr, process::CommandExt as _}, path::{self, Path, PathBuf}, process::{self, ExitCode}, rc::Rc, thread, time::Duration};
+use std::{env, fs::{self, Permissions}, io::{self, IsTerminal as _, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr, process::CommandExt as _}, path::{self, Path, PathBuf}, process::{self, ExitCode}, rc::Rc};
 
 /// So many things at once can wait for the machine. A thread begins with the first that needs it, and goes when it had nothing to do.
 const THREADS: usize = 4096;
-/// So long at most a daemon waits for the lock of the one before it.
-const HELD: Duration = Duration::from_secs(10);
+/// So often at most a daemon looks for the lock of the one before it, which is ten seconds.
+const HELD: u32 = 1000;
 
 /// Where all stands: the folder of furb, the home of its files, and the session of a folder.
 pub(crate) struct Here {
@@ -27,12 +27,10 @@ pub(crate) struct Here {
 }
 
 /// The folder of this furb. A pull or a landing moves its files away for a moment, so it looks for them for two seconds.
-#[expect(clippy::disallowed_methods, reason = "nothing else runs here yet")]
 fn own() -> Result<PathBuf> {
   // A link to furb, such as one in a folder of the PATH, stands for the furb that it names.
   let program = furb_protocol::program().and_then(|called| fs::canonicalize(called).map_err(Fault::at("furb")))?;
-  let look = |_| furb_session::folder(&program).map(Path::to_path_buf).or_else(|| { thread::sleep(Duration::from_millis(20)); None });
-  (0..100).find_map(look).ok_or_else(|| Fault(format!("no folder above {} holds crates/furb-agent/text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
+  soon(200, || furb_session::folder(&program).map(Path::to_path_buf)).ok_or_else(|| Fault(format!("no folder above {} holds crates/furb-agent/text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
 }
 
 /// Which furb this is: its version, with the commit that the folder of a landing or of a release bears, or the folder of any other build.
@@ -195,16 +193,7 @@ fn serve(mut here: Here) -> Result<()> {
   let pool = ProactorBuilder::new().thread_pool_limit(THREADS).to_owned();
   let runtime = Runtime::builder().with_proactor(pool).build().map_err(Fault::at(&site.session))?;
   // Each client that looks for a daemon holds the lock for a moment.
-  let free = async {
-    loop {
-      if let Some(lock) = site.lock().transpose() {
-        return lock;
-      }
-      sleep(Duration::from_millis(10)).await;
-    }
-  };
-  let Ok(lock) = runtime.block_on(timeout(HELD, free)) else { return Err(Fault("another daemon serves this session".to_owned())) };
-  let lock = lock?;
+  let lock = soon(HELD, || site.lock().transpose()).ok_or_else(|| Fault("another daemon serves this session".to_owned()))??;
   furb_machine::sign(&lock).map_err(Fault::at("the lock of the session"))?;
   let build = Build::begin(&site.session, &here.shipped.root)?;
   build.root().clone_into(&mut here.shipped.root);
@@ -544,11 +533,11 @@ fn call(cli: Cli) -> Result<()> {
     Some(Command::At(command)) => command.call(at),
     Some(Command::Alone(_)) if named => Err(misfit(&Cli::command().error(ErrorKind::ArgumentConflict, "it takes no --in, since it needs no session that runs"))),
     Some(Command::Alone(command)) => command.call(),
-    Some(Command::Other(words)) => match (Far::of(words.first().map_or("", String::as_str), at), agent, words.get(1..).unwrap_or_default()) {
-      (Some(far), _, []) => Here::find(Path::new("/"), None)?.open(Some(&far), agent),
-      // What follows a machine comes as it was typed.
-      (Some(far), None, [option, agent]) if option == "--agent" => Here::find(Path::new("/"), None)?.open(Some(&far), Some(agent)),
-      (Some(far), None, [agent]) if let Some(agent) = agent.strip_prefix("--agent=") => Here::find(Path::new("/"), None)?.open(Some(&far), Some(agent)),
+    // What follows a machine comes as it was typed, so it is read as if the machine were the program.
+    Some(Command::Other(words)) => match (Far::of(words.first().map_or("", String::as_str), at), Cli::try_parse_from(&words)) {
+      (Some(far), Ok(Cli { at: None, agent: behind, version: false, command: None })) if agent.is_none() || behind.is_none() => {
+        Here::find(Path::new("/"), None)?.open(Some(&far), agent.or(behind.as_deref()))
+      }
       _ => {
         let (name, cli) = (words.first().map_or("", String::as_str), Cli::command());
         Err(Fault(format!("no command has the name {name}{}\nfurb --help lists each one", near(name, cli.get_subcommands().filter(|one| !one.is_hide_set()).map(clap::Command::get_name)))))

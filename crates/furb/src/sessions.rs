@@ -182,8 +182,9 @@ pub(crate) fn follow(here: &Here) -> Result<()> {
 }
 
 /// Lets a session go on once the process that started it is gone.
-fn stay(session: &Path) -> Result<()> {
-  let stays = session.join(STAYS);
+fn stay(here: &mut Here) -> Result<()> {
+  here.site.stays = true;
+  let stays = here.site.session.join(STAYS);
   files::replace(&stays, b"").map_err(Fault::at(&stays))
 }
 
@@ -197,11 +198,9 @@ pub(crate) fn begin(folder: Option<&Path>) -> Result<String> {
     Some(folder) => match fs::create_dir(&first) {
       Ok(()) => Here::new(folder, None)?,
       Err(why) if why.kind() == ErrorKind::AlreadyExists => {
-        let id = key.get(..8).unwrap_or(&key);
-        let session = Here::find(folder, Some(id))?.site.session;
-        crate::private(&session)?;
-        stay(&session)?;
-        Here::new(folder, Some(id))?
+        let mut here = Here::new(folder, key.get(..8))?;
+        stay(&mut here)?;
+        here
       }
       Err(why) => return Err(Fault::at(&first)(why)),
     },
@@ -489,8 +488,7 @@ pub(crate) fn named(word: &str) -> Result<Here> {
       let mut here = found.made()?;
       // A run that is over goes on for who names it. A link that is only cut begins none again.
       if !here.site.stays && here.site.lock()?.is_some() {
-        stay(&here.site.session)?;
-        here.site.stays = true;
+        stay(&mut here)?;
       }
       Ok(here)
     }

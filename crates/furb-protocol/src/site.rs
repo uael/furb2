@@ -2,7 +2,7 @@
 use crate::{Daemon, Fault, Result, Site, socket::MOST};
 use furb_machine::{end_holder, held, now};
 use serde_json::{Value, json};
-use std::{collections::HashSet, env, ffi::OsString, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::OnceLock, thread, time::{Duration, SystemTime}};
+use std::{collections::HashSet, env, ffi::OsString, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::{OnceLock, mpsc::{self, RecvTimeoutError, Sender}}, thread, time::{Duration, SystemTime}};
 
 /// Each try for the socket comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
@@ -12,6 +12,8 @@ const TRIES: u32 = 12_000;
 const STARTS: u32 = 3;
 /// So many tries wait for a daemon that was told to end, which is ten seconds.
 const GOES: u32 = 200;
+/// After so long a start says what it waits for.
+const FIRST: Duration = Duration::from_secs(2);
 /// After so long with no word of the daemon a person reads what helps.
 const SILENT: Duration = Duration::from_secs(5);
 
@@ -74,6 +76,11 @@ pub(crate) fn end_daemon(site: &Site) -> Result<bool> {
   else { format!("a process holds {name} and does not say who it is, as the daemon of an older furb. `lsof {name}` gives its number") }))
 }
 
+#[expect(clippy::disallowed_methods, reason = "its caller has nothing else to do while it waits")]
+pub(crate) fn soon<T>(looks: u32, mut look: impl FnMut() -> Option<T>) -> Option<T> {
+  (0..looks).find_map(|_| look().or_else(|| { thread::sleep(Duration::from_millis(10)); None }))
+}
+
 /// When a program was built, or nothing when none stands there.
 fn made(program: &Path) -> Option<SystemTime> { fs::metadata(program).ok()?.modified().ok() }
 
@@ -99,17 +106,12 @@ fn start(site: &Site) -> Result<process::Child> {
 }
 
 /// Let go of the daemon of a run: its stdin ends, so it stops its jobs and ends. One that does not is killed.
-#[expect(clippy::disallowed_methods, reason = "this process has nothing else to do while its daemon ends")]
 pub(crate) fn end(daemon: Daemon<'_>) -> io::Result<()> {
   let Some(mut child) = daemon.child else { return Ok(()) };
   drop(child.stdin.take());
-  for _ in 0..200 {
-    if child.try_wait()?.is_some() {
-      return Ok(());
-    }
-    thread::sleep(WAIT);
+  if soon(1000, || child.try_wait().transpose()).transpose()?.is_none() {
+    child.kill()?;
   }
-  child.kill()?;
   child.wait().map(drop)
 }
 
@@ -117,7 +119,8 @@ pub(crate) fn end(daemon: Daemon<'_>) -> io::Result<()> {
 #[expect(clippy::disallowed_methods, reason = "this process serves one person and has nothing else to do while it waits")]
 pub(crate) fn join(daemon: &mut Daemon<'_>) -> Result<UnixStream> {
   let (site, may) = (daemon.site, daemon.starts > 0);
-  for tries in 0..TRIES {
+  let _starts = late(FIRST, "the daemon still starts: the first start on a machine makes the Python of its agents ready, once".to_owned());
+  for _ in 0..TRIES {
     if let Ok(stream) = UnixStream::connect(site.socket()) {
       // Its end is taken once it comes, or it stays as a dead child as long as this process, which can be a window of days.
       if site.stays && let Some(mut child) = daemon.child.take() {
@@ -136,10 +139,6 @@ pub(crate) fn join(daemon: &mut Daemon<'_>) -> Result<UnixStream> {
       daemon.child = Some(start(site)?);
       daemon.starts -= 1;
     }
-    if tries == 40 {
-      let why = "the first start on a machine makes the Python of its agents ready, once";
-      writeln!(io::stderr(), "furb: the daemon still starts: {why}").map_err(Fault::at("stderr"))?;
-    }
     thread::sleep(WAIT);
   }
   let path = site.session.join("daemon.log");
@@ -156,20 +155,18 @@ fn stands_still(site: &Site, agent: &str, why: &str) -> Fault {
   Fault(format!("{agent} of the session {name} cannot go on: {last}\nNothing of it is lost. When a new furb broke it, `furb --in {name} rollback` opens it with the furb before that{trace}"))
 }
 
-/// Tell once that a daemon takes or says nothing, and wait for it with no bound from here on.
-fn late(site: &Site, session: &UnixStream, patience: &mut Option<Duration>) -> io::Result<()> {
-  if patience.take().is_some() {
-    let name = site.session.file_name().unwrap_or_default().display();
-    writeln!(io::stderr(), "furb: the session {name} answers nothing. It can be busy. When it hangs, `furb --in {name} restart` lets it go on, and nothing is lost")?;
-  }
-  session.set_write_timeout(None).and_then(|()| session.set_read_timeout(None))
+/// The thread that waits here ends with the wait of its caller, which blocks beside it.
+#[expect(clippy::disallowed_methods, reason = "its caller serves one person and blocks, so another thread has to speak")]
+pub(crate) fn late(after: Duration, what: String) -> Sender<()> {
+  let (waits, over) = mpsc::channel();
+  thread::spawn(move || if over.recv_timeout(after) == Err(RecvTimeoutError::Timeout) { writeln!(io::stderr(), "furb: {what}") } else { Ok(()) });
+  waits
 }
 
 /// Say one event and give each line that comes back to `each`, until that one is content. After a cut the event is said again, and its key lets the
 /// session know it.
 pub(crate) fn talk(daemon: &mut Daemon<'_>, event: Option<&Value>, last: Option<u32>, mut each: impl FnMut(&Value) -> Result<bool>) -> Result<()> {
-  // A daemon that hangs takes no long message either, so both ways are timed until its first line.
-  let (mut patience, mut from, starts) = (Some(SILENT), json!({"entries": {}, "last": last}), daemon.starts);
+  let (mut from, starts) = (json!({"entries": {}, "last": last}), daemon.starts);
   loop {
     let said = event.map_or_else(|| format!("{from}\n"), |event| format!("{from}\n{event}\n"));
     // The daemon ends a link that sends more in one line, so another try would end like this one, for ever.
@@ -177,32 +174,15 @@ pub(crate) fn talk(daemon: &mut Daemon<'_>, event: Option<&Value>, last: Option<
       return Err(Fault(format!("this has {} MB, and a message has {} at most: put it into a file and name that", said.len() >> 20, MOST >> 20)));
     }
     let mut session = join(daemon)?;
-    let joined = now();
-    // What cannot be sent now is told by the read behind it, as a link that is cut.
-    let mut sent = session.set_write_timeout(patience).and_then(|()| session.set_read_timeout(patience));
-    let mut rest = said.as_bytes();
-    while sent.is_ok() && !rest.is_empty() {
-      match session.write(rest) {
-        Ok(took) => rest = rest.get(took..).unwrap_or_default(),
-        // A daemon that took a part of a long text gets the rest once it goes on.
-        Err(why) if why.kind() == ErrorKind::WouldBlock => sent = late(daemon.site, &session, &mut patience),
-        Err(why) if why.kind() == ErrorKind::Interrupted => {}
-        Err(why) => sent = Err(why),
-      }
-    }
+    let (joined, name) = (now(), daemon.site.session.file_name().unwrap_or_default().display());
+    // A daemon that hangs takes no long message either, so this counts from before the first byte until its first line.
+    let mut waits = Some(late(SILENT, format!("the session {name} answers nothing. It can be busy. When it hangs, `furb --in {name} restart` lets it go on, and nothing is lost")));
+    // What cannot be sent is told by the read behind it, as a link that is cut.
+    let _cut = session.write_all(said.as_bytes());
     let (mut lines, mut line) = (BufReader::new(session), Vec::new());
-    loop {
-      if lines.read_until(b'\n', &mut line).is_err_and(|why| why.kind() == ErrorKind::WouldBlock) {
-        late(daemon.site, lines.get_ref(), &mut patience)?;
-        continue;
-      }
-      // A link that is cut can leave a part of a line, which the next one gives whole.
-      if !line.ends_with(b"\n") {
-        break;
-      }
-      if patience.take().is_some() && lines.get_ref().set_read_timeout(None).is_err() {
-        break;
-      }
+    // A link that is cut can leave a part of a line, which the next one gives whole.
+    while lines.read_until(b'\n', &mut line).is_ok() && line.ends_with(b"\n") {
+      drop(waits.take());
       let said: Value = serde_json::from_slice(&line)?;
       line.clear();
       if let Some(why) = said.get("why").and_then(Value::as_str) {

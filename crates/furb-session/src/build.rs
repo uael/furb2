@@ -220,7 +220,6 @@ impl Build {
     }
     if build.note.now != mine {
       build.note.takes(mine, now());
-      build.tells = false;
     }
     build.note.starts += u32::from(!build.note.opened);
     if build.note.starts > STARTS {

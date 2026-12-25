@@ -37,6 +37,8 @@ pub(crate) struct Client {
   pub(crate) config: u64,
   /// How far it read along with each call that runs.
   pub(crate) flows: BTreeMap<(String, String), u64>,
+  /// The number of the last change of what the owner keeps that it was told, or nothing before the first time.
+  pub(crate) keeps: Option<u64>,
   /// How far it was told who takes part.
   people: u64,
   /// How many looks of it run.
@@ -100,7 +102,7 @@ pub(crate) async fn receive(stream: &UnixStream, rest: Vec<u8>, most: Option<Dur
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>, caller: Caller) -> Self {
-    Self { stream, sending: false, said: Vec::new(), ends: Vec::new(), caller, stands: (Vec::new(), Vec::new()), first: String::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, looks: 0, searches: Searches::default(), held: String::new() }
+    Self { stream, sending: false, said: Vec::new(), ends: Vec::new(), caller, stands: (Vec::new(), Vec::new()), first: String::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), keeps: None, people: 0, looks: 0, searches: Searches::default(), held: String::new() }
   }
 
   /// How long it may say nothing. The machine of a window that is silent for longer is gone, and so is who does not read that it ends.
@@ -133,10 +135,8 @@ impl Client {
 
   /// Tell it why it is heard no more, and end the connection.
   pub(crate) fn end(&mut self, why: &str) {
-    if !why.is_empty() {
-      self.said.extend_from_slice(refused("", why).as_bytes());
-      self.said.push(b'\n');
-    }
+    self.said.extend_from_slice(refused("", why).as_bytes());
+    self.said.push(b'\n');
     (self.caller.from, self.caller.stage) = (None, Stage::Ends);
   }
 

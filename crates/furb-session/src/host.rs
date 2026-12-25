@@ -29,6 +29,7 @@ use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs::{self, File}, futu
 mod change;
 mod counts;
 mod finds;
+mod keeps;
 mod over;
 mod stands;
 
@@ -139,6 +140,7 @@ pub(crate) struct Host {
   /// Answers that wait until the disk holds what they tell: of a stop of all that goes on, and of a yes to what a folder brings.
   owed: Vec<Owed>,
   people: People,
+  keeps: keeps::Keeps,
   /// Where the last words went that named nobody, each with its key: one that no log holds yet can come again after its person chose another agent.
   went: VecDeque<(String, Rc<str>)>,
   came: u64,
@@ -157,8 +159,6 @@ pub(crate) struct Host {
   lock: Held,
   /// Why no event is taken now.
   full: Option<String>,
-  /// The day on which people were last told that the disk is nearly full.
-  low: String,
   /// Whether an agent waits for the place of another one.
   crowded: bool,
   /// The rows and the open calls of all agents at which the file that says how this session stands was last right, and what it says. None while a write is under way.
@@ -277,7 +277,7 @@ impl Host {
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
     let stood = fs::read(folder.join(Stands::FILE)).ok().and_then(|said| serde_json::from_slice(&said).ok()).unwrap_or_default();
-    let mut host = Self { people, went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), flowed: 0.0, used: now(), jobs: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), stood) };
+    let mut host = Self { people, keeps: keeps::Keeps::new(folder.join("keeps.json")), went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, crowded: false, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), flowed: 0.0, used: now(), jobs: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), stood) };
     // A file stands in the place of one that was deleted, and the others go on without it. A kill can leave that file to be made here.
     for one in fs::read_dir(host.folder.join(GONE)).into_iter().flatten().flatten() {
       host.jobs.push(bury(&host.folder, one.path())?);
@@ -322,6 +322,8 @@ impl Host {
       host.tell(Some(key), ["@people", &text])?;
     }
     host.first_look()?;
+    // A kill can have come after a log held the line and before what waited for it ended.
+    host.keeps.over(|until| Ok(holder(&host.agents, &[host.people.owner(), " ", until].concat(), |_| true)?.is_some()))?;
     Ok(host)
   }
 
@@ -371,23 +373,18 @@ impl Host {
     Log::begin(&path, birth, &texts.digest(), &texts.said())
   }
 
-  /// See what the disk holds now: room, the settings, each text of furb, and a newer build.
+  /// See what the disk holds now: room, the settings, each text of furb, and a newer build. The key of the word that the disk is nearly full holds
+  /// the day, so the log lets people hear it once a day.
   fn look(&mut self) -> Result<()> {
     self.looked = now();
     self.lock.stands()?;
     self.full = None;
     match disk::room(&self.folder)? {
       Room::Much => {}
-      Room::Low(told) => {
-        let day = format!("low disk {:.0}", (self.looked / 86_400.0).floor());
-        if self.low != day {
-          self.tell(Some(day.clone()), ["@people", &told])?;
-          self.low = day;
-        }
-      }
+      Room::Low(told) => self.tell(Some(format!("low disk {:.0}", (self.looked / 86_400.0).floor())), ["@people", &told])?,
       Room::Full(why) => {
         for session in self.agents.values_mut() {
-          session.refuse(&why, |client| client != CALL);
+          session.refuse(|event| event.client.as_ref().filter(|(client, _)| *client != CALL).map(|_| why.clone()));
         }
         self.full = Some(why);
         return Ok(());
@@ -528,7 +525,13 @@ impl Host {
   fn want(&mut self, agent: &Rc<str>, want: Want) -> Result<()> {
     match want {
       Want::Do(task) => self.jobs.push(Job::Of(Rc::clone(agent), task)),
-      Want::Tell(client, line) => self.put(client, &line)?,
+      Want::Tell(client, line) => {
+        self.keeps.over(|until| {
+          let told: Value = serde_json::from_str(&line)?;
+          Ok(told.get("row").is_some() && told.get("kept").and_then(Value::as_str) == Some(until))
+        })?;
+        self.put(client, &line)?;
+      }
       Want::Ends(client, line) => match self.clients.get_mut(&client) {
         Some(one) => one.ends.push((Rc::clone(agent), self.agents.get(&**agent).map_or(0, |session| session.synced), line)),
         None => self.put(client, &line)?,
@@ -680,8 +683,7 @@ impl Host {
     let mut to = match to.filter(|to| names_one(&what) || **to != *MAIN || find(&self.agents, to).is_some()) {
       Some(to) if matches!(what, What::Begin(_)) => to,
       Some(to) => find(&self.agents, &to).map(|session| session.id.to_string()).map_or(to, Cow::Owned),
-      None if matches!(what, What::Event(..) | What::Said(_)) => { own = self.unnamed(who, &key)?; Cow::Borrowed(&*own) }
-      None => { own = self.first(); Cow::Borrowed(&*own) }
+      None => { own = if let What::Event(..) | What::Said(_) = what { self.unnamed(who, &key)? } else { self.first() }; (&*own).into() }
     };
     let (said, command, settles) = match what {
       What::Nothing if client != CALL => return Ok(()),
@@ -702,6 +704,7 @@ impl Host {
         return Ok(());
       }
       What::Paths { word, folders, outside } => return self.finds((client, key.into_owned()), &to, (word, folders, outside)),
+      What::Keep { name, value, was, until } => return self.keep((client, &key), (&name, value), (was, until.as_deref())),
       What::Show(kit, said) => return self.show((client, key.into_owned()), kit, said),
       What::Agents => return self.lists(client, &key),
       What::Context(part) => {
@@ -746,12 +749,9 @@ impl Host {
     if person && self.archived.exists() && self.agents.get(to).is_some_and(|session| matches!(session.has_heard(&named), Ok(false))) && let Err(why) = fs::remove_file(&self.archived) && why.kind() != io::ErrorKind::NotFound {
       disk::note(&format!("{} stays: {why}", self.archived.display()));
     }
+    let Some(session) = self.agents.get_mut(to) else { return self.put(client, &refused(&key, &format!("no agent is named {to}"))) };
     let event = Event { key: Some(named), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
-    match (self.agents.get_mut(to), &event.client) {
-      (Some(session), _) => session.hear(event, command.as_deref()),
-      (None, Some((_, key))) => self.put(client, &refused(key, &format!("no agent is named {to}"))),
-      (None, None) => Ok(()),
-    }
+    session.hear(event, command.as_deref())
   }
 
   /// Whether the session does this command itself. Then it answers the client too, and else an agent takes it.
@@ -810,11 +810,7 @@ impl Host {
     let chosen = self.people.chose(who).first().and_then(|agent| self.agents.get(agent)).filter(|session| !session.ended());
     let agent = chosen.map_or_else(|| self.first(), |session| Rc::clone(&session.id));
     // The one that gets it asks its own log as it hears it, so only the others are asked here.
-    for session in self.agents.values().filter(|session| session.id != agent) {
-      if session.has_heard(&key)? {
-        return Ok(Rc::clone(&session.id));
-      }
-    }
+    if let Some(holder) = holder(&self.agents, &key, |session| session.id != agent)? { return Ok(holder); }
     self.went.truncate(WENT - 1);
     self.went.push_front((key, Rc::clone(&agent)));
     Ok(agent)
@@ -1032,26 +1028,17 @@ impl Host {
       let name = self.agents.get(to).map_or(to, |last| &*last.name).to_owned();
       return self.put(client, &refused(key, &format!("{name} is the last agent of this session, so it stays. Begin another one first, or archive the session")));
     }
-    let row = match self.agents.get_mut(to) {
-      None if how == End::Rest => return self.put(client, &refused(key, &format!("no agent is named {to}"))),
-      Some(session) if how == End::Rest => match session.lay(now())? {
-        Ok(row) => row,
-        Err(why) => return self.put(client, &refused(key, &why)),
-      },
-      Some(session) => {
-        session.finish()?;
-        if how == End::Delete {
-          session.stand = Stand::Gone;
-        }
-        session.row
-      }
-      None => 0,
+    let Some(session) = self.agents.get_mut(to) else {
+      let gone = json!({"kept": key, "agent": to, "row": 0}).to_string();
+      return self.put(client, &if how == End::Rest { refused(key, &format!("no agent is named {to}")) } else { gone });
     };
-    let told = |agent: &str| json!({"kept": key, "agent": agent, "row": row}).to_string();
-    match self.agents.get_mut(to) {
-      Some(session) => session.wants.push(Want::Tell(client, told(&session.name))),
-      None => self.put(client, &told(to))?,
+    match how {
+      End::Rest => if let Err(why) = session.lay(now())? { return self.put(client, &refused(key, &why)) },
+      End::Keep => session.finish()?,
+      End::Delete => { session.finish()?; session.stand = Stand::Gone; }
     }
+    let told = json!({"kept": key, "agent": &*session.name, "row": session.row}).to_string();
+    session.wants.push(Want::Tell(client, told));
     Ok(())
   }
 
@@ -1153,6 +1140,7 @@ impl Host {
       if client.sending {
         continue;
       }
+      self.keeps.tell(client, self.people.owner());
       let mut bytes = mem::take(&mut client.said);
       if let Some(mut from) = client.caller.from.take() {
         if let Some(last) = client.caller.last.take() {
@@ -1161,15 +1149,10 @@ impl Host {
             let works = session.id == first || !session.open.is_empty() || session.waits.now != "{}";
             from.entry(session.id.to_string()).or_insert(if works { session.synced.saturating_sub(last) } else { session.synced });
             if session.ended() && !works { continue; }
-            let before = bytes.len();
             session.log.open_entries(Out { also: &session.also, to: &mut bytes })?;
-            if bytes.len() > before {
-              bytes.push(b',');
-            }
+            if !bytes.ends_with(b"[") && !bytes.ends_with(b",") { bytes.push(b','); }
           }
-          if bytes.ends_with(b",") {
-            bytes.pop();
-          }
+          bytes.pop_if(|last| *last == b',');
           bytes.extend_from_slice(format!("],\"rows\":{}}}\n", json!(from)).as_bytes());
         }
         for session in self.agents.values() {
@@ -1226,6 +1209,14 @@ fn names_one(what: &What) -> bool {
 /// The agent that is called so, or was.
 fn find<'a>(agents: &'a BTreeMap<String, Session>, name: &str) -> Option<&'a Session> {
   agents.get(name).filter(|session| !session.ended()).or_else(|| agents.values().filter(|session| session.is(name)).max_by_key(|session| !session.ended()))
+}
+
+/// The first of these agents whose log holds the line with this key.
+fn holder(agents: &BTreeMap<String, Session>, key: &str, among: impl Fn(&Session) -> bool) -> Result<Option<Rc<str>>> {
+  for session in agents.values().filter(|session| among(session)) {
+    if session.has_heard(key)? { return Ok(Some(Rc::clone(&session.id))); }
+  }
+  Ok(None)
 }
 
 /// What a label can give as the name of an agent.

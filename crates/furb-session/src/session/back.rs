@@ -70,7 +70,7 @@ impl Session {
   }
 
   /// Whether the end of a call waits to be heard.
-  fn ends(&self, call: &str) -> bool {
+  pub(super) fn ends(&self, call: &str) -> bool {
     self.queue.iter().any(|(event, _)| event.key.as_deref().and_then(|key| key.strip_prefix("done ")) == Some(call))
   }
 

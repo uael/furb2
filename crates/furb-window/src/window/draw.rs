@@ -94,8 +94,8 @@ pub(crate) struct Painter {
   top: usize,
   /// How many columns the feed has. What stands beside it is no part of a mark that goes over the feed.
   across: usize,
-  /// How many rows further up the feed stands than in the frame before.
-  shift: isize,
+  /// Whether the last frame shows the rows of the feed at another place than the one before.
+  pub(crate) moved: bool,
   /// The name under the pointer.
   over: String,
   drag: Option<Drag>,
@@ -137,8 +137,6 @@ struct Frame<'p, 'a> {
   /// How often the item that was sought holds what is sought.
   hits: usize,
   rows: &'a [usize],
-  ids: List<'a, Id>,
-  top: usize,
   /// The bar beside the feed: how many rows stand above the screen, how many on it, and how many there are.
   bar: &'a [Tree<'a>],
   /// What stands over the frame: a column, a row and its lines.
@@ -518,11 +516,6 @@ impl Painter {
     self.news != self.told
   }
 
-  /// Whether the last frame shows the rows of the feed at another place than the one before.
-  pub(crate) fn moved(&self) -> bool {
-    self.shift != 0
-  }
-
   /// How tall each item of the feed is, how many of its rows are hidden below, where each row of the input begins, how many rows a search found and how
   /// many the feed has, when it changed.
   pub(crate) fn news(&mut self) -> Option<&str> {
@@ -541,27 +534,26 @@ impl Painter {
   pub(crate) fn frame(&mut self, tree: Tree<'_>, (wide, high): (usize, usize), arena: &Bump) -> serde_json::Result<&str> {
     self.across = wide;
     self.names.clear();
-    self.last = 0;
+    (self.last, self.top) = (0, 0);
     mem::swap(&mut self.before, &mut self.ids);
+    self.ids.clear();
     if self.wide != wide || self.base.len() != wide * high {
       self.rest = Rest::default();
       self.before.clear();
     }
-    let mut frame = Frame { painter: self, arena, laid: List::new_in(arena), skip: 0, hits: 0, rows: &[], ids: List::new_in(arena), top: 0, bar: &[], floats: List::new_in(arena) };
+    let mut frame = Frame { painter: self, arena, laid: List::new_in(arena), skip: 0, hits: 0, rows: &[], bar: &[], floats: List::new_in(arena) };
     let lines = frame.block(tree, wide, Some(high));
-    let Frame { laid, skip, hits, rows, ids, top, bar, floats, .. } = frame;
+    let Frame { laid, skip, hits, rows, bar, floats, .. } = frame;
     self.news.clear();
     // The empty rows under an end that got shorter hold none of the list, and `skip` counts them, so the way up to its first row is longer by them.
-    serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows, hits, ids.len().saturating_sub(self.rest.free)))?;
+    serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows, hits, self.ids.len().saturating_sub(self.rest.free)))?;
     if self.wide != wide {
       self.forget();
     }
-    (self.wide, self.top) = (wide, top);
-    self.ids.clear();
-    self.ids.extend_from_slice(&ids);
+    self.wide = wide;
     let mut same = self.before.iter().enumerate().filter(|(_, id)| id.0 != 0);
-    self.shift = same.find_map(|(y, id)| Some(y.cast_signed() - ids.iter().position(|one| one == id)?.cast_signed())).unwrap_or(0);
-    if self.shift != 0 {
+    self.moved = same.find_map(|(y, id)| Some(self.ids.iter().position(|one| one == id)? != y)).unwrap_or(false);
+    if self.moved {
       self.over.clear();
     }
     let mut base = mem::take(&mut self.base);
@@ -569,10 +561,10 @@ impl Painter {
     base.resize(wide * high, BLANK);
     base.chunks_mut(wide.max(1)).zip(&lines).for_each(|(row, line)| lay(row, line, 0));
     if let [from, size, of] = bar && of.size() > 0 {
-      let (style, on, tall, of) = (self.look("line aside"), self.name("bar"), ids.len(), of.size());
+      let (style, on, tall, of) = (self.look("line aside"), self.name("bar"), self.ids.len(), of.size());
       let long = size.size().saturating_mul(tall).div_ceil(of).max(2);
       let from = (from.size().saturating_mul(tall) / of).min(tall.saturating_sub(long));
-      for (at, row) in base.chunks_mut(wide.max(1)).skip(top).take(tall).enumerate() {
+      for (at, row) in base.chunks_mut(wide.max(1)).skip(self.top).take(tall).enumerate() {
         if let Some(cell) = row.get_mut(self.across.saturating_sub(1)) {
           *cell = Cell { glyph: if (from..from + long).contains(&at) { BAR } else { SPACE }, style, on, wide: 1 };
         }
@@ -887,7 +879,7 @@ impl<'a> Frame<'_, 'a> {
       *lines = self.block(*node, wide, Some(mem::take(&mut rest)));
     }
     if let Some(at) = nodes.iter().position(|node| node.at(0).text() == "f") {
-      self.top = above(&made, at);
+      self.painter.top = above(&made, at);
     }
     for (at, lines) in lifted.into_iter().filter(|(_, lines)| !lines.is_empty()) {
       self.floats.push((0, above(&made, at).saturating_sub(lines.len()), lines));
@@ -970,13 +962,13 @@ impl<'a> Frame<'_, 'a> {
     let was = mem::replace(&mut self.painter.rest.tall, parts.iter().map(|(item, lines)| (*item, lines.len())).collect());
     let mut lines = self.list();
     for (item, part) in parts.into_iter().rev() {
-      self.ids.extend((0..part.len()).map(|at| (item, at)));
+      self.painter.ids.extend((0..part.len()).map(|at| (item, at)));
       lines.extend(part);
     }
     let high = high.min(lines.len().max(if high < usize::MAX / 4 { high } else { 0 }));
     let (last, held) = (node.at(2).list().last().map_or(0, |one| item(one.at(0).text())), opts.get("hold").text());
     let sought = self.sought(&mut lines, opts.get("seek").text(), hit).filter(|_| to).map(usize::cast_signed);
-    let (ids, Painter { before, rest, .. }) = (&self.ids, &mut *self.painter);
+    let Painter { ids, before, rest, .. } = &mut *self.painter;
     let place = |(y, id): (usize, &Id)| Some(ids.iter().position(|one| one == id)?.cast_signed() - y.cast_signed());
     // The first row that both frames have, or the first one of the item that a person pressed: how far it stood above its place in the list.
     let up = before.iter().enumerate().filter(|(_, id)| if held.is_empty() { id.0 != 0 } else { id.0 == item(held) }).find_map(place);
@@ -1010,9 +1002,9 @@ impl<'a> Frame<'_, 'a> {
     lines.truncate(lines.len() - usize::try_from(below).unwrap_or(0));
     let over = lines.len().saturating_sub(high.saturating_sub(usize::try_from(-below).unwrap_or(0)));
     lines.drain(..over);
-    self.ids.drain(..over);
+    self.painter.ids.drain(..over);
     lines.resize(high, self.list());
-    self.ids.resize(high, (0, 0));
+    self.painter.ids.resize(high, (0, 0));
     lines
   }
 
@@ -1025,7 +1017,7 @@ impl<'a> Frame<'_, 'a> {
     let (signs, own) = (signs(self.arena, lines), item(hit.at(0).text()));
     let places = self.all(signs.windows(sought.len()).enumerate().filter(|(_, part)| part.iter().map(|(sign, ..)| sign).eq(&sought)).map(|(at, _)| at));
     let row = |at: usize| signs.get(at).map_or(0, |(_, y, _)| *y);
-    let hits = self.all(places.iter().copied().filter(|at| self.ids.get(row(*at)).is_some_and(|id| id.0 == own)));
+    let hits = self.all(places.iter().copied().filter(|at| self.painter.ids.get(row(*at)).is_some_and(|id| id.0 == own)));
     self.hits = hits.len();
     let one = hits.iter().rev().nth(hit.at(1).size().min(hits.len().saturating_sub(1))).copied();
     let (found, mark) = (self.painter.look("found"), self.painter.look("mark"));

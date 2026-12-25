@@ -127,7 +127,7 @@ impl Slot {
     };
     let mut state = match names.first() {
       Some((.., name)) if own.is_none() => state_of(&folder.join(format!("window.{name}.json")))?,
-      _ => slot.read()?,
+      _ => state_of(&slot.state.path)?,
     };
     if own.is_none() && let Some(all) = state.as_object_mut() {
       all.retain(|name, _| !matches!(name.as_str(), "draft" | "sent" | "places" | "panels" | "form" | "held"));
@@ -135,7 +135,7 @@ impl Slot {
     let mut others = Vec::new();
     for other in &free {
       // What cannot be read now stays there for a later window.
-      if let Ok(theirs) = other.read() {
+      if let Ok(theirs) = state_of(&other.state.path) {
         others.push(slot.sends_for(other, theirs, &mut state)?);
       }
     }
@@ -172,10 +172,6 @@ impl Slot {
   /// The file of its state, `window`, or of what went out from here in the name of the person, `sent`.
   pub(super) fn file(&self, what: &str) -> PathBuf {
     self.folder.join(format!("{what}.{}.json", self.name))
-  }
-
-  fn read(&self) -> Result<Value> {
-    state_of(&self.state.path)
   }
 }
 
