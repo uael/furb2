@@ -1,0 +1,59 @@
+---
+name: improve-work
+description: Use when you are asked to improve how the work of one or several agents is done, and not the work itself.
+---
+
+# Fewer tries, each one faster
+
+You stand back from the work and repair nothing of the product. You find why a thing took many tries, take that away, and see by a number whether it helped.
+
+## 1. Choose by a count
+
+Take the things that needed the most tries, up to 12, and never those that you remember. One that was given to you needs no choice. A try is each time that somebody called it done or landed it, and it was not right.
+- What a person said again: `print(await wishes(every=True))` and `print(await search_messages("red door|blue gate"))`.
+- Files that several commits changed for one purpose within days, and repairs soon after: `git log`.
+- How long a change took: `print(await trend())`, and `print(await pace())` where several work in one folder.
+
+These come from the kits wishes, learn and team, and `schedule()` below from the kit schedule. Where one is off, `await kit("wishes")` brings it to you alone. What was said before that stands in the logs: `await read("agent://main", grep("^#?@|red door"))`, and `print(await agents(ended=True))` names all who worked here.
+
+## 2. Read what happened
+
+Find who really worked on it. Read whole what the person said of it, each answer that called it done, and what was committed. Search the logs for the rest, and know that one can begin with a summary, in which only its maker speaks. Ask of each try:
+- What did it miss, and what showed that at last?
+- What would have shown it in seconds, and did that stand there before the first try ended? It nearly always did.
+- What did its maker prove, and was that the thing that the person uses, or something that he had built for the proof?
+- How long did it wait, and for what?
+
+Many logs go to a few readers with a share each, who give back one row for each thing. Doubt a number until you saw what it counts.
+
+## 3. Find the cause that several share
+
+| Often it was | Then |
+|---|---|
+| A proof on a stand-in: new data, a short time, one device | Say before the work what the person will do first with it, and play that on the real thing |
+| A wish taken for something else | One example or drawing for him to see before the first edit |
+| The same proof once more after he said it again | Let it fail on what he saw first |
+| Nobody new looked, or only after it was called done | One fresh look at his words and the result, before |
+| A sign that somebody saw and wrote down, and that stopped nothing | What is not proven is not done: it stands first in the answer, and the work goes on |
+| A red check that stops nothing and that nobody tells | Let it stop, or delete it |
+| Too many at once: a check of a minute takes ten | Fewer agents, or run it elsewhere. Look at the load and at what starts all these processes |
+| Several change the same lines | One of them does all of it, one after the other |
+| A text that was read otherwise than meant | Change that text and play the same moment again |
+
+More checks, reviews and rules are seldom the answer, since most of these things had them. Look first for what can go away.
+
+## 4. Change three things at most
+
+The causes that cost the most over all of them, one change for each, the same day. Code before a tool, a tool before a text. Before you make it, write down which number must move, from what, to what, and when you look again. Try it on the old cases first: it must find what they missed, and stay silent where nothing was wrong. Say it when you could not. A number of one thing moves by chance, so count over several. What did not move its number by then goes away again.
+
+You may change instructions, skills and tools, pause, end, split or begin agents, and stop all of them when it goes on better after that. You need nobody's yes, and ask who knows a part only where you are not sure. Three things hold:
+- Before an agent ends, what it has open and what it owes has a new holder by name. A stop has its reason and its end written before.
+- No session, window or conversation of a person ends, and nothing of his is deleted.
+- What a person set, such as a goal, a bound or a limit of cost, only he moves.
+
+## 5. Go on
+
+Keep four numbers that anybody understands, taken by a def that asks no model: tries until a thing is right, how often he said something again, how many changes repair one of before, and the minutes from a change until its maker sees whether it is right. `await schedule(numbers, every="day", at="08:00")` runs it, and wakes you only when it returns words: let it do so when a number got worse or a day of yours to look again has come.
+Keep them, the causes and the changes in one file, `$TMPDIR/../work.md`, and tell people only what changed for them.
+
+With one agent and little work there is nothing to stand back from: read the one thing that came back, change what let it happen, and end.

@@ -1,7 +1,7 @@
 """learn: before your past shrinks you are asked what it taught the next agent, and what cost you the most."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/learn/agent.py", span()) shows it.
-COMMANDS = {"learn": "", "review_efficiency": "", "trend": "See whether the agent gets better. The time and the tokens of each commit, and how many needed a repair soon after", "step_back": "/review_efficiency"}
+COMMANDS = {"learn": "", "review_efficiency": "", "trend": "See whether the agent gets better. The time and the tokens of each commit, and how many needed a repair soon after", "step_back": "/review_efficiency", "improve_work": "Improve how the work is done. An agent finds why things take many tries, changes what causes it, and goes on by itself each day"}
 import shlex as _shlex
 
 async def trend() -> str:
@@ -29,6 +29,17 @@ async def review_efficiency() -> str:
   changed = await _asks(f"Step back. {_cost()}Look first whether it is there already or another agent just made it. Make one change, small enough for a few replies, and let one run show that it helps. Write no report and no plan. "
     "Answer with the paths or names that you changed, or at once with [] when no change would pay for itself.")
   return f"It changed {', '.join(changed)}." if changed else "It found no change that would pay for itself."
+
+async def improve_work(goal="") -> str:
+  """Let one agent stand back from the work, find why things take many tries or long, and change the instructions, tools and agents that make it so. It answers with the causes and what it changed, and measures again each day. goal is what must get better, in the words of who wants it. Begin it when several agents work and things come back, and not for one small task."""
+  own = kits.get("agents")
+  if not own: raise Refused("it needs the kit agents: await kit('agents')")
+  if any(one["name"] == IMPROVER for one in await own.agents()): name = IMPROVER
+  else: name = await own.start_agent(IMPROVER, first_programs=["me.kept = True", "await skill('improve-work')"])
+  a = ask(str, f"Improve how the work is done here{': ' * bool(goal)}{goal or ', and not the work itself'}. Go by the skill improve-work. {me.name} asked, and others work on meanwhile. Your first changes stand today. "
+    "Answer in at most 150 words, for somebody who read nothing of this: the causes that cost the most with their numbers, what you changed for each, and when you look again. Then stay, and go on by yourself.", name)
+  return await a if getattr(asking.get(), "who", "") else f"{name} works on it, and {a.id} brings its answer"  # what comes of a command of a person wakes nobody, so that one stays open
+IMPROVER = "improver"
 
 async def _asks(question):
   """Both questions name what took the longest since the last one, whichever that was."""

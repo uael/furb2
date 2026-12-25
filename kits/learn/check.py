@@ -1,6 +1,9 @@
 """What the past taught is asked while it is whole, once for each compaction, and no fault there keeps the past from shrinking. What cost the most is asked after each stretch of work, and never of an agent that did none."""
 import pathlib, re, types
 PLANTS = [
+  ("a second one begins to improve the same work", 'if any(one["name"] == IMPROVER for one in await own.agents()): name = IMPROVER', "if False: pass"),
+  ("who improves the work ends once he answered", '"me.kept = True", ', ""),
+  ("a person who asked for it hears nothing", 'return await a if getattr(asking.get(), "who", "") else', "return"),
   ("the skill that says how is not brought", "  if brings: await own.skill(name)\n", ""),
   ("the skill that says how stays after the question", "    if brings and name in own._on(): own._let_go(name)", "    if False: own._let_go(name)"),
   ("a skill that was on before the question goes with it", "has and name not in own._on()\n", "has\n"),
@@ -187,7 +190,27 @@ def ended(texts, Walk):
     if bool(asked) != (did > 2 and not given and not held): return f"after {did} replies, as {given} and paused {held} it is asked {asked}"
     if asked and (asked[0][:26] != "You are ended after this. " or "ask9" in w.furb.asks): return f"it is asked {asked[0][:80]}, and {[*w.furb.asks]} go on"
 
-SCENES = {"an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
+def improves(texts, Walk):
+  """One agent stays and improves how the work is done, for an agent and for a person, who reads its answer."""
+  w = Walk(texts, ["learn"]); w.step("ask", "ask9", "int", "work", []); first = lambda kind: next((n for n, a in w.open.items() if a[0] == kind), None)
+  w.give(first("reply"), ["""begun = []
+class Own:
+  async def start_agent(name, first_programs=()): begun.append((name, first_programs)); return name
+  async def agents(): return [{"name": name} for name, _ in begun]
+kits["agents"] = Own
+print(await improve_work("the door sticks each week"))
+print(await improve_work())
+print("begun", begun)""", 100])
+  asked, read = [a[2] for a in w.open.values() if a[0] == "ask"], str(w.furb.history + w.furb.inbox)
+  if [one[0] for one in asked] != ["improver"] * 2 or "the door sticks each week" not in asked[0][2] or "skill improve-work" not in asked[0][2]: return f"it is asked {asked}"
+  if read.count("await skill(") != 1 or "me.kept = True" not in read or "brings its answer" not in read: return f"it begins as {read[-600:]}"
+  w.command("/improve_work the gate too")
+  if not (last := [n for n, a in w.open.items() if a[0] == "ask"][2:]): return "a command of a person asks nobody"
+  if not (typed := [id for id in w.furb.running if id[:7] == "command"]): return "the command of a person is over before the answer comes, so he reads none"
+  w.give(last[0], "The hinge was dry.")
+  if typed[0] in w.furb.running or "The hinge was dry." not in str(w.furb.inbox + w.furb.history): return "with the answer the command of a person still runs"
+
+SCENES = {"one who improves the work": improves, "an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
 
 def steps_back(w):
   """A look at what slows the work is one row that says what the agent did, and a press names the files."""
