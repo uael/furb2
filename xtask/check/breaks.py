@@ -1584,9 +1584,9 @@ def back(s):
   s.answer(s.ask("a", "x = 1\nanswer(1)")); s.rest()
   here = s.ask("b", "x = 2\n" + KEPT + "await bash('echo two > a; echo new > made; mkdir -p deep/er; echo d > deep/er/f')\nanswer(2)")
   s.answer(here); s.rest()
-  s.until("time between its commands and a change by hand, for the same clock", 10, lambda: time.time() > (s.work / "made").stat().st_ctime + 3)
+  time.sleep(0.1)  # a person who writes right after a command: a clock of whole seconds would take his change for that of the command
   (s.work / "own").write_text("changed\n")
-  s.until("time between that change and the next command, which a clock of whole seconds tells apart", 10, lambda: time.time() > (s.work / "own").stat().st_ctime + 3)
+  time.sleep(0.1)
   s.answer(s.ask("c", "x = 3\nleft = bash('echo $$ > ../left; sleep 600')\nanswer(3)"))
   left = int(s.until("command that is left", 20, lambda: s.file("../left")))
   files = lambda: [s.file(name) for name in ("a", "made", "deep/er/f", "own")]
