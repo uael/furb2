@@ -214,7 +214,7 @@ PLANTS = [
   ("a fault in a library hides the line that called it", " if f.filename in _yours]\n", "]\n"),
   ("a print before an answer asks for another reply", '    p.loud.discard(program.get())', '    pass'),
   ("an answer hides what another program printed", '    p.loud.discard(program.get())', '    p.loud.clear()'),
-  ("a print that was read wakes the agent again", 'asking.set(on), p.idle + 1, False, False, False, set()', 'asking.set(on), p.idle + 1, p.unread, False, False, p.loud'),
+  ("a print that was read wakes the agent again", '(early := p.now and on.id == "setup"), False, early, set()', 'p.unread, False, False, p.loud'),
   ("news is told and wakes nobody", '  p.unread, p.now, p.idle, p.why = True, True, 0, ""', '  p.idle, p.why = 0, ""'),
   ("an awaited result is told again", "  a.heard |= bool(a._callbacks)\n", ""),
   ("a result that nobody awaited is lost", '    if a.heard: continue\n', '    continue\n'),
@@ -1285,6 +1285,17 @@ def quiet_start(texts, Walk):
   if "setup" in w.furb.asks or not ran: return f"the setup did not end after {ran} programs, so this scene proves nothing"
   if one("reply"): return "its setup is over, nobody said a word, and a model is asked"
 PLANTS += [("a new agent asks a model before anybody speaks", 'x.id not in ("setup", "room")', 'x.id != "setup"')]
+
+@own("a word that comes while a new agent begins")
+def early_word(texts, Walk):
+  """An agent was begun and told what to do in one step. The word came during its setup, stood in its inbox after it, and no model was asked: the expert of a fault stood still for ever."""
+  w = Walk(texts, []); one = lambda kind: next((n for n, a in w.open.items() if a[0] == kind), None); ran = 0
+  w.step("created", "kid", "script", {"first_programs": ["print('ready')"]}, ["/session", "/furb"]); w.step("message", "main", "", "", "mend the red door")
+  while name := one("first_programs"): w.give(name, [w.open[name][2][0], 0]); ran += 1
+  if "setup" in w.furb.asks or not ran: return f"the setup did not end after {ran} programs, so this scene proves nothing"
+  if not one("reply") or "mend the red door" not in str(w.furb.history): return "its setup is over, a word waits, and no model is asked"
+PLANTS += [("a word that comes during the setup wakes nobody", '(early := p.now and on.id == "setup")', '(early := False)')]
+PLANTS += [("a setup counts as a word of somebody", 'id == "setup" or _comes()', '_comes()')]
 
 @own("a new agent and its maker ask each other")
 def setup_asks(texts, Walk):

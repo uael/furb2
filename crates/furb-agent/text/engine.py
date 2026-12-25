@@ -200,7 +200,7 @@ def receive(kind, *words):
     case ["ask", id, answer_type, text, first_programs, who]:
       p = asks[id] = Ask(id, eval(typed(answer_type), {"typing": typing}), first_programs, who)
       p.first, p.row = id == "setup" or id in calls and bool(calls[id].ask and calls[id].ask.first), loop().row  # all else but a person waits for a setup, and for what one that is first asks of its own agent
-      _comes()
+      id == "setup" or _comes()
       to_inbox(id, text if id == "setup" else f"{text}\n[{who} asks: answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
       if to[:1] == "@": who += f" to {to}"
@@ -244,7 +244,7 @@ def ask_model():
   """One reply at a time for all that you owe, and one beside it for the words of a person. The first programs of an ask run before it."""
   if not (p := _due()): return
   on = p.on = _on(p)
-  back, idle, p.unread, p.called, p.now, p.loud = asking.set(on), p.idle + 1, False, False, False, set()
+  back, idle, p.unread, p.called, p.now, p.loud = asking.set(on), p.idle + 1, (early := p.now and on.id == "setup"), False, early, set()  # what came during the setup is asked for after it
   if not _stuck(p, idle):
     history.extend([*_read_now(on), ["turn", _turn(p)]])
     if on.first_programs and on.last not in running: a = call("first_programs", on.first_programs.pop(0), before_reply=True)

@@ -5,10 +5,10 @@ def undying(s):
     kid, ended = f"kid{n}", lambda call: (s.place / f"{kid}/jobs/{call}/end").exists()
     s.send({"key": kid, "to": kid, "begin": {"model": "", "given": {}}}); s.until(f"creation of {kid}", 40, lambda: s.created(kid) and s.quiet())
     s.ask(f"work{n}", f"one, two = [bash(f'until [ -e {kid}{{at}} ]; do sleep 0.02; done') for at in 'ab']\nawait one\nsum(i * i for i in range(4_000_000))\nawait two", to=kid)
-    calls = s.until("both commands", 20, lambda: (rows := s.rows("select 'bash' || row from entry where kind = 'bash' and said like '%until%' order by row", kid))[1:] and [call for call, in rows])
+    calls = s.until("both commands", 20, lambda: (rows := s.rows(f"select 'bash' || row from entry where kind = 'bash' and said like '%until [ -e {kid}%' order by row", kid))[1:] and [call for call, in rows])
     for at, call in zip("ab", calls):
       (s.work / f"{kid}{at}").touch(); s.until(f"end of {call}", 20, lambda: ended(call))
-    s.answer(s.ask(f"turn{n}", "await bash('true')\nanswer(1)"))  # the daemon heard an end that came later than both
+    time.sleep(0.1 * (n + 1))  # the daemon hears the second end while the first one is still computed with, which lasts longer in each try
     heard = [said[1] for said in s.said("done", kid, calls=False) if said[1] in calls]
     s.send({"key": f"end{n}", "to": kid, "end": "delete"})
     s.until(f"end of the folder of {kid}", 20, lambda: not (s.place / kid).is_dir())

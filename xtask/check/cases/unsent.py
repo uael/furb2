@@ -24,6 +24,7 @@ def unsent(s):
   holds("after a kill of furb meanwhile,", "word five", "word six")
   fails("word seven"); on(True); s.answer(s.ask("copy", "answer(await fork('twin'))")); s.answer(s.ask("twin", "pass", to="twin"), "twin") if words.write_text("answer(1)") else None
   holds("a copy that began meanwhile:", "word one", "word seven", agent="twin")
+  words.write_text("pass"); s.until("the end of what main still says to the words before", 30, idle)  # else that reply gets the next words, and nobody stops it
   words.write_text("await asyncio.sleep(0)\n\fpass"); was = last(); s.send({"key": "e", "to": "main", "say": "word eight"})
   s.until("a request", 30, lambda: last() != was); s.send({"key": "stop", "to": "main", "stop": last().parent.name}); s.until("its end", 30, idle)
   words.write_text("pass"); says("word nine")
