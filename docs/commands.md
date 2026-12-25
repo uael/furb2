@@ -24,7 +24,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/config` | Show every setting and change it in its place, or change one: /config key value | preferences |
 | `/context` | See what fills the context. f4 does the same | gauge |
 | `/copies` | See where sessions are copied | copies |
-| `/copy` | Copy the last thing that an agent said. A drag of the mouse copies any part |  |
+| `/copy` | Copy the last thing that an agent said. A drag of the mouse copies any part, and /copy again takes what was copied last |  |
 | `/cost` | See the tokens that were used. What each agent used on each model | agents |
 | `/decisions` | Look at what was decided, and take another way | choose |
 | `/demo` | Watch one real piece of work with each step in plain words, no account needed | demo |
@@ -39,6 +39,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/invite` | Invite a guest. He comes in through ssh, by his name on GitHub or his public key | invite |
 | `/issues` | Take work from the issues. Each one that is yours or that you marked with 👍 gets an agent on a branch of its own | git |
 | `/keys` | Show what each key does, find one by its words, and press it | shortcuts |
+| `/kits` | See what furb can do here, each power as a kit, and turn it on or off | starters |
 | `/later` | Put a question off. It stays open, and you are not asked again until you take it up | choose |
 | `/login` | Sign in to a provider of models, or see where you are signed in |  |
 | `/mcp` | List MCP servers and sign in. What each server gives the agent, and a page to sign in where one asks for it | mcp |

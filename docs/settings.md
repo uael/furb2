@@ -26,8 +26,10 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Kit | What it gives | At the start |
 |---|---|---|
 | [acp](#acp) | Other agents as models, such as acp/codex or acp/opencode/&lt;its model>: each works in the folder of the session with its own tools, and answers you. | on |
+| [afar](#afar) | The sessions of your other machines stand in the list beside those of this one. Name them in the setting: each is asked by ssh, as `furb <machine>:<folder>` does, and one that sleeps is said to be away. | on |
 | [agents](#agents) | Agents beside yours, fresh or a copy of you. | on |
-| bindings | In a program that you open, the pointer on a name says its type, what it holds and how it was bound, and a press goes to the line that bound it. alt+left leads back. | on |
+| ansi | What a command wrote keeps the parts that it colored once you open it, in the quiet colors of furb, on dark and on light paper. | on |
+| bindings | In a program that you open, the pointer on a name says its type, what it holds and how it was bound. A press opens its parts, with the way to the line that bound it, and alt+left leads back. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
 | [ceiling](#ceiling) | Bounds what an agent may spend. | off |
 | [choose](#choose) | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
@@ -57,6 +59,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | plan | By ctrl+t or /plan the agent that you talk to only thinks and answers: no file changes and no command runs until you take it back. | on |
 | preferences | Shows every setting on one page, with its value and where it comes from, and changes it in its place. | on |
 | projects | The side lists your sessions under their projects, with the branch and the state of each. A right click on a session or an agent renames, groups, pauses or stops it, or keeps it at the top. | on |
+| provenance | Says when the name of a model stands for another version than before, and when a model made up a result that never came. | on |
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
 | schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | on |
@@ -70,6 +73,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | strain | While the processors are full, the side says which agent and which of its commands takes the most of them. | on |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
 | transcript | /export copies all that was said in a view as Markdown, with who said what and each program. | on |
+| upstream | The list of your projects also has your repositories on GitHub. Enter fetches one into the folder that its row names, and you go on in a new session there. It needs the program gh, signed in. | on |
 | visuals | An answer can hold a chart, a table that you sort by a press on its head, and buttons. What you press goes to the agent as your answer | on |
 | [voice](#voice) | Talk with a session from your phone: a page in your Tailscale network hears you, and one voice answers while the work goes on. | off |
 | [web](#web) | The web: a search, and a page, a PDF or what is said in a video as Markdown. It needs no key. | on |
@@ -83,6 +87,12 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.acp.permit` | Whether such an agent gets what it asks leave for. An agent of furb runs its commands without asking too | `true` |
 | `kits.acp.quiet` | After how much silence of the agent you are told | `60` |
 | `kits.acp.stall` | After how much silence of the agent it is ended, and asked again. A long command of its own can be silent | `3600` |
+
+### afar
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.afar.machines` | The machines whose sessions stand in your list too, each by the name that ssh knows, such as ["mini"]. Your key opens them with no question, and furb ran there once | `[]` |
 
 ### agents
 
@@ -251,6 +261,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Setting | What it does | At the start |
 |---|---|---|
 | `kits.skins.colors` | The set of colors of each window. /theme shows them on the page before you choose. Each follows the paper of your terminal, dark or light, and is made to be read there. two-hues keeps blue and orange apart from each other for eyes that mix up red and green | `"furb"` |
+| `kits.skins.own` | Colors of yours, laid over each set and seen as you save, such as ["accent=#ff8800", "you=#9ab8f0/#2c5fb3"], where the second one is for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link | `[]` |
 
 ### team
 
