@@ -263,9 +263,9 @@ way = [
   "He leaves it aside, goes on in the talk, and one row above his input leads back to it.",
 ]
 lines = [
-  { says = "Whatever a question holds, such as a table or a long list, its answers are in sight and take a press and a key, on a phone and on a wide screen, and its card has no run of empty rows.", at = "kits/choose" },
-  { says = "When a question rests on a file, he reads that file whole in the card, by scrolling, with the answers still in sight.", at = "kits/choose" },
-  { says = "A question that he left aside stands as one row above his input, which stays one box.", at = "kits/choose" },
+  { says = "Whatever a question holds, such as a table or a long list, its answers are in sight and take a press and a key, on a phone and on a wide screen, and its card has no run of empty rows.", run = "window:asks_long", at = "kits/choose" },
+  { says = "When a question rests on a file, he reads that file whole in the card, by scrolling, with the answers still in sight.", run = "window:asks_long", at = "kits/choose" },
+  { says = "A question that he left aside stands as one row above his input, which stays one box.", run = "window:above_input", at = "kits/choose" },
 ]
 
 [[story]]
@@ -1202,7 +1202,7 @@ lines = [
   { says = "The bound on what a model reads starts at what its maker gives, and after another model is taken the next compaction goes by what that one can read.", run = "kit:compact + walks:another model is taken", at = "kits/compact" },
   { says = "The context shows the share of the new model as soon as it is taken.", run = "flows:share-at-once + flows:share-after", at = "kits/gauge" },
   { says = "He names what goes on while a model is at its limit, also of another provider and several in a row, and the first that is open again comes back by itself.", run = "kit:patience + openai + codex + claude:limit,a full account is tried each minute", at = "kits/patience" },
-  { says = "When a model is at a limit that ends only hours later, the list of agents says for each one that waits which limit it is and until when, and he hears it once, with the command that lets another model go on.", at = "kits/patience" },
+  { says = "When a model is at a limit that ends only hours later, the list of agents says for each one that waits which limit it is and until when, and he hears it once, with the command that lets another model go on.", run = "kit:patience + kit:agents + codex:a limit of hours + window:outage", at = "kits/patience" },
   { says = "He adds a provider by its name alone, and its address, its prices and what its models read are there.", run = "kit:openai + openai", at = "kits/openai" },
 ]
 
