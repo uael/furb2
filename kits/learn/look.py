@@ -41,6 +41,7 @@ def repaired(since, ours):
 
 def spans(db, commits):
   """What each context of the agent did, the oldest first."""
+  db.execute("begin")  # all of it reads the log as it stood at one moment: an agent that asks in the middle of its work writes on meanwhile
   born = db.execute("select coalesce((select row from log where key = (select made from life)), 0)").fetchone()[0]  # a copy begins with the past of its source
   at = dict(db.execute("select row, at from log where row > ?", (born,)))
   cuts = [row for row, in db.execute("select row from log where kind = 'forget' and row > ? order by row", (born,))]
@@ -112,6 +113,7 @@ def main():
   since = max(now - OLDEST, db.execute("select coalesce(min(at), 0) from log where row >= coalesce((select row from log where key = (select made from life)), 0)").fetchone()[0])
   when = {one: int(at) for one, at in (line.split(" ") for line in git("log", "--no-merges", "--since=%d" % since, "--format=%H %ct").splitlines())}
   every = spans(db, when.items())
+  db.close()  # what comes takes long, and an open read keeps the log of an agent at work from being cut
   ours = {c for one in every for c in one["commits"]}
   print(told(every, repaired(since, ours) if ours else set(), when, now, os.getcwd() + "/"))
 

@@ -69,7 +69,20 @@ def answers(program, now):
   rows = look(program)[1]
   assert rows == [["2", "0k", "0", ""], ["0", "", "", ""]] or rows == [["2", "0k", "1", ""], ["0", "", "", ""]], rows
 
-CASES = commits, answers
+def grows(program, now):
+  """A reply that ran when the look began ends while the log is read, so its end stands in a row that the first question to the log did not hold."""
+  log = Log("log"); log.put(now - 900, "created", "born", "me", "opus"); log.reply(now - 890, 60, 1000); own = log.put(now - 20, "reply", None, "room", "x"); log.born("born")
+  held = {"__name__": "look"}; exec(compile(program.read_text(), str(program), "exec"), held)
+  db, more = held["opened"]("log"), []
+  class Grown:
+    def execute(self, sql, *words):
+      if "'done reply*'" in sql: log.put(now - 9, "done", "done reply%d" % own, "reply%d" % own, ["print(1)", 9, {"written": 70}], None); log.db.commit(); more.append(1)
+      return db.execute(sql, *words)
+  try: got = [(len(one["ran"]), one["tokens"]) for one in held["spans"](Grown(), [])]
+  except KeyError as why: got = "KeyError: %s" % why
+  assert more and got == [(1, 1000)], got
+
+CASES = commits, answers, grows
 def played(case, text):
   with tempfile.TemporaryDirectory() as room:
     here, program = os.getcwd(), pathlib.Path(room) / "look.py"
@@ -87,6 +100,7 @@ PLANTS = [
   (commits, "the answer to any question is a change of how it works", 'own["ask%d" % row] = False', 'own["ask%d" % row] = True'),
   (commits, "two things at once count twice", "ended - max(began, end)", "ended - began + 60"),
   (answers, "a question of a kit is a piece of work", " and words[2] not in own", ""),
+  (grows, "a row that came while the log was read breaks the look", 'db.execute("begin")', "pass"),
   (answers, "one context is compared with itself", "if len(every) < 2:", "if False:"),
 ]
 
