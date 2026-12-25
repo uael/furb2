@@ -1,0 +1,50 @@
+voice-7: holds (144.4 s, 37 of processor)
+dictation-4: fails (208.7 s, 19 of processor)
+  signs: FAULT 'OpenRouter +signed in' did not come in 30 s:
+    came and went: 1  Claude                                             signing in
+    came and went: Claude Code opens your browser
+    came and went: ↑ ↓ move   enter enter the code                                                            limit unknown
+    came and went: Sign-in failed: claude: No such file or directory. Install in
+    the fault 'its.beats < BEATS or' in window.py is seen by line
+    the fault 'give_back(); its.down = 0.0; return False' in window.py is seen by line
+  signs, once more by itself: signs: FAULT   furb  /private/tmp/furb-dictation-x2wj42l0/room
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+     ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+      Accounts  the one that resets first is used  1                 esc ×
+  
+      Sign in to use them.
+  
+        1  Claude                                             signed out
+           Sign-in failed: claude: No such file or directory. Install
+           Claude Code, or name it in kits.claude.command
+  
+        +  Add an account  opens a page in your browser
+  
+     ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀    Context ▸               ≈ 7.5k
+                                                                                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      ↑ ↓ move   enter sign in                                                                   limit unknown
+    bash82, over: 'http://127.0.0.1:49793/auth?callback_url=http%3A%2F%2Flocalhost%3A49812%2FmwGc2UCDegX81DQY_Fa4kw&code_challenge=Pd8skpbWsP5DOwxDsRHyfT1Ewi6I36Qk1wFY5fTBpxk&code_challenge_method=S256&key_label=furb\nhttp://127.0.0.1:49793/auth?code_challenge=Pd8skpbWsP5DOwxDsRHyfT1Ewi6I36Qk1wFY5fTBpxk&code_challenge_method=S256&key_label=furb\n2026-12-25 17:30:49 /private/tmp/furb-dictation-x2wj42l0/home/openrouter.key\nSigned in to OpenRouter\n'
+    bash59, over: 'http://127.0.0.1:49793/auth?callback_url=http%3A%2F%2Flocalhost%3A49802%2FvpRyQxDzxFu62GLOyHZUnQ&code_challenge=kzh3JDOIGi0BRWIMfxkpGUDy_-2rBwC4eSlUuyRvsLk&code_challenge_method=S256&key_label=furb\nhttp://127.0.0.1:49793/auth?code_challenge=kzh3JDOIGi0BRWIMfxkpGUDy_-2rBwC4eSlUuyRvsLk&code_challenge_method=S256&key_label=furb\n2026-12-25 17:30:46 /private/tmp/furb-dictation-x2wj42l0/home/openrouter.key\nSigned in to OpenRouter\n'
+  
+tailnet: holds (143.3 s, 251 of processor)
+voice-8: holds (133.8 s, 33 of processor)
+voice-10: holds (107.0 s, 27 of processor)
+dictation-14: holds (106.9 s, 15 of processor)
+dictation-16: holds (102.2 s, 15 of processor)
+dictation-8: holds (98.9 s, 13 of processor)
+voice-1: holds (93.3 s, 33 of processor)
+dictation-11: holds (83.8 s, 10 of processor)
