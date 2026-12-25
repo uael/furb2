@@ -1,6 +1,6 @@
 """rest: what furb takes of the machine while nobody types and nothing runs: a window, the daemon of its session with twenty agents, and that of a session at which nobody looks.
 
-  python3 xtask/check/rest.py        the work and the memory of each against its bound, and the control: with texts that stand beside no program each look reads the mark of every file, and while its agents begin the daemon holds more than its bound
+  python3 xtask/check/rest.py        the work and the memory of each against its bound, and the control: with texts that stand beside no program each look of the daemon reads the mark of every file, a window that draws each second takes more than its bound, and while its agents begin the daemon holds more than its own
 
 It counts instructions, in millions a second: a busy Mac does not change them. A core does some 3,000 to 14,000 in a second, so 2 are less than a thousandth of one. The memory is what `footprint` says, in MB."""
 # /// script
@@ -19,7 +19,7 @@ import window
 from judged import LIB, work
 from kills import FURB, ROOT
 
-BOUNDS = {"window": 1.6, "daemon": 4, "alone": 1.0}  # millions of instructions a second. The daemon took 2.3 to 3.1 at loads of 160 to 360, and 5.1 to 5.6 in the control
+BOUNDS = {"window": 12, "daemon": 4, "alone": 1.0}  # millions of instructions a second. The window waits for the system at 0.1, and each look() of a kit, ten seconds after its last answer, draws one frame of some 30: 4 to 7, and 26 in the control. The daemon took 2.3 to 3.1 at loads of 160 to 360, and 5.1 to 5.6 in the control
 HOLDS = {"window": 75, "daemon": 150, "alone": 110}  # MB
 AGENTS, SPAN = 20, 4  # seven looks of the daemon take 3.5 s. The lowest three spans on end count, so what comes each ten seconds counts too
 
@@ -35,6 +35,8 @@ def beside(base, built):
   root = base / "texts"
   for part in "crates/furb-agent/text", "kits", "crates/furb-window/widgets", "crates/furb-agent/interpreter": shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__"))
   if built: shutil.copy2(FURB, root / "furb")
+  else:
+    with (root / "crates/furb-window/widgets/widgets.py").open("a") as page: page.write('\n@wrap("top")\ndef ticks(it):\n  again(1)\n  return it\n')
   return root
 
 def cost(built):
@@ -70,7 +72,7 @@ def main():
     print(f"{name:<8}{got[name]:6.2f} million instructions a second at rest, {most} at most, and {plain[name]:.2f} in the control. It holds {mb[name]:.0f} MB, {HOLDS[name]} at most, and {much[name]:.0f} in the control")
     if got[name] > most: bad.append(f"{name} takes {got[name]:.2f} million instructions a second at rest, over {most}")
     if mb[name] > HOLDS[name]: bad.append(f"{name} holds {mb[name]:.0f} MB at rest, over {HOLDS[name]}")
-  if min(plain["window"] / BOUNDS["window"], plain["daemon"] / BOUNDS["daemon"], much["daemon"] / HOLDS["daemon"]) <= 1: bad.append("the control is not seen: with a look at every file, and with twenty agents that begin, all stays under its bound")
+  if min(plain["window"] / BOUNDS["window"], plain["daemon"] / BOUNDS["daemon"], much["daemon"] / HOLDS["daemon"]) <= 1: bad.append("the control is not seen: with a frame each second, a look at every file, and twenty agents that begin, all stays under its bound")
   print(*(f"FAULT {one}" for one in bad), sep="\n", end="\n" * bool(bad))
   return bool(bad)
 
