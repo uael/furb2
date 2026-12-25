@@ -33,12 +33,16 @@ class Open(Session):
     self.mine, self.seen, self.config, self.can, self.keys, self.took = self.folder / "h/furb.toml", [], {}, [], 0, []
 
   def open(self):
-    self.start()
-    self.link = self.until("socket", 120, self.say)
-    self.link.settimeout(0.05)
-    self.rest = b""
-    self.send({"entries": {}})
-    self.wait("commands", 60, lambda: self.config and self.can)
+    self.start(); self.joins()
+
+  def joins(self):
+    while True:
+      self.link, self.rest, self.config, self.can = self.until("socket", 120, self.say), b"", {}, []
+      self.link.settimeout(0.05)
+      try:
+        self.send({"entries": {}})
+        return self.wait("commands", 60, lambda: self.config and self.can)
+      except ConnectionError: self.link.close()  # Linux lets go of the socket of a killed daemon a moment after its end, since io_uring holds it: who came there is cut and comes again, as a window does
 
   def say(self):
     link = socket.socket(socket.AF_UNIX)
@@ -75,7 +79,14 @@ class Open(Session):
     """Give a command, and take its answer or why it is refused."""
     self.keys += 1
     key = f"c{self.keys}"
-    self.send({"key": key, "to": "", "command": line})
+    for left in 2, 1, 0:
+      try: self.send({"key": key, "to": "", "command": line}); return self.answered(key, line)
+      except ConnectionError as why:  # once in some 500 starts on Linux a link that was served is cut, by a cause that nobody found. A window comes again with the same key, and so does this
+        print(f"the link was cut at {line}: {why}. The daemon {'runs' if self.daemon.poll() is None else 'is gone'}, and its note is {self.note()}. The last lines: {[json.dumps(one)[:160] for one in self.seen[-3:]]}", flush=True)
+        if not left: raise
+        self.joins()
+
+  def answered(self, key, line):
     got = self.wait(f"answer to {line}", 60, lambda: next((x for x in self.seen if key in (x.get("kept"), x.get("refused"))), None))
     if "why" in got: return "refused: " + got["why"]
     if "text" in got: return got["text"]  # what the session did itself, such as a yes to what a folder brings
