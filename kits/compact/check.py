@@ -5,6 +5,7 @@ LINES = {"/remember land what it is for": {"name": "land", "about": "what it is 
 BEGUN = "some = [1]"  # what each door of remember() names
 PROGRAMS = [CHOICE, CHOICE.replace("else []", "else [t[0] for t in history[:4]] if k == 'keep' else []"), "await compact()", "mine = [1]; remember('mine', 'a list')", "remember('mine', on=False)"]
 PLANTS = [
+  ("what a kit does for a compaction goes on once that is stopped", "      if work: work.cancel()\n", ""),
   ("a copy never compacts", "def _begun(*_): me.compact, me.floor, me.must = None, 0, []", "def _begun(*_): pass"),
   ("a choice that a person stopped comes again at each reply", 'max(size, getattr(me, "floor", None) or 0)', "size"),
   ("a small window has the limit of a large one", '(getattr(me, "window", None) or 1e9)', "1e9"),
@@ -105,6 +106,18 @@ def stopped(texts, Walk):
     if choices(): return f"after {ends} the choice comes again at once"
     grown(390_000)
     if len(choices()) != 1: return f"after {ends} a past that grew much has the choices {choices()}"
+
+def halted(texts, Walk):
+  """Who stops a compaction stops what another kit does for it too."""
+  w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", []); heard = []
+  async def works():
+    heard.append("began")
+    try: await w.furb.loop().create_future()
+    except BaseException: heard.append("ended"); raise
+  w.furb.hooks["compact"].append(works)
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('x')", 310_000, {"window": 1_000_000, "keeps": 300}])
+  w.furb.me.compact.cancel(); w.step("tick")
+  if heard != ["began", "ended"]: return f"what it did for the compaction {heard}"
 
 def says(texts, Walk):
   """A person says what must stay: it is in the question, or behind the answer when he says it later, and never in the next one. And he reads what fills the past."""
@@ -437,7 +450,7 @@ def patterns(texts, Walk):
     w.give(next(n for n, a in w.open.items() if "models" in str(a)), rows)
     if w.furb.me.window != reads: return f"{name} reads {reads}, and the agent has {w.furb.me.window}"
 
-SCENES = {"an agent keeps hundreds of names": many, "a choice names its own question": own_question, "others ask at great length": owes, "another model is taken": another, "a limit for one model": limits, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "a key was seen in the work": strange, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
+SCENES = {"a compaction is stopped while a kit works for it": halted, "an agent keeps hundreds of names": many, "a choice names its own question": own_question, "others ask at great length": owes, "another model is taken": another, "a limit for one model": limits, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "a key was seen in the work": strange, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""

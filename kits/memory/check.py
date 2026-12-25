@@ -590,6 +590,9 @@ def away(texts, Walk):
   w.disk.update({"wide": long.replace("line", "  line"), "own": "3"}); w.do("say('so far')"); comes(5)
   if "wide (1800 lines, in their spaces alone)" not in told()[len(so_far):]: return f"that a formatter alone went over a file is not said: {told()[len(so_far):]}"
   if "own\n@@ line 1 @@\n-2\n+3" not in told()[len(so_far):]: return f"what another one changed in a file that it made is not told: {told()[len(so_far):]}"
+  so_far = told(); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('long')", 100])
+  w.disk["other"] = "one\n2\n5\n"; w.now += 1801; w.settle()
+  if "+5" not in told()[len(so_far):]: return f"a command ended after half an hour, and it does not read what others changed meanwhile: {told()[len(so_far):]}"
 
 def cut(texts, Walk):
   """A compaction keeps the part that shows one file, and what others changed there since, also when that was told before, is told again with the next turn. Of a file whose part went nothing is told."""
