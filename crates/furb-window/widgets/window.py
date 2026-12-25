@@ -1353,7 +1353,6 @@ def asks_keys():
 def pressed(name):
   """A press on a thing. The function of its first word takes it, else the newest dialog or key that asked for a click."""
   what, _, rest = name.removeprefix("tell ").partition(" ")  # a large ground takes a press and lights nothing
-  if what == "float" or what != "key" and dialogs and getattr(dialogs[-1], "shuts", lambda _: False)(what): return  # beside what stands over the page a press shuts that alone
   me.tip = None
   emit("pressed", name)
   f = sorts("click").get(what)
@@ -1418,7 +1417,9 @@ def receive(kind, *x):
     case ["key", name]: press(name, over=True)
     case ["type", said]: press("type", said, over=True)
     case ["paste", said]: press("paste", plain(said.replace("\r\n", "\n").replace("\r", "\n")), over=True)
-    case ["click", name, *_]: pressed(name)
+    case ["click", name, *_]:  # beside what stands over the page a press of his shuts that alone
+      what = name.removeprefix("tell ").partition(" ")[0]
+      if what != "float" and (what == "key" or not (dialogs and getattr(dialogs[-1], "shuts", lambda _: False)(what))): pressed(name)
     case ["rest", name]:
       me.rests = name
       tipped()
