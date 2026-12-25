@@ -95,6 +95,12 @@ def lit(change):
   h.asks("Which database?"); h.step(); now = p.found()
   assert now[0].name == "Answer main" and now[p.pick].name == was, (was, now[p.pick].name)
 
+def first(change):
+  """What fits a word of his best is lit as soon as it comes, also above a row that stood first until then: a session that came late left the search lit, and enter ran that."""
+  h = Hand(change); h.key("ctrl+p"); h.types("answer main"); h.step(); p = h.own["palette_"](); was = p.found()[p.pick].name
+  h.asks("Which database?"); h.step(); now = p.found()
+  assert was != "Answer main" == now[p.pick].name, (was, now[p.pick].name)
+
 def opened(change):
   """Settings that an agent opens while he writes take none of his keys before tab, and his message goes out."""
   h = Hand(change); h.line(config=config("alpha")); h.types("please stop")
@@ -120,6 +126,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (digit, (), {W: [("    if me.now - at < 2: said = was + said", "    if 0: said = was + said")]}), (digit, ("choose",), {CHOOSE: [("return press(key, typed + x[0])", "return press(key, x[0])")]}),
   (refused, (), {W: [("    keeps(str(own))", "    pass"), ("    elif not by.text: by.text", "    elif 0: by.text")]}),
   (presses, None, {W: [('def _(_): opens_list("model")', 'def _(_): fill("/model ")')]}), (lit, None, {P: [("self.pick = names_.index(self.saw[1])", "pass")]}),
+  (first, None, {P: [("(self.pick or not self.value) and self.saw and", "self.saw and")]}),
   (opened, None, {K: [("d.on, d.asks = me.acting, not me.acting", "pass")]}), (fields, None, {W: [("now.form.edit is None and now.form.update(", "now.form.update(")]}),
   (waits, None, {"crates/furb-window/widgets/side.py": [("max(min([a.at for a in on] or open_), getattr(", "max(min([a.at for a in on] or open_), 0 and getattr(")]}),
 ]
