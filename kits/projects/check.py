@@ -61,6 +61,20 @@ def lists_all(w):
   finally: furb("--in", ids["Saw the wood"], "stop")  # what runs there holds the end of this play
 
 
+def seeks(w):
+  """ctrl+r lists all that he sent in the sessions of his project, the newest first and each once, with the name of another session and how much more it holds. It begins with what he wrote when something holds that. A few words find one, ctrl+r goes to the next, enter puts it into the input, where the arrow goes on from it, and esc brings his draft."""
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  w.until("to main +script"); w.type("\x12"); w.until("You sent nothing yet")
+  (w.base / "shop").mkdir(); furb("sessions", "rename", red := furb("sessions", "new", str(w.base / "shop")), "Red")
+  for said in ("Paint the door\nand wait for the\nsecond coat", "Saw the wood"): furb("--in", red, "say", said)
+  new = type(w)(w.base, 66, 45, words=("--in", furb("sessions", "new", str(w.base / "shop"))))
+  new.until("to main +script"); new.rest(2); new.type("Sand the door\r"); new.until("welcome"); new.rest(1); new.type("half a wo"); new.until("┃ half a wo")
+  new.type("\x12"); new.until("Search what you sent in this project"); new.until(r"(?s)Sand the door *\n.*Saw the wood +Red *\n.*Paint the door +Red +\+2 lines"); new.until("1 of 3"); new.shown("seeks")
+  new.type("\x12"); new.until("2 of 3"); new.type("coat wait"); new.until("1 of 1"); new.until("and wait for the +Red"); new.shown("seeks_found")
+  new.type("\r"); new.until("┃ Paint the door"); new.until("3 of 3  from Red"); new.type("\x1b"); new.until("┃ half a wo"); new.until(r"(?s)\A(?!.*3 of 3)")
+  new.type("\x15saw"); new.until("┃ saw"); new.type("\x12"); new.until("1 of 1"); new.type("\r"); new.until("┃ Saw the wood"); new.type("\x1b[B"); new.until("1 of 3"); new.until("┃ Sand the door"); new.kill()
+
+
 def holds_all(w):
   """A pause from the list holds the whole session, also when he spoke last to another agent there, and one press lets all of it go on, also an agent that was paused alone. A session that asks him keeps its row where the list has no place for all."""
   w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
@@ -133,5 +147,5 @@ def tends(w):
   picks(" birch +idle", "retire it"); w.until("Retire birch"); w.type("\r"); w.until(r"(?s)\A(?!.* birch +idle)"); w.until(" yew +idle")
 
 
-WINDOWS = {"arranges": ('say("You are welcome.")', arranges), "nowhere": ('say("You are welcome.")', nowhere), "tends": ('say("It is said.")', tends), "holds_all": ('say("You are welcome.")', holds_all), "trashes": ('say("You are welcome.")', trashes), "lists_all": ('say("You are welcome.")', lists_all)}
-WINDOW_PLANTS = {"holds_all": ("asks(one)) for one in unfolded(name", "False) for one in unfolded(name"), "lists_all": ('    a.sign = signed(one)', '    a.sign = ("  ", "")'), "trashes": ("'its files go along'}\"): does", "'its files go along'}\") and not id: does"), "nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'), "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'), "arranges": ('or not one["archived"] and one["id"] not in told.away or', "or True or")}
+WINDOWS = {"arranges": ('say("You are welcome.")', arranges), "nowhere": ('say("You are welcome.")', nowhere), "tends": ('say("It is said.")', tends), "holds_all": ('say("You are welcome.")', holds_all), "trashes": ('say("You are welcome.")', trashes), "lists_all": ('say("You are welcome.")', lists_all), "seeks": ('say("You are welcome.")', seeks)}
+WINDOW_PLANTS = {"seeks": ('@key("ctrl+r")', '@key("alt+f9")'), "holds_all": ("asks(one)) for one in unfolded(name", "False) for one in unfolded(name"), "lists_all": ('    a.sign = signed(one)', '    a.sign = ("  ", "")'), "trashes": ("'its files go along'}\"): does", "'its files go along'}\") and not id: does"), "nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'), "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'), "arranges": ('or not one["archived"] and one["id"] not in told.away or', "or True or")}

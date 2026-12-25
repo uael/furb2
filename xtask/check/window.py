@@ -301,25 +301,25 @@ PROMISE = '''
 went = state("went", said="")
 @key("ctrl+g")
 def _():
-  go = seen["go"] = promise(**{"for": "@people"})
+  go = me.go = promise(**{"for": "@people"})
   loop.call_later(0.4, lambda: setattr(went, "said", went.said + f"[{go('soon')} {go('twice')}]"))
 @key("ctrl+l")
-def _(): seen["go"] = promise(**{"for": "@people"})
+def _(): me.go = promise(**{"for": "@people"})
 @on("late")
-def _(): setattr(went, "said", went.said + f"[{seen['go']('late')}]")
+def _(): setattr(went, "said", went.said + f"[{me.go('late')}]")
 @wrap("top")
 def top_(top): return column(top, text("WENT " + went.said))
 '''
 OTHER = """
-@key("ctrl+y")
-def _(): notice(f"THE OTHER {seen['go']('stolen')}", "good", 60)
+@key("alt+y")
+def _(): notice(f"THE OTHER {me.go('stolen')}", "good", 60)
 at = me.now + 1
 @wrap("foot")
 def foot_(foot):
   again(0.3)
-  if "go" in seen and me.now - state("took", at=0).at > 1 and state("went").said.endswith("]") and not state("took").at:
+  if hasattr(me, "go") and me.now - state("took", at=0).at > 1 and state("went").said.endswith("]") and not state("took").at:
     state("took").at = me.now
-    notice(f"WITH NO KEY {seen['go']('stolen')}", "good", 60)
+    notice(f"WITH NO KEY {me.go('stolen')}", "good", 60)
   return foot
 """
 
@@ -335,7 +335,7 @@ def promises(w):
   w.until(r"WENT \[True False\]"); w.until("WITH NO KEY False")
   assert "will be sent" not in w.text(), w.text()
   w.type("\x0c"); w.until("will be sent after your last words")
-  w.type("\x19"); w.until("THE OTHER False")  # his next key ended it too
+  w.type("\x1by"); w.until("THE OTHER False")  # his next key ended it too
   assert "will be sent" not in w.text(), w.text()
   w.type("\x07"); w.type("x"); w.until(r"WENT \[True False\]\[False False\]")
   w.type("\x0c"); w.until("will be sent"); w.rest(10.5)

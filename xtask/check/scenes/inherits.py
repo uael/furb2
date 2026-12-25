@@ -1,6 +1,6 @@
 import os, signal, struct, subprocess
 WORDS = 'say("heard")'
-PLANT = '@wrap("sent elsewhere")\ndef _(those): return None\n'
+PLANT = '@wrap("all sent")\ndef _(those): return {}\n'
 
 def inherits(w):
   """What he sent in the other sessions of a project comes back in a new one, by the arrows with the name of its session, as the grey rest and after a kill. Nothing comes of another project, of a session that he removed, or of a line with a key in it, and what he sends there himself comes first."""

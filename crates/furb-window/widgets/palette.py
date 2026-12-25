@@ -43,7 +43,7 @@ def fits(word, one):
 class Palette(Dialog):
   """The list while open. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
   of = stem = had = only = ""
-  first, saw = 0, None  # saw: the place of the lit row and what it is
+  first, saw, gives = 0, None, None  # saw: the place of the lit row and what it is. gives: the list of a kit
   def sets(self, value): self.value, self.caret, self.pick, self.first, self.saw = value, len(value), 0, 0, None
   def goes(self, n): self.of, self.stem, self.had = n, "", self.value; self.sets("")
   def begins(self, n): return self.goes(n) if any(w["must"] for w in usage()[n][0]) else self.runs(f"/{n}")
@@ -65,7 +65,7 @@ class Palette(Dialog):
     if typed_ and all(typed_ != one.name for one in made): made.append(deed(f"Use “{short(typed_, 40)}” as typed", lambda: self.runs(f"/{self.of} {self.stem}{typed_}"), f"/{self.of}"))
     return made
   def found(self):
-    if self.of: return self.choices()
+    if self.of or self.gives: return self.gives(self.value) if self.gives else self.choices()
     every, words_ = show("deeds") or [], self.value.lower().split()
     if self.only: every = [one for one in every if one.group == self.only]
     if self.only and not words_: return every
@@ -104,7 +104,7 @@ class Palette(Dialog):
   def does(self, one):
     if not self.of:
       id = one.slash or one.name
-      if one.group not in ("Settings", "Sessions") and one.name[:1] not in "“": lately.used = [id, *[u for u in lately.used if u != id]][:12]
+      if one.group not in "Settings Sessions Messages" and one.name[:1] not in "“": lately.used = [id, *[u for u in lately.used if u != id]][:12]
       if not (one.stays and self.only) and (one.slash[:1] != "/" or one.group in ("", "Settings")): self.end(None)
     one.does()
   def __call__(self, name, *x):
@@ -115,7 +115,7 @@ class Palette(Dialog):
       case "enter" if not self.of and self.value and comes_late(): notice("Your sessions come into this list in a moment. Press enter once you see them", "hint")
       case "enter" if those: self.does(those[self.pick % len(those)])
       case "click" if x[0].startswith("choose ") and int(x[0][7:]) < len(those): self.does(those[int(x[0][7:])])
-      case "up" | "down" if those: self.pick = (self.pick + (1 if name == "down" else -1)) % len(those)
+      case "up" | "down" | "ctrl+r" if those: self.pick = (self.pick + (-1 if name == "up" else 1)) % len(those)
       case "tab" if those and not self.of and (also := those[self.pick % len(those)].also): also()
       case "wheelup" | "wheeldown" | "pageup" | "pagedown" if those: self.pick = max(0, min(len(those) - 1, self.pick + (3 if name[:5] == "wheel" else 8) * (1 if name.endswith("down") else -1)))
       case "enter" | "click" | "up" | "down" | "tab" | "shift+tab": pass
@@ -124,10 +124,10 @@ class Palette(Dialog):
         if name in ("type", "paste", "backspace", "ctrl+u"): self.pick, self.first, self.saw = 0, 0, None
 
 @widget("lists")
-def lists(group, hint, find=""):
-  """Open the list with the things of one group alone, as a kit does for those that it adds by deed()."""
+def lists(group, hint, find="", gives=None):
+  """Open the list with one group alone: what a kit adds by deed(), or what its gives() makes of the words that he types."""
   one = Palette("", [], hint=hint)
-  one.only = group
+  one.only, one.gives = group, gives
   if find: one.sets(find)
   one.on = True
 
@@ -170,7 +170,7 @@ def listed_deeds(below):
   if here < p.first + 1: p.first = max(0, here - (lines[here - 1][1] is None if here else 0))
   if here >= p.first + high: p.first = here - high + 1
   p.first = max(0, min(p.first, len(lines) - high))
-  roomy = me.width >= 90
+  roomy = me.width >= 90 and not p.gives
   tells_, keys_ = (max((len(one.tells[k]) if one.tells else 14 for one in those), default=0) + 2 for k in (0, 1)) if p.only else (14, 9)  # a list of one group gives what its columns leave to what each is for
   def drawn_(one, n):
     if n is None: return text((one, "faint"), lead="  ") if isinstance(one, str) else text((one[0], "dim"), lead=[one[1]], cut=True)

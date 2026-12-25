@@ -1571,7 +1571,7 @@ def steered(agent, person, soon):
   if me.beside and here and any(one[0] == who for one in show("accounts", breadth() - 4) or []): who = ""  # the side marks it there
   said = [one for one in show("steers", agent, person) or [] if isinstance(one, (tuple, list))]
   if draft.python: said, who = said[:2], ""  # no model reads it
-  ways = [("  Prompt  ", "dim" if draft.python else "bold mark", "mode prompt"), ("  Python  ", "bold mark" if draft.python else "dim", "mode python"), (" " + keyed("ctrl+r"), "faint", "mode prompt" if draft.python else "mode python"), (" " * (6 if me.width >= 90 else 3), "")]
+  ways = [("  Prompt  ", "dim" if draft.python else "bold mark", "mode prompt"), ("  Python  ", "bold mark" if draft.python else "dim", "mode python"), (" " + keyed("ctrl+y"), "faint", "mode prompt" if draft.python else "mode python"), (" " * (6 if me.width >= 90 else 3), "")]
   if who: left_ = me.width - 2 * edge() - 16 - sum(len(str(one[0])) for one in [*ways, *said]); who = short(who, left_) if left_ >= 8 else ""  # who answers and how much it thinks stand whole, and the account has what is left
   rows = ["", text(*ways, *said, right=soon or (f"  account {who}" if who else "", "faint", "model"), cut=True)]
   if me.whole and here and not soon: me.shown["steers"] = rows
@@ -1742,7 +1742,7 @@ def runs_it():
   leaves_by()
   save()
 
-@key("ctrl+r")
+@key("ctrl+y")
 def switch():
   """The input takes words, or Python that runs in the agent of this view. Each keeps its own draft."""
   draft.other, text_ = whole(draft.text), draft.other
@@ -1752,7 +1752,7 @@ def switch():
 def _(which):
   if (which == "python") != bool(draft.python): switch()
 @tip("mode")
-def _(which): return [("Python that runs in this agent, with all its names" if which == "python" else "words for this agent", ""), (f"   press or {keyed('ctrl+r')} " + ("changes to it" if (which == "python") != bool(draft.python) else "changes to the other"), "faint")]
+def _(which): return [("Python that runs in this agent, with all its names" if which == "python" else "words for this agent", ""), (f"   press or {keyed('ctrl+y')} " + ("changes to it" if (which == "python") != bool(draft.python) else "changes to the other"), "faint")]
 
 @key("tab")
 def tab():

@@ -2,7 +2,7 @@
 
 by = state("put by", text="", python=False)  # the draft that he put aside, and whether it is Python
 now.sought, now.missed = [], 0.0  # what the arrows go through, and until when the row says that nothing fits
-SECRET = re.compile("|".join((  # a line with one of these is for once, and no file should hold it
+SECRET = me.secret = re.compile("|".join((  # a line with one of these is for once, and no file should hold it
   r"\b(?:sk|pk|rk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}", r"\b(?:AKIA|AIza|eyJ)[\w-]{12,}", r"-----BEGIN [A-Z ]*PRIVATE KEY",  # a key by its form
   r"(?i:\b(?:api[_-]?key|token|secret|password|passwd|bearer)\b)[\"']?\s*[:=\s]\s*[\"']?(?=[^\s\"']*\d)[^\s\"']{8,}",  # a word that names one, and what follows it
   r"(?<![\w/.])(?=\w*[a-z])(?=\w*[A-Z])(?=\w*\d)\w{32,}(?![\w/.])", r"://[^/\s:@]+:[^/\s@]+@")))  # a key, and a login in an address
@@ -21,13 +21,8 @@ def keeps(said):
 
 def sent_(said):
   """What he sent of the kind that he writes now, the newest last: Python that he ran, or words. After a slash, both."""
-  those = [*elsewhere_(), *past.said]
-  if draft.python: return [p[5:] for p in those if p.startswith("/run ")]
-  return those if said[:1] == "/" else [p for p in those if not p.startswith("/run ")]
-def elsewhere_():
-  """What he sent in the other sessions of the project alone, each text with the id of its session, the oldest first. A kit gives it."""
-  mine = {*past.said}
-  return {p: id for p, id in (show("sent elsewhere", SECRET) or {}).items() if p not in mine}
+  return [p[5 * draft.python:] for p in all_sent() if draft.python == p.startswith("/run ") or said[:1] == "/" and not draft.python]
+def all_sent(): return show("all sent") or dict.fromkeys(past.said, "")  # each with the id of its session. A kit brings those of the others
 
 failed_ = state("failed", lines=[])  # the commands of his whose last run failed
 @on("ran")
@@ -40,6 +35,7 @@ def fails(p):
   if me.may != "command" or not me.linked: return False
   return any(not look(files=[path], most=1) for path in PATHS_IN.findall(p)[:4])
 
+@once
 def rest():
   """What followed the last time that he began so, in the newest line that still leads somewhere. One with his very capitals goes first."""
   text_, low, n = draft.text, draft.text.lower(), len(draft.text)
@@ -67,6 +63,10 @@ def older(step):
   if back != draft.back: fill(now.sought[-back] if back else draft.held)
   draft.back = back
 
+@widget("brings")
+def brings(p):
+  """Put one of those that he sent into the input. His draft waits as it does for the arrows, which go on from there."""
+  older(0); now.sought = sent_("/"); fill(p); draft.back = len(now.sought) - now.sought.index(p)
 def leaves_by():
   """What he wrote went out, so the draft that waited has its place again."""
   draft.back = 0
@@ -83,7 +83,7 @@ def lays_by():
 def quiet():
   """One word at the end of the row under the input, on what he can bring back."""
   if 0 < draft.back <= len(reached()):
-    of = next((headed(one) for one in siblings.rows or [] if one["id"] == elsewhere_().get("/run " * draft.python + whole(draft.text))), "")
+    of = next((headed(one) for one in siblings.rows or [] if one["id"] == all_sent().get("/run " * draft.python + whole(draft.text))), "")
     return (f"{draft.back} of {len(now.sought)}" + f"  from {short(of, 24)}" * bool(of), "faint")
   if now.missed > me.now: again(now.missed - me.now); return ("nothing you sent fits" if draft.text else "you sent nothing yet", "faint")
   if rest(): return [("→", "dim", "key right"), (" accept", "faint", "key right")]

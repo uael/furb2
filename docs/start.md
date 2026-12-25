@@ -36,7 +36,7 @@ When furb begins other agents, they stand in the side. Press one, and you see it
 
 ## 6. Try its Python
 
-Ctrl+R turns the input into a line of Python that runs in the module of the agent, with every name that it has bound. Look into a value, or call a function that it wrote.
+Ctrl+Y turns the input into a line of Python that runs in the module of the agent, with every name that it has bound. Look into a value, or call a function that it wrote.
 
 ## 7. Take another model
 

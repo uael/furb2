@@ -252,7 +252,7 @@ def commands(he):
 @part
 def python(he):
   """The box for Python has the colors of Python."""
-  he.does("press=Python +⌃R", 'keys=x = [len(w) for w in "a b".split()]  # sum')
+  he.does("press=Python +⌃Y", 'keys=x = [len(w) for w in "a b".split()]  # sum')
   rows = he.rows(); line = next((row for row in rows if "len(w)" in "".join(c[0] or "" for c in row)), [])
   he.keeps("python")
   if he.law(line, "python", "what is typed in the box for Python does not stand there"):

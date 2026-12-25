@@ -752,6 +752,7 @@ lines = [
   { says = "The grey rest also brings lines from other sessions of the same project.", run = "window:inherits", at = "crates/furb-window/widgets" },
   { says = "The words that he looks for are marked in each message that the key up brings.", at = "crates/furb-window/widgets" },
   { says = "Behind the last word of this session the key up goes on through other sessions of the same project.", run = "window:inherits", at = "crates/furb-window/widgets" },
+  { says = "One key lists all that he sent in the sessions of the project, the newest first and each once. A few words find one, and enter puts it into the input, where his draft waits behind it.", run = "window:seeks", at = "kits/projects" },
 ]
 
 [[story]]

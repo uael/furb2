@@ -5,7 +5,7 @@
 ## A flow
 
 - A fault that you see becomes a flow that fails, and lands with its line of `docs/stories.toml` before the repair. Play it outside of the tree first: `eye.py flow PATH.toml out=FOLDER`, and look once at the image of each stand-in: a control held for hours on a script that had stopped at its first line.
-- A press goes to the first place of its words, so name the neighbor too: `press=Python +⌃R`. `until=` also finds its words in the program on the screen, so a script writes them in two parts: `say("Two " + "doors")`.
+- A press goes to the first place of its words, so name the neighbor too: `press=Python +⌃Y`. `until=` also finds its words in the program on the screen, so a script writes them in two parts: `say("Two " + "doors")`.
 - The last program of a script runs again at each later reply: end it with `---` and `pass`. A finished program folds into one row: press that row first.
 - With the kit `wishes` an agent that rests with open wishes is asked once more by itself, so the next program of the script runs before he types: give it a `say("Say " + "go.")` there and wait for that. A wish ends at a whole second, so one that is proved within the second of its message stands above it: `await asyncio.sleep(1.2)` before the first `prove_wish()`.
 - A message waits as `queued` only while two replies are written, since the first words behind one are asked for at once beside it.

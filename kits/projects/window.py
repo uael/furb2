@@ -307,7 +307,7 @@ def _(_): return [("this session   ", ""), (f"click to open {me.first}", "faint"
 
 # What he sent in the other sessions of this project, for the arrow up and the grey rest in this one.
 
-sent = types.SimpleNamespace(at=0.0, got=[], those=None)
+sent = types.SimpleNamespace(at=0.0, got=[], those=None, mine=None, all=None)
 @on("drawn")
 def _(*_):
   """It is asked for once the page stands, so nothing waits for it, and again after ten minutes in which something is drawn."""
@@ -317,7 +317,45 @@ def _(*_):
   sent.at, sent.got, sent.those = me.now, got.get("said", []), None
   seen.pop(json.dumps({"kit": "projects", "said": said}), None)  # it is 200,000 letters, and stands here now
 
-@widget("sent elsewhere")
-def _(secret):
-  if sent.those is None: sent.those = {text_: id for text_, id in reversed(sent.got) if not secret.search(text_)}
-  return sent.those
+@widget("all sent")
+def all_sent():
+  """What he sent in the project with the ids of the sessions, the oldest first. What he sent here has none and stands last. Each key asks for it, so it is made once."""
+  mine = state("past").said or []
+  if sent.those is None: sent.those, sent.mine = {text_: id for text_, id in reversed(sent.got) if not me.secret.search(text_)}, None
+  if sent.mine is not mine: here = dict.fromkeys(mine, ""); sent.mine, sent.all = mine, {**{text_: id for text_, id in sent.those.items() if text_ not in here}, **here}
+  return sent.all
+
+# The list behind ctrl+r: all of it, found by its words.
+
+sought = types.SimpleNamespace(key=None, got=[])
+def one_sent(said, whose, words):
+  """A row of that list: the line that holds most of his words, the name of the session, and how many lines more it has."""
+  rows = [" ".join(row.split()) for row in said.splitlines() if row.strip()]
+  line = max(rows, key=lambda row: sum(word in row.lower() for word in words))
+  if (at := min((at for word in words if (at := line.lower().find(word)) >= 0), default=0)) > 40: line = "…" + line[at - 20:]
+  one = deed(line[:200], lambda: show("brings", said), f" {said}", " ".join(rows)[:400] if len(rows) > 1 or len(line) > 200 else "", group="Messages", tells=(whose, f"+{plural}" if (plural := many(len(rows) - 1, "line")) and len(rows) > 1 else ""), says=("put it in", ""))
+  one.lit = {k for word in words if (at := one.name.lower().find(word)) >= 0 for k in range(at, at + len(word))}
+  return one
+def gives(said):
+  """What he sent that holds each of these words, the newest first. It is worked out once for each search."""
+  python, called = state("draft").python, {one["id"]: one["called"] for one in show("siblings") or []}
+  if (key_ := (said, python, sent.at, len(called))) != sought.key:
+    words = said.lower().split()
+    those = [(text_[5 * python:], id) for text_, id in reversed(all_sent().items()) if not python or text_[:5] == "/run "]
+    sought.key, sought.got = key_, [one_sent(text_, short(called.get(id, ""), 20), words) for text_, id in [one for one in those if all(word in one[0].lower() for word in words)][:200]]
+  return sought.got
+@command
+def history(find=""):
+  """Search what you sent in this project, and put it into the input again. ctrl+r does the same."""
+  sought.key = None
+  if not gives(""): return notice("You sent nothing yet. What you send can be found here")
+  show("lists", "Messages", "Search what you sent in this project", find, gives)
+@key("ctrl+r")
+def _():
+  """It begins with what he wrote, when something that he sent holds that."""
+  draft = state("draft")
+  if me.may == "read": return False
+  said = " ".join((draft.held if draft.back else draft.text).split())
+  history(said if said and gives(said) else "")
+@wrap("offers")
+def _(below): return [*below[:1], ("ctrl+r", "search", "ctrl+r"), *below[1:]] if below and state("draft").back else below
