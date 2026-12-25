@@ -1006,12 +1006,12 @@ way = [
   "He changes one, and it acts at once.",
 ]
 lines = [
-  { says = "He looks through the settings and leaves with nothing changed.", run = "flows:settings", at = "crates/furb-window/widgets" },
+  { says = "He looks through the settings and leaves with nothing changed.", run = "flows:settings", at = "kits/preferences" },
   { says = "Each setting can be changed by saying it, in the window, by a command and in its file, and acts within a second.", run = "config-easy", at = "crates/furb-config" },
-  { says = "A setting with parts, such as an account, is filled in as a form, and each shows what it is for.", run = "flows:form-setting", at = "crates/furb-window/widgets" },
+  { says = "A setting with parts, such as an account, is filled in as a form, and each shows what it is for.", run = "flows:form-setting", at = "kits/preferences" },
   { says = "He says once which exit codes of a command are no failure, and each agent goes on.", run = "paid: teach:exits", at = "crates/furb-agent/text" },
   { says = "What asks him for a key or a token that only he can make says step by step where he makes it and where he puts it.", run = "flows:key-page", at = "crates/furb-window/widgets" },
-  { says = "The settings are one calm page in groups, one for each kit, with a search, and each value is changed in its own row by a choice, a switch or a word.", run = "flows:sets-values", at = "crates/furb-window/widgets" },
+  { says = "The settings are one calm page in groups, one for each kit, with a search, and each value is changed in its own row by a choice, a switch or a word.", run = "flows:sets-values", at = "kits/preferences" },
   { says = "A model that cannot answer yet says why in the list of models, and enter leads to what makes it ready.", run = "window:versions", at = "crates/furb-window/widgets" },
   { says = "One list shows the skills that are on with their size, then each other one with what it is for: a word of that finds it, there and behind $, and a key turns it on or off.", run = "window:lists_skills", at = "kits/skills" },
 ]

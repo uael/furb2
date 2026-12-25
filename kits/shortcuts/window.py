@@ -92,7 +92,7 @@ NONE = {"type", "paste", "click", "*", "wheelup", "wheeldown", "back", "forward"
 
 def keys_():
   """Each key that does something now, by its group. Those of one function are one row, and a kit says in the first line of its docstring what its key does."""
-  those, by = {**sorts("over"), **sorts("key")}, {}
+  those, by = {**sorts("over"), **{one: TAKES.get(one) or REACHES[one] for one in {**REACHES, **TAKES}}, **sorts("key")}, {}
   known = {one: (group, words) for group, all_ in KEYS.items() for one, words in all_.items()}
   for one, f in those.items():
     if one not in NONE and one not in known: by.setdefault(f, []).append(one)

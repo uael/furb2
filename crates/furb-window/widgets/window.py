@@ -568,6 +568,54 @@ def words_changed(old, new):
   steps = [("".join(a[i:j]), "".join(b[k:l]), op != "equal") for op, i, j, k, l in found.get_opcodes()]
   return [(was, "minusword" * on) for was, _, on in steps if was], [(now_, "plusword" * on) for _, now_, on in steps if now_]
 
+def valued(k):
+  """The value of a setting in words. Of a secret there is only the place where it stands."""
+  v = k["value"]
+  if k["type"] == "secret" and isinstance(v, dict): return ", ".join(f"in the {dict(env='variable').get(w, w)} {at}" for w, at in v.items())
+  if isinstance(v, bool): return "yes" if v else "no"
+  if isinstance(v, list): return ", ".join(map(str, v if k["type"] != "list of tables" else [len(v)] if v else [])) or "none"
+  if k["type"] == "table": return ", ".join(f"{key} {valued({'type': 'secret', 'value': one})}" for key, one in [*v.items()][1:])
+  if isinstance(v, float) and v.is_integer(): v = int(v)
+  if (told_ := k.get("words") or {}) and (one := told_.get(str(v), told_.get("*"))): return one.replace("*", str(v))
+  if k["type"] == "percent": return f"{v} %"
+  if k["type"] == "seconds": return many(v, "second") if v < 120 or v % 60 else many(v // 60, "minute")
+  if isinstance(v, int): return f"{v:,}"
+  return v if isinstance(v, str) and v else "none" if v in (None, "") else json.dumps(v, ensure_ascii=False)
+
+def choices(k):
+  """What a setting can be, when that is one of a few words."""
+  if k["type"] == "yes or no": return ["true", "false"]
+  return k["type"].split(" or ") if " or " in k["type"] else []
+
+# A key that edits a text, for each field in which a person writes: the draft, a dialog, a setting and the answer to a question.
+def joined(c): return c in "\u200d\ufe0f\u20e3" or "\u0300" <= c <= "\u036f" or "\U0001f3fb" <= c <= "\U0001f3ff"
+def beside(text, at, step):
+  """The place one sign before or after another. A sign can hold several characters, as some emoji do."""
+  at += step
+  while 0 < at < len(text) and (joined(text[at]) or text[at - 1] == "\u200d"): at += step
+  return min(max(at, 0), len(text))
+def jump(text, at, step):
+  """The place one word before or after another."""
+  while 0 <= at - (step < 0) < len(text) and not text[at - (step < 0)].isalnum(): at += step
+  while 0 <= at - (step < 0) < len(text) and text[at - (step < 0)].isalnum(): at += step
+  return at
+REACHES = {"left": lambda said, at: beside(said, at, -1), "right": lambda said, at: beside(said, at, 1),
+  "alt+left": lambda said, at: jump(said, at, -1), "alt+right": lambda said, at: jump(said, at, 1),
+  "home": lambda said, at: said.rfind("\n", 0, at) + 1, "end": lambda said, at: (said + "\n").find("\n", at)}
+for to_, names_ in {"alt+left": "ctrl+left alt+b", "alt+right": "ctrl+right alt+f", "home": "ctrl+a super+left", "end": "ctrl+e super+right"}.items():
+  REACHES |= dict.fromkeys(names_.split(), REACHES[to_])
+TAKES = {"backspace": "left", "shift+backspace": "left", "delete": "right", "ctrl+u": "home", "super+backspace": "home", "ctrl+k": "end",
+  **dict.fromkeys(("alt+backspace", "ctrl+w", "ctrl+backspace"), "alt+left"), **dict.fromkeys(("alt+delete", "alt+d"), "alt+right")}
+def edits(said, at, name, new="", *_):
+  """What such a key does to a text: the part that goes and what comes there, with the caret behind it. None for any other key."""
+  if name in ("type", "paste"): return at, at, new
+  if name in TAKES: return *sorted((at, REACHES[TAKES[name]](said, at))), ""
+  if name in REACHES: return REACHES[name](said, at), REACHES[name](said, at), ""
+def edit_by(said, at, *key):
+  """A text and its caret after a key, and both as they were when it edits nothing."""
+  lo, hi, new = edits(said, at, *key) or (at, at, "")
+  return said[:lo] + new + said[hi:], lo + len(new)
+
 half = state("half", texts={})  # what he wrote in a dialog of several rows and did not give yet
 class Dialog:
   """A question of this window. One that a key or a click opened takes the keys. Any other waits for tab or a click, so typing goes on."""
@@ -596,13 +644,10 @@ class Dialog:
         rows, n, at = self.value.split("\n"), lo.count("\n"), len(lo.rpartition("\n")[2])
         n = min(max(n + (1 if name == "down" else -1), 0), len(rows) - 1)
         self.caret = sum(len(row) + 1 for row in rows[:n]) + min(at, len(rows[n]))
-      case "home" | "end" if self.options is None: self.caret = len(lo) - len(lo.rpartition("\n")[2]) if name == "home" else len(lo) + len(hi.partition("\n")[0])
       case "shift+enter" | "ctrl+j" | "alt+enter" if self.lines: self.value, self.caret = lo + "\n" + hi, self.caret + 1
-      case "type" | "paste": self.value, self.caret, self.pick = lo + x[0] + hi, self.caret + len(x[0]), 0
-      case "backspace" if lo: self.value, self.caret, self.pick = lo[:-1] + hi, self.caret - 1, 0
-      case "left": self.caret = max(self.caret - 1, 0)
-      case "right": self.caret = min(self.caret + 1, len(self.value))
-      case "ctrl+u": self.value, self.caret = hi, 0
+      case _:
+        was = self.value; self.value, self.caret = edit_by(was, self.caret, name, *x)
+        if self.value != was: self.pick = 0
     if self.lines and self in dialogs: half.texts = {**dict([*half.texts.items()][-20:]), self.of: self.value}
 
 async def choose(title, options):
@@ -801,7 +846,7 @@ def clock(at):
   return time.strftime("%H:%M" if then[:3] == today[:3] else "%a %H:%M" if abs(at - me.now) < 6 * 86400 else f"{then[2]} %b" + " %Y" * (then[0] != today[0]), then)
 def when(at): return time.strftime("%H:%M:%S" if clock(at)[2:3] == ":" else "%a %d %b %Y %H:%M:%S", time.localtime(at + me.offset))  # whole, for what the pointer tells
 where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and how many of its rows are below, or None at the end
-now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, aim=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
+now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, aim=None, looks=False, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
 def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k" if n < 1_000_000 else f"{n / 1_000_000:.1f}M".replace(".0M", "M")
 def breadth():
   """How wide the list of agents and the context are, which stand in one column."""
@@ -1033,8 +1078,8 @@ def behind():
 
 def more():
   """Ask for what this view showed before what is here. Main has in it what others told people, by its time, so no gap stands there."""
-  if me.linked and not me.asking and behind(): me.asking = view.agent; do("send", {"view": view.agent, "before": me.past.get(view.agent), "most": PIECE})
-PIECE = 300  # rows: some screens of a page, so to open and to scroll cost the same in each session
+  if me.linked and not me.asking and behind(): me.asking = view.agent; do("send", {"view": view.agent, "before": me.past.get(view.agent), "most": PIECE << min(me.turned.get(view.agent, 0), 2)}); me.turned[view.agent] = me.turned.get(view.agent, 0) + 1
+PIECE, me.turned = 300, {}  # rows: some screens of a page. A long run is one row there, so each next piece is larger, up to four times
 
 def late():
   """Whether he waits for the past of this view for so long that he must read why."""

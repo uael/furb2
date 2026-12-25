@@ -7,13 +7,13 @@ Each law is played with a planted fault too, in the lines of the widgets, and mu
 # requires-python = "==3.15.*"
 # [tool.furb.hands]
 # when = "commit"
-# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-window/widgets", "kits/choose/window.py"]
+# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-window/widgets", "kits/choose/window.py", "kits/preferences/window.py"]
 # ///
 import json, os, pathlib, sys, types
 
 ROOT = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parents[2])
 WIDGETS = ROOT / "crates/furb-window/widgets"
-CHOOSE = "kits/choose/window.py"
+CHOOSE, PREFER = "kits/choose/window.py", "kits/preferences/window.py"
 OFFERS = 'typing.Literal["Postgres", "SQLite"]'
 
 class Hand:
@@ -101,18 +101,18 @@ def first(change):
   h.asks("Which database?"); h.step(); now = p.found()
   assert was != "Answer main" == now[p.pick].name, (was, now[p.pick].name)
 
-def opened(change):
+def opened(change, kits=()):
   """Settings that an agent opens while he writes take none of his keys before tab, and his message goes out."""
-  h = Hand(change); h.line(config=config("alpha")); h.types("please stop")
+  h = Hand(change, kits); h.line(config=config("alpha")); h.types("please stop")
   h.entry("reply", "room", "opus/high", 0, [], []); h.entry("say", "room", "", "/", "/config alpha"); h.types(" now"); h.key("enter")
   assert [s.get("say") for s in h.sent] == ["please stop now"], h.sent
-  h.key("tab", "enter"); assert h.own["now"].form["edit"] == "5", "after tab the settings take no key"
+  h.key("tab", "enter"); assert h.own["state"]("form").edit == "5", "after tab the settings take no key"
 
-def fields(change):
+def fields(change, kits=()):
   """The refused value of one setting never comes into the field of another one that he edits."""
-  h = Hand(change); h.line(config=config("alpha", "beta")); h.types("/config"); h.key("enter")
+  h = Hand(change, kits); h.line(config=config("alpha", "beta")); h.types("/config"); h.key("enter")
   h.key("enter", "ctrl+u"); h.types("0"); h.key("enter", "down", "enter", "ctrl+u"); h.types("77")
-  h.line(refused=h.sent[-1]["key"], why="it takes a larger number"); assert h.own["now"].form["edit"] == "77", h.own["now"].form
+  h.line(refused=h.sent[-1]["key"], why="it takes a larger number"); assert h.own["state"]("form").edit == "77", h.own["state"]("form").edit
 
 def waits(change):
   """An agent that waits says since when nothing goes on, and not when it asked the oldest of what it waits for."""
@@ -153,7 +153,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (refused, (), {W: [("    keeps(str(own))", "    pass"), ("    elif not by.text: by.text", "    elif 0: by.text")]}),
   (presses, None, {W: [('def _(_): opens_list("model")', 'def _(_): fill("/model ")')]}), (lit, None, {P: [("self.pick = names_.index(self.saw[1])", "pass")]}),
   (first, None, {P: [("(self.pick or not self.value) and self.saw and", "self.saw and")]}),
-  (opened, None, {K: [("d.on, d.asks = me.acting, not me.acting", "pass")]}), (fields, None, {W: [("now.form.edit is None and now.form.update(", "now.form.update(")]}),
+  (opened, ("preferences",), {K: [("d.on, d.asks = me.acting, not me.acting", "pass")]}), (fields, ("preferences",), {PREFER: [("and form.edit is None: form.update(", ": form.update(")]}),
   (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
   (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
   (waits, None, {"crates/furb-window/widgets/side.py": [("max(min([a.at for a in on] or open_), getattr(", "max(min([a.at for a in on] or open_), 0 and getattr(")]}),

@@ -166,7 +166,7 @@ def brief(agent):
   if not used: return []
   cost = [(f"  {spent(agent)}", "faint")] * bool(spent(agent) and me.width >= 80)
   if not window: return [(f"  {'≈ ' * about}{thousands(used)}", "faint", "context"), *cost]
-  return [("  ", ""), *[("context ", "faint", "context")] * (me.width >= 60), *[(*piece, "context") for piece in bar(8 if me.width >= 80 else 5, used, window, holds)], (f" {'≈' * about}{used / window:.0%}", full(used / window) or "dim", "context"), *cost]
+  return [("  ", ""), *[("context ", "faint", "context")] * (me.width >= 80), *[(*piece, "context") for piece in bar(8 if me.width >= 80 else 5, used, window, holds)], (f" {'≈' * about}{used / window:.0%}", full(used / window) or "dim", "context"), *cost]
 
 @wrap("input")
 def context_beside(below):
@@ -228,7 +228,7 @@ def _(upto):
   return [("the context before it was compacted", "dim"), (f"  {thousands(n)} tokens" * bool(n), ""), ("   press " + ("goes back to that of now" if (view.read or {}).get("upto") == int(upto) else "opens it"), "faint")]
 @key("f4")
 def _():
-  if turned() or now.form: return False
+  if turned(): return False
   context_()
 
 # What an agent reads, in the place of the talk: all of it, one kind or one part. It fills the list of the room, so the scroll, the search and the way back are those of the talk.
@@ -473,7 +473,7 @@ def _(below):
 
 @wrap("foot")
 def _(below):
-  if me.tip or draft.text or now.seek is not None or now.form or now.quit > me.now or now.halt > me.now or turned() or dialogs: return below
+  if me.tip or draft.text or now.seek is not None or now.quit > me.now or now.halt > me.now or turned() or dialogs: return below
   if fills.open and not me.beside: return hints(("esc", "close the context", "esc"))
   if not view.read: return below
   ways = [row - 1 for row, *_ in pasts()] + [0]
@@ -490,5 +490,5 @@ def _():
 def _():
   if not view.read or draft.text or turned() or dialogs or not (then := next_part()): return False
   read_open(view.read["kind"], then.at, then.name, view.read["upto"])
-def moves_on(): return not (draft.text or dialogs or turned() or now.form or now.seek is not None)
+def moves_on(): return not (draft.text or dialogs or turned() or now.seek is not None)
 for name_, by_ in ("left", -1), ("right", 1): key(name_)(lambda by=by_: step_past(by) if view.read and moves_on() else False)

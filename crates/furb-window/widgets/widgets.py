@@ -51,8 +51,7 @@ def screen():
     last = max((n for n, i in enumerate(items) if i.key in had), default=len(items))
     room = [*room[:2], room[2] + [[i.key, node] for i in [*items[last + 1:], *unsent()] if (node := kept_node(i))]]
   if fresh(): return opening(works_, said)
-  page = [paged(held("settings")), middle("")] if now.form else [room]
-  if not now.form and room and room[0] == "c": page = room[2]  # a view of a kit: its middle("") takes what is free, so the foot stays down
+  page = room[2] if room and room[0] == "c" else [room]  # a view of a kit: its middle("") takes what is free, so the foot stays down
   # what is told ends on the empty row under the room, and more of it lies over the room, so nothing moves
   return column(paged(show("top") if late() else held("top")), "", *page, *([paged(said, lift=True), paged(works_)] if works_ else ["", paged(said, lift=True)]), paged(held("questions")), paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
 
@@ -209,7 +208,7 @@ def signed():
 def fresh():
   """Whether nothing was said here yet, so that the first words stand in the middle of the screen, where he looks."""
   if not me.whole: return bool(me.held.get("fresh") and not unsent())
-  me.shown["fresh"] = got = bool(me.known and not view.read and not items and not behind() and not dialogs and not now.form and now.seek is None and view.agent == home() and not any(p["text"] for p in state("sent").values()))
+  me.shown["fresh"] = got = bool(me.known and not view.read and not items and not behind() and not dialogs and now.seek is None and view.agent == home() and not any(p["text"] for p in state("sent").values()))
   return got
 def opening(works_, said):
   """The first screen: what to do here, the place to say it and its keys, as one thing. It goes to the foot with the first message."""
@@ -246,11 +245,10 @@ def welcome():
   way = mending(model)
   return column(text(("What shall we do", ""), *[(" in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold")] * (not homeless(me.folder, getattr(me, "session", ""))), "?", lead="  "), text((shut, "bad"), measure=60, lead="  ") if shut else text((f"{model} answers as {one['who']}", "dim"), lead="  ") if one.get("who") else None, text((way, "accent", f"mend {model}"), ("  click to set it up", "dim"), lead="  ") if way else None)
 
-crowds = types.SimpleNamespace(of=None, yes=False)
+@still
 def crowd():
   """Whether several people speak here."""
-  if crowds.of != (view.agent, len(items)): crowds.of, crowds.yes = (view.agent, len(items)), len({i.who for i in items if i.sort == "talk" and i.who[:1] == "@"}) > 1
-  return crowds.yes
+  return len({i.who for i in items if i.sort == "talk" and i.who[:1] == "@"}) > 1
 
 SOON = 0.3  # a word on what is under way that would stand for less than this is a flash
 def ended(x, right):
@@ -300,24 +298,26 @@ def gathers():
   """The groups of the page. What stands far above is worked out once for each 500 rows, so a page that shows few rows is whole too."""
   cut = max(0, len(items) - 600) // 500 * 500
   far = items[max(0, cut - 6000):cut]
-  key = far and (view.agent, far[0].key, far[-1].key)
-  if far and (far_.key != key or any(a.end is not None for a in far_.open)): far_.key, far_.open, far_.got = key, [i.call for i in far if i.sort == "program" and i.call.end is None], strung(far, {}, {}, None)
+  since = next((i.at for i in reversed(items) if i.sort in ("talk", "ask") and not between_(i) and not inner_of(i)), 0)  # until he is told something, each stretch up to a compaction is a row, so hours of work are no single one
+  key = far and (view.agent, far[0].key, far[-1].key, since if since > far[0].at else 0)
+  if far and (far_.key != key or any(a.end is not None for a in far_.open)): far_.key, far_.open, far_.got = key, [i.call for i in far if i.sort == "program" and i.call.end is None], strung(far, {}, {}, None, since)
   first, under, run = far_.got if far else ({}, {}, None)
   first, under = {**first}, {**under}
   if run is not None: first[next(reversed(first))] = run = [[*x] if isinstance(x, list) else x for x in run]
-  first, under, _ = strung(items[cut:], first, under, run)
+  first, under, _ = strung(items[cut:], first, under, run, since)
   first = {key: one for key, one in first.items() if one[3] > 1 and (one[0] or one[1] or len(one[5]) > 2)}
   return first, {key: lead for key, lead in under.items() if lead in first}
 
-def strung(rows, first, under, run):
+def strung(rows, first, under, run, since):
   """What agents did between two messages to people is one row: the first of each such run with (its calls, the messages in it, when it ended, what failed, what kits asked), and each later one with the key of the first."""
   for i in rows:
-    own = inner_of(i)  # what a kit asked by itself and has its answer is a step as any other
+    own = i if getattr(i, "step", False) else inner_of(i)  # what a kit asked by itself and has its answer, or did, is a step as any other
     if own and (own.end is None or own.by or own.error): run = None; continue
-    if own and nothing_(own): continue
+    if own and own is not i and nothing_(own): continue
     acts, words = ([], []) if own else (acts_of(i.call), []) if i.sort == "program" else ([], [i]) if between_(i) else (None, [])
     if not own and (between_(i) and view.agent not in (i.who, i.to) or i.sort == "program" and i.call.end is not None and not i.call.value and not (i.call.error == "stopped" and anew(i.call))): continue  # it shows nothing here
-    if acts is None: run = None; continue
+    if acts is None or run and run[0] and run[5] and i.at > since and (acts or words): run = None
+    if acts is None: continue
     if run is None:
       if not acts and not words and not own: continue
       run = first[i.key] = [[], [], 0, 0, [], []]
@@ -348,7 +348,7 @@ def acts_of(a):
     made = sorted(programs.get((a.agent, a.name), []), key=lambda b: b.row)
     if any(b.end is None for b in made): return None
     a.known["acts"] = len(made), [b for b in made if not hidden_(b)]
-  if fell(a) and int(a.name.removeprefix("reply") or 0) >= well().get(a.agent, 0): return None
+  if fell(a) and not healed(a): return None
   return a.known["acts"][1]
 
 def kept_node(i):
@@ -379,7 +379,7 @@ def in_group(i):
   at_ = len(failed) == 1 and culprit(acts, fell(failed[0]))  # one that failed is named
   if failed: more += [(f", {tool(str(at_.words[0])) if at_ and at_.kind == 'bash' else len(failed)} failed", "")]
   if len(words) == 1: more += [(", " * bool(told or more) + f"{words[0].who} to {words[0].to}  {gist(words[0].text)}", "dim")]
-  asked_ = [one if isinstance(one := show("inner", a)[0], str) else one[0] for a in own]
+  asked_ = [a.text if hasattr(a, "sort") else one if isinstance(one := show("inner", a)[0], str) else one[0] for a in own]
   for one in dict.fromkeys(map(str.strip, asked_)):
     n = sum(one == other.strip() for other in asked_)
     more += [((f", {one[:1].lower()}{one[1:]}" if told or more else one) + f" {n} times" * (n > 1), "dim")]
@@ -507,11 +507,16 @@ def _(agent): return next(([(", ".join(on), ""), (" tries" if len(on) == 1 else 
 
 @still
 def well():
-  """The number of the last program of each agent that ran with no fault."""
+  """The programs of each agent that ran with no fault, each as its number and its key."""
   got = {}
   for i in items:
-    if i.sort == "program" and i.call.end is not None and i.call.name[5:].isdecimal() and i.call.value and not i.call.error and not fell(i.call): got[i.call.agent] = max(got.get(i.call.agent, 0), int(i.call.name[5:]))
+    if i.sort == "program" and i.call.end is not None and i.call.name[5:].isdecimal() and i.call.value and not i.call.error and not fell(i.call): got.setdefault(i.call.agent, []).append((int(i.call.name[5:]), i.key))
   return got
+
+def healed(a):
+  """The first program after this failed one that ran with no fault, by its key, or ""."""
+  those = well().get(a.agent, [])
+  return next(iter(those[bisect.bisect(those, (int(a.name.removeprefix("reply") or 0), "~")):][:1]), ("", ""))[1]
 
 @functools.lru_cache(500)
 def said_of(code):
@@ -545,7 +550,7 @@ def program(i):
   if not those and not plan["rows"] and not bad and folds.get(i.key) != "whole" and not said_last(a, those, bad, False): return  # empty
   live_ = [b for b in those if b.end is None]
   mute = not (plan["rows"] or bad or said_last(a, those, bad, False))  # none of its lines did anything that a person can see
-  mended = bad and int(a.name.removeprefix("reply") or 0) < well().get(a.agent, 0)  # a later program went on, so nobody has to look at it
+  mended = bad and healed(a)  # a later program went on, so nobody has to look at it
   rests = "short" if live_ or bad and not mended else "shut"
   how = folds.get(i.key) or rests
   if mute and how == "short": how = "whole"
@@ -558,18 +563,21 @@ def program(i):
   lasted = ends - a.end
   took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 and not (how != "shut" and live_ and max(b.lasted for b in live_) >= lasted - 1) else ""  # the line that runs says the same
   told = [(one[0], "dim" if one[1] == "bad" and mended else one[1], *one[2:]) for one in summed(those, bad, how == "shut")]
-  why = plain(str(bad[1])).strip() if bad and how == "shut" and not re.match(r"exit \d+: ", str(bad[1])) else ""  # a fault says why at once
+  why = plain(str(bad[1])).strip() if bad and not mended and how == "shut" and not re.match(r"exit \d+: ", str(bad[1])) else ""  # a fault says why at once
   if bad and how == "shut" and (at_ := culprit(those, bad)) and at_.kind == "bash": told = [("Ran ", ""), (short(ran_as(at_.words[0]), 90), "")]
+  if odd and how == "shut" and not bad and (at_ := next((b for b in those[::-1] if b.kind == "bash" and fault_of(b)), None)):  # what failed goes first
+    rest_ = summed([b for b in those if b is not at_], None, True) if those[1:] else []
+    told = [("Ran ", ""), (short(ran_as(at_.words[0]), 60), ""), *[(", ", "dim"), (rest_[0][0][:1].lower() + rest_[0][0][1:], *rest_[0][1:]), *rest_[1:]] * bool(rest_)]
   if note := noted_(code, plan["hot"]): told = [(note, ""), *[("   ", "")] * bool(told), *[(told[0][0][:1].lower() + told[0][0][1:], "dim"), *told[1:]]]
   if live_: first_, gap_, more_ = told[0][0].partition(" "); told = [*shine(first_), (gap_ + more_, told[0][1]), *told[1:]]
   if how == "shut" and sign[0] == "  ": sign = ("▸ ", "faint")
   if how == "shut": told = [(s, "dim" if look_ == "" else look_, *on_) for s, look_, *on_ in told]
   gave = outcome(those) if how == "shut" and not bad and not live_ and not odd else ""
   ways = show("undoes", a.agent, [a.name]) if how == "shut" and i.key == last_wrote() else None
-  right = [*[("  ", ""), *(ways or [])] * bool(ways), (f"  {gave}" if gave else f"  {', '.join(odd)}" if odd and how == "shut" else "", "warn" if odd or FAILS.search(gave) else "dim", *(f"came {i.key} {b.line}" for b in those[::-1] if odd and how == "shut" and fault_of(b))), (f"  {took}" if took else "", "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")]
+  right = [*[("  ", ""), *(ways or [])] * bool(ways), (f"  {gave}" if gave else f"  {', '.join(odd)}" if odd and how == "shut" else "", "warn" if odd or FAILS.search(gave) else "dim", *(f"came {i.key} {b.line}" for b in those[::-1] if odd and how == "shut" and fault_of(b))), *([("  retried", "dim", f"leads {mended} ")] if mended and how == "shut" else []), (f"  {took}" if took else "", "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")]
   head = text(*who, *(trimmed(told, me.width - 2 * edge() - 6 - sum(len(one[0]) for one in [*who, *right])) if how == "shut" else told), lead=sign, right=right, cut=True, on=f"fold {i.key}")
   # its head keeps its row at each press, so a second one at the same place takes the first back
-  if how == "shut": return column(None if i.key in stacked() else "", box(column(head, text((why, "dim" if mended else "bad"), lead="  ", cut=True, on=f"fold {i.key}")) if why else head, edge="none", pad=2))
+  if how == "shut": return column(None if i.key in stacked() else "", box(column(head, text((why, "bad"), lead="  ", cut=True, on=f"fold {i.key}")) if why else head, edge="none", pad=2))
   block = plate(column(head, show("whence", a) if folds.get(i.key) and not live_ else None, *coded(a, code, those, bad, plan["whole"] if how == "whole" else rolled(code.split("\n"), plan["hot"], plan["says"], {b.line for b in live_}), how == "whole", i.key), *said_last(a, those, bad, how == "whole")), soft=rests != "shut")
   return block if rests != "shut" or i.key in stacked() else column("", block)
 
@@ -612,7 +620,8 @@ def came_of(b):
     count, last, *_ = wrote(b)
     if wrong := fault_of(b): return few(wrong, "warn")
     if b.value and b.value[0] == 1 and not count and re.search(r"grep|\brg\b", str(b.words[0])): return few("found nothing")
-    return [[*one] for one in few(last if len(last) <= 48 else many(count, "line"))]  # as it was printed
+    says = "" if re.fullmatch(r"[\d.]+ ?m?s|True|False|None", last) else last  # a word that says nothing alone, and a time beside the time
+    return [[*one] for one in few(says if says and len(says) <= 48 else many(count, "line") if says or count > 1 else "")]  # as it was printed
   if b.end is None or b.kind == "talk": return []
   if b.kind == "write":
     signs = [r[0] for r in changes(b)]
@@ -835,7 +844,7 @@ def overdue(a):
   took, most = a.known["took"], next((x for x in a.words[2:3] if isinstance(x, (int, float))), 600)
   if a.lasted < (1.5 * took or most / 2): return []
   before, limit = took and f"usually {seconds(took)}", f"may take {seconds(int(most)).removesuffix(' 00s')}"
-  return [("  " + (f"{before}, {limit}" if before and me.width >= 90 else before or limit), "dim")]
+  return [("  (" + (f"{before}, {limit}" if before and me.width >= 90 else before or limit) + ")", "dim")]  # apart from its own time, which stands behind it
 
 lit_at = {}  # a command to when its line first showed that it runs
 began_out = {}  # a command to when its first output came
@@ -849,7 +858,7 @@ def below_(here, at):
     if any(kit != "furb" and not wraps for kit, _, _, _, wraps in brought["widget", look]): return [x for x in [show(look, b, True, False)] if x]
     return [text([rows_, "dim"], cut=True, char=True, on=f"line {at}") for rows_ in [r for r in rows if r.strip()][-3:]] if count else []
   those = [b for b in here if b.end is None] + [b for b in here if b.error and b.error != "stopped"]
-  made = [text(*called(b), lead=sign(b), right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")] * (len(those) > 1), cut=True, char=True, on=f"line {at} {b.name}") for b in those[-5:]]
+  made = [text(*called(b), lead=sign(b) if len(those) > 1 or b.end is not None else "", right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")] * (len(those) > 1), cut=True, char=True, on=f"line {at} {b.name}") for b in those[-5:]]
   return [text((f"… {len(those) - 5} more", "faint"))] * (len(those) > 5) + made
 
 HOOK = [("└ ", "faint aside")]
@@ -1260,7 +1269,7 @@ def turned():
 @widget("lends")
 def lends(but=None):
   """Whether the input is empty and nothing else has the keys, so that a question may take them."""
-  return not (draft.text or draft.python or turned() or [d for d in dialogs if d is not but] or now.form or now.seek is not None or view.read or me.may == "read")
+  return not (draft.text or draft.python or turned() or [d for d in dialogs if d is not but] or now.seek is not None or view.read or me.may == "read")
 
 def faced():
   """The question of this page that an empty input answers by itself: enter takes the lit choice, and a first letter makes a message as always, so no key of a draft ever answers. It waits a second from when it came to have them, for who was about to press enter, and esc puts it aside."""
@@ -1318,20 +1327,6 @@ def status():
 
 draft = state("draft", text="", caret=0, start=None, back=0, held="", python=False, other="")  # python: whether he writes Python, and other is what stands in the way that is not chosen. start: where a mark in it begins. back, held: how far back in his messages he is, and what he wrote before
 past = state("past", said=[])
-@on("open")
-def _(*_): now.form = state("form") if kept.get("form") else None  # this file was read before any state was here
-
-def joined(c): return c in "\u200d\ufe0f\u20e3" or "\u0300" <= c <= "\u036f" or "\U0001f3fb" <= c <= "\U0001f3ff"
-def beside(text, at, step):
-  """The place one sign before or after another. A sign can hold several characters, as some emoji do."""
-  at += step
-  while 0 < at < len(text) and (joined(text[at]) or text[at - 1] == "\u200d"): at += step
-  return min(max(at, 0), len(text))
-def jump(text, at, step):
-  """The place one word before or after another."""
-  while 0 <= at - (step < 0) < len(text) and not text[at - (step < 0)].isalnum(): at += step
-  while 0 <= at - (step < 0) < len(text) and text[at - (step < 0)].isalnum(): at += step
-  return at
 
 def change(lo, hi, new=""):
   """Put a text in the place of a part of the draft, with the caret after it."""
@@ -1631,7 +1626,7 @@ def steered(agent, person, soon):
 @widget("input")
 def typed():
   """What this person types. It looks as his message will: a plate with a bar beside it."""
-  if now.form and not asks_keys() or any(isinstance(d, Dialog) and d.on for d in dialogs): return None
+  if any(isinstance(d, Dialog) and d.on for d in dialogs): return None
   if a := turned() or faced(): return plate(column(edit(draft.text, draft.caret, hint="Press enter to answer, or write your own words" if not turned() else "Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"), right=quiet())]) * (me.height >= 20)), "fill", edge="bar", style="warn")
   goes = aimed(draft.text)
   if now.seek is not None and not asks_keys(): return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
@@ -1702,7 +1697,6 @@ def foot():
   if now.halt > me.now: again(now.halt - me.now); return text((f"Press esc again to stop {stops_what(view.agent)}", "warn"), lead="  ", cut=True)
   if asks_keys(): return hints(("tab", "use this view", "tab"), *[("enter", "send", "enter")] * bool(draft.text))
   if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "close", "esc"), right=shine("searching further back", "warn")[0] if now.looks else (now.none, "warn"))
-  if now.form: return hints(("enter", "add one" if (k := dict(enumerate(formed())).get(now.form.pick, {})).get("type") == "list of tables" else "change", "enter"), ("delete", "take away" if "at" in k else "reset", "delete"), ("esc", "close", "esc")) if now.form.edit is None else hints(("enter", "save", "enter"), ("esc", "cancel", "esc"))
   if a := turned(): return hints(*[("↑ ↓", "move", "")] * bool(picks(a)), ("enter", "answer", "enter"), ("esc", "write a message instead", "esc"))
   if faced(): return hints(("enter", "answer", "enter"), ("↑ ↓", "move", ""), ("ctrl+c", "refuse", "ctrl+c"), ("esc", "write your own words", "esc"))
   if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "move", "")] * bool(d.options and len(d.found()) > 1), ("enter", "select" if d.options else "save", "enter"), *[("shift+enter", "new line", "")] * d.lines, ("esc", "close", "esc"))
@@ -1825,37 +1819,20 @@ def tab():
 @key("shift+enter", "alt+enter", "ctrl+j")
 def newline(): change(draft.caret, draft.caret, "\n")
 @key("ctrl+g")
-def edits():
+def in_editor():
   """Write the draft in the editor of this person, and have it back in the input."""
   if not turned(): do("editor", draft.text)
 @on("edited")
 def _(said):
   if said != draft.text: change(0, len(draft.text), said); save()  # the file with it goes
-@key("left")
-def _(): draft.caret = beside(draft.text, draft.caret, -1)
-@key("alt+left", "ctrl+left", "alt+b")
-def _(): draft.caret = jump(draft.text, draft.caret, -1)
-@key("home", "ctrl+a", "super+left")
-def _(): draft.caret = draft.text.rfind("\n", 0, draft.caret) + 1
-@key("ctrl+e", "super+right")
-def row_end(): draft.caret = (draft.text + "\n").find("\n", draft.caret)
-@key("end")
-def _(): press("ctrl+end") if where.at is not None and not draft.text else row_end()
-@key("backspace", "shift+backspace")
-def _(): now.digits = None; change(*(picked() or (beside(draft.text, draft.caret, -1), draft.caret)))
-@key("delete")
-def _(): change(*(picked() or (draft.caret, beside(draft.text, draft.caret, 1))))
-@key("alt+backspace", "ctrl+w", "ctrl+backspace")
-def _(): change(jump(draft.text, draft.caret, -1), draft.caret)
-@key("alt+delete", "alt+d")
-def _(): change(draft.caret, jump(draft.text, draft.caret, 1))
-@key("ctrl+u", "super+backspace")
-def _(): change(draft.text.rfind("\n", 0, draft.caret) + 1, draft.caret)
-@key("ctrl+k")
-def _(): change(draft.caret, (draft.text + "\n").find("\n", draft.caret))
 
 @key("*")
 def moves(name, *x):
+  if name == "end" and where.at is not None and not draft.text: return press("ctrl+end")
+  if got := edits(draft.text, draft.caret, name):
+    now.digits = None
+    if name in TAKES: return change(*(picked() or got[:2]))
+    draft.caret = got[0]; return
   if name not in ("up", "down"): return False
   step = -1 if name == "up" else 1
   if (a := turned() or faced()) and picks(a): now.pick = (now.pick + step) % len(picks(a)) if now.pick >= 0 else 0; return
@@ -1982,14 +1959,12 @@ def search():
   def anew(said): now.seek, now.hit, now.past, now.none = said, None, "", ""; find(1)
   def dialog(name, *x):
     match name:
-      case "type" | "paste": anew(now.seek + x[0])
-      case "backspace": anew(now.seek[:-1])
-      case "ctrl+u": anew("")
       case "enter" | "up" | "ctrl+f": find(1)
       case "down" | "shift+enter": find(-1)
       case "esc" | "ctrl+c": now.seek, now.hit, now.looks, now.full = None, None, False, True; dialogs.remove(dialog)
       case "wheelup" | "pageup": scroll(3)
       case "wheeldown" | "pagedown": scroll(-3)
+      case _ if (said := edit_by(now.seek, len(now.seek), name, *x)[0]) != now.seek: anew(said)
   anew("")
   dialogs.append(dialog)
 
@@ -2088,7 +2063,7 @@ def _(which):
 def _(which):
   """To words in an item, as KEY WORDS: it opens for them, and they are lit for a moment."""
   key, _, said = which.partition(" ")
-  folds.update({key: "whole", "gather " + gathers()[1].get(key, key): True}); now.hit, now.aim = None, (said, me.now + 4)
+  folds.update({key: "whole", "gather " + gathers()[1].get(key, key): True}); now.hit, now.aim = None, (said or str(shown_as(key)[0].call.value[0]).split("\n")[0][:24], me.now + 4)
   if any(i.key == key for i in items): meets(key, 0, 1)
 
 def calls_at(which):
@@ -2186,8 +2161,7 @@ def menu_():
 
 @on("caret")
 def pointed(at, how):
-  if now.form: now.form.caret = min(at, len(now.form.edit or "")); return
-  if d := next((d for d in dialogs if isinstance(d, Dialog) and d.on), None): d.caret = min(at, len(d.value)); return
+  if d := next((d for d in dialogs if getattr(d, "on", True)), None): return isinstance(d, Dialog) and setattr(d, "caret", min(at, len(d.value)))
   at = min(at, len(draft.text))
   if how == "drag": draft.start = draft.caret if draft.start is None else draft.start; draft.caret = at; return
   draft.start = None
@@ -2209,8 +2183,7 @@ def _(): pass
 def selects(name):
   if name[:6] != "shift+" and "shift+" not in name or name in ("shift+enter", "shift+tab", "shift+backspace"): return
   if draft.start is None: draft.start = draft.caret
-  if name in ("shift+up", "shift+down"): moves(name[6:])
-  elif f := sorts("key").get(name.replace("shift+", "")): f()
+  moves(name.replace("shift+", ""))
 @key("ctrl+x")
 def _():
   if p := picked(): copy(draft.text[p[0]:p[1]]); change(*p); draft.start = None
@@ -2239,8 +2212,7 @@ def went(one, more):
 @on("refused")
 def back(one, why):
   to = (one or {}).get("line", {})
-  if now.form and to.get("command", "").startswith("/config "):  # it stays in its field, and what he writes to an agent stays as it was
-    return now.form.edit is None and now.form.update(now.form.was or {})  # while he writes in a field, that one keeps his words
+  if dialogs and to.get("command", "").startswith("/config "): return  # it stays in its field, and what he writes to an agent stays as it was
   if one and (to.get("to") == view.agent or fronted(one["text"])[0]): to = {"say": ""}  # the words alone lead there again
   if one and one["text"] and not draft.text:
     fill((to.get("for") or "@" * bool(to.get("to")) + to.get("to", "")) + " " * bool(to.get("for") or to.get("to")) + one["text"] if "say" in to else one["text"])
@@ -2321,154 +2293,8 @@ def rights(so):
   if space: return [[f"{name} {r}", about] for r, about in {**RIGHTS, "nothing": "ends the invitation and closes their windows"}.items()]
   return [[p["name"][1:], RIGHTS[p["may"]]] for p in others() if not p["owner"]]
 
-# The settings: every key with its value, where it comes from, and a change of it in its place.
-
-def valued(k):
-  """The value of a setting in words. Of a secret there is only the place where it stands."""
-  v = k["value"]
-  if k["type"] == "secret" and isinstance(v, dict): return ", ".join(f"in the {dict(env='variable').get(w, w)} {at}" for w, at in v.items())
-  if isinstance(v, bool): return "yes" if v else "no"
-  if isinstance(v, list): return ", ".join(map(str, v if k["type"] != "list of tables" else [len(v)] if v else [])) or "none"
-  if k["type"] == "table": return ", ".join(f"{key} {valued({'type': 'secret', 'value': one})}" for key, one in [*v.items()][1:])
-  if isinstance(v, float) and v.is_integer(): v = int(v)
-  if (told_ := k.get("words") or {}) and (one := told_.get(str(v), told_.get("*"))): return one.replace("*", str(v))
-  if k["type"] == "percent": return f"{v} %"
-  if k["type"] == "seconds": return many(v, "second") if v < 120 or v % 60 else many(v // 60, "minute")
-  if isinstance(v, int): return f"{v:,}"
-  return v if isinstance(v, str) and v else "none" if v in (None, "") else json.dumps(v, ensure_ascii=False)
-
-def choices(k):
-  """What a setting can be, when that is one of a few words."""
-  if k["type"] == "yes or no": return ["true", "false"]
-  return k["type"].split(" or ") if " or " in k["type"] else []
-
-def toml(v): return re.sub(r'"([\w-]+)": ', r"\1 = ", json.dumps(v, ensure_ascii=False))  # as the file holds it
-
-def retabled(k, *said):
-  """A list of tables with one of them changed, added or taken away."""
-  every, at = [*map(toml, k.get("every", k["value"]) or [])], k.get("at", 10**6)
-  return f"[{', '.join([*every[:at], *said, *every[at + 1:]])}]"
-
-def put_setting(key, value):
-  """Ask the session to change a setting. A secret itself is never sent, since the log would hold it."""
-  one = next((k for k in me.config["keys"] if k["key"] == key), None)
-  if one and one["type"] == "secret" and value != "default" and value[:1] != "{":
-    return notice('say its place, never the secret itself: { env = "NAME" }, { file = "~/a.key" } or { keychain = "service" }', "warn", 15)
-  send(command=f"/config {key} {value}", to=me.first)
-  return True
-
-@command
-def config(change=""):
-  """Show every setting and change it in its place, or change one: /config key value."""
-  key, _, value = change.partition(" ")
-  if value: return put_setting(key, value.strip())
-  now.form, me.dirty = state("form"), True
-  aims(key)
-  dialogs.append(settle)
-
-def sought_(k): return all(w in f"{k['key']} {k.get('title')} {k['about']}".lower() for w in now.form.so.lower().split())
-def named_(k): return now.form.so.strip().lower() in (k.get("title") or k["key"]).lower()
-def aims(so):
-  """What he types filters the settings, and the first whose name holds it is chosen, never the switch of its kit in its place."""
-  now.form.update(so=so, edit=None, caret=0)
-  now.form.pick = min(enumerate(formed()), key=lambda one: (not named_(one[1]), not sought_(one[1])), default=[0])[0] if so.strip() else 0
-
-def formed():
-  """The settings that hold what is sought. Each table of a list has a row of its own below it."""
-  group = lambda k: k["key"].rpartition(".")[0]
-  own = lambda k, one: {f["key"]: one[f["key"]] for f in k["fields"] if f["key"] in one}  # in the order that its kit gives them
-  rows = lambda k: [{**k, "type": "table", "value": own(k, one), "every": k["value"], "at": n} for n, one in enumerate(k["value"] or [])]
-  those = me.config["keys"]
-  if now.form.so.strip():  # each under the head of its kit, and first the group with a name that holds just these words
-    of = {group(k): 0 for k in those if sought_(k)} | {group(k): 1 for k in those if sought_(k) and named_(k)}
-    those = sorted((k for k in those if sought_(k) or group(k) in of and k["key"] == f"{group(k)}.on"), key=lambda k: -of[group(k)])
-  return [one for k in those for one in (k, *(rows(k) if k["type"] == "list of tables" else []))]
-
-def edited():
-  """The settings that show, and the one that he edits stays chosen when another window takes a row away: no value goes into another row."""
-  f, those = now.form, formed()
-  if f.edit is None or not those or not (of := getattr(f, "of", None)) or named_by(those[f.pick % len(those)]) == of: return those
-  at = next((i for i, k in enumerate(those) if named_by(k) == of), None)
-  if at is not None: f.pick = at
-  else: notice(f"another window took that row away, so this was not saved: {f.edit}", "warn", 15); f.edit = None
-  return those
-def named_by(k): return [k["key"], toml(k["value"]) if "at" in k else ""]
-
-def settle(name, *x):
-  """The keys while the settings are open."""
-  f, those = now.form, edited()
-  k = those[f.pick % len(those)] if those else None
-  if name in ("esc", "ctrl+c") and f.edit is None: now.form, me.dirty = None, bool(kept.pop("form", 1)); dialogs.remove(settle); return
-  if f.edit is not None:
-    match name:
-      case "esc" | "ctrl+c": f.edit = None
-      case "type" | "paste": f.edit, f.caret = f.edit[:f.caret] + x[0] + f.edit[f.caret:], f.caret + len(x[0])
-      case "backspace": lo = beside(f.edit, f.caret, -1); f.edit, f.caret = f.edit[:lo] + f.edit[f.caret:], lo
-      case "left" | "right": f.caret = beside(f.edit, f.caret, -1 if name == "left" else 1)
-      case "home" | "end": f.caret = 0 if name == "home" else len(f.edit)
-      case "ctrl+u": f.edit, f.caret = f.edit[f.caret:], 0
-      case "enter":
-        f.was = {"pick": f.pick, "edit": f.edit, "caret": f.caret, "of": named_by(k)}
-        if (new := f.edit.strip()) and put_setting(k["key"], retabled(k, new) if new[0] == "{" and "table" in k["type"] else new): f.edit = None
-    return
-  match name:
-    case "up" | "wheelup": f.pick -= 1
-    case "down" | "wheeldown": f.pick += 1
-    case "pageup" | "pagedown": f.pick = min(max(f.pick + (10 if name == "pagedown" else -10), 0), max(len(those) - 1, 0))
-    case "type" | "paste": aims(f.so + x[0])
-    case "backspace": aims(f.so[:beside(f.so, len(f.so), -1)])
-    case "ctrl+u": aims("")
-    case "click" if x[0].startswith("set "): f.pick = int(x[0][4:]); return settle("enter")
-    case "delete" | "ctrl+d" if k: put_setting(k["key"], retabled(k) if "at" in k else "default")
-    case "enter" | "left" | "right" if k:
-      those, value = choices(k), k["value"]
-      if those:
-        at = those.index(said) if (said := json.dumps(value) if isinstance(value, bool) else value) in those else -1
-        put_setting(k["key"], those[(at + (-1 if name == "left" else 1)) % len(those)])
-      elif name == "enter":
-        new = f"{{{', '.join(o['key'] + ' = ' + '""' * (o['type'] not in ('number', 'secret')) for o in k['fields'][:2])}}}"
-        f.edit = new if k["type"] == "list of tables" else value if isinstance(value, str) else toml(value)  # the first two of its kit
-        f.caret, f.of = f.edit.find('""') + 1 or len(f.edit), named_by(k)
-
 @click("kit")
-def _(name): config(f"kits.{name}")
-
-@widget("settings")
-def settings():
-  f, those = now.form, edited()
-  if not me.config["keys"]: return middle(text(("this session has no settings", "dim")))
-  if those: f.pick %= len(those)
-  space, high = [1 + k["key"].endswith(".on") for k in those], max(3, me.height - 15 - len(me.config["wrong"]))
-  lo, hi = f.pick, min(f.pick + 1, len(those))
-  while lo > 0 or hi < len(those):
-    up = lo > 0 and (hi == len(those) or f.pick - lo <= hi - f.pick)
-    if sum(space[lo - up:hi + (not up)]) > high: break
-    lo, hi = lo - up, hi + (not up)
-  heads = {k["key"][:-2] for k in those if re.fullmatch(r"kits\.[^.]+\.on", k["key"])}
-  names = [f"    {next(iter(k['value'].values()), 'empty')}" if "at" in k else (k.get("title") or k["key"][5:-3]) if k["key"][:-2] in heads and k["key"].endswith(".on") else "  " + (k.get("title") or k["key"].rsplit(".", 1)[1]) if k["key"].rpartition(".")[0] + "." in heads else k.get("title") or k["key"] for k in those]
-  told_ = me.width >= 150  # below that a row has its name and its value alone, since what is left for the words would cut each of them
-  wide = min(max(map(len, names), default=0) + 3, me.width // 3 if told_ else me.width * 5 // 8)
-  worth = min(max([14, *(len(valued(k)) for k in those)]) + 3, me.width // 4) if told_ else me.width - wide - 8
-  rows, full = [], []
-  for i, k in enumerate(those[lo:hi], lo):
-    on, own = i == f.pick, k["file"] is not None
-    from_ = f"{k['file'].rsplit('/', 1)[-1]}:{k['line']}" if own else ""
-    head = names[i][:1] != " "
-    if head and rows and k["key"].endswith(".on"): rows.append("")
-    value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text((valued(k), "accent" if own else ""), *[("   add one", "faint")] * (k["type"] == "list of tables"), w=worth - 2, cut=True)
-    says = None if on and f.edit is not None or not told_ else text(("" if "at" in k else k["about"].split("\n")[0], "dim"), right=(from_, "dim", f"file {k['file']}") if own else None, grow=True, cut=True)
-    rows.append(row(text((names[i] if len(names[i]) < wide - 1 else names[i][:wide - 3] + "…", "bold" if head else ""), w=wide), value, *[text(" ", w=2), says] * bool(says), fill="pick" if on else "", on=f"set {i}"))
-    if on:
-      kind = "a list, each with " + ", ".join(one["key"] for one in k["fields"]) if "table" in k["type"] else k["type"]
-      held = not told_ or "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
-      at = next((f"{o['key']}: {o['about']}" for o in k["fields"] if f.edit and re.search(rf"\b{o['key']} *=[^=]*$", f.edit[:f.caret])), "")
-      full = ["", text((at or k["about"], ""), most=4, measure=READS) if held or at else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True), text((k["key"], "faint"), *[("   ", ""), (from_, "dim", f"file {k['file']}")] * bool(from_ and not told_), cut=True)]
-  wrong = [text((f"{w['file']}{':%d' % w['line'] if w['line'] else ''} {w['key'] + ': ' if w['key'] else ''}{w['why']}", "dim" if w.get("unknown") else "bad"), most=3) for w in me.config["wrong"]]
-  return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(sum("at" not in k and sought_(k) for k in those), "setting") if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
-
-@on("told")
-def settled(line, said):
-  if now.form: notice(said, "", 6)
+def _(name): order(f"/config kits.{name}")
 
 # The way back and forward.
 
@@ -2489,14 +2315,14 @@ def steps(from_, to):
 # The side buttons of a mouse go as in a browser, also over a draft. What lies over the page is the last place, so back shuts that first.
 @key("back", over=True)
 def _():
-  if dialogs or now.form or now.seek is not None: press("esc")
+  if dialogs or now.seek is not None: press("esc")
   elif trail.was: steps(trail.was, trail.next)
   elif view.agent != home(): go(home())
 @key("forward", over=True)
 def _():
   if not dialogs and trail.next: steps(trail.next, trail.was)
 
-def moves_on(): return not (draft.text or dialogs or turned() or now.form or now.seek is not None)
+def moves_on(): return not (draft.text or dialogs or turned() or now.seek is not None)
 # In a draft these keys go by a word, and with none by a view.
 for name_, from_, to_ in ("alt+left", "was", "next"), ("alt+right", "next", "was"):
   key(name_, over=True)(lambda one=from_, to=to_: steps(getattr(trail, one), getattr(trail, to)) if moves_on() else False)

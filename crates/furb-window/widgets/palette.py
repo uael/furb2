@@ -77,7 +77,7 @@ class Palette(Dialog):
       last = [one for id in lately.used for one in every if (one.slash or one.name) == id][:4]
       for one in last: one.group = "Lately"
       return sorted(every, key=lambda one: (one.group != "Waits for you", one not in last, last.index(one) if one in last else one.group != "Sessions"))
-    if not self.only: every += [deed(k.get("title") or k["key"], lambda k=k: (self.end(None), config(k["key"])), "/config", f"{k['key']}  {k['about'].split(chr(10))[0]}" if k.get("title") else k["about"].split("\n")[0], group="Settings", now_=short(valued(k), 24)) for k in me.config["keys"]]
+    if not self.only: every += [deed(k.get("title") or k["key"], lambda k=k: (self.end(None), order(f"/config {k['key']}")), "/config", f"{k['key']}  {k['about'].split(chr(10))[0]}" if k.get("title") else k["about"].split("\n")[0], group="Settings", now_=short(valued(k), 24)) for k in me.config["keys"]]
     got = []
     for one in every:
       each = [fits(w, one) for w in words_]
@@ -125,8 +125,8 @@ class Palette(Dialog):
       case "wheelup" | "wheeldown" | "pageup" | "pagedown" if those: self.pick = max(0, min(len(those) - 1, self.pick + (3 if name[:5] == "wheel" else 8) * (1 if name.endswith("down") else -1)))
       case "enter" | "click" | "up" | "down" | "tab" | "shift+tab": pass
       case _:
-        super().__call__(name, *x)
-        if name in ("type", "paste", "backspace", "ctrl+u"): self.pick, self.first, self.saw = 0, 0, None
+        was_ = self.value; super().__call__(name, *x)
+        if self.value != was_: self.pick, self.first, self.saw = 0, 0, None
 
 @widget("lists")
 def lists(group, hint, find="", gives=None):
@@ -151,7 +151,7 @@ def by_key(name, one):
   """The key of a command does what its row in the list does."""
   @key(one)
   def _():
-    if turned() or now.form or not command_of(name): return False
+    if turned() or not command_of(name): return False
     opens_list(name)
 for name_, one_ in KEYS.items(): by_key(name_, one_)
 
