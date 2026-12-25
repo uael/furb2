@@ -30,7 +30,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 | know what broke here before, and what holds it now | `cargo xtask lessons <file or word>` | 1 s |
 | look at the window | `cargo xtask eye`, which says its words | 5 s |
 | prove your change | `cargo xtask try <your paths> -- <command>`, on main with your files alone, so no open edit of another breaks it. The command is a check of your part, as the skill `testing` names them, such as `cargo xtask check walks window:mouse`. With no name it plays all that differs from main, the open edits of others too | 1 to 15 s |
-| bring it into main | `cargo xtask land '<title>' <path>..`. It commits these paths alone and moves main once its Rust builds. `target/ready` follows once in 30 minutes, when main held real sessions, and at once by `--now`, for what mends what stops people. The whole suite plays at GitHub after it, and a red check goes to who broke it | 10 to 60 s |
+| bring it into main | `cargo xtask land '<title>' <path>..`. It commits these paths alone and moves main once its Rust builds. `target/ready` follows once in 30 minutes, when main held real sessions, and at once by `--now '<what a person cannot do without it>'`. The whole suite plays at GitHub after it, and a red check goes to who broke it | 10 to 60 s |
 
 - All work in one tree, and each part has an expert: `.furb/furb.toml` names them. The skill `team` says how they work, and `coordinate` what is so here: load it before you land or build beside others.
 - What a person says of the product becomes a line of `docs/stories.toml` or a rule in its place, in the same hour. No list keeps his words: `docs/AGENTS.md` says how.

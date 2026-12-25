@@ -1,4 +1,4 @@
-"""land.py 'TITLE' [--now] PATH... | 'TITLE' --over FOLDER | origin/main | main: the one way into main. It commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay.
+"""land.py 'TITLE' [--now='WHAT A PERSON CANNOT DO'] PATH... | 'TITLE' --over FOLDER | origin/main | main: the one way into main. It commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay.
 
 main moves within seconds, once git and a look at its names found no fault, and no landing waits for another one. Only Rust that no try built in the last hour is asked before that whether it compiles, by `cargo check`. A conflict, a wrong name or a build that fails moves nothing, and says where. All checks play at GitHub after the push.
 
@@ -463,7 +463,7 @@ def clear(olds):
       must("rm", "-rf", gone)
 
 def main():
-  words = [word for word in sys.argv[1:] if word != "--now"]; urgent = len(words) < len(sys.argv) - 1
+  now = [word for word in sys.argv[1:] if word.startswith("--now")]; words = [word for word in sys.argv[1:] if word not in now]; urgent = now[-1].partition("=")[2].strip() if now else ""
   at, draft = words.index("--over") if "--over" in words[:-1] else len(words), ""
   if words[at:]: draft = words[at + 1]
   names = [word for word in words[:at] + words[at + 2:] if word[:2] != "--"]
@@ -471,6 +471,7 @@ def main():
   if words == ["tidy"]: return tidy(ROOT / "target/ready", ROOT / "target/builds")
   if must("git", "branch", "--show-current") != "main": sys.exit(f"{ROOT} does not stand on main. All work and each landing stands in the main folder, on main")
   if words == ["follow"]: return follow()
+  if now and len(urgent.split()) < 4: sys.exit("nothing moved: say what a person cannot do without this, as `--now 'no key is taken while a memory is saved'`, since each move of target/ready stops his session for some 20 s. What agents alone meet, or what is slow and stops nobody, comes there within 30 minutes without it")  # three landings in 37 minutes had said --now for what stopped nobody
   if words == ["main"]:
     if urgent: NOW.write_text(head())
     with grabs("ready", "the trial that target/ready waits for, and `--now` begins it"):
@@ -482,6 +483,6 @@ def main():
     return land(must("git", "rev-parse", "origin/main"), brings=True) if ran("git", "merge-base", "--is-ancestor", "origin/main", "main")[0] else print("main holds it already")
   if not names or names != words[:at] + words[at + 2:] or " " not in names[0] or not (names[1:] or draft): sys.exit(__doc__)
   if urgent and not re.match(r"(fix|perf|revert)\b", names[0]): sys.exit("nothing moved: `--now` is for a title that begins with fix, perf or revert, since each move of target/ready stops the session of a person. Without it this comes there within 30 minutes")
-  land(taken(names[0], names[1:], draft), draft=bool(draft), urgent=urgent)
+  land(taken(names[0] + (f"\n\nAt once, since without it: {urgent}" if urgent else ""), names[1:], draft), draft=bool(draft), urgent=bool(urgent))
 
 if __name__ == "__main__": main()

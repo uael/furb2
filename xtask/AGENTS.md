@@ -16,6 +16,7 @@ What counts is the time from a saved file to the verdict of `cargo xtask check`.
 | a crate on which all stand | 70.1 s | 10.1 s | 15 s |
 
 - **Where the time went.** One check waited 59 s for looks at files that come twice a second, since its client left unread bytes in a socket, and took 6 s of processor. When the seconds of a check are far above those of its processor, it waits for something: find what.
+- **On this machine the bound is the processor.** At a load of 150 one second of it takes 16 s by the clock: a look of 2 s in each landing was 40 s of waiting. So count `cpu` beside the clock for each step of what all wait for, and keep what was read of a file under the hash of its text, as `idle()` of `xtask/check/names.py`.
 - **No command of xtask takes more than 60 s.** One that does is a defect: it is split, made faster or stopped, and nobody gives it more time. A bound for each part is none for the whole: 52 checks, each inside of its own, held the machine for 91 minutes.
 - **A check has 60 s by the clock and 6 GB**. Past one of them it is stopped, as red, and says where it stood, what it used and whose it is. `MOST` and `BIG` in `xtask/check/all.py` are these numbers, and no list lets a check take longer: `split` in its head plays it as several. Any other tool of `cargo xtask` ends after 60 s too and says where it stood, but for a landing, a release and a bench.
 - **What costs the most now.** For a text and a kit, the random orders and `commands`, some 9 s. For Rust, the link of the tests and of `furb`.

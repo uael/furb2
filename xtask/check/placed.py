@@ -171,13 +171,15 @@ def together(box, plant=None):
   if titles() != ["test: Three", "test: Two", "test: One"] or git("status", "--porcelain", "--untracked-files=no", ":!xtask/check/land.py", at=main): return f"the main folder is not as main: {git('status', '--porcelain', at=main)}"
   (main / kernel).write_text("# waits\n"); code, said = left(begins(box, main, "test: Waits", kernel), 40)
   if code or "on. A fault there" not in said: return f"a landing does not say when it reaches who uses furb, {code}: {said}"
-  (main / kernel).write_text("# mends\n"); code, said = left(begins(box, main, "test: Mends", "--now", kernel), 40)
+  (main / kernel).write_text("# mends\n"); code, said = left(begins(box, main, "test: Mends", "--now=no key of his is taken", kernel), 40)
   if code != 1 or "nothing moved" not in said: return f"a landing that mends nothing takes --now, {code}: {said}"
   code, said = left(begins(box, main, "fix: Mends", "--now", kernel), 40)
+  if code != 1 or "what a person cannot do" not in said: return f"a landing takes --now and says nothing of whom it stops, {code}: {said}"
+  code, said = left(begins(box, main, "fix: Mends", "--now=no key of his is taken", kernel), 40)
   if code or not until(lambda: verdict(main), 40) or (main / "target/ready" / kernel).read_text() != "# mends\n": return f"a build that mends what stops people does not come at once, {code}: {said}"
   moved, again = trials(), box / "again"
   with open(main / ".git/ready.lock", "a") as lock:
-    fcntl.flock(lock, fcntl.LOCK_EX); run = begins(box, main, "main", "--now", out=open(again, "w"))
+    fcntl.flock(lock, fcntl.LOCK_EX); run = begins(box, main, "main", "--now=no key of his is taken", out=open(again, "w"))
     if not until(lambda: "waits for the trial" in again.read_text()): return f"`main --now` does not wait for the trial of another: {again.read_text()}"
     theirs(main, kernel, "# later\n")
   run.wait(40)
@@ -449,6 +451,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("main waits for the trial of another", 'lock = grabs("main"', 'lock = grabs("ready"', "waits for the trial", together),
   ("each landing moves target/ready", "    while time.time() < again() and", "    while 0 and", "before its time", together),
   ("each landing may say --now", "  if urgent and not re.match(", "  if [] and not re.match(", "mends nothing takes --now", together),
+  ("--now needs no reason", "  if now and len(urgent.split()) < 4:", "  if [] and len(urgent.split()) < 4:", "says nothing of whom it stops", together),
   ("one that waited moves it again", 'lacks(tried()["main"], NOW.read_text()) if urgent else ', "", "moves target/ready again", together),
   ("what mends waits as all others", "  if urgent: NOW.write_text(now)", "  if []: NOW.write_text(now)", "does not come at once", together),
   ("a trial that breaks is told to nobody", '  if code: noted(now', '  if []: noted(now', "a trial that breaks ended", broken),
