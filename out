@@ -1,0 +1,6 @@
+breaks-2: holds (94.3 s, 149 of processor)
+plants-10: holds (108.9 s, 129 of processor)
+plants-8: holds (112.2 s, 130 of processor)
+faces: holds (0.4 s, 0 of processor)
+taught: holds (27.9 s, 41 of processor)
+walks-1: holds (17.8 s, 37 of processor)
