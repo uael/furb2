@@ -7,15 +7,14 @@ on:
 permissions: { contents: read }
 concurrency: { group: "suite-${{ github.event_name }}", cancel-in-progress: false }  # the run under way ends, and of those that wait GitHub keeps the newest
 jobs:
-  plan:
+  plan:  # it builds the furb of this commit too, since each job more waits for a machine again
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     outputs:
       groups: ${{ steps.plan.outputs.groups }}
       mac: ${{ steps.plan.outputs.mac }}
       key: ${{ steps.plan.outputs.key }}
       key-mac: ${{ steps.plan.outputs.key-mac }}
-      built: ${{ steps.built.outputs.cache-hit }}
       built-mac: ${{ steps.built-mac.outputs.cache-hit }}
     steps:
       - uses: actions/checkout@v7
@@ -25,25 +24,23 @@ jobs:
       - id: plan
         env: { NAMED: "${{ inputs.checks }}" }
         run: uv run -q --no-project -p 3.14 python xtask/check/suite.py plan >> "$GITHUB_OUTPUT"
-      - id: built
-        uses: actions/cache/restore@v6
-        with: { path: out, key: "${{ steps.plan.outputs.key }}", lookup-only: true }
+      - uses: ./.github/actions/furb
+        with: { key: "${{ steps.plan.outputs.key }}" }
       - id: built-mac
         uses: actions/cache/restore@v6
         with: { path: out, key: "${{ steps.plan.outputs.key-mac }}", lookup-only: true }
-  furb:
-    needs: plan
-    if: needs.plan.outputs.built != 'true'
-    uses: ./.github/workflows/furb.yml
-    with: { commit: "${{ github.sha }}", key: "${{ needs.plan.outputs.key }}", machine: ubuntu-latest }
   furb-mac:
     needs: plan
     if: needs.plan.outputs.mac == 'true' && needs.plan.outputs.built-mac != 'true'
-    uses: ./.github/workflows/furb.yml
-    with: { commit: "${{ github.sha }}", key: "${{ needs.plan.outputs.key-mac }}", machine: macos-15 }
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/furb
+        with: { key: "${{ needs.plan.outputs.key-mac }}" }
   play:
-    needs: [plan, furb, furb-mac]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.groups != '[]' && needs.furb.result != 'failure' }}
+    needs: [plan, furb-mac]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.groups != '[]' }}
     name: play ${{ strategy.job-index }}
     strategy: { fail-fast: false, matrix: { group: "${{ fromJSON(needs.plan.outputs.groups) }}" } }
     runs-on: ${{ matrix.group.machine }}
@@ -100,7 +97,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with: { name: "proofs-${{ strategy.job-index }}", path: new, retention-days: 1, if-no-files-found: ignore }
   keep:
-    needs: [plan, furb, furb-mac, play]
+    needs: [plan, furb-mac, play]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

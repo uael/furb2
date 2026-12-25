@@ -31,7 +31,6 @@ from lessons import missing
 sys.dont_write_bytecode = True
 
 PLANT = {"use": "planted", "n": 1, "case": "xtask/check/breaks.py no_such_case"}
-SHELF = "refs/verdicts/"  # as xtask/check/suite.py names what each machine said: RUN-ATTEMPT-GROUP
 FIRST = {"xtask/check/orders.py": ["1", "uses", "--plants"]}  # the words of a file before the names of its cases
 
 def lacks(row):
@@ -83,17 +82,16 @@ def said(name, runs, show):
 
 def told(rows):
   """What the last play at GitHub said of each use that does not hold, and on which commits."""
-  git = lambda *words: subprocess.run(["git", *words], cwd=ROOT, capture_output=True, text=True).stdout
-  subprocess.run(["git", "fetch", "-q", "--no-tags", "origin", f"+{SHELF}*:{SHELF}*"], cwd=ROOT, timeout=50)
-  asked = "".join(f"{ref}:verdicts {ref}\n" for ref in git("for-each-ref", "--format=%(refname)", SHELF).split())
-  all_said = subprocess.run(["git", "cat-file", "--batch=%(rest)"], input=asked, cwd=ROOT, capture_output=True, text=True).stdout  # one process: with one for each of 71 verdicts this did not end in 100 s at a load of 400
-  runs = sorted(((ref, json.loads(one)) for ref, one in re.findall(r"(?m)^(refs/\S+)\n(\{.*\})$", all_said)), key=lambda run: run[0][len(SHELF):].split("-")[:2], reverse=True)
+  suite = importlib.import_module("suite"); look, shelf = suite.words()[1], suite.SHELF
+  asked = "".join(f"{ref}:verdicts {ref}\n" for ref in look("for-each-ref", "--format=%(refname)", shelf).split())
+  all_said = look("cat-file", "--batch=%(rest)", input=asked)  # one process: with one for each of 71 verdicts this did not end in 100 s at a load of 400
+  runs = sorted(((ref, json.loads(one)) for ref, one in re.findall(r"(?m)^(refs/\S+)\n(\{.*\})$", all_said)), key=lambda run: run[0][len(shelf):].split("-")[:2], reverse=True)
   door, faults, on = importlib.import_module("all"), {}, set()  # all.py, whose name is also a function of Python
   checks = door.found(door.tree("uses"))
   if not runs: sys.exit("FAULT no verdict came from GitHub")
   if said("uses-planted", runs, None) or said("a", [("r", {"sha": "s", "found": {"a": {"held": False}}})], lambda what: "  FAULT u | f c | why") != ("s", {"u": "f c | why"}): sys.exit("FAULT a share that nobody played has a verdict, or a red use none")
   for part, paths in (("1", files(rows)[::2]), ("2", files(rows)[1::2]), ("mac", files(rows, mac=True))):
-    mine, word = [row["use"] for row in rows if played(row)[0] in paths], said(f"uses-{part}", runs, lambda what: git("show", what))
+    mine, word = [row["use"] for row in rows if played(row)[0] in paths], said(f"uses-{part}", runs, lambda what: look("show", what))
     if not word: faults |= dict.fromkeys(mine, "nobody played it at GitHub yet"); continue
     sha, red = word; on.add(sha[:9])
     if subprocess.run(["git", "diff", "--quiet", sha, "HEAD", "--", *filter(None, checks[f"uses-{part}"]["places"])], cwd=ROOT).returncode: on.add(f"{sha[:9]}, and what it reads changed since")

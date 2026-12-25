@@ -66,6 +66,14 @@ def verdicts(text):
 
 def git(*words, **more): return subprocess.run(["git", *words], cwd=door.ROOT, capture_output=True, text=True, **more).stdout.strip()
 
+def words():
+  """git in the repository that holds the verdicts alone, as they stand at origin now. In that of the work each look took the lock of its packed refs, for which a commit of a landing then waited in vain."""
+  home = above()
+  while (origin := subprocess.run(["git", "remote", "get-url", "origin"], cwd=home, capture_output=True, text=True).stdout.strip()) and (pathlib.Path(origin) / ".git").is_dir(): home = pathlib.Path(origin)  # the copy of a try
+  if not (at := cloud.shelf(home) / "verdicts.git").exists(): subprocess.run(["git", "init", "-q", "--bare", at], check=True)
+  subprocess.run(["git", "--git-dir", at, "fetch", "-q", "--no-tags", "--prune", origin, f"+{SHELF}*:{SHELF}*"], check=True, timeout=50)
+  return at, lambda *asked, **more: subprocess.run(["git", "--git-dir", at, *asked], stdout=subprocess.PIPE, **{"text": True, "check": True} | more).stdout
+
 def tells(kind, **files):
   """Puts files under a name of this run at origin, where the watch finds them by one `git fetch`. It is no branch, and it asks nothing of the API, whose 5,000 calls an hour all programs of a person share."""
   rows = "".join(f"100644 blob {git('hash-object', '-w', '--stdin', input=text)}\t{name}\n" for name, text in files.items())
@@ -74,10 +82,10 @@ def tells(kind, **files):
 
 def last(names):
   """What the newest run that played each of these checks said of it."""
-  git("fetch", "-q", "--no-tags", "origin", f"+{SHELF}*:{SHELF}*")
-  found, refs = {}, [ref for ref in git("for-each-ref", "--format=%(refname)", SHELF).split("\n") if ref and not ref.endswith("-end")]
+  look = words()[1]
+  found, refs = {}, [ref for ref in look("for-each-ref", "--format=%(refname)", SHELF).split("\n") if ref and not ref.endswith("-end")]
   refs.sort(key=lambda ref: -int(ref[len(SHELF):].split("-")[0]))
-  text = subprocess.run(["git", "cat-file", "--batch=%(objectsize)"], cwd=door.ROOT, input="".join(f"{ref}:verdicts\n" for ref in refs).encode(), stdout=subprocess.PIPE, check=True).stdout  # one git for all: with one for each a look took two minutes on a busy machine
+  text = look("cat-file", "--batch=%(objectsize)", input="".join(f"{ref}:verdicts\n" for ref in refs).encode(), text=False)  # one git for all: with one for each a look took two minutes on a busy machine
   while text:
     size, _, text = text.partition(b"\n")
     for name, one in json.loads(text[:int(size)])["found"].items(): found.setdefault(name, one)
@@ -118,7 +126,7 @@ def above(): return pathlib.Path(git("rev-parse", "--path-format=absolute", "--g
 
 def watch():
   home, told, state = above(), {}, known(above())
-  cloud.going(home); subprocess.run(["git", "fetch", "-q", "--no-tags", "--prune", "origin", f"+{SHELF}*:{SHELF}*"], cwd=home, check=True, timeout=50)
+  cloud.going(home); at, look = words()
   landed = {row["title"]: row["who"] for row in map(json.loads, (home / ".git/team/lines.jsonl").read_text().splitlines()[-6000:]) if row.get("kind") == "landed" and row.get("ok")}
   address = re.sub(r"^git@([^:]+):|\.git$", lambda m: f"https://{m[1]}/" if m[1] else "", git("remote", "get-url", "origin"))
   def red(name, one, sha, ref):
@@ -135,15 +143,15 @@ def watch():
     why = f"It held on {held[:9]}{', but chance or its bound breaks it too' * bool(shaky)}" if held else "It never held there, so the check itself can be wrong on that machine, and xtask/check/AGENTS.md says what it lacks"
     for who, own in (makers or {door.owner(one["file"]): []}).items():
       since = f" Of what it reads, {'these changed' if len(makers) == 1 and who == door.owner(one['file']) else 'you changed'} since: {'; '.join(own[-4:])}." + f" So did {', '.join(sorted(makers.keys() - {who}))}." * (len(makers) > 1) if own else ""
-      told.setdefault(who, []).append(f"`{name}` is red on main at {sha[:9]}, {'twice in a row' if one.get('once more', True) else 'at its one play'} at GitHub: {one['head']}. {why}.{since}\n{first}\n  See it here: `cargo xtask try main -- cargo xtask check {name}`. All that it said there: `git show {ref}:out`")
+      told.setdefault(who, []).append(f"`{name}` is red on main at {sha[:9]}, {'twice in a row' if one.get('once more', True) else 'at its one play'} at GitHub: {one['head']}. {why}.{since}\n{first}\n  See it here: `cargo xtask try main -- cargo xtask check {name}`. All that it said there: `git --git-dir {os.path.relpath(at, home)} show {ref}:out`")
   order = lambda ref: (int(ref[len(SHELF):].split("-")[0]), ref.endswith("-end"))
-  refs = sorted(filter(None, git("for-each-ref", "--format=%(refname)", SHELF).split("\n")), key=order)
+  refs = sorted(filter(None, look("for-each-ref", "--format=%(refname)", SHELF).split("\n")), key=order)
   began, seen = time.monotonic(), {*state["seen"]}
   for ref in refs:
     if ref in seen: continue
     if time.monotonic() - began > READS: break  # the next look goes on from here. With no such bound each look at a load of 300 was cut, kept nothing of what it had read, and nobody heard of any fault for an hour
     seen.add(ref)
-    one = json.loads(git("show", f"{ref}:verdicts")); run = ref[:-4]
+    one = json.loads(look("show", f"{ref}:verdicts")); run = ref[:-4]
     if not ref.endswith("-end"):
       for name, row in one["found"].items():
         if not row["held"]: red(name, row, one["sha"], ref); state["shaky"][name] = STEADY; continue
@@ -153,7 +161,7 @@ def watch():
         if row.get("once") and state["once"][name] % 3 == 0: told.setdefault("dx", []).append(f"`{name}` failed once at GitHub in {state['once'][name]} runs, the last on {one['sha'][:9]}, and held each time when it played alone: {' | '.join(row['once'])[:600]}")
     else:
       silent = [group["checks"] for n, group in enumerate(one["groups"]) if f"{run}-{n}" not in refs]
-      if silent or "failure" in [one["jobs"][name] for name in ("plan", "furb", "furb-mac")]: told.setdefault("dx", []).append(f"The suite on {one['sha'][:9]} gave no verdict on {'; '.join(silent) or 'any check'}: {one['jobs']}. {address}/actions/runs/{run[len(SHELF):].split('-')[0]}")
+      if silent or "failure" in [one["jobs"][name] for name in ("plan", "furb-mac")]: told.setdefault("dx", []).append(f"The suite on {one['sha'][:9]} gave no verdict on {'; '.join(silent) or 'any check'}: {one['jobs']}. {address}/actions/runs/{run[len(SHELF):].split('-')[0]}")
   state["seen"] = [ref for ref in refs if ref in seen]
   new = kept(home).with_suffix(".new"); new.write_text(json.dumps(state)); new.replace(kept(home))
   print(json.dumps([[who, "\n\n".join(texts)] for who, texts in told.items()]))

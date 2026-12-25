@@ -1,0 +1,46 @@
+# The furb of the commit that stands here, in out/: the one that is kept under the name of its sources, or built on this machine and kept for the next. A build takes some 50 seconds, and a second wait for a machine of its own took two to nine minutes.
+name: furb
+description: The furb of the commit that stands here, built when none is kept
+inputs:
+  key: { required: true, description: The name of the furb of this commit }
+runs:
+  using: composite
+  steps:
+    - id: had
+      uses: actions/cache/restore@v6
+      with: { path: out, key: "${{ inputs.key }}" }
+    - if: steps.had.outputs.cache-hit != 'true'
+      id: day
+      shell: bash
+      run: echo "parts=prove${{ runner.os == 'macOS' && '-mac' || '' }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}" >> "$GITHUB_OUTPUT"; echo "day=$(date +%j)" >> "$GITHUB_OUTPUT"
+    - if: steps.had.outputs.cache-hit != 'true'
+      id: parts
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          target
+        key: ${{ steps.day.outputs.parts }}-${{ steps.day.outputs.day }}
+        restore-keys: ${{ steps.day.outputs.parts }}
+    - if: steps.had.outputs.cache-hit != 'true'
+      shell: bash
+      env: { GH_TOKEN: "${{ github.token }}" }
+      run: |
+        mkdir -p out/interpreter
+        sums=$(sed -n '/^\[outputs\]/,$s/^"\(.*\)" = "\(.*\)"$/\2  \1/p' crates/furb-agent/interpreter/interpreter.lock)
+        gh release download "interpreter-$(echo "$sums" | head -c 12)" -D out/interpreter
+        (cd out/interpreter && echo "$sums" | shasum -a 256 -c)
+        mkdir -p ~/.cache/furb-v2 && cp -R out/interpreter ~/.cache/furb-v2/
+        cargo build -q --workspace --release  # alone in its line: `bash -e` goes on after a red command before `&&`, and then the cache kept a build with no furb
+        cp target/release/furb out/
+        cargo xtask --help > /dev/null
+    - if: steps.had.outputs.cache-hit != 'true'  # at once and not at the end of the job, since the job moves it away
+      uses: actions/cache/save@v6
+      with: { path: out, key: "${{ inputs.key }}" }
+    - if: steps.had.outputs.cache-hit != 'true' && steps.parts.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          target
+        key: ${{ steps.day.outputs.parts }}-${{ steps.day.outputs.day }}

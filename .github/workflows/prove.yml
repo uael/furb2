@@ -1,5 +1,5 @@
 # Commands on one commit, some side by side on each machine, when somebody asks: cargo xtask try .. --cloud -- 'COMMAND' 'COMMAND'. xtask/check/cloud.py starts it and brings back what each said.
-# suite.yml builds the furb of each push, so a play of main finds it.
+# Each machine builds the furb of that commit when none is kept. suite.yml builds the one of each push, so a play of main finds it.
 name: prove
 run-name: ${{ inputs.name }}
 on:
@@ -9,19 +9,12 @@ on:
       commands: { required: true, type: string, description: "A list in JSON for each machine, each command with its number before it" }
       name: { required: true, type: string }
       key: { required: true, type: string, description: The name of the furb of this commit }
-      built: { required: true, type: string, description: Whether that furb is kept already }
       machine: { required: true, type: string }
 permissions: { contents: read }
 env:
   PARTS: ${{ startsWith(inputs.machine, 'macos') && 'prove-mac-' || 'prove-' }}
 jobs:
-  furb:
-    if: inputs.built != 'true'
-    uses: ./.github/workflows/furb.yml
-    with: { commit: "${{ inputs.commit }}", key: "${{ inputs.key }}", machine: "${{ inputs.machine }}" }
   prove:
-    needs: furb
-    if: ${{ !cancelled() && needs.furb.result != 'failure' }}
     name: machine ${{ strategy.job-index }}
     strategy: { fail-fast: false, matrix: { group: "${{ fromJSON(inputs.commands) }}" } }
     runs-on: ${{ inputs.machine }}
@@ -30,8 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { ref: "${{ inputs.commit }}", fetch-depth: 0 }
-      - uses: actions/cache/restore@v6
-        with: { path: out, key: "${{ inputs.key }}", fail-on-cache-miss: true }
+      - run: "[ -d .github/actions/furb ] || git archive origin/main .github/actions/furb | tar -x"  # an older commit has none
+      - uses: ./.github/actions/furb
+        with: { key: "${{ inputs.key }}" }
       - if: contains(join(matrix.group, ' '), 'cargo')
         uses: actions/cache/restore@v6
         with:

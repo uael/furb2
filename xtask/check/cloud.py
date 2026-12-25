@@ -140,7 +140,7 @@ def plays(at, tree, home, commands, mac=False, raw=False):
     if not lands: said("git", "push", "-q", origin, f"{at}:{DRAFTS}{name}", at=tree)
     furb = key(at, tree, mac)
     built = json.loads(api(f"caches?key={furb}&ref=refs/heads/main", home))["total_count"] > 0
-    given = {"commit": at, "name": name, "commands": json.dumps([[f"{n} {commands[n]}" for n in group] for group in groups]), "key": furb, "built": str(built).lower(), "machine": "macos-15" if mac else "ubuntu-latest"}
+    given = {"commit": at, "name": name, "commands": json.dumps([[f"{n} {commands[n]}" for n in group] for group in groups]), "key": furb, "machine": "macos-15" if mac else "ubuntu-latest"}
     said("gh", "workflow", "run", "prove", "--ref", "main", *[word for one in given.items() for word in ("-f", "=".join(one))], at=home)
     until = time.monotonic() + 120
     while not run:
