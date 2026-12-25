@@ -16,6 +16,7 @@ CASES = {
   "at once": """cargo xtask land 'perf: cargo xtask check is faster' kits/web
 uv run -q --no-project -p 3.14 python -B xtask/check/orders.py --walk 256 '1 b'
 git log --grep 'cargo build'
+ps -axo pid,command | grep -E 'land\.py|xtask land|cargo build|rustc ' | cut -c1-200
 python3 xtask/check/window.py side
 python3 xtask/check/night.py 28800
 python3 -B xtask/check/breaks.py misspelled torn
@@ -35,6 +36,8 @@ python3 xtask/check/judged.py # there""",
   "stays": """cargo build -p furb
 cargo xtask check
 cargo xtask check 2>&1 | tail -5
+yes | cargo build
+false || cargo build
 cargo xtask check web voice
 cargo xtask try kits/voice -- cargo xtask check voice:line
 cargo xtask try crates/furb -- sh -c 'cp "$FURB" kept; cargo xtask check walks'
