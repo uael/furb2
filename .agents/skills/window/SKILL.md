@@ -78,7 +78,7 @@ The wheel, a held key and typing follow the hand with no easing: 4 ms from the i
 1. Say in one sentence what he wants at that moment, then his story in `check/stories.toml`.
 2. Look at what stands there, in a long real session with failures, questions and several agents. A tidy scene hides what is wrong.
 3. Draw it by hand at 140 and at 60 columns, in two ways that differ in kind, before any code. Look at how the best programs solve it: opencode, Crush and Claude Code in a terminal, and the graphical ones.
-4. Build it whole and rough, and look within seconds. **Only an image tells how it looks**, at full size, and a detail at double size. Write down all faults before you repair the first. For what moves take frames 0.1 s apart, since two good images hide what happened between them.
+4. Build it whole and rough, and look within seconds, by the step `png` of `check/look.py`. **Only an image tells how it looks**, at full size, and a detail at double size. Write down all faults before you repair the first. For what moves take frames 0.1 s apart, since two good images hide what happened between them.
 5. Leave the path: act in the middle of another act, press twice, resize, lose the link, paste a name of 80 letters, and hold a draft through all of it.
 
 Ask of each image, and say where: do the three things that pull the eye matter now? Does he see what runs, what it waits for and whether he must act? Is each word true at this moment? Does something stand twice? Is an edge, a gap or a hue unlike its neighbours? Would somebody who never saw it name each thing and what it does? A no is a fault with a place, and "it came out so" is no reason.

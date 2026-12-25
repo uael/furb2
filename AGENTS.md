@@ -42,6 +42,8 @@ A title says what is so now, in one plain sentence. `fix: ` in front means that 
 | test one crate | `cargo test -p furb-log` |
 | play one story, and see what stood there at its fault | `uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.beside` |
 | know what is green, what is red and why, by owner | the same with `check/wall.py`, or `check/wall.py daemon` |
+| see the window as a person does | `uv run -q --no-project -p 3.14 --with pyte --with pillow python -B check/look.py 'open 120x40' 'wait 1' 'png /tmp/a.png'`, then look at that image. The folder of a kit as the first word turns it on |
+| try a kit with no build, and play its laws | `check/kit.py` and the `check.py` of the kit, as `kits/README.md` says |
 | see whether each page names only what there is | `python3 -B docs/check.py` |
 | see what each part holds beside its bound | `uv run -q check/bounds.py` |
 | try furb without touching the one that you work in | `FURB_HOME=/tmp/fn-<your name>`, and end what you began |
