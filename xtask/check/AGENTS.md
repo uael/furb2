@@ -45,6 +45,6 @@ For one that opens a session read `xtask/check/cases/AGENTS.md`, for one that op
 - A check that plays others in a world of its own, as `alone.py`, first plays its control in that world.
 - `FURB_ROOT` can be a copy that is no repository: ask git from the folder of the check.
 - A planted fault names the state in which it acts, lasts as long as the check looks, and plays only the part whose law sees it. One that takes the last use of a name away ends the build: read why it was red.
-- A tool that counts plays its control through the step that joins its parts, and its first real sum is compared with another tool.
+- A tool that counts plays its control through the step that joins its parts, and its first real sum is compared with another tool. After a finer count play each check that imports it.
 - A pattern that takes a text out of a file of Python gives its escapes raw, `\\n` for a line end: read it by `ast.literal_eval`.
-- `breaks.py NAME NAME` breaks both. A process of a `Pool` that dies makes the pool wait for ever: read `target/xtask/NAME.log` before you blame the load.
+- `breaks.py NAME NAME` breaks both. A `Pool` whose process dies waits for ever: read `target/xtask/NAME.log` before you blame the load.
