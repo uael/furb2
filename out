@@ -1,0 +1,7 @@
+walks_all-1: holds (35.3 s, 53 of processor)
+reload_texts: holds (47.3 s, 29 of processor)
+taught: holds (27.3 s, 31 of processor)
+web: holds (15.5 s, 29 of processor)
+drives-1: holds (6.5 s, 0 of processor)
+reload_kills: holds (36.7 s, 19 of processor)
+install: holds (104.9 s, 82 of processor)
