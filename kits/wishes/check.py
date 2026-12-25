@@ -887,6 +887,11 @@ def closes(w):
   assert w.text().count("While you were away") == 1 and not any("● " in row[:95] for row in w.text().split("\n")), "it is told again:\n" + w.text()
   w.press(*w.find("Look at the wall {4}")); w.until("Wishes +1 to review +1 open +1 done"); w.until("proof true")
 
+def fits(w):
+  """The list fills the window and cuts nothing, however much the chosen one tells, and a wish that is a picture is its name."""
+  w.resize(66, 30); w.until("to main +script"); w.type("Make a red door. ![shot.png](/tmp/shot.png) " + " ".join(f"Paint door {n}." for n in range(39)) + "\r"); w.until("sorted it"); w.type("/wishes\r"); w.until("Wishes +40 open +1 done"); w.until("proof true"); w.rest(1)
+  assert not re.search(r"(?m)Paint door \d+ .*\n +… \d+ more rows", w.text()) and "☐ shot.png" in w.text(), "rows are cut:\n" + w.text()
+
 def follows(w):
   """His project was moved while furb was closed. The first look at the list shows what he wants there, before he says a word, and it stays once the agent has taken the list along."""
   w.until("to main +script"); w.type("/wish Make a red door\r"); w.until(r"1 wish\b")
@@ -922,7 +927,13 @@ def reopens(w):
   assert len(re.findall(r"Make a red door +\d\d:", w.text())) == 1, "it stands there twice:\n" + w.text()
   n = next(n for n, row in enumerate(rows) if "the hinge broke" in row); assert not rows[n + 1] and rows[n + 2], "the air under it:\n" + w.text()
 
-WINDOWS = {"reopens": ("""if "begun" not in globals():
+WINDOWS = {"fits": ("""if "begun" not in globals():
+  begun = True
+  for said in "Make a red door", "![shot.png](/tmp/shot.png)": await wish(said, of="new")
+  for n in range(39): await wish(f"Paint door {n}", of="new")
+  await progress("wish1", ["Cut the wood", "Sand each side", "Paint the frame"], done=2)
+  await prove_wish("wish1", "true", "Open it with one hand, and " + "look at how the light falls on it, " * 6)
+  say("sorted " + "it")""", fits), "reopens": ("""if "begun" not in globals():
   begun = True
   await wish("Make a red door"); await wish("")
   await prove_wish("wish1", "true", "Open it with one hand")
@@ -958,7 +969,7 @@ else:
   answer("built")
 ---
 say("noted")""", held), "follows": ('kits["wishes"]._own["again"] = 0  # a minute goes by, after which a word looks where the list stands\nsay("noted")', follows)}
-WINDOW_PLANTS = {"follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
+WINDOW_PLANTS = {"fits": ("me.height - 8 - sum(", "me.height - 8 - 0 * sum("), "follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
 
 def silent(texts, Walk):
   """Who works on a wish and says nothing is asked after 20 minutes of work how it goes, once for all his wishes. A rest is no work, and with no wish nobody asks."""

@@ -1591,9 +1591,9 @@ def listed():
   of = at[0] if len(at[0]) == 1 and not getattr(sorts("complete").get(at[0]), "whole", False) else ""
   long_ = sorted(len(g[0]) for g in got)  # the few longest of many names are cut, so that the words of all others have their room
   wide = min(long_[-1 if len(got) <= 8 or long_[-1] <= 24 else len(got) * 3 // 4] + 4, me.width // 2)
-  all_, room_ = got[now.pick][1], me.width - 2 * edge() - 4
+  all_, room_ = got[now.pick][1].replace("**", ""), me.width - 2 * edge() - 4
   whole_ = [] if got[now.pick][3:] or at[1] and got[now.pick][2:] or 2 * sum(len(g[1]) > room_ - wide for g in got) < len(got) else ["", text((short(all_, 2 * room_ - 16), ""), lead="  "), *[""] * (len(all_) <= room_ - 2)]  # what the row of the chosen one cuts stands below, always as tall
-  rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
+  rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about.replace("**", ""), "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
   on_row.drawn = plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + "   type to find more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None, *whole_, late), "fill", pad=0)
   return on_row.drawn

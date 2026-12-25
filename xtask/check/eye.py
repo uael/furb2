@@ -209,6 +209,8 @@ class Hand:
     """In a window on a session at work nothing that a person did not mean reaches its agents."""
     if not getattr(self.w, "live", False): return
     if re.search(r"\b(stop|go on|allow|yes|no|send|try again)\b" if press else r"<(enter|ctrl\+[cd])>|\\r|(<esc>.*){2}", what): raise ValueError(f"{what!r} could reach the agents of a session at work: play it on a bed")
+    # A press on the command of a kit that is off turned that kit on in the agent of the page, as a word of the person.
+    if press and (named := re.match(r"\\?/([\w-]+)", what)) and "\ndefault = false" in (kit.read_text() if (kit := pathlib.Path(os.environ["FURB_ROOT"], "kits", named[1], "kit.toml")).exists() else ""): raise ValueError(f"the kit {named[1]} is off, and this press turns it on in an agent at work: play it on a bed")
     # Two steps of one esc each once stopped the first agent of a session: the first found no view to close, so the second one ended its work.
     if not press and "<esc>" in what and not BACK.search("\n".join(self.w.screen.display[-3:])): raise ValueError("the foot names nothing that esc closes here, and a second one stops the agent: leave it out")
   def do_keys(self, what):

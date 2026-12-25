@@ -60,9 +60,11 @@ def one(r, on):
 @wrap("room")
 def planned(room):
   if panel not in dialogs: return room
-  rows, high = those(), max(1, (me.height - 10) // 3)
+  rows = those()
   if not rows: return middle(column(text(("Nothing is planned", "bold")), "", text(("Say what you want and when, such as: read the new issues each weekday at nine.", "dim"), measure=READS)))
   here = at(rows)
+  tall = lambda said, wide, most: min(most, -(-len(said) // max(20, wide)) or 1)
+  high = max(1, (me.height - 8 - tall(rows[here].what, me.width - 30, 3) - tall(ended(rows[here])[0][0], me.width - 12, 6)) // 3)  # the chosen one is told whole
   if not all(r.over for r in rows): again(1 - me.now % 1)
   own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
   plans = sum(not r.over for r in rows)

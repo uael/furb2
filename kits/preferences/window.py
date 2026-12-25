@@ -105,14 +105,15 @@ def settings():
     if head and rows and k["key"].endswith(".on"): rows.append("")
     value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text((valued(k), "accent" if own else ""), *[("   add one", "faint")] * (k["type"] == "list of tables"), w=worth - 2, cut=True)
     says = None if on and f.edit is not None or not told_ else text(("" if "at" in k else k["about"].split("\n")[0], "dim"), right=(from_, "dim", f"file {k['file']}") if own else None, grow=True, cut=True)
-    rows.append(row(text((names[i] if len(names[i]) < wide - 1 else names[i][:wide - 3] + "…", "bold" if head else ""), w=wide), value, *[text(" ", w=2), says] * bool(says), fill="pick" if on else "", on=f"set {i}"))
+    rows.append(row(text(" ", w=2), text((names[i] if len(names[i]) < wide - 1 else names[i][:wide - 3] + "…", "bold" if head else ""), w=wide), value, *[text(" ", w=2), says] * bool(says), text(" ", w=2), fill="pick" if on else "", on=f"set {i}"))
     if on:
       kind = "a list, each with " + ", ".join(one["key"] for one in k["fields"]) if "table" in k["type"] else k["type"]
       held = not told_ or "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
       at = next((f"{o['key']}: {o['about']}" for o in k["fields"] if f.edit and re.search(rf"\b{o['key']} *=[^=]*$", f.edit[:f.caret])), "")
       full = ["", text((at or k["about"], ""), most=4, measure=READS) if held or at else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True), text((k["key"], "faint"), *[("   ", ""), (from_, "dim", f"file {k['file']}")] * bool(from_ and not told_), cut=True)]
   wrong = [text((f"{w['file']}{':%d' % w['line'] if w['line'] else ''} {w['key'] + ': ' if w['key'] else ''}{w['why']}", "dim" if w.get("unknown") else "bad"), most=3) for w in me.config["wrong"]]
-  return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(sum("at" not in k and sought_(k) for k in those), "setting") if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
+  inner = lambda *x: box(column(*x), edge="none", left=2, inset=2)  # a lit row reaches both edges of the page, as in each view
+  return column(inner(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(sum("at" not in k and sought_(k) for k in those), "setting") if those else "no match", "faint"), cut=True), *wrong), "", *rows, full and inner(*full))
 
 @wrap("room")
 def _(room): return column(paged(settings()), middle("")) if settle in dialogs else room
