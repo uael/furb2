@@ -88,7 +88,7 @@ def refusal(status, body, headers={}):
   until = error.get("resets_at") or (int(reset) / 1000 if reset.isdigit() else 0)
   wait = error.get("resets_in_seconds") or (int(after) if after.isdigit() else 0)
   why = "%s%s (%s)" % (error.get("message") or "", ": %s says %s" % (behind.get("provider_name"), str(behind["raw"])[:300]) if behind.get("raw") else "", error.get("code") or error.get("type") or status)
-  return classed(why, status, until or wait and time.time() + wait)
+  return classed(why, status, 0 if behind.get("raw") else until or wait and time.time() + wait)  # a host that is full is no limit of the account
 
 
 class Stays(urllib.request.HTTPRedirectHandler):
