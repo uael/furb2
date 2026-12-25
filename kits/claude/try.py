@@ -110,6 +110,9 @@ def play(case):
     limits('rejected', int(time.time()) + (2 if case == 'limit' or account == 'b' else 60))
     return tell(type='result', is_error=True, result='You have hit your limit')
   if case.startswith('a full account') and not first and not os.path.exists('lifted'):
+    ends = time.time() + 30
+    while not os.path.exists('come') and time.time() < ends:  # each of the four has looked at the account by then, however late it began
+      time.sleep(0.02)
     limits('rejected', int(time.time()) + 90000)
     return tell(type='result', is_error=True, result='You have hit your limit')
   if case == 'credits' and account == 'a':
@@ -948,20 +951,34 @@ def wrong(folder, program, case):
       os.replace(known + '.new', known)
     since()
     before, children = starts(), [ask(folder, program, case, GROWN[:3]) for _ in range(4)]
-    time.sleep(3)
-    tried = starts() - before
+    heard = [[] for _ in children]
+    def hears(child, lines):
+      for line in child.stdout:
+        lines.append(line)
+    def comes(holds, most):  # what a busy machine takes four seconds for counts as nothing here
+      ends = time.time() + most
+      while not holds() and time.time() < ends:
+        time.sleep(0.02)
+    readers = [threading.Thread(target=hears, args=pair, daemon=True) for pair in zip(children, heard)]
+    for reader in readers:
+      reader.start()
+    full = lambda: sum('at its limit' in ''.join(lines) for lines in heard)
+    looked = lambda: starts() - before + full()
+    comes(lambda: looked() >= 4, 40)  # each one asks Claude or says that it waits. One that does neither waits for the cache of the first, as if the account were free
+    tried, silent = starts() - before, 4 - looked()
+    open(os.path.join(folder, 'come'), 'w').close()
+    comes(lambda: full() == 4, 10 if tried == 1 else 0)
     open(os.path.join(folder, 'lifted'), 'w').close()
     since()
-    ends = time.time() + 8
-    told = []
-    for child in children:
-      try:
-        told.append(child.communicate(timeout=max(0.1, ends - time.time()))[0])
-      except subprocess.TimeoutExpired:
+    comes(lambda: all(child.poll() is not None for child in children), 25 if tried == 1 else 0)
+    for child, reader in zip(children, readers):
+      if child.poll() is None:
         os.killpg(child.pid, signal.SIGKILL)
-        told.append(child.communicate()[0])
-    if tried != 1 or [out.count('"done"') for out in told] != [1] * 4 or starts() - before != 5:
-      return 'four agents at a full account asked %d times, then %d more, and heard %s' % (tried, starts() - before - tried, told)
+      child.wait()
+      reader.join(5)
+    told = [''.join(lines) for lines in heard]
+    if silent > 0 or tried != 1 or [out.count('"done"') for out in told] != [1] * 4 or starts() - before != 5:
+      return 'of four agents at a full account %d said nothing, and they asked %d times, then %d more, and heard %s' % (silent, tried, starts() - before - tried, told)
     return max(out.count('at its limit') for out in told) > 2 and 'the limit is told again and again: %s' % told
   if case == 'a new release':
     ask(folder, program, case, GROWN).communicate(timeout=8)
