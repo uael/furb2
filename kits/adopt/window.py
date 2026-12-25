@@ -1,5 +1,5 @@
 """adopt, in the window: /import shows what another program holds in this project and furb can take over. Each change stands there whole before it is written, and /import undo takes all of it back."""
-own = state("adopt", open=False, find="", page="", up=0, more=False, last=None)  # last: what the folder gave, so nothing goes from the screen while it is read again, also when a setting loads the kits anew
+own = state("adopt", open=False, talks=False, find="", page="", up=0, more=False, last=None)  # talks: the list holds the sessions of other programs alone. last: what the folder gave, so nothing goes from the screen while it is read again, also when a setting loads the kits anew
 had = types.SimpleNamespace(sent={}, wrong={}, said="", since=0.0, got=None, old=None, told=False)  # sent: when he asked for what, by the id of the proposal. wrong: why it was not done, till he asks again, and said the last answer. got: the last answer, and old the one before he asked again at since. told: a command of his ended, and what it did is read
 KEYS_ = "kits.guard.rules", "kits.guard.on", "kits.guard.keeps", "kits.guard.others", "kits.mcp.on", "kits.mcp.servers", "kits.memory.also"  # those of _KEYS in agent.py
 FIRST_ = "furb can take over"  # its rows are the ones that wait for him
@@ -86,9 +86,10 @@ def row_(name, does, about, under, says=("look at it", ""), also=None, stays=Tru
 def _(below):
   """What furb can take over comes first, then what only an agent can judge, what was taken and what works already."""
   if not (p := list_()): return below
-  p.counts = lambda those: f"{len([one for one in those if one.under == FIRST_])} to take"
+  p.counts = lambda those: many(len(those), "session") if own.talks else f"{len([one for one in those if one.under == FIRST_])} to take"
+  if own.talks: return [*(below or []), *talks_(30)]
   if not me.config["keys"]: again(0.3); return below
-  for n, head in enumerate((FIRST_, "What needs judgment", "Taken", "Left out", "Works already")): p.kept.setdefault(head, n)
+  for n, head in enumerate((FIRST_, "What needs judgment", "Sessions of Claude Code", "Taken", "Left out", "Works already")): p.kept.setdefault(head, n)
   if not (got := got_()): again(0.5); return [*(below or []), row_("Reading this project", lambda: None, "", "Import", ("", ""))]
   if "why" in got: return [*(below or []), row_("This project cannot be read", anew_, reads_(got["why"]), "Import", ("look again", ""))]
   rows = []
@@ -98,21 +99,33 @@ def _(below):
       rows.append(row_(one["title"], lambda id=one["id"]: looks(id), had.wrong[one["id"]] if one["id"] in had.wrong else does if (does := works_on(one["id"])) and does != UNDOES else one["brief"][:1].upper() + one["brief"][1:] if " " in one["brief"].split(",")[0] else one["brief"], head, ("look at it", "take it"), lambda one=one: takes(one)))
   asks = got["asks"]
   rows.append(row_("Ask an agent to look", asks_, (" and ".join(filter(None, [", ".join(asks[:-1]), asks[-1]])) if asks else "Habits that a setting or a kit can hold") + ". It proposes and writes nothing", "What needs judgment", ("ask it", ""), stays=False))
+  rows += talks_(5)
   rows += [row_(one["title"], lambda id=one["id"]: sends(f"/undo_import id={id}", UNDOES, id), UNDOES if works_on(one["id"]) == UNDOES else had.wrong[one["id"]] if one["id"] in had.wrong else time.strftime("On %-d %B", time.strptime(one["at"], "%Y-%m-%d")) if one["at"] else "", "Taken", ("take it back", "")) for one in got["taken"]]
   if got["works"]: rows.append(row_(", ".join(got["works"]), anew_, reads_(), "Works already", ("look again", "")))
   return [*(below or []), *rows]
 
+def talks_(most):
+  """The sessions that another program holds of this folder, a row each. enter goes on with one here."""
+  got = look(kit="adopt", said={"sessions": 30})
+  if got is None: again(0.5); return [row_("Reading the sessions", lambda: None, "", "Sessions", ("", ""))] if own.talks else []
+  if "why" in got: return [row_("The sessions cannot be read", anew_, got["why"], "Sessions", ("look again", ""))]
+  if not got["sessions"] and own.talks: return [row_("No session stands for this folder", anew_, "Claude Code keeps its own below ~/.claude/projects", "Sessions", ("look again", ""))]
+  when = lambda one: "in use there now" if me.now - one["when"] < 120 else time.strftime("%-d %b %H:%M", time.localtime(one["when"] + me.offset))
+  return [row_(one["title"], lambda one=one: (closes_(), send(command=f"/import_session {one['id'][:8]}", to=view.agent)), " · ".join(filter(None, [when(one), one["last"] if one["last"] != one["title"] else ""])), f"Sessions of {one['program']}", ("go on with it here", ""), stays=False) for one in got["sessions"][:most]]
+
 def opens_():
   own.open = True
-  if not list_(): show("lists", "Import", "Search what furb can take over", own.find)
+  if not list_(): show("lists", "Import", "Search the sessions of this folder" if own.talks else "Search what furb can take over", own.find)
   list_().on = True
 
 @command
 def import_(what=""):
-  """Bring a project from Claude Code, Codex, Cursor or another program. Each change is shown before it is written, and undo takes them back"""
+  """Bring a project from Claude Code, Codex, Cursor or another program. Each change is shown before it is written, and undo takes them back. session goes on with one of Claude Code"""
   if what.strip() == "undo": return sends("/undo_import", UNDOES, *[one["id"] for one in (own.last or {}).get("taken", [])])
   if not own.open: own.last = None
-  own.find = what; anew_(); opens_()
+  own.talks = what.split()[:1] == ["session"]
+  own.find = what.strip()[7:].strip() if own.talks else what
+  anew_(); opens_()
 known_as("import", "migrate", "adopt")
 
 @on("told")

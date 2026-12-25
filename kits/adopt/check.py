@@ -3,16 +3,16 @@ import hashlib, json, os, pathlib, runpy, shlex, tempfile, tomllib
 HELD = {"kits.guard.rules": [{"do": "ask", "words": "sudo"}], "kits.guard.on": False, "kits.guard.keeps": [], "kits.guard.others": "run", "kits.mcp.on": False, "kits.mcp.servers": [], "kits.memory.also": []}
 FILES = {".claude/settings.json": json.dumps({"permissions": {"deny": ["Bash(git push:*)", "Read(./.env)"], "ask": ["Bash(npm publish)"]}, "hooks": {"PostToolUse": [{"matcher": "Edit", "hooks": []}]}}),
   ".cursor/mcp.json": '{"mcpServers": {"docs": {"command": "npx", "args": ["-y", "docs-mcp"]}, "shut": {"url": "https://x", "headers": {"Authorization": "Bearer abc"}}}}', "GEMINI.md": "Use tabs.\n", "CLAUDE.md": "Be short.\n"}
-LOOK = runpy.run_path(str(pathlib.Path((lambda: 0).__code__.co_filename).with_name("look.py")))  # beside this file, from whatever folder a check runs it
+LOOK, SESSION, MADE = (runpy.run_path(str(pathlib.Path((lambda: 0).__code__.co_filename).with_name(name))) for name in ("look.py", "session.py", "made.py"))  # beside this file, from whatever folder a check runs it
 KIT = {".furb/kits/pretty/kit.toml": 'about = "Formats"\n', ".furb/kits/pretty/agent.py": "COMMANDS = {}\n"}
 PRETTY = f"await propose_import('pretty', 'Format it', 'A hook does it', files={KIT!r}, sets={{'kits.pretty.on': True}})"
 PROGRAMS = [PRETTY]
-COMMANDS = ["/take_import at=2026-12-25 rules:0", "/leave_import rules", "/undo_import"]
-LINES = {"/take_import at=2026-12-25 rules:0 servers:1": {"at": "2026-12-25", "which": "rules:0 servers:1"}, "/leave_import id=rules on=no": {"id": "rules", "on": False}, "/undo_import id=rules": {"id": "rules"}, "/propose_import id=pretty title=Format a hook does it": {"id": "pretty", "title": "Format", "why": "a hook does it"}}
+COMMANDS = ["/take_import at=2026-12-25 rules:0", "/leave_import rules", "/undo_import", "/import_session"]
+LINES = {"/import_session 3f2a": {"id": "3f2a"}, "/take_import at=2026-12-25 rules:0 servers:1": {"at": "2026-12-25", "which": "rules:0 servers:1"}, "/leave_import id=rules on=no": {"id": "rules", "on": False}, "/undo_import id=rules": {"id": "rules"}, "/propose_import id=pretty title=Format a hook does it": {"id": "pretty", "title": "Format", "why": "a hook does it"}}
 HIS = dict.fromkeys(("take_import", "leave_import", "undo_import"), "")  # an agent proposes, and a person alone takes, leaves and takes back
 TELLS = {*HIS}
 OURS = {("propose_import", "files"): ("{'.furb/kits/new/kit.toml':''}", {".furb/kits/new/kit.toml": ""}), ("propose_import", "sets"): ("{'kits.new.on':True}", {"kits.new.on": True})}
-WRITES = {"look.py": json.dumps({"found": [], "left": [], "taken": [], "record": "/home/imports/a.json", "kept": {"proposed": {}, "left": [], "taken": {}}, "base": None}), "config": "x"}
+WRITES = {"session.py": json.dumps({"sessions": []}), "look.py": json.dumps({"found": [], "left": [], "taken": [], "record": "/home/imports/a.json", "kept": {"proposed": {}, "left": [], "taken": {}}, "base": None}), "config": "x"}
 PLANTS = [
   ("an agent takes what a person alone may take", "  _his(\"takes it\")\n", ""),
   ("what he did not see is written", "if sha != one[\"sha\"]", "if False"),
@@ -22,6 +22,9 @@ PLANTS = [
   ("a kit of an agent stays off, and nobody says so", "if lacks := [name for name in new if", "if lacks := [name for name in () if"),
   ("a change that fails half way stays half", "    for back in reversed(done): await back()\n", ""),
   ("the empty file stays, and the folder asks for a yes", "  await _clears(got)\n", ""),
+  ("what the person said there is said by nobody", 'to_inbox(him if name == "@" else name', "to_inbox(name"),
+  ("a second time brings all of it", '"since": since}', '"since": ""}'),
+  ("a long session is cut", "text, 1 << 30)", "text, 400)"),
   ("what an agent proposed is gone once it was taken back", "{**again, **got", "{**got"),
 ]
 
@@ -70,6 +73,11 @@ class _Room:
     """look.py runs in this very process, since a scene asks it often. The scenario of the window runs the true lines."""
     was = os.getcwd(), os.environ.get("FURB_SESSION"); os.chdir(self.root); os.environ["FURB_SESSION"] = str(self.root.parent / "home/sessions/a")
     try:
+      if "session.py" in command:
+        held = {name: os.environ.get(name) for name in ("CLAUDE_CONFIG_DIR", "TMPDIR")}; os.environ.update(CLAUDE_CONFIG_DIR=str(self.root.parent / "claude"), TMPDIR=str(self.root.parent / "home/sessions/a/tmp"))
+        try: return [0, json.dumps(SESSION["main"](json.loads(stdin)))]
+        finally:
+          for name, value in held.items(): os.environ.pop(name); os.environ.update({name: value} if value is not None else {})
       if "look.py" in command: return [0, json.dumps(LOOK["main"](json.loads(stdin)))]
       at = pathlib.Path(shlex.split(command)[3]); at.unlink()
       while (at := at.parent) != pathlib.Path(".") and not any(at.iterdir()): at.rmdir()
@@ -137,7 +145,22 @@ def refused(texts, Walk):
     r = _Room(texts, Walk)
     if why not in (reads := r.runs(f"await propose_import({code})")) or r.sees()[1]["kept"]["proposed"]: return f"{code}: it reads {reads[-900:]}"
 
-SCENES = {"all of it, and back": whole, "only what he saw": seen, "what somebody changed": stays, "half way": fails, "a list of his own": own, "what an agent may not propose": refused}
+def goes_on(texts, Walk):
+  """A person goes on here with a session of Claude Code. No model is asked for that, and with his next message the agent reads what he said there in his name, and what was answered. An agent does the same, and a second time brings what is new."""
+  r = _Room(texts, Walk); talk = MADE["ledger"](str(r.root), "The invoices are numbered from 7301 on. " + "So it was since the year began. " * 40); talk.write(str(r.root.parent / "claude"))
+  said = r.says("/import_session 3f2a")
+  if any(call[0] == "reply" for call in r.w.open.values()): return "a model is asked before he says anything"
+  if "3 messages of yours" not in said or "has no header" not in said: return f"he reads {said[-900:]}"
+  r.w.say(""); r.serves(); reads = [part[:2] for part in r.w.furb.history]
+  his = [text for name, text in reads if name[:1] == "@" and name != "@"]
+  if len(his) != 4 or "7301" not in his[1] or len(his[1]) < 1200 or his[2] != "Now read the file of March.": return f"the agent reads of him {his}"
+  if not any(name == "Claude Code" and "I have not repaired that yet" in text for name, text in reads) or "Read a file with no header" not in str(reads): return f"the agent reads {reads}"
+  r.w.give(next(name for name, call in r.w.open.items() if call[0] == "reply"), ["say('done')", 100]); r.serves()
+  talk.him("Then April."); talk.write(str(r.root.parent / "claude")); reads = r.runs("print(await import_session('3f2a'))")
+  if reads.count("Then April.") != 1 or "1 message of a person" not in reads or reads.count("Now read the file of March.") != 1: return f"a second time it reads {reads[-1500:]}"
+  if "Nothing new" not in r.runs("await import_session('3f2a')"): return "nothing is new there, and it reads no word of that"
+
+SCENES = {"a session goes on": goes_on, "all of it, and back": whole, "only what he saw": seen, "what somebody changed": stays, "half way": fails, "a list of his own": own, "what an agent may not propose": refused}
 
 def takes(w):
   """What another program holds here stands in /import. A press shows a change whole, one more writes it, and /import undo leaves the folder as it was, also after a kit of an agent."""
@@ -154,5 +177,15 @@ def takes(w):
   (at := room / ".furb/kits/other/kit.toml").parent.mkdir(parents=True); at.write_text('about = "Of somebody else"\n')  # what waits for a yes lets nothing in, and the row says why
   w.type("/import MCP\r"); w.until("MCP servers +docs"); w.type("\t"); w.until("MCP servers +What stands in .furb of this folder waits"); assert not ours.exists()
 
-WINDOWS = {"import_takes": (f"{PRETTY}\nsay('It waits for him.')", takes)}
-WINDOW_PLANTS = {"import_takes": ('("enter", "take", lambda: takes(one))', '("enter", "take", lambda: None)')}
+def goes_over(w):
+  """The sessions that he had here with Claude Code stand in /import session. A press goes on with one: he reads what it was and its last answer, and the agent knows a fact of its middle."""
+  room, top = os.path.realpath(w.base / "room"), w.base / "person/.claude"
+  MADE["ledger"](room).write(str(top)); MADE["ledger"](room, id="4" * 8, entrypoint="sdk-cli").write(str(top))
+  w.until("to main +script"); w.type("/import\r"); w.until("Sessions of Claude Code"); w.type("\x1b"); w.until("(?s)^(?!.*Sessions of Claude Code)")
+  w.type("/import session\r"); w.until("Add up the invoices.*Now read the file of March"); assert "4444" not in w.text(); w.shown("import-session")
+  w.type("\r"); w.until("3 messages of yours"); w.until("its first line was taken for one"); w.shown("import-session-taken")
+  w.type("From which number on?\r"); w.until("They begin at 7301")
+
+WINDOWS = {"import_session": ("""said = str(history)
+say("They begin at 7301" if "numbered from 7301" in said and "Read a file with no header" in said else "I know nothing of it")""", goes_over, {".claude/.keep": ""}), "import_takes": (f"{PRETTY}\nsay('It waits for him.')", takes)}
+WINDOW_PLANTS = {"import_session": ("send(command=f\"/import_session {one['id'][:8]}\"", "send(command=f\"/import_session\""), "import_takes": ('("enter", "take", lambda: takes(one))', '("enter", "take", lambda: None)')}

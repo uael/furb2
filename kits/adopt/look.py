@@ -204,6 +204,9 @@ def works(value):
 
 
 def main(asks):
+  if "sessions" in asks:
+    import session  # beside this file. What it lists is asked for by the window alone
+    return session.main({"most": asks["sessions"]})
   keys, folder = asks.get("keys", {}), os.path.realpath(".")
   value = lambda key, none: none if keys.get(key, [None])[0] is None else keys[key][0]
   home = pathlib.Path(os.environ["FURB_SESSION"]).parents[1] if os.environ.get("FURB_SESSION") else pathlib.Path(os.environ["TMPDIR"]).parents[3]

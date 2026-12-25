@@ -1,7 +1,7 @@
 """adopt: /import takes over what another program holds in a project."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/adopt/agent.py", span()) shows it.
-COMMANDS = dict.fromkeys("take_import leave_import undo_import propose_import".split(), "")
+COMMANDS = dict.fromkeys("take_import leave_import undo_import propose_import import_session".split(), "")
 import hashlib, json, shlex, tomllib
 
 _KEYS = "kits.guard.rules", "kits.guard.on", "kits.guard.keeps", "kits.guard.others", "kits.mcp.on", "kits.mcp.servers", "kits.memory.also"  # those of KEYS_ in window.py
@@ -18,12 +18,17 @@ async def _value(key):
   for part in key.split("."): value = value[part]
   return [value, "" if source == "default)" else source[:-1].rpartition(":")[0]]
 
+async def _says(program, asks, most=60):
+  """What a program of this folder prints for these words, in the folder of the session."""
+  got = await call("bash", f"python3 -B {shlex.quote(settings['folder'])}/{program}", json.dumps(asks), most, ".", made=lambda got: json.loads(got[1]) if not got[0] else {"why": got[1]})
+  if "why" in got: raise Refused(got["why"])
+  return got
+
 async def _found(more=()):
   """What look.py tells of the folder of this session, by the settings of now."""
   keys = [*dict.fromkeys([*_KEYS, *more])]
   held = dict(zip(keys, await asyncio.gather(*map(_value, keys))))
-  got = await call("bash", f"python3 -B {shlex.quote(settings['folder'])}/look.py", json.dumps({"keys": held}), 60, ".", made=lambda got: json.loads(got[1]) if not got[0] else {"why": got[1]})
-  if "why" in got: raise Refused(got["why"])
+  got = await _says("look.py", {"keys": held})
   got["held"] = held
   return got
 
@@ -140,3 +145,17 @@ async def propose_import(id, title, why, files: dict = {}, sets: dict = {}):
   got = await _found()
   await _keep(got, {**got["kept"], "left": [one for one in got["kept"]["left"] if one != id], "proposed": {**got["kept"]["proposed"], id: {"title": title, "why": why, "files": files, "sets": [[key, value, "project"] for key, value in sets.items()]}}})
   return f"{title} stands in /import, and nothing is written before he takes it."
+
+async def import_session(id=""):
+  """Go on with a session that somebody had in this folder with Claude Code, as if it had been yours: in your next turn you read what the person said there, what was answered, which files changed and what is left open. All of it stands in files that you can search. id is how its id begins, and with none you read which there are. A second time brings what is new since."""
+  me.imported = held = getattr(me, "imported", {})  # the last row that was read of each
+  since = next((last for one, last in held.items() if id and one.startswith(id)), "")
+  got = await _says("session.py", {"id": id, "to": "$TMPDIR/../../.furb/from", "since": since}, 600)
+  if "sessions" in got: return "\n".join(f"{one['id'][:8]}  {one['title']}: {one['last'][:100]}" for one in got["sessions"]) or "No session of Claude Code stands for this folder."
+  p = hearer(asking.get()); mine = bool(p) and p.who[:1] == "@"
+  him = p.who if mine else next((name.split()[0] for name, _ in reversed(history) if name[:1] == "@"), "@person")
+  for name, text in got["parts"]: to_inbox(him if name == "@" else name, text, 1 << 30)
+  held[got["id"]] = got["last"]
+  said = f"“{got['title']}” of {got['program']} goes on here{' with what is new since' * got['again']}: {got['his']} message{'s' * (got['his'] != 1)} of {'yours' if mine else 'a person'} from {got['began']} to {got['ended']}, and {got['files'] or 'no'} changed file{'s' * (got['files'] != 1)}. All that was said and done stands in " + (f"[talk.md]({got['talk']})" if mine else got["talk"])
+  if not mine: return said
+  return said + "." + "\n\nYour last message there has no answer yet: say “go on”, and it gets one." * got["waits"] + (f"\n\nIts last answer there:\n\n{shorten(got['said'], 3000)}" if got["said"] and not got["waits"] else "")
