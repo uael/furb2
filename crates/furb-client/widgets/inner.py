@@ -12,7 +12,7 @@ def question(i):
 def inner_of(i):
   """The question of a kit to its own agent that an item belongs to. What a person asks by a command, or a program, is talk."""
   a = calls.get((i.agent, question(i)))
-  return a if a and inner_(a) else None
+  return a if a and inner_(a) and not (i.sort == "program" and outlives(i.call, a)) else None
 
 def opened(a, i=None): return folds.get(f"inner {a.agent} {a.name}") or i and now.seek and (folds.get(i.key) == "whole" or (now.hit or [""])[0] == i.key)  # what is sought in it shows it
 

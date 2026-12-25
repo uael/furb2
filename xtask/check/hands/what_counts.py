@@ -40,5 +40,5 @@ def says_price(change, kits=("compact",)):
   assert "all agents $3,604.47 at list price" in tip, tip
 
 LAWS = [(own_step, None, {W: [("  those = step_of(agent)[0]\n", "  those = sorted((a for a in going() if a.agent == agent), key=lambda a: a.at)[:1]\n")]}),
-  (at_limit, None, {W: [('flow.waits[:5] == "limit"', 'flow.waits[:5] == "never"')]}), (at_limit, None, {SIDE: [('says[0][0] == "limit ": return 2', 'says[0][0] == "limit ": return 1')]}),
+  (at_limit, None, {W: [('flow.waits[:5] == "limit"', 'flow.waits[:5] == "never"')]}), (at_limit, None, {SIDE: [('"waits for room"): return 2', '"waits for room"): return 1')]}),
   (says_price, ("compact",), {BAR: [('(" at list price" if "$" in mine else "", "faint")', '("", "faint")')]})]

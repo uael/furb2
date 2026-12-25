@@ -219,7 +219,7 @@ def dressed(node, i):
         for piece in made[-1][2] if y[0] == "t" else ():
           if len(piece) > 2 and piece[2].startswith("pasted ") and folds.get(piece[2]):
             what = chips_in(i.text)[int(piece[2].split(" ")[1])][2]
-            made.append(aired(text(*(changed(what) if piece[0][2:6] == "diff" else [[what, ""]]), role="code"), "quiet", edge="none", pad=2))
+            made.append(aired(text(*(changed(what) if piece[0][2:6] == "diff" else [what]), role="code"), "quiet", edge="none", pad=2))
       return [x[0], x[1], made]
     if x[0] in ("b", "r"): return [x[0], x[1], *([[walk(y) for y in x[2]]] if x[0] == "r" else map(walk, x[2:]))]
     if x[0] == "t" and x[1].get("role") != "code": return [x[0], x[1], [p for piece in x[2] for p in cells(piece, those, i.key)], *x[3:]]

@@ -1065,6 +1065,10 @@ def placed_(a):
   if any(b.end is None for b in (a, *acts)): return ENDLESS, a.at
   return max(b.over or (b.end, 0) for b in acts or [a])
 
+def outlives(program, a):
+  """Whether a program of such a question runs on after its end: then it stands on the page, or nobody could look at it or stop it."""
+  return a.end is not None and placed_(program)[0] == ENDLESS
+
 def arranges():
   """What runs is the last thing of the page, and all that ended stands above it where it ended, so the clocks of a page only rise. What was done for a question of a kit stands with it."""
   those = {calls.get((a.agent, a.under), a) for a in touched}
@@ -1073,7 +1077,7 @@ def arranges():
     if a.kind == "reply": puts(a.item, placed_(a))
     elif a.kind == "ask" and inner_(a):
       puts(a.item, place := (ENDLESS, a.at) if a.end is None else ((a.over or (a.end,))[0], 0))
-      for b in a.parts: puts(b.item, (*place, *placed_(b)))
+      for b in a.parts: puts(b.item, placed_(b) if outlives(b, a) else (*place, *placed_(b)))
 
 def made_by(a, line, row):
   """Put a call under the program that made it, at its line, or where an old log names none, under the last one of the agent."""

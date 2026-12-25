@@ -21,7 +21,7 @@ It ends with 0, with 3 for faults, and with 1 when it could not play. PLACE hold
 # builds = true
 # args = ["--control", "signs", "commands", "python"]
 # ///
-import contextlib, io, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+import contextlib, io, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
 for name in [n for n in os.environ if n[:3] == "REX"]: del os.environ[name]  # a pane that it opened would stand in the terminal of a person
 import eye, flows, pyte
 
@@ -334,12 +334,20 @@ def wide(he):
   if not he.few: presses(he); he.keeps("wide-after")
   he.does(f"size={small}")
 
+def kits_of(room, home):
+  """The switch of each kit that the settings of a person and of this folder hold, and nothing else of them. A window runs the kits of its own settings alone: with none of them it told of a session what that person never sees."""
+  mine, its = ((tomllib.loads(one.read_text()) if one.is_file() else {}) for one in ((home / "furb.toml" if home else pathlib.Path("~/.config/furb/furb.toml").expanduser()), pathlib.Path(room) / ".furb/furb.toml"))
+  own = next((said for path, said in mine.get("project", {}).items() if pathlib.Path(path).expanduser() == pathlib.Path(room)), {})
+  on = {name: said["on"] for those in (mine, own, its) for name, said in those.get("kits", {}).items() if isinstance(said, dict) and "on" in said}
+  return "".join(f"[kits.{json.dumps(name)}]\non = {json.dumps(it)}\n" for name, it in on.items())
+
 @contextlib.contextmanager
 def visit(room, out, size, home="", looks=LOOKS):
   """A window of its own on the session that is open for a folder, by a link that lets through what only looks."""
   window = eye.windows()
   base = pathlib.Path(tempfile.mkdtemp(prefix=".tour-", dir="/tmp"))
   for name in "room", "home", "bin": (base / name).mkdir()
+  (base / "home/furb.toml").write_text(kits_of(room, home))
   (base / "home/snapshots").symlink_to(os.environ["SNAPSHOTS"])
   (base / "bin/ssh").write_text(LINK.replace("{LOOKS}", repr(looks)))
   for name in "rex", "gh", "pbcopy", "osascript": (base / "bin" / name).write_text("#!/bin/sh\nexit 1\n")
@@ -448,7 +456,7 @@ def control(parts):
   """The controls of these parts. All of them at once took 52 s at a load of 67, so two checks share them."""
   bad = [] if whole() else ["screen"]; print("a film that ends in a frame leaves the screen whole" if not bad else "FAULT the screen loses what a film held when it ended", flush=True)
   with flows.processes(min(12, os.cpu_count())) as pool:  # on 4 cores twelve windows at once showed no first screen in 60 s. Each waits for its window more than it computes, and holds some 350 MB with its session. The longest go first
-    clean = {those: pool.submit(planted, "", those) for those in GOOD if {*those.split()} <= {*parts}}
+    clean = {those: pool.submit(planted, "", those) for those in GOOD if {*those.split()} & {*parts}}
     good = {part: run for those, run in clean.items() for part in those.split()}
     runs = {name: pool.submit(planted, name) for name in sorted((n for n in PLANTS if PLANTS[n][0] in parts), key=lambda name: "presses commands signs foot python talks wide".index(PLANTS[name][0]))}
     kept, went = pool.submit(held, set()), pool.submit(held, {"key", "say", "about"})

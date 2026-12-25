@@ -37,3 +37,4 @@ Both sides of it change in one commit, since no type holds them together:
 - No sign of control in a text reaches a face: `draw.rs` makes no cell of it. A title, a copy and a status go as they are, so the face takes it out of them.
 - A value of one step lives in the arena of that step. `KEY` in `counts.rs` bounds what a key takes from the allocator: `cargo xtask check counts` holds it, and `uv run xtask/check/counts.py key` names the lines that take most.
 - **The bytes of the terminal are read by `term.rs` itself** (80). `termina` 0.4 was read for it (30): it drops OSC 7501, the name of the terminal and the buttons at the side of a mouse, names ctrl with a sign otherwise, and has no bound for an end that never comes. `vtparse` tears a paste that holds an escape.
+- A window runs the `window.py` of the kits of its own settings, and the session does not tell which ones it has. So a guest reads `team.py` where the owner reads `waits for room`.

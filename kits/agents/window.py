@@ -36,16 +36,21 @@ def served(acts, before):
 
 @tip("agent")
 def _(name):
-  one, by = agents.get(name, {}), who_began(name)
-  return [(f"{name}  ", "bold"), (f"{short(show('purpose', name) or '', 90)}   ".lstrip(), ""), (short_model(one.get("model")) or "no model", ""), (f"  started by {by}" if by not in ("", "main") else "", "dim"), *[(f"  {show('context of', name) or ''}", "dim"), ("   click to open it", "faint")] * (name != view.agent)]  # of the one in sight the side says it
+  one, by, (rank, _, at, says) = agents.get(name, {}), who_began(name), show("stands", name)
+  still = [p[:2] for p in pieces(says)] * (rank == 2)  # what it waits for is cut in its row
+  if rank == 1 and (dry := dries(name, at)): still = [(f"it works, with no change, answer or landing since {clock(dry)}   ", "")]
+  return [(f"{name}  ", "bold"), *still, *[("   ", "")] * (rank == 2), (f"{short(show('purpose', name) or '', 90)}   ".lstrip(), ""), (short_model(one.get("model")) or "no model", ""), (f"  started by {by}" if by not in ("", "main") else "", "dim"), *[(f"  {show('context of', name) or ''}", "dim"), ("   click to open it", "faint")] * (name != view.agent)]  # of the one in sight the side says it
 
-@wrap("gave")
-def _(below, agent):
-  """The logs know it, and they are asked once in a minute, while an agent works for long: a look alone is made again after ten seconds."""
+@widget("dries")
+def dries(agent, at):
+  """Since when an agent works with nothing that others can see, such as a change, a landing or an answer, once that is long, or 0. The logs know it, and they are asked once in a minute, while an agent works for long: a look alone is made again after ten seconds."""
+  owed_ = min((asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked), default=at)  # a step is short, the work long
+  if not owed_ or me.now - owed_ < no_result.after: return 0
   said = {"gave": True}
   got = look(kit="agents", said=said) or {}
   if (one := seen.get(json.dumps({"kit": "agents", "said": said}))) and one["at"] == me.now: one["at"] += no_result.every - 10
-  return got.get(agent, below)
+  dry = max(owed_, got.get(agent, me.now))
+  return dry if me.now - dry >= no_result.after else 0
 
 pressed_ = {}  # by agent, whether his key held it last and when, which counts until the session has said so
 def paused(agent):

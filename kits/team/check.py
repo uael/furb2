@@ -362,10 +362,10 @@ def heavy_waits(w):
   settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + "kits.team.places = 1\nkits.team.heavy = '^echo '\n")
   with open(w.room / ".git/team/place0", "w") as place:
     fcntl.flock(place, fcntl.LOCK_EX)
-    w.until("to main +script"); w.rest(1); w.type("go\r"); w.until("waits: 1 place, other commands go first +echo"); w.until("Waiting for a place, 1 command"); w.shown("heavy_waits")
+    w.until("to main +script"); w.rest(1); w.type("go\r"); w.until("waits: 1 place, other commands go first +echo"); w.until("Waiting for room, 1 command"); w.shown("heavy_waits")
     assert "stopped" not in w.text() and "team.py" not in w.text(), f"the command does not show as his own:\n{w.text()}"
     w.rest(1.5); w.kill(); w.open(); w.until("to main +script"); w.rest(1); w.until("waits: 1 place", 25)
-    assert "Waiting for a place, " in w.text() and "team.py" not in w.text(), f"a window that opens while it waits shows what it is made of:\n{w.text()}"
+    assert "Waiting for room, " in w.text() and "team.py" not in w.text(), f"a window that opens while it waits shows what it is made of:\n{w.text()}"
   w.until("It is done"); w.rest(1)
   assert not any(word in w.text() for word in ("stopped", "team.py", "has its place")), f"after its wait it shows what it is made of:\n{w.text()}"
   w.press(*w.find("echo loudly")); w.until(r'"ly"\) +loudly')

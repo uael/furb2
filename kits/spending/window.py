@@ -274,3 +274,21 @@ def _(below):
   for one in below or []:
     if one.slash == "/budget": one.name, one.about = "Bound what an agent may spend", "Once it is spent you are asked, and no model before you answer"
   return below
+
+def used_row(wide, his, name, note, share, on, names, tail):
+  """An account in one row: the one that answers now has the ink. tail stands behind each bar, so all have one full length."""
+  look_, room = spent_ink(share), wide - names - 2 - tail
+  room = room if room >= 4 else 0  # in a narrow side the words take the place of all bars
+  part = min(room, max(round(room * share), 1)) if share is not None else 0
+  return text((name.ljust(names) + "  ", "bold" if name == his else "dim"), ("━" * part, look_ or "dim"), ("━" * (room - part), "line"), right=[(note + " ", "faint"), (f"{share:>5.0%}", look_)] if share is not None else ("  not used yet", "faint"), cut=True, on=on)
+
+@widget("paid")
+def paid_rows(wide, his):
+  """The accounts one under the other, or None. When a limit opens again matters once it is near."""
+  if not (own := show("accounts", wide)): return None
+  names, week = min(max(len(x[0]) for x in own), 14), {x[2] for x in own} == {"week"}
+  notes = [note if (share or 0) >= 0.75 and note else span * (not week and share is not None) for _, note, span, share, _ in own]
+  if max(map(len, notes)) + names + 22 > wide: notes = [note.removeprefix("resets ") for note in notes]
+  tail = max(6 + max(len(note) + 2 * bool(note) for note in notes), 14 * any(x[3] is None for x in own))
+  head = text(("Accounts", "dim"), right=("used" + " this week" * week, "faint"), cut=True, on=own[0][-1].partition(" ")[0])
+  return box(column(head, *(used_row(wide, his, short(name, 14), note, share, on, names, tail) for (name, _, _, share, on), note in zip(own, notes))), edge="none")

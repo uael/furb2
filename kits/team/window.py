@@ -20,7 +20,7 @@ def _(below, b):
   """What a heavy command waits for while it has no place: the head of its program says the words before the colon in place of running, and its row those behind it."""
   flow = live.get((b.agent, b.name)) if getattr(b, "heavy", False) else None
   why = re.findall(r"(?m)^\[waits for a place: (.*)\]$", flow.text) if flow and flow.text.startswith("[waits for a place") and "\n[has its place]" not in flow.text else []
-  return below or why and f"waiting for a place: {why[-1]}"
+  return below or why and f"waiting for room: {why[-1]}"
 
 @once
 def _owns(): return {one["name"]: one.get("owns", []) for k in me.config["keys"] if k["key"] == "kits.team.experts" for one in k["value"] or []}

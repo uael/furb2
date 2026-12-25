@@ -30,7 +30,7 @@ def stands(agent):
   if not (works or on) and agent in (n := spoken_to()): again(6 - me.now + n[agent]); return 1, ("  ", ""), n[agent], [("working", "dim")]
   if works:
     says, at = doing(agent) if any(a.agent == agent for a in going()) else ([("working", "dim")], min(a.at for a in works))
-    if says[0][0] == "limit ": return 2, ("  ", ""), at, says  # it does no work until then
+    if says[0][0] in ("limit ", "waits for room"): return 2, ("  ", ""), at, says  # it does no work until then
     did_last[agent] = me.now, at, says
   if not works and "setup" in waits.get(agent, {}): return 1, ("  ", ""), agents[agent].get("at"), [("starting", "dim")]  # its kits begin
   if not (open_ or works or on or any(n[:6] == "clock " for n in waits.get(agent, {}).get("room", ()))):  # it can sleep for you
@@ -64,10 +64,6 @@ def ordered():
   over.at, over.cards = at_, sorted(those, key=lambda c: (c[0] != me.first, kept_.get(c[0], (1,)), c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))
   return over.cards
 
-@widget("gave")
-def gave(agent):
-  """When an agent last came to a result that others can see, such as a change, a landing or an answer, 0 for never, and None while nobody knows. The past of the others is not here, so a kit that reads their logs says it."""
-
 @widget("card")
 def card(agent, how):
   rank, sign, at, says = how
@@ -75,10 +71,9 @@ def card(agent, how):
   if rank < 3: again(1 - me.now % 1 if gone_ < 60 else 60 - gone_ % 60)  # an hour needs no seconds, and each draws the page
   if sign == ("  ", "") and agent in (show("unread") or ()): sign = icon("unread")
   time_ = since(gone_) if gone_ >= 60 else "now" * bool(at) if rank == 3 else f"{int(gone_)}s" if gone_ >= 1 else ""
-  owed_ = min((asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked), default=at)  # a step is short, the work long
-  if rank == 1 and owed_ and me.now - owed_ >= no_result.after and (last := show("gave", agent)) is not None and (dry := me.now - max(owed_, last)) >= no_result.after:
-    if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does
-    else: time_ = f"no result {since(dry)}"
+  if rank == 1 and (dry := show("dries", agent, at)):
+    if breadth() < 40: says, time_ = [("no news", "")], since(me.now - dry)  # beside both nothing is left of what it does
+    else: time_ = f"no news {since(me.now - dry)}"
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
   ran_ = "".join(p[0] for p in pieces(says))
   if rank == 1 and on: first_, *more_ = pieces(says); says = [*shine(first_[0], "dim", True), *more_]  # light on what he looks at alone
@@ -90,6 +85,7 @@ def card(agent, how):
   left_, long_ = room_ - max(len(called), column_) - len(time_) - 3, lambda: sum(len(p[0]) for p in pieces(says))
   if says[:1] == [("waiting for ", "dim")] and long_() > left_: says = [("for ", "dim"), *says[1:]]  # the names matter more
   if says[:1] == [("limit ", "warn")] and long_() > left_: says = says[1:]  # and so does until when
+  if ran_[:14] == "waits for room" and long_() > left_: says = says[:1]
   if long_() > left_ < 12 and len(ran_) > 12 and len(tool(ran_)) <= left_: says = [(tool(ran_), "")]  # its program alone
   if long_() > left_ < 12: says, time_ = [("working", "dim")] * (rank == 1 and left_ > 6), ago_  # a scrap says nothing: the tip has all of it, and the time still tells since when
   if says: called = called.ljust(column_)
@@ -99,23 +95,6 @@ def card(agent, how):
 def paid_by(wide):
   """What is used up where the models are paid: (name, a note such as when it opens again, the span of its limit, the share of it, or None before its first use, the name of a press) for each account, which each kit adds for its own."""
   return []
-
-def used(wide, name, note, share, on, names, tail):
-  """An account in one row: the one that answers now has the ink. tail stands behind each bar, so all have one full length."""
-  look_, room = spent_ink(share), wide - names - 2 - tail
-  room = room if room >= 4 else 0  # in a narrow side the words take the place of all bars
-  part = min(room, max(round(room * share), 1)) if share is not None else 0
-  return text((name.ljust(names) + "  ", "bold" if name == payer(agents.get(view.agent, {})) else "dim"), ("━" * part, look_ or "dim"), ("━" * (room - part), "line"), right=[(note + " ", "faint"), (f"{share:>5.0%}", look_)] if share is not None else ("  not used yet", "faint"), cut=True, on=on)
-
-def paid_rows(wide):
-  """The accounts one under the other, or None. When a limit opens again matters once it is near."""
-  if not (own := show("accounts", wide)): return None
-  names, week = min(max(len(x[0]) for x in own), 14), {x[2] for x in own} == {"week"}
-  notes = [note if (share or 0) >= 0.75 and note else span * (not week and share is not None) for _, note, span, share, _ in own]
-  if max(map(len, notes)) + names + 22 > wide: notes = [note.removeprefix("resets ") for note in notes]
-  tail = max(6 + max(len(note) + 2 * bool(note) for note in notes), 14 * any(x[3] is None for x in own))
-  head = text(("Accounts", "dim"), right=("used" + " this week" * week, "faint"), cut=True, on=own[0][-1].partition(" ")[0])
-  return box(column(head, *(used(wide, short(name, 14), note, share, on, names, tail) for (name, _, _, share, on), note in zip(own, notes))), edge="none")
 
 @widget("changed")
 def files_changed(wide, most):
@@ -207,7 +186,7 @@ def parts(height, alone=""):
   """The rows of the side within a height. alone: the one part that stands there, its title first."""
   wide, blank = breadth() + 2 * bool(alone), text(rest=(" ", ""))
   cards = ordered()
-  under_ = [n for n in (paid_rows(wide - 4), show("context", wide - 4)) if n and alone != "Sessions"]
+  under_ = [n for n in (show("paid", wide - 4, payer(agents.get(view.agent, {}))), show("context", wide - 4)) if n and alone != "Sessions"]
   foot_ = [x for n in under_ for x in (blank, box(n, edge="none", pad=2))]  # the context ends on the last row of the window
   if alone == "Usage": return [alone, *foot_[1:]]
   work_ = None if alone else show("work", wide - 4, (height - 20) // 4)
@@ -230,10 +209,13 @@ def parts(height, alone=""):
   over.under = under = len(rows) - over.first - high
   heads = [*(own_ or [("Agents", "dim")]), *(show("needs_you", [how for _, how in cards]) or [])]
   busy = (n := sum(how[0] == 1 for _, how in cards)) and len(cards) > 1 and f"  {n} working" or ""
+  waits_ = f"  {n} wait{'s' * (n == 1)} for room" if (n := sum(does_(how)[:9] == "waits for" for _, how in cards)) else ""
+  led_ = sum(len(said) for said, *_ in heads)
+  busy += waits_ * (led_ + len(busy + waits_) < wide - 4)
   hides_ = (keyed("ctrl+b"), "faint")
   if near_: head = [*[box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2)] * (not alone), *before_, box(text(*heads, right=(busy, "dim"), cut=True), edge="none", pad=2, fill="fill" * (len(cards) == 1), on=f"own {me.session}")]
   elif alone: head = []
-  else: head = [box(text(*heads, (busy, "faint"), right=hides_ if sum(len(said) for said, *_ in heads) + len(busy) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2)]
+  else: head = [box(text(*heads, (busy, "faint"), right=hides_ if led_ + len(busy) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2)]
   team_ = len(cards) > 1 or not under_
   list_ = [*head * bool(near_ or team_), *[show("card", *c) if type(c) is tuple else c or rest_row(rest_) for c in rows[over.first:over.first + high] if team_], *[end_row(under, "  ") for _ in [0] if team_ and (len(rows) > high or over.rest)], *picks_, *others]
   if work_: list_ = [*list_, *[blank] * bool(list_), work_]
