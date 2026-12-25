@@ -358,17 +358,19 @@ def swells(box, plant=None):
     if code: return f"a text that {how} is refused: {said}"
 
 def owes(box, plant=None):
-  """What is wrong when somebody broke a check that is red at GitHub: he lands its repair and nothing else before it, and so do the copies of him. Everybody else lands on, and so does he after his repair, until a run that holds it is red again."""
+  """What is wrong when somebody broke a check that is red at GitHub: he lands its repair and nothing else before it, and so do the copies of him. Everybody else, another copy of the same agent too, lands on, and so does he after his repair, until a run that holds it is red again."""
   main, landing = laid(box, plant); note = main / ".git/cloud/suite.json"; note.parent.mkdir(exist_ok=True); file = "crates/furb-agent/text/engine.py"
-  def red(made=True): note.write_text(json.dumps({"owes": {"tells": {"who": ["maker"], "made": made, "sha": git("rev-parse", "main", at=main), "fault": "planted: it fell"}}}))
+  def red(made=True, by="maker"): note.write_text(json.dumps({"owes": {"tells": {"who": [by], "made": made, "sha": git("rev-parse", "main", at=main), "fault": "planted: it fell"}}}))
   red(made=False); code, said = landing("guess", "# guess\n", FURB_BY="maker@1")
   if code: return f"one of whom it is only a guess that he broke it gets {code}: {said}"
   red(); stands = git("rev-parse", "main", at=main)
   for who in "maker", "maker-rest":
     code, said = landing("more", f"# more of {who}\n", FURB_BY=f"{who}@1")
     if code != 1 or "planted: it fell" not in said or git("rev-parse", "main", at=main) != stands: return f"{'a copy of ' * (who != 'maker')}who broke a check lands something else, with {code}: {said}"
-  code, said = landing("another", "# another\n", FURB_BY="another@1")
-  if code: return f"who broke nothing gets {code}: {said}"
+  for who in "another", "make", "kits-b":
+    red(by="kits-a" if who == "kits-b" else "maker"); code, said = landing("another", f"# {who}\n", FURB_BY=f"{who}@1")
+    if code or not git("log", "-g", "-1", "--format=%gs", "main", at=main).endswith(f"land {who}"): return f"{who}, who broke nothing, gets {code}, and main names who landed so: {git('log', '-g', '-1', '--format=%gs', 'main', at=main)}: {said}"
+  red()
   (main / file).write_text("# mended\n"); code, said = alone(box, main, "test: A repair\n\nMends: tells", file, FURB_BY="maker@1")
   if code: return f"a repair of who broke it gets {code}: {said}"
   code, said = landing("later", "# later\n", FURB_BY="maker@1")
@@ -492,7 +494,8 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("a link that is still holds a build back", "pushed(push, until, now)", "pushed(push, until + 10 ** 6, now)", "a link that is still", links),
   ("nobody learns what origin has", '"main..origin/main"', '"main..main"', "what origin has", links),
   ("who broke a check lands on", "if owed := owed.result()", "if owed := []", "who broke a check lands something else", owes),
-  ("a copy of who broke it lands on", '.partition("@")[0].partition("-")[0]', '.partition("@")[0]', "a copy of who broke a check", owes),
+  ("a copy of who broke it lands on", ' or BY.startswith(f"{who}-")', "", "a copy of who broke a check", owes),
+  ("one copy answers for another", "who == BY or", 'who.partition("-")[0] == BY.partition("-")[0] or', "kits-b, who broke nothing", owes),
   ("a repair frees for good", "f\"{row['sha']}..{before}\"", "before", "is red again with its repair", owes),
   ("a repair frees nobody", " or name in mends(ran(", " or [] == mends(ran(", "after his repair", owes),
   ("a guess holds who broke nothing", 'not row["made"] or', "[] or", "only a guess", owes),

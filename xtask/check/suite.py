@@ -169,7 +169,7 @@ def above(): return pathlib.Path(git("rev-parse", "--path-format=absolute", "--g
 def watch():
   home, told = above(), {}
   cloud.going(home); at, look = words(); alone(home); state = known(home)
-  landed = {row["title"].partition("\n")[0]: row["who"] for row in map(json.loads, (home / ".git/team/lines.jsonl").read_text().splitlines()[-6000:]) if row.get("kind") == "landed" and row.get("ok")}
+  landed = {row[0]: row[1] for row in re.findall(r"(?m)^(\S+) land (\S+)$", git("log", "-g", "-3000", "--format=%h %gs", "main"))}  # land.py names there who lands
   address = re.sub(r"^git@([^:]+):|\.git$", lambda m: f"https://{m[1]}/" if m[1] else "", git("remote", "get-url", "origin"))
   def red(name, one, sha, ref):
     """Who made it red: of the commits since it held those that changed a file that its fault names, else what it reads. The owner of the check alone hears of one that never held there, that was stopped at its bound, or that more than two could have broken: one stopped check had once told eight agents."""
@@ -180,8 +180,9 @@ def watch():
     held = state["green"].get(name + one.get("on", ""))  # one that moved to another machine never held there
     since = lambda places: [row.split("\t") for row in git("log", "--no-merges", "--format=%h\t%s", f"{held}..{sha}", "--", *places).split("\n") if row] if held and places else []
     named = sorted({path for line in one["said"] for path in re.findall(r"[\w.-]+(?:/[\w.-]+)+\.\w+", line)} - {one["file"]})
+    owner = next((who for path in [*named, one["file"]] if (who := door.owner(path)) != "nobody"), "dx")  # a fault can name a path that is none here
     makers, stopped = {}, "stopped" in one["head"]; shaky = stopped or state["shaky"].get(name, 0)
-    for commit, title in since(named) or since([*filter(None, one["places"])]): makers.setdefault(landed.get(title, door.owner((named or [one["file"]])[0])), []).append(f"{commit} {title}")
+    for commit, title in since(named) or since([*filter(None, one["places"])]): makers.setdefault(landed.get(commit, owner), []).append(f"{commit} {title}")
     made = held and makers and not shaky and len(makers) < 3
     if not made: makers = {"dx" if stopped else door.owner(one["file"]): [row for rows in makers.values() for row in rows]}  # a bound that is met is the work of the tools
     state["owes"][name] = {"who": [*makers], "made": bool(made), "first": sha, "sha": sha, "since": int(time.time()), "fault": next((line for line in one["said"] if "no fault" not in line), one["head"])[:300], "ref": ref}

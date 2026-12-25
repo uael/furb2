@@ -20,6 +20,7 @@ from kills import TMP
 QUIET = re.compile(r"crates/furb-window/widgets/|kits/[^/]+/window\.py$|xtask/|docs/|\.agents/|\.github/|(.*/)?(AGENTS|README)\.md$")  # what keeps no daemon from its start when it is wrong
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TREE, CHECK, READY = TMP / "furb-v2-land", TMP / "furb-v2-check", TMP / "furb-v2-ready"  # where one trial at a time builds, where one landing at a time asks whether its Rust compiles, and whence a trial takes the texts of target/ready
+BY = os.environ.get("FURB_BY", "").partition("@")[0]  # the agent who lands, as furb names him to what it starts
 
 def ran(*command, at=ROOT, **env):
   """The exit code and the output of a command. While another git holds the index of a folder that many use, it waits for a minute."""
@@ -112,13 +113,13 @@ def fattens(before, now):
   return ""
 
 def owes(before, one):
-  """What to say to who broke a check that is red on main, by the note that suite.py keeps, when he lands something else than its repair: a red check that stopped nobody stayed red, and new ones hid behind it. `Mends: NAME` in the body lets a repair pass, that of somebody else too, and frees who broke it until a run that holds this repair is red again. An agent and those that it copied from itself, as window and window-rest, are one here, since a copy ends and its fault stays."""
-  who, note = os.environ.get("FURB_BY", "").partition("@")[0].partition("-")[0], ROOT / ".git/cloud/suite.json"
-  red = json.loads(note.read_text()).get("owes", {}) if who and note.exists() else {}
+  """What to say to who broke a check that is red on main, by the note that suite.py keeps, when he lands something else than its repair: a red check that stopped nobody stayed red, and new ones hid behind it. `Mends: NAME` in the body lets a repair pass, that of somebody else too, and frees who broke it until a run that holds this repair is red again. An agent and one that it copied from itself, as window and window-rest, are one here, since a copy ends and its fault stays. Two copies are not."""
+  note = ROOT / ".git/cloud/suite.json"; red = json.loads(note.read_text()).get("owes", {}) if BY and note.exists() else {}
+  mine = lambda who: who == BY or who.startswith(f"{BY}-") or BY.startswith(f"{who}-")
   mends = lambda text: {name for row in re.findall(r"(?m)^Mends: (.+)$", text) for name in re.findall(r"[\w-]+", row)}
   if mends(must("git", "log", "-1", "--format=%B", one)) & {*red}: return ""
   for name, row in red.items():
-    if not row["made"] or who not in {by.partition("-")[0] for by in row["who"]} or name in mends(ran("git", "log", "--format=%B", f"{row['sha']}..{before}")[1]): continue
+    if not row["made"] or not any(map(mine, row["who"])) or name in mends(ran("git", "log", "--format=%B", f"{row['sha']}..{before}")[1]): continue
     return f"nothing moved: the check `{name}` is red on main, and by its fault you broke it: {row['fault']}\nIts repair comes before anything else of yours: land it with a line `Mends: {name}` below the title. See the fault here: `cargo xtask try main -- cargo xtask check {name}`, and at GitHub: `cargo xtask try main --cloud -- 'cargo xtask check {name}'`. When a commit of somebody else broke it, `uv run -q --no-project xtask/check/suite.py gives {name} WHO` hands it to him, with your reason in a word to him"
 
 def torn(base, now):
@@ -304,7 +305,7 @@ def moves(own, brings, draft):
   if brings: code, out = ran("git", "merge", "-q", "--ff-only", now)
   else:  # the files stand there already, and what came into them since stays open. A merge looks at each file of the folder again, 30 s at a load of 300
     must("git", "reset", "-q", "--no-refresh", now, "--", *names)
-    code, out = ran("git", "update-ref", "-m", "land", "refs/heads/main", now, before)
+    code, out = ran("git", "update-ref", "-m", f"land {BY}".strip(), "refs/heads/main", now, before)
   if code: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there:\n{out.strip()}")
   lock.close(); holds(float("inf"))
   return before, now
