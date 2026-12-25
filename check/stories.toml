@@ -593,7 +593,7 @@ key down
 see line 3
 gone line 40
 key pagedown pagedown pagedown pagedown pagedown pagedown
-see line 40
+see line 59
 key enter
 see so new'''
 asks-back = '''choose window 9 | When he answers with a question he gets a reply, and the first question comes back with what he missed
@@ -777,7 +777,11 @@ wait 3
 do {"do": "restart"}
 see/12 crossed
 holds test $(wc -l < ran) = 1'''
-whose = '''daemon real 9 | A session never goes on with the furb of whoever opens a window there'''
+whose = '''daemon real 9 | A session never goes on with the furb of whoever opens a window there
+say Hello
+see heard: Hello
+$ lsof -t "$FURB_HOME/socket" | head -1 > ../pid && cp "$(command -v furb)" ../other && FURB_ROOT=$R ../other sessions && test "$(lsof -t "$FURB_HOME/socket" | head -1)" = "$(cat ../pid)" && echo the same daemon
+see the same daemon'''
 named = '''daemon real 7 | Each session opens again by its name, also after its folder was renamed or moved
 say Hello
 see heard: Hello
@@ -818,13 +822,36 @@ $ find ../h -name log -exec sh -c 'head -c 8192 /dev/zero | dd of="$0" conv=notr
 say Again
 see/15 heard: Again
 see heard: Hello'''
-aside = '''daemon real 7 | One session that ends the daemon at each start is set aside by name, and all others work'''
+aside = '''daemon real 7 | One session that ends the daemon at each start is set aside by name, and all others work
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "say", "in": "two", "text": "Hello"}
+say Hello
+see heard: Hello
+wait 1
+kill daemon
+$ sqlite3 "$FURB_HOME/index" "update session set busy = 9 where name = 'two'"
+say Again
+see heard: Again
+$ furb say two Hi; furb repair && furb ask two "What is it?"
+see two stands aside
+see may open again
+see heard: What is it?'''
 replay = '''daemon year 9 | The largest session opens with no saved memory too, and the window shows from the first second how far it is'''
 plain = '''daemon real 7 | When furb, a session or a setting fails at the start he reads in plain words why, when, and what is missing
 file ../h/furb.toml model = = 3\n
 $ furb begin one
 see furb.toml'''
-repair = '''daemon real 7 | One command repairs what does not start, or opens the furb of before'''
+repair = '''daemon real 7 | One command repairs what does not start, or opens the furb of before
+say Hello
+see heard: Hello
+wait 2
+kill daemon
+$ find ../h -name log -exec sh -c 'head -c 8192 /dev/zero | dd of="$0" conv=notrunc' {} \; ; echo no list > "$FURB_HOME/index"; furb repair
+see second copy stands in its place
+see The list of the sessions could not be read
+$ furb ask main "What is it?" && furb log main
+see heard: Hello
+see You go on from its second copy'''
 starter = '''daemon real 7 | A new build that does not serve gives way by itself to the one before'''
 
 [comes-back]
@@ -1212,7 +1239,14 @@ python = '''daemon real 9 | On a machine with no python3 his first message is an
 list = '''models window 2 | The list of models is current, by maker, the one in use first, with version and size, and what needs a sign-in last beside the way to it'''
 version = '''models real 9 | An answer says once when a name stands for another version'''
 tasks = '''proofs model 9 | It solves as many real tasks as Claude Code and Pi, with fewer tokens'''
-cache = '''models model 9 | A long reply or a long test does not make him pay for the past again: 95 of 100 of the input come from the cache'''
+cache = '''models model 9 | A long reply or a long test does not make him pay for the past again: 95 of 100 of the input come from the cache
+file notes.txt one\ntwo\nthree\n
+say Read notes.txt. Then, each in a reply of its own: write it in capitals to a.txt, count its lines, run `sleep 330` as one command that you await with timeout=600, and write b.txt with its lines the other way round. Then say READY.
+see/600 READY
+say Which of the three files is the longest? Look first, and end with ENOUGH.
+see/120 ENOUGH
+$ python3 -c 'import glob, json, os; u = [[json.loads(l)["used"] for l in open(f) if l.startswith("{\"used\"")][-1] for f in sorted(glob.glob(os.environ["FURB_HOME"] + "/**/reply*/out", recursive=True), key=os.path.getmtime)]; again = sum(max(0, a["read"] + a["written"] - b["read"]) for a, b in zip(u, u[1:])); whole = sum(x["read"] + x["written"] + x["new"] for x in u); print(len(u), "replies paid", again, "again of", whole); assert len(u) > 4 and again < whole / 20'
+see replies paid'''
 
 [any-client]
 draft = '''daemon window 9 | What he began to write in one client stands in the next one within a second, and nobody else reads it
@@ -1228,6 +1262,22 @@ say Hello
 see heard: Hello
 $ furb log main
 see heard: Hello'''
+faults = '''daemon real 9 | After something went wrong he prints only the rows that failed, a call and a program, however far back, and not what was stopped
+run stop(bash("sleep 31"))
+run await bash("ls not-there")
+see furb.Refused: exit 1
+run for n in range(150): print("y" * 9000, f"fine{n}")
+see/30 fine149
+run raise ValueError("boom")
+see ValueError: boom
+run raise KeyError("last")
+see KeyError: 'last'
+$ furb log main --faults
+see failed: exit 1: ls not-there
+see ValueError: boom
+gone yyyy
+gone it was stopped
+holds test "$(furb log main --faults --last 1 --json)" = "$(furb log main --faults --json | tail -n 1)"'''
 code = '''daemon real 9 | He drives a session from Rust, Python or TypeScript in a few lines
 say Hello
 see heard: Hello
@@ -1246,7 +1296,16 @@ see /find'''
 offers = '''starters window 9 | It offers what stands open in his folder, a press puts one into the input, and with no account one press plays a real piece of work'''
 doctor = '''starters window 9 | /doctor says what does not work here and repairs it by a press'''
 import = '''starters real 9 | /import takes over what another program holds in a project, a session of Claude Code too, and can be taken back'''
-no-model = '''models window 9 | With no kit that asks models he reads once how to turn one on, and then his message is answered'''
+no-model = '''models window 9 | With no kit that asks models he reads once how to turn one on, and then his message is answered
+$ python3 -B $R/kits/models/try.py home login= && echo 'on = false' >> $FURB_HOME/furb.toml
+open
+type Hello
+key enter
+see/9 /kits turns one on
+type /kits models
+key enter
+key enter
+see/20 login'''
 row = '''projects window 9 | Before his first words he chooses machine, project, session, model, effort and kits in the row of the input'''
 web = '''web model 9 | From the first start an agent searches and reads the web'''
 shell = '''daemon real 9 | A command finds each program that his own shell finds, also when an app or ssh started furb
