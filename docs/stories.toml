@@ -713,7 +713,7 @@ way = [
 lines = [
   { says = "On from the start is only what nearly everyone uses, each with what it costs at a request, and he can turn off each of them.", at = "kits" },
   { says = "What few need, such as a browser and dictation, has a repository of its own and comes by one command.", at = "kits" },
-  { says = "He finds the kits of others in one list, with their stars, the last change and what each may do, and no server of ours has to run for it.", at = "kits/store" },
+  { says = "He finds the kits of others in one list, with their stars, the last change and what each may do, and no server of ours has to run for it.", run = "window:takes_one", at = "kits/store" },
   { says = "At the first start he connects his accounts and learns what is on by using the real window, and leaves whenever he likes.", at = "kits" },
   { says = "One command says what does not work here, such as a login or a missing program, and repairs it by a press.", at = "kits" },
   { says = "One command reads a project that was used with another program, proposes kits, skills with code and settings for it, asks him along the way, and can be taken back.", at = "kits" },
@@ -757,7 +757,7 @@ lines = [
   { says = "The first screen offers what stands open in his folder, such as changes with no commit, and a press or an arrow puts one into the input, where he changes it before he sends it.", run = "window:first_things", at = "kits/starters" },
   { says = "With no kit on that asks models he reads once how to turn one on, and once it is on his message is answered with nothing more to press.", at = "kits/claude", run = "breaks:kitless" },
   { says = "With no account, one press plays a real piece of work with each step in plain words.", run = "window:demo", at = "kits/demo" },
-  { says = "He begins as in a graphical program: a folder, a session, a model with its effort, then his words.", run = "window:by_pointer", at = "kits/starters" },
+  { says = "He begins as in a graphical program: a folder, a session, a model with its effort, then his words.", run = "window:by_pointer", at = "kits/store" },
   { says = "Before his first words he chooses the machine, the project, the session, the model with its effort and the kits in the row of the input.", run = "window:by_pointer + window:on_machine", at = "kits/afar" },
   { says = "He chooses the folder from the projects that he has, or from his repositories on GitHub, which furb then fetches.", run = "window:fetches", at = "kits/upstream" },
   { says = "From the first start an agent searches and reads the web with nothing to set, at least as well as the best tool for Pi.", run = "web", at = "kits/web" },
@@ -1152,7 +1152,7 @@ lines = [
   { says = "He sees which agent and which session uses up the limit of an account, as its share of what furb spent there.", run = "window:uses_up", at = "kits/spending" },
 
   { says = "A price of zero stands only where nothing was used: what a subscription covers and a price that nobody knows are told in words.", run = "flows:price-small + flows:price-none", at = "crates/furb-window/widgets" },
-  { says = "He sees what each kit or service, such as the voice, has cost since it began.", at = "crates/furb-window/widgets" },
+  { says = "He sees what each kit or service, such as the voice, has cost since it began.", run = "window:kits_cost", at = "kits/spending" },
   { says = "When an agent has a bound on what it may spend, the window shows what is used of it beside the bound.", run = "window:bounded", at = "kits/spending" },
   { says = "He can ask how many minutes and how many tokens a feature takes now, from his wish until he uses it.", run = "window:features", at = "kits/spending" },
   { says = "An agent reads at half and at nine tenths what is left of its bound, and at no other reply.", run = "kit:spending", at = "kits/spending" },
@@ -1270,7 +1270,7 @@ lines = [
   { says = "At the first start his model and its effort are those that he set in Claude Code or Codex.", run = "breaks:firsts", at = "crates/furb-config" },
   { says = "Work that comes again at a time of day is begun by furb itself.", at = "kits", run = "flows:daily + breaks:timed" },
   { says = "In the lists of Rex a pane of furb bears the logo of furb and stands among the agents.", at = "kits/rex" },
-  { says = "One command takes a session of Claude Code with all that was said in it, and the work goes on in furb.", at = "crates/furb" },
+  { says = "One command takes a session of Claude Code with all that was said in it, and the work goes on in furb.", run = "window:import_session", at = "kits/adopt" },
 ]
 
 [[story]]
