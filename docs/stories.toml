@@ -266,7 +266,7 @@ lines = [
   { says = "Whatever a question holds, such as a table or a long list, its answers are in sight and take a press and a key, on a phone and on a wide screen, and its card has no run of empty rows.", run = "window:asks_long", at = "kits/choose" },
   { says = "When a question rests on a file, he reads that file whole in the card, by scrolling, with the answers still in sight.", run = "window:asks_long", at = "kits/choose" },
   { says = "A question that he left aside stands as one row above his input, which stays one box.", run = "window:above_input", at = "kits/choose" },
-  { says = "A link to a text that he presses anywhere, such as Markdown or code, opens whole in the window and never by itself in another program, and esc brings him back to where he was.", at = "crates/furb-window/widgets" },
+  { says = "A link to a text that he presses anywhere, such as Markdown or code, opens whole in the window and never by itself in another program, and esc brings him back to where he was.", run = "window:reads_here", at = "kits/reader" },
 ]
 
 [[story]]
@@ -463,7 +463,8 @@ lines = [
   { says = "He sees at any time what is done, what is in work and what is left, in one list.", at = "docs", run = "stories" },
   { says = "Heavy commands of all agents wait their turn, the short ones first, and one at a time while the machine is short of memory.", run = "team", at = "kits/team" },
   { says = "What a check started ends with it, however it was stopped.", at = "xtask/check", run = "gone" },
-  { says = "An open session works on the newest furb within a minute after it landed, however long its past is, and one number tells how long it took.", at = "crates/furb-session" },
+  { says = "What a person asked for himself is in his open window within a minute after it landed, all else within half an hour, and one number tells how long it took.", at = "xtask" },
+  { says = "A change to a newer furb stops an open session for no longer than two seconds, however long its past is and however many agents it has.", at = "crates/furb-session" },
   { says = "A person opens one plain list in the window with each large change of the work under way, ticked or not, and it is right within seconds of each landing with no command of his.", run = "flows:work-in-sight", at = "kits/wishes" },
 ]
 
