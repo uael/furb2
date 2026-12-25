@@ -1,6 +1,6 @@
 """doctor, in the window: /doctor lists what does not work here, each with why and with the one press that repairs it, and in one row what works."""
 own = state("doctor", open=False, find="", drawn={})  # drawn: why the window.py of a kit did not load, which is told once and for some seconds
-had = types.SimpleNamespace(sent={}, since=0.0, refused={}, came={})  # sent: the repairs that he asked for, by the name of the row, and when. refused: the last text of a kit that no agent took, as (when, its path, why). came: when a kit was last taken
+had = types.SimpleNamespace(sent={}, since=0.0, refused={}, came={}, old=None)  # old: what the machine answered before he asked anew. sent: the repairs that he asked for, by the name of the row, and when. refused: the last text of a kit that no agent took, as (when, its path, why). came: when a kit was last taken
 
 def wrong_(name, why, says="repair it", does=None, run="", sure=True, also=None, goes=False):
   """One thing that does not work. run is the command that repairs it, or does is what the press does. also is a second way, as (its word, what it does). One that goes leaves the list for another page. sure is false for what still works."""
@@ -53,7 +53,7 @@ def settings_():
     rows.setdefault((w["file"], key or w["line"]), (key, w))
   for (file, _), (key, w) in rows.items():
     opens = lambda file=file: do("open", file)
-    place = homed(file).rpartition("/")[2] + f" line {w['line']}" * bool(w["line"])
+    place = "/".join(homed(file).split("/")[-2 if file.endswith("/kit.toml") else -1:]) + f" line {w['line']}" * bool(w["line"])
     name, why = (key, f"{w['why'].rstrip('.')}  ({place})") if key else (place, w["why"])
     if not key: yield wrong_(name, why, "read it again", run="/reload", also=("open file", opens))
     elif w.get("unknown"): yield wrong_(name, f"{why}. A newer furb may know it", "open file", opens, sure=False)
@@ -69,7 +69,12 @@ def machine_():
   if gb < 10 and got["free"] < got["all"] / 20: yield wrong_("Disk", f"{gb:.1f} GB are free. " + ("Commands and builds fail once it is full" if gb >= 1 else "Commands fail, and furb may lose what it cannot write"), "look again", anew_, sure=gb < 1)
   if not got["writes"]: yield wrong_("Home of furb", f"nothing can be written in {homed(got['home'])}", "look again", anew_)
   if got["git"]: yield wrong_("git", f"{got['git']}. /changes, /rewind and /install need it", *(("install it", None, f"/run print(await bash({got['gets']!r}, ok=None))") if got["gets"][:4] != "sudo" and got["gets"] else ("copy the command", lambda: (copy(got["gets"]), notice(f"copied: {got['gets']}"))) if got["gets"] else ("look again", anew_)))
-def anew_(): [seen.pop(key) for key in [*seen] if key.startswith('{"kit": "doctor"') or key == json.dumps({"models": True})]
+def anew_():
+  """Ask all of it once more. What stands here stays until the answer, so a key that he presses meanwhile finds its row."""
+  for key, one in seen.items():
+    if key.startswith('{"kit": "doctor"') or key == json.dumps({"models": True}): one["at"] = 0
+  had.old, had.since = look_(), me.now
+def look_(): return seen.get(json.dumps({"kit": "doctor", "said": {}}), {}).get("got")
 
 def found_():
   """All that is wrong, what stops an agent first."""
@@ -111,14 +116,14 @@ def _(below):
   p.kept.setdefault("To repair", 0); p.kept.setdefault("Worth a look", 1)
   rows = [row_(one) for one in found_()]
   if rows: return [*(below or []), *rows]
-  if me.linked and (look(kit="doctor", said={}) is None or not look(models=True)) and me.now - had.since < 10: again(0.5); return [*(below or []), deed("Looking", lambda: None, group="Doctor", rare=True, stays=True, tells=("", ""), says=("", ""))]
+  if me.linked and (look(kit="doctor", said={}) is had.old or not look(models=True)) and me.now - had.since < 10: again(0.5); return [*(below or []), deed("Looking", lambda: None, group="Doctor", rare=True, stays=True, tells=("", ""), says=("", ""))]
   one = deed("All works", anew_, about=", ".join(works_()), group="Doctor", rare=True, stays=True, tells=("", ""), says=("look again", ""))
   return [*(below or []), one]
 
 @command
 def doctor(find=""):
   """See what does not work here, and repair it by one press"""
-  had.since = me.now; anew_()
+  anew_()
   own.open = True
   show("lists", "Doctor", "Search what does not work", find)
 known_as("doctor", "health", "diagnose", "problems", "status", "repair")
