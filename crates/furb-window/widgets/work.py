@@ -48,7 +48,7 @@ def work(wide, most):
     room = wide - 2 - (len(r[2]) + 2 if r[2] else 0)
     return r[1] if len(r[1]) <= room or not me.beside else (r[1][:room - 1].rpartition(" ")[0].rstrip(" ,;:") or r[1][:room - 2]) + " …"
   one = lambda r: text((whole_(r), "" if r[0] in ("asks", "look", "works") else "dim"), lead=sign(r[0]), right=(f"  {r[2]}" if r[2] else "", "faint"), cut=True, on=f"work {r[3]}")
-  under = len(rows) - list_.first - most
+  under = ["done" if r[0] == "done" else "more open" for r in rows[list_.first + most:]]
   head = text((title, "dim"), *told, cut=True, on=f"work {on}")
   why, shown = why_rest(), []
   room_ = 9 - min(len(rows), most) if most > 3 else 0  # steps of what is in work stand below it while the list is short, else that of now
@@ -58,7 +58,7 @@ def work(wide, most):
     steps = steps if len(steps) <= room_ else steps[:min(1, room_)]
     room_ -= len(steps)
     shown += [text((words, "" if how == "works" else "dim"), lead=("  " + {"done": "✓ ", "works": "› "}.get(how, "  "), "dim"), cut=True, on=f"work {r[3]}") for words, how in steps]
-  return column(head, *[text(*why, lead="  ", cut=True)] * bool(why), *shown, *[text((f"↓ {under} more", "faint") if under > 0 else "", lead="  ", cut=True)] * (len(rows) > most > 1))
+  return column(head, *[text(*why, lead="  ", cut=True)] * bool(why), *shown, *[text((under and "↓ " + ", ".join(f"{under.count(one)} {one}" for one in dict.fromkeys(under)) or "", "faint"), lead="  ", cut=True)] * (len(rows) > most > 1))
 
 @wheel("work")
 def _(rows): list_.first += 1 if rows > 0 else -1

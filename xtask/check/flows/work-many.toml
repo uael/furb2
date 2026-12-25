@@ -9,10 +9,10 @@ steps = [
   "size=140x44",
   "keys=Open the first door. Open the second door. Open the third door. Open the fourth door. Open the fifth door. Open the sixth door. Open the seventh door. Open the eighth door.<enter>",
   "until=sorted it",
-  "until=↓ 3 more",
+  "until=↓ 3 more open",
   "hover=Wishes +8 open",
   "wheel=3",
-  "gone=↓ 3 more",
+  "gone=↓ 3 more open",
   "wheel=-3",
-  "until=↓ 3 more",
+  "until=↓ 3 more open",
 ]

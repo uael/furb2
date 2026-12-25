@@ -119,7 +119,7 @@ def has_(r):
   """Whether what he uses holds by now what ended here, when a setting says how to know."""
   return f"In use since {clock(r['used']) if me.now - r['used'] < 72000 else when(r['used'])}" if r.get("used") else "Not in use yet" if r.get("unused") else ""
 
-def far_(r): return f"{r.get('reached', 0)} of {len(r['steps'])}" if r.get("steps") else ""
+def far_(r): return f"{r.get('reached', 0)} of {many(len(r['steps']), 'step')}" if r.get("steps") else ""
 
 def asks_(r): return any(a.words and any(str(said).startswith(f"Is this done? {r['words']}") for said in a.words) for a in questions())
 
@@ -129,11 +129,11 @@ def wanted_(below):
   look_, rows = to_look(), []
   ids = {r["id"] for r in look_}
   for r in look_ + sorted(of("open"), key=lambda r: -r.get("changed", r.get("at", 0))) + [r for r in reversed(of("done")) if r["id"] not in ids]:
-    who = ", ".join(holders(r))
     how = "asks" if asks_(r) else "look" if r["id"] in ids else "done" if r["state"] == "done" else "works" if any(works_(name) for name in (holders(r) if r.get("steps") else r.get("with", []))) else "left"
-    far = clock(r["ended"]) if how == "look" else "" if how == "done" else far_(r) or "nobody" if nobody(r) or r.get("steps") else "" if len(living()) < 2 else who if len(who) <= 10 else many(len(holders(r)), "agent")
+    far = clock(r["ended"]) if how == "look" else "" if how == "done" else far_(r) or "nobody" * nobody(r)  # how far it is and no more: who works on it stands in the tip and in the list
+    who = f"   {', '.join(holders(r))}" if how in ("works", "left") and len(living()) > 1 else ""
     now_ = next((words for words, one in steps_(r) if one != "done"), "") if how in ("works", "left") else ""
-    rows.append((how, name_(r), far, f"ended {r['id']}", [(f"{now_}   " * bool(now_), ""), (short(flat(r.get("result") or r.get("why") or " … and: ".join(quotes(r))), 300), "dim" if now_ else ""), (f"   {has_(r)}" * bool(has_(r)), "dim")], steps_(r)))
+    rows.append((how, name_(r), far, f"ended {r['id']}", [(f"{now_}   " * bool(now_), ""), (short(flat(r.get("result") or r.get("why") or " … and: ".join(quotes(r))), 300), "dim" if now_ else ""), (f"   {has_(r)}" * bool(has_(r)), "dim"), (who, "dim")], steps_(r)))
   return ("Wishes", "wishes", rows) if rows else below
 
 @wrap("counts")

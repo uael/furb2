@@ -345,8 +345,8 @@ def typed(w):
 def weighs(w):
   """At each answer of a choice stands its weight and what speaks for and against it, all in sight, before he moves."""
   w.resize(100, 40); w.until("to main +script"); w.type("Go\r"); w.until("┃ Which store")
-  for said in "SQLite  recommended  one file, but one writer .*82/100", "Postgres  many writers, but a server to keep .*71/100", "Files  nothing to learn, but no search .* 9/100": w.until(said)
-  w.resize(60, 24); w.until("(?s)82/100.*71/100.* 9/100.*Type your own answer")  # a low window cuts what is said of an answer, and no answer
+  for said in "SQLite  recommended  one file, but one writer .*weight 82", "Postgres  many writers, but a server to keep .*weight 71", "Files  nothing to learn, but no search .* weight 9": w.until(said)
+  w.resize(60, 24); w.until("(?s)weight 82.*weight 71.* weight 9.*Type your own answer")  # a low window cuts what is said of an answer, and no answer
 
 def plain(w):
   """Each other question to people stands in the same card, and its answer has the answer_type that was asked for. A program shows its questions while it is written, so the bar of the card is what tells that one is asked."""
@@ -447,11 +447,11 @@ def led(w):
   w.press(*w.find("took SQLite")); w.until("Asked a question +▾"); w.rest(0.3); w.press(*w.find("took SQLite")); w.until("take another way. /decisions has")
   w.type("/decisions\r"); w.until("SQLite +Where do the rows.*it led clearly"); w.rest(2)  # the logs come after what the window knows itself, and told another hour
   hours = [time.strftime("%H:%M", time.localtime(time.time() - back)) for back in range(0, 180, 60)]
-  w.until(f"it led clearly +({'|'.join(hours)})"); w.type("\r"); w.until("It led clearly"); w.until("Postgres +35/100")
+  w.until(f"it led clearly +({'|'.join(hours)})"); w.type("\r"); w.until("It led clearly"); w.until("Postgres +weight 35")
 def decided(w):
   """What was decided with nobody there shows the other ways at a press on its line, a second press on another way tells its agent once, and /decisions lists each one, also those of a task that asked nobody."""
-  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.press(*w.find("nobody answered")); w.until("n = globals"); w.press(*w.find("nobody answered")); w.until("many writers, but a server.*71/100")
-  w.press(*w.find("Postgres  many")); w.until("Nobody answered"); w.until("SQLite +holds.*82/100")
+  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.press(*w.find("nobody answered")); w.until("n = globals"); w.press(*w.find("nobody answered")); w.until("many writers, but a server.*weight 71")
+  w.press(*w.find("Postgres  many")); w.until("Nobody answered"); w.until("SQLite +holds.*weight 82")
   w.press(*w.find("Postgres")); w.until("enter +take Postgres")  # one press takes nothing
   w.press(*w.find("Postgres")); w.until("take Postgres in place of SQLite"); w.until("I take Postgres")
   w.type("/away paint it\r"); w.until("I asked nobody and took 1 decision"); w.until("Which color.?: +red")
@@ -553,7 +553,7 @@ WINDOW_PLANTS = {
   "lapses": ("return which.lent and not held", "return False and not held"),
   "decided": ('  if own.way == way: ways("enter")\n  own.way = way', '  own.way = way; ways("enter")'),
   "typed": ("if a and takes not in dialogs: dialogs.append(takes)", "if a and takes not in dialogs: dialogs.append(takes); takes.on = True"),
-  "weighs": ('right=(weight, "dim")', 'right=("", "dim")'),
+  "weighs": ('right=(f"  {weight(f, label)}"', 'right=(""'),
   "asks_back": ("which.at, takes.on = rest[0] if rest else \"\", bool(rest)", "raise ValueError"), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),
   "keeps": ("before if before and before not in held_ else max(", "max("),
   "puts_off": ('late.append(text(("for later  "', 'late.append(text(("put away  "'),

@@ -274,8 +274,7 @@ def one(i, f, s, on):
   here, label = on and s.at == i, f.names[i]
   mark = ("[✓] " if i in s.marks else "[ ] ") if f.many else ""
   about = f.looks.get(label, ["", ""])[0]
-  weight = f"  {f.weights[label]:>3}/100" if label in f.weights else ""
-  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "accent"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), right=(weight, "dim"), fill="mark" if here else "fill", on=f"choice pick {i}")  # its ground is that of the card, so the whole of its rows lights under the pointer
+  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "accent"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), right=(f"  {weight(f, label)}" * (label in f.weights), "dim"), fill="mark" if here else "fill", on=f"choice pick {i}")  # its ground is that of the card, so the whole of its rows lights under the pointer
 
 def tall(node, wide):
   """About how many rows a widget takes."""
@@ -490,7 +489,7 @@ def its(a):
 def by(one): return {"": "nobody was asked", "led": "it led clearly", "late": "nobody answered"}.get(one.who, f"{one.who.strip('@')} chose")
 def named_by(one): return f"{one.agent} {one.id}"
 def stands(rows): return next((n for n, one in enumerate(rows) if named_by(one) == own.on), len(rows) - 1)
-def weight(one, way): return f"{one.weights[way]:g}/100" if way in one.weights else ""
+def weight(one, way): return f"weight {one.weights[way]:g}" if way in one.weights else ""
 
 @wrap("room")
 def decisions_(room):

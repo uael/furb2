@@ -8,7 +8,7 @@ pass
 size = "120x40"
 steps = [
   "keys=go<enter>",
-  "until=82/100",
+  "until=weight 82",
   "press=2  Postgres",
   "keys=<enter>",
   "until=The rows live in Postgres",
@@ -18,6 +18,6 @@ steps = [
   "press=got = await choose",
   "wait=1",
   "until=Each session writes its own rows",
-  "until=one file, but one writer +82/100",
-  "until=Postgres +holds +many writers, but a server to keep +71/100",
+  "until=one file, but one writer +weight 82",
+  "until=Postgres +holds +many writers, but a server to keep +weight 71",
 ]
