@@ -3,7 +3,8 @@
 The real furb runs with the real kit claude. A stand-in for Claude Code reads the past that it is given, works on the item whose turn it is,
 and meets the weather of the moment. Three agents always have open items. Each item is three commands that append a line, then an answer.
 Meanwhile the daemon, the keepers and what asks the model are killed. The hours are compressed: a limit lasts 2 seconds, and Claude is
-asked again after 2 seconds of silence. In the morning the weather is clear, and a person answers what was asked of him.
+asked again after 2 seconds of silence. A person answers a question 20 seconds after it came: with nobody to answer, six questions once held
+all six items after 22 minutes, and the rest of eight hours played nothing. In the morning the weather is clear, and he answers at once.
 
   python3 xtask/check/night.py [seconds] [seed]
   python3 xtask/check/night.py --plant    the control: furb is told late that Claude is silent, and the check must see it
@@ -46,12 +47,13 @@ def play(folder):
   owed, runs = re.search(r"You owe ([\w, ]+?)(?: and \d+ more[^:]*)?: answer", turn), re.findall(r" of (ask\d+) \(", turn)
   whose = next((id for id in reversed(owed[1].split(", ")) if id not in runs), owed[1].split(", ")[-1]) if owed else "nothing"
   item = re.search(rf"^#{re.escape(whose)}\nitem (\d+)$", said, re.M)
+  other = f"answer([], '{whose}')" if owed else "say('I read it')"  # what a kit asks an agent itself, as after some minutes of work which step cost the most
   # The count and its command are one statement, so a reply that is lost between two statements never counts a line that it did not write.
   code = f"""at = {item[1]}
 try:
   n{item[1]} = globals().get("n{item[1]}", 0) + 1
   await bash(f"sleep 0.1; echo {item[1]}.{{n{item[1]}}} >> out.txt") if n{item[1]} < 4 else answer({int(item[1]) * 7}, "{whose}")
-except Refused: await bash(f"grep -qx {item[1]}.{{n{item[1]}}} out.txt || echo {item[1]}.{{n{item[1]}}} >> out.txt")""" if item else "say('I read it')"
+except Refused: await bash(f"grep -qx {item[1]}.{{n{item[1]}}} out.txt || echo {item[1]}.{{n{item[1]}}} >> out.txt")""" if item else other
   stream = lambda **event: tell(type="stream_event", event=event)
   stream(type="message_start", message={"usage": {"input_tokens": 9}})
   for piece in (code[:40], code[40:]):
@@ -69,7 +71,8 @@ class Night(Session):
   def __init__(self, seed, plant):
     super().__init__(TMP / f"furb-night/{os.getpid()}", seed)
     quiet = 600 if plant else 0.5
-    command = json.dumps([sys.executable, "-B", os.path.abspath(__file__), "play", str(self.folder)])
+    mine = shutil.copy(__file__, self.folder / "night.py")  # an edit or a landing of this file changes no night that plays
+    command = json.dumps([sys.executable, "-B", str(mine), "play", str(self.folder)])
     (self.folder / "h/furb.toml").write_text(f"""model = "haiku"
 [kits.claude]
 command = {command}
@@ -77,6 +80,8 @@ accounts = [{{ name = "a", token = {{ env = "NIGHT_A" }} }}, {{ name = "b", toke
 order = "list"
 quiet = {quiet}
 stall = {quiet + 1.5}
+[kits.learn]
+minutes = 0.2
 """)
     self.env |= {"XDG_STATE_HOME": str(self.folder / "state"), "NIGHT_A": "a", "NIGHT_B": "b", "ANTHROPIC_BASE_URL": "http://127.0.0.1:9"}
     self.lines, self.items, self.killed, self.asked = [], {}, collections.Counter(), set()
@@ -160,24 +165,27 @@ stall = {quiet + 1.5}
     while (now := time.monotonic() - began) < seconds and not self.wrong:
       if now > sky: self.sky(self.chance.choice(self.skies)); sky = now + self.chance.uniform(0.3, 2.5)
       if now > blow: self.strike(); blow = now + self.chance.uniform(0.3, 3)
-      self.more(agents); self.look()
+      self.more(agents); self.person(20); self.look()
       time.sleep(0.1)
 
+  def person(self, after=0):
+    """A person answers what was asked of him so many seconds ago."""
+    for agent, name, age, call in self.open():
+      if call[0] != "ask" or call[2] != "@people" or age < after or (agent, name) in self.asked: continue
+      self.asked.add((agent, name))
+      if not any(of == agent and f"{item} cannot go on: " in call[4] for of, item in self.answers()[1]): self.wrong.append(f"a question names no item: {call}")
+      self.send(key=f"yes {agent} {name}", to=agent, answer=name, value="Go on.")
+
   def morning(self):
-    """The sky is clear, and a person answers what was asked of him."""
+    """The sky is clear, and a person answers at once."""
     self.sky("clear")
     self.start() if self.daemon.poll() is not None else None
     self.until("socket", 60, self.say).close()
     began = time.monotonic()
     while not self.wrong:
-      got, names = self.answers()
+      got, _ = self.answers()
       if len(got) == len(self.items) and not self.open(): break
-      for agent, name, _, call in self.open():
-        if call[0] == "ask" and call[2] == "@people" and (agent, name) not in self.asked:
-          self.asked.add((agent, name))
-          if not any(of == agent and f"{item} cannot go on: " in call[4] for of, item in names): self.wrong.append(f"a question names no item: {call}")
-          self.send(key=f"yes {agent} {name}", to=agent, answer=name, value="Go on.")
-      self.look()
+      self.person(); self.look()
       if time.monotonic() - began > 150: self.wrong.append(f"{len(self.items) - len(got)} items have no end. Open: {[(m, n, f'{age:.0f} s', str(a)[:150]) for m, n, age, a in self.open()]}")
       time.sleep(0.1)
 

@@ -9,7 +9,7 @@ What holds for each provider of models stands in the skill `design-providers`. O
 
 ## Services that a key is enough for
 
-- `SERVICES` in openai.py and `models` of kit.toml name the same ones, and try.py compares them. Each address answered a false key in the form of OpenAI. No true key was tried.
+- `SERVICES` in openai.py and `models` of kit.toml name the same ones, and try.py compares them. Each address answered a false key in the form of OpenAI. No true key was tried. The page where a person makes his key, the third field, comes from the docs of the service: deepseek, xai and nebius refuse a program with 403, so a look at the page proves nothing there.
 - A key in a variable goes to the address of its own service alone: a service of the person with the same name and another address does not get it.
 - He pays only for a model that somebody names. `who` asks such a service for its list, which is free, at most once a day.
 - **A provider that furb does not know comes by `/add_provider NAME`** (90): its address and variable are taken once from https://models.dev/api.json, stand in his `furb.toml` where he sees them, and never change by themselves. That each variable of that list serves by itself (0) would send a key to whatever address somebody else's list names today.
