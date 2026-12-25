@@ -34,13 +34,19 @@ def fits(word, one):
   low = one.name.lower()
   if m := re.search(rf"\b{re.escape(word)}", low): return m.start() / 100, range(m.start(), m.end())
   if one.slash[1:].lower().startswith(word): return 0.6, ()
-  if any(name.startswith(word) and n == one.slash[1:] for name, n in ({name: f() for name, f in sorts("as").items()} | older_names()).items()): return 0.7, ()
+  if one.group != "Settings" and any(name.startswith(word) and n == one.slash[1:] for name, n in ({name: f() for name, f in sorts("as").items()} | older_names()).items()): return 0.7, ()
   if (at := low.find(word)) >= 0: return 1, range(at, at + len(word))
   if word in one.slash.lower(): return 1.5, ()
   if re.search(rf"\b{re.escape(word)}", f"{one.about} {one.now}".lower()): return 3, ()
   if len(word) > 1 and (m := re.search(r"\b" + "(?:.*?)".join(f"({re.escape(c)})" for c in word), low)): return 4 + (m.end() - m.start()) / 100, [m.start(k) for k in range(1, len(word) + 1)]
 
 def same(one): return one.thing or one.slash + one.name
+
+def named_file(path, said):
+  """A file or a folder that he can name in his message, with the letters marked that found it."""
+  one = deed(clip_front(path, min(30, me.width - 20)), lambda: quote(taken("file", path, names_file(path)) + " "), about=f"Names {path} in your message", group="Files", says=("put it in", ""))
+  one.lit = {n - len(path) + len(one.name) for n in places_of(said, path)} - ({0} if one.name != path else set())
+  return one
 
 class Palette(Dialog):
   """The list while open. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
@@ -96,7 +102,8 @@ class Palette(Dialog):
     said = self.value.strip()
     got.append(deed(f"Find “{short(said, 30)}” in this session", lambda: find_(said), "/find", "Search from the newest message back", "ctrl+f"))
     if not draft.text: got.append(deed(f"Write “{short(said, 30)}” to {view.agent}", lambda: fill(said), "", "It goes into the input and is not sent yet"))
-    return got + [one for *_, one in loose[:max(0, 5 - len(named) - len(other))]]  # letters that lie apart are a guess, so they come last
+    got += [one for *_, one in loose[:max(0, 5 - len(named) - len(other))]]  # letters that lie apart are a guess, so they come last
+    return got + [named_file(g[0], said) for g in call("complete", sorts("complete")["@"], said) or [] if g[3:] in (["file"], ["folder"])][:3] * (len(said) > 1)  # the session finds them a moment later, so they move no other row
   def rows(self):
     """What fits, made anew at each frame: the lit row is held by its name, and a word that he types lights the first until he moves. With no word each row keeps its place, and what is new stands last in its group."""
     if self.kept is None or comes_late(): self.kept = {}

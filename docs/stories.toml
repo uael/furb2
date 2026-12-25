@@ -460,6 +460,7 @@ lines = [
   { says = "One key opens all that the last command wrote, and folds it again.", run = "window:last_output", at = "kits/shortcuts" },
   { says = "One view lists each key with what it does, also those of the kits, finds one by its words and presses it.", run = "window:all_keys", at = "kits/shortcuts" },
   { says = "The context stands beside the input as a colored bar, a press opens what fills it, and a press on a part shows that part.", run = "window:context", at = "kits/gauge" },
+  { says = "The list of all that he can do finds a file of the folder too, and enter puts its name into the message.", run = "window:names_it", at = "crates/furb-window/widgets" },
   { says = "A press on a part of the context opens all of it, drawn as the talk draws it, and one key leads back to where he was.", run = "flows:fills", at = "kits/gauge" },
   { says = "What he does each day has a key that the list of commands shows, and he reaches each other command by a few letters behind one key, or by a press.", run = "window:trails", at = "crates/furb-window/widgets" },
   { says = "An answer of his that is refused stays in the input as he typed it, with the caret in its place and the reason beside it.", run = "window:refusals", at = "crates/furb-window/widgets" },
