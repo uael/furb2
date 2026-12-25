@@ -43,6 +43,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [learn](#learn) | Saves what the work taught before the context is compacted, and makes the slowest step cheaper. | on |
 | [mcp](#mcp) | Servers of the Model Context Protocol: each tool of one is a function. | off |
 | [memory](#memory) | Gives each agent the instructions of the folders that it works in, from AGENTS.md or CLAUDE.md. | on |
+| musings | While a model thinks you read how much it thought and its last words, and a click opens all of it. | on |
 | [naming](#naming) | Names a session by what you first ask there, and lets you give it another name. | on |
 | occasions | A program that you open says what made the model be asked, and which messages and requests were still open. | on |
 | [openai](#openai) | Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough. | on |
