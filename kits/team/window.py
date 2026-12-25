@@ -1,5 +1,5 @@
 """team in the window: a heavy command that waits for its place shows once, as he knows it. What team.py writes tells that it waits."""
-SAYS = re.compile(r"\A\[waits for a place[^\n]*\]\n(\[has its place\]\n)?|\n?\[it waited [^\n]*\]\n?\Z")
+SAYS = re.compile(r"\A(?:\[waits for a place[^\n]*\]\n)+(\[has its place\]\n)?|\n?\[it waited [^\n]*\]\n?\Z")
 
 @on("line")
 def _placed(said):

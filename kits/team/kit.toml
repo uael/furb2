@@ -40,6 +40,12 @@ type = "number"
 default = 4
 about = "How many of those run at once, for all agents of this repository. While a quarter of the processor is free, twice as many, but 1 stays one at a time"
 
+[settings.disk]
+title = "Min free disk"
+type = "number"
+default = 5
+about = "None of those begins while the disk of this repository has less than so many GB free. One that runs goes on. 0 sets no bound"
+
 [settings.elsewhere]
 title = "Another machine"
 type = "text"

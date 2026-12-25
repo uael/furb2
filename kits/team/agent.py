@@ -144,7 +144,7 @@ def _gave(b):
   """What came of a command that had a place, as a value or a fault, without the lines that told a person of its wait."""
   if b.exception(): return None, str(b.exception())
   code, out, *rest = b.result()
-  return [code, re.sub(r"\A\[waits for a place[^\n]*\]\n(\[has its place\]\n)?", "", out), *rest], None
+  return [code, re.sub(r"\A(?:\[waits for a place[^\n]*\]\n)+(\[has its place\]\n)?", "", out), *rest], None
 
 async def _meets(path):
   """Who begins to change a file reads that somebody else has an open edit in it. The other one is told only when a landing took his."""
@@ -196,7 +196,7 @@ def _watches(kind, *words):
   if not a: return
   command, stdin, timeout, cwd, *rest = words
   away = settings["elsewhere"] if not stdin and settings["elsewhere_for"] and re.search(settings["elsewhere_for"], command) else ""  # what reads words given to it stays here
-  b = a.space.run(call, "bash", f"{_PLACE}{_shlex.quote(me.name)} python3 -B {_shlex.quote(settings['folder'] + '/team.py')} heavy {timeout} {settings['places']}", json.dumps({"command": command, "stdin": stdin} | ({"there": away} if away else {})), timeout + 7200, cwd, *rest)
+  b = a.space.run(call, "bash", f"{_PLACE}{_shlex.quote(me.name)} python3 -B {_shlex.quote(settings['folder'] + '/team.py')} heavy {timeout} {settings['places']}", json.dumps({"command": command, "stdin": stdin} | ({"there": away} if away else {}) | ({"disk": settings["disk"]} if settings["disk"] else {})), timeout + 7200, cwd, *rest)
   a.teamed, b.kit, b.command = True, a.kit, command  # what a wait is named by. Its `what` stays, since the guard walls the call that it finds by that
   del calls[a.id]; send("stop", a.id)
   b.add_done_callback(lambda _: a.done() or (a.cancel() if b.cancelled() else finish(a, *_gave(b))))

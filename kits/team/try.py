@@ -287,6 +287,18 @@ def leaves(room):
   daemon = f"import os, sys, time\nif os.fork(): time.sleep(4.5); sys.exit()\nos.setsid()\nif os.fork(): os._exit(0)\n{BURN}"
   if not third(room, f"python3 -c '{daemon}'"): return "another one began beside two whose daemons computed"
 
+def filled(room):
+  """While the disk has too little room none begins and who waits reads why, also one that waited for a place first. He that holds a place goes on."""
+  free, log = room.at / "../free", room.at / "../log"
+  room.program.write_text(room.program.read_text().replace("shutil.disk_usage(OWN).free", f"int(open({str(free)!r}).read()) * 1e9"))
+  begin = lambda body: room.begin("heavy", 60, 1, command=body, disk=15)
+  free.write_text("20"); first = begin(f"echo a >> {log}; until [ -e {log}.go ]; do sleep .1; done; echo b >> {log}"); until(log.exists)
+  second = begin(f"echo c >> {log}"); until(lambda: [*(room.at / ".git/team").glob("*.waits")]); time.sleep(1)
+  free.write_text("12"); time.sleep(1); pathlib.Path(f"{log}.go").touch(); first.communicate(timeout=30); time.sleep(1.5)
+  if (said := log.read_text().split()) != ["a", "b"]: return f"with 12 GB free they ran as {said}"
+  free.write_text("16"); out = second.communicate(timeout=30)[0].splitlines()
+  if out[1:3] != ["[waits for a place: 12 GB free on the disk, 15 needed]", "[has its place]"] or log.read_text().split() != ["a", "b", "c"]: return f"who waited reads {out}"
+
 def tells(room):
   """Who waits reads how many places there are and who holds them, and looks at the machine once in two seconds."""
   looks = ("sysctl", "iostat") if sys.platform == "darwin" else ("vmstat",)
@@ -351,6 +363,8 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (waits, "one that waits keeps its place", "if self.most > 1 and self.spot and not computes: self.gives()", "pass"),
   (computes, "one that computes gives its place back", "seat.turns(sum(looks) >= LOOKS / 2)", "seat.turns(False)"),
   (leaves, "what left its parent counts for nothing", "for one in lost if known[one]", "for one in lost if False"),
+  (filled, "one begins on a full disk", "if not (few := full(disk)) and", "if not (few := '') and"),
+  (filled, "who waited for a place reads nothing of the disk", "if few and not low or not told", "if not told"),
   (tells, "who waits reads of no holder", "who = collections.Counter(filter(None,", "who = collections.Counter(filter(lambda one: 0,"),
   (tells, "one that waits looks at the machine all the time", "EACH = 2 ", "EACH = 0 "),
   (left, "the end of what it left behind is waited for", "return run.wait(max(0, min(LOOK, until - time.time())))", "run.wait(max(0, min(LOOK, until - time.time()))); time.sleep(5); return 0"),
@@ -380,7 +394,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  every = places, cut, walled, away, gone, aged, known, fair, wide, single, short, roomy, reserve, stood, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
+  every = places, cut, walled, away, gone, aged, known, fair, wide, single, short, roomy, reserve, stood, crowd, bound, waits, computes, leaves, left, filled, tells, loudest, slows, quality, edits, lone
   if sys.platform != "darwin": every = [one for one in every if one not in (short, roomy)]; print("left out: short and roomy, since macOS alone says that memory is short")
   elif apart := {one[0].__name__ for one in PLANTS if one[0] not in every}: sys.exit(f"these cases stand in no list, so nobody plays them: {', '.join(apart)}")
   if os.geteuid() == 0: every = [one for one in every if one is not walled]; print("left out: walled, since root writes in each folder")

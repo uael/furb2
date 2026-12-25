@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """team.py heavy MOST PLACES | slow | edit | open | alone | landed | named | pace [CAUSE]: what several agents in one worktree share, for the verbs of the kit team. Each but pace reads its words on stdin, as JSON.
 
-heavy    {command, stdin}, run in one of the few places that all share. A short one goes before the longer ones, and one that only waits, as for a model, gives its place back. While it waits it says so in a line, which who asked for the command never gets.
+heavy    {command, stdin, disk}, run in one of the few places that all share, once the disk has so many GB free. A short one goes before the longer ones, and one that only waits, as for a model, gives its place back. While it waits it says so in a line, which who asked for the command never gets.
 slow     {who, what, seconds}: keep one line on lost time.
 edit     {who, path}: keep that he changes it, and say who else has an edit there that has not landed. git says whether one is open, and only what write() wrote is known.
 open     {who, paths}: the open edits of the others at these paths, by who made them.
@@ -11,7 +11,7 @@ named    {old, new}: an agent has a new name.
 pace     how long a change takes until it landed, how many repair another, and what the time was lost on. With a CAUSE, that one is repaired and counts anew.
 
 All of it stands in the folder `team` of the git folder, so no commit holds it and every worktree has the same."""
-import collections, contextlib, fcntl, json, os, pathlib, re, resource, shlex, signal, statistics, subprocess, sys, tempfile, time
+import collections, contextlib, fcntl, json, os, pathlib, re, resource, shlex, shutil, signal, statistics, subprocess, sys, tempfile, time
 
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
 LOOK, LOOKS = 2, 10  # the seconds between two looks at a command that holds a place, and how many looks say whether it computes
@@ -138,6 +138,11 @@ def why_waits(places):
   said = f"{there}, held by {', '.join(names)}"
   return said if len(said) < 28 or len(names) == 1 else f"{there}, {names[0]} and {len(names) - 1} more"
 
+def full(disk):
+  """What a wait says while the disk of this repository has less than so many GB free, or nothing: a build there would end half way, and with it whatever else writes."""
+  free = shutil.disk_usage(OWN).free / 1e9
+  return f"{int(free)} GB free on the disk, {disk:g} needed" if free < disk else ""
+
 class Seat:
   """The place of a command that runs. Who computes needs one, and who waits for a model or a timer does not, so that one runs on without it."""
   spot, since, held = None, 0, 0
@@ -153,26 +158,26 @@ class Seat:
     if self.most > 1 and self.spot and not computes: self.gives()
 
 @contextlib.contextmanager
-def place(places, later, who, what):
+def place(places, later, who, what, disk=0):
   """Hold one of the places. Who came first goes first, as if each had come so many seconds later. While the processor has room there are twice as many, but one alone stays one, since who asks for that wants no two at once: the first that waits looks, and the next one looks again once that one runs."""
   if os.environ.get("TEAM_PLACE") == str(OWN): yield 0, None; return  # its parent holds one of this repository
   began = time.time()
   me = [began + later, os.getpid(), who], OWN / f"{os.getpid()}.waits"
   (new := me[1].with_suffix(".new")).write_text(json.dumps(me[0]))
-  mine, told, most = held(new), False, places * 2 if places > 1 else 1
+  mine, told, low, most = held(new), False, False, places * 2 if places > 1 else 1
   seat = Seat(who, most)
   new.rename(me[1])  # it is locked before others see it, since they take one with no lock for that of a process that died
   while not seat.spot:
-    if not ahead(me) and not tight(most) and (seat.takes(range(places)) or told and most > places and idle() >= FREE and seat.takes(range(places, most))): break
-    if not told: print(f"[waits for a place: {why_waits(places)}]", flush=True)
-    told = True
+    if not (few := full(disk)) and not ahead(me) and not tight(most) and (seat.takes(range(places)) or told and most > places and idle() >= FREE and seat.takes(range(places, most))): break
+    if few and not low or not told: print(f"[waits for a place: {few or why_waits(places)}]", flush=True)
+    told, low = True, low or bool(few)
     time.sleep(.2)
   me[1].unlink(); mine.close()
   waited = time.time() - began
   if told: print("[has its place]", flush=True)
   try: yield waited, seat
   finally:
-    if waited > 1: line("lost", who=who, what="wait for a place", of=what[:80], seconds=round(waited))
+    if waited > 1: line("lost", who=who, what="wait for room on the disk" if low else "wait for a place", of=what[:80], seconds=round(waited))
     if seat.spot: seat.gives()
 
 def processes():
@@ -247,11 +252,11 @@ def writable():
   except OSError: return False
   return True
 
-def heavy(most, places, command, stdin="", there=""):
+def heavy(most, places, command, stdin="", there="", disk=0):
   if not writable(): return ran(command, most, stdin)  # nobody could see that it waits or holds a place, and with none it runs at least
   if there and (code := elsewhere(there, command, most)) is not None: return code
   what = " ".join(command.split())
-  with place(places, min(LATE, AGAIN * lasts(what, most)), os.environ.get("TEAM_WHO", ""), what) as (waited, seat):
+  with place(places, min(LATE, AGAIN * lasts(what, most)), os.environ.get("TEAM_WHO", ""), what, disk) as (waited, seat):
     began = time.time()
     code = ran(command, most, stdin, seat)
     used, took = resource.getrusage(resource.RUSAGE_CHILDREN), time.time() - began
