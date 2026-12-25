@@ -1,0 +1,7 @@
+breaks-7: holds (103.4 s, 113 of processor)
+breaks-2: holds (107.5 s, 172 of processor)
+plants-5: holds (116.9 s, 137 of processor)
+onename: holds (16.0 s, 8 of processor)
+walks-2: holds (25.5 s, 36 of processor)
+contracts: holds (2.3 s, 2 of processor)
+walks_all-1: holds (39.0 s, 78 of processor)
