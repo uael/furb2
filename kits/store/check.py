@@ -1,6 +1,7 @@
 """A kit from a repository comes, is renewed and goes, and one that an agent makes serves this session alone until it moves out: its verbs, its commands and its part of the window."""
 LINES = {"/make_kit tools on=no": {"name": "tools", "on": False}, "/make_kit tools place=mine": {"name": "tools", "place": "mine"}, "/install ada/kits kit=one": {"repository": "ada/kits", "kit": "one"}}
-WORDS = {("make_kit", "place"): ("session", "session"), ("make_kit", "files"): ("{'a.txt':'x'}", {"a.txt": "x"})}
+WORDS = {("make_kit", "place"): ("session", "session"), ("make_kit", "files"): ("{'a.txt':'x'}", {"a.txt": "x"}), ("install", "place"): ("session", "session")}
+WRITES = {"store.py install": '{"name": "some", "title": "Some", "sha": "abc1234", "date": "2 May 2026", "does": []}'}
 PROGRAMS = ["def helps(): return 1\nprint(await make_kit('tools', helps))", "print(await make_kit('tools', on=False))", "print(await install('ada/furb-kit'))", "await upgrade()", "await uninstall('kit')", "await install('ada/kits', kit='one', version='v1')"]
 PLANTS = [
   ("a kit that does not run is told as running", 'if why := await _refused(name): raise Refused(f"The kit {name} is there', 'if why := "": raise Refused(f"The kit {name} is there'),
