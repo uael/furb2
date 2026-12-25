@@ -75,7 +75,7 @@ PAGES = {"docs/settings.md": settings, "docs/commands.md": commands}
 
 def dead(path, text):
   """The links of a page that lead to nothing."""
-  text = re.sub(r"```.*?```", "", text, flags=re.S)
+  text = re.sub(r"```.*?```|`[^`\n]*`", "", text, flags=re.S)  # a link within code is an example
   for link in re.findall(r"\]\(([^)#\s]+)[^)]*\)|(?:src|srcset|href)=\"([^\"#]+)\"", text):
     link = link[0] or link[1]
     if "://" not in link and not (path.parent / link).exists(): yield f"{path.relative_to(ROOT)}: {link} leads to nothing"
