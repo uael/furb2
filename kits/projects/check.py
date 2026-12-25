@@ -208,7 +208,7 @@ def asks_there(w):
   try:
     asked("Paint the door"); w.until("(?s)Or go on with.*Paint the door +asks you"); x, y = w.find("asks you +now"); inks = w.inks(y); assert inks[x] != inks[w.find("Or go on with")[0]], "it has the color of all others"; assert "sessions ask you" not in w.text(), w.text(); w.shown("asks_there_one")
     for says in ("Saw the wood", "Feed the cat", "Mend the roof"): asked(says)
-    w.until(r"(?s)What shall we do.*\b4 sessions ask you.*Or go on with"); w.shown("asks_there"); w.press(*w.find("4 sessions ask you")); w.until("Search sessions"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
+    w.until(r"(?s)What shall we do.*\b4 sessions ask you.*Or go on with"); w.shown("asks_there"); w.press(*w.find("4 sessions ask you")); w.until("Search sessions"); w.until(r"(?s)\A(?!.*(What shall we do|Or go on with))"); w.shown("asks_there_list"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
     w.press(*w.find("Mend the roof +\\? asks you")); w.until("(?s)May I paint it red.*yes")
   finally: [furb("--in", id, "stop") for id in ids.values()]; [one.wait() for one in asks]
 

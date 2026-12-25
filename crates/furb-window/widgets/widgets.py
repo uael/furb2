@@ -128,7 +128,7 @@ def room():
   full, now.full = now.full or now.asks < asks_, False  # what is opened, led to its end or answered has no empty rows under it
   sending[:] = sent = unsent()
   if not me.whole and not items and not sent: return middle(text(*shine("Loading the session", "dim"), (f" {int(me.now - (me.since or me.began))}s", "faint")) if late() and view.agent not in dict(halted) else "")
-  if not items and not sent and not behind(): return middle(show("welcome")) if me.known else middle("")
+  if not items and not sent and not behind(): return middle(show("welcome") if me.known and not dialogs else "")  # a list covers it
   if where.at is None: seen, skip = [*items, *sent], 0
   else: seen, skip = items[:where.at + 1], where.skip
   if len(seen) < 2 * me.height and me.empty < 3: more()  # a view that has little does not read the whole log for it, until a person scrolls
