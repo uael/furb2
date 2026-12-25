@@ -87,7 +87,8 @@ PLANTS = [
   ("the bound counts labels and no agents", "me.begun.update({a.result(): True})", "me.begun.update({label: True})"),
   ("a scratch folder is emptied with no word before", "  if told:\n    for size", "  if True:\n    for size"),
   ("what is in use goes from a scratch folder", ' and used == "0": gone', ": gone"),
-  ("a name that goes while a scratch folder is looked at ends the look", '[ -z "$size" ] || ', ""),
+  ("a look at a scratch folder past its time gives nothing", "timeout=120, ok=None", "timeout=120"),
+  ("each empty lock is looked at by itself", '[ "$size" -lt 1024 ] || ', ""),
   ("a build that nobody uses stays on the disk", '"$one"\ndone', '"$one.none"\ndone'),
   ("a cache that is in use goes", " -o -type f -amin -360", ""),
   ("the caches are looked for at each word", "  me.swept = now\n", ""),
@@ -512,10 +513,10 @@ def bounded(texts, Walk):
   w.now += day + 1; w.say("")
   if len(looks()) != 1: return f"after a day it looks {len(looks())} times"
   with tempfile.TemporaryDirectory() as room:
-    for name in "a b", "two\nlines": (pathlib.Path(room) / name).write_text("x")  # one that goes during the look has no size, as this name
+    for name, size in ("a b", 2 ** 21), ("uv-1.lock", 1), ("two\nlines", 2 ** 21): (pathlib.Path(room) / name).write_bytes(b"x" * size)  # one that goes during the look has no size, as the last
     said = subprocess.run(["bash", "-c", looks()[0][1]], env={**os.environ, "TMPDIR": room}, capture_output=True, text=True).stdout.splitlines()
   if [row.split(" ", 2)[1:] for row in said] != [["1", "a b"]] or not said[0].split()[0].isdigit(): return f"of a folder with a name that has no size it is told {said}"
-  w.give(looks()[0][0], [0, rows])
+  w.give(looks()[0][0], [124, rows + "it ran past its time"])
   if looks(): return f"this goes before a word of it: {looks()}"
   w.now += 3 * day; w.say("")
   if looks(): return f"after a weekend at rest it goes on before it read a word of it: {looks()}"

@@ -373,7 +373,7 @@ async def _bounds(*_):
     return
   if most < 0 or now - me.bounded < 86400: return
   me.bounded = now
-  rows = [row.split(" ", 2) for row in (await bash(_SIZES, timeout=600)).lines]
+  rows = [row.split(" ", 2) for row in (await bash(_SIZES, timeout=120, ok=None)).lines if row[:1].isdigit()]  # past its time, what it has so far
   told, me.told, me.large, left, gone = getattr(me, "told", False), False, "", sum(int(size) for size, _, _ in rows), []
   if told:
     for size, used, name in rows:
@@ -383,7 +383,7 @@ async def _bounds(*_):
   big = sorted((row for row in rows if row[2] not in gone), key=lambda row: -int(row[0]))[:5]
   me.large = (f"$TMPDIR holds {left / 1048576:.1f} GB and may hold {settings['scratch']}: " + ", ".join(f"{name} {int(size) / 1048576:.1f}" for size, _, name in big) + ". Delete what you need no more. A day from now what nobody touched since goes, the oldest first.")
 
-_SIZES = """cd "$TMPDIR" && ls -Atr | while IFS= read -r one; do size=$(du -sk "./$one" 2>/dev/null | cut -f1); [ -z "$size" ] || echo "$size $(find "./$one" -mtime -1 2>/dev/null | head -1 | grep -c .) $one"; done"""
+_SIZES = """cd "$TMPDIR" && ls -Atr | sed 's|^|./|' | tr '\\n' '\\0' | xargs -0 -n 64 du -sk 2>/dev/null | while IFS= read -r row; do size=${row%%\t*}; one=${row#*\t}; [ "$size" -lt 1024 ] || echo "$size $(find "$one" -mtime -1 -print -quit 2>/dev/null | grep -c .) ${one#./}"; done"""  # one du for 64 names, and find for what holds 1 MB: with five programs for each of 3,595 names the look met its 600 s
 
 @on("message", "ask", "done")
 async def _sweeps(*_):
