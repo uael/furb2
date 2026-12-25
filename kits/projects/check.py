@@ -1,5 +1,5 @@
 """What the kit projects shows in the real window: his sessions under their projects, and what a right click does there."""
-import json, os, pathlib, pwd, shutil, signal, struct, subprocess, sys
+import json, os, pathlib, pwd, shutil, signal, struct, subprocess, sys, time
 
 
 def arranges(w):
@@ -55,7 +55,7 @@ def lists_all(w):
     w.until("Saw the wood +working"); w.until(r"(?s)\A(?!.*Mend the roof)"); w.until("furb +▪ room"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions")
     how = r".* +\d+ [KM]B +(now|\dm)"
     w.until(r"(?s)▪ shop *\n +Saw the wood +working +running sleep 300" + how + r" *\n +Paint the door +idle" + how + r" *\n *\n.*▪ barn *\n +Feed the cat +idle" + how + r".*\n +Archived *\n +Mend the roof +archived"); w.shown("lists_all")
-    w.type("cat"); w.until("▪ Feed the cat"); w.shown("lists_all_found"); w.type("\x1b"); w.resize(68, 50); w.type("/sessions\r"); w.until(r"▪ shop *\n +Saw the wood"); w.shown("lists_all_narrow"); w.type("\x1b")
+    w.type("cat"); w.until("▪ Feed the cat"); w.shown("lists_all_found"); w.type("\x1b"); w.until(r"(?s)\A(?!.*esc close)"); w.resize(68, 50); w.type("/sessions\r"); w.until(r"▪ shop *\n +Saw the wood"); w.shown("lists_all_narrow"); w.type("\x1b"); w.until(r"(?s)\A(?!.*esc close)")
     new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(w.base / "barn")))); new.until("(?s)Or go on with.*▪ Saw the wood"); new.shown("lists_all_first"); new.kill()
     w.resize(198, 50); shutil.rmtree(w.base / "barn"); w.until("Feed the cat +folder gone"); w.press(*w.find("Feed the cat +folder gone")); w.until("Feed the cat cannot open, since its folder is gone"); w.shown("lists_all_gone")  # the window stays
   finally: furb("--in", ids["Saw the wood"], "stop")  # what runs there holds the end of this play
@@ -147,5 +147,40 @@ def tends(w):
   picks(" birch +idle", "retire it"); w.until("Retire birch"); w.type("\r"); w.until(r"(?s)\A(?!.* birch +idle)"); w.until(" yew +idle")
 
 
-WINDOWS = {"arranges": ('say("You are welcome.")', arranges), "nowhere": ('say("You are welcome.")', nowhere), "tends": ('say("It is said.")', tends), "holds_all": ('say("You are welcome.")', holds_all), "trashes": ('say("You are welcome.")', trashes), "lists_all": ('say("You are welcome.")', lists_all), "seeks": ('say("You are welcome.")', seeks)}
-WINDOW_PLANTS = {"seeks": ('@key("ctrl+r")', '@key("alt+f9")'), "holds_all": ("asks(one)) for one in unfolded(name", "False) for one in unfolded(name"), "lists_all": ('    a.sign = signed(one)', '    a.sign = ("  ", "")'), "trashes": ("'its files go along'}\"): does", "'its files go along'}\") and not id: does"), "nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'), "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'), "arranges": ('or not one["archived"] and one["id"] not in told.away or', "or True or")}
+def unread(w):
+  """A session in which something came since he last looked has a dot, also in a window that began after that, and it stays until he goes there."""
+  w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  id = furb("sessions", "new", str(w.base)); furb("sessions", "rename", id, "Paint the door"); furb("--in", id, "say", "Paint the door")
+  row, home = r"Paint the door +(now|\dm)", f"▪ {w.room.name}"
+  w.until(row); assert "● Paint" not in w.text(), "one that he never saw is told as unread"
+  def looks():
+    since = time.time()
+    while not any(json.loads(file.read_text()).get("seen", {}).get(id, 0) > since - 3 for file in w.base.rglob("chosen.json")): w.rest(0.2); assert time.time() - since < 30, "his look was not kept"
+  def there(): w.press(*w.find(row)); w.until("(?s)┃ Paint the door.*to main +script"); looks(); w.press(*w.find(home)); w.until("(?s)┃ Wash the car.*to main +script"); w.point(9, 9); w.until(row)
+  there(); w.rest(2); assert "● Paint" not in w.text(), w.text()
+  w.rest(13); furb("--in", id, "say", "Saw the wood"); w.until("● " + row); w.shown("unread")
+  w.kill(); w.open(); w.until("● " + row); w.type("/sessions\r"); w.until("Paint the door.*unread"); w.shown("unread_list"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
+  there(); w.until(r"(?s)\A(?!.*● Paint)")
+
+
+WINDOWS = {
+  "arranges": ('say("You are welcome.")', arranges),
+  "nowhere": ('say("You are welcome.")', nowhere),
+  "tends": ('say("It is said.")', tends),
+  "holds_all": ('say("You are welcome.")', holds_all),
+  "trashes": ('say("You are welcome.")', trashes),
+  "lists_all": ('say("You are welcome.")', lists_all),
+  "seeks": ('say("You are welcome.")', seeks),
+  "unread": ('await bash("sleep 2")\nsay("You are welcome.")', unread),
+}
+WINDOW_PLANTS = {
+  "seeks": ('@key("ctrl+r")', '@key("alt+f9")'),
+  "holds_all": ("asks(one)) for one in unfolded(name", "False) for one in unfolded(name"),
+  "lists_all": ('    a.sign = signed(one)', '    a.sign = ("  ", "")'),
+  "trashes": ("'its files go along'}\"): does", "'its files go along'}\") and not id: does"),
+  "nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'),
+  "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'),
+  "arranges": ('or not one["archived"] and one["id"] not in told.away or', "or True or"),
+  "unread": ("return bool(seen) and one[", "return False and one["),
+}

@@ -1,6 +1,6 @@
 """projects in the window: the side lists the sessions of this machine under their projects, each with its branch and how it stands, and the agents of this one, some in groups that he names. A right click renames a session or an agent, keeps it at the top, puts it into a group, pauses it or stops its work, and the cross that comes under the pointer archives a session."""
 own = state("listed", order=[], shut=[])
-told = types.SimpleNamespace(runs=None, at=0.0, chosen={}, away={}, sent={}, deep="", seen="")  # away and sent: what he archived or did here and the list does not say yet, with the time. deep: how far the agents are set in
+told = types.SimpleNamespace(runs=None, at=0.0, chosen={}, away={}, sent={}, deep="", seen="", looked=("", 0.0))  # away and sent: what he archived or did here and the list does not say yet, with the time. deep: how far the agents are set in
 HUES = "you", "accent", "keyword", "good", "rose", "number"
 STATES = {"asks": ("asks you", "warn"), "works": ("working", "dim"), "silent": ("not answering", "warn"), "halted": ("stopped", "warn"), "paused": ("paused", "warn")}
 
@@ -20,6 +20,16 @@ def chose(what, none):
   """What he chose. Another window of his can have chosen meanwhile, so it is asked for again each ten seconds."""
   if me.now - told.at >= 10: told.at = me.now; tell()
   return told.chosen.get(what, none)
+
+@on("drawn", "focused")
+def _(*_):
+  """While he looks at this session its time is kept, so the others can say what came there since."""
+  if me.focused and (told.looked[0] != me.session or me.now - told.looked[1] >= 10): told.looked = me.session, me.now; tell(act="seen", id=me.session)
+
+def unread(one):
+  """Whether something came in a session at rest since he last looked at it. One that he never saw in a window counts as read."""
+  seen = told.chosen.get("seen", {}).get(one["id"])
+  return bool(seen) and one["id"] != me.session and one.get("state") in ("rests", "halted", "ended") and (one.get("at") or 0) - seen > 12  # the time is kept each ten seconds
 
 def ago(at):
   s = max(0, me.now - at)
@@ -76,10 +86,11 @@ def kept_sign(id): return (" ★", "faint") if id in told.chosen.get("pinned", [
 def listed(one, wide, lead):
   """A session: its name, its branch, and how it stands or how long it has been quiet. The cross takes the place of that while the pointer is there."""
   id, (word, look_), picking = one["id"], state_of(one), picks("switch")
-  quiet = one.get("state") not in ("asks", "works") and not one["news"]
+  new_ = one["news"] in ("done", "halted") or unread(one)
+  quiet = one.get("state") not in ("asks", "works") and not new_
   name = short(one["called"], wide - len(word) - 6)
   if picking: lead = ring(id)
-  elif one["news"] in ("done", "halted"): lead = "● ", ""
+  elif new_: lead = "● ", ""
   right = [("  " + " " * (len(word) - 1), ""), ("×", "", f"archive {id}")] if not picking and pointed() == id else (f"  {word}", look_)
   return box(text((name, "dim" if quiet else ""), kept_sign(id), branch(one, wide - len(name) - len(word) - 10), lead=lead, right=right, cut=True), edge="none", pad=2, on=f"{'joins' if picking else 'switch'} {id}")
 
@@ -140,7 +151,7 @@ def _(below):
     one = rows[a.thing]
     a.sign = signed(one)
     if not p: continue
-    a.about, a.tells = does_now(one), ("archived" if one["archived"] else a.tells[0], f"{weighs(one.get('size')):>7}  {ago(one['at']) if one.get('at') else '':>4}")
+    a.about, a.tells = does_now(one), ("archived" if one["archived"] else "unread" if unread(one) else a.tells[0], f"{weighs(one.get('size')):>7}  {ago(one['at']) if one.get('at') else '':>4}")
     if not p.value.strip(): a.under = ("Archived", ("  ", "")) if one["archived"] else (titled(whose_(one)), a.sign)
   if not p or p.value.strip(): return below
   place = {id: n for n, id in enumerate(own.order)}  # those at work keep their place while they work
@@ -153,7 +164,9 @@ def _(below):
 def _(below):
   rows = {f"switch {one['id']}": one for one in show("siblings") or []}
   for node in below[2] if below and below[0] == "c" else []:
-    if node[0] == "r" and (one := rows.get(node[1].get("on"))): node[2][0] = text(signed(one), w=2)
+    if node[0] == "r" and (one := rows.get(node[1].get("on"))):
+      node[2][0] = text(signed(one), w=2)
+      if unread(one): node[2][2] = text("unread  ", w=10)
   return below
 
 @wrap("top")

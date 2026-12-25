@@ -2,9 +2,9 @@
 """chosen: what this person chose for his sessions and agents. It runs beside a window, where he sits, and all his windows share what it keeps.
 
 It reads lines of JSON and answers each with one. {} asks alone. {"act": word, "id": id, "name": text} does one thing before that, where id is a session, or an agent as
-session/name. pin, unpin, group and renamed write into chosen.json, and all others ask furb about a session: those of one session go one after the other, and none waits for
+session/name. pin, unpin, group, renamed and seen write into chosen.json, and all others ask furb about a session: those of one session go one after the other, and none waits for
 another session. The answer is {"chosen": {"pinned": [ids], "groups": {id: name}, "grouped": [ids]}}, where grouped has the ids of groups in the order in which he put them there, with why when the act failed, and with gone, the name that came with the act, once a session is in the trash."""
-import concurrent.futures, fcntl, json, os, subprocess, sys, threading
+import concurrent.futures, fcntl, json, os, subprocess, sys, threading, time
 
 
 def chosen():
@@ -21,6 +21,7 @@ def keep(act, id, name):
     pinned, groups = now.get("pinned", []), now.get("groups", {})
     if act in ("pin", "unpin"): pinned = [one for one in pinned if one != id] + [id] * (act == "pin")
     if act == "group": groups = {**{one: said for one, said in groups.items() if one != id}, **({id: name} if name else {})}
+    if act == "seen": now["seen"] = dict([*((one, at) for one, at in now.get("seen", {}).items() if one != id), (id, time.time())][-1000:])
     # Each window that is open there tells of a new name, so all but the first find nothing to do.
     if act == "renamed" and (id in pinned or id in groups): pinned, groups = [name if one == id else one for one in pinned if one != name], {name if one == id else one: said for one, said in groups.items() if one != name}
     with open("chosen.new", "w") as file: json.dump({**now, "pinned": pinned, "groups": groups}, file)
@@ -51,10 +52,11 @@ def does(act, id, name):
   tells(**({"why": why} if why else {}))
 
 
+WRITES = "pin", "unpin", "group", "renamed", "seen"
 speaks, lines = threading.Lock(), {}
 for line in sys.stdin:
   said = json.loads(line)
   act, id, name = (said.get(word, "") for word in ("act", "id", "name"))
-  if act in ("pin", "unpin", "group", "renamed"): keep(act, id, name)
-  if act in ("", "pin", "unpin", "group", "renamed"): tells()
+  if act in WRITES: keep(act, id, name)
+  if act in ("", *WRITES): tells()
   else: lines.setdefault(id, concurrent.futures.ThreadPoolExecutor(1)).submit(does, act, id, name)
