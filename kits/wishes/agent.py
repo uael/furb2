@@ -345,7 +345,15 @@ async def prove_wish(id="", command="", result=""):
   has = await _has(r, cwd) if command else {}
   said = await _set(id, "done", by="" if command else _person() or r["who"], result=result.strip(), proof=command, cwd=cwd if command and cwd != "." else "", saw=saw, **has)
   if has.get("unused"): start(lambda: _comes(r, cwd))
+  if not _person(): asks["room"].words = tuple(x for x in asks["room"].words if not _over(_flat(x), r))
   return said
+
+def _over(text, r):
+  """Whether the end of a wish answers a message, since he reads it with its result: no other open wish stands in it, and no question."""
+  own, others = [[p for one in those for q in _quotes(one) for p in _parts(q)] for those in ([r], [one for one in _all() if one["state"] == "open"])]
+  if not any(p in text for p in own) or any(p in text for p in others): return False
+  for p in own: text = text.replace(p, "")
+  return "?" not in text
 
 # A proof says that the work holds here, and not that the person has it: he may use a build of it, or a site. The setting `uses` names the commit that he has. He has
 # the work once what this agent wrote is committed and that commit is part of his. One command waits for it, so a look in vain is no event.
@@ -671,9 +679,11 @@ async def _heard(who, to, about, text):
 async def _owed(id, answer_type, text, first_programs, who):
   if _human(who): await _keep(who, text)
 
-@on("answered")
-async def _replied(who, id, value, *_):
-  if isinstance(value, str) and _human(who): await _keep(who, value)
+@on("done")
+async def _replied(id, value, *_):
+  """His answer to a question comes as the end of that call, and as his words about it."""
+  who = next((t[0].split()[0] for t in [*history[-9:], *inbox] if re.match(rf"@\S+ about {id}:", t[0])), "") if isinstance(value, str) and str(id)[:3] == "ask" else ""
+  if _human(who): await _keep(who, value)
 
 @on("done", "stop", "tick")
 async def _rests(*_):
