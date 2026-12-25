@@ -7,12 +7,12 @@ def _idle():
   return [p.id for p in asks.values() if p.id != "room" and not any(x.ask is p for x in (calls | running).values())]
 
 def _next():
-  """The time at which a wait is asked about, sooner while you owe what nothing runs for, and the command that is shown then. A wait on a person or on another agent is theirs, and one that nothing can end is not armed, since furb ends it.
+  """The time at which a wait is asked about, sooner while you owe what nothing runs for, and the command that is shown then. A wait on a person or on another agent is theirs, and one that nothing can end is not armed, since furb ends it. A timer counts only when a program of yours sleeps by it: that of a kit had agents asked every 15 minutes about a wait on another one.
   Or the time at which a model that gave way is open again, while no reply runs whose end would bring it back."""
   p, found = asks.get("room"), [] if any(a.id.startswith("reply") for a in calls.values()) else [(one[1] + 1, "opens") for one in vars(me).get("gave_way", []) if one[1]]
   if not p or p.state not in ("works", "waits"): return min(found, default=None)
   on = [a for a in calls.values() if a.by is p]
-  if not any(a.before_reply for a in on) and (any(a.what[0] != "ask" for a in on) or any(not one[2].cancelled() for one in loop().timers)):
+  if not any(a.before_reply for a in on) and (any(a.what[0] != "ask" for a in on) or any(one[2].get_context().get(program) in running and not one[2].cancelled() for one in loop().timers)):
     found.append((getattr(p, "asked", loop().time()) + 60 * settings["minutes"] * 2 ** min(max(p.idle - 1, 0), 3) / (5 if _idle() else 1), None))
   for a in calls.values():  # its timeout says how long it may take, and not that nothing else can be done: one run lost its task by two waits of 11 minutes that had one. What a kit runs tells of itself
     if settings["look"] > 0 and a.what[0] == "bash" and a.kit not in kits and not hasattr(a, "seen") and _awaited(a): found.append((a.since + 60 * settings["look"], a))

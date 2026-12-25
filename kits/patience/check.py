@@ -13,7 +13,8 @@ PLANTS = [
   ("a person who thinks is no reason to wait", 'any(a.what[0] != "ask" for a in on)', "on"),
   ("what nobody works on waits as long as the rest", " / (5 if _idle() else 1)", ""),
   ("a wait that is right is asked about for ever", "* 2 ** min(max(p.idle - 1, 0), 3)", ""),
-  ("a program that sleeps for hours is no wait", " or any(not one[2].cancelled() for one in loop().timers)", ""),
+  ("a program that sleeps for hours is no wait", " or any(one[2].get_context().get(program) in running and not one[2].cancelled() for one in loop().timers)", ""),
+  ("the timer of a kit makes a wait on another agent one to ask about", "one[2].get_context().get(program) in running and ", ""),
   ("a command of minutes holds the work", "  a.by.unread = a.by.now = True\n", "  pass\n"),
   ("a command of a kit is told", "a.kit not in kits and ", ""),
   ("a command is named by the program that a kit put before it", 'getattr(a, "command", a.what[1][0]))[:100]', "a.what[1][0])[:100]"),
@@ -70,6 +71,10 @@ def person(texts, Walk):
   w = Walk(texts, ["patience"]); w.step("ask", "ask9", "int", "work", [])
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await ask(int, 'which?', '@people')", 100])
   if w.clock is not None: return f"who waits for a person is asked at {w.clock}"
+  w = Walk(texts, ["patience"]); w.step("kit", "clock", "async def _ticks(): await asyncio.sleep(9000)\nstart(_ticks)", {}); w.step("ask", "ask9", "int", "work", []); began = w.now
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await ask(int, 'which?', 'other')", 100])
+  while w.clock is not None and w.clock - began < 8000: w.tick()
+  if any(a[0] == "reply" for a in w.open.values()): return f"who waits for another agent is asked after {w.now - began} s, since a kit sleeps"
 
 def single(texts, Walk):
   """A timer that nobody cancels keeps furb from ending a program that nothing can wake."""
