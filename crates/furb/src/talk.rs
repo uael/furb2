@@ -1,5 +1,6 @@
 //! talk: the commands that speak to a session: one line goes there, and what comes of it is printed.
 use crate::{Here, print};
+use furb_config::Wish;
 use furb_machine::{Fault, Result, homed, job, now};
 use furb_protocol::{BY, Daemon, MAIN, key, talk};
 use furb_session::Build;
@@ -178,7 +179,7 @@ pub(crate) fn run(model: Option<&str>, kind: Option<&str>, text: &str) -> Result
   let id = task.get(..8).unwrap_or(&task).to_owned();
   let here = Here::new(Path::new("."), Some(&id))?;
   if let Some(model) = model {
-    here.set("session", "model", model)?;
+    here.config().set(&Wish { key: "model".to_owned(), value: model.into(), place: "session".to_owned() }).map_err(Fault)?;
   }
   let (place, mut daemon, mut fault) = (here.site.session.clone(), Daemon::new(&here.site, true), String::new());
   let mut known = BTreeSet::new();

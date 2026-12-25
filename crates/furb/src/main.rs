@@ -12,7 +12,7 @@ use furb_machine::{Fault, Result, files::{Places, digest, there}, job};
 use furb_protocol::{Daemon, STANDS, Site};
 use furb_session::{Build, Session};
 use serde_json::{Value, json};
-use std::{env, fs::{self, Permissions}, io::{self, IsTerminal as _, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr, process::CommandExt as _}, path::{self, Path, PathBuf}, process::{self, ExitCode}, rc::Rc, time::Duration};
+use std::{env, fs::{self, Permissions}, io::{self, IsTerminal as _, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr, process::CommandExt as _}, path::{self, Path, PathBuf}, process::{self, ExitCode}, rc::Rc, thread, time::Duration};
 
 /// So many things at once can wait for the machine. A thread begins with the first that needs it, and goes when it had nothing to do.
 const THREADS: usize = 4096;
@@ -26,11 +26,13 @@ pub(crate) struct Here {
   site: Site,
 }
 
-/// The folder of this furb.
+/// The folder of this furb. A pull or a landing moves its files away for a moment, so it looks for them for two seconds.
+#[expect(clippy::disallowed_methods, reason = "nothing else runs here yet")]
 fn own() -> Result<PathBuf> {
   // A link to furb, such as one in a folder of the PATH, stands for the furb that it names.
   let program = furb_protocol::program().and_then(|called| fs::canonicalize(called).map_err(Fault::at("furb")))?;
-  furb_session::folder(&program).map(Path::to_path_buf).ok_or_else(|| Fault(format!("no folder above {} holds crates/furb-agent/text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
+  let look = |_| furb_session::folder(&program).map(Path::to_path_buf).or_else(|| { thread::sleep(Duration::from_millis(20)); None });
+  (0..100).find_map(look).ok_or_else(|| Fault(format!("no folder above {} holds crates/furb-agent/text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
 }
 
 /// Which furb this is: its version, with the commit that the folder of a landing or of a release bears, or the folder of any other build.
@@ -103,12 +105,6 @@ impl Here {
   /// The settings of now, as one that looks at the files alone sees them.
   fn config(&self) -> Config {
     Config::read(&self.shipped, &self.places())
-  }
-
-  /// Change a setting in the file that `place` names, and say what changed.
-  fn set(&self, place: &str, key: &str, value: &str) -> Result<String> {
-    let wish = Wish { key: key.to_owned(), value: Value::String(value.to_owned()), place: place.to_owned() };
-    self.config().set(&wish).map_err(Fault)
   }
 
   /// The folder of the interpreter: the one that a person names, else that of a furb that was copied, else the one that `build.sh` fills.
@@ -490,7 +486,7 @@ impl InSession {
         let (at, place) = (self::here(at)?, here.or(project).or(session).unwrap_or_default());
         let told = match (key.unwrap_or_default(), value.as_slice()) {
           (key, []) => at.config().told(&key).map_err(Fault)?,
-          (key, value) => at.set(&place, &key, &value.join(" "))?,
+          (key, value) => at.config().set(&Wish { key, value: Value::String(value.join(" ")), place }).map_err(Fault)?,
         };
         print(told.trim_end())
       }
