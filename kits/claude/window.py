@@ -156,7 +156,7 @@ class Accounts(View):
     if hidden := len(every) - own.first - sum(1 for n in range(own.first, len(every)) if sum(size[own.first:n + 1]) <= high): shown.append(text((f"…+{hidden} below", "faint"), lead="     "))
     return sheet("Accounts", *head, *shown, told=("the first one that is free is used" if given("order") == "list" else "the one that resets first is used") if me.width >= 70 else "", count=len(those))
   def move(self, by): own.on = names()[max(0, min((names().index(own.on) if own.on in names() else 0) + by, len(names()) - 1))]
-  def keys(self): return [("↑ ↓", "move", ""), ("enter", does_to(own.on), lambda: puts(own.on if own.on in names() else names()[0]))]
+  def keys(self): return [("up down", "move", ""), ("enter", does_to(own.on), lambda: puts(own.on if own.on in names() else names()[0]))]
 
 def does_to(name):
   """What enter does to a row, in the words of the foot."""
@@ -234,7 +234,7 @@ def moved(below, i):
     if before: payers[i.key] = paid(before)[0]
     else: unmet[i.key] = len(calls)  # it can still come, once more of the past is read
   if not name or name == payers.get(i.key) or not why and i.key not in payers: return below
-  return column("", text((f"{name} is used from now on: {why or 'it is the first account that is free'}", "dim"), lead=("↔ ", "faint"), most=3), below)
+  return column("", text((f"{name} is used from now on: {why or 'it is the first account that is free'}", "dim"), lead=icon("swaps"), most=3), below)
 
 @complete("account")
 def _(_): return [[a.name, a.state or "available"] for a in accounts()]

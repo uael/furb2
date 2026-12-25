@@ -14,7 +14,7 @@ def thinking(a, flow, which):
   open_ = folds.get(f"thinks {which}")
   last = "" if open_ or room < 12 else words if len(words) <= room else "…" + words[-room:].partition(" ")[2]
   on = {"on": f"thinks {which}"} if words else {}
-  right = [(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")] if a.lasted >= 1 else None
+  right = [(seconds(int(a.lasted)), "dim"), *stopping(f"halt {a.agent}")] if a.lasted >= 1 else None
   head = text(*who, *shine("Thinking" if not who else "thinking"), (f"   {count}" * bool(count), "dim"), (f"   {last}" * bool(last), "faint"), lead="  ", right=right, left=2, inset=2, cut=True, **on)
   return column("", head, *([whole(flow.thinks)] if open_ and words else []))
 

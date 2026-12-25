@@ -70,7 +70,7 @@ class Router(View):
     if names := [does for does, *_ in stands()[3]]: own.on = names[max(0, min(names.index(chosen(stands()[3])) + by, len(names) - 1))]
   def keys(self):
     on = chosen(stands()[3])
-    return [("↑ ↓", "move", ""), ("enter", TELLS[on], lambda: acts_on(on))] if on else []
+    return [("up down", "move", ""), ("enter", TELLS[on], lambda: acts_on(on))] if on else []
   def __call__(self, key, *x):
     acts = stands()[3]
     if key == "type" and x[0].isdigit() and 0 < int(x[0]) <= len(acts): return acts_on(acts[int(x[0]) - 1][0])

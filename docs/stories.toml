@@ -678,7 +678,7 @@ lines = [
   { says = "What he can do in one client he can do in each, and the command line offers the same acts as words.", at = "crates/furb" },
   { says = "One command opens a client, speaks with a session and starts its daemon.", at = "crates/furb" },
   { says = "A widget or a kit says what stands there and what a press does, and never counts on a terminal, so each client that shows parts draws the same one.", at = "crates/furb-window/widgets" },
-  { says = "A new widget that only a terminal can draw is refused, with what to say in its place.", at = "xtask/check" },
+  { says = "A new widget that only a terminal can draw is refused, with what to say in its place.", at = "xtask/check", run = "faces" },
   { says = "A client with more, such as touch, a finer picture or smooth motion, uses it, and the terminal stands behind none in what he can reach.", at = "crates/furb-window" },
 ]
 

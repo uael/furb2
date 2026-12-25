@@ -3,7 +3,9 @@ own = state("graph", on="", run="", near=-1, x=-1, y=-1, open=False)  # x and y:
 drawn = types.SimpleNamespace(view=(0, 0), wide=80, high=20, turned=0, key=None, laid={})  # what the last frame measured
 SIZES = (0, 1, 1, 5), (36, 2, 3, 7), (50, 3, 5, 9)  # by how near he is: how wide a card is at least, its rows, the rows to the next one, and what is free beside it
 LINKS = {1: "│", 2: "─", 3: "╰", 4: "│", 5: "│", 6: "╭", 7: "├", 8: "─", 9: "╯", 10: "─", 11: "┴", 12: "╮", 13: "┤", 14: "┬", 15: "┼", "to": "▸", "back": "◂"}  # by the sides that a line leaves: 1 up, 2 right, 4 down, 8 left. laid_out() has the cards and the links as places, for a face that draws them in another way
-SIGNS = {"works": "●", "waits": "○", "rests": "·"}
+ICONS["works"] = "●", "accent"
+ICONS["waits"] = "○", "dim"
+ICONS["rests"] = "·", "faint"
 RANKS = "line", "faint", "you", "accent"  # of two lines on one cell the later one shows
 SAID = 90  # so many seconds a word from one agent to another stands as a line
 
@@ -148,7 +150,7 @@ def cells(view, wide, high):
     rank, sign, at, _ = how_(name)
     ground, gone = "pick" if name == own.on else "" if flat else "fill", me.now - (at or me.now)
     time_ = since_(gone) if at and gone >= 1 else ""
-    lead = (sign[0].strip()[:1], sign[1]) if sign[0].strip() else (SIGNS["works"], "accent") if rank == 1 else (SIGNS["waits"], "dim") if rank == 2 else (SIGNS["rests"], "faint")
+    lead = [(s.strip()[:1], look_) for s, look_ in [sign if sign[0].strip() else icon({1: "works", 2: "waits"}.get(rank, "rests"))]][0]
     room_ = card - 4 - len(time_) - 1
     called = name if len(name) <= room_ else "…" + name[1 - room_:]
     does = "  " + rows_of(name, 1)[0][0] if flat else ""

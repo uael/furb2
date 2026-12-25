@@ -7,8 +7,7 @@ HUES = "you", "accent", "keyword", "good", "rose", "number"
 # The other sessions, as furb tells them.
 
 siblings = types.SimpleNamespace(rows=None, wrong=[], said={}, at=0.0, runs=None)
-UNREAD = "● "
-HOW = {"asks": ("? ", "asks you", "warn"), "works": ("", "working", "dim"), "silent": ("", "not answering", "warn"), "halted": ("■ ", "cannot go on", "bad"), "paused": ("‖ ", "paused", "warn"), "rests": ("", "idle", ""), "ended": ("", "closed", "")}  # the signs and inks of an agent that stands so
+HOW = {"asks": ("asks", "asks you", "warn"), "works": ("", "working", "dim"), "silent": ("", "not answering", "warn"), "halted": ("stuck", "cannot go on", "bad"), "paused": ("paused", "paused", "warn"), "rests": ("", "idle", ""), "ended": ("", "closed", "")}  # the signs and inks of an agent that stands so
 
 def at_it(one): return sum(t.get("state") == "works" for t in one.get("talks") or []) * ("/" not in one["id"])  # how many of its agents work
 
@@ -61,8 +60,8 @@ def _(below):
   _, at, id, kind, said = those[0]
   name = next((headed(one) for one in siblings.rows if one["id"] == id), "")
   if me.now - at < 30: again(30 - (me.now - at))
-  sign_, word_, look_ = HOW.get(kind, (UNREAD, "is done", ""))
-  row_ = text((short(name, 30), "bold"), (f" {word_}" + "  " * bool(said), "dim"), " ".join(said.split()), lead=(sign_, look_), right=["  ", *[(f"and {len(those) - 1} more  ", "faint", "siblings")] * (len(those) > 1), ("go there", "accent"), *[(" f8", "faint")] * ("f8" in sorts("over")), "  ", ("hide", "faint", f"unsaid {id}")], cut=True, on=f"switch {id}")
+  sign_, word_, look_ = HOW.get(kind, ("new", "is done", ""))
+  row_ = text((short(name, 30), "bold"), (f" {word_}" + "  " * bool(said), "dim"), " ".join(said.split()), lead=icon(sign_, look_), right=["  ", *[(f"and {len(those) - 1} more  ", "faint", "siblings")] * (len(those) > 1), ("go there", "accent"), *[(" f8", "faint")] * ("f8" in sorts("over")), "  ", ("hide", "faint", f"unsaid {id}")], cut=True, on=f"switch {id}")
   return column(below, row_) if below else row_
 @click("unsaid")
 def _(id): news.rows.pop(id, None)
@@ -105,7 +104,7 @@ def _(id="", others=False):
 def how(one):
   """The state of a session in a word or two behind its sign, how long ago something happened there, and the ink of that word."""
   sign_, word_, look_ = ("", "folder gone", "") if one.get("gone") else HOW.get(one.get("state"), ("", "", ""))
-  return sign_ + word_, ago(one["at"]) if one.get("at") else "", look_
+  return (icon(sign_)[0] if sign_ else "") + word_, ago(one["at"]) if one.get("at") else "", look_
 
 @wrap("deeds")
 def _(below):
@@ -246,7 +245,7 @@ def branch(one, room):
 
 picked = types.SimpleNamespace(ids=None, of="")  # those that he chooses for one act, while he does, and whether they are sessions or agents
 def picks(of): return picked.ids is not None and picked.of == of
-def ring(id): return ("◉ ", "accent") if id in picked.ids else ("○ ", "dim")
+def ring(id): return icon("picked" if id in picked.ids else "unpicked")
 crossed = types.SimpleNamespace(id="", left=0.0)
 def pointed():
   """The session or the agent under the pointer. On the way from its name to its cross the pointer rests nowhere for a moment, and the cross stays for that."""
@@ -260,9 +259,9 @@ def pointed():
 
 def signs(id, room):
   """What stands at the end of a row while he points at it: a sign for a new name and one that archives it, in the cells that were free or held its time."""
-  return [(" " * max(2, room - 3), ""), ("¶", "", f"names {id}"), (" ", ""), ("×", "", f"archive {id}")]
+  return [(" " * max(2, room - 3), ""), ("¶", "", f"names {id}"), (*icon(" close", ""), f"archive {id}")]
 
-def kept_sign(id): return (" ▴", "faint") if id in told.chosen.get("pinned", []) else ("", "")
+def kept_sign(id): return icon(" rises", "faint") if id in told.chosen.get("pinned", []) else ("", "")
 
 def listed(one, wide, lead):
   """A session: its name, its branch, and how it stands or how long it has been quiet. The cross takes the place of that while the pointer is there."""
@@ -272,8 +271,8 @@ def listed(one, wide, lead):
   quiet = one.get("state") not in ("asks", "works", "halted") and not new_
   name = short(plainly(one), wide - len(word) - 6)
   if picking: lead = ring(id)
-  elif sign_: lead = sign_, look_  # in front, as an agent has it, so the ink is not all that tells who asks from who cannot go on
-  elif new_: lead = UNREAD, ""
+  elif sign_: lead = icon(sign_, look_)  # in front, as an agent has it, so the ink is not all that tells who asks from who cannot go on
+  elif new_: lead = icon("new")
   right = signs(id, len(word) + 2) if not picking and not far and pointed() == id else (f"  {word:>3}", look_)
   return box(text((name, "dim" if quiet else ""), kept_sign(id), branch(one, wide - len(name) - max(3, len(word)) - 10), lead=lead, right=right, cut=True), edge="none", pad=2, on=f"{'joins' if picking else 'tell switch' if picks('switch') else 'switch'} {id}")
 
@@ -296,8 +295,8 @@ def sign(title):
 def header(whose, rows):
   """The name of a project opens it, and its sign folds what stands in it, as the arrow says that comes there under the pointer. The name of a group folds too."""
   shut, title, folds, opens = whose in own.shut, titled(whose), f"heading {whose}", f"project {whose}"
-  lead = ("▸ " if shut else "▾ ", "") if me.rests in (folds, opens) else sign(title)
-  return box(text((title, "dim"), lead=(*lead, folds), right=[(f"  {len(rows)} ▸", "faint", folds)] if shut else None, cut=True), edge="none", pad=2, on=opens if placed(whose) else folds)
+  lead = icon("folded" if shut else "open", "") if me.rests in (folds, opens) else sign(title)
+  return box(text((title, "dim"), lead=(*lead, folds), right=[(f"  {len(rows)}", "faint", folds), (*icon(" folded"), folds)] if shut else None, cut=True), edge="none", pad=2, on=opens if placed(whose) else folds)
 
 @widget("near")
 def _(wide, most):
@@ -361,7 +360,7 @@ def _(below):
     sign_ = one["stands"]
     if not p.value.strip() and not one["archived"]: a.name = plainly(one)
     a.beside = whose if whose != a.name and not a.name.endswith(f" on {whose}") else ""
-    a.sign = (UNREAD, "accent") if new_ else (sign_[0], sign_[2]) if sign_[0] and state_ != "silent" else ("  ", "")
+    a.sign = icon("new", "accent") if new_ else icon(sign_[0], sign_[2]) if sign_[0] and state_ != "silent" else ("  ", "")
     a.about = "new answer" if new_ and not one.get("does") else at_work(one)
     a.tells = "", (ago(one["at"]) if one.get("at") else ""), "accent" if new_ else a.tells[2] if state_ in ("asks", "halted") else ""
     p.heads = getattr(p, "heads", None) or {}  # a row keeps its place while he looks
@@ -386,7 +385,7 @@ def _(below):
   def drawn(one):
     word, look_, sign_ = state_of(one)
     if look_ == "faint" and unread(one): word, look_ = "unread", ""
-    said = [(f"{sign_}{word}  ", look_), *[(f"{ago(one.get('at') or 0)}  ", "faint")] * (look_ != "faint" and bool(one.get("at")))]
+    said = [*([icon(sign_, look_)] if sign_ else []), (f"{word}  ", look_), *[(f"{ago(one.get('at') or 0)}  ", "faint")] * (look_ != "faint" and bool(one.get("at")))]
     return row(text(signed(one), w=2), text(one["called"], cut=True, grow=True), text(*said, w=sum(len(words) for words, _ in said)), text(" ", w=2), on=f"switch {one['id']}")
   asks, whose = sum(one.get("state") == "asks" for one in those), raw_().get("project")
   near_ = [one for one in those if whose and one["project"] == whose and "machine" not in one and (not one["archived"] or one.get("state") == "asks")]
@@ -551,7 +550,7 @@ def _(rows):
   first, last = parts.pop("", []), parts.pop(None, [])
   for name, those in [*parts.items(), *[("", last)] * bool(last)]:
     shut, busy = folded(whose := id_of(name)), sum(how[0] == 1 for _, how in those)
-    first.append(box(text((name or "Archived", "faint"), lead=told.deep + "  ", right=(f"  {f'{busy} working  ' if busy else ''}{len(those)} ▸", "faint") if shut else None, cut=True), edge="none", pad=2, on=f"heading {whose}"))
+    first.append(box(text((name or "Archived", "faint"), lead=told.deep + "  ", right=[(f"  {f'{busy} working  ' if busy else ''}{len(those)}", "faint"), icon(" folded")] if shut else None, cut=True), edge="none", pad=2, on=f"heading {whose}"))
     first += unfolded(whose, those, lambda one: one[1][0] == 0)
   return first
 

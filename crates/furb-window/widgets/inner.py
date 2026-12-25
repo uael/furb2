@@ -36,7 +36,7 @@ def asked_itself(a, i):
   if nothing_(a): return None
   runs, stopped = a.end is None, a.error == "stopped"
   if runs: again(1 - me.now % 1)
-  sign = ("  ", "") if runs or opened(a, i) and not a.error else ("■ ", "dim") if stopped else ("✗ ", "bad") if a.error else ("▸ ", "faint")
+  sign = ("  ", "") if runs or opened(a, i) and not a.error else icon("stopped" if stopped else "failed" if a.error else "folded")
   now_ = [("  ", ""), *doing(a.agent)[0]] if runs and any(b.agent == a.agent for b in going()) else []
   fails = [("  stopped" if stopped else f"  {short(plain(str(a.error)), 80)}", "dim" if stopped else "bad")] if a.error else []
   name = f"{a.agent} {a.name}"
@@ -44,7 +44,7 @@ def asked_itself(a, i):
   if runs: says[:1] = shine(says[0] if isinstance(says[0], str) else says[0][0])
   line_ = not runs and not a.error and show("parts", a)
   head = text(*[(p, "" if runs else "dim") if isinstance(p, str) else p for p in says], *now_, *fails, "  " * bool(line_), lead=sign, cut=True, on=f"inner {name}", rest=("─", "line") if line_ else None,
-    right=["  ", (seconds(int(a.lasted) if runs else a.lasted) if runs or a.lasted >= 1 and not (line_ and me.width < 70) else "", "dim"), *[("  ■ stop", "faint", f"end {name}")] * runs, *((f"  {clock(a.end)}", "faint") for _ in [0] if line_), (" ▾" * bool(opened(a, i)), "faint")])
+    right=["  ", (seconds(int(a.lasted) if runs else a.lasted) if runs or a.lasted >= 1 and not (line_ and me.width < 70) else "", "dim"), *stopping(f"end {name}") * runs, *((f"  {clock(a.end)}", "faint") for _ in [0] if line_), *[icon(" open")] * bool(opened(a, i))])
   return column(None if i.key in stacked() else "", box(head, edge="none", pad=2), box(show("inner", a, True), edge="none", left=4, inset=2) if opened(a, i) else None)
 
 @widget("talk")

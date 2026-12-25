@@ -1,7 +1,8 @@
 """wishes in the window: what ended, once, in the talk, a mark at the message that asked for it, one quiet line over the input for what is open and stands in no message or in several, and the whole list in /wishes."""
 import hashlib, tomllib
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"  # as in agent.py
-SIGNS = {"open": ("□", ""), "rule": ("∞", "you"), "done": ("✓", "dim"), "dropped": ("✗", "faint"), "refused": ("✗", "dim")}
+SIGNS = {"open": ("todo", ""), "rule": ("rule", "you"), "done": ("done", "dim"), "dropped": ("failed", "faint"), "refused": ("failed", "dim")}
+ICONS["rule"] = "∞", "you"
 own = types.SimpleNamespace(top=None, before=None, text=None, rows=[], under={}, pick=0, wrong="", new=[], at=None, since=0, drew={}, put={i.key for i in every if i.sort == "ended"})
 
 def flat(said): return " ".join(said.split())
@@ -182,7 +183,7 @@ def work(below, wide, most):
   seen_.first = max(0, min(seen_.first, len(rows) - most))
   count = lambda *those: sum(r[0] in those for r in all_)
   told = [(f"  {n} {word}", look_) for n, word, look_ in ((count("asks"), "asks you" if count("asks") == 1 else "ask you", "warn"), (count("look"), "to review", ""), (count("works", "left"), "open", "faint")) if n][:3 if wide >= 34 else 1]
-  sign = lambda how: {"asks": ("? ", "warn"), "look": ("● ", ""), "done": ("✓ ", "dim")}.get(how, ("  ", ""))
+  sign = lambda how: {"asks": icon("asks"), "look": icon("new"), "done": icon("done")}.get(how, "  ")
   def whole_(r):
     """His words up to the last whole one that fits: half a word at the end says nothing."""
     room = wide - 2 - (len(r[2]) + 2 if r[2] else 0)
@@ -197,8 +198,8 @@ def work(below, wide, most):
     steps = [s for s in r[5] if s[1] != "done" or len(r[5]) <= room_] if r[0] == "works" else []
     steps = steps if len(steps) <= room_ else steps[:min(1, room_)]
     room_ -= len(steps)
-    shown += [text((words, "" if how == "works" else "dim"), lead=("  " + {"done": "✓ ", "works": "› "}.get(how, "  "), "dim"), cut=True, on=f"work {r[3]}") for words, how in steps]
-  return column(head, *[text(*why, lead="  ", cut=True)] * bool(why), *shown, *[text((under and "↓ " + ", ".join(f"{under.count(one)} {one}" for one in dict.fromkeys(under)) or "", "faint"), lead="  ", cut=True)] * (len(rows) > most > 1), *[below] * bool(below))
+    shown += [text((words, "" if how == "works" else "dim"), lead=["  ", {"done": icon("done"), "works": ("› ", "dim")}.get(how, "  ")], cut=True, on=f"work {r[3]}") for words, how in steps]
+  return column(head, *[text(*why, lead="  ", cut=True)] * bool(why), *shown, *[text(icon("more") if under else "", (", ".join(f"{under.count(one)} {one}" for one in dict.fromkeys(under)), "faint"), lead="  ", cut=True)] * (len(rows) > most > 1), *[below] * bool(below))
 
 @wheel("work")
 def _(rows): seen_.first += 1 if rows > 0 else -1
@@ -225,7 +226,7 @@ def became(node, i):
   if i.key not in own.under: own.under[i.key] = [r["state"] for r in rows if (r["state"] != "open" or r.get("report")) and r["who"] == i.who and (says(i, r) or handed(i, r))]
   if not own.under[i.key]: return node
   words = {"open": "open", "done": "done", "dropped": "dropped", "refused": "refused", "rule": "holds always"}
-  return headed(node, [(f"{SIGNS[s][0]} {n if (n := own.under[i.key].count(s)) > 1 else ''}{(' ' * (n > 1) + words[s]) * (me.width >= 80)}  ", "faint", "wishes") for s in words if s in own.under[i.key]]) or node
+  return headed(node, [one for s in words if (n := own.under[i.key].count(s)) for one in ((*icon(SIGNS[s][0], "faint"), "wishes"), (f"{n if n > 1 else ''}{(' ' * (n > 1) + words[s]) * (me.width >= 80)}  ", "faint", "wishes"))]) or node
 
 def headed(node, said):
   """A copy of a message with these pieces before what stands at the end of its first row, or None where nothing stands."""
@@ -304,7 +305,7 @@ def tells(i):
     now_ = of_id(r["id"]) or r
     fresh_ = not (ends.placed or {}).get(k, {}).get("seen", True)
     if fresh_ and me.focused: own.drew.setdefault(k, me.now); again(2)
-    rows.append(text(*said, lead=("□ ", "") if r["state"] == "open" else ("● ", "") if fresh_ else ("✓ ", "dim"), right=right, cut=True, on=on))
+    rows.append(text(*said, lead=icon("todo" if r["state"] == "open" else "new" if fresh_ else "done"), right=right, cut=True, on=on))
     what = f"Reopened: {short(r.get('why') or 'it does not hold', 200)}" if r["state"] == "open" else flat(r.get("result", ""))
     if r["state"] == "done" and now_.get("unused"): what = f"{has_(now_)}. {what}"
     if what: rows.append(text(*inline(what), lead="  ", most=2, measure=READS, on=on))
@@ -346,14 +347,14 @@ def whole(room):
   one = rows[own.pick]
   def line(n, r):
     on, (sign, look_) = n == own.pick, SIGNS[r["state"]]
-    if r["id"] in own.new and f"{r['id']} {r.get('ended')}" not in ends.looked: sign, look_ = "●", ""
+    if r["id"] in own.new and f"{r['id']} {r.get('ended')}" not in ends.looked: sign, look_ = "new", ""
     how = day_(r.get("ended")) if r["state"] in ("done", "dropped", "refused") else ""
-    return text(*inline(flat(r["words"]), "bold" if on else "faint" if r["state"] in ("dropped", "refused") else ""), lead=(f" {sign} ", look_), right=has(r) if r["state"] == "open" else (f"  {how}" * bool(how), "faint"), cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}")
+    return text(*inline(flat(r["words"]), "bold" if on else "faint" if r["state"] in ("dropped", "refused") else ""), lead=[" ", icon(sign, look_)], right=has(r) if r["state"] == "open" else (f"  {how}" * bool(how), "faint"), cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}")
   r, shown = one, [text(*inline(flat(words), "dim"), lead=("   and ", "faint"), most=4) for words in quotes(one)[1:]]
   if r["state"] == "done" and r.get("result"): shown.append(text(*inline(flat(r["result"])), lead="   ", most=4))
   if r["state"] == "done" and has_(r): shown.append(text((has_(r), "dim"), lead="   "))
   if due := due_(r): shown.append(text((f"done about {due}", ""), (", by the time that its steps took so far", "faint"), lead="   "))
-  shown += [text((words, "" if how == "works" else "dim"), lead=("   " + {"done": "✓ ", "works": "› "}.get(how, "  "), "dim"), cut=True, on=f"step {r['id']} {n}" if how == "left" and r["state"] == "open" else None) for n, (words, how) in enumerate(steps_(r))]
+  shown += [text((words, "" if how == "works" else "dim"), lead=["   ", {"done": icon("done"), "works": ("› ", "dim")}.get(how, "  ")], cut=True, on=f"step {r['id']} {n}" if how == "left" and r["state"] == "open" else None) for n, (words, how) in enumerate(steps_(r))]
   shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {day_(r.get('at'))}{', done by ' * bool(r['state'] == 'done' and r.get('with'))}{' and '.join(r.get('with', [])) * (r['state'] == 'done')}{', from ' * bool(r.get('source'))}", "faint"), (r.get("source", ""), "dim" if r.get("writer") else "faint", f"link {r['source']}" if r.get("writer") else None), (f": {tally(r['report'])}" * bool(r.get("source")) if r.get("report") else "", "faint"), lead="   "))
   if r["state"] == "open": shown.append(text((f"until {short(r.get('until', ''), 60)} ends well, " * bool(r.get("until")) + ", ".join(f"{name} {does_(name, r)}" for name in holders(r)) + f", and it begins after {r.get('after')}" * bool(r.get("after")), "dim"), lead="   ", most=2))
   if r["state"] == "open" and (far := round_(r)): shown.append(text((f"{far[0]}, {far[1]}", ""), (f"  {far[2]}", "dim"), lead="   ", most=2))
@@ -374,7 +375,7 @@ def typed(box): return None if panel in dialogs and dialogs[-1] is panel else bo
 def keys(foot):
   if dialogs[-1:] != [panel]: return foot  # what is asked over the list has keys of its own
   rows = order_()
-  return hints(*[("enter", "change it", "enter"), *[("s", "change its steps", "type s")] * bool(rows and coming(rows[own.pick % len(rows)])), ("p", "run all checks again", "")] * bool(order_()), ("esc", "close", "esc"))
+  return hints(*[("enter", "change it", "enter"), *[("s", "change its steps", "type s")] * bool(rows and coming(rows[own.pick % len(rows)])), ("p", "run all checks again", "")] * bool(order_()), CLOSES)
 
 async def decide(r):
   """Ask what to do with one wish, and say it as the command that an agent has too."""

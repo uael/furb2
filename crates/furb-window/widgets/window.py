@@ -66,20 +66,18 @@ def column(*x, **o): return ["c", o, nodes(x)]
 def row(*x, **o):
   """Widgets side by side: one with w=20 is that wide, one with grow=True takes the rest."""
   return ["r", o, nodes(x)]
-BAR = "▕"  # the bar of a plate: a thin line at the right edge of its cell, so it touches the plate. One as ┃ stands in the middle of its cell, and the page shows between
-def barred(style): return f"{style} on:none aside"
 def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
-  """A frame around a widget: edge is round, bar or none, and pad is the air inside of the last two."""
-  beside = lambda sign: [[sign, style + " aside"]]
-  if edge == "bar": return ["b", {**o, "before": [[BAR, barred(style)], [" ", "aside"]], "after": beside(" " * pad)}, *nodes([x])]
-  if edge != "round": return ["b", {**o, "before": [[" ", "on:none aside"], *beside(" " * (pad - 1))] if edge == "level" else beside(" " * pad), "after": beside(" " * pad)}, *nodes([x])]
+  """A frame around a widget: edge is round, bar, level or none, and pad is the air inside of all but the first."""
+  side = lambda sign: [[sign, style + " aside"]]  # ▕ touches the plate, where ┃ lets the page show between
+  if edge == "bar": return ["b", {**o, "before": [["▕", f"{style} on:none aside"], [" ", "aside"]], "after": side(" " * pad)}, *nodes([x])]
+  if edge != "round": return ["b", {**o, "before": [[" ", "on:none aside"], *side(" " * (pad - 1))] if edge == "level" else side(" " * pad), "after": side(" " * pad)}, *nodes([x])]
   rule = lambda start, said, end: text(*pieces(said), lead=(start, style), right=(end, style), rest=("─", style), cut=True)
-  return column(rule("╭─", title, "╮"), ["b", {"before": beside("│ "), "after": beside(" │")}, *nodes([x])], rule("╰─", foot, "╯"), **o)
+  return column(rule("╭─", title, "╮"), ["b", {"before": side("│ "), "after": side(" │")}, *nodes([x])], rule("╰─", foot, "╯"), **o)
 def aired(x, fill, **o):
   """A box on a paper of its own, with half a row of it above and below, and a whole one beside a bar: no line is half a row high."""
-  air = lambda sign: text(rest=(sign, (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"))
+  ink = (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"
+  air = lambda sign: row(*[text((" ", "on:none"), w=1)] * (o.get("edge") == "level"), text(rest=(sign, ink)))
   if o.get("edge") == "bar": return box(column("", x, ""), fill=fill, **o)
-  if o.get("edge") == "level": return column(row(text((" ", "on:none"), w=1), air("▄")), box(x, fill=fill, **o), row(text((" ", "on:none"), w=1), air("▀")), **{k: o[k] for k in ("w", "grow") if k in o})
   return column(air("▄"), box(x, fill=fill, **o), air("▀"), **{k: o[k] for k in ("w", "grow") if k in o})  # a row measures this one
 def edge():
   """How far the page stands from each side: two columns, and more where the window is wider than any page."""
@@ -106,13 +104,24 @@ def middle(x, **o): return ["m", o, *nodes([x])]
 def feed(items, skip=0, **o):
   """Named widgets, one under the other, of which the end is seen. Only this hides rows of a list, and skip says how many of the end."""
   return ["f", {**o, "skip": skip}, items]
+ICONS = {n: (glyph, ink) for n, glyph, ink in (one.replace("_", " ").split(":") for one in """failed:✗:bad stopped:■:dim stuck:■:warn
+  stop:■:faint asks:?:warn paused:‖:warn done:✓:dim todo:□: unread:◆: new:●: notice:●: ticked:[✓]:accent unticked:[_]:dim picked:◉:accent
+  unpicked:○:dim folded:▸:faint open:▾:faint rises:▴:accent falls:▾:accent back:←:dim next:→:dim more:↓:faint came:└:faint gave:→:faint
+  swaps:↔:faint drop:✕:faint close:×:dim swatch:■: file:≡:call folder:◧:number agent:◇:keyword person:◉:you""".split())}
+def icon(name, ink=None):
+  """A sign by what it says, as icon("failed"). Its name in the style lets each client draw its own. " open" has its blank before it."""
+  glyph, of = ICONS[name.strip()]
+  return f" {glyph}" if name[0] == " " else f"{glyph} ", f"{of if ink is None else ink} aside icon-{name.strip()}"
+def stopping(on): return [("  ", "", on), (*icon("stop"), on), ("stop", "faint", on)]
 def keyed(name):
   """A key as it stands on the keys."""
-  if "+" not in name: return {"pageup": "pgup", "pagedown": "pgdn"}.get(name, name)
+  if " " in name: return " ".join(map(keyed, name.split()))
+  if "+" not in name: return {"pageup": "pgup", "pagedown": "pgdn", "up": "↑", "down": "↓", "left": "←", "right": "→"}.get(name, name)
   if name == "shift+enter": return name  # few fonts draw the signs of these two well
   *held, last = name.split("+")
   return "".join({"ctrl": "⌃", "shift": "⇧", "alt": "⌥"}.get(k, k + "+") for k in held) + (last.upper() if len(last) == 1 else keyed(last))
 
+MOVES, CLOSES = ("up down", "move", ""), ("esc", "close", "esc")  # what most lists tell
 def toggle(on, *ways, keyed_="", air=2):
   """A switch, as pieces: each way as (its name, what a press does), the one that is on lit to its edges, then the key to the next one."""
   pad, gap = ("", " ", "  ")[air], "" if air else " "
@@ -122,7 +131,7 @@ def toggle(on, *ways, keyed_="", air=2):
 
 def sheet(title, *rows, count="", told="", field=None, said=None):
   """A panel over the page, one plate that grows up from the input: its title, the way out for who has no keyboard, its rows, and below a line the field in which he types."""
-  head = text((title, "bold"), (f"  {told}" * bool(told), "dim"), (f"  {count}" * (count != ""), "faint"), right=[("      esc", "faint", "key esc"), (" ×", "dim", "key esc")])
+  head = text((title, "bold"), (f"  {told}" * bool(told), "dim"), (f"  {count}" * (count != ""), "faint"), right=[("      esc", "faint", "key esc"), (*icon(" close"), "key esc")])
   return plate(column(head, row(text("", grow=True), text("", w=11, on="key esc")), *[*rows, ""] * bool(rows), *[parted()] * bool(rows and field), *[field, said] * bool(field)), "fill", role="sheet")
 def hints(*those, right=None, last=(), on="key", left=None):
   """The keys that do something now, as many as fit, each a button too. left stands before them, what the agent does now when none is given, its first piece in the column of signs."""
@@ -330,7 +339,7 @@ def beside_(those, wide):
 def part(shown, head, body, wide=0, deep=0):
   key = f"part {shown:d} {head}"
   open_ = state("folds").get(key, shown)
-  row_ = text(*inline(head), lead=("▾ " if open_ else "▸ ", "faint"), cut=True, on=key)
+  row_ = text(*inline(head), lead=icon("open" if open_ else "folded"), cut=True, on=key)
   return column(row_, box(markdown(body, wide, "", deep), edge="none", left=2, inset=2)) if open_ else row_
 def quoted(head, hue, body, wide=0, deep=0):  # a note has a head and its hue. Each level has a bar of its own
   inside = column(*[text((head, f"bold {hue}".strip()))] * bool(head), markdown(body, wide, "" if head else "dim", deep))
@@ -362,7 +371,7 @@ def marked(said, base=""):
       made.append(["part", bool(m[1]), short(re.sub(r"</?\w[^>]*>", "", head[1]) if head else "Details"), body[head.end() if head else 0:].strip("\n")])
     elif m := re.fullmatch(r"\s*!\[([^\]]*)\]\(([^)]+)\)\s*", line): made.append(["picture", m[2], m[1]])
     elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], f"{base} bold{' dim' * (len(m[1]) > 2)}".strip()), *[" "] * (len(m[1]) < 2), rest=("─", "line aside") if len(m[1]) < 2 else None))  # three levels, told apart in grey too
-    elif m := re.match(r"(\s*)[-*+]\s+\[([ xX])\]\s+(.*)", line): made.append(text(*inline(m[3], base), lead=(m[1] + "□ ", "") if m[2] == " " else (m[1] + "✓ ", "dim"), measure=READS))
+    elif m := re.match(r"(\s*)[-*+]\s+\[([ xX])\]\s+(.*)", line): made.append(text(*inline(m[3], base), lead=[(m[1], ""), icon("todo" if m[2] == " " else "done")], measure=READS))
     elif m := re.match(r"\s*\[\^(\w+)\]:\s+(.*)", line): made.append(text(*inline(m[2], "dim"), lead=(m[1].translate(RAISED) + " ", "faint"), measure=READS))
     elif re.match(r"\s*>", line):
       body = [line]
@@ -742,7 +751,7 @@ class Dialog(View):
     elif self.of in half.texts: notice("What you wrote is kept, and stands there when you open this again")
     if not self.done.done(): self.done.set_result(value)
   def found(self): return [o for o in self.options if self.value.lower() in str(o).lower()]
-  def foot(self): return hints(*[("↑ ↓", "move", "")] * bool(self.options and len(self.found()) > 1), ("enter", "select" if self.options else "save", "enter"), *[("shift+enter" if me.releases else "ctrl+j", "new line", "")] * self.lines, ("esc", "close", "esc"))
+  def foot(self): return hints(*[("up down", "move", "")] * bool(self.options and len(self.found()) > 1), ("enter", "select" if self.options else "save", "enter"), *[("shift+enter" if me.releases else "ctrl+j", "new line", "")] * self.lines, ("esc", "close", "esc"))
   def sheet(self):
     those, fit = self.found() if self.options else [], max(1, min(9, me.height - 13))  # the chosen one stays on a screen of any height
     at = self.pick % max(1, len(those))
@@ -1319,7 +1328,7 @@ def send(**said):
   do("send", state("sent")[key]["line"])  # also with no link: the step of a key is the one that gives it the right to go later
 
 def promise(**to):
-  """At a key or a click: the right to say one thing a moment later, as later("words") with what this gives, to the reader that to names now.
+  """At a key or click: the right to say one thing a moment later, as later("words") with what this gives, to the reader that to names now.
   It holds 10 s, and gives whether they went: his next key or click ends it, and the words then belong in the input."""
   me.count += 1
   key, kit = f"{me.id}.{me.count}", sys._getframe(1).f_globals["__name__"]

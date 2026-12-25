@@ -100,7 +100,7 @@ def place(where):
 
 def one(r, on, wide):
   word, ink, *_ = stands(r)
-  sign = (spun(), "accent") if ink == "accent" else ("? ", "warn") if ink == "warn" else ("✗ ", "bad") if ink == "bad" else "  "
+  sign = (spun(), "accent") if ink == "accent" else icon("asks") if ink == "warn" else icon("failed") if ink == "bad" else "  "
   return text((r.name.ljust(wide), "faint" if word == "off" else "bold" if on else ""), "  ", *(shine(word) if ink == "accent" else [(word, ink)]), (f", through {r.by}" if r.by and word[:1].isdigit() else "", "faint"), lead=sign, right=("  " + place(r.where) + "  " if me.width > 70 else "", "faint"), cut=True, fill="mark" if on else "", on=f"mcp {r.name}")
 
 def spun():
@@ -128,7 +128,7 @@ class Servers(View):
     if (rows := those()) and not own.open: own.on = rows[max(0, min(at(rows) + by, len(rows) - 1))].name
   def keys(self):
     rows = those() if not own.open else []
-    return [*[("↑ ↓", "move", "")] * (len(rows) > 1), *[(key_, words, lambda what=what: act(what, r)) for r in rows[at(rows):][:1] for key_, words, what in stands(r)[3]]]
+    return [*[("up down", "move", "")] * (len(rows) > 1), *[(key_, words, lambda what=what: act(what, r)) for r in rows[at(rows):][:1] for key_, words, what in stands(r)[3]]]
   def end(self):
     if own.open: own.open = False
     else: super().end()

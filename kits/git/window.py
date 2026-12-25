@@ -1,5 +1,6 @@
 """git in the window: /changes opens what the work changed. A line takes a comment, and all of them go to the agent as one message. What he asks there goes at once, and its answer stands at the line."""
 import functools, itertools
+ICONS["runs"] = "◌", "accent"
 PATH, THREADS = ".furb/git/changes.diff", ".furb/git/threads.jsonl"  # as in agent.py
 KEY = json.dumps({"files": [PATH, THREADS]})
 own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, files={}, known={}, kinds={}, sums={}, laid=(None, [], {}), shown=(None, [], []), heads=0, box=None, boxed="", base="", prefix="", talks=None, stood=None, first=0, leaps=False)
@@ -272,12 +273,12 @@ def drawn(n, r, wide, lit):
   """One row of the diff, with what is said at it."""
   sign, number, said, path = r
   on = n == view.pick
-  if sign == "d": return column(text(("◧ " + path, "bold"), ("  all of the folder", "faint"), lead=("  ", ""), cut=True, fill="mark" if on else "", on=f"change {n}"), *talked(r))
+  if sign == "d": return column(text(icon("folder", "bold"), (path, "bold"), ("  all of the folder", "faint"), lead=("  ", ""), cut=True, fill="mark" if on else "", on=f"change {n}"), *talked(r))
   if sign == "f":
     shut, (more, less) = path in view.shut, own.sums.get(path, (0, 0))
     written, open_ = sum(last_line(k).startswith(path + ":") for k in view.notes), sum(here(x[0]) == path for x in own.talks or []) + sum(last_line(k).startswith(path + ":") for k in own.threads)
     folder, _, file = path.rpartition("/") if said == path else ("", "", said)
-    sign_ = ("◉ ", "accent") if path in chosen() else ("○ ", "dim") if chosen() else ("▸ " if shut else "▾ ", "accent" if on else "faint")
+    sign_ = icon("picked" if path in chosen() else "unpicked") if chosen() else icon("folded" if shut else "open", "accent" if on else "faint")
     counts = [(f"  {many(open_, 'discussion')}", "dim")] * bool(open_ and shut) + [(f"  {many(written, 'comment')}", "warn")] * bool(written)
     return column(text(*[(folder + "/", "dim", f"changed folder {folder}")] * bool(folder), (file, "bold"), (f"  +{more}", "good") if more else "", (f"  −{less}", "bad") if less else "", *counts, lead=sign_, cut=True, fill="mark" if on else "", on=f"change {n}"), *([] if shut else talked(r)))
   if sign == "…" and not number and said == "image": return row(text(" " * 6 + "┆ ", w=8, on=f"change {n}", fill="mark" if on else ""), box(picture(there(path), "open the image"), edge="none", grow=True))
@@ -343,9 +344,9 @@ def checked(pull):
   got = pull.get("checks") or {}
   if not got.get("all") or pull.get("state") != "OPEN": return []
   page = f"link {pull['url']}/checks"
-  if bad := got["bad"]: return [(f"  ✗ {bad[0][0][:24]}" + f" +{len(bad) - 1}" * (len(bad) > 1), "bad", f"link {bad[0][1]}" if len(bad) == 1 and bad[0][1] else page)]
-  if got["run"]: return [("  ◌", "accent", page), (f" {got['all'] - got['run']}/{got['all']}", "dim", page)]
-  return [("  ✓", "dim", page)]
+  if bad := got["bad"]: return [("  ", ""), (*icon("failed"), on := f"link {bad[0][1]}" if len(bad) == 1 and bad[0][1] else page), (bad[0][0][:24] + f" +{len(bad) - 1}" * (len(bad) > 1), "bad", on)]
+  if got["run"]: return [("  ", ""), (*icon("runs"), page), (f"{got['all'] - got['run']}/{got['all']}", "dim", page)]
+  return [(" ", ""), (*icon(" done"), page)]
 
 @wrap("top")
 def branch(top):

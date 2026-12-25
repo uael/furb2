@@ -24,7 +24,7 @@ def newly():
 def versioned(below, i):
   """A quiet line where a name stands for another version than before, so nobody wonders why its answers differ."""
   if not (two := newly().get((i.call.agent, i.call.name))): return below
-  return column("", text((f"{plainly(i.call.words[0])} is now {two[1]}. It was {two[0]}", "dim"), lead=("↔ ", "faint"), cut=True), below)
+  return column("", text((f"{plainly(i.call.words[0])} is now {two[1]}. It was {two[0]}", "dim"), lead=icon("swaps"), cut=True), below)
 
 MADE_UP = {"result": "The model made up a result here. furb cut it, and the agent goes on", "tool": "The model called a tool it does not have. furb cut it, and the agent goes on"}
 

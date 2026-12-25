@@ -135,12 +135,12 @@ def under(a, n):
     if not which.startswith(f"{a.agent} {a.name} {n} "): continue
     name, found = which.rpartition(" ")[2], bound(which)
     held = holds.get((a.agent, a.name) if not found else (found[0].agent, found[0].name), {})
-    made.append(text((name, "bold"), (f"  {held.get(name, 'nobody told what it holds')}", "dim"), lead="▾ ", cut=True, on=f"name {which}"))
+    made.append(text((name, "bold"), (f"  {held.get(name, 'nobody told what it holds')}", "dim"), lead=icon("open", ""), cut=True, on=f"name {which}"))
     def parts(those, path):
       for k, (part, said, *inner) in enumerate(those):
         at = [*path, str(k)]
         shut = ".".join(at) not in opened
-        made.append(text((part, ""), (f"  {said}", "dim"), lead="  " * len(at) + ("▸ " if inner and shut else "▾ " if inner else "  "), cut=True, on=f"part_of {which} {'.'.join(at)}" if inner else ""))
+        made.append(text((part, ""), (f"  {said}", "dim"), lead=["  " * len(at), icon("folded" if shut else "open", "") if inner else "  "], cut=True, on=f"part_of {which} {'.'.join(at)}" if inner else ""))
         if inner and not shut: parts(inner[0], at)
     parts(held.get(name + ".", []), [])
     if found: made.append(text(("Go to definition", "link"), (f"  {made_at(which, found[0], found[1][1])}", "faint"), lead="    ", on=f"made_at {which}"))

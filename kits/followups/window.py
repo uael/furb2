@@ -1,4 +1,5 @@
 """followups in the window: alt+enter leaves what he wrote for after the work. It stands above the input until then, and the arrow up takes it back."""
+ICONS["edit"] = "↑", "faint"
 draft, sent, view = state("draft", text="", caret=0), state("sent"), state("view")
 own = state("followups", last={}, who="")  # what waited at the last frame, by agent, and who he is: a window that begins shows it until the session told what is open
 its = types.SimpleNamespace(on=False, gone=set(), given=set())  # whether what leaves now waits for the end of the work, what he took back, and what stands in the talk
@@ -42,7 +43,7 @@ def stands(below):
   wide, last = me.width >= 80, those[-1]["id"] if those else 0
   def one_(one):
     mine, on_ = one["who"] == he(), f"{agent} {one['id']}"
-    ways = [("   ↑ edit", "faint", f"queue edit {on_}")] * (wide and one["id"] == last) + [("   send now", "faint", f"queue now {on_}")] * wide + [("   ✕", "faint", f"queue drop {on_}")] if mine and can(agent) else []
+    ways = [("   ", ""), (*icon("edit"), f"queue edit {on_}"), ("edit", "faint", f"queue edit {on_}")] * (wide and one["id"] == last) + [("   send now", "faint", f"queue now {on_}")] * wide + [("  ", ""), (*icon(" drop"), f"queue drop {on_}")] if mine and can(agent) else []
     return text(*named(one["text"]), lead=[("queued  " if mine else f"queued by {one['who'][1:]}  ", "dim")], right=ways or None, cut=True, left=2, inset=2, **({"on": f"queue edit {on_}"} if mine and can(agent) else {}))
   rows = [one_(one) for one in those] + [text(*named(words), lead=[("queued  ", "dim")], cut=True, left=2, inset=2) for words in fresh]
   more = [text((f"{len(rows) - 3} more", "faint"), lead="  ", left=2)] if len(rows) > 3 else []
@@ -76,7 +77,7 @@ def _(rest):
   takes(agent, one["id"], one["text"] if what == "edit" else "")
   if what == "now": send(say=one["text"], to=agent)
 @tip("queue")
-def _(rest): return {"edit": "The agent gets this once its work is done. Click or press ↑ to take it back into the input", "now": "Send it now, while the agent works", "drop": "Take it out of the queue. ↑ in the input finds its words again"}[rest.split(" ")[0]]
+def _(rest): return {"edit": f"The agent gets this once its work is done. Click or press {keyed('up')} to take it back into the input", "now": "Send it now, while the agent works", "drop": f"Take it out of the queue. {keyed('up')} in the input finds its words again"}[rest.split(" ")[0]]
 
 @on("told")
 def late(line, said):

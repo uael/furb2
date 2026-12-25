@@ -16,7 +16,7 @@ import ast, collections, io, pathlib, re, subprocess, sys, tarfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PLACES = "crates/furb-window/widgets/*.py", "kits/*/window.py"
 KINDS = {  # each with what says the same for every face
-  "a sign as an icon": 'hints() draws a key and sign() a call. For what no function of window.py draws yet, a word says it',
+  "a sign as an icon": 'icon("failed") names it, and a new one gets its name in ICONS of window.py. hints() draws a key',
   "a line, a bar or a ground made of signs": "plate(), box(), table() or picture() draws it",
   "a sign or a blank that is repeated": "w= of a text in a row() takes that room, and grow=True what is left",
   "a column made of blanks": "w= of a text in a row(), right= or table() keeps a column",
@@ -26,7 +26,7 @@ KINDS = {  # each with what says the same for every face
 }
 DRAWS = re.compile("[\u2500-\u259f\u2800-\u28ff\u25b0\u25b1]")
 ICON = re.compile("[\u2190-\u21ff\u2300-\u23ff\u25a0-\u25ff\u2600-\u27bf]")
-NAMES = {"SIGNS", "LINKS", "keyed"}  # where a sign gets its name, a link between two things its line, apart from the function that makes cells of both, and a key the look that it has on the keys
+NAMES = {"ICONS", "LINKS", "keyed"}  # where a sign gets its name, a link between two things its line, apart from the function that makes cells of both, and a key the look that it has on the keys
 PLANT = '''"""A docstring may show ✗ and ─."""
 def planted(rows):
   text("✗ failed"); text("▄"); text("." + " " * 9); text("a".ljust(9)); sum(len(one) for one in rows); text("\\x1b[1m"); text("a", "#aabbcc")
@@ -36,7 +36,7 @@ def found(text):
   """What only a terminal can mean in the text of a file, as (kind, line, the words of it)."""
   tree, passed = ast.parse(text), set()
   for node in ast.walk(tree):
-    named = getattr(node, "name", "") or getattr(node.targets[0], "id", "") if isinstance(node, (ast.FunctionDef, ast.Assign)) else ""
+    named = getattr(node, "name", "") or getattr(getattr(node.targets[0], "value", node.targets[0]), "id", "") if isinstance(node, (ast.FunctionDef, ast.Assign)) else ""
     if named in NAMES: passed |= {id(one) for one in ast.walk(node)}
     if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant): passed.add(id(node.value))
   for node in ast.walk(tree):

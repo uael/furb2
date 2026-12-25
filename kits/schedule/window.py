@@ -48,7 +48,7 @@ def acts(r):
 def one(r, on):
   form, left = when(r)
   (said, style), ago = ended(r)
-  sign = (spin() + " ", "accent turns") if runs(r) else ("‖ ", "dim") if r.job["paused"] else ("✗ ", "bad") if r.bad else "  "
+  sign = (spin() + " ", "accent turns") if runs(r) else icon("paused", "dim") if r.job["paused"] else icon("failed") if r.bad else "  "
   who = [(f"  {r.agent}", "dim")] * (len({x.agent for x in those()}) > 1 and me.width > 80)
   name_, whole = f"job {name(r)}", {"most": 3} if on else {"cut": True}  # two that begin with the same words are told apart by the keys alone
   far = 4 + len(form + left) > (me.width - 14) // 2  # what stands at the right is cut at half of the row, and that is the time that is left
@@ -79,7 +79,7 @@ class Jobs(View):
     if rows := those(): own.on = name(rows[max(0, min(at(rows) + by, len(rows) - 1))])
   def keys(self):
     rows = those()
-    return [*[("↑ ↓", "move", "")] * (len(rows) > 1), *[(key_, word, lambda does=does: act(does, r)) for r in rows[at(rows):][:1] for key_, word, does in acts(r)]]
+    return [*[MOVES] * (len(rows) > 1), *[(key_, word, lambda does=does: act(does, r)) for r in rows[at(rows):][:1] for key_, word, does in acts(r)]]
 
 async def act(does, r):
   """His word goes to the agent whose job it is. An end takes the job away for good, so that one is asked."""

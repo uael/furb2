@@ -531,7 +531,7 @@ def doors(source, **more):
     types=types, re=re, json=json, time=types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime, strptime=time.strptime, mktime=calendar.timegm), dialogs=[], agents={}, again=lambda wait: None, calls={}, live={}, running=lambda: [],
     spent_ink=lambda share: '' if share is None or share < 0.75 else 'warn' if share < 0.95 else 'bad', view=types.SimpleNamespace(agent='main'), pieces=lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x], sheet=lambda title, *rows, **_: [one for row in rows for one in (row if isinstance(row, list) else [row])],
     View=type('View', (), {'up': False, 'shown': classmethod(lambda kind: kind.up), 'open': classmethod(lambda kind: setattr(kind, 'up', True))}),
-    text=lambda *said, lead='', right='', **_: [flat(lead) + flat(said) + (' |' + flat(right) if flat(right).strip() else '')],
+    icon=lambda name, ink='': (name + ' ', ink), text=lambda *said, lead='', right='', **_: [flat(lead) + flat(said) + (' |' + flat(right) if flat(right).strip() else '')],
     column=lambda *rows: [row for one in rows for row in (one if isinstance(one, list) else [one])])
   space.update(more)
   exec(source, space)
@@ -597,7 +597,7 @@ def listed(source):
   def play(names, order, model='opus', last=None, high=40, ran=(), loose=None, **more):
     files = [('/x/%s/%s.json' % (name, part), json.dumps(known)) for name in names for part, known in KNOWN[name].items()] + [('/x/a/other.json', '{"wind')] + [('/x/API_key/loose.json', json.dumps(loose))] * bool(loose)
     space = doors(source, look=lambda **what: files, agents={'main': {'who': last, 'model': model}}, sent=[], notice=lambda *said: None, state=lambda name, **first: types.SimpleNamespace(**first, text=''),
-      text=lambda *said, lead='', right=(), **_: [marked(lead) + ''.join(map(marked, said)) + ' |' * bool(marked(right).strip()) + marked(right).rstrip()],
+      icon=lambda name, ink='': (name + ' ', ink), text=lambda *said, lead='', right=(), **_: [marked(lead) + ''.join(map(marked, said)) + ' |' * bool(marked(right).strip()) + marked(right).rstrip()],
       me=types.SimpleNamespace(now=1e6, width=70, height=high, offset=0, tip=None, config=keyed(names, order=order, **more)))
     space.update(send=lambda **said: space['sent'].append(said), calls={one.name: one for one in ran}, live={('main', one.name): one for one in ran})
     space['claude_accounts']()

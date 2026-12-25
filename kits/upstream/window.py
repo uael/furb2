@@ -50,7 +50,7 @@ def _(below):
   for name, (folder, since) in now_.fetches.items():
     again(1 - me.now % 1)
     rows.append(text((f"Fetching {name}", ""), (f" into {homed(folder)}", "dim"), right=(f"  {seconds(max(0, me.now - since))}", "faint"), lead="  ", cut=True))
-  for name, folder in own.here: rows.append(text((name, "bold"), (f" is in {homed(folder)}", "dim"), lead="● ", right=["  ", ("begin there", "accent"), "  ", ("hide", "faint", f"fetched {folder}")], cut=True, on=f"begins {folder}"))
+  for name, folder in own.here: rows.append(text((name, "bold"), (f" is in {homed(folder)}", "dim"), lead=icon("new"), right=["  ", ("begin there", "accent"), "  ", ("hide", "faint", f"fetched {folder}")], cut=True, on=f"begins {folder}"))
   return column(*[below] * bool(below), *rows) if rows else below
 @click("begins")
 def _(folder): begins(folder)

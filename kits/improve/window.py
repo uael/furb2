@@ -38,7 +38,7 @@ def stands(f):
 def sign(f):
   _, kind, said = last_of(f)
   if works(f): return spin() + " ", "accent turns"
-  return ("✓ ", "dim") if kind == "repaired" else ("✗ ", "bad") if kind == "left" and not said.lower().startswith("no fault") else ("  ", "")
+  return icon("done") if kind == "repaired" else icon("failed") if kind == "left" and not said.lower().startswith("no fault") else ("  ", "")
 
 def at(rows): return next((n for n, f in enumerate(rows) if f.at == own.on), 0)
 
@@ -81,9 +81,9 @@ class Repairs(View):
     if own.open: own.up = max(0, own.up - by)
     elif rows: own.on = rows[max(0, min(at(rows) + (by > 0) - (by < 0), len(rows) - 1))].at
   def keys(self):
-    if own.open: return [("↑ ↓", "scroll", "")]
+    if own.open: return [("up down", "scroll", "")]
     rows, now_ = those(), turn()
-    return [*[("↑ ↓", "move", "")] * (len(rows) > 1), *[("enter", "show it", lambda: shows(rows[at(rows)].at))] * bool(rows), *[("s", now_, switch)] * bool(now_)]
+    return [*[("up down", "move", "")] * (len(rows) > 1), *[("enter", "show it", lambda: shows(rows[at(rows)].at))] * bool(rows), *[("s", now_, switch)] * bool(now_)]
   def end(self):
     if own.open: own.open = False
     else: super().end()

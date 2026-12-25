@@ -3,6 +3,7 @@
 The window puts the picture into the draft as one thing, which leads from its first moment to the file that will hold it where the session runs. paste.py takes it here, where the
 person sits, and gives at once what the terminal draws. look.py then keeps the light one at that name. So he can send his words before it is there: agent.py holds the reply until it is."""
 import hashlib, re, shlex, types
+ICONS["plays"] = "▶", "accent"
 
 KINDS = re.compile(r"\.(png|jpe?g|gif|webp|hei[cf]|tiff?|bmp|avif)$", re.I)
 SENT = re.compile(r"!\[[^\]\n]+\]\(([^)\n]*/furb/images/([0-9a-f]{64})\.[\w.]+)\)")
@@ -171,7 +172,7 @@ def film(path, name="", wide=0):
   own_, over = films.setdefault(path, types.SimpleNamespace(got=None, since=0.0)), me.rests.removeprefix("tell ") == f"file {path}"
   if me.cell and not own_.got: own_.got = look(kit="sight", said={"film": path})
   got = own_.got or {}
-  said = [("▶ ", "accent", f"file {path}"), (name or path, "link", f"file {path}"), (f"  {got.get('why', '')}", "faint")]
+  said = [(*icon("plays"), f"file {path}"), (name or path, "link", f"file {path}"), (f"  {got.get('why', '')}", "faint")]
   if not got.get("frames"): return text(*said)
   there = [one for one in got["frames"] if drawn(one)]
   for one in [one for one in got["frames"] if not drawn(one)][:4]: picture(one)  # it asks for the bytes

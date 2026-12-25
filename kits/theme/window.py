@@ -104,7 +104,7 @@ class Themes(View):
     mine_ = [text(("Your own, over each set", "dim"), *[(f"   {name} ██", name) for name in his()[0]], lead="  ", cut=True)] * bool(his()[0])
     return sheet("Colors", *map(one_, names_[first:first + most]), *mine_, "", code_, count=len(names_))
   def move(self, by): names_ = [*sets()[0]]; own.lit = names_[(names_.index(now_()) + by) % len(names_)]
-  def keys(self): return [("↑ ↓", "try", ""), ("enter", "keep", lambda: keeps_(now_()))]
+  def keys(self): return [("up down", "try", ""), ("enter", "keep", lambda: keeps_(now_()))]
 
 @command
 def theme(name=""):

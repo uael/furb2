@@ -165,8 +165,8 @@ class Costs(View):
   def keys(self):
     those, into = names(), deeper()
     if told() is None or "why" in told(): return []
-    return [*[("↑ ↓", "move", "")] * bool(those), *[("enter", "show who" if own.by == "limit" else f"show its {BY.get(into, '').lower()}", lambda: enters(own.on if own.on in those else those[0]))] * bool(those and into is not None),
-      *[("← →", "by what", lambda: beside(1))] * (len(ways()) > 1), *[("t", "today" if own.week else "7 days", lambda: spanned(not own.week))] * (own.by != "limit" and "limit" not in {by for by, _ in own.only})]
+    return [*[("up down", "move", "")] * bool(those), *[("enter", "show who" if own.by == "limit" else f"show its {BY.get(into, '').lower()}", lambda: enters(own.on if own.on in those else those[0]))] * bool(those and into is not None),
+      *[("left right", "by what", lambda: beside(1))] * (len(ways()) > 1), *[("t", "today" if own.week else "7 days", lambda: spanned(not own.week))] * (own.by != "limit" and "limit" not in {by for by, _ in own.only})]
   def end(self):
     if own.only: (by, name), own.only = own.only[-1], own.only[:-1]; goes(by); own.on = name
     else: super().end()

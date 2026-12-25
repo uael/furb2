@@ -79,7 +79,7 @@ def saves(key):
   if which.at == key[7:]: which.at = ""
   if not words: return
   emit("refused", {"text": "", "line": {"to": agent, "answer": id, "value": words}}, "")  # as an answer that came too late
-  if state("draft").text != words: notice(f"the question closed, and your words for it are kept: {'ctrl+s' if state('put by').text == words else '↑ in an empty input'} brings them back", "warn", 20)
+  if state("draft").text != words: notice(f"the question closed, and your words for it are kept: {'ctrl+s' if state('put by').text == words else keyed('up') + ' in an empty input'} brings them back", "warn", 20)
 
 def leave(a):
   """Go on from a question that somebody else answered."""
@@ -270,11 +270,11 @@ def wanted_word(f):
 def one(i, f, s, on):
   """An answer: its number, its name, whether the agent recommends it, what speaks for and against it, and its weight at the right, below those of the others."""
   here, label = on and s.at == i, f.names[i]
-  mark = ("[✓] " if i in s.marks else "[ ] ") if f.many else ""
+  ink = "bold warn" if here else "good" if i in s.marks else "dim"
   about, best, side = f.looks.get(label, ["", ""])[0], "  recommended" if label in f.best else "", f"  {weight(f, label)} " * (label in f.weights)
-  name_, lead_ = re.sub(rf"^{i + 1}[.)] ", "", label), 5 + len(mark)
+  name_, lead_ = re.sub(rf"^{i + 1}[.)] ", "", label), 5 + 4 * bool(f.many)
   below_ = about and lead_ + len(name_ + best + about + side) + 4 > width()  # what does not fit beside the name stands under it, so the names are read at one look
-  first_ = text((name_, "bold"), (best, "accent"), *[("  ", ""), *map(tuple, inline(about, "dim"))] * bool(about and not below_), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), right=(side, "dim"))
+  first_ = text((name_, "bold"), (best, "accent"), *[("  ", ""), *map(tuple, inline(about, "dim"))] * bool(about and not below_), lead=[(f"{'›' if here else ' '} {i + 1}  ", ink), *[icon("ticked" if i in s.marks else "unticked", ink)] * bool(f.many)], right=(side, "dim"))
   return column(first_, *[row(text("", w=lead_), text(*map(tuple, inline(about, "dim")), grow=True))] * bool(below_), fill="mark" if here else "fill", on=f"choice pick {i}")  # its ground is that of the card, so the whole of its rows lights under the pointer
 
 rows_at = {}  # how many rows a part takes at a width, as [part, rows]: the parts of a text stay the same from frame to frame
@@ -536,7 +536,7 @@ def keys_wait(below):
   else:
     f = form(a)
     if held(a, f).open and "all" in cuts: return hints(("enter", "back to the answers", "enter"), *[("pagedown", "read on", "pagedown")] * (cuts["all"][0] < cuts["all"][1]), ("pageup", "back", "pageup"), on="choice key")
-    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+c", "refuse", "ctrl+c"), ("ctrl+l", "later", "ctrl+l"), ("esc", "write your own words" if which.lent else "back", "esc")]
+    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("up down", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+c", "refuse", "ctrl+c"), ("ctrl+l", "later", "ctrl+l"), ("esc", "write your own words" if which.lent else "back", "esc")]
   return hints(*keys[:-1], last=keys[-1:], left=[], on="choice key")  # its card says that it waits, and each key of it must stand here
 
 @on("refused")
@@ -620,9 +620,9 @@ def beside_ways(box):
 def ways_keys(foot):
   if ways not in dialogs or me.tip: return foot
   rows = decided()[0]
-  if not own.open: return hints(*[("↑ ↓", "move", ""), ("enter", "the other ways", "enter")] * bool(rows), ("esc", "close", "esc"))
+  if not own.open: return hints(*[MOVES, ("enter", "the other ways", "enter")] * bool(rows), CLOSES)
   other = rows and own.way and own.way not in rows[stands(rows)].taken
-  return hints(("↑ ↓", "choose a way", ""), *[("enter", f"take {short(own.way, 24)}", "enter")] * bool(other), ("esc", "all decisions", "esc"))
+  return hints(("up down", "choose a way", ""), *[("enter", f"take {short(own.way, 24)}", "enter")] * bool(other), ("esc", "all decisions", "esc"))
 
 def ways(key, *x):
   """The keys while the decisions are open. Taking another way tells its agent, and closes the view, so he sees his message leave."""

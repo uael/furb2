@@ -35,7 +35,7 @@ def _(below):
   if me.shown.get("fresh") and isinstance(look_().get("got"), dict): again(10)  # a busy machine gave nothing in time, so it is asked once more
   if not (those := offered()): return below
   rows = [text(one.strip(), lead="  ", cut=True, on=f"starter {one}", **({"fill": "mark"} if one == draft.text else {})) for one in those]
-  return column(below, "", text(("Or begin with", "dim"), lead="  ", right=[("↓  ", "faint")]), *rows)
+  return column(below, "", text(("Or begin with", "dim"), lead="  ", right=[icon("more"), " "]), *rows)
 
 def puts(said):
   """Into the input in place of the one before, where he can change it."""

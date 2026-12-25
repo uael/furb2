@@ -103,7 +103,7 @@ class Reader(View):
       if n == here and one[0] == "t": one = ["t", {**one[1], "fill": "mark"}, *one[2:]]
       shown.append(one if first <= top and end <= first + high else show("part of", one, wide, first - top, first + high - top) or one)
     count = "" if not cache.last else f"  {lo + 1} to {min(hi, len(parts))} of {len(parts)}" if cache.code else f"  {100 * first // cache.last}%"  # the rows of Markdown have no number that he finds again
-    way = [("      esc", "faint", "key esc"), (" ×", "dim", "key esc")]
+    way = [("      esc", "faint", "key esc"), (*icon(" close"), "key esc")]
     title = [(name, "bold"), (f"  {folder}" if folder else "", "dim"), (count, "faint")]
     if measured([*title, *way]) > wide: del title[1]
     more = text((f"It is longer than its first {MOST:,} signs, which stand here. o opens all of it in its own program", "warn"), cut=True) if longer else None

@@ -39,7 +39,7 @@ It gets nothing but its item, reads the session, and gives a node. It keeps no c
 ## Nodes
 
 ```python
-text("cargo test", lead=("✓ ", "dim"), right=["  ", ("exit 1", "warn"), (f"{'6s':>8}", "faint")], cut=True, char=True, fill="mark", on="ran main bash12")
+text("cargo test", lead=icon("done"), right=["  ", ("exit 1", "warn"), (f"{'6s':>8}", "faint")], cut=True, char=True, fill="mark", on="ran main bash12")
 ```
 
 - `aside` in the style of a `lead` keeps it out of a copy. The text gives way to `right` and can touch it, so begin that with two spaces. It gets half of the row at most and is cut after that: fill the text with blanks by `ljust` where the end matters more.

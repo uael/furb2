@@ -11,10 +11,10 @@ def failed_at(why):
 
 def sentence(agent, why):
   said, at = failed_at(why)
-  if said == why: return [text((f"{agent} stands still: {why}", "bad"), lead=("■ ", "bad"))]
+  if said == why: return [text((f"{agent} stands still: {why}", "bad"), lead=icon("stuck", "bad"))]
   whole = trouble.whole == agent
-  return [text((f"{agent} cannot go on: {said}", "bad"), lead=("■ ", "bad")), text((homed(at), "dim"), lead="  ") if at else None, text(*inline(WAYS), lead="  "),
-    text((f"{'▾' if whole else '▸'} all of it", "dim"), lead="  ", on=f"trace {agent}"), text((why.strip(), "dim"), lead="    ") if whole else None]
+  return [text((f"{agent} cannot go on: {said}", "bad"), lead=icon("stuck", "bad")), text((homed(at), "dim"), lead="  ") if at else None, text(*inline(WAYS), lead="  "),
+    text(icon("open" if whole else "folded", "dim"), ("all of it", "dim"), lead="  ", on=f"trace {agent}"), text((why.strip(), "dim"), lead="    ") if whole else None]
 
 trouble = types.SimpleNamespace(whole=None)
 @click("trace")
@@ -33,7 +33,7 @@ def misread():
   if not those: return rows
   for w in those[:3]:
     file = homed(w["file"])
-    rows += [text((f"Could not read {file.rpartition('/')[2]}{f', line {w["line"]}' if w['line'] else ''}: {w['key'] + ': ' if w['key'] else ''}{w['why']}", "bad"), lead=("■ ", "bad"), most=3), text((file + f":{w['line']}" * bool(w["line"]), "dim"), lead="  ", cut=True)]
+    rows += [text((f"Could not read {file.rpartition('/')[2]}{f', line {w["line"]}' if w['line'] else ''}: {w['key'] + ': ' if w['key'] else ''}{w['why']}", "bad"), lead=icon("stuck", "bad"), most=3), text((file + f":{w['line']}" * bool(w["line"]), "dim"), lead="  ", cut=True)]
   return [*rows, *[text((f"and {len(those) - 3} more, which /config names", "dim"), lead="  ")] * (len(those) > 3), text(("Fix this, then click here to load it again", "accent"), lead="  ", on="reread")]
 @click("reread")
 def _(_name): order("/reload")
@@ -97,7 +97,7 @@ def out_(below):
     why = said[:end] if (end := said.find("). ") + 1) else re.split(r"[.] ", said)[0]
     again(1)
     soon = f"next try in {seconds(int(next_ - me.now))}" if next_ - me.now >= 1 else "trying again" if next_ else ""
-    rows += [text((names_[0] if len(names_) == 1 else many(len(names_), "agent"), "bold"), (" waits" if len(names_) == 1 else " wait", "bold"), (f"   {soon}" if soon else "", "dim"), *[("   ", ""), ("change the model", "accent", "key f2")] * (view.agent in names_), lead=("■ ", "warn"), cut=True), text((why.rstrip("."), "dim"), lead="  ", most=2)]
+    rows += [text((names_[0] if len(names_) == 1 else many(len(names_), "agent"), "bold"), (" waits" if len(names_) == 1 else " wait", "bold"), (f"   {soon}" if soon else "", "dim"), *[("   ", ""), ("change the model", "accent", "key f2")] * (view.agent in names_), lead=icon("stuck"), cut=True), text((why.rstrip("."), "dim"), lead="  ", most=2)]
   return column(*rows, below) if rows else below
 
 def broken():

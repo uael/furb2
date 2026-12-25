@@ -56,7 +56,7 @@ def folded(below, i):
     said = sorted(r for m, r in moments if m == agent and lo <= r <= hi)
     if firsts[way] == i.key and said:  # else he went back from a note of going back alone, as when he brings his message back
       first = next((r for r in said if aside(agent, r)[-1] == way), said[0])  # the words by which he began this way, and not one inside it
-      heads.append(row(text(f"“{short(moments[agent, first][2], 38)}”", (f"   {many(len(said), 'message')} rewound", "dim"), lead=("  " * deep + ("▾ " if held.get(name) else "▸ "), "faint"), on=f"undone {name}"), text(("   restore", "faint"), on=f"undo {agent} {undo}")))
+      heads.append(row(text(f"“{short(moments[agent, first][2], 38)}”", (f"   {many(len(said), 'message')} rewound", "dim"), lead=["  " * deep, icon("open" if held.get(name) else "folded")], on=f"undone {name}"), text(("   restore", "faint"), on=f"undo {agent} {undo}")))
     if not (said and held.get(name)):
       if not heads: me.laid[i.key] = 0
       return column("", *heads) if heads else None
@@ -95,7 +95,7 @@ def late(line, said):
 @widget("unqueues")
 def _(i):
   """The mark of his message that no agent read yet. A press on it does what the arrow up does."""
-  return [("queued ✕", "dim", f"unqueue {i.key}"), ("  ", "")] if i.who == "@" + me.who and i.text[:1] != "/" and can(i.agent) else None
+  return [("queued", "dim", f"unqueue {i.key}"), (*icon(" drop", "dim"), f"unqueue {i.key}"), ("  ", "")] if i.who == "@" + me.who and i.text[:1] != "/" and can(i.agent) else None
 
 @click("unqueue")
 def _(key):
@@ -103,7 +103,7 @@ def _(key):
   if draft.text: return notice("send or save what you write first", "warn", 4)
   if i and show("called back", i): emit("fill", f"@{i.agent} " * (i.agent != state("view").agent) + i.text)
 @tip("unqueue")
-def _(key): return "Nobody read it yet. Click or press ↑ to take it back into the input"
+def _(key): return f"Nobody read it yet. Click or press {keyed('up')} to take it back into the input"
 
 @wrap("hides")
 def keeps(below, a):

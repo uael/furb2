@@ -118,7 +118,7 @@ def tall(one, wide): return 1 + sum(1 + len(line) // wide for line in one["said"
 def drawn(t, on, high):
   """A discussion: its place, its line, and all that was said there when it is the chosen one."""
   last = t.said[-1]
-  head = text((t.at, "bold"), "" if t.holds else ("  its line changed since", "warn"), lead=("▾ " if on else "▸ ", "accent" if on else "faint"), right=["  ", (last["who"].lstrip("@") + "  ", "dim"), (seconds(me.now - last["time"]) + "  ", "faint")], cut=True, fill="mark" if on else "", on=f"discussions {t.of}")
+  head = text((t.at, "bold"), "" if t.holds else ("  its line changed since", "warn"), lead=icon("open" if on else "folded", "accent" if on else "faint"), right=["  ", (last["who"].lstrip("@") + "  ", "dim"), (seconds(me.now - last["time"]) + "  ", "faint")], cut=True, fill="mark" if on else "", on=f"discussions {t.of}")
   line = text(*[[p, s or "dim"] for p, s in python(t.line)], lead="    ", cut=True, char=True) if t.line else None
   if not on: return column(head, line)
   shown, left, end = [], high - 4, len(t.said) - own.up
@@ -155,7 +155,7 @@ def waits_(box_): return None if panel in dialogs and dialogs[-1] is panel else 
 def keys_(foot):
   if panel not in dialogs or dialogs[-1] is not panel or me.tip: return foot
   rows = those()
-  return hints(*[("enter", "answer", "enter"), ("d", "settle", "type d"), *[("up", "another", "up")] * (len(rows) > 1)] * bool(rows), last=[("esc", "close", "esc")])
+  return hints(*[("enter", "answer", "enter"), ("d", "settle", "type d"), *[("up", "another", "up")] * (len(rows) > 1)] * bool(rows), last=[CLOSES])
 
 def reader(name): return name if name in living() else me.first
 
@@ -231,8 +231,8 @@ def one_row(below, i):
   t = next((t for t in those() if t.of == of[0]), None) if open_ and of[1] >= 0 else None
   works, wide = open_ and awaited(last), i.key in own.open
   at = t.at if t else cache.last.get(of, of[0])
-  right = ["  ", *([says(works), "  "] if works else []), *[(many(len(group), "comment") + "  ", "dim")] * (len(group) > 1), *[("✓ settled  ", "dim")] * (not open_), (clock(i.at), "faint")]
-  head = text((at, "bold" if open_ else ""), (f"  {last['who'].lstrip('@')}", "dim"), (f"  {short(plain(i.text), 400)}", "" if open_ else "dim"), lead=("▾ " if wide and not open_ else "▸ ", "faint"), right=right, cut=True, on=f"discussed {i.key}")
+  right = ["  ", *([says(works), "  "] if works else []), *[(many(len(group), "comment") + "  ", "dim")] * (len(group) > 1), *[icon("done"), ("settled  ", "dim")] * (not open_), (clock(i.at), "faint")]
+  head = text((at, "bold" if open_ else ""), (f"  {last['who'].lstrip('@')}", "dim"), (f"  {short(plain(i.text), 400)}", "" if open_ else "dim"), lead=icon("open" if wide and not open_ else "folded"), right=right, cut=True, on=f"discussed {i.key}")
   return column("", box(column(head, *[card(row_of(one)) for one in group] if wide and not open_ else []), edge="none", left=2, inset=2))
 
 @click("discussed")

@@ -27,12 +27,12 @@ class Quote(View):
     those, high = points(i.text), max(3, me.height - 15)
     own.on = min(own.on, len(those) - 1)
     own.first = max(0, min(max(own.first, own.on - high + 1), own.on, len(those) - high))
-    def one(n): return text((plainly(those[n]), "bold" if n == own.on else ""), lead=("[✓] ", "accent") if [own.of, n] in own.ticks else ("[ ] ", "dim"), fill="mark" if n == own.on else "", on=f"point {n}", **({"most": 5} if n == own.on else {"cut": True}))
+    def one(n): return text((plainly(those[n]), "bold" if n == own.on else ""), lead=icon("ticked" if [own.of, n] in own.ticks else "unticked"), fill="mark" if n == own.on else "", on=f"point {n}", **({"most": 5} if n == own.on else {"cut": True}))
     return sheet("Quote", *map(one, range(own.first, min(len(those), own.first + high))), told=f"points of {i.who}, {clock(i.at)}", count=f"{len(own.ticks)} chosen" if own.ticks else f"{own.on + 1} of {len(those)}")
   def move(self, by): own.on = max(0, min(own.on + by, many_() - 1))
   def keys(self):
     if not many_(): return []
-    return [("space", "tick", lambda: ticks(own.on)), ("enter", "quote", puts), *[("← →", "answers", lambda: turns(-1))] * (len(answers()) > 1), ("↑ ↓", "move", ""), ("a", "all", all_)]
+    return [("space", "tick", lambda: ticks(own.on)), ("enter", "quote", puts), *[("left right", "answers", lambda: turns(-1))] * (len(answers()) > 1), MOVES, ("a", "all", all_)]
   def __call__(self, name, *x):
     if name in ("left", "right"): return turns(-1 if name == "left" else 1)
     super().__call__("space" if name == "type" and x[0][:1] == " " else name, *x)

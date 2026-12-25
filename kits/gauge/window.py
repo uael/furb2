@@ -105,7 +105,7 @@ def earlier():
   for n_, (row, at, n) in [*enumerate(those)][first:first + EARLIER] if opened else ():
     on_ = row - 1 == upto
     rows.append(text((f"{clock(those[n_ - 1][1])} to {clock(at)}" if n_ else f"until {clock(at)}", "bold" if on_ else "dim"), lead="  ", right=(thousands(n) if n else "", "" if on_ else "faint"), cut=True, fill="mark" if on_ else "", on=f"past {row - 1}"))
-  head = text(("Earlier contexts", "dim"), (" ▾" if opened else " ▸", "faint"), right=(f"  {first + 1}-{first + EARLIER} of {len(those)}" if opened and len(those) > EARLIER else f"  {len(those)}", "faint"), cut=True, on="pasts")
+  head = text(("Earlier contexts", "dim"), icon(" open" if opened else " folded"), right=(f"  {first + 1}-{first + EARLIER} of {len(those)}" if opened and len(those) > EARLIER else f"  {len(those)}", "faint"), cut=True, on="pasts")
   return [head, *rows, text("")]
 @wheel("past", "pasts")
 def _(rows): older.by -= 1 if rows > 0 else -1
@@ -139,7 +139,7 @@ def context(wide):
   used, about, window, holds, model = filled_then(of["upto"]) if of.get("upto") else filled(view.agent)
   way = "Kind" if of.get("upto") else fills.by
   mark, share, rows = "≈ " * about, used / (window or 1), []
-  one = lambda name, n, color, on_=False, some="", **o: text((name, "bold" if on_ else ""), (some, "faint"), lead=("■ ", color), right=[] if not used and not me.known else [(thousands(n), "" if on_ else "dim"), (f"{n / window:>7.1%}" if window else "", "faint")] if name != "Everything" else [(exactly(n), "" if on_ else "dim"), (f" of {thousands(window)}" if window else "", "faint")], cut=True, fill="mark" if on_ else "", **o)
+  one = lambda name, n, color, on_=False, some="", **o: text((name, "bold" if on_ else ""), (some, "faint"), lead=icon("swatch", color), right=[] if not used and not me.known else [(thousands(n), "" if on_ else "dim"), (f"{n / window:>7.1%}" if window else "", "faint")] if name != "Everything" else [(exactly(n), "" if on_ else "dim"), (f" of {thousands(window)}" if window else "", "faint")], cut=True, fill="mark" if on_ else "", **o)
   if fills.open:  # it grows upward, so no row moves under the pointer
     rows = [*largest(wide), *earlier(), *[text(*toggle(f"by {way}", ("Kind", "by Kind"), ("Cache", "by Cache")), cut=True), text("")] * (not of.get("upto"))]
     those = [text((model, "dim"), cut=True)] * bool(model) + [one("Everything", used, "dim", bool(view.read) and not of.get("kind"), on="kind ")]
@@ -148,7 +148,7 @@ def context(wide):
     if way == "Cache":
       paid, until = by_cache(view.agent)
       sum_, high = sum(sum(names.values()) for names in paid.values()), len(those)
-      those = [text((name, ""), lead=("■ ", ink(name)), right=[(thousands(n), "dim"), (f"{n / sum_:>7.1%}", "faint")], cut=True, on=f"paid {name}") for name, names in paid.items() for n in names.values()]
+      those = [text((name, ""), lead=icon("swatch", ink(name)), right=[(thousands(n), "dim"), (f"{n / sum_:>7.1%}", "faint")], cut=True, on=f"paid {name}") for name, names in paid.items() for n in names.values()]
       if not paid: those = [text(("The provider has not said what came from its cache", "dim"))]
       elif until: those += [text((f"The cache holds until {clock(until)}" if until > me.now else f"The cache ended at {clock(until)}", "dim"), cut=True)]
       those += [text("")] * (high - len(those))  # it grows upward, and the switch stays under the pointer
@@ -156,7 +156,7 @@ def context(wide):
     rows += [*those, text("")]
   says = ("empty" * bool(me.known), "dim") if not used else (f"{mark}{share:.0%}", full(share)) if window else (f"{mark}{thousands(used)}", "")
   counts, mark_ = f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used), None if of.get("upto") else shrinks_at(model, window)
-  sums = [text(("Context", "dim"), (" ▾" if fills.open else " ▸", "faint"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds, mark_) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
+  sums = [text(("Context", "dim"), icon(" open" if fills.open else " folded"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds, mark_) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
     text((spent(view.agent) + f" by {view.agent}" * bool(spent(view.agent) and spent() != spent(view.agent) and len(f"{spent(view.agent)} by {view.agent}   all {spent()}") <= wide), "dim"), (f"   all {spent()}" if spent() != spent(view.agent) else "", "faint"), right=("  " + counts if not fills.open and not spent() else f"  compacts at {mark_:.0%}" if mark_ and wide >= 40 else "", "faint"), cut=True, on="context")]
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
@@ -406,7 +406,7 @@ def flowing(said):
 @widget("part")
 def part_drawn(i):
   p = i.part
-  head = ["", text((p.title, "bold"), (p.how + f"  {p.same} times" * (p.same > 1), "dim"), lead=("■ ", ink(p.kind)), right=(f"  {thousands(p.tokens)}", "dim"), cut=True, on=f"reading {p.at}"), ""] if i.first else []
+  head = ["", text((p.title, "bold"), (p.how + f"  {p.same} times" * (p.same > 1), "dim"), lead=icon("swatch", ink(p.kind)), right=(f"  {thousands(p.tokens)}", "dim"), cut=True, on=f"reading {p.at}"), ""] if i.first else []
   if not p.said: return head[1]
   if p.look == "program":
     inks = inked(plain(p.said))[i.line - 1:] if len(p.said) < 60_000 else inked(plain(i.text))
@@ -458,7 +458,7 @@ def _(below):
   name = those[0].title if r["at"] is not None and those else r["kind"] or ("Everything", "New for this reply")[type(r["upto"]) is str]
   when = next((f"  before {clock(at)}" for row, at, _ in pasts() if row - 1 == r["upto"]), "") if r["upto"] else ""
   if me.width < 100: told = [("  " + one[0].split("  ")[-1].removesuffix(" tokens"), "dim") for one in told]
-  return text((name, "bold"), (f" of {view.agent}" * (me.width >= 100), "dim"), (when, "dim"), *told, lead=[("← ", "dim", "to_talk"), *[("→ ", "dim", "key alt+right")] * bool(trail.next), ("back to the conversation   " if me.width >= 100 else "back   ", "dim", "to_talk")], right=below[1].get("right", []) if below and below[0] == "t" else [], cut=True)
+  return text((name, "bold"), (f" of {view.agent}" * (me.width >= 100), "dim"), (when, "dim"), *told, lead=[(*icon("back"), "to_talk"), *[(*icon("next"), "key alt+right")] * bool(trail.next), ("back to the conversation   " if me.width >= 100 else "back   ", "dim", "to_talk")], right=below[1].get("right", []) if below and below[0] == "t" else [], cut=True)
 
 @wrap("foot")
 def _(below):

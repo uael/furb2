@@ -4,6 +4,7 @@ sound, so a window that was killed asks for it when it comes back.
 
 A terminal that tells no release of a key has ctrl+space, f5 and a click: one press starts, the next one ends."""
 import difflib, json, types
+ICONS["records"] = "●", "bad"
 
 HELD, SLOW, BEATS = 0.4, 0.9, 2  # a space bar is held, and no space, once it is down for so long and the terminal repeated it so often. One that nothing repeats for the longer time is up, and its release was lost, as from a phone
 SHORT = 1  # after a hold that was no longer the space comes back when nothing was said
@@ -300,9 +301,9 @@ def going():
     bars, long = "".join(BARS[min(level * 8 // 100, 7)] for level in its.levels).rjust(8, BARS[0]), int(me.now - its.since)
     ends = text(("let go", "dim"), (" to end ", "faint")) if its.held else text((f"{keyed('enter')} or {keyed('ctrl+space')}", ""), (" ends ", "dim"), on="dictate")
     clock, waits = (f"{long // 60}:{long % 60:02} ", ""), its.waits.get(its.take)
-    if waits: return row(text(("  ● ", "bad"), clock, (waits, "warn"), grow=True, cut=True), drops)
+    if waits: return row(text("  ", icon("records"), clock, (waits, "warn"), grow=True, cut=True), drops)
     last = text((its.guess[-max(me.width - 70, 0):] if dialogs else "", ""), grow=True, cut=True)
-    return row(text(("  ● ", "bad"), clock, (bars + "  ", "bad"), on="dictate"), text((f"in {tongue()}" if tongue() != AS_SPOKEN else tongue(), "dim"), ("  ", ""), on="tongue"), last, ends, drops)
+    return row(text("  ", icon("records"), clock, (bars + "  ", "bad"), on="dictate"), text((f"in {tongue()}" if tongue() != AS_SPOKEN else tongue(), "dim"), ("  ", ""), on="tongue"), last, ends, drops)
   if kept.takes and not its.take:
     waits = its.waits.get([*kept.takes][-1])
     return row(text(("  ", ""), *shine(waits, "warn"), grow=True, cut=True) if waits else text(("  ", ""), *shine("writing what you said")), drops)
@@ -318,7 +319,7 @@ def hint(foot):
   """How the take goes. Else how to begin, where that can work and the keys leave room: a click on the sign begins, and one on the words opens the settings."""
   if not dialogs and (now := going()): return now
   if me.width < 60 or dialogs or foot[0] != "r" or not its.ready and not its.soon: return foot
-  if its.ready: mine = [text(("● ", "dim"), on="dictate"), text(("hold space" if me.releases else keyed("ctrl+space"), ""), (" dictates  ", "dim"), on="dictation")]
+  if its.ready: mine = [text(icon("records", "dim"), on="dictate"), text(("hold space" if me.releases else keyed("ctrl+space"), ""), (" dictates  ", "dim"), on="dictation")]
   else: mine = [text((f"dictation: {its.why}  ", "faint"), on="dictation")]
   wide = lambda those: sum(len(p[0]) for t in those if t[0] == "t" for p in [*t[2], *t[1].get("right", [])])
   keys = [*foot[2]]

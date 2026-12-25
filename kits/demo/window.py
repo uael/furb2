@@ -47,9 +47,9 @@ def card():
   rows = []
   for n, (what, why) in enumerate(STEPS):
     if low and n != at: continue
-    rows.append(text(what if n == at else (what, "dim" if n < at else "faint"), lead=(spin() + " " if n == at else "✓ " if n < at else "  ", "accent" if n == at else "dim"), right=(f"{at + 1} of {len(STEPS)}", "faint") if n == at else None))
+    rows.append(text(what if n == at else (what, "dim" if n < at else "faint"), lead=(spin() + " ", "accent") if n == at else icon("done") if n < at else "  ", right=(f"{at + 1} of {len(STEPS)}", "faint") if n == at else None))
     if n == at: rows.append(text((why, "dim"), lead="  "))
-  return column(text(("Demo", "bold"), ("  The words of the model are kept from a real run. All else happens now", "dim")), *[""] * (not low), *rows, *[""] * (not low), way_(("■", "stop", "demo stop"), ("back", "to your session", "demo back")))
+  return column(text(("Demo", "bold"), ("  The words of the model are kept from a real run. All else happens now", "dim")), *[""] * (not low), *rows, *[""] * (not low), way_((ICONS["stop"][0], "stop", "demo stop"), ("back", "to your session", "demo back")))
 
 def begins_():
   """How far the beginning is, in one row."""

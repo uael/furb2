@@ -133,7 +133,7 @@ class Palette(Dialog):
     those = fitting()
     one = those[self.pick % len(those)] if those else None
     if self.of == "model" and one: return model_foot(one.name, "back")
-    return hints(("↑ ↓", "move", ""), ("enter", "select" if self.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not self.of), *[("esc", "back" if self.of else "close", "esc")] * bool(self.of or me.width >= 90))
+    return hints(("up down", "move", ""), ("enter", "select" if self.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not self.of), *[("esc", "back" if self.of else "close", "esc")] * bool(self.of or me.width >= 90))
   def sheet(self):
     those = fitting()
     one, rows = those[self.pick % len(those)] if those else None, rows_of(self, those)

@@ -4,7 +4,7 @@
 def set_by(i):
   own = f"{i.agent} {i.back}"
   what = f"{many(i.many, 'message')} set aside" if i.many else "what was said since is set aside"
-  line = text((what, "dim"), ("   restore  ", "faint", f"unclear {own}"), rest=("─", "line"), right=(f"  {clock(i.at)}", "faint"), lead=("▾ " if state("anew").get(own) else "▸ ", "faint"), cut=True, on=f"anew {own}")
+  line = text((what, "dim"), ("   restore  ", "faint", f"unclear {own}"), rest=("─", "line"), right=(f"  {clock(i.at)}", "faint"), lead=icon("open" if state("anew").get(own) else "folded"), cut=True, on=f"anew {own}")
   return column("" if i is not items[0] else None, line)
 
 @click("anew")

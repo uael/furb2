@@ -40,7 +40,7 @@ def charted(body, wide):
   above = [text((line, "bold")) for line in title]
   if len(rows) > 16 and all(len(one) == 2 for one in rows): return column(*above, *curve(rows, wide))
   most = max(map(len, rows)) - 1
-  if most > 1 and head: above.append(text(*[piece for n, name in enumerate(head[1:]) for piece in (("■ ", INKS[n % len(INKS)]), (name + "   ", "dim"))]))
+  if most > 1 and head: above.append(text(*[piece for n, name in enumerate(head[1:]) for piece in (icon("swatch", INKS[n % len(INKS)]), (name + "   ", "dim"))]))
   names, says = min(max(size(one[0]) for one in rows), wide // 3), max(size(c) for one in rows for c in one[1:])
   every_ = [number(c) for one in rows for c in one[1:]]
   low, high = min(0, *every_), max(0, *every_)
@@ -101,7 +101,7 @@ def read_in(body):
 def grid(body, picks, by, took):
   key, (head, rows, ends) = named(body), read_in(body)
   if not rows: return None
-  names = [[*inline(c), *([[" ▾" if by[1] else " ▴", "accent"]] if by and by[0] == n else [])] for n, c in enumerate(head[0])]
+  names = [[*inline(c), *([icon(" falls" if by[1] else " rises")] if by and by[0] == n else [])] for n, c in enumerate(head[0])]
   if len(rows) > 2: names = [[[p[0], p[1], f"sorts {key} {n}"] for p in cell] for n, cell in enumerate(names)]
   those = order_of(rows, *by) if by else rows
   made = table([names, *[[inline(c) for c in r] for r in those]], ends)
@@ -146,10 +146,11 @@ def buttons(body, wide=0):
   took, lines, used = taken_of(body, tuple(said for _, said in those)), [[]], 0
   for n, (name, said) in enumerate(those):
     chosen = said == took
-    name = short(("✓ " if chosen else "") + name, free - 4)
+    mark = [icon("done", "bold")] * chosen
+    name = short(name, free - 4 - 2 * chosen)
     if used and used + size(name) + 6 > free: lines.append([]); used = 0
-    lines[-1] += [text((f"  {name}  ", "bold" if chosen or not took else "dim"), w=size(name) + 4, fill="mark" if chosen else "fill" if not took else "", on="" if took else f"gives {key} {n}"), text("", w=2)]
-    used += size(name) + 6
+    lines[-1] += [text("  ", *mark, (f"{name}  ", "bold" if chosen or not took else "dim"), w=size(name) + 4 + 2 * chosen, fill="mark" if chosen else "fill" if not took else "", on="" if took else f"gives {key} {n}"), text("", w=2)]
+    used += size(name) + 6 + 2 * chosen
   return column(*[x for n, one in enumerate(lines) for x in ([""] * bool(n) + [row(*one, text("", grow=True))])])
 
 told = types.SimpleNamespace(key=None, got={})

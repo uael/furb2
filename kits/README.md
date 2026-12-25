@@ -70,7 +70,7 @@ To bring a kit from git: `/install owner/repo`, and `/upgrade` for its newest ve
 
 # All doors
 
-What follows is complete, for a kit of furb and for yours. How to use them well stands in the skills [`kits`](../.agents/skills/kits/SKILL.md) and [`window-widget`](../.agents/skills/window-widget/SKILL.md).
+How to use them well stands in the skills [`kits`](../.agents/skills/kits/SKILL.md) and [`window-widget`](../.agents/skills/window-widget/SKILL.md).
 
 ## The folder
 
@@ -91,7 +91,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 |---|---|
 | `title`, `about` | the name and the line that a person reads in the list of kits |
 | `default` | whether it is on for all. `/config kits.NAME.on` turns it on and off |
-| `[settings.KEY]` | a setting: `type`, `default`, `about`, `title`, `words` for what a person reads and types in place of a value, `least` for a number that can be below 0. The types are yes or no, text, model, which offers the models that answer and refuses the name of no kit, number, percent, seconds, secret, several words with `or` between them, and lists of texts, of models, of numbers and of tables, each with `[settings.KEY.fields]` |
+| `[settings.KEY]` | a setting: `type`, `default`, `about`, `title`, `words` for what a person reads and types in place of a value, `least` for a number that can be below 0. The types are yes or no, text, model, which offers those that answer and refuses the name of no kit, number, percent, seconds, secret, several words with `or` between them, and lists of texts, of models, of numbers and of tables, each with `[settings.KEY.fields]` |
 | `[provider]` | `program` asks the models that match `models`, such as `["desk/*"]`. `names` is the setting whose tables name more of them, `efforts` maps a pattern to its levels, `who = true` lets the program say whose account answers, and `first = true` which model the person used elsewhere |
 
 ## The doors of an agent
@@ -117,7 +117,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | `kits["other"].verb`, `await kit("other")` | another kit, at the moment of use. `"other" in kits` says whether it is on |
 | `loop().time()`, `asyncio.sleep()`, `loop().call_later()` | the clock. A kit reaches files, chance and the network by calls alone |
 
-`@on(kind, ...)` runs a function after an event, with the words of that event:
+`@on(kind, ...)` runs a function after an event, with its words:
 
 | Event | Its words | When |
 |---|---|---|
@@ -148,7 +148,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | `@widget("clock")` | `show("clock")` gives what this function gives. The same name again replaces the widget |
 | `@widget("picture")` | draws what `![name](path)` names in a message, from its path, its name and the columns. `None` leaves it as it was |
 | `@widget("opens")` | whether the kit takes a press on a link or a file, by its words, such as `src/a.rs:12`. What none takes goes to its own program |
-| `show("heights", nodes, wide)`, `show("part of", node, wide, lo, hi)` | how many rows each of these takes, and one with its rows from `lo` to `hi` alone, for a view that reads a long text row by row |
+| `show("heights", nodes, wide)`, `show("part of", node, wide, lo, hi)` | the rows that each of these takes, and one with its rows `lo` to `hi` alone, for a long text |
 | `@widget("fence chart")` | draws each fence with that word in what an agent says, from its text and the columns it may take, and `"fence rows"` each table. `None` leaves it as it was |
 | `@wrap("top")` | gets what stands there, which can be `None`, and gives something around it or in its place. `hide("top")` shows nothing there |
 | `@command` | the function is a command in this window, by its name. Its first line is its help |
@@ -161,8 +161,8 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 | `await choose(title, options)`, `sure(title)`, `ask(title, text, lines=True)` | a question to this person, `None` after esc |
 | `state("todo", open=False)` | your state, kept through a new version and a restart, once an attribute gets another value |
 | `send(say=, to=)`, `send(command=)`, `send(stop=)`, `send(answer=, value=)` | speaks for the person, in the step of his key or press alone. `promise(to=)` at a key gives the right to do so once within 10 seconds |
-| `look(kit="todo", said={})`, `look(files=[])`, `look(paths="word")` | asks the machine of the session. It gives what was last seen, and the window draws again when the answer comes |
-| `Program("ear.py", heard, *words)` | runs a file of the kit where the person sits. `heard` gets each line of JSON that it writes, and `None` at its end. `.say(**line)` and `.end()` |
+| `look(kit="todo", said={})`, `look(files=[])`, `look(paths="word")` | asks the machine of the session. It gives what was last seen, and draws again at the answer |
+| `Program("ear.py", heard, *words)` | runs a file of the kit where he sits. `heard` gets each line of JSON that it writes, and `None` at its end. `.say(**line)` and `.end()` |
 | `opens(agent)` | the words of a command that opens one more window on this session |
 | `notice(text, style)`, `copy(text)`, `again(seconds)` | a line that goes by itself, the clipboard, and a new frame after that time |
 
@@ -189,6 +189,7 @@ A widget gives one of these:
 | `box(x, title=)`, `plate(x, fill)`, `paged(x)`, `above(x, y, node)` | a frame, a card, the sides of the page, over all else |
 | `markdown(said)`, `python(code)`, `code(text, lang)`, `table(rows)`, `picture(path)` | what is said, code and an image, drawn |
 | `feed(items, skip=)`, `hints(*those)` | named widgets of which the end shows, and the keys of a foot |
+| `icon("done")` | a sign of `ICONS`, which each client draws its own way. A kit adds more |
 | `edit(value, caret, hint=, most=)` | a field. Its `lead` is `pieces(...)` |
 
 | Option of `text` | What it does |

@@ -11,15 +11,15 @@ did_last = {}  # what each agent did when something last ran for it: between two
 def stands(agent):
   """How an agent stands: its place in the list, its sign, since when, and what it does in words. It works while its model answers or something runs for it, and with an open request alone it says what it waits for."""
   asks, why = [a for a in questions() if a.agent == agent], dict(halted).get(agent)
-  if why: return 0, ("■ ", "bad"), agents[agent].get("at"), [(failed_at(why)[0], "bad")]
-  if asks: return 0, ("? ", "warn"), asks[0].at, [("asks you", "warn")]
+  if why: return 0, icon("stuck", "bad"), agents[agent].get("at"), [(failed_at(why)[0], "bad")]
+  if asks: return 0, icon("asks"), asks[0].at, [("asks you", "warn")]
   open_ = [asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked]
   works = [a for a in going() if a.agent == agent] or [a for a in running(agent) if a.kind == "reply"] or [a for those in waits.get(agent, {}).values() for n in those if (a := calls.get((agent, n))) and a.kind == "reply"]  # who waits for his own reply works
   on = [a for a in running(agent) if a.kind == "ask" and a.by and not posture(a.words)]
   if still := told_state(agent):  # what it began before runs on, and one step of it may think now
     if any(a.kind == "reply" for a in works): return 1, ("  ", ""), min(a.at for a in works), [*still[:4], ("  ", ""), *doing(agent)[0]]
-    if states(agent)[0][0]["state"] == "stuck": return 0, ("■ ", "warn"), states(agent)[0][1], still
-    return 3, ("‖ ", "warn"), states(agent)[0][1], still
+    if states(agent)[0][0]["state"] == "stuck": return 0, icon("stuck"), states(agent)[0][1], still
+    return 3, icon("paused"), states(agent)[0][1], still
   if works: did_last[agent] = me.now, min(open_ or [getattr(calls.get((agent, getattr(a, "under", ""))), "end", None) or a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("working", "dim")]
   if not (open_ or works or on or any(n[:6] == "clock " for n in waits.get(agent, {}).get("room", ()))):  # it can sleep for you
     coming = min((a.at for a in running() if a.kind == "ask" and a.agent != agent and a.words[0] == agent and me.now - a.at < 600 and f"{a.agent}.{a.name}" not in waits.get(agent, {})), default=me.now)  # it was asked and has not begun, as on a full machine. Later it sleeps: the session has not read its past since it began
@@ -59,7 +59,7 @@ def card(agent, how):
   rank, sign, at, says = how
   on, gone_ = agent == view.agent, me.now - (at or me.now)
   if rank < 3: again(1 - me.now % 1 if gone_ < 60 else 60 - gone_ % 60)  # an hour needs no seconds, and each draws the page
-  if sign == ("  ", "") and agent in (show("unread") or ()): sign = "◆ ", ""
+  if sign == ("  ", "") and agent in (show("unread") or ()): sign = icon("unread")
   time_ = since(gone_) + " ago" * (rank == 3) if gone_ >= 60 else "now" * bool(at) if rank == 3 else f"{int(gone_)}s" if gone_ >= 1 else ""
   if rank == 1 and at and me.now - at >= no_result.after and (last := show("gave", agent)) is not None and (dry := me.now - max(at, last)) >= no_result.after:
     if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does
@@ -130,12 +130,12 @@ def files_changed(wide, most):
   if not altered.got or most < 3: return None
   each = [*reversed(altered.got.items())]
   more, less = (sum(n[i] for n in altered.got.values()) for i in (0, 1))
-  head = text(("Changed", "dim"), (f"  {many(len(each), 'file') if wide > 34 else len(each)}", "faint"), *[(" ▾" if over.files else " ▸", "faint")] * (len(each) > 3), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, **({"on": "altered all"} if len(each) > 3 else {}))
+  head = text(("Changed", "dim"), (f"  {many(len(each), 'file') if wide > 34 else len(each)}", "faint"), *[icon(" open" if over.files else " folded")] * (len(each) > 3), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, **({"on": "altered all"} if len(each) > 3 else {}))
   if len(each) > 3 and not over.files: return column(head)
   fit = len(each) if len(each) <= most - 1 else most - 2
   over.file = max(0, min(over.file, len(each) - fit))
   rows = [text(*by_name(clip_front(path, wide - 12)), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, on=f"altered {path}") for path, (more, less) in each[over.file:over.file + fit]]
-  return column(head, *rows, text((f"↓ {under} more" if (under := len(each) - fit - over.file) else "", "faint"), on="tell altered") if len(each) > fit else None)
+  return column(head, *rows, text(*([icon("more"), (f"{under} more", "faint")] if (under := len(each) - fit - over.file) else [""]), on="tell altered") if len(each) > fit else None)
 
 def inside(path):
   """A path as it stands from the folder of the session."""
@@ -161,7 +161,7 @@ def holds_up(agent, seen=()):
 @widget("needs_you")
 def needs_you(those):
   """How many of the agents wait for him, and for what: his answer, or that he helps one which cannot go on."""
-  asks_, stuck_ = (sum(how[0] == 0 and how[1][0] == sign_ for how in those) for sign_ in ("? ", "■ "))
+  asks_, stuck_ = (sum(how[0] == 0 and how[1][0] == sign_ for how in those) for sign_ in (icon("asks")[0], icon("stuck")[0]))
   if asks_ and stuck_: return [(f"  {asks_ + stuck_} need you", "warn")]
   return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" if asks_ else f"  {stuck_} cannot go on", "warn")] * bool(asks_ or stuck_)
 
@@ -178,12 +178,12 @@ def few_of(cards, most):
 def rest_row(those):
   """One row for all others: a press shows each."""
   busy = sum(c[1][0] == 1 for c in those)
-  return box(text((f"{len(those)} more" + (f", {busy} working" if busy else " idle" * all(c[1][0] == 3 for c in those)) + " ▸", "faint"), lead=over.deep + "  ", cut=True), edge="none", pad=2, on="idle all")
+  return box(text((f"{len(those)} more" + (f", {busy} working" if busy else " idle" * all(c[1][0] == 3 for c in those)), "faint"), icon(" folded"), lead=over.deep + "  ", cut=True), edge="none", pad=2, on="idle all")
 
 def end_row(under, indent):
   """The row below the list: how many stand below, and the way back to the short list, which stands here at any height of the window."""
-  more_ = (f"↓ {under} more" if under else "", "faint")
-  return box(text(("show fewer", "dim"), lead=over.deep + "  ", right=[more_], cut=True), edge="none", pad=2, on="idle all") if over.rest else text(more_, lead=over.deep + indent)
+  more_ = [icon("more"), (f"{under} more", "faint")] if under else [""]
+  return box(text(("show fewer", "dim"), lead=over.deep + "  ", right=more_, cut=True), edge="none", pad=2, on="idle all") if over.rest else text(*more_, lead=over.deep + indent)
 
 def tall(node): return len(node[2][2])  # of a box around a column alone, or what stands below in the side is cut
 
@@ -229,7 +229,7 @@ def parts(height, alone=False):
   under = len(rows) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)
   heads = [*(own_ or [("Agents", "dim")]), *(show("needs_you", [how for _, how in cards]) or []), (f"  {busy} working" if busy and len(cards) > 1 else "", "faint")]
-  hides_ = ("⌃B", "faint")
+  hides_ = (keyed("ctrl+b"), "faint")
   if near_: head = [*[box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2)] * (not alone), *before_, box(text(*heads, cut=True), edge="none", pad=2, fill=lit() if len(cards) == 1 else "", on=f"own {me.session}")]
   elif alone: head = []
   else: head = [box(text(*heads, right=hides_ if sum(len(said) for said, *_ in heads) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2)]
