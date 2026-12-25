@@ -137,7 +137,7 @@ def brought(word):
   for target in TARGETS:
     with tarfile.open(new / f"furb-{target}.tar.gz") as tar: tar.extractall(new / target, filter="data")
   shutil.rmtree(out, ignore_errors=True); new.rename(out)
-  version, at = re.search(r"NEW='(.+)-", (out / "install.sh").read_text())[1], out.relative_to(ROOT)
+  version, at = re.search(r"NEW='(.+?)-", (out / "install.sh").read_text())[1], out.relative_to(ROOT)
   print(f"{at}: the release {version} of {commit}, {len(told)} files, each with the sha256 of {run['url']}\nTo give it to all, first the release, since the packages fetch from it:",
     f"  gh release create v{version} --target {commit} --title v{version} --generate-notes --latest {' '.join(f'{at}/furb-{target}.tar.gz' for target in TARGETS)} {at}/install.sh",
     f"  uv publish {at}/furb-{version}-py3-none-any.whl", f"  npm publish --access public {at}/furb-{version}-npm.tgz", f"  cargo publish --manifest-path {at}/crate/Cargo.toml", sep="\n")
