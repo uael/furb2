@@ -21,20 +21,23 @@ def quick(r): return bool(re.fullmatch(r"every \d*\s*s.*", r.job["form"]))  # it
 def when(r):
   """The plan in words that he would say, then the time that is left."""
   form = re.sub("^every (?=weekdays|(mon|tue|wed|thu|fri|sat|sun))", "", r.job["form"]).replace(",", ", ")
+  form = re.sub(r"^every (\d+)m$", lambda m: f"every {h}h" if (h := int(m[1]) // 60) and int(m[1]) % 60 == 0 else m[0], form)
   if r.once: left = ""
   elif r.job["paused"]: left = "paused"
   elif r.job["why"]: left = "next time unknown"
   elif quick(r): left = ""
-  else: left = f"in {seconds(max(1, int(r.due - me.now)))}" if r.due else ""
+  else: left = "" if not r.due else f"in {(r.due - me.now) / 86400:.0f} days" if r.due - me.now > 172800 else f"in {seconds(max(1, int(r.due - me.now)))}"
   return form, left
+
+def bare(said): return said.replace("**", "")  # one row shows no weight
 
 def ended(r):
   """What came of the last run, as text and style, and when that was."""
   if r.job["why"] and not r.over: return (short(r.job["why"], 300), "warn"), ""
   if r.began is None: return ("not run yet", "faint"), ""
   ago = f"{seconds(max(1, int(me.now - r.began)))}"
-  if runs(r): return (r.said or "running", "dim"), ago
-  return (r.said or "it said nothing", "bad" if r.bad else "dim"), "" if quick(r) else f"{ago} ago"
+  if runs(r): return (bare(r.said) or "running", "dim"), ago
+  return (bare(r.said) or "it said nothing", "bad" if r.bad else "dim"), "" if quick(r) else f"{ago} ago"
 
 def acts(r):
   """What he can do with a job, each as its key, its word and the command."""
@@ -50,8 +53,8 @@ def one(r, on):
   name_, whole = f"job {name(r)}", {"most": 3} if on else {"cut": True}  # two that begin with the same words are told apart by the keys alone
   far = 4 + len(form + left) > (me.width - 4) // 2  # what stands at the right is cut at half of the row, and that is the time that is left
   return column(
-    text((r.what, "" if r.over else "bold"), lead=sign, right=[*who, (f"  {form}" * (not far), "dim"), (f"  {left}" if left else "", "warn" if r.job["why"] else "")], **whole),
-    text((f"{form}  " * far, "dim"), (said, style), lead="  ", right=[("  " + ago if ago and (not on or me.width > 80) else "", "faint"), *[piece for _, word, does in on * acts(r) for piece in ("  ", (f" {word} ", "pick", f"dojob {does} {name(r)}"))]], **{"most": 6} if on else {"cut": True}),
+    text((r.what, "" if r.over else "bold"), lead=sign, right=[*who, (f"  {form}" * (not far), "dim"), (f"  {left}" if left else "", "warn" if r.job["why"] else ""), "  "], **whole),
+    text((f"{form}  " * far, "dim"), (said, style), lead="  ", right=[("  " + ago if ago and (not on or me.width > 80) else "", "faint"), *[piece for _, word, does in on * acts(r) for piece in ("  ", (f" {word} ", "pick", f"dojob {does} {name(r)}"))], "  "], **{"most": 6} if on else {"cut": True}),
     fill="mark" if on else "", on=name_)
 
 @wrap("room")
@@ -63,7 +66,7 @@ def planned(room):
   if not all(r.over for r in rows): again(1 - me.now % 1)
   own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
   plans = sum(not r.over for r in rows)
-  head = text(("Schedule  ", "bold accent"), (str(plans), "dim"), right=(f"{here + 1} of {len(rows)}", "faint"), cut=True)
+  head = text(("Schedule  ", "bold"), (str(plans), "dim"), lead="  ", right=(f"{here + 1} of {len(rows)}  ", "faint"), cut=True)
   shown, last = [], own.first and rows[own.first - 1].over
   for n, r in enumerate(rows[own.first:own.first + high], own.first):
     shown += ["", *[text(("Over", "dim"), lead="  ")] * (r.over and not last), one(r, n == here)]

@@ -118,7 +118,7 @@ def tall(one, wide): return 1 + sum(1 + len(line) // wide for line in one["said"
 def drawn(t, on, high):
   """A discussion: its place, its line, and all that was said there when it is the chosen one."""
   last = t.said[-1]
-  head = text((t.at, "bold"), "" if t.holds else ("  its line changed since", "warn"), lead=("▾ " if on else "▸ ", "accent" if on else "faint"), right=["  ", (last["who"].lstrip("@") + "  ", "dim"), (seconds(me.now - last["time"]), "faint")], cut=True, fill="mark" if on else "", on=f"discussions {t.of}")
+  head = text((t.at, "bold"), "" if t.holds else ("  its line changed since", "warn"), lead=("▾ " if on else "▸ ", "accent" if on else "faint"), right=["  ", (last["who"].lstrip("@") + "  ", "dim"), (seconds(me.now - last["time"]) + "  ", "faint")], cut=True, fill="mark" if on else "", on=f"discussions {t.of}")
   line = text(*[[p, s or "dim"] for p, s in python(t.line)], lead="    ", cut=True, char=True) if t.line else None
   if not on: return column(head, line)
   shown, left, end = [], high - 4, len(t.said) - own.up
@@ -145,7 +145,7 @@ def view(room):
   for n in range(own.first, len(rows)):
     if shown and size(n) > left: break
     shown.append(drawn(rows[n], n == here, high)); left -= size(n)
-  head = text(("Discussions  ", "bold accent"), (str(len(rows)), "dim"), right=(f"{here + 1} of {len(rows)}", "faint"), cut=True)
+  head = text(("Discussions  ", "bold"), (str(len(rows)), "dim"), lead="  ", right=(f"{here + 1} of {len(rows)}  ", "faint"), cut=True)
   return column(paged(column(head, "", *shown)), middle(""))
 
 @wrap("input")

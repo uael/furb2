@@ -101,7 +101,7 @@ def place(where):
 def one(r, on, wide):
   word, ink, *_ = stands(r)
   sign = (spun(), "accent") if ink == "accent" else ("? ", "warn") if ink == "warn" else ("✗ ", "bad") if ink == "bad" else "  "
-  return text((r.name.ljust(wide), "faint" if word == "off" else "bold" if on else ""), "  ", *(shine(word) if ink == "accent" else [(word, ink)]), (f", through {r.by}" if r.by and word[:1].isdigit() else "", "faint"), lead=sign, right=("  " + place(r.where) if me.width > 70 else "", "faint"), cut=True, fill="mark" if on else "", on=f"mcp {r.name}")
+  return text((r.name.ljust(wide), "faint" if word == "off" else "bold" if on else ""), "  ", *(shine(word) if ink == "accent" else [(word, ink)]), (f", through {r.by}" if r.by and word[:1].isdigit() else "", "faint"), lead=sign, right=("  " + place(r.where) + "  " if me.width > 70 else "", "faint"), cut=True, fill="mark" if on else "", on=f"mcp {r.name}")
 
 def spun():
   again(0.12)
@@ -116,10 +116,10 @@ def listed(room):
   here, high = at(rows), max(3, me.height - 16)
   r = rows[here]
   word, ink, said, acts = stands(r)
-  if own.open: return column(paged(column(text((r.name + "  ", "bold accent"), (word, "dim"), right=("  " + place(r.where), "faint"), cut=True), "", text(said, most=max(3, me.height - 9), measure=READS))), middle(""))
+  if own.open: return column(paged(column(text((r.name + "  ", "bold"), (word, "dim"), lead="  ", right=("  " + place(r.where) + "  ", "faint"), cut=True), "", text(said, most=max(3, me.height - 9), measure=READS))), middle(""))
   own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
   wants = sum(stands(one)[1] == "warn" for one in rows)
-  head = text(("MCP servers  ", "bold accent"), (str(len(rows)), "dim"), (f"  {wants} wait for you" if wants > 1 else "  1 waits for you" if wants else "", "warn"), right=(f"  {here + 1} of {len(rows)}" * (len(rows) > high), "faint"), cut=True)
+  head = text(("MCP servers  ", "bold"), (str(len(rows)), "dim"), (f"  {wants} wait for you" if wants > 1 else "  1 waits for you" if wants else "", "warn"), lead="  ", right=(f"  {here + 1} of {len(rows)}  " * (len(rows) > high), "faint"), cut=True)
   wide = min(max(len(one.name) for one in rows), max(12, me.width // 3))
   buttons = [piece for _, words, what in acts for piece in ((f" {words} ", "pick", f"domcp {what} {r.name}"), "  ")]
   below = [text((said, "bad" if r.no and said == r.no or ink == "bad" else "dim"), lead="  ", most=3, measure=READS), "", text(*buttons, lead="  ", cut=True)]

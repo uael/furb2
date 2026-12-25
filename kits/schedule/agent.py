@@ -226,7 +226,7 @@ def _aim(job):
   row = re.match(r".*?(?:[.!?](?=\s|$)|$)", said)[0]
   return f": {row}" if row and len(row) <= 240 else "."
 
-def _first(said): return next((row.strip()[:200] for row in str(said).split("\n") if row.strip()), "")
+def _first(said): return next((row if len(row) <= 200 else row[:199] + "…" for line in str(said).split("\n") if (row := line.strip())), "")
 
 def _under_way(): return [job for job in [*_own["jobs"].values(), *_own.get("over", {}).values()] if (run := job.get("run")) and run["end"] is None and not callable(job["what"])]
 

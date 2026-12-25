@@ -284,6 +284,8 @@ def all_files(rows, high):
   for path in paths[first:first + high]:
     folder, _, file = path.rpartition("/")
     more, less = own.sums.get(path, (0, 0))
+    room_ = LIST - 7 - len(file) - len(f"  +{more}" * bool(more) + f" −{less}" * bool(less))  # its end names the folder: ten rows of one file name all read the same without it
+    if len(folder) > room_ > 1: folder = own_ if "/" not in (end := folder[1 - room_:]) and len(own_ := folder.rpartition("/")[2]) <= room_ else "…" + end[max(0, end.find("/")):]
     made.append(text((file, "bold" if path == here_ else ""), (f"  {folder}" * bool(folder), "faint"), lead=(own.kinds[path] + " ", LETTERS[own.kinds[path]]), right=[(f"  +{more}" * bool(more), "good"), (f" −{less}" * bool(less), "bad")], cut=True, fill="mark" if path == here_ else "", on=f"changed file {path}"))
   return column(*made, w=LIST - 2)
 LETTERS = {"A": "good", "D": "bad", "R": "accent", "M": "dim"}

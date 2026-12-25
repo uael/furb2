@@ -45,7 +45,7 @@ def at(rows): return next((n for n, f in enumerate(rows) if f.at == own.on), 0)
 def one(f, on=False):
   words, style = stands(f)
   since = seconds(max(1, int(me.now - (last_of(f)[0] if works(f) else f.at))))
-  return column(text((f.name, "bold"), lead=sign(f), right=("  " + since + " ago" * (not works(f)), "faint"), cut=True), text((words, style), lead="  ", cut=True), fill="mark" if on else "", on=f"repair {f.at}")
+  return column(text((f.name, "bold"), lead=sign(f), right=("  " + since + " ago" * (not works(f)) + "  ", "faint"), cut=True), text((words, style), lead="  ", cut=True), fill="mark" if on else "", on=f"repair {f.at}")
 
 def whole(f, high):
   """One fault with all that the agent and its judge said of it, the newest at the end."""
@@ -72,7 +72,7 @@ def shown(room):
   here = at(rows)
   if own.open: return column(paged(whole(rows[here], me.height - 9)), middle(""))
   own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
-  head = text(("Repairs of furb  ", "bold accent"), (str(len(rows)), "dim"), ("" if runs() else "  it is off", "faint"), right=(f"{here + 1} of {len(rows)}", "faint"), cut=True)
+  head = text(("Repairs of furb  ", "bold"), (str(len(rows)), "dim"), ("" if runs() else "  it is off", "faint"), lead="  ", right=(f"{here + 1} of {len(rows)}  ", "faint"), cut=True)
   return column(paged(column(head, *[x for n, f in enumerate(rows[own.first:own.first + high], own.first) for x in ("", one(f, n == here))])), middle(""))
 
 @wrap("input")

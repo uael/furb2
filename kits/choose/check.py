@@ -481,6 +481,11 @@ def decided(w):
   assert "answers it" not in w.text(), f"he is asked all the same:\n{w.text()}"
   w.type("/decisions\r"); w.until("Decisions +2"); w.until("red +Which color.*nobody was asked"); w.type("\x1b[A\r"); w.until("SQLite +holds")
   w.type("\x1b"); w.until("Decisions +2"); w.type("\x1b"); w.until("Message main")
+def one_row(w):
+  """While a view is open a question is one row that covers none of its rows, a press on it opens the card whole, and esc leads back to the view."""
+  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.until("blue.*weight 60"); w.type("/decisions\r"); w.until("Decisions +1"); w.until(r"\? main asks you +Which color.* click to answer")
+  assert "weight 60" not in w.text(), f"the card stands below the view:\n{w.text()}"
+  w.press(*w.find("Which color")); w.until("blue.*weight 60"); w.type("\x1b"); w.until("Decisions +1"); w.until("click to answer"); w.type("\x1b"); w.until("Message main"); w.until("blue.*weight 60")
 def overtaken(w):
   """What he types to a question that another window answers first is no order when he presses enter: it goes to nobody unasked."""
   two = type(w)(w.base)
@@ -526,6 +531,10 @@ def folded(w):
   w.press(*w.find("Which door")); w.until("it warms"); w.rest(1); w.type("\r"); w.until(r"(?s)\A(?!.*main asks)")
 
 WINDOWS = {
+  "one_row": ("""if "begun" not in globals():
+  begun = True
+  say("The rows live in " + await choose("Where do the rows live?", {"SQLite": [82, "one file"], "Postgres": [71, "many writers"]}, within=1) + ".")
+  say("It is " + await choose("Which color?", {"red": [70, "warm"], "blue": [60, "cold"]}))""", one_row),
   "compares": ("""if globals().get("n") is None: n = 1; say("It is " + await choose("Which page?", {"wide": [55, "all at once", "![desk](desk.png)"], "tall": [50, "one hand", "![phone](phone.png)"]}))""", compares),
   "folded": ("""said = [t for w, t in history if w[0] == "@"]
 if said and "make" in said[-1]:
@@ -584,6 +593,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   say(f"got {won}")""", runs_out),
 }
 WINDOW_PLANTS = {
+  "one_row": ("  if over or elsewhere(a):", "  if elsewhere(a):"),
   "compares": ("if len(sizes) > 1 else {}", "if 0 else {}"),
   "folded": ("return a and a.end is None and not takes.on and view.agent", "return False and view.agent"),
   "card_edits": ("case _ if got := edited(key, s.text, s.caret):", "case _ if 0 and (got := edited(key, s.text, s.caret)):"), "kept_words": ("and k[7:] == which.at)]: saves(k); ", "and k[7:] == which.at)]: del kept[k]; "),

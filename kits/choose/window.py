@@ -506,7 +506,7 @@ def decided():
 def its(a):
   """What was taken of a choice that is over, or nothing when its agent took it back."""
   said = first_programs(a)
-  if a.error: return said["best"] if said.get("alone") or said.get("until") and a.end >= said["until"] else []
+  if a.error or a.value is None: return said["best"] if said.get("alone") or said.get("until") and a.end >= said["until"] else []
   value = str(a.value)
   parts = value.split(", ")  # several answers stand there as one text
   return parts if value not in said["looks"] and all(x in said["looks"] for x in parts) else [value]
@@ -524,13 +524,13 @@ def decisions_(room):
   here, high = stands(rows), max(3, me.height - 9)
   if own.open: return column(paged(of_one(rows[here], high)), middle(""))
   own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
-  head = text(("Decisions  ", "bold accent"), (str(len(rows)), "dim"), right=(f"{here + 1} of {len(rows)}", "faint"), cut=True)
+  head = text(("Decisions  ", "bold"), (str(len(rows)), "dim"), lead="  ", right=(f"{here + 1} of {len(rows)}  ", "faint"), cut=True)
   return column(paged(column(head, "", *[in_row(one, n == here) for n, one in enumerate(rows[own.first:own.first + high], own.first)])), middle(""))
 
 def in_row(one, on):
   """What was asked, then what holds. Who took it stands at the right, since one that nobody was asked for is what he looks for."""
   asked, taken = title(types.SimpleNamespace(words=["", "", one.asked]), 400), ", ".join(one.taken)
-  who = [(f"{one.agent}  ", "dim")] * (me.width > 90) + [(by(one) if me.width > 70 else "", "faint" if one.who[:1] == "@" else "dim"), (f"  {time.strftime('%H:%M', time.localtime(one.at + me.offset)):>5}", "faint")]
+  who = [(f"{one.agent}  ", "dim")] * (me.width > 90) + [(by(one) if me.width > 70 else "", "faint" if one.who[:1] == "@" else "dim"), (f"  {time.strftime('%H:%M', time.localtime(one.at + me.offset)):>5}  ", "faint")]
   return text((short(taken, 60), "bold"), (f"  {asked}", "dim"), lead="  ", right=["  ", *who], cut=True, fill="mark" if on else "", on=f"decision {named_by(one)}")
 
 def of_one(one, high):
