@@ -33,7 +33,7 @@ def whole(a, high):
 class Ran(View):
   """The list, or one command of it. An arrow, the wheel or a page chooses, or scrolls what one wrote. Each key stands once, in keys(): the foot tells it, and a press on it there is that key."""
   def room(self):
-    rows, high = those(), max(3, me.height - 9)  # what the top, the head, the foot and the least of middle("") leave
+    rows, high = those(), max(3, me.height - (11 if state("draft").text else 9))  # what the top, the head, the foot, the least of middle("") and the row of his draft leave
     if not rows: return middle(column(text(("No command ran yet", "bold")), "", text(("Each one stands here as soon as an agent starts it.", "dim"))))
     here, runs = at(rows), sum(a.end is None for a in rows)
     if runs: again(1 - me.now % 1)  # a second passes: only while something runs

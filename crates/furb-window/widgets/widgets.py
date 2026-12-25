@@ -2174,10 +2174,8 @@ def _(said): copy(said)
 def _(said): return [(said, ""), ("   click to copy", "faint")]
 @click("folder")
 def _(_): copy(folder_of(view.agent))
-@click("link")
-def _(where): do("open", where)
-@click("file")
-def _(where): do("open", re.sub(r":\d+$", "", where))
+@click("link", "file")
+def follow_link(where): show("opens", where) or do("open", where if "://" in where else re.sub(r":\d+$", "", where))  # a kit can take it
 
 def shown_as(which):
   item = next((i for i in items if i.key == which), None)
@@ -2254,9 +2252,9 @@ def _(which):
   a = shown_as(which)[0].call
   return [["expand", lambda: (folds.update({which: "whole"}), hold(which))], ["collapse", lambda: (folds.update({which: "shut"}), hold(which))], ["copy the code", lambda: copy(str((a.value or [""])[0]))], ["copy the output", lambda: copy(plain(a.printed))]]
 @menu("file")
-def _(where): return [["open it", lambda: do("open", re.sub(r":\d+$", "", where))], ["copy its path", lambda: copy(where)], ["add to my message", lambda: quote(f"@{where} ")]]
+def _(where): return [["open it", lambda: follow_link(where)], ["copy its path", lambda: copy(where)], ["add to my message", lambda: quote(f"@{where} ")]]
 @menu("link")
-def _(where): return [["open it", lambda: do("open", where)], ["copy it", lambda: copy(where)], ["add to my message", lambda: quote(where + " ")]]
+def _(where): return [["open it", lambda: follow_link(where)], ["copy it", lambda: copy(where)], ["add to my message", lambda: quote(where + " ")]]
 @menu("halt")
 def _(which): return [["stop it", lambda: pressed(f"halt {which}")], *[[f"stop all {all_work()}", lambda: halt(his_work())]] * (len({a.agent for a in his_work()}) > 1)]
 

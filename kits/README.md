@@ -147,6 +147,8 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 |---|---|
 | `@widget("clock")` | `show("clock")` gives what this function gives. The same name again replaces the widget |
 | `@widget("picture")` | draws what `![name](path)` names in a message, from its path, its name and the columns. `None` leaves it as it was |
+| `@widget("opens")` | whether the kit takes a press on a link or a file, by its words, such as `src/a.rs:12`. What none takes goes to its own program |
+| `show("heights", nodes, wide)`, `show("part of", node, wide, lo, hi)` | how many rows each of these takes, and one with its rows from `lo` to `hi` alone, for a view that reads a long text row by row |
 | `@widget("fence chart")` | draws each fence with that word in what an agent says, from its text and the columns it may take, and `"fence rows"` each table. `None` leaves it as it was |
 | `@wrap("top")` | gets what stands there, which can be `None`, and gives something around it or in its place. `hide("top")` shows nothing there |
 | `@command` | the function is a command in this window, by its name. Its first line is its help |

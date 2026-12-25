@@ -31,7 +31,7 @@ It gets nothing but its item, reads the session, and gives a node. It keeps no c
 - The `value` of a `bash` in `calls` is `[code, text]`, that of a `read` is the text. `me.commands[agent]` holds each verb of furb and its kits, with its words, their defaults and its docstring, so no program has to read `agent.py` for them.
 - `items` is what the room shows now, `every` is all of it. `me.width` is the columns that the side leaves.
 - The row of an act shows the last line that its command wrote, while it runs too, when that has 48 signs at most. A longer one shows as `1 line`. So what a program of a kit must tell the person in that row is short.
-- `look(files=[...])` gives `[]` before the files come, so tell "not here yet" from "none". What a press depends on is looked at when the thing that he can press is drawn, and not at the press.
+- `look(files=[...])` gives `[]` before the files come, so tell "not here yet" from "none" by `"came" in seen[json.dumps({..})]`. Why a file did not come, as gone or too large, says `do("send", {"look": "why PATH", "bytes": PATH, "known": ""})` to an `@on("line")` of yours, as `kits/reader/window.py`: `look(bytes=..)` hears nothing, since the window keeps such an answer for its images. What a press depends on is looked at when the thing that he can press is drawn, and not at the press.
 - `look(kit="git", said={...})` gives `{"why": ...}` when `look.py` failed, and `None` before it came. While the window draws it is asked again after 10 seconds, and `kits/git/window.py` shows how to ask sooner after a command, or later of a program that needs the network.
 - A `look()` in the first frames holds the page of a new window until it was answered, ten seconds at most. Ask in `@on("drawn")` for what the page does not need to stand.
 - Name a thing by what it is, as `f"{a.agent} {a.name}"`, and never by its place in a list. Older entries come in before the others at any moment, and a place then names something else.
@@ -53,7 +53,7 @@ text("cargo test", lead=("✓ ", "dim"), right=["  ", ("exit 1", "warn"), (f"{'6
 - `column` gives what is left of the height to its one `feed` or `middle`. With too little room it cuts its tallest part. So a view counts its rows itself, and ends with `middle("")`:
 
 ```python
-high = max(3, me.height - 9)  # what the top, the head, the foot and the least of middle("") leave
+high = max(3, me.height - (11 if state("draft").text else 9))  # what the top, the head, the foot and the least of middle("") leave, and the row that says that his draft waits
 return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]])), middle(""))
 ```
 
@@ -66,6 +66,7 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 - `esc` takes one step back, by an `end()` of yours that ends with `super().end()`, and `back` is its word in the foot.
 - Keep the first row that shows as a state, and move it only when the chosen row would leave the screen. A window that centers the chosen row moves each row at each key, and the second press meets another thing.
 - What your kit adds to the foot of the page stays away while anything stands in `dialogs`: at 64 columns the limits of the accounts pushed the keys of a list out of it.
+- A view of a long text pages it by `show("heights", nodes, wide)` and `show("part of", node, wide, lo, hi)`, and draws only the parts in sight, as `kits/reader/window.py`. A name of a key is a word, `pagedown` or `up`: `faces.py` refuses an arrow in a new kit.
 - The foot of a `View` comes from its `keys()`, each key a button, and what the pointer tells stands there in its place by itself. A `foot()` of your own gives `hints(...)`.
 - `link`, `file`, `key` and `open` have an act already.
 - `@wheel` alone gets no name but the rows, below zero upward, as `def _(rows)`. `on="tell ran"` takes the wheel and a tip, and no press.

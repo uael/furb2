@@ -344,6 +344,11 @@ def between(node, wide, lo, hi):
       return [kind, how if lo <= 0 else {**{k: v for k, v in how.items() if k not in ("lead", "right", "rest")}, "left": (how.get("left") or 0) + indent}, cut]
   return node
 
+@widget("heights")
+def _(those, wide): return [tall(one, wide) for one in those]  # how many rows each of them takes, for a kit that shows a part of a long text
+@widget("part of")
+def _(node, wide, lo, hi): return between(node, wide, lo, hi)
+
 cuts = {}  # what of the card did not fit in this frame, and which of its rows stand there
 def fitted(what, node, first, wide, high):
   """What has its own height in the card, and the words that say how to read the rest of it. It never takes more, or it would push the answers off the screen."""

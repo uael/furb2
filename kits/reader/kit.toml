@@ -1,0 +1,3 @@
+title = "Texts open here"
+about = "A press on a link to a text, such as Markdown, code or a log, opens it whole in the window, at the line that the link names. A key opens it in its own program"
+default = true

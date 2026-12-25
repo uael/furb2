@@ -145,7 +145,7 @@ def does(one):
   kind, what = chips.held[one[2]]
   if kind == "paste": back_as_text(*one)
   elif kind == "skill": chips.held = {k: v for k, v in chips.held.items() if k != one[2]}; put_in(*one[:2], "$")  # its list opens
-  else: do("open", what)
+  else: pressed(f"file {what}")
 
 @on("caret")
 def _(at, how):
@@ -160,7 +160,7 @@ def _(at):
 def _(at):
   if not (one := under(at)): return []
   kind, what = chips.held[one[2]]
-  first = ["put the text back", lambda: back_as_text(*one)] if kind == "paste" else ["choose another", lambda: does(one)] if kind == "skill" else ["open it", lambda: do("open", what)]
+  first = ["put the text back", lambda: back_as_text(*one)] if kind == "paste" else ["choose another", lambda: does(one)] if kind == "skill" else ["open it", lambda: pressed(f"file {what}")]
   return [first, ["copy it" if kind == "paste" else "copy its name" if kind == "skill" else "copy its path", lambda: copy(what)], ["take it out", lambda: change(*one[:2])]]
 
 @wrap("input")
