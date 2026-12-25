@@ -97,6 +97,8 @@ What is outside goes through a call, so the daemon does it, a stop reaches it, a
 
 A call that a hook makes belongs to no ask, so its `by` is `None`. A fault in it goes to the inbox under the name of the function and stops nothing: the agent reads it, so a hook that fails at each event fills its context.
 
+- A hook on the `done` of a call begins before the program that awaited it goes on. Let that go first, by a loop over `loop().ready`, and look at your state only then. Two kits that wait so see each other as ready, and each turned its 200 rounds at every end of a call: 400 of 460 callbacks of a step. So return above the loop when nothing of yours is open, but not at the end of the write by which a program takes something: it sets your state only once it goes on.
+
 Ask three things at each hook:
 1. **Whose event is it?** `names` holds the calls of the agent alone and `calls` those of all. `_wrote` looks in `names`, else each file that a kit writes for itself would run the tests.
 2. **Who must know?** `to_inbox` tells it with the next request, and `unread = True` wakes. Each wake is a paid request, so wake only for what changes the next step: `green` wakes when a command breaks, and says that it holds again without waking.
@@ -106,7 +108,7 @@ Ask three things at each hook:
 
 | What happens | What it does to a kit | In `green` |
 |---|---|---|
-| Two at once | two events come before the first call ended, and the older answer comes last | `_wrote` stops the runs from before this write |
+| Two at once | two events come before the first call ended, and the older answer comes last | `_wrote` stops the runs from before this write. Two commands of a person run side by side as well: a verb that awaits several calls takes an `asyncio.Lock` for each thing, or off and on within a second ends off |
 | Off | hooks, verbs, programs and calls go. `me` stays | nothing to do |
 | On again | `agent.py` runs again, over the state that is there | the last line tells what is still kept |
 | A copy of the agent | state comes along. Calls, asks and the inbox are empty, programs are let go | what is kept runs again after the next write |
@@ -122,12 +124,25 @@ Never catch `BaseException` or a bare `except`: it eats the stop.
 
 Reach it at the moment of use, by `if "threads" in kits:`, and do without it when it is off. A name taken from it at the top is one of a kit that may be off by now, or was off when yours began. When a verb of yours is nothing without the other, begin it by `await kit("threads")`, which gives it to this agent or raises why not.
 
+When a kit takes in another one, gets another name or leaves:
+
+- A kit that takes in another one keeps the names of its `state(..)` and of what stands in `me`. Its wraps then stand where the larger kit stands among all by name, so look at each kit between the two that wraps the same part: a foot of a view that had come later was now changed too, and a budget that had stood first behind the model stood behind `7 kits` and was cut in a narrow row. An open `View` of the older name closes once. Rename by whole words, since `own.` also stands in `shown.`, and play once that the older kit goes before and after the new one comes, with what it kept. Its scenes meet the timers and the settings of the other: one that judges `w.clock` or gives settings whole is red, so name there what the other adds.
+- A kit gets another name by `mv` and never by `git mv`: the staged move takes the older folder out of the index that all share, and `cargo xtask try OLD --over DRAFT` then knows no such path. In the `furb.toml` of a person both names stand until each open session runs the newer build, and then the older one goes: so none of his settings falls back for a moment. A program that moves with it keeps its right to run, `100755` in `git ls-tree`: `git show` into a draft loses it, and each scene behind it is then red by `Permission denied`. What it kept stands in `state/<the older name>`, since a program runs in the folder of its kit.
+- A line in a file that all share, such as that of a new kit in `CASES` of `xtask/check/doors.py`, goes to main with the next landing of anybody, there without your kit, and is red: write it right before your own landing.
+- A landing refuses a `kits/README.md` with more bytes than on main, after a minute of looks: compare `wc -c` before it, and shorten only rows that nobody has open in the shared tree, `git diff -- kits/README.md`, or it is refused once more.
+
 ## 9. A program of the kit
 
 What `agent.py` cannot do, such as to open a connection, stands in a program beside it, as in `kits/web`. It says why it failed on stderr in words that the agent can act on, and exits with 1. A program that answers for a model prints lines of JSON: read `kits/openai/openai.py` before you write one.
 What takes a second or more to open, such as a browser or a login, or must outlive one call, is held by a process that the first call starts and that answers the others at a socket, as `mcp.py hold` in `kits/mcp`: it pays from the second call on. No session ends that process: it ends itself after ten minutes with no request, and one that finds its socket dead starts the next.
 A request that ran out of time may have been done there: before a verb tries again, let it ask the server for the thing, or send a key that makes the second try the same one.
 `try.py` runs it against a stand-in server on this machine, with a planted fault for each case: it closes in the middle, answers late, answers nonsense. The head of `kits/web/try.py` shows how `cargo xtask check` finds it.
+
+- A client of the socket takes a line only with its `\n` and joins again, since a daemon that ends cuts one in its middle.
+- `while read -r one` of the shell leaves out a last row with no line break, as `json.dump` writes it: `read -r one || [ -n "$one" ]`.
+- A program that lives on, as the server of `kits/voice`, reads nothing from the folder of its build after its start, since a later landing takes that folder away. It copies what it serves into the folder that the kit keeps in the session, or goes by the path of its start, unresolved.
+- A program that a kit keeps running is found again by words of its command that never change. It runs `$session/.build/furb`, since the program that keeps it has no texts beside it after a landing. A clone in a check has none there: take `$FURB_BIN` then.
+- A `Program` that ends by itself says so in its last line, and the window lets go of it at that line, since its end is told a moment later: what a person does between the two goes to a program that is gone.
 
 ## 10. The check
 
@@ -160,6 +175,8 @@ All that `check.py` may define. These names are taken, so a scene that is called
 | `WINDOW_PLANTS` | `{name of a scenario: (old, new)}`, a fault for the kit's own `window.py`, or `(old, new, "agent.py")` for another file of it. `cargo xtask check window:NAME!` plays it, and the scenario must see it |
 
 ## 11. Before you land
+
+Above a load of 100 play it by `cargo xtask try kits/NAME --cloud -- 'cargo xtask check kit:NAME'`: GitHub says it in a minute where this machine had no verdict after ten.
 
 1. `--play` the whole life once: use it, let it fail, `off`, `on`, `copy`, a compaction. Read what the agent reads.
 2. Show the verb with its docstring alone to a fresh model and ask when it would call it and what it gets (`model-text` says how).

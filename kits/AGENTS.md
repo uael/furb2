@@ -1,9 +1,9 @@
 # kits: each power in a folder of its own
 
-Load the skill `kits` before the first edit, `kits-scenes` before you play or write a scene, a case or a planted fault, and for a part of the window `window-widget`.
+Load the skill `kits` before the first edit, `kits-scenes` before you play or write a scene, a case or a planted fault, and for a part of the window `window-widget`. The skill `kits` also says what to hold when a kit takes in another one or gets another name, and the traps of a program that lives on.
 
-- `cargo xtask check kit:NAME` plays its scenes, its planted faults and random orders in seconds, with no build. For a new verb, or one that now refuses in some state, play `commands`, `apart` and `size` too. `uv run -q --no-project xtask/check/size.py text` counts the tokens of all heads and waits for no place.
-- Each agent reads `agent.py` down to the line that begins `# What follows is in no text`. A new head is paid for by shorter ones of your kits.
+- `cargo xtask check kit:NAME` plays its scenes, its planted faults and random orders in seconds, with no build. A kit with no `agent.py` is refused there: play each name in `WINDOWS` of its `check.py` by `cargo xtask check window:SCENE`. For a new verb, or one that now refuses in some state, play `commands`, `apart` and `size` too. `uv run -q --no-project xtask/check/size.py text` counts the tokens of all heads and waits for no place.
+- Each agent reads `agent.py` down to the line that begins `# What follows is in no text`, and an `import` above it is read by all as a change of the kit. A new head is paid for by shorter ones of your kits.
 - A program beside it runs on the `python3` of the person, 3.9 on macOS, with nothing installed, no `timeout` and no `flock`, and on Linux too, where the suite plays it. `bash()` gives stderr back with the rest: send that of what may fail to `/dev/null`. One that only reads is named `look.py`: `xtask/check/eye.py` turns a kit off when another program of it takes more than `json`, `sys` and `time`.
 - The session starts the `look.py` that a window asks for, and its logs stand in `$FURB_SESSION`. Begin side by side what it runs: on a busy machine each `git` takes 2 s. A fault comes as `{"why": ..}`, which a `got.get(..)` hides for good: look at it once in the real window. Where a file stands only the machine of the session knows, so a window asks for the path.
 - A time in a window is that of the world, and `time.localtime` of its sandbox knows no zone: add `me.offset` where it is drawn, and never where it is kept.
@@ -23,6 +23,7 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 
 ## Hooks and calls
 
+- A newer text of a kit runs beside the older one, whose tasks go on with globals of their own: a timer that a name of the module held woke agents a day later, by 13 versions at once. End those that live by `asyncio.all_tasks()`, as `_timers` in `kits/schedule/agent.py`, and play the kit coming twice.
 - A hook that raises is told to the agent alone and stops nothing: look for `Error` in what it read. Each hook ends its words with `*_`, since an event can get one more: a stop did, and two hooks would have raised at it.
 - A hook on `call` hears each kind, also one with no word, as a task after the statement that set it off: ask `calls` what is open and keep no count.
 - A hook that puts a call of its own before that of a program makes it by `a.space.run(talk, ..)`, else the ask that waits is asked again.
@@ -38,17 +39,13 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 ## State and files
 
 - What a kit takes for known is set in the same step in which the agent is told of it, with no `await` between. What a verb changes in a list that wakes the agent goes into one write.
+- `files()` gives what it finds in the order asked, and one above the folder under its whole path, `~/work/.git/HEAD` for `../.git/HEAD`: go through the answer and look nothing up by the path that you asked for.
 - What stands in a file is older than what the agent knows: judge by the asks and calls of now.
-- A place that a kit looks up again while others read by it has one lock around the look, `_load` in `kits/wishes/agent.py`, and what it found is set at its end.
+- A place that a kit looks up again while others read by it has one lock around the look, `_sees` in `kits/wishes/agent.py`, and what it found is set at its end. Make that lock anew at `created`: a copy that was made while its source held it has a lock that nobody lets go of, and each verb behind it then waits for ever with no word.
 - A file can come with a project that somebody cloned. So a kit runs a command or code from there only after `await call("trusts", {name: text})` gave `""` for the very text that is about to run: `_looks` in `kits/mcp/agent.py`.
 - What a kit keeps in the folder of the session holds a dot, as `.voice`: the folder of an agent has its name, and goes with it.
 
 ## Programs and landings
 
 - After a landing your session runs the older kit until its link `.build` leads to the new one, often after some minutes, and an agent at rest takes it only with its next event, while an open window takes the new `window.py` at once: a repair that needs both is not with him until then.
-- A client of the socket takes a line only with its `\n` and joins again, since a daemon that ends cuts one in its middle.
-- `while read -r one` of the shell leaves out a last row with no line break, as `json.dump` writes it: `read -r one || [ -n "$one" ]`.
-- A program that lives on, as the server of `kits/voice`, reads nothing from the folder of its build after its start, since a later landing takes that folder away. It copies what it serves into the folder that the kit keeps in the session, or goes by the path of its start, unresolved.
-- A program that a kit keeps running is found again by words of its command that never change. It runs `$session/.build/furb`, since the program that keeps it has no texts beside it after a landing. A clone in a check has none there: take `$FURB_BIN` then.
 - The same small change in each kit brings the rules of each folder into your past: let a `fork()` write it.
-- A `Program` that ends by itself says so in its last line, and the window lets go of it at that line, since its end is told a moment later: what a person does between the two goes to a program that is gone.
