@@ -35,6 +35,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [codex](#codex) | The models of OpenAI, through your subscription of ChatGPT. | on |
 | [compact](#compact) | Compacts the context when it grows too long. The agent chooses what stays. | on |
 | [copies](#copies) | Copies each session to a second disk or another machine while it works, so that one lost disk loses at most some minutes. | off |
+| [demo](#demo) | /demo plays one real piece of work of a model again, in a small project of its own: the agents, the commands and the tests run on your machine, and no account is needed. | on |
 | [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
 | discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
 | emoji | A sign by its name in the input, as :rocket. Type a colon and two letters, and choose. | on |
@@ -42,6 +43,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | gauge | Shows how full the context of an agent is and what fills it, and opens each part of what it reads in the place of the talk. | on |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
+| [headroom](#headroom) | Keeps this computer usable while many sessions work on it: the project that you name goes first, others get what is left over, and the heaviest command stands still while memory is short. | off |
 | improve | Shows the loop in which furb repairs its own faults, with each try and what the judge says, and starts or stops it. | off |
 | invite | Others come in from their own machines through ssh, each with a key of his own. | on |
 | [learn](#learn) | Saves what the work taught before the context is compacted, so that each task makes the next one easier, and makes the slowest step cheaper. | on |
@@ -147,6 +149,12 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.copies.minutes` | While an agent works its log is copied so often, whole each time, and once more after it came to rest. At rest nothing is copied | `10` |
 | `kits.copies.to` | A folder on another disk, such as /Volumes/Disk/furb, or one on another machine that ssh reaches with no question, such as home:furb. It must be there already. With none nothing is copied |  |
 
+### demo
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.demo.runs` | Set by /demo in the session that it begins, and nowhere else | `[]` |
+
 ### dictation
 
 | Setting | What it does | At the start |
@@ -173,6 +181,13 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.guard.others` | What happens to a command that no rule means | `"run"` |
 | `kits.guard.rules` | The first rule whose words stand in a command says what happens. It stops a mistake, and no program that hides what it does: writes does that | see `furb config` |
 | `kits.guard.writes` | Folders in which commands may write, beside that of the work, its repository and the temporary ones, such as ["~/.cargo"], or ["."] for no more than these. macOS then holds each command to it. With none, a command writes where you can | `[]` |
+
+### headroom
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.headroom.first` | Folders whose commands go before those of all others on this machine, the first one before the next, such as ["~/src/shop"]. While the processor is full the others get the slow cores, and while memory is short they stand still first. With none, all are alike | `[]` |
+| `kits.headroom.reserve` | The share of the memory in percent that commands leave free for what you do yourself | `25` |
 
 ### learn
 

@@ -27,6 +27,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/copy` | Copy the last thing that an agent said. A drag of the mouse copies any part |  |
 | `/cost` | See the tokens that were used. What each agent used on each model | agents |
 | `/decisions` | Look at what was decided, and take another way | choose |
+| `/demo` | Watch one real piece of work with each step in plain words, no account needed | demo |
 | `/dictate` | Dictate, and choose how: with no word it opens the settings | dictation |
 | `/discussions` | See what is said at lines. What is still open at a line, a file or a command | discussions |
 | `/find` | Find a text in this session, back in time. ctrl+f does the same |  |
@@ -57,7 +58,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/resume` | Go on after a pause. The paused agent works again, and so do those that it began | agents |
 | `/rewind` | Go back to an earlier moment | rewind |
 | `/schedule` | See or plan what begins later. The agent wakes at that time, once or again and again | schedule |
-| `/sessions` | Go on in another session of this machine, in this window |  |
+| `/sessions` | Go on in another session of this machine, in this window | projects |
 | `/skills` | List or search the skills. Which are on, or all that is said of those that a word finds | skills |
 | `/spending` | See what all sessions cost. Today or in the last days, at list price | spending |
 | `/stop` | End what runs: one call by its name, all that an agent does, or everything |  |
