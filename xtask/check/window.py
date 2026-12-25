@@ -466,12 +466,12 @@ def sizes(w):
 def effort(w):
   """/effort offers what the model takes, the top row shows the one that was taken, and a press on it offers them again, while what he writes stays in the input."""
   w.until("to main +script")
-  w.type("/effort "); w.until("low"); w.until("high"); w.until("default +chosen by script, in use")
+  w.type("/effort "); w.until("low"); w.until("high"); w.until("default +Chosen by script +current")
   w.type("high\r"); w.until("to main +script +high")
   w.type("half a message"); w.until("┃ half a message"); w.press(*w.find("(?<=script  )high"))
-  w.until("high +in use"); w.until("default +chosen by script")
+  w.until("high +current +Thinks hard"); w.until("default +Chosen by script")
   w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default"); w.until("┃ half a message")
-  w.type("\x15/effort default\r"); w.until(r"to main +script +default effort"); w.press(*w.find("default effort")); w.until("default +chosen by script, in use")
+  w.type("\x15/effort default\r"); w.until(r"to main +script +default effort"); w.press(*w.find("default effort")); w.until("default +current +Chosen by script")
   w.type("\x1b"); w.until("Search commands"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search commands)"); w.press(*w.find("(?<=to main   )script")); w.type("scrip"); w.until("← default effort →"); w.until("← → effort"); w.type("\x1b[C\x1b[C"); w.until("← high →"); w.shown("levels")  # one list settles both
   w.type("\r"); w.until("to main +script +high")
   w.type("/model scrip"); w.until("← high →"); w.press(*w.find("←(?= high)")); w.until("← low →"); w.type("\r"); w.until("/model script/low"); w.type("\r"); w.until("to main +script +low")
@@ -489,7 +489,7 @@ def paused(w):
 
 def versions(w):
   """The list of models says which version a name stands for and how much it reads, behind f2 below a head for each maker with whole names, a pattern opens to its models as he types, and the room says once when a name stands for another version."""
-  w.until("to main +script"); w.type("/model script"); w.until("script +script-1-0, 1M context +in use")  # by its name: of the whole list the row that he saw first stays lit, which is the last one where the models come late
+  w.until("to main +script"); w.type("/model script"); w.until("script +script-1-0, 1M context +current")  # by its name: of the whole list the row that he saw first stays lit, which is the last one where the models come late
   w.type("\x15/model local"); w.until("local/qwen3:8b +33k context.*Ollama on this ma")  # a few stand there by themselves, with no row for the pattern
   w.type("\x15/model shut"); w.until("shut/ +not ready +enter to run /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
   for wide in 100, 120:
@@ -710,7 +710,7 @@ def palette(w):
   w.type("zz9"); w.until("Find “zz9” in this session"); w.type("\x15")
   w.type("new session"); w.until("Begin anew +/clear"); w.type("\x15pause"); w.until("ask no model until /resume"); w.type("\x15")
   w.type("cmdl"); w.until("(?s)Find “cmdl” in this session.*Similar.*Change the model"); w.type("\x15")
-  w.type("model\r"); w.until("script +in use"); w.type("\x1b"); w.until("Change the .*/model"); w.type("\x1b"); w.until("a draft"); w.until("Context")
+  w.type("model\r"); w.until("script +current"); w.type("\x1b"); w.until("Change the .*/model"); w.type("\x1b"); w.until("a draft"); w.until("Context")
   w.type("\x10hide side\r"); w.until(r"(?s)\A(?!.*Context ▸).*a draft")
   w.type("\x10"); w.until("Lately"); w.until("Show the sidebar")
 

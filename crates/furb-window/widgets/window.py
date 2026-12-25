@@ -18,6 +18,8 @@ def at_home(home): return re.compile(rf"(?<![\w./~-]){re.escape(home)}(?=$|[/\s'
 def homed(said):
   """A text with ~ for the home of the machine of the session. A list [text, style] is drawn as it was written, as code is."""
   return at_home(me.home).sub("~", said) if me.home and me.home in said else said
+TEMPS = re.compile(r"(?<![\w.~}/-])(?:(?:/private)?(?:/tmp/|/var/folders/\w+/[\w+]+/T/)(?:tmp[\w.]+/)?|[~\w./-]*/\.furb/sessions/\w+/[\w.-]+/tmp/)(?=\w)")
+def untemp(said): return TEMPS.sub("", said) if "/tmp/" in said or "/T/" in said else said  # what lies in a temporary folder is named by what it is
 def pieces(x):
   """A text, a (text, style), a (text, style, on) that takes a press, or a list of them, as the pieces of one paragraph."""
   if x is None: return []
@@ -136,6 +138,9 @@ def short(value, most=200):
   whole = str(value)
   line = " ".join(whole[:most * 20].split())  # a long text is cut first, since each frame asks
   return line if len(line) <= most and len(whole) <= most * 20 else line[:most - 1] + "…"
+def unmarked(said):
+  """A part of a text for one row, with no signs of its Markdown."""
+  return re.sub(r"(?m)^\s*(?:#{1,6}\s+|(?:```|~~~).*$|>\s?)+|!?\[([^\]\n]+)\]\([^)\n]*\)|[`*]+", lambda m: m[1] or "", said)
 def plain(value):  # nothing that steers a terminal stays, and of a line that was written over, as a progress bar, its last state
   if "\x1b" in value: value = re.sub(r"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|.)", "", value)
   return re.sub(r"(?m)^[^\n]*\r(?=[^\r\n])|\r+$", "", value.replace("\r\n", "\n")) if "\r" in value else value
@@ -157,7 +162,8 @@ def inline(line, base="", on=None):  # what stands in bold, leaning and struck w
     else:
       said = said.translate(RAISED) if how == "note" else re.sub(r"^ (.*\S.*) $", r"\1", said)
       file = how == "code" and re.fullmatch(r"(?!\d)[\w./-]*\w\.\w{1,6}(:\d+)?", said)
-      made.append([homed(said), ink, on or (f"link {said}" if how == "bare" else f"file {said}" if file else None)])
+      name = how == "code" and re.fullmatch(r"(?=\d*[a-f])(?=[a-f]*\d)[0-9a-f]{7,40}|(?:bash|read|write|files|ask|reply)\d+", said)  # it opens nothing, so a press copies it
+      made.append([homed(said), ink, on or (f"link {said}" if how == "bare" else f"file {said}" if file else f"clip {said}" if name else None)])
   return [p if p[-1] else p[:2] for p in [*made, [homed(line[at:]), base, on]] if p[0]]
 
 PYTHON = re.compile(r"(#[^\n]*)|([rbf]{0,2}(?:'''[\s\S]*?(?:'''|$)|\"\"\"[\s\S]*?(?:\"\"\"|$)|'(?:\\.|[^'\\\n])*'?|\"(?:\\.|[^\"\\\n])*\"?))|\b(and|as|assert|async|await|break|case|class|continue|def|del|elif|else|except|finally|for|from|if|import|in|is|lambda|match|not|or|pass|raise|return|try|while|with|yield|None|True|False)\b|\b(\d[\w.]*)|(\w+)(?=\()")
@@ -185,10 +191,11 @@ GRAMMARS = {
   "c": (SLASHED, QUOTED, "", "auto bool break case catch char class const constexpr continue default delete do double else enum explicit extern false final float for friend if inline int long namespace new noexcept nullptr operator override private protected public register return short signed sizeof static struct super switch template this throw true try typedef typename union unsigned using var virtual void volatile while package import extends implements interface abstract boolean byte null instanceof throws synchronized"),
   "swift": (r"//[^\n]*|/\*", r"\"\"\"[\s\S]*?(?:\"\"\"|\Z)|\"(?:\\.|[^\"\\\n])*\"?", "", "as async await break case catch class continue default defer deinit do else enum extension false fileprivate final for func guard if import in init inout internal is let mutating nil open override private protocol public repeat return self Self static struct subscript super switch throw throws true try var weak where while fun object when val"),
   "ruby": (r"#[^\n]*", QUOTED, r":\w+", "alias and begin break case class def do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield"),
+  "lua": (r"--\[(?P<long>=*)\[[\s\S]*?(?:\](?P=long)\]|\Z)|--[^\n]*", r"\[(?P<deep>=*)\[[\s\S]*?(?:\](?P=deep)\]|\Z)|" + QUOTED, "", "and break do else elseif end false for function goto if in local nil not or repeat return then true until while"),
   "css": (r"/\*[\s\S]*?(?:\*/|\Z)", QUOTED, r"#\w+", ""),
 }
 LANGUAGES = {ending: lang for lang, endings in {"python": "py pyi python python3", "diff": "diff patch", "rust": "rs rust", "script": "js jsx mjs cjs ts tsx mts cts javascript typescript", "zig": "zig zon", "toml": "toml", "shell": "sh bash zsh shell console", "json": "json jsonc json5", "yaml": "yaml yml", "markdown": "md markdown mdx",
-  "go": "go golang", "c": "c h cc cpp cxx hh hpp java cs", "swift": "swift kt kts kotlin", "ruby": "rb ruby", "css": "css scss less"}.items() for ending in endings.split()}
+  "go": "go golang", "c": "c h cc cpp cxx hh hpp java cs", "swift": "swift kt kts kotlin", "ruby": "rb ruby", "lua": "lua", "css": "css scss less"}.items() for ending in endings.split()}
 
 @functools.lru_cache(20)
 def grammar(lang):
@@ -233,7 +240,7 @@ def picture(path, name="", wide=0, deep=0):
   if made := show("picture", path, name, wide): return made  # what a kit draws there, such as a film
   shot = shots.setdefault(path, types.SimpleNamespace(asked=0, sha="", bytes="", size=None, why=""))
   if me.cell and me.linked and me.now - shot.asked > 10: shot.asked = me.now; do("send", {"look": f"picture {path}", "bytes": path, "known": shot.sha})
-  said = text((name or path, "link", f"file {path}"), (f"  {shot.why}", "faint"))
+  said = text((name or untemp(path), "link", f"file {path}"), (f"  {shot.why or 'loading the image' * bool(me.cell and me.linked and not shot.size)}", "faint"))
   if not me.cell or not shot.size: return said
   (across, down), (x, y) = shot.size, me.cell
   wide, high = min(wide or READS, me.width - 2 * edge() - 6, len(MARKS)), min(max(4, me.height // 3 - 2), len(MARKS))
@@ -279,9 +286,20 @@ def markdown(said, wide=0, base="", deep=0):
   """A text as people and models write it. A row that is ![name](shot.png) shows that image, and a press opens what stands in <details>."""
   if deep > 8: return text(("nested too deep to show", "faint"))
   made, late = marked(said, base), {"picture": picture, "part": part, "quote": quoted, "drawn": by_kit}
-  return [*made[:2], [late[x[0]](*x[1:], wide, deep + 1) if x[0] in late else x for x in made[2]]] if "![" in said or ">" in said or "```" in said or "|" in said else made
+  return [*made[:2], [late[x[0]](*x[1:], wide, deep + 1) if x[0] in late else x for x in beside_(made[2], wide or me.width - 2 * edge() - 6)]] if "![" in said or ">" in said or "```" in said or "|" in said else made
 def by_kit(name, said, below, above=0, more=0, wide=0, deep=0):  # a kit draws a fence of its name, and "rows" is each table
   return column(*[""] * above, made, *[""] * more) if (made := show(f"fence {name}", said, wide)) else below
+def beside_(those, wide):
+  """Pictures with nothing but empty rows between them stand side by side, while each of them has 24 columns."""
+  made, held = [], []
+  for x in [*those, None]:
+    if x and (x[0] == "picture" or held and x[0] == "t" and not x[2]): held.append(x); continue
+    shots_ = [one for one in held if one[0] == "picture"]
+    share = wide // max(1, len(shots_)) - 2
+    if len(shots_) > 1 and me.cell and share >= 24: held = [row(*[column(picture(*one[1:], share), w=share + 2) for one in shots_]), text("")]
+    made += [*held, x] if x else held
+    held = []
+  return made
 def part(shown, head, body, wide=0, deep=0):
   key = f"part {shown:d} {head}"
   open_ = state("folds").get(key, shown)
@@ -316,7 +334,7 @@ def marked(said, base=""):
       head = re.match(r"\s*<summary[^>]*>([\s\S]*?)(</summary>|$)", body)
       made.append(["part", bool(m[1]), short(re.sub(r"</?\w[^>]*>", "", head[1]) if head else "Details"), body[head.end() if head else 0:].strip("\n")])
     elif m := re.fullmatch(r"\s*!\[([^\]]*)\]\(([^)]+)\)\s*", line): made.append(["picture", m[2], m[1]])
-    elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], f"{base} bold".strip())))
+    elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], f"{base} bold{' dim' * (len(m[1]) > 2)}".strip()), *[" "] * (len(m[1]) < 2), rest=("─", "line aside") if len(m[1]) < 2 else None))  # three levels, told apart in grey too
     elif m := re.match(r"(\s*)[-*+]\s+\[([ xX])\]\s+(.*)", line): made.append(text(*inline(m[3], base), lead=(m[1] + "□ ", "") if m[2] == " " else (m[1] + "✓ ", "dim"), measure=READS))
     elif m := re.match(r"\s*\[\^(\w+)\]:\s+(.*)", line): made.append(text(*inline(m[2], "dim"), lead=(m[1].translate(RAISED) + " ", "faint"), measure=READS))
     elif re.match(r"\s*>", line):
@@ -465,8 +483,8 @@ def again(wait):
 
 def copy(text):
   """Put a text on the clipboard of this person, also over ssh."""
-  do("copy", base64.b64encode(text.encode()).decode())
-  notice(f"copied {many(text.count(chr(10)) + 1, 'line')}", "", 3)
+  do("copy", base64.b64encode(text.encode()).decode()); now.marked = text
+  notice(f"copied {len(text):,} character{'s' * (len(text) != 1)}", "", 3)
 
 def notice(said, style="dim", stay=8):
   """Say something to this person alone, for some seconds."""
@@ -865,7 +883,7 @@ def clock(at):
   return time.strftime("%H:%M" if then[:3] == today[:3] else "%a %H:%M" if abs(at - me.now) < 6 * 86400 else f"{then[2]} %b" + " %Y" * (then[0] != today[0]), then)
 def when(at): return time.strftime("%H:%M:%S" if clock(at)[2:3] == ":" else "%a %d %b %Y %H:%M:%S", time.localtime(at + me.offset))  # whole, for what the pointer tells
 where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and how many of its rows are below, or None at the end
-now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, aim=None, looks=False, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
+now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, aim=None, marked="", looks=False, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
 def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k" if n < 1_000_000 else f"{n / 1_000_000:.1f}M".replace(".0M", "M")
 def homeless(folder, id): return not folder or folder.endswith(f"/{id}/files")  # it began with no folder, so it works in a place of its own
 def breadth():
@@ -1263,7 +1281,7 @@ def receive(kind, *x):
   me.acting, stood = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel", [*dialogs]
   if me.acting: me.promised, me.focused, looks.away = None, True, False
   if me.acting or kind == "wheel": me.moved = me.now
-  if me.acting and kind != "type": notices[:] = [n for n in notices if n[1] != "bad"]  # what failed is over with his next act
+  if me.acting and kind != "type" and x[0][:7] != "notice ": notices[:] = [n for n in notices if n[1] != "bad"]  # what failed is over with his next act
   match [kind, *x]:
     case ["open", about, old, *others]: _opens(about, old or {}, sum(others, []))
     case ["left", had]: me.left, me.paper = had, had["paper"]

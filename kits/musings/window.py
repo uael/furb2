@@ -9,7 +9,7 @@ def whole(words): return box(markdown(words), edge="none", pad=2)
 def thinking(a, flow, which):
   """The row of a model that thinks. Its last words pass at the end, and the first ones stand in what a click opens."""
   who = [] if a.agent == view.agent else [(a.agent + " ", "bold")]
-  count, words = told(flow.thought), " ".join(re.sub(r"[*`#]+", "", flow.thinks).split())
+  count, words = told(flow.thought), " ".join(unmarked(flow.thinks).split())
   room = me.width - sum(len(s) for s, *_ in who) - len(count) - 34
   open_ = folds.get(f"thinks {which}")
   last = "" if open_ or room < 12 else words if len(words) <= room else "…" + words[-room:].partition(" ")[2]
@@ -23,7 +23,7 @@ def thought(which, below):
   one = next((one for one in own.those if one[0] == which), None)
   if not one: return below
   _, words, took, count = one
-  first = short(" ".join(re.sub(r"[*`#]+", "", words).split()), 200)
+  first = short(" ".join(unmarked(words).split()), 200)
   said = " ".join(["Thought", *[seconds(took)] * (took >= 1)])
   open_ = folds.get(f"thinks {which}")
   on = {"on": f"thinks {which}"} if words else {}

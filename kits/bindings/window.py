@@ -1,4 +1,6 @@
-"""The names in a program: the pointer on one says what bound it, and a press goes there."""
+"""The names in a program: the pointer on one says what it holds, and a press opens its parts, with the way to the line that bound it."""
+
+own = state("bindings", open={})  # the line and the name that he opened, as AGENT PROGRAM LINE NAME, to the parts that stand open there
 
 NAME = re.compile(r"[^\W\d]\w*")
 HOLE = re.compile(r"(?<=(?<!\{)\{)[^\W\d]\w*")  # a name in an f-string
@@ -122,6 +124,51 @@ def tells(said, does, goes=""):
   return [(said, ""), *[(f"  {short(first, room - len(said) - 2)}", "dim")] * bool(first and room - len(said) > 20), (goes, "faint")]
 
 
+def made_at(which, b, line): return f"line {line}" + ("" if b.name == which.split(" ")[1] else f" of {time.strftime('%H:%M', time.localtime(b.at + me.offset))}")
+
+
+@widget("under")
+def under(a, n):
+  """What he opened of a line: a name with its parts one below the other, each of which opens too, and last the way to the line that bound it."""
+  made = []
+  for which, opened in own.open.items():
+    if not which.startswith(f"{a.agent} {a.name} {n} "): continue
+    name, found = which.rpartition(" ")[2], bound(which)
+    held = holds.get((a.agent, a.name) if not found else (found[0].agent, found[0].name), {})
+    made.append(text((name, "bold"), (f"  {held.get(name, 'nobody told what it holds')}", "dim"), lead="▾ ", cut=True, on=f"name {which}"))
+    def parts(those, path):
+      for k, (part, said, *inner) in enumerate(those):
+        at = [*path, str(k)]
+        shut = ".".join(at) not in opened
+        made.append(text((part, ""), (f"  {said}", "dim"), lead="  " * len(at) + ("▸ " if inner and shut else "▾ " if inner else "  "), cut=True, on=f"part_of {which} {'.'.join(at)}" if inner else ""))
+        if inner and not shut: parts(inner[0], at)
+    parts(held.get(name + ".", []), [])
+    if found: made.append(text(("Go to definition", "link"), (f"  {made_at(which, found[0], found[1][1])}", "faint"), lead="    ", on=f"made_at {which}"))
+  return made
+
+
+def stays(which):
+  """The row that he pressed stays where it is, while others come below it. At the end of the page there is no room below, so all of it goes up."""
+  if where.at is None: me.dirty = True; return
+  show("hold", next((i.key for i in every if i.sort == "program" and i.call is calls.get(tuple(which.split(" ")[:2]))), ""))
+
+
+@click("part_of")
+def _(which):
+  which, _, at = which.rpartition(" ")
+  was = own.open.get(which, [])
+  own.open = {**own.open, which: [one for one in was if one != at] if at in was else [*was, at]}
+  stays(which)
+
+
+@tip("part_of")
+def _(_): return [("click to open or close", "faint")]
+
+
+@tip("made_at")
+def _(_): return [("click to go to the line that set it", ""), ("   alt+left leads back", "faint")]
+
+
 @tip("name")
 def _(which):
   if not (found := bound(which)): return sorts("tip")["line"](line_of(which))
@@ -129,7 +176,7 @@ def _(which):
   code = str(b.value[0]).split("\n")
   if isinstance(made, DEFS[:2]): said, does = f"{name}({ast.unparse(made.args)})", ast.get_docstring(made) or ""
   else: said, does = " ".join(" ".join(code[line - 1:until]).split()), ""
-  goes = f"   click to go to line {line}" + ("" if b.name == which.split(" ")[1] else f" of {time.strftime('%H:%M', time.localtime(b.at + me.offset))}")
+  goes = f"   click to go to {made_at(which, b, line)}" if isinstance(made, DEFS) else "   click to close" if which in own.open else "   click to open"
   if what := holds.get((b.agent, b.name), {}).get(name): said, does = f"{name}: {what}", said
   return tells(said, does, goes)
 
@@ -137,7 +184,7 @@ def _(which):
 @tip("value")
 def _(which):
   agent, program, _, name = which.split(" ")
-  return tells(f"{name}: {holds.get((agent, program), {}).get(name, '')}", "")
+  return tells(f"{name}: {holds.get((agent, program), {}).get(name, '')}", "", "   click to close" if which in own.open else "   click to open")
 
 
 @tip("verb")
@@ -147,12 +194,20 @@ def _(which):
   return tells(f"{one['name']}({', '.join(w['name'] if w['must'] else f'{w['name']}={usual(w.get('default'))}' for w in one['words'])})", one["about"])
 
 
-@click("verb", "value")
+@click("verb")
 def _(which): pressed(f"line {line_of(which)}")
 
 
-@click("name")
+@click("name", "value")
 def _(which):
+  """Its parts open below its line. A def has none, so there the press goes to it."""
+  if (found := bound(which)) and isinstance(found[1][4], DEFS): return goes_to(which)
+  own.open = {k: v for k, v in own.open.items() if k != which} if which in own.open else {**own.open, which: []}
+  stays(which)
+
+
+@click("made_at")
+def goes_to(which):
   if not (found := bound(which)): return pressed(f"line {line_of(which)}")
   b, (_, line, _, end, _) = found
   trail.was, trail.next = [*trail.was[-49:], [view.agent, view.read, places.get(view.agent)]], []  # alt+left leads back to where he stands now
@@ -164,4 +219,4 @@ def _(which):
 def _(which):
   agent, program, n, name = which.split(" ")
   those = sorts("menu")["line"](line_of(which)) if any(a.line == int(n) for a in programs.get((agent, program), [])) else []
-  return [[f"copy {name}", lambda: copy(name)], *those]
+  return [["Go to definition", lambda: goes_to(which)]] * bool(bound(which)) + [[f"copy {name}", lambda: copy(name)], *those]

@@ -11,7 +11,7 @@ def deeds():
   told = {c["name"]: c["about"] for c in me.commands.get(view.agent, [])} | {n: inspect.getdoc(f) or "" for n, f in sorts("command").items()}
   model, level = leveled(agents.get(view.agent, {}).get("model") or "")
   stands_, mine = {"model": model, "effort": level}, {*sorts("command"), *FIRST}
-  made = [deed(f"Answer {a.agent}", lambda a=a: (go(a.agent), setattr(now, "answers", (a.agent, a.name))), about=short(re.sub(r"[`*]+", "", a.words[2])), group="Waits for you") for a in questions()]
+  made = [deed(f"Answer {a.agent}", lambda a=a: (go(a.agent), setattr(now, "answers", (a.agent, a.name))), about=short(unmarked(a.words[2])), group="Waits for you") for a in questions()]
   if view.agent != home(): made.append(deed(f"Go back to {home()}", lambda: go(home()), key="esc", group="Here"))
   if trail.was and trail.was[-1] != [home(), None]: made.append(deed("Go back", lambda: press("alt+left", over=True), about="To the view before this one", key="alt+left", group="Here"))
   if trail.next: made.append(deed("Go forward", lambda: press("alt+right", over=True), about="To the view that you went back from", key="alt+right", group="Here"))
@@ -76,7 +76,7 @@ class Palette(Dialog):
     """What the command can be told, by what completes it, and his own words where those fit none."""
     f, typed_ = sorts("complete").get(f"/{self.of}"), self.value.strip()
     got = [g for g in f and call("complete", f, self.stem + self.value) or [] if g[0].startswith(self.stem) and typed_.lower() in g[0][len(self.stem):].lower()]
-    made = [deed(g[0][len(self.stem):], lambda g=g: self.takes(g[0][len(self.stem):]), about=re.sub(r"^it \w+ (so )?now(, )?", "", g[1]), now_="now" if re.match(r"it \w+ (so )?now", g[1]) else "") for g in got]
+    made = [deed(g[0][len(self.stem):], lambda g=g: self.takes(g[0][len(self.stem):]), about=re.sub(r"^it \w+ (so )?now(, )?", "", g[1]), now_="current" if "current" in g[2:] or re.match(r"it \w+ (so )?now", g[1]) else "") for g in got]
     if self.of == "model" and not typed_ and not self.stem:
       for one in made: one.under = maker(one.name, one.about)
       heads = [*dict.fromkeys(one.under for one in made)]
@@ -199,7 +199,7 @@ def listed_deeds(below):
     if n is None: return text((one, "faint"), lead="  ") if isinstance(one, str) else text((one[0], "dim"), lead=[one[1]], cut=True)
     on_, look_ = n == p.pick, "bold" if n == p.pick else ""
     called_ = [(c, look_ if not one.lit else "bold accent" if k in one.lit else look_) for k, c in enumerate(one.name)] if one.lit else [(one.name, look_)]
-    rest_ = text((one.now, "accent" if one.now == "now" else ""), ("  " if one.now and one.about else "", ""), (one.about, "" if on_ else "dim"), grow=True, cut=True)
+    rest_ = text((one.now, "accent" if one.now == "current" else ""), ("  " if one.now and one.about else "", ""), (one.about, "" if on_ else "dim"), grow=True, cut=True)
     name_ = text(*called_, cut=True, right="  " if roomy or p.of else None, **({"w": min(p.broad, 60, me.width - 22)} if p.of else {"w": max(32, min(54, me.width * 3 // 10))} if roomy else {"grow": True}))
     slash_, key_, *ink_ = one.tells or (one.slash, keyed(one.key))
     slash_ = [text((slash_, ink_ and ink_[0] or ("" if on_ else "faint")), w=tells_, cut=True)] * (not p.of)

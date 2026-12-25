@@ -34,6 +34,27 @@ def _holds(name, v):
   return f"{kind} = {_short(v)}" if type(v) in (bool, int, float, str) else kind
 
 
+def _fields(v, room, deep=0):
+  """What a person opens of a value: each part with what it is, and what that has in it. room is a list of one number, the signs that are left for all of one program, since the log keeps them."""
+  kind = type(v)
+  if kind is dict: some = ((k if type(k) is str else _short(k, 2), x) for k, x in v.items())
+  elif kind in (list, tuple): some = ((str(k), x) for k, x in enumerate(v))
+  elif isinstance(v, (type, str, Call, Ask, types.FunctionType, types.ModuleType)): return []
+  else:
+    try: v = object.__getattribute__(v, "__dict__")  # by no code of its class
+    except AttributeError: return []
+    if type(v) is not dict: return []
+    some = v.items()
+  made = []
+  for k, x in some:
+    if len(made) == 12 or room[0] < 0: made.append(["…", f"{len(v) - len(made):,} more"]); break
+    k = _LONG.sub("…", str(k))[:40]
+    made.append([k, _holds(k, x)[:120]])
+    room[0] -= len(k) + len(made[-1][1]) + 8
+    if deep < 2 and not _SECRET.search(k) and (inner := _fields(x, room, deep + 1)): made[-1].append(inner)
+  return made
+
+
 def _made(code):
   """The names that a program binds for all that follows, the last one last. A def says by itself what it is."""
   made = []
@@ -53,4 +74,6 @@ async def _bound(id="", *_):
   who = me.name
   if task := running.get(id): await asyncio.wait([task])
   held = {one: _holds(one, names[one])[:160] for one in _made("".join(linecache.cache.get(id, (0, None, ()))[2])) if one in names}
+  room = [1500]
+  held.update({f"{one}.": inner for one in [*held] if not _SECRET.search(one) and (inner := _fields(names[one], room))})  # beside its name, which no name can be
   if held and me.name == who: send("bound", id, held)

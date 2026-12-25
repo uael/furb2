@@ -29,7 +29,7 @@ HEARS = '      case "say", [to, "/", line]'
 # /copy comes first, since it takes the last words of an agent and each command after it is answered with some,
 # /claude_login stands near the end, since what an agent may not do for a person comes back into his input,
 # and /new right before the end, since the window then goes to that session. An agent begins it too, and only a key of his goes there.
-COPIED = "copied 1 line"
+COPIED = "copied 5 characters"
 ANEW = "the window begins anew"  # no word says so, and the page of before stays until the next one is there: the kit of this check says it in each sandbox
 BEGINS = b"]2;BEGAN"
 WAITS = "tab to choose|tab or click to answer|tab +use this view"  # a question that no key of this person opened takes none of his keys before that
