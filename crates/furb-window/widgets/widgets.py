@@ -141,7 +141,7 @@ def room():
     if node := kept_node(i): drawn.append([i.key, node]); room_ -= me.laid.get(i.key) or most
     elif at < len(items) and heights[at]: laid([[i.key, 0]])
   if room_ > me.height // 2 and me.empty < 3: more()  # many things show nothing here, so their number says not whether the screen is full
-  old = [["old", text(("… loading more" if me.asking else "… more above", "faint"), lead="  ")]] if not at and behind() else []
+  old = [["old", text(*shine("loading more", "faint") if me.asking else [("… more above", "faint")], lead="  ")]] if not at and behind() else []
   (total, below), high = spanned(), max(me.room, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
   return feed(old + came_since(drawn[::-1]), skip, seek=now.seek or (now.aim or [""])[0], hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, stay=where.at is not None, left=edge(), inset=edge(), **bar)
@@ -286,6 +286,7 @@ def stacked():
     if own := inner_of(i):  # of a question that a kit asks its agent only its own row shows, unless it is open
       if i.sort == "talk" and i.text == own.words[2]: made.update([i.key] * was); was = was if nothing_(own) else own.end is not None and not opened(own)
       if not opened(own): continue
+    if i.sort == "program" and i.call.end is not None and not folds.get(i.key) and acts_of(i.call) == [] and not said_last(i.call, [], None, False): continue  # it shows nothing, so the next row stands below what came before it
     is_ = i.sort == "program" and i.call.end is not None or between_(i)
     if i.key in gathers()[0]: was = True  # the row of its group stands above it
     if is_ and was: made.add(i.key)
@@ -1181,7 +1182,7 @@ def asking(i):
   return column("", box(column(text(*inline(short(asked, 400)), lead=("? ", "bold dim"), right=(clock(i.at), "faint", f"tell when {i.at}")), text((f"{who}  " if not i.call.error else "", "bold"), chosen(i.call, i.call.value) if not i.call.error else (str(i.call.error), "dim"), *heard(i.call), lead="  ")), edge="none", left=2, inset=2))
 
 @widget("note")
-def noted(i): return text((i.text, i.style), "  ", lead="  ", rest=("─", "line"), right=(f"  {clock(i.at)}", "faint")) if getattr(i, "parts", False) else text((i.text, i.style), lead="  ")
+def noted(i): return text((i.text, i.style), "  ", lead="  ", rest=("─", "line"), right=(f"  {clock(i.at)}", "faint")) if getattr(i, "parts", False) else column("", text((i.text, i.style), lead="  "))
 
 # What goes on now.
 
