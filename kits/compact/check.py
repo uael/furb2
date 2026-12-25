@@ -31,7 +31,7 @@ PLANTS = [
   ("another model of the same service says how much this one reads", " if is_(whole)]", "]"),
   ("the parts of a past stand on another scale than its size", "share = me.used /", "share = 1 or me.used /"),
   ("a model that reads less begins with as much as a large one", 'min(settings["start"], round(0.6 * _most()))', 'settings["start"]'),
-  ("a start is filled up to its bound by sizes that are only estimated", "SURE = 0.92", "SURE = 1"),
+  ("a start is filled up to its bound by sizes that are only estimated", "SURE = 0.9 ", "SURE = 1 "),
   ("skills that pass the bound of a start stay on", "_lighten(shorten(text, 40000))", "shorten(text, 40000)"),
   ("a start that is too large is told to nobody", "    _weighs()\n", ""),
   ("it is told at each reply that a start is too large", '  me.told_size = whole\n', ""),
@@ -357,7 +357,7 @@ def heavy(texts, Walk):
   """An owner whose skills and files alone pass the bound still keeps the newest of its work word for word."""
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
   reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
-  w.give(reply(), ["stand('skill big', 'x' * 136_000)", 20_000])
+  w.give(reply(), ["stand('skill big', 'x' * 130_000)", 20_000])
   for n in range(2): w.give(reply(), [f"print('{'ab'[n]}' * 20_000)", 120_000])
   w.give(reply(), ["await compact()", 130_000])
   [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:], w.furb.me.name)
