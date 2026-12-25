@@ -1,7 +1,7 @@
 """sessions: the other sessions of this machine, in what ctrl+p finds, behind /sessions and on the first screen, and one row above the input when one of them asks him or ends its work. enter or a press goes on there in this terminal."""
 
 siblings = types.SimpleNamespace(rows=None, wrong=[], at=0.0, runs=None)
-HOW = {"asks": "asks you", "works": "working", "silent": "not answering", "halted": "stopped", "paused": "paused", "rests": "idle", "ended": "closed"}
+HOW = {"asks": ("? ", "asks you", "warn"), "works": ("", "working", "dim"), "silent": ("", "not answering", "warn"), "halted": ("■ ", "cannot go on", "bad"), "paused": ("‖ ", "paused", "warn"), "rests": ("", "idle", ""), "ended": ("", "closed", "")}  # the signs and inks of an agent that stands so
 
 def told_sessions(line):
   if line is None:
@@ -39,7 +39,8 @@ def _(below):
   _, at, id, kind, said = those[0]
   name = next((headed(one) for one in siblings.rows if one["id"] == id), "")
   if me.now - at < 30: again(30 - (me.now - at))
-  row_ = text((short(name, 30), "bold"), ({"asks": " asks you  ", "halted": " stopped  "}.get(kind, " is done"), "dim"), " ".join(said.split()), lead=("? ", "warn") if kind == "asks" else ("● ", ""), right=["  ", *[(f"and {len(those) - 1} more  ", "faint", "siblings")] * (len(those) > 1), ("go there", "accent"), "  ", ("hide", "faint", f"unsaid {id}")], cut=True, on=f"switch {id}")
+  sign_, word_, look_ = HOW.get(kind, ("● ", "is done", ""))
+  row_ = text((short(name, 30), "bold"), (f" {word_}" + "  " * bool(said), "dim"), " ".join(said.split()), lead=(sign_, look_), right=["  ", *[(f"and {len(those) - 1} more  ", "faint", "siblings")] * (len(those) > 1), ("go there", "accent"), "  ", ("hide", "faint", f"unsaid {id}")], cut=True, on=f"switch {id}")
   return column(below, row_) if below else row_
 @click("unsaid")
 def _(id): news.rows.pop(id, None)
@@ -73,8 +74,9 @@ def beside_others():
   those = [one for one in siblings.rows or [] if one["name"] and not one.get("archived")]
   return next((one for one in those if one["id"] == getattr(me, "session", None)), None) if len(those) > 1 else None
 def how(one):
-  """The state of a session in a word or two, and how long ago something happened there."""
-  return "folder gone" if one.get("gone") else HOW.get(one.get("state"), ""), seconds(max(0, me.now - one["at"])) if one.get("at") else ""
+  """The state of a session in a word or two behind its sign, how long ago something happened there, and the ink of that word."""
+  sign_, word_, look_ = ("", "folder gone", "") if one.get("gone") else HOW.get(one.get("state"), ("", "", ""))
+  return sign_ + word_, seconds(max(0, me.now - one["at"])) if one.get("at") else "", look_
 
 @wrap("deeds")
 def _(below):
@@ -93,8 +95,8 @@ def near(wide, most):
   """What a kit draws for the sessions in the side, in so many rows: the rows above this one, the pieces of its name behind what sets it in, and the rows of the others. None gives the agents alone."""
 @widget("siblings")
 def told_():
-  """The sessions of this machine for a kit, each as furb lists it, with what it is called and whether something ended there that he has not seen. None where there is no other."""
-  return [{**one, "called": headed(one), "news": news.rows.get(one["id"], ("",))[0]} for one in siblings.rows if one["name"]] if nearby(10) else None
+  """The sessions of this machine for a kit, each as furb lists it, with what it is called, how it stands as (sign, words, ink), and whether something ended there that he has not seen. None where there is no other."""
+  return [{**one, "called": headed(one), "stands": HOW.get(one.get("state"), ("", "", "")), "news": news.rows.get(one["id"], ("",))[0]} for one in siblings.rows if one["name"]] if nearby(10) else None
 
 @click("siblings")
 def _(_): sessions()
@@ -116,4 +118,4 @@ def _(below):
   those = nearby(60)
   if those is None: return column(below, *[""] * 5)
   if not those: return below
-  return column(below, "", text(("Or go on with", "dim"), lead="  "), *[row(text(" ", w=2), text(headed(one), cut=True, grow=True), *[text((f"{said}  ", "dim"), w=len(said) + 2) for said in ["  ".join(filter(None, how(one)))] if said], text(" ", w=2), on=f"switch {one['id']}") for one in those[:3]])
+  return column(below, "", text(("Or go on with", "dim"), lead="  "), *[row(text(" ", w=2), text(headed(one), cut=True, grow=True), text(*((f"{said}  ", look_) for said, look_ in ((word_, ink or "dim"), (ago_, "dim")) if said), w=sum(len(said) + 2 for said in (word_, ago_) if said)), text(" ", w=2), on=f"switch {one['id']}") for one in those[:3] for word_, ago_, ink in [how(one)]])

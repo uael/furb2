@@ -3,7 +3,6 @@ own = state("listed", order=[], shut=[])
 told = types.SimpleNamespace(on="", runs=None, at=0.0, chosen={}, away={}, sent={}, deep="", seen="", opens=0.0, keyed=0.0, to="", took=False, looked=("", 0.0))  # away and sent: what he archived or did here and the list does not say yet, with the time. deep: how far the agents are set in. opens, keyed and to: when a new session began to open, his last key since, and its id
 draft, spare = state("draft"), state("spare", id="", carries=False)  # spare: the new session that he began from here, where he goes on while nobody said a word in it, and whether his draft goes along
 HUES = "you", "accent", "keyword", "good", "rose", "number"
-STATES = {"asks": ("asks you", "warn"), "works": ("working", "dim"), "silent": ("not answering", "warn"), "halted": ("stopped", "warn"), "paused": ("paused", "warn")}
 
 def heard(line):
   if line is None:
@@ -64,12 +63,13 @@ def grouped():
 
 HOLDS = {"pausing": lambda now_: now_ != "paused", "stopping": lambda now_: now_ == "works", "resuming": lambda now_: now_ == "paused"}
 def state_of(one):
-  """How a session stands, in a word with its ink. What he did to it shows at once, also while the session still opens, until the list says so too."""
+  """How a session stands, in a word with its ink and its sign. What he did to it shows at once, also while the session still opens, until the list says so too."""
   word, at = told.sent.get(one["id"], ("", 0))
-  if word and me.now - at < 30 and HOLDS[word](one.get("state")): return word, "dim"
+  if word and me.now - at < 30 and HOLDS[word](one.get("state")): return word, "dim", ""
   told.sent.pop(one["id"], None)
-  if one.get("gone"): return "folder gone", "dim"
-  return STATES.get(one.get("state"), (ago(one["at"]) if one.get("at") else "", "faint"))
+  if one.get("gone"): return "folder gone", "dim", ""
+  sign_, word, look_ = one["stands"]
+  return (word, look_, sign_) if look_ else (ago(one["at"]) if one.get("at") else "", "faint", "")
 
 def folded(whose): return (whose in own.shut) != (whose == id_of(""))  # what he archived is folded until he opens it
 def unfolded(whose, rows, asks): return [one for one in rows if not folded(whose) or asks(one)]  # who asks him shows in a folded one too
@@ -102,11 +102,12 @@ def kept_sign(id): return (" ★", "faint") if id in told.chosen.get("pinned", [
 
 def listed(one, wide, lead):
   """A session: its name, its branch, and how it stands or how long it has been quiet. The cross takes the place of that while the pointer is there."""
-  id, (word, look_), picking = one["id"], state_of(one), picks("switch")
+  id, (word, look_, sign_), picking = one["id"], state_of(one), picks("switch")
   new_ = one["news"] in ("done", "halted") or unread(one)
-  quiet = one.get("state") not in ("asks", "works") and not new_
+  quiet = one.get("state") not in ("asks", "works", "halted") and not new_
   name = short(one["called"], wide - len(word) - 6)
   if picking: lead = ring(id)
+  elif sign_: lead = sign_, look_  # in front, as an agent has it, so the ink is not all that tells who asks from who cannot go on
   elif new_: lead = "● ", ""
   right = signs(id, len(word) + 2) if not picking and pointed() == id else (f"  {word:>3}", look_)
   return box(text((name, "dim" if quiet else ""), kept_sign(id), branch(one, wide - len(name) - max(3, len(word)) - 10), lead=lead, right=right, cut=True), edge="none", pad=2, on=f"{'joins' if picking else 'switch'} {id}")
@@ -170,7 +171,7 @@ def _(below):
     one = rows[a.thing]
     a.sign = signed(one)
     if not p: continue
-    a.about, a.tells = does_now(one), ("archived" if one["archived"] else "unread" if unread(one) else a.tells[0], f"{weighs(one.get('size')):>7}  {ago(one['at']) if one.get('at') else '':>4}")
+    a.about, a.tells = does_now(one), ("archived" if one["archived"] else "unread" if unread(one) and not one["stands"][0] else a.tells[0], f"{weighs(one.get('size')):>7}  {ago(one['at']) if one.get('at') else '':>4}", "" if one["archived"] else a.tells[2])
     if not p.value.strip(): a.under = ("Archived", ("  ", "")) if one["archived"] else (titled(whose_(one)), a.sign)
   if not p or p.value.strip(): return below
   place = {id: n for n, id in enumerate(order_())}  # those at work keep their place while they work
@@ -185,8 +186,7 @@ def _(below):
   for node in below[2] if below and below[0] == "c" else []:
     if node[0] == "r" and (one := rows.get(node[1].get("on"))):
       node[2][0] = text(signed(one), w=2)
-      if one.get("state") == "asks": node[2][2] = text(("asks you  ", "warn"), w=10)
-      elif unread(one): node[2][2] = text("unread  ", w=10)
+      if unread(one) and not one["stands"][0]: node[2][2] = text("unread  ", w=10)
   asks = sum(one.get("state") == "asks" for id, one in rows.items() if one["id"] != me.session)
   if asks <= 3 or not below or below[0] != "c": return below  # each one stands in a row below, with its state
   return [*below[:2], [*below[2][:1], text(""), text((f"{asks} sessions ask you", "warn"), lead="  ", on="siblings all"), *below[2][1:]]]

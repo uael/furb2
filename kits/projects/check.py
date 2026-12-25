@@ -1,5 +1,5 @@
 """What the kit projects shows in the real window: his sessions under their projects, and what a right click does there."""
-import json, os, pathlib, pwd, shutil, signal, struct, subprocess, sys, time
+import json, os, pathlib, pwd, shutil, signal, sqlite3, struct, subprocess, sys, time
 
 
 def arranges(w):
@@ -165,6 +165,27 @@ def unread(w):
   there(); w.until(r"(?s)\A(?!.*● Paint)")
 
 
+def differ(w):
+  """A session that asks him, one that cannot go on and one that is paused each have a sign and words of their own, in the side and in /sessions, and the one that cannot go on another ink than the one that asks. So he sees which one an answer helps."""
+  w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  env = {**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}
+  furb = lambda *words, check=True: subprocess.run([w.furb, *words], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=check).stdout.strip()
+  ids = {}
+  for says in ("Paint the door", "Saw the wood", "Feed the cat"): furb("sessions", "rename", ids.setdefault(says, furb("sessions", "new", str(w.base))), says); furb("--in", ids[says], "say", says)
+  furb("--in", ids["Feed the cat"], "say", "/pause main")
+  asks = subprocess.Popen([w.furb, "--in", ids["Paint the door"], "say", "/run await ask(bool, 'May I paint it red?', '@people')"], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
+  broken = w.base / "home/sessions" / ids["Saw the wood"]; furb("--in", ids["Saw the wood"], "say", "/run await bash('echo one')")
+  os.kill(struct.unpack("<I", (broken / "lock").read_bytes()[:4])[0], signal.SIGKILL)
+  with sqlite3.connect(broken / "main/log") as db: assert db.execute("update log set said = replace(said, 'echo one', 'echo two') where kind = 'bash' and said like '%echo one%'").rowcount, "its past was not changed, so this proves nothing"
+  db.close(); (broken / "main/pages").unlink(missing_ok=True); furb("--in", ids["Saw the wood"], "say", "go on", check=False)
+  try:
+    w.point(9, 9); w.until("(?m)■ Saw the wood +cannot go on$"); w.until("(?m)\\? Paint the door +asks you$"); w.until("(?m)‖ Feed the cat +paused$"); w.shown("differ")
+    ink = lambda words: (lambda x, y: w.inks(y)[x - 1])(*w.find(words))
+    assert ink("■ Saw the wood") != ink("\\? Paint the door {2,}asks you"), "one ink tells both"
+    w.type("/sessions\r"); w.until("Search sessions"); w.until("Paint the door +\\? asks you"); w.until("Saw the wood +■ cannot go on"); w.until("Feed the cat +‖ paused"); w.shown("differ_list")
+  finally: furb("--in", ids["Paint the door"], "stop"); asks.wait()
+
+
 def asks_there(w):
   """The first page of a new session shows in the color of a question which others ask him, and says how many when they are more than its rows. A press goes there."""
   env = {**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}
@@ -174,10 +195,10 @@ def asks_there(w):
     furb("sessions", "rename", ids.setdefault(says, furb("sessions", "new", str(w.base))), says)
     asks.append(subprocess.Popen([w.furb, "--in", ids[says], "say", "/run await ask(bool, 'May I paint it red?', '@people')"], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))  # it waits for the end
   try:
-    asked("Paint the door"); w.until("(?s)Or go on with.*Paint the door +asks you"); x, y = w.find("asks you *$"); inks = w.inks(y); assert inks[x] != inks[w.find("Or go on with")[0]], "it has the color of all others"; assert "sessions ask you" not in w.text(), w.text(); w.shown("asks_there_one")
+    asked("Paint the door"); w.until("(?s)Or go on with.*Paint the door +asks you"); x, y = w.find("asks you +\\d"); inks = w.inks(y); assert inks[x] != inks[w.find("Or go on with")[0]], "it has the color of all others"; assert "sessions ask you" not in w.text(), w.text(); w.shown("asks_there_one")
     for says in ("Saw the wood", "Feed the cat", "Mend the roof"): asked(says)
     w.until(r"(?s)What shall we do.*\b4 sessions ask you.*Or go on with"); w.shown("asks_there"); w.press(*w.find("4 sessions ask you")); w.until("Search sessions"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
-    w.press(*w.find("Mend the roof +asks you")); w.until("(?s)May I paint it red.*yes")
+    w.press(*w.find("Mend the roof +\\? asks you")); w.until("(?s)May I paint it red.*yes")
   finally: [furb("--in", id, "stop") for id in ids.values()]; [one.wait() for one in asks]
 
 
@@ -218,6 +239,7 @@ def asides(w):
 
 
 WINDOWS = {
+  "differ": ('say("You are welcome.")', differ),
   "arranges": ('say("You are welcome.")', arranges),
   "nowhere": ('say("You are welcome.")', nowhere),
   "tends": ('say("It is said.")', tends),
@@ -231,9 +253,10 @@ WINDOWS = {
   "asks_there": ('say("You are welcome.")', asks_there),
 }
 WINDOW_PLANTS = {
+  "differ": ("lead = sign_, look_", "pass"),
   "asides": ("def apart(agent, rank): return rank != 0 and", "def apart(agent, rank): return False and"),
   "seeks": ('@key("ctrl+r")', '@key("alt+f9")'),
-  "holds_all": ("asks(one)) for one in unfolded(name", "False) for one in unfolded(name"),
+  "holds_all": ('one.get("state") == "asks" or one["id"] ==', 'one["id"] =='),
   "lists_all": ('    a.sign = signed(one)', '    a.sign = ("  ", "")'),
   "trashes": ("'its files go along'}\"): does", "'its files go along'}\") and not id: does"),
   "nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'),
