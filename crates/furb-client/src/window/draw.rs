@@ -643,7 +643,11 @@ impl<'a> Frame<'_, 'a> {
         self.all([line])
       }
     };
-    let most = opts.get("most").size();
+    let (most, named) = (opts.get("most").size(), opts.get("named").text());
+    if !named.is_empty() {
+      self.laid.push((named, lines.len()));
+    }
+    lines.drain(..opts.get("from").size().min(lines.len().saturating_sub(most)));
     if most > 0 && tag != "e" {
       lines = self.fit(lines, most, opts.get("tail").yes());
     }
@@ -1160,6 +1164,16 @@ mod tests {
     let page = json!(["t", {"fill": "on:#112233"}, [["|", "#445566 on:none"], ["a", ""]]]);
     framed(&mut painter, &page, 4, 1);
     assert_eq!(painter.line(0)[..2].iter().map(|cell| cell.style.paper).collect::<Vec<_>>(), [OPEN, 0x0111_2233]);
+  }
+
+  #[test]
+  fn a_part_with_a_height_of_its_own_shows_from_the_row_that_it_names() {
+    let part = |from: usize| drawn(&json!(["c", {}, [["c", {"named": "part", "from": from, "most": 3}, [["t", {}, [["1\n2\n3\n4\n5\n6", ""]]]]]]]), 20, 3);
+    assert_eq!(part(0).1, ["1", "2", "… 4 more rows"]);
+    assert_eq!(part(2).1, ["3", "4", "… 2 more rows"]);
+    let (mut painter, rows) = part(9);
+    assert_eq!(rows, ["4", "5", "6"], "the end is the last that he can reach");
+    assert!(painter.news().is_some_and(|said| said.starts_with(r#"["laid",[["part",6]]"#)));
   }
 
   #[test]

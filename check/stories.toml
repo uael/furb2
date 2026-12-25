@@ -176,7 +176,17 @@ load = '''headroom window 9 | While the machine is loaded he sees which command 
 steps = '''tasks window 4 | He reads the steps of long work before they come, and changes, drops or moves one'''
 
 [sees-why]
-cause = '''tui window 1 | At each reply he can see what made the model be asked, and what is still open'''
+cause = '''tui window 1 | At each reply he can see what made the model be asked, and what is still open
+model bash("sleep 20.3")\nprint("inner note")
+model say("second")\nv = await bash("echo here")
+open 100x40
+type Go
+key enter
+see second
+see Ran echo here
+press Ran echo here
+see asked for what the last one printed
+see still open: Ran sleep 20.3'''
 past = '''tui window 3 | In /context he reads in order all that an agent was given and all that ran, also what furb and its kits did
 model print("inner note")\nsay("said")
 open
@@ -189,7 +199,15 @@ see tokens
 press program
 see inner note'''
 made-up = '''reader window 9 | When a model made up a result, one row says so at that place'''
-grey = '''tui window 9 | After a program failed or was stopped, its lines that never ran are grey'''
+grey = '''tui window 9 | After a program failed or was stopped, its lines that never ran are grey
+model x = 1\nraise ValueError("bad")\nsay("never")
+open
+type Go
+key enter
+see ValueError: bad
+press Computed
+see say("never")
+raw say\("never"\)'''
 
 [pauses]
 agent = '''core real 3 | /pause holds the agent: what runs may end, its result waits, and nothing begins until /resume
@@ -255,7 +273,19 @@ do {"do": "run", "in": "two", "code": "pause()"}
 model v = await ask(str, "Which color?", "two")
 say Go
 read paused'''
-key = '''tui window 3 | One key holds the agent that he looks at and lets it go on, and a row beside the input names what that key brings back'''
+key = '''tui window 3 | One key holds the agent that he looks at and lets it go on, and a row beside the input names what that key brings back
+model await bash("sleep 2.1")\nsay("went on")
+open
+type Go
+key enter
+see sleep 2.1
+key ctrl+z
+see paused
+see go on
+wait 2.5
+gone went on
+key ctrl+z
+see went on'''
 
 [stops]
 only = '''daemon real 3 | A stop ends what he meant and nothing else, also when a kill comes in between
@@ -305,7 +335,18 @@ model await bash("sleep 63.1")
 say Go
 state waits
 state sleep 63.1'''
-word = '''tui window 1 | When nothing moves the window says in one word which it is, at rest, waiting, thinking, stuck or gone, and since when'''
+word = '''tui window 1 | When nothing moves the window says in one word which it is, at rest, waiting, thinking, stuck or gone, and since when
+model pause 2\nawait bash("sleep 2.5")\nsay("over")
+open
+type Go
+key enter
+see Thinking
+see Waiting
+see over
+see Done
+type /pause
+key enter
+see paused'''
 restart = '''daemon real 7 | furb restart in any terminal, or one press in its window, sets a stuck session going, and nobody ends a process by hand
 model await bash("sleep 2; echo x >> ran")\nsay("crossed")
 say Go
@@ -360,10 +401,39 @@ service = '''models window 9 | When a service answers nobody one row says since 
 parts = '''tasks window 4 | While long work goes on he sees which parts are done, in work and left, each subject in one row'''
 list = '''tasks window 4 | Each thing that he asked for stands as in work, ready for his look or done, those for his look first'''
 none = '''tasks window 4 | When no agent works one row says why: all is done, or what is open and who must act'''
-long = '''tui window 9 | A command that runs longer than its agent expected says so, with the time that it may take'''
+long = '''tui window 9 | A command that runs longer than its agent expected says so, with the time that it may take
+$ echo 2.2 > n
+model await bash("sleep $(cat n)")\nsay("one")
+say Go
+see/9 one
+$ echo 20 > n
+model await bash("sleep $(cat n)")
+open 100x40
+type Again
+key enter
+see/9 usually 2s'''
 quiet = '''tui window 9 | An agent with no result for 20 minutes has a quiet mark with the time since its last one'''
-head = '''tui window 1 | The list of agents says how many work, and how many things wait and for what'''
-waits = '''tui window 9 | A reply in which an agent only waits shows no program'''
+head = '''tui window 1 | The list of agents says how many work, and how many things wait and for what
+do {"do": "begin", "folder": "$P", "name": "two"}
+model await ask(str, "Which color?", "@people")
+do {"do": "say", "in": "two", "text": "Go"}
+wait 1
+model await bash("sleep 30.7")
+say Go
+open 160x40
+see 1 asks you
+see 1 waits
+see Which color?
+see Ran sleep 30.7'''
+waits = '''tui window 9 | A reply in which an agent only waits shows no program
+model await asyncio.sleep(2)\nsay("late")
+open
+type Go
+key enter
+see Waiting
+see late
+gone asyncio
+gone Computed'''
 mended = '''tui window 9 | When something that had failed works again one quiet line says so, and what had stopped it'''
 tells = '''tasks real 9 | While a wish of his is in work he is told what changed or what holds it up, so twenty minutes away never end with nothing'''
 
@@ -375,7 +445,21 @@ type Go
 key enter blur
 see Which color?
 raw \x07|\x1b\]9;|\x1b\]777;|\x1b\]99;'''
-back = '''tui window 7 | When he comes back what ended stands together, the large first, and what asks him waits at the input'''
+back = '''tui window 7 | When he comes back what ended stands together, the large first, and what asks him waits at the input
+open 120x40
+type Hello
+key enter
+see heard: Hello
+key blur
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "say", "in": "two", "text": "The red door"}
+wait 1
+window 1
+key focus
+see While you were away
+see two heard: The red door
+key esc
+gone While you were away'''
 other = '''tui window 5 | A question or an end in another session shows its name within a second, and one press leads there
 do {"do": "begin", "folder": "$P", "name": "blue moon"}
 open
@@ -434,11 +518,68 @@ clear = '''choose real 1 | An answer that leads clearly is taken by itself, he r
 model v = await choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]})\nsay("so " + v)
 say Go
 see so red'''
-shows = '''choose window 1 | It can hold an image, a change in its colors, a file that scrolls whole in the card, or several parts one after another'''
-asks-back = '''choose window 9 | When he answers with a question he gets a reply, and the first question comes back with what he missed'''
-read = '''choose window 1 | After his answer the row says that its agent has read it, and opens to all that was asked'''
-off = '''choose window 1 | A question that he puts off is one row above his input, stays on the list, and nobody asks it again until he takes it up'''
-numbers = '''choose window 9 | One message that answers several questions by their numbers closes each of them'''
+shows = '''choose window 1 | It can hold an image, a change in its colors, a file that scrolls whole in the card, or several parts one after another
+$ python3 -c "print(chr(10).join(f'line {n}' for n in range(60)))" > plan.md
+model t = await read("plan.md")\nv = await choose("Which plan?", {"old": [60, "It is short", "```diff\\n-a door\\n+a red door\\n```"], "new": [55, "It is long", t]})\nsay("so " + v)
+open 120x40
+type Go
+key enter
+see a red door
+raw 48;2[^m]*m[^\x1b]*a red door|a red door
+key down
+see line 3
+gone line 40
+key pagedown pagedown pagedown pagedown pagedown pagedown
+see line 40
+key enter
+see so new'''
+asks-back = '''choose window 9 | When he answers with a question he gets a reply, and the first question comes back with what he missed
+model try: v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nexcept Refused as why: print(why)
+model v = await choose("It fades. Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
+open 120x40
+type Go
+key enter
+see Which color?
+type Does it fade?
+key enter
+see It fades. Which color?
+type blue
+key enter
+see so blue'''
+read = '''choose window 1 | After his answer the row says that its agent has read it, and opens to all that was asked
+model v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
+open 120x40
+type Go
+key enter
+see recommended
+key down enter
+see so blue
+see blue read
+press Asked Which color?
+see It is bold
+see holds'''
+off = '''choose window 1 | A question that he puts off is one row above his input, stays on the list, and nobody asks it again until he takes it up
+model q = "color"\nv = await choose(f"Which {q}?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
+open 120x40
+type Go
+key enter
+see Which color?
+key ctrl+l
+see for later Which color?
+gone recommended
+press Which color?    
+see recommended
+key enter
+see so red'''
+numbers = '''choose window 9 | One message that answers several questions by their numbers closes each of them
+model a = choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nb = choose("How many?", {"one": [60, "It is cheap"], "two": [55, "It is open"]})\nsay("so " + " ".join(await asyncio.gather(a, b)))
+open 120x40
+type Go
+key enter
+see 2 How many?
+type 1 blue, 2 one
+key enter
+see so blue one'''
 file = '''core model 9 | When an agent cannot reach a file that he can, it asks him for it at once and goes on with the rest'''
 
 [remembers]
@@ -485,7 +626,22 @@ offers = '''core count 9 | The skills of a person, a project and his plugins are
 $ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/skills/check.py
 see holds The list has 3,000 tokens at most'''
 wishes = '''tasks real 5 | What he asked for stays known until a run shows it done, through each compact and in the next session, with its images'''
-earlier = '''tui window 3 | From /context he goes to each earlier past of the agent'''
+earlier = '''tui window 3 | From /context he goes to each earlier past of the agent
+open
+type Hello
+key enter
+see heard: Hello
+type /clear
+key enter
+wait 1
+type Again
+key enter
+see heard: Again
+type /context
+key enter
+see the past until
+press the past until
+see heard: Hello'''
 better = '''knowledge model 9 | He sees whether an agent gets better from one compact to the next'''
 
 [past-fits]
@@ -704,8 +860,26 @@ wait 0.5
 reads'''
 theme = '''theme window 9 | He moves through sets of colors with the page as the sample, enter keeps one, esc brings the old one back, and his own and those of kits stand beside them'''
 motion = '''tui window 9 | A light rolls over the word of what works, one at a time, and one setting stops all motion'''
-unknown = '''tui window 9 | A name behind a sign that nobody has says so while he types it'''
-side = '''tui window 9 | The list beside the talk is quiet, in a clear order, and shows only what lives'''
+unknown = '''tui window 9 | A name behind a sign that nobody has says so while he types it
+open
+type $nobodyhere
+see nothing is named $nobodyhere
+key ctrl+u
+gone nothing is named
+type /nobodyhere
+see nothing is named /nobodyhere'''
+side = '''tui window 9 | The list beside the talk is quiet, in a clear order, and shows only what lives
+do {"do": "begin", "folder": "$P", "name": "old one"}
+do {"do": "say", "in": "old one", "text": "Hi"}
+wait 1
+do {"do": "end", "in": "old one"}
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "say", "in": "two", "text": "Hi"}
+say Hi
+open 160x40
+see Sessions
+see two
+gone old one'''
 queue = '''shortcuts window 9 | One key leaves what he writes above the input for the end of the work, where he edits it, sends it at once or drops it'''
 narrow = '''tui window 6 | In a narrow window each panel has the look and the order of the one at the side of a wide one
 open 70x55
@@ -748,7 +922,28 @@ key ctrl+u
 type 7
 key enter
 see so 7'''
-dialog = '''tui window 7 | What he wrote in a dialog stands there again after esc and after a kill'''
+dialog = '''tui window 7 | What he wrote in a dialog stands there again after esc and after a kill
+open 100x40
+type Hello
+key enter
+see heard: Hello
+type /sessions
+key enter
+see type to find
+key ctrl+r
+see A new name
+type  moon
+see main moon
+key esc
+gone A new name
+key ctrl+r
+see main moon
+wait 1
+kill window
+open 100x40
+see type to find
+key ctrl+r
+see main moon'''
 editor = '''painter window 7 | He writes his draft in his own editor and has it back, also when that editor fails
 open
 type first words
@@ -899,7 +1094,19 @@ groups = '''projects window 5 | They stand by project, those that work first, wi
 away = '''projects window 9 | He puts a session away from its row, and finds and opens it again with all that it knew'''
 machines = '''projects window 9 | Those of each other machine stand in the same list, and one that sleeps is said to be away'''
 second = '''projects window 9 | One key begins a second talk beside the first, and a press on a project a new one there'''
-closes = '''tui window 5 | When he closes the last window on work that runs, he says whether it goes on, pauses or ends'''
+closes = '''tui window 5 | When he closes the last window on work that runs, he says whether it goes on, pauses or ends
+model await bash("sleep 3; echo x > ran")\nsay("over")
+open
+type Go
+key enter
+see sleep 3
+key ctrl+d
+see It goes on
+see It pauses
+press It ends
+raw \x1b\[\?1049l
+wait 3.5
+holds test ! -e ran'''
 
 [first-page]
 why = '''knowledge eye 9 | The README says in its first lines why furb and not another, by one real run, in words of its own, with images, a film and its mark'''
@@ -1050,7 +1257,14 @@ model v = await ask(str, "Which color?", "two")\nsay("got " + v)
 say Go
 kill daemon
 see/9 got heard: Which color?'''
-read = '''tui window 5 | A message to another session says at its row whether it was read there'''
+read = '''tui window 5 | A message to another session says at its row whether it was read there
+do {"do": "begin", "folder": "$P", "name": "two"}
+model say("Look at this", "two")\nsay("told")
+say Go
+open
+see told
+gone not read yet
+see main to two read'''
 where = '''core real 9 | He asks in any session where a piece of work is done, and is told which one has it and since when
 do {"do": "begin", "folder": "$P", "name": "two"}
 do {"do": "say", "in": "two", "text": "The red door"}
@@ -1086,7 +1300,18 @@ key ctrl+s
 gone put this away
 key ctrl+s
 see put this away'''
-lists = '''tui window 2 | A list that an agent opens while he writes takes none of his keys'''
+lists = '''tui window 2 | A list that an agent opens while he writes takes none of his keys
+model pause 2\nsay("/sessions", about="/")\nsay("gave it")
+open
+type Go
+key enter
+type my draft
+see gave it
+see my draft
+type  goes on
+see my draft goes on
+press gave this window /sessions
+see type to find'''
 quotes = '''shortcuts window 9 | He takes points of an answer into his input as quotes, and the agent gets each reply with its point'''
 bang = '''shortcuts real 9 | ! before a command runs it at once, and the agent knows what it gave'''
 
@@ -1194,7 +1419,21 @@ wait 1
 say Are you there
 see/3 heard: Are you there
 see/9 it came: a door'''
-opens = '''tui window 5 | He presses an agent, sees its work alone, talks with it, and goes back'''
+opens = '''tui window 5 | He presses an agent, sees its work alone, talks with it, and goes back
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "say", "in": "two", "text": "The red door"}
+wait 1
+say Hi
+see heard: Hi
+open 160x40
+see heard: Hi
+press two
+see heard: The red door
+type And now
+key enter
+see heard: And now
+key esc
+see heard: Hi'''
 uses = '''core model 9 | A real model uses other agents well with the text of furb alone'''
 rests = '''daemon year 9 | Agents that nobody uses leave the list by themselves after a time that he sets, their disk goes, and their words can still be read'''
 guard = '''guard real 9 | An agent can be made that changes no file, and a path can be kept from all agents'''
@@ -1217,8 +1456,30 @@ key enter
 see/9 heard: And now
 read btw(
 unread heard: Which color?'''
-waits = '''tui window 5 | He sees who began an agent, whom it waits for, what each of 27 is for, and which one is paused'''
-copy = '''tui window 9 | The view of a copy shows the talk of its source and then its own work, each message once, with a mark where it begins'''
+waits = '''tui window 5 | He sees who began an agent, whom it waits for, what each of 27 is for, and which one is paused
+model n = await start_agent("judge")\nv = await ask(str, "Is it red?", n)\nsay("it says " + v)
+model await bash("sleep 30.9")
+open 120x40
+type Go
+key enter
+see Waiting for judge
+type /sessions
+key enter
+see judge of main
+see Ran sleep 30.9
+type judge
+see main began it
+see Is it red?'''
+copy = '''tui window 9 | The view of a copy shows the talk of its source and then its own work, each message once, with a mark where it begins
+say The red door
+see heard: The red door
+do {"do": "begin", "folder": "$P", "name": "twin", "copy": ["main", null]}
+open 100x40
+once heard: The red door
+see a copy of main
+type And now
+key enter
+see heard: And now'''
 graph = '''core window 5 | /agents shows them as a graph, nearer and farther, and he acts on what stands there
 do {"do": "begin", "folder": "$P", "name": "two"}
 open
@@ -1309,7 +1570,21 @@ type Bare words
 key enter
 see Bare words
 gone heard: Bare words'''
-fault = '''tui window 9 | At a fault that no new try mends a press beside it leads to another model, and the agent goes on'''
+fault = '''tui window 9 | At a fault that no new try mends a press beside it leads to another model, and the agent goes on
+model done no such account
+model done no such account
+model done no such account
+model done no such account
+open 100x40
+type Go
+key enter
+see no such account
+press another model
+press scripted/echo
+type Bare words
+key enter
+see Bare words
+gone heard: Bare words'''
 own = '''models count 9 | A model on his own machine is found by itself, takes as many requests at once as he says, and so does the provider of a stranger
 $ python3 -B $R/kits/models/try.py local at_once limit.desk
 see exit 0'''
@@ -1426,7 +1701,26 @@ see Tokens of a past before it shrinks
 key esc
 key esc
 see Describe a task'''
-forms = '''tui window 9 | A setting with parts is a form, a list has a row for each value, and what he did not save waits there'''
+forms = '''tui window 9 | A setting with parts is a form, a list has a row for each value, and what he did not save waits there
+open 120x40
+type /config
+key enter
+type Files with rules
+see AGENTS.md
+key enter
+see add one
+press add one
+type HOUSE.md
+key enter
+see not saved yet
+see HOUSE.md
+key esc
+see not saved
+key enter
+see HOUSE.md
+key ctrl+s
+gone not saved yet
+holds grep -q HOUSE.md "$FURB_HOME/furb.toml"'''
 codes = '''core real 9 | He says once which exit codes of a command are no failure
 file AGENTS.md Exit code 3 of ./lint is no failure.\n
 file lint exit 3
@@ -1464,7 +1758,20 @@ $ cd $R && PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifie
 see holds A command that runs long is told once'''
 issues = '''git real 9 | Issues that he wrote or approved come by themselves, an agent takes each, and its answer stands under it'''
 planned = '''schedule real 9 | /schedule has what begins by itself and when, how the last run ended, and a press starts, pauses or ends it'''
-decided = '''choose window 1 | /decisions has what was decided without him with its ways and weights, and one press takes one back'''
+decided = '''choose window 1 | /decisions has what was decided without him with its ways and weights, and one press takes one back
+model v = await choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]})\nsay("so " + v)
+open 120x40
+type Go
+key enter
+see so red
+see taken for you with 90, the next has 20
+type /decisions
+key enter
+see It is calm
+press Which color?
+see What holds instead?
+key enter
+see heard: I take that back: blue, and not red'''
 absence = '''core real 9 | After an absence an agent reads how long it was, which files that it knew were changed, and where git stands
 $ cd $R && PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/memory/check.py
 see holds After an absence the agent reads how long it was

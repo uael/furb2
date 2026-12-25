@@ -15,13 +15,15 @@ use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, value::RawValue};
 use sha2::{Digest as _, Sha256};
-use std::{env, ffi::OsStr, fs::{self, File}, io::Write as _, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, thread, time::{Duration, SystemTime}};
+use std::{env, ffi::OsStr, fs::{self, File}, io::Write as _, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, SystemTime}};
 
 /// The longest wait. The clock of a wait stands still while the machine sleeps, so what is due is looked up again.
 const LOOK: f64 = 10.0;
 /// The seconds between two pictures of what moves by itself, here and where the terminal stands behind ssh.
 const PICTURE: f64 = 1.0 / 30.0;
 const FAR: f64 = 0.1;
+/// After this a person who opens furb reads why nothing stands there yet.
+const LOADS: Duration = Duration::from_millis(300);
 /// A step of the widgets that computes longer than this is cut: about a second.
 const FUEL: u64 = 10_000_000_000;
 /// After so many faults of its widgets, each within so many seconds of the one before, a window ends and says why.
@@ -114,13 +116,13 @@ fn texts(root: &Path) -> Result<[String; 2]> {
 }
 
 /// A sandbox that has seen nothing yet, out of the snapshot of these texts. One that is missing is made, which takes seconds.
-fn fresh(here: &Here<'_>, interpreter: &Interpreter, [kernel, engine]: &[String; 2]) -> Result<Sandbox> {
-  let snapshot = snapshot(here, interpreter.name(), kernel, engine);
+fn fresh(cache: &Path, interpreter: &Interpreter, [kernel, engine]: &[String; 2]) -> Result<Sandbox> {
+  let snapshot = snapshot(cache, interpreter.name(), kernel, engine);
   let sandbox = interpreter.open(&Start { memory: None, snapshot: &snapshot, kernel, engine, chance: 0 })?;
   // The clock of its file says when it was used last. One that is open keeps what it holds, also when its file goes.
   let _old = File::open(&snapshot).and_then(|file| file.set_modified(SystemTime::now()));
   let used = |path: &PathBuf| fs::metadata(path).and_then(|file| file.modified()).ok();
-  let mut all: Vec<PathBuf> = fs::read_dir(&here.place.cache).into_iter().flatten().flatten().map(|one| one.path()).filter(|path| path.file_name().is_some_and(|name| name.to_string_lossy().starts_with("window."))).collect();
+  let mut all: Vec<PathBuf> = fs::read_dir(cache).into_iter().flatten().flatten().map(|one| one.path()).filter(|path| path.file_name().is_some_and(|name| name.to_string_lossy().starts_with("window."))).collect();
   all.sort_by_cached_key(used);
   for old in all.iter().rev().skip(SNAPSHOTS) {
     let _gone = fs::remove_file(old);
@@ -128,24 +130,32 @@ fn fresh(here: &Here<'_>, interpreter: &Interpreter, [kernel, engine]: &[String;
   Ok(sandbox)
 }
 
-fn snapshot(here: &Here<'_>, interpreter: &str, kernel: &str, engine: &str) -> PathBuf {
+fn snapshot(cache: &Path, interpreter: &str, kernel: &str, engine: &str) -> PathBuf {
   let sign = Sha256::new().chain_update(kernel).chain_update([0]).chain_update(engine).finalize();
   let name = sign.iter().take(8).fold(0, |all, byte| all << 8 | u64::from(*byte));
-  here.place.cache.join(format!("window.{name:016x}.{interpreter}"))
+  cache.join(format!("window.{name:016x}.{interpreter}"))
 }
 
 pub(crate) fn open(here: &Here<'_>) -> Result<()> {
-  let cache = &here.place.cache;
+  let place = here.place;
+  let cache = &place.cache;
   fs::create_dir_all(cache).map_err(Fault::at(cache))?;
   // The terminal first, so that what he types meanwhile comes as it was typed.
   let (mut face, link, texts) = ((here.face)()?, Link::start(here.place)?, texts(&here.place.root)?);
   let room = face.room();
-  // To compile the interpreter and to read the widgets for the first time takes seconds, and a screen with nothing on it reads as a crash.
-  if !fs::read_dir(cache).is_ok_and(|all| all.flatten().any(|one| one.file_name().to_string_lossy().starts_with("window."))) {
-    face.does(Act::Waits("Getting furb ready for its first start".to_owned()))?;
-  }
-  let interpreter = Interpreter::new(&here.place.interpreter, cache)?.with_fuel(FUEL);
-  let sandbox = fresh(here, &interpreter, &texts)?;
+  let (told, comes) = mpsc::channel::<()>();
+  // To compile the interpreter takes seconds, once for each build of it, and a screen with nothing on it reads as a crash.
+  let (interpreter, sandbox) = thread::scope(|scope| {
+    let work = scope.spawn(|| {
+      let _ends = told;
+      let interpreter = Interpreter::new(&place.interpreter, cache)?.with_fuel(FUEL);
+      fresh(cache, &interpreter, &texts).map(|sandbox| (interpreter, sandbox))
+    });
+    if comes.recv_timeout(LOADS) == Err(RecvTimeoutError::Timeout) && env::var_os(HANDED).is_none() {
+      face.does(Act::Waits("Getting furb ready".to_owned()))?;
+    }
+    work.join().unwrap_or_else(|_| Err(Fault("the interpreter of the window did not begin".to_owned())))
+  })?;
   let mut window = Window {
     here, session: here.session.to_owned(), interpreter, texts, sandbox, face, painter: Painter::default(), hand: Hand::default(), link, room, row: 0, clock: None, next: Events::default(), cuts: 0, faults: 0, failed: 0.0,
     picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, wrong: String::new(), goes: Goes::On,
@@ -294,7 +304,7 @@ impl Window<'_> {
       return Err(Fault(format!("the window failed {FAULTS} times in a row: {last}\nAll of it stands in {}", faults.display())));
     }
     self.next.0.clear();
-    self.sandbox = fresh(self.here, &self.interpreter, &self.texts)?;
+    self.sandbox = fresh(&self.here.place.cache, &self.interpreter, &self.texts)?;
     self.link.anew();
     self.begin()?;
     self.next.add(&("note", format!("the window failed and began again: {last}")))
