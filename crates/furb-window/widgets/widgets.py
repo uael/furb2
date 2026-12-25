@@ -51,7 +51,7 @@ def screen():
     last = max((n for n, i in enumerate(items) if i.key in had), default=len(items))
     room = [*room[:2], room[2] + [[i.key, node] for i in [*items[last + 1:], *unsent()] if (node := kept_node(i))]]
   if fresh(): return opening(works_, said)
-  over, menu_, sheet_ = over_page(), bool(now.menu), show("sheet")  # one that has the keys covers his draft. What is lifted lies over a menu, so it stands in the flow then
+  over, menu_, sheet_ = over_page(), bool(now.menu), held("sheet")  # one that has the keys covers his draft. What is lifted lies over a menu, so it stands in the flow then
   sheet_ = paged(sheet_, lift=not menu_)
   far, told_ = lambda x: behind_it(x, over), paged(said, lift=True)
   put, page = show("input"), room[2] if room and room[0] == "c" else [room]  # its middle("") takes what is free, so the foot stays down

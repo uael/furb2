@@ -86,8 +86,8 @@ def draft(w): w.type("half a d" + LEFT); w.until("half a d")
 def drafted(w): w.until("half a word"); return "it is in the input"
 def card(w): draft(w); w.type("\t"); w.until("› 1"); w.type("\x1b[B"); w.until("› 2")
 def carded(w): w.until("it got blue"); w.type("wor"); w.until("half a word")
-def form(w): w.type("/config\r"); w.until("type to filter"); w.type("mod"); w.until("Settings +mod")
-def formed(w): w.until("Settings +model"); w.type("\x1b"); w.until("ALL IS SAID|it got|Part")
+def form(w): w.type("/config\r"); w.until("Search settings"); w.type("mod"); w.until("› mod")
+def formed(w): w.until("› model"); w.type("\x1b"); w.until("ALL IS SAID|it got|Part")
 def other(w): w.type("@tests\r"); w.until("← tests"); w.type("go\r"); w.until("The tests are here|heard it"); w.rest(1)
 def othered(w): w.until("still you"); w.rest(1); assert w.rows("select count(*) from entry where kind = 'message' and said like '%still you%'", "tests") == ["1"], "types: the message stands so many times: " + str(w.rows("select count(*) from entry where kind = 'message' and said like '%still you%'", "tests"))
 
