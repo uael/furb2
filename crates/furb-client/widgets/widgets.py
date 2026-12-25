@@ -525,14 +525,20 @@ def stuck():
   if not (those := causes()): return None
   rows = []
   for why, on in [*those.items()][:3]:
-    one = next(iter(on))
+    (said, *steps), one = re.split(r" (?=\d\. )", why), next(iter(on))
     rows += [text((one if len(on) == 1 else many(len(on), "agent"), "bold"), (" cannot go on", "bold"), ("   ", ""), (on[one].get("does") or "try again", "accent", f"tries {one}"), *[("   ", ""), ("change the model", "accent", "key f2")] * (view.agent in on), lead=icon("stuck"), cut=True),
-      text((why, "dim"), lead="  ", most=30 if folds.get("stuck") else 3, on="causes")]
+      text((said, "dim"), lead="  ", most=30 if folds.get("stuck") else 3, on="causes"), *[text(*inline(does, "dim"), *[(way, "accent", f"puts {way}")] * bool(way), lead="  ") for does, way in [re.fullmatch(r"(.*?)((?<= )/\w+ .*)?", step).groups() for step in steps]]]
   return column(*rows, text((f"and {many(len(those) - 3, 'other cause')}", "dim"), lead="  ") if len(those) > 3 else None)
 @click("causes")
 def _(_): folds["stuck"] = not folds.get("stuck")
 @tip("causes")
 def _(_): return [("why they cannot go on", ""), ("   press " + ("folds it" if folds.get("stuck") else "shows all of it"), "faint")]
+@click("puts")
+def _(said):
+  if draft.text: keeps(whole(draft.text))
+  emit("fill", said)
+@tip("puts")
+def _(_): return [("click to put it into the message", "faint")]
 @click("tries")
 def _(agent):
   for on in causes().values():
@@ -1327,7 +1333,7 @@ def hidden(agent):
 def runs():
   """What stands still and needs a person. Who works stands in the foot and the side, so nothing else comes above the input."""
   those = [one for one in (show("stuck"), show("requests")) if one]
-  return column(*those) if those else None
+  return column(*those, *[""] * (me.height >= 20)) if those else None
 
 # A question to people, answered there. The one of the page has the keys while the input is empty, and tab or a click turns it to any.
 

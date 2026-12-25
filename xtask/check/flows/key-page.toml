@@ -10,5 +10,7 @@ steps = [
   "until=to main +groq",
   "keys=who are you<enter>",
   "until=GROQ_API_KEY",
-  "until=console.groq.com",
+  "until=1\\. Make a key at https://console.groq.com/keys\\s+2\\. Save it alone in a file.*\\s+3\\. Name that file: /add_provider groq",
+  "press=/add_provider groq",
+  "until=(?s)3\\. Name that file.*\\n\\W+/add_provider groq key=~/groq.key",
 ]

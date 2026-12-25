@@ -13,6 +13,7 @@ What holds for each provider of models stands in the skill `design-providers`. O
 - A key in a variable goes to the address of its own service alone: a service of the person with the same name and another address does not get it.
 - He pays only for a model that somebody names. `who` asks such a service for its list, which is free, at most once a day.
 - **A provider that furb does not know comes by `/add_provider NAME`** (90): its address and variable are taken once from https://models.dev/api.json, stand in his `furb.toml` where he sees them, and never change by themselves. That each variable of that list serves by itself (0) would send a key to whatever address somebody else's list names today.
+- The steps to a key are numbered in the one sentence that says why, as `1. ..`: the window gives each a row, and the command at the end of one goes into the input by a press (88). A form of its own for a key (55) needs a door for each provider.
 - That list calls some services by other names, as `google` for `gemini`, and says of most in `SERVICES` that they need a program of their own. So a name that furb serves takes the address here (88), and one with a sign-in is refused with the way to `/login`.
 - What a service says of how much a model reads and what a reply cost holds over the same list.
 - xAI and Gemini answer a wrong key with 400 and not 401, so its words are read.

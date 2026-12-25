@@ -91,7 +91,7 @@ def adds(texts, Walk):
     w.give(sets, "it was changed")
   if "zed answers at https://ai.zed.dev/v1 with the key in ZED_KEY. It has 2 models" not in str(w.said) + str(w.furb.inbox): return f"he reads {w.said}"
   w.command("/add_provider zed"); w.give(all_("bash")[0][0], [0, said({"env": "ZED_KEY"}, "no key of zed in the variable ZED_KEY")]); w.give(all_("config")[0][0], "it was changed")
-  if "zed is added and cannot answer yet: no key of zed in the variable ZED_KEY." not in str(w.said) + str(w.furb.inbox): return f"with no key there he reads {w.said}"
+  if "zed is added and cannot answer yet: no key of zed in the variable ZED_KEY" not in str(w.said) + str(w.furb.inbox): return f"with no key there he reads {w.said}"
   w.command("/add_provider zed key=zk-1234")
   if all_("bash") or "a key stands in no message" not in str(w.said) + str(w.furb.inbox): return f"a key in a message leaves open {w.open}"
   w.command("/add_provider zod"); w.give(all_("bash")[0][0], [1, "models.dev lists no provider zod. There are: zed"])

@@ -72,7 +72,6 @@ SERVICES = {
 DEV = 'https://models.dev/api.json'  # an open list of providers, with the address, the variable, the windows and the prices of each
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 SIGN = '. /openrouter_login signs you in'
-FILE = ': /add_provider %s key=~/FILE'  # a variable that is set now reaches no furb that runs already
 HINTS = {401: '%s refuses the key: ', 402: '%s has no credit left: '}
 ENDS = {None: 'the host left before its end', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
 TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs your reply, which is one Python program.', 'parameters': {
@@ -186,7 +185,9 @@ def secret(service, say=None):
   if not found.strip():
     where = '' if place is ROUTER['key'] else ' in the variable ' + place['env'] if 'env' in place else ' in ' + json.dumps(place)
     make, named = service.get('make'), 'env' in place and (service['name'] in SERVICES or 'adds' in service)
-    steps = ('. Make one %s, put it into a file and name that' % make if make else '. Put your key into a file and name it') + FILE % service['name'] if named else '. Make one %s and put it there' % make if make else ''
+    path = '~/%s.key' % service['name']  # a file, since a variable that is set now reaches no furb that runs already
+    todo = ['Make a key %s' % make] * bool(make) + ['Save %s alone in a file, such as %s' % ('it' if make else 'your key', path), 'Name that file: /add_provider %s key=%s' % (service['name'], path)]
+    steps = '. ' + ' '.join('%d. %s' % one for one in enumerate(todo, 1)) if named else '. Make one %s and put it there' % make if make else ''  # the window gives each step a row
     raise Fault('needs a person', 'no key of %s%s%s' % (service['called'], where, SIGN if service['name'] == 'openrouter' else steps))
   return found.strip()
 

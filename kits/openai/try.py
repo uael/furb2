@@ -783,7 +783,7 @@ def by_key(program, folder):
   with open(program, 'w') as file:
     file.write(text.replace(here, 'http://127.0.0.1:%d/v1' % at.server_port))
   it = Mine(program, folder)
-  assert it.who('groq/*') == [{'who': None, 'why': 'no key of groq in the variable GROQ_API_KEY. Make one at https://console.groq.com/keys, put it into a file and name that: /add_provider groq key=~/FILE'}] and not at.asked, it.who('groq/*')
+  assert it.who('groq/*') == [{'who': None, 'why': 'no key of groq in the variable GROQ_API_KEY. 1. Make a key at https://console.groq.com/keys 2. Save it alone in a file, such as ~/groq.key 3. Name that file: /add_provider groq key=~/groq.key'}] and not at.asked, it.who('groq/*')
   it.env['GROQ_API_KEY'] = 'a key'
   assert it.who('groq/*') == [{'who': 'your key of groq', 'why': None, 'has': {'groq/qwen': None}}], it.who('groq/*')
   lines, code, err = it.ask('groq/qwen')
@@ -810,7 +810,7 @@ def by_dev(program, folder):
     file.write(text)
   it = Mine(program, folder)
   tells = lambda *words: subprocess.run([sys.executable, '-B', program, 'provider', *words], env=it.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
-  lacks = 'no key of zed in the variable ZED_KEY. Make one by the guide at https://zed.example/docs, put it into a file and name that: /add_provider zed key=~/FILE'
+  lacks = 'no key of zed in the variable ZED_KEY. 1. Make a key by the guide at https://zed.example/docs 2. Save it alone in a file, such as ~/zed.key 3. Name that file: /add_provider zed key=~/zed.key'
   assert json.loads(tells('zed').stdout) == {'name': 'zed', 'url': url, 'key': {'env': 'ZED_KEY'}, 'lacks': lacks, 'models': ['qwen']}, tells('zed')
   assert json.loads(tells('zed', program).stdout)['lacks'] == '' and 'no key of zed in' in json.loads(tells('zed', program + '.no').stdout)['lacks'], 'a file with a key and one that is not there'
   assert 'lists no provider ze. There are: zed' in tells('ze').stderr and 'own does not speak as OpenAI does' in tells('own').stderr, (tells('ze'), tells('own'))
