@@ -59,7 +59,7 @@ skills = ["team", "rust", "rust-io", "rust-state", "design-log", "testing"]
 [[kits.team.experts]]
 name = "protocol"
 was = ["people"]
-owns = ["crates/furb", "crates/furb-protocol", "kits/invite", "xtask/check/far.py", "xtask/check/doors.py", "xtask/check/sent.py", ".agents/skills/design-people"]
+owns = ["crates/furb", "crates/furb-protocol", "kits/invite", "kits/afar", "xtask/check/far.py", "xtask/check/doors.py", "xtask/check/sent.py", ".agents/skills/design-people"]
 skills = ["team", "rust", "rust-io", "design-people", "kits"]
 
 [[kits.team.experts]]

@@ -133,7 +133,8 @@ enum Goes {
   Out,
   /// The build that stands there now takes the place of this window, a newer one or as he asked.
   Over,
-  /// The person goes on in the session of this id, with the agent of this name or the one that he saw there last, in this terminal.
+  /// The person goes on in the session of this id, with the agent of this name or the one that he saw there last, in this terminal. For one on another machine
+  /// that and its folder stand behind the id, as `furb` takes them.
   To([String; 2]),
   /// He writes his text in his own editor, in this file, and the window begins again behind it.
   Edits(PathBuf),
@@ -401,7 +402,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   if matches!(goes, Goes::Over | Goes::Edits(_)) { slot.leave()?; }
   match goes {
     Goes::Over => again(env::args_os().skip(1), &slot.file("left")),
-    Goes::To([id, agent]) => again(["--in".into(), id.into(), "--agent".into(), agent.into()], &slot.file("left")),
+    Goes::To([id, agent]) => again(["--agent", &agent, "--in"].into_iter().chain(id.splitn(2, ' ')).map(Into::into), &slot.file("left")),
     Goes::Edits(path) => edits(&path),
     Goes::On | Goes::Out => Ok(()),
   }

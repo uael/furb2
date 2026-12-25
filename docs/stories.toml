@@ -724,6 +724,7 @@ lines = [
   { says = "The name that furb gives a session comes within a minute, says in two to four words what it is about, and is never a number.", run = "breaks:names + kit:naming", at = "kits/naming" },
   { says = "A name that he gave to a session stands through each restart and each new furb, and none made by itself takes its place.", run = "breaks:names + breaks:naming", at = "crates/furb" },
   { says = "He puts an agent away from its row, and finds it again under what was put away.", run = "window:asides", at = "kits/projects" },
+  { says = "The sessions of each other machine that he names once stand in the same list with the name of that machine, and one that sleeps is said to be away.", run = "window:lists_far", at = "kits/afar" },
   { says = "A session and its pane have one name: a new name for one is the name of both, and the old one still finds it.", run = "rex + window:one_name", at = "kits/rex" },
   { says = "When he chooses at the input who reads him, the page goes to that agent at once, as after a press in the list of agents.", run = "flows:reader", at = "crates/furb-window/widgets" },
   { says = "An agent that was put away opens again by one press with all that it knew.", run = "flows:away", at = "kits/agents" },
