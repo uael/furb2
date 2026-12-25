@@ -4,7 +4,8 @@ create table if not exists life(
 create table if not exists log(
   row integer primary key, cause integer not null, at real not null, kind text not null, key text unique, said text, long text, undone text, line text) strict;
 create index if not exists kinds on log(kind, row);
-create table if not exists long(digest text primary key, said text not null) strict, without rowid;
+-- With rowids, since a search in a table without them reads each row that it compares whole: ten long texts at ten places of the disk for one.
+create table if not exists long(digest text primary key, said text not null) strict;
 create table if not exists call(name text primary key, row integer not null, state text) strict, without rowid;
 create table if not exists seen(path text primary key, digest text not null) strict, without rowid;
 create table if not exists stood(one integer primary key check(one = 1), row integer not null, texts text not null) strict;

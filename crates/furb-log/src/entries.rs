@@ -163,8 +163,9 @@ pub(crate) fn about(db: &Connection) -> Result<Value> {
 
 pub(crate) fn first(db: &Connection, after: i64) -> Result<Option<(String, Option<String>)>> {
   let who = "json_extract(said, iif(kind = 'message', '$[1]', '$[5]'))";
-  let first = |of: &str| format!("(select row from entry where kind in ('message', 'ask') and row > ?1 and cause = 0 {of} order by row limit 1)");
-  let (person, any) = (first(&format!("and coalesce({who}, '@') glob '@*'")), first(""));
+  let first = |of: &str| format!("(select row from log where kind in ('message', 'ask') and row > ?1 and cause = 0 {of} order by row limit 1)");
+  // Its key says whose a word is. An agent to whom no person spoke had each of its questions read whole at each start.
+  let (person, any) = (first(&format!("and coalesce(key, (select {who} from entry where row = log.row), '@') glob '@*'")), first(""));
   let ask = format!("select cast(json_extract(said, iif(kind = 'message', '$[4]', '$[3]')) as text), {who} from entry where row = coalesce({person}, {any})");
   Ok(db.prepare_cached(&ask)?.query_row([after], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
 }
@@ -172,7 +173,7 @@ pub(crate) fn first(db: &Connection, after: i64) -> Result<Option<(String, Optio
 #[cfg(test)]
 mod tests {
   use crate::tables::{ENTRY, TABLES};
-  use super::WORKS;
+  use super::{WORKS, first};
   use rusqlite::{Connection, StatementStatus};
 
   /// What an agent works with is asked at each of its replies, so it must cost the same after ten answers and settings as after ten thousand.
@@ -198,4 +199,18 @@ mod tests {
     assert_eq!(steps(10), steps(10_000));
   }
 
+  /// A word with a key is not read to find the first one of a person, so a broken one ends nothing.
+  #[test]
+  fn the_first_word_of_a_person_is_found_by_its_key() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(TABLES).unwrap();
+    db.execute_batch(ENTRY).unwrap();
+    db.execute_batch(r#"
+      insert into log(row, cause, at, kind, key, said) values(1, 0, 0, 'ask', 'ask4', '["ask","ask1","str","do it",[],"main"]'), (2, 0, 0, 'message', 'say9', 'broken');"#).unwrap();
+    assert_eq!(first(&db, 0).unwrap(), Some(("do it".to_owned(), Some("main".to_owned()))));
+    db.execute(r#"insert into log(row, cause, at, kind, said) values(3, 0, 0, 'message', '["message","@ann","","","one"]')"#, []).unwrap();
+    db.execute(r#"insert into log(row, cause, at, kind, key, said) values(4, 0, 0, 'message', '@bob 1', '["message","@bob","","","two"]')"#, []).unwrap();
+    assert_eq!(first(&db, 0).unwrap(), Some(("one".to_owned(), Some("@ann".to_owned()))));
+    assert_eq!(first(&db, 3).unwrap(), Some(("two".to_owned(), Some("@bob".to_owned()))));
+  }
 }
