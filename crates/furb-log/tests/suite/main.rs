@@ -106,6 +106,19 @@ fn no_copy_goes_where_one_is_still_read() {
   assert!(log.spare(9000.0).unwrap().is_some(), "no copy comes any more");
 }
 
+/// Each spare is read whole. At one pace for all, the 10 GB of logs of one machine kept its disk busy day and night.
+#[test]
+fn a_large_log_waits_longer_for_its_next_spare() {
+  let path = born("large");
+  let mut log = Log::open(&path).unwrap();
+  hears(&mut log, 1, (None, r#"["message","@ada","","","hi"]"#), &[]);
+  assert!(log.spare(10_000.0).unwrap().is_some());
+  assert!(log.spare(10_700.0).unwrap().is_some(), "a small one waits longer than ten minutes");
+  fs::File::options().append(true).open(&path).unwrap().set_len(100_000_000).unwrap();
+  assert!(log.spare(11_600.0).unwrap().is_none(), "100 MB are read again after 15 minutes");
+  assert!(log.spare(11_800.0).unwrap().is_some(), "100 MB are not read again after 18 minutes");
+}
+
 /// A kill came after a damaged log was set aside and before its spare was back. The agent then read of an empty file alone, and never of what was left.
 #[test]
 fn each_loss_that_nobody_heard_is_named() {

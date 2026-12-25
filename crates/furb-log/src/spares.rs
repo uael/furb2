@@ -19,6 +19,9 @@ use std::{fs::{self, File}, io::{self, ErrorKind}, path::{Path, PathBuf}, sync::
 
 /// The seconds from one spare to the next, while rows come.
 const EVERY: f64 = 600.0;
+/// A proof reads the whole copy, so a large log waits longer: its spares read no more than this many bytes a second. The logs of one machine had
+/// 10 GB, and at one pace for all they kept its disk busy day and night.
+const PACE: f64 = 100_000.0;
 /// So many stand at a time.
 const MOST: usize = 2;
 /// An agent makes fewer rows than this from one spare to the next.
@@ -75,8 +78,13 @@ pub(crate) fn log_or_spare(log: &Path) -> bool { log.exists() || stand(log).unwr
 #[expect(clippy::cast_precision_loss, reason = "a time in whole seconds is exact in it")]
 pub(crate) fn last(log: &Path) -> f64 { spares(log).unwrap_or_default().first().map_or(0.0, |time| *time as f64) }
 
+#[expect(clippy::cast_precision_loss, reason = "a pace needs no exact size")]
 pub(crate) fn take(log: &mut Log, now: f64) -> Result<Option<Spare>> {
-  if (now - log.spared).abs() < EVERY || log.proof.strong_count() > 0 {
+  let past = (now - log.spared).abs();
+  if past < EVERY || log.proof.strong_count() > 0 {
+    return Ok(None);
+  }
+  if past < file(log)?.metadata().map_err(Fault::at(&log.path))?.len() as f64 / PACE {
     return Ok(None);
   }
   log.spared = now;

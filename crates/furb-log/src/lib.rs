@@ -260,7 +260,7 @@ impl Log {
   /// `path` or none.
   pub fn copy(&self, path: &Path, birth: Birth, row: Option<i64>) -> Result<()> { tables::copy(self, path, birth, row) }
 
-  /// Copies the log beside it when the last spare is ten minutes old and nobody holds that [`Spare`] any more. The copy counts only once
+  /// Copies the log beside it when the last spare is ten minutes old, or older for a log above 60 MB, and nobody holds that [`Spare`] any more. The copy counts only once
   /// [`Log::prove`] has read it. One that fails, as on a full disk, is none, and the next one comes in its turn.
   pub fn spare(&mut self, now: f64) -> Result<Option<Spare>> { spares::take(self, now) }
 

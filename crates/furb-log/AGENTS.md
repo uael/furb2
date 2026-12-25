@@ -37,7 +37,7 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 
 ## When the log itself is lost
 
-- An agent goes on from `spares`, two whole clones, the last at most ten minutes old while rows come (92; a second log written along 45, `vacuum into` 60). One counts once another thread read it whole (92; untested 20). With none, people read so once, by the key `log.alone`.
+- An agent goes on from `spares`, two whole clones, the last at most ten minutes old while rows come, or older above 60 MB, at 100 KB of log a second (92; a second log written along 45, `vacuum into` 60). One counts once another thread read it whole (92; untested 20). With none, people read so once, by the key `log.alone`.
 - One function reads the log whole when something went wrong, at a start or as the loop ends, and gives a damaged one another name. From there it is a log that is gone (90; to repair where each reads 40). With no whole spare only a start that cannot open it does so, by `set_aside`, since its agent may still go on with it.
 - The agent hears it by an event with the name of the lost log as its key, so once: what was set aside, what people said since, which jobs ran (90; a row in the spare 35: it plays again as no step).
 - That event stands a million rows on for each `log.lost<time>`, so no name comes twice (92; to search the jobs 50). A damaged log is `log.damaged` until then.
