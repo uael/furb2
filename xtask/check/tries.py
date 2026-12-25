@@ -116,6 +116,30 @@ def once(room):
   if (got := room.tries("crates", "--", "env", "FURB=/usr/bin/true", "sh", "-c", 'echo "$FURB"', FURB=None, PATH=f"{tools}:{os.environ['PATH']}"))[:2] != (0, "/usr/bin/true") or count.read_text() != many: return f"who names his furb waits for the build of another: {got}"
   room.git("checkout", "-q", "crates")
 
+def near(room):
+  """A change with no Rust waits for no build of the Rust that others landed: it stands on the newest main whose furb is built, whole. One with Rust, one that meets what landed since and one that asks for main of now are built."""
+  tools, count = room.at.parent / "tools", room.at.parent / "count"
+  tools.mkdir(); (tools / "cargo").write_text(f'#!/bin/sh\necho built >> {count}; mkdir -p target/release; cat crates/a/*.rs > target/release/furb\n'); (tools / "cargo").chmod(0o755)
+  def lands(**files): room.put(**files); room.git("add", *files); room.git("commit", "-q", "-m", "b", "--", *files); return room.git("rev-parse", "--short=9", "HEAD").strip()
+  (room.at / ".git/info/exclude").write_text("target\n"); (room.at / "crates/a").mkdir(parents=True); rust, other = "crates/a/a.rs", "crates/a/b.rs"
+  stood = room.at / "target/builds" / lands(**{rust: "old", other: ""}); stood.mkdir(parents=True); (stood / "furb").write_text("old"); (room.at / "target/ready").symlink_to(f"builds/{stood.name}")
+  lands(**{rust: "new"}); lands(kept="landed")
+  def plays(*words, code=0):
+    before = count.read_text() if count.exists() else ""
+    got = room.tries(*words, "--", "sh", "-c", f'cat "$FURB" kept mine; exit {code}', FURB=None, PATH=f"{tools}:{os.environ['PATH']}")
+    return *got[:2], (count.read_text() if count.exists() else "") != before, stood.name in got[2], "--new" in got[2]
+  if (got := plays("mine")) != (0, "oldonetwo", False, True, False): return f"a change with no Rust waits for the Rust of others: {got}"
+  if (got := plays("mine", code=3)) != (3, "oldonetwo", False, True, True): return f"a red on an older main does not say so: {got}"
+  if (got := plays("HEAD")) != (0, "newlandedone", True, False, False): return f"who asks for a commit gets another one: {got}"
+  shutil.rmtree(room.at.parent / ".tmp/furbs")
+  if (got := plays("mine", "--new")) != (0, "newlandedtwo", True, False, False): return f"who asks for main of now gets an older one: {got}"
+  if (got := plays("mine")) != (0, "newlandedtwo", False, False, False): return f"main of now is built, and an older one plays: {got}"
+  shutil.rmtree(room.at.parent / ".tmp/furbs"); room.put(kept="mine")
+  if (got := plays("mine", "kept")) != (0, "newminetwo", True, False, False): return f"what landed since at the same lines is lost: {got}"
+  shutil.rmtree(room.at.parent / ".tmp/furbs"); room.git("checkout", "-q", "kept"); room.put(**{other: "own"})
+  if (got := plays("mine", "crates")) != (0, "newownlandedtwo", True, False, False): return f"a change of Rust plays a furb without it: {got}"
+  room.git("checkout", "-q", "crates")
+
 def slow(room):
   """A command that takes too long is stopped with all that it started and says where it stood, one that a person asked for by its head is not, and a daemon that a command left in the copy ends with it."""
   room.program.write_text(re.sub("(?m)^MOST, BUILD = [0-9, ]+", "MOST, BUILD = 3, 6", room.program.read_text()))
@@ -165,6 +189,12 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("what a planted fault leaves unused", once, "if given.plant: os.environ", "if []: os.environ"),
   ("a text of a crate", once, '"crates/*.sql", ', ""),
   ("who names his furb", once, 'and not named(command)', ""),
+  ("a change with no Rust waits", near, "if waits and not given.new", "if [] and not given.new"),
+  ("a red on an older main", near, "of minutes' if code else ''", "of minutes' if [] else ''"),
+  ("who asks for a commit", near, "and not revisions(tree, given.words): at", "and True: at"),
+  ("who asks for main of now", near, "if waits and not given.new", "if waits"),
+  ("main of now is built", near, "(main.parent / \".tmp/furbs\" / parts.rust(tree, before)).exists()", "[]"),
+  ("a change of Rust plays", near, "not same(before, at) or", "[] or"),
   ("goes on, or nobody is told", slow, "MOST + BUILD * cargoes(command)", "MOST + BUILD"),
   ("nothing says where", slow, "if most == MOST: env", "if []: env"),
   ("what a slow command started", slow, "after.ends(run.pid)", "run.kill()"),
@@ -176,7 +206,7 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
 
 def main():
   folder, right = TMP / f"furb-tries/{os.getpid()}", [one.read_text() for one in (PROGRAM, PARTS, AFTER)]
-  plays = [(laws, right) for laws in (files, lines, draft, pair, ends, once, slow)]
+  plays = [(laws, right) for laws in (files, lines, draft, pair, ends, once, near, slow)]
   sound = len(plays)
   for law, laws, old, new in PLANTS:
     if (many := sum(text.count(old) for text in right)) != 1: sys.exit(f"the fault for {law!r} finds its place {many} times")

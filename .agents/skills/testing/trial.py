@@ -31,6 +31,7 @@ Run a command on main with your files over it, and with no open edit of anybody 
         a session of somebody, as `python3 xtask/check/breaks.py` or a criterion. A furb of new Rust takes a minute more.
         Strangers read there the draft, the command and its output. A try that would wait long for a place goes there by itself, and `# here` at its end keeps it here
 It finds by itself which furb the command plays: the newest that landed, or one that it builds when the Rust differs from that, always with the texts of the copy. $FURB names another one.
+A change with no Rust stands on the newest main whose furb is built, half an hour old at most, so it waits for no build of what others landed. The last line says so, and --new takes main of now.
 A copy is a folder try<n> of its own that the next call takes again, so a build after an edit takes seconds. Each call makes it anew from main and your files as they stand then: no work lives in it, and one that rests for hours goes.
 It gives the exit code of the command, and 124 when that did not end in 60 s: then it is stopped with all that it started, and a program in Python says where it stood. Split it, or name fewer cases.
 One that builds by cargo itself has 300 s more. Only a check whose head says `when = "asked"` has no bound, as one that asks a real model. What a command leaves at work in the copy ends with it."""
@@ -59,11 +60,23 @@ def together(revs):
     at = git("commit-tree", tree, "-p", at, "-p", rev, "-m", "to look at").strip()
   return at
 
+def revisions(tree, words):
+  """Which of these words name no path there. A file that you took away is a path too."""
+  return [word for word in words if not (tree / (name := parts.part(word)[0])).exists() and not git("ls-files", "--", name, at=tree)]
+
+def sooner(at, tree):
+  """The same change on the newest main whose furb is built, when it holds no Rust and only the Rust that others landed since asks for a build: that took 284 of the 291 s of such a try. The commit as it came where that saves nothing, or where main changed the same lines since."""
+  main = main_folder(); ready, before = (main / "target/ready").resolve().name, f"{at}^"
+  same = lambda one, other: not subprocess.run(["git", "diff", "--quiet", one, other, "--", *parts.RUST], cwd=tree, capture_output=True).returncode  # a commit that is none differs too
+  if same(ready, before) or not same(before, at) or (main.parent / ".tmp/furbs" / parts.rust(tree, before)).exists(): return at
+  if subprocess.run(["git", "merge-base", "--is-ancestor", ready, before], cwd=tree, capture_output=True).returncode: return at
+  got = subprocess.run(["git", "merge-tree", "--write-tree", f"--merge-base={before}", ready, at], cwd=tree, capture_output=True, text=True)
+  return at if got.returncode else git("commit-tree", got.stdout.split()[0], "-p", ready, "-m", "to look at", at=tree).strip()
+
 def stands(tree, words=(), without=(), over=None):
   """The commit to play: these revisions, or the last one with what is open in this tree, at these paths alone when some are named, and the files of a folder over it. It touches no file and no index there."""
-  known = lambda word: (tree / (name := parts.part(word)[0])).exists() or git("ls-files", "--", name, at=tree)  # a file that you took away is a path too
-  paths = [parts.real(os.path.relpath(pathlib.Path(word).absolute(), tree), tree) for word in words if known(word)]
-  revs = [word for word in words if not known(word)]
+  revs = revisions(tree, words)
+  paths = [parts.real(os.path.relpath(pathlib.Path(word).absolute(), tree), tree) for word in words if word not in revs]
   if revs and (paths or without or over): sys.exit(f"name paths or revisions, and not both: {' '.join(revs)} is no path here")
   if revs: return together(revs)
   without = [parts.real(path, tree) for path in without]
@@ -245,7 +258,7 @@ def main():
   if "--" not in sys.argv or not sys.argv[sys.argv.index("--") + 1:]: sys.exit(__doc__)
   cut = sys.argv.index("--")
   ask = argparse.ArgumentParser(usage=__doc__)
-  ask.add_argument("words", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--over"); ask.add_argument("--since"); ask.add_argument("--cloud", action="store_true"); ask.add_argument("--mac", action="store_true")
+  ask.add_argument("words", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--over"); ask.add_argument("--since"); ask.add_argument("--cloud", action="store_true"); ask.add_argument("--mac", action="store_true"); ask.add_argument("--new", action="store_true")
   given, command = ask.parse_intermixed_args(sys.argv[1:cut]), sys.argv[cut + 1:]
   commands = said(command)
   sent = os.environ.pop("TRY_CLOUD", "")  # cloud.py asks for it, and reads there why nothing ran
@@ -261,6 +274,11 @@ def main():
       pathlib.Path(sent).write_text(str(why)); return 69
   if given.since: return since(given.since, given.words, command)
   if given.plant: os.environ.setdefault("CARGO_BUILD_WARNINGS", "warn")  # what a planted fault leaves unused is no fault of the build
-  with copy(given.words, given.without, given.plant, given.over) as (_, to): return beside(commands, to) if len(commands) > 1 else runs(commands[0], to, readied(commands[0], to)).returncode
+  tree = pathlib.Path(git("rev-parse", "--show-toplevel").strip()); at = now = stands(tree, given.words, given.without, given.over)
+  waits = "FURB" not in os.environ and not all(cargoes(command) or named(command) for command in commands)  # for a furb
+  if waits and not given.new and not given.plant and not revisions(tree, given.words): at = sooner(now, tree)
+  with copy(given.words, given.without, given.plant, given.over, at) as (_, to): code = beside(commands, to) if len(commands) > 1 else runs(commands[0], to, readied(commands[0], to)).returncode
+  if at != now: print(f"[your change stood on {git('log', '-1', '--abbrev=9', '--format=%h of %cd', '--date=format:%H:%M', f'{at}^', at=tree).strip()}, the newest main whose furb is built, since it holds no Rust{'. When it needs what landed after that, say --new before the --: it takes main of now, with a build of minutes' if code else ''}]", file=sys.stderr, flush=True)
+  return code
 
 if __name__ == "__main__": sys.exit(main())
