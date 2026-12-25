@@ -26,6 +26,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Kit | What it gives | At the start |
 |---|---|---|
 | [acp](#acp) | Other agents as models, such as acp/codex or acp/opencode/&lt;its model>: each works in the folder of the session with its own tools, and answers you. | on |
+| adopt | Reads how a project was used with Claude Code, Codex, Cursor or another program, and proposes what furb can take over: you see each change before it is written, and take it back when you like. | on |
 | [afar](#afar) | The sessions of your other machines stand in the list beside those of this one. Name them in the setting: each is asked by ssh, as `furb <machine>:<folder>` does, and one that sleeps is said to be away. | on |
 | [agents](#agents) | Agents beside yours, fresh or a copy of you. | on |
 | ansi | What a command wrote keeps the parts that it colored once you open it, in the quiet colors of furb, on dark and on light paper. | on |
@@ -75,6 +76,8 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [spending](#spending) | What the replies of all sessions cost, today and in the last seven days, who uses up each limit, and a budget at whose end an agent stands still until you say yes. | on |
 | starters | The first page of a session offers what stands open in the folder, such as changes with no commit. A click or ↓ puts one into the input, where you change it before you send it. | on |
 | store | Brings kits from repositories, updates them and takes them away. | on |
+| tailnet | Reach the sessions of this machine from your phone and your other machines, through your own Tailscale network. Nothing of it runs until you turn it on, and no port of this machine opens. | on |
+| tasks | A short list of what people asked for. A proof ends each task, and /goal works until a command ends well. | off |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
 | [theme](#theme) | /theme shows sets of colors, each on the page as you move through them. Every one is for dark and light terminals, and a kit or your furb.toml can add more. | on |
 | transcript | /export copies all that was said in a view as Markdown, with who said what and each program. | on |
@@ -279,6 +282,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Setting | What it does | At the start |
 |---|---|---|
 | `kits.theme.colors` | The theme of each window: furb, catppuccin, gruvbox, nord, rose-pine, tokyo-night, two-hues, mono, or one that a kit or you add. /theme shows them on the page before you choose. Each follows the paper of your terminal, dark or light, and is made to be read there. two-hues keeps blue and orange apart from each other for eyes that mix up red and green | `"furb"` |
+| `kits.theme.motion` | Whether words of work glow and signs of work turn. With still nothing moves by itself, and the words and the seconds say what works. | `"full"` |
 | `kits.theme.own` | Colors of yours, laid over each set and seen as you save, such as ["accent=#ff8800", "you=#9ab8f0/#2c5fb3"], where the second one is for light paper. The names are ink, accent, you, good, bad, warn, keyword, string, number, call, rose and link | `[]` |
 | `kits.theme.themes` | Themes that you add to the list of /theme, such as { name = "Dawn", colors = ["accent=#ff8800/#b04a00"] }. A color that you leave out comes from the others or from furb | `[]` |
 

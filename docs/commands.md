@@ -27,7 +27,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/copy` | Copy the last thing that an agent said. A drag of the mouse copies any part, and /copy again takes what was copied last |  |
 | `/cost` | See the tokens that were used. What each agent used on each model | agents |
 | `/decisions` | Look at what was decided, and take another way | choose |
-| `/demo` | Watch one real piece of work with each step in plain words, no account needed | demo |
+| `/demo` | Watch one real piece of work, with each step in plain words and no account needed | demo |
 | `/dictate` | Dictate, and choose how: with no word it opens the settings | dictation |
 | `/discussions` | See what is said at lines. What is still open at a line, a file or a command | discussions |
 | `/doctor` | See what does not work here, and repair it by one press | doctor |
@@ -35,17 +35,18 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/goal` | Work until a command ends well. Each time the agent comes to rest the command runs, until it succeeds | wishes |
 | `/graph` | See all agents as one graph: who began whom, who asks whom, and what runs in each | graph |
 | `/help` | See what you can do here, with its key, and find the rest by a few letters |  |
-| `/history` | Search what you sent in this project, and put it into the input again. ctrl+r does the same | projects |
+| `/history` | Search what you sent, in all sessions of this project, and put it into the input again. ctrl+r does the same | projects |
 | `/image` | Put an image into the message: that of the clipboard, or the file at a path on this machine | sight |
+| `/import` | Bring a project from Claude Code, Codex, Cursor or another program. Each change is shown before it is written, and undo takes them back | adopt |
 | `/improve_work` | Improve how the work is done. An agent finds why things take many tries, changes what causes it, and goes on by itself each day | learn |
 | `/install` | Add a kit from a repository. By owner/repo or any address of git, and it is on at once | store |
-| `/invite` | Invite a guest. He comes in through ssh, by his name on GitHub or his public key | invite |
+| `/invite` | Invite a guest. By his name on GitHub or his public key through ssh, or by his login at Tailscale | invite |
 | `/issues` | Take work from the issues. Each one that is yours or that you marked with 👍 gets an agent on a branch of its own | git |
 | `/keys` | Show what each key does, find one by its words, and press it | shortcuts |
 | `/kits` | See what furb can do here, each power as a kit, and turn it on or off | starters |
 | `/later` | Put a question off. It stays open, and you are not asked again until you take it up | choose |
 | `/login` | Sign in to a provider of models, or see where you are signed in |  |
-| `/machines` | Choose the machine on which a new session begins, or go back to this one | afar |
+| `/machines` | Choose another machine, on which a new session begins, or go back to this one | afar |
 | `/made` | See what was changed in furb here, to keep, alter or drop each | store |
 | `/mcp` | List MCP servers and sign in. What each server gives the agent, and a page to sign in where one asks for it | mcp |
 | `/members` | Say who takes part, who is here, since when each other one is gone, and what each may do | invite |
@@ -54,14 +55,14 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/pause` | Pause the agent. It and those that it began ask no model until /resume or your next word | agents |
 | `/plan` | Think first and change nothing. The agent only thinks and answers until /plan no | plan |
 | `/queue` | Leave a message for later. The agent gets it once nothing runs any more | followups |
-| `/quote` | Take points of the last answer into your message, with room for your words below each | excerpts |
+| `/quote` | Quote points of the last answer, in your message with room for your words below each | excerpts |
 | `/read_only` | Let the agent change no file. It only reads and looks until /read_only no | guard |
 | `/recap` | See what happened since a moment. What was done, what is in work and what waits for you | agents |
-| `/refresh` | Begin this window anew at once, with your message and your place as they are. f7 does the same |  |
+| `/refresh` | Refresh this window, with your message and your place as they are. f7 does the same |  |
 | `/rename` | Rename an agent. It stays the same agent, with its past and its work | agents |
 | `/rename_session` | Rename this session. Its older name still finds it | naming |
 | `/repair_furb` | See how furb repairs itself | improve |
-| `/restart` | Begin the program of this session again, as when it does not answer. Its agents go on where they were |  |
+| `/restart` | Restart this session, as when it does not answer. Its agents go on where they were |  |
 | `/resume` | Go on after a pause. The paused agent works again, and so do those that it began | agents |
 | `/rewind` | Go back to an earlier moment | rewind |
 | `/schedule` | See or plan what begins later. The agent wakes at that time, once or again and again | schedule |
@@ -69,6 +70,9 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/skills` | List or search the skills. Which are on, or all that is said of those that a word finds | skills |
 | `/spending` | See what all sessions cost. Today or in the last days, at list price | spending |
 | `/stop` | End what runs: one call by its name, all that an agent does, or everything |  |
+| `/tailnet` | Open sessions from other devices. A phone or another machine comes through Tailscale. on signs this machine in, end refuses one device | tailnet |
+| `/task` | Put a task on the list | tasks |
+| `/tasks` | See the tasks. What waits for you, what is open and what is done | tasks |
 | `/theme` | Choose the colors of the window. Each set shows on the page as you move to it, enter keeps it and esc goes back | theme |
 | `/trend` | See whether the agent gets better. The time and the tokens of each commit, and how many needed a repair soon after | learn |
 | `/unsay` | Take back your last message. As long as no reply has begun on it, nobody reads it | rewind |
