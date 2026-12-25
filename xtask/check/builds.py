@@ -161,10 +161,14 @@ def moves(s, wrong):
   good = s.until("build at work", 60, lambda: s.note().get("good")); s.shut = 0
   if s.put(newer, same=True) != good: wrong.append("the program has another name, so this proves nothing")
   app, was = s.folder / "app2", s.folder / "app1"
-  s.until("the texts of the other folder", 60, lambda: all(s.held()[kit] == (app / path).read_text() for kit, path in NEWER.items()))
+  s.until("the other folder", 60, lambda: s.note()["root"] == str(app.resolve()))
+  def taken():
+    """An agent at rest gave back its place, and takes the texts of now as it wakes."""
+    s.answers(f"at {time.time()}"); return all(s.held()[kit] == (app / path).read_text() for kit, path in NEWER.items())
+  s.until("the texts of the other folder", 60, taken)
   if s.shut: wrong.append(f"the door was shut for {s.shut * 1000:.0f} ms, so the session began again")
   if (note := s.note())["good"] != good or note["root"] != str(app.resolve()): wrong.append(f"the session notes {note}")
-  s.answers("second"); s.end(); shutil.rmtree(was)
+  s.end(); shutil.rmtree(was)
   s.start(); s.answers("last")
 
 def soon(s, wrong):
