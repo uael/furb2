@@ -6,6 +6,7 @@ HIS = {"queue": "", "unqueue": "/queue some"}  # a person alone leaves a message
 WORDS = {("unqueue", "id"): ("1", 1)}
 WAKES = ("/queue ",)
 PLANTS = [
+  ("the agent reads the command during its work", "  inbox[:] = [t for t in inbox if t[0] != program.get()]", "  pass"),
   ("it comes in the middle of the work", '@on("rest")\ndef _gives', '@on("call", "rest")\ndef _gives'),
   ("it comes right after a stop", 'or _own["held"] or not room', "or not room"),
   ("it never comes after a stop", 'if kind == "reply": _holds(False)', "pass"),
@@ -41,6 +42,13 @@ def after(texts, Walk):
   w.give(_open(w, "reply")[0], ["say('painted')", 100])
   if _said(w)[-2:] != ["paint it", "then dry it"]: return f"after the first it read {_said(w)}"
   if [one for how in _tells(w) for one in how["those"]]: return f"it still waits: {_tells(w)}"
+
+def unread(texts, Walk):
+  """What waits is in nothing that the agent reads during its work, nor that it was taken back."""
+  w = _works(texts, Walk); w.command("/queue paint it"); w.command("/queue dry it"); w.command("/unqueue 1")
+  if got := [t for t in w.furb.history + w.furb.inbox if "paint" in t[1] or "queue" in t[1]]: return f"during its work it reads {got}"
+  w.give(_open(w, "bash")[0], [0, "made"])
+  if "paint it" in _reads(w) or _said(w)[-1:] != ["dry it"]: return f"after its work it reads {_said(w)}"
 
 def at_rest(texts, Walk):
   """Of an agent at rest it is an ordinary message."""
@@ -78,7 +86,7 @@ def rewound(texts, Walk):
     w.furb.me.followups["those"] = one; w.open.clear(); w.step("back", row, "script", [], {"to": row, "said": said})  # the memory of that moment
     if (got := [" ".join(one["text"].split()) for how in _tells(w) for one in how["those"]]) != want: return f"back before {said!r} a window reads that {got} wait"
 
-SCENES = {"he goes back to before it": rewound, "two that wait": after, "an agent at rest": at_rest, "a stop": stopped, "one that he takes back": taken, "a copy": copied}
+SCENES = {"he goes back to before it": rewound, "two that wait": after, "an agent at rest": at_rest, "a stop": stopped, "one that he takes back": taken, "nothing of it during the work": unread, "a copy": copied}
 
 def waits(w):
   """alt+enter leaves a message for after the work: it stands above the input, also after a kill, the arrow up takes one back, and the other comes once the work is done."""

@@ -13,6 +13,7 @@ def queue(message: str):
   if not message.strip(): raise Refused("write what the agent shall get after its work: /queue <message>")
   _own.update(of=me.name, count=_own["count"] + 1, held=False)
   _own["those"].append({"id": _own["count"], "who": p.who, "text": message})
+  _unread()
   _shows()
   if asks["room"].state == "rests": start(_gives)  # a command of a person is no work, so no rest follows it
 
@@ -22,7 +23,12 @@ def unqueue(id: int):
   if not one: raise Refused("Too late: the agent has this message already, or somebody took it back")
   if (p and p.who or me.name) != one["who"]: raise Refused(f"{one['who']} wrote this message, so only {one['who']} takes it back")
   _own["those"].remove(one)
+  _unread()
   _shows()
+
+def _unread():
+  """The agent reads no line of this command: it would begin the message during its work and get it once more after it, or do what was taken back."""
+  inbox[:] = [t for t in inbox if t[0] != program.get()]
 
 def _shows(gave=None):
   """What waits, as one open call that each window reads. It is no question and belongs to no ask, so none waits for it. The one that was just given stands in it, since no line of the session has that as his message."""

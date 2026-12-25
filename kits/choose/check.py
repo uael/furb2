@@ -14,6 +14,7 @@ PROGRAMS = [
   "choose('which', ['a'], best='b')", "choose('which', [])", "choose('which', ['a'], within=5)", "choose('which', ['a', 'b'], best=['a', 'b'])", "choose('which', ['a'], to='agent1')",
 ]
 PLANTS = [
+  ("a choice that is his alone needs what is recommended", "(his or many and told)", "(many and told)"),
   ("he is asked though one answer leads by far", '<= lead and weights', '<= 0 and weights'),
   ("a close one is taken", 'settings["lead"] <= lead', 'settings["lead"]'),
   ("a light one is taken", "weights[best[0]] >= 70 else 0", "weights[best[0]] >= 7 else 0"),
@@ -112,7 +113,7 @@ def leads(texts, Walk):
   w, those = asked(f"await choose('Which?', {far})")
   if those or "GOT a" not in _read(w): return f"he is asked {those} though one leads by 55, and the agent reads {_read(w)[-200:]}"
   if w.clock is not None: return "a clock runs for what was taken"
-  for code, more in (f"choose('Which?', {close})", {}), ("choose('Which?', {'a': [65, 'x'], 'b': [30, 'y']})", {}), (f"choose('Which?', {far}, his=True)", {}), (f"choose('Which?', {far}, many=True)", {}), (f"choose('Which?', {far})", {"lead": 0}), (f"choose('Which?', {far}, best='b')", {}):
+  for code, more in (f"choose('Which?', {close})", {}), ("choose('Which?', {'a': [65, 'x'], 'b': [30, 'y']})", {}), (f"choose('Which?', {far}, his=True)", {}), ("choose('Which?', {'a': [50, 'x'], 'b': [50, 'y']}, his=True)", {}), (f"choose('Which?', {far}, many=True)", {}), (f"choose('Which?', {far})", {"lead": 0}), (f"choose('Which?', {far}, best='b')", {}):
     if len(asked(code, **more)[1]) != 1: return f"he is not asked by {code} with {more}"
   w = _away(texts, Walk); _does(w, f"print('GOT', await choose('Which?', {far}, his=True))")
   if _asked(w) or "GOT" in _read(w).replace("print('GOT'", "") or "only he may allow this" not in _read(w): return f"what he alone may allow leaves {_asked(w)} while he is away, and reads {_read(w)[-300:]}"

@@ -521,9 +521,15 @@ async def drop_wish(id, why=""):
   await _load()
   if not _person() and _named(_all(), id).get("report") and why.strip(): return await _set(id, "dropped", why=why.strip(), refused=True)
   if not _person():
+    if _TOOK.search(why) and (said := _last_said()): why = said
     try: _speaker(why)
     except Refused as x: raise Refused(f"{x}\nOnly his own words take it off. When it wanted no more than an answer, and you gave it, it is done: await prove_wish({_id(id)!r}, 'true', 'your answer in one sentence')")
   return await _set(id, "dropped", why=why)
+
+_TOOK = re.compile(r"(?i)\b(took|takes?|taken|taking)\b.*\bback\b|\bwithdr[ae]w")
+def _last_said():
+  """What a person said last: an agent that says `they took it back` in its own words means that message, and the list keeps his."""
+  return next((t[1] for t in reversed(history + inbox) if _teller(t)), "")
 
 async def reopen_wish(id, why=""):
   """Open a wish again that was done or dropped, or that no longer holds always."""
