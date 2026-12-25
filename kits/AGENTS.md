@@ -30,7 +30,7 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 - A hook on `kit` runs once for each kit, and a landing gives an agent all of them again: ask its first word for the names that concern yours. What looks at the disk hears `look`. A call with `before_reply=True` holds each reply, also the one to a person: `before_reply=2` lets go after two seconds.
 - A hook on `command` begins after the command, and a call that it makes goes by the door of a person alone, which is red in `commands`. Let the verb find out that what it read is old, as `_load` in `kits/wishes/agent.py`.
 - A program ends with no event: a hook on the `done` of its reply waits by `await asyncio.wait([running[id]])`. One that seeks an agent at rest looks again while `running` holds one, as `_over` in `kits/choose/agent.py`. At rest means that `room.unread` is false.
-- No hook hears `answered`: the kernel makes it `done`, and his words come as `@ada about ask9: ..`, `_replied` in `kits/wishes/agent.py`. For days no answer of his was kept.
+- No hook hears `answered`: the kernel makes it `done`, and his words come as `@ada about ask9: ..`, `_replied` in `kits/wishes/agent.py`.
 - A command with no `to` goes to the agent that was spoken to last, so an act on the whole session needs a door of its own.
 - `add_done_callback` on a call counts as somebody who waits, so its end is told to nobody. Begin what follows in its `made`, as `_lies` in `kits/choose/agent.py`.
 - `loop().call_later(seconds, f)` with an async `f` runs nothing: `lambda: start(f)`. Judge again when it fires, and know the newest timer by a count and never by its time.
@@ -48,4 +48,4 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 ## Programs and landings
 
 - After a landing your session runs the older kit until its link `.build` leads to the new one, often after some minutes, and an agent at rest takes it only with its next event, while an open window takes the new `window.py` at once: a repair that needs both is not with him until then.
-- The same small change in each kit brings the rules of each folder into your past: let a `fork()` write it.
+- The same small change in each kit brings the rules of all, 30,000 tokens, in a draft too: let a script loop over `kits/*/kit.toml` and name no folder.

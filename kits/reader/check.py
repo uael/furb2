@@ -24,6 +24,7 @@ PLANTS = [
   ("a name that says secret gives its value", "  if _SECRET.search(name): return kind\n", ""),
   ("a part whose name says secret gives its value", "_holds(k, x)[:120]", "_holds('', x)[:120]"),
   ("what a class says of itself runs", "else kind.__name__", "else repr(v)"),
+  ("a reply that Python cannot read breaks it", "  except SyntaxError: pass", "  except KeyError: pass"),
   ("a program that waits is told as over", "  if task := running.get(id): await asyncio.wait([task])\n", ""),
 ]
 
@@ -46,7 +47,14 @@ def tells_once(texts, Walk):
   if fault := next((t[1] for t in w.furb.history + w.furb.inbox if "Error" in t[1] and t[0][:5] != "reply"), ""): return fault
 
 
-SCENES = {"what a program bound is told": tells_once}
+def half(texts, Walk):
+  """A reply that ends within a statement raises for the agent alone: this kit tells no window of it and does not fail."""
+  w = Walk(texts, ["reader"]); w.step("ask", "ask99", "int", "work", [])
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["total = 6\nrows = (", 100]); w.step("tick")
+  read = [t for t in w.furb.history + w.furb.inbox if t[0] == "_bound"]
+  if read: return f"the hook fails: {read}"
+
+SCENES = {"what a program bound is told": tells_once, "a reply ends within a statement": half}
 
 
 def leads(w):

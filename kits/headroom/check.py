@@ -8,6 +8,7 @@ PLANTS = [
   ("one with the older settings goes on", "if a.what[1][0] != command: a.cancel()", "pass"),
   ("one of an older text goes on", 'a.kit == "headroom" and "/headroom.py" in a.what[1][0]', "a.what[1][0].startswith(_START)"),
   ("each text of a kit begins one more", "next((a for a in mine if a.what[1][0] == command), None)", "None"),
+  ("a command that the agent holds is not found", 'getattr(name, "id", name)', "name"),
   ("a run begins it again for ever", "if ended is not None and not ended.code: return", "pass"),
 ]
 
@@ -42,7 +43,15 @@ def guards(texts, Walk):
   w.give(w.runs()[0], [0, "a run guards no machine"])
   if w.runs() or w.clock is not None: return "it comes again in a run"
 
-SCENES = {"the program that looks after the machine runs once": guards}
+def goes_first(texts, Walk):
+  """A command that a person waits for goes first, named by the agent or held by it: its folder gets the mark that the guard reads."""
+  w = Walk(texts, ["headroom"]); w.say("")
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["a = bash('make')\nfull_pace('bash77')\nfull_pace(a)", 100])
+  made = next(n for n, a in w.open.items() if a[0] == "bash" and a[2][0] == "make")
+  marks = [a[2][0] for a in w.open.values() if a[0] == "bash" and a[2][0].startswith("touch ")]
+  if marks != [f'touch "$TMPDIR/../jobs/{name}/ahead"' for name in ("bash77", made)]: return f"it marks {marks}"
+
+SCENES = {"the program that looks after the machine runs once": guards, "a command goes first": goes_first}
 
 @contextlib.contextmanager
 def alone(w):

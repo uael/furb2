@@ -64,6 +64,7 @@ PLANTS = [
   ("an expert leaves the list after his answer", "  if _me(): me.kept = True", "  pass"),
   ("each agent stays as an expert does", "  if _me(): me.kept = True", "  me.kept = True"),
   ("a person reads nothing of what slows all", 'if got.get("slower"): start(', 'if False: start('),
+  ("what is mended counts on", '"pace", *[repaired] * bool(repaired)', '"pace"'),
   ("the owner of the tools hears nothing", "and tools != _me() and", "and False and"),
 ]
 
@@ -187,6 +188,10 @@ def tells(texts, Walk):
   if _all(w).count("the expert of src/store") != 1: return f"he reads who he is {_all(w).count('the expert of src/store')} times"
   _does(w, "forget([], 'short')"); _files(w); w.say("")
   if _all(w).count("the expert of src/store") != 1: return "after a compaction he does not know what is his"
+  _does(w, "print(await pace('the build'))"); [n] = _open(w, "bash")
+  if not w.open[n][2][0].endswith("/team.py pace 'the build'"): return f"what is mended is told by {w.open[n][2][0]}"
+  w.give(n, [0, "The last 20 landings"]); w.say("")
+  if "The last 20 landings" not in _all(w): return "who asks how fast the work goes reads nothing"
   _does(w, "await report_delay('the build')"); [n] = _open(w, "bash"); w.give(n, [0, json.dumps({"loud": "the build: 15 minutes"})]); _live(w, "dx")
   if not any(to == "dx" and "15 minutes" in text for to, text in w.says): return "the owner of the tools hears nothing"
   _does(w, "await report_delay('the build')"); [n] = _open(w, "bash"); w.give(n, [0, json.dumps({"slower": "the build: 20 minutes"})]); _live(w, "dx")

@@ -166,6 +166,10 @@ def stuck(texts, Walk):
   if "check" in _does(w, "say('I wait')") or len(_asked(w)) != 1: return f"while he thinks open is {w.open}"
   w.give(_asked(w)[0], "go on")
   if not _replies(w) or "People were asked, and say: go on" not in _told(w)[-1]: return f"his word does not go on with it: {_told(w)}"
+  w = _begun(texts, Walk); w.command("/goal check"); _ends(w, 1)
+  for n in range(6): _round(w, 1, "red") if not _asked(w) else None
+  w.give(_asked(w)[0], None, "Refused: nobody answers"); _ends(w)
+  if _replies(w) or any(name == "_rests" for name, _ in w.furb.history + w.furb.inbox): return f"a question that nobody answers sets the agent to work: {w.furb.inbox}"
 
 def halts(texts, Walk):
   """After a stop a goal rests until somebody speaks. A copy has none of it, and one that was dropped runs no more."""
@@ -197,6 +201,15 @@ def lasts(texts, Walk):
   w = _begun(texts, Walk, {"by": "main"}); _does(w, "await task('Red door', 'x')\nsay('later')"); _does(w, "say('ok')"); w.command("/forget keep=[] in short"); _ends(w)
   if not any("You work on: Red door." in text for text in _told(w)): return f"after a compaction one with a task of its own reads {_told(w)}"
 
+def reads(texts, Walk):
+  """tasks() gives each open one with all that people said of it and who has it, with every also what is over and why, and says so when none is open."""
+  disk = {PATH: _line("Red door", words=["paint it", "the frame\ntoo"], result="It is red", notes=["from the older list"]) + _line("Oil the hinge", "t2") + _line("Blue gate", "t3", ended=9, state="dropped", by="@ada", why="no gate")}
+  w = _begun(texts, Walk, disk=disk); _does(w, "kept = [await tasks(), await tasks(every=True)]\nsay('read')"); some, every = w.furb.names["kept"]
+  if some != "- Red door [t1, waits for the word of a person, agent1]\n  > paint it\n  > the frame too\n  from the older list\n  It is red\n- Oil the hinge [t2, open, agent1]\n  > his words": return f"it reads {some!r}"
+  if every != some + "\n- Blue gate [t3, dropped, agent1]\n  > his words\n  no gate": return f"with every it reads {every!r}"
+  w = _begun(texts, Walk); _does(w, "kept = await tasks()\nsay('read')")
+  if w.furb.names["kept"] != "No task is open.": return f"with none it reads {w.furb.names['kept']!r}"
+
 def shares(texts, Walk):
   """Two agents change the list at once, and a line that somebody broke by hand is never lost."""
   class Quick(Walk):
@@ -209,6 +222,8 @@ def shares(texts, Walk):
   broken = _line("Red door") + "{by hand\n"
   w = _begun(texts, Walk, disk={PATH: broken}); _does(w, "await task('Blue gate', 'x')")
   if w.disk[PATH] != broken or "line 2 of .furb/tasks.jsonl is no task" not in _read(w): return f"a broken line leaves {w.disk[PATH]!r}"
+  w = _begun(texts, Walk); _does(w, "await task('Red door', 'x')\nbox = asyncio.Event()\nasyncio.create_task(box.wait())"); w.disk[PATH] += "{by hand\n"; _does(w, "say('later')")
+  if _replies(w) or any(name == "_rests" for name, _ in w.furb.history + w.furb.inbox): return f"a line that broke meanwhile is told at rest: {w.furb.inbox}"
 
 def places(texts, Walk):
   """The list stands in the folder of git, for a worktree in that of its main folder, and in the project only for who has it there."""
@@ -263,7 +278,7 @@ def comes_back(texts, Walk):
   _does(w, "await task('Soft hinge', proof='test hinge')\nawait task('Soft hinge', 'and it creaks')\nsay('once more')")
   if got() != [3, 2]: return f"a task that was done and opened again counts as {got()}"
 
-SCENES = {"the rounds of a task": comes_back, "a proof ends a task": proves, "a person looks": looks, "an agent rests": rests, "a goal is reached": reaches, "a goal is stuck": stuck, "a goal is stopped": halts, "a later session": lasts, "two at once": shares, "where it stands": places, "the older list comes over": moves}
+SCENES = {"the rounds of a task": comes_back, "a proof ends a task": proves, "a person looks": looks, "an agent rests": rests, "a goal is reached": reaches, "a goal is stuck": stuck, "a goal is stopped": halts, "a later session": lasts, "the list is read": reads, "two at once": shares, "where it stands": places, "the older list comes over": moves}
 
 # In the real window: what waits for him stands first, what he types finds or adds one, and each act of his shows at once and stands in the list.
 

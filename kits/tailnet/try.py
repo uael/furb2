@@ -88,6 +88,7 @@ class Machine:
     self.at = world.base / name; self.home = self.at / "furb"; self.room = self.at / "room"
     for one in self.home, self.room: one.mkdir(parents=True)
     (self.at / ".cache").mkdir(); (self.at / ".cache/furb-v2").symlink_to(world.ready)  # what a first start makes, once for all homes
+    (self.home / "furb.toml").write_text("kits.invite.on = true\n")
     (self.home / "furb").symlink_to(FURB); (self.home / "tailnet").mkdir(mode=0o700)
     self.node = str(self.home / "tailnet/node"); shutil.copy2(world.node, self.node)
     (self.home / "tailnet/node.of").write_text(world.digest)
