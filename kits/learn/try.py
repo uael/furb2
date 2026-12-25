@@ -35,6 +35,10 @@ def commit(at, title, **files):
   subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@b.c", "-c", "commit.gpgsign=false", "commit", "-qm", title], check=True, env=dict(os.environ, GIT_COMMITTER_DATE="@%d +0000" % at, GIT_AUTHOR_DATE="@%d +0000" % at))
   return subprocess.run(["git", "rev-parse", "HEAD"], check=True, stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
 
+def count(program, name, hours, things=()):
+  got = subprocess.run([sys.executable, "-B", str(program), "log", name, str(hours)], input=json.dumps(things), stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+  return got.stdout.strip() if not got.returncode else got.stderr.strip()
+
 def look(program, things=()):
   got = subprocess.run([sys.executable, "-B", str(program), "log"], input=json.dumps(things), stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
   assert not got.returncode, got.stderr[-400:]
@@ -120,7 +124,22 @@ def busy(program, now):
   text = out.getvalue()
   assert text.startswith("This machine is too busy") and "0 of" not in text and "Fixed soon" not in text and "| Commits | Tokens each | Minutes each | Changed" in text, text
 
-CASES = commits, answers, grows, everybody, busy
+def changed(program, now):
+  """Each change of how all work stands there with its number before and after. One of the four numbers is counted over the hours that are asked for, and where nothing was counted it is no zero."""
+  subprocess.run(["git", "init", "-q"], check=True)
+  log = Log("log"); log.put(now - 900, "created", "born", "me", "opus"); log.reply(now - 890, 60, 1000); log.born("born")
+  assert "Changes to how" not in subprocess.run([sys.executable, "-B", str(program), "log"], input="[]", stdout=subprocess.PIPE, universal_newlines=True).stdout
+  t = int(now) - 20 * HOUR
+  commit(t - 40 * HOUR, "feat: old", z="a line that is old\n"); commit(t, "feat: one", a="the first line of it\n"); commit(t + HOUR, "fix: One holds", a="the first line is right\n")
+  got = [count(program, *words) for words in (("repaired", 24), ("repaired", 90), ("minutes", 24), ("rounds", 24, [[now - 9, 4, 0], [now - 9, 1, 2], [t - 9 * HOUR, 9, 9]]), ("again", 24, [[now - 9, 4, 0], [now - 9, 1, 2]]), ("rounds", 24), ("minutes", 2), ("repaired", 2))]
+  assert got == ["50.0", "33.3", "60.0", "2.5", "50.0", "Nothing of this kind was counted in the last 24 hours.", *["Nothing of this kind was counted in the last 2 hours."] * 2], got
+  row = lambda what, after, at, **more: json.dumps(dict({"what": what, "number": "repaired", "undo": "u", "hours": 48, "at": at, "before": 30, "after": after}, **more)) + "\n"
+  pathlib.Path("../changes").write_text(row("a | b", None, now - 60) + row("c", None, 9) + row("d", None, 9) + row("d", 12.5, 9) + row("e", 30, 9) + row("f", 31, 9, gone=True, number="count `x`"))
+  look(program); rows = look.here[0]
+  due = time.strftime("looks again %d %b %H:%M", time.localtime(now - 60 + 48 * HOUR))
+  assert [[one[0], *one[2:]] for one in rows[-5:]] == [["a b", "30", due], ["c", "30", "could not be counted"], ["d", "30", "12.5, so it stays"], ["e", "30", "30, to be taken away"], ["f", "30", "31, taken away"]] and [one[1] for one in rows[-2:]] == ["Commits repaired, of 100", "`count x`"], rows
+
+CASES = commits, answers, grows, everybody, busy, changed
 def played(case, text):
   with tempfile.TemporaryDirectory() as room:
     here, program = os.getcwd(), pathlib.Path(room) / "look.py"
@@ -144,6 +163,9 @@ PLANTS = [
   (answers, "a question of a kit is a piece of work", " and words[2] not in own", ""),
   (grows, "a row that came while the log was read breaks the look", 'db.execute("begin")', "pass"),
   (busy, "a git that took too long counts as no repair", "except OSError: return", "except (OSError, subprocess.TimeoutExpired): return"),
+  (changed, "a change that left the number as it was stays", 'after < row["before"]', 'after <= row["before"]'),
+  (changed, "what nobody counted is zero", "if made else None", "if made else 0"),
+  (changed, "a number is taken over all that there is", "since = now - hours * 3600", "since = 0"),
   (answers, "one context is compared with itself", "if len(every) < 2:", "if False:"),
 ]
 

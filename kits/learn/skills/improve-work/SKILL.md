@@ -46,7 +46,7 @@ More checks, reviews and rules are seldom the answer, since most of these things
 
 ## 4. Change three things at most
 
-The causes that cost the most over all of them, one change for each, the same day. Code before a tool, a tool before a text. Before you make it, write down which number must move, from what, to what, and when you look again. Try it on the old cases first: it must find what they missed, and stay silent where nothing was wrong. Say it when you could not. A number of one thing moves by chance, so count over several. What did not move its number by then goes away again.
+The causes that cost the most over all of them, one change for each, the same day. Code before a tool, a tool before a text. Before you make it, name the number that it shall lower: `print(await try_change("A fresh look before anything is called done", "repaired", "take that line out of the skill team"))`. It is counted now and again after two days with no model, you are woken only when it is not lower, and then the change goes away again. Try it on the old cases first: it must find what they missed, and stay silent where nothing was wrong. Say it when you could not. A number of one thing moves by chance, so count over several.
 
 You may change instructions, skills and tools, pause, end, split or begin agents, and stop all of them when it goes on better after that. You need nobody's yes, and ask who knows a part only where you are not sure. Three things hold:
 - Before an agent ends, what it has open and what it owes has a new holder by name. A stop has its reason and its end written before.
@@ -55,7 +55,7 @@ You may change instructions, skills and tools, pause, end, split or begin agents
 
 ## 5. Go on
 
-`print(await trend())` begins with four numbers of all work, by the day or the week, and asks no model: the rounds until a person takes a thing, how often he came back to one, how many commits were repaired soon, and the minutes until then. Put a def of yours around it, and `await schedule(numbers, every="day", at="08:00")` runs it and wakes you only when it returns words: let it do so when a number got worse or a day of yours to look again has come.
-Keep them, the causes and the changes in one file, `$TMPDIR/../work.md`, and tell people only what changed for them.
+`print(await trend())` begins with four numbers of all work, by the day or the week, and asks no model: the rounds until a person takes a thing, how often he came back to one, how many commits were repaired soon, and the minutes until then. Put a def of yours around it, and `await schedule(numbers, every="day", at="08:00")` runs it and wakes you only when it returns words: let it do so when a number got worse. Below them it shows people each change of `try_change()` with its number before and after.
+Keep the causes in one file, `$TMPDIR/../work.md`, and tell people only what changed for them.
 
 With one agent and little work there is nothing to stand back from: read the one thing that came back, change what let it happen, and end.

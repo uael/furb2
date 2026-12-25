@@ -256,7 +256,34 @@ print(await trend())""", 100])
   w.give(first("bash"), [0, "**All work here**"])
   if "**All work here**" not in str(w.furb.inbox + w.furb.history): return "the agent does not read the numbers"
 
-SCENES = {"the numbers of all work": numbered, "a word in the logs": seeks, "one who improves the work": improves, "an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
+def judges(texts, Walk):
+  """A change is counted before and after with no model: one that lowered its number wakes nobody, one that did not wakes its agent with the way back, and one with nothing to lower is refused."""
+  code = pathlib.Path((lambda: 0).__code__.co_filename).with_name("skills").joinpath("improve-work/logs.py").read_text()
+  w = Walk(texts, ["learn", "schedule"]); w.step("ask", "ask9", "int", "work", []); kept, told = [], lambda: "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+  def runs(*values):  # the end of each command: a count, or a row that is kept
+    values = [*values]
+    while name := next((n for n, a in w.open.items() if a[0] == "bash"), None):
+      asked = w.open[name][2]
+      if "changes" not in asked[0]: w.give(name, [0, values.pop(0)])
+      elif "cat >>" in asked[0]: kept.append(json.loads(asked[1])); w.give(name, [0, ""])
+      else: w.give(name, [0, "".join(json.dumps(row) + "\n" for row in kept)])
+  reply = lambda program: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [program, 100])
+  reply(code + """
+print(await try_change('one', 'count doors', 'git revert 1'))
+print(await try_change('two', 'repaired', 'git revert 2', after='1d'))
+print('three', await try_change('three', 'count none', 'x'))"""); runs("12 lines\n9", "40.0", "0")
+  if [(row["what"], row["hours"], row["before"], row["after"]) for row in kept] != [("one", 48, 9, None), ("two", 24, 40, None)]: return f"it keeps {kept}: {told()[-900:]}"
+  if "nothing can lower it" not in told(): return "a number that is zero is taken"
+  w.now += 86401; w.step("tick"); runs("41.5")
+  if "This change lowered nothing: two. repaired was 40 and is 41.5. Take it away now: git revert 2." not in told(): return f"its agent reads {told()[-900:]}"
+  if not any(a[0] == "reply" for a in w.open.values()): return "nobody is woken"
+  reply("await took_away('two')\nawait took_away('nine')"); runs()
+  if kept[-1].get("gone") is not True or "no change has these words. There are: one; two" not in told(): return f"what is gone is kept as {kept[-1]}: {told()[-600:]}"
+  if any(a[0] == "reply" for a in w.open.values()): reply("pass")
+  w.now += 86401; w.step("tick"); runs("8")
+  if (kept[-1]["what"], kept[-1]["after"]) != ("one", 8) or "lowered nothing: one" in told(): return f"a change that helped is kept as {kept[-1]}"
+
+SCENES = {"a change that lowers nothing goes away": judges, "the numbers of all work": numbered, "a word in the logs": seeks, "one who improves the work": improves, "an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
 
 def steps_back(w):
   """A look at what slows the work is one row that says what the agent did, and a press names the files."""

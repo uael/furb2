@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""look: whether the work of all in this folder gets better, and that of one agent from one compaction to the next, as Markdown for a person and for the agent. The only word is the path of its log, and stdin holds each thing that a person took, as [when, rounds, how often he came back to it].
+"""look: whether the work of all in this folder gets better, and that of one agent from one compaction to the next, as Markdown for a person and for the agent. The first word is the path of its log, and stdin holds each thing that a person took, as [when, rounds, how often he came back to it]. With two words more, as `repaired 48`, it prints that one number of all work over the last 48 hours.
 
 A piece of work is a commit that a command of the agent made: its hash stands in what the command wrote, and its time lies within the run. An agent that commits nothing is measured by its answers.
 Repaired is one whose lines a later fix took away or changed within SOON. Each piece gets that long, so one that landed just now makes no agent look better than it is.
@@ -129,16 +129,46 @@ def numbers(things, when, bad, now):
   if not shown: return ""
   lines = ["**All work here**", "", "| | %s |" % " | ".join(day(at) + (" to " + day(at + 6 * DAY)) * (long > 1) for at in begins), "|---|%s" % ("--:|" * len(begins))] + ["| %s | %s |" % (name, " | ".join(row)) for name, row in shown.items()]
   if not things: lines += ["", "How many rounds a thing takes comes here with the first one that ends on the list of what people want."]
-  return "\n".join(lines) + "\n\n**This agent**\n\n"
+  return "\n".join(lines)
+
+NAMES = {"rounds": "Rounds until a thing is taken", "again": "Things that he came back to, of 100", "repaired": "Commits repaired, of 100", "minutes": "Minutes until a repair"}
+def number(name, hours, things, when, bad, now):
+  """One of the four over the last hours, for who wants to see whether a change lowered it. None where nothing was counted."""
+  since = now - hours * 3600
+  taken, made = [one for one in things if one[0] >= since], [one for one, at in when.items() if at >= since and now - at >= SOON]
+  mended = [bad[one] / 60 for one in made if one in bad]
+  if name == "rounds": return statistics.mean(n for _, n, _ in taken) if taken else None
+  if name == "again": return 100 * sum(n > 0 for *_, n in taken) / len(taken) if taken else None
+  if name == "repaired": return 100 * len(mended) / len(made) if made else None
+  return statistics.median(mended) if mended else None
+
+def changes(path, now):
+  """What somebody changed in how all work, each with the number that it shall lower, as try_change() of the skill improve-work wrote it. A later row of the same change stands for the earlier one."""
+  rows = {}
+  try:
+    with open(path, encoding="utf-8") as file:
+      for row in map(json.loads, file): rows.pop(row["what"], None); rows[row["what"]] = row
+  except FileNotFoundError: return ""
+  plain = lambda text: re.sub(r"[`|\s]+", " ", text).strip()
+  lines = ["**Changes to how all work**", "", "| Change | It shall lower | Before | After |", "|---|---|--:|---|"]
+  for row in [*rows.values()][-8:]:
+    due, after = row["at"] + row["hours"] * 3600, row["after"]
+    if after is None: told = time.strftime("looks again %d %b %H:%M", time.localtime(due)) if now < due + 3600 else "could not be counted"
+    else: told = "%g, %s" % (after, "so it stays" if after < row["before"] else "taken away" if row.get("gone") else "to be taken away")
+    lines.append("| %s | %s | %g | %s |" % (plain(row["what"]), NAMES.get(row["number"]) or "`%s`" % plain(row["number"])[:60], row["before"], told))
+  return "\n".join(lines)
 
 def main():
-  now, db = time.time(), opened(sys.argv[1])
+  now, things, one = time.time(), json.loads(sys.stdin.read() or "[]"), sys.argv[2:]
   try: when = {one: int(at) for one, at in (line.split(" ") for line in git("log", "--no-merges", "--since=%d" % (now - OLDEST), "--format=%H %ct").splitlines())}
-  except subprocess.TimeoutExpired: return print(SLOW)
-  every = spans(db, when.items())
-  db.close()  # what comes takes long, and an open read keeps the log of an agent at work from being cut
+  except subprocess.TimeoutExpired: return sys.exit(SLOW) if one else print(SLOW)
+  if not one: db = opened(sys.argv[1]); every = spans(db, when.items()); db.close()  # what comes takes long, and an open read keeps the log of an agent at work from being cut
   try: bad = repaired(now - OLDEST)
   except subprocess.TimeoutExpired: bad = None
-  print((SLOW + "\n\n") * (bad is None) + numbers(json.loads(sys.stdin.read() or "[]"), when, bad, now) + told(every, bad, when, now, os.getcwd() + "/"))
+  if one:
+    got = sys.exit(SLOW) if bad is None else number(one[0], float(one[1]), things, when, bad, now)
+    return sys.exit("Nothing of this kind was counted in the last %s hours." % one[1]) if got is None else print("%.1f" % got)
+  head = [part for part in (SLOW * (bad is None), numbers(things, when, bad, now), changes(os.path.dirname(os.path.realpath(sys.argv[1])) + "/../changes", now)) if part]
+  print("\n\n".join([*head, *["**This agent**"] * bool(head), told(every, bad, when, now, os.getcwd() + "/")]))
 
 if __name__ == "__main__": main()
