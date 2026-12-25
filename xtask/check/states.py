@@ -197,9 +197,9 @@ def serves(door, page, life):
   door.listen(); threading.Thread(target=all_, daemon=True).start()
 
 def ten(now):
-  """A zone in which it is ten o'clock in this minute, so no hour on the screen differs from one run to the next. `date` knows no seconds of a zone."""
+  """A zone in which it is ten o'clock in this minute, so no hour on the screen differs from one run to the next. `date` knows no seconds of a zone, and on Linux no name of one with under three letters: it took UTC then, and the hour of a limit changed with each minute."""
   off = int(now % 86400) // 60 - 600
-  return f"X{'-' * (off < 0)}{abs(off) // 60}:{abs(off) % 60:02}"
+  return f"TEN{'-' * (off < 0)}{abs(off) // 60}:{abs(off) % 60:02}"
 
 def steady(hand, seconds=2.4):
   """The screen with each cell at rest, where a sign that turns is the same in each image, and the cells over which a light went meanwhile."""
