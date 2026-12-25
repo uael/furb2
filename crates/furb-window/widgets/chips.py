@@ -24,7 +24,7 @@ def label_of(kind, what, there, name=""):
   if kind == "picture" and not name:
     count = next(n for n in range(1, 1000) if not any(f"image-{n}." in one for one in there))
     name = f"image-{count}.{IMAGE.search(what)[1].lower().replace('jpeg', 'jpg')}"
-  said = (("▣ " + name) if kind == "picture" else "≡ " + titled(what)).replace(" ", "\u00a0")
+  said = (("⊡ " + name) if kind == "picture" else "≡ " + titled(what)).replace(" ", "\u00a0")
   return next(one for one in (said, *(f"{said}\u00a0·{n}" for n in range(2, 1000))) if one not in there or there[one][1] == what)
 
 @functools.lru_cache(200)

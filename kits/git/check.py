@@ -516,7 +516,7 @@ def talks(w):
   w.until(r"(?s)twice\(\)\s.*lines 2 to 4.*why twice\?.*for the lock.* return 1")
   x, y = w.find(r"−   twice"); w.press(x + 4, y); w.until("ask here"); w.type("a"); w.until("Ask at src/log.py:2(?!-)"); w.type("is it gone?\r")
   w.until(r"(?s)with lock\(\):.*− twice\(\).*is it gone\?.*for the lock.*once\(\)")
-  w.press(*w.find("/src/|src/(?=log)")); w.until("Ask at src(?!/)"); w.type("what is it for?\r"); w.until(r"(?s)▰ \S*src +all of the folder.*what is it for\?.*for the lock.*log.py")
+  w.press(*w.find("/src/|src/(?=log)")); w.until("Ask at src(?!/)"); w.type("what is it for?\r"); w.until(r"(?s)◧ \S*src +all of the folder.*what is it for\?.*for the lock.*log.py")
   x, y = w.find(r"\+     twice"); w.press(x + 6, y); w.until("d settle"); w.type("d"); w.until(r"\A(?![\s\S]*why twice)"); w.until("is it gone")
   x, y = w.find(r"\+   with lock"); w.press(x + 4, y); w.until("d settle"); w.type("J"); w.until("esc clear"); w.type("\r"); w.until("About .*src/log.py:2-3"); w.type("one name\r"); w.until("send 1 comment")
   w.type("\x1b"); w.until("to main +script")

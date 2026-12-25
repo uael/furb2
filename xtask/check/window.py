@@ -417,8 +417,8 @@ def chips(w):
   (w.room / "some_file.txt").write_text("")
   for name in "a shot.png", "b.JPEG": (w.base / name).write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==") + name.encode())  # two images, since one digest has one name
   w.until("to main +script"); w.type("see \x1b[200~" + "\n".join(f"line {n}" for n in range(12)) + "\x1b[201~"); w.until("see ≡.12.lines")
-  w.type(f"\x1b[200~{w.base}/a\\ shot.png\x1b[201~"); w.until("▣.image-1.png"); assert "line 7" not in w.text() and "shot.png" not in w.text(), w.text()
-  w.type(f"\x1b[200~{w.base}/b.JPEG\x1b[201~"); w.until("▣.image-2.jpg"); w.type("\x7f\x7f"); w.rest(0.4); assert "image-2" not in w.text(), w.text()
+  w.type(f"\x1b[200~{w.base}/a\\ shot.png\x1b[201~"); w.until("⊡.image-1.png"); assert "line 7" not in w.text() and "shot.png" not in w.text(), w.text()
+  w.type(f"\x1b[200~{w.base}/b.JPEG\x1b[201~"); w.until("⊡.image-2.jpg"); w.type("\x7f\x7f"); w.rest(0.4); assert "image-2" not in w.text(), w.text()
   w.type("and @some_f"); w.until("some_file.txt"); w.type("\toh"); w.until("some_file.txt oh"); w.rest(3); w.kill(); w.open(); w.until("some_file.txt oh"); w.type("\r"); w.until("heard")
   [said] = [one for one in w.said() if "see" in one]
   assert re.fullmatch('see <pasted lines="12">\n' + "\n".join(f"line {n}" for n in range(12)) + r"\n</pasted> !\[[^\]]*/a shot\.png\]\([^)]*/furb/images/[0-9a-f]{64}(\.jpeg)?\.png\) and @some_file\.txt oh", said), said
@@ -660,9 +660,9 @@ def people(w):
       w.rest(0.1)
     else: raise AssertionError(f"no agent began:\n{w.text()}")
     before = replies()
-    bob.type("@every"); bob.until("☺ everyone +all who are here"); bob.type("\t"); bob.until("┃ @everyone\n"); bob.type("lunch?"); bob.until("to @everyone"); bob.type("\r")
+    bob.type("@every"); bob.until("◉ everyone +all who are here"); bob.type("\t"); bob.until("┃ @everyone\n"); bob.type("lunch?"); bob.until("to @everyone"); bob.type("\r")
     w.until("bob to everyone"); w.until("lunch\\?")
-    w.type("@bo"); w.until("☺ bob +guest, here"); w.type("\x15")
+    w.type("@bo"); w.until("◉ bob +guest, here"); w.type("\x15")
     w.type("mine"); two.type("second"); bob.type("his")
     w.until("┃ mine"); two.until("┃ second"); bob.until("┃ his")
     for one in w, two, bob: one.rest(0.8)
@@ -905,7 +905,7 @@ def wishes(w):
   w.type("Make a.txt. Always write short texts. And paint it blue.\r")
   w.until("(?m)^    no proof yet")
   w.until("2 wishes"); w.until("∞ holds always")
-  def names(): return re.search(r"(?m)^ *[☐∞✓✗] +(wish|rule)\d", w.text())
+  def names(): return re.search(r"(?m)^ *[□∞✓✗] +(wish|rule)\d", w.text())
   assert not names(), w.text()  # a name such as wish1 is for commands
   assert not re.search(r"list\.toml|\d writes?", w.text()), w.text()  # what the kit keeps for itself is no work to look at
   w.type("go\r"); w.until("(?m)^    proved"); w.until("● Make a.txt"); w.until("(?m)^ +Open a.txt"); w.until("✓ done"); w.rest(0.5)

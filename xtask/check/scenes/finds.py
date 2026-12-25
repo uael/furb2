@@ -11,11 +11,11 @@ def finds(w):
   w.resize(66, 40)
   w.until("Describe a task, or ask anything"); w.type("go\r"); w.until("They are here")
   for letters, row in {
-    "winwid": r"≡ window/widgets\.py", "lo/li": r"≡ crates/log/src/lib\.rs", "cral": r"▰ crates/log/", "winn": "◇ winner +agent", "./": r"▰ \./crates/", "../": r"▰ \.\./room/",
-    "~/": r"▰ ~/\w", "/": r"▰ /\w", ".": r"▰ \.agents/", ".ag": r"▰ \.agents/",
+    "winwid": r"≡ window/widgets\.py", "lo/li": r"≡ crates/log/src/lib\.rs", "cral": r"◧ crates/log/", "winn": "◇ winner +agent", "./": r"◧ \./crates/", "../": r"◧ \.\./room/",
+    "~/": r"◧ ~/\w", "/": r"◧ /\w", ".": r"◧ \.agents/", ".ag": r"◧ \.agents/",
   }.items():
     w.type("@" + letters); w.until(rf"(?m)^ *{row}"); w.type("\x15"); w.until("Describe a task|Message main")
-  w.type("@crat"); w.until("▰ crates/\n"); w.type("\r"); w.until(r"(?s)▰ crates/log/\n.*@crates/\s"); w.type("\r"); w.until(r"(?s)▰ crates/log/src/\n.*@crates/log/\s")
+  w.type("@crat"); w.until("◧ crates/\n"); w.type("\r"); w.until(r"(?s)◧ crates/log/\n.*@crates/\s"); w.type("\r"); w.until(r"(?s)◧ crates/log/src/\n.*@crates/log/\s")
   w.type("\x15"); w.until("Message main"); w.type("@docs/\r"); w.until(r"(?m)^\W*@docs/wide-window\.md *$")  # an enter right behind it sends no half of a path, and takes the first row once that is here
   w.type("\x15"); w.until("Message main"); w.type("@docs/"); w.until(r"(?s)≡ docs/wide-window\.md.*@docs/\s")
   w.press(*w.find(r"≡ docs/wide-window\.md")); w.until(r"(?m)^\W*@docs/wide-window\.md *$")

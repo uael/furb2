@@ -86,18 +86,18 @@ def drops(w):
   shot = w.base / "a shot [1].png"; shot.write_bytes(drawn(40, 20)); (w.base / "bad.png").write_bytes(b"no image")
   drop = lambda path: w.type("\x1b[200~" + re.sub(r"([ \[\]])", r"\\\1", str(path)) + "\x1b[201~")
   w.until("to main +script"); w.type("look at this"); drop(shot)
-  w.until("look at this ▣.image-1.png"); w.rest(3)
-  w.kill(); w.open(); w.until("look at this ▣.image-1.png")
-  drop(shot); w.until("image-1.png ▣.image-2.png"); w.type("\x7f\x7f"); w.until(r"image-1.png *\n")
+  w.until("look at this ⊡.image-1.png"); w.rest(3)
+  w.kill(); w.open(); w.until("look at this ⊡.image-1.png")
+  drop(shot); w.until("image-1.png ⊡.image-2.png"); w.type("\x7f\x7f"); w.until(r"image-1.png *\n")
   (w.base / "room/assets").mkdir(exist_ok=True); (w.base / "room/assets/logo.png").write_bytes(drawn(40, 20))
-  drop("assets/logo.png"); w.until("image-1.png ▣.image-\\d.png"); w.type("\x7f\x7f"); w.until(r"image-1.png *\n")  # the path of git status
+  drop("assets/logo.png"); w.until("image-1.png ⊡.image-\\d.png"); w.type("\x7f\x7f"); w.until(r"image-1.png *\n")  # the path of git status
   drop(w.base / "bad.png"); w.until("no image: "); w.until("bad.png"); w.type("\x7f" * (len(str(w.base / "bad.png")) + 1))
   w.type(" and say its color\r"); w.until("it came as 1 image between look at this and and say its color"); w.until("Message main")
   phone, go, bin_ = w.base / "phone.png", w.base / "go", w.base / "bin"; phone.write_bytes(drawn(1179, 2556)); (w.base / "light.png").write_bytes(drawn(720, 1560)); bin_.mkdir(exist_ok=True)
   for name in "sips", "magick", "convert":
     (bin_ / name).write_text(f'#!/bin/sh\nfor last; do :; done\nuntil [ -e "{go}" ] || [ ! -d "{w.base}" ]; do sleep 0.3; done\ncp "{w.base}/light.png" "$last"\n'); (bin_ / name).chmod(0o755)
   w.kill(); w.env, w.size, w.raw, w.terminal = {**w.env, "PATH": f"{bin_}:{os.environ['PATH']}"}, (100, 44), b"", "kitty(0.41.1)"; w.open(); w.until("to main +script")
-  w.type("name it "); drop(phone); w.until("name it ▣.image-\\d.png"); end = time.monotonic() + 60
+  w.type("name it "); drop(phone); w.until("name it ⊡.image-\\d.png"); end = time.monotonic() + 60
   while not any(one[2] == phone.read_bytes() for one in w.images().values()): assert time.monotonic() < end, "the picture does not stand before it is made smaller"; w.rest(0.1)
   w.type("for me\r"); w.until("(?s)name it.*for me.*Message main"); w.rest(1)
   assert "between name it" not in w.text(), "the model was asked before the image was there"
@@ -107,14 +107,14 @@ def drops(w):
 def many(w):
   """He drops twenty-four pictures at once: each of them reaches the model."""
   for n in range(24): (w.base / f"p{n}.png").write_bytes(drawn(40, 20 + n))
-  w.until("to main +script"); w.type("\x1b[200~" + " ".join(str(w.base / f"p{n}.png") for n in range(24)) + "\x1b[201~"); w.until("▣.image-24.png")
+  w.until("to main +script"); w.type("\x1b[200~" + " ".join(str(w.base / f"p{n}.png") for n in range(24)) + "\x1b[201~"); w.until("⊡.image-24.png")
   w.type(" all\r"); w.until("24 of 24 pictures stand", 60)
 
 def sees(w):
   """He names an image by @ behind the command: the list of files opens there, and the agent has the image once in its next turn."""
   (w.base / "room/shot.png").write_bytes(drawn(40, 20))
   w.until("to main +script"); w.type("go\r"); w.until("(?m)^ +I got 0 images[.]"); w.type("/view_image @sho"); w.until("shot[.]png"); w.type("\t"); w.until("/view_image @shot[.]png"); w.type("\r"); w.until("40x20")
-  w.type("/image sho"); w.until("shot[.]png"); w.type("\t\r"); w.until("▣.image-1.png"); w.type("\x15")  # that of the window offers them too
+  w.type("/image sho"); w.until("shot[.]png"); w.type("\t\r"); w.until("⊡.image-1.png"); w.type("\x15")  # that of the window offers them too
   w.type("look\r"); w.until("(?m)^ +I got 1 image[.]")
 
 def looked(w):

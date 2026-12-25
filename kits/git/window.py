@@ -252,13 +252,13 @@ def code_line(n, r, lit, number, wide, **more):
   mate = own.mates.get(name(r)) if sign in "+-" else None
   new = None if mate is None else changed(said, mate)
   inks = part([[p, s or "dim"] for p, s in pieces] if sign == " " else inked(pieces, look_, new), new, (wide - 8) * (max(3, me.height // 4) if on else 1))
-  return text(*inks, lead=[(f"{number or '':>5} ", "accent aside" if on or lit else "faint aside", f"noting {n}"), ({"-": "−", "…": "⋮"}.get(sign, sign) + " ", look_ + " aside")], char=True, cut=not on, fill="mark" if on or lit else {"+": "plus", "-": "minus"}.get(sign, ""), on=f"change {n}", **more)
+  return text(*inks, lead=[(f"{number or '':>5} ", "accent aside" if on or lit else "faint aside", f"noting {n}"), ({"-": "−", "…": "┆"}.get(sign, sign) + " ", look_ + " aside")], char=True, cut=not on, fill="mark" if on or lit else {"+": "plus", "-": "minus"}.get(sign, ""), on=f"change {n}", **more)
 
 def drawn(n, r, wide, lit):
   """One row of the diff, with what is said at it."""
   sign, number, said, path = r
   on = n == view.pick
-  if sign == "d": return column(text(("▰ " + path, "bold"), ("  all of the folder", "faint"), lead=("  ", ""), cut=True, fill="mark" if on else "", on=f"change {n}"), *talked(r))
+  if sign == "d": return column(text(("◧ " + path, "bold"), ("  all of the folder", "faint"), lead=("  ", ""), cut=True, fill="mark" if on else "", on=f"change {n}"), *talked(r))
   if sign == "f":
     rows, shut = [x for x in own.rows if x[3] == path], path in view.shut
     more, less = sum(x[0] == "+" for x in rows), sum(x[0] == "-" for x in rows)
@@ -266,7 +266,7 @@ def drawn(n, r, wide, lit):
     folder, _, file = path.rpartition("/") if said == path else ("", "", said)
     counts = [(f"  {many(open_, 'discussion')}", "dim")] * bool(open_ and shut) + [(f"  {many(written, 'comment')}", "warn")] * bool(written)
     return column(text(*[(folder + "/", "dim", f"changed folder {folder}")] * bool(folder), (file, "bold"), (f"  +{more}", "good") if more else "", (f"  −{less}", "bad") if less else "", *counts, lead=("▸ " if shut else "▾ ", "accent" if on else "faint"), cut=True, fill="mark" if on else "", on=f"change {n}"), *([] if shut else talked(r)))
-  if sign == "…" and not number and said == "image": return row(text(" " * 6 + "⋮ ", w=8, on=f"change {n}", fill="mark" if on else ""), box(picture(there(path), "open the image"), edge="none", grow=True))
+  if sign == "…" and not number and said == "image": return row(text(" " * 6 + "┆ ", w=8, on=f"change {n}", fill="mark" if on else ""), box(picture(there(path), "open the image"), edge="none", grow=True))
   return column(code_line(n, r, lit, number, wide), *talked(r))
 
 def beside(line, rows, wide, marked):

@@ -4,7 +4,7 @@ eye.py and flows.py call it, and it draws what a scene kept by `w.shown(name)` w
   uv run -q --no-project xtask/check/paint.py FOLDER        each screen there, as NAME.png beside its NAME.json
   uv run -q --no-project xtask/check/paint.py --control     each kind of sign is drawn, and a planted fault of each kind is seen
 
-FURB_FONT names the font of your terminal, a .ttf whose other weights stand beside it. With none it takes the first of FONTS that this machine has.
+Each image is drawn in JetBrains Mono, which terminals bring along: the first image brings it into a folder of the cache, and installs nothing. Where no network gives it, it says so and takes the first of FONTS that this machine has. FURB_FONT names another one, a .ttf whose other weights stand beside it.
 What an image cannot tell: how a font looks at the size and on the glass of a person. An image that a program gives to the terminal shows where images holds it."""
 # /// script
 # requires-python = "==3.14.*"
@@ -12,16 +12,19 @@ What an image cannot tell: how a font looks at the size and on the glass of a pe
 # [tool.furb.paint]
 # when = "change"
 # on = "mac"
-# reads = []
+# reads = ["crates/furb-window/widgets", "kits/*/window.py"]
 # args = ["--control"]
 # ///
-import functools, glob, io, json, os, re, sys, unicodedata
+import ast, functools, glob, hashlib, io, json, os, pathlib, re, sys, unicodedata, urllib.request
 import freetype, pyte, uharfbuzz
 from PIL import Image, ImageDraw, ImageFont
 import motion
 
-HOME = os.path.expanduser("~")
-FONTS = [os.environ.get("FURB_FONT", ""), f"{HOME}/Library/Fonts/FiraCodeNerdFontMono-Regular.ttf", f"{HOME}/Library/Fonts/JetBrainsMono-Regular.ttf", "/System/Library/Fonts/Menlo.ttc", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"]
+HOME, ROOT = os.path.expanduser("~"), pathlib.Path(__file__).resolve().parents[2]
+MENLO = "/System/Library/Fonts/Menlo.ttc"
+FONTS = [f"{HOME}/Library/Fonts/JetBrainsMono-Regular.ttf", MENLO, "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"]
+COMMON = "https://github.com/JetBrains/JetBrainsMono/raw/v2.304/fonts/ttf/JetBrainsMono-"
+SUMS = {"Regular": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f", "Bold": "5590990c82e097397517f275f430af4546e1c45cff408bde4255dad142479dcb", "Italic": "9d0a1f7a708e6af183f1193b7e81d40da294f5c67682c085d8401c60aac8ded4"}
 REST = [*sorted(glob.glob("/Applications/*.app/Contents/Resources/*hostty*/**/*Symbols*-Regular.ttf", recursive=True), reverse=True), *[f"/System/Library/Fonts/{name}" for name in ("Apple Symbols.ttf", "Apple Braille.ttf", "Hiragino Sans GB.ttc", "Supplemental/Arial Unicode.ttf", "Supplemental/STIXTwoMath.otf")], *glob.glob("/usr/share/fonts/**/*CJK*Regular*", recursive=True)]
 EMOJI = "/System/Library/Fonts/Apple Color Emoji.ttc"
 PAPER = {False: "#14191f", True: "#f4f4f4"}  # the ground and the ink of a dark and of a light terminal
@@ -36,11 +39,24 @@ def look(screen):
 
 # Signs of a font.
 
+def common():
+  """The path of JetBrains Mono in the cache, brought once, or none with a line that says why: a window judged in the font of one machine looks wrong to all others."""
+  folder = pathlib.Path(HOME, ".cache/furb-v2/fonts")
+  try:
+    for weight, sum_ in SUMS.items():
+      if (path := folder / f"JetBrainsMono-{weight}.ttf").exists(): continue
+      with urllib.request.urlopen(f"{COMMON}{weight}.ttf", timeout=10) as got: data = got.read()
+      if hashlib.sha256(data).hexdigest() != sum_: raise OSError(f"{path.name} has another content than it should")
+      folder.mkdir(parents=True, exist_ok=True)
+      (new := folder / f"{path.name}.{os.getpid()}").write_bytes(data); new.replace(path)
+    return str(folder / "JetBrainsMono-Regular.ttf")
+  except OSError as why: print(f"JetBrains Mono did not come, so this image has another font: {why}", file=sys.stderr)
+
 @functools.cache
 def faces():
   """Each font as its three weights: plain, bold, italic. One that has no italic leans, as a terminal makes it."""
   made = []
-  for path in [next((p for p in FONTS if p and os.path.exists(p)), None), *REST]:
+  for path in [os.environ.get("FURB_FONT") or common() or next((p for p in FONTS if os.path.exists(p)), None), *REST]:
     if not path: continue
     bold = path.replace("-Regular", "-Bold")
     italic = path.replace("-Regular", "-Italic")
@@ -56,6 +72,21 @@ def colored(sign): return os.path.exists(EMOJI) and (ord(sign[0]) >= 0x1F300 or 
 def has(sign):
   """Which font has a sign, or none."""
   return None if colored(sign) else next((n for n, one in enumerate(faces()) if one[0].get_char_index(ord(sign[0]))), None)
+
+ALONE = "‖"  # Menlo lacks it and macOS draws it in one cell from another font. No sign that both have says that something is paused
+def sources(): return {str(p.relative_to(ROOT)): p.read_text() for p in [*ROOT.glob("crates/furb-window/widgets/*.py"), *ROOT.glob("kits/*/window.py")]}
+def strange():
+  """The signs in the code of the window that JetBrains Mono or Menlo lacks, with their places. A terminal takes such a one from another font, where it is wider than its cell or stands askew. What a terminal draws itself, emojis and the signs of a script are none."""
+  fonts, found = [faces()[0][0], *([freetype.Face(MENLO)] if os.path.exists(MENLO) else [])], []
+  for path, code in sources().items():
+    tree = ast.parse(code)
+    told = {id(n.body[0].value) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and isinstance(n.body[0], ast.Expr)}
+    for n in ast.walk(tree):
+      if not isinstance(n, ast.Constant) or not isinstance(n.value, str) or id(n) in told: continue
+      for sign, after in zip(n.value, n.value[1:] + " "):
+        if ord(sign) < 127 or sign in ALONE or after == "\ufe0f" or unicodedata.category(sign)[0] not in "SP" or unicodedata.east_asian_width(sign) in "WF" or colored(sign) or strokes(sign): continue
+        found += [f"{path}:{n.lineno} shows {sign}, which {font.family_name.decode()} lacks" for font in fonts if not font.get_char_index(ord(sign))]
+  return [*dict.fromkeys(found)]
 
 @functools.lru_cache(4000)
 def shaped(text, font, weight):
@@ -335,11 +366,12 @@ def control():
     "a faint text is fainter": lambda: max(drawn("█", "\x1b[2m").getpixel((3, 3))) < max(drawn("█").getpixel((3, 3))),
     "an underline stands under the text": lambda: inked(drawn("   ", "\x1b[4m"), 0, 0, 3 * wide, high) > 0,
     "an image fills its place": lambda: images.update({7: (2, 1, red, 1)}) or [drawn("".join(PLACE + "\u0305" + one for one in "\u0305\u030d") + "x", "\x1b[38;2;0;0;7m").getpixel((x, high // 2)) for x in (1, 2 * wide - 2)] == [(255, 0, 0), (0, 0, 255)],
+    "each sign of the window is in the fonts of terminals": lambda: not strange(),
     "a difference is found": lambda: (lambda a, b: parts(look(a), look(b)) == [[3, 0, 4, 1]])(*[(lambda s, t: (pyte.Stream(s).feed(t), s)[1])(pyte.Screen(12, 1), t) for t in ("abcdef", "abcXef")]),
   }
   plants = {"two halves of a box meet": ("strokes", lambda s: ("part", [], 1)), "a frame closes at its corner": ("strokes", lambda s: ("part", [], 1)), "a half block fills its half": ("strokes", lambda s: ("part", [], 1)), "a wide sign takes two cells": ("has", lambda s: 0),
-    "bold is heavier": ("shaped", lambda t, f, w, was=shaped: was(t, f, 0)), "a color of 24 bits is that color": ("rgb", lambda n: (1, 1, 1)), "a faint text is fainter": ("mixed", lambda a, b, s: b), "an underline stands under the text": ("look", lambda s: [tuple(c[:6] + (False,) + c[7:] for c in row) for row in LOOK(s)]), "an image fills its place": ("turns", lambda: dict.fromkeys("\u0305\u030d", 0)), "a difference is found": ("parts", lambda a, b: [])}
-  bad = [name for name, law in laws.items() if not law()]
+    "bold is heavier": ("shaped", lambda t, f, w, was=shaped: was(t, f, 0)), "a color of 24 bits is that color": ("rgb", lambda n: (1, 1, 1)), "a faint text is fainter": ("mixed", lambda a, b, s: b), "an underline stands under the text": ("look", lambda s: [tuple(c[:6] + (False,) + c[7:] for c in row) for row in LOOK(s)]), "an image fills its place": ("turns", lambda: dict.fromkeys("\u0305\u030d", 0)), "each sign of the window is in the fonts of terminals": ("sources", lambda: {"planted.py": 'a = "⇄"'}), "a difference is found": ("parts", lambda a, b: [])}
+  bad = [name for name, law in laws.items() if not law()] + strange()
   for name, (what, how) in plants.items():
     was, globals()[what] = globals()[what], how
     glyphs, globals()["glyph"] = glyph, (lambda f, w, c, s, was=glyph: was(f, 0, c, s)) if name == "bold is heavier" else glyph

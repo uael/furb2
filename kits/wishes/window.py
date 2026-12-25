@@ -1,7 +1,7 @@
 """wishes in the window: what ended, once, in the talk, a mark at the message that asked for it, one quiet line over the input for what is open and stands in no message or in several, and the whole list in /wishes."""
 import hashlib, tomllib
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"  # as in agent.py
-SIGNS = {"open": ("☐", ""), "rule": ("∞", "you"), "done": ("✓", "dim"), "dropped": ("✗", "faint"), "refused": ("✗", "dim")}
+SIGNS = {"open": ("□", ""), "rule": ("∞", "you"), "done": ("✓", "dim"), "dropped": ("✗", "faint"), "refused": ("✗", "dim")}
 own = types.SimpleNamespace(top=None, before=None, text=None, rows=[], under={}, pick=0, wrong="", new=[], at=None, since=0, drew={}, put={i.key for i in every if i.sort == "ended"})
 
 def flat(said): return " ".join(said.split())
@@ -291,7 +291,7 @@ def tells(i):
     now_ = of_id(r["id"]) or r
     fresh_ = not (ends.placed or {}).get(k, {}).get("seen", True)
     if fresh_ and me.focused: own.drew.setdefault(k, me.now); again(2)
-    rows.append(text(*said, lead=("☐ ", "") if r["state"] == "open" else ("● ", "") if fresh_ else ("✓ ", "dim"), right=right, cut=True, on=on))
+    rows.append(text(*said, lead=("□ ", "") if r["state"] == "open" else ("● ", "") if fresh_ else ("✓ ", "dim"), right=right, cut=True, on=on))
     what = f"Reopened: {short(r.get('why') or 'it does not hold', 200)}" if r["state"] == "open" else flat(r.get("result", ""))
     if r["state"] == "done" and now_.get("unused"): what = f"{has_(now_)}. {what}"
     if what: rows.append(text(*inline(what), lead="  ", most=2, measure=READS, on=on))

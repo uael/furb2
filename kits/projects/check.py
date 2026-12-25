@@ -11,25 +11,25 @@ def arranges(w):
   other = w.base / "two"; other.mkdir(); (other / ".git").write_text(f"gitdir: {tree}\n")
   ids = {}
   for folder, says in ((w.base / "shop", "Paint the door"), (other, "Saw the wood")): furb("sessions", "rename", ids.setdefault(says, furb("sessions", "new", str(folder))), says); furb("--in", ids[says], "say", says)
-  w.until("(?s)▪ shop.*(Paint the door( ★)? +red.*Saw the wood( ★)? +blue|Saw the wood( ★)? +blue.*Paint the door( ★)? +red)"); w.point(9, 9); w.shown("arranges")
+  w.until("(?s)▪ shop.*(Paint the door( ▴)? +red.*Saw the wood( ▴)? +blue|Saw the wood( ▴)? +blue.*Paint the door( ▴)? +red)"); w.point(9, 9); w.shown("arranges")
 
   def picks(row, act):
     w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)  # on the folder, since a rest that a press ended is told only once the pointer rests again
-  last = "Saw the wood" if w.find("Saw the wood( ★)? +blue")[1] > w.find("Paint the door( ★)? +red")[1] else "Paint the door"
-  picks(last, "keep it at the top"); w.until(f"▪ shop.*\n.*{last} ★")
+  last = "Saw the wood" if w.find("Saw the wood( ▴)? +blue")[1] > w.find("Paint the door( ▴)? +red")[1] else "Paint the door"
+  picks(last, "keep it at the top"); w.until(f"▪ shop.*\n.*{last} ▴")
   picks("Saw the wood", "put it into a group"); w.until("which group"); w.type("Winter\r"); w.until("(?s)▪ Winter.*Saw the wood")
-  picks("Saw the wood", "rename it"); w.until("Name this session"); w.type("\x15Cut\r"); w.until("Cut( ★)? +blue")
-  picks("Cut", "choose several"); w.until("1 chosen"); w.press(*w.find("Paint the door( ★)? +red")); w.until("2 chosen"); w.shown("arranges_several")
+  picks("Saw the wood", "rename it"); w.until("Name this session"); w.type("\x15Cut\r"); w.until("Cut( ▴)? +blue")
+  picks("Cut", "choose several"); w.until("1 chosen"); w.press(*w.find("Paint the door( ▴)? +red")); w.until("2 chosen"); w.shown("arranges_several")
   w.press(*w.find("pause +stop")); w.point(9, 9)
-  w.until("Cut( ★)? +blue +paused"); w.until("Paint the door( ★)? +red +paused"); assert "chosen" not in w.text(), w.text(); picks("Cut", "(?<!you )let it go on"); w.until(r"Cut( ★)? +blue +(now|\dm|working)")
+  w.until("Cut( ▴)? +blue +paused"); w.until("Paint the door( ▴)? +red +paused"); assert "chosen" not in w.text(), w.text(); picks("Cut", "(?<!you )let it go on"); w.until(r"Cut( ▴)? +blue +(now|\dm|working)")
   os.kill(struct.unpack("<I", (w.base / "home/sessions" / ids["Saw the wood"] / "lock").read_bytes()[:4])[0], signal.SIGKILL)
   for _ in range(20):  # until the list says that it ended
-    w.rest(1); w.press(*w.find("Cut( ★)? +blue"), 2); w.until("rename it"); offers = "pause it" in w.text(); w.type("\x1b"); w.until(r"(?s)\A(?!.*rename it)")
+    w.rest(1); w.press(*w.find("Cut( ▴)? +blue"), 2); w.until("rename it"); offers = "pause it" in w.text(); w.type("\x1b"); w.until(r"(?s)\A(?!.*rename it)")
     if not offers: break
   assert not offers, "one that ended offers a pause, which would begin its furb"
-  w.resize(68, 50); w.type("\x02"); w.until("Cut( ★)? +blue"); w.shown("arranges_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("Paint the door( ★)? +red")
-  w.point(*w.find("Paint the door( ★)? +red")); w.until("Paint the door( ★)? +red +✎ ×"); w.shown("arranges_cross"); w.point(*w.find("×")); w.until("click to archive"); w.press(*w.find("×")); w.until("Paint the door is archived")
-  w.point(9, 9); w.until(r"(?s)\A(?!.*Paint the door( ★)? +red)"); w.type("/sessions\r"); w.until("Search sessions"); w.until("Paint the door")
+  w.resize(68, 50); w.type("\x02"); w.until("Cut( ▴)? +blue"); w.shown("arranges_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("Paint the door( ▴)? +red")
+  w.point(*w.find("Paint the door( ▴)? +red")); w.until("Paint the door( ▴)? +red +¶ ×"); w.shown("arranges_cross"); w.point(*w.find("×")); w.until("click to archive"); w.press(*w.find("×")); w.until("Paint the door is archived")
+  w.point(9, 9); w.until(r"(?s)\A(?!.*Paint the door( ▴)? +red)"); w.type("/sessions\r"); w.until("Search sessions"); w.until("Paint the door")
 
 
 def nowhere(w):
@@ -82,7 +82,7 @@ def holds_all(w):
   furb = lambda *words: subprocess.run([w.furb, *words], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   ids = {}
   for says in ("Paint the door", "Saw the wood", "Feed the cat", "Mend the roof"): furb("sessions", "rename", ids.setdefault(says, furb("sessions", "new", str(w.base))), says); furb("--in", ids[says], "say", says)
-  id, row = ids["Paint the door"], "Paint the door( ★)?"
+  id, row = ids["Paint the door"], "Paint the door( ▴)?"
   def told_by(agent):  # a pause reaches what an agent began before it holds that agent itself, and each tells its own
     end = time.monotonic() + 20
     whys = lambda: [talk["why"] or "" for one in json.loads(furb("sessions", "--json"))["sessions"] if one["id"] == id for talk in one["talks"]]
@@ -135,11 +135,11 @@ def tends(w):
   w.press(*w.find("9 more idle")); w.until("show fewer"); w.point(9, 9)
   picks(" ash +idle", "put it into a group"); w.until("which group"); w.type("Trees\r"); w.until(" Trees.*\n.* ash +idle")
   picks(" birch +idle", "put it into a group"); w.until("which group"); w.type("Trees\r"); w.until(r"(?s) Trees.*\n.* ash +idle.*\n.* birch +idle")
-  picks(" cedar +idle", "keep it at the top"); w.until(r" main .*\n.* cedar ★ +idle")
-  picks(" cedar ★ +idle", "rename it"); w.until("Name this agent"); w.type("\x15oak\r"); w.until(r" main .*\n.* oak ★ +idle")
+  picks(" cedar +idle", "keep it at the top"); w.until(r" main .*\n.* cedar ▴ +idle")
+  picks(" cedar ▴ +idle", "rename it"); w.until("Name this agent"); w.type("\x15oak\r"); w.until(r" main .*\n.* oak ▴ +idle")
   picks(" ash +idle", "rename it"); w.until("Name this agent"); w.type("\x15yew\r"); w.until(r"(?s) Trees.*\n.* yew +idle"); w.shown("tends")
   w.press(*w.find("show fewer")); w.until(r"\d more idle"); w.point(9, 9)
-  w.until("(?s) oak ★ +idle.* Trees.* yew +idle.* birch +idle")
+  w.until("(?s) oak ▴ +idle.* Trees.* yew +idle.* birch +idle")
   picks(" yew +idle", "choose several"); w.until("1 chosen"); w.press(*w.find(" birch +idle")); w.until("2 chosen"); w.shown("tends_several"); w.resize(68, 50); w.type("\x02"); w.until("pause  stop  archive  retire"); w.shown("tends_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("2 chosen"); w.press(*w.find("pause +stop +archive +retire")); w.point(9, 9)
   w.until(" yew +paused"); w.until(" birch +paused"); assert "chosen" not in w.text(), w.text()
   w.type("\x10"); w.until("Search commands"); w.type("birch"); w.until("Go to birch"); w.type("\x1b"); w.until("Message main")  # what a paused agent offers in its row broke the list of ctrl+p
@@ -240,9 +240,9 @@ def asides(w):
   def points():
     for _ in range(20):  # until the row stands still below the pointer
       w.point(9, 9); w.point(*w.find("ash +idle")); w.rest(1)
-      if re.search("ash +idle +✎ ×", w.text()): return
+      if re.search("ash +idle +¶ ×", w.text()): return
     raise AssertionError(w.text())
-  points(); w.shown("asides_cross"); w.press(*w.find("✎ ×")); w.until("Name this agent"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Name this agent)"); points(); w.press(*w.find("×")); w.until("ash is archived"); w.until(r"Archived +1 ▸"); w.until(r"(?s)\A(?!.*ash +idle)")
+  points(); w.shown("asides_cross"); w.press(*w.find("¶ ×")); w.until("Name this agent"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Name this agent)"); points(); w.press(*w.find("×")); w.until("ash is archived"); w.until(r"Archived +1 ▸"); w.until(r"(?s)\A(?!.*ash +idle)")
   w.press(*w.find("Archived +1")); w.until(r"Archived *\n.* ash +idle"); w.point(9, 9); w.shown("asides")
   at, seen = "main", set()
   for _ in range(9):  # the one that spoke last stands first, so on a busy machine the order can change between two keys

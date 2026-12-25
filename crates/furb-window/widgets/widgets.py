@@ -918,8 +918,8 @@ def said_last(a, those, bad, whole):
   if "print(" not in str(a.value[0]) and not whole: return []
   rows = unsaid(a, those)
   if not rows or bad and not whole and len(rows) < 2: return []
-  if len(rows) > 4 and not whole: return [text((f"… {len(rows) - 3} lines above", "faint"), lead=("  ⇢  ", "faint aside"), cut=True), *(text([r, "dim"], lead=("     ", "aside"), char=True, cut=True) for r in rows[-3:])]
-  return [text(["\n".join(rows), "dim"], lead=("  ⇢  ", "faint aside"), char=True, most=60 if whole else 4, tail=True)]
+  if len(rows) > 4 and not whole: return [text((f"… {len(rows) - 3} lines above", "faint"), lead=("  →  ", "faint aside"), cut=True), *(text([r, "dim"], lead=("     ", "aside"), char=True, cut=True) for r in rows[-3:])]
+  return [text(["\n".join(rows), "dim"], lead=("  →  ", "faint aside"), char=True, most=60 if whole else 4, tail=True)]
 
 NAMES = {"bash": ("Ran", "command"), "read": ("read", "file"), "files": ("looked for", "file"), "ask": ("asked", "question"), "first_programs": ("shaped", "past")}
 NOW = {"ran": "running", "read": "reading", "looked for": "looking for", "asked": "asking", "shaped": "preparing", "changed": "changing", "called": "calling", "talked to": "talking to", "started": "starting", "ended": "ending", "looked at": "looking at"}
@@ -1178,7 +1178,7 @@ def wrote_file(a, named=False, whole=False):
     if s == " ": return [[those[0][0], "dim"]]
     return [[p, f"{look} {word}".strip()] for part_, word in those for p, look in code(part_, a.words[0].rsplit(".", 1)[-1])]
   high_ = len(str(max((r[1] for r in rows[:most]), default=0)))
-  drawn = [text(*painted(s, those), lead=[(f"{n or '':>{high_}} ", "faint aside"), ({"-": "−", "…": "⋮"}.get(s, s) + " ", looks.get(s, "faint") + " aside")], cut=not whole, char=True, fill=fills.get(s, "")) for s, n, those in differs(rows[:most], a.words[0])]
+  drawn = [text(*painted(s, those), lead=[(f"{n or '':>{high_}} ", "faint aside"), ({"-": "−", "…": "┆"}.get(s, s) + " ", looks.get(s, "faint") + " aside")], cut=not whole, char=True, fill=fills.get(s, "")) for s, n, those in differs(rows[:most], a.words[0])]
   return column(head, *drawn, text((f"… {many(len(rows) - most, 'more line')}", "faint"), lead=" " * (high_ + 3), on=f"open {a.agent} {a.name}") if len(rows) > most else None)
 
 def raised(a): return bool(fell(a))
@@ -1435,7 +1435,7 @@ commands.sorts = True
 def people(): return sorted({p["name"][1:] for p in others()})
 
 # Each kind of a row behind `@` has a sign and an ink of its own, so he tells them apart before he reads a word, in grey too.
-SORT_SIGNS = {"file": ("≡", "faint"), "folder": ("▰", "call"), "agent": ("◇", "keyword"), "person": ("☺", "you")}
+SORT_SIGNS = {"file": ("≡", "faint"), "folder": ("◧", "call"), "agent": ("◇", "keyword"), "person": ("◉", "you")}
 def asked_paths(so):
   """What the window knows of the paths that fit a word behind `@`: when it asked, what came and why nothing did."""
   return seen.get(json.dumps({"paths": so, "to": view.agent}), {})

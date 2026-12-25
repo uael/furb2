@@ -5,7 +5,7 @@ PLANT = '@wrap("top")\ndef raw(below): return column(below, text("~~in two~~"))\
 
 def markdown(w):
   """All that GitHub draws of Markdown is drawn here too: no sign of its source stays, also inside of a quote, and words use the width of the page. A block of code names its language and numbers its lines, and a line that is too long goes on below its own indent."""
-  w.resize(200, 90); w.until("to main +script"); w.type("go\r"); w.until("in two steps in one"); w.until("☐ the voice"); w.until("✓ the clock"); w.until("(?m)┃? Warning *$|Warning\\b"); w.until("of its own"); w.until("Done")
+  w.resize(200, 90); w.until("to main +script"); w.type("go\r"); w.until("in two steps in one"); w.until("□ the voice"); w.until("✓ the clock"); w.until("(?m)┃? Warning *$|Warning\\b"); w.until("of its own"); w.until("Done")
   said = "\n".join(row[:150] for row in w.text()[:w.text().index("of its own")].split("\n"))
   left = [sign for sign in ("~~", "[x]", "[ ]", "[^1]", "[!", "---", "details>", "summary>", "`", "**", "\\*", "a.b/plan", "[the", "- one", ">") if sign in said]
   assert not left, f"{left} stands there raw in {said}"

@@ -213,9 +213,9 @@ def pointed():
 
 def signs(id, room):
   """What stands at the end of a row while he points at it: a sign for a new name and one that archives it, in the cells that were free or held its time."""
-  return [(" " * max(2, room - 3), ""), ("✎", "", f"names {id}"), (" ", ""), ("×", "", f"archive {id}")]
+  return [(" " * max(2, room - 3), ""), ("¶", "", f"names {id}"), (" ", ""), ("×", "", f"archive {id}")]
 
-def kept_sign(id): return (" ★", "faint") if id in told.chosen.get("pinned", []) else ("", "")
+def kept_sign(id): return (" ▴", "faint") if id in told.chosen.get("pinned", []) else ("", "")
 
 def listed(one, wide, lead):
   """A session: its name, its branch, and how it stands or how long it has been quiet. The cross takes the place of that while the pointer is there."""

@@ -542,7 +542,7 @@ def of_one(one, high):
   """The question whole, then each way with its weight, the heaviest first, and what speaks for and against it."""
   order = [*[x for x in one.taken if x in one.looks], *sorted((x for x in one.looks if x not in one.taken), key=lambda x: -one.weights.get(x, 0))]
   head = [text((by(one)[:1].upper() + by(one)[1:], "dim"), ("" if one.over is None else f", and {one.agent} {'has done' if one.over else 'still does'} the task that needed it", "dim"), right=(time.strftime("%H:%M", time.localtime(one.at + me.offset)), "faint"), cut=True), "", markdown(one.asked), ""]
-  rows = [text((x, "bold"), lead=("✎ ", "dim")) for x in one.taken if x not in one.looks]
+  rows = [text((x, "bold"), lead=("› ", "dim")) for x in one.taken if x not in one.looks]
   for way in order:
     said, preview = [*one.looks[way], "", ""][:2]
     held_ = way in one.taken
