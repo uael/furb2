@@ -79,7 +79,7 @@ class Window:
       os.chdir(self.room)
       env = {**around(self.base), "FURB_ROOT": os.environ.get("FURB_ROOT") or str(ROOT), "TERM": "xterm-256color", **self.env}
       if (self.base / "ready").exists(): del env["FURB_ROOT"]  # its texts stand beside its program, as those of a landing do
-      os.execve(self.furb, self.words, env)
+      os.execve(self.furb, [str(self.furb), *self.words[1:]], env)  # by its whole path: Linux knows no other way to the link that it was called by
     os.set_blocking(self.fd, False)
     OPEN[self.fd] = self
     self.resize(wide, high)
