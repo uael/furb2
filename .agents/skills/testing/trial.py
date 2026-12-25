@@ -146,6 +146,10 @@ def cargoes(command):
   begun = {word for before, word in itertools.pairwise(words) if set(before) <= set(";|&(") or before == "do"}
   return "cargo" in begun and begun <= {"cargo", *READS} and not any(sign in command[2] for sign in "\n`") and not any("$(" in word for word in words)
 
+def named(command):
+  """Whether the command says itself which furb it plays, as `env FURB=target/ready/furb python3 ..`: nobody waits for another one."""
+  return bool(re.search(r"(?:^|[\s;&|(])FURB=", " ".join(command)))
+
 def built(to, env, main, landed):
   """The furb of the Rust in this copy, with its planted faults. The first copy that holds this Rust builds it, and each other one waits for that and takes it: one of five builds was of a Rust that had been built already."""
   one = parts.shelved(to); shelf = one.parent; shelf.mkdir(exist_ok=True)
@@ -176,7 +180,7 @@ def readied(command, to):
   furb, cargo = os.environ.get("FURB") or str(ready / "furb"), cargoes(command)
   differs = subprocess.run(["git", "diff", "--quiet", ready.name, "--", *parts.RUST], cwd=to, capture_output=True).returncode  # what is no commit here differs too
   if cargo: seeded(main / "target", to / "target", ("debug", "door", "lint")); return env  # it builds what it needs
-  if differs and "FURB" not in os.environ:
+  if differs and "FURB" not in os.environ and not named(command):
     furb = str(built(to, env, main, landed))
   return env | {"FURB": furb, "FURB_BIN": furb, "FURB_ROOT": str(to)}
 
@@ -203,7 +207,7 @@ def runs(command, at, env, most=0, **how):
 
 def beside(commands, to):
   """Runs several commands at once on one copy, and tells what each said once it ended."""
-  envs = {cargoes(command): command for command in commands}
+  envs = {cargoes(command): command for command in sorted(commands, key=named, reverse=True)}  # the last one counts, so one that names no furb gets its build
   envs = {cargo: readied(command, to) for cargo, command in envs.items()}  # one build for all. cargo builds what it needs by itself, so it readies nothing for one beside it
   def one(command): return command, runs(command, to, envs[cargoes(command)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace")
   with concurrent.futures.ThreadPoolExecutor(len(commands)) as pool:
@@ -224,10 +228,17 @@ def since(when, paths, command):
   for line, (code, last) in zip(commits, told): print(f"{'breaks' if code else 'holds '} {line[:80]}{' | ' + last if code else ''}")
   return any(code for code, _ in told)
 
+def parted(words):
+  """The words of each command, here and with --cloud: one written as one word each, or words with --and between them. With a rule for either, one form had waited fifteen minutes here and was no program, and the other sixteen minutes there and was three."""
+  return [[word] for word in words] if all(" " in word for word in words) else [[*part] for join, part in itertools.groupby(words, lambda word: word == "--and") if not join]
+
+def lines(words):
+  """The commands as lines for a shell."""
+  return [part[0] if " " in part[0] else shlex.join(part) for part in parted(words)]
+
 def said(words):
-  """The commands to play here: words with --and between them, or as --cloud takes them, each one written as one word. That form had waited fifteen minutes for its place and then was no program."""
-  parts_ = [[word] for word in words] if all(" " in word for word in words) else [[*part] for join, part in itertools.groupby(words, lambda word: word == "--and") if not join]
-  return [part if part[1:] or " " not in part[0] else ["bash", "-c", part[0]] if re.search(r"[;&|<>$`()*#\n]", part[0]) else shlex.split(part[0]) for part in parts_]
+  """The commands to play here."""
+  return [part if part[1:] or " " not in part[0] else ["bash", "-c", part[0]] if re.search(r"[;&|<>$`()*#\n]", part[0]) else shlex.split(part[0]) for part in parted(words)]
 
 def main():
   faulthandler.cancel_dump_traceback_later()  # the command that it plays has the minute, and a build before it a bound of its own
@@ -244,12 +255,12 @@ def main():
     while (up := pathlib.Path(git("remote", "get-url", "origin", at=origin).strip())).is_dir(): origin = up  # a clone of the shared tree sends by it
     try:
       if given.plant or given.since: raise cloud.Nothing("--plant and --since play here alone")
-      return cloud.plays(stands(tree, given.words, given.without, given.over), tree, origin, [*map(shlex.join, commands)] if sent else command, given.mac, bool(sent))
+      return cloud.plays(stands(tree, given.words, given.without, given.over), tree, origin, [*map(shlex.join, commands)] if sent else lines(command), given.mac, bool(sent))
     except cloud.Nothing as why:
       if not sent: sys.exit(str(why))
       pathlib.Path(sent).write_text(str(why)); return 69
   if given.since: return since(given.since, given.words, command)
   if given.plant: os.environ.setdefault("CARGO_BUILD_WARNINGS", "warn")  # what a planted fault leaves unused is no fault of the build
-  with copy(given.words, given.without, given.plant, given.over) as (_, to): return beside(commands, to) if len(commands) > 1 else runs(command, to, readied(command, to)).returncode
+  with copy(given.words, given.without, given.plant, given.over) as (_, to): return beside(commands, to) if len(commands) > 1 else runs(commands[0], to, readied(commands[0], to)).returncode
 
 if __name__ == "__main__": sys.exit(main())

@@ -93,6 +93,8 @@ def ends(room):
   if (got := room.tries("mine", "--", "sh", "-c", "exit 0", "--and", "sh", "-c", "echo no; exit 4"))[0] != 4 or "== exit 4: sh -c echo no; exit 4\nno" not in got[1]: return f"the exit code of one of several: {got}"
   if (got := room.tries("mine", "--", "cargo", "--version", "--and", "sh", "-c", 'test -n "$FURB"'))[0]: return f"beside cargo another command does not know which furb it plays: {got}"
   if (got := room.tries("mine", "--", "cat mine", "echo no; exit 4"))[0] != 4 or "== exit 0: cat mine\ntwo" not in got[1]: return f"commands that are one word each, as --cloud takes them: {got}"
+  sent = subprocess.run([sys.executable, "-B", "-c", "import trial; print(trial.lines(['python3', '-B', 'a b.py', '--and', 'ls']), trial.lines(['ls -l', 'cat a | wc']))"], cwd=room.program.parent, env={**os.environ, "PYTHONPATH": f"{room.program.parents[3]}/xtask/check"}, capture_output=True, text=True)
+  if sent.stdout.strip() != """["python3 -B 'a b.py'", 'ls'] ['ls -l', 'cat a | wc']""": return f"what goes to GitHub are other commands than those that play here: {sent.stdout} {sent.stderr[-300:]}"
   said = {line: room.tries("mine", "--", "env", "A=1", "sh", "-c", line)[1].splitlines()[-1:] for line in (
     'for n in $(seq 2); do cargo --version 2>&1 | grep -E "a|b"; done; echo "${FURB:-none}"', 'cargo --version; python3 -c ""; echo "${FURB:-none}"', 'cargo --version; echo "$(python3 -c "")${FURB:-none}"')}
   if [*said.values()] != [["none"], ["/usr/bin/true"], ["/usr/bin/true"]]: return f"a line of cargo alone waits for a furb, or another one gets none: {said}"
@@ -110,6 +112,8 @@ def once(room):
   if (got := count.read_text().split()) != ["warn"]: return f"what a planted fault leaves unused ends its build, or that of another: {got}"
   room.put(**{"crates/a/a.sql": "+new"})
   if (got := plays("crates")) != (0, "rust+new"): return f"a text of a crate is not built: {got}"
+  many = count.read_text(); room.put(**{"crates/a/a.sql": "+newer"})
+  if (got := room.tries("crates", "--", "env", "FURB=/usr/bin/true", "sh", "-c", 'echo "$FURB"', FURB=None, PATH=f"{tools}:{os.environ['PATH']}"))[:2] != (0, "/usr/bin/true") or count.read_text() != many: return f"who names his furb waits for the build of another: {got}"
   room.git("checkout", "-q", "crates")
 
 def slow(room):
@@ -153,12 +157,14 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("a line of cargo alone", ends, 'begun <= {"cargo", *READS}', "True"),
   ("a line of cargo alone", ends, 'return "cargo" in begun', "return False"),
   ("commands that are one word each", ends, 'if all(" " in word for word in words) else', "if [] else"),
+  ("what goes to GitHub", ends, "for part in parted(words)]\n\ndef said", "for part in [[word] for word in words]]\n\ndef said"),
   ("the exit code", ends, "return max(codes, key=abs)", "return 0"),
   ("the copy of the same files", pair, "mark(one).read_text() != key", "False"),
   ("one Rust is built twice", once, "fcntl.flock(mine, fcntl.LOCK_EX)", "pass"),
-  ("a planted fault in the Rust", once, 'same.update(b"%s %d\\n" % (name, len(text)) + text)', "same.update(name)"),
+  ("a planted fault in the Rust", once, 'b"blob %d\\0" % len(text) + text', 'b""'),
   ("what a planted fault leaves unused", once, "if given.plant: os.environ", "if []: os.environ"),
   ("a text of a crate", once, '"crates/*.sql", ', ""),
+  ("who names his furb", once, 'and not named(command)', ""),
   ("goes on, or nobody is told", slow, "MOST + BUILD * cargoes(command)", "MOST + BUILD"),
   ("nothing says where", slow, "if most == MOST: env", "if []: env"),
   ("what a slow command started", slow, "after.ends(run.pid)", "run.kill()"),
