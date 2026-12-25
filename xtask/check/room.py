@@ -21,7 +21,7 @@ def firsts(db, since):
   """Each first request since then: when it was asked, whether a compaction came before it, its tokens and its heaviest parts."""
   source, born = db.execute("select source, (select row from log where key = made) from life").fetchone()
   own = []
-  for done, at, _, used in cached.replies(db, since):
+  for done, at, _, used in cached.replies(db, cached.before(db, since)):
     said, = db.execute("select said from entry where row = ?", (done,)).fetchone()
     if (row := int(json.loads(said)[1].removeprefix("reply"))) > (born or 0): own.append((row, at, used))  # by when it was asked, since a compaction can come before its end
   last, = db.execute("select row from entry where kind = 'reply' and row <= ? order by row desc limit 1", (cached.before(db, since),)).fetchone() or (0,)  # a compaction before it had its first request before the moment from which this looks
@@ -59,22 +59,22 @@ def judged(name, those):
   return [f"{name} {'after a compaction' if cut else 'at its start'} on {time.strftime('%d %b %H:%M', time.localtime(at))}: {size:,} tokens, and {BOUND:,} is the most. The heaviest: {', '.join(f'{part} {letters:,} letters' for part, letters in parts)}" for at, cut, size, parts in those if size > BOUND]
 
 def planted():
-  """The log of an agent with a start, a compaction that leaves too much, one that holds, one after which an older program printed, and one whose first request was stopped."""
+  """The log of an agent, at times far above its rows as in a real one, with a start, a compaction that leaves too much, one that holds, one after which an older program printed, and one whose first request was stopped."""
   db = sqlite3.connect(":memory:")
   db.executescript("create table entry (row, at, kind, said, key); create table log (key, row); create table life (source, first, made); insert into log values ('made', 1); insert into life values (null, '', 'made')")
   row = 1
   for size in 1000, BOUND + 900, ["from reply2"], BOUND + 1, BOUND + 2, [], BOUND, [], BOUND + 2000, [], None, BOUND + 3:
     row += 1; last = "from reply2" if size in (BOUND + 1, BOUND + 2000) else "ask1"
-    if isinstance(size, list): db.execute("insert into entry values (?, 50, 'forget', ?, null)", (row, json.dumps(["forget", None, size, ""]))); continue
-    db.execute("insert into entry values (?, 50, 'reply', ?, null)", (row, json.dumps(["reply", "ask1", "opus", 0, [["skill big", "x" * 90], [last, "x" * 4400]]])))
+    if isinstance(size, list): db.execute("insert into entry values (?, 1000050, 'forget', ?, null)", (row, json.dumps(["forget", None, size, ""]))); continue
+    db.execute("insert into entry values (?, 1000050, 'reply', ?, null)", (row, json.dumps(["reply", "ask1", "opus", 0, [["skill big", "x" * 90], [last, "x" * 4400]]])))
     if size is None: continue
-    db.execute("insert into entry values (?, 51, 'done', ?, ?)", (row + .5, json.dumps(["done", f"reply{row}", ["pass", size, {"read": size - 2, "written": 1, "new": 1}], None], separators=(",", ":")), f"done reply{row}"))
+    db.execute("insert into entry values (?, 1000051, 'done', ?, ?)", (row + .5, json.dumps(["done", f"reply{row}", ["pass", size, {"read": size - 2, "written": 1, "new": 1}], None], separators=(",", ":")), f"done reply{row}"))
   return db
 
 def main():
   told = argparse.ArgumentParser(); told.add_argument("--hours", type=float, default=24); told.add_argument("--grows", action="store_true"); told.add_argument("folder", nargs="*", type=pathlib.Path)
-  given = told.parse_args(); control = [*firsts(planted(), 0)]
-  if [size for _, _, size, _ in control] != [1000, BOUND + 1, BOUND, BOUND] or len(got := judged("a", control)) != 1 or "after a compaction" not in got[0] or "skill big 90" not in got[0] or [*firsts(planted(), 60)]: sys.exit(f"FAULT the judge does not tell a start that is too large: {control}")
+  given = told.parse_args(); control = [*firsts(planted(), 1_000_000)]
+  if [size for _, _, size, _ in control] != [1000, BOUND + 1, BOUND, BOUND] or len(got := judged("a", control)) != 1 or "after a compaction" not in got[0] or "skill big 90" not in got[0] or [*firsts(planted(), 1_000_060)]: sys.exit(f"FAULT the judge does not tell a start that is too large: {control}")
   faults, sizes, agents, read = [], [], 0, []
   for home in [pathlib.Path.home() / ".furb", *given.folder]:
     for place in sorted(home.glob("sessions/*")):
