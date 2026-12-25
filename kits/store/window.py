@@ -223,7 +223,7 @@ def _(*_):
 @wrap("steers")
 def _(below, agent, person):
   """Before the first words the row of the input says how many kits work here, where all of it has room: the card of the first page has 76 cells at most, of which 26 say how he writes. A model that he chose first is no word of the talk."""
-  if person or not below or not me.known or agent != me.first or any(p["text"] for p in state("sent").values()) or not all(getattr(one, "plain", False) or getattr(one, "answers", False) for one in items) or not (on := sum(one[3] for one in switches())): return below
+  if person or not below or not me.known or agent != me.first or any(p["text"] for p in state("sent").values()) or not all(getattr(one, "plain", False) or getattr(one, "answers", False) for one in items) or show("kits told") or not (on := sum(one[3] for one in switches())): return below
   for those in (below, [(("effort", *one[1:]) if one[0] == "default effort" else one) for one in below]):
     if sum(len(one[0]) for one in those) + 3 + len(f"{on} kits") <= min(76 if me.shown.get("fresh") else 999, me.width - 8) - 26: return [*those, ("   ", ""), (f"{on} kits", "dim", "kits")]
   return below

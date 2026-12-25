@@ -272,7 +272,7 @@ def by_pointer(w):
   w.kill(); w.size = 150, 40; w.open(); w.until(r"to main +script.*▪ .*\d+ kits", 60); w.until("Or go on with"); w.shown("by_pointer")
   row = r"(?<=▪ )" + w.room.name + r"(?= +\d+ kits)"
   w.press(*w.find(row)); w.until("Search your projects"); w.until("shop +.*1 session"); w.shown("by_pointer_project"); w.press(*w.find("shop +.*1 session")); w.until("What shall we do in shop", 60); w.until(r"to main +script.*▪ shop +\d+ kits", 30)
-  w.press(*w.find("(?<=to main   )script")); w.until("script +current", 60); w.shown("by_pointer_model"); w.press(*w.find("script +current")); w.until(r"(?s)/model script.*to main +script.*▪ shop +\d+ kits")
+  w.press(*w.find("(?<=to main   )script")); w.until("script +current", 60); w.shown("by_pointer_model"); w.press(*w.find("script +current")); w.until(r"(?s)What shall we do in shop.*to main +script.*▪ shop +\d+ kits"); w.until("(?s)^(?!.*script +current)")
   w.rest(1); w.press(*w.find("(?<=script  )(default )?effort")); w.until("high"); w.shown("by_pointer_effort"); w.press(*w.find(r"\bhigh\b")); w.until(r"to main +script +high.*▪ shop")
   kits = int(re.search(r"(\d+) kits", w.text())[1]); w.press(*w.find(r"\d+ kits")); w.until("Search kits"); w.shown("by_pointer_kits"); w.type("plan mode"); w.until("Kits +1 found (?s:.*)Plan mode +on"); w.press(*w.find("Plan mode +on")); w.until("Plan mode +off")
   w.type("\x1b"); w.until(rf"▪ shop +{kits - 1} kits"); assert "false" in furb("--in", max((w.base / "home/sessions").iterdir(), key=lambda one: one.stat().st_ctime).name, "say", "/config kits.plan.on").lower(), "the session still has it on"

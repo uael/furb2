@@ -143,7 +143,7 @@ def signs_in(w):
     while not (tools / "opened").exists() or len((tools / "opened").read_text().split()) < many: assert time.monotonic() < end, f"no page opened:\n{w.text()}"; w.rest(0.1)
   its.script[:] = [(200, {}, its.called(json.dumps({"program": "say('I am back')"})))] * 3
   w.daemon()  # the one that stands knows no BROWSER, and would open these pages in the browser of who runs this
-  w.open(); w.until("openrouter/maker/one is not ready. no key of OpenRouter"); w.type("are you there?\r"); w.until("are you there")
+  w.open(); w.until("openrouter/maker/one answers once you are signed in to OpenRouter"); w.type("are you there?\r"); w.until("are you there")
   its.served["page"] = "refuses"; w.type("/model openrouter"); w.until("not ready +enter to run /openrouter_login"); w.shown("mends"); w.type("\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb"); w.shown("signing")
   w.press(*w.find("Open the page again")); opened(1)
   assert not its.codes and "signing in" in w.text(), "another browser than that of this scenario took the page"

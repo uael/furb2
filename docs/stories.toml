@@ -716,7 +716,7 @@ lines = [
   { says = "What few need, such as a browser and dictation, has a repository of its own and comes by one command.", at = "kits" },
   { says = "He finds the kits of others in one list, with their stars, the last change and what each may do, and no server of ours has to run for it.", run = "window:takes_one", at = "kits/store" },
   { says = "What is new in a kit of somebody else runs only once he read what changes in it and said yes, and never when its repository went to another owner.", run = "window:takes_newer", at = "kits/store" },
-  { says = "At the first start he connects his accounts and learns what is on by using the real window, and leaves whenever he likes.", at = "kits" },
+  { says = "At the first start he connects his accounts and learns what is on by using the real window, and leaves whenever he likes.", run = "window:first_page", at = "kits/starters" },
   { says = "One command says what does not work here, such as a login or a missing program, and repairs it by a press.", run = "window:doctor_repairs", at = "kits/starters" },
   { says = "One command reads a project that was used with another program, proposes kits, skills with code and settings for it, asks him along the way, and can be taken back.", run = "window:import_takes + kit:starters", at = "kits/starters" },
   { says = "A stranger makes a kit, tries it and gives it to others within minutes, and a skill that comes with furb shows how.", at = "kits/store", run = "window:publishes" },

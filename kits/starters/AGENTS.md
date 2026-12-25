@@ -2,6 +2,19 @@
 
 `window.py` and `agent.py` can import nothing beside them, so each holds the four parts under a heading. `look.py` is one door: `part` names the file beside it that answers. What /doctor and /import keep stands in `state("doctor")` and `state("adopt")`: they were kits of their own.
 
+## The first page of who is new here
+
+| Decision | Weight, and the strongest other |
+|---|---|
+| Rows on the page that stands, each one a thing that furb has with the press that changes it: nothing to walk through, and his first word ends it | 92. Pages one after another, by a command (45): he leaves them at the second |
+| Who is new: no other session of this machine has a name, but for a demo. Who worked here sees the accounts only while his model cannot answer | 88. A mark that he saw it (55): a new machine and a new home differ |
+| `@widget("sets up")` says which of his commands only set something up, so the page stays. What failed goes to the talk, but for a sign-in, whose row says why | 90 |
+| Two accounts by name, that of the model that he lacks first, and the rest in one row | 86. All of them (50): four rows push the input down |
+
+- A kit that goes on or off begins what each window knows anew, so `state("first")` keeps how the accounts stood until the session said it again: they read `sign in` for a second else.
+- Whose account serves a model says `kit` of that model, or how its name begins: `show("mends", m)` gives a command for OpenRouter alone, and `None` for Claude and ChatGPT.
+- `eye.py` with `film=` shows what jumps at a press: a talk of one frame between two first pages is seen by nobody who takes one image.
+
 ## /demo: one real piece of work with no account
 
 - The words of the model are kept, from one real run in `run.json`, and each command, agent, file and test happens anew (90; a film of a screen 40, a script of ours 45). The card says which is which.

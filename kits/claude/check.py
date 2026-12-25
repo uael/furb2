@@ -198,7 +198,7 @@ def signs_in(w):
   w.until("to main +script"); w.kill()
   toml = w.base / "home/furb.toml"
   toml.write_text(toml.read_text().replace('"script"', '"opus"') + f'kits.claude.command = ["python3", "-B", "{ROOT}/kits/claude/try.py", "play", "signs"]\n')
-  w.open(); w.until("Claude is signed out: say /claude_login"); w.type("are you there?\r"); w.until("are you there")
+  w.open(); w.until("opus answers once you are signed in to Claude"); w.type("are you there?\r"); w.until("are you there")
   w.type("/login\r"); w.until("Search providers"); w.type("claude\r"); w.until("1  Claude .*signing in"); w.until("Sign in on the page")
   w.press(*w.find("enter the code")); w.until("Enter the code that the page shows"); w.type("wrong\r")
   w.until("Sign-in failed: That code wasn't accepted"); w.type("\r"); w.until("Sign in on the page")

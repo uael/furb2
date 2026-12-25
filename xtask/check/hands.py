@@ -23,7 +23,7 @@ builtins.compile = lambda source, name, mode="exec", *x, **more: (kept if isinst
 
 class Hand:
   """A window of 120 by 40 on a session with one agent, whose clock moves with each step."""
-  def __init__(self, change=None, kits=(), closed=None):
+  def __init__(self, change=None, kits=(), closed=None, had=None):
     self.change, self.now, self.out, self.row, self.page = change or {}, [1.8e9, 0], [], 0, "null"
     sys.modules["_furb"] = types.SimpleNamespace(library=lambda name: None)
     for name in "kernel", "window": sys.modules.pop(name, None)
@@ -32,7 +32,7 @@ class Hand:
     own = sorted((p for p in WIDGETS.glob("*.py") if p.name not in ("kernel.py", "window.py")), key=lambda p: (p.name != "widgets.py", p.name))
     kernel.begin(self.text(WIDGETS / "window.py"), [["furb", "".join(f"\x0c{p.name}\n{self.text(p)}" for p in own)]], {})
     self.kernel, self.furb = kernel, kernel.furb
-    self.step(["open", {"id": "w", "session": "s", "folder": "/home/ada/room", "offset": 0, "width": 120, "height": 40, "opened": "", "anew": False, "far": False, "words": []}, None, *[[closed]] * bool(closed)])
+    self.step(["open", {"id": "w", "session": "s", "folder": "/home/ada/room", "offset": 0, "width": 120, "height": 40, "opened": "", "anew": False, "far": False, "words": []}, had, *[[closed]] * bool(closed)])
     self.step(["linked"])
     self.own = next(m[3].__globals__ for m in self.furb.made if m[0] == "furb" and m[1] == "widget" and "typed" in m[3].__globals__)
     self.line(you="@ada", may="command", people=[{"name": "@ada", "owner": True, "here": True, "may": "command", "windows": 1}])
@@ -361,7 +361,16 @@ def finds(change):
   assert (h.draft, h.own["now"].seek) == ("my own words", "heard"), (h.draft, h.own["now"].seek)
   h.key("tab", "esc"); assert (h.draft, h.own["now"].seek) == ("my own words", None), (h.draft, h.own["now"].seek)
 
+def begins(change):
+  """The first page ends with his first words, also while they wait for the link, and it does not come back in a window that began anew before they went."""
+  def whole(h): h.own["lives"]([{"name": "main", "ended": False, "model": "opus/high"}]); h.own["stands_whole"](); h.step(); return h
+  h = whole(Hand(change)); assert h.own["fresh"](), "a new session has no first page"
+  h.step(["lost", "gone"]); h.types("go"); h.key("enter"); h.step(); assert not h.own["fresh"](), "his words wait for the link, and the first page still stands"
+  n = whole(Hand(change, had=json.loads(json.dumps(h.furb.kept)))); assert not n.own["fresh"](), "the first page came back over words that wait"
+  n.own["me"].whole = False; n.own["me"].held["fresh"] = True; assert not n.own["fresh"](), "the first page came back until the session was read"
+
 LAWS += [
+  (begins, None, {W: [("view.read or begun() or", "view.read or items or")]}), (begins, None, {W: [('me.held.get("fresh") and not begun())', 'me.held.get("fresh"))')]}),
   (guards, ("headroom",), {"kits/headroom/window.py": [("return below or not a.by and", "return below or 0 and")]}),
   (finds, None, {W: [("  search(said)\n", "  search()\n  if said: press('type', said)\n")]}),
   (notes, None, {W: [('of = [notes[m] for', 'of = not said and [notes[m] for')]}), (fades, None, {K: [('bool((d := lies("sheet")) and d.on)', "False")]}),

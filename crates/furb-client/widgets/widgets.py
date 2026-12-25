@@ -45,12 +45,12 @@ def looks_on(paper, inks_):
 
 @widget("screen")
 def screen():
-  works_, said, room = held("runs"), show("notices"), held("room")
+  works_, said, opens, room = held("runs"), show("notices"), fresh(), held("room")
   if room and room[0] == "f" and room is me.held.get("room") and not places.get(view.agent):  # so his message stays in sight
     had = {key_ for key_, _ in room[2]}
     last = max((n for n, i in enumerate(items) if i.key in had), default=len(items))
     room = [*room[:2], room[2] + [[i.key, node] for i in [*items[last + 1:], *unsent()] if (node := kept_node(i))]]
-  if fresh(): return opening(works_, said)
+  if opens: return opening(works_, said)
   over, menu_, sheet_ = over_page(), bool(now.menu), held("sheet")  # one that has the keys covers his draft. What is lifted lies over a menu, so it stands in the flow then
   asks_ = held("questions")
   if sheet_ and asks_: sheet_, asks_ = column(asks_, sheet_), None  # what waits for him stands on the head of a sheet, as bright as that
@@ -133,7 +133,7 @@ def room():
   full, now.full = now.full or now.asks < asks_, False  # what is opened, led to its end or answered has no empty rows under it
   sending[:] = sent = unsent()
   if not me.whole and not items and not sent: return middle(text(*shine("Loading the session", "dim"), (f" {int(me.now - (me.since or me.began))}s", "faint")) if late() and view.agent not in dict(halted) else "")
-  if not items and not sent and not behind(): return middle(show("welcome") if me.known and not dialogs else "")  # a list covers it
+  if not begun() and not behind(): return middle(show("welcome") if me.known and not dialogs else "")  # a list covers it
   above = len(items)  # what he sent stands above what runs, as it will once the log has it
   while sent and above and items[above - 1].place[0] == ENDLESS: above -= 1
   if where.at is None: seen, skip = [*items[:above], *sent, *items[above:]], 0
@@ -215,11 +215,12 @@ def signed():
   """The signs that kits complete, each with what it names: the name of its function."""
   return [(sign, f.__name__) for sign, f in sorts("complete").items() if len(sign) == 1 and sign not in "/@" and not getattr(f, "whole", False)]  # what is only a way to type a sign is told nowhere
 
+def begun(): return any(not show("sets up", i) for those in (items, unsent()) for i in those)
 def fresh():
   """Whether nothing was said here yet, so that the first words stand in the middle of the screen, where he looks."""
-  if not me.whole: return bool(me.held.get("fresh") and not unsent())
-  me.shown["fresh"] = got = bool(me.known and not view.read and not items and not behind() and not dialogs and now.seek is None and view.agent == home() and not any(p["text"] for p in state("sent").values()))
-  return got
+  if not me.whole: return bool(me.held.get("fresh") and not begun())
+  me.shown["fresh"] = not (not me.known or view.read or begun() or behind() or dialogs or now.seek is not None or view.agent != home())
+  return me.shown["fresh"]
 def opening(works_, said):
   """The first screen: what to do here, the place to say it and its keys, as one thing. It goes to the foot with the first message."""
   wide, me.width = me.width, min(me.width, 84)
@@ -1786,7 +1787,7 @@ def typed():
   if a := turned() or faced(): return plate(column(edit(draft.text, draft.caret, hint="Press enter to answer, or write your own words" if not turned() else "Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"), right=quiet())]) * (me.height >= 20)), "fill", edge="bar", style="warn")
   goes = aimed(draft.text)
   if now.seek is not None and not asks_keys(): return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
-  hint = "You can only read here" if me.may == "read" else f"{view.agent} has finished. A message to it opens it again" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Message {view.agent}" + (f" in {short(own_, 24)}" if (own_ := show("session name", "", True)) else "") if view.agent != me.first or items or sending or me.back and not me.whole and not fresh() else "Describe a task, or ask anything"
+  hint = "You can only read here" if me.may == "read" else f"{view.agent} has finished. A message to it opens it again" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Message {view.agent}" + (f" in {short(own_, 24)}" if (own_ := show("session name", "", True)) else "") if view.agent != me.first or begun() or me.back and not me.whole and not fresh() else "Describe a task, or ask anything"
   soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("will be sent after your last words", "warn")) or quiet()
   return plate(column(edit(draft.text, draft.caret, hint=hint, rest=ghost(), most=max(3, me.height // 3), **({"from": draft.start} if picked() else {}), **({"code": [*([len(part), look_] for part, look_ in python(draft.text[:20000])), [0, ""]]} if draft.python else {})), *steered(goes if goes[:1] not in ("", "@") else view.agent, goes if goes[:1] == "@" else "", soon)), "fill", edge="bar", style="line" if not me.focused else "keyword" if draft.python else "accent")
 

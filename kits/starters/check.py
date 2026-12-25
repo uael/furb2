@@ -8,6 +8,7 @@ def first_things(w):
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   shop = w.base / "shop"; shop.mkdir(); other = furb("sessions", "new", str(shop)); furb("--in", other, "say", "Feed the cat"); furb("sessions", "rename", other, "Feed the cat")
   w.kill(); w.open(); w.until(r"(?s)Or go on with.*Feed the cat.*Or begin with +↓\n +Review my changes in hall.py\n +Commit my changes.*\n +Say what is left to do on the branch red-door\n.*Work continues", 60); w.rest(1); w.shown("first_things")
+  assert "come with furb" not in w.text(), f"who worked here before is met as a new one:\n{w.text()}"
   at = w.find("Review my changes"); w.press(*at); w.until("┃ Review my changes in hall.py"); w.rest(1)
   assert "What shall we do" in w.text(), f"the press sent it:\n{w.text()}"
   assert w.find("^ +Review my changes")[1] == at[1], f"the rows moved under the pointer:\n{w.text()}"
@@ -15,9 +16,24 @@ def first_things(w):
   for key, stands in (("B", "Review my changes"), ("B", "Commit my changes"), ("A", "Review my changes"), ("A", "Describe a task"), ("B", "Review my changes")): w.type(f"\x1b[{key}"); w.until(f"┃ {stands}")
   w.type("\r"); w.until("Begun: Review my changes in hall.py"); assert "Or begin with" not in w.text(), w.text()
 
+def first_page(w):
+  """Who is new here connects his accounts, lets furb ask before what is risky, sees his kits and what another program left, by the keys and by a press. The page stays through all of it, until his first word."""
+  w.resize(100, 40); w.until(r"Claude +.*\n +ChatGPT +your ChatGPT plan, no key +sign in\n +Others +OpenRouter.* add\n", 60)
+  w.until(r"furb runs commands without asking +ask me before risky ones\n +\d+ kits are on, and \d+ more come with furb +see and change"); w.rest(1); w.shown("first_page"); assert w.text().count(" kits") == 1, w.text()
+  toml = w.base / "home/furb.toml"
+  def stays(): assert "What shall we do in" in w.text(), f"the page went away:\n{w.text()}"
+  w.type("\t"); w.rest(0.3); w.type("\x1b[B\x1b[B\x1b[B"); w.rest(0.3); w.type("\r")
+  w.until(r"furb asks you before risky commands +undo", 60); stays(); assert "guard" in toml.read_text(), toml.read_text()
+  w.rest(2); w.press(*w.find("undo")); w.until("furb runs commands without asking +ask me before", 60); stays()
+  w.press(*w.find("see and change")); w.until(r"Kits +\d+ on"); w.type("\x1b"); w.until("What shall we do in"); w.until("see and change")
+  (w.room / "CLAUDE.md").write_text("Run the tests first.\n"); (w.room / ".claude").mkdir(); (w.room / ".claude/settings.json").write_text('{"permissions": {"deny": ["Bash(rm:*)"]}}')
+  w.until("Claude Code was used here +see what furb can take over", 60); w.shown("first_page_import")
+  for wide, high in (68, 56), (60, 20): w.resize(wide, high); w.until("What shall we do in"); w.until("Prompt +Python"); w.rest(0.5); w.shown(f"first_page_{wide}x{high}")
+  w.resize(100, 40); w.until("Describe a task"); w.type("go\r"); w.until(r"\n    It is done"); assert "ChatGPT" not in w.text() and "see and change" not in w.text(), w.text()
+
 BEGUN_ = 'said = [t[1] for t in history if t[0][:1] == "@"][-1]\nsay(f"Begun: {said}")'
-WINDOWS = {"first_things": (BEGUN_, first_things)}
-WINDOW_PLANTS = {"first_things": ('if said: emit("fill", said)', 'if said: emit("fill", said); press("enter")')}
+WINDOWS = {"first_things": (BEGUN_, first_things), "first_page": ('say("It is done.")', first_page, {".keep": ""})}
+WINDOW_PLANTS = {"first_things": ('if said: emit("fill", said)', 'if said: emit("fill", said); press("enter")'), "first_page": ('return bool(re.match(r"/(config', 'return bool("" and re.match(r"/(config')}
 
 # /demo
 
@@ -26,8 +42,8 @@ def demo(w):
   w.resize(100, 40); w.until("to main +script"); w.kill()
   toml = w.base / "home/furb.toml"
   toml.write_text(toml.read_text().replace('"script"', '"openrouter/maker/one"')); w.env = {**w.env, "OPENROUTER_API_KEY": ""}
-  w.daemon(); w.open(); w.until("openrouter/maker/one is not ready"); w.until("/demo  click to watch a real piece of work"); w.rest(1); w.shown("demo_offer")
-  w.press(*w.find("/demo  click")); w.until("Demo  The words of the model are kept|The demo stands", 90)
+  w.daemon(); w.open(); w.until("openrouter/maker/one answers once you are signed in to OpenRouter"); w.until("furb plays a real piece of work, no account +watch it"); w.rest(1); w.shown("demo_offer")
+  w.press(*w.find("watch it")); w.until("Demo  The words of the model are kept|The demo stands", 90)
   if "The demo stands" in w.text(): w.press(*w.find("The demo stands"))
   w.until("Demo  The words of the model are kept", 60); w.shown("demo_begins")
   w.until(r"Play the tests +2 of 5", 60); w.shown("demo_tests")
@@ -40,7 +56,7 @@ def demo(w):
   assert subprocess.run(["python3", "-m", "unittest"], cwd=shop, stdin=subprocess.DEVNULL, capture_output=True).returncode == 0, "the tests of the project fail"
   w.type("are you there?\r"); w.until("nobody reads what you write here", 60); w.rest(1); w.shown("demo_answers")
   w.press(*w.find("/login  sign in")); w.until("Search providers"); w.shown("demo_login"); w.type("\x1b"); w.until("That was a real piece of work")
-  w.press(*w.find("back  to your session")); w.until("openrouter/maker/one is not ready", 60)
+  w.press(*w.find("back  to your session")); w.until("openrouter/maker/one answers once", 60)
 
 def demo_stop(w):
   """/demo works from any session, and a press stops it for good: the kept words never tell of work that was cut."""
@@ -54,7 +70,7 @@ def demo_stop(w):
   w.press(*w.find("back  to your session")); w.until("What shall we do in", 60)
 
 WINDOWS |= {"demo": ('say("ok")', demo), "demo_stop": ('say("ok")', demo_stop)}
-WINDOW_PLANTS |= {"demo": ('one["ready"] or me.far', 'True'), "demo_stop": ('order(f"/stop agent={me.first}")', 'pass')}
+WINDOW_PLANTS |= {"demo": ('bool(lacks and not me.far or begins_())', 'bool(begins_())'), "demo_stop": ('order(f"/stop agent={me.first}")', 'pass')}
 
 # /doctor: what nobody reads in a file of settings becomes a comment, and all else of the file stays as it is
 

@@ -15,13 +15,14 @@ def failed():
 def room_():
   """How many rows are free below the keys. The page of `opening` begins at two fifths of what it leaves."""
   low, others = 15 if me.height >= 24 else 9, min(3, len([one for one in show("siblings") or [] if one["id"] != me.session and one["name"]]))
-  return me.height - 1 - max(1, (me.height - low) * 2 // 5) - low - (2 + others) * bool(others) - 2
+  return me.height - max(1, tall_(me.shown.get("top"))) - max(1, (me.height - low) * 2 // 5) - low - (2 + others) * bool(others) - 2 - 2 * bool(notices)
+def tall_(x): return sum(map(tall_, x[2])) if x and x[0] == "c" else x is not None  # the rows of a column
 
 def offered():
   """What stands there now: on the first page alone, and gone once he writes words of his own."""
   if not me.shown.get("fresh", me.held.get("fresh")) or me.may != "command" or getattr(draft, "python", False) or draft.text not in ("", own.said) or homeless_(): return []
   those = [*(f"Find out why the check {short(plain(name), 40)} fails, and repair it" for name in [failed()] if name), *map(plain, own.rows)]
-  return those[:max(0, min(3, room_()))]
+  return those[:max(0, min(3, room_() - doors_high()))]
 def homeless_(): return homeless(me.folder, getattr(me, "session", ""))  # a talk with no folder
 
 @on("drawn")
@@ -51,16 +52,169 @@ def _(_): return "Click to put it into the input. You can change it before you s
 
 @key("down")
 def _():
-  """Put the next offer of the first page into the input."""
+  """Go to the next row of the first page. Those below the input come into it."""
+  if first.at: return steps_(1)
   if not (those := offered()): return False
   at = those.index(draft.text) + 1 if draft.text in those else 0
   if at < len(those): puts(those[at])
 @key("up")
 def _():
-  """Put the offer before it into the input."""
+  """Go to the row of the first page above. What he sent before goes first."""
+  if first.at or not draft.text and doors_() and not (show("all sent") or state("past", said=[]).said): return steps_(-1)
   if not draft.text or draft.text not in (those := offered()): return False
   at = those.index(draft.text)
   puts(those[at - 1] if at else "")
+
+# The first page of who is new here: his accounts, what runs without asking, what is on, and what another program left in this project
+
+first = state("first", at="", asked=False, turned=0, looked=False, known={}, lacks=None)  # at: the row that the keys chose. asked: he turned the rules on here, and turned is when he pressed that. looked: he opened /import here. known: how each account stood last, and lacks the model that could not answer
+
+def setting_(key): return next((k for k in me.config["keys"] if k["key"] == key), {})
+def alone_():
+  """Whether no other session of this machine was ever spoken to, but for a demo. What is not known yet counts as no."""
+  those = show("siblings")
+  return those is not None and not any(one["id"] != me.session and one["name"] not in ("", "Demo", None) for one in those)
+def lacks_():
+  """The model of now, when it cannot answer yet."""
+  one = ready(agents.get(view.agent, {}).get("model") or "")
+  return (one if one and not one["ready"] else None) if came_() else first.lacks
+def came_():
+  """Whether the session said which models answer, since a kit that went on or off began this anew."""
+  return "came" in seen.get(json.dumps({"models": True}), {})
+def serves(one, m): return bool(m) and (m["name"].startswith(one["models"]) or m["kit"] == one["models"].strip("/"))
+
+def stands_(one):
+  """How an account stands: its own word, or that its models answer. None is not known yet."""
+  if (lacks := lacks_()) and serves(one, lacks) and one["run"].split(" ")[0] in lacks["why"]: return ""  # an account that was used once keeps its name after its sign-in ended
+  if one["state"]: return one["state"]
+  if any(m["ready"] and serves(one, m) for m in look(models=True)): return first.known.get(one["name"]) or "ready"
+  return "" if came_() else first.known.get(one["name"])
+@on("drawn")
+def _(*_):
+  if not doors_(): return
+  if (known := {one["name"]: how for one in show("logins") or [] if (how := stands_(one)) is not None}) != first.known: first.known = known
+  if (lacks := lacks_()) != first.lacks: first.lacks = lacks
+
+def ways_(lacks):
+  """What he can sign in to, that of the model that he lacks first."""
+  every = show("logins") or []
+  every = [one for n, one in enumerate(every) if not any(one["name"].startswith(other["name"] + " ") for other in every[:n])]
+  every.sort(key=lambda one: not serves(one, lacks))
+  return every
+def accounts_(every, lacks):
+  """The ways to a model, each as (its name, what it takes or who answers, what a press does, the ink of that, the act): two by name, that of the model that he lacks first, and all others in one row. Only the press without which nothing can answer has a color."""
+  def account(one):
+    ink = "accent" if serves(one, lacks) else ""
+    if one["stop"]: return one["name"], "waits for your browser", "open the page" * bool(one["page"]), ink, lambda: one["page"] and do("open", one["page"])
+    how = stands_(one)
+    if how is None: return one["name"], one["about"], "looking", "dim", lambda: order("/login")
+    if how: return one["name"], "signed in" if how in ("signed in", "ready", one["name"]) else f"signed in as {how}", "", "", lambda: order("/login")
+    no = next((i for i in reversed(items) if getattr(i, "answers", False) and (i.about or "").split(" ")[0] == one["run"].split(" ")[0]), None)
+    if no and getattr(no, "failed", False): return one["name"], ("bad", re.sub(r"^[\w ]+ is not signed in: ", "", no.text)), "try again", ink, lambda: order(one["run"])
+    return one["name"], one["about"], "sign in", ink, lambda: order(one["run"])
+  others = ", ".join([*(one["name"] + " (ready)" * bool(stands_(one)) for one in every[2:]), "a key", "a model on this machine"])
+  return [*map(account, every[:2]), ("Others", others, "add", "", lambda: order("/login"))] if every else []
+
+RULES_ = "furb asks you before risky commands", "furb runs commands without asking"
+def habits_():
+  """What else a new person can choose now, in the same form, with no name in front."""
+  guard, got = setting_("kits.guard.on"), got_() or {}
+  if guard and bool(guard["value"]) != first.asked and me.now - first.turned < 10:  # the session does it, and then says so
+    again(first.turned + 10.01 - me.now)
+    yield "", RULES_[not first.asked], "turning on" if first.asked else "turning off", "dim", lambda: None
+  elif guard and guard["value"] and first.asked: yield "", RULES_[0], "undo", "", lambda: asks_first(False)
+  elif guard and not guard["value"]: yield "", RULES_[1], "ask me before risky ones", "", lambda: asks_first(True)
+  those = [k["value"] is True for k in me.config["keys"] if re.fullmatch(r"kits\.[^.]+\.on", k["key"])]
+  if those: yield "", f"{sum(those)} kits are on, and {len(those) - sum(those)} more come with furb", "see and change", "", lambda: order("/kits")
+  if got.get("found") and got.get("of") and not first.looked: yield "", f"{got['of'][0]} was used here", "see what furb can take over", "", looks_over
+
+@once
+def doors_():
+  """Each row of the first page that leads somewhere, as many as have room. Who worked here before sees them only while no model answers."""
+  if not me.shown.get("fresh", me.held.get("fresh")) or me.may != "command" or not me.whole or not me.linked: return []
+  lacks, new = lacks_(), alone_()
+  if not new and not lacks: return []
+  named, rest, free = accounts_(ways_(lacks), lacks), [*habits_()] if new else [], room_() - bool(lacks)
+  plays = [("", "furb plays a real piece of work, no account", "watch it", "", demo)] * bool(lacks and not me.far or begins_())
+  return next((those for those in ([*named, *plays, *rest], [*named, *plays], [*named[:1], *plays]) if high_(those) <= free), named[:1] if lacks else [])
+def high_(those): return bool(those) + len([line for one in those for line in door_(*one)]) + len({not one[0] for one in those})  # with an empty row above each of the two groups, and the one that the page keeps at its end
+def doors_high(): return high_(doors_())
+
+def asks_first(on): first.asked, first.turned = on, me.now; send(command=f"/config kits.guard.on {'true' if on else 'default'}", to=me.first)
+def looks_over(): first.looked = True; import_()
+
+def door_(name, about, says, ink, does):
+  """A row, and for what has no name a second one where both do not fit side by side."""
+  if does is demo and (mine := begins_()): return [mine]
+  key, wide = name or says, min(me.width, 84)
+  lit = {"on": f"door {key}", **({"fill": "mark"} if first.at == key else {})}
+  look_, about = about if type(about) is tuple else ("dim", about)
+  if look_ == "bad" and len(about) > wide - 23 - len(says): about = "the sign-in did not finish"  # one row, so nothing below moves, and the foot says why
+  if name: return [row(text((name, "bold"), lead="  ", w=13, **lit), text((about, look_), right=["  ", (says, ink), "  "], cut=True, grow=True, **lit))]
+  if len(about) + len(says) + 10 <= wide: return [text((about, "dim"), lead="  ", right=["  ", (says, ink), "  "], **lit)]
+  return [text((about, "dim"), lead="  ", cut=True, **lit), text((says, ink), lead="    ", **lit)]
+
+def laid_(node, rows):
+  """The rows right below the question, so that nothing which comes later moves them. The first account says already that the model is not ready and how he signs in, so one row stands for both."""
+  model, lacks = agents.get(view.agent, {}).get("model") or "", lacks_()
+  one = next((one for one in ways_(lacks) if serves(one, lacks) and not stands_(one)), None) if lacks else None
+  has_ = lambda x, asks: bool(x) and x[0] == "t" and any(asks(tuple(p)) for p in x[2])
+  twice = lambda x: one and has_(x, lambda p: p[0].startswith(f"{model} is not ready. ") or p[2:3] == (f"mend {model}",))
+  says = [text((f"{model} answers once you are signed in to {one['name']}", "dim"), lead="  ")] if one else []
+  def go(x):
+    if not x or x[0] != "c": return x
+    if x[2] and has_(x[2][0], lambda p: p[0] == "What shall we do"): return [*x[:2], [x[2][0], *says, *(y for y in x[2][1:] if not twice(y)), *rows]]
+    return [*x[:2], [*map(go, x[2])]]
+  return go(node)
+
+@wrap("welcome")
+def _(below):
+  if not (those := doors_()): return below
+  parts = [[line for one in those if bool(one[0]) == named for line in door_(*one)] for named in (True, False)]
+  return laid_(below, [one for part in parts if part for one in (text(""), *part)])
+
+@widget("sets up")
+def _(i):
+  """What he sets up here shows in the rows, the lists and the input, so the first page stays until his first word. What went wrong is told in the talk, but for a sign-in that has a row."""
+  line = i.text if getattr(i, "plain", False) or getattr(i, "mine", False) else i.about if getattr(i, "answers", False) else ""
+  if line and getattr(i, "failed", False):
+    lacks = lacks_()
+    if not (lacks or alone_()) or line.split(" ")[0] not in [one["run"].split(" ")[0] for one in ways_(lacks)[:2]]: return False
+  return bool(re.match(r"/(config kits\.\w+\.on \w|(model|effort) \S|(take|leave|undo)_import\b|\w+_login\b)", line or ""))
+@click("door")
+def _(key):
+  first.at = ""
+  if one := next((one for one in doors_() if (one[0] or one[2]) == key), None): one[4]()
+@tip("door")
+def _(key):
+  why = next((one[1][1] for one in doors_() if one[0] == key and type(one[1]) is tuple), "")
+  return why or (f"By {homed(at)}" if key == "undo" and (at := setting_("kits.guard.on").get("file")) else "Click, or tab and enter")
+@widget("kits told")
+def _(): return any(one[2] == "see and change" for one in doors_())  # then the row of the input leaves their number out
+@on("type", "paste")
+def _(*_): first.at = ""
+
+def steps_(by):
+  """The row above or below the one that the keys stand on. Below the last one the input has them again."""
+  keys_ = [one[0] or one[2] for one in doors_()]
+  at = keys_.index(first.at) + by if first.at in keys_ else len(keys_) - 1
+  first.at = keys_[max(0, at)] if keys_ and at < len(keys_) else ""
+@key("tab")
+def _():
+  """Go through the rows of the first page."""
+  if draft.text or not (those := doors_()): return False
+  if first.at: steps_(1)
+  else: first.at = those[0][0] or those[0][2]
+@key("enter")
+def _():
+  """Open the row of the first page that the arrows chose."""
+  if not first.at or draft.text: return False
+  pressed(f"door {first.at}")
+@key("esc")
+def _():
+  """Back from the rows of the first page to the input."""
+  if not first.at: return False
+  first.at = ""
 
 # /demo: a session in which one real run plays again, and a card there that says each step in plain words
 
@@ -130,10 +284,8 @@ def _(below):
 
 @wrap("welcome")
 def _(below):
-  """The first page has no place for a dialog, so the offer and the beginning stand here."""
-  one, mine = ready(agents.get(view.agent, {}).get("model") or ""), begins_()
-  if not below or below[0] != "c" or not mine and (not one or one["ready"] or me.far): return below
-  return [*below[:2], [*below[2], mine or text(("/demo", "accent"), ("  click to watch a real piece of work first, with no account", "dim"), lead="  ", on="demo")]]
+  """The first page has no place for a dialog, so the beginning of a demo stands here."""
+  return [*below[:2], [*below[2], mine]] if below and below[0] == "c" and not doors_() and (mine := begins_()) else below
 
 def heard(line):
   if line is None:
