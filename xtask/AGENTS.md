@@ -36,3 +36,13 @@ What counts is the time from a saved file to the verdict of `cargo xtask check`.
 1. Take what costs most over a day: seconds of a run times runs, from `target/xtask/*.log` and what `cargo xtask check` prints at the end of each line.
 2. Play the new one beside the old one on the same tree: the same verdicts, on a right tree and with a planted fault. The old one plays by `cargo xtask try HEAD -- <command>`.
 3. Put the numbers of before and after, with the load, into the table above or into `design-work`.
+
+## At GitHub
+
+- **A workflow** plays only as main has it: play it at once after its landing. A step of a job finds only what that job installed before it, and `actions/cache` saves nothing when its job fails: restore and save apart, with `if: always()`. A run tells by a ref below `refs/verdicts/` and one `git fetch`, since all programs of a person share 5,000 calls an hour of the API. Strangers read all that it writes.
+- **A check at GitHub** has Linux, 4 cores and 240 s, and no `say`, `sips`, ImageMagick, `cp -c`, login or count of instructions. `on = "mac"` in its head asks for macOS, with 3 slow cores, and `on = "here"` for this Mac. The build stands there at `target/ready/furb`: a check that takes `kills.FURB` gets it by `sh -c "FURB=\$PWD/target/ready/furb python3 -B .."`.
+- **Red at GitHub alone**: play it on main too, by `--over` a folder with one unchanged file, then ask the machine. `--cloud -- 'sh -c "echo BASE64 | base64 -d > /tmp/p.py; python3 /tmp/p.py; CHECK; cat /tmp/seen; exit 1"'` changes the case there to write down rows, bytes and seconds.
+- A play waits for a machine there while many run. macOS has five of its own, which are often free: `--cloud --mac` had its verdict after 41 s while plays on Linux waited 15 minutes.
+- A play of hours counts its steps for each ten minutes before you believe it, and takes its stand-in from a copy of its own, since a landing changes the one in the tree. `limits.py` builds on `night.py`: play both after a change of one.
+- `ps -o cputime=` counts whole seconds on Linux, so a law on the processor reads 0.0 ms there and holds for ever: take `/proc/PID/task/*/schedstat`, as `work()` of `judged.py`, and let a cost of zero be a fault.
+- The first session on a machine compiles the interpreter: let one do it alone first, `warms` in `sent.py`.
