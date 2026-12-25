@@ -17,7 +17,7 @@ sys.dont_write_bytecode = True
 import cloud
 door = importlib.import_module("all")  # all.py, whose name is also a function of Python
 
-GROUPS, MACS = 14, 2  # machines at once. GitHub gives 20 to an account that pays nothing, 5 of them with macOS, and a play of somebody needs some
+GROUPS, MACS = 14, 3  # machines at once. GitHub gives 20 to an account that pays nothing, 5 of them with macOS, and a play of somebody needs some
 GOAL = 45  # seconds that a group shall take
 AGAIN = 60  # seconds after which no red check of a group begins its second play, so many that are red hold back no verdict
 CORES = {"ubuntu-latest": 4, "macos-15": 3}
@@ -140,7 +140,7 @@ def watch():
     for commit, title in since(named) or since([*filter(None, one["places"])]): makers.setdefault(landed.get(title, door.owner((named or [one["file"]])[0])), []).append(f"{commit} {title}")
     if shaky or len(makers) > 2: makers = {door.owner(one["file"]): [row for rows in makers.values() for row in rows]}
     first = "\n".join(f"  {line}" for line in one["said"][:8])
-    why = f"It held on {held[:9]}{', but chance or its bound breaks it too' * bool(shaky)}" if held else "It never held there, so the check itself can be wrong on that machine, and xtask/check/AGENTS.md says what it lacks"
+    why = f"It held on {held[:9]}{', but chance or its bound breaks it too' * bool(shaky)}" if held else "It never held there, so the check itself can be wrong on that machine, and .github/AGENTS.md says what it lacks"
     for who, own in (makers or {door.owner(one["file"]): []}).items():
       since = f" Of what it reads, {'these changed' if len(makers) == 1 and who == door.owner(one['file']) else 'you changed'} since: {'; '.join(own[-4:])}." + f" So did {', '.join(sorted(makers.keys() - {who}))}." * (len(makers) > 1) if own else ""
       told.setdefault(who, []).append(f"`{name}` is red on main at {sha[:9]}, {'twice in a row' if one.get('once more', True) else 'at its one play'} at GitHub: {one['head']}. {why}.{since}\n{first}\n  See it here: `cargo xtask try main -- cargo xtask check {name}`. All that it said there: `git --git-dir {os.path.relpath(at, home)} show {ref}:out`")

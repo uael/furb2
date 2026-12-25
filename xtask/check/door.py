@@ -22,12 +22,19 @@ threading.Thread(target=bridge).start()
 """
 EATS = """
 import time
-def eaten(): return bytearray(b"x") * 600_000_000
+def eaten(): return bytearray(b"x") * 200_000_000
 kept = eaten()
-time.sleep(5)
+time.sleep(20)
 """
 SHARE = """
 open("{out}/ran", "a").write(os.environ.get("FURB_SHARE", "whole") + " ")
+"""
+CROWD = """
+import time
+ran, until = pathlib.Path("{out}/ran"), time.time() + 3
+open(ran, "a").write("in ")
+while ran.read_text().split().count("in") - ran.read_text().split().count("out") < 3 and time.time() < until: time.sleep(.05)
+open(ran, "a").write("out ")
 """
 EXPERTS = '[[kits.team.experts]]\nname = "ada"\nowns = ["xtask/check"]\n[[kits.team.experts]]\nname = "bob"\nowns = ["xtask/check/stands.py"]\n'
 PLANTS = [  # the law that sees it, and the edit
@@ -41,9 +48,10 @@ PLANTS = [  # the law that sees it, and the edit
   ("a slow one", "self.signal(asked, signal.SIGUSR1)", "asked = []"), ("a slow one", "max(((len(place)", "min(((len(place)"),
   ("a slow one", '  if wrong and name in STOPPED: verdict += ", stopped"', '  if False: verdict += ", stopped"'),
   ("a split", 'checks[name].get("shares", [name])', "[name]"), ("a split", '"env": {"FURB_SHARE"', '"envs": {"FURB_SHARE"'),
+  ("a full machine", 'FREE if bench or "CI" in os.environ else None', "FREE if bench else None"), ("a full machine", 'CORES / 2 if "FURB_SHARE"', '1 if "FURB_SHARE"'),
 ]
 
-APART = "his hook", "a slow one", "a large one", "a split"  # they wait, and need no run before them, so each plays beside the others
+APART = "his hook", "a slow one", "a large one", "a split", "a full machine"  # they wait, and need no run before them, so each plays beside the others
 
 def played(source, only=""):
   """The law that this all.py breaks first, with what was seen, or nothing. The one that stands still needs no run before it, so its planted faults play that law alone. A check has twelve seconds in place of 60 where one stands still, since a machine that begins forty of them at once needs three for a first line."""
@@ -57,11 +65,11 @@ def played(source, only=""):
       (root / f"xtask/check/{name}.py").write_text((HEAD + body).format(name=name, reads=reads, out=root.parent))
       (root / reads).write_text("one\n")
     git("init", "-q"); git("add", "-A"); git("commit", "-q", "-m", "one")
-    def check(*words):
+    def check(*words, **more):
       """What ran, the exit code and what was told."""
       (root.parent / "ran").write_text("")
-      run = subprocess.Popen([sys.executable, "-B", "xtask/check/all.py", *(words or ["--quick"])], cwd=root, env={name: value for name, value in os.environ.items() if name != "CI"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)  # with CI a check has four times as long
-      try: told = run.communicate(timeout=20 if words == ("stands",) else 60)[0]
+      run = subprocess.Popen([sys.executable, "-B", "xtask/check/all.py", *(words or ["--quick"])], cwd=root, env={name: value for name, value in os.environ.items() if name != "CI"} | more, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)  # with CI a check has four times as long
+      try: told = run.communicate(timeout=40 if words == ("stands",) else 60)[0]
       except subprocess.TimeoutExpired: os.killpg(run.pid, signal.SIGKILL); told = run.communicate()[0]
       return sorted((root.parent / "ran").read_text().split()), run.returncode, told
     def stands():
@@ -74,12 +82,18 @@ def played(source, only=""):
     def eats():
       """One that holds more than it may, long before its time is over."""
       (root / "xtask/check/eats.py").write_text((HEAD + EATS).format(name="eats", reads="a.txt", out=root.parent))
-      (root / "xtask/check/all.py").write_text(source.replace("BIG = 6 ", "BIG = .3 "))
+      (root / "xtask/check/all.py").write_text(source.replace("BIG = 6 ", "BIG = .1 "))
       return check("eats")
     def shares():
       """A check that its head splits: by its own name in all its shares, and one case of it once."""
       (root / "xtask/check/cut.py").write_text((HEAD.replace('"commit"\n', '"after"\n# split = 2\n') + SHARE).format(name="cut", reads="a.txt", out=root.parent))
       return [check("cut")[0], check("cut:a")[0]], *check("cut-2")[1:]
+    def crowds():
+      """Four shares of one check on a machine of GitHub: how many of them stood there at once."""
+      (root / "xtask/check/cut.py").write_text((HEAD.replace('"commit"\n', '"after"\n# split = 4\n') + CROWD).format(name="cut", reads="a.txt", out=root.parent))
+      _, code, told = check("cut", CI="true"); deep, most = 0, 0
+      for word in (root.parent / "ran").read_text().split(): deep += (word == "in") - (word == "out"); most = max(most, deep)
+      return most, code, told
     def opened():
       """Others have files open here: a try beside a check, a copy under the name of another one, and a head that is half written."""
       (root / "a.txt").write_text("four\n"); (root / "xtask/check/falls.py").unlink()  # so nothing else is red
@@ -109,8 +123,9 @@ def played(source, only=""):
       ("two at once", lambda: (root / "target/xtask/all.index.lock").write_text("") or (root / "a.txt").write_text("three\n") and check(), lambda ran, code, told: ran == ["holds"] and "index.lock" not in told),
       ("an open file", opened, lambda ran, code, told: ran == ["holds"] and code == 1 and "holds: holds (" in told and "xtask/check/a_copy.py takes the name holds" in told and "xtask/check/half.py: fails" in told and "_try" not in told),
       ("a slow one", stands, lambda ran, code, told: ran == ["stands"] and code == 1 and "stands: fails, stopped (" in told and "did not end in 12 s" in told and "It is of bob" in told and " in bridge" in told and not lives()),
-      ("a large one", eats, lambda ran, code, told: ran == ["eats"] and code == 1 and "too large: eats held 0." in told and "a check may hold 0.3" in told),
+      ("a large one", eats, lambda ran, code, told: ran == ["eats"] and code == 1 and "too large: eats held 0." in told and "a check may hold 0.1" in told),
       ("a split", shares, lambda ran, code, told: ran == [["1/2", "2/2", "cut", "cut"], ["cut:a", "whole"]] and not code and "cut-2: holds (" in told),
+      ("a full machine", crowds, lambda ran, code, told: 0 < ran < 3 and not code and "cut-4: holds (" in told),
     ]
     try:
       for law, act, holds in laws:

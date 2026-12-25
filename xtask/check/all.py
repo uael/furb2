@@ -302,9 +302,13 @@ def failed(text):
   """Each test of Rust that failed, with what it said, and nothing of those that held."""
   return [f"{name}: {why.strip()[:1500].replace(chr(10), chr(10) + '    ')}" for name, why in re.findall(r"(?ms)^---- (\S+)[^\n]* ----\n(.*?)(?=^---- |^failures:|^note: )", text)]
 
+def prebuilt(check, cases):
+  """The names that let this check play a furb that stands here already. A machine of GitHub has the one of its very commit, and compiled all tests and clippy too before its first check: 90 s of all its cores, on each of 14."""
+  return landed() if (cases or "CI" in os.environ) and check["builds"] is True else {}
+
 def faults(name, check, cases):
   """What is wrong, by the check itself."""
-  ready = landed() if (cases or "CI" in os.environ) and check["builds"] is True else {}  # a machine of GitHub has the furb of this very commit there
+  ready = prebuilt(check, cases)
   if check["builds"] and not ready or name == "tests":
     with BUILDING: wrong = compiled() if check["builds"] == "tests" or name == "tests" else build()
     if wrong: return wrong
@@ -326,15 +330,20 @@ def short_of_memory():
   """Whether the system says that memory is short. Only macOS is asked, where each daemon and window of a check would push out what others use."""
   return sys.platform == "darwin" and subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True).stdout.strip() not in ("1", "")
 
+def weight(row):
+  """The cores that a check gets for itself. At GitHub a share of a split one gets half of them, since each plays several sessions at once: of seven side by side five met their bound of 240 s with 40 s of processor each, at a load of 34 to 61 on 4 cores."""
+  if "CI" not in os.environ: return cost(row[0])[1]
+  return CORES / 2 if "FURB_SHARE" in row[1].get("env", {}) else 1
+
 def played(rows, room=None):
   """Plays checks side by side in their order, and says whether all hold. With no room given all start at once. Else one more starts while the cores that those of now keep busy leave room for it and memory is not short."""
   waits, runs, good = [*rows], {}, True
-  fits = lambda row: room is None or not runs or sum(runs.values()) + cost(row[0])[1] <= room and not short_of_memory()
+  fits = lambda row: room is None or not runs or sum(runs.values()) + weight(row) <= room and ("CI" in os.environ or not short_of_memory())
   with ThreadPoolExecutor(len(rows) or 1) as pool:
     while waits or runs:
       while row := next(filter(fits, waits), None):
         waits.remove(row)
-        runs[pool.submit(one, *row)] = cost(row[0])[1]
+        runs[pool.submit(one, *row)] = weight(row)
       for ended in wait(runs, return_when=FIRST_COMPLETED).done:
         del runs[ended]
         good &= ended.result()
@@ -397,8 +406,8 @@ def main(words):
   good = not broke and (bool(asked) or bench or not wrong)
   left = [row for row in due if row[0] not in held and row[0] not in broke]
   threading.Thread(target=watch, daemon=True).start()
-  if any(check["builds"] or name in OWN for name, check, *_ in left): warm(files)
-  return not (played(sorted(left, key=lambda row: -cost(row[0])[0]), FREE if bench else None) and good)
+  if any(name in OWN or check["builds"] and not prebuilt(check, cases) for name, check, cases, _ in left): warm(files)
+  return not (played(sorted(left, key=lambda row: -cost(row[0])[0]), FREE if bench or "CI" in os.environ else None) and good)
 
 def hooked(folder):
   """Puts the hooks of this repository in place, since git takes none from a clone. One that a person has there stays his: it gets another name, and ours calls it first."""
