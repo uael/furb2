@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = {'order': 'list', 'credits': False, 'quiet': 30, 'stall': 60, 'keep': 2}
 SOON = 'EARLY = time.time(), 50', 'EARLY = time.time(), 299'  # a past is read again each second
+LONG = ("version or ''), 2)", "version or ''), 20)"), ('PATIENCE = 900, 30', 'PATIENCE = 900, 300')  # a busy machine takes longer than the program waits for who paid, and than a case waits for what a fault holds up
 USED = {'input_tokens': 4, 'cache_read_input_tokens': 900, 'cache_creation_input_tokens': 90}
 DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000, 'keeps': 300, 'usd': 0.25, 'plan': True}}
 # What Claude Code 2.1.354 says, and the status beside it.
@@ -79,7 +80,11 @@ def play(case):
   if case in ('the same start', 'the same ask', 'copies at once', 'a mark that goes'):
     with open('times', 'a') as file:
       file.write('%f\n' % time.time())
-    time.sleep(3)  # on a busy machine two that begin at once stood 1 s apart
+    ends = time.time() + 60
+    while (not first or case == 'a mark that goes') and not os.path.exists('go') and time.time() < ends:  # until the case saw what the other ask does meanwhile
+      time.sleep(0.02)
+  if case == 'signed out' and account == 'b':
+    time.sleep(2 ** sum(one[0] == 'a' for one in starts) + 0.5)  # the reply ends once a may be asked again
   if case.startswith('a long reply'):
     names = sys.argv[sys.argv.index('--resume') + 1], 'last.jsonl'
     with open('sent', 'a') as file:
@@ -232,7 +237,7 @@ CASES = {
   'a tool': ({}, [{'text': 'I look.\n'}, {'text': "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')\n"}, CALLED], None, ("if reply.over:", "if False:")),
   'limit': ({'accounts': [A]}, ['a is at its 5-hour limit until'] + REPLY, None, ("min(end, time.time() + AGAIN)", "end + 60")),
   'other account': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("<= time.time()]", "> 0 or True]")),
-  'what it passed': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("if self.until(one) > time.time())", "if False)")),
+  'what it passed': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("if one not in ready]", "if False]")),
   'both limits': ({'accounts': [A, B]}, ['b goes on in place of a', 'a is at its 5-hour limit until .*, b is at its 5-hour limit until '] + REPLY, None,
     ("[known['until'][key] for key", "[known['until'][key] + 60 for key")),
   'credits': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("not info.get('isUsingOverage')", "True")),
@@ -292,7 +297,7 @@ CASES = {
   'limits of another build': ({'accounts': [A]}, REPLY, None, ("return known if fits else", "return known if known else")),
   'no program': ({'command': ['/nowhere/claude']}, ['odd: .*No such file'] * 2, 'needs a person: .*Install Claude Code', ("(2 if gone", "(1 if gone")),
   'another file that is gone': ({}, ['odd: claude.err: No such file'] + REPLY, None, ("no.filename == words[0]", "True")),
-  'nobody answers': ({'quiet': 1, 'stall': 50}, None, None, (" and not self.silent()", "")),
+  'nobody answers': ({'quiet': 1, 'stall': 200}, None, None, (" and not self.silent()", "")),
   'a mark that goes': ({}, None, None, ("os.fstat(file.fileno())", "os.stat(mark)")),
   'a keychain that asks': ({'accounts': [dict(A, token={'keychain': 'x'})]}, ['keychain of this machine asks'] + REPLY, None, ("(1, 60) if say", "(9, 60) if say")),
   'one signed out': ({'accounts': [A, B], 'fallback': 'openrouter/x'}, ['b goes on in place of a'], r'\Alimit: .*\[\d+ openrouter/x\]', ("resets and min(resets) > time", "until > time")),
@@ -777,9 +782,17 @@ def unmarked(said):
   return json.loads(json.dumps(said), object_hook=lambda one: {key: value for key, value in one.items() if key != 'cache_control'})
 
 
+def hear(child):
+  """The lines of a program as they come, and the thread that ends with them."""
+  lines = []
+  thread = threading.Thread(target=lambda: [lines.append(line) for line in child.stdout], daemon=True)
+  thread.start()
+  return lines, thread
+
+
 def alike(folder, program, case):
   """What is wrong when two agents begin alike and the first gets no answer, or the mark by which the second waits for it goes."""
-  starts, ends = lambda: len(read(folder, 'starts').split()) if os.path.exists(os.path.join(folder, 'starts')) else 0, time.time() + 15
+  starts, ends = lambda: len(read(folder, 'starts').split()) if os.path.exists(os.path.join(folder, 'starts')) else 0, time.time() + 30
   one = ask(folder, program, case, GROWN[:1])
   while not starts() and time.time() < ends:
     time.sleep(0.02)
@@ -788,15 +801,16 @@ def alike(folder, program, case):
     two.stdout.readline()  # it waits by now
     for mark in glob.glob(os.path.join(folder, 'state/furb/claude/held/*')):
       os.remove(mark)
+    open(os.path.join(folder, 'go'), 'w').close()
     outs = [child.communicate(timeout=20) for child in (one, two)]
     return ('No such file' in str(outs) or not all('"done"' in out for out, _ in outs)) and 'an ask whose mark is gone says %s' % outs[1][0]
-  while starts() < 2 and time.time() < ends:
+  heard, ends = [hear(child)[0] for child in (one, two)], time.time() + 25
+  while not (starts() > 1 and all('no answer since' in ''.join(lines[-1:]) for lines in heard)) and time.time() < ends:
     time.sleep(0.02)
-  time.sleep(2.5)
-  asked, last = starts(), []
+  asked, last = starts(), [json.loads(lines[-1]) if lines else {'waits': ''} for lines in map(list, heard)]
   for child in one, two:
     os.killpg(child.pid, signal.SIGKILL)
-    last.append(json.loads(child.communicate()[0].splitlines()[-1]))
+    child.wait()
   told = {(line.get('down'), re.sub(r' It is asked.*', '', line['waits'])) for line in last}
   return (asked != 2 or len(told) != 1 or not re.match('Claude has given no answer since ', last[0]['waits'])) and '%d of two asked Claude, and they say %s' % (asked, last)
 
@@ -968,15 +982,20 @@ def wrong(folder, program, case):
     if case == 'the same start':  # and else the text of the system stands in the cache already
       shutil.rmtree(os.path.join(folder, 'state'))
     os.remove(os.path.join(folder, 'times'))
-    children, ends = [], time.time() + 10
+    children, ends = [], time.time() + 25
     for name in 'bc':
       children.append(ask(folder, program, case, GROWN[:1] + [['created', 'You are %s' % name]] * (case == 'copies at once')))
       while case == 'copies at once' and not os.path.exists(os.path.join(folder, 'times')) and time.time() < ends:
         time.sleep(0.02)  # both read one file, and the second writes another ask there
-    for child in children:
-      child.communicate(timeout=20)
-    one, two = sorted(map(float, read(folder, 'times').split()))
-    return two - one < 2.9 and 'two asks wrote the same start at once, %.2f s apart' % (two - one)
+    heard = [hear(child) for child in children]
+    begun = lambda: len(read(folder, 'times').split()) if os.path.exists(os.path.join(folder, 'times')) else 0
+    while (not begun() or begun() < 2 and 'Another agent begins' not in str(heard)) and time.time() < ends:
+      time.sleep(0.02)
+    time.sleep(0.5)  # who says that it waits also does
+    asked = begun()
+    open(os.path.join(folder, 'go'), 'w').close()
+    [thread.join(20) for _, thread in heard]
+    return (asked, begun()) != (1, 2) and '%d of two asks wrote the same start before its first words, and %d in all' % (asked, begun())
   if case == 'a limit that is over':  # one ask tries the account, and each other one names the time of its own try
     known = os.path.join(folder, 'state/furb/claude/accounts/a/limits.json')
     os.makedirs(os.path.dirname(known), exist_ok=True)
@@ -1193,6 +1212,7 @@ PARTS = {  # what no single ask shows: what plays it, and its planted faults
 MORE = {  # further planted faults of a case
   'stands ready': (("made.update(file.read()", "(file.read()"), ("        line.recv(1)  #", "        time.sleep(60)  #")),
   'a limit that is over': (('max(known, self.until(name))', '(known if known > time.time() else self.until(name))'),),
+  'signed out': (("passed=accounts.passed,", "passed=accounts.pick() and accounts.passed,"),),
   'pieces': (("save(path, json.dumps(dict(kept, **{model: one})))", "save(path, '{}')"), ('version=version, ', '')),  # which version answered
   'a long reply': (("self.child and self.child.kill()", "pass"), ("      self.since = at\n", ""), ("self.read.append(got)", "pass"), ("done['usd'] *=", "done['usd'] +="), ('0.05 if', '0.1 if')),
 }
@@ -1205,6 +1225,9 @@ def main():
   os.environ['ANTHROPIC_BASE_URL'] = 'http://127.0.0.1:%d' % server.server_port
   sources, failed, only = {name: read(HERE, name) for name in ('claude.py', 'accounts.py')}, [], sys.argv[1:]
   names = [*CASES, *PARTS, 'window']
+  for old, new in LONG:
+    file = next((file for file, text in sources.items() if old in text), None) or sys.exit('nothing holds %r any more' % old)
+    sources[file] = sources[file].replace(old, new)
   if set(only) - set(names):
     sys.exit('no case %s. The names are: %s' % (', '.join(sorted(set(only) - set(names))), ', '.join(names)))
 

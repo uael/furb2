@@ -553,7 +553,7 @@ def main():
       done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, accounts.speaks, lambda: accounts.answers(name, since), *[keeps.start] * bool(settings['keep'])),
         lambda *what: lost(accounts, since, *what, tell=lambda why, until, **more: say(waits=why, until=until, **more)))
       version = thought.get('by')
-      say(done=dict(paid(keeps.end(done, version or ''), 2), version=version, passed=accounts.passed(name), limits=accounts.limits(name).get('windows') or {}))
+      say(done=dict(paid(keeps.end(done, version or ''), 2), version=version, passed=accounts.passed, limits=accounts.limits(name).get('windows') or {}))
       return tidy(lambda: current(model, version, done['window']), lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by'), done['window'], keeps.since))
     except OSError as no:
       problem, gone = Fault('odd', '%s: %s' % (no.filename, no.strerror)), no.filename == words[0]

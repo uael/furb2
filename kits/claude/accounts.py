@@ -140,6 +140,7 @@ class Accounts:
     self.out = {}  # which account is signed out here, as [times, until, why]. Another ask can read the login that this one cannot
     self.billed = set()  # the accounts that answer with credits, which the person pays beside his subscription
     self.asked = model  # the whole name of the model while the cache of the conversation lasts, since a new one behind a short name reads none of it
+    self.passed = ''  # why each account that comes before the one that was picked did not answer, for the feed
     self.quiet, self.patience = os.path.join(STATE, 'silent', re.sub(r'\W', '_', model) + '.json'), PATIENCE
     self.marks, sofar = [], hashlib.sha256(json.dumps([model, system]).encode())
     for role, text in said:
@@ -276,7 +277,7 @@ class Accounts:
 
   def pick(self, full=False):
     """The first account of the list that is free, else none, or with `full` one whose limit may be lifted by now. With the order `reset` the one whose cache holds the most of this conversation, else the one whose rest is lost first."""
-    free = [one for one in self.all if self.until(one['name']) <= time.time()]
+    free = ready = [one for one in self.all if self.until(one['name']) <= time.time()]
     if full and not free:
       free = [one for one in self.all if self.soon(one['name'])]
     if self.settings['order'] == 'reset':
@@ -286,6 +287,8 @@ class Accounts:
     names = [one.get('name') for one in warm if self.settings['order'] == 'reset' and 'key' not in self.one(one.get('name'))]  # to leave a cache writes the whole past once in another one, which costs less than to go on with a key
     taken = min(free, key=lambda one: names.index(one['name']) if one['name'] in names else len(names), default=None)
     self.asked = next((one['model'] for one in warm if taken and one.get('name') == taken['name'] and one.get('model')), self.model)
+    before = [one for one in self.line()[:self.line().index(taken)] if one not in ready] if taken else []
+    self.passed = ', '.join('%s is %s' % (called(one['name']), self.why(one['name'])) for one in before)  # at the end of a long reply they may be free again
     return taken
 
   def lost_at(self, account):
@@ -298,11 +301,6 @@ class Accounts:
   def line(self):
     """All accounts, the one that is taken first at the top."""
     return sorted(self.all, key=self.lost_at if self.settings['order'] == 'reset' else lambda one: 0)
-
-  def passed(self, name):
-    """Why each account that comes before this one does not answer, for the feed."""
-    names = [one['name'] for one in self.line()]
-    return ', '.join('%s is %s' % (called(one), self.why(one)) for one in names[:names.index(name)] if self.until(one) > time.time())
 
   def lift(self, name):
     """Forget what is known of the limits of an account, so that the next ask tries it. A reset by hand is seen so at once."""
