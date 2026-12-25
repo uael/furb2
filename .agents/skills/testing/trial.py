@@ -42,7 +42,7 @@ import after, cloud, parts
 
 DRAWN = ["xtask/check/orders.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "kits"]
 MOST, BUILD = 60, 300  # seconds for a command, and for a build
-RESTS = 12 * 3600  # seconds after which a copy that nobody took goes, with what was built in it
+RESTS, SOON, SHORT = 12 * 3600, 5400, 60e9  # seconds after which a copy that nobody took goes, with what was built in it, and those while the disk has fewer free bytes than this
 
 def git(*words, at=".", ok=(0,), **env):
   got = subprocess.run(["git", *map(str, words)], cwd=at, capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if k[:4] != "GIT_"}, **env})
@@ -113,14 +113,17 @@ def held(home, key):
       os.utime(mark(to))
 
 def rest(home):
-  """Takes away each copy that nobody took for hours."""
+  """Takes away each copy that nobody took for hours, and sooner while the disk is short: 17 copies filled it. One goes aside at once, and a process that nobody waits for deletes it, since a busy disk takes ten minutes for that."""
+  most, olds = RESTS if shutil.disk_usage(home).free > SHORT else SOON, [*home.glob("gone-*")]  # what a killed one left goes too
   for one in home.glob("try*"):
     lock = home / f"{one.name}.lock"
-    if not one.name[3:].isdigit() or not lock.exists() or time.time() - lock.stat().st_mtime < RESTS: continue
+    if not one.name[3:].isdigit() or not lock.exists() or time.time() - lock.stat().st_mtime < most: continue
     with open(lock, "a+") as file:
       try: fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
       except BlockingIOError: continue
-      for gone in one, main_folder() / ".git/tries" / one.name: shutil.rmtree(gone, ignore_errors=True)
+      shutil.rmtree(main_folder() / ".git/tries" / one.name, ignore_errors=True)
+      if one.exists(): olds.append(one.rename(home / f"gone-{os.getpid()}-{one.name}"))
+  if olds: subprocess.Popen(["rm", "-rf", *olds], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 @contextlib.contextmanager
 def copy(words=(), without=(), plants=(), over=None, at=None):

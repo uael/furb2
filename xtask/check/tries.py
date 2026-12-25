@@ -82,6 +82,14 @@ def pair(room):
   room.tries("mine", "--", "true")
   if len(room.git("worktree", "list").splitlines()) != 1: return "a list of git names a copy as a worktree"
   if pathlib.Path(folders[1]).exists() or len([*(room.at / ".git/tries").iterdir()]) != 1: return "a copy that rests for weeks stays"
+  text = room.program.read_text(); end = time.monotonic() + 20
+  while [*pathlib.Path(folders[0]).parent.glob("gone-*")]:
+    if time.monotonic() > end: return "what went aside is never deleted"
+    time.sleep(0.05)
+  for short, goes in ("0", False), ("1e18", True):  # two hours at rest, on a disk with room and on one that is short
+    (idle := pathlib.Path(folders[0]).with_name("try9")).mkdir(exist_ok=True); (lock := idle.with_name("try9.lock")).touch(); os.utime(lock, (time.time() - 7200,) * 2)
+    room.program.write_text(text.replace("5400, 60e9", f"5400, {short}")); room.tries("mine", "--", "true"); room.program.write_text(text)
+    if idle.exists() == goes: return f"a copy that rests for two hours {'stays on a full disk' if goes else 'goes from a disk with room'}"
 
 def ends(room):
   """A run that was killed holds nobody up, and the worst exit code of several is the one of all."""
@@ -200,8 +208,11 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("what a slow command started", slow, "after.ends(run.pid)", "run.kill()"),
   ("a daemon that a command left", slow, "if after.near(to): after.over([str(to)], False)  # 21", "if []: pass  # 21"),
   ("a check that takes long by its head", slow, "return None if any(", "return MOST if any("),
-  ("a copy that rests", pair, 'in one, main_folder() / ".git/tries" / one.name', "in [one]"),
-  ("a copy that rests", pair, "< RESTS: continue", "< RESTS or True: continue"),
+  ("a copy that rests", pair, 'shutil.rmtree(main_folder() / ".git/tries" / one.name, ignore_errors=True)', "pass"),
+  ("a copy that rests", pair, "< most: continue", "< most or True: continue"),
+  ("what went aside is never deleted", pair, 'if olds: subprocess', 'if []: subprocess'),
+  ("a copy that rests for two hours stays", pair, "> SHORT else SOON", "> SHORT else RESTS"),
+  ("a copy that rests for two hours goes", pair, "> SHORT else SOON", "< SHORT else SOON"),
 ]
 
 def main():
