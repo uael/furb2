@@ -1,0 +1,22 @@
+dictation-6: holds (141.4 s, 28 of processor)
+dictation-3: fails (176.5 s, 28 of processor)
+  lost: holds (20.8 s)
+  keyless: holds (5.9 s)
+    the fault 'went_up(); give_back()' in window.py is seen by lost
+    the fault 'if its.held and not its.shown and went_up()' in window.py is seen by lost
+    the fault 'if its.shown: kept.takes[its.take]["bar"] = True' in window.py is NOT SEEN by lost
+    the fault 'loop.call_later(SLOW, lapses, me.now)' in window.py is seen by lost
+    the fault 'one.get("ended", int(name, 16) / 1000) > LATE' in window.py is seen by lost
+    the fault 'if not me.releases or not its.ready:' in window.py is seen by keyless
+  2 cases and 6 faults, 1 wrong
+voice-9: holds (116.3 s, 27 of processor)
+dictation-15: holds (122.4 s, 41 of processor)
+dictation-12: holds (105.6 s, 19 of processor)
+dictation-1: holds (104.8 s, 18 of processor)
+voice-5: holds (105.5 s, 32 of processor)
+voice-6: holds (104.1 s, 34 of processor)
+voice-12: holds (91.9 s, 32 of processor)
+paint: holds (4.6 s, 3 of processor)
+voice-11: holds (88.2 s, 31 of processor)
+
+dictation-3: holds, and failed before on the same files: chance or a busy machine breaks it (172.8 s, 29 of processor)
