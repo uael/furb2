@@ -1,0 +1,21 @@
+[package]
+name = "furb-daemon"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+compio = { workspace = true }
+furb-agent = { workspace = true }
+furb-log = { workspace = true }
+furb-machine = { workspace = true }
+furb-protocol = { workspace = true }
+futures-util = { workspace = true }
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml_edit = "0.25"

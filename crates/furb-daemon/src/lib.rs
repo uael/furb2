@@ -1,0 +1,170 @@
+//! The daemon: it owns each session of a person on a machine.
+//!
+//! One loop takes what happened, one thing after the other, and [`core`] says what follows. All that takes time has a thread of its own: the Python of a session
+//! with its log in [`work`], commands and replies in [`jobs`], what a face wants to read in [`looks`], and the faces themselves. So nobody waits for anybody else.
+//!
+//! What must outlive a kill stands in the log of its session before anything follows from it. A start opens each session that was at work, and begins its open
+//! calls again: a command or a reply that still runs is found by its folder, and none runs twice.
+
+use crate::{core::{Act, Core, Happened}, faces::Mouth, site::Site, work::Stepped};
+use furb_machine::{Fault, Result, held, job, now, opens_many, sign};
+use furb_protocol::{Hello, Place};
+use std::{collections::BTreeMap, env, fs, os::unix::{fs::PermissionsExt as _, net::UnixListener}, panic::{AssertUnwindSafe, catch_unwind}, sync::{Arc, Mutex, PoisonError, mpsc::{self, RecvTimeoutError, Sender}}, thread, time::Duration};
+
+mod core;
+mod faces;
+mod jobs;
+mod looks;
+mod settings;
+mod site;
+mod stand;
+mod view;
+mod work;
+
+type Work = Box<dyn FnOnce() + Send>;
+
+/// Threads that share one line of work.
+fn pool(name: &str, many: usize) -> Result<Sender<Work>> {
+  let (gives, takes) = mpsc::channel::<Work>();
+  let takes = Arc::new(Mutex::new(takes));
+  for _ in 0..many {
+    let takes = Arc::clone(&takes);
+    thread::Builder::new().name(name.to_owned()).spawn(move || loop {
+      let work = takes.lock().unwrap_or_else(PoisonError::into_inner).recv();
+      let Ok(work) = work else { break };
+      work();
+    })?;
+  }
+  Ok(gives)
+}
+
+/// Serves until [`furb_protocol::What::Restart`] or a kill. It gives nothing back when another daemon serves this home already.
+pub fn serve(place: Place) -> Result<()> {
+  let Place { home, root, program, interpreter } = place;
+  fs::create_dir_all(&home.0).map_err(Fault::at(&home.0))?;
+  fs::set_permissions(&home.0, fs::Permissions::from_mode(0o700)).map_err(Fault::at(&home.0))?;
+  let Some(lock) = held(&home.lock()).map_err(Fault::at(home.lock()))? else { return Ok(()) };
+  sign(&lock)?;
+  opens_many()?;
+  job::reap()?;
+  let owner = format!("@{}", env::var("USER").unwrap_or_else(|_| "owner".to_owned()));
+  let hello = Hello { you: owner.clone(), owner: true, build: env!("CARGO_PKG_VERSION").to_owned(), root: root.clone(), home: env::home_dir().unwrap_or_default(), now: now(), zone: 0 };
+  let socket = home.socket();
+  let site = Arc::new(Site::new(home, root, program, &interpreter)?);
+  let (sessions, projects, people) = {
+    let index = site.index()?;
+    (index.all()?, index.projects()?, index.people()?)
+  };
+  let mut core = Core::new(hello, sessions, projects, people);
+  // The old socket goes once this one can serve, and nobody else can: the lock says so.
+  if socket.exists() {
+    fs::remove_file(&socket).map_err(Fault::at(&socket))?;
+  }
+  let listener = UnixListener::bind(&socket).map_err(Fault::at(&socket))?;
+  let (says, hears) = mpsc::channel::<Happened>();
+  let (joins, joined) = mpsc::channel();
+  thread::Builder::new().name("door".to_owned()).spawn({
+    let (site, says) = (Arc::clone(&site), says.clone());
+    move || faces::listen(&listener, &site, &owner, &says, &joins)
+  })?;
+  let cores = thread::available_parallelism().map_or(4, usize::from);
+  let shell = Shell { site, says, steps: pool("step", cores.saturating_sub(2).max(2))?, reads: pool("look", 4)? };
+  let mut mouths = BTreeMap::<u64, Mouth>::new();
+  loop {
+    for act in core.acts() {
+      match act {
+        Act::Tell { face, told } => {
+          mouths.extend(joined.try_iter());
+          if let Some(mouth) = mouths.get(&face) {
+            mouth.say(&told);
+          }
+        }
+        Act::End => return Ok(()),
+        act => shell.does(act)?,
+      }
+    }
+    let wait = core.next().map_or(60.0, |at| (at - now()).clamp(0.0, 60.0));
+    let happened = match hears.recv_timeout(Duration::from_secs_f64(wait)) {
+      Ok(happened) => happened,
+      Err(RecvTimeoutError::Timeout) => Happened::Tick,
+      Err(RecvTimeoutError::Disconnected) => return Ok(()),
+    };
+    if let Happened::Left { face } = &happened {
+      mouths.remove(face);
+    }
+    core.happens(happened, now());
+  }
+}
+
+/// What does the acts.
+struct Shell {
+  site: Arc<Site>,
+  says: Sender<Happened>,
+  steps: Sender<Work>,
+  reads: Sender<Work>,
+}
+
+impl Shell {
+  fn does(&self, act: Act) -> Result<()> {
+    let (site, says) = (Arc::clone(&self.site), self.says.clone());
+    let gone = |_| Fault("a thread of the daemon is gone".to_owned());
+    // With no loop left nobody hears it, and the next daemon asks the log.
+    let say = move |happened| drop(says.send(happened));
+    if looks::reads(&act) {
+      return self.reads.send(Box::new(move || match act {
+        Act::Open { face, info, after, most, row, commands } => {
+          let (page, commands) = looks::opened(&site, &info, after, most, row, commands);
+          say(Happened::Opened { face, id: info.id, page, commands });
+        }
+        Act::Look { whom, line, info, row } => say(Happened::Answered { whom, told: looks::look(&site, line, info, row) }),
+        _ => {}
+      })).map_err(gone);
+    }
+    match act {
+      Act::Step { info, stand, body, came } => self.steps.send(Box::new(move || {
+        let id = info.id.clone();
+        let before = stand.clone();
+        // One session whose step breaks furb itself is set aside, and all others go on.
+        let done = catch_unwind(AssertUnwindSafe(|| work::step(&site, &info, body.map(|body| *body), stand, came)));
+        let (body, stepped) = done.unwrap_or_else(|_| (None, Stepped { stand: before, halted: Some("furb itself failed at it".to_owned()), ..Stepped::default() }));
+        say(Happened::Stepped { id, body: body.map(Box::new), stepped: Box::new(stepped) });
+      })).map_err(gone),
+      Act::Rest { info, stand, body } => self.steps.send(Box::new(move || {
+        if let Err(why) = work::rest(&site, &info, *body, &stand) {
+          note(&format!("{} could not be laid to rest: {why}", info.id));
+        }
+        say(Happened::Rested { id: info.id });
+      })).map_err(gone),
+      Act::Start { info, row } => Ok(jobs::Job { site, info, row, says: self.says.clone() }.start()?),
+      Act::Stop { id, name } => Ok(job::stop(&jobs::place(&site, &id, &name))?),
+      Act::Hold { id, name, on } => self.steps.send(Box::new(move || {
+        if let Err(why) = job::hold(&jobs::place(&site, &id, &name), on) {
+          note(&format!("{name} of {id} could not be held: {why}"));
+        }
+      })).map_err(gone),
+      Act::Begin { whom, key, mut info } => self.steps.send(Box::new(move || {
+        let made = site.index().and_then(|index| {
+          let (id, folder) = index.project(&info.folder)?;
+          info.project = id;
+          if info.model.is_empty() {
+            info.model = site.settings(&info).get("model").and_then(|one| one.as_str().map(str::to_owned)).unwrap_or_else(|| "scripted/echo".to_owned());
+          }
+          index.put(&info)?;
+          Ok(folder)
+        });
+        say(match made {
+          Ok(project) => Happened::Begun { whom, key, info, project },
+          Err(why) => Happened::Answered { whom, told: furb_protocol::Told::Refused { key, why: why.0 } },
+        });
+      })).map_err(gone),
+      Act::Put(info) => site.index()?.put(&info),
+      Act::Note { who, name, value } => site.index()?.note(&who, &name, &value),
+      Act::Allow { who, project, may } => site.index()?.allow(&who, &project, may),
+      Act::Tell { .. } | Act::End | Act::Look { .. } | Act::Open { .. } => Ok(()),
+    }
+  }
+}
+
+/// Writes a line for who repairs furb.
+#[expect(clippy::print_stderr, reason = "stderr of the daemon is its file of faults")]
+fn note(text: &str) { eprintln!("{:.0} {text}", now()) }

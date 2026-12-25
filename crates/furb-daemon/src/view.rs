@@ -1,0 +1,115 @@
+//! The rows of a log as a face reads them.
+
+use furb_log::{Entry, Log, Result, row_of};
+use furb_protocol::{Did, Failed, Row};
+use serde_json::Value;
+
+/// So much of a text a face gets with its row, in bytes.
+const MOST: usize = 8 << 10;
+
+/// A text cut to its begin, or to its end, with how much was left out.
+fn cut(text: &str, end: bool, left: &mut u64, most: usize) -> String {
+  if text.len() <= most {
+    return text.to_owned();
+  }
+  *left += (text.len() - most) as u64;
+  if end { text.get(text.ceil_char_boundary(text.len() - most)..) } else { text.get(..text.floor_char_boundary(most)) }.unwrap_or_default().to_owned()
+}
+
+/// A value with each long text in it cut.
+fn short(value: &Value, left: &mut u64, most: usize) -> Value {
+  match value {
+    Value::String(text) => Value::String(cut(text, false, left, most)),
+    Value::Array(all) => all.iter().map(|one| short(one, left, most)).collect(),
+    Value::Object(all) => all.iter().map(|(key, one)| (key.clone(), short(one, left, most))).collect(),
+    _ => value.clone(),
+  }
+}
+
+/// Where a program failed, when a text is its traceback.
+fn failed(text: &str) -> Option<Failed> {
+  text.starts_with("Traceback ").then(|| {
+    let line = text.lines().filter_map(|line| line.trim_start().strip_prefix("File \"")?.split_once(", line ")?.1.split(',').next()?.parse().ok()).next_back();
+    Failed { line, why: text.lines().rfind(|line| !line.trim().is_empty() && !line.starts_with(' ')).unwrap_or_default().to_owned() }
+  })
+}
+
+/// One row for a face, or nothing for what no face draws. With `whole` no text is cut. `call` finds the call of an end.
+pub(crate) fn row(entry: &Entry, whole: bool, call: impl Fn(i64) -> Option<Entry>) -> Option<Row> {
+  let most = if whole { usize::MAX } else { MOST };
+  let mut left = 0;
+  let owned = |at: usize| entry.text(at).to_owned();
+  let did = match (&entry.by, entry.kind()) {
+    (None, "say") => {
+      let (who, about) = entry.text(1).split_once(" about ").unwrap_or((entry.text(1), ""));
+      let ask = if entry.said.len() > 3 { who.to_owned() } else { String::new() };
+      Did::Said { who: if ask.is_empty() { who } else { who.rsplit_once('.').map_or(who, |(who, _)| who) }.to_owned(), about: about.to_owned(), text: cut(entry.text(2), false, &mut left, most), ask }
+    }
+    (None, "wrote") => Did::Wrote { name: owned(1), text: Some(cut(entry.text(2), false, &mut left, most)) },
+    (None, "back") => Did::Back { to: entry.said.get(1).and_then(Value::as_i64).unwrap_or(0) },
+    (None, "begin") if entry.said.len() > 1 => Did::Cut { text: String::new() },
+    (None, "done") => ended(entry, call(row_of(entry.text(1))?).as_ref(), &mut left, most),
+    (None, _) | (Some(_), "commands" | "begin") => return None,
+    // Words that came stand there already, as the event that brought them.
+    (Some(_), "told") if call(entry.cause).is_some_and(|event| event.kind() == "say" && event.text(1) == entry.text(1)) => return None,
+    (Some(_), "told") => {
+      let text = entry.text(2);
+      Did::Told { name: owned(1), text: cut(text, true, &mut left, most), fault: failed(text) }
+    }
+    (Some(by), kind) => {
+      let words = entry.said.get(1..).unwrap_or_default();
+      // The rows that a reply sends are what [`furb_protocol::What::Context`] gives.
+      let words = if kind == "reply" { words.get(..1).unwrap_or_default() } else { words };
+      Did::Call { name: entry.name(), kind: kind.to_owned(), by: by.clone(), line: entry.line, words: words.iter().map(|word| short(word, &mut left, most)).collect() }
+    }
+  };
+  Some(Row { row: entry.row, at: entry.at, cause: entry.cause, key: entry.key.as_deref().and_then(|key| key.split_once(' ')).map_or_default(|(_, key)| key.to_owned()), did, left })
+}
+
+fn ended(entry: &Entry, call: Option<&Entry>, left: &mut u64, most: usize) -> Did {
+  let value = entry.said.get(2).unwrap_or(&Value::Null);
+  let part = |at: usize| value.get(at).and_then(Value::as_str).unwrap_or_default();
+  let count = |text: &str| text.lines().count() as u64;
+  let (mut lines, mut gone, mut code) = (0, 0, None);
+  let value = match call.map(Entry::kind) {
+    Some("bash") => {
+      lines = count(part(1));
+      code = value.get(2).and_then(Value::as_i64).and_then(|code| i32::try_from(code).ok());
+      Value::String(cut(part(1), true, left, most / 2))
+    }
+    Some("read") => {
+      lines = count(part(1));
+      Value::String(part(0).to_owned())
+    }
+    Some("write") => {
+      let (added, took) = differ(call.map_or("", |call| call.text(4)), part(1));
+      (lines, gone) = (added, took);
+      Value::String(part(0).to_owned())
+    }
+    Some("reply") => Value::Null,
+    _ => short(value, left, most),
+  };
+  Did::Ended { name: entry.text(1).to_owned(), error: cut(entry.text(3), false, left, most), value, code, lines, gone }
+}
+
+/// How many lines a text has that another one has not, and the other way round.
+fn differ(old: &str, new: &str) -> (u64, u64) {
+  let mut count = std::collections::HashMap::<&str, i64>::new();
+  new.lines().for_each(|line| *count.entry(line).or_default() += 1);
+  old.lines().for_each(|line| *count.entry(line).or_default() -= 1);
+  let (mut added, mut gone) = (0, 0);
+  #[expect(clippy::iter_over_hash_type, reason = "a sum has no order")]
+  for n in count.into_values() {
+    if n > 0 { added += n.unsigned_abs() } else { gone += n.unsigned_abs() }
+  }
+  (added, gone)
+}
+
+/// A page of a log for a face: at most `most` rows before one, down to `until` in any case.
+pub(crate) fn page(log: &Log, before: i64, most: usize, until: i64) -> Result<(Vec<Row>, bool)> {
+  log.before(before, most, until, |entry| {
+    let row = row(&entry, false, |call| log.entry(call).ok().flatten())?;
+    let size = entry.said.iter().map(|word| word.as_str().map_or(64, |text| text.len().min(MOST))).sum();
+    Some((row, size))
+  })
+}

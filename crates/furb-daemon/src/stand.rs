@@ -1,0 +1,200 @@
+//! How a session stands, worked out from its rows alone. It is kept with each step, so a start asks no log for it.
+
+use furb_agent::Said;
+use furb_log::{Entry, Step, row_of};
+use furb_protocol::{Asked, Does, Runs, Spoken};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The kinds of calls that are over as they are said. What others hear of them stands in [`Stand::outbox`] until they have it.
+const SAID: [&str; 5] = ["say", "answer", "stop", "pause", "resume"];
+/// Those that change nothing outside.
+const TOLD: [&str; 4] = ["told", "commands", "fault", "begin"];
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Stand {
+  pub(crate) row: i64,
+  pub(crate) at: f64,
+  /// The last row that a reply has read.
+  pub(crate) read: i64,
+  pub(crate) name: String,
+  pub(crate) model: String,
+  pub(crate) cwd: String,
+  pub(crate) running: Vec<String>,
+  pub(crate) owes: Vec<String>,
+  pub(crate) held: Vec<String>,
+  pub(crate) clock: Option<f64>,
+  /// Each call that waits for its end, by its row.
+  pub(crate) open: BTreeMap<i64, Open>,
+  /// The rows of what others have still to hear.
+  pub(crate) outbox: BTreeSet<i64>,
+  /// The key with which each ask came that it owes, by its name.
+  pub(crate) asked: BTreeMap<String, String>,
+  /// The kits that it loaded by itself.
+  pub(crate) kits: BTreeSet<String>,
+  /// The row of its last `commands`.
+  pub(crate) commands: i64,
+  pub(crate) first: String,
+  pub(crate) said: Option<Spoken>,
+  pub(crate) used: u64,
+  pub(crate) window: u64,
+  pub(crate) cost: f64,
+  /// Since when it does what it does.
+  pub(crate) since: f64,
+}
+
+/// A call that waits for its end.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Open {
+  pub(crate) kind: String,
+  pub(crate) by: String,
+  pub(crate) line: Option<u32>,
+  pub(crate) since: f64,
+  pub(crate) text: String,
+  pub(crate) to: String,
+  pub(crate) form: Value,
+  pub(crate) limit: Option<f64>,
+}
+
+/// The first line of a text, at most so many characters.
+pub(crate) fn line(text: &str, most: usize) -> String { text.trim().lines().next().unwrap_or_default().chars().take(most).collect() }
+
+impl Open {
+  fn new(call: &Entry) -> Self {
+    let (text, to) = match call.kind() {
+      "ask" => (call.text(3), call.text(1)),
+      _ => (call.text(1), ""),
+    };
+    let whole = call.kind() == "ask";
+    Self {
+      kind: call.kind().to_owned(),
+      by: call.by.clone().unwrap_or_default(),
+      line: call.line,
+      since: call.at,
+      text: if whole { text.to_owned() } else { line(text, 200) },
+      to: to.to_owned(),
+      form: if whole { call.said.get(4).filter(|form| form.is_object()).cloned().unwrap_or_else(|| form(call.text(2))) } else { Value::Null },
+      limit: (call.kind() == "bash").then(|| call.said.get(3).and_then(Value::as_f64)).flatten(),
+    }
+  }
+
+  /// Whether people have to answer it.
+  pub(crate) fn asks_people(&self) -> bool { self.kind == "ask" && self.to.starts_with('@') }
+}
+
+/// What an answer is, as data for a face, from its type in Python.
+fn form(kind: &str) -> Value {
+  let options = |inside: &str| {
+    let values: Vec<Value> = serde_json::from_str(&format!("[{}]", inside.replace('\'', "\""))).unwrap_or_default();
+    values.into_iter().map(|value| json!({"label": value.as_str().map_or_else(|| value.to_string(), str::to_owned), "value": value})).collect::<Vec<_>>()
+  };
+  let inside = |head: &str, tail: &str| kind.strip_prefix(head).and_then(|rest| rest.strip_suffix(tail));
+  match kind {
+    "str" => json!({"kind": "text"}),
+    "bool" => json!({"kind": "yes"}),
+    "int" | "float" => json!({"kind": "number"}),
+    _ if let Some(all) = inside("list[typing.Literal[", "]]") => json!({"kind": "many", "options": options(all)}),
+    _ if let Some(all) = inside("typing.Literal[", "]") => json!({"kind": "one", "options": options(all)}),
+    _ => json!({"kind": "value", "type": kind}),
+  }
+}
+
+impl Stand {
+  /// Takes in one step.
+  pub(crate) fn hears(&mut self, step: &Step, said: &Said) {
+    let was = self.does();
+    let event = &step.event;
+    self.at = event.at;
+    self.row = step.calls.last().unwrap_or(event).row;
+    match event.kind() {
+      "say" if event.text(1).starts_with('@') => {
+        self.asked.extend(event.key.clone().filter(|_| event.said.len() > 3).map(|key| (event.text(1).to_owned(), key)));
+        let who = event.text(1).split([' ', '.']).next().unwrap_or_default();
+        if self.first.is_empty() {
+          self.first = line(event.text(2), 200);
+        }
+        self.speaks(who, event.text(2), event.at);
+      }
+      "say" if event.said.len() > 3 => self.asked.extend(event.key.clone().map(|key| (event.text(1).to_owned(), key))),
+      "done" => {
+        if let Some(open) = row_of(event.text(1)).and_then(|row| self.open.remove(&row)) && open.kind == "reply" {
+          self.costs(event.said.get(2));
+        }
+      }
+      _ => {}
+    }
+    for call in &step.calls {
+      match call.kind() {
+        "commands" => self.commands = call.row,
+        "say" if call.text(1).is_empty() || call.text(1).starts_with('@') => {
+          let name = self.name.clone();
+          self.speaks(&name, call.text(3), call.at);
+        }
+        kind if SAID.contains(&kind) => drop(self.outbox.insert(call.row)),
+        kind if TOLD.contains(&kind) => {}
+        kind => {
+          if kind == "reply" {
+            self.read = event.row;
+          }
+          self.open.insert(call.row, Open::new(call));
+        }
+      }
+    }
+    if let Some(me) = said.me.as_object() {
+      let text = |key: &str| me.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
+      (self.name, self.model, self.cwd) = (text("name"), text("model"), text("cwd"));
+    }
+    (self.running, self.owes, self.held, self.clock) = (said.running.clone(), said.asks.clone(), said.held.clone(), said.clock);
+    if self.does() != was || self.since == 0.0 {
+      self.since = event.at;
+    }
+  }
+
+  fn speaks(&mut self, who: &str, text: &str, at: f64) { self.said = Some(Spoken { who: who.to_owned(), text: line(text, 200), at }); }
+
+  /// What a reply says that it used.
+  fn costs(&mut self, used: Option<&Value>) {
+    let number = |key: &str| used.and_then(|used| used.get(key)).and_then(Value::as_f64).unwrap_or(0.0);
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a count of tokens is small and never below zero")]
+    let read = (number("read") + number("written") + number("new")).max(0.0) as u64;
+    if read > 0 {
+      self.used = read;
+    }
+    self.window = used.and_then(|used| used.get("reads")).and_then(Value::as_u64).unwrap_or(self.window);
+    self.cost += number("usd").max(0.0);
+  }
+
+  /// What the session does.
+  pub(crate) fn does(&self) -> Does {
+    let open = || self.open.values();
+    if self.held.iter().any(String::is_empty) {
+      Does::Paused
+    } else if open().any(|one| one.kind == "reply") {
+      Does::Works
+    } else if open().any(Open::asks_people) {
+      Does::Asks
+    } else if open().next().is_some() || !self.running.is_empty() {
+      Does::Waits
+    } else {
+      Does::Rests
+    }
+  }
+
+  /// Whether nothing of it waits, so a start of the daemon has nothing to do for it but to look at its clock.
+  pub(crate) fn rests(&self) -> bool { self.open.is_empty() && self.outbox.is_empty() }
+
+  pub(crate) fn runs(&self) -> Vec<Runs> {
+    let name = |row: &i64, one: &Open| format!("{}{row}", one.kind);
+    self.open.iter().filter(|(_, one)| one.kind != "run").map(|(row, one)| Runs {
+      name: name(row, one), by: one.by.clone(), since: one.since, line: one.line, text: line(&one.text, 200), to: one.to.clone(), limit: one.limit, usual: None, stuck: None,
+    }).collect()
+  }
+
+  /// The questions to people that are open.
+  pub(crate) fn asks(&self) -> Vec<Asked> {
+    self.open.iter().filter(|(_, one)| one.asks_people()).map(|(row, one)| Asked { name: format!("ask{row}"), to: one.to.clone(), text: one.text.clone(), at: one.since, form: one.form.clone() }).collect()
+  }
+}

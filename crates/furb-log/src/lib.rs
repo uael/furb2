@@ -1,0 +1,300 @@
+//! The one truth of a session: all that happened to its agent, in one file of SQLite.
+//!
+//! An *event* is what came to the agent. A *call* is what its programs asked for because of it. An event and its calls are one *step*, which the log holds whole
+//! or not at all. All rows stand in one line of numbers, and a call is named by its kind and its row, as `bash12`.
+//!
+//! An agent *began* where a row `born` stands, at its birth and at each new beginning of its memory. The events after the last one, played again, give the agent
+//! as it is. What stood before is there to read alone.
+//!
+//! The agent can go back to before a row. Nothing is deleted then: a row `back` says where to, and [`Log::line`] says which rows are the past of the agent since.
+
+pub use furb_machine::{Fault, Result};
+
+use furb_machine::files::{digest, there};
+use rusqlite::{Connection, OpenFlags, OptionalExtension as _, Row, params, types::Type};
+use serde_json::Value;
+use std::{fs, ops::RangeInclusive, path::{Path, PathBuf}};
+
+/// The letters `furb`, as the `application_id` of the file, so no file of another program is taken for a log.
+const FURB: i32 = i32::from_be_bytes(*b"furb");
+
+/// The version of the tables. A log of another version is refused and stays as it is. A table more needs none.
+const VERSION: i64 = 100;
+
+/// Only `F_FULLFSYNC` reaches the disk on macOS. A log that rests takes no memory for pages that the system keeps anyway.
+const COMMITS: &str = "pragma journal_mode = wal; pragma synchronous = normal; pragma fullfsync = on; pragma journal_size_limit = 1048576; pragma cache_size = -256;";
+
+const FIELDS: &str = "row, at, cause, key, by, line, said";
+
+/// The log of one session, open to write. One alone has it.
+#[derive(Debug)]
+pub struct Log {
+  db: Connection,
+  path: PathBuf,
+}
+
+/// One row.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+  /// Its number.
+  pub row: i64,
+  /// When, in seconds since 1970.
+  pub at: f64,
+  /// The row of the event of its step, which is its own for the event itself.
+  pub cause: i64,
+  /// What names the event for who brought it, so it counts once.
+  pub key: Option<String>,
+  /// The program that made this call, or an empty text for the engine and a kit. An event has none.
+  pub by: Option<String>,
+  /// The line of that program.
+  pub line: Option<u32>,
+  /// Its kind, then its words.
+  pub said: Vec<Value>,
+}
+
+impl Entry {
+  /// The kind of the event or the call.
+  pub fn kind(&self) -> &str { self.text(0) }
+  /// The word at a place, when it is a text.
+  pub fn text(&self, at: usize) -> &str { self.said.get(at).and_then(Value::as_str).unwrap_or_default() }
+  /// The name of a call.
+  pub fn name(&self) -> String { format!("{}{}", self.kind(), self.row) }
+}
+
+/// One event with the calls that came of it.
+#[derive(Clone, Debug)]
+pub struct Step {
+  /// The event.
+  pub event: Entry,
+  /// Its calls, in the order of their rows.
+  pub calls: Vec<Entry>,
+}
+
+impl Log {
+  /// Opens a log, or begins one where nothing stands. A file of another program, or a log of another version, stays as it is.
+  pub fn open(path: &Path) -> Result<Self> {
+    let mut db = Connection::open(path)?;
+    let (made, version): (i32, i64) = db.query_row("select application_id, user_version from pragma_application_id, pragma_user_version", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let empty: i64 = db.query_row("select count(*) from sqlite_master", [], |r| r.get(0))?;
+    if (made, version) != (FURB, VERSION) && empty > 0 {
+      return Err(Fault(format!("{} is no log that this furb knows: it has the version {version}, and this furb knows {VERSION}. Nothing was changed", path.display())));
+    }
+    db.execute_batch(COMMITS)?;
+    let to = db.transaction()?;
+    if empty == 0 {
+      to.execute_batch(&format!("pragma application_id = {FURB}; pragma user_version = {VERSION};"))?;
+    }
+    to.execute_batch(include_str!("tables.sql"))?;
+    to.commit()?;
+    Ok(Self { db, path: path.to_owned() })
+  }
+
+  /// Opens a log beside the one who writes there, to read alone. It never waits for him.
+  pub fn reads(path: &Path) -> Result<Self> {
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    db.pragma_update(None, "mmap_size", i64::MAX)?;
+    Ok(Self { db, path: path.to_owned() })
+  }
+
+  /// Where it stands.
+  pub fn path(&self) -> &Path { &self.path }
+
+  /// The number of the last row, or 0.
+  pub fn last(&self) -> Result<i64> { Ok(self.db.query_row("select coalesce(max(row), 0) from log", [], |r| r.get(0))?) }
+
+  /// Keeps some steps at once, with what the session is after them.
+  ///
+  /// With `sync` it returns once the disk itself holds them, so whatever follows from them can begin. Without it a loss of power can take them, and a kill not.
+  pub fn record(&mut self, steps: &[Step], stands: &str, sync: bool) -> Result<()> {
+    self.db.pragma_update(None, "synchronous", if sync { "full" } else { "normal" })?;
+    let to = self.db.transaction()?;
+    {
+      let mut put = to.prepare_cached("insert into log(row, at, cause, key, by, line, kind, said) values(?, ?, ?, ?, ?, ?, ?, ?)")?;
+      for step in steps {
+        for one in [&step.event].into_iter().chain(&step.calls) {
+          put.execute(params![one.row, one.at, one.cause, one.key, one.by, one.line, one.kind(), serde_json::to_string(&one.said)?])?;
+        }
+      }
+      to.prepare_cached("insert or replace into stands(one, said) values(1, ?)")?.execute([stands])?;
+    }
+    Ok(to.commit()?)
+  }
+
+  /// What [`Self::record`] was given last for the session.
+  pub fn stands(&self) -> Result<Option<String>> { Ok(self.db.query_row("select said from stands", [], |r| r.get(0)).optional()?) }
+
+  /// The row that holds this key.
+  pub fn holds(&self, key: &str) -> Result<Option<Entry>> { self.one("key = ?", params![key]) }
+
+  /// One row.
+  pub fn entry(&self, row: i64) -> Result<Option<Entry>> { self.one("row = ?", params![row]) }
+
+  /// The end of a call, when it has one.
+  pub fn end(&self, name: &str) -> Result<Option<Entry>> { self.one("kind = 'done' and row > ? and json_extract(said, '$[1]') = ? order by row desc limit 1", params![row_of(name).unwrap_or(0), name]) }
+
+  /// Each call of a kind up to a row that has no end there, the oldest first.
+  pub fn left(&self, kind: &str, top: i64) -> Result<Vec<Entry>> {
+    self.all("kind = ?1 and by is not null and row <= ?2 and not exists (select 1 from log done where done.kind = 'done' and done.row between log.row and ?2 and json_extract(done.said, '$[1]') = ?1 || log.row) order by row", params![kind, top])
+  }
+
+  /// All the text of a program that came so far.
+  pub fn wrote(&self, name: &str) -> Result<String> {
+    let parts = self.all("kind = 'wrote' and by is null and row > ? and json_extract(said, '$[1]') = ? order by row", params![row_of(name).unwrap_or(0), name])?;
+    Ok(parts.iter().map(|part| part.text(2)).collect())
+  }
+
+  /// The row `born` of the memory that the agent had at a row.
+  pub fn born(&self, top: i64) -> Result<Option<Entry>> {
+    for span in self.line(top)?.into_iter().rev() {
+      if let Some(one) = self.one("kind = 'born' and by is null and row between ? and ? order by row desc limit 1", params![span.start(), span.end()])? {
+        return Ok(Some(one));
+      }
+    }
+    Ok(None)
+  }
+
+  /// Which rows are the past of the agent as it was after a row, the oldest first. It is one span until the agent goes back.
+  pub fn line(&self, mut top: i64) -> Result<Vec<RangeInclusive<i64>>> {
+    let mut spans = Vec::new();
+    while let Some(back) = self.one("kind = 'back' and by is null and row <= ? order by row desc limit 1", params![top])? {
+      spans.push(back.row + 1..=top);
+      top = back.said.get(1).and_then(Value::as_i64).unwrap_or(1) - 1;
+    }
+    spans.push(1..=top);
+    spans.reverse();
+    Ok(spans)
+  }
+
+  /// The row `born` from which the agent, as it was after the row `top`, is played, and each event after it in its order.
+  pub fn past(&self, top: i64) -> Result<(Option<Entry>, Vec<Entry>)> {
+    let (mut born, mut events) = (None, Vec::new());
+    for span in self.line(top)? {
+      let mut from = *span.start();
+      if let Some(one) = self.one("kind = 'born' and by is null and row between ? and ? order by row desc limit 1", params![span.start(), span.end()])? {
+        from = one.row + 1;
+        events.clear();
+        born = Some(one);
+      }
+      events.append(&mut self.all("by is null and row between ? and ? order by row", params![from, span.end()])?);
+    }
+    Ok((born, events))
+  }
+
+  /// The kinds of the calls that came of an event, to hold a play against.
+  pub fn calls(&self, cause: i64) -> Result<Vec<String>> {
+    // A step has its rows behind its event, so the first event after it ends the look.
+    let mut look = self.db.prepare_cached("select kind, by is null from log where row > ? order by row")?;
+    let mut rows = look.query([cause])?;
+    let mut kinds = Vec::new();
+    while let Some(row) = rows.next()? {
+      if row.get(1)? {
+        break;
+      }
+      kinds.push(row.get(0)?);
+    }
+    Ok(kinds)
+  }
+
+  /// All that the model read at its last request up to the row `top`: a name and a text for each part.
+  pub fn sent(&self, top: i64) -> Result<Vec<(String, String)>> {
+    let mut asked = Vec::new();
+    'all: for span in self.line(top)?.into_iter().rev() {
+      let mut look = self.db.prepare_cached("select said from log where kind = 'reply' and by is not null and row between ? and ? order by row desc")?;
+      let mut rows = look.query(params![span.start(), span.end()])?;
+      while let Some(row) = rows.next()? {
+        let (_, _, same, new): (String, String, usize, Vec<(String, String)>) = serde_json::from_str(&row.get::<_, String>(0)?)?;
+        asked.push((same, new));
+        if same == 0 {
+          break 'all;
+        }
+      }
+    }
+    Ok(asked.into_iter().rev().fold(Vec::new(), |mut all, (same, mut new)| {
+      all.truncate(same);
+      all.append(&mut new);
+      all
+    }))
+  }
+
+  /// At most `most` rows before one, the oldest first, for which `look` gives something. It ends before what `look` counts passes 1 MB.
+  pub fn before<T>(&self, before: i64, most: usize, until: i64, mut look: impl FnMut(Entry) -> Option<(T, usize)>) -> Result<(Vec<T>, bool)> {
+    let mut find = self.db.prepare_cached(&format!("select {FIELDS} from log where row < ? order by row desc"))?;
+    let mut rows = find.query([before])?;
+    let (mut got, mut size) = (Vec::new(), 0);
+    while let Some(row) = rows.next()? {
+      let entry = entry(row)?;
+      if (got.len() >= most || size > 1 << 20) && entry.row < until {
+        got.reverse();
+        return Ok((got, false));
+      }
+      if let Some((one, takes)) = look(entry) {
+        size += takes;
+        got.push(one);
+      }
+    }
+    got.reverse();
+    Ok((got, true))
+  }
+
+  /// Each row after one, in their order.
+  pub fn after(&self, row: i64) -> Result<Vec<Entry>> { self.all("row > ? order by row", params![row]) }
+
+  /// The last rows before one that hold a text in any case, the newest first.
+  pub fn find(&self, text: &str, before: i64, most: usize) -> Result<Vec<Entry>> {
+    // A row is JSON, so the words are looked for as JSON writes them, less its quotes. `instr` reads no sign of them as a pattern.
+    let written = serde_json::to_string(text)?;
+    let most = i64::try_from(most).unwrap_or(i64::MAX);
+    self.all("row < ?1 and kind in ('say', 'wrote', 'done', 'told', 'ask', 'bash') and instr(lower(said), lower(substr(?2, 2, length(?2) - 2))) order by row desc limit ?3", params![before, written, most])
+  }
+
+  /// Keeps a text of furb by its digest, which it gives, so that a past plays on the text with which it was lived.
+  pub fn keep(&self, text: &str) -> Result<String> {
+    let sha = digest(text.as_bytes());
+    self.db.prepare_cached("insert or ignore into text(sha, text) values(?, ?)")?.execute([&sha, text])?;
+    Ok(sha)
+  }
+
+  /// A text that [`Self::keep`] kept.
+  pub fn text(&self, sha: &str) -> Result<String> {
+    self.db.query_row("select text from text where sha = ?", [sha], |r| r.get(0)).optional()?.ok_or_else(|| Fault(format!("{} lacks the text {sha}", self.path.display())))
+  }
+
+  /// Copies the log as it is after a row to a place where nothing stands. The copy has none of the keys, so what is said to one is not taken for said to the other.
+  pub fn copy(&self, to: &Path, row: i64) -> Result<()> {
+    let new = to.with_extension("new");
+    there(fs::remove_file(&new)).map_err(Fault::at(&new))?;
+    self.db.execute("vacuum into ?", [new.to_string_lossy()])?;
+    let mut db = Connection::open(&new)?;
+    let cut = db.transaction()?;
+    cut.execute("delete from log where row > ?", [row])?;
+    cut.execute("update log set key = null", [])?;
+    cut.commit()?;
+    db.close().map_err(|(_, why)| why)?;
+    fs::rename(&new, to).map_err(Fault::at(to))
+  }
+
+  /// What is wrong with the file, or nothing when each part of it can be read. That reads all of it.
+  pub fn damage(&self) -> Option<String> {
+    match self.db.query_row("pragma quick_check(1)", [], |r| r.get::<_, String>(0)) {
+      Ok(said) => (said != "ok").then_some(said),
+      Err(why) => Some(why.to_string()),
+    }
+  }
+
+  fn one(&self, which: &str, by: impl rusqlite::Params) -> Result<Option<Entry>> {
+    Ok(self.db.prepare_cached(&format!("select {FIELDS} from log where {which}"))?.query_row(by, entry).optional()?)
+  }
+
+  fn all(&self, which: &str, by: impl rusqlite::Params) -> Result<Vec<Entry>> {
+    Ok(self.db.prepare_cached(&format!("select {FIELDS} from log where {which}"))?.query_map(by, entry)?.collect::<rusqlite::Result<_>>()?)
+  }
+}
+
+/// The row of a call by its name, as 12 for `bash12`.
+pub fn row_of(name: &str) -> Option<i64> { name.trim_start_matches(|c: char| !c.is_ascii_digit()).parse().ok() }
+
+fn entry(row: &Row<'_>) -> rusqlite::Result<Entry> {
+  let said: String = row.get(6)?;
+  let said = serde_json::from_str(&said).map_err(|why| rusqlite::Error::FromSqlConversionFailure(6, Type::Text, Box::new(why)))?;
+  Ok(Entry { row: row.get(0)?, at: row.get(1)?, cause: row.get(2)?, key: row.get(3)?, by: row.get(4)?, line: row.get(5)?, said })
+}

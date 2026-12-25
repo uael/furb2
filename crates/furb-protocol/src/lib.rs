@@ -1,0 +1,884 @@
+//! What a face and the daemon say to each other, and who may do what.
+//!
+//! One *daemon* serves all sessions of a person on a machine, through one socket. A *session* is one agent: one past, one log, one name, one state. A
+//! *project* is a folder that holds sessions together. A *face* is whoever connects there: a terminal, a phone, or `furb say`.
+//!
+//! Each side writes one JSON object to a line. A face says a [`Line`], and the daemon says [`Told`]. The daemon answers each line once by its key, with
+//! [`Told::Kept`], [`Told::Given`] or [`Told::Refused`]. All else comes by itself.
+//!
+//! # A session in a face
+//!
+//! 1. [`What::Open`] follows a session. Its [`State`] comes first, then the last rows of its past, then each new row and each new state.
+//! 2. [`What::Past`] asks for the rows before, page by page, so a long talk opens as fast as a short one.
+//! 3. [`Told::Grows`] brings what no row holds yet: a reply while its model writes it, and the output of a command.
+//! 4. A face that lost its link opens the session again after the last row that it has, and says again each line that has no answer. A line counts once.
+//!
+//! # The rows
+//!
+//! A row is one thing that happened, and [`Did`] is what: somebody spoke, a call began, a program went on, a call ended. All rows of a session stand in one
+//! line of numbers. A call is named by its kind and its row, as `bash12` or `reply40`, and each later row about it bears that name. [`Row::cause`] joins what
+//! came of one event: a stop, and the end of each thing that ended with it.
+
+pub use furb_machine::{Fault, Result};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::{collections::BTreeMap, env, fs::{self, File}, hash::{BuildHasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Stdio}, thread, time::{Duration, Instant}};
+
+/// One line of a face.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Line {
+  /// A name that the face makes for this line, by [`key`]. Said again, also hours later, it counts once, and the answer names it.
+  pub key: String,
+  /// The session that it is about, by its id or its name. It is empty where none is meant.
+  #[serde(default, rename = "in", skip_serializing_if = "String::is_empty")]
+  pub session: String,
+  /// The session whose agent says it, for `furb say` in a command of an agent. It has the rights of that agent.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub by: String,
+  /// What it wants.
+  #[serde(flatten)]
+  pub what: What,
+}
+
+/// What a face wants. Beside each stands the right that it takes, and what [`Told::Given`] holds for it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "snake_case")]
+pub enum What {
+  /// Read. Follows a session from here on: the state, the rows after `after`, or the last `most` ones without it, and all that comes. A face can follow several.
+  Open {
+    /// The last row that the face has.
+    #[serde(default)]
+    after: Option<i64>,
+    /// How many rows it wants at most to begin with.
+    #[serde(default)]
+    most: usize,
+  },
+  /// Follows this session no more.
+  Close,
+  /// Read. Gives a [`Page`] of the rows before one.
+  Past {
+    /// The first row that the face has.
+    before: i64,
+    /// How many it wants at most.
+    most: usize,
+    /// A row that has to be among them, however many that takes, for a jump to what [`What::Find`] gave.
+    #[serde(default)]
+    until: Option<i64>,
+  },
+  /// Read. Gives a list of [`Spoken`], the newest first: what this person said in the project of the session.
+  Sent {
+    /// How many he wants at most.
+    most: usize,
+  },
+  /// Read. Gives a [`Row`] with nothing left out.
+  Whole {
+    /// Its number.
+    row: i64,
+  },
+  /// Read. Gives a [`Page`] of the last rows before one that hold these words.
+  Find {
+    /// The words, in any case.
+    text: String,
+    /// The row before which it looks, or the end.
+    #[serde(default)]
+    before: Option<i64>,
+    /// How many it wants at most.
+    most: usize,
+  },
+  /// Read. Gives a list of [`Part`]: all that the model read at its last request, in this order.
+  Context {
+    /// The number of the one part whose text is wanted. Without it each part comes with its size alone.
+    #[serde(default)]
+    part: Option<usize>,
+  },
+  /// Speak. Says something to the agent.
+  Say {
+    /// The words.
+    text: String,
+    /// What they are about, as `src/log.rs:12` or `bash12`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    about: String,
+  },
+  /// Speak. Asks the agent, and gives its answer once it comes. A refusal is [`Told::Refused`].
+  Ask {
+    /// The question.
+    text: String,
+    /// The type of the answer, as Python writes it: `str`, `bool`, `list[str]`.
+    #[serde(rename = "type")]
+    kind: String,
+  },
+  /// Speak. Answers a question that the agent asked of people.
+  Answer {
+    /// Its name, as `ask12`.
+    name: String,
+    /// The answer, of the type that it asks for.
+    #[serde(default)]
+    value: Value,
+    /// Why nobody answers it, in place of a value.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    refused: String,
+  },
+  /// Command. Runs a program in the agent, with no model between, and gives what it printed. Each command that reaches an agent is one: `stop("bash12")`, `me.cwd = "src"`.
+  Run {
+    /// The program.
+    code: String,
+  },
+  /// Command. Begins a session, and gives its [`Stands`].
+  Begin {
+    /// The folder in which it works. Its project follows from it.
+    folder: PathBuf,
+    /// Its name, or an empty one for a name that it gets by itself.
+    #[serde(default)]
+    name: String,
+    /// Its model, or an empty one for that of the settings.
+    #[serde(default)]
+    model: String,
+    /// The session of which it is a copy, with the row up to which it knows the past, or null for all of it.
+    #[serde(default)]
+    copy: Option<(String, Option<i64>)>,
+  },
+  /// Command. Takes the agent back to before a row. Its later rows stay readable, and the same with the row that this gives takes it back again.
+  Back {
+    /// The row.
+    row: i64,
+  },
+  /// Command. Gives the session another name. Its id stays.
+  Name {
+    /// The name.
+    name: String,
+  },
+  /// Command. Ends the session: what runs in it stops, and it leaves the list of those that are open. A word to it opens it again.
+  End,
+  /// Command. Ends the session and puts its files into the trash of the system.
+  Remove,
+  /// Read. Gives the list of [`Stands`] of the sessions in the project of a folder, or of all without one. From here on each that changes comes by [`Told::Sessions`].
+  Sessions {
+    /// The folder.
+    #[serde(default)]
+    folder: Option<PathBuf>,
+    /// Whether those that ended are in it too.
+    #[serde(default)]
+    ended: bool,
+  },
+  /// Read. Gives at most 100 paths that a word can mean, the best first, each folder with a slash at its end.
+  Paths {
+    /// What stands behind `@` or in an argument.
+    word: String,
+    /// Whether only folders are wanted.
+    #[serde(default)]
+    folders: bool,
+  },
+  /// Read. Gives a file of any kind up to 4 MiB as [`Bytes`], as an image.
+  Bytes {
+    /// Its path, from the folder of the session.
+    path: String,
+    /// The SHA-256 of what the face has of it. When that still holds, the answer has no data.
+    #[serde(default)]
+    known: String,
+  },
+  /// Read. Gives [`Settings`], for the session or, without one, for the person.
+  Settings,
+  /// Command. Changes a setting in one of the four files, and gives the [`Setting`] as it is then.
+  Set {
+    /// Its key, as `model` or `kits.git.on`.
+    key: String,
+    /// Its value, or null to take the line away.
+    value: Value,
+    /// Which file.
+    place: Scope,
+  },
+  /// Read. Gives the models that the providers have, as a list of [`Model`].
+  Models,
+  /// Read. Gives the list of each [`Person`] who has a right here.
+  People,
+  /// Command, and of the owner alone. Changes what somebody may do.
+  Allow {
+    /// Whom, as `@bob`.
+    who: String,
+    /// What, or null for nothing any more.
+    may: Option<May>,
+    /// Whether it counts in the project of the session alone, or in each one.
+    #[serde(default)]
+    project: bool,
+  },
+  /// Command. Calls a function of the program `look.py` of a kit, outside of any agent and with no row, and gives the JSON that it returns. It has 10 seconds.
+  Look {
+    /// The kit.
+    kit: String,
+    /// The function.
+    name: String,
+    /// What it takes.
+    #[serde(default)]
+    words: Vec<Value>,
+  },
+  /// Keeps something for this person in each of his faces, as a draft, what he pinned or a question that he put off. Each other face of his hears it by [`Told::Notes`].
+  Note {
+    /// Its name, as `draft.<session>`.
+    name: String,
+    /// Its value, or null to forget it.
+    value: Value,
+  },
+  /// Command, and of the owner alone. Ends the daemon. The next face begins the newest one. What runs goes on.
+  Restart,
+  /// The face is there, and a person looks at it. Without a line for 35 seconds he counts as gone.
+  Here,
+}
+
+/// What the daemon says.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Told {
+  /// The first line of each link.
+  Hello(Hello),
+  /// How a session stands, whole at each change.
+  State(Box<State>),
+  /// The next rows of a session.
+  Rows(Page),
+  /// More of what a call writes, while no row holds it.
+  Grows {
+    /// The session.
+    #[serde(rename = "in")]
+    session: String,
+    /// The call, as `reply12` or `bash12`.
+    name: String,
+    /// Whether it is what the model thinks, and no part of its program.
+    #[serde(default)]
+    thinks: bool,
+    /// How many bytes of it came before this text. When that is less than a face has, what it has is replaced from there.
+    from: u64,
+    /// What it wrote.
+    text: String,
+  },
+  /// Those sessions of the list that changed.
+  Sessions(Vec<Stands>),
+  /// The session with this id was removed, and leaves the list.
+  Removed(String),
+  /// What this person keeps, by name: all of it after [`Told::Hello`], then what changes. Null is what he forgot.
+  Notes(BTreeMap<String, Value>),
+  /// The settings changed, in a file or by a face.
+  Settings(Box<Settings>),
+  /// Who has a right here, after [`Told::Hello`] and at each change.
+  People(Vec<Person>),
+  /// The accounts of the providers, after [`Told::Hello`] and at each change.
+  Accounts(Vec<Account>),
+  /// Each kit that is on, after [`Told::Hello`], and then each one that changed.
+  Kits(Vec<Kit>),
+  /// A newer build stands on the disk, by this name. [`What::Restart`] takes it.
+  Newer(String),
+  /// One line for people that belongs to no session, as that the disk is nearly full.
+  Notice(String),
+  /// The line holds, and no kill loses it.
+  Kept {
+    /// Its key.
+    key: String,
+    /// The row at which the session holds it, or 0.
+    row: i64,
+  },
+  /// The answer to a line that asks for something.
+  Given {
+    /// Its key.
+    key: String,
+    /// The value.
+    value: Value,
+  },
+  /// The line changed nothing, or what it asks for cannot be given.
+  Refused {
+    /// Its key.
+    key: String,
+    /// Why, for a person.
+    why: String,
+  },
+}
+
+/// Whom the daemon takes the face for, and what it is.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Hello {
+  /// The person, as `@ada`.
+  pub you: String,
+  /// Whether he owns this furb.
+  pub owner: bool,
+  /// The name of the build that serves.
+  pub build: String,
+  /// The folder of furb itself, with its kits, on the machine of the daemon.
+  pub root: PathBuf,
+  /// The home of the person there.
+  pub home: PathBuf,
+  /// The time there.
+  pub now: f64,
+  /// How many seconds its clock on the wall is ahead of UTC.
+  pub zone: i32,
+}
+
+/// What a session does at this moment. The daemon says it, and no face works it out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Does {
+  /// Nothing, and it owes nothing.
+  Rests,
+  /// A model writes, or a program computes.
+  Works,
+  /// What runs outside has to end, or a time has to come, before it goes on.
+  Waits,
+  /// A person has to answer it.
+  Asks,
+  /// Somebody paused it.
+  Paused,
+  /// It cannot go on, and [`Stands::why`] says why.
+  Halted,
+  /// Somebody ended it.
+  Ended,
+}
+
+/// One session in a list.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Stands {
+  /// Its id, which never changes and is the same on each machine.
+  pub id: String,
+  /// Its name, one alone in its project.
+  pub name: String,
+  /// The id of its project.
+  pub project: String,
+  /// The folder in which it began.
+  pub folder: PathBuf,
+  /// Who began it: a person, or the id of a session.
+  pub by: String,
+  /// What it does.
+  pub does: Does,
+  /// Why it is halted, or on what it waits.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub why: String,
+  /// Since when it does that, in seconds since 1970, as each time here.
+  pub since: f64,
+  /// When it began.
+  pub born: f64,
+  /// When its last row came.
+  pub last: f64,
+  /// The first words that somebody said to it, for one with no name of its own: one line of 200 characters at most, as in [`Self::said`].
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub first: String,
+  /// What it said last to people, or they to it.
+  #[serde(default)]
+  pub said: Option<Spoken>,
+  /// The oldest question on which it waits for a person.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub question: String,
+  /// Its model with its effort, as `opus/high`.
+  pub model: String,
+  /// How many tokens its last request read.
+  pub used: u64,
+  /// How many its model can read, or 0 when nobody said so.
+  pub window: u64,
+  /// What it cost since its birth, in dollars.
+  pub cost: f64,
+}
+
+/// All that a face shows of a session beside its rows.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct State {
+  /// What the list says of it.
+  #[serde(flatten)]
+  pub stands: Stands,
+  /// The folder in which its next command runs.
+  pub cwd: PathBuf,
+  /// Each program and each call that is open, the oldest first.
+  pub runs: Vec<Runs>,
+  /// Each question that it asks of people and that is open, whole, the oldest first.
+  pub asks: Vec<Asked>,
+  /// The names of the asks that it owes.
+  pub owes: Vec<String>,
+  /// The names of what is paused, with an empty one for the agent.
+  pub held: Vec<String>,
+  /// When its next timer is due.
+  pub clock: Option<f64>,
+  /// The commands that its kits bring.
+  pub commands: Vec<Command>,
+  /// The last row that this state knows.
+  pub row: i64,
+  /// The last row that a reply has read. What a person said after it still waits.
+  pub read: i64,
+}
+
+/// Something that somebody said.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Spoken {
+  /// Who.
+  pub who: String,
+  /// The words.
+  pub text: String,
+  /// When.
+  pub at: f64,
+}
+
+/// A question to people that is open.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Asked {
+  /// Its name, as `ask12`. [`What::Answer`] takes it.
+  pub name: String,
+  /// Whom it asks: `@people`, or one of them.
+  pub to: String,
+  /// The question.
+  pub text: String,
+  /// When it came.
+  pub at: f64,
+  /// What an answer is, as data: `{"kind": "text"}`, `number`, `yes`, `{"kind": "one", "options": [{"value": v, "label": text}]}`, `many`, or
+  /// `{"kind": "value", "type": text}` for any other type. A kit can add what its card draws, as weights, a preview or a time to answer.
+  pub form: Value,
+}
+
+/// A command that a kit brings. A face sends it as [`What::Run`], as `name("word", last=3)`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Command {
+  /// Its name.
+  pub name: String,
+  /// The kit.
+  pub kit: String,
+  /// What it does.
+  pub about: String,
+  /// What it takes, in this order.
+  pub words: Vec<Word>,
+}
+
+/// One thing that a command takes.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Word {
+  /// Its name.
+  pub name: String,
+  /// Its type, as Python writes it, or an empty text.
+  #[serde(default, rename = "type")]
+  pub kind: String,
+  /// Its few values, when it has them.
+  #[serde(default)]
+  pub choices: Vec<Value>,
+  /// Whether it must be there.
+  pub must: bool,
+}
+
+/// Something that runs, or that waits for its end.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Runs {
+  /// Its name, as `bash12`. The letters are its kind.
+  pub name: String,
+  /// The program that began it, or an empty text.
+  pub by: String,
+  /// Since when.
+  pub since: f64,
+  /// The line of that program.
+  #[serde(default)]
+  pub line: Option<u32>,
+  /// Its command, its path, its question or its model, at most 200 characters.
+  pub text: String,
+  /// Whom an ask asks: `@people`, the name of a session, or an empty text.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub to: String,
+  /// The seconds after which it is ended.
+  #[serde(default)]
+  pub limit: Option<f64>,
+  /// How many seconds the same command took in the middle.
+  #[serde(default)]
+  pub usual: Option<f64>,
+  /// Why a reply does not write yet, as that its account is at its limit.
+  #[serde(default)]
+  pub stuck: Option<Stuck>,
+}
+
+/// Why a reply waits.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Stuck {
+  /// The reason, for a person.
+  pub why: String,
+  /// When it tries again.
+  pub until: Option<f64>,
+  /// How often it tried.
+  pub tries: u32,
+}
+
+/// Some rows of a session, the oldest first.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Page {
+  /// The session.
+  #[serde(rename = "in")]
+  pub session: String,
+  /// The rows. A page ends before 1 MB.
+  pub rows: Vec<Row>,
+  /// Whether nothing stands before the first of them.
+  #[serde(default)]
+  pub first: bool,
+}
+
+/// One row of the past of a session.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Row {
+  /// Its number.
+  pub row: i64,
+  /// When.
+  pub at: f64,
+  /// The row of the event from which it follows, or its own.
+  pub cause: i64,
+  /// The key of the [`Line`] that brought it.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub key: String,
+  /// What happened. A text in it over 8 kB is cut, that of an output at its begin and any other at its end.
+  #[serde(flatten)]
+  pub did: Did,
+  /// How many bytes are left out. [`What::Whole`] gives them.
+  #[serde(default, skip_serializing_if = "is_zero")]
+  pub left: u64,
+}
+
+/// What a row holds.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "did", rename_all = "snake_case")]
+pub enum Did {
+  /// Somebody spoke to the agent.
+  Said {
+    /// A person as `@ada`, or the name of a session.
+    who: String,
+    /// What it is about, as `src/log.rs:12`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    about: String,
+    /// The words.
+    text: String,
+    /// The name by which the agent answers it, when it is an ask.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    ask: String,
+  },
+  /// A program, or a kit, began a call. Some are over at once: `say`, `answer`, `stop`, `pause`, `resume`.
+  Call {
+    /// Its name, as `bash12`.
+    name: String,
+    /// Its kind, as `bash`, `read`, `write`, `ask`, `say`, `reply`, `run`, or one of a kit.
+    kind: String,
+    /// The program that began it, as `reply3`, or an empty text for the engine and a kit.
+    by: String,
+    /// The line of that program.
+    #[serde(default)]
+    line: Option<u32>,
+    /// What it takes: of `bash` the command, stdin, timeout and folder, of `read` and `write` the path first, of `ask` whom, the type and the question, of
+    /// `say` whom, about what and the words, of `reply` the model, and of `run` who gave it and the program.
+    words: Vec<Value>,
+  },
+  /// The next part of a program.
+  Wrote {
+    /// Its name, as `reply12`.
+    name: String,
+    /// The part. An empty one is the end, and null says that it broke off.
+    text: Option<String>,
+  },
+  /// Something that the agent reads of a program or a call.
+  Told {
+    /// The name of the program or the call, or who says it.
+    name: String,
+    /// The text.
+    text: String,
+    /// What failed, when the text is a fault.
+    #[serde(default)]
+    fault: Option<Failed>,
+  },
+  /// A call ended.
+  Ended {
+    /// Its name.
+    name: String,
+    /// Why it failed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    error: String,
+    /// What it gave: of a command its output, of a read the text, of an ask the answer.
+    #[serde(default)]
+    value: Value,
+    /// The exit code of a command.
+    #[serde(default)]
+    code: Option<i32>,
+    /// How many lines a command wrote, a file has, or a write added.
+    #[serde(default)]
+    lines: u64,
+    /// How many lines a write took away.
+    #[serde(default)]
+    gone: u64,
+  },
+  /// The model reads nothing more of what stands before this row: the agent began anew, with this text in its place.
+  Cut {
+    /// The text.
+    text: String,
+  },
+  /// The agent went back to before a row. What stands from there up to here is out of its past.
+  Back {
+    /// The row.
+    to: i64,
+  },
+}
+
+/// Where a program failed.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Failed {
+  /// The line of the program.
+  pub line: Option<u32>,
+  /// The error in one line, as `NameError: no x`.
+  pub why: String,
+}
+
+/// A file, as [`What::Bytes`] gives it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Bytes {
+  /// Its SHA-256 in hexadecimal digits.
+  pub sha: String,
+  /// Its bytes in base64, or null when the face has them.
+  pub data: Option<String>,
+}
+
+/// One part of what a model reads.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Part {
+  /// Its name, as `program reply12` or `@ada`.
+  pub name: String,
+  /// Its size in bytes.
+  pub size: u64,
+  /// Its text, for the one that was asked for.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub text: String,
+}
+
+/// One of the four files of settings. A later one here counts before the ones above it, key by key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+  /// `furb.toml` in the home of furb.
+  Person,
+  /// `.furb/furb.toml` in the project, which goes with its repository.
+  Project,
+  /// What is private of the project, beside the sessions.
+  Private,
+  /// That of the one session.
+  Session,
+}
+
+/// Every setting, with what is wrong in the files.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Settings {
+  /// The session for which they count, or an empty text.
+  #[serde(default, rename = "in", skip_serializing_if = "String::is_empty")]
+  pub session: String,
+  /// Each one that furb or a kit knows.
+  pub keys: Vec<Setting>,
+  /// Each line that counts as not there: the file, the line and why.
+  pub wrong: Vec<(PathBuf, usize, String)>,
+}
+
+/// One setting.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Setting {
+  /// Its key.
+  pub key: String,
+  /// Its value now.
+  pub value: Value,
+  /// Its value when no file says one.
+  pub default: Value,
+  /// What it does, for a person.
+  pub about: String,
+  /// Its type, as `text`, `number`, `yes or no`, `seconds`, `model`, `secret`, or its few values.
+  #[serde(rename = "type")]
+  pub kind: String,
+  /// The file and the line that give it, or null for the default.
+  pub file: Option<(PathBuf, usize)>,
+}
+
+/// A model that a provider has.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Model {
+  /// Its name, as `opus`.
+  pub name: String,
+  /// The kit that asks it.
+  pub kit: String,
+  /// How much it can think: `high`.
+  pub efforts: Vec<String>,
+  /// How many tokens it reads.
+  pub window: u64,
+  /// Why it cannot be asked now, or an empty text.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub why: String,
+}
+
+/// An account with a provider.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Account {
+  /// Its name.
+  pub name: String,
+  /// The kit that uses it.
+  pub kit: String,
+  /// Each limit that it has: its name, the share that is used, from 0 to 1, and when it begins anew.
+  pub limits: Vec<(String, f64, Option<f64>)>,
+  /// Why it cannot be used, or an empty text.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub why: String,
+}
+
+/// A kit, as a face needs it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Kit {
+  /// Its name.
+  pub name: String,
+  /// What it is for, in one line.
+  pub about: String,
+  /// Whether it is on.
+  pub on: bool,
+  /// Its program for a window, or an empty text.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub window: String,
+  /// Its settings, by name.
+  #[serde(default)]
+  pub settings: Value,
+}
+
+/// What somebody may do. Each right holds those before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum May {
+  /// To read along.
+  Read,
+  /// To say, ask and answer.
+  Speak,
+  /// To run a program, and so to do all that an agent can do on the machine.
+  Command,
+}
+
+/// Somebody who has a right here.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Person {
+  /// His name, as `@bob`.
+  pub name: String,
+  /// What he may do.
+  pub may: May,
+  /// Whether he looks at a face now.
+  pub here: bool,
+  /// When he was here last, or 0.
+  pub gone: f64,
+}
+
+impl What {
+  /// The right that it takes.
+  pub const fn takes(&self) -> May {
+    match self {
+      Self::Open { .. } | Self::Close | Self::Past { .. } | Self::Sent { .. } | Self::Whole { .. } | Self::Find { .. } | Self::Context { .. } | Self::Sessions { .. } | Self::Paths { .. } | Self::Bytes { .. }
+      | Self::Settings | Self::Models | Self::People | Self::Note { .. } | Self::Here => May::Read,
+      Self::Say { .. } | Self::Ask { .. } | Self::Answer { .. } => May::Speak,
+      Self::Run { .. } | Self::Begin { .. } | Self::Back { .. } | Self::Name { .. } | Self::End | Self::Remove | Self::Set { .. } | Self::Allow { .. } | Self::Look { .. } | Self::Restart => May::Command,
+    }
+  }
+
+  /// Whether the owner alone may do it, whatever right somebody else has.
+  pub const fn owners(&self) -> bool { matches!(self, Self::Allow { .. } | Self::Restart) }
+}
+
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
+const fn is_zero(n: &u64) -> bool { *n == 0 }
+
+/// The folder in which furb keeps all of a person: his settings, his sessions, his kits and the socket.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Home(pub PathBuf);
+
+impl Home {
+  /// `$FURB_HOME`, or `~/.furb/home`.
+  pub fn found() -> Result<Self> {
+    if let Some(named) = env::var_os("FURB_HOME").filter(|named| !named.is_empty()) {
+      return Ok(Self(named.into()));
+    }
+    env::home_dir().map(|home| Self(home.join(".furb/home"))).ok_or_else(|| Fault("no home: set HOME or FURB_HOME".to_owned()))
+  }
+
+  /// The socket of the daemon.
+  pub fn socket(&self) -> PathBuf { self.0.join("socket") }
+
+  /// The file whose lock the daemon holds.
+  pub fn lock(&self) -> PathBuf { self.0.join("lock") }
+
+  /// What the daemon wrote about its own faults.
+  pub fn faults(&self) -> PathBuf { self.0.join("faults") }
+
+  /// What can be made again: the compiled interpreter and the snapshots. The daemon takes away what nobody opened for a month.
+  pub fn cache(&self) -> PathBuf { self.0.join("cache") }
+}
+
+/// Where furb finds what it runs with.
+#[derive(Clone, Debug)]
+pub struct Place {
+  /// The folder of the person.
+  pub home: Home,
+  /// The folder of furb itself, with its texts and its kits.
+  pub root: PathBuf,
+  /// The program of furb, which is started again with `serve` for the daemon and with `keep <folder>` for each command.
+  pub program: PathBuf,
+  /// The folder of the interpreter: `interpreter.wasm` and `library.json`.
+  pub interpreter: PathBuf,
+}
+
+impl Place {
+  /// Each of them from the environment, as `FURB_ROOT` and `FURB_INTERPRETER`, or by where the program stands.
+  pub fn found() -> Result<Self> {
+    let (home, program) = (Home::found()?, env::current_exe()?);
+    let named = |name: &str| env::var_os(name).filter(|named| !named.is_empty()).map(PathBuf::from);
+    let above = || fs::canonicalize(&program).ok()?.ancestors().find(|one| one.join("crates/furb-agent/text/engine.py").exists()).map(Path::to_owned);
+    let root = named("FURB_ROOT").or_else(above).ok_or_else(|| Fault(format!("no folder above {} holds the texts of furb: name it in FURB_ROOT", program.display())))?;
+    let interpreter = named("FURB_INTERPRETER").unwrap_or_else(|| root.join("interpreter"));
+    Ok(Self { home, root, program, interpreter })
+  }
+}
+
+/// What a face says goes in here.
+#[derive(Debug)]
+pub struct Mouth(UnixStream);
+
+/// What the daemon says comes out here.
+#[derive(Debug)]
+pub struct Ears(BufReader<UnixStream>);
+
+/// Links a face with the daemon, and starts one by `program serve` when none serves.
+///
+/// It waits up to 20 seconds for it. The fault then holds what the daemon wrote last.
+pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
+  let (begun, mut started) = (Instant::now(), false);
+  loop {
+    match UnixStream::connect(home.socket()) {
+      Ok(link) => return Ok((Mouth(link.try_clone()?), Ears(BufReader::new(link)))),
+      Err(why) if begun.elapsed() > Duration::from_secs(20) => {
+        let told = fs::read_to_string(home.faults()).unwrap_or_default();
+        let from = told.lines().count().saturating_sub(5);
+        return Err(Fault(format!("no daemon serves {}: {why}\n{}", home.0.display(), told.lines().skip(from).collect::<Vec<_>>().join("\n"))));
+      }
+      Err(_) if started => thread::sleep(Duration::from_millis(10)),
+      Err(_) => {
+        fs::create_dir_all(&home.0).map_err(Fault::at(&home.0))?;
+        let faults = File::options().create(true).append(true).open(home.faults()).map_err(Fault::at(home.faults()))?;
+        process::Command::new(program).arg("serve").env("FURB_HOME", &home.0).current_dir(&home.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(faults).process_group(0).spawn().map_err(Fault::at(program))?;
+        started = true;
+      }
+    }
+  }
+}
+
+impl Mouth {
+  /// Says one line.
+  pub fn say(&mut self, line: &Line) -> io::Result<()> { self.text(&serde_json::to_string(line)?) }
+
+  /// Says a line that is JSON already.
+  pub fn text(&mut self, line: &str) -> io::Result<()> { self.0.write_all(format!("{line}\n").as_bytes()) }
+}
+
+impl Ears {
+  /// Waits for the next line. It gives nothing once the daemon is gone, and passes over a line that this build does not know.
+  pub fn hear(&mut self) -> io::Result<Option<Told>> {
+    while let Some(line) = self.line()? {
+      if let Ok(told) = serde_json::from_str(&line) {
+        return Ok(Some(told));
+      }
+    }
+    Ok(None)
+  }
+
+  /// The next line as the daemon wrote it, or nothing once the daemon is gone.
+  pub fn line(&mut self) -> io::Result<Option<String>> {
+    let mut line = String::new();
+    Ok((self.0.read_line(&mut line)? > 0).then_some(line))
+  }
+}
+
+/// A new key for a [`Line`], which no other one has.
+pub fn key() -> String { format!("{:016x}", RandomState::new().hash_one(Instant::now())) }

@@ -1,0 +1,4 @@
+[build]
+# A folder above turns this off for the trees of another project. Here each check after an edit takes less than half the time with it.
+incremental = true
+warnings = "deny"

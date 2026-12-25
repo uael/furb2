@@ -1,0 +1,278 @@
+//! The commands of furb. `furb --help` tells them.
+#![expect(clippy::print_stdout, reason = "a command tells who gave it what came of it")]
+
+use clap::{Args, Parser, Subcommand};
+use compio::runtime::Runtime;
+use furb_machine::{Fault, Result, job};
+use furb_protocol::{Did, Does, Ears, Line, Mouth, Page, Place, Stands, Told, What, join, key};
+use serde_json::{Value, json};
+use std::{env, fs, io::{self, IsTerminal as _, Read as _}, path::{Path, PathBuf}, process};
+
+/// furb: an agent whose every reply is a program that runs at once.
+#[derive(Parser)]
+#[command(version, args_conflicts_with_subcommands = true, disable_help_subcommand = true)]
+struct Furb {
+  /// The session that the window opens, by its name or its id. With none it is a new one in this folder.
+  name: Option<String>,
+  #[command(subcommand)]
+  command: Option<Command>,
+}
+
+/// Which sessions a command means.
+#[derive(Args)]
+struct Those {
+  /// Their names or ids.
+  names: Vec<String>,
+  /// All that are open in the project of this folder.
+  #[arg(long, value_name = "FOLDER")]
+  project: Option<PathBuf>,
+}
+
+#[derive(Subcommand)]
+enum Command {
+  /// Begin a session with no window, and tell its name.
+  Begin {
+    /// Its name. One that the project has already gets a number.
+    #[arg(default_value = "")]
+    name: String,
+    /// The folder in which it works.
+    #[arg(long = "in", value_name = "FOLDER", default_value = ".")]
+    folder: PathBuf,
+    /// Its model with its effort, as opus/high.
+    #[arg(long, default_value = "")]
+    model: String,
+    /// A file with the first words to it, or - for stdin.
+    #[arg(long, value_name = "FILE")]
+    words: Option<PathBuf>,
+    /// Pause it from its birth. The words wait until `furb resume`.
+    #[arg(long)]
+    paused: bool,
+  },
+  /// Say something to a session. It returns once the session has it.
+  Say {
+    /// Its name or id.
+    name: String,
+    /// The words, or - for stdin.
+    words: Vec<String>,
+  },
+  /// Ask a session, and print its answer.
+  Ask {
+    /// Its name or id.
+    name: String,
+    /// The question, or - for stdin.
+    words: Vec<String>,
+    /// The type of the answer, as Python writes it.
+    #[arg(long = "type", default_value = "str")]
+    kind: String,
+  },
+  /// Run a program in a session with no model between, and print what it printed.
+  Run {
+    /// Its name or id.
+    name: String,
+    /// The program, or - for stdin.
+    code: Vec<String>,
+  },
+  /// Pause sessions: what runs may end, and nothing new begins.
+  Pause(Those),
+  /// Let sessions go on.
+  Resume(Those),
+  /// End sessions. A word to one opens it again.
+  End(Those),
+  /// List the sessions.
+  Sessions {
+    /// Those of the project of this folder alone.
+    #[arg(long = "in", value_name = "FOLDER")]
+    folder: Option<PathBuf>,
+    /// Those that ended too.
+    #[arg(long)]
+    all: bool,
+    /// As JSON.
+    #[arg(long)]
+    json: bool,
+  },
+  /// Print the past of a session.
+  Log {
+    /// Its name or id.
+    name: String,
+    /// How many rows, the last ones.
+    #[arg(long, default_value_t = 200)]
+    last: usize,
+    /// As JSON, one row in each line.
+    #[arg(long)]
+    json: bool,
+  },
+  /// End the daemon. The next command begins the newest one, and what runs goes on.
+  Restart,
+  /// Serve all sessions of this person. Each other command begins it when none serves.
+  #[command(hide = true)]
+  Serve,
+  /// Keep one command to its limits, for the daemon.
+  #[command(hide = true)]
+  Keep {
+    /// The folder of the job.
+    folder: PathBuf,
+  },
+}
+
+/// The link to the daemon, which outlives the daemon.
+struct Link {
+  place: Place,
+  ways: (Mouth, Ears),
+}
+
+impl Link {
+  fn new() -> Result<Self> {
+    let place = Place::found()?;
+    let ways = join(&place.home, &place.program)?;
+    Ok(Self { place, ways })
+  }
+
+  /// Says a line, and waits for what it asks for. When the daemon ends meanwhile it says the same line to the next one, which counts it once.
+  fn asks(&mut self, session: &str, what: What) -> Result<Value> {
+    let more = matches!(what, What::Ask { .. } | What::Run { .. });
+    let line = Line { key: key(), session: session.to_owned(), by: env::var("FURB_SESSION").unwrap_or_default(), what };
+    loop {
+      if self.ways.0.say(&line).is_ok() {
+        while let Ok(Some(told)) = self.ways.1.hear() {
+          match told {
+            Told::Given { key, value } if key == line.key => return Ok(value),
+            Told::Refused { key, why } if key == line.key => return Err(Fault(why)),
+            Told::Kept { key, row } if key == line.key && !more => return Ok(json!(row)),
+            _ => {}
+          }
+        }
+      }
+      self.ways = join(&self.place.home, &self.place.program)?;
+    }
+  }
+
+  /// The names that a command means.
+  fn those(&mut self, those: Those) -> Result<Vec<String>> {
+    let Those { mut names, project } = those;
+    if let Some(folder) = project {
+      let all: Vec<Stands> = serde_json::from_value(self.asks("", What::Sessions { folder: Some(whole(&folder)?), ended: false })?)?;
+      names.extend(all.into_iter().map(|one| one.id));
+    }
+    if names.is_empty() { Err(Fault("name a session, or all of a project by --project FOLDER".to_owned())) } else { Ok(names) }
+  }
+
+  fn runs(&mut self, those: Those, code: &str) -> Result<()> {
+    for name in self.those(those)? {
+      self.asks(&name, What::Run { code: code.to_owned() })?;
+    }
+    Ok(())
+  }
+}
+
+fn whole(folder: &Path) -> Result<PathBuf> { fs::canonicalize(folder).map_err(Fault::at(folder)) }
+
+/// The words of a command, or all of stdin for a dash.
+fn words(words: &[String]) -> Result<String> {
+  if words == ["-"] || words.is_empty() && !io::stdin().is_terminal() {
+    let mut text = String::new();
+    io::stdin().read_to_string(&mut text)?;
+    return Ok(text);
+  }
+  if words.is_empty() { Err(Fault("the words are missing".to_owned())) } else { Ok(words.join(" ")) }
+}
+
+fn main() {
+  // A word that nobody reads any more, as behind `| head`, is no fault.
+  if let Err(why) = does(Furb::parse()) {
+    #[expect(clippy::print_stderr, reason = "why a command failed is for who gave it")]
+    {
+      eprintln!("furb: {why}");
+    }
+    #[expect(clippy::exit, reason = "a script reads by this code that it failed")]
+    process::exit(1);
+  }
+}
+
+fn does(furb: Furb) -> Result<()> {
+  let Some(command) = furb.command else { return Err(Fault("the window is not built yet. `furb --help` tells what is".to_owned())) };
+  match command {
+    Command::Serve => return furb_daemon::serve(Place::found()?),
+    Command::Keep { folder } => return Runtime::new()?.block_on(job::keep(&folder)).map_err(Fault::at(&folder)),
+    _ => {}
+  }
+  let mut link = Link::new()?;
+  match command {
+    Command::Begin { name, folder, model, words: file, paused } => {
+      let first = match &file {
+        Some(file) if file.as_os_str() == "-" => Some(words(&["-".to_owned()])?),
+        Some(file) => Some(fs::read_to_string(file).map_err(Fault::at(file))?),
+        None => None,
+      };
+      let one: Stands = serde_json::from_value(link.asks("", What::Begin { folder: whole(&folder)?, name, model, copy: None })?)?;
+      if paused {
+        link.asks(&one.id, What::Run { code: "pause()".to_owned() })?;
+      }
+      if let Some(text) = first {
+        link.asks(&one.id, What::Say { text, about: String::new() })?;
+      }
+      println!("{} {}", one.name, one.id);
+    }
+    Command::Say { name, words: said } => drop(link.asks(&name, What::Say { text: words(&said)?, about: String::new() })?),
+    Command::Ask { name, words: said, kind } => match link.asks(&name, What::Ask { text: words(&said)?, kind })? {
+      Value::String(text) => println!("{text}"),
+      value => println!("{value}"),
+    },
+    Command::Run { name, code } => print!("{}", link.asks(&name, What::Run { code: words(&code)? })?.as_str().unwrap_or_default()),
+    Command::Pause(those) => link.runs(those, "pause()")?,
+    Command::Resume(those) => link.runs(those, "if '' in held: resume()")?,
+    Command::End(those) => {
+      for name in link.those(those)? {
+        link.asks(&name, What::End)?;
+      }
+    }
+    Command::Sessions { folder, all, json } => {
+      let folder = folder.as_deref().map(whole).transpose()?;
+      let got = link.asks("", What::Sessions { folder, ended: all })?;
+      if json {
+        println!("{got}");
+      } else {
+        table(&serde_json::from_value::<Vec<Stands>>(got)?);
+      }
+    }
+    Command::Log { name, last, json } => {
+      let page: Page = serde_json::from_value(link.asks(&name, What::Past { before: i64::MAX, most: last, until: None })?)?;
+      for row in page.rows {
+        if json { println!("{}", serde_json::to_string(&row)?) } else { println!("{:>6} {}", row.row, told(&row.did)) }
+      }
+    }
+    Command::Restart => drop(link.asks("", What::Restart)?),
+    Command::Serve | Command::Keep { .. } => {}
+  }
+  Ok(())
+}
+
+/// One row as one paragraph.
+fn told(did: &Did) -> String {
+  match did {
+    Did::Said { who, about, text, ask } => format!("{who}{}{}: {text}", if about.is_empty() { String::new() } else { format!(" about {about}") }, if ask.is_empty() { String::new() } else { format!(" asks as {ask}") }),
+    Did::Call { name, by, line, words, .. } => format!("{by}{} began {name}: {}", line.map(|line| format!(":{line}")).unwrap_or_default(), words.iter().map(|word| word.as_str().map_or_else(|| word.to_string(), str::to_owned)).collect::<Vec<_>>().join(" | ")),
+    Did::Wrote { name, text } => format!("{name} wrote\n{}", text.as_deref().unwrap_or_default().trim_end()),
+    Did::Told { name, text, .. } => format!("{name} told\n{}", text.trim_end()),
+    Did::Ended { name, error, value, .. } if error.is_empty() => format!("{name} ended: {}", value.as_str().map_or_else(|| value.to_string(), str::to_owned)),
+    Did::Ended { name, error, .. } => format!("{name} failed: {error}"),
+    Did::Cut { text } => format!("it began anew: {text}"),
+    Did::Back { to } => format!("it went back to before {to}"),
+  }
+}
+
+fn table(all: &[Stands]) {
+  let rows: Vec<[String; 4]> = all.iter().map(|one| {
+    let does = match one.does {
+      Does::Halted | Does::Waits => format!("{}: {}", json!(one.does).as_str().unwrap_or_default(), one.why),
+      does => json!(does).as_str().unwrap_or_default().to_owned(),
+    };
+    [one.name.clone(), does, one.model.clone(), one.folder.display().to_string()]
+  }).collect();
+  let wide = |at: usize| rows.iter().filter_map(|row| row.get(at)).map(|text| text.chars().count()).max().unwrap_or(0);
+  let widths = [wide(0), wide(1), wide(2)];
+  for row in &rows {
+    let [name, does, model, folder] = row;
+    let [a, b, c] = widths;
+    println!("{name:a$}  {does:b$}  {model:c$}  {folder}");
+  }
+}

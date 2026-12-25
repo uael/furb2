@@ -1,0 +1,67 @@
+//! The interpreter as it stands, with the engine and the kernel of this tree.
+#![cfg(test)]
+#![expect(clippy::unwrap_used, clippy::indexing_slicing, reason = "a test ends at the first thing that is not so")]
+
+use furb_agent::{Interpreter, Said, Sandbox, Start, Stopped};
+use serde_json::{Value, json};
+use std::{env, fs, path::{Path, PathBuf}, process};
+
+const ENGINE: &str = include_str!("../../text/engine.py");
+const KERNEL: &str = include_str!("../../interpreter/kernel.py");
+
+struct Agent(Sandbox, i64);
+
+impl Agent {
+  fn new(folder: &Path) -> Self {
+    let built = env::var_os("FURB_INTERPRETER").map_or_else(|| env::home_dir().unwrap().join(".cache/furb-v2/interpreter"), PathBuf::from);
+    let interpreter = Interpreter::new(&built, &built.join("cache")).unwrap().with_fuel(4_000_000_000);
+    let start = Start { memory: None, snapshot: &folder.join("snapshot"), kernel: KERNEL, engine: ENGINE, chance: 7 };
+    Self(interpreter.open(&start).unwrap(), 0)
+  }
+
+  fn step(&mut self, event: &Value) -> Result<Said, Stopped> {
+    let said = self.0.step(1e9, self.1 + 1, event)?;
+    self.1 += 1 + i64::try_from(said.calls.len()).unwrap();
+    Ok(said)
+  }
+
+  /// The name of the first call of this kind, by its place behind the row of the event.
+  fn named(&self, said: &Said, kind: &str) -> String {
+    let at = said.calls.iter().position(|call| call[0] == kind).unwrap();
+    format!("{kind}{}", self.1 - i64::try_from(said.calls.len()).unwrap() + 1 + i64::try_from(at).unwrap())
+  }
+}
+
+fn born(name: &str) -> (Agent, PathBuf) {
+  let folder = env::temp_dir().join(format!("furb-agent-{name}-{}", process::id()));
+  fs::create_dir_all(&folder).unwrap();
+  let mut agent = Agent::new(&folder);
+  agent.step(&json!(["set", "me.name, me.model = 'main', 'scripted/echo'"])).unwrap();
+  agent.step(&json!(["begin"])).or_else(|_| agent.step(&json!(["begin", ""]))).unwrap();
+  (agent, folder)
+}
+
+#[test]
+fn a_word_brings_a_reply_whose_program_runs_as_it_comes() {
+  let (mut agent, folder) = born("word");
+  let said = agent.step(&json!(["say", "@ada", "Hello"])).unwrap();
+  let reply = agent.named(&said, "reply");
+  let said = agent.step(&json!(["wrote", reply, "import json, hashlib\na = bash('ls')\nx = 1\n"])).unwrap();
+  let bash = agent.named(&said, "bash");
+  assert_eq!(said.running, [reply.as_str()]);
+  agent.step(&json!(["wrote", reply, ""])).unwrap();
+  agent.step(&json!(["done", reply, null, null])).unwrap();
+  let said = agent.step(&json!(["done", bash, ["$ ls, exit 0", "a.rs\n", 0], null])).unwrap();
+  assert!(said.calls.iter().any(|call| call[0] == "reply"), "the end of a command that nobody awaited wakes the agent");
+  fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn a_program_with_no_end_is_cut_by_its_count() {
+  let (mut agent, folder) = born("endless");
+  let said = agent.step(&json!(["run", "while True: pass\n"])).unwrap();
+  let run = agent.named(&said, "run");
+  agent.step(&json!(["wrote", run, "while True: pass\n"])).unwrap();
+  assert!(matches!(agent.step(&json!(["wrote", run, ""])), Err(Stopped::Cut(_))));
+  fs::remove_dir_all(folder).unwrap();
+}

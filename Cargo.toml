@@ -1,0 +1,119 @@
+[workspace]
+exclude = ["crates/furb-client"]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.5.0"
+edition = "2024"
+rust-version = "1.100"
+license = "AGPL-3.0-only"
+
+[workspace.dependencies]
+furb-agent = { path = "crates/furb-agent" }
+furb-log = { path = "crates/furb-log" }
+furb-machine = { path = "crates/furb-machine" }
+furb-protocol = { path = "crates/furb-protocol" }
+furb-daemon = { path = "crates/furb-daemon" }
+furb-client = { path = "crates/furb-client" }
+furb-tui = { path = "crates/furb-tui" }
+anyhow = "1"
+base64 = "0.23"
+clap = { version = "4", features = ["derive"] }
+clap-cargo = "0.19"
+trash = "5.4"
+# Its licence is MPL-2.0: it binds a change of its own files, and nothing of furb.
+nucleo-matcher = { version = "0.3.1", default-features = false, features = ["unicode-normalization", "unicode-casefold"] }
+puns = "0.3.0-beta.4"
+serde = { version = "1", features = ["derive"] }
+# Without `float_roundtrip` one in eight moments of the clock of Linux comes back from a file as another number.
+serde_json = { version = "1", features = ["raw_value", "float_roundtrip"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+libc = "0.2"
+memmap2 = "0.9"
+rustix = { version = "1", features = ["process"] }
+sha2 = "0.11"
+# Polling alone, on Linux too: Docker refuses io_uring by default, and macOS has none, so one driver is all that runs.
+foldhash = { version = "0.2", default-features = false }
+compio = { version = "0.19", default-features = false, features = ["macros","process","time","signal","net","runtime","io","polling"] }
+
+# Each lint stands at `warn`, and `.cargo/config.toml` makes each warning fail the build. A lint is here only when no
+# group below holds it. A crate takes the set by `[lints] workspace = true`.
+[workspace.lints.rust]
+async_fn_in_trait = "allow"
+let_underscore_drop = "warn"
+unreachable_pub = "warn"
+unsafe_code = "warn"
+unused_qualifications = "warn"
+redundant_lifetimes = "warn"
+unused_lifetimes = "warn"
+# A person reads a crate from its contract, so nothing public goes without a word.
+missing_docs = "warn"
+unnameable_types = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+implicit_hasher = "allow"
+missing_errors_doc = "allow"
+must_use_candidate = "allow"
+single_match_else = "allow"
+
+# No panic outside a test.
+expect_used = "warn"
+indexing_slicing = "warn"
+panic = "warn"
+string_slice = "warn"
+todo = "warn"
+unimplemented = "warn"
+unreachable = "warn"
+unwrap_used = "warn"
+
+# No error that vanishes.
+let_underscore_must_use = "warn"
+map_err_ignore = "warn"
+unused_result_ok = "warn"
+
+# An exception is one expectation with its reason.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+multiple_unsafe_ops_per_block = "warn"
+undocumented_unsafe_blocks = "warn"
+
+# What a daemon must not do.
+cfg_not_test = "warn"
+dbg_macro = "warn"
+exit = "warn"
+infinite_loop = "warn"
+iter_over_hash_type = "warn"
+mem_forget = "warn"
+print_stderr = "warn"
+print_stdout = "warn"
+wildcard_enum_match_arm = "warn"
+
+# Copies and code with no use.
+clone_on_ref_ptr = "warn"
+collection_is_never_read = "warn"
+needless_collect = "warn"
+rc_buffer = "warn"
+redundant_clone = "warn"
+
+# The first sentence of a doc comment stands alone in each list.
+too_long_first_doc_paragraph = "warn"
+
+# One way to write a path.
+absolute_paths = "warn"
+mod_module_files = "warn"
+module_name_repetitions = "warn"
+use_self = "warn"
+
+# With what a debugger reads each edit left 770 more files, since macOS keeps every object for it. A target grew to 134,000, and a copy or an end of one took minutes. A panic still names its line.
+[profile.dev]
+debug = false
+
+# The compiler of the interpreter is a dependency: with no optimization it takes minutes for one module.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+overflow-checks = true
+
