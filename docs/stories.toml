@@ -604,6 +604,66 @@ lines = [
 ]
 
 [[story]]
+name = "any-client"
+when = "next"
+ruled = 2026-12-25
+wants = "I reach the same session from my phone, my desktop, a browser, a terminal or a command, and each is as good as its device allows."
+way = [
+  "He begins a sentence on his phone, on the way.",
+  "At his desk he opens the session in another client and finds that sentence, with all that the session did meanwhile.",
+  "He adds a part to furb by a kit once, and sees it in each client that shows parts.",
+  "In a script he does by a command what he did there by a press.",
+]
+lines = [
+  { says = "His draft goes with him: what he began to write in one client stands in the next one within a second, and nobody else in the session reads it.", at = "crates/furb-protocol" },
+  { says = "What he can do in one client he can do in each, and the command line offers the same acts as words.", at = "crates/furb" },
+  { says = "One command opens a client, speaks with a session and starts its daemon.", at = "crates/furb" },
+  { says = "A widget or a kit says what stands there and what a press does, and never counts on a terminal, so each client that shows parts draws the same one.", at = "crates/furb-window/widgets" },
+  { says = "A new widget that only a terminal can draw is refused, with what to say in its place.", at = "xtask/check" },
+  { says = "A client with more, such as touch, a finer picture or smooth motion, uses it, and the terminal stands behind none in what he can reach.", at = "crates/furb-window" },
+]
+
+[[story]]
+name = "small-at-first"
+when = "next"
+ruled = 2026-12-25
+wants = "I begin with a furb that has what nearly everyone needs and nothing else, and what I miss I find and have in one step."
+way = [
+  "He starts furb for the first time, connects his accounts and sees in the window itself what is on, and changes it there.",
+  "He opens a project that he used with another program, and one command reads it and makes it fit furb, with him.",
+  "He misses something, looks through what others made, sees who made it and how many use it, and has it at once.",
+  "He asks for something that nobody made, furb makes it, and he gives it to others.",
+]
+lines = [
+  { says = "On from the start is only what nearly everyone uses, each with what it costs at a request, and he can turn off each of them.", at = "kits" },
+  { says = "What few need, such as a browser and dictation, has a repository of its own and comes by one command.", at = "kits" },
+  { says = "He finds the kits of others in one list, with their stars, the last change and what each may do, and no server of ours has to run for it.", at = "kits/store" },
+  { says = "At the first start he connects his accounts and learns what is on by using the real window, and leaves whenever he likes.", at = "kits" },
+  { says = "One command says what does not work here, such as a login or a missing program, and repairs it by a press.", at = "kits" },
+  { says = "One command reads a project that was used with another program, proposes kits, skills with code and settings for it, asks him along the way, and can be taken back.", at = "kits" },
+  { says = "A stranger makes a kit, tries it and gives it to others within minutes, and a skill that comes with furb shows how.", at = "kits/store" },
+  { says = "What the published measures of furb use is what a person gets from the start.", at = "xtask/bench" },
+]
+
+[[story]]
+name = "learns-to-work"
+when = "next"
+ruled = 2026-12-25
+wants = "What I ask for is right after a few rounds and not after twenty, in any project, since somebody looks after how the work itself is done."
+way = [
+  "He works with several agents on something that has to be without a fault.",
+  "One agent stands back, sees what needed many tries, and finds whether an instruction, a skill, a tool or a wait was the cause.",
+  "It changes that by itself, also who works and how, and he reads what changed and what it gave.",
+]
+lines = [
+  { says = "One command gives a project an agent that looks over all others at why a thing took many tries, and changes the cause with no yes from anybody.", at = "kits" },
+  { says = "It may pause agents, begin them anew with other skills or cut the work of one in two, and nothing that one of them held is lost.", at = "kits/team" },
+  { says = "Each change names the number that it shall lower, and one that lowers nothing goes away again.", at = "kits" },
+  { says = "He sees in four numbers whether the work gets better: rounds until he takes a thing, repairs of what had landed, minutes until its maker sees a fault, and how often he said a thing twice.", at = "kits" },
+  { says = "Where nothing needs many tries it costs nothing.", at = "kits" },
+]
+
+[[story]]
 name = "first-minutes"
 when = "next"
 ruled = 2026-12-23
