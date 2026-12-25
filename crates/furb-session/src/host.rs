@@ -1235,10 +1235,9 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
     }
   }
   client.flows.retain(|(agent, call), _| agents.get(agent).is_some_and(|session| session.open.contains_key(call)));
-  let gone: Vec<String> = client.heard.keys().filter(|agent| !agents.get(*agent).is_some_and(live)).cloned().collect();
-  for agent in gone {
+  let gone: Vec<_> = client.heard.extract_if(.., |agent, _| !agents.get(agent).is_some_and(live)).collect();
+  for (agent, _) in gone {
     client.put(&json!({"agents": {agents.get(&agent).map_or(&*agent, |session| &*session.name): null}}));
-    client.heard.remove(&agent);
   }
   if client.config != read {
     client.put(&json!({"config": config.said()}));

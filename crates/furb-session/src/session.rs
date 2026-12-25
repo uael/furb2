@@ -738,11 +738,11 @@ impl Session {
       Ok(Got { value, seen }) => (value, None, seen),
       Err(why) => (Value::Null, Some(why), Vec::new()),
     };
-    let key = Some(format!("done {call}"));
-    if self.queue.iter().any(|(event, _)| event.key == key) {
+    if self.ends(call) {
       return Ok(());
     }
-    self.receive(Event { key, saw, settles: [Some(call.to_owned()), also].into_iter().flatten().collect(), ..said(&("done", call, value, why)) })
+    let settles = [Some(call.to_owned()), also].into_iter().flatten().collect();
+    self.receive(Event { key: Some(format!("done {call}")), saw, settles, ..said(&("done", call, value, why)) })
   }
 
   /// Tell who said an event that it is kept, with its place, or why it changes nothing.
@@ -872,11 +872,6 @@ impl Session {
     Ok(())
   }
 
-  /// Whether the disk lacks so little of its memory that its sandbox can go at once.
-  pub(crate) fn saved(&self) -> bool {
-    !self.saves && self.way.is_none() && self.life.as_ref().is_some_and(|life| life.since < life.most())
-  }
-
   /// Let the sandbox go, so another agent can have its place. The next event opens it and plays the little that the disk lacks.
   pub(crate) fn leaves_place(&mut self) {
     self.log.idles();
@@ -902,7 +897,9 @@ impl Session {
   /// turns for nothing. Its sandbox goes once it heard nothing for `stays` seconds.
   pub(crate) fn next(&self, stays: f64) -> (f64, Act) {
     let (hears, leaves) = (if self.way.is_some() { f64::INFINITY } else { self.hears() }, self.at + stays);
-    if leaves < hears && self.late.is_none() && self.rests() && self.saved() { (leaves, Act::Leaves) } else { (hears, Act::Hears) }
+    // The disk lacks so little of its memory that its sandbox can go at once.
+    let goes = self.wakes() && self.rests() && self.late.is_none() && !self.saves && self.way.is_none() && self.ripe().is_none();
+    if leaves < hears && goes { (leaves, Act::Leaves) } else { (hears, Act::Hears) }
   }
 
   /// Whether it has something to hear, such as that it begins, and no sandbox to hear it. One to whom a person speaks waits for no other agent.
@@ -1396,12 +1393,11 @@ impl Session {
 
   /// Each open call for a model or an effort that has no end yet, the oldest first.
   fn thinks(&self) -> Vec<(String, call::Model)> {
-    let mut calls: Vec<(i64, String, call::Model)> = self.open.iter().filter(|(call, _)| !self.ends(call)).filter_map(|(call, said)| {
-      let row = call.strip_prefix("model")?.parse().ok()?;
-      if let Ok(Call::Model(one)) = Call::of(said) { Some((row, call.clone(), one)) } else { None }
+    let mut calls: Vec<_> = self.open.iter().filter(|(call, _)| call.starts_with("model") && !self.ends(call)).filter_map(|(call, said)| {
+      if let Ok(Call::Model(one)) = Call::of(said) { Some((call.clone(), one)) } else { None }
     }).collect();
-    calls.sort_unstable_by_key(|(row, ..)| *row);
-    calls.into_iter().map(|(_, call, one)| (call, one)).collect()
+    calls.sort_unstable_by_key(|(call, _)| placed(call));
+    calls
   }
 
   /// The line of a call, said as a client named `who` does, with the key of the call. One for an agent of another session, as `kits@7f49a9f82298`,
