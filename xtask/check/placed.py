@@ -145,6 +145,30 @@ def together(box, plant=None):
   if builds != 3 or "test: Behind it" not in ends[0][1]: return f"who stands behind one that does not build waits for a build of its own: {builds} builds, {ends}"
   if [*line.iterdir()]: return f"a landing that ended stays in the line: {[*line.iterdir()]}"
 
+def hears(box, plant=None):
+  """What is wrong when main changes the lines of a landing that waits: it ends at once and says so, and another that still fits waits on and lands."""
+  main, _ = laid(box, plant)
+  runs, env = [], {**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}", "FURB_HOME": str(box / "home")}
+  for n, name in enumerate(("kernel.py", "renew.py")):
+    over = box / f"over{n}"; (at := over / "crates/furb-agent/interpreter" / name).parent.mkdir(parents=True); at.write_text("# mine\n")
+    runs.append([sys.executable, "-B", main / "xtask/check/land.py", f"test: Mine {n}", "--over", over])
+  with open(main / ".git/land.lock", "w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    runs = [subprocess.Popen(words, cwd=main, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for words in runs]
+    try:
+      until = time.monotonic() + 40
+      while len([*(main / ".git/line").glob("*.json")]) < 2:
+        if time.monotonic() > until or any(run.poll() is not None for run in runs): return f"two landings do not stand in the line: {[run.poll() for run in runs]}"
+        time.sleep(0.05)
+      (main / "crates/furb-agent/interpreter/kernel.py").write_text("# theirs\n"); git("-c", "core.hooksPath=/dev/null", "commit", "-qam", "test: Theirs", at=main)
+      try: said = runs[0].communicate(timeout=30)[0]
+      except subprocess.TimeoutExpired: return "one that main put in conflict waits on"
+      if runs[0].returncode != 1 or "changed the same lines" not in said or "kernel.py" not in said: return f"one that main put in conflict ended with {runs[0].returncode}: {said}"
+      if runs[1].poll() is not None: return f"one that still fits left the line: {runs[1].communicate()[0]}"
+      fcntl.flock(lock, fcntl.LOCK_UN); said = runs[1].communicate(timeout=60)[0]
+      if runs[1].returncode or "test: Mine 1" not in git("log", "-1", "--format=%s", at=main): return f"one that still fits did not land: {said}"
+    finally: [run.kill() for run in runs if run.poll() is None]
+
 def stands(box, plant=None):
   """What is wrong when one step of a landing takes for ever, or a look at each that waits takes long: the next one goes on in its time, and the first lands with those that it had time for."""
   main, _ = laid(box, plant)
@@ -378,7 +402,7 @@ def links(box, plant=None):
   if code or git("rev-parse", "main", at=box / "origin") != git("rev-parse", "main", at=main): return f"what the landing named does not bring it in, {code}: {said}"
 
 PLANTS = [  # what is broken in land.py, the law that sees it, and the part that holds this law
-  ("the texts come from the folder in which others write", 'must("cp", "-Rc", TREE / name', 'must("cp", "-Rc", ROOT / name', "is not that of its program", turns),
+  ("the texts come from the folder in which others write", 'parts.cloned(TREE / name', 'parts.cloned(ROOT / name', "is not that of its program", turns),
   ("the program is there before its texts", '    must("cp", "-cp", last', '    ready = builds.with_name("ready")\n    must("cp", "-cp", built, new / "furb")\n    if ready.is_symlink(): ready.unlink(); ready.symlink_to("builds/new")\n    must("cp", "-cp", last', "a reader met", turns),
   ("the build of a furb that runs is taken away", 'if file(old / "furb") not in runs:', "if True:", "that runs is gone", turns),
   ("the build of a session that rests is taken away", "[old for old in olds if str(old) not in needed]", "olds", "begins again is gone", turns),
@@ -399,6 +423,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("the first that does not build stops all", "while wrong and len(went) > 1:", "while []:", "holds another back", together),
   ("one that does not build sends all behind it back", "for one, over, _, commit in stay:", "for one, over, _, commit in ():", "waits for a build of its own", together),
   ("who meets another goes along by force", "except SystemExit: pass  # it hears", "except InterruptedError: pass  # it hears", "of three that fit", together),
+  ("a conflict is told at the end of the line", "      if (now := stood.read_text()", "      if [] and (now := stood.read_text()", "in conflict waits on", hears),
   ("one that hangs holds the line", "  holds(HOLD)", "  holds(10 ** 6)", "did not land", stands),
   ("what a landing began outlives it", "try: os.kill(pid, 15)", "try: pass", "still runs", stands),
   ("a line is looked at whole, however long", "if time.monotonic() - looks > ALONG: break", "if False: break", "by 1 builds", stands),
@@ -423,7 +448,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
 def main():
   base = goes(TMP / f"furb-placed/{os.getpid()}"); sweep(base.parent)
   try:
-    parts = [part for part in (turns, refuses, judges, kept, together, stands, frees, misnamed, swells, reuses, saves, links) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    parts = [part for part in (turns, refuses, judges, kept, together, hears, stands, frees, misnamed, swells, reuses, saves, links) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
     plants = [plant for plant in PLANTS if plant[4] in parts]
     plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]

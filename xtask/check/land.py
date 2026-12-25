@@ -166,6 +166,12 @@ def ends():
     except ProcessLookupError: pass
   os._exit(1)
 
+def onto(own, at, where=TREE):
+  """The tree that a commit of taken() makes on that one. A SystemExit names the files in which both changed the same lines."""
+  code, out = ran("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={own}^", at, own, at=where)
+  if code: sys.exit(f"nothing moved: main changed the same lines while this waited, in {' '.join(out.split()[1:])}")
+  return out.strip()
+
 def lives(path):
   """Whether the landing of this file still runs: it holds a lock on it, which ends with it, also by a kill or a restart. Its number could be that of another program by then, and all would wait for that one."""
   try:
@@ -183,18 +189,23 @@ def waiting():
   return found
 
 def first(own, draft, lock):
-  """Waits until this landing is the oldest and holds the lock, for its file in the line, and says for whom. One that waited longer takes it along, and then it ends here with what that one said."""
+  """Waits until this landing is the oldest and holds the lock, for its file in the line, and says for whom. One that waited longer takes it along, and then it ends here with what that one said. Each time main moves it looks whether it still fits: one stood here for 20 minutes to hear of a conflict of its first."""
   LINE.mkdir(exist_ok=True)
   me = LINE / f"{BEGAN}-{os.getpid()}.json"; done = me.with_suffix(".done")
   mine = open(me.with_suffix(".new"), "w"); fcntl.flock(mine, fcntl.LOCK_EX); mine.write(json.dumps([own, bool(draft)])); mine.flush(); me.with_suffix(".new").rename(me)
   atexit.register(lambda: (me.unlink(missing_ok=True), done.unlink(missing_ok=True), me.with_suffix(".leads").unlink(missing_ok=True), mine.close()))
-  since, told = time.monotonic(), None
+  since, told, seen, stood = time.monotonic(), None, "", ROOT / ".git/refs/heads/main"
   while not done.exists():
     if led := [*LINE.glob(f"{me.stem}.by-*")]:  # main has it, and the one that took it along tries the build
       if not lives(LINE / f"{led[0].suffix[4:]}.leads"):
         led[0].unlink(missing_ok=True)
         if not done.exists(): sys.exit("main holds it, but the landing that took it along ended before the build was tried: `land.py main` tries it again")
     else:
+      if (now := stood.read_text() if stood.exists() else "") != seen:
+        seen = now
+        try: onto(own, "main", ROOT)
+        except SystemExit:
+          if must("git", "log", "-1", "--format=%s", own, at=ROOT) not in must("git", "log", "--format=%s", f"{own}^..main", at=ROOT).splitlines(): raise  # else main has it, by one that took it along and says so in a moment
       ahead = [(one, commit) for one, commit, _ in waiting() if one.name < me.name]
       if not ahead:
         try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB); return me
@@ -211,9 +222,7 @@ def added(own, draft, again=False, stands=lambda: None):
   try:
     new = own  # it was made on this very commit, as most are, so there is nothing to merge
     if on != before:
-      code, out = ran("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={on}", "HEAD", own)
-      if code: sys.exit(f"nothing moved: main changed the same lines while this waited, in {' '.join(out.split()[1:])}")
-      new = must("git", "commit-tree", out.strip(), "-p", "HEAD", "-m", must("git", "log", "-1", "--format=%B", own))
+      new = must("git", "commit-tree", onto(own, "HEAD"), "-p", "HEAD", "-m", must("git", "log", "-1", "--format=%B", own))
     must("git", "checkout", "-q", "--detach", new)
     mine = differ("diff", "--name-only", "--no-renames", f"{own}^", own)
     stands()
@@ -429,7 +438,7 @@ def placed(built, builds):
     last, lock = builds.with_name("ready").resolve(), "crates/furb-agent/interpreter/interpreter.lock"
     same = (last / lock).exists() and filecmp.cmp(last / "furb", built, shallow=False)  # cargo links anew what comes out the same
     must("cp", "-cp", last / "furb" if same else built, new / "furb")  # what is open knows another program by its size and its time, and then begins again. Texts alone it reads where it stands
-    for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "xtask/check"): (new / name).parent.mkdir(parents=True, exist_ok=True); must("cp", "-Rc", TREE / name, new / name)
+    for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "xtask/check"): (new / name).parent.mkdir(parents=True, exist_ok=True); parts.cloned(TREE / name, new / name)
     for name, goes in {"text": "furb-agent/text", "interpreter": "furb-agent/interpreter", "window": "furb-window/widgets"}.items(): (new / name).symlink_to(f"crates/{goes}")  # where a furb from before 24 December 2026 looks, when its session opens again
     (new / "snapshots").mkdir()  # so its first memories go with it: 270 of them, 5 GB, stood in the home after two days
     if same and (last / lock).read_bytes() != (new / lock).read_bytes(): (new / "furb").touch()  # a process keeps the interpreter that it began with
