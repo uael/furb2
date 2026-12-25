@@ -233,13 +233,17 @@ def _shell(text, place, *words, stdin="", before_reply=False, most=120):
 def _own(kind, command="", *_): return kind == "bash" and _MARK in command
 
 async def _keep(kind, place="", row=0, hold=0):
-  """Keep the files as they are now, when they can have changed since they were kept. No model is asked before that for so many seconds. What takes long is not tried again at once, so it takes a small part of the time."""
+  """Keep the files as they are now, when they can have changed since they were kept. No model is asked before that for so many seconds. What takes long is not tried again at once, so it takes a small part of the time: only a word of a person and a going back wait for no time."""
   b, row, place, began = me.rewind, row or loop().row, place or me.cwd, loop().time()
   off = b["off"].get(place, ["", 0])
   if off[1] > began and off[2:] in ([], [b["works"]]): return  # a command can have begun a repository or taken files away
   last, works = b["marks"][-1] if b["marks"] else None, b["works"]
   if last and last[2][3] == place and not b["dirty"]:
     if last[1] != kind: b["marks"].append([row, kind, last[2]])
+    return
+  if kind != "ask" and began < b.get("next", 0):  # who goes back to here has the changes of the agent alone taken back, as where a look came too late
+    b["marks"].append([row, kind, ["", "", "", place, "furb had read them a short time before, and that took long"]])
+    if kind == "rest" and b.get("base"): b["base"][2] = kind  # what somebody else changes from here on is no work of the agent
     return
   b["dirty"] = any(a.what[0] in ("bash", "write") and not _own(a.what[0], *a.what[1]) for a in calls.values())
   kept = ["", "", "", place]
@@ -256,6 +260,7 @@ async def _keep(kind, place="", row=0, hold=0):
   except Refused as why: b["dirty"], b["off"][place], kept[4:] = True, [f"{why}", loop().time() + max(60, 20 * (loop().time() - began)), *[works] * f"{why}".startswith("no git")], [f"{why}"]
   else:
     b["off"].pop(place, None)
+    if (took := loop().time() - began) > 1: b["next"] = loop().time() + 20 * took  # on a busy machine fifteen agents in one folder read all of it at each reply, five at a time
     b["base"] = [place, got[-4], kind, row, works_on or works != b["works"]]
     if a.before_reply or works == b["works"]: kept[:] = [*got[-4:-1], place, got[-5]]
     else: b["dirty"], kept[4:] = True, ["work began before all of them were read", got[-4]]  # so what was read is of no moment
@@ -411,7 +416,7 @@ async def _said(who, to, about, *text):
     for old in [*new][:-9]: del new[old]
   b["said"].append([loop().row, who, " ".join((text[0] if text and isinstance(text[0], str) else about).split())[:200]])
   b["dirty"] = True
-  await _keep("ask", hold=int(len(b["off"].get(me.cwd, "yes")) > 2))  # a repository that takes longer is read beside the reply, and counts when that is done before the first work
+  await _keep("ask" if who[0] == "@" else "reply", hold=int(len(b["off"].get(me.cwd, "yes")) > 2))  # a repository that takes longer is read beside the reply, and counts when that is done before the first work
 
 @on("call")
 async def _did(kind, *words):

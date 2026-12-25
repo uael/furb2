@@ -33,7 +33,10 @@ PLANTS = [
   ("the room waits for an answer to words that he took back", "  if text in p.words:", "  if False:"),
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
   ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),
-  ("the model is asked before the files of a message are kept", 'await _keep("ask", hold=int(len(b["off"].get(me.cwd, "yes")) > 2))', 'await _keep("ask")'),
+  ("the model is asked before the files of a message are kept", ', hold=int(len(b["off"].get(me.cwd, "yes")) > 2))', ')'),
+  ("files that take long to read are read again at each reply", "> 1: b[\"next\"] =", "> 99: b[\"next\"] ="),
+  ("the files of a word of a person are not kept, since they were read a short time before", 'if kind != "ask" and began', 'if began'),
+  ("a message of an agent has the files read at once, however long that takes", '"ask" if who[0] == "@" else "reply"', '"ask"'),
   ("the first answer waits until all files are read", "loop().call_later(hold,", "loop().call_later(99,"),
   ("files that were read while a program worked count for the moment before it", 'if a.before_reply or works == b["works"]:', "if True:"),
   ("a command that a kit runs for itself counts as work", "if a.by and a.what == (kind, words)), None)", "if a.what == (kind, words)), None)"),
@@ -99,6 +102,26 @@ def follows(texts, Walk):
   told = " ".join(text for name, text in w.furb.history if name == "back")
   if not all(one in told for one in ("that way fails", "a, made, late, gone", "at rest: own", "ran when they last changed: peer", "as they are: huge", "3 commands ran since. What they changed elsewhere stays.")): return f"the agent reads {told}"
   if len(w.furb.me.rewind["ran"]) != 3: return "it went back, and the commands that ran are counted no more"
+
+def spares(texts, Walk):
+  """The files take ten seconds to read. Then a reply, a rest and a word of another agent read none for some minutes, and a word of a person does."""
+  w = Walk(texts, ["rewind"])
+  looks = lambda: [n for n, a in w.open.items() if a[0] == "bash" and "write-tree" in a[2][0]]
+  def answers():
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('work')", 100])
+    w.give(next(n for n, a in w.open.items() if a[2][:1] == ["work"]), [0, "ok"])
+  def read(took=10): w.now += took; w.give(looks()[0], [0, "\n\nt1\nhead\n/top\n"])
+  w.say(""); read()
+  while w.clock is not None and w.clock <= w.now: w.tick()
+  answers()
+  if looks(): return "a reply reads the files again right after a look that took ten seconds"
+  w.step("message", "judge", "", "", "news")
+  if looks(): return "a word of another agent reads the files again right after a look that took ten seconds"
+  if len(w.furb.me.rewind["marks"][-1][2]) < 5 or w.furb.me.rewind["marks"][-1][2][0]: return "a moment whose files nobody read has the files of another one"
+  w.say("")
+  if len(looks()) != 1: return "the files of a word of a person are not kept"
+  read(0.2); w.now += 300; answers(); w.step("message", "judge", "", "", "news")
+  if not looks(): return "the files are never read again for the work of the agent"
 
 def comes(texts, Walk):
   """The agent comes to rest while its files go back. What went back is no change of another hand, so to bring back what was left brings the files too."""
@@ -360,7 +383,7 @@ def counted(texts, Walk):
     step()
     if (seen := got["commanded"]()) != want: return f"it counts {seen} and not {want}"
 
-SCENES = {"an agent begins where files take long to read": quick, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins, "files of which no copy could be made go back": unkept}
+SCENES = {"an agent begins where files take long to read": quick, "files that take long to read are read seldom": spares, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins, "files of which no copy could be made go back": unkept}
 
 def wrote(w, file):
   """Until the agent wrote the file."""
