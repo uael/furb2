@@ -13,7 +13,7 @@ Without kits each case and scenario is left out that a kit brings or whose sourc
 # requires-python = "==3.14.*"
 # dependencies = ["pyte", "taplo"]
 # [tool.furb.alone]
-# when = "after"
+# when = "rare"
 # builds = true
 # split = 32
 # ///

@@ -27,7 +27,8 @@ SHELF = "refs/verdicts/"  # RUN-ATTEMPT-GROUP at origin: `verdicts`, and `out` w
 def due():
   files = door.tree("plan")
   checks = door.found(files)
-  return [(name, check) for name, check in checks.items() if check["when"] in ("commit", "change", "after") and check.get("on") != "here" and not door.proof(name, door.number(files, check["places"])).exists()]
+  wanted = ["commit", "change", "after"] if os.environ.get("GITHUB_EVENT_NAME") == "push" else ["rare"]
+  return [(name, check) for name, check in checks.items() if check["when"] in wanted and check.get("on") != "here" and not door.proof(name, door.number(files, check["places"])).exists()]
 
 def grouped(rows, machine, most):
   """Checks in groups of like length: the longest first, each to the group that has the least."""
@@ -100,7 +101,7 @@ def above(): return pathlib.Path(git("rev-parse", "--path-format=absolute", "--g
 
 def watch():
   home, told, state = above(), {}, known(above())
-  subprocess.run(["git", "fetch", "-q", "--no-tags", "--prune", "origin", f"+{SHELF}*:{SHELF}*"], cwd=home, check=True, timeout=50)
+  cloud.going(home); subprocess.run(["git", "fetch", "-q", "--no-tags", "--prune", "origin", f"+{SHELF}*:{SHELF}*"], cwd=home, check=True, timeout=50)
   landed = {row["title"]: row["who"] for row in map(json.loads, (home / ".git/team/lines.jsonl").read_text().splitlines()[-6000:]) if row.get("kind") == "landed" and row.get("ok")}
   address = re.sub(r"^git@([^:]+):|\.git$", lambda m: f"https://{m[1]}/" if m[1] else "", git("remote", "get-url", "origin"))
   def red(name, one, sha, ref):

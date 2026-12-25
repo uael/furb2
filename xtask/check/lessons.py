@@ -30,7 +30,7 @@ def files(where):
 def runs(path):
   """Whether the head of a check says that it runs before or after a landing. One that runs only when it is asked holds nothing."""
   head = re.search(r"(?ms)^# /// script\n(.*?)^# ///$", path.read_text())
-  return bool(head) and any(isinstance(one, dict) and one["when"] in ("commit", "change", "after") for one in tomllib.loads(re.sub(r"(?m)^# ?", "", head[1])).get("tool", {}).get("furb", {}).values())
+  return bool(head) and any(isinstance(one, dict) and one["when"] in ("commit", "change", "after", "rare") for one in tomllib.loads(re.sub(r"(?m)^# ?", "", head[1])).get("tool", {}).get("furb", {}).values())
 
 def holds(law, root=ROOT):
   """The files at the place of a law that hold its line."""

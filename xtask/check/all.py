@@ -7,7 +7,7 @@ alone by `uv run xtask/check/size.py`. Each table under `tool.furb` is a check:
   # requires-python = "==3.14.*"
   # dependencies = ["pyte"]
   # [tool.furb.window]
-  # when = "after"           # commit: at each commit, in a second or two. change: while you work, with those of a commit. after: only on main, after a landing. bench: by `cargo xtask bench`. asked: only by its name
+  # when = "after"           # commit: at each commit, in a second or two. change: while you work, with those of a commit. after: on main, at each push. rare: there too, but four times a day, since it takes many machines. bench: by `cargo xtask bench`. asked: only by its name
   # reads = ["crates/furb-agent/text", "kits"] # the places whose change calls for it, beside its own file and what that imports. With none it is all that stands here
   # builds = true            # it runs furb, which is built first, and it reads all that furb is made of. "tests": it runs tests of the workspace
   # args = ["80"]            # its words
@@ -105,7 +105,7 @@ def declared(files, path):
   try: tables = tomllib.loads(re.sub(r"(?m)^#", "", head[1]))["tool"]["furb"].items()
   except (tomllib.TOMLDecodeError, KeyError, AttributeError) as why: raise ValueError(f"the head of {path}: {why!r}")
   for name, needs in tables:
-    if not isinstance(needs, dict) or needs.keys() - {"when", "reads", "builds", "args", "split", "on"} or needs.get("when") not in ("commit", "change", "after", "bench", "asked"): raise ValueError(f"the head of {path}: {name} takes when, reads, builds, args, split and on, and when is commit, change, after, bench or asked: {needs}")
+    if not isinstance(needs, dict) or needs.keys() - {"when", "reads", "builds", "args", "split", "on"} or needs.get("when") not in ("commit", "change", "after", "rare", "bench", "asked"): raise ValueError(f"the head of {path}: {name} takes when, reads, builds, args, split and on, and when is commit, change, after, rare, bench or asked: {needs}")
     if gone := [place for place in needs.get("reads", []) if not any(within(file, place) for file in files)]: raise ValueError(f"{path} reads {gone[0]}, and nothing here has that name")
     builds, places = needs.get("builds", False), {*needs.get("reads", [])}
     if builds: places |= {place for place in (*RUST, *TEXTS) if not place.startswith("xtask")}
@@ -370,7 +370,7 @@ def stand(files, checks, words):
   """What the last play on these files said of each check, named by itself or by its file, with nothing played. One that nobody played on them holds nothing."""
   good = bool(words)
   for word in words:
-    mine = [name for name, check in checks.items() if word in checks and name in checks[word].get("shares", [word]) or word == check.get("file") and check["when"] in ("commit", "change", "after")]
+    mine = [name for name, check in checks.items() if word in checks and name in checks[word].get("shares", [word]) or word == check.get("file") and check["when"] in ("commit", "change", "after", "rare")]
     at = {name: proof(name, number(files, checks[name]["places"])) for name in mine}
     broke = [f"{name} {' '.join(path.with_suffix('.fault').read_text().split())[:300]}" for name, path in at.items() if path.with_suffix(".fault").exists()]
     unplayed = [name for name, path in at.items() if not path.exists() and not path.with_suffix(".fault").exists()]
