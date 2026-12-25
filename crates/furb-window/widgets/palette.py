@@ -54,7 +54,7 @@ class Palette(Dialog):
   def takes(self, value):
     line_ = self.stem + value
     more_ = [g for g in call("complete", sorts("complete")[f"/{self.of}"], line_ + " ") or [] if g[0].startswith(line_ + " ")]
-    if not more_: return self.runs(f"/{self.of} {line_}")
+    if (way := self.of == "model" and mending(line_)) or not more_: return self.runs(way or f"/{self.of} {line_}")
     self.stem = line_ + " "
     self.sets("")
   def choices(self):

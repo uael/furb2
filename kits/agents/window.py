@@ -34,6 +34,7 @@ def held(agent):
 
 @key("ctrl+z")
 def holds():
+  """Pause this agent. The same key lets it go on"""
   agent = state("view").agent
   if me.may == "read": return notice("you can only read here", "warn", 4)
   if agent not in living(): return notice(f"{agent} has finished", stay=4)

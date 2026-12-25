@@ -164,6 +164,17 @@ def signs_in(w):
   w.type("/openrouter_login anew=no\r"); w.until("OpenRouter +signed in"); w.rest(1); assert "signed in" in w.text(), f"a page opened that he did not want:\n{w.text()}"
   w.type("\x1b"); w.until("I am back"); w.type("/openrouter_login anew=yes\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb")
 
+def signs_picked(w):
+  """Who picks a model that has no key from the list of f2 comes to its sign-in, and to no model of that name."""
+  w.until("to main +script"); w.kill()
+  toml, tools = w.base / "home/furb.toml", w.base / "tools"
+  toml.write_text(toml.read_text() + '\n[[kits.openai.services]]\nname = "openrouter"\nurl = "http://127.0.0.1:9/api/v1"\n')
+  tools.mkdir()
+  for one in "open", "xdg-open": (tools / one).write_text("#!/bin/sh\n"); (tools / one).chmod(0o700)
+  w.env = {**w.env, "PATH": f"{tools}:{os.environ['PATH']}", "BROWSER": f"{tools}/open %s", "OPENROUTER_API_KEY": ""}
+  w.daemon(); w.open(); w.until("to main +script"); w.type("\x1bOQ"); w.until("Change the model|/model"); w.type("openrouter"); w.until("openrouter_login"); w.shown("listed")
+  w.type("\r"); w.until("OpenRouter +signing in"); w.shown("signing"); assert "/model /" not in w.text(), w.text()
+
 def signs_early(w):
   """He asks for the page before the session said which models he has: with a key that stands none opens, and the view says where it is. With none it opens at once, and once though he asked twice."""
   w.until("to main +script"); w.kill()
@@ -219,7 +230,7 @@ def adds_by_name(w):
   assert not any(name in w.text() for name in ("ison ", "other ", "placed ")), f"what is on or cannot be added is offered:\n{w.text()}"
   w.type("\t"); w.until("/add_provider yours")
 
-WINDOWS = {"adds_by_name": ('say("heard")', adds_by_name, {".keep": ""}), "own_model": ('say("heard")', own_model, {".keep": ""}), "router_in": ('say("heard")', signs_in, {".keep": ""}), "router_early": ('say("heard")', signs_early, {".keep": ""}), "router_busy": ('say("heard")', signs_busy, {".keep": ""})}
+WINDOWS = {"adds_by_name": ('say("heard")', adds_by_name, {".keep": ""}), "own_model": ('say("heard")', own_model, {".keep": ""}), "router_in": ('say("heard")', signs_in, {".keep": ""}), "router_picked": ('say("heard")', signs_picked, {".keep": ""}), "router_early": ('say("heard")', signs_early, {".keep": ""}), "router_busy": ('say("heard")', signs_busy, {".keep": ""})}
 WINDOW_PLANTS = {"adds_by_name": ("if name not in own]", "]"), "own_model": ("if name == '*' else {}} if mine else", "if name == 'none' else {}} if mine else", "openai.py"),
   "router_early": ('not asked() and (anew or stands()', 'known() and (anew or stands()'),
   "router_busy": ('return me.now - signing.sent < 20 and', 'return me.now - signing.sent < 0 and'),

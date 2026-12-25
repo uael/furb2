@@ -1,0 +1,3 @@
+title = "Keys"
+about = "/keys shows what each key does. alt+pageup and alt+pagedown go from message to message, and ctrl+l opens what the last command wrote."
+default = true  # whether each agent runs it from its start

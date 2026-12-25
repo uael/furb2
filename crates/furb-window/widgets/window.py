@@ -92,7 +92,7 @@ def feed(items, skip=0, **o):
   return ["f", {**o, "skip": skip}, items]
 def keyed(name):
   """A key as it stands on the keys."""
-  if "+" not in name: return {"pageup": "pgup"}.get(name, name)
+  if "+" not in name: return {"pageup": "pgup", "pagedown": "pgdn"}.get(name, name)
   if name == "shift+enter": return name  # few fonts draw the signs of these two well
   *held, last = name.split("+")
   return "".join({"ctrl": "⌃", "shift": "⇧", "alt": "⌥"}.get(k, k + "+") for k in held) + (last.upper() if len(last) == 1 else keyed(last))

@@ -76,7 +76,7 @@ def change(lo, hi, new=""):
   for a, b, _ in spots(draft.text) if lo != hi else ():
     if lo < b and hi > a: lo, hi = min(lo, a), max(hi, b)
   put_in(lo, hi, new)
-def fill(text): puts_all(folded_in(text) if "<pasted lines=" in text or "](" in text else text)
+fill = on("fill")(lambda text: puts_all(folded_in(text) if "<pasted lines=" in text or "](" in text else text))  # a kit gives a text so too
 
 @key("tab")
 def tab():

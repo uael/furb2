@@ -1,0 +1,3 @@
+title = "Messages for after the work"
+about = "By alt+enter a message waits until the agent has done its work, and the arrow up takes it back into the input."
+default = true  # whether each agent runs it from its start

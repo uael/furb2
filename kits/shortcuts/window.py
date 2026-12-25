@@ -1,0 +1,131 @@
+"""shortcuts in the window: /keys shows what each key does, alt+pageup and alt+pagedown go from one message of a person to the next, and ctrl+l opens what the last command wrote."""
+view, folds, places, draft = state("view"), state("folds"), state("places"), state("draft", text="", caret=0)
+aim = types.SimpleNamespace(key="", tries=0, step=0)  # the message that goes to the top, how often it was put there, and the way when an older page is asked for
+own = state("shortcuts", open="", was=None)  # the program and the line whose output ctrl+l opened, and how that program was folded before
+
+# From message to message.
+
+def his(i): return i.sort == "talk" and i.who[:1] == "@" and not getattr(i, "answers", False) and not getattr(i, "plain", False)
+def rows_of(i): return me.laid.get(i.key, round(sum(me.laid.values()) / max(len(me.laid), 1)) or 4)
+
+def top():
+  """The first thing on the screen, by its place, and how many of its rows are above it."""
+  key, skip = places.get(view.agent) or ("", 0)
+  at = next((n for n, i in enumerate(items) if i.key == key), len(items) - 1) if key else len(items) - 1
+  full = -skip if key else 0
+  while at >= 0:
+    full += rows_of(items[at])
+    if full >= me.room: return at, full - me.room
+    at -= 1
+  return 0, 0
+
+def leads():
+  """Put the message that he goes to on the first row. How tall a thing is that was never drawn is a guess, so it is put there again once that is known."""
+  at = next((n for n, i in enumerate(items) if i.key == aim.key), None)
+  if at is None: aim.key = ""; return
+  aim.tries -= 1
+  places[view.agent] = [aim.key, rows_of(items[at]) - me.room]
+  emit("shows", view.agent)
+  me.dirty = True
+
+def goes(step):
+  if view.read or not items: return False
+  at, above = top()
+  if step < 0: to = next((n for n in range(at if above else at - 1, -1, -1) if his(items[n]) and me.laid.get(items[n].key) != 0), None)
+  else: to = next((n for n in range(at + 1, len(items)) if his(items[n]) and me.laid.get(items[n].key) != 0), None)
+  if to is None and step > 0: aim.key = ""; press("ctrl+end"); return
+  if to is None and behind(): aim.step = step; more(); return
+  if to is None: return notice("this is the first message", stay=3)
+  aim.key, aim.tries, aim.step = items[to].key, 4, 0
+  leads()
+
+@key("alt+pageup")
+def before():
+  """Go to the message before"""
+  return goes(-1)
+@key("alt+pagedown")
+def after():
+  """Go to the next message. Behind the last one, to the newest row"""
+  return goes(1)
+@on("grown")
+def _(many_, place):
+  if not many_ and aim.step: step, aim.step = aim.step, 0; goes(step)
+@on("laid")
+def _(*_):
+  if not aim.key: return
+  at, above = top()
+  if aim.tries <= 0 or (items[at].key == aim.key and not above): aim.key = ""
+  else: leads()
+@on("key", "type", "wheel", "click")
+def _(name="", *_):
+  if name[:4] != "alt+": aim.key, aim.step = "", 0  # he goes on by himself
+
+# What the last command wrote.
+
+@key("ctrl+l")
+def opens():
+  """Open the last output. The same key folds it"""
+  if own.open:
+    key, line = own.open.rsplit(" ", 1)
+    a, was = next((i.call for i in items if i.key == key), None), own.was
+    own.open, own.was = "", None
+    if a and folds.get(f"{a.agent} {a.name} {line}"):
+      pressed(f"more {key}"); folds[key] = was; folds[f"{a.agent} {a.name} {line}"] = False
+      return
+  for i in reversed(items):
+    those = [b for b in programs.get((i.call.agent, i.call.name), ()) if b.kind == "bash" and b.value and str(b.value[1]).count("\n") > 3 and getattr(b, "line", None)] if i.sort == "program" else ()
+    if those:
+      own.open, own.was = f"{i.key} {those[-1].line}", folds.get(i.key)
+      return pressed(f"came {own.open}")
+  notice("no command here wrote more than three rows yet", stay=4)
+
+# All keys.
+
+KEYS = {
+  "Write": {"enter": "Send. Or take the lit row", "shift+enter": "Begin a new line", "up": "Your message before. Or the row above", "tab": "Take what is offered. Or go to the question", "ctrl+r": "Write Python. The same key goes back to words", "ctrl+s": "Save the draft. The same key brings it back", "ctrl+g": "Write in your own editor"},
+  "Read": {"pageup": "Half a screen up", "pagedown": "Half a screen down", "alt+pageup": "", "alt+pagedown": "", "ctrl+end": "Go to the newest row", "ctrl+f": "Find in this session", "ctrl+l": ""},
+  "Go": {"ctrl+p": "Find all that you can do", "f1": "See what you can do here", "f2": "Choose the model", "f3": "Choose the effort", "f4": "Show what fills the context", "f6": "Change the settings", "ctrl+b": "Show or hide the sidebar", "shift+tab": "Go to the next agent", "alt+left": "Go to the view before. In a draft one word back", "alt+right": "Go to the view after. In a draft one word on", "f7": "Begin this window anew. Your draft stays"},
+  "Stop": {"esc": "Go one step back. Twice stops the work, or rewinds at rest", "ctrl+c": "Empty the input. Or close what is open", "ctrl+d": "Close the window. Work goes on"},
+  "Edit": {"left": "One character back", "right": "One character on. Or take the grey rest", "home": "To the start of the row", "end": "To the end of the row", "backspace": "Delete the character before", "delete": "Delete the character behind", "alt+backspace": "Delete the word before", "alt+delete": "Delete the word behind", "ctrl+u": "Delete to the start of the row", "ctrl+k": "Delete to the end of the row", "shift+left": "Select with the arrows", "ctrl+x": "Cut what is selected"},
+}
+NONE = {"type", "paste", "click", "*", "wheelup", "wheeldown", "back", "forward"}  # these are no keys, and the last two are the side buttons of a mouse
+
+def keys_():
+  """Each key that does something now, by its group. Those of one function are one row, and a kit says in the first line of its docstring what its key does."""
+  those, by = {**sorts("over"), **sorts("key")}, {}
+  known = {one: (group, words) for group, all_ in KEYS.items() for one, words in all_.items()}
+  for one, f in those.items():
+    if one not in NONE and one not in known: by.setdefault(f, []).append(one)
+  made, theirs = [], []
+  for one, (group, words) in known.items():
+    if not (f := those.get(one)): continue
+    also = [k for k in by.pop(f, [])]
+    made.append((group, one, also, words or said_by(f)))
+  for f, (one, *also) in by.items(): theirs.append(("Of your kits", one, also, said_by(f)))
+  return made[:7] + theirs + made[7:]
+def said_by(f): return (inspect.getdoc(f) or "").split("\n")[0].rstrip(".") or "It says nothing of itself"
+
+@wrap("deeds")
+def _(below):
+  d = dialogs[-1] if dialogs else None
+  if getattr(d, "only", "") == "Keys":
+    rows = []
+    for group, one, also, words in keys_():
+      name, _, about = words.partition(". ")  # a name has 30 columns, and a function can have ten more keys
+      about = ". ".join([about] * bool(about) + ["Also " + "  ".join(map(keyed, also))] * bool(also))
+      rows.append(deed(name, lambda one=one: press(one, over=True), key=one, about=about, group="Keys", tells=("", keyed(one)), says=("press it", "")))
+      rows[-1].under = group
+    return [*(below or []), *rows]
+  if not isinstance(below, list): return below
+  had = {one.key for one in below}
+  if not any(map(his, items)): return below
+  return below + [deed(name, lambda one=one: press(one), key=one, about=about, group="Here") for one, name, about in (("alt+pageup", "Go to the message before", "Up through what people said here"), ("alt+pagedown", "Go to the next message", "Down through what people said here"), ("ctrl+l", "Open the last output", "All that the last command wrote. The same key folds it")) if one not in had]
+
+@command
+def keys():
+  """Show what each key does, find one by its words, and press it."""
+  show("lists", "Keys", "Search keys")
+known_as("keys", "hotkeys", "keybindings", "shortcuts")
+
+@wrap("offers")
+def _(below): return [("alt+pageup", "message before", "alt+pageup"), ("alt+pagedown", "next one", "alt+pagedown"), *(below or [])] if places.get(view.agent) and any(map(his, items)) else below

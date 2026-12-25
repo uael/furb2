@@ -213,7 +213,9 @@ def let_go():
     end(drop=not its.shown)
 
 @key("ctrl+space", "f5", over=True)
-def turn(): end() if its.take else start()
+def turn():
+  """Dictate. The same key ends it"""
+  end() if its.take else start()
 
 @key("click")
 def clicked(name):

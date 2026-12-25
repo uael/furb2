@@ -1613,7 +1613,7 @@ def standing():
     if not now.works or me.now - now.works < 1: return []
     again(1 - me.now % 1)
     runs_ = [a for a in going() if a.agent == view.agent]  # what runs stands above the input with its time, so here is that of the work
-    told_ = next((i.at for i in reversed(items[-600:]) if i.sort == "talk" and i.who != view.agent and (i.who[:1] in ("@", "") or i.to == view.agent)), 0)
+    told_ = next((i.at for i in reversed(items[-600:]) if i.sort == "talk" and i.who != view.agent and (i.who[:1] in ("@", "") or i.to == view.agent) and me.laid.get(i.key) != 0), 0)
     at = max(at or 0, told_)  # since the last words that it got, which stand on its page
     halts_ = runs_ and all(stopper(a) == "you" for a in runs_)  # his press has an answer before the session has done it
     return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_)), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
@@ -1663,7 +1663,7 @@ def foot():
   back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
   offered_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
   ways_, more_, twice = [one for one in offered_ if one[1] == "sessions"], [one for one in offered_ if one[0] != "esc esc" and one[1] != "sessions"], [one for one in offered_ if one[0] == "esc esc"]  # that key stands last, and the way to other sessions goes before what is only typed
-  if where.at is not None: return hints(*back, ("ctrl+end", "to the latest", "ctrl+end"), ("pageup", "further back", "pageup"), ("ctrl+f", "find", "ctrl+f"))
+  if where.at is not None: return hints(*back, ("ctrl+end", "to the latest", "ctrl+end"), *more_, ("pageup", "further back", "pageup"), ("ctrl+f", "find", "ctrl+f"))
   if not works(): now.works = 0.0
   elif not now.works: now.works = me.now
   if now.works and me.now - now.works < 1: again(1 - (me.now - now.works))

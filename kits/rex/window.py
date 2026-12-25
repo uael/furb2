@@ -43,7 +43,9 @@ def close_pane(goes_on_in=""):
   its.panes.say(leave=goes_on_in)
 
 @key("ctrl+o")
-def _(): return beside()
+def _():
+  """Show this agent in a pane"""
+  return beside()
 @complete("/beside")
 def agent(_):
   """The agents that live."""

@@ -7,6 +7,7 @@ def planned(below, agent, person): return [*below, ("   ", ""), ("plan", "accent
 
 @key("ctrl+t")
 def turns():
+  """Let the agent only plan. The same key lets it work"""
   agent = state("view").agent
   if me.may == "read": return notice("you can only read here", "warn", 4)
   send(command="/plan no" if on_(agent) else "/plan", to=agent)

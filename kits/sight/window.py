@@ -101,7 +101,9 @@ def pasted(said):
     if kind == "picture" and "/furb/images/" not in what and before.get(label) != [kind, what]: waits(label, what)
 
 @key("ctrl+v")
-def takes(): put()
+def takes():
+  """Paste the copied image"""
+  put()
 
 @command
 def image(path=""):
