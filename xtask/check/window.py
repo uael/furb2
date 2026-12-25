@@ -145,8 +145,9 @@ class Window:
       if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.brief()}{self.faults()}" + "".join(f"\n  came and went: {row}" for bare, row in [*came.items()][-12:] if len(bare) > 9 and bare not in re.sub(r"[\d\u2800-\u28ff]+", "", self.text())) + "".join(f"\n\nanother window shows:\n{one.brief()}" for one in OPEN.values() if one is not self))
       if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise Still(f"the window ended before {sought!r} came:\n{self.brief()}")
     self.stood = True
-    if "part of furb failed: " in self.text() and "failed" not in sought: raise AssertionError(f"a widget raised, though {sought!r} came:\n{self.brief()}")
+    if self.fair and "failed" not in sought and re.search(r"\w of [\w-]+ failed: \w", self.text()): raise AssertionError(f"a widget raised, though {sought!r} came:\n{self.brief()}")
     return time.monotonic() - began
+  fair = True  # whether no widget may raise: a scene that breaks one says no, and so does a planted fault, which is seen by its law alone
   def rest(self, wait=0.3):
     end = time.monotonic() + wait
     while (left := end - time.monotonic()) > 0: self.read(left)
@@ -447,7 +448,7 @@ def widget(w):
   print(f"    a new widget shows after {took * 1000:.0f} ms")
   assert not FREE or took < 0.5, took
   w.rest(1); w.kill(); w.open()  # furb comes before each kit whatever its name, else a kit that wraps a widget would be gone in the next window
-  w.until("MY OWN ROW"); w.until("a draft")
+  w.until("MY OWN ROW"); w.until("a draft"); w.fair = False
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return 1 / 0\n')
   w.until("top of early failed: ZeroDivisionError")
   assert "furb" in w.text() and "a draft" in w.text(), w.text()
@@ -1338,6 +1339,7 @@ def main():
         assert (said := (kit / file).read_text()).count(old) == 1, f"the place of the planted fault of {name} is gone"
         (kit / file).write_text(said.replace(old, new))
       else: (kit := base / "home/kits/zz").mkdir(); (kit / "window.py").write_text(PLANTS[name]); (kit / "kit.toml").write_text('about = "a planted fault"\ndefault = true\n')
+    Window.fair = not planted
     began, w = time.monotonic(), Window(base)
     try:
       signal.signal(signal.SIGALRM, still); signal.alarm(STILL)

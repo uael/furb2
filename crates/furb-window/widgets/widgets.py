@@ -1670,7 +1670,7 @@ def level_bar(i, name, lit, wide, taken, about):
   else: bar = [("  " + (on_row.levels.get(name, has or "effort") or "default"), "dim", f"level {i}")] * bool(all_)
   left_ = room - wide - max(long_ := measured(bar), 9 * bool(bar))
   if name and len(about) > left_: about = re.sub(r"^not ready\W+", "", about) * (left_ > 15)  # behind these words stands the way
-  if len(name) > wide or bar and not about: wide, about = (room - long_, "") if bar else (min(len(name) + 2, room), about)  # two that differ at their end alone read as one
+  if len(name) > wide or bar and not about: wide, about = (room - long_, "") if bar else (min(len(name) + 2, room), about)  # ends differ
   return [text(*bar, w=long_)] * bool(bar), wide, about
 def leveler(to):
   """More or less effort for the lit model, or the level of that name. Gives whether a model is lit: then no arrow moves the caret."""
