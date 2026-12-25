@@ -13,6 +13,8 @@ class Kit(engine.World):
     self.folder, self.furb, self.asked, self.waits = pathlib.Path(tempfile.mkdtemp()), furb, [], set()
     self.kits = {pathlib.Path(one).name.removeprefix("furb-"): pathlib.Path(shutil.copytree(one, self.folder / "home/kits" / pathlib.Path(one).name.removeprefix("furb-"))).resolve() for one in folders}
     for path, text in files.items(): self.put(path, text)
+    self.env = os.environ | {"FURB_HOME": str(self.folder / "home"), "FURB_PROJECT": str(self.folder / "home/project")}
+    (self.folder / "home/project").mkdir(parents=True, exist_ok=True)
     if plant:
       [file] = [file for one in self.kits.values() for file in one.glob("*.py") if plant[0] in file.read_text()]
       file.write_text(file.read_text().replace(*plant))
@@ -35,7 +37,7 @@ class Kit(engine.World):
       value, error = got
     if id in self.open: super().end(id, value, error)
   def do_bash(self, id, command, stdin, timeout, cwd, ok):
-    one = subprocess.Popen(["bash", "-o", "pipefail", "-c", command], cwd=self.folder / cwd, stdin=-1, stdout=-1, stderr=-2, text=True, start_new_session=True)
+    one = subprocess.Popen(["bash", "-o", "pipefail", "-c", command], cwd=self.folder / cwd, stdin=-1, stdout=-1, stderr=-2, text=True, start_new_session=True, env=self.env)
     try: text, _ = one.communicate(stdin, timeout=10)
     except subprocess.TimeoutExpired: return os.killpg(one.pid, signal.SIGKILL)  # it stays open, as a long command does
     if ok is None or one.returncode in ok or one.returncode == 1 and not text: return [f"$ {command[:80]}" + f", exit {one.returncode}" * bool(one.returncode), text, one.returncode], None
@@ -53,7 +55,7 @@ class Kit(engine.World):
   def do_ask(self, id, to, kind, message):
     if to != "main": self.asked.append([to, kind, message])
   def do_look(self, id, kit, name, words):
-    got = subprocess.run([sys.executable, "-c", LOOK], input=json.dumps([str(self.kits[kit]), name, words]), cwd=self.folder, capture_output=True, text=True, timeout=10, env=os.environ | {"HOME": str(self.folder / "home")})
+    got = subprocess.run([sys.executable, "-c", LOOK], input=json.dumps([str(self.kits[kit]), name, words]), cwd=self.folder, capture_output=True, text=True, timeout=10, env=self.env | {"HOME": str(self.folder / "home")})
     return (json.loads(got.stdout), None) if not got.returncode else (None, got.stderr[-2000:])
   def do_furb(self, id, line):
     try: return (self.furb(line), None) if self.furb else (None, "No daemon is here")

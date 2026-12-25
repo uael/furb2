@@ -98,7 +98,7 @@ You get `settings`, the values of now, and `folder`, the place of your kit. When
 | Do | For |
 |---|---|
 | `await bash(..)`, `read`, `write`, `ask` | as in a program. What a kit does wakes no agent, and its program does not see it |
-| `await call("look", "watch", "sizes", ["src"])` | the JSON that `sizes("src")` in your `look.py` returns, within 10 seconds. It runs on the `python3` of the person, 3.9 or newer, with nothing installed. A def that gives such a call back can hand on `made=Text` and `show=show`, as `read()` does |
+| `await call("look", "watch", "sizes", ["src"])` | the JSON that `sizes("src")` in your `look.py` returns, within 10 seconds. It runs on the `python3` of the person, 3.9 or newer, with nothing installed. A def that gives such a call back can hand on `made=Text` and `show=show`, as `read()` does. There and in each `bash()` `$FURB_PROJECT` is a folder of the person for this project: a kit keeps there what belongs to the project and no commit should hold |
 | `await call("furb", {"do": "begin", "name": "judge", "folder": "."})` | what a window can ask of furb, an agent can: `What` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs) has each line, and `in` names another session |
 | `tell("watch1", text)` | puts a text into the past under that name. With `"reply"` behind it, it wakes the agent |
 | `await ask(str, "Repair it", me.name)` | gives the agent work that it owes you until it answers |
@@ -166,7 +166,7 @@ prove("kits/watch", {wakes: ("last not in (None, out)", "not last"), goes_on: ('
 
 ## A whole kit for a window
 
-`kits/branch/kit.toml` has `title`, `about` and `default`, as above. `kits/branch/look.py` runs on the machine:
+A folder `branch` with a `kit.toml` as above, and with `look.py`, which runs on the machine:
 
 ```python
 """branch: what git says of a folder."""
@@ -177,7 +177,7 @@ def branches(folder):
   return [line.split("\t", 2) for line in got.stdout.splitlines()]
 ```
 
-`kits/branch/window.py`
+And with `window.py`:
 
 ```python
 """branch: the branch of the folder, and a way to another one."""
