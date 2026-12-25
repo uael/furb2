@@ -1,0 +1,6 @@
+reload_kills: holds (41.1 s, 16 of processor)
+breaks-2: holds (62.5 s, 83 of processor)
+drives-1: holds (8.4 s, 0 of processor)
+commands: holds (29.5 s, 30 of processor)
+control: holds (5.0 s, 5 of processor)
+breaks-3: holds (83.1 s, 130 of processor)
