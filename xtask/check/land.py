@@ -264,7 +264,7 @@ def sound(before):
 
 def misnamed():
   """Begins a look of xtask/check/names.py at the tree of the landings, beside its build, and gives what tells the names and calls that are wrong there and not on main. One reached the window of a person two hours before anybody read the check that had found it. What main has already stops nobody, nor does a look that cannot run. It looks at the files that changed and at those that take names from them."""
-  changed = must("git", "diff", "--name-only", "--no-renames", "main", "HEAD", "--", "*.py").split()
+  changed = must("git", "diff", "--name-only", "--no-renames", "main", "HEAD", "--", "*.py", "kits/*/kit.toml").split()
   if not changed or "xtask/check/names.py" in changed: return str  # another names.py has other rules, so what it finds is no fault of this landing
   look = lambda: subprocess.Popen([sys.executable, "-B", TREE / "xtask/check/names.py", "--json", *changed], cwd=TREE, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
   def heard(run):

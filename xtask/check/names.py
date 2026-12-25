@@ -72,6 +72,11 @@ def look(kind, files, box, few):
     for line in got.stdout.splitlines():
       if re.search(rf": (?:{'|'.join(RULES)}|invalid-syntax)\b|\[(?:{'|'.join(CALLS)})\]", line): yield line.removeprefix(f"{box}/")
 
+def hollow(root):
+  """Each kit that says what it is and has nothing that it can do: every session says in red that it could not be read. A landing once brought a kit.toml and forgot the file that had moved beside it."""
+  for path in sorted(root.glob("kits/*/kit.toml")):
+    if not any((path.parent / one).exists() for one in ("agent.py", "window.py", "skills")) and not re.search(r"(?m)^program *=", path.read_text()): yield f"{path.relative_to(root)}:1:1: this kit has no agent.py, window.py, skills or program, so every session says that it could not be read"
+
 def wider(files, few):
   """The kinds of files in which one of these can have broken a name, and which files of them to look at: these, each that imports one, and all that run under one."""
   words = "|".join(re.escape(path.stem) for path in few if path.parent == ROOT / "xtask/check")
@@ -82,7 +87,7 @@ def wider(files, few):
   return {kind: files[kind] for kind, those in found.items() if those}, {path for those in found.values() for path in those}
 
 def main():
-  files, faults, few = {}, [], {ROOT / name for name in sys.argv[2:]}
+  files, faults, few = {}, [*hollow(ROOT)], {ROOT / name for name in sys.argv[2:]}
   for path in subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split():
     if (ROOT / path).is_file(): files.setdefault(under(ROOT / path), []).append(ROOT / path)
   if few: files, few = wider(files, few)
@@ -91,6 +96,8 @@ def main():
       if not (found := wider(files, {ROOT / one})[1]) >= {ROOT / one, ROOT / other} or ROOT / no in found: faults.append(f"after a change of {one} a landing looks at {len(found)} files, and not at {other} without {no}")
     if ROOT / "crates/furb-window/widgets/context.py" not in wider(files, {ROOT / "crates/furb-window/widgets/planted_gone.py"})[1]: faults.append("after a widget file is gone a landing does not look at those that ran under it")
   with tempfile.TemporaryDirectory() as at, concurrent.futures.ThreadPoolExecutor() as pool:
+    (planted := pathlib.Path(at) / "hollow/kits/planted").mkdir(parents=True); (planted / "kit.toml").write_text('about = "Nothing"\n')
+    if not [*hollow(pathlib.Path(at) / "hollow")]: faults.append("a kit that brings its kit.toml alone was not seen")
     for kind, said in zip(files, pool.map(lambda kind: [*look(kind, files[kind], pathlib.Path(at).resolve() / kind, few)], files)):
       planted = [line for line in said if line.startswith("planted/")]
       faults += [line for line in said if line not in planted and not ("F401" in line and line.startswith(tuple(f"{folder}/" for folder in GIVES)))]
