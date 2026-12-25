@@ -185,6 +185,6 @@ Above a load of 100 play it by `cargo xtask try kits/NAME --cloud -- 'cargo xtas
 
 1. `--play` the whole life once: use it, let it fail, `off`, `on`, `copy`, a compaction. Read what the agent reads.
 2. Show the verb with its docstring alone to a fresh model and ask when it would call it and what it gets (`model-text` says how).
-3. `cargo xtask check` proves what you touched. When `size` says that an agent carries too much, move what no model calls below the line, before you cut a power. Before the first landing of a new kit play `commands`, `names`, `faces`, `lessons` and `skills` by `uv run`, each in seconds: `kit` holds without them. A Markdown file beside the kit is refused, so what an agent reads for one task is a skill of it.
+3. `cargo xtask check` proves what you touched. When `size` says that an agent carries too much, redo its idea: what moves to where nothing counts it is no cut. Before the first landing of a new kit play `commands`, `names`, `faces`, `lessons` and `skills` by `uv run`, each in seconds: `kit` holds without them. A Markdown file beside the kit is refused, so what an agent reads for one task is a skill of it.
 4. Write a skill into `skills/` when a verb needs more than its docstring: how to do the work well with it, and not what the verb does.
 5. Ask one last time what a person sees of it: a kit that works in silence is one that nobody trusts, and one that tells each step is one that is turned off.

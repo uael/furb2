@@ -46,4 +46,4 @@ Each line here is paid at each reply of each agent of everybody who uses furb. L
 ## The wall
 
 Before you argue for a line, count in the logs of real sessions how often agents do what it says, then let `uv run -q --no-project xtask/check/teach.py` play its case on both texts, a folder for each as `--text`.
-**Only the owner moves a wall.** A repair that does not fit shows that its idea is wrong: redo the idea. To come below the wall, write the part that is not simple enough again from the one idea that lets a class of cases go. Look first for a def above the line that no model calls. Ask of each line: does a model use it, does it lead to one program that ends the task, and could a kit hold it?
+**Only the owner moves a wall.** A repair that does not fit shows that its idea is wrong: redo the idea. To come below the wall, write the part that is not simple enough again from the one idea that lets a class of cases go. What moves to where nothing counts it is no cut. Ask of each line: does a model use it, does it lead to one program that ends the task, and could a kit hold it?
