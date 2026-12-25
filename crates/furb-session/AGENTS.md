@@ -38,10 +38,10 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - A session that nobody needs ends its process after ten minutes, the setting `close` (85). `needs_nothing` says what needs it, and in `src/host.rs` each client does. What a command left behind goes on.
 - `"end": "rest"` lets the sandbox go and keeps all else (91). What wakes it stands in `uses`.
 - What a start asks of each log stands beside it in `begins1.json` (92; to ask all logs on 16 threads 40, 7 to 15 s). `furb warm`, `yields` and `release` write it. A new question of a start goes into `Begins` of `furb-log`.
-- 12 sandboxes stay open (`OPEN`, 88; 32 60), together a part of the machine, and an idle one goes after 10 s (`STAYS`). Each way to open one goes through `waits_for_place`, or it holds gigabytes.
+- 12 sandboxes stay open (`OPEN`, 88; 32 60), together a part of the machine, and an idle one goes after 10 s (`STAYS`). With none idle for 2 s one that works gives its own (`TURN`). Each way to open one goes through `waits_for_place`, or it holds gigabytes.
 - The words of a person open an agent that ended, and it plays its past (88, 72). An agent, a question and a command open nothing.
 - An agent has no future of its own (84; 48), and its call is a client with the number `CALL` (88).
-- Where an agent stands say `stand`, `halted` and `life` (80; one enum 40).
+- Where an agent stands say `stand`, `halted` and `life` (80).
 - A way back opens the old moment first and stops what came later once that stands (92). Meanwhile no save, sleep or tick, as `way` says.
 - Kept at a cut of code: `lose` (90), the four forms of `again` (80), and a second supervisor for a command whose own was killed (80).
 - Behind `@` `nucleo-matcher` seeks in a list that stands in memory (88). What can do without the list goes to `opens`, since a new daemon has none for seconds.

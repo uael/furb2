@@ -1,7 +1,7 @@
 //! keeps: what the owner keeps beside his talk, such as the draft of a message, so that it goes with him from one client to the next.
 //! One file holds it, and no log, no agent and no model reads it.
 use super::{Host, Told, holder};
-use crate::{Result, client::{Client, One}, disk};
+use crate::{Result, client::Client, disk};
 use furb_machine::files::lays;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, value::RawValue};
@@ -58,7 +58,7 @@ impl Keeps {
     let told = client.keeps.replace(last);
     let news = self.all.iter().filter(|(_, keep)| told.map_or(keep.value.is_some(), |told| keep.is > told));
     let news: BTreeMap<_, _> = news.map(|(name, keep)| (name, keep.value.is_some().then_some(keep))).collect();
-    client.put(&One("keeps", news));
+    client.put(&BTreeMap::from([("keeps", news)]));
   }
 }
 

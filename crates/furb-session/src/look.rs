@@ -56,11 +56,7 @@ fn models(places: &Places, config: &Config) -> Value { config.models(|kit, about
 pub(crate) fn first(places: &Places, config: &Config) -> Outcome<()> { config.first(|kit, word, about| asked(&places.home, kit, word, about)) }
 
 /// What `look.py` of a kit prints for `said`. Nothing to show is a state that the part of the kit in the window draws, and no fault of the client.
-pub(crate) async fn show(session: &Path, places: &Places, config: &Config, asked: (&str, &Value)) -> Value {
-  told(session, places, config, asked).await.unwrap_or_else(|why| json!({"why": why}))
-}
-
-async fn told(session: &Path, places: &Places, config: &Config, (kit, said): (&str, &Value)) -> Outcome<Value> {
+pub(crate) async fn show(session: &Path, places: &Places, config: &Config, (kit, said): (&str, &Value)) -> Outcome<Value> {
   let look = config.trusts(kit)?.folder.join("look.py");
   if !look.is_file() {
     return Err(format!("the kit {kit} has no look.py"));

@@ -55,5 +55,12 @@ def views(s):
   law(took and {*took} <= {*own} and len({*own}) == len(own), "a copy shows of what it took over", own, "and not", {*took} - {*own})
   whole = rows(reads({"view": "main", "before": None, "most": 4000}, until=past)[-1]["past"])
   law(("copy", born) not in took and not {*took} & {*whole} and any(name == "copy" for name, _ in whole), "main shows of a copy", [one for one in whole if one[0] == "copy"])
+  s.gives("/rename one other")
+  got, line = [], {"before": None}
+  for n in range(400):
+    line = reads({"view": "main", "before": line["before"], "most": 7}, until=past)[-1]; got += rows(line["past"])
+    if not line["before"]: break
+  law(line["before"] is None and len(got) == len({*got}) and {"other", "two", "copy", "main"} == {name for name, _ in got}, "the past of a session in which one got another name ends with", line["before"], len(got) - len({*got}), "rows twice")
+  law(rows(reads({"view": "other", "before": {"other": 1 << 53}, "most": 1}, until=past)[-1]["past"]), "the last row of an agent by its name of now is not given")
   link.close()
   law("reads along" in s.answer(s.ask("agent", "try: answer(await asyncio.wait_for(talk('main', view='main'), 9))\nexcept Exception as why: answer(str(why) or repr(why))")), "an agent that asks for a view waits for ever")

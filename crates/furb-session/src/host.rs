@@ -3,7 +3,7 @@
 //! line of a client.
 use crate::{
   Fault, Result,
-  client::{CALL, Client, One, receive, refused, text},
+  client::{CALL, Client, receive, refused, text},
   call::Call,
   crash,
   build::Build,
@@ -121,6 +121,8 @@ const OPEN: usize = 12;
 const PARTS: f64 = 4.0;
 /// The seconds for which one that is idle keeps its place, since to save it and to open it again costs more than that is worth.
 const WARM: f64 = 0.5;
+/// After so many seconds with no place for one that waits, an agent that is never idle gives it its own. Each turn reads a whole saved memory, 200 MB in a long session, so they are few.
+const TURN: f64 = 2.0;
 /// So many memories go to the disk at once. Each waits there for a full sync, so one after the other held up every agent that waits for a place.
 const SAVES: usize = 4;
 /// The seconds for which an idle agent keeps its place while nobody waits for one, since the next event opens it in a tenth of a second.
@@ -162,8 +164,8 @@ pub(crate) struct Host {
   lock: Held,
   /// Why no event is taken now.
   full: Option<String>,
-  /// Whether an agent waits for the place of another one.
-  crowded: bool,
+  /// Since when an agent waits for the place of another one and none came free.
+  crowded: Option<f64>,
   /// The rows and the open calls of all agents at which the file that says how this session stands was last right, and what it says. None while a write is under way.
   stood: (Option<(i64, usize)>, Stands),
 }
@@ -265,7 +267,7 @@ impl Host {
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
     let stood = fs::read(folder.join(Stands::FILE)).ok().and_then(|said| serde_json::from_slice(&said).ok()).unwrap_or_default();
-    let mut host = Self { people, keeps: keeps::Keeps::new(folder.join("keeps.json")), went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, crowded: false, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), flowed: 0.0, used: now(), jobs: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), stood) };
+    let mut host = Self { people, keeps: keeps::Keeps::new(folder.join("keeps.json")), went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, crowded: None, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), flowed: 0.0, used: now(), jobs: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), stood) };
     // A file stands in the place of one that was deleted, and the others go on without it. A kill can leave that file to be made here.
     for one in fs::read_dir(host.folder.join(GONE)).into_iter().flatten().flatten() {
       host.jobs.push(bury(&host.folder, one.path())?);
@@ -434,7 +436,7 @@ impl Host {
   }
 
   /// A step of each agent that has something to hear. Each open sandbox takes some 25 MB, so past [`OPEN`] one waits for the place of another: who heard
-  /// nothing for the longest time comes next, and who is idle the longest goes.
+  /// nothing for the longest time comes next, and who is idle the longest goes. After [`TURN`] with no idle one, one that works goes between two steps.
   fn steps(&mut self, now: f64) -> Result<()> {
     for session in self.agents.values_mut().filter(|session| !session.waits_for_place(now)) {
       session.due(now)?;
@@ -450,17 +452,18 @@ impl Host {
         if !session.wakes() {
           break;
         }
-        (open, held) = (open + 1, held + session.holds());
+        (open, held, self.crowded) = (open + 1, held + session.holds(), None);
       } else {
         // The one that waits gets the place in this very step, since the next one can be half a second away.
-        let Some(session) = self.agents.values_mut().filter(|session| goes(session, WARM)).min_by(longest) else { break };
+        let stays = if self.crowded.is_some_and(|since| since + TURN <= now) { 0.0 } else { WARM };
+        let Some(session) = self.agents.values_mut().filter(|session| goes(session, stays)).min_by(longest) else { break };
         (open, held) = (open - 1, held - session.holds());
         session.leaves_place();
       }
     }
-    self.crowded = self.agents.values().any(|session| session.waits_for_place(now));
+    self.crowded = self.agents.values().any(|session| session.waits_for_place(now)).then(|| self.crowded.unwrap_or(now));
     let first = self.first();
-    self.agents.values_mut().filter(|session| goes(session, stays(session, &first, self.crowded))).for_each(Session::leaves_place);
+    self.agents.values_mut().filter(|session| goes(session, stays(session, &first, self.crowded.is_some()))).for_each(Session::leaves_place);
     while self.agents.values().filter(|session| session.saves).count() < SAVES && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe()) && session.ripe().is_some() {
       session.save();
     }
@@ -845,14 +848,15 @@ impl Host {
     let waits = self.shows.entry(asked.clone()).or_default();
     if waits.is_empty() {
       let (session, places, config) = (self.folder.clone(), Arc::clone(&self.home.places), Arc::clone(&self.home.config));
-      self.jobs.push(rare(async move { look::show(&session, &places, &config, (&kit, &said)).await }, move |host, value| host.shown(&asked, &value)));
+      self.jobs.push(rare(async move { look::show(&session, &places, &config, (&kit, &said)).await }, move |host, got| host.shown(&asked, got)));
     }
     waits.push(who);
     None
   }
 
   /// Give each client that waits for it what a kit shows.
-  fn shown(&mut self, asked: &str, value: &Value) -> Result<()> {
+  fn shown(&mut self, asked: &str, got: Outcome<Value>) -> Result<()> {
+    let value = got.unwrap_or_else(|why| json!({"why": why}));
     for (client, key) in self.shows.remove(asked).unwrap_or_default() {
       self.put(client, &json!({"seen": key, "kit": value}).to_string())?;
     }
@@ -1081,13 +1085,13 @@ impl Host {
     }
     // While no step may begin nothing is due for an agent. With its time counted, this loop would never let what it waits for run.
     let (holds, first) = (self.holds(), self.first());
-    let next = self.agents.values().filter(|session| !holds && (!self.crowded || session.wakes())).map(|session| session.next(stays(session, &first, self.crowded)).0);
+    let next = self.agents.values().filter(|session| !holds && (self.crowded.is_none() || session.wakes())).map(|session| session.next(stays(session, &first, self.crowded.is_some())).0);
     let due = next.fold(self.people.due().min(self.closes()), f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.agents.values().any(|session| session.open.values().any(|said| flows(said))));
     let writes = self.agents.values().any(Session::replies);
     // What a question to the people waits for can come by a file, with nobody who looks on.
     let asks = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "ask"));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if self.full.is_none() && (writes || watched && works) { (self.flowed + FLOW - now()).max(0.0) } else if watched || works || holds || self.crowded || self.running.untold() || self.stood.0.is_some_and(|was| was != self.rows()) { LOOK } else if asks { 5.0 } else { 60.0 }))
+    Duration::from_secs_f64((due - now()).clamp(0.0, if self.full.is_none() && (writes || watched && works) { (self.flowed + FLOW - now()).max(0.0) } else if watched || works || holds || self.crowded.is_some() || self.running.untold() || self.stood.0.is_some_and(|was| was != self.rows()) { LOOK } else if asks { 5.0 } else { 60.0 }))
   }
 
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.
@@ -1198,7 +1202,7 @@ fn ends(client: &mut Client, agents: &BTreeMap<String, Session>, to: &mut Vec<u8
 fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Config, read: u64) -> Result<()> {
   let first = eldest(agents).map_or(MAIN, |session| &*session.name);
   if client.first != first {
-    client.put(&One("first", first));
+    client.put(&BTreeMap::from([("first", first)]));
     first.clone_into(&mut client.first);
   }
   let live = |session: &Session| !session.ended() && session.born.is_some();
@@ -1207,14 +1211,14 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
     let heard = client.heard.get(&*session.id).copied().unwrap_or(0);
     if session.news > heard {
       if session.waits.n > heard {
-        client.put(&One("waits", One(agent, serde_json::from_str::<&RawValue>(&session.waits.now)?)));
+        client.put(&BTreeMap::from([("waits", BTreeMap::from([(agent, serde_json::from_str::<&RawValue>(&session.waits.now)?)]))]));
       }
       let sees = client.caller.stage != Stage::Window || client.sees == *session.id;
       if sees && session.commands > heard && let orders = session.orders()? && !orders.is_null() {
-        client.put(&One("commands", One(agent, orders)));
+        client.put(&BTreeMap::from([("commands", BTreeMap::from([(agent, orders)]))]));
       }
       if session.works.n > heard {
-        client.put(&One("agents", One(agent, serde_json::from_str::<&RawValue>(&session.works.now)?)));
+        client.put(&BTreeMap::from([("agents", BTreeMap::from([(agent, serde_json::from_str::<&RawValue>(&session.works.now)?)]))]));
       }
       client.heard.insert(session.id.to_string(), session.news);
     }
@@ -1222,7 +1226,7 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
       let from = client.flows.entry((session.id.to_string(), call.clone())).or_default();
       if let Some((text, upto)) = session.flow(call, *from) {
         *from = upto;
-        client.put(&One("flow", (agent, call, text)));
+        client.put(&BTreeMap::from([("flow", (agent, call, text))]));
       }
     }
   }
@@ -1240,7 +1244,7 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
 }
 
 /// Give a client the end of the past of a view, before the rows that he has. Each agent gives the last of its rows, so one number for each says
-/// where the next part goes on. A copy shows what it took over in its own view alone: beside its source each row would stand twice.
+/// where the next part goes on, by its first name: two can have had the same one since, and then the past began again for ever. A copy shows what it took over in its own view alone: beside its source each row would stand twice.
 /// The past of an agent that is not there is told too, as empty: who loads it waits for this line.
 fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (before, most): (Option<&BTreeMap<String, i64>>, usize)) -> Result<()> {
   let mut sides = Vec::new();
@@ -1249,11 +1253,11 @@ fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (befo
   if let Some(one) = find(agents, of).filter(|one| client.caller.stage == Stage::Window && client.sees != *one.id) {
     client.sees = one.id.to_string();
     let orders = one.orders()?;
-    if !orders.is_null() { client.put(&One("commands", One(&one.name, orders))); }
+    if !orders.is_null() { client.put(&BTreeMap::from([("commands", BTreeMap::from([(&*one.name, orders)]))])); }
   }
   if most == 0 { return Ok(()) }
   for session in agents.values().filter(|session| all || Some(&session.id) == own) {
-    let upto = before.map_or(Some(session.synced + 1), |before| before.iter().find(|(name, _)| session.is(name)).map(|(_, row)| *row));
+    let upto = before.map_or(Some(session.synced + 1), |before| before.get(&*session.id).or_else(|| before.get(of).filter(|_| Some(&session.id) == own)).copied());
     sides.extend(session.born.zip(upto).map(|(born, upto)| (session, born, upto, None::<Peekable<IntoIter<(i64, f64)>>>)));
   }
   // Newest first, so what is too much is what is oldest. No row is later than its agent, so a log is read once that one is next.
@@ -1277,7 +1281,7 @@ fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (befo
     past.push(entry);
   }
   past.reverse();
-  let left: BTreeMap<&str, i64> = sides.iter_mut().filter_map(|(session, _, upto, rows)| rows.as_mut().is_none_or(|rows| rows.peek().is_some()).then(|| (&*session.name, *upto))).collect();
+  let left: BTreeMap<&str, i64> = sides.iter_mut().filter_map(|(session, _, upto, rows)| rows.as_mut().is_none_or(|rows| rows.peek().is_some()).then(|| (&*session.id, *upto))).collect();
   client.said.extend_from_slice(br#"{"past":["#);
   client.said.extend_from_slice(&past.join(&b","[..]));
   let rows: Option<BTreeMap<&str, i64>> = client.caller.from.as_ref().map(|from| from.iter().map(|(agent, row)| (agents.get(agent).map_or(&**agent, |session| &*session.name), *row)).collect());
