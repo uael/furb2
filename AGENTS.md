@@ -39,6 +39,8 @@ A title says what is so now, in one plain sentence. `fix: ` in front means that 
 |---|---|
 | build, and see each warning | `cargo build` |
 | test one crate | `cargo test -p furb-log` |
+| play one story, and see what stood there at its fault | `uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.beside` |
+| know what is green, what is red and why, by owner | the same with `check/wall.py`, or `check/wall.py daemon` |
 | see what each part holds beside its bound | `uv run -q --no-project -p 3.14 --with tiktoken python -B check/bounds.py` |
 | try furb without touching the one that you work in | `FURB_HOME=/tmp/fn-<your name>`, and end what you began |
 

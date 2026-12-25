@@ -87,7 +87,7 @@ Without a window, in a script or in CI:
 git diff | furb run "Review this change. Reply with only the worst problem."
 ```
 
-**You come from Claude Code?** Your `CLAUDE.md`, `AGENTS.md`, skills and commands work unchanged. Hooks and permission rules are not read, so your deny rules do not hold here. `/import` looks at what else a project has.
+**You come from Claude Code?** Your `CLAUDE.md`, `AGENTS.md`, skills and commands work unchanged. Hooks and permission rules are not read, so your deny rules do not hold here.
 
 ## Read on
 
