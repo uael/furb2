@@ -40,6 +40,30 @@ def arranges(w):
   w.point(9, 9); w.until(r"(?s)\A(?!.*Paint the door( ▴)? +red)"); w.type("/sessions\r"); w.until("Search sessions"); w.until("1 archived")
 
 
+def starts(w):
+  """What he keeps at the top stands there from the first rows of a new window on, also while his choices are still being read, as on a busy machine."""
+  w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  (w.base / "barn").mkdir()
+  for says in ("Feed the cat", "Mend the roof"): id = furb("sessions", "new", str(w.base / "barn")); furb("sessions", "rename", id, says); furb("--in", id, "say", says)
+  w.until("(?s)▪ barn.*(Feed the cat.*Mend the roof|Mend the roof.*Feed the cat)"); w.point(9, 9)
+  last = max(("Feed the cat", "Mend the roof"), key=lambda says: w.find(says)[1])
+  w.press(*w.find(last), 2); w.until("Keep it at the top"); w.press(*w.find("Keep it at the top")); w.until(f"▪ barn.*\n.*{last} ▴"); w.rest(2)
+  w.kill()
+  kept, = w.base.rglob("chosen.json"); text = kept.read_bytes(); hold, pipe = kept.with_name("hold"), kept.with_name("pipe")
+  os.mkfifo(pipe); os.link(pipe, hold); pipe.rename(kept)  # who reads his choices waits until this scene writes them
+  w.open()
+  for _ in range(60):  # the page that the last window left takes no pointer, so the signs under it say that this one drew the rows
+    w.point(9, 9); w.rest(0.3)
+    if last in w.text(): w.point(*w.find(last)); w.rest(0.7)
+    if re.search("(Feed the cat|Mend the roof)( ▴)?.*¶ ×", w.text()): break
+  assert re.search(f"▪ barn.*\n.*{last} ▴.*¶ ×", w.text()), f"{last} is not at the top while his choices are read:\n{w.text()}"
+  try: file = os.open(hold, os.O_WRONLY | os.O_NONBLOCK)
+  except OSError: raise AssertionError("nobody waited for his choices, so this proves nothing") from None
+  (kept.with_name("back")).write_bytes(text); kept.with_name("back").rename(kept); os.write(file, text); os.close(file)
+  w.point(9, 9); w.rest(2); w.until(f"▪ barn.*\n.*{last} ▴"); w.shown("starts")
+
+
 def nowhere(w):
   """A session begun with no folder says so in the list and in the top, and bears its first words until it has a name."""
   w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
@@ -290,13 +314,13 @@ def talks(w):
   def picks(row, act):
     w.rest(1); w.until(row); w.rest(0.5); w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)  # the side of the window before stands for a moment, and what he chose is read after the first rows
   w.press(*w.find("ash .*(now|idle)")); w.until("to ash +script")
-  picks(at("ash"), "keep it at the top"); w.until("ash ▴"); w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script"); time = "( ▴)?" + time
-  picks(at("ash"), "rename it"); w.until("Name this agent"); w.type("\x15oak\r"); w.until(at("oak")); w.until(r"(?s)\A(?!.* ash )")
+  picks(at("ash"), "Keep it at the top"); w.until("ash ▴"); w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script"); time = "( ▴)?" + time
+  picks(at("ash"), "Rename it"); w.until("Name this agent"); w.type("\x15oak\r"); w.until(at("oak")); w.until(r"(?s)\A(?!.* ash )")
   w.press(*w.find(at("oak"))); w.until("(?s)┃ saw the wood.*to oak +script"); w.point(9, 9); w.shown("talks_there")
   w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script")
-  picks(at("oak"), "archive it"); w.until("oak is archived"); w.until(r"(?s)\A(?!.* oak +(now|\dm|idle))"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions"); w.type("oak"); w.until("(?m)^ +oak +shop"); w.shown("talks_aside"); w.press(*w.find("oak +shop")); w.until("to oak +script")
+  picks(at("oak"), "Archive it"); w.until("oak is archived"); w.until(r"(?s)\A(?!.* oak +(now|\dm|idle))"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions"); w.type("oak"); w.until("(?m)^ +oak +shop"); w.shown("talks_aside"); w.press(*w.find("oak +shop"), 2); w.until("Go there"); w.press(*w.find("Go there")); w.until("to oak +script"); w.until(r"(?s)\A(?!.*Search sessions)")
   w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script")
-  picks(at("oak"), "retire it"); w.until("Retire oak"); w.type("\r"); w.until(r"(?s)\A(?!.* oak )"); w.until(at("Paint the door"))
+  picks(at("oak"), "Retire it"); w.until("Retire oak"); w.type("\r"); w.until(r"(?s)\A(?!.* oak )"); w.until(at("Paint the door"))
   for name in "elm", "fir": furb("--in", id, "say", f"/start_agent {name}"); furb("--in", id, "say", f"@{name} hello"); furb("--in", id, "say", f"""/run talk('{name}', command="/run await bash('sleep 99')")""")
   w.until("Paint the door +2 at work"); w.point(9, 9); w.shown("talks_work")
   new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(shop)))); new.until("(?s)Or go on with.*Paint the door +2 at work"); assert not re.search("(?m) (elm|fir) +(now|working|idle)", new.text()), new.text(); new.shown("talks_first"); new.kill()
@@ -363,6 +387,7 @@ WINDOWS = {
   "logo": ('say("You are welcome.")', logo),
   "differ": ('say("You are welcome.")', differ),
   "arranges": ('say("You are welcome.")', arranges),
+  "starts": ('say("You are welcome.")', starts),
   "nowhere": ('say("You are welcome.")', nowhere),
   "tends": ('say("It is said.")', tends),
   "asides": ('say("It is said.")', asides),
@@ -390,7 +415,8 @@ WINDOW_PLANTS = {
   "trashes": ("'its files go along'}\"): does", "'its files go along'}\") and not id: does"),
   "nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'),
   "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'),
-  "arranges": ('or not one["archived"] and one["id"] not in told.away and', "or True or"),
+  "arranges": ('or not one["archived"] and one["id"] not in told.away and has_row(one)]', "or True]"),
+  "starts": ("return told.chosen or own.chose", "return told.chosen"),
   "unread": ("return bool(seen) and one[", "return False and one["),
   "asks_there": ('""] * (asks > 3)', '""] * (asks > 9)'),
   "carried": ('if got == "read": reads.rows', 'if False: reads.rows'),

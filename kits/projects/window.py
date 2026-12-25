@@ -1,5 +1,5 @@
 """projects in the window: the other sessions of this machine stand in what ctrl+p finds, behind /sessions, on the first screen, and in one row above the input when one of them asks him or ends its work. The side lists the sessions of this machine under their projects, each with its branch and how it stands, and the agents of this one, some in groups that he names. A right click renames a session or an agent, keeps it at the top, puts it into a group, pauses it or stops its work, and the signs that come under the pointer rename and archive it."""
-own = state("listed", order=[], shut=[], came=0.0)
+own = state("listed", order=[], shut=[], came=0.0, chose={})  # chose: what of his choices arranges the side, as it was read last, so the first rows stand as he left them
 told = types.SimpleNamespace(on="", runs=None, at=0.0, chosen={}, away={}, sent={}, deep="", seen="", opens=0.0, keyed=0.0, to="", took=False, looked=("", 0.0), placed=[])  # away and sent: what he archived or did here and the list does not say yet, with the time. deep: how far the agents are set in. opens, keyed and to: when a new session began to open, his last key since, and its id
 draft, spare = state("draft"), state("spare", id="", carries=False)  # spare: the new session that he began from here, where he goes on while nobody said a word in it, and whether his draft goes along
 HUES = "you", "accent", "keyword", "good", "rose", "number"
@@ -12,7 +12,7 @@ HOW = {"asks": ("asks", "asks you", "warn"), "works": ("", "working", "dim"), "s
 def of_agent(id): return "/" in id.partition(" ")[0]  # it names an agent beside the first one of its session. The id of one on another machine has a folder behind its blank
 def at_it(one): return sum(t.get("state") == "works" for t in one.get("talks") or []) * (not of_agent(one["id"]))  # how many of its agents work
 
-def has_row(one): return not of_agent(one["id"]) or one.get("state") == "asks" or one["id"] in {*chose("pinned", []), *told.chosen.get("groups", {})}  # an agent of another session while it asks him or where he put it: 37 of one project left no room for the rest
+def has_row(one): return not of_agent(one["id"]) or one.get("state") == "asks" or one["id"] in {*chose("pinned", []), *kept_so().get("groups", {})}  # an agent of another session while it asks him or where he put it: 37 of one project left no room for the rest
 
 def talks_of(one):
   """The rows of a session: itself, then each other agent with which a person talks in it, as session/agent. Those of this session stand below it as its agents."""
@@ -82,7 +82,7 @@ def _(*_):
 
 def rows_of():
   """The rows of all sessions. A talk beside others in its session is archived here alone, as an agent is."""
-  aside = told.chosen.get("aside", [])
+  aside = kept_so().get("aside", [])
   return [{**one, "archived": True} if one["id"] in aside else one for one in siblings.rows]
 
 def nearby(every=5):
@@ -136,7 +136,7 @@ def goes_to(id, back=False):
   one = next((one for one in siblings.rows or [] if one["id"] == id), None)
   if one and one.get("gone"): return notice(f"{headed(one)} cannot open: its folder is gone from {homed(one['folder'])}, also when another project stands there. Where it is now, furb move {id.partition('/')[0]} goes on with it", "bad")
   at, _, agent = id.partition("/") if " " not in id else (id, "", "")  # a talk beside others in its session
-  if id in told.chosen.get("aside", []): tell(act="beside", id=id)
+  if id in kept_so().get("aside", []): tell(act="beside", id=id)
   if not back: tell(act="came", id=at.split()[-1], name=left_here())
   notice(f"Opening {headed(one) if one else 'the session'}")  # this page stands until the other window has its own
   do("session", *([at, agent] if agent else [id]))
@@ -167,6 +167,7 @@ def heard(line):
     if told.runs.why: notice(f"What you chose for your sessions does not show: {told.runs.why}", "bad")
     told.runs = None; return
   told.chosen = line["chosen"]
+  own.chose = {what: told.chosen[what] for what in ("pinned", "groups", "grouped", "aside") if what in told.chosen}
   if (at := told.chosen.get("came", {}).get(me.session, ("", 0.0))[1]) != own.came: own.came, trail.was, trail.next = at, [], []  # he came again, so the views of before lie behind him no more
   self_ = me.folder if me.far else me.session  # a window on another machine knows no id of there
   if (text_ := told.chosen.get("carried", {}).get(self_)) and not told.took: told.took = True; draft.text = text_ + draft.text; draft.caret += len(text_); tell(act="carry", id=self_)
@@ -180,10 +181,12 @@ def tell(**what):
   if not told.runs: told.runs = Program("chosen.py", heard, me.session)
   told.runs.say(**what)
 
+def kept_so(): return told.chosen or own.chose  # what he chose, and until chosen.py has read it what the last window here knew of it
+
 def chose(what, none):
   """What he chose. Another window of his can have chosen meanwhile, so it is asked for again each ten seconds."""
   if me.now - told.at >= 10: told.at = me.now; tell()
-  return told.chosen.get(what, none)
+  return kept_so().get(what, none)
 
 @on("drawn", "focused")
 def _(*_):
@@ -201,7 +204,7 @@ def ago(at):
   s = max(0, me.now - at)
   return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
 
-def whose_(one): return told.chosen.get("groups", {}).get(one["id"]) or one.get("machine") or one["project"] or "No folder"  # the group, the other machine or the project below whose name it stands
+def whose_(one): return kept_so().get("groups", {}).get(one["id"]) or one.get("machine") or one["project"] or "No folder"  # the group, the other machine or the project below whose name it stands
 def plainly(one): return one["called"].removesuffix(f" on {one['machine']}") if "machine" in one and whose_(one) == one["machine"] else one["called"]  # below the name of its machine a row leaves that out
 
 def order_():
@@ -262,7 +265,7 @@ def signs(id, room):
   """What stands at the end of a row while he points at it: a sign for a new name and one that archives it, in the cells that were free or held its time."""
   return [(" " * max(2, room - 3), ""), ("¶", "", f"names {id}"), (*icon(" close", ""), f"archive {id}")]
 
-def kept_sign(id): return icon(" rises", "faint") if id in told.chosen.get("pinned", []) else ("", "")
+def kept_sign(id): return icon(" rises", "faint") if id in kept_so().get("pinned", []) else ("", "")
 
 def listed(one, wide, lead):
   """A session: its name, its branch, and how it stands or how long it has been quiet. The cross takes the place of that while the pointer is there."""
@@ -536,7 +539,7 @@ def _():
   return got
 
 def renamed(was, name):
-  if any(id_of(was) in told.chosen.get(kept_, ()) for kept_ in ("pinned", "groups", "aside")): tell(act="renamed", id=id_of(was), name=id_of(name))
+  if any(id_of(was) in kept_so().get(kept_, ()) for kept_ in ("pinned", "groups", "aside")): tell(act="renamed", id=id_of(was), name=id_of(name))
 @on("line")
 def _(line):
   if one := line.get("named"): renamed(one["was"], one["is"])
@@ -546,7 +549,7 @@ def apart(agent, rank): return rank != 0 and id_of(agent) in chose("aside", []) 
 def _(*_):
   """Who goes to an agent that he archived brings it back. Another window that stands there already does not."""
   was, told.on = told.on, view.agent
-  if was not in ("", view.agent) and id_of(view.agent) in told.chosen.get("aside", []): tell(act="beside", id=id_of(view.agent))
+  if was not in ("", view.agent) and id_of(view.agent) in kept_so().get("aside", []): tell(act="beside", id=id_of(view.agent))
 
 @widget("ranks")
 def _(rows):
@@ -571,7 +574,7 @@ def _(below, agent, how):
   if picks("agent"): o["on"], (mark_, look_), how_ = f"joins {id_of(agent)}", ring(id_of(agent)), []; sign_ = sign_[:-2] + mark_
   elif pointed() == id_of(agent):
     more["right"] = text("", right=signs(id_of(agent), sum(len(said_) for said_, *_ in more["right"])))[1]["right"]
-  if apart(agent, how[0]) or told.chosen.get("groups", {}).get(id_of(agent)): sign_ = "  " + sign_; said[0] = [said[0][0].removesuffix("  "), *said[0][1:]]  # what each one does still begins in one column
+  if apart(agent, how[0]) or kept_so().get("groups", {}).get(id_of(agent)): sign_ = "  " + sign_; said[0] = [said[0][0].removesuffix("  "), *said[0][1:]]  # what each one does still begins in one column
   if (star := kept_sign(id_of(agent)))[0]: said[0:1] = [[said[0][0].rstrip(), *said[0][1:]], [*star], [" " * max(0, len(said[0][0]) - len(said[0][0].rstrip()) - 2), ""]]
   more["lead"] = [[sign_, look_, *how_], *rest]
   return below
@@ -646,15 +649,15 @@ async def renames(id):
   elif name := await ask("Name this session", called(id)): tell(act="rename", id=id, name=name)
 @click("groups")
 async def groups(id):
-  name = await ask("Put it into which group?", told.chosen.get("groups", {}).get(id, ""), hint="With no name it stands in none")
+  name = await ask("Put it into which group?", kept_so().get("groups", {}).get(id, ""), hint="With no name it stands in none")
   if name is not None: tell(act="group", id=id, name=name)
 
 def choices(id, of, goes, works, last):
   """What the second button offers for a session or for an agent, in one order and the same words."""
-  pinned = id in told.chosen.get("pinned", [])
+  pinned = id in kept_so().get("pinned", [])
   def several_(): picked.ids, picked.of = {id}, of
   arranged = [["let it go from the top" if pinned else "keep it at the top", lambda: tell(act="unpin" if pinned else "pin", id=id)], ["put it into a group", lambda: pressed(f"groups {id}")], ["choose several", several_]]
-  return [*goes, ["rename it", lambda: pressed(f"names {id}")], *arranged * bool(show("side")),  # with no side nothing would show what these do
+  return [*goes, ["rename it", lambda: pressed(f"names {id}")], *arranged * bool(show("side") or show("list open")),  # with no side and no list nothing would show what these do
     ["let it go on", lambda: does("resume", [id])] if held(id) else ["pause it", lambda: does("pause", [id])],
     *[["stop its work", lambda: does("stop", [id])]] * bool(works), *last]
 
