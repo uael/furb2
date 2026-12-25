@@ -95,8 +95,10 @@ def aged(room):
   """A short one goes before a long one that came shortly before it, and behind one that has waited its time."""
   text, log = room.program.read_text(), room.at / "../log"
   room.program.write_text(text.replace("AGAIN, LATE = 10, 30 * 60", "AGAIN, LATE = .01, 1.2"))
-  one = lambda name, most: room.begin("heavy", most, 1, command=f"echo {name} >> {log}; sleep {2.5 if name == 'first' else 0}")
-  runs = [one("first", 60)]; time.sleep(.4); runs += [one("long", 600)]; time.sleep(1.5); runs += [one("short", 60)]
+  one = lambda name, most: room.begin("heavy", most, 1, command=f"echo {name} >> {log}; [ {name} != first ] || until [ -e {log}.free ]; do sleep .1; done")
+  waits = lambda many: until(lambda: len([*(room.at / ".git/team").glob("*.waits")]) == many)
+  runs = [one("first", 60)]; until(log.exists); runs += [one("long", 600)]; waits(1); time.sleep(1.5)
+  runs += [one("short", 60)]; waits(2); time.sleep(1); pathlib.Path(f"{log}.free").touch()
   [run.communicate(timeout=30) for run in runs]
   if (order := log.read_text().split()) != ["first", "long", "short"]: return f"they ran as {order}"
 
@@ -258,7 +260,7 @@ def leaves(room):
 def tells(room):
   """Who waits reads how many places there are and who holds them, and looks at the machine once in two seconds."""
   looks = ("sysctl", "iostat") if sys.platform == "darwin" else ("vmstat",)
-  room.says("sysctl", f"1 90\\n'; echo >> {room.at.parent}/$(basename $0) #"); room.says(looks[-1], f"us sy id 1m\\n9 9 0 1\\n9 9 0 1\\n'; sleep .2; echo >> {room.at.parent}/$(basename $0) #")
+  room.says("sysctl", f"1 90\\n'; echo >> {room.at.parent}/$(basename $0) #"); room.says(looks[-1], f"us sy id 1m\\n9 9 0 1\\n9 9 0 1\\n'; echo >> {room.at.parent}/$(basename $0) #")
   for name in "ada", "bo": room.begin("heavy", 600, 2, who=name, command="sleep 6")
   for _ in range(100):
     if sorted(path.read_text() for path in room.at.glob(".git/team/place*")) == ["ada", "bo"]: break
