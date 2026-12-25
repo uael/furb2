@@ -137,16 +137,6 @@ The first page of another session waits for what that session itself answers, up
 | How windows that open or change to a newer build at once find their own file | One after the other under one lock, and the build before leaves its process number in the lock of its file | 90. A name in the environment (25): each program that a window starts inherits it, and two windows still met |
 | A name that does not live | It ends at once with the names that live, once the session told who does | 86. An empty view (20): nothing says what is wrong |
 
-## How a change is looked at
-
-| Way | Weight | Why |
-|---|---|---|
-| **Doubts first, a number or a text where one settles it, then one rich scene at full size and crops at double size, with a plan that is no limit** | 92 | It sees all that an eye can see, and leaves out only what tells nothing new |
-| The same with half size for what is judged by words and weight | 70 | A third of the tokens and as many known faults, 20 and 21 of 24. But it missed the short bars and the seams in both runs, and named wrong hues for thin signs |
-| A fixed sheet of all states after each change | 60 | No state is forgotten, but a sheet is shrunk, so it can only say where to look |
-| A judge of its own for each look | 60 | The past of the maker stays small, but each judge first reads the skills. Right for many images with long work after them |
-| A fixed number of images for each kind of change | 45 | Easy to check, and it is either waste or a limit on quality |
-| Laws alone and no image | 25 | Free, and nobody sees that it is ugly |
 
 ## What proved false
 

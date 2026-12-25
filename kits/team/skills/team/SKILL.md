@@ -15,8 +15,6 @@ Each part of the repository has an expert, an agent that keeps what it learned t
 
 ## From a wish to its use
 
-**Take a goal and its hour as reachable, and the whole of it.** Who weighs the risk of missing it cuts parts and takes detours, and those cost the time that was missing. Before you leave a part out, ask what would make it possible: more work side by side, a simpler way, a tool that removes the slowest step. The whole an hour late is worth more than a part on time. Only what a run showed to be impossible is left out, and you say so at once.
-
 1. **It is yours when its cause stands in your part**, up to the run that a person would do, also where it touches the parts of others. For those lines ask their expert first, or let him write them when he knows better how.
 2. **The form that two parts share goes first.** One file states what passes between them: each name, what it takes and gives, what must come first, and what a failure or a stop leaves behind. Both experts read it, then it lands alone, with the old behavior behind it. Then both sides are written at once, and nobody waits or asks. Two wishes that change the same behavior have no such form: one expert takes both, one after the other. Done at once they solved 16 % of such tasks in a test, and in turn 54 % (arXiv 2611.00314).
 3. **Write, prove, land.** Prove what you changed by the checks of your part alone. `land(title, paths)` takes these paths and leaves what others have open. One wish or one fault for each landing. What holds and is better than what stands lands at once: what is still to compare, judge or polish is the next landing and no condition of this one. Large work lands in parts, each whole by itself, so nobody meets half of two designs and nothing finished waits in a tree of its own. A split or a rename that takes ten minutes, or a part that takes twenty to write, has a cause: seek it at once, and tell a tool of all by `report_delay()`.
@@ -62,16 +60,12 @@ Let one who did not write it judge what a person will see or what others build o
 
 ## The one who owns the way of work
 
-One agent may own how all of you work, and repairs nothing of the product. Where a thing took many tries, or a heavy wish had none of the last landings, he finds why: an instruction, a skill, a tool, a wait, or who does the work. He takes away the cause that cost the most, says first which number must fall and by when, looks again then, and takes back a change that moved nothing.
-He needs nobody's yes, and asks an expert only where he is not sure. He changes the texts and tools of any part, pauses, ends, splits or begins agents, and stops all of them when the work goes on better after it.
-Before an agent ends, his open edits, what he owes and each wish have a new holder by name. A stop of all has its reason, its length and its end written before it begins, and each one concerned gets one word. No session or window of a person ends, and only a person moves what he set as a bound.
+One agent may own how all of you work, and repairs nothing of the product. The skill `improve-work` says how. He changes the texts and tools of any part, pauses, ends, splits or begins agents, and needs nobody's yes.
 
 ## How many
 
-Start an expert for a part that has work, and none to have him. Agents that read, think and write cost the machine nothing. Builds and long checks do: a few run at once, and the others wait for a place without your doing. So more experts help while their work needs no place. When `pace()` shows that waits for a place cost the most, make the proof cheaper before you start another one. When it shows more repairs since there are more of you, the parts are cut wrong or a shared form was not settled first.
+The settings name the experts, one for each part, and each begins when somebody first needs him. Agents that read, think and write cost the machine nothing. Builds and long checks do: a few run at once, and the others wait for a place without your doing. When `pace()` shows that waits for a place cost the most, make the proof cheaper. When it shows more repairs, the parts are cut wrong or a shared form was not settled first.
 
 A smaller model or effort is for what code or a sample can check, such as to search, sort or rename. Of the best model, high is the usual, for what a person will see, what others build on and what is hard to undo. Medium is right for well bounded work whose end a check can show, and that is much of the work. Xhigh is for one to three items of a hundred: those that high did not settle, or where a wrong choice costs days. A proof that several share holds for you only when it plays what you changed: when it would hold without your change, play one of your own.
-
-Never hold work back because an account nears its limit: nobody watches, forecasts or paces one, or pauses an agent or sets a timer for it. When every account is full, each request waits in furb and goes on by itself at the first reset. That sleep costs nothing, and a way around it costs tokens.
 
 An expert who is done takes the next work of his part himself: what is open there, what he planned, what he saw break. He asks nobody for leave and nobody hands out work, so never wait for a word to begin, and never ask a person whether you may. He rests, at no cost, only when nothing of his is left or each piece waits for somebody else. End him when his part is gone.

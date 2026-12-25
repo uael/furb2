@@ -143,16 +143,7 @@ The price: time stands still inside a step. A program that times a loop of its o
 
 ## What proved false
 
-- **The counter names a call wrongly after a restart.** Two later probes held with a counter, once results came back in the order of the record. The order carries the replay. A call now takes its name from its row in the log.
-- **The changed memory of an agent can be saved at each step.** To find the changed pages alone took 8 ms. It is now saved after a number of events or at rest.
-- **A save of the memory is cheap once the changed pages are found.** The search took 8 ms, and nobody measured the write. In five of seven samples of a slow command the thread of the daemon stood in that write, for up to 4.4 s. Another thread now writes it, and `slow` of `xtask/check/breaks.py` holds a command against a disk that gives nothing.
-- **A clock can bound a step.** Seven runs of one endless loop stopped in seven different states. Fuel stopped each at the same instruction.
-- **A step that raises can be answered with a fault in the place of its event.** The fault of a real session lay in what already waited, so each later event failed too, and the session stood still with nothing said. A step now takes away one thing more at each try.
-- **The name of an agent and the row of an event are chance enough.** Each new session drew the same numbers, and a copy drew those of its source.
 - **The last saved pages are what a copy begins from.** They were older when its source was computing. A copy now plays the events after them again, as each open does.
-- **Only the code that we wrote runs in a step.** The collector of Python ran the cleanup of a lost program in the middle of a loop over the calls, which started a call and broke the loop. It now runs under programs and kits alone, and a scene of the random orders collects at each line.
-- **An event in the queue is known to its reader.** A stop was over and a file counted as read before the agent had heard so. A kill then lost the stop, and a write replaced a text that nobody had read. Only the step that takes the event counts now.
-- **What stands where furb keeps a file is a file of furb.** A window of furb-land wrote its state over a record of 966 MB, and the host took the rest for a torn new life and deleted it. v2 took an empty log for a new session and deleted whatever stood at its socket. Each file now says what it is, and any other one is refused or set aside.
 - **A word between two agents needs one transaction over both.** That was the reason for one file for all of them. The old store already took two: one for the sender, one for the reader. In a probe of two files with 500 kills, the key of the call lost no word and doubled none. The same run without a key doubled 132. Each agent now has a file of its own.
 - **A copy of an agent may keep the keys of its source.** A question to a new copy, with a key that the source had seen, got the answer of the source from before the copy was born. A copy now begins with no key of a client, and `xtask/check/breaks.py inherited` holds it.
 - **What stands in the queue of an agent is heard.** A word of one agent to another lay in a queue that nothing woke, and three cases of `xtask/check/breaks.py` stood still. The daemon now steps each agent until none of them wants more.

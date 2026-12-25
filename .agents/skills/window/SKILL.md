@@ -148,6 +148,3 @@ A fault told from the inside, then to a person:
 ```
 
 What is cut is what he can guess: a path at its front and between two folders, since its end names the file, a command at its end. A path below his home begins with `~` everywhere, and a file of an agent bears its true path. No row, head or program shows a temporary folder: what is in it is named by what it is. Only the prose of an agent stays as it was written. The answers of a question, a price, the reason of a failure, the state of the work, a label, a title and the name of an agent are never cut, from 60 to 200 columns. Names in one list differ in the part that shows, and a list wraps or cuts its rows the same way at each width. What is cut shows whole under the pointer. How much is hidden stands at the end of the same row, as `…+12`, and never on a row of its own. A cut falls between two words where one ends near, each cut row ends at the edge of the others with its count reckoned in, and its mark has a line below it, so it looks like a thing to press.
-
-## Sources
-- [gfargo/tui-design-skill](https://github.com/gfargo/tui-design-skill), MIT: count what makes a screen busy: borders, marks that stand on every row, the signals for one state.

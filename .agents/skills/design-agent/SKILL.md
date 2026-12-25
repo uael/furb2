@@ -49,9 +49,6 @@ One loop runs all of an agent, one piece at a time, so between two awaits no oth
 | Which exit codes are no failure | A rule of the folder says it once, in words, and each agent writes `ok=` | 84. A setting for a command (45): the program that one reads then says nothing of a failure that it passes over |
 | Replies that do nothing | After two that did nothing, or six that brought nothing new, who gave the task is asked: another agent, or the people | 80 |
 
-Not weighed yet: before people are asked, another model is asked once for the next step. An advisor called only when an agent repeats itself gained 5 to 15 points
-([source](https://arxiv.org/abs/2608.06701v1)).
-
 What the model must see of this, beside the code itself:
 
 - A path that starts with `furb://` reads any file that furb ships, the kernel too, so an agent can look up each thing that its text leaves out.
@@ -105,9 +102,6 @@ Before you lower a limit of the kit `compact`, play real tasks: another harness 
 
 **What an agent holds is read from the past itself (92).** Each part says which sources it brought, a file, a rule or a skill, and in which text, by `_give()`. `_knows()` reads that off the parts that stand now, and a change counts only while all that it builds on stands there too. Refused: a list beside the past (30), which each cut, copy and going back has to repair, and where one forgot, an agent took for read what it could read no more. A digest alone in the part (55): a change cannot be told from it.
 
-## Files in the hands of an agent
-
-The skill `design-files` holds these decisions.
 ## The words
 
 A name is one that an engineer knows from elsewhere (92). Names of our own (35) read well to who made them: shown alone, `trial` was read as a dry run and `mine` as the agent of the code. The skill `model-text` says how a name is tried.

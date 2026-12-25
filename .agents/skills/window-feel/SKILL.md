@@ -164,5 +164,4 @@ Ideas that stayed before: the call that asks an agent shines while that agent wo
 
 ## Sources
 Facts taken in our own words, with no text copied.
-- [emilkowalski/skills](https://github.com/emilkowalski/skills), find-animation-opportunities: how often a motion is seen decides whether it may be there.
 - The light over a word has the form of the one in [opencode](https://github.com/anomalyco/opencode), `shimmer-text.tsx`, MIT.

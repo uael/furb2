@@ -61,9 +61,7 @@ What other harnesses have, by the lists of pages of Claude Code and Codex, and w
 | `/goal`, which goes on until a judge says that it is met | The kit `wishes`: `/goal cargo test` goes on until that command ends well, and no model judges it | done |
 | A plan mode, in which nothing is changed before a person agrees | The kit `plan`: ctrl+t or `/plan`, and the agent thinks and answers alone until he takes it back | done |
 | Errors of a language server after an edit | A command of the project, which the agent runs | 45 |
-| Import of what another harness holds | Skills, `CLAUDE.md` and the servers of MCP are read where they stand. Commands and settings are not | 40 |
 | A library | One file of `clients/` for Python, TypeScript or Rust, which runs `furb` and links nothing. `furb say` in a script, or ACP from any other language through `kits/acp/editor.py` | done |
-| A browser, or the whole screen | A server of MCP, such as chrome-devtools | 20. A kit of our own would say the same again |
 | Bots on pull requests, and machines in a cloud | Nothing: they are services of a company | 15 |
 
 No check shows a finished sign-in, since only a person can sign in: `kits/mcp/try.py` and `kits/codex/try.py` play it on stand-ins.
@@ -74,7 +72,6 @@ No check shows a finished sign-in, since only a person can sign in: `kits/mcp/tr
 - **Each look of a kit at files is two rows, a commit and a step.** In one hour 8,441 of them, 4.5 for each reply, were 27% of all that a session wrote, and 85 of 100 had the same answer as before. Take names and texts in one look, and look at the event that can change them. To remember an answer for 60 s saves a quarter alone.
 - **A script can stand in the command of a kit.** Each run then writes all of it into the log of its agent, and each window that opens reads it again: 9 kB of `kits/rewind` stood in some 50 of the last 400 rows. A script of more than a line is a file beside `agent.py`, run by `settings['folder']`.
 - **A verb of the engine can go into a kit to save its lines.** `members()` and `allow()` went for an hour: the session takes `/allow` by itself and the window names it, so `apart.py` refused the core that spelled a verb of a kit, and with the kit off the window called the command unknown. Seek the word in `crates/` first, then play `apart`.
-- **The core can have a door for each built-in kit.** It had one for memory, for skills and for compaction, so it knew all three. Files, an agent and `forget()` serve any kit, and `xtask/check/apart.py` holds it.
 - **A copy can cancel the programs that it took from its source.** A cancel runs their `finally`, so the cleanup ran twice. A copy holds them for ever, and no wake reaches them.
 - **A kit that is off ends when its hooks are gone.** Its programs still ran and its calls came home to nobody. Each of them is ended by name.
 - **No text of a kit is longer than a turn takes.** A turn was cut at 40,000 characters, and a skill of 85,000 lost more than half. A text that stays is whole.

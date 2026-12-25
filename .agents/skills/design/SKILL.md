@@ -163,11 +163,4 @@ A law is held at the first of these steps that can hold it:
 - At most 6,000 tokens (o200k) for the engine with agents, compaction, memory and skills, and 2,000 more for the instructions.
 - One command checks everything. It fails past its own bound of work.
 
-| Where a decision stands | Weight | Why |
-|---|---|---|
-| **In the folder that it is about, or in a skill when several folders share it** | 90 | The file of a folder comes by itself at the first look there, and who works elsewhere never pays for it. A skill comes by its description, before a file is open |
-| All in skills, one for each part | 78 | Who changed the kit `guard` read the decisions of six other kits, and each description costs each agent at its start |
-| All in folders | 40 | What five folders share has no home there, and what is needed before the first file is open comes too late |
-| One skill for all, or Markdown files beside them | 45, 0 | It was read in slices, and a file that no harness loads comes back to nobody after a compaction |
-
-`xtask/check/skills.py` says when a name in one of them is gone.
+`xtask/check/skills.py` says when a name in one of these texts is gone.

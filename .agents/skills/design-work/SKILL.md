@@ -70,10 +70,8 @@ Who comes new asks what runs, what can be turned off, what a person can do and h
 
 - **Four at the top**, 88: `crates/`, `kits/`, `docs/` and `xtask/`. A part stands whole in the crate that runs it: the engine and the interpreter in `crates/furb-agent/`, the widgets in `crates/furb-client/`. They change together, and an edit of their Python still needs no build. A release holds the same paths, so one in a text is right in both.
 - **`clients/` stands there as the fifth**, 84: a person copies one of its files into his own program, under terms of his own, so it is part of nothing that runs furb. In `docs/`, 62: a page shows them, and nobody looks for a program there. In `crates/furb-protocol/`, 40: they run the program `furb` and link no crate.
-- **Weighed against**: six, with the engine and the window beside their hosts, 70; three, with no `docs/`, 60; nine, as until 24 December 2026, 38.
 - **What only who works on furb needs is in `xtask/`**, 82: the checks, the benchmark and the release beside the door that starts them. The checks at the top, 70: one step less to them, and a second place for the same people.
 - **The proofs and the tools that serve them share `xtask/check/`**, 74: six of the tools import what the checks import too, such as `kills.py`. A folder of their own for the tools, 58. A folder for each subject, 40.
-- **How a folder moves while all work**, 90: a program does it, rehearsed on a copy that holds the open edits of all, and at the end each folder and a link change places in one step. To wait until nobody has an open edit 0: that never comes.
 - **Kits stay at the top**, 95: a kit of furb, of a project and of a person have one form, so an outside kit is one of these folders copied.
 
 ## What furb-land teaches
@@ -103,6 +101,4 @@ A proof is a file that any program of this machine can write. So it shows what a
 
 - **A text can be taken when it compiles.** An agent that hears nothing any more compiles too, so it is tried in a new agent first.
 - **A newer build must be tried on a copy of each agent before it serves.** That took 15 to 35 minutes, so people met each repair that late. It now begins at once, and the one before is the way back.
-- **Random orders reach what a person can do.** An outside review found 13 faults while every check was green. `xtask/check/breaks.py` plays the rest on the real program.
-- **A brief with the code, the bounds and the proof is enough.** The window was built so and worked, and nobody had designed it. A brief names the skills of the craft.
 - **A planted fault that a walk sees is seen by its law.** A walk proves one only when the right text holds in it.

@@ -27,16 +27,10 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 ## Hold the direction until all criteria hold
 
 - Red criteria, then `now`, and nothing new of later. Who is done takes lines from who has most.
-- Look each hour who holds how much, `brief_state()`: an expert with more than three asks is what all wait for. He keeps the three that hurt a person most, and the rest goes to others by name, or each list to a fork of his with files of its own. A small wish for which a person waits goes to somebody with nothing open: one took 93 minutes behind three asks of its owner.
 - Play a criterion at GitHub first, on what landed: `cargo xtask try main --cloud -- '<its check>'`. 1,000 kills took three minutes there on four machines. What is red there and holds here on the same commit is a fault of the check. What needs a session of his or macOS stays here.
-- One ask holds the whole share of an expert: he is asked for each open ask in turn, also where he cannot work yet.
-- Hold nothing because another session asks for a quiet machine: ask first for the word of the person behind it. Take what loads the machine to GitHub, and let the rest go on.
-- What ends a wait is asked each hour: a wish that begins "after" another one begins now, when its first step touches nothing of that one.
-- When the window of a person gets slow, let those rest at once whom nobody waits for, by `pause(name, why, minutes)` with an end of its own, and see that the repair reaches the furb that he runs and not main alone.
 - A judge of images gets the names of the files by code that fails at none.
 - A check that only reads files plays on main and never in the tree, which holds the open edits of others: `git clone -q --shared --branch main . $TMPDIR/docs-try`, copy your files in, play it there.
 - The candidate is one commit, and what judges it plays at GitHub by its hash, so nobody holds still for it (85; a stop of all landings before the end 30).
-- An hour that a person names for a step of his own ends no work of ours.
 - Before you tell a person a number of an expert, play it on the session that he uses: a page that came after 2 to 8 s took over 60 s an hour later, on a newer build. With a share say what the whole is: 198 of 225 were of points picked as weak before.
 - Of many rows that a reader found, seek the one cause and send that, with the rows as examples.
 - A wish that became a rule of a skill is half done: ask in the same go which of them the product does not follow yet, with the place that has to change, and give these to builders at once. Of 243 rules of one night 91 were so.

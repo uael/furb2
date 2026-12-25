@@ -82,8 +82,4 @@ When he corrects you, find the question above that would have told you before, a
 
 ## Sources
 
-Taken as ideas, in our own words, with no text copied.
-- A judge that uses the running product finds what its maker talks himself out of, and has to be taught to be strict: [harness design at Anthropic](https://www.anthropic.com/engineering/harness-design-long-running-apps). An independent look gained 4 to 10 points at about the same cost: [2610.34577](https://arxiv.org/html/2610.34577v1).
-- A manager with the right to send work back made it worse and half as dear again, on reports and not on code: [2609.14767](https://arxiv.org/html/2609.14767v2).
 - Models are no stand-in for people: their clicks differed from those of people in 53 % of the tasks: [2605.18302](https://arxiv.org/abs/2605.18302).
-- The way of a person cut into now, next and later is the story map of Jeff Patton. A wish with its moment and its end is a job to be done. What is worth how much, before how long it takes, is Shape Up: [wondelai/skills](https://github.com/wondelai/skills), MIT.

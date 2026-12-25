@@ -126,10 +126,7 @@ A design is a list of claims. Give each one the event that would break it, from 
 ## A skill, or a text that a model reads
 - Run each command that it names, and `grep` each name. A name that is gone costs its reader more than no skill.
 - Ask of each line which decision it changes. A line that every agent follows already, or that tells what happened and not what to do, goes.
-- Does the description hold the words of the task as somebody would give it? If not, it never loads.
 - Does another skill say it too? Then one of them is wrong next week.
-- Give one small real task to two fresh agents, one with it and one without, and write down before what you will judge. What did not change the work is not taught.
-- The repository is public: no name, no private path, no words of a person.
 
 ## Your own change
 You read what you meant and not what stands there. So take your own list of cases and ask of each: did I see this one fail before the change? The skill `testing` says how. For most changes this is enough: a second reader at each landing costs more time than it saves.
