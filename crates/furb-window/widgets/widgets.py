@@ -1352,7 +1352,9 @@ def word():
   if (m := re.match(r"/(?:\w+:)?(\w+) (.*)$", before)) and f"/{m[1]}" in sorts("complete"): sign = f"/{m[1]}"
   elif one := argued(before): return None if before[:one[2]] + one[1] == now.shut or draft.python and not turned() else (before[:one[2]], *one[1:])
   else:
-    m = re.search(r'(?:^|(?<=\s))(@)"([^"\n]*)$', before) or re.search(rf"(?:^|(?<=\s))([{re.escape(''.join(s for s in sorts('complete') if len(s) == 1))}])([^\s]*)$", before)
+    near = len(before) - 1100  # a path has 1,024 letters at most, and a search through all of a long draft costs each key 100 ms
+    m = re.compile(r'(?:^|(?<=\s))(@)"([^"\n]*)$').search(before, near)
+    m = m or re.compile(rf"(?:^|(?<=\s))([{re.escape(''.join(s for s in sorts('complete') if len(s) == 1))}])([^\s]*)$").search(before, near)
     if not m or m[1] == "/" and m.start(): return None
     sign = m[1]
   return None if sign + m[2] == now.shut or draft.python and not turned() else (sign, m[2], m.end(1) if sign == "@" else m.start(2))

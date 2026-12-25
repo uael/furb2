@@ -11,6 +11,7 @@ A check on a session that was made up held while a real window took 450 ms for e
 # requires-python = "==3.14.*"
 # [tool.furb.judged]
 # when = "after"
+# on = "here"  # a machine at GitHub counts no instructions, and its time says nothing of this bound
 # builds = true
 # reads = ["crates/furb-window/widgets", "kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window", "xtask/check/frame.py"]
 # ///
