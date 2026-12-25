@@ -1,0 +1,6 @@
+kills: holds (30.7 s, 42 of processor)
+reload: holds (50.3 s, 21 of processor)
+smooth: holds (94.8 s, 24 of processor)
+inks: holds (7.3 s, 2 of processor)
+patterns: holds (23.0 s, 20 of processor)
+breaks-2: holds (113.2 s, 253 of processor)
