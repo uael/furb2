@@ -513,7 +513,7 @@ def shows_checks(w):
   now(job("lint", 1, "SUCCESS"), job("test the door", 2, "FAILURE"), job("build", 3, "SKIPPED")); w.type("Go\r"); w.until("#128  ✗ test the door"); assert len({works, ink("✗"), ink("#128")}) == 3, "a failure has the ink of what works, or of what rests"
   w.press(*w.find("✗ test"))
   for _ in range(100):
-    if opened.exists(): break
+    if opened.exists() and opened.read_text(): break  # it is made before it is written
     w.read(0.05)
   assert opened.read_text() == "https://github.com/a/b/actions/runs/1/job/2\n", "a press opened no page of the check"
   w.until("looked 1"); now(job("lint", 1, "FAILURE"), job("lint", 2, "FAILURE", 2), job("build", 3, "SUCCESS")); w.type("Go\r"); w.until(r"#128  ✗ lint \+1")

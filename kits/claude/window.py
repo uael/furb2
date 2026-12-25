@@ -72,12 +72,12 @@ def accounts():
 
 @wrap("counts")
 def limits(below):
-  """The accounts of which most is used, the fullest first and whole ones left out where the room ends, and when the first one opens again while all are full. The list and the side tell the rest."""
+  """How much is used of the account that answers here, once that matters, and when none can, when the first one opens again and each that is full. The list and the side tell the rest."""
   if dialogs or me.beside or not (those := accounts()): return below
   after, opens = serves(those)[1], [a.opens for a in those if a.opens]
   told = [(f"full until {hour(min(opens))}", "warn", "accounts")] if not after and opens else []
-  for (share, ends), name in sorted(((max((known for kind, known in a.windows.items() if kind in SPANS), default=(0, 0)), called(a.name)) for a in those), reverse=True):
-    one = [("   " * bool(told), ""), (f"{name} {share:.0%}", spent_ink(share) if not after or called(after.name) == name else "dim", "accounts"), (f"  resets {hour(ends)}", "dim", "accounts")]
+  for (share, ends), name in sorted(((max((known for kind, known in a.windows.items() if kind in SPANS), default=(0, 0)), called(a.name)) for a in ([after] if after else those)), reverse=True):
+    one = [("   " * bool(told), ""), (f"{name} {share:.0%}", spent_ink(share), "accounts"), (f"  resets {hour(ends)}", "dim", "accounts")]
     if spent_ink(share) and (after or not opens) and (not told or sum(len(p[0]) for p in told + one) < me.width - 60): told += one
   return [*(below or []), *[("   ", "")] * bool(below and told), *told]
 

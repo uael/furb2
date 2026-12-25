@@ -58,10 +58,11 @@ def screen():
   # what is told ends on the empty row under the room or under a sheet, and more of it lies over them, so nothing moves
   return column(far(paged(show("top") if late() else held("top"))), "", *map(far, page), *([None if over else told_, far(paged(works_))] if works_ else ["", None if over else told_]), far(paged(held("questions"))), None if over else sheet_ or paged(show("list"), lift=True), paged(show("dialog")), None if over and menu_ else far(paged(put)), sheet_ if over else None, *[""] * bool(put and len(page) == 1 and me.height >= 24), told_ if over else None, paged(show("foot")), show("menu"))
 
+THINKS = {"none": "Answers at once with no thought", "minimal": "Hardly thinks, answers soonest", "low": "Thinks little, answers soon", "medium": "Thinks a while, takes longer", "high": "Thinks hard, takes long", "xhigh": "Thinks harder, takes much longer", "max": "Thinks all it can, slowest of all"}
 def leveled(model):
   """A model without its effort, and that effort, which is the end of its name."""
   name, _, last = model.rpartition("/")
-  return (name, last) if last in ready(model).get("efforts", []) else (model, "")
+  return (name, last) if name and last in (ready(model).get("efforts") or THINKS) else (model, "")  # also before its kit came
 
 def payer(agent):
   """Who answers an agent: the account of its last reply, or the one that the first will take."""
@@ -89,7 +90,7 @@ def top():
   if name and len(name) + 2 + len(last) > room: last = before = ""  # the folder goes first, and the session with its agent last
   most = min(me.width // 2, room - len(name) - len(last) - 8)  # the end of the path in the room that is there, or none of it
   if len(before) > most: before = clipped if most >= 10 and (clipped := clip_front(before, most)).strip("…/") else ""
-  return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "faint" if not away else "" if name or view.agent != me.first else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[x for to, read, *_ in trail.next[-1:] for x in (("   ", ""), (*icon("next", "faint"), "key alt+right"), (short(read["name"] or read["kind"] or "context", 24) if read else to if to != view.agent else "forward", "faint", "key alt+right"))], lead=[("furb  ", "bold accent")] * (not fresh()) + [(*icon("back"), f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
+  return text(*[(name + "  ", "bold")] * bool(name), (before + "/" * bool(before), "faint", "folder"), (last or "/" * (not name), "faint" if not away else "" if name or view.agent != me.first else "bold", "folder"), *[x for to, read, *_ in trail.next[-1:] for x in (("   ", ""), (*icon("next", "faint"), "key alt+right"), (short(read["name"] or read["kind"] or "context", 24) if read else to if to != view.agent else "forward", "faint", "key alt+right"))], lead=[("furb  ", "bold accent")] * (not fresh()) + [(*icon("back"), f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
 
 # The room.
 
@@ -428,7 +429,7 @@ def talked(i):
   if getattr(i, "answers", False) and getattr(i, "failed", False): return column("", text((short(i.about, 40) + "  ", "dim"), plain(i.text), lead=icon("failed"), left=2))
   if getattr(i, "answers", False): return column("", box(markdown(i.text), edge="none", left=2, inset=2))
   to = [(" to everyone" if i.to == "@people" else f" to {i.to}", "dim")] if i.to and i.to not in ("@" + me.who, view.agent) else []
-  about = [(f" about {about_what(i.about)}", "dim")] if i.about else []
+  about = [(f" about {what_}", "dim")] if i.about and (what_ := about_what(i.about)) else []
   person = i.who[:1] == "@" or mine
   # a name stands where it tells something: when several people or several agents speak
   named = to or about or (crowd() if person else i.who != view.agent)
@@ -444,7 +445,8 @@ def talked(i):
     return column(None if i.key in stacked() else "", box(text(*names_, ("  " + gist(said), "dim"), lead=icon("folded"), right=[("  ", ""), *mark], most=3 if asked_ else 1, cut=not asked_, on=f"more {i.key}"), edge="none", left=2, inset=2))
   if not person:
     said = markdown(worded(i.text) if i.text[:7] == "[A PART" else i.text)
-    return column("", box(column(head, said if head or view.agent == me.first else ended(said, mark)), edge="none", left=2, inset=2))  # on the page of one agent each message says when, as the rows between them do
+    if head or view.agent == me.first: return column("", box(column(head, said), edge="none", left=2, inset=2))
+    return box(column(text("", right=mark), said), edge="none", left=2, inset=2)  # when, above its words as a name is
   said, wide = with_chips(i.text), folds.get(i.key)
   rest = said.count("\n") - 11
   more = text(("show less" if wide else f"… {rest:,} more lines", "dim"), on=f"more {i.key}", cut=True) if rest >= 30 else None
@@ -601,7 +603,7 @@ def program(i):
   if how == "shut": told = [(s, "dim" if look_ == "" else look_, *on_) for s, look_, *on_ in told]
   gave = outcome(those) if how == "shut" and not bad and not live_ and not odd else ""
   ways = show("undoes", a.agent, [a.name]) if how == "shut" and i.key == last_wrote() else None
-  right = [*[("  ", ""), *(ways or [])] * bool(ways), (f"  {gave}" if gave else f"  {', '.join(odd)}" if odd and how == "shut" else "", "warn" if odd or FAILS.search(gave) else "dim", *(f"came {i.key} {b.line}" for b in those[::-1] if odd and how == "shut" and fault_of(b))), *([(f"  {mended[1]}", "dim", f"leads {mended[0]} ")] if mended and how == "shut" else []), (f"  {took}" if took else "", "dim"), *stopping(f"halt {a.agent} {a.name}") * bool(live_), *[icon(" open")] * (how != "shut")]
+  right = [*[("  ", ""), *(ways or [])] * bool(ways), (f"  {gave}" if gave else f"  {', '.join(odd)}" if odd and how == "shut" else "", "warn" if odd or FAILS.search(gave) else "dim", *(f"came {i.key} {b.line}" for b in those[::-1] if odd and how == "shut" and fault_of(b))), *([(f"  {mended[1]}", "dim", f"leads {mended[0]} ")] if mended and how == "shut" else []), (f"  {took}" if took else "", "dim"), *stopping(f"halt {a.agent} {a.name}", "program" * asks_itself(a.agent)) * bool(live_), *[icon(" open")] * (how != "shut")]
   head = text(*who, *(trimmed(told, me.width - 2 * edge() - 6 - sum(len(one[0]) for one in [*who, *right])) if how == "shut" else told), lead=sign, right=right, cut=True, on=f"fold {i.key}")
   # its head keeps its row at each press, so a second one at the same place takes the first back
   if how == "shut": return column(None if i.key in stacked() else "", box(column(head, text((why, "bad"), lead="  ", cut=True, on=f"fold {i.key}")) if why else head, edge="none", pad=2))
@@ -997,12 +999,12 @@ def fault_of(b):
   return ENDS_AS.get(code, f"exit {code}")
 def file_as(path):
   """A file as a piece of a row: one that an agent wrote for itself is told by its name alone, and only one of his has weight."""
-  return (untemp(str(path)), "") if TEMPS.match(str(path)) else (near_end(path), "bold")
+  return (clip_front(untemp(str(path)), max(me.width // 2 - 6, 24)), "") if TEMPS.match(str(path)) else (near_end(path), "bold")
 def near_end(path): return clip_front(homed(str(path)), max(me.width // 2 - 6, 24))
 def about_what(name):
   """What a message is about, by the words of that command and not by its name in the log."""
-  said = show("titled", name) or next((said for (_, id), said in orders.items() if id == name), "") or next(("".join(s for s, *_ in pieces(label(a))) for (_, id), a in calls.items() if id == name), "")
-  return short(said, 40) or name
+  if (said := show("titled", name)) is None: said = next((said for (_, id), said in orders.items() if id == name), "") or next(("".join(s for s, *_ in pieces(label(a))) for (_, id), a in calls.items() if id == name), "") or name
+  return short(said, 40)
 PREPARES = {"mkdir", "echo", "cd", "cat", "ls", "touch", "sleep", "true", "pwd", "exit", "export", "set", "printf", "rm", "cp", "test", "[", "until", "while", "for", "if", "do", "done", "then", "else", "fi", "uptime", "date", "basename", "dirname", "readlink"}  # beside another command these say nothing of what came out
 def culprit(those, bad):
   """The act at which a program failed, if one of its line did."""
@@ -1476,6 +1478,7 @@ def commands(so):
     seek = re.compile("(?:^|_)" + ".*?".join(map(re.escape, low)))
     close = [(len(m[0]), n, label) for n, (_, _, _, label) in every.items() if label and (m := seek.search(n))]
     return [[n, label, "similar"] for _, n, label in sorted(close)[:5]]
+  if any(one[0].lower() == low for _, _, one in got): got = [g for g in got if g[0] < 1]  # a name that stands there whole is no search
   return [one for _, _, one in sorted(got, key=lambda g: g[:2])]
 commands.sorts = True
 
@@ -1579,12 +1582,12 @@ def models(so):
 models.sorts = True
 
 @complete("/effort")
-def efforts(_, says={"none": "Answers at once with no thought", "minimal": "Hardly thinks, answers soonest", "low": "Thinks little, answers soon", "medium": "Thinks a while, takes longer", "high": "Thinks hard, takes long", "xhigh": "Thinks harder, takes much longer", "max": "Thinks all it can, slowest of all"}):
+def efforts(_):
   """How much the model of this agent can think, from the least on."""
   model = agents.get(view.agent, {}).get("model") or ""
   name, has = leveled(model)
   levels = ready(model).get("efforts", [])
-  return [[level, says.get(level, ""), "current" * (level == has)] for level in levels] + [["default", f"Chosen by {name}", "current" * (not has)]] * bool(levels)
+  return [[level, THINKS.get(level, ""), "current" * (level == has)] for level in levels] + [["default", f"Chosen by {name}", "current" * (not has)]] * bool(levels)
 
 @complete("/config")
 def keys(so):
@@ -1722,10 +1725,9 @@ def steers(agent, person):
   """Who reads what he types, its model and the effort, as pieces. A press on each opens its choices, and a kit adds its own at the end."""
   one, here = agents.get(agent, {}), agent == view.agent and not person
   model, level = leveled(one.get("model") or "")
-  maker = "" if me.width < 90 or "/" in model or model.startswith(kit_ := ready(model).get("kit") or "furb") or kit_ == "furb" else kit_  # a name such as opus does not tell who makes it
   said = [("to ", "dim", "key type @"), (person or agent, "dim" if here else "bold accent", "key type @")]
   level = level or ("default effort" if me.width >= 80 else "effort") * bool(ready(model).get("efforts"))  # also before he chose one
-  if not person: said += [("   ", ""), *[(f"{maker} ".capitalize(), "dim", *["model"] * here)] * bool(maker), (model or "no model" * me.known, "", *["model"] * here), ("  " if level else "", ""), (level, "dim", *["effort"] * here)]
+  if not person: said += [("   ", ""), (model or "no model" * me.known, "", *["model"] * here), ("  " if level else "", ""), (level, "dim", *["effort"] * here)]
   return said
 
 def steered(agent, person, soon):

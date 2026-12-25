@@ -317,7 +317,7 @@ def tells(i):
 
 def of_id(id): return next((r for r in those() if r["id"] == id), None)
 @widget("titled")
-def _(name): return f"“{short(name_(r), 36)}”" if (r := of_id(name)) else None
+def _(name): return (f"“{short(r['title'], 36)}”" if r.get("title") else "") if (r := of_id(name)) else None  # a piece of his words names nothing
 
 @click("ended")
 def _(id):

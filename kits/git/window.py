@@ -361,7 +361,10 @@ def branch(top):
   if me.beside: lines = []  # the side counts what changed
   state = {"OPEN": " draft" * bool(pull.get("isDraft"))}.get(pull.get("state"), f" {pull.get('state', '').lower()}")
   named = [(f"  #{pull['number']}{state}", "dim", f"link {pull['url']}")] if "number" in pull else []
-  return [*top[:2], [*top[2][:last + 1], *pieces(["   ", ((now["branch"] or f"at {now['at']}"), "dim", "git"), *[one for one in (*lines, *named, *checked(pull)) if one[0]]]), *top[2][last + 1:]]]
+  front, told = top[2][:last + 1], pieces(["   ", ((now["branch"] or f"at {now['at']}"), "dim", "git"), *[one for one in (*lines, *named, *checked(pull)) if one[0]]])
+  sides = [one for key in ("lead", "right") for one in top[1].get(key) or []]
+  if len(front) > 1 and front[-2][1:] == ["faint", "folder"] and measured([*sides, *front, *told]) > me.width - 6: front.pop(-2)  # the way to the folder goes before a number is cut
+  return [*top[:2], [*front, *told, *top[2][last + 1:]]]
 
 @click("git")
 def _(_): changes()

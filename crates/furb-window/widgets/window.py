@@ -112,7 +112,7 @@ def icon(name, ink=None):
   """A sign by what it says, as icon("failed"). Its name in the style lets each client draw its own. " open" has its blank before it."""
   glyph, of = ICONS[name.strip()]
   return f" {glyph}" if name[0] == " " else f"{glyph} ", f"{of if ink is None else ink} aside icon-{name.strip()}"
-def stopping(on): return [("  ", "", on), (*icon("stop"), on), ("stop", "faint", on)]
+def stopping(on, what=""): return [("  ", "", on), (*icon("stop"), on), (f"stop {what}".strip(), "faint", on)]  # and what it ends
 def keyed(name):
   """A key as it stands on the keys."""
   if " " in name: return " ".join(map(keyed, name.split()))
@@ -1110,7 +1110,7 @@ def enters(agent, row, cause, at, said, undone=None, line=None, **_):
         put("note", at, key, text=f"{agent} gave {line}" + (f" to {to}" if to else "") + ("" if mine else ", which no window has"), style="dim" if mine else "bad")
         if mine and to in ("", "@" + me.who) and me.now - at < 5: order(line)
       case "say", [to, about, text, *bad]:  # with whether the command failed whose answer it is
-        put("talk", at, key, agent, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders, relayed=(agent, about) in relayed, failed=bad == [True])
+        put("talk", at, key, agent, who=agent, text=text, to="" if (gives := (agent, about) in orders and to[:1] in ("", "@")) else to, about=orders.get((agent, about), about), answers=gives, relayed=(agent, about) in relayed, failed=bad == [True])
         if (agent, about) in orders:
           emit("told", orders[agent, about], text)
           if me.now - at < 60: emit("ran", orders[agent, about], bad == [True])

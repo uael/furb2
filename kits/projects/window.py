@@ -395,8 +395,9 @@ def _(below):
 @wrap("top")
 def _(below):
   one = next((one for one in show("siblings") or [] if one["id"] == me.session), None)
-  if not one or not below or below[0] != "t" or titled(whose_(one)) not in (named_ := [p[0] for p in below[2]]): return below
-  return ["t", below[1], [*below[2][:(n := named_.index(titled(whose_(one))))], [*signed(one)], *below[2][n:]]]
+  if not one or not below or below[0] != "t" or titled(whose_(one)) not in [p[0] for p in below[2]]: return below
+  n = next(n for n, p in enumerate(below[2]) if p[0] == titled(whose_(one)) or p[-1] == "folder" and p[0])  # before the whole path, which no sign parts
+  return ["t", below[1], [*below[2][:n], [*signed(one)], *below[2][n:]]]
 
 # A new talk is a session of its own, in this project or in another one that he picks.
 
