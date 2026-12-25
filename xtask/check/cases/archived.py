@@ -47,9 +47,9 @@ def archived(s):
     law(row()["archived"] is None and id in furb(), "after a word of the person it is still put away")
     put(id); s.send({"key": "word", "to": "main", "say": "and one more thing"}); law(row()["archived"], "a word that came a second time brought it back")
     law("no session has the name nosuch" in furb("archive", "nosuch", id, code=1) and row()["archived"], "one that is not there held up the other")
-    one, other = pty.openpty()
+    ours, other = pty.openpty()
     window = subprocess.Popen([s.program, "--in", id], cwd=s.folder, env={**s.env, "TERM": "xterm-256color"}, stdin=other, stdout=other, stderr=other, start_new_session=True)
-    threading.Thread(target=lambda: [None for _ in iter(lambda: os.read(one, 9999), b"")], daemon=True).start()
+    threading.Thread(target=lambda: [None for _ in iter(lambda: os.read(ours, 9999), b"")], daemon=True).start()
     s.until("window that brings it back", 60, lambda: not mark.exists() or law(window.poll() is None, "the window ended by itself"))
   finally:
     for one in (watch, window):

@@ -66,14 +66,14 @@ class Play(Session):
     self.end(); self.begin_again()
 
   def begin_again(self):
-    self.start(); self.until("socket", 60, self.open)
+    self.start(); self.until("socket", 60, lambda: self.open() == self.daemon.pid)
 
   def open(self):
-    link = socket.socket(socket.AF_UNIX)
-    try: link.connect(str(self.place / "socket"))
-    except OSError: return link.close()
-    link.close()
-    return True
+    """The process that listens there. After a kill that can be the dead one for a moment, whose door a command holds that is just being born: it takes a link and resets it."""
+    with socket.socket(socket.AF_UNIX) as link:
+      try: link.connect(str(self.place / "socket"))
+      except OSError: return
+      return struct.unpack("i", link.getsockopt(0, 2, 4) if sys.platform == "darwin" else link.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)[:4])[0]
 
   def send(self, *lines, who=None, most=60):
     """Say lines, and give what the socket says to each key, in the order in which it answers. `who` is a guest, whom his login names.
