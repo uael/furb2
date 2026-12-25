@@ -18,23 +18,30 @@ A law with none of them is refused, and so is a gap that names no place, `where`
 # ///
 import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
-import ast, re, shutil, subprocess, sys, tomllib
+import functools, re, shutil, subprocess, sys, tomllib
+from pathlib import Path
 from kills import ROOT, TMP
 from parts import cloned
 
 LIST = ROOT / "xtask/check/lessons.toml"
 
-def files(where):
-  return [p for one in where for p in ([ROOT / one] if (ROOT / one).is_file() else sorted((ROOT / one).rglob("*"))) if p.is_file() and not p.name.endswith(".local.md") and p.suffix in (".rs", ".py", ".c", ".toml", ".sh", ".md", ".yml")]
+# Hundreds of laws look at the same few folders, so each is walked and read once.
+read = functools.cache(Path.read_text)
+
+@functools.cache
+def under(place):
+  return [p for p in ([place] if place.is_file() else sorted(place.rglob("*"))) if p.suffix in (".rs", ".py", ".c", ".toml", ".sh", ".md", ".yml") and not p.name.endswith(".local.md") and p.is_file()]
+
+def files(where): return [p for one in where for p in under(ROOT / one)]
 
 def runs(path):
   """Whether the head of a check says that it runs before or after a landing. One that runs only when it is asked holds nothing."""
-  head = re.search(r"(?ms)^# /// script\n(.*?)^# ///$", path.read_text())
+  head = re.search(r"(?ms)^# /// script\n(.*?)^# ///$", read(path))
   return bool(head) and any(isinstance(one, dict) and one["when"] in ("commit", "change", "after", "rare") for one in tomllib.loads(re.sub(r"(?m)^# ?", "", head[1])).get("tool", {}).get("furb", {}).values())
 
 def holds(law, root=ROOT):
   """The files at the place of a law that hold its line."""
-  return [p for p in files([root / law["at"]]) if law["line"] in p.read_text()]
+  return [p for p in files([root / law["at"]]) if law["line"] in read(p)]
 
 def strays(names):
   """The Markdown that is no memory file, no skill, no text for models and no page for people, whose links pages.py proves."""
@@ -45,11 +52,11 @@ def missing(law):
   told = []
   if case := law.get("case"):
     check, _, name = case.partition(" ")
-    text = (ROOT / check).read_text() if (ROOT / check).is_file() else ""
+    text = read(ROOT / check) if (ROOT / check).is_file() else ""
     own = ROOT / "xtask/check" / {"xtask/check/breaks.py": "cases", "xtask/check/window.py": "scenes"}.get(check, "") / f"{name}.py"
-    if own.parent.name in ("cases", "scenes") and own.is_file(): text += "\n" + own.read_text()
+    if own.parent.name in ("cases", "scenes") and own.is_file(): text += "\n" + read(own)
     if not text: told.append(f"no check stands at {check}")
-    elif name and not re.search(rf"[\"']{re.escape(name)}[\"']", text) and name not in (one.name for one in ast.parse(text).body if isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef))): told.append(f"{check} has no case {name!r}")
+    elif name and not re.search(rf"[\"']{re.escape(name)}[\"']", text) and not re.search(rf"(?m)^(async )?def {re.escape(name)}\(", text): told.append(f"{check} has no case {name!r}")
     elif not check.startswith("kits/") and not runs(ROOT / check): told.append(f"no landing runs {check}")
   if at := law.get("at"):
     if not (found := holds(law)): told.append(f"{at} holds no {law['line']!r}")
@@ -59,7 +66,7 @@ def missing(law):
     if not re.search(never, law.get("sample", "")): told.append(f"{never!r} does not find its sample")
     where = files(law["in"])
     if not where: told.append(f"no file stands in {law['in']}")
-    told += [f"{p.relative_to(ROOT)}:{n}: {row.strip()[:120]}" for p in where for n, row in enumerate(p.read_text().splitlines(), 1) if re.search(never, row)][:3]
+    told += [f"{p.relative_to(ROOT)}:{n}: {row.strip()[:120]}" for p in where for n, row in enumerate(read(p).splitlines(), 1) if re.search(never, row)][:3]
   return told if case or at or never else ["it names no case, no line and nothing that must not exist"]
 
 # The build of the caller, as in a trial, would be played in place of the one with the fault.
