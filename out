@@ -1,0 +1,7 @@
+plants-9: holds (48.1 s, 81 of processor)
+plants-6: holds (54.9 s, 97 of processor)
+laws-3: holds (67.0 s, 19 of processor)
+laws-5: holds (22.8 s, 16 of processor)
+names: holds (8.4 s, 13 of processor)
+usage: holds (5.4 s, 2 of processor)
+reload: holds (21.8 s, 18 of processor)
