@@ -22,6 +22,7 @@ def lists_far(w):
     furb("say", "Wash the car"); id = json.loads(furb("sessions", "--json"))["sessions"][0]["id"]; furb("sessions", "rename", id, "Clean car")
     w.size, w.env = (198, 50), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open(); w.until("to main +script")
     settings = w.base / "home/furb.toml"; settings.write_text((settings.read_text() if settings.exists() else "") + '\nkits.afar.machines = ["mini", "asleep"]\n')
+    w.until("Clean car on mini"); w.type("go\r"); w.until("You are welcome")
     w.until(r"▪ mini *\n.*Clean car +shop"); w.shown("lists_far")
     w.press(*w.find("Clean car +shop"), 2); w.until("keep it at the top"); assert "rename it" not in w.text(), w.text(); w.shown("lists_far_menu"); w.type("\x1b"); w.until(r"(?s)\A(?!.*keep it at the top)")
     asks = subprocess.Popen([w.furb, "say", "/run await ask(bool, 'May I wax it?', '@people')"], cwd=shop, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -36,8 +37,31 @@ def lists_far(w):
   finally:
     subprocess.run(["pkill", "-KILL", "-f", f"serve {shop}"])
 
+def on_machine(w):
+  """Before the first words the row of the input says on which machine they go to work, and a press there lists those that his ssh knows and no host of git. One that sleeps leaves him where he is and says why. On mini a session begins with what he wrote, in no folder or in a project that he has there, and that machine stands in his list from then on."""
+  tools, there, mini, shop = (w.base / name for name in ("tools", "there", "mini", "shop"))
+  w.until("to main +script"); w.kill(); w.daemon()
+  for one in tools, there, shop: one.mkdir()
+  shutil.copytree(w.base / "home", mini, symlinks=True, ignore=shutil.ignore_patterns("sessions", "state"))
+  (tools / "ssh").write_text(SSH.format(base=w.base)); (tools / "ssh").chmod(0o755); (there / "furb").symlink_to(w.furb)
+  furb = lambda *words: subprocess.run([w.furb, *words], cwd=shop, env={**os.environ, "FURB_HOME": str(mini), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True, timeout=120).stdout.strip()
+  def opens(at): w.rest(1); w.press(*w.find(rf"(?<=   ){at}(?=   | *$)")); w.until("Search your machines")
+  try:
+    furb("say", "Wash the car")
+    w.size, w.env = (150, 40), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open(); w.until("to main +script.*   here   ▪ " + w.room.name); w.type("Paint it"); w.until("┃ Paint it")
+    opens("here"); w.until("this machine +you are here"); w.until("(?m)^ +mini "); assert "github.com" not in w.text() and "corp" not in w.text(), w.text(); w.shown("on_machine")
+    w.type("asleep\r"); w.until("No session began on asleep: Operation timed out", 30); w.until("┃ Paint it"); w.shown("on_machine_away")
+    opens("here"); w.press(*w.find("(?<=  )mini(?= )")); w.until("to main +script.*   mini", 60); w.until("┃ Paint it"); w.shown("on_machine_there")
+    w.kill(); w.open(); w.until("to main +script.*   here", 60); w.type("Paint it"); w.until("┃ Paint it")
+    opens("here"); w.until("shop on mini +1 session", 60); w.shown("on_machine_places"); w.press(*w.find("shop on mini")); w.until("What shall we do in shop", 60); w.until("to main +script.*   mini"); w.until("┃ Paint it"); w.shown("on_machine_shop")
+    w.type("\r"); w.until("You are welcome")
+    assert "asleep" not in (w.base / "home/state/afar/been.json").read_text(), "one that he never reached stands in his list"
+    assert any("Paint it" in said for one in json.loads(furb("sessions", "--json"))["sessions"] if one["folder"] == str(shop.resolve()) for said in _said(mini, one["id"])), "his words did not reach a session of shop there"
+  finally:
+    subprocess.run(["pkill", "-KILL", "-f", f"serve (/private)?({shop}|{mini})"])
+
 def _said(home, id):
   with contextlib.closing(sqlite3.connect(f"file:{home / 'sessions' / id / 'main/log'}?mode=ro", uri=True)) as log: return [json.loads(one)[4] for one, in log.execute("select said from entry where kind = 'message'")]
 
-WINDOWS = {"lists_far": ('say("You are welcome.")', lists_far)}
-WINDOW_PLANTS = {"lists_far": ('line["sessions"] if line else []', '[]')}
+WINDOWS = {"lists_far": ('say("You are welcome.")', lists_far), "on_machine": ('say("You are welcome.")', on_machine, {".ssh/config": "Host mini asleep\n  HostName 10.0.0.7\nHost *.corp\n  User ada\nHost github.com\n  User git\n"})}
+WINDOW_PLANTS = {"lists_far": ('line["sessions"] if line else []', '[]'), "on_machine": ('if rest == "git":', 'if False:', "hosts.py")}

@@ -940,7 +940,7 @@ def when(at): return time.strftime("%H:%M:%S" if clock(at)[2:3] == ":" else "%a 
 where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and how many of its rows are below, or None at the end
 now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, since=0.0, digits=None, aside=None, seek=None, aim=None, marked="", looks=False, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
 def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k" if n < 1_000_000 else f"{n / 1_000_000:.1f}M".replace(".0M", "M")
-def homeless(folder, id): return not folder or folder.endswith(f"/{id}/files")  # it began with no folder, so it works in a place of its own
+def homeless(folder, id): return not folder or folder.endswith(f"/{id}/files") or ":" in folder and bool(re.search(r"/sessions/[^/]+/files$", folder))  # it began with no folder, so it works in a place of its own
 def breadth():
   """How wide the list of agents and the context are, which stand in one column."""
   return min(48 if me.wide >= 180 else 40 if me.wide >= 140 else 34, me.wide - 4)

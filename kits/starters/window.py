@@ -20,7 +20,7 @@ def offered():
   if not me.shown.get("fresh", me.held.get("fresh")) or me.may != "command" or getattr(draft, "python", False) or draft.text not in ("", own.said) or homeless_(): return []
   those = [*(f"Find out why the check {short(plain(name), 40)} fails, and repair it" for name in [failed()] if name), *map(plain, own.rows)]
   return those[:max(0, min(3, room_()))]
-def homeless_(): return not me.folder or me.folder.endswith(f"/{getattr(me, 'session', '')}/files")  # a talk with no folder
+def homeless_(): return homeless(me.folder, getattr(me, "session", ""))  # a talk with no folder
 
 @on("drawn")
 def _(*_):

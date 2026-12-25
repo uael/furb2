@@ -4,7 +4,7 @@
 It reads lines of JSON and answers each with one. {} asks alone. {"act": word, "id": id, "name": text} does one thing before that, where id is a session, or an agent as
 session/name. pin, unpin, group, aside, beside, renamed, carry, order, seen and came write into chosen.json, and all others ask furb about a session: those of one session go one after the other, and none waits for
 another session. The answer is {"chosen": {"pinned": [ids], "groups": {id: name}, "grouped": [ids]}}, where grouped has the ids of groups in the order in which he put them there, with why when the act failed, with begun, the id of a session that began in the folder id, or in none, and what stands in "carried" for it is the draft that goes along, and with gone, the name that came with the act, once a session is in the trash."""
-import concurrent.futures, fcntl, json, os, subprocess, sys, threading, time
+import concurrent.futures, fcntl, json, os, re, shlex, subprocess, sys, threading, time
 
 
 def chosen():
@@ -35,8 +35,25 @@ def keep(act, id, name):
 def furb(*words):
   """What furb says, and why when it refuses. The furb of the session of this window is the one that serves it now."""
   own = os.path.abspath(os.path.join("..", "..", "sessions", sys.argv[1], ".build", "furb"))  # a tree that plays its own texts has none there
-  got = subprocess.run([own if os.path.exists(own) else os.environ.get("FURB_BIN") or "furb", *words], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+  last = os.path.abspath(os.path.join("..", "..", "furb"))  # the link that each daemon keeps, for a window on another machine
+  got = subprocess.run([own if os.path.exists(own) else os.environ.get("FURB_BIN") or (last if os.path.exists(last) else "furb"), *words], stdin=subprocess.DEVNULL, capture_output=True, text=True)
   return got.stdout, got.stderr.strip() if got.returncode else ""
+
+
+# A login with no PATH of a person finds the furb that ran last there. It gives the id, and the list, which knows the folder of one that began with none.
+THERE = """f=$(command -v furb) || f=${FURB_HOME:-$HOME/.furb}/furb; [ -x "$f" ] || { echo "no furb ran there yet: install it there and start it once" >&2; exit 127; }
+case ${1-} in "~"*) d=$HOME${1#\\~}; shift; set -- "$d";; esac
+id=$("$f" sessions new "$@") && echo "$id" && "$f" sessions --json"""
+
+
+def far(machine, folder):
+  """Begin a session on another machine, for all that leads there: its id, the machine and the folder. It asks no question, since nobody sees its terminal."""
+  line = " ".join(map(shlex.quote, ["sh", "-c", THERE, "sh", *[folder] * bool(folder)]))
+  got = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ClearAllForwardings=yes", "--", machine, line], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+  rows = [line for line in got.stdout.splitlines() if line.strip()]  # a login can say something before
+  if got.returncode or len(rows) < 2: return "", (got.stderr.strip().splitlines() or ["the link ended"])[-1].split(" port 22: ")[-1]  # the notice has the name already, and one row
+  one = next((one for one in json.loads(rows[-1])["sessions"] if one["id"] == rows[-2].strip()), None)
+  return (f"{one['id']} {machine}:{one['folder']}", "") if one else ("", "it began and is not in the list there")
 
 
 def tells(**more):
@@ -53,11 +70,13 @@ def does(act, id, name):
   elif act == "archive": _, why = furb("sessions", "archive", id)
   elif act == "stop": _, why = furb("--in", id, "stop")
   elif act == "begin":
-    said, why = furb("sessions", "new", *[os.path.expanduser(id)] * bool(id))
+    away = re.fullmatch(r"([^-/~:\s][^/:\s]*):(.*)", id)  # machine:folder, as furb takes it
+    if away: id = away[2]
+    said, why = far(away[1], id) if away else furb("sessions", "new", *[os.path.expanduser(id)] * bool(id))
     if not why:
-      if name: keep("carry", said.strip(), name)
+      if name: keep("carry", said.split()[-1], name)  # an id, or machine:folder
       return tells(begun=said.strip())
-    why = "No session began: " + why.removeprefix("furb: ")
+    why = f"No session began{f' on {away[1]}' if away else ''}: " + why.removeprefix("furb: ")
   elif act == "remove":
     said, why = furb("sessions", "remove", "--json", id)
     why = why or json.loads(said).get("why", "")

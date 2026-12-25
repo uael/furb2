@@ -164,7 +164,8 @@ def heard(line):
     told.runs = None; return
   told.chosen = line["chosen"]
   if (at := told.chosen.get("came", {}).get(me.session, ("", 0.0))[1]) != own.came: own.came, trail.was, trail.next = at, [], []  # he came again, so the views of before lie behind him no more
-  if (text_ := told.chosen.get("carried", {}).get(me.session)) and not told.took: told.took = True; draft.text = text_ + draft.text; draft.caret += len(text_); tell(act="carry", id=me.session)
+  self_ = me.folder if me.far else me.session  # a window on another machine knows no id of there
+  if (text_ := told.chosen.get("carried", {}).get(self_)) and not told.took: told.took = True; draft.text = text_ + draft.text; draft.caret += len(text_); tell(act="carry", id=self_)
   if line.get("begun"): told.to = line["begun"]
   if told.to: goes_on()
   elif told.opens and line.get("why"): told.opens = 0.0
@@ -397,6 +398,8 @@ def _(below):
 
 def blank():  # a model or a kit that he chose first is no word of the talk
   return me.known and all(getattr(one, "plain", False) or getattr(one, "answers", False) for one in items) and view.agent == me.first and not any(p["text"] for p in state("sent").values())
+@widget("blank")
+def _(): return blank()  # for a kit that offers a choice of its own there
 def raw_(): return next((one for one in siblings.rows or [] if one["id"] == me.session), {})  # also one with no word yet, which stands in no list
 def mine_(): return next((one for one in show("siblings") or [] if one["id"] == me.session), None)
 def loose(): return homeless(me.folder, me.session)  # it works in a place of its own
@@ -421,11 +424,11 @@ def _(whose):
 def _(whose): return [(f"{titled(whose)}   ", ""), ("click to begin in it, with its sessions below", "faint")]
 
 def begins(folder):
-  """Go to a new session there, or with no folder to one in a place of its own. What he wrote before the first words of this one goes along, and a folder that is gone leaves him here."""
+  """Go to a new session there, or with no folder to one in a place of its own. What he wrote before the first words of this one goes along, and a folder that is gone leaves him here. One on another machine is mini:~/shop, or mini: with no folder."""
   if me.far: return notice("This session is on another machine, and a new one begins there by furb alone", "warn")
   if me.now - told.opens < 60: return  # one is under way
   told.opens, spare.carries = me.now, blank()
-  notice(f"Opening a new session in {homed(folder)}" if folder else "Opening a new session with no folder", "dim")
+  notice(f"Opening a new session in {homed(folder)}" if folder.partition(":")[2] or folder and ":" not in folder else f"Opening a new session{f' on {folder[:-1]}' if folder[:-1] else ' with no folder'}", "dim")
   keeps_right()
   tell(act="begin", id=folder, name=draft.text * spare.carries)
 def keeps_right():
@@ -433,7 +436,7 @@ def keeps_right():
   if me.acting and told.opens: told.keyed = me.now; do("promise", {"key": "session"})
 def goes_on():
   """Go to the session that began, once all that he wrote here meanwhile goes along too."""
-  if spare.carries and told.chosen.get("carried", {}).get(told.to, "") != draft.text: return tell(act="carry", id=told.to, name=draft.text)
+  if spare.carries and told.chosen.get("carried", {}).get(told.to.split()[-1], "") != draft.text: return tell(act="carry", id=told.to.split()[-1], name=draft.text)
   if spare.carries: draft.text, draft.caret = "", 0
   else: spare.id = told.to
   id, told.to, told.opens = told.to, "", 0.0
@@ -481,7 +484,9 @@ def _(_): return [("click to begin in another project", "faint")]
 def _(below, agent, person):
   """Before the first words the row of the input says in which project they go to work."""
   keeps_right()
-  return below if me.far or person or not blank() else [*(below or []), ("   ", ""), (*sign(called_here()), "projects"), (called_here(), "", "projects")]
+  if me.far or person or not blank(): return below
+  if me.width < 64: below = [one for one in below or [] if "key type @" not in one][1:]  # in so few cells the choices go before the name of the one agent that is there
+  return [*(below or []), ("   ", ""), (*sign(called_here()), "projects"), (called_here(), "", "projects")]
 def left_():
   """The session to which an empty new one leads back: that from which he came, else the latest of this project, else of all."""
   return came_from() or min((one for one in show("siblings") or [] if one["id"] != me.session and not one["archived"] and not one.get("gone") and "machine" not in one), key=lambda one: (one["folder"] != me.folder and one["project"] != (mine_() or {}).get("project"), -(one.get("at") or 0)), default=None)
