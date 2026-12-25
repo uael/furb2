@@ -175,6 +175,16 @@ def case_line(w, fake):
     while (w.said() or [""])[-1] != sent + "now": assert time.monotonic() < end, (sent + "now", w.said(), w.text()); w.read(0.05)
   assert not fake.asked, "a space was sent as speech"
 
+def case_rests(w, fake):
+  """Where nobody ever dictated the window says how, and no program stands beside it. The first hold brings it with no word lost, and from then on it stands ready beside each window."""
+  def beside(): return any(int(up) == w.pid and "hear.py" in said for up, said in (line.split(None, 1) for line in subprocess.run(["ps", "-axo", "ppid=,command="], capture_output=True, text=True).stdout.splitlines() if " " in line.strip()))
+  def until(yes, why):
+    end = time.monotonic() + 20
+    while beside() != yes: assert time.monotonic() < end, why; w.rest(0.2)
+  ready(w); until(False, "it stands beside a window in which nobody dictates"); w.rest(1.5); assert not beside(), "it came back unasked"
+  hold(w, 2.5); w.type(UP); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 3); assert beside(); w.rest(1.5)
+  w.kill(); w.open(); ready(w); w.rest(1); until(True, "who dictated waits for it at his next hold")
+
 def case_off(w, fake):
   """Turned off while the window is open, dictation offers nothing and the bar types. Turned on again it dictates."""
   ready(w); w.type("/config kits.dictation.on false\r"); end = time.monotonic() + 30
@@ -528,6 +538,8 @@ def case_local(w, fake):
 
 CASES = {name[5:]: f for name, f in globals().items() if name.startswith("case_")}
 FAULTS = [
+  ("rests", "hear.py", "    os._exit(0)\n  if not settings", "    pass\n  if not settings"),
+  ("rests", "hear.py", '    open(USED, "a").close()\n', ""),
   ("hold", "window.py", "me.now, len(said)", "me.now, 1"),
   ("hold", "window.py", "if draft.caret >= at: draft.caret += len(said if draft.caret > at else said.rstrip())", "pass"),
   ("lost", "window.py", 'went_up(); give_back()', "give_back()"),

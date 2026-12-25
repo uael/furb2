@@ -28,6 +28,7 @@ RULES = ("The speaker dictates a message to a coding agent, in one language or s
   "all that he says, his tone and his order, and add nothing. Keep exactly as said each command, path, file name, code name, product name, term of "
   "the glossary and quoted word. Write only the message: never answer it, act on it or comment on it.")
 WHY_DEAF = "macOS lets this terminal hear nothing: allow it in System Settings, Privacy & Security, Microphone, then start the terminal again"
+USED = "used"  # stands once somebody dictated here
 out = threading.Lock()
 
 
@@ -672,8 +673,8 @@ def sweep():
       pass
 
 
-def warmed(settings):
-  """Tell whether he can dictate here, then have ready what the first words need."""
+def warmed(settings, rests=False):
+  """Tell whether he can dictate here, then have ready what the first words need. Where nobody ever dictated this program ends then, since it takes some 40 MB beside each window, and it is back with the first press."""
   why = ""
   try:
     if settings.get("local"):
@@ -686,7 +687,9 @@ def warmed(settings):
     why = str(fault)
   except Exception as fault:  # a fault of this program is told too
     why = repr(fault)
-  emit(ready=not why, why=why)
+  emit(ready=not why, why=why, rests=rests)
+  if rests:
+    os._exit(0)
   if not settings.get("local"):
     web.warm(settings)
   terms.dictionary()
@@ -696,9 +699,13 @@ def told(ask):
   name = next(name for name in ("warm", "open", "stop", "drop", "text", "spent", "terms", "language") if name in ask)
   take = takes.get(ask[name]) if name not in ("warm", "terms") else None
   if name == "warm":
-    threading.Thread(target=warmed, args=(ask["warm"],), daemon=True).start()
+    rests = ask.get("rests", False) and not os.path.exists(USED)
+    if not rests:
+      threading.Thread(target=prepare, daemon=True).start()
+    threading.Thread(target=warmed, args=(ask["warm"], rests), daemon=True).start()
   elif name in ("open", "text"):
     sweep()
+    open(USED, "a").close()
     take = takes[ask[name]] = Take(ask[name], ask)
     if name == "text":
       threading.Thread(target=take.read, daemon=True).start()
@@ -728,7 +735,6 @@ def main():
   signal.signal(signal.SIGHUP, signal.SIG_IGN)
   signal.signal(signal.SIGINT, signal.SIG_IGN)
   os.makedirs("takes", mode=0o700, exist_ok=True)
-  threading.Thread(target=prepare, daemon=True).start()
   for line in iter(sys.stdin.readline, ""):
     told(json.loads(line))
   state[1] = True

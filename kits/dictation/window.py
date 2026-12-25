@@ -11,7 +11,7 @@ LATE = 8  # seconds after which words that did not come hold his message no more
 BARS = "▁▂▃▄▅▆▇█"
 LACKS = {"no key of OpenRouter": "dictation needs a key of OpenRouter", "OpenRouter refuses your key": "OpenRouter refuses your key"}  # what hear.py says, and what he reads
 kept, draft = state("dictation", takes={}, latest=None, dropped=[]), state("draft")
-its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, wrote=0.0, freed=0.0, over=False, spaces=0, beats=0, last=0.0, needs=0.0, lacks="", wants=0.0)
+its = types.SimpleNamespace(ear=None, rests=False, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, wrote=0.0, freed=0.0, over=False, spaces=0, beats=0, last=0.0, needs=0.0, lacks="", wants=0.0)
 
 def given(key, default=None): return next((k["value"] for k in me.config["keys"] if k["key"] == key), default)
 
@@ -33,17 +33,17 @@ def ask(kind, name, **more):
   its.ear.say(**{kind: name}, **more, settings=settings(), said=talked(), folder=me.folder)
 
 @on("line")
-def begin(*_):
-  """Have the program ready, with the settings as they are now, and ask it for each text that an earlier window did not get."""
+def begin(*_, wanted=False):
+  """Have the program ready, with the settings as they are now, and ask it for each text that an earlier window did not get. Where nobody ever dictated it says what it finds and ends, until somebody wants it."""
   now, was = settings(), its.given
-  if not me.config["keys"] or its.ear and now == was: return
+  if not me.config["keys"] or now == was and (its.ear or its.rests and not wanted): return
   if now != its.given: its.began.clear(); its.needs = 0.0
   its.given = now
   if not its.ear:
     its.began = [at for at in its.began if me.now - at < 60] + [me.now]
     if len(its.began) > 3: return
-    its.ear, its.asked = Program("hear.py", heard), set()
-  its.ear.say(warm=now)
+    its.ear, its.asked, its.rests = Program("hear.py", heard), set(), False
+  its.ear.say(warm=now, rests=not (wanted or kept.takes or now["local"]))
   if its.take and now["language"] != was["language"]: its.ear.say(language=its.take, settings=now)
   for name in kept.takes:
     if name not in its.asked: ask("text", name)
@@ -56,8 +56,9 @@ def heard(line):
     return
   if not isinstance(line, dict): return
   if "ready" in line:
-    its.ready, its.why, its.soon = line["ready"], line["why"], line.get("soon", False)
-    if its.ready: its.down = 0.0  # a bar that is down since before begins with its next repeat
+    was, its.ready, its.why, its.soon, its.rests = its.ready, line["ready"], line["why"], line.get("soon", False), line.get("rests", False)
+    if its.rests: its.ear.heard, its.ear = lambda line: None, None  # it ends now, and says no more
+    if its.ready and not was: its.down = 0.0  # a bar that is down since before begins with its next repeat
     if me.now - its.wants < 10 and its.why: keyless(its.why)
   if line.get("why") and "ready" in line and not its.soon and given("kits.dictation.local"): notice(f"dictation: {its.why}", "bad", 30)  # he turned it on himself
   if "terms" in line: notice("glossary: " + (", ".join(line["terms"]) or "no terms yet"), stay=30)
@@ -117,9 +118,9 @@ def put_text(name, said, why):
 
 def start(held=False):
   """Hear from now on. Until the space bar is known to be held, nothing of it is shown."""
+  if not its.ear: begin(wanted=True)
+  elif not its.ready: its.ear.say(warm=settings())  # what was missing can stand now
   if not its.ear or not its.ready:
-    if its.ear: its.ear.say(warm=settings())  # what was missing can stand now
-    else: begin()
     return keyless(its.why) or notice(f"dictation: {its.why or 'its program is not ready yet'}", "warn", 12)
   its.take, its.levels, its.guess = f"{int(me.now * 1000):012x}", [], ""
   kept.takes[its.take] = {"at": draft.caret, "seen": draft.text}
@@ -367,6 +368,7 @@ def dictate(words=""):
   """Dictate, and choose how: with no word it opens the settings"""
   term, colon, form = words.partition(":")
   if not words: return order("/config kits.dictation")
+  if not its.ear: begin(wanted=True)
   if not its.ear: return notice(f"dictation: {its.why or 'its program does not run'}", "warn")
   if words == "words": its.ear.say(terms=given("kits.dictation.words", []), folder=me.folder, said=talked())
   elif words in ("again", "back"):
