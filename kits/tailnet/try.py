@@ -10,7 +10,8 @@ servers of Tailscale is the one with which Tailscale tests itself, in node/stand
 # builds = true
 # reads = ["kits/tailnet", "kits/invite"]
 # ///
-import contextlib, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import contextlib, gzip, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import build
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = next((one for one in HERE.parents if (one / "Cargo.toml").exists()), None)
@@ -88,9 +89,9 @@ class Machine:
     self.node = str(self.home / "tailnet/node"); shutil.copy2(world.node, self.node)
     (self.home / "tailnet/node.of").write_text(world.digest)
     self.env = {"HOME": str(self.at), "PATH": f"{world.tools}:{os.environ['PATH']}", "SHELL": "/bin/sh", "FURB_HOME": str(self.home), "FURB_TAILNET_CONTROL": world.stand.url, "FURB_TAILNET_NAME": name, "PIDS": str(self.at / "pid"), "PYTHONDONTWRITEBYTECODE": "1", "FURB_INTERPRETER": os.environ.get("FURB_INTERPRETER") or os.path.expanduser("~/.cache/furb-v2/interpreter"), **{one: os.environ[one] for one in ("FURB_ROOT",) if one in os.environ}}
-    self.run = None
+    self.run, self.texts = None, HERE
   def kit(self, *words):
-    got = subprocess.run([sys.executable, HERE / "tailnet.py", *words], env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+    got = subprocess.run([sys.executable, self.texts / "tailnet.py", *words], env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
     return got.stdout + got.stderr
   def furb(self, *words, **more): return subprocess.run([FURB, *words], cwd=self.room, env={**self.env, **more}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
   def serves(self):
@@ -104,8 +105,7 @@ class World:
   def __init__(self, base, built):
     self.base, self.tools = base, base / "tools"; self.tools.mkdir()
     self.node, stand = str(built / "node"), str(built / "stand")
-    import hashlib
-    self.digest = hashlib.sha256(b"".join((HERE / "node" / one).read_bytes() for one in ("go.mod", "go.sum", "main.go", "tags"))).hexdigest()
+    self.digest = build.digest()
     (self.tools / "launchctl").write_text(LAUNCHCTL); (self.tools / "launchctl").chmod(0o755)
     self.program, self.stand, self.all, self.kids = stand, Stand(base, stand), {}, []
   def machine(self, name): self.all[name] = one = Machine(self, name); return one
@@ -115,8 +115,8 @@ class World:
     for one in self.all.values():
       if one.run: one.run.kill()
       with contextlib.suppress(OSError, ValueError): os.kill(int((one.at / "pid").read_text()), signal.SIGKILL)
-      subprocess.run(["pkill", "-KILL", "-f", f"serve {one.room}"])
     self.stand.run.kill()
+    until(lambda: subprocess.run(["pkill", "-KILL", "-f", self.base.name]).returncode)  # a job that outlives its daemon still writes into the folder that goes now
 
 ROOM = {"open": "~/room"}
 def pair(w):
@@ -199,16 +199,37 @@ def turned_on(w):
   told = one.kit("off"); assert "not in your tailnet" in told, told
   assert not [*(one.at / "Library/LaunchAgents").glob("*")] and not (one.home / "tailnet/socket").exists()
 
-def go():
-  """The Go of this machine. macOS at GitHub has some, and none of them in the PATH. An older one brings the version that go.mod names."""
-  kept = sorted(pathlib.Path(os.environ.get("RUNNER_TOOL_CACHE") or pathlib.Path.home() / "hostedtoolcache").glob("go/*/*/bin/go"), key=lambda one: [int(n) for n in re.findall(r"\d+", one.parts[-4])])
-  return shutil.which("go") or (str(kept[-1]) if kept else sys.exit("no Go stands here: brew install go"))
+def ends_soon(w):
+  """The sign-in of a machine ends after 180 days. He is told it before, signs in anew while the old one serves, and one that ended comes back the same way."""
+  if sys.platform != "darwin": return
+  one = w.machine("mini"); one.kit("on"); one.runs(); w.stand("asks yes"); assert "sign-in ends" not in one.kit()
+  def anew():
+    told = one.kit("on"); url = re.search(r"on this page: (\S+)", told); assert url, told
+    return "signs " + url[1]
+  w.stand("ends 200"); until(lambda: "/tailnet on signs it in anew" in one.kit())
+  page = anew(); assert one.asks(status=True)["state"] == "Running"; w.stand(page); until(lambda: "sign-in ends" not in one.kit() and "furb-mini" in one.kit())
+  w.stand("ends -1"); until(lambda: "/tailnet on signs it in again" in one.kit())
+  w.stand(anew()); one.runs(); until(lambda: "\u2588" in one.kit())
 
-CASES = lets_in, refuses, ends_one, comes_back, turned_on
+def brought_along(w):
+  """The node that a release brings beside the kit is taken, where Go could build none: it has no module of others there, and may fetch none. Without that file the older node goes on."""
+  if sys.platform != "darwin": return
+  one = w.machine("mini"); one.texts = one.at / "kit"; shutil.copytree(HERE, one.texts)
+  one.env |= {"GOPROXY": "off", "GOTOOLCHAIN": "local"}
+  def digest():
+    with open(one.texts / "node/main.go", "a") as file: file.write("// another text\n")
+    return subprocess.run([sys.executable, "-Bc", "import build; print(build.digest())"], cwd=one.texts, capture_output=True, text=True, check=True).stdout.strip()
+  now = digest(); pathlib.Path(one.node).write_bytes(b"an older one")
+  (one.texts / f"node/{now}.gz").write_bytes(gzip.compress(pathlib.Path(w.node).read_bytes()))
+  told = one.kit("on"); assert (one.home / "tailnet/node.of").read_text() == now and one.asks(status=True)["state"], told
+  digest(); told = one.kit("on"); assert "nothing changed" in told, told
+  assert (one.home / "tailnet/node.of").read_text() == now and one.asks(status=True)["state"]
+
+CASES = lets_in, refuses, ends_one, comes_back, turned_on, ends_soon, brought_along
 def main():
-  bad, built, tool = 0, pathlib.Path(tempfile.mkdtemp(prefix="tn")), go()
-  os.environ["PATH"] = f"{os.path.dirname(tool)}:{os.environ['PATH']}"  # the kit builds with it too
-  for words in (["build", "-tags", (HERE / "node/tags").read_text().strip(), "-o", built / "node", "."], ["test", "-c", "-o", built / "stand", "."]): subprocess.run([tool, *words], cwd=HERE / "node", check=True)
+  bad, built = 0, pathlib.Path(tempfile.mkdtemp(prefix="tn"))
+  for got in build.built(built / "node"), build.ran("test", "-c", "-o", built / "stand", "."):
+    if got.returncode: sys.exit(got.stdout)
   for case in CASES:
     if sys.argv[1:] and case.__name__ not in sys.argv[1:]: continue
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="tn") as at:

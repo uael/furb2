@@ -26,6 +26,12 @@ def made(furb, target, interpreter):
   ran(str(furb), "compile", own, target)  # with its system named, it asks for no more than each processor of that system has
   return {f"{INTERPRETER}/{one.name}": one for one in (*own.iterdir(), imported(furb, own))} | {"furb": pathlib.Path(furb)}
 
+def of_kits(target):
+  """What a kit builds for a system by its build.py, such as a program in another language. All that this writes goes into the folder of the kit."""
+  out = pathlib.Path(tempfile.mkdtemp())
+  for one in sorted((ROOT / "kits").glob("*/build.py")): ran(sys.executable, "-B", str(one), target, str(out / "kits" / one.parent.name))
+  return {str(one.relative_to(out)): one for one in out.rglob("*") if one.is_file()}
+
 def imported(furb, interpreter):
   """The memory that holds the modules of the kernel and nothing else, which a first start takes seconds to make. A furb with no kit makes it in a home of its own."""
   with tempfile.TemporaryDirectory(dir="/tmp") as at:  # a socket has a short path
@@ -90,7 +96,7 @@ def source(folder):
 
 def part(target, out):
   ran("cargo", "build", "--locked", "-p", "furb", "--release", "--target", target, CARGO_PROFILE_RELEASE_STRIP="true")
-  laid(out, made(ROOT / "target" / target / "release/furb", target, pathlib.Path.home() / ".cache/furb-v2/interpreter"))
+  laid(out, made(ROOT / "target" / target / "release/furb", target, pathlib.Path.home() / ".cache/furb-v2/interpreter") | of_kits(target))
 
 def joined(parts, out):
   """The release: an archive for each system, the script, the packages for pip, npm and cargo, and the sha256 of each file."""

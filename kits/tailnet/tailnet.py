@@ -2,7 +2,9 @@
 """tailnet: turns the node of this machine on and off, and says who comes through it. Usage: tailnet.py [on | off | logout | end DEVICE | let DEVICE]
 
 The node is node/main.go. It stands with its key and all that it keeps in the folder tailnet of furb, and the system starts it at each login of the person."""
-import hashlib, json, os, plistlib, shutil, subprocess, sys, time
+import gzip, hashlib, json, os, plistlib, shutil, subprocess, sys, time
+sys.dont_write_bytecode = True
+import build
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 HOME = os.path.realpath(os.environ.get("FURB_HOME") or os.path.expanduser("~/.furb"))
@@ -18,17 +20,19 @@ def put(path, text, mode):
   os.replace(path + ".new", path)
 
 def made():
-  """The node of this text of the kit. It is built once for each change of it."""
-  texts = [HERE + "/node/" + name for name in ("go.mod", "go.sum", "main.go", "tags")]
-  now = hashlib.sha256(b"".join(open(one, "rb").read() for one in texts)).hexdigest()
-  try: was = open(AT + "/node.of").read()
+  """The node of this text of the kit. A release brings it along, and elsewhere it is built here, once for each change of its text."""
+  now, new = build.digest(), NODE + ".new"
+  try:
+    with open(AT + "/node.of") as file: was = file.read()
   except OSError: was = ""
   if was == now and os.path.exists(NODE): return False
-  go = shutil.which("go") or next((one for one in ("/opt/homebrew/bin/go", "/usr/local/go/bin/go", "/usr/local/bin/go") if os.path.exists(one)), None)
-  if not go: sys.exit("The node is built on this machine, which needs Go once. On a Mac: brew install go. Elsewhere: https://go.dev/dl. Then /tailnet on again")
-  got = ran(go, "build", "-tags", open(HERE + "/node/tags").read().strip(), "-trimpath", "-ldflags", "-s -w", "-o", NODE + ".new", ".", cwd=HERE + "/node")
-  if got.returncode: sys.exit("The node was not built, and nothing changed:\n" + got.stdout[-2000:])
-  os.replace(NODE + ".new", NODE); put(AT + "/node.of", now.encode(), 0o600)
+  if os.path.exists(f"{HERE}/node/{now}.gz"):
+    with gzip.open(f"{HERE}/node/{now}.gz") as whole, open(new, "wb") as file: shutil.copyfileobj(whole, file)
+    os.chmod(new, 0o755)
+  else:
+    got = build.built(new)
+    if got.returncode: sys.exit("The node was not built, and nothing changed:\n" + got.stdout[-2000:])
+  os.replace(new, NODE); put(AT + "/node.of", now.encode(), 0o600)
   return True
 
 def serves(on):
@@ -68,13 +72,17 @@ def until(holds, most):
     if now and holds(now) or time.monotonic() > end: return now
     time.sleep(0.2)
 
+def soon(now):
+  """Whether the sign-in ends within 30 days. Tailscale lets one end after 180, and the phone then finds nothing."""
+  return bool(now["ends"]) and now["ends"] < time.strftime("%Y-%m-%dT", time.gmtime(time.time() + 30 * 86400))
 def day(at): return at[:16].replace("T", " ")
 def told(now):
   if not now: return "This machine is not in your tailnet, so your phone and your other machines do not reach its sessions. /tailnet on turns it on"
   if now["state"] != "Running":
     if now["url"]: return f"Sign this machine in to Tailscale once, on this page: {now['url']}\nThen /tailnet shows the code for your phone"
-    return {"NeedsMachineAuth": "This machine waits for the yes of who administers your tailnet"}.get(now["state"], f"This machine is not in your tailnet yet: Tailscale says {now['state']}. /tailnet looks again")
+    return {"NeedsMachineAuth": "This machine waits for the yes of who administers your tailnet", "NeedsLogin": "The sign-in of this machine has ended, so nothing reaches its sessions. /tailnet on signs it in again"}.get(now["state"], f"This machine is not in your tailnet yet: Tailscale says {now['state']}. /tailnet looks again")
   rows = [f"{now['name'].split('.')[0]} is in the tailnet of {now['login']}. On your phone open furb and point its camera here:", "", now["code"]]
+  if soon(now): rows[1:1] = ["", f"**Its sign-in ends on {day(now['ends'])}**, and nothing reaches its sessions then. " + (f"Sign it in anew on this page: {now['url']}" if now["url"] else "/tailnet on signs it in anew")]
   for one in now["machines"]:
     if one["own"]: rows.append(f"- **{one['name']}**: " + ("`furb " + one["name"] + ":` opens a session there" if one["online"] else f"away since {day(one['seen'])}"))
   windows = now["windows"]
@@ -86,8 +94,11 @@ def told(now):
 def main(act="", device=""):
   if act == "on":
     os.makedirs(AT, 0o700, exist_ok=True); os.chmod(AT, 0o700)
-    if made() or not asks(status=True): serves(True)
-    now = until(lambda now: now["state"] == "Running" or now["url"], 30)
+    was = None if made() else asks(status=True)
+    if not was: serves(True)
+    anew = was and not was["url"] and (was["state"] == "NeedsLogin" or soon(was))
+    if anew: asks(login=True)
+    now = until(lambda now: now["url"] or now["state"] == "Running" and not anew, 30)
     if not now: sys.exit("The node ended: " + (open(AT + "/why").read().strip()[-600:] if os.path.exists(AT + "/why") else "it says nothing"))
   elif act == "off" or act == "logout":
     if act == "logout": asks(logout=True)

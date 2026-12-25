@@ -8,10 +8,13 @@ import (
 	"io"
 	"net/http/httptest"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"tailscale.com/tailcfg"
 	"tailscale.com/tsnet"
 	"tailscale.com/tstest/integration"
 	"tailscale.com/tstest/integration/testcontrol"
@@ -47,6 +50,24 @@ func TestStand(t *testing.T) {
 			control.RequireAuth = word == "yes"
 		case "signs":
 			done = control.CompleteAuth(word)
+			for range 100 { // a new sign-in takes the place of the old one, and only then ends no more
+				ending := slices.DeleteFunc(control.AllNodes(), func(one *tailcfg.Node) bool { return one.KeyExpiry.IsZero() })
+				if len(ending) == 1 {
+					ending[0].KeyExpiry = time.Time{}
+					control.UpdateNode(ending[0])
+				}
+				if len(ending) < 2 {
+					break
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+		case "ends": // in how many hours the sign-in of each machine ends
+			hours, err := strconv.Atoi(word)
+			done = err == nil
+			for _, one := range control.AllNodes() {
+				one.KeyExpiry = time.Now().Add(time.Duration(hours) * time.Hour)
+				control.UpdateNode(one)
+			}
 		case "tag":
 			done = false
 			for _, one := range control.AllNodes() {

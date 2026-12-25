@@ -17,7 +17,7 @@
 // The device of the login of this node is its owner. Another login needs a name in guests.json and is that guest, for `furb socket` alone. A tagged device is nobody.
 //
 // The socket HOME/tailnet/socket opens to the account of the machine alone. It takes one line: {"status": true}, {"dial": machine}, {"end": device},
-// {"let": device} or {"logout": true}.
+// {"let": device}, {"login": true}, which gives the status a page for a new sign-in while the old one still serves, or {"logout": true}.
 //
 // The file tags names what is left out of Tailscale. Two of these are no choice, so nothing builds without them: the server of its own API, which on a Mac listens
 // on each network card, and the program that sends its log to Tailscale.
@@ -488,8 +488,8 @@ func (n *node) asked(c net.Conn) {
 		return
 	}
 	var ask struct {
-		Status, Logout bool
-		Dial, End, Let string
+		Status, Login, Logout bool
+		Dial, End, Let        string
 	}
 	if err := json.Unmarshal(begins, &ask); err != nil {
 		c.Write(line(err))
@@ -508,6 +508,8 @@ func (n *node) asked(c net.Conn) {
 		return
 	case ask.End != "" || ask.Let != "":
 		err = n.sets(cmp.Or(ask.End, ask.Let), ask.End != "")
+	case ask.Login:
+		err = n.lc.StartLoginInteractive(ctx)
 	case ask.Logout:
 		err = n.lc.Logout(ctx)
 	}
@@ -521,14 +523,17 @@ func (n *node) asked(c net.Conn) {
 	for id, open := range n.links {
 		windows[id] = len(open)
 	}
-	name, login, code := "", "", ""
+	name, login, code, ends := "", "", "", (*time.Time)(nil)
+	if st.Self != nil {
+		ends = st.Self.KeyExpiry
+	}
 	if st.Self != nil && st.Self.DNSName != "" {
 		name, login = strings.TrimSuffix(st.Self.DNSName, "."), st.User[st.Self.UserID].LoginName
 		if drawn, err := qrcode.New("furb://"+name, qrcode.Low); err == nil {
 			code = drawn.ToSmallString(false)
 		}
 	}
-	json.NewEncoder(c).Encode(map[string]any{"state": st.BackendState, "url": st.AuthURL, "name": name, "login": login, "code": code, "devices": n.devices, "windows": windows, "machines": n.machines(st)})
+	json.NewEncoder(c).Encode(map[string]any{"state": st.BackendState, "url": st.AuthURL, "ends": ends, "name": name, "login": login, "code": code, "devices": n.devices, "windows": windows, "machines": n.machines(st)})
 }
 
 // sets ends a device or lets it in again. It is written down before its streams are cut, so one that comes back at that moment is refused.
