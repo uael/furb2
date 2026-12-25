@@ -84,9 +84,13 @@ def _put(rows, title, words="", **more):
   """The task of this title, made when none has it. Words said of it later open it again."""
   r = next((r for r in reversed(rows) if title.casefold() in (r["title"].casefold(), r["id"])), None)
   if not r:
-    r = {"id": f"t{1 + max((int(re.sub(r'\D', '', r['id']) or 0) for r in rows), default=0)}", "title": title, "words": [], "at": _now(), "agent": me.name}
+    r = {"id": f"t{1 + max((int(re.sub(r'\D', '', r['id']) or 0) for r in rows), default=0)}", "title": title, "words": [], "at": _now(), "agent": me.name, "rounds": 1}
     rows.append(r)
-  if words.strip() and words.strip() not in r["words"]: r["words"].append(words.strip())
+  new = words.strip() if words.strip() not in r["words"] else ""
+  if "rounds" in r:  # for the numbers of the kit learn: the rounds until he takes a thing, and how often he came back to it with more words. What he adds at once belongs to the first time
+    r["rounds"] += r.get("state") == "done" or bool(r.get("result")) and not r.get("ended")
+    if new and _now() - r["at"] > 600: r["again"] = r.get("again", 0) + 1
+  if new: r["words"].append(new)
   for key in ("goal",) * bool(r.get("ended")) + ("ended", "state", "result", "proof", "saw", "by", "why"): r.pop(key, None)
   r.update(changed=_now(), agent=r["agent"] if _person() else me.name, **more)
   return r
@@ -300,7 +304,7 @@ async def move_wishes(path="") -> str:
     said = [r["words"], *r.get("also", [])]
     steps, reached = r.get("steps", []), r.get("reached", 0)
     notes = [f"{'Done' if n < reached else 'To do'}: {step}" for n, step in enumerate(steps)]
-    told = {"id", "state", "words", "also", "steps", "reached", "title", "at", "agent", "changed", "paced"}
+    told = {"id", "state", "words", "also", "steps", "reached", "title", "at", "agent", "changed", "paced", "rounds", "again"}
     return said, notes + [f"{key}: {value if isinstance(value, (str, int, float)) else _json.dumps(value, ensure_ascii=False)}" for key, value in r.items() if key not in told and value not in ("", [], None)]
   bare = []
   def put(rows):
@@ -312,7 +316,8 @@ async def move_wishes(path="") -> str:
       title, n = _cut(old.get("title") or old["words"]), 1
       while any(title.casefold() == r["title"].casefold() for r in rows): n += 1; title = f"{_cut(old.get('title') or old['words'], 56)} {n}"
       r = _put(rows, title)
-      r.update(words=said, notes=notes, at=int(old.get("at") or _now()), changed=int(old.get("changed") or old.get("at") or _now()), agent=old.get("agent") or me.name, **{"from": old["id"]})
+      r.update(words=said, notes=notes, at=int(old.get("at") or _now()), changed=int(old.get("changed") or old.get("at") or _now()), agent=old.get("agent") or me.name, **{"from": old["id"]}, **{k: old[k] for k in ("rounds", "again") if k in old})
+      if "rounds" not in old: del r["rounds"]
       if not old.get("title"): bare.append(r)
   await _change(put)
   now = {r["from"]: r for r in await _load() if r.get("from")}

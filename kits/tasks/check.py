@@ -13,6 +13,8 @@ HIS = {"end_task": ""}
 TELLS = {"end_task"}  # it says which one is done
 def files(walk): return {".git/furb/tasks.jsonl": _line("Red door"), "older.toml": '[[wish]]\nid = "wish3"\nstate = "done"\nwords = "an old thing"\n'}  # what each door of a verb names. Where git is no write of a walk stays, so nothing here is open
 PLANTS = [
+  ("a result that he did not take is no round", ' or bool(r.get("result")) and not r.get("ended")', ""),
+  ("what he adds in one breath counts as said again", 'if new and _now() - r["at"] > 600', "if new"),
   ("a proof that fails ends a task", "    if got[0] in (0, 141): return got[1]", "  if True: return got[1]"),
   ("a proof is never run", "    try: saw = _last(await _proof(proof, me.cwd))\n", "    try: saw = 'ok'\n"),
   ("an agent ends a task by its word", '  if not _person(): raise Refused("only a person', '  if False: raise Refused("only a person'),
@@ -251,7 +253,17 @@ def moves(texts, Walk):
   _does(w, "await rename_task('t1', 'Red door.')\nsay('ok')")
   if rows(w)[0]["title"] != "Red door" or _replies(w): return f"after another title the list holds {rows(w)}, with {w.open}"
 
-SCENES = {"a proof ends a task": proves, "a person looks": looks, "an agent rests": rests, "a goal is reached": reaches, "a goal is stuck": stuck, "a goal is stopped": halts, "a later session": lasts, "two at once": shares, "where it stands": places, "the older list comes over": moves}
+def comes_back(texts, Walk):
+  """The list counts the rounds until he takes a thing, and how often he comes back to it, for the numbers of the kit learn."""
+  w = _begun(texts, Walk); got = lambda: [rows(w)[0].get(k) for k in ("rounds", "again")]
+  _does(w, "await task('Soft hinge', 'it slams')\nawait task('Soft hinge', 'at night too')\nawait task('Soft hinge', result='Shut the door')\nsay('try it')")
+  if got() != [1, None]: return f"what he said in one breath counts as {got()}"
+  w.now += 700; _does(w, "await add_to_task('Soft hinge', 'it slams still')\nsay('once more')")
+  if got() != [2, 1]: return f"a result that he did not take counts as {got()}"
+  _does(w, "await task('Soft hinge', proof='test hinge')\nawait task('Soft hinge', 'and it creaks')\nsay('once more')")
+  if got() != [3, 2]: return f"a task that was done and opened again counts as {got()}"
+
+SCENES = {"the rounds of a task": comes_back, "a proof ends a task": proves, "a person looks": looks, "an agent rests": rests, "a goal is reached": reaches, "a goal is stuck": stuck, "a goal is stopped": halts, "a later session": lasts, "two at once": shares, "where it stands": places, "the older list comes over": moves}
 
 # In the real window: what waits for him stands first, what he types finds or adds one, and each act of his shows at once and stands in the list.
 

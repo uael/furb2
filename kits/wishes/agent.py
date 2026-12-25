@@ -30,6 +30,10 @@ def _flat(text): return " ".join(text.split())
 def _id(name): return ("rule" if str(name)[:4] == "rule" else "wish") + re.sub(r"\D", "", str(name))
 def _path(kind="wish"): return _RULES if kind == "rule" else _own.get("list", f"{_FOLDER}/list.toml")
 def _quotes(r): return [r["words"], *r.get("also", [])]
+def _counts(r, said):
+  """For the numbers of the kit learn: the rounds until he takes a thing, and how often he came back to it with more words. A row from before has neither."""
+  if "rounds" in r and r["state"] == "done": r["rounds"] += 1
+  if "rounds" in r and said and loop().time() - r["at"] > 600: r["again"] = r.get("again", 0) + 1  # what he adds at once belongs to the first time
 def _parts(words): return [p.strip() for p in re.split(r"…|\.\.\.", _flat(words)) if p.strip()]
 
 def _rows(text, kind="wish"):
@@ -236,7 +240,7 @@ async def _set(id, state, by="", **more):
     for one in ("why", "refused", "used", "unused"): r.pop(one, None)
     to, now = "rule" if r["state"] == "rule" and state == "done" else state, int(loop().time())
     if to not in (r["state"], "rule"): r.pop("result", None), r.update(ended=now, by=by or _person() or me.name)
-    if state == "open": r.pop("with", None)  # of one that is over it says who did it
+    if state == "open": _counts(r, _person()), r.pop("with", None)  # of one that is over it says who did it
     else: r.pop("until", None)  # its proof is that command from now on, and more words open it again without the goal
     r.update({"state": to, **{k: v for k, v in more.items() if v}, "changed": now})
     return r["id"], _line(r)
@@ -265,12 +269,13 @@ async def _wish(words, rule=False, source="", of="", everywhere=False, **more):
     for old, q in [(o, _flat(q)) for o in rows if not of and not r and o["agent"] != me.name and o["state"] in ("open", "rule") for q in _quotes(o)]:
       if _difflib.SequenceMatcher(None, new.lower().split(), q.lower().split()).ratio() > 0.75: raise Refused(f"{old['agent']} put nearly the same there: {_line(old)}\nWhen it is the same, add yours with of={old['id']!r}, and else say of='new'")
     if r:
+      _counts(r, new not in map(_flat, _quotes(r)))
       if images := [one for one in _pictures(words) if one not in r.get("images", [])]: r["images"] = [*r.get("images", []), *images]
       if _flat(words) not in map(_flat, _quotes(r)): r["also"] = [*r.get("also", []), words.strip()]
       if r["state"] == "done" and r.get("proof"): r["held"] = r["proof"]
       if r["state"] in ("done", "dropped"): [r.pop(k, None) for k in ("why", "with", "ended", "by", "result", "refused")]
       r["state"] = "rule" if always or r["state"] == "rule" else "open"
-    else: rows.append(r := {"id": _next(rows, kind), "state": "rule" if always else "open", "words": words.strip(), "who": who, "agent": me.name, "at": int(loop().time()), **{k: v for k, v in (("source", source), ("tree", _own["tree"]), ("images", _pictures(words) * (not source))) if v}})
+    else: rows.append(r := {"id": _next(rows, kind), "state": "rule" if always else "open", "words": words.strip(), "who": who, "agent": me.name, "at": int(loop().time()), **({} if always else {"rounds": 1}), **{k: v for k, v in (("source", source), ("tree", _own["tree"]), ("images", _pictures(words) * (not source))) if v}})
     r.update(more)
     return r["id"], _line(r)
   id, _own["told"][id] = await _rewrite(put, kind)
@@ -316,8 +321,9 @@ async def _taken_in(words, who, source, agent="", writer="", again=False):
   """The id of the wish with this address, which is put there when none has it. who let it in, and writer wrote it. Words that stand there change nothing, so what he dropped stays dropped at each look: new words or again open it."""
   def put(rows):
     now, r = int(loop().time()), next((r for r in rows if r.get("source") == source), None)
-    if not r: rows.append(r := {"id": _next(rows, "wish"), "state": "open", "words": words.strip(), "who": who, "agent": agent or me.name, "at": now, "source": source, "writer": writer or who, **({"tree": _own["tree"]} if _own["tree"] else {})})
+    if not r: rows.append(r := {"id": _next(rows, "wish"), "state": "open", "words": words.strip(), "who": who, "agent": agent or me.name, "at": now, "rounds": 1, "source": source, "writer": writer or who, **({"tree": _own["tree"]} if _own["tree"] else {})})
     elif again or _flat(words) not in map(_flat, _quotes(r)):
+      _counts(r, _flat(words) not in map(_flat, _quotes(r)))
       if _flat(words) not in map(_flat, _quotes(r)): r["also"] = [*r.get("also", []), words.strip()]
       if r["state"] != "open": [r.pop(k, None) for k in ("why", "with", "ended", "by", "result")]
       r.update(state="open", changed=now)
