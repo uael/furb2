@@ -938,7 +938,7 @@ def enters(agent, row, cause, at, said, undone=None, line=None, **_):
       case "answer", [id, value, *why]:
         by = (asked.get((agent, id)) or {}).get("who") or ""
         if by: put("talk", at, key, agent, who=agent, text=f"It cannot be done: {why[0]}" if why else value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="" if by[:1] == "@" else by, about="")
-      case "stop", [id]: over(agent, id, at, error="stopped")
+      case "stop", [id, *_]: over(agent, id, at, error="stopped")
       case "ask", [to, *_] if to[:1] == "@" and not (line or agents.get(agent, {}).get("last") or posture(w[1:])): put("ask", at, key, agent, call=a)
       case ("forget" | "first_programs" | "commands"), _: pass
       case "reply", _:
@@ -973,7 +973,9 @@ def enters(agent, row, cause, at, said, undone=None, line=None, **_):
     case "answered", [who, id, value, *_]:
       over(agent, id, at, value)
       if (agent, id) in calls: calls[agent, id].answered = who
-    case "stop", [id]: over(agent, id, at, error="stopped")
+    case "stop", [id, *who]:
+      over(agent, id, at, error="stopped")
+      if who and (agent, id) in calls: calls[agent, id].stopped = who[0]
     case "back", [first, _, stands, *_]:
       backs.setdefault(agent, {})[row] = first
       for a in running(agent):

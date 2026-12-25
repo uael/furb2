@@ -287,11 +287,24 @@ def stacked():
     if i.sort != "program" or i.call.end is not None: was = is_ and folds.get(i.key) not in ("whole", "short")  # what is open has air below
   return made
 
+older = types.SimpleNamespace(key=None, got=None, open=())
 @still
 def gathers():
+  """The groups of the page. What stands far above is worked out once for each 500 rows, so a page that shows few rows of many is whole too."""
+  cut = max(0, len(items) - 600) // 500 * 500
+  far = items[max(0, cut - 6000):cut]
+  key = far and (view.agent, far[0].key, far[-1].key)
+  if far and (older.key != key or any(a.end is not None for a in older.open)): older.key, older.open, older.got = key, [i.call for i in far if i.sort == "program" and i.call.end is None], strung(far, {}, {}, None)
+  first, under, run = older.got if far else ({}, {}, None)
+  first, under = {**first}, {**under}
+  if run is not None: first[next(reversed(first))] = run = [[*x] if isinstance(x, list) else x for x in run]
+  first, under, _ = strung(items[cut:], first, under, run)
+  first = {key: one for key, one in first.items() if one[3] > 1 and (one[0] or one[1] or len(one[5]) > 2)}
+  return first, {key: lead for key, lead in under.items() if lead in first}
+
+def strung(rows, first, under, run):
   """What agents did between two messages to people is one row: the first of each such run with (its calls, the messages in it, when it ended, what failed, what kits asked), and each later one with the key of the first."""
-  first, under, run, now_ = {}, {}, None, items[-600:]
-  for i in now_:
+  for i in rows:
     own = inner_of(i)  # what a kit asked by itself and has its answer is a step as any other
     if own and (own.end is None or own.by or own.error): run = None; continue
     if own and nothing_(own): continue
@@ -304,8 +317,7 @@ def gathers():
     else: under[i.key] = next(reversed(first))
     if own: run[2] = max(run[2], own.end); run[3] += own not in run[5]; run[5] += [own] * (own not in run[5]); continue
     run[0] += acts; run[1] += words if i.key not in shared()[0] else []; run[2] = max(run[2], i.at if words else i.call.end); run[3] += bool(acts or words); run[4] += [i.call] if not words and i.call.end is not None and fell(i.call) else []
-  first = {key: one for key, one in first.items() if one[3] > 1 and (one[0] or one[1] or len(one[5]) > 2)}
-  return first, {key: lead for key, lead in under.items() if lead in first}
+  return first, under, run
 
 @once
 def last_wrote():
@@ -616,6 +628,11 @@ def may_wait(code):
   done, _, last = code.rpartition("\n")
   return only_waits(code) or (not done.strip() or only_waits(done)) and bool(WAITS.fullmatch(last)) or only_waits(done) and "print(".startswith(last[:6])
 
+@functools.lru_cache(4)
+def written(code):
+  """The lines of a program that is still written, each in its colors, also inside of a text that is still open."""
+  return by_line(python.__wrapped__(code)) if len(code) < 20_000 else [python(r) for r in code.split("\n")]
+
 def writes(a):
   """A program while its agent writes it: that the agent thinks, then its lines as they come, or the answer itself when it says one."""
   again(1 - me.now % 1)
@@ -634,7 +651,7 @@ def writes(a):
   before, (first_, says_) = flow.text[:len(flow.text) - len(code)].count("\n"), says_now(code)
   rows = [(n, r) for n, r in enumerate(first_.rstrip().split("\n"), before + 1) if n - before not in spoken_rows(first_)]
   lo = len(rows) - ROLLS + 1 if len(rows) > ROLLS else 0
-  made = plate(column(text(*who, *shine("Writing code" if not who else "writing code"), lead="  ", right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")], cut=True), *[text((f"… {many(rows[lo][0] - 1, 'line')}", "faint"), lead=("     ", "aside"))] * bool(lo), *[text(*python(r), lead=(f"{n:>3}  ", "faint aside"), cut=True, char=True) for n, r in rows[lo:]]))
+  made = plate(column(text(*who, *shine("Writing code" if not who else "writing code"), lead="  ", right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")], cut=True), *[text((f"… {many(rows[lo][0] - 1, 'line')}", "faint"), lead=("     ", "aside"))] * bool(lo), *[text(*written(first_)[n - before - 1], lead=(f"{n:>3}  ", "faint aside"), cut=True, char=True) for n, _ in rows[lo:]]))
   return column(made, "", box(markdown(says_), edge="none", left=2, inset=2)) if says_ else made
 
 SAYS = re.compile(r"(?:(?:await )?(?:say|answer)\((?:text=|value=)?|(?:text|said|reply|words|message|answer_text) = (?=[rf]?(?:\"\"\"|\'\'\')))[rf]?(\"\"\"|\'\'\'|\"|\')")
@@ -1855,6 +1872,7 @@ def halt(those):
 def stopper(a):
   """Who stopped a call: you, or the agent that took back the request for which it ran. Else nobody that is known."""
   if a.name in stops.get(a.agent, []): return "you"
+  if who := getattr(a, "stopped", ""): return "you" if who == "@" + me.who else who.removeprefix("@")
   one = asked.get((a.agent, a.by)) or {}
   return one["who"] if one.get("why") == "stopped" and one.get("who") in agents else ""
 
