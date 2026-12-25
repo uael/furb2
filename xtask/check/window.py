@@ -132,13 +132,17 @@ class Window:
   def brief(self):
     """The screen for a fault: who reads it pays for each blank and each edge."""
     return "\n".join(line for row in self.screen.display if (line := re.sub(r"([ ▀▄━─])\1{3,}", r"\1\1\1", row.rstrip())).strip(" ▀▄━─▐▕"))
+  def faults(self):
+    """What the window told as wrong, also what a list or a page of a kit hid: a key that raised showed nowhere, and six runs sought it on the screen."""
+    said = [one for path in self.base.glob("home/sessions/*/window*.json") if "{" in (text := path.read_text()) for one in json.JSONDecoder().raw_decode(text, text.index("{"))[0].get("said", {}).get("those", [])]
+    return "".join(f"\n  told as wrong: {text}" for text, style, _ in said if style == "bad")
   def until(self, sought, wait=None):
     """The seconds until the screen holds a pattern. It ends at once when the window ends, and the time is only a last bound: a Mac that is full of work makes all of it slow."""
     began, wait, came = time.monotonic(), wait or (LAST if self.stood else int(os.environ.get("TRY_LAST", 90))), {}
     while self.raw.rfind(b"\x1b[?2026h") > self.raw.rfind(b"\x1b[?2026l") or not re.search(sought, self.text()):  # a frame can come in two reads
       left = began + wait - time.monotonic()
       came.update({re.sub(r"[\d\u2800-\u28ff]+", "", row).strip(): row.strip() for row in self.text().splitlines()})
-      if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.brief()}" + "".join(f"\n  came and went: {row}" for bare, row in [*came.items()][-12:] if len(bare) > 9 and bare not in re.sub(r"[\d\u2800-\u28ff]+", "", self.text())) + "".join(f"\n\nanother window shows:\n{one.brief()}" for one in OPEN.values() if one is not self))
+      if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.brief()}{self.faults()}" + "".join(f"\n  came and went: {row}" for bare, row in [*came.items()][-12:] if len(bare) > 9 and bare not in re.sub(r"[\d\u2800-\u28ff]+", "", self.text())) + "".join(f"\n\nanother window shows:\n{one.brief()}" for one in OPEN.values() if one is not self))
       if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise Still(f"the window ended before {sought!r} came:\n{self.brief()}")
     self.stood = True
     if "part of furb failed: " in self.text() and "failed" not in sought: raise AssertionError(f"a widget raised, though {sought!r} came:\n{self.brief()}")
