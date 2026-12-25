@@ -4,6 +4,7 @@ if said and "make" in said[-1]:
   say("She is here")
 elif said and "choose" in said[-1]: say("I took " + await ask(str, "Which color?", to="@people"))
 else: say(f"{me.name} answers again")"""
+KITS = "the mark of an agent that spoke, and the tab, are of bookmark"
 PLANT = '@on("drawn")\ndef _(*_): state("spoke").seen = {"main": 9e12}\n'
 
 def unseen(w):

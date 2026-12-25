@@ -1,12 +1,13 @@
 import json, os, shutil, subprocess, sys
 WORDS = 'say("heard")'
+KITS = "he comes in by /invite"
 PLANT = '@on("drawn")\ndef _(*_): brought.get(("key", "f12"), [])[:] = []\n'  # the press leads nowhere
 
 def homeward(w):
   """From a session on another machine a press of his opens one of his own machine. The window refused that word there, so the only way back was `furb` in another terminal."""
   main = sys.modules["__main__"]
   w.until("to main +script")
-  far = w.guest("bob"); shutil.copytree(w.base / "home/kits", w.base / "bob/kits"); shutil.copy(w.base / "home/furb.toml", w.base / "bob"); far.until("to main +script")  # a window takes the kits of its own machine
+  far = w.guest("bob"); shutil.copytree(w.base / "home/kits", w.base / "bob/kits", dirs_exist_ok=True); shutil.copy(w.base / "home/furb.toml", w.base / "bob"); far.until("to main +script")  # a window takes the kits of its own machine
   own = w.base / "ownroom"; own.mkdir(); env = {**main.around(w.base), "FURB_ROOT": os.environ.get("FURB_ROOT") or str(main.ROOT), **far.env}
   begun = subprocess.run([main.FURB, "say", "/run 40 + 2"], cwd=own, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=main.LAST)
   assert begun.stdout == "42\n", begun.stdout + begun.stderr
