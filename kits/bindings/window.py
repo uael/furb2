@@ -5,7 +5,7 @@ HOLE = re.compile(r"(?<=(?<!\{)\{)[^\W\d]\w*")  # a name in an f-string
 BINDS = re.compile(r"\s*(?:(?:async )?(?:def|class) (\w+)|(?:async )?(?:for|with|import|from)\b(.*)|([\w, *()]+?) *(?::[^=\n]+)?(?:[-+*/|&%@]|//|\*\*)?=(?!=)|(.*:=.*))")
 DEFS = ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef
 known = {}  # an agent to each name that its programs bound, with when that was first
-cache = types.SimpleNamespace(many=0, left=[])
+cache = types.SimpleNamespace(many=0, left=[], given=None, verbs={}, newest=0, turn=0)  # turn counts what came in older than the rest, which can bind a name of a line that was drawn
 
 
 def roughly(code):
@@ -29,7 +29,7 @@ def learnt(agent):
   now_, cache.left = cache.left[-60:], cache.left[:-60]
   for a in now_:
     if not a.value: cache.many = -1; continue  # it is still written
-    a.bound = roughly(str(a.value[0]))
+    a.bound, cache.turn, cache.newest = roughly(str(a.value[0])), cache.turn + (a.at < cache.newest), max(a.at, cache.newest)
     mine = known.setdefault(a.agent, {})
     for name in a.bound: mine[name] = min(mine.get(name, a.at), a.at)
   if cache.left: again(0.2)
@@ -84,24 +84,40 @@ def bound(which):
 
 @widget("named")
 def named(row_, a, n):
-  """A line of a program whose names take the pointer, each that something bound."""
+  """A line of a program whose names take the pointer, each that something bound and each verb."""
   if a.end is None or not a.value: return None
-  older, made, last = learnt(a.agent), [], ""
+  older, made, last, seen = learnt(a.agent), [], "", vars(a).setdefault("drawn_names", {})
+  if (got := seen.get(n)) and got[0] == [cache.turn, len(verbs(a.agent)), row_]: return [[*piece] for piece in got[1]]
   for said, look_, *on_ in row_:
     at = 0
     for m in NAME.finditer(said) if look_ in ("", "call") and not on_ else HOLE.finditer(said) if re.match("[rR]?f", said) and look_ == "string" else ():
       if (said[:m.start()] or last)[-1:] == "." or re.match(r"=(?!=)", said[m.end():]): continue  # a part of something, or the word of an argument
       held = held_by(a, n, m[0])
-      if not held and (held is False or older.get(m[0], a.at) >= a.at): continue
+      bound_ = held or held is None and older.get(m[0], a.at) < a.at
+      if not bound_ and (held is False or m[0] not in verbs(a.agent)): continue
       if m.start() > at: made.append([said[at:m.start()], look_])
-      made.append([m[0], look_, f"name {a.agent} {a.name} {n} {m[0]}"])
+      made.append([m[0], look_, f"{'name' if bound_ else 'verb'} {a.agent} {a.name} {n} {m[0]}"])
       at = m.end()
     if said[at:]: made.append([said[at:], look_, *on_])
     last = said
-  return made
+  seen[n] = [cache.turn, len(verbs(a.agent)), row_], made
+  return [[*piece] for piece in made]
+
+
+def verbs(agent):
+  """What furb and its kits give an agent to call, by name. A person alone calls the two that are out."""
+  if cache.given is not (given := me.commands.get(agent, [])): cache.given, cache.verbs = given, {c["name"]: c for c in given if not c.get("now") and c["name"] not in ("run", "clear")}
+  return cache.verbs
 
 
 def line_of(which): return which.rpartition(" ")[0]
+
+
+def tells(said, does, goes=""):
+  """How a thing is called and the first sentence of what it does, in one row. The foot leaves out what has no room, and the way there stands last."""
+  room = me.width - 2 * edge() - 4 - len(goes) - (15 + len(home())) * (view.agent != home())
+  said, first = short(said, max(room, 12)), re.split(r"(?<=\.)\s", " ".join(does.split("\n\n")[0].split()))[0]
+  return [(said, ""), *[(f"  {short(first, room - len(said) - 2)}", "dim")] * bool(first and room - len(said) > 20), (goes, "faint")]
 
 
 @tip("name")
@@ -109,13 +125,21 @@ def _(which):
   if not (found := bound(which)): return sorts("tip")["line"](line_of(which))
   b, (name, line, until, _, made) = found
   code = str(b.value[0]).split("\n")
-  if isinstance(made, DEFS[:2]): said, does = f"{name}({ast.unparse(made.args)})", (ast.get_docstring(made) or "").split("\n\n")[0]
+  if isinstance(made, DEFS[:2]): said, does = f"{name}({ast.unparse(made.args)})", ast.get_docstring(made) or ""
   else: said, does = " ".join(" ".join(code[line - 1:until]).split()), ""
-  first = re.split(r"(?<=\.)\s", " ".join(does.split()))[0]
   goes = f"   click to go to line {line}" + ("" if b.name == which.split(" ")[1] else f" of {time.strftime('%H:%M', time.localtime(b.at + me.offset))}")
-  room = me.width - 2 * edge() - 4 - len(goes) - (15 + len(home())) * (view.agent != home())  # the foot leaves out what has no room, and the way there stands last
-  said = short(said, max(room, 12))
-  return [(said, ""), *[(f"  {short(first, room - len(said) - 2)}", "dim")] * bool(first and room - len(said) > 20), (goes, "faint")]
+  return tells(said, does, goes)
+
+
+@tip("verb")
+def _(which):
+  if not (one := verbs(which.split(" ")[0]).get(which.rpartition(" ")[2])): return sorts("tip")["line"](line_of(which))
+  usual = lambda said: repr(tuple(said) if isinstance(said, list) else said)
+  return tells(f"{one['name']}({', '.join(w['name'] if w['must'] else f'{w['name']}={usual(w.get('default'))}' for w in one['words'])})", one["about"])
+
+
+@click("verb")
+def _(which): pressed(f"line {line_of(which)}")
 
 
 @click("name")
@@ -127,7 +151,7 @@ def _(which):
   pressed(f"leads {key}  {line}  " + plain(str(b.value[0])).split("\n")[line - 1][:end])
 
 
-@menu("name")
+@menu("name", "verb")
 def _(which):
   agent, program, n, name = which.split(" ")
   those = sorts("menu")["line"](line_of(which)) if any(a.line == int(n) for a in programs.get((agent, program), [])) else []

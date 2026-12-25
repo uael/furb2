@@ -1222,7 +1222,7 @@ way = [
   "He reads a function that the agent wrote, and asks for a change at one of its lines.",
 ]
 lines = [
-  { says = "A name in a program tells under the pointer which line bound it, and how a function of the agent is called. A press goes to that line, and alt+left leads back.", run = "window:leads", at = "kits/bindings" },
+  { says = "A name in a program tells under the pointer which line bound it, and how a function of the agent or a verb of furb is called, with the first sentence of what it does. A press goes to that line, and alt+left leads back.", run = "window:leads", at = "kits/bindings" },
   { says = "A name in a program shows under the pointer what it holds.", at = "kits/bindings" },
   { says = "He opens a function that an agent wrote into a file, and asks at a line for a change.", run = "flows:asks-at-line", at = "kits/git" },
   { says = "He reads the code of the project in the window, and jumps to a definition.", at = "crates/furb-window/widgets" },
