@@ -222,7 +222,7 @@ fn serve(mut here: Here) -> Result<()> {
       return Err(Fault(format!("{} is no socket, and furb changed nothing. Move it away, then start furb again", socket.display())));
     }
     there(fs::remove_file(&socket)).map_err(Fault::at(&socket))?;
-    sessions::keep(&here)?;
+    sessions::put(&site.session, &site.folder)?;
     far::keep(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
     let listener = UnixListener::bind(&socket).await.map_err(Fault::at(&socket))?;
     session.live(listener, !site.stays).await?;

@@ -783,10 +783,10 @@ impl Host {
   }
 
   /// The event for the answer of `who` to a question of the agent `to`, or why it is not his to answer.
-  fn answered(&self, who: &str, to: &str, (name, value): (&str, &RawValue)) -> Result<Outcome<String>> {
+  fn answered(&self, who: &str, to: &str, (name, value): (&str, Result<&RawValue, Cow<str>>)) -> Result<Outcome<String>> {
     let question = self.agents.get(to).map(|session| session.log.question(name)).transpose()?.flatten();
     Ok(match question.map(|said| Call::of(&said)) {
-      Some(Ok(Call::Ask(asked))) if asked.to == "@people" || asked.to == who => Ok(text(&("answered", who, name, value, asked.answer_type))),
+      Some(Ok(Call::Ask(asked))) if asked.to == "@people" || asked.to == who => Ok(value.map_or_else(|why| text(&("done", name, (), why)), |value| text(&("answered", who, name, value, asked.answer_type)))),
       Some(Ok(Call::Ask(asked))) => Err(format!("{} must answer this, and not {who}", asked.to)),
       _ => Err(format!("{to} asked nobody by the name {name}")),
     })

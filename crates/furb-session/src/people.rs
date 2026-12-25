@@ -17,7 +17,7 @@ const KEYS: usize = 100;
 /// What an event of a person takes.
 pub(crate) fn needs(said: &str) -> May {
   match kind(said) {
-    "message" | "answered" | "stop" => May::Speak,
+    "message" | "answered" | "done" | "stop" => May::Speak,
     "ask" => serde_json::from_str::<Vec<Value>>(said).map_or(May::Command, |words| {
       May::asking(words.get(2).and_then(Value::as_str).unwrap_or_default(), words.get(4).and_then(Value::as_array).is_some_and(|first_programs| !first_programs.is_empty()))
     }),

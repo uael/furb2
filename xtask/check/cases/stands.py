@@ -1,7 +1,7 @@
 import shutil, subprocess
 
 def stands(s):
-  """An agent that only told people how it stands, as one that plans first, ended the `furb run` that waited for its answer. A question to a person still ends one, since nobody is there."""
+  """An agent that only told people how it stands, as one that plans first, ended the `furb run` that waited for its answer. One that stands and waits for a person still ends it, since nobody is there."""
   home = s.folder.parents[2] / f"furb-{os.getpid()}s"  # a session of a run has a longer name, and the path of its socket has a bound
   shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions"))
   def run(state):
@@ -13,7 +13,6 @@ answer('all is done')""")
   try:
     got = run([{"state": "plan", "goes": True, "who": "@ada", "wake": "/plan no"}])
     law(got[:2] == (0, "all is done"), "one that says that its work goes on ends with", got)
-    for state in [], [{"state": "pause"}]:
-      got = run(state)
-      law(got[0] and "it asks a person, and nobody is there: so it stands" in got[2], f"one that waits for a person, with {state}, ends with", got)
+    got = run([{"state": "pause"}])
+    law(got[0] and "it asks a person, and nobody is there: so it stands" in got[2], "one that waits for a person ends with", got)
   finally: shutil.rmtree(home, ignore_errors=True)

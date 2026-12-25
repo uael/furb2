@@ -104,8 +104,12 @@ def judge(base, where, see):
     work = case(base, name, heard)
     holds(work, where.ran([where.furb, "run", "--model", "scripted", *words], work, {"WORDS": str(work / "words")}, piped), 0, out + "\n")
 
-  work = case(base, "question", 'await ask(str, "which one?", "@people")')
-  holds(work, run(work), 1, err="nobody is there: which one?")
+  work = case(base, "question", """try: await ask(str, "which one?", "@people")
+except Refused as why: answer(f"blue, since {str(why)[:15]}")""")
+  holds(work, run(work), 0, "blue, since nobody is there\n", "asks: which one?")
+
+  work = case(base, "asks-again", 'await ask(str, "which one?", "@people")')  # it learns nothing, so it cannot go on, and the run ends
+  holds(work, run(work), 1, err="replies brought nothing new")
 
   work = case(base, "refused", 'answer(Refused("there is no such door"))')
   holds(work, run(work), 1, err="there is no such door")

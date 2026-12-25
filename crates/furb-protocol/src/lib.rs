@@ -66,7 +66,7 @@
 //! `{"key": k, "to": agent, "say": text, "about": place, "for": reader}`, `{"key": k, "to": agent, "ask": text, "answer_type": "str"}` and `{"key": k, "to":
 //! agent, "stop": name}` are events. A stop with no name ends all that goes on in every agent, and `{"kept": k, "text": t}` names it. An ask with
 //! `"first_programs": [programs]`, or with a type that calls something, takes the right of a command, since it runs code with no model between. `{"key": k,
-//! "to": agent, "answer": name, "value": v}` answers a question to people.
+//! "to": agent, "answer": name, "value": v}` answers a question to people, and with `"why": text` in the place of `value` the agent reads why nobody answers it.
 //!
 //! What a person says or asks goes to the agent of the line, which is where he stands, unless it begins with a name, as `@kits are the tests red?`. Then it
 //! goes to the living agent `kits`, without the name, else to the person of that name, or to everybody as `@everyone`, which a row names `@people`, as `for`
@@ -314,8 +314,8 @@ pub enum What<'a> {
   Event(String, Option<Cow<'a, str>>),
   /// A message or an ask. Whom it is for is open until somebody looked at the name in front of it.
   Said(Words<'a>),
-  /// An answer to an ask of the agent to people, such as `ask7`.
-  Answer(Cow<'a, str>, &'a RawValue),
+  /// An answer to an ask of the agent to people, such as `ask7`, or why it gets none.
+  Answer(Cow<'a, str>, Result<&'a RawValue, Cow<'a, str>>),
 }
 
 /// How an agent that nobody needs now goes.

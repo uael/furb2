@@ -114,11 +114,7 @@ fn ago(at: f64) -> String {
 }
 
 /// Keep for which folder a session stands, since its name does not say it.
-pub(crate) fn keep(here: &Here) -> Result<()> {
-  put(&here.site.session, &here.site.folder)
-}
-
-fn put(session: &Path, folder: &Path) -> Result<()> {
+pub(crate) fn put(session: &Path, folder: &Path) -> Result<()> {
   // The path comes last: until it stands, the next start finds that this folder moved and does all of it again.
   for (file, bytes) in [(MARK, mark(folder).unwrap_or_default().as_bytes()), (FOLDER, folder.as_os_str().as_encoded_bytes())] {
     let path = session.join(file);
@@ -182,7 +178,7 @@ pub(crate) fn follow(here: &Here) -> Result<()> {
     }
   }
   here.site.end()?;
-  keep(here)
+  put(own, &here.site.folder)
 }
 
 /// Whether the daemon of a session goes on when the process that started it is gone.

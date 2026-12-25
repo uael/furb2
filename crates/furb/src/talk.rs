@@ -170,7 +170,7 @@ pub(crate) fn rollback(here: &Here) -> Result<()> {
 const TRIES: u64 = 8;
 
 /// Give one task to a session of its own in this folder, and print its answer. What happens goes to stderr. A question to a person is asked at
-/// the terminal, and ends a run that has none, since nobody is there. Nothing of it runs once this returns, or stderr says what could not be ended, and when this process is killed, its daemon stops each job and ends.
+/// the terminal, and in a run that has none its agent reads that nobody is there. Nothing of it runs once this returns, or stderr says what could not be ended, and when this process is killed, its daemon stops each job and ends.
 pub(crate) fn run(model: Option<&str>, kind: Option<&str>, text: &str) -> Result<()> {
   let task = key();
   let id = task.get(..8).unwrap_or(&task).to_owned();
@@ -220,27 +220,23 @@ pub(crate) fn stop_jobs(session: &Path) -> io::Result<()> {
   got
 }
 
-/// Put a question to the person at this terminal, and give his answer to the agent that asked. Without a person here it gives false.
-fn answers(here: &Here, agent: &str, name: &str, [kind, text]: [&str; 2]) -> io::Result<bool> {
-  if !(io::stdin().is_terminal() && io::stderr().is_terminal()) {
-    return Ok(false);
-  }
+/// Put a question to the person at this terminal, and give his answer to the agent that asked, or say to it that nobody is there.
+fn answers(here: &Here, person: bool, [agent, name, kind, text]: [&str; 4]) -> io::Result<()> {
   let form = if kind == "str" { String::new() } else { format!("\n[{kind}]") };
   tell(&format!("{agent} asks: {text}{form}"))?;
   loop {
-    write!(io::stderr(), "> ")?;
+    write!(io::stderr(), "{}", if person { "> " } else { "nobody is there to answer, so it decides by itself\n" })?;
     let mut typed = String::new();
-    if io::stdin().read_line(&mut typed)? == 0 {
-      return Ok(false);
-    }
+    let alone = !person || io::stdin().read_line(&mut typed)? == 0;
+    let why = alone.then_some("nobody is there to answer. Decide by yourself, and say in your answer what you chose and why");
     let typed = typed.trim();
     let value = if kind == "str" { typed.into() } else { serde_json::from_str(typed).unwrap_or_else(|_| Value::from(typed)) };
-    let given = said(&mut Daemon::new(&here.site, false), &json!({"key": key(), "to": agent, "answer": name, "value": value}), |_| Ok(()));
-    let Err(why) = given else { return Ok(true) };
+    let given = said(&mut Daemon::new(&here.site, false), &json!({"key": key(), "to": agent, "answer": name, "value": value, "why": why}), |_| Ok(()));
+    let Err(why) = given else { return Ok(()) };
     tell(&format!("furb: {why}"))?;
     // Another value helps only where this one is of a wrong type. Somebody else can have answered it meanwhile, and a question that comes again holds up the run.
     if !why.0.contains(&format!(" is no {kind}")) {
-      return Ok(true);
+      return Ok(());
     }
   }
 }
@@ -270,13 +266,18 @@ fn happened(here: &Here, line: &Value, fault: &mut String, known: &mut BTreeSet<
     _ if at("/undone").is_string() => format!("a step was undone: {}", word("/undone")),
     // An ask that only says how an agent stands, such as that it plans, waits for nobody when it says that the work goes on.
     (true, "ask") if word("/said/2").starts_with('@') && *at("/said/5/0/goes") != true => {
-      let ask = format!("ask{}", word("/row"));
+      let (agent, ask, text) = (word("/agent"), format!("ask{}", word("/row")), word("/said/4"));
+      let person = io::stdin().is_terminal() && io::stderr().is_terminal();
       // After a cut link main gives its last rows once more, with what was shown.
-      if !known.insert(format!("{} {ask}", word("/agent"))) || answers(here, &word("/agent"), &ask, [&word("/said/3"), &word("/said/4")])? {
+      if !known.insert(format!("{agent} {ask}")) {
         return Ok(());
       }
+      // Who cannot go on, also after some such answers that brought nothing new, or waits for a person has nothing to decide by himself.
+      if person || !at("/said/5/0/state").is_string() && !text.contains(" cannot go on: ") {
+        return Ok(answers(here, person, [&agent, &ask, &word("/said/3"), &text])?);
+      }
       let after = if fault.is_empty() { String::new() } else { format!("\nThe last fault: {fault}") };
-      return Err(Fault(format!("it asks a person, and nobody is there: {}{after}", word("/said/4"))));
+      return Err(Fault(format!("it asks a person, and nobody is there: {text}{after}")));
     }
     (true, "bash") => format!("$ {}", word("/said/2")),
     (true, "read" | "write" | "answer" | "stop") => format!("{kind} {}", word("/said/2")),

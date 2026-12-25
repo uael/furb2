@@ -5,8 +5,10 @@ def cutask(s):
   home = s.folder.parents[2] / f"furb-{os.getpid()}q"  # a session of a run has a longer name, and the path of its socket has a bound
   shutil.copytree(s.folder / "h", home, ignore=shutil.ignore_patterns("sessions"))
   env = s.env | {"FURB_HOME": str(home)}
-  (home / "kits/scripted/words").write_text("""kid = await start_agent('kid', first_programs=["await bash('until [ -e go ]; do sleep 0.1; done')\\nawait ask(str, 'Which color?', '@people')"])
-answer(await ask(str, 'go on', kid))""")
+  (home / "kits/scripted/words").write_text("""if me.name == 'kid': answer('blue')
+else:
+  kid = await start_agent('kid', first_programs=["await bash('until [ -e go ]; do sleep 0.1; done')\\nawait ask(str, 'Which color?', '@people')"])
+  answer(await ask(str, 'go on', kid))""")
   run = subprocess.Popen([s.program, "run", "go"], cwd=s.work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
   other = None
   def held(kind):
@@ -27,7 +29,7 @@ answer(await ask(str, 'go on', kid))""")
     run.send_signal(signal.SIGCONT)
     try: out, told = run.communicate(timeout=60)
     except subprocess.TimeoutExpired: law(False, "after a cut the run waits for an answer to a question that it never showed")
-    law(run.returncode == 1 and "nobody is there: Which color?" in told, "after a cut the run ends with", run.returncode, out, told[-900:])
+    law((run.returncode, out) == (0, "blue\n") and "kid asks: Which color?\nnobody is there" in told, "after a cut the run ends with", run.returncode, out, told[-900:])
   finally:
     run.send_signal(signal.SIGCONT); run.kill()
     if other: other.kill(); other.wait()

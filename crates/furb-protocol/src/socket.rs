@@ -43,6 +43,7 @@ struct Line<'a> {
   answer_type: Word<'a>,
   first_programs: Vec<Word<'a>>,
   value: Option<&'a RawValue>,
+  why: Option<Word<'a>>,
   before: Option<&'a RawValue>,
   #[serde(borrow, flatten)]
   act: Option<Act<'a>>,
@@ -235,7 +236,7 @@ impl Caller {
         let text = short.map_or(text, Cow::Owned);
         What::Event(said(&("command", who, &text)), Some(text))
       }
-      Some(Act::Answer(Word(name))) => What::Answer(name, line.value.unwrap_or(RawValue::NULL)),
+      Some(Act::Answer(Word(name))) => What::Answer(name, line.why.map_or(Ok(line.value.unwrap_or(RawValue::NULL)), |Word(why)| Err(why))),
       Some(Act::Stop(Word(name))) if name.is_empty() => What::Stop,
       Some(Act::Stop(Word(name))) => What::Event(said(&("stop", name)), None),
       Some(Act::Choose(_)) => What::Choose,
