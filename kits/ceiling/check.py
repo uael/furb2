@@ -112,16 +112,18 @@ def keeps(texts, Walk):
 SCENES = {"one bound leaves the other": keeps, "an agent has a ceiling": bound, "each window reads what is used of it": told, "it reads how much is left": warned, "a bound for another agent": given}
 
 def bounded(w):
-  """Beside the model stands what is used of the bound, after each reply and a restart. A press gives another one, and what is no number is told."""
+  """Beside the model stands what is used of the bound, after each reply and a restart. A press gives another one, also before the window knows the session, and what is no number is told."""
+  import subprocess
   script, settings = w.base / "home/kits/script/script.py", w.base / "home/furb.toml"
   said = script.read_text(); assert said.count('"used": 1000') == 1, "the script tells its price at another place"
   script.write_text(said.replace('"used": 1000', '"used": 1000, "usd": 2.25'))
   w.until("to main +script"); w.kill(); settings.write_text(settings.read_text() + "kits.ceiling.on = true\n"); w.open()
   w.until("to main +script"); w.type("/budget 5\r"); w.until(r"to main +script.* \$0\.00 of \$5\.00")
   w.type("Go\r"); w.until(r"to main +script.* \$2\.25 of \$5\.00")
-  w.rest(1.5); w.kill(); w.open(); w.until(r"to main +script +default effort +\$2\.25 of \$5\.00")
-  w.rest(1)  # a window that opens takes no press in its first quarter of a second
-  w.press(*w.find(r"\$2\.25 of")); w.until("How many dollars may main spend"); w.type("much\r"); w.until("much is no number of dollars")
+  w.rest(1.5); w.kill(); subprocess.run(["pkill", "-STOP", "-f", f"serve {w.room}"])  # the page of the window before stands, and the session says nothing yet
+  try: w.open(); w.until(r"to main +script.* \$2\.25 of \$5\.00"); w.press(*w.find(r"\$2\.25 of")); w.rest(0.5)
+  finally: subprocess.run(["pkill", "-CONT", "-f", f"serve {w.room}"])
+  w.until("How many dollars may main spend"); w.type("much\r"); w.until("much is no number of dollars")
   w.press(*w.find(r"\$2\.25 of")); w.until("How many dollars may main spend"); w.type("4\r"); w.until(r"to main +script.* \$0\.00 of \$4\.00")
   w.type("More\r"); w.until(r"to main +script.* \$2\.25 of \$4\.00"); w.type("More\r"); w.until(r"main spent \$4\.50 of the \$4")
 

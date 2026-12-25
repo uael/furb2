@@ -1813,7 +1813,7 @@ def edits():
   if not turned(): do("editor", draft.text)
 @on("edited")
 def _(said):
-  if said != draft.text: change(0, len(draft.text), said)
+  if said != draft.text: change(0, len(draft.text), said); save()  # the file with it goes
 @key("left")
 def _(): draft.caret = beside(draft.text, draft.caret, -1)
 @key("alt+left", "ctrl+left", "alt+b")

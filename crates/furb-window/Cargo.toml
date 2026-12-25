@@ -16,6 +16,7 @@ furb-machine = { workspace = true }
 furb-protocol = { workspace = true }
 futures-executor = { version = "0.3", default-features = false, features = ["std"] }
 indexmap = "2"
+notify = "9"
 rustix = { workspace = true, features = ["event", "fs", "process", "stdio", "termios"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

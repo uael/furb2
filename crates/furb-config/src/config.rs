@@ -77,7 +77,7 @@ pub(crate) struct Config {
   pub(crate) kits: Vec<Kit>,
   wrong: Vec<Wrong>,
   /// Each file and folder that was read, as it stood before.
-  stamps: Vec<Stamp>,
+  pub(crate) stamps: Vec<Stamp>,
   machine: String,
   /// The folder that this one is a worktree of. What the person set for that one counts here too.
   origin: Option<PathBuf>,

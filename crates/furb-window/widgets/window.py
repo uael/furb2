@@ -1282,10 +1282,10 @@ def draw():
   gap, me.quiet = me.quiet, None
   if gap and not me.dirty and me.now < (next_ := min(me.then or 1e300, me.drawn + gap)): me.due = min(me.due or 1e300, next_); return None  # what others write and what is as before shows with the next frame
   me.frame, opens = {}, not me.whole and me.now - me.began < 1
-  waits = not me.whole and me.now - me.began < 10 and dialogs
-  hands = "wait" if waits else "" if all(map(lasts, dialogs)) else "full"  # his keys wait for their view, or a newer build cuts in
+  early = not me.whole and me.now - me.began < 10
+  hands = ("wait" if dialogs else "early") if early else "" if all(map(lasts, dialogs)) else "full"  # his keys wait for their view, a press for the past, and a newer build for him
   if hands != me.hands: me.hands = hands; do("hands", hands)
-  if opens or waits: again(me.began + (1 if opens else 10) - me.now)
+  if opens or early: again(me.began + (1 if opens else 10) - me.now)
   if opens and me.back and not me.held: return None  # what stands on the screen stays until the page is here
   try:
     tree = drawn()

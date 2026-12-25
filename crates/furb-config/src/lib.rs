@@ -174,6 +174,9 @@ impl Config {
   /// Whether a file or a folder changed since it was read, as [`changed`](Self::changed) says it.
   pub fn stale(&self) -> bool { self.0.stale() }
 
+  /// Each file and folder that was read, also one that is not there, for who lets the system tell of a change.
+  pub fn stands_on(&self) -> impl Iterator<Item = &Path> { self.0.stamps.iter().map(|(path, _)| path.as_path()) }
+
   /// Whether one of these files changed since, for who asks again and again.
   ///
   /// What stands beside a built program counts as it was: a newer furb comes in a folder of its own, and who changes a text there by hand says so.

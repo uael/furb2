@@ -3,16 +3,17 @@ use super::{UNDER, now};
 use crate::{Fault, List, Result};
 use bumpalo::Bump;
 use rustix::{io::{self as calls, Errno}, termios::{self, InputModes, LocalModes, OptionalActions, OutputModes, Termios}};
-use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}};
+pub(super) use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM, SIGUSR1}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}, low_level::raise};
 use std::{borrow::Cow, collections::BTreeSet, env, fmt::{self, Display}, io::{self, IsTerminal as _, Stdin, Stdout, Write as _}, mem, os::unix::net::UnixStream};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
-/// their names and with their release, then whether it took that, its own name, and whether it reports by OSC 7501 what a program waits for.
+/// their names and with their release, then its own name, and whether it reports by OSC 7501 what a program waits for.
 /// Takes the second screen of the terminal, with nothing on it.
 const SCREEN: &str = "\x1b[?1049h\x1b[2J";
-const ENTER: &str = "\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[?u\x1b[>q\x1b]7501;?\x1b\\";
+const ENTER: &str = "\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[>q\x1b]7501;?\x1b\\";
 const LEAVE: &str = "\x1b]2;\x07\x1b]22;\x1b\\\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
-const PAPER: &str = "\x1b]11;?\x1b\\";
+/// Asks whether it took that release, and for the color of its paper.
+const ASKS: &str = "\x1b[?u\x1b]11;?\x1b\\";
 /// How each terminal names itself that draws an image in the place of the signs that stand for it. Another one that knows images shows these signs.
 const DRAWS: [&str; 3] = ["kitty(", "ghostty ", "rex "];
 /// The bytes of an image that one sequence may hold.
@@ -40,7 +41,6 @@ pub(crate) struct Term {
   rest: Rest,
   /// Whether it tells the person itself what a program waits for, by OSC 7501.
   reports: bool,
-  keys: Keys,
   /// The images that it holds, by their numbers, when it draws them.
   images: Option<BTreeSet<u32>>,
   /// What goes before the next frame: a clear of the screen, once the page of the window before stands there.
@@ -53,14 +53,6 @@ struct Rest {
   bytes: Vec<u8>,
   /// When the first of them came, or the last one of a paste.
   since: f64,
-}
-
-/// What it tells of a key.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Keys {
-  Down,
-  /// Also when it goes up.
-  Both,
 }
 
 /// What came from the terminal.
@@ -103,7 +95,7 @@ impl Term {
   pub(crate) fn enter() -> Result<Self> {
     let stdin = io::stdin();
     let (hears, tells) = UnixStream::pair().map_err(Fault::at("the signals"))?;
-    let ends = SignalDelivery::with_pipe(hears, tells, SignalOnly, [SIGHUP, SIGINT, SIGTERM]).map_err(Fault::at("the signals"))?;
+    let ends = SignalDelivery::with_pipe(hears, tells, SignalOnly, [SIGHUP, SIGINT, SIGTERM, SIGUSR1]).map_err(Fault::at("the signals"))?;
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
@@ -115,26 +107,25 @@ impl Term {
     }
     let mut raw = was.clone();
     raw.make_raw();
-    let mut term = Self { stdin, stdout: io::stdout(), ends, was, rest: Rest::default(), reports: false, keys: Keys::Down, images: None, clears: "" };
+    let mut term = Self { stdin, stdout: io::stdout(), ends, was, rest: Rest::default(), reports: false, images: None, clears: "" };
     termios::tcsetattr(&term.stdin, OptionalActions::Now, &raw).map_err(at)?;
     if !held || env::var_os(UNDER).is_none() {
       term.write(SCREEN)?;
     }
     term.write(ENTER)?;
-    term.ask()?;
     Ok(term)
   }
 
-  /// Ask for the color of the paper, which comes as an input.
+  /// Ask for what each new sandbox must hear, which comes as inputs: whether it tells the release of a key, and the color of the paper.
   pub(crate) fn ask(&mut self) -> Result<()> {
-    self.write(PAPER)
+    self.write(ASKS)
   }
 
   pub(crate) fn stdin(&self) -> &Stdin {
     &self.stdin
   }
 
-  /// It has something to read once a signal asks the window to end.
+  /// It has something to read once a signal asks the window to end, or wakes it for a text that changed.
   pub(crate) fn ends(&self) -> &UnixStream {
     self.ends.get_read()
   }
@@ -142,11 +133,6 @@ impl Term {
   pub(crate) fn size(&self) -> (usize, usize) {
     let size = termios::tcgetwinsize(&self.stdin);
     size.ok().filter(|size| size.ws_col > 0).map_or((80, 24), |size| (usize::from(size.ws_col), usize::from(size.ws_row)))
-  }
-
-  /// Whether it tells when a key goes up, as far as it said so yet.
-  pub(crate) fn releases(&self) -> bool {
-    self.keys == Keys::Both
   }
 
   /// The width and the height of a cell in pixels, for a terminal that draws images.
@@ -205,7 +191,7 @@ impl Term {
 
   /// What was typed, where `came` says that there is more to read. Nothing says that the terminal is gone, or that a signal ends the window.
   pub(crate) fn read<'a>(&mut self, came: bool, arena: &'a Bump) -> Option<List<'a, Input<'a>>> {
-    if self.ends.pending().next().is_some() {
+    if self.ends.pending().any(|one| one != SIGUSR1) {
       return None;
     }
     let mut bytes = [0; 1 << 14];
@@ -218,7 +204,6 @@ impl Term {
     for input in &got {
       match input.what {
         "reports" => self.reports = true,
-        "releases" => self.keys = Keys::Both,
         "draws" => drop(self.images.get_or_insert_default()),
         _ => {}
       }
