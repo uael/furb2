@@ -2,6 +2,7 @@
 draft, held = state("draft", text="", caret=0), state("aside")
 moments, backs, firsts = {}, {}, {}  # what people said, by agent and row, each going back of an agent, and the first item of what was left
 changed_by = {}  # what the commands of an agent changed between two of its replies, by its row, as the kit told it when it kept the files
+puts = {}  # since when the files of an agent come back, or 0 once they did, with the row of the command that asked for it: the same rows are heard again when a page of the log comes
 pressed = types.SimpleNamespace(at=0.0, row=None)  # when esc was pressed, and what a press in a folded row takes back
 
 @on("line")
@@ -11,8 +12,11 @@ def heard(said):
     agent, row, words = f["agent"], f["row"], f["said"]
     if f.get("undone") and changed_by.pop((agent, row), None): by_.key = None  # a step can be undone after it was seen
     elif words[0] == "done" and words[2] and isinstance(words[2], list) and str(words[2][-1])[:20] == "changed by commands\n" and not f.get("undone"): changed_by[agent, row] = words[2][-1]
+    by = puts.get(agent, (0, 0))[1]
+    if row > by and (f.get("undone") or words[0] == "reply" or words[0] == "say" and words[3] == f"command{by}"): puts[agent] = 0, by
     if f["cause"] or f.get("undone"): continue
     match words:
+      case ["command", *_, line] if row > by and re.match(r"/rewind \w*\d", line) and not re.search(" (files=no|copy=)", line): puts[agent] = f["at"], row
       case ["message", who, to, _, text] if who[:1] == "@" and to != "@people": moments[agent, row] = f["at"], who[1:], text, who == "@" + me.who
       case ["ask", _, _, text, _, who] if who[:1] == "@": moments[agent, row] = f["at"], who[1:], text, who == "@" + me.who
       case ["back", to, _, _, given]: backs.setdefault(agent, {})[row] = to, (given or {}).get("undo", row), (given or {}).get("files"); firsts.clear(); by_.key = None
@@ -256,6 +260,15 @@ async def rewind(line=""):
   if one.mine and words != " talk=no" and not draft.text:
     draft.text = (to or f"@{one.agent} " * (one.agent != me.first)) + one.text
     draft.caret, stays_.put = len(draft.text), draft.text
+
+@wrap("requests")
+def comes_back(below):
+  """What goes on while the files come back, once that takes longer than a moment: the agent says it only at the end, and what the kit runs for it stands nowhere."""
+  at = puts.get(view.agent, (0,))[0]
+  if not at: return below
+  if me.now - at < 1: again(1 - me.now + at); return below
+  again(1)
+  return column(text(*shine("Putting the files back"), (f"  {seconds(int(me.now - at))}", "dim"), lead="  ", cut=True), below)
 
 @wrap("foot")
 def hint(below):
