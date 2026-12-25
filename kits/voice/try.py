@@ -22,6 +22,7 @@ iPhone gives and takes its microphone, and Tailscale itself."""
 # when = "after"
 # on = "mac"
 # builds = true
+# split = 5
 # [tool.furb.voice-page]
 # when = "asked"
 # builds = true
@@ -47,7 +48,7 @@ from aiohttp import web
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path[:0] = [str(HERE), str(ROOT / "xtask/check")]
-import sound
+import kills, sound
 from kills import FURB, TMP
 
 BASE = TMP / f"furb-voice/{os.getpid()}"
@@ -211,12 +212,8 @@ class Yard:
       (self.home / "furb.toml").write_text((TMP / "furb-accounts/furb.toml").read_text() + f'\n[kits.voice]\non = true\nport = {self.port}\n'
         f'url = "http://127.0.0.1:{self.services.port}"\n[kits.openai]\nservices = [{{ name = "openrouter", key = {{ env = "FAKE_KEY" }} }}]\n')
     # The program stands in a build with its texts beside it, behind a link that a landing moves, as with the furb that a person starts.
-    build, self.ready = self.base / "build", self.base / "ready"
-    build.mkdir()
-    shutil.copy(FURB, build / "furb")
-    for part in "crates", "kits":
-      (build / part).symlink_to(BASE / "texts" / part)
-    self.ready.symlink_to(build)
+    self.ready = self.base / "ready"
+    self.builds("build", "crates", "kits")
     self.program = self.ready / "furb"
     self.env = {**{name: value for name, value in os.environ.items() if name != "FURB_ROOT"}, "FURB_HOME": str(self.home), "FAKE_KEY": "fake", "USER": "ada", "LOGNAME": "ada", "PATH": f"{self.base / 'bin'}:{os.environ['PATH']}"}
 
@@ -250,11 +247,18 @@ class Yard:
   def furb(self, *words):
     return subprocess.run([self.program, *words], cwd=self.room, env=self.env, capture_output=True, text=True, timeout=60).stdout
 
+  def builds(self, name, *parts):
+    """A build of furb with these texts beside it, to which the link leads from here on."""
+    (build := self.base / name).mkdir()
+    shutil.copy(FURB, build / "furb")
+    for part in parts:
+      (build / part).symlink_to(BASE / "texts" / part)
+    self.ready.unlink(missing_ok=True)
+    self.ready.symlink_to(build)
+
   def lands(self):
-    """The link leads to another build from here on, so the program of the session is no more where it was started."""
-    (self.base / "next").mkdir()
-    self.ready.unlink()
-    self.ready.symlink_to(self.base / "next")
+    """The link leads to another build from here on, whose texts are not there yet. On a Mac that program keeps the commands of the session, and none of them can ask it anything."""
+    self.builds("next")
 
   def told(self, name="told"):
     """Up to which entry the server is done with the log, once it took something that the agent said. With "got <client>": the last packet of that phone that it has."""
@@ -419,12 +423,14 @@ async def answers(yard, phone):
   assert phone.texts("furb") == ["There are forty two files."] and phone.seconds == 1, (phone.texts("furb"), phone.seconds)
   assert yard.services.read == [["fr_marie_neutral", "There are forty two files."]], yard.services.read
   assert yard.services.heard[0]["seconds"] > len(said) / 32000 - 0.5, "a part of what he said is lost"
+  await phone.speak(speech("And how many folders are there?"))
+  await until("the second answer", lambda: len(phone.told("rests")) == 2)
   await phone.drop()
   await yard.ends()
   await until("another server", yard.stands)
   await phone.call()
   await asyncio.sleep(2)
-  assert len(yard.services.read) == 1, "the answer is read twice"
+  assert len(yard.services.read) == 2, f"an answer is read twice: {yard.services.read}"
 
 
 async def quick(yard, phone):
@@ -493,11 +499,17 @@ async def news(yard, phone):
   await until("the news", lambda: "The door is red." in phone.texts("furb"))
   assert [words[2] for words in brought()] == ["news"] and "main: The red door is painted." in brought()[0][3], brought()
   yard.furb("say", "And the gate?")
-  await until("what is new", lambda: any("blue gate" in words[3] for words in yard.log("say", True, agent="main")))
+  told = lambda what: any(what in words[3] for words in yard.log("say", True, agent="main"))
+  await until("what is new", lambda: told("blue gate"))
+  yard.furb("say", "And the fence?")
+  await until("what came since", lambda: told("green fence"))
   await asyncio.sleep(4)
   await phone.speak(speech("So, how are you today my friend?"))
   await until("his words", lambda: len(brought()) == 2)
-  assert "blue gate" in brought()[1][2] and "red door" not in brought()[1][2] and "gate" not in brought()[1][3], brought()
+  assert "green fence" in brought()[1][2] and not re.search("red door|blue gate", brought()[1][2]) and "fence" not in brought()[1][3], brought()
+  await phone.speak(speech("And what else is there to say?"))
+  await until("his next words", lambda: sum(words[2].startswith("voice") for words in yard.log("message")) == 3)
+  assert len(brought()) == 2, f"news are brought again: {brought()}"
 
 
 def lates(phone): return [at for at, state in phone.states if state.get("is_") == "late"]
@@ -589,7 +601,7 @@ async def long(yard, phone):
   for at in range(0, len(said) + 96000, 2 * FRAME):
     await phone.send((said + bytes(96000))[at:at + 2 * FRAME])
     await asyncio.sleep(0.01)
-  await until("his words", lambda: phone.told("sent"))
+  await until("his words", lambda: yard.log("message"))  # the page has them a moment before the log
   heard = yard.services.heard
   assert len(said) / 32000 > 31 and len(heard) == 2 and heard[0]["seconds"] < 30.1, [len(said) / 32000, heard]
   assert abs(sum(one["seconds"] for one in heard) - len(said) / 32000) < 1.5, "a part of what he said is lost or stands twice"
@@ -908,7 +920,7 @@ async def off(yard, phone):
 FILES = ['say("There are forty two files.")']
 GIVE = 'got = await bash(re.search(r"curl [^\\"]+", [text for name, text in history if "about question" in name][-1])[0], "true")\n'
 CASES = {  # each with what is written down, and the programs of the agent that speaks and of the main one
-  answers: (["Count the files."], FILES), quick: (["Count the files."], FILES), long: (["In the first months", "and in the last ones."], FILES), nods: (["Tell me the story.", "Oui, d'accord."], [f"say({STORY!r})"]),
+  answers: (["Count the files.", "And the folders?"], [*FILES, 'say("There are six folders.")']), quick: (["Count the files."], FILES), long: (["In the first months", "and in the last ones."], FILES), nods: (["Tell me the story.", "Oui, d'accord."], [f"say({STORY!r})"]),
   beside: (["Count the files and", "run the tests and", "tell me.", "How are you?", "I got you."], ['say("It is done.")', 'say("Very well.")', 'say("Thank you.")']),
   behind: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', {"How are you?": ["answer", 'say("Very well.")'], "": ["result", 'say("There are forty two.")']}], ['answer("42")']),
   pauses: (["Count the files and", "then run the tests."], ['say("Both are done.")']),
@@ -921,8 +933,8 @@ CASES = {  # each with what is written down, and the programs of the agent that 
     ['answer("All four parts are done.")']),
   late: (["Count the files."], ['say("I count them.")\nask(str, "count the files", "main")', 'say("There are forty two.")'],
     ['await bash("until [ -e go ]; do sleep 0.2; done")\nanswer("42")']),
-  news: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("There are forty two.")', 'say("The door is red.")', 'say("Very well.")'],
-    ['say("The red door is painted.")\nanswer("42")', 'say("The blue gate is open.")']),
+  news: (["Count the files.", "How are you?", "What else?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("There are forty two.")', 'say("The door is red.")', 'say("Very well.")'],
+    ['say("The red door is painted.")\nanswer("42")', 'say("The blue gate is open.")', 'say("The green fence stands.")']),
   known: (["Clean the folder."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")'], ['a = call("ask", "@people", "None", "main begins work by itself: job1", [{"state": "jobs", "goes": True}])\na.by = None\nanswer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), again: (["Tell me the story."], [f"say({STORY!r})"]),
   ends: (["Tell me the story."], [f"say({STORY!r})"]), slow: (["Tell me the story."], [f"say({STORY!r})"]), taps: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']),
@@ -1446,7 +1458,8 @@ async def main(names):
     if good:
       await asyncio.to_thread(remove, BASE / name)
 
-  await asyncio.gather(*[one(known[name], name) for name in names or known], *[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)])
+  those = [*[(known[name], name) for name in names or known], *[(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)]]
+  await asyncio.gather(*[one(*this) for this in (those if names else kills.share(those))])
   watcher.cancel()
   return f"{bad} faults, see {BASE}" if bad else 0
 
