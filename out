@@ -1,0 +1,6 @@
+walks_all-1: holds (24.5 s, 45 of processor)
+reload_places: holds (38.5 s, 26 of processor)
+walks_all-2: holds (15.9 s, 33 of processor)
+example: holds (3.4 s, 3 of processor)
+run: holds (12.1 s, 7 of processor)
+taken: holds (144.9 s, 104 of processor)
