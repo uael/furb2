@@ -90,8 +90,10 @@ PLANTS = [
   ("a look at a scratch folder past its time gives nothing", "timeout=120, ok=None", "timeout=120"),
   ("each empty lock is looked at by itself", '[ "$size" -lt 1024 ] || ', ""),
   ("a build that nobody uses stays on the disk", '"$one"\ndone', '"$one.none"\ndone'),
-  ("a cache that is in use goes", " -o -type f -amin -360", ""),
-  ("the caches are looked for at each word", "  me.swept = now\n", ""),
+  ("a cache that is in use goes", " -o -type f -amin -$most", ""),
+  ("the caches are looked for at each word", "  me.eyed = now\n", ""),
+  ("a disk that is nearly full waits for the hour", "-lt 58593750", "-lt 0"),
+  ("a disk with room is looked through each ten minutes", 'elif [ "$due" = 1 ]', "elif true"),
   ("a scratch folder is emptied below its bound", "if left > most and used", "if used"),
   ("one that judges begins as any other", ' | ({"bare": True} if bare else {})', ""),
   ("nobody knows who made an agent", '"by": me.name, ', ""),
@@ -534,22 +536,28 @@ def bounded(texts, Walk):
   if looks(): return "what is over the bound again goes with no word of it"
 
 def swept(texts, Walk):
-  """A cache in a scratch folder goes once nobody built in it or read it for six hours, also that of an agent at rest. One in use stays, and so does all that no program can make again."""
+  """A cache in a scratch folder goes once nobody built in it or read it for six hours, also that of an agent at rest, and after one hour while the disk is nearly full. One in use stays, and so does all that no program can make again."""
   import os, pathlib, subprocess, tempfile, time
   w = Walk(texts, ["agents"]); w.step("created", "main", "haiku", {}); w.say("")
   looks = lambda: [words[0] for _, words in waiting(w, "bash") if "CACHEDIR.TAG" in words[0]]
   if looks(): return "a new session looks for caches"
-  w.now += 3601; w.say(""); w.say("")
-  if len(looks()) != 1: return f"after an hour it looks {len(looks())} times"
-  with tempfile.TemporaryDirectory() as room:
-    root, old = pathlib.Path(room), time.time() - 7 * 3600
-    for path in "rose/tmp/a b/target/CACHEDIR.TAG", "rose/tmp/a b/target/debug/door", "rose/tmp/a b/src", "rose/tmp/built/CACHEDIR.TAG", "rose/tmp/built/debug/door", "main/tmp/read/CACHEDIR.TAG", "main/tmp/read/door", "main/tmp/words", "main/jobs/CACHEDIR.TAG":
-      (root / path).parent.mkdir(parents=True, exist_ok=True); (root / path).write_text("x")
-    for one in [*root.rglob("*")][::-1]: os.utime(one, (old, old))
-    os.utime(root / "rose/tmp/built/debug/door", (old, time.time())); os.utime(root / "main/tmp/read/door", (time.time(), old))
-    subprocess.run(["bash", "-c", looks()[0]], env={**os.environ, "TMPDIR": f"{root}/main/tmp"}, check=True)
-    stays_ = sorted(str(one.relative_to(root)) for one in root.rglob("*") if one.is_file())
-  if stays_ != (wants := ["main/jobs/CACHEDIR.TAG", "main/tmp/read/CACHEDIR.TAG", "main/tmp/read/door", "main/tmp/words", "rose/tmp/a b/src", "rose/tmp/built/CACHEDIR.TAG", "rose/tmp/built/debug/door"]): return f"these stay: {stays_}, and not {wants}"
+  w.now += 601; w.say(""); w.say("")
+  if len(looks()) != 1: return f"after ten minutes it looks {len(looks())} times"
+  w.now += 3001; w.say(""); w.say("")
+  if len(looks()) != 2: return f"after an hour it looks {len(looks())} times"
+  between, hourly = looks()
+  kept = ["main/jobs/CACHEDIR.TAG", "main/tmp/read/CACHEDIR.TAG", "main/tmp/read/door", "main/tmp/words", "rose/tmp/a b/src", "rose/tmp/built/CACHEDIR.TAG", "rose/tmp/built/debug/door"]
+  every = sorted([*kept, "rose/tmp/a b/target/CACHEDIR.TAG", "rose/tmp/a b/target/debug/door"])
+  for command, free, hours, wants in (hourly, 90, 7, kept), (hourly, 90, 2, every), (between, 90, 7, every), (between, 50, 2, kept), (between, 50, 0.5, every):
+    with tempfile.TemporaryDirectory() as room, tempfile.TemporaryDirectory() as tools:
+      (disk := pathlib.Path(tools) / "df").write_text(f"#!/bin/sh\necho 'Filesystem 1024-blocks Used Available Capacity Mounted on'\necho '/dev/disk3s5 1942700360 1700000000 {free * 10 ** 9 // 1024} 96% /System/Volumes/Data'\n"); disk.chmod(0o755)
+      root, old = pathlib.Path(room), time.time() - hours * 3600
+      for path in every: (root / path).parent.mkdir(parents=True, exist_ok=True); (root / path).write_text("x")
+      for one in [*root.rglob("*")][::-1]: os.utime(one, (old, old))
+      os.utime(root / "rose/tmp/built/debug/door", (old, time.time())); os.utime(root / "main/tmp/read/door", (time.time(), old))
+      subprocess.run(["bash", "-c", command], env={**os.environ, "TMPDIR": f"{root}/main/tmp", "PATH": f"{tools}:{os.environ['PATH']}"}, check=True)
+      stays_ = sorted(str(one.relative_to(root)) for one in root.rglob("*") if one.is_file())
+    if stays_ != wants: return f"with {free} GB free and caches that rest for {hours} h these stay: {stays_}, and not {wants}"
   for given, most in ({"by": "main"}, 2), ({}, -1):
     w = Walk(texts, ["agents"]); w.kits["agents"][2] = {**w.kits["agents"][2], "scratch": most, "rest": -1}; w.step("kit", *w.kits["agents"]); w.step("created", "main", "haiku", given); w.say(""); w.now += 3601; w.say("")
     if looks(): return f"with {given} and a bound of {most} it looks for caches"

@@ -387,15 +387,18 @@ _SIZES = """cd "$TMPDIR" && ls -Atr | sed 's|^|./|' | tr '\\n' '\\0' | xargs -0 
 
 @on("message", "ask", "done")
 async def _sweeps(*_):
-  """Each hour the first agent clears the caches in the scratch folders of all, also of those at rest. A build folder of 1 to 5 GB for each try came to 17 GB at one agent within a day, before the bound above had said a word."""
-  now = loop().time(); me.swept = getattr(me, "swept", now)
-  if settings["scratch"] < 0 or "by" in me.given or now - me.swept < 3600: return
-  me.swept = now
-  await bash(_UNUSED, timeout=3000, ok=None)
+  """Each hour, and each ten minutes while less than 60 GB of the disk are free, the first agent clears the caches in the scratch folders of all, also of those at rest. A build folder of 1 to 5 GB for each try came to 17 GB at one agent within a day, before the bound above had said a word."""
+  now = loop().time(); me.swept, me.eyed = getattr(me, "swept", now), getattr(me, "eyed", now)
+  if settings["scratch"] < 0 or "by" in me.given or now - me.eyed < 600: return
+  me.eyed = now
+  if due := now - me.swept >= 3600: me.swept = now
+  await bash(f"due={due:d}\n{_UNUSED}", timeout=540, ok=None)  # over before the next look
 
-# What a program can make again bears CACHEDIR.TAG, as each `target` of cargo. One goes when nobody wrote a file in it or read one for six hours.
-_UNUSED = r"""cd "$TMPDIR/../.." && find ./*/tmp -mindepth 2 -maxdepth 6 \( -name .git -o -name node_modules \) -prune -o -name CACHEDIR.TAG -print 2>/dev/null | while IFS= read -r tag; do
-  one=${tag%/CACHEDIR.TAG}; [ -n "$(find "$one" -maxdepth 3 \( -mmin -360 -o -type f -amin -360 \) -print 2>/dev/null | head -1)" ] || rm -rf "$one"
+# What a program can make again bears CACHEDIR.TAG, as each `target` of cargo. One goes when nobody wrote a file in it or read one for six hours, or for one while the disk is nearly full. Two folders more in depth took 154 s in place of 65 and found 4 more of 89.
+_UNUSED = r"""cd "$TMPDIR/../.." || exit
+if [ "$(df -Pk . | awk 'NR == 2 { print $4 }')" -lt 58593750 ]; then most=60; elif [ "$due" = 1 ]; then most=360; else exit 0; fi
+find ./*/tmp -mindepth 2 -maxdepth 4 \( -name .git -o -name node_modules \) -prune -o -name CACHEDIR.TAG -print 2>/dev/null | while IFS= read -r tag; do
+  one=${tag%/CACHEDIR.TAG}; [ -n "$(find "$one" -maxdepth 3 \( -mmin -$most -o -type f -amin -$most \) -print 2>/dev/null | head -1)" ] || rm -rf "$one"
 done"""
 
 def _ended(created):
