@@ -76,7 +76,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 
 | Door | What it does |
 |---|---|
-| a public `def` or `async def` | a verb of each agent and a command of people, who write its arguments as `/name words key=value`. A name with `_` in front is yours alone |
+| a public `def` or `async def` | a verb of each agent and a command of people, who write its arguments as `/todo src` or `/todo folder=src`. A name with `_` in front is yours alone |
 | `COMMANDS = {"todo": "What it does"}` | what a person reads of it. `""` leaves it to agents, and `"/new"` leads there from an older name |
 | `WORDS = {"todo": {"folder": "folder"}}` | what fits an argument: a kind that a window completes, a list of values, or `""` for his own words |
 | `settings` | the values of now, with `settings["folder"]` for the place of the kit |
@@ -123,7 +123,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 |---|---|
 | `@widget("clock")` | `show("clock")` gives what this function gives. The same name again replaces the widget |
 | `@wrap("top")` | gets what stands there, which can be `None`, and gives something around it or in its place. `hide("top")` shows nothing there |
-| `@command` | a function that a person calls as `/name words`. Its first line is its help |
+| `@command` | the function is a command in this window, by its name. Its first line is its help |
 | `known_as("todo", "tasks")` | other words by which he finds a command |
 | `@key("ctrl+g")` | runs at a key. `False` passes the key on, and with `over=True` it comes before what has the keys |
 | `@click("bed")`, `@tip("bed")`, `@menu("bed")`, `@wheel("bed")` | what a press, a rest of the pointer, the second button and the wheel do on what was drawn with `on="bed 3"`. They get `"3"`, and the wheel its rows. A tip gives text, and a menu `[label, function]` pairs |

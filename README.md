@@ -55,7 +55,7 @@ if await ask(bool, f"Can this change lose data?\n{diff}", judge):
 
 **Several people can share a session.** Invite somebody into your session over SSH. You decide whether they may only read, or write messages too. Whoever can write to an agent can have it run commands as you, so give that only to people whom you would give a shell.
 
-**You can change furb while you use it.** Ask for "the open pull requests in the sidebar". furb writes a kit, which is a small Python plugin, and your open window loads it without a restart. Most of what comes with furb is a [kit](docs/kits.md) too, so you can turn it off, change it or replace it.
+**You can change furb while you use it.** Ask for "the open pull requests in the sidebar". furb writes a kit, which is a small Python plugin, and your open window loads it without a restart. Most of what comes with furb is a [kit](kits/README.md) too, so you can turn it off, change it or replace it.
 
 **You can read the whole prompt.** The first request of a new session has about 10,400 tokens, as Claude Sonnet counts them, against 18,400 in Claude Code and 2,500 in Pi. Four fifths of it are [the engine](crates/furb-agent/text/engine.py) and the kits that are on by default, and the rest is [the instructions](crates/furb-agent/text). The engine is the Python source of furb's own functions, which the model reads as their documentation. Your own `AGENTS.md` or `CLAUDE.md` and each kit that you add come on top. The window shows how many tokens each part takes.
 
@@ -165,7 +165,7 @@ git diff | furb run "Review this change. Reply with only the worst problem."
 | Skills and commands, including those from plugins | The files work unchanged. You call one with `$name` |
 | MCP servers of `.mcp.json`, of Claude Code and its plugins | They work unchanged once you turn on the kit: `furb config kits.mcp.on true` |
 | Your model and effort | Taken at the first start |
-| Hooks and permission rules | Not read, so your deny rules do not apply here. [guard](docs/settings.md#guard) can ask you before a command runs, and a [kit](docs/kits.md) can run code at each event |
+| Hooks and permission rules | Not read, so your deny rules do not apply here. [guard](docs/settings.md#guard) can ask you before a command runs, and a [kit](kits/README.md) can run code at each event |
 | `/resume` | `furb` in the same folder resumes its session. `/clear` starts over with an empty context, `furb sessions new` begins a second session, and `/sessions` lists them all |
 
 ## What a session survives
@@ -186,7 +186,7 @@ git diff | furb run "Review this change. Reply with only the worst problem."
 | find your way around the window | [The first hour](docs/start.md) |
 | look up a command | [Commands](docs/commands.md) |
 | see every setting and every kit | [Settings and kits](docs/settings.md) |
-| teach furb something new | [Write a kit](docs/kits.md) |
+| teach furb something new | [Write a kit](kits/README.md) |
 | call furb from a script, from CI or from another agent | [Drive furb](docs/drive.md) |
 | work on furb itself | [AGENTS.md](AGENTS.md), for people and for models |
 
@@ -194,4 +194,4 @@ git diff | furb run "Review this change. Reply with only the worst problem."
 
 furb sends no telemetry: what leaves your machine goes to the model that you chose, or is sent by a command or a kit that you use.
 
-**License.** furb is open source under [AGPL-3.0](LICENSE). You can use it at work, change it and host it for yourself, and what you write with it is yours. If you give a changed furb to others, or let them use it over a network, you publish your changes. A [kit](docs/kits.md) that you write can have [any license](LICENSE-KITS). The repository is called furb2 because this is the second furb, written from scratch.
+**License.** furb is open source under [AGPL-3.0](LICENSE). You can use it at work, change it and host it for yourself, and what you write with it is yours. If you give a changed furb to others, or let them use it over a network, you publish your changes. A [kit](kits/README.md) that you write can have [any license](LICENSE-KITS). The repository is called furb2 because this is the second furb, written from scratch.

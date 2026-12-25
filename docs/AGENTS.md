@@ -16,7 +16,7 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 
 ## The pages
 
-- For people `README.md`, `start.md`, `kits.md`, `drive.md`, and `llms.txt` names all. `pages.py --write` makes `settings.md` and `commands.md`, by a job of the owner each hour, so no landing has to. `measured.py --write` makes the charts from the runs in `xtask/bench`, and `pages` is red when they differ.
+- For people `README.md`, `start.md`, `drive.md` and `kits/README.md`, and `llms.txt` names all. `pages.py --write` makes `settings.md` and `commands.md`, by a job of the owner each hour, so no landing has to. `measured.py --write` makes the charts from the runs in `xtask/bench`, and `pages` is red when they differ.
 - Play each command of a page as it stands, in a new `HOME`, and once where it refuses. What a stranger lacks shows only there: with no `python3` in `PATH` furb was installed and could answer nothing.
 - Two bare readers who use other harnesses say what they do not believe. They leave at a number that differs from its table, at a claim with no figure, and where how it works stands before the gain. `evals` checks each sentence on a measure or another harness.
 - The film is one real run, `film.json`, drawn by `film.py` (92; a script of ours 45, since nobody believed it). It is made anew once a week at most, as each adds 2 MB for ever. Look at its frames as a stranger does.
@@ -30,9 +30,9 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 - One ask holds the whole share of an expert: he is asked for each open ask in turn, also where he cannot work yet.
 - Hold nothing because another session asks for a quiet machine: ask first for the word of the person behind it. Take what loads the machine to GitHub, and let the rest go on.
 - What ends a wait is asked each hour: a wish that begins "after" another one begins now, when its first step touches nothing of that one. A reading touches nothing.
-- A criterion that only reads files plays on main by `cargo xtask try HEAD --`, since the tree holds the open edits of others.
+- A check that only reads files plays on main and never in the tree, which holds the open edits of others: `git clone -q --shared --branch main . $TMPDIR/docs-try`, copy your files in, play it there. That took 73 s, where a `try` waited 449 s for its place.
 - `takes-over` and `one-check` hold only on files that stand still: one commit is the candidate, and nobody lands.
-- Before you tell a person a number of an expert, play it on the session that he uses: a page that came after 2 to 8 s stood empty for over 60 s an hour later, on a newer build, and he had read the first number.
+- Before you tell a person a number of an expert, play it on the session that he uses: a page that came after 2 to 8 s stood empty for over 60 s an hour later, on a newer build, and he had read the first number. With a share say what the whole is: 198 of 225 weak points sounded like nine tenths of his words, and all 225 had been picked as weak before.
 - Of many rows that a reader found, seek the one cause and send that, with the rows as examples.
 - A large reading: the best model reads whole, code counts that no row is missing, and a second reader of another maker judges with wrong places planted.
 

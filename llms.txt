@@ -7,7 +7,7 @@
 - [Drive furb](docs/drive.md): furb from a script, from CI or from another agent: `furb run`, `ask`, `say`, `watch`
 - [Commands](docs/commands.md): each command of the window and of the shell, made from the program
 - [Settings and kits](docs/settings.md): each setting with its default, made from the program
-- [Write a kit](docs/kits.md): a function, a command or a part of the window of your own
+- [Write a kit](kits/README.md): a function, a command or a part of the window of your own
 
 ## To work on furb itself
 

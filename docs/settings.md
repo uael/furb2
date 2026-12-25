@@ -21,7 +21,7 @@ You can say it to furb in your own words, open the form with `/config` or F6, ru
 
 ## Kits
 
-A kit is one power of furb: a folder with a little Python in it. You can turn each one off, change it, or put your own in its place: [write a kit](kits.md).
+A kit is one power of furb: a folder with a little Python in it. You can turn each one off, change it, or put your own in its place: [write a kit](../kits/README.md).
 
 | Kit | What it gives | At the start |
 |---|---|---|

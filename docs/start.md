@@ -52,7 +52,7 @@ Close the window. The work goes on. Open `furb` again, and it shows what happene
 
 ## 10. Make it yours
 
-Say what you miss: "Put the state of CI at the top of the window." furb writes a kit for it, and your open window loads it without a restart. [Write a kit](kits.md) says how that works.
+Say what you miss: "Put the state of CI at the top of the window." furb writes a kit for it, and your open window loads it without a restart. [Write a kit](../kits/README.md) says how that works.
 
 ---
 

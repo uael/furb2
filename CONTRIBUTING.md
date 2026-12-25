@@ -1,6 +1,6 @@
 # Contribute to furb
 
-How the repository is built, proved and landed stands in [AGENTS.md](AGENTS.md), for people and for models. For anything larger than a repair, open an issue first, so that nobody builds what is already under way. Something that only you need is better as a [kit](docs/kits.md): it needs nobody's yes, and it can have any license.
+How the repository is built, proved and landed stands in [AGENTS.md](AGENTS.md), for people and for models. For anything larger than a repair, open an issue first, so that nobody builds what is already under way. Something that only you need is better as a [kit](kits/README.md): it needs nobody's yes, and it can have any license.
 
 ## What you agree to
 
