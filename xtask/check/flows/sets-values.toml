@@ -18,7 +18,7 @@ steps = [
   "type=claude.fallback",
   "until=Fallback model +none",
   "keys=<enter>",
-  "type=opus",
+  "type=script",
   "keys=<enter>",
-  "until=Fallback model +opus",
+  "until=(?s)Fallback model +script\\b.*enter change",
 ]
