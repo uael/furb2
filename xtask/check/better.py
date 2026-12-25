@@ -19,7 +19,7 @@ A plain run measured all of them once: it took 13 minutes at a load of 200, nobo
 
 For furb-land: --feel <a folder with nothing but it>/furb-land 'Write below|Ask for a change' 'FURB_CONFIG_DIR={base}/conf' 'FURB_HOME={base}/furb' 'HOME={base}'. In a second folder it opens on its home page,
 which shows the second of these words. Play the two in turn, three times each: the start of furb alone went from 0.36 to 1.19 s with the load. Until 25 December its daemon was never ended and
-never counted, since it is known by the folder in which it works alone: its older numbers are those of a start beside it and of the memory of its window. An aspect that nobody measures is a loss that nobody sees: --feel had ended by a fault of its own for a day, and behind that furb took five times the memory of furb-land."""
+never counted, since it is known by the folder in which it works alone: its older numbers are those of a start beside it and of the memory of its window. A session of it opens from `<record>.snapshot`, and replays its whole record without that file: 95 to 263 s for two agents of 29 replies each at a load of 150 to 300, so look whether the file stands before you compare an opening. An aspect that nobody measures is a loss that nobody sees: --feel had ended by a fault of its own for a day, and behind that furb took five times the memory of furb-land."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["pyte", "tiktoken"]

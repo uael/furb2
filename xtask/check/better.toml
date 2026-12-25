@@ -47,7 +47,7 @@ spread = 0.05
 old = { value = 0.09, at = 2026-12-25, revision = "0.4.2", by = "--feel in the same minutes as furb, with its daemon, which older numbers left out" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'at rest ([\d.]+) %'
-last = { value = 0.26, at = 2026-12-25, revision = "77a06fc93", load = 179, by = "--feel. At GitHub on macOS 0.60" }
+last = { value = 0.34, at = 2026-12-25, revision = "f667ff0b4", load = 199, by = "--feel, two plays: 0.26 and 0.42. At GitHub on macOS 0.60" }
 owner = "window"
 
 [memory]
@@ -55,10 +55,10 @@ about = "Memory of the window and the daemon after one message"
 unit = "MB"
 better = "less"
 spread = 13
-old = { value = 63, at = 2026-12-25, revision = "0.4.2", by = "--feel in the same minutes as furb, with its daemon, which older numbers left out" }
+old = { value = 53, at = 2026-12-25, revision = "0.4.2", by = "--feel in the same minutes as furb, two plays: 63 and 43, with its daemon, which older numbers left out" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'after a message (\d+) MB'
-last = { value = 58, at = 2026-12-25, revision = "77a06fc93", load = 179, by = "--feel. At GitHub on macOS 54" }
+last = { value = 56, at = 2026-12-25, revision = "f667ff0b4", load = 199, by = "--feel, two plays: 58 and 54. At GitHub on macOS 54" }
 owner = "sessions"
 note = "bb778daab and a9af2872a took it from 284 to 147 to 203. 99 MB of the 284 were buffers of the window that were freed and that macOS keeps: MALLOC_LARGE (empty) of vmmap -summary"
 
@@ -70,7 +70,7 @@ spread = 0.5
 old = { value = 1.9, at = 2026-12-24, revision = "987c7b83c", by = "footprint of `run`: 33 MB, and 70 MB with 20 agents that wait" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'each more agent ([\d.]+) MB'
-last = { value = 2.5, at = 2026-12-25, revision = "77a06fc93", load = 179, by = "--feel, 45 s after 20 agents were asked for. At GitHub on macOS 0.9" }
+last = { value = 1.4, at = 2026-12-25, revision = "f667ff0b4", load = 199, by = "--feel, 75 s after 20 agents were asked for. At GitHub on macOS 0.9" }
 owner = "sessions"
 
 [disk]
@@ -101,11 +101,12 @@ note = "30 MB are the saved past of the window, which grows to 52 and 96 in a se
 about = "The largest session opens"
 unit = "s"
 better = "less"
-old = { value = 37, at = 2026-12-25, revision = "0.4.2", by = "a made session of 2 agents with 29 replies each, opened in turn with furb: 18 to 40 s at a load near 200, 207 and 263 s at one near 240, with 1 to 7 s of processor. The largest of the owner took 10 s from its saved image, and 137 to 194 s without" }
+old = { value = 10, at = 2026-12-22, revision = "13e0b5610", by = "the start of the host of the owner from its saved image. Without the image it took 137 to 194 s" }
 new = "python3 -B xtask/check/open.py"
 find = 'at work, .*open after ([\d.]+) s'
 long = "it holds a large session in memory"
-last = { value = 2.4, at = 2026-12-25, revision = "f9a83c53d", load = 243, by = "the same made session in turn with furb-land: 1.9 to 2.7 s, once 9.8, with 0.3 s of processor. The largest made one, 315 agents at work, took 11.7 s at GitHub on macOS with 3 cores, and 2.4 at rest" }
+last = { value = 11.7, at = 2026-12-25, revision = "acd7fede1", by = "at GitHub on macOS with 3 cores, 315 agents at work. At rest 2.4 s" }
+note = "With no saved image furb-land replays its record: a made session of 2 agents with 29 replies each took 133 s and 6.3 s of processor, furb 2.6 and 0.18, at the median of 6 pairs at a load of 150 to 300 (25 December). No play got furb-land to keep an image, so an opening from one was not compared"
 owner = "sessions"
 
 [open-memory]
@@ -153,7 +154,7 @@ about = "Moments of a day at which two judges who do not know which is which bot
 unit = "of 31 moments"
 better = "more"
 old = { value = 2, at = 2026-12-24, revision = "987c7b83c", by = "images of a real terminal by xtask/bench/duo.py, for two judges in turned order: agent, sessions-other. They parted on 1 more. In the first round it won 9 of 27, and ours 17" }
-last = { value = 28, at = 2026-12-24, revision = "690606642", by = "the same images, the ninth round" }
+last = { value = 30, at = 2026-12-25, revision = "aea1e2428", by = "all 31 moments on one build. The list of files after @ took one judge of two" }
 owner = "window"
 
 [motion]
