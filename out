@@ -1,0 +1,6 @@
+plants-2: holds (52.3 s, 67 of processor)
+plants-1: holds (53.8 s, 71 of processor)
+plants-3: holds (68.2 s, 92 of processor)
+older: holds (14.7 s, 17 of processor)
+commands: holds (19.2 s, 24 of processor)
+gone: holds (6.4 s, 1 of processor)
