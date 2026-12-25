@@ -270,9 +270,6 @@ pub struct Out<'a> {
 /// The kind of an event or of a call, which is its first word: `bash` for `["bash", "ls"]`.
 pub fn kind(said: &str) -> &str { events::kind(said) }
 
-/// Whether a call of this kind asks something of the world outside, so it stays open until that is done.
-pub fn asks(kind: &str) -> bool { events::asks(kind) }
-
 /// Files.
 impl Log {
   /// The log in this file with what its agent begins with. Where [`Log::leaves`] left that beside it and nothing changed since, the log stays closed until the
