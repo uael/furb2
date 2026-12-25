@@ -20,12 +20,12 @@ KITS, REPOS = HOME / 'kits', HOME / 'repos'
 OWN = pathlib.Path(__file__).resolve().parents[1]  # the kits that came with furb
 
 
-def git(*words, at=None, ok=(0,)):
+def git(*words, at=None, ok=(0,), who=('furb', 'furb@localhost')):
   # No git may ask for a password here, since nobody could answer.
   if at and not at.is_dir():
     sys.exit('%s is gone: uninstall what came from it, then install it again' % at)
   # What is written here, to put his change on a newer commit, bears no name of his.
-  who = dict(GIT_AUTHOR_NAME='furb', GIT_AUTHOR_EMAIL='furb@localhost', GIT_COMMITTER_NAME='furb', GIT_COMMITTER_EMAIL='furb@localhost')
+  who = {'GIT_%s_%s' % (one, what): said for one in ('AUTHOR', 'COMMITTER') for what, said in zip(('NAME', 'EMAIL'), who)}
   ran = subprocess.run(['git', *map(str, words)], cwd=at, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=dict(os.environ, GIT_TERMINAL_PROMPT='0', **who))
   if ran.returncode not in ok:
     sys.exit('git %s: %s' % (words[0], ran.stderr.strip()[-600:]))
@@ -218,9 +218,31 @@ def same_hands(clone):
 SHOWS = 60  # the lines of a change that a person reads in the question itself: more hides what he is asked
 
 
+def fenced(text, kind):
+  return '{0}{1}\n{2}\n{0}'.format('`' * max(3, 1 + max(map(len, re.findall('`+', text)), default=0)), kind, text)
+
+
+def by_file(diff):
+  """The lines of a change as a person reads them: each file with how many came and went, and nothing of how git writes it."""
+  said, left, rest = [], SHOWS, []
+  for part in re.split(r'(?m)^diff --git ', diff)[1:]:
+    head, *lines = part.split('\n')
+    at = next((n for n, line in enumerate(lines) if line.startswith('@@')), len(lines))
+    names = [line[6:] for line in lines[:at] if line[:6] in ('--- a/', '+++ b/')] or [head.rpartition(' b/')[2]]
+    rows = ['…' if line.startswith('@@') else line for line in lines[at + 1:] if line and line[0] != '\\']
+    new = ', new' * any(line.startswith('new file') for line in lines[:at]) + ', taken away' * any(line.startswith('deleted') for line in lines[:at])
+    told = '`%s`%s +%d -%d' % (names[-1], new, *(sum(row[0] == mark for row in rows) for mark in '+-'))
+    if left <= 0:
+      rest.append(told)
+      continue
+    said += [told, *[fenced('\n'.join(rows[:left]), 'diff')] * bool(rows), *['%d lines more stand there.' % (len(rows) - left)] * (len(rows) > left)]
+    left -= len(rows)
+  return said + ['Also changed: %s' % ', '.join(rest[:12]) + ' and %d more' % (len(rest) - 12) * (len(rest) > 12)] * bool(rest)
+
+
 def changes(clone, names, was, new):
   """What is new, for a person who decides on it: the commits, what the kit does now that it did not, and the lines."""
-  said = [git('log', '--reverse', '--format=- %s `%h`', was + '..' + new, at=clone)]
+  said = [git('log', '--reverse', '--format=- %s', was + '..' + new, at=clone)]
   for name in names:
     folder = installed(name)[name].resolve()
     top = '' if folder == clone.resolve() else str(folder.relative_to(clone.resolve())) + '/'
@@ -232,12 +254,8 @@ def changes(clone, names, was, new):
     more = [*(one for one in now['does'] if one not in before['does']), *('the program ' + one for one in now['programs'] if one not in before['programs']), *(one.replace('commands', 'commands of the shell') for one in now['acts'] if one not in before['acts'])]
     more and said.append('New in %s: %s.' % (now['title'], ', '.join(more)))
   base = git('merge-base', was, new, at=clone, ok=(0, 1)) or was
-  lines, repo = git('diff', '--no-color', '--no-ext-diff', base, new, at=clone).split('\n'), on_github(git('remote', 'get-url', 'origin', at=clone))
-  told = git('diff', '--shortstat', base, new, at=clone)
-  said.append('%s. %s' % (told, '[All of it at GitHub](%s/%s/compare/%s...%s)' % (look.WEB, repo, base, new) if repo else 'All of it: `git -C %s diff %s %s`' % (clone, base[:9], new[:9])))
-  shown = '\n'.join(lines[:SHOWS])
-  fence = '`' * max(3, 1 + max(map(len, re.findall('`+', shown)), default=0))
-  return '\n\n'.join(said + ['%sdiff\n%s\n%s' % (fence, shown, fence)] + ['%d lines more stand there.' % (len(lines) - SHOWS)] * (len(lines) > SHOWS))
+  repo = on_github(git('remote', 'get-url', 'origin', at=clone))
+  return '\n\n'.join([*said, *by_file(git('diff', '--no-color', '--no-ext-diff', base, new, at=clone)), '[All of it at GitHub](%s/%s/compare/%s...%s)' % (look.WEB, repo, base, new) if repo else 'All of it: `git -C %s diff %s %s`' % (clone, base[:9], new[:9])])
 
 
 def clones_of(name):
@@ -329,7 +347,7 @@ def main():
   does = given.pop('does')
   REPOS.mkdir(parents=True, exist_ok=True)
   with open(str(REPOS / '.lock'), 'w') as lock:
-    fcntl.flock(lock, fcntl.LOCK_EX)
+    fcntl.flock(lock, fcntl.LOCK_EX)  # one at a time
     try:
       {'asks': asks, 'install': install, 'news': news, 'upgrade': upgrade, 'holds': installed, 'uninstall': uninstall}[does](**given)
     except (OSError, tarfile.TarError) as no:

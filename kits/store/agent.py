@@ -1,11 +1,11 @@
 """store: make_kit() when a person wants a /command, which no def is, or more of furb."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/store/agent.py", span()) shows it.
-COMMANDS = {"install": "Add a kit from a repository. By owner/repo or any address of git, and it is on at once", **dict.fromkeys("make_kit upgrade uninstall".split(), "")}
-WORDS = {"install": {"repository": "", "kit": "", "version": "", "place": "", "seen": ""}}
-import ast, json, shlex, sys
+COMMANDS = {"install": "Add a kit from a repository. By owner/repo or any address of git, and it is on at once", "publish": "Give a kit to others. It becomes a repository at GitHub, after a look for keys and private paths", **dict.fromkeys("make_kit upgrade uninstall".split(), "")}
+WORDS = {"install": {"repository": "", "kit": "", "version": "", "place": "", "seen": ""}, "publish": {"name": "", "license": ["MIT", "Apache-2.0", "none"]}}
+import ast, json, shlex, sys, typing
 
-def _store(*words): return bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", *filter(None, words)]), timeout=300)
+def _store(*words, program="store"): return bash(shlex.join(["python3", "-B", f"{settings['folder']}/{program}.py", *filter(None, words)]), timeout=300)
 
 async def _here():
   """The folder of this session where furb looks first, so no other session of the project sees what this makes. An agent has a folder there by its name, which begins with no dot."""
@@ -94,13 +94,17 @@ async def _refused(name):
   """Why this kit, or one of all, does not run, once each agent of the session tried it."""
   return "\n".join(one for one in (await reload()).split("\nnot taken: ")[1:] if one.startswith(f"the kit {name}:" if name else "the kit "))
 
+async def _agrees(said, act):
+  """Whether a person lets it happen. What he presses says what it does."""
+  return await ask(typing.Literal[act, "Not now"], said.strip(), to="@people") == act
+
 async def install(repository, kit="", version="", place="mine", seen=""):
   """Bring a kit from a repository, as owner/repo or any address of git, and turn it on. kit names one of several there, and version a branch, a tag or a commit. place="session" tries it here alone.
   A person is asked before the first kit of somebody comes. seen is the commit whose page he read before he said so himself."""
   if place not in ("mine", "session"): raise Refused(f"a kit of a repository is on in each session, place='mine', or in this one, place='session', and not in {place}")
   if not (seen and hearer(asking.get()).who[:1] == "@"):
     why = (await bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", "asks", repository, *[f"--kit={kit}"] * bool(kit)]), timeout=60)).strip()
-    if why and not await ask(bool, why, to="@people"): raise Refused(f"{repository} is not installed, since a person said no")
+    if why and not await _agrees(why, "Install it"): raise Refused(f"{repository} is not installed, since a person said no")
   *notes, last = (await _store("install", repository, kit and "--kit=" + kit, version and "--version=" + version, seen and "--seen=" + seen)).strip().split("\n")
   one = json.loads(last); name = one["name"]
   if place == "session": await config(f"kits.{name}.on", "no", place="mine")  # its own kit.toml can turn it on for all
@@ -112,12 +116,26 @@ async def upgrade(name=""):
   """Take the newest commit of an installed kit, or of each, once a person has read what changes in it and said yes. What you changed in it stays on top."""
   new, _, said = (await _store("news", name)).partition("\n")
   if not new: return said.strip()
-  if not await ask(bool, said.strip(), to="@people"):
-    if hearer(asking.get()).who[:1] == "@": return "Nothing was taken, and what runs here stays as it is."
-    raise Refused("nothing was taken, since a person said no")
+  if not await _agrees(said, "Take it"): return _says_no("Nothing was taken, and what runs here stays as it is")
   took = (await _store("upgrade", name, "--seen=" + new)).strip()
   if why := await _refused(name): raise Refused(f"{took}\nWhat is new does not run, so the text before it runs on: {why}")
   return f"{took}\nWhat is new runs from now on."
+
+def _says_no(what):
+  """A person who said no to his own command reads what stands, and an agent that the work ends here."""
+  if hearer(asking.get()).who[:1] == "@": return f"{what}."
+  raise Refused(f"{what}, since a person said no")
+
+async def publish(name, license="MIT"):
+  """Make a kit that this person keeps for all his sessions a public repository of his account at GitHub, furb-NAME, which /kits then shows to everyone. He reads what goes out and says yes first. What it lacks is made: a README, the license that he names, a test at each push.
+  A key, a private path or a name of a person stops it, with its place. Repair that and call it again. A later call brings what changed since."""
+  words = name, f"--license={license}"
+  new, _, said = (await _store("looks", *words, program="publish")).partition("\n")
+  if not new: return said.strip()
+  if not await _agrees(said, "Publish it"): return _says_no(f"{name} stays here alone")
+  done = (await _store("goes", *words, "--seen=" + new, program="publish")).strip()
+  if why := await _refused(name): raise Refused(f"{done}\nIt does not run here any more: {why}")
+  return done
 
 async def uninstall(name):
   """Turn an installed kit off and take it away, with what its settings hold."""

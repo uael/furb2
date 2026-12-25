@@ -1,10 +1,10 @@
-"""Runs store.py on repositories of git in a folder of its own, with no network. Each case must hold, and each planted fault must break its case."""
+"""Runs store.py and publish.py on repositories of git in a folder of its own, with no network and no account. Each case must hold, and each planted fault must break its case."""
 # /// script
 # [tool.furb.store]
 # when = "after"
 # reads = ["kits/store"]
 # ///
-import fcntl, json, os, pathlib, shutil, subprocess, sys, tempfile
+import fcntl, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -41,7 +41,7 @@ class Place:
     self.git(at, 'commit', '--quiet', '-m', title)
     return str(at)
 
-  def words(self, *words): return [sys.executable, '-B', str(self.program), *words]
+  def words(self, *words): return [sys.executable, '-B', str(self.program.with_name('publish.py') if words[0] in ('looks', 'goes') else self.program), *words]
 
   def runs(self, *words, code=0, says=()):
     ran = subprocess.run(self.words(*words), env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
@@ -65,6 +65,22 @@ class Place:
     try_github.some(hub)
     self.env.update(hub.env)
     return hub
+
+  def publishes(self, files):
+    """A kit `tools` that ada keeps for all her sessions, and a GitHub that knows her. Her home is a folder here."""
+    hub = self.hub()
+    (self.base / 'people/ada').mkdir(parents=True)
+    self.env.update(hub.signs_in(), HOME=str(self.base / 'people/ada'))
+    self.kit = self.home / 'kits/tools'
+    for path, text in files.items():
+      (self.kit / path).parent.mkdir(parents=True, exist_ok=True)
+      (self.kit / path).write_text(text)
+    return hub
+
+  def goes(self, *words, **more):
+    """/publish of a person who says yes to what he reads."""
+    said = self.runs('looks', 'tools', *words)
+    return said, self.runs('goes', 'tools', *words, '--seen=' + said.split('\n')[0], **more)
 
   def looks(self, **asks):
     """What look.py says to the window, from the folder of a project."""
@@ -323,7 +339,7 @@ def before_an_upgrade(at):
   here = at.home / 'kits/pocket'
   text = (here / 'agent.py').read_text()
   hub.put('someone/furb-pocket', {'agent.py': text + 'def wallet():\n  return 1\n', 'more.sh': 'true\n'}, 'Add a wallet')
-  said = at.runs('news', 'pocket', says=['Take what is new in Pocket?', '- Add a wallet `', 'New in Pocket: /wallet, the program more.sh.', '/someone/furb-pocket/compare/', '+def wallet():'])
+  said = at.runs('news', 'pocket', says=['Take what is new in Pocket?', '- Add a wallet\n', 'New in Pocket: /wallet, the program more.sh.', '/someone/furb-pocket/compare/', '+def wallet():'])
   assert (here / 'agent.py').read_text() == text and at.looks()['came']['pocket']['base'][0] != said.split('\n')[0], 'it runs before he said so'
   hub.put('someone/furb-pocket', {'agent.py': 'third'}, 'third')
   at.runs('news')
@@ -397,7 +413,124 @@ def before_it_runs(at):
   assert (at.looks(kit='pocket')['kit']['place'], at.looks(kit='tools')['kit']['place'], [one['name'] for one in at.looks()['made']]) == ('mine', 'session', ['tools'])
 
 
-# Each case with the faults that it must see: what stands in store.py or look.py, and what takes its place.
+TOOLS = {'kit.toml': 'title = "Tools"\nabout = "Counts the lines of a file."\n[settings.most]\ntype = "number"\ndefault = 9  # lines\nabout = "How many | are shown"\n', 'agent.py': '"""tools: `await lines("a.py")` counts."""\n\nasync def lines(path):\n  """How many lines a file has"""\n  return await bash(f"wc -l {path}")\n', '__pycache__/a.pyc': 'x', 'count.sh': 'wc -l "$1"\n'}
+
+
+def published(at):
+  """A kit of his becomes a repository with all that others need, once he read it, and runs on here. Somebody else installs it from there."""
+  hub = at.publishes(TOOLS)
+  (at.kit / 'count.sh').chmod(0o755)
+  said, told = at.goes()
+  for one in 'Publish Tools for everyone, as ada/furb-tools?', '| Public at | [ada/furb-tools](', '| Your copy | `', '| `LICENSE` (MIT), `README.md`, `check.py`, a test at each push |', '/install ada/furb-tools place=session\n```\n', '/.drafts/tools.md`', 'No key, private path or name of yours':
+    assert one in said, (one, said)
+  there = hub.folder / 'ada/furb-tools'
+  for one in '| `/lines` | How many lines a file has |', '| `kits.tools.most` | `9` | How many \\| are shown |':
+    assert one in hub.git(there, 'show', 'main:README.md').decode(), one
+  assert hub.git(there, 'ls-files', '--', '.').decode() == '' and sorted(hub.git(there, 'ls-tree', '-r', '--name-only', 'main').decode().split()) == ['.github/workflows/check.yml', '.gitignore', 'LICENSE', 'README.md', 'agent.py', 'check.py', 'count.sh', 'kit.toml'], hub.git(there, 'ls-tree', '-r', 'main')
+  assert hub.git(there, 'log', '--format=%an %ae %cn %ce').decode() == 'ada 77+ada@users.noreply.github.com ada 77+ada@users.noreply.github.com\n' and b'100755' in hub.git(there, 'ls-tree', 'main', 'count.sh')
+  assert hub.repos['ada/furb-tools'].get('topics') == ['furb-kit'] and hub.repos['ada/furb-tools']['about'] == 'Counts the lines of a file.' and re.search(r'Copyright \(c\) 20\d\d ada\n', hub.git(there, 'show', 'main:LICENSE').decode())
+  came = at.looks()['came']['tools']
+  assert at.kit.is_symlink() and (at.kit / '__pycache__/a.pyc').is_file() and (came['repo'], came['owner'], bool(came['base'])) == ('ada/furb-tools', 77, True) and '/install ada/furb-tools' in told, (came, told)
+  at.env['FURB_HOME'] = str(at.base / 'theirs')
+  at.runs('install', 'ada/furb-tools', says=['"does": ["/lines"]'])
+  at.git(at.base, 'clone', '-q', str(there), 'furb-tools')
+  plays = subprocess.run(['uv', 'run', '-q', '--no-project', '-p', '3.15', 'python', '-B', str(HERE.parents[1] / 'xtask/check/kit.py'), str(at.base / 'furb-tools'), '--walks', '4'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, env=dict(os.environ, **{key: value for key, value in at.env.items() if key[:3] == 'GIT'}))
+  assert plays.returncode == 0 and '1 scenes' in plays.stdout, plays.stdout
+
+
+def published_again(at):
+  """What he changes later goes there as one commit with what he read, and none of his own commits, which can hold what he took out again."""
+  hub = at.publishes(TOOLS)
+  at.goes()
+  at.runs('looks', 'tools', says=['All of tools is at'])
+  for text in 'gone = "ghp_' + 'a1' * 20 + '"\n', TOOLS['agent.py'] + '# more\n':
+    (at.kit / 'agent.py').write_text(text)
+    at.git(at.kit, 'commit', '-qam', 'mine')
+  (at.kit / 'new.py').write_text('print(1)\n')
+  said, _ = at.goes(says=['is at '])
+  there = hub.folder / 'ada/furb-tools'
+  assert 'Bring what you changed in Tools to everyone?' in said and '`agent.py` +1 -0\n\n```diff\n' in said and '`new.py`, new +1 -0' in said and 'index ' not in said and '+# more' in said and '+print(1)' in said and 'README' not in said, said
+  assert hub.git(there, 'log', '--format=%s %ae', 'main').decode() == 'Change tools 77+ada@users.noreply.github.com\nPublish tools 77+ada@users.noreply.github.com\n' and at.git(at.kit, 'status', '--porcelain') == ''
+  (at.kit / 'new.py').write_text('print(3)\n')
+  at.git(at.kit, 'commit', '-qam', 'all of it is committed')
+  at.goes(says=['is at '])
+  assert hub.git(there, 'log', '--format=%s %ce', 'main').decode().split('\n')[0] == 'Change tools 77+ada@users.noreply.github.com' and b'print(3)' in hub.git(there, 'show', 'main:new.py'), 'his own commit goes out, with his address'
+  hub.git(there, 'reset', '-q', '--hard')
+  hub.put('ada/furb-tools', {'more.py': 'x'}, 'theirs')
+  (at.kit / 'new.py').write_text('print(2)\n')
+  at.runs('looks', 'tools', code=1, says=['/upgrade tools takes it first'])
+
+
+def kept_back(at):
+  """A key, a private path and a name stop it, each with its place, and no key is shown. His own word on a line lets that line go."""
+  hub = at.publishes(TOOLS)
+  hub.me['company'], home = '@engines', str(at.base / 'people/ada')
+  key = 'sk-' + 'ab12' * 8
+  for path, text, says in (('a.py', 'x\nk = "%s"\n' % key, '`a.py:2` holds a key of a service'), ('a.py', 'TOKEN = "%s"' % ('q9' * 12), '`a.py:1` holds what looks like a key'), ('a.py', 'https://ada:hunter2@host.example', 'a password in an address'), ('a.py', 'see /Users/bob/notes', 'a path of a person, `/Users/bob`'), ('a.py', 'write to bob@lovelace.org', 'an address of e-mail'),
+      ('a.py', 'By Ada Lovelace', 'holds your name'), ('a.py', 'for Engines alone', 'holds where you work'), ('a.py', 'ssh box.corp', 'a host of a private network'), ('.env', 'A=1', '`.env` holds secrets, by its name'), ('a.bin', '\0\1', '`a.bin` is no text'), ('big.txt', 'x' * 400_000, '`big.txt` has 400 kB')):
+    (at.kit / path).write_text(text)
+    at.runs('looks', 'tools', code=1, says=[says, 'tools stays here'])
+    ran = subprocess.run(at.words('looks', 'tools'), env=at.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    assert key not in ran.stdout and 'hunter2' not in ran.stdout and home not in ran.stdout, 'it shows the key'
+    (at.kit / path).unlink()
+  (at.kit / 'a.py').write_text('see /Users/bob/notes  # furb: public\n@wrap("top")\nname@example.com ada git@github.com:a/b\n')
+  (at.kit / 'shot.png').write_bytes(b'\x89PNG\0')
+  (at.kit / 'one.js').write_text('token.a-b/' * 39_999)  # the longest line that a file can have is looked through in a moment too
+  at.runs('looks', 'tools', says=['Look at `shot.png` yourself'])
+  (at.kit / 'link').symlink_to('/etc')
+  at.runs('looks', 'tools', code=1, says=['link is a link'])
+  (at.kit / 'link').unlink()
+  (at.kit / 'kit.toml').write_text('about = "What main made for this session"\n')
+  at.runs('looks', 'tools', code=1, says=['it says nothing to them yet'])
+  assert 'ada/furb-tools' not in hub.repos and not at.kit.is_symlink() and not (at.kit / 'README.md').exists()
+
+
+def cut_while_published(at):
+  """One that GitHub or a kill cut in the middle goes on, also after another change, and nothing is made twice. What changed after he read it waits."""
+  hub = at.publishes(TOOLS)
+  said = at.runs('looks', 'tools')
+  (at.kit / 'late.py').write_text('print("late")')
+  at.runs('goes', 'tools', '--seen=' + said.split('\n')[0], code=1, says=['is not what you read any more'])
+  assert 'ada/furb-tools' not in hub.repos and not (at.kit / 'README.md').exists()
+  gh = hub.folder / '.bin/gh'
+  whole = gh.read_text()
+  gh.write_text(whole.replace('["repo", "edit"]', '["none"]'))
+  said = at.runs('looks', 'tools')
+  for _ in range(2):
+    at.runs('goes', 'tools', '--seen=' + said.split('\n')[0], code=1, says=['gh repo edit'])
+  assert not at.kit.is_symlink() and 'topics' not in hub.repos['ada/furb-tools']
+  gh.write_text(whole)
+  (at.kit / 'late.py').write_text('print("later")')
+  at.goes()
+  assert at.kit.is_symlink() and hub.asked.count('POST /api/user/repos') == 1 and hub.git(hub.folder / 'ada/furb-tools', 'rev-list', '--count', 'main') == b'2\n' and hub.repos['ada/furb-tools']['topics'], hub.asked
+  at.kit.unlink()
+  at.runs('looks', 'tools', says=['All of tools is at'])
+  assert at.kit.is_symlink(), 'a kill between the last two steps left no kit'
+
+
+def not_his_to_publish(at):
+  """What came from somebody else, what is another repository by that name, a history that nobody looked through and a sign-in that may not: each says what to do, and changes nothing."""
+  hub = at.publishes(TOOLS)
+  at.runs('install', 'someone/furb-pocket')
+  at.runs('looks', 'pocket', code=1, says=['came from someone/furb-pocket'])
+  at.runs('looks', 'none', code=1, says=['no kit none stands in', 'make_kit('])
+  at.runs('looks', 'tools', '--license=mine', code=1, says=['GitHub knows no license mine'])
+  assert 'LICENSE`' not in at.runs('looks', 'tools', '--license=none')
+  hub.scopes = 'gist, repo'
+  at.runs('looks', 'tools', code=1, says=['gh auth refresh -s repo,workflow'])
+  hub.scopes = 'repo, workflow'
+  at.git(at.kit, 'init', '-q')
+  at.runs('looks', 'tools', code=1, says=['has a history of its own'])
+  shutil.rmtree(at.kit / '.git')
+  hub.put('ada/furb-tools', {'README.md': 'another'}, owner=77)
+  at.runs('looks', 'tools', code=1, says=['stands at GitHub already'])
+  at.env['PATH'] = str(at.base / 'none')
+  (at.base / 'none').mkdir()
+  (at.base / 'none/git').symlink_to(shutil.which('git'))
+  at.runs('looks', 'tools', code=1, says=['this needs gh'])
+
+
+# Each case with the faults that it must see: what stands in store.py, look.py or publish.py, and what takes its place.
 CASES = {
   one_kit: [("bare(parts[-1]) if", "parts[-1] if"), ("runs and print(", "None and print(")],
   one_of_several: [("    if new:\n      shutil.rmtree(clone)\n    elif", "    if new:\n      pass\n    elif"), ("not kit and len(folders) > 1", "False")],
@@ -427,18 +560,23 @@ CASES = {
   no_github: [("except (OSError, tarfile.TarError) as no:\n", "except ZeroDivisionError as no:\n"), ("except (OSError, tarfile.TarError) as no: got", "except ZeroDivisionError as no: got"), ("if no.code in (403, 429):", "if False:")],
   the_catalogue: [("    if old is None: raise\n    return old", "    raise"), ("if age < last: return old", "if False: return old"), ("except OSError: return {kit: files", "except OSError: return {} and {kit: files")],
   before_it_runs: [('for place, folder in ("session", session), ("project", project),', 'for place, folder in ("project", project), ("session", session),'), ('sha = those.pax_headers.get("comment", "")', 'sha = ""')],
-  two_at_once: [("fcntl.flock(lock, fcntl.LOCK_EX)", "pass")],
+  two_at_once: [("fcntl.flock(lock, fcntl.LOCK_EX)  # one at a time\n", "pass\n")],
+  published: [("one.chmod(0o755 if runs else 0o644)", "pass"), ("gh('repo', 'edit', repo, '--add-topic', look.TOPIC)", "pass"), ("at=folder, who=who)", "at=folder)"), ("*('--exclude=' + one for one in LEFT)", "*()"), ("w.step('kit', *w.kits[NAME])", "w.step('kit', *w.kits[NAME]); return 'broken'")],
+  published_again: [("== '|'.join((it['tip'], by, by, words))", "!= ''"), ("*(['-p', it['tip']] if it['tip'] else [])", "*[]"), ("if it['tip'] and not changed and it['again']:", "if False:")],
+  kept_back: [("if SAYS in line:", "if False:"), ("SECRET.search(path)", "False"), ("len(data) >= MOST", "False"), ("elif b'\\0' in data:", "elif False:"), ("if form.search(line)), '')", "if False), '')"), ("[*PRIVATE, *names.values()]", "[*names.values()]"), ("[*PRIVATE, *names.values()]", "PRIVATE"), ("if one.is_symlink() or one.is_dir():", "if False:"), ("endswith('made for this session')):", "endswith('x')):")],
+  cut_while_published: [("(head == it['tip'] or ", "("), ("if digest(it, tree) != seen:", "if False:"), ("if not it['stands']:", "if True:"), ("link.is_symlink() or link.symlink_to(clone)  # one", "None  # one")],
+  not_his_to_publish: [("!= me['login'].lower():", "== '':"), ("if may and not", "if False and not"), ("git('config', 'furb.publish', at=folder, ok=(0, 1)) != repo:", "False:"), ("if tip and not (", "if False and not ("), ("except FileNotFoundError:", "except ZeroDivisionError:")],
 }
 
 
 def broken(case, good='', wrong=''):
   """Why a case does not hold on the program, or on a copy with a fault."""
-  texts = {name: (HERE / name).read_text() for name in ('store.py', 'look.py')}
+  texts = {name: (HERE / name).read_text() for name in ('store.py', 'look.py', 'publish.py')}
   assert not good or sum(text.count(good) for text in texts.values()) == 1, 'the fault for %s has no place to stand: %s' % (case.__name__, good)
   with tempfile.TemporaryDirectory() as folder:
     try:
       case(Place(pathlib.Path(folder).resolve(), {name: text.replace(good, wrong) if good else text for name, text in texts.items()}))
-    except (AssertionError, OSError, ValueError) as no:
+    except (AssertionError, OSError, ValueError, subprocess.TimeoutExpired) as no:
       return '%s: %s' % (type(no).__name__, no)
 
 

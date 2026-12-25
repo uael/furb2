@@ -7,7 +7,7 @@ Run it after a build of furb. It plays the same again on copies of the kit with 
 # builds = true
 # reads = ["kits/store", "kits/compact", "xtask/check/kit.py"]
 # ///
-import os, pathlib, re, shutil, subprocess, sys
+import os, pathlib, re, shutil, subprocess, sys, traceback
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -50,7 +50,7 @@ def plays(s):
     asked = s.wait('question of /upgrade', 60, said)
     law('Take what is new in hails?' in asked['said'][4], 'the question', asked)
     law((was := s.command('/hail ada')) == before[0], 'what is new runs before the yes', was)
-    s.send({'key': key + 'y', 'to': 'main', 'answer': f"ask{asked['row']}", 'value': True})
+    s.send({'key': key + 'y', 'to': 'main', 'answer': f"ask{asked['row']}", 'value': 'Take it'})
     name = f"command{s.wait('its row', 60, lambda: next((x for x in s.seen if x.get('kept') == key), None))['row']}"
     return s.wait('answer to /upgrade', 60, lambda: next((x['entry']['said'][4] for x in s.seen if 'entry' in x and x['entry']['said'][:2] == ['say', name] and x['entry']['said'][3] == name), None))
 
@@ -139,6 +139,11 @@ def apart(s):
 def fails(name='', plays=plays):
   # Not by the words of the fault: a socket takes a path of 104 bytes on macOS, and a daemon that cannot open one shows no fault.
   s = Open('store%s' % (['', *PLANTED].index(name) or plays.__name__[0]))
+  s.last, send = None, s.send
+  def sends(line):
+    s.last = line
+    send(line)
+  s.send = sends
   try:
     if name:
       # A kit in the home of a person takes the place of the one that comes with furb.
@@ -152,7 +157,8 @@ def fails(name='', plays=plays):
   except AssertionError as why:
     return str(why)
   except Exception as why:
-    return 'it did not play: %s: %s. The daemon said: %s' % (type(why).__name__, why, s.told())
+    where = ' < '.join('%s:%d' % (one.name, one.lineno) for one in reversed(traceback.extract_tb(why.__traceback__)))
+    return 'it did not play: %s: %s in %s, after %s. The daemon %s and said: %s' % (type(why).__name__, why, where, s.last, 'runs' if s.daemon.poll() is None else 'ended with %s' % s.daemon.poll(), s.told())
   finally:
     if hasattr(s, 'daemon'):
       s.daemon.kill()

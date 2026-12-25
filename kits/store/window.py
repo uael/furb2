@@ -52,10 +52,10 @@ def acts_(name, act, repo="", sha=""):
   if me.may != "command": return notice("You can read here, and change no kit", "warn")
   made_, place = next((one for one in [*here_().get("made", []), *filter(None, [own.page and (known_() or {}).get("kit")])] if one["name"] == name and one.get("place", "session") == "session"), None), {"mine": "mine", "project": "project"}.get(act)
   if act == "alter": closes_(); return emit("fill", f"Change the kit {name}: ")
-  if act == "upgrade": closes_()  # what is new comes as a question, and over a page he could not answer it
+  if act in ("upgrade", "publish"): closes_()  # each asks him, and over a page he could not answer
   if own.page: own.page = {**own.page, "why": ""}
   if act in ("install", "try"): line_ = f"/install {repo} kit={name} seen={sha[:12]}" + " place=session" * (act == "try")
-  elif act in ("remove", "upgrade"): line_ = f"/{'uninstall' if act == 'remove' else act} {name}"
+  elif act in ("remove", "upgrade", "publish"): line_ = f"/{'uninstall' if act == 'remove' else act} {name}"
   elif place: line_ = f"/make_kit {name} place={place}" if made_["about"] else f"/run await make_kit({name!r}, place={place!r}, about={told_(made_)!r})"
   elif made_: line_ = f"/make_kit {name}" + " on=no" * (act == "off")
   else: line_ = f"/config kits.{name}.on {'yes' if act == 'on' else 'no'}"
@@ -65,7 +65,7 @@ def acts_(name, act, repo="", sha=""):
 @on("told")
 def _(line, said):
   """What came of it. A refusal stands on the page of the kit, where he asked for it."""
-  if not re.match(r"/(install|uninstall|make_kit|upgrade|run await make_kit)\b", str(line)): return
+  if not re.match(r"/(install|uninstall|make_kit|upgrade|publish|run await make_kit)\b", str(line)): return
   anew_()
   if (name := own.page.get("name")) and re.search(rf"\b{re.escape(name)}\b", str(line)):
     if "is gone" in str(said) and (p := Shelf.shown()): had.sent.pop(name, None); p.end(); list_().on = True; return
@@ -104,6 +104,7 @@ class Shelf(View):
     if on_(name): (_, *first_), *looks_ = looks_; keys_ = [("enter", *first_), ("o", "turn off", does_("off"))]
     else: keys_ = [("enter", "turn on", does_("on"))]
     if one.get("place") == "session": keys_ += [("k", "keep for all my sessions", does_("mine")), ("p", "keep for this folder", does_("project")), ("a", "alter", does_("alter"))]
+    if one.get("place") == "mine" and not one.get("from"): keys_ += [("p", "publish", does_("publish"))]
     if newer_(one): keys_ += [("u", "see what is new", does_("upgrade"))]
     if name in here_().get("came", {}): keys_ += [("x", "remove", does_("remove"))]
     return [*keys_, *looks_]
@@ -129,6 +130,7 @@ def doing_(name):
   place = ((known_() or {}).get("kit") or {}).get("place")  # what GitHub said of it names none, and holds until the machine answers
   return None if (place and not strange_() if act in ("install", "try") else place == act) else (DOING[act], at)
 
+def day_(at): return time.strftime("%-d %B %Y", time.localtime(at + me.offset))
 def facts_(one):
   """What it adds, what it starts and what it may, each as (label, pieces)."""
   adds = [*one["does"][:8], *[many(len(one["skills"]), "skill")] * bool(one["skills"]), *["a model"] * one["model"], *[f"some {one['tokens']} tokens in each request"] * (one["tokens"] > 9)]
@@ -138,9 +140,9 @@ def facts_(one):
   if own.page.get("maker") or one.get("from"): yield "It can do", [("all that you can do on this machine. furb does not stop it", "warn" if strange_() else "")]
   if sha := one.get("sha") or (one.get("from") or {}).get("sha"):
     changed = one.get("changed") or one["from"]["changed"]
-    yield "Version", [(sha[:7], ""), (f" of {time.strftime('%-d %B %Y', time.localtime(changed + me.offset))}, {one['lines']:,} lines", "")]
+    yield "Version", [(f"{day_(changed)}, {one['lines']:,} lines", ""), (f"  {sha[:7]}", "faint")]
   else: yield "Its size", [(f"{one['lines']:,} lines", "")]
-  if new := newer_(one): yield "Newer", [(f"{new['sha'][:7]} of {time.strftime('%-d %B %Y', time.localtime(new['changed'] + me.offset))}. Nothing of it runs before you read what changes", "accent")]
+  if new := newer_(one): yield "Newer", [(f"{day_(new['changed'])}, ", ""), ("see what is new", "accent", "key type u")]
   if one.get("from"): yield "It came from", [(one["from"]["repo"], "")]
   elif strange_(): yield "License", [(own.page.get("license") or "none that GitHub knows", "")]
   elif place := {"session": "made here, for this session alone", "project": "of this folder", "mine": "yours, in all your sessions", "furb": "comes with furb"}.get(one.get("place")): yield "It is", [(place, "")]
