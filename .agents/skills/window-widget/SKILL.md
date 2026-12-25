@@ -6,11 +6,11 @@ description: Use before you write or change code of the window of furb, such as 
 # A widget of the window
 
 Read `window` first for what it should look like, and see each change by `window-judge`.
-`ran/window.py` in the folder of this skill is a whole view in some 85 lines, with each door that a view needs. Read it before you write one, and begin a view from a copy of it. `furb://kits/README.md` lists every door, part, event and node, so none stands here again. The code of `crates/furb-window/widgets/window.py` is short: read the function that you call.
+`ran/window.py` in the folder of this skill is a whole view in some 85 lines, with each door that a view needs. Read it before you write one, and begin a view from a copy of it. `furb://kits/README.md` lists every door, part, event and node. Read the function that you call in `crates/furb-window/widgets/window.py`.
 
 ## Where it goes
 
-Put a fact into a row that exists before you add a row, and a row beside a part before you make a view. A view of its own is one class, a `View`. What he chooses or does something in has a `sheet()`, which gives `sheet(title, *rows, count=, told=, field=)`: a plate over the page with `esc ×`, some 13 rows less than the screen and 8 columns less than the page. What is read for long has a `room()` in place of the page. Older kits still have a `@wrap` of `room`, `input` and `foot` beside a function in `dialogs`: write none, and move one that you change. For these a door alone does not say how:
+Put a fact into a row that exists before you add a row, and a row beside a part before you make a view. A view of its own is one class, a `View`. What he chooses or does something in has a `sheet()`, which gives `sheet(title, *rows, count=, told=, field=)`: a plate over the page with `esc ×`, some 13 rows less than the screen and 8 columns less than the page. What is read for long has a `room()` in place of the page. Move an older `@wrap` of `room`, `input` and `foot` when you change one. For these a door alone does not say how:
 
 - What he wrote with spaces in it goes to a command as a plain argument, as `/progress id=wish1 ['Paint it']`, since `key=value` takes one word.
 - While `me.beside` the side tells the accounts, so your foot says nothing of them.
@@ -65,12 +65,13 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 - The answer to a command of your view stands in the talk behind the sheet, so a refusal looks like a press that did nothing. Keep its words from `@on("told")`, and when `@on("ran")` says that it failed, show them at the row that he pressed. A verb that does several things raises `Refused` when none was done, or `ran` calls it done.
 - Behind a sheet the talk stands still, so a scene that asks whether a word is on the page finds it there too: seek the words with what only the sheet has beside them.
 - The newest view gets each key, and one that is held as one press. What it does not know does nothing, so no letter falls into the draft behind it. What an agent opens goes under the view and the draft of the person, by `Stack` of `window.py`: set no `on` yourself.
-- A view comes back over a new version of its file, a restart and a kill, by the name of its class at the top of your file. What it shows must stand in `state()`, or set `lasts = False`. A function made inside another one, or an `await choose(...)`, does not come back, so a newer build waits while one is open. A view that is a function says `NAME.lasts = True` for that, else a later version with a mere function of that name would stand as a view that draws nothing and takes each key.
+- A view comes back over a new version of its file, a restart and a kill, by the name of its class at the top of your file. What it shows must stand in `state()`, or set `lasts = False`. A function made inside another one, or an `await choose(...)`, does not come back, so a newer build waits while one is open. A view that is a function says `NAME.lasts = True` for that.
 - `esc` takes one step back, by an `end()` of yours that ends with `super().end()`, and `back` is its word in the foot.
-- Keep the first row that shows as a state, and move it only when the chosen row would leave the screen. A window that centers the chosen row moves each row at each key, and the second press meets another thing.
+- Keep the first row that shows as a state, and move it only when the chosen row would leave the screen. Else the second press meets another thing.
 - What your kit adds to the foot of the page stays away while anything stands in `dialogs`: at 64 columns the limits of the accounts pushed the keys of a list out of it.
 - A view of a long text pages it by `show("heights", nodes, wide)` and `show("part of", node, wide, lo, hi)`, and draws only the parts in sight, as `kits/reader/window.py`. A name of a key is a word, `pagedown` or `up`: `faces.py` refuses an arrow in a new kit.
-- The foot of a `View` comes from its `keys()`, each key a button, and what the pointer tells stands there in its place by itself. A `foot()` of your own gives `hints(...)`.
+- The foot of a `View` comes from its `keys()`, each key a button, and a tip takes its place. A `foot()` of your own gives `hints(...)`. A key with no word works and stays out of the foot, so all keys stand in that list, before `k`, `j` and `q` of each `View`.
+- Behind a question no sheet is drawn, and a press on a `@click` still reaches your view: what goes on stands in `@on("drawn")`, and `name == "click"` in your `__call__` takes one that must wait.
 - `link`, `file`, `key` and `open` have an act already.
 - `@wheel` alone gets no name but the rows, below zero upward, as `def _(rows)`. `on="tell ran"` takes the wheel and a tip, and no press.
 - One step can hold many keys and turns of the wheel, and nothing is drawn between them. So a function that moves by what the last frame measured writes the new place into that measure too.
