@@ -1252,7 +1252,7 @@ PLANTS += [
 
 @own("the rest of an agent that tells how it stands")
 def told_rest(texts, Walk):
-  """An agent turned a skill on for an ask and answered it. The open call that tells so counted as work of its talk, so while a kit asked the daemon for its rest it was refused, each 8 s for hours."""
+  """An agent told how it stands while it worked on an ask, and answered it. The open call that tells so counted as work of its talk, so while a kit asked the daemon for its rest it was refused, each 8 s for hours."""
   w, seen = Walk(texts, []), []; holds = w.holds; w.holds = lambda got: (seen.append(got["waits"]), holds(got))
   w.step("kit", "lays", "@on('done')\nasync def _lays(*_): asking.set(None); await bash('rest')", {}); w.step("ask", "ask9", "int", "work", [])
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ['me.told = call("ask", "@people", "None", "it stands so", [{"state": "so", "goes": True}])\nme.told.by = None\nanswer(1)', 100])
