@@ -42,9 +42,7 @@ async def mend_setting(key, file):
   if not those: raise Refused(f"{key} stands nowhere in {file}")
   lines = {n for first, last in those for n in range(first, last + 1)}
   new = "\n".join("# " + row if n in lines and row.strip() else row for n, row in enumerate(text.split("\n")))
-  try: now = tomllib.loads(new)
-  except tomllib.TOMLDecodeError: now = None
-  if now is None or _without(now, []) != _without(was, want): raise Refused(f"{key} stands in {file}:{those[0][0] + 1} together with other settings, so take it out by hand")
+  if _without(tomllib.loads(new), []) != _without(was, want): raise Refused(f"{key} stands in {file}:{those[0][0] + 1} together with other settings, so take it out by hand")
   await write(text.replace(text, new))
   await reload()
   return f"{key} is a comment in {file} now, at line {', '.join(str(first + 1) for first, _ in those)}"

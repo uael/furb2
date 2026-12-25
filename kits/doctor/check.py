@@ -23,7 +23,7 @@ LINES = {f"/mend_setting key=kits.skins {FILE}": {"key": "kits.skins", "file": F
 PLANTS = [
   ("only the first line of a long value goes", "yield [*table, *_path(name[0] + \" 0\")], n, last", "yield [*table, *_path(name[0] + \" 0\")], n, n"),
   ("the part of a folder keeps what is gone", 'path[2:] if path[:1] == ["project"] else path', "path"),
-  ("another setting goes along", "now is None or _without(now, []) != _without(was, want)", "False"),
+  ("another setting goes along", "_without(tomllib.loads(new), []) != _without(was, want)", "False"),
   ("a file that nobody can read is written", "raise Refused(f\"{file} cannot be read at all: {no}. Mend that line first\") from None", "was, those = {}, [(0, 0)]"),
   ("it stands in the file and is read no more until a new start", "  await reload()\n", ""),
 ]
@@ -37,6 +37,7 @@ def _asked(texts, Walk, text, key="kits.skins"):
   wrote = w.open[of("write")[0]][2][1] if of("write") else None
   if wrote is not None: w.give(of("write")[0], True)
   if wrote is not None and not of("reload"): return None, "the settings are not read again"
+  if wrote is not None: w.give(of("reload")[0], True)
   return wrote, str(w.furb.history + w.furb.inbox)
 
 def commented(texts, Walk):

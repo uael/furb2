@@ -1470,7 +1470,7 @@ def commands(so):
   same = {}  # by the names of other programs and by older ones too: the one that he types stands at the right of the row
   for word, n in ({word: f() for word, f in sorts("as").items()} | older_names()).items():
     if word.startswith(low) and (n not in same or word == low): same[n] = word
-  got = [(fit, not label, [n, label or about, keyed(HAS_KEY.get(n, "")) or of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None and (fit < 1 or n not in same)]
+  got = [(fit, not label, [n, label or about, keyed(HAS_KEY.get(n, "")) or of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None and (fit < 1 or label and n not in same)]  # one that says nothing to people comes by its own name alone
   got += [(0.5 if same[n] == low else 2.5, not label, [n, label or about, f"/{same[n]}"]) for n, (_, about, _, label) in every.items() if n in same and not n.lower().startswith(low)]
   got += [(1.5 if n.startswith(low) else 2.2, False, [n, told, does]) for n, (told, does, _) in (show("asleep") or {}).items() if low in n]
   got += [(fit, False, [n, about, what.removesuffix("s")]) for n, about, what in signed_names(low) if n not in every and (fit := rank(n, "", about)) is not None and (fit < 3 or len(low) > 2)]

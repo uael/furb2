@@ -169,7 +169,10 @@ def takes(w):
   w.until("to main +script"); w.type("go\r"); w.until("It waits for him"); w.type("/import\r")
   w.until(r"(?s)furb can take over.*Rules on commands.*MCP servers.*Project instructions.*GEMINI\.md.*Format it.*1 hook"); w.shown("import")
   w.type("Rules\r"); w.until(r"(?s)Commands +kits.guard.rules.*\+ refuse git push.*more lines below.*take all 4"); assert not ours.exists(); w.shown("import-change")
-  w.type("\r"); w.until("Rules on commands +On "); assert 'words = "git push"' in ours.read_text() and ".env" in ours.read_text(), ours.read_text()
+  stood = w.find("Commands +kits.guard.rules"), w.find("more lines below"); w.type("\r"); w.until(r"Writing \d of 3"); assert stood == (w.find("Commands +kits.guard.rules"), w.find("more lines below")), "the page moves while it is written"; w.shown("import-writing")
+  w.until("Rules on commands +On ")
+  w.type("\r"); w.until(r"(?s)MCP servers +1 of 3.*docs-mcp"); assert "Taking it back" not in w.text(); w.type("\x1b"); w.until("Rules on commands +On ")  # the same key once more leads to the next one, and never back
+  assert 'words = "git push"' in ours.read_text() and ".env" in ours.read_text(), ours.read_text()
   w.type("\x15Format\r"); w.until("The kit pretty"); w.type("\r"); w.until("Format it +On "); assert (room / ".furb/kits/pretty/agent.py").exists()
   w.type("\x15MCP\r"); w.until("docs-mcp"); w.type("l"); w.type("\x15"); w.until(r"(?s)Left out.*MCP servers"); w.type("\x1b"); w.until("(?s)^(?!.*Left out)")
   w.type("/import undo\r"); w.until("All that was taken over is taken back")
@@ -188,4 +191,4 @@ def goes_over(w):
 
 WINDOWS = {"import_session": ("""said = str(history)
 say("They begin at 7301" if "numbered from 7301" in said and "Read a file with no header" in said else "I know nothing of it")""", goes_over, {".claude/.keep": ""}), "import_takes": (f"{PRETTY}\nsay('It waits for him.')", takes)}
-WINDOW_PLANTS = {"import_session": ("send(command=f\"/import_session {one['id'][:8]}\"", "send(command=f\"/import_session\""), "import_takes": ('("enter", "take", lambda: takes(one))', '("enter", "take", lambda: None)')}
+WINDOW_PLANTS = {"import_session": ("send(command=f\"/import_session {one['id'][:8]}\"", "send(command=f\"/import_session\""), "import_takes": ("if took and took == own.find", "if False and took == own.find")}
