@@ -1,7 +1,7 @@
 """patience: asks you about a long wait."""
-import json
 
 # What follows is in no text that you read at your start. await read("furb://kits/patience/agent.py", span()) shows it.
+import json
 
 def _idle():
   """What you owe and nothing runs for."""
