@@ -1,0 +1,4 @@
+limits: holds (38.6 s, 14 of processor)
+laws-6: holds (49.5 s, 28 of processor)
+patterns: holds (35.4 s, 29 of processor)
+breaks-5: holds (121.5 s, 351 of processor)
