@@ -60,7 +60,7 @@ class Palette(Dialog):
   of = stem = had = only = within = ""
   first, saw, gives, kept, broad, cut, counts = 0, None, None, None, 0, False, None  # within: the maker whose models alone stand there. broad: the longest name that he saw. saw: the place of the lit row and what it is. gives: the list of a kit. kept: the things in the order in which he first saw them
   def sets(self, value): self.value, self.caret, self.pick, self.first, self.saw, self.kept = value, len(value), 0, 0, None, None
-  def goes(self, n): self.of, self.stem, self.had, self.broad = n, "", self.value, 0; self.sets("")
+  def goes(self, n): self.of, self.stem, self.had, self.broad, self.back = n, "", self.value, 0, "back"; self.sets("")
   def tall(self, one): return not (self.of or self.only) and one.group in ("Waits for you", "Lately", "Here", "Commands", "Similar", "More")
   def begins(self, n): return self.goes(n) if any(w["must"] for w in usage()[n][0]) else self.runs(f"/{n}")
   def runs(self, line):
@@ -133,7 +133,7 @@ class Palette(Dialog):
     those = fitting()
     one = those[self.pick % len(those)] if those else None
     if self.of == "model" and one: return model_foot(one.name, "back")
-    return hints(("up down", "move", ""), ("enter", "select" if self.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not self.of), *[("esc", "back" if self.of else "close", "esc")] * bool(self.of or me.width >= 90))
+    return hints(("up down", "move", ""), ("enter", "select" if self.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not self.of), *[("esc", self.back, "esc")] * bool(self.of or me.width >= 90))
   def sheet(self):
     those = fitting()
     one, rows = those[self.pick % len(those)] if those else None, rows_of(self, those)
@@ -145,7 +145,7 @@ class Palette(Dialog):
     if name == "ctrl+p" or name == "esc" and not self.of: return self.end(None)
     those = self.rows()
     match name:
-      case "esc" | "backspace" if self.of and (name == "esc" or not self.value): self.of = self.within = ""; self.sets(self.had)
+      case "esc" | "backspace" if self.of and (name == "esc" or not self.value): self.of = self.within = ""; self.back = "close"; self.sets(self.had)
       case "enter" if not self.of and self.value and show("sessions late"): notice("Your sessions come into this list in a moment. Press enter once you see them")
       case "enter" if those: self.does(those[self.pick % len(those)])
       case "click" if x[0].startswith("choose ") and int(x[0][7:]) < len(those): self.does(those[int(x[0][7:])])
@@ -219,7 +219,7 @@ def rows_of(p, those):
     if p.tall(one): return row(sign_, text(*called_, ("  " + one.now, "dim"), grow=True, cut=True), key_, text(" ", w=1), **o)
     slash_ = [text(("  " * (room < 86) + short(slash_ or "", slashes - 2), "faint"), w=slashes)] * (slashes > 2)
     if slashes > 2 and room < 86: return row(sign_, text(*called_, grow=True, cut=True), *slash_, key_, text(" ", w=1), **o)
-    return row(sign_, text(*called_, w=wide_ - (len(one.now) + 2) * bool(bar and one.now and not says_), cut=True), *slash_, about_, *bar, key_, text(" ", w=1), **o)
+    return row(sign_, text(*called_, w=wide_ - (len(one.now) + 2) * bool(bar and one.now and not says_), cut=True), *slash_, about_, *bar, *[key_] * bool(not one.tells or one.tells[1]), text(" ", w=1), **o)
   seen = lines[p.first:p.first + high]
   return [drawn_(*one) for one in (seen[:-1] + [("", None)] if seen[-1][1] is None else seen)]  # no head at the end with nothing below it
 

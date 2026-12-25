@@ -5,6 +5,10 @@ PROGRAMS = ["def helps(): return 1\nprint(await make_kit('tools', helps))", "pri
 PLANTS = [
   ("a kit that does not run is told as running", 'if why := await _refused(name): raise Refused(f"The kit {name} is there', 'if why := "": raise Refused(f"The kit {name} is there'),
   ("a kit is gone and still on", '  await config(f"kits.{name}.on", "no")\n', ""),
+  ("a line of settings stays for a kit that is gone", 'await config(key, "default", place=place)', "pass"),
+  ("a kit that is tried here is on for all", '  if place == "session": await config(f"kits.{name}.on", "no", place="mine")', '  if False: await config(f"kits.{name}.on", "no", place="mine")'),
+  ("an agent says that a person read its page", 'if not (seen and hearer(asking.get()).who[:1] == "@"):', "if not seen:"),
+  ("he said no and it comes", 'if why and not await ask(bool, why, to="@people"): raise', 'if why and await ask(bool, why, to="@people") is None: raise'),
   ("a kit of this session runs in each session of the folder", "default = false", "default = true"),
   ("another session of the folder writes over it", 'folder, key = f"{await _here()}/{name}"', 'folder, key = f".furb/kits/{name}"'),
   ("a kit that came with furb loses its place", "if name in kits and not there and not stands:", "if False:"),
@@ -12,7 +16,8 @@ PLANTS = [
   ("code that changed reaches nobody", "    if why := await _refused(name): raise Refused(f\"The kit {name} does not run, and", "    if why := '': raise Refused(f\"The kit {name} does not run, and"),
   ("a file of a kit goes to another folder", ' or ".." in one.split("/")', ""),
   ("a command that says nothing of itself goes to others", "if place in _PLACES and (bare := ", "if False and (bare := "),
-  ("a script is left behind", " else {}), **files}", " else {})}"),
+  ("a script is left behind", "new = {**files, **({", "new = {**({"),
+  ("off and on at once end in any order", "  async with _turns[name]: return", "  return"),
   ("two that change a kit at once are both refused", "          if tries == 3: raise", "          raise"),
   ("code that cannot run is given to each agent", 'compile(text, name, "exec")', "pass"),
   ("a kit that is taken back runs on", '  await config(key, "no", place=place)\n', ""),
@@ -64,6 +69,16 @@ def makes(texts, Walk):
     was = {**w.disk}; got = do(f"await make_kit({code})")
     if why not in got or w.disk != was: return f"make_kit({code}) reads {got[-300:]}"
 
+def in_turn(texts, Walk):
+  """He turns a kit off and on again at once. Each takes some calls, and the second one ended first, so the kit stayed off."""
+  w = Walk(texts, ["store"]); sets = []
+  w.disk.update({"$FURB_HOME/sessions/one/.furb/kits/tools/kit.toml": 'about = "Tools"\ndefault = false\n', "$FURB_HOME/sessions/one/.furb/kits/tools/agent.py": "def land(): return 1"})
+  w.command("/make_kit tools on=no"); w.command("/make_kit tools")
+  while found := [(n, a) for n, a in w.open.items() if a[0] != "reply"]:
+    name, (kind, _, words) = found[-1]; sets += words[1:2] * (kind == "config" and words[0] == "kits.tools.on")
+    w.give(name, [0, "/h/sessions/one"] if kind == "bash" and "TMPDIR" in words[0] else w.good(kind, words))
+  if sets != ["no", "yes"]: return f"off and then on set {sets}"
+
 def moves(texts, Walk):
   """A kit that proved itself goes to the project or to the person with no code given again, and one that stands there stays as it is."""
   w = Walk(texts, ["store"]); did, fails = [], []
@@ -107,25 +122,51 @@ def moves(texts, Walk):
   for code, why in ("'tools', place='user'", "session, project or mine"), ("'tools', 'x = 1', place='mine', to=['kid']", "stays in it"):
     if why not in (got := do(code)): return f"make_kit({code}) reads {got[-300:]}"
 
-def comes(texts, Walk):
-  """A kit of a repository is turned on once it came, and what does not run says why, with the way out. One that goes is turned off before its folder is gone."""
-  w = Walk(texts, ["store"]); did = []
+def _comer(texts, Walk):
+  """An agent beside a store that plays its part, with what then ran. what holds the question of the store and the answer of a person."""
+  w = Walk(texts, ["store"]); did, what = [], {"asks": "", "yes": True}
   w.step("ask", "ask9", "int", "work", [])
-  def do(code, runs=True):
-    did.clear(); was = len(w.furb.history)
-    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"print(await {code})", 100])
+  def runs(works=True):
     while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None):
-      name, (kind, _, words) = found; ours = kind == "bash" and "store.py" in words[0]
-      did.append(" ".join(map(str, words[:2])) if kind == "config" else kind if not ours else "store " + next(one for one in ("uninstall", "install", "upgrade", "holds") if f" {one}" in words[0]))
-      w.give(name, [0, "cloned\nhails from ada/hails\n"] if ours else "taken" + "\nnot taken: the kit hails: NameError: x" * (not runs) if kind == "reload" else w.good(kind, words))
+      name, (kind, _, words) = found; ours = kind == "bash" and next((one for one in ("asks", "uninstall", "install", "upgrade", "holds") if f"store.py {one}" in words[0]), "")
+      did.append(" ".join(filter(None, map(str, words))) if kind == "config" else f"{kind} {words[0]}" if kind == "ask" else f"store {ours}" if ours else kind)
+      if ours: got = [0, what["asks"] if ours == "asks" else "hails is gone.\n" if ours == "uninstall" else "cloned\nhails from ada/hails\n"]
+      elif kind == "ask": got = what["yes"]
+      elif kind == "reload": got = "taken" + "\nnot taken: the kit hails: NameError: x" * (not works)
+      elif kind == "config" and not words[1]: got = 'kits.hails.on = false  (h/furb.toml:5)\n    Greets\nkits.hails.size = 3  (h/furb.toml:6)\nkits.hails.way = "a"  (default)\n'
+      else: got = w.good(kind, words)
+      w.give(name, got)
+  def do(code, works=True):
+    did.clear(); was = len(w.furb.history)
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"print(await {code})", 100]); runs(works)
     return "\n".join(text for _, text in (w.furb.history + w.furb.inbox)[was:])
+  return w, did, what, do, runs
+
+def comes(texts, Walk):
+  """A kit of a repository is turned on once it came, and what does not run says why, with the way out. One that goes is turned off before its folder is gone, and leaves no line in a file of settings, which would be a fault there."""
+  w, did, what, do, _ = _comer(texts, Walk)
+  comes_ = ["store asks", "store install", "kits.hails.on yes mine", "reload"]
   for code, runs, says, acts in (
-    ("install('ada/hails')", True, "The kit hails runs from now on", ["store install", "kits.hails.on yes", "reload"]), ("install('ada/hails')", False, "/upgrade hails takes a repaired one", ["store install", "kits.hails.on yes", "reload"]),
+    ("install('ada/hails')", True, "The kit hails runs from now on", comes_), ("install('ada/hails')", False, "/upgrade hails takes a repaired one", comes_),
+    ("install('ada/hails', place='session')", True, "The kit hails runs in this session", ["store asks", "store install", "kits.hails.on no mine", "kits.hails.on yes session", "reload"]),
+    ("install('ada/hails', place='project')", True, "and not in project", []),
     ("upgrade('hails')", True, "What is new runs from now on", ["store upgrade", "reload"]), ("upgrade()", False, "the text before it runs on: the kit hails: NameError", ["store upgrade", "reload"]),
-    ("uninstall('hails')", True, "The kit hails is gone", ["store holds", "kits.hails.on no", "store uninstall"])):
+    ("uninstall('hails')", True, "The kit hails is gone", ["store holds", "kits.hails.on no", "kits.hails", *[f"kits.hails.{key} default {place}" for key in ("on", "size") for place in ("session", "mine")], "store uninstall"])):
     if says not in (got := do(code, runs)) or did != acts: return f"{code} does {did} and not {acts}, and reads {got[-600:]}"
 
-SCENES = {"a kit of a repository comes and goes": comes, "an agent makes a kit": makes, "a kit moves out of its session": moves}
+def asks_first(texts, Walk):
+  """The first kit of somebody comes after a person said yes to what it can do. His own press on its page is that yes, and an agent that says so for him is asked all the same."""
+  w, did, what, do, runs = _comer(texts, Walk)
+  what["asks"] = "Install Hails, your first kit from ada?"; question = "ask @people"
+  what["yes"] = False; got = do("install('ada/hails')")
+  if did != ["store asks", question] or "since a person said no" not in got: return f"he said no, there ran {did}, and it reads {got[-600:]}"
+  what["yes"] = True
+  for code in "install('ada/hails')", "install('ada/hails', seen='abc')":
+    if (got := do(code)) and did[:3] != ["store asks", question, "store install"]: return f"{code} of an agent does {did}, and reads {got[-600:]}"
+  did.clear(); w.command("/install ada/hails seen=abc"); runs()
+  if did != ["store install", "kits.hails.on yes mine", "reload"]: return f"he read its page, and there ran {did}"
+
+SCENES = {"a kit of a repository comes and goes": comes, "the first kit of somebody waits for a yes": asks_first, "an agent makes a kit": makes, "a kit moves out of its session": moves, "off and on at once end in their order": in_turn}
 
 def marks(w):
   """An agent adds a widget to the window of this session, changes it and takes it back, with no restart and with the draft in its place."""
@@ -141,21 +182,60 @@ def made_kit(w):
   assert "Ran " not in w.text() and "echo" not in w.text(), "the command shows how it is made:\n" + w.text()
   w.type("/config\r"); w.until("Settings"); w.type("ports"); w.until(r"\n +ports +yes"); w.press(*w.find("ports +yes")); w.until("Which service listens on which port")
 
-def finds_all(w):
-  """He tried two changes of his window and finds both in one list with what each changes. He drops one, which leaves the page at once, tries it again, and keeps the other for all his sessions."""
-  import time
-  w.until("to main +script"); w.type("Try both\r"); w.until("MARK one"); w.until("CLOCK two"); w.until("both are there")
-  w.type("/made\r"); w.until("mark +on +the input"); w.until("clock +on +Tells the hour +f7, the head"); w.shown("finds_all")
-  w.type("mark"); w.until("1 of 1"); w.type("\r"); w.until("keep it for all my sessions"); w.type("drop"); w.rest(0.5); w.type("\r"); w.until(r"(?s)\A(?!.*MARK one)"); w.until("mark +off +the input")
-  w.type("\r"); w.until("try it again"); w.type("\r"); w.until("MARK one"); w.until("mark +on +the input")
-  w.type("\r"); w.until("keep it for all my sessions"); w.type("\r"); kept, end = w.base / "home/kits/mark", time.monotonic() + 60
-  while not (kept / "kit.toml").is_file() and time.monotonic() < end: w.rest(0.3)
-  w.until("clock +on +Tells the hour"); w.until(r"(?s)\A(?!.*mark +(on|off|keeping))"); assert (kept / "window.py").is_file() and "It changes the input" in (kept / "kit.toml").read_text(), [*(w.base / "home").glob("kits/*")]
+def _hub(w, filled=False):
+  """A stand-in for GitHub, that the session of the window asks from now on."""
+  import importlib.util, pathlib
+  spec = importlib.util.spec_from_file_location("store_github", pathlib.Path(_hub.__code__.co_filename).with_name("try_github.py")); spec.loader.exec_module(its := importlib.util.module_from_spec(spec))
+  hub = its.GitHub(w.base / "hub")
+  if filled: its.some(hub)
+  w.until("to main +script"); w.kill(); w.daemon(); w.env = {**w.env, **hub.env}; w.open(); w.until("to main +script")
+  return hub
 
-WINDOWS = {"finds_all": ("""mark = "@wrap('input')\\ndef _(below): return column(below, text('MARK one'))"
+def finds_all(w):
+  """He tried two changes of his window and finds both at the top of the list of kits, with what each changes. enter turns one off, which leaves the page at once, and on again, and the page of the other keeps it for all his sessions."""
+  import time
+  _hub(w); w.type("Try both\r"); w.until("MARK one"); w.until("CLOCK two"); w.until("both are there")
+  w.type("/kits\r"); w.until("None yet"); w.until(r"\n +On here[\s▐]*\n"); w.until(r"Made here[\s▐]*\n +clock +on +Tells the hour +f7, a line at the top.*\n +mark +on +It changes a line at the top"); w.until("MARK one"); w.shown("finds_all")
+  w.type("mark"); w.until("mark +on"); w.type("\r"); w.until(r"(?s)\A(?!.*MARK one)"); w.until("mark +off"); w.type("\r"); w.until("MARK one"); w.until("mark +on")
+  w.type("\t"); w.until("It adds +a line at the top of the window"); w.until("mark +on in this session"); w.until("made here, for this session alone"); w.shown("finds_all_page"); w.type("k"); kept, end = w.base / "home/kits/mark", time.monotonic() + 60
+  while not (kept / "kit.toml").is_file() and time.monotonic() < end: w.rest(0.3)
+  w.until("yours, in all your sessions"); assert (kept / "window.py").is_file() and "It changes a line at the top of the window" in (kept / "kit.toml").read_text(), [*(w.base / "home").glob("kits/*")]
+  w.type("\x1b"); w.until("Kits +\\d"); w.type("\x15"); w.until(r"(?s)Made here[\s▐]*\n +clock[^\n]*\n[\s▐]*\n"); w.type("\x1b"); w.until("MARK one")
+
+def takes_one(w):
+  """What others published stands in one row of the list of kits until he opens it. The page of one says who made it, what it adds and what it can do before any of it runs, one press installs it and one removes it, with nothing left of it."""
+  import time
+  link, settings = w.base / "home/kits/pocket", w.base / "home/furb.toml"
+  w.resize(120, 40); hub = _hub(w, True); was = settings.read_text()
+  w.type("/kits\r"); w.until(r"Kits +\d+ on "); w.until("2 kits on GitHub"); w.type("\r"); w.until(r"Subtitles +by maker, who makes furb +★ 41"); w.until(r"Pocket +by someone +★ 7 .*5mo"); w.shown("takes_one")
+  assert "furb-old" not in w.text() and w.text().count("★ 41") == 1, "one that came with furb stands among those to fetch:\n" + w.text()
+  w.type("phone"); w.until(r"Kits +\d+ found"); w.press(*w.find("Pocket +by someone")); w.until("It adds +/pocket, a line at the top"); w.until("Version +\\w{7} of " + time.strftime("%-d %B %Y", time.localtime(time.time() - 150 * 86400))); w.until("esc all kits.*\n(?s:.*)enter install"); w.until("the program pocket.js and commands of the shell"); w.until("all that you can do on this machine"); w.until("Your first kit from someone"); w.shown("takes_one_page")
+  assert not link.exists() and not any("info/refs" in path for path in hub.asked), "it came before he said so"
+  w.type("\r"); w.until("POCKET stands"); w.until(r"Pocket +on +by someone"); w.until(r"enter settings +o turn off +x remove"); w.until("It came from +someone/furb-pocket"); assert (link / "pocket.js").is_file(); w.shown("takes_one_on")
+  w.type("\x1b"); w.until(r"Kits +\d+ found"); w.until(r"Pocket +by someone +on"); w.type("\t"); w.until("x remove"); w.press(*w.find("x remove")); w.until(r"Kits +\d+ found"); w.until(r"(?s)\A(?!.*POCKET stands)"); w.until("Pocket +by someone +★ 7")
+  assert not link.is_symlink() and [line for line in settings.read_text().split("\n") if line and line[0] != "["] == [line for line in was.split("\n") if line and line[0] != "["], settings.read_text()
+  w.type("\x1b"); w.until(r"(?s)\A(?!.*Kits +\d+ found)"); assert "Could not read furb.toml" not in w.text(), w.text()
+
+def by_pointer(w):
+  """Before the first words the pointer alone chooses all in the row of the input: a project, in which a new session begins, then the model, its effort and the kits. A kit that he turns off is off in the session, and the words that he then sends are answered there."""
+  import os, re, subprocess
+  hub = _hub(w)
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, **hub.env, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  shop = w.base / "shop"; shop.mkdir(); other = furb("sessions", "new", str(shop)); furb("--in", other, "say", "Feed the cat"); furb("sessions", "rename", other, "Feed the cat")
+  w.kill(); w.size = 150, 40; w.open(); w.until(r"to main +script.*▪ .*\d+ kits", 60); w.until("Or go on with"); w.shown("by_pointer")
+  row = r"(?<=▪ )" + w.room.name + r"(?= +\d+ kits)"
+  w.press(*w.find(row)); w.until("Search your projects"); w.until("shop +.*1 session"); w.shown("by_pointer_project"); w.press(*w.find("shop +.*1 session")); w.until("What shall we do in shop", 60); w.until(r"to main +script.*▪ shop +\d+ kits", 30)
+  w.press(*w.find("(?<=to main   )script")); w.until("script +current", 60); w.shown("by_pointer_model"); w.press(*w.find("script +current")); w.until(r"(?s)/model script.*to main +script.*▪ shop +\d+ kits")
+  w.rest(1); w.press(*w.find("(?<=script  )(default )?effort")); w.until("high"); w.shown("by_pointer_effort"); w.press(*w.find(r"\bhigh\b")); w.until(r"to main +script +high.*▪ shop")
+  kits = int(re.search(r"(\d+) kits", w.text())[1]); w.press(*w.find(r"\d+ kits")); w.until("Search kits"); w.shown("by_pointer_kits"); w.type("plan mode"); w.until("Kits +1 (?s:.*)Plan mode +on"); w.press(*w.find("Plan mode +on")); w.until("Plan mode +off")
+  w.type("\x1b"); w.until(rf"▪ shop +{kits - 1} kits"); assert "false" in furb("--in", max((w.base / "home/sessions").iterdir(), key=lambda one: one.stat().st_ctime).name, "say", "/config kits.plan.on").lower(), "the session still has it on"
+  w.type("Paint the door\r"); w.until("Begun: Paint the door"); assert not re.search(r"\d+ kits", w.text()), f"the row still offers the kits:\n{w.text()}"
+
+BEGUN_ = 'said = [t[1] for t in history if t[0][:1] == "@"][-1]\nsay(f"Begun: {said}")'
+WINDOWS = {"by_pointer": (BEGUN_, by_pointer), "takes_one": (BEGUN_, takes_one), "finds_all": ("""mark = "@wrap('top')\\ndef _(below): return column(below, text('MARK one'))"
 clock = "@wrap('top')\\ndef _(below): return column(below, text('CLOCK two'))\\n@key('f7')\\ndef _(): return None"
 await make_kit('mark', window=mark)
 await make_kit('clock', window=clock, about='Tells the hour')
 say('both are ' + 'there')""", finds_all), "made_kit": ("def port(name):\n  'The port on which a service listens here.'\n  return bash(f'echo 4{len(name)}00 for {name}')\nawait make_kit('ports', port, about='Which service listens on which port')\nsay('it is ' + 'there')", made_kit), "marks": ("""mark = "@wrap('foot')\\ndef _(below): return column(below, text('MARK one'))"\nawait make_kit('mark', window=mark)
 say('it is ' + 'there')""", marks)}
-WINDOW_PLANTS = {"finds_all": ('" on=no" * (act == "drop")', '""'), "made_kit": ("json.dumps(about or f'What", "json.dumps(f'What", "agent.py")}
+WINDOW_PLANTS = {"finds_all": ('" on=no" * (act == "off")', '""'), "by_pointer": ("""'yes' if act == 'on' else 'no'""", "'yes'"), "takes_one": ("""if "is gone" in str(said) and (p := Shelf.shown())""", "if False"), "made_kit": ("json.dumps(about or f'What", "json.dumps(f'What", "agent.py")}

@@ -4,22 +4,24 @@
 # when = "after"
 # reads = ["kits/store"]
 # ///
-import fcntl, os, pathlib, shutil, subprocess, sys, tempfile
+import fcntl, json, os, pathlib, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / 'xtask/check'))
 import kills  # noqa: F401 since it takes away what names a repository from outside
-ENV = dict(os.environ, GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1', GIT_ALLOW_PROTOCOL='file', GIT_AUTHOR_NAME='ada', GIT_AUTHOR_EMAIL='ada@example.com', GIT_COMMITTER_NAME='ada', GIT_COMMITTER_EMAIL='ada@example.com')
+import try_github
+ENV = dict(os.environ, GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1', GIT_ALLOW_PROTOCOL='file:http', GITHUB_API_URL='http://127.0.0.1:9', GITHUB_SERVER_URL='http://127.0.0.1:9', GIT_AUTHOR_NAME='ada', GIT_AUTHOR_EMAIL='ada@example.com', GIT_COMMITTER_NAME='ada', GIT_COMMITTER_EMAIL='ada@example.com')
 KIT = 'about = "keeps notes"\nprogram = "notes.py"\n'
 
 
 class Place:
   """A home of furb, the repositories beside it, and the program between the kits that come with furb."""
-  def __init__(self, base, text):
+  def __init__(self, base, texts):
     self.base, self.home, self.program = base, base / 'home', base / 'furb/kits/store/store.py'
     self.program.parent.mkdir(parents=True)
-    self.program.write_text(text)
+    for name, text in texts.items():
+      (self.program.parent / name).write_text(text)
     (base / 'furb/kits/memory').mkdir()
     self.env = dict(ENV, FURB_HOME=str(self.home))
 
@@ -46,6 +48,21 @@ class Place:
     told = ran.stdout if code == 0 else ran.stderr
     assert ran.returncode == code and 'Traceback' not in ran.stderr and all(one in told for one in says), (words, ran.returncode, ran.stdout, ran.stderr)
     return ran.stdout
+
+  def hub(self):
+    """A GitHub of its own, with three kits of two makers."""
+    hub = try_github.GitHub(self.base / 'hub')
+    try_github.some(hub)
+    self.env.update(hub.env)
+    return hub
+
+  def looks(self, **asks):
+    """What look.py says to the window, from the folder of a project."""
+    work, session = self.base / 'work', self.home / 'sessions/one'
+    work.mkdir(exist_ok=True), session.mkdir(parents=True, exist_ok=True)
+    ran = subprocess.run([sys.executable, '-B', str(self.program.parent / 'look.py')], input=json.dumps(asks), cwd=str(work), env=dict(self.env, FURB_SESSION=str(session)), stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+    assert ran.returncode == 0, ran.stderr
+    return json.loads(ran.stdout)
 
   def kits(self): return sorted(one.name for one in (self.home / 'kits').iterdir()) if (self.home / 'kits').is_dir() else []
 
@@ -267,7 +284,63 @@ def two_at_once(at):
   assert child.wait(60) == 0 and at.kits() == ['notes'] and early == [], (child.returncode, early)
 
 
-# Each case with the faults that it must see: what stands in the program, and what takes its place.
+def the_first_of_a_maker(at):
+  """A person decides on the first kit of somebody by what its code names. The next one of the same owner asks nothing, and none of who makes furb does."""
+  hub = at.hub()
+  said = at.runs('asks', 'someone/furb-pocket', says=['Pocket, your first kit from someone', '/pocket', 'programs beside furb: pocket.js', 'all that you can do'])
+  assert at.kits() == [] and 'commit ' in said, said
+  at.runs('install', 'someone/furb-pocket')
+  hub.put('renamed/furb-second', {'kit.toml': KIT}, owner=7)
+  hub.put('someone/furb-third', {'kit.toml': KIT}, owner=8)
+  assert at.runs('asks', 'renamed/furb-second') == '' == at.runs('asks', 'maker/furb-speech', '--kit=voice'), 'it asks for one that he trusts'
+  at.runs('asks', 'someone/furb-third', says=['your first kit from someone'])
+
+
+def the_commit_that_he_saw(at):
+  hub = at.hub()
+  saw = hub.git(hub.folder / 'someone/furb-pocket', 'rev-parse', 'HEAD').decode().strip()
+  hub.put('someone/furb-pocket', {'pocket.js': 'another'}, 'second')
+  at.runs('install', 'someone/furb-pocket', '--seen=' + saw[:12])
+  assert at.git(at.home / 'kits/pocket', 'rev-parse', 'HEAD') == saw, 'code that he never saw runs'
+  at.runs('upgrade', says=['second'])
+
+
+def no_github(at):
+  hub = at.hub()
+  hub.down = 403
+  at.runs('asks', 'someone/furb-pocket', code=1, says=['answers no more questions for now'])
+  at.runs('install', 'someone/furb-pocket', code=1, says=['git clone'])
+  assert 'answers no more' in at.looks(others='')['why'] and (at.kits(), at.clones()) == ([], [])
+
+
+def the_catalogue(at):
+  """What bears the topic, by stars, each kit of a repository a row, and what holds none left out. GitHub is asked once a day, and an older answer holds while it cannot be."""
+  hub = at.hub()
+  got = at.looks(others='')
+  assert [(one['name'], one['title'], one['stars'], one['maker'], one['owner']) for one in got['kits']] == [('subtitles', 'Subtitles', 41, 'maker', 22837557), ('voice', 'Voice', 41, 'maker', 22837557), ('pocket', 'Pocket', 7, 'someone', 7)], got
+  many = len(hub.asked)
+  assert at.looks(others='') == got and len(hub.asked) == many, 'it asks again within the day'
+  [seen] = (at.home / 'repos/.seen').iterdir()
+  os.utime(str(seen), (1, 1))
+  hub.down = 500
+  assert at.looks(others='') == got, 'the list is empty as soon as GitHub is down'
+
+
+def before_it_runs(at):
+  """All of a kit that a person reads before he installs it comes in memory, and what stands here is found as furb finds it."""
+  at.hub()
+  one = at.looks(repo='someone/furb-pocket', kit='pocket')['kit']
+  assert (one['programs'], one['acts'], one['does'], at.kits(), len(one['sha'])) == (['pocket.js'], ['commands', 'the web'], ['/pocket', 'a line at the top of the window'], [], 40), one
+  at.runs('install', 'someone/furb-pocket')
+  came = at.looks()['came']['pocket']
+  assert (came['repo'], came['owner'], came['sha']) == ('someone/furb-pocket', 7, one['sha']), came
+  for place in at.home / 'sessions/one', at.base / 'work':
+    (place / '.furb/kits/tools').mkdir(parents=True)
+    (place / '.furb/kits/tools/kit.toml').write_text(KIT)
+  assert (at.looks(kit='pocket')['kit']['place'], at.looks(kit='tools')['kit']['place'], [one['name'] for one in at.looks()['made']]) == ('mine', 'session', ['tools'])
+
+
+# Each case with the faults that it must see: what stands in store.py or look.py, and what takes its place.
 CASES = {
   one_kit: [("bare(parts[-1]) if", "parts[-1] if"), ("runs and print(", "None and print(")],
   one_of_several: [("    if new:\n      shutil.rmtree(clone)\n    elif", "    if new:\n      pass\n    elif"), ("not kit and len(folders) > 1", "False")],
@@ -288,18 +361,23 @@ CASES = {
   another_version_over_a_commit: [("      if alone:", "      if False:")],
   a_clone_that_is_gone: [("not others and clone.is_dir() and", "not others and"), ("  if at and not at.is_dir():", "  if False:")],
   the_place_of_another: [("(OWN / name).is_dir() and", "None and")],
-  no_repository: [("if not os.path.isdir(local) and address != repository and", "if False and"), ("if not folders:", "if False:"), ("if not re.fullmatch(r'\\w[\\w-]*', name, re.A):", "if False:")],
+  no_repository: [("if not re.fullmatch(r'[\\w.-]+/[\\w.-]+', repository):", "if False:"), ("if not folders:", "if False:"), ("if not re.fullmatch(r'\\w[\\w-]*', name, re.A):", "if False:")],
+  the_first_of_a_maker: [("owner == look.MAKER or any(", "any("), ("git('config', key, number, at=part)", "pass"), ("== str(owner) for clone", "!= '' for clone")],
+  the_commit_that_he_saw: [("if seen and not version:", "if False:")],
+  no_github: [("except (OSError, tarfile.TarError) as no:\n", "except ZeroDivisionError as no:\n"), ("except (OSError, tarfile.TarError) as no: got", "except ZeroDivisionError as no: got"), ("if no.code in (403, 429):", "if False:")],
+  the_catalogue: [("    if old is None: raise\n    return old", "    raise"), ("if age < last: return old", "if False: return old"), ("except OSError: return {kit: files", "except OSError: return {} and {kit: files")],
+  before_it_runs: [('for place, folder in ("session", session), ("project", project),', 'for place, folder in ("project", project), ("session", session),'), ('sha = those.pax_headers.get("comment", "")', 'sha = ""')],
   two_at_once: [("fcntl.flock(lock, fcntl.LOCK_EX)", "pass")],
 }
 
 
 def broken(case, good='', wrong=''):
   """Why a case does not hold on the program, or on a copy with a fault."""
-  text = (HERE / 'store.py').read_text()
-  assert not good or text.count(good) == 1, 'the fault for %s has no place to stand: %s' % (case.__name__, good)
+  texts = {name: (HERE / name).read_text() for name in ('store.py', 'look.py')}
+  assert not good or sum(text.count(good) for text in texts.values()) == 1, 'the fault for %s has no place to stand: %s' % (case.__name__, good)
   with tempfile.TemporaryDirectory() as folder:
     try:
-      case(Place(pathlib.Path(folder).resolve(), text.replace(good, wrong) if good else text))
+      case(Place(pathlib.Path(folder).resolve(), {name: text.replace(good, wrong) if good else text for name, text in texts.items()}))
     except (AssertionError, OSError, ValueError) as no:
       return '%s: %s' % (type(no).__name__, no)
 

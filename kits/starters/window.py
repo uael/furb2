@@ -1,4 +1,4 @@
-"""starters in the window: what the first page offers to begin with. A press or the arrow down puts one into the input, and nothing is sent before he does. Its row of the input also says how many kits work here, and a press on that, or /kits, turns each on or off."""
+"""starters in the window: what the first page offers to begin with. A press or the arrow down puts one into the input, and nothing is sent before he does."""
 draft = state("draft", text="", caret=0)
 own = state("starters", rows=[], said="")  # what the last look found, so a window that begins again shows it at once, and the one that stands in the input
 SAID = {"cwd": "."}
@@ -59,57 +59,3 @@ def _():
   if not draft.text or draft.text not in (those := offered()): return False
   at = those.index(draft.text)
   puts(those[at - 1] if at else "")
-
-# The kits that work here, chosen before the first words as the project and the model are.
-
-powers = state("powers", front=[], open=False, find="")  # front: those that were on as he opened the list, which stands open with the words in find
-had = types.SimpleNamespace(sent={})  # what he asked for a moment ago, by kit, as whether it goes on, and when
-def list_(): return next((one for one in dialogs if getattr(one, "only", "") == "Kits"), None)
-@on("key", "type", "click")
-def _(*_):
-  p = list_(); powers.open, powers.find = bool(p), p.value if p else ""
-@on("drawn")
-def _(*_):
-  """A kit that goes on or off begins the widgets anew, which ends each list: his comes back, for the next one."""
-  if powers.open and not list_(): show("lists", "Kits", "Search kits by name or by what they are for", powers.find); again(0)
-
-def switches():
-  """Each kit as (its name, its title, what it is for, whether it is on). What he just chose counts until the session has it."""
-  rows = []
-  for k in me.config["keys"]:
-    if not (one := re.fullmatch(r"kits\.([^.]+)\.on", k["key"])): continue
-    want, at = had.sent.get(one[1], (None, -99))
-    if want is not None and want != bool(k["value"]) and me.now - at < 20: again(1)
-    else: want = bool(k["value"])
-    rows.append((one[1], k.get("title") or one[1], k["about"].split("\n")[0], want))
-  return rows
-
-def flips(name, on):
-  if me.may != "command": return notice("you can read here, and turn no kit on or off", "warn")
-  had.sent[name] = on, me.now
-  send(command=f"/config kits.{name}.on {'yes' if on else 'no'}", to=me.first)
-
-@wrap("deeds")
-def _(below):
-  """Those that were on as he opened the list come first, and none moves while he turns them: a second enter would meet another one."""
-  if not list_(): return below  # the search of all has each as a setting already
-  rows = sorted(switches(), key=lambda row: (row[0] not in powers.front, row[1].lower()))
-  return [*(below or []), *(deed(title, lambda name=name, on=on: flips(name, not on), about=about, group="Kits", rare=True, tells=("on", "", "good") if on else ("off", "", ""), stays=True, says=("turn off" if on else "turn on", "")) for name, title, about, on in rows)]
-
-@command
-def kits_(find=""):
-  """See what furb can do here, each power as a kit, and turn it on or off"""
-  powers.front, powers.open, powers.find = [name for name, _, _, on in switches() if on], True, find
-  show("lists", "Kits", "Search kits by name or by what they are for", find)
-
-@wrap("steers")
-def _(below, agent, person):
-  """Before the first words the row of the input says how many kits work here, where all of it has room: the card of the first page has 76 cells at most, of which 26 say how he writes. A model that he chose first is no word of the talk."""
-  if person or not below or not me.known or agent != me.first or any(p["text"] for p in state("sent").values()) or not all(getattr(one, "plain", False) or getattr(one, "answers", False) for one in items) or not (on := sum(row[3] for row in switches())): return below
-  for those in (below, [(("effort", *one[1:]) if one[0] == "default effort" else one) for one in below]):
-    if sum(len(one[0]) for one in those) + 3 + len(f"{on} kits") <= min(76 if me.shown.get("fresh") else 999, me.width - 8) - 26: return [*those, ("   ", ""), (f"{on} kits", "dim", "kits")]
-  return below
-@click("kits")
-def _(_): kits_()
-@tip("kits")
-def _(_): return [("click to turn kits on or off", "faint")]

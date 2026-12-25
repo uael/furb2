@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Keeps the kits that came from repositories. A clone stands in repos/ of the home of furb, and kits/<name> there is a link to its kit.
 
-  store.py install REPOSITORY [--kit=NAME] [--version=REV]
+  store.py asks REPOSITORY [--kit=NAME]
+  store.py install REPOSITORY [--kit=NAME] [--version=REV] [--seen=COMMIT]
   store.py upgrade [NAME]
   store.py holds NAME
   store.py uninstall NAME
 
 The commit that runs is the one that the clone holds, so nothing changes before `upgrade`. One of these programs runs at a time. A clone with a change of yours is never thrown away.
+`asks` prints what a person decides on before the first kit of somebody comes here, and nothing when one of his is here already. --seen is the commit that he looked at: a newer one waits for `upgrade`.
 The last line of `install` begins with the name of the kit."""
-import argparse, fcntl, os, pathlib, re, shlex, shutil, subprocess, sys
+import argparse, fcntl, json, os, pathlib, re, shlex, shutil, subprocess, sys, tarfile
+
+import look
 
 HOME = pathlib.Path(os.environ.get('FURB_HOME') or os.path.expanduser('~/.furb'))
 KITS, REPOS = HOME / 'kits', HOME / 'repos'
@@ -36,6 +40,51 @@ def bare(name):
   return re.sub(r'^furb-(kit-)?', '', name)
 
 
+def address_of(repository):
+  local = os.path.expanduser(repository)
+  if os.path.isdir(local):
+    return os.path.abspath(local)
+  if re.search(r'://|^[\w.-]+@[\w.-]+:', repository):
+    return repository
+  if not re.fullmatch(r'[\w.-]+/[\w.-]+', repository):
+    sys.exit('%s is no repository: give owner/repo, an address of git or a folder' % repository)
+  return '%s/%s' % (look.WEB, repository)
+
+
+def on_github(address):
+  """owner/repo when it stands there, else nothing."""
+  found = re.fullmatch(re.escape(look.WEB) + r'/([\w.-]+/[\w.-]+?)(\.git)?/*', address)
+  return found.group(1) if found else ''
+
+
+def numbers(repo):
+  """The number of a repository and that of its owner. A name can be given to somebody else, and a number never is."""
+  one = json.loads(look.fetched('%s/repos/%s' % (look.API, repo)))
+  return one['id'], one['owner']['id']
+
+
+def asks(repository, kit):
+  address = address_of(repository)
+  if os.path.isabs(address):
+    return  # it is on this machine already
+  repo, clones = on_github(address), {clone_of(link) for link in installed().values()}
+  if not repo:
+    maker = address.rpartition('/')[0]
+    if all(git('remote', 'get-url', 'origin', at=clone).rpartition('/')[0] != maker for clone in clones):
+      print('Install %s? It is your first kit from %s. A kit can do all that you can do on this machine, and furb does not stop it.' % (kit or 'what stands in ' + address, maker))
+    return
+  _, owner = numbers(repo)
+  if owner == look.MAKER or any(git('config', 'furb.owner', at=clone, ok=(0, 1)) == str(owner) for clone in clones):
+    return
+  sha, _, kits = look.archive(repo)
+  names = [kit] if kit in kits else sorted(kits)
+  if len(names) != 1:
+    return  # `install` says which there are
+  one = look.told(names[0], kits[names[0]])
+  does = [*one['does'][:8], *(['programs beside furb: ' + ', '.join(one['programs'][:4])] if one['programs'] else []), *(['commands'] if 'commands' in one['acts'] else []), *(['the web'] if 'the web' in one['acts'] else [])]
+  print('Install %s, your first kit from %s?\n\n%s\n\nIts code names: %s. It can do all that you can do on this machine, and furb does not stop it. This is [commit %s](%s/%s/tree/%s), of %s lines.' % (one['title'], repo.partition('/')[0], one['about'], ', '.join(does) or 'nothing that furb knows', sha[:7], look.WEB, repo, sha, one['lines']))
+
+
 def installed(name=''):
   """The link of each installed kit, or that of one."""
   links = {one.name: one for one in sorted(KITS.iterdir()) if one.is_symlink() and REPOS in pathlib.Path(os.readlink(one)).parents} if KITS.is_dir() else {}
@@ -61,11 +110,8 @@ def stands_at(clone):
   return git('rev-parse', 'HEAD', at=clone) if branch == 'HEAD' else branch
 
 
-def install(repository, kit, version):
-  local = os.path.expanduser(repository)
-  address = os.path.abspath(local) if os.path.isdir(local) else repository if re.search(r'://|^[\w.-]+@[\w.-]+:', repository) else 'https://github.com/%s' % repository
-  if not os.path.isdir(local) and address != repository and not re.fullmatch(r'[\w.-]+/[\w.-]+', repository):
-    sys.exit('%s is no repository: give owner/repo, an address of git or a folder' % repository)
+def install(repository, kit, version, seen):
+  address = address_of(repository)
   parts = re.split(r'[/:]', re.sub(r'(\.git)?/*$', '', address))
   clone = REPOS / '-'.join(parts[-2:])
   new = not clone.exists()
@@ -75,6 +121,11 @@ def install(repository, kit, version):
     part = REPOS / ('.%s.%d' % (clone.name, os.getpid()))
     try:
       git('clone', '--quiet', address, part)
+      if on_github(address):
+        for key, number in zip(('furb.repository', 'furb.owner'), numbers(on_github(address))):
+          git('config', key, number, at=part)
+      if seen and not version:
+        git('reset', '--quiet', '--hard', seen, at=part)
       os.rename(part, clone)
     finally:
       shutil.rmtree(part, ignore_errors=True)
@@ -179,21 +230,28 @@ def uninstall(name):
 
 
 def main():
-  asks = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-  each = asks.add_subparsers(dest='does', required=True)
+  words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+  each = words.add_subparsers(dest='does', required=True)
   one = each.add_parser('install')
   one.add_argument('repository')
   one.add_argument('--kit', default='')
   one.add_argument('--version', default='')
+  one.add_argument('--seen', default='')
+  one = each.add_parser('asks')
+  one.add_argument('repository')
+  one.add_argument('--kit', default='')
   each.add_parser('upgrade').add_argument('name', nargs='?', default='')
   for name in 'holds', 'uninstall':
     each.add_parser(name).add_argument('name')
-  given = vars(asks.parse_args())
+  given = vars(words.parse_args())
   does = given.pop('does')
   REPOS.mkdir(parents=True, exist_ok=True)
   with open(str(REPOS / '.lock'), 'w') as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
-    {'install': install, 'upgrade': upgrade, 'holds': installed, 'uninstall': uninstall}[does](**given)
+    try:
+      {'asks': asks, 'install': install, 'upgrade': upgrade, 'holds': installed, 'uninstall': uninstall}[does](**given)
+    except (OSError, tarfile.TarError) as no:
+      sys.exit('%s: %s' % (given.get('repository') or given.get('name') or 'the kits', no))
 
 
 if __name__ == '__main__':

@@ -52,6 +52,20 @@ fn a_kit_of_the_build_stays_while_its_folder_goes() {
   fs::remove_dir_all(&top).unwrap();
 }
 
+/// The settings of a kit that he took away had gone, and the head of their table alone was a fault in red in each session.
+#[test]
+fn the_empty_table_of_a_kit_that_is_gone_is_no_fault() {
+  let top = env::temp_dir().join(format!("furb-config-empty-{}", process::id()));
+  let (root, mine) = (top.join("root"), top.join("mine.toml"));
+  kit(&root, "a");
+  let shipped = Shipped { root: root.clone(), home: top.join("home"), mine: mine.clone(), own: top.join("own/furb.toml") };
+  let places = Places { folder: top.join("work"), home: top.clone(), furb: root, kept: top.join("home"), own: None };
+  let tells = |text: &str| { fs::write(&mine, text).unwrap(); Config::read(&shipped, &places).told("").unwrap().contains("no kit has the name gone") };
+  assert!(tells("[kits.gone]\non = true\n"), "a line for a kit that is gone says nothing");
+  assert!(!tells("[kits.gone]\n"), "an empty table is told as wrong");
+  fs::remove_dir_all(&top).unwrap();
+}
+
 /// A change through furb took his comments along, and one of an empty file wiped the settings that it still held.
 #[test]
 fn a_change_keeps_what_he_wrote() {

@@ -105,7 +105,7 @@ def feed(items, skip=0, **o):
 ICONS = {n: (glyph, ink) for n, glyph, ink in (one.replace("_", " ").split(":") for one in """failed:✗:bad stopped:■:dim stuck:■:warn
   stop:■:faint asks:?:warn paused:‖:warn done:✓:dim todo:□: unread:◆: new:●: notice:●: ticked:[✓]:accent unticked:[_]:dim picked:◉:accent
   unpicked:○:dim folded:▸:faint open:▾:faint rises:▴:accent falls:▾:accent back:←:dim next:→:dim more:↓:faint came:└:faint gave:→:faint
-  swaps:↔:faint drop:✕:faint close:×:dim swatch:■: file:≡:call folder:◧:number agent:◇:keyword person:◉:you""".split())}
+  swaps:↔:faint drop:✕:faint close:×:dim swatch:■: file:≡:call folder:◧:number agent:◇:keyword person:◉:you star:★:faint""".split())}
 def icon(name, ink=None):
   """A sign by what it says, as icon("failed"). Its name in the style lets each client draw its own. " open" has its blank before it."""
   glyph, of = ICONS[name.strip()]
@@ -129,7 +129,7 @@ def toggle(on, *ways, keyed_="", air=2):
 
 def sheet(title, *rows, count="", told="", field=None, said=None):
   """A panel over the page, one plate that grows up from the input: its title, the way out for who has no keyboard, its rows, and below a line the field in which he types."""
-  head = text((title, "bold"), (f"  {told}" * bool(told), "dim"), (f"  {count}" * (count != ""), "faint"), right=[("      esc", "faint", "key esc"), (*icon(" close"), "key esc")])
+  head = text((title, "bold"), (f"  {told}" * bool(told), "dim"), (f"  {count}" * (count != ""), "faint"), right=[("      esc", "faint", "key esc"), (*(icon(" close") if (way := getattr(lies("sheet"), "back", "close")) == "close" else (f" {way}", "faint")), "key esc")])
   return plate(column(head, row(text("", grow=True), text("", w=11, on="key esc")), *[*rows, ""] * bool(rows), *[parted()] * bool(rows and field), *[field, said] * bool(field)), "fill", role="sheet")
 def hints(*those, right=None, last=(), on="key", left=None):
   """The keys that do something now, as many as fit, each a button too. left stands before them, what the agent does now when none is given, its first piece in the column of signs."""

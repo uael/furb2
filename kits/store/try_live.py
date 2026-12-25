@@ -17,7 +17,7 @@ from settings import WITHIN, Open
 KIT = 'about = "Greets."\n'
 AGENT = 'def hail(who: str):\n  """Greet somebody."""\n  return "%s " + who\n'
 PLANTED = {
-  'the kit is not turned on': ('  await config(f"kits.{name}.on", "yes")\n', ''),
+  'the kit is not turned on': ('  await config(f"kits.{name}.on", "yes", place=place)\n', ''),
   'it is told before the kit runs': ('  if why := await _refused(name): raise Refused(f"The kit {name} is there', '  if why := "": raise Refused(f"The kit {name} is there'),
   'one that does not run is told as new': ('  if why := await _refused(name): raise Refused(f"{said', '  await reload()\n  if why := "": raise Refused(f"{said'),
   'the clone stays old': ('await _store("upgrade", name)', 'await _store("holds", name)'),

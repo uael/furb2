@@ -551,7 +551,7 @@ impl Config {
       let key = format!("{head}{name}");
       let under = format!("{key}.");
       let more = self.keys.iter().any(|one| one.one.key.starts_with(&under));
-      if let Some(table) = item.as_table_like().filter(|_| more) {
+      if let Some(table) = item.as_table_like().filter(|table| more || table.is_empty()) {
         self.walk(source, table, (&under, rank));
         continue;
       }

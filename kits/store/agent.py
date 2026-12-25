@@ -2,10 +2,10 @@
 
 # What follows is in no text that you read at your start. await read("furb://kits/store/agent.py", span()) shows it.
 COMMANDS = {"install": "Add a kit from a repository. By owner/repo or any address of git, and it is on at once", **dict.fromkeys("make_kit upgrade uninstall".split(), "")}
-WORDS = {"install": {"repository": "", "kit": "", "version": ""}}
+WORDS = {"install": {"repository": "", "kit": "", "version": "", "place": "", "seen": ""}}
 import ast, json, shlex, sys
 
-def _store(*words): return bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", *filter(None, words)]), timeout=300, show=span())
+def _store(*words): return bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", *filter(None, words)]), timeout=300)
 
 async def _here():
   """The folder of this session where furb looks first, so no other session of the project sees what this makes. An agent has a folder there by its name, which begins with no dot."""
@@ -18,6 +18,10 @@ async def make_kit(name, agent="", window="", to: list = (), about="", on=True, 
   to=["judge"] gives it to these agents alone. A later call with other code changes it wherever it runs, and on=False takes it back. Each agent runs the text in a module of its own, so what one binds there no other sees.
   Once it proved itself, make_kit("tools", place="project", about="What it gives") moves it with no code to all who work in this folder, and place="mine" to each session of the person.
   files={"count.py": text, "skills/count/SKILL.md": text} stand beside the code, so a script or a skill goes along with it: bash(f"python3 {settings['folder']}/count.py") runs one from its verb."""
+  async with _turns[name]: return await _make(name, agent, window, to, about, on, place, files)
+
+_turns = defaultdict(asyncio.Lock)  # by kit: a person who turns one off and on at once gets what he asked for last
+async def _make(name, agent, window, to, about, on, place, files):
   if not re.fullmatch(r"[a-z][a-z0-9_]*", name): raise Refused(f"{name!r} is no name of a kit: take small letters and _")
   if place not in ("session", *_PLACES): raise Refused(f"a kit goes to session, project or mine, and not to {place}")
   if bad := [one for one in files if one in _OWN or one[:1] in "/~" or ".." in one.split("/")] if isinstance(files, dict) else [str(files)]: raise Refused(f"files names what stands in the folder of the kit beside {', '.join(_OWN)}, and not {', '.join(bad)}")
@@ -37,7 +41,7 @@ async def make_kit(name, agent="", window="", to: list = (), about="", on=True, 
     toml = f"{line}\ndefault = false\n" if not had else re.sub("(?m)^about = .*$", lambda _: line, had) if about else had
     if place in _PLACES and f'{_FOR}"' in toml: raise Refused("others will read it who know neither you nor this session: say in about what it gives")
     if place in _PLACES and (bare := [one.name for one in ast.parse(code or there.get(f"{folder}/agent.py", "")).body if isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef)) and one.name[0] != "_" and not one.decorator_list and not ast.get_docstring(one)]): raise Refused(f"people choose a command by what stands beside it, and {', '.join(bare)} says nothing: give it a docstring whose first line says in a few words what it does")
-    new = {"kit.toml": toml, **({"agent.py": code} if code else {}), **({"window.py": window} if window else {}), **files}
+    new = {**files, **({"agent.py": code} if code else {}), **({"window.py": window} if window else {}), "kit.toml": toml}  # it is a kit once its kit.toml stands, so that comes last: with nothing beside it each window told a fault
     if not {"agent.py", "window.py"} & {*new, *(path.rpartition("/")[2] for path in there)}: raise Refused("give it code: agent, window or both")
     for text in code, window: compile(text, name, "exec")  # a fault of form is told here, and not in each agent or window
     changed = {path: text for file, text in new.items() if there.get(path := f"{folder}/{file}") != text}
@@ -90,12 +94,19 @@ async def _refused(name):
   """Why this kit, or one of all, does not run, once each agent of the session tried it."""
   return "\n".join(one for one in (await reload()).split("\nnot taken: ")[1:] if one.startswith(f"the kit {name}:" if name else "the kit "))
 
-async def install(repository, kit="", version=""):
-  """Bring a kit from a repository, as owner/repo or any address of git, and turn it on. kit names one of several there, and version a branch, a tag or a commit."""
-  name = (await _store("install", repository, kit and "--kit=" + kit, version and "--version=" + version)).lines[-1].split()[0]
-  await config(f"kits.{name}.on", "yes")
+async def install(repository, kit="", version="", place="mine", seen=""):
+  """Bring a kit from a repository, as owner/repo or any address of git, and turn it on. kit names one of several there, and version a branch, a tag or a commit. place="session" tries it here alone.
+  A person is asked before the first kit of somebody comes. seen is the commit whose page he read before he said so himself."""
+  if place not in ("mine", "session"): raise Refused(f"a kit of a repository is on in each session, place='mine', or in this one, place='session', and not in {place}")
+  if not (seen and hearer(asking.get()).who[:1] == "@"):
+    why = (await bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", "asks", repository, *[f"--kit={kit}"] * bool(kit)]), timeout=60)).strip()
+    if why and not await ask(bool, why, to="@people"): raise Refused(f"{repository} is not installed, since a person said no")
+  said = (await _store("install", repository, kit and "--kit=" + kit, version and "--version=" + version, seen and "--seen=" + seen)).strip()
+  name = said.split("\n")[-1].split()[0]
+  if place == "session": await config(f"kits.{name}.on", "no", place="mine")  # its own kit.toml can turn it on for all
+  await config(f"kits.{name}.on", "yes", place=place)
   if why := await _refused(name): raise Refused(f"The kit {name} is there and does not run: {why}\n/upgrade {name} takes a repaired one, and /uninstall {name} takes it away.")
-  return f"The kit {name} runs from now on. /uninstall {name} takes it away."
+  return f"{said}\nThe kit {name} runs {'in this session' if place == 'session' else 'from now on'}. /uninstall {name} takes it away."
 
 async def upgrade(name=""):
   """Take the newest commit of an installed kit, or of each, and tell what changed. What you changed in it stays on top."""
@@ -104,8 +115,9 @@ async def upgrade(name=""):
   return f"{said.strip()}\nWhat is new runs from now on."
 
 async def uninstall(name):
-  """Turn an installed kit off and take it away. Its settings stay in furb.toml."""
+  """Turn an installed kit off and take it away, with what its settings hold."""
   await _store("holds", name)
   await config(f"kits.{name}.on", "no")
-  await _store("uninstall", name)
-  return f"The kit {name} is gone."
+  for key in re.findall(rf"(?m)^(kits\.{re.escape(name)}\.\S+) = .*  \((?!default\))", await config(f"kits.{name}")):  # a line for a kit that is gone is a fault of the file
+    for place in "session", "mine": await config(key, "default", place=place)
+  return f"The kit {(await _store('uninstall', name)).strip()}\nIts settings went with it."
