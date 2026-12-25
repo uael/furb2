@@ -1,0 +1,8 @@
+reload_sees_more: holds (52.5 s, 22 of processor)
+awarely: holds (1.4 s, 1 of processor)
+starts: holds (0.0 s, 0 of processor)
+handover: holds (65.8 s, 15 of processor)
+walks-1: holds (9.9 s, 25 of processor)
+drives-2: holds (9.6 s, 0 of processor)
+claude: holds (87.3 s, 97 of processor)
+install: holds (95.1 s, 72 of processor)
