@@ -435,6 +435,7 @@ held = [
   { law = "Another model answers at a limit, and the model of before comes back.", case = "kits/patience/check.py the model before never comes back" },
   { law = "A reply that waits at a limit is asked again of the model that the agent takes.", case = "xtask/check/orders.py a reply waits at the limit of a model that the agent left" },
   { law = "A waiting reply takes new settings at once.", case = "kits/claude/check.py joins" },
+  { law = "furb that begins while a pull moves its files looks for them for a moment before it ends with an error.", case = "xtask/check/breaks.py ownaway", at = "crates/furb", line = "(0..100).find_map(look)", instead = "(0..1).find_map(look)" },
   { law = "A lost line in the middle of a text is a lost link, and the client connects again.", case = "xtask/check/breaks.py midline", at = "crates/furb-protocol", line = '      if !line.ends_with(b"\n") {', instead = '      if line.is_empty() {' },
 ]
 
