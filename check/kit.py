@@ -11,7 +11,7 @@ class Kit(engine.World):
   """One agent with these kits. furb is a function from a line of a face to its answer, since no daemon is here."""
   def __init__(self, *folders, model="scripted/echo", furb=None, files={}, plant=()):
     self.folder, self.furb, self.asked, self.waits = pathlib.Path(tempfile.mkdtemp()), furb, [], set()
-    self.kits = {pathlib.Path(one).name: pathlib.Path(shutil.copytree(one, self.folder / "home/kits" / pathlib.Path(one).name)).resolve() for one in folders}
+    self.kits = {pathlib.Path(one).name.removeprefix("furb-"): pathlib.Path(shutil.copytree(one, self.folder / "home/kits" / pathlib.Path(one).name.removeprefix("furb-"))).resolve() for one in folders}
     for path, text in files.items(): self.put(path, text)
     if plant:
       [file] = [file for one in self.kits.values() for file in one.glob("*.py") if plant[0] in file.read_text()]
