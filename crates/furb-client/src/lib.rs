@@ -1,13 +1,13 @@
-//! What a person sees when he types `furb`.
+//! What each client with a page shares, whatever draws it.
 //!
-//! A *window* shows one session in a terminal. All that it draws and each key that it knows is Python, its *widgets*, which run in a sandbox of
-//! their own. A person or a kit changes them while the window is open. This crate holds what the widgets cannot reach: the terminal, the
-//! socket of the session, the clock and the disk.
+//! A *window* shows one session on a [`face::Face`], such as a terminal. All that it draws and each key that it knows is Python, its *widgets*, which run in a sandbox of
+//! their own. A person or a kit changes them while the window is open. This crate holds what the widgets cannot reach: the layout
+//! of a page, the socket of the session, the clock and the disk.
 //!
 //! # How a window goes on
 //!
 //! It waits for a key, for a line of the session or for the next moment at which something is due. The widgets then make one step and give the
-//! whole picture, and only what changed goes to the terminal.
+//! whole picture, and its face shows what changed.
 //!
 //! - One command links the window to its session, at home and through ssh alike. It starts the daemon when none runs, and the window starts it
 //!   again when it ends.
@@ -29,15 +29,17 @@ use std::{path::{Path, PathBuf}, process::Command};
 
 /// A list that lives as long as one step of the window does. Nothing in it is freed alone, so a value in it costs an addition, and the next
 /// step finds the same memory.
-type List<'a, T> = collections::Vec<'a, T>;
+pub type List<'a, T> = collections::Vec<'a, T>;
 
 /// A text in that memory, as `format!` makes one.
+#[macro_export]
 macro_rules! text {
   ($arena:expr, $($words:tt)*) => { bumpalo::format!(in $arena, "{}", format_args!($($words)*)).into_bump_str() };
 }
 
 #[path = "../../count.rs"]
 mod count;
+pub mod face;
 mod tree;
 mod window;
 
@@ -68,12 +70,11 @@ pub struct Here<'a> {
   pub words: &'a [String],
   /// The path by which furb was started, so a newer build that takes its place there is found. On Linux it is the file behind a link.
   pub program: &'a Path,
+  /// Makes what shows the window and hears the person, once the session is reached.
+  pub face: &'a dyn Fn() -> Result<Box<dyn face::Face>>,
   /// The program of the furb that serves the session. The window goes over once that is another one.
   pub runs: &'a dyn Fn() -> PathBuf,
 }
 
-/// Opens the window of a session, and returns once the person closes it. The terminal then stands as it stood before.
+/// Opens the window of a session, and returns once the person closes it. Its face is gone then.
 pub fn open(here: &Here<'_>) -> Result<()> { window::open(here) }
-
-/// Gives back a terminal that a window left for the next one, which then never opened. Say it before any word of furb to a person.
-pub fn gives_back() { window::gives_back() }

@@ -5,7 +5,7 @@ PLANT = '@wrap("top")\ndef _(below): return below if me.whole else column(below,
 def loads_once(w):
   """A window on a session that is busy says once that it loads and since when, in the middle of the empty page, and not at the top too."""
   w.until("to main +script"); w.rest(1); w.kill()
-  for left in w.base.rglob("left.*.json"): left.unlink()
+  for kept in w.base.rglob("window.*.json"): kept.unlink()
   subprocess.run(["pkill", "-STOP", "-f", f"serve {w.room}"], check=True)
   try:
     w.open(); w.until("Loading the session [2-9]s"); w.until("Loading the session \\d+s")

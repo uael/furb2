@@ -32,7 +32,7 @@ class Hand:
     own = sorted((p for p in WIDGETS.glob("*.py") if p.name not in ("kernel.py", "window.py")), key=lambda p: (p.name != "widgets.py", p.name))
     kernel.begin(self.text(WIDGETS / "window.py"), [["furb", "".join(f"\x0c{p.name}\n{self.text(p)}" for p in own)]], {})
     self.kernel, self.furb = kernel, kernel.furb
-    self.step(["open", {"id": "w", "session": "s", "folder": "/home/ada/room", "offset": 0, "width": 120, "height": 40, "opened": "", "anew": False, "far": False, "words": []}, had, *[[closed]] * bool(closed)])
+    self.step(["open", {"id": "w", "session": "s", "folder": "/home/ada/room", "zone": "+0000", "width": 120, "height": 40, "opened": "", "anew": False, "far": False, "words": []}, had, *[[closed]] * bool(closed)])
     self.step(["linked"])
     self.own = next(m[3].__globals__ for m in self.furb.made if m[0] == "furb" and m[1] == "widget" and "typed" in m[3].__globals__)
     self.line(you="@ada", may="command", people=[{"name": "@ada", "owner": True, "here": True, "may": "command", "windows": 1}])
@@ -43,7 +43,8 @@ class Hand:
   def text(self, path):
     said = path.read_text()
     for old, new in self.change.get(str(path.relative_to(ROOT)), ()):
-      if said.count(old) != 1: raise LookupError(f"the place of a planted fault stands {said.count(old)} times in {path.name}: {old}")  # no AssertionError: that one says that a law saw the fault
+      many = len(re.findall(r"(?<!\w)" * old[:1].isidentifier() + re.escape(old), said))  # a name that grew in front, as last_seen of seen, was cut in two
+      if many != 1: raise LookupError(f"the place of a planted fault stands {many} times in {path.name}: {old}")  # no AssertionError: that one says that a law saw the fault
       said = said.replace(old, new)
     return said
   def step(self, *events, far=0.12):

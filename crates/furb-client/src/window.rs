@@ -2,32 +2,28 @@
 //! the terminal, the socket of the session, the clock and the disk. It blocks on one `poll`, since it serves one person.
 mod counts;
 mod draw;
-mod face;
 mod link;
 mod program;
 mod sent;
 mod slot;
-mod term;
 
 use crate::{Fault, Here, Result, tree::Tree};
 use bumpalo::Bump;
 use furb_config::{Config, Mark, stamp};
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
-use furb_machine::{files::{self, Kind}, job, now};
+use furb_machine::{files, job, now};
 use futures_executor::block_on;
 use draw::{Painter, still};
-use face::{Act, Face, Input, Room};
+use crate::face::{Act, Face, HANDED, Input, Room};
 use link::Link;
 use program::{Program, wait};
 use sent::Sent;
-use slot::{Slot, Stored};
+use slot::{Left, Slot};
 use notify::{Event, PathOp, RecommendedWatcher, Watcher as _, recommended_watcher};
 use rustix::event::{PollFd, PollFlags, Timespec};
 use serde::{Deserialize as _, Serialize};
-use serde_json::{Value, json, value::{RawValue, to_raw_value}};
-use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, env, ffi::{OsStr, OsString}, fs, io::{self, Read as _, Write as _}, iter, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Command, Stdio}, thread, time::{Duration, SystemTime}};
-pub(crate) use term::gives_back;
-use term::Term;
+use serde_json::{Value, json, value::RawValue};
+use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, env, ffi::{OsStr, OsString}, fs, io::{Read as _, Write as _}, iter, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Command}, time::{Duration, SystemTime}};
 
 /// How often it looks for a newer furb, and for the size of a terminal that does not tell it. Of a text that changes the system tells, and a look at all
 /// of them four times a second was most of what a window at rest computed.
@@ -53,9 +49,6 @@ const PULL: f64 = 0.04;
 const STILL: f64 = 0.06;
 /// A step of the widgets that computes longer than this is cut: about a second, since the first step after an open takes the whole past.
 const FUEL: u64 = 10_000_000_000;
-/// Names to the window that takes the place of this one the page that stands on the screen, so another session with no page of its own begins below it.
-const UNDER: &str = "FURB_LEFT";
-const PAGE: Kind = Kind { name: "window-page", version: 2 };
 /// After so many faults of its sandbox in a row, a window ends and says why.
 const FAULTS: u32 = 3;
 /// A fault that comes this many seconds after another one is of the same row.
@@ -65,12 +58,10 @@ const LEFT: f64 = 300.0;
 /// Names to a newer build the kits that agents took. It then makes the snapshot of its texts and opens no window.
 const READY: &str = "FURB_READY";
 
-/// What the sandbox of a window is made of: its kernel and its engine, and then each kit by its name, furb first. A later one stands over those before it.
-struct Texts {
-  kernel: String,
-  engine: String,
-  kits: Vec<(String, String)>,
-}
+/// What the sandbox of a window is made of, each text by its name: its kernel, its engine and furb, which are [`OWN`], and then each kit. A later one stands over
+/// those before it.
+type Texts = Vec<(String, String)>;
+const OWN: usize = 3;
 
 /// What a window stands on: its program, the file of it behind each link, and each file of its texts with the kit that it is of. Once one of them
 /// differs, something newer stands there.
@@ -90,20 +81,18 @@ struct Events(Vec<u8>);
 
 impl Events {
   fn add(&mut self, event: &impl Serialize) -> Result<()> {
-    self.0.push(if self.0.is_empty() { b'[' } else { b',' });
+    self.0.push(b',');
     Ok(serde_json::to_writer(&mut self.0, event)?)
   }
 
   /// Put one before all others.
   fn first(&mut self, event: &str) {
-    let rest = self.0.len().min(1);
-    self.0.splice(..rest, b"[".iter().copied().chain(event.bytes()).chain(iter::repeat_n(b',', rest)));
+    self.0.splice(..0, iter::once(b',').chain(event.bytes()));
   }
 
   fn whole(&mut self) -> &[u8] {
-    if self.0.is_empty() {
-      self.0.push(b'[');
-    }
+    // The comma before the first one keeps the place of the bracket.
+    if let Some(first) = self.0.first_mut() { *first = b'['; } else { self.0.push(b'['); }
     self.0.push(b']');
     &self.0
   }
@@ -152,8 +141,8 @@ struct Pointer {
   by_key: bool,
   /// The type that it has.
   cursor: &'static str,
-  /// The thing on which it rests, as the widgets heard it. They hear too when it leaves, whatever a press or a drag did meanwhile.
-  rests: String,
+  /// The number of the thing on which it rests, as the widgets heard it, or 0. They hear too when it leaves, whatever a press or a drag did meanwhile.
+  rests: u32,
   /// It stood still since the feed moved under it, and stands on nothing until this moment.
   still: Option<f64>,
 }
@@ -185,8 +174,6 @@ struct Window<'a> {
   pointer: Pointer,
   /// What time alone brings, and when: the pointer rests on a thing, or a drag at an edge pulls the feed on.
   later: Option<(Value, f64)>,
-  /// When the widgets hear what the last frame said of itself, if no step comes before.
-  news: Option<f64>,
   /// The pointer changed what a frame shows, and no widget has to run for it.
   redraw: bool,
   /// When what moves by itself, such as a light over a word, is drawn next.
@@ -194,10 +181,13 @@ struct Window<'a> {
   /// The seconds between two pictures of what moves: a way through ssh gets fewer of them, since a minute of them costs more than the session.
   pace: f64,
   slot: Slot,
-  /// The page as it stands, which the next window shows at once.
-  page: Stored,
-  /// The same page as its widgets, in JSON: they draw it until the session has told them the page anew.
-  parts: String,
+  /// What the widgets keep, in JSON, which goes to the disk with the lines of `sent`.
+  kept: String,
+  /// The page as they gave it last, in JSON.
+  tree: String,
+  /// The page as the next window has it at once: in its parts, by which its widgets draw it until the session has told them the page anew, and that `tree`
+  /// beside them, which stands on the screen until they give one.
+  left: Left,
   sent: Sent,
   goes: Goes,
   /// What a widget asked last that the window could not do.
@@ -227,14 +217,6 @@ fn told(stands: Option<&Stands>, config: &Config, wakes: &UnixStream) -> notify:
   Ok(told)
 }
 
-/// How far the clock of the wall stands from that of the world, in seconds.
-#[expect(clippy::disallowed_methods, reason = "it ends at once, and no session waits for this process")]
-fn offset() -> i64 {
-  let said = Command::new("date").arg("+%z").output();
-  let clock: i64 = said.ok().and_then(|done| String::from_utf8_lossy(&done.stdout).trim().parse().ok()).unwrap_or(0);
-  (clock / 100 * 60 + clock % 100) * 60
-}
-
 impl Stands {
   /// What stands there now, or nothing while a landing moves the link.
   fn now(program: &Path, root: &Path, config: &Config, taken: &BTreeSet<String>) -> Option<Self> {
@@ -242,7 +224,7 @@ impl Stands {
     let first = [root.join("crates/furb-agent/interpreter/kernel.py"), folder.join("kernel.py"), folder.join("window.py"), folder.join("widgets.py")];
     let mut own: Vec<PathBuf> = fs::read_dir(&folder).into_iter().flatten().flatten().map(|one| one.path()).filter(|path| path.extension().is_some_and(|end| end == "py") && !first.contains(path)).collect();
     own.sort_unstable();
-    let own = first.into_iter().chain(own).map(|path| ("furb".to_owned(), path));
+    let own = ["kernel", "kernel", "engine"].into_iter().chain(iter::repeat("furb")).map(str::to_owned).zip(first.into_iter().chain(own));
     let kits = config.windows(taken).filter(|(_, path)| path.exists()).map(|(name, path)| (name.to_owned(), path));
     let texts = own.chain(kits).map(|(name, path)| { let mark = stamp(&path); (name, path, mark) }).collect();
     Some(Self { build: fs::metadata(program).ok()?.modified().ok(), program: fs::canonicalize(program).ok()?, texts })
@@ -256,31 +238,31 @@ impl Stands {
       let stands = looks().ok_or_else(|| Fault("a landing moves this furb, so open it again".to_owned()));
       let found = stands.and_then(|stands| stands.texts().map(|texts| (stands, texts)));
       if found.is_ok() || now() > late || face.read(false, &Bump::new()).is_none() { return found; }
-      face.does(Act::Waits("Waiting up to a minute for the files of furb, which are away"))?;
+      face.does(Act::Waits("Waiting up to a minute for the files of furb, which are away".to_owned()))?;
       wait(&mut face.waits().map(|end| PollFd::from_borrowed_fd(end, PollFlags::empty())), Some(&Timespec { tv_sec: 0, tv_nsec: 100_000_000 }))?;
     }
   }
 
+  /// Files of one name, which stand beside each other, are one text.
   fn texts(&self) -> Result<Texts> {
-    let mut all = self.texts.iter().map(|(name, path, _)| Ok::<_, Fault>((name, path, fs::read_to_string(path).map_err(Fault::at(path))?)));
-    let mut next = || all.next().map_or(Ok(String::new()), |one| one.map(|(.., text)| text));
-    let (kernel, engine) = (next()? + &next()?, next()?);
-    let mut kits = vec![("furb".to_owned(), String::new())];
-    for one in all {
-      let (name, path, text) = one?;
-      match kits.first_mut() {
-        // Each file of furb begins with its name, so a fault says where it stands.
-        Some((furb, code)) if furb == name => code.extend(["\u{c}", &path.file_name().unwrap_or_default().to_string_lossy(), "\n", &text]),
-        _ => kits.push((name.clone(), text)),
+    let mut all = Texts::new();
+    for (name, path, _) in &self.texts {
+      let mut text = fs::read_to_string(path).map_err(Fault::at(path))?;
+      // Each file of furb begins with its name, so a fault says where it stands.
+      if name == "furb" { text = format!("\u{c}{}\n{text}", path.file_name().unwrap_or_default().display()); }
+      match all.last_mut() {
+        Some((last, whole)) if last == name => whole.push_str(&text),
+        _ => all.push((name.clone(), text)),
       }
     }
-    Ok(Texts { kernel, engine, kits })
+    Ok(all)
   }
 }
 
 /// A sandbox of these texts out of their snapshot, one for all sessions. One that is missing is made, which takes seconds.
 fn opens(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sandbox> {
-  let text = json!([texts.kernel, texts.engine, texts.kits]).to_string();
+  let [(_, kernel), (_, engine), kits @ ..] = &**texts else { return Err(Fault("furb has no widgets here".to_owned())) };
+  let text = json!([kernel, engine, kits]).to_string();
   let folder = here.shipped.snapshots();
   let path = folder.join(format!("{}.window.{}", files::digest(text.as_bytes()), interpreter.name()));
   let sandbox = block_on(interpreter.open(&Start { memory: None, snapshot: &path, texts: &text, chance: 0 }))?;
@@ -297,21 +279,20 @@ fn never(here: &Here<'_>, code: &str) -> PathBuf {
 /// A sandbox that has seen nothing yet. A kit that never ends as it is read lets no snapshot be made: it is found once, by the name that a step gives, and stays off for as long as its text is the same.
 fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &mut Texts, next: &mut Events) -> Result<Sandbox> {
   loop {
-    let (off, kits) = mem::take(&mut texts.kits).into_iter().partition(|(_, code)| never(here, code).exists());
-    texts.kits = kits;
+    let off: Texts = texts.extract_if(OWN.., |(_, code)| never(here, code).exists()).collect();
     for (name, _) in off {
       next.add(&("note", format!("window.py of {name} computed too long, so it is off until it changes")))?;
     }
     let why = match opens(here, interpreter, texts) {
-      Err(why) if texts.kits.len() > 1 => why,
+      Err(why) if texts.len() > OWN => why,
       done => return done,
     };
-    let kits = texts.kits.split_off(1);
+    let kits = texts.split_off(OWN);
     let (alone, mut all) = (opens(here, interpreter, texts), Events::default());
     kits.iter().try_for_each(|(name, code)| all.add(&("kit", name, code)))?;
-    texts.kits.extend(kits);
+    texts.extend(kits);
     let Err(Stopped::Cut { program, .. }) = block_on(alone?.step(0.0, 0, all.whole())) else { return Err(why) };
-    let Some((_, code)) = texts.kits.iter().find(|(name, _)| *name == program) else { return Err(why) };
+    let Some((_, code)) = texts.iter().skip(OWN).find(|(name, _)| *name == program) else { return Err(why) };
     files::replace(&never(here, code), b"").map_err(Fault::at("the snapshots"))?;
   }
 }
@@ -343,21 +324,24 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   }
   let (mut link, mut next) = (Link::default(), Events::default());
   link.holds(here, &mut next, now())?;
-  if let Some(name) = here.far {
-    gives_back();
-    writeln!(io::stderr(), "furb: reaching {name}").map_err(Fault::at("the terminal"))?;
-    link.enter(&mut next)?;
-  }
-  let mut face: Box<dyn Face> = Box::new(Term::enter()?);
-  let (room, (slot, old, others)) = (face.room(), Slot::open(&here.site.session, here.agent.unwrap_or_default())?);
+  if here.far.is_some() { link.enter(&mut next)?; }
+  let mut face = (here.face)()?;
+  let (room, (slot, (old, lines, own), others)) = (face.room(), Slot::open(&here.site.session, here.agent.unwrap_or_default())?);
   // One that stays is tried again by his next word there.
   if !slot.mine { let _none = fs::remove_file(here.site.session.join(furb_protocol::ARCHIVED)); }
   let edit = edited(&slot, &mut next)?;
-  let left: Option<((usize, usize), String, String, usize)> = [Some(slot.file("left")), env::var_os(UNDER).map(PathBuf::from)].into_iter().flatten().find_map(|path| slot::read(&path, PAGE).ok()?);
-  let (parts, shown, empty) = left.filter(|(size, ..)| *size == (room.wide, room.high)).map_or_default(|(_, parts, shown, empty)| (parts, shown, empty));
-  face.begins(&shown)?;
-  // Where the widgets say it too. To make the first sandbox of a new build takes seconds, and a screen with nothing on it reads as a crash.
-  if shown.is_empty() { face.does(Act::Waits("Loading the session"))?; }
+  let handed = env::var_os(HANDED).filter(|_| own == Left::default()).and_then(|path| slot::kept(Path::new(&path)).ok());
+  let (arena, mut painter) = (Bump::new(), Painter::default());
+  // One that this build cannot read or draw is as none.
+  let left = Some(handed.map_or(own, |all| all.2)).filter(|(parts, ..)| Tree::of(parts, &arena).is_ok()).unwrap_or_default();
+  painter.dress(Tree::of(&left.0, &arena).unwrap_or_default().get("theme"));
+  painter.empty = left.2;
+  if let Ok(page) = Tree::of(&left.1, &arena).and_then(|tree| painter.frame(tree, (room, &mut |text, marks, tell| face.measure(text, marks, tell)), &arena)) {
+    face.shows(&page)?;
+  } else {
+    // Where the widgets say it too. To make the first sandbox of a new build takes seconds, and a screen with nothing on it reads as a crash.
+    face.does(Act::Waits("Loading the session".to_owned()))?;
+  }
   // The kits that agents took stand in what the widgets kept, so a window that goes on has them from its start.
   let taken = old.pointer("/taken/names").and_then(|names| BTreeSet::deserialize(names).ok()).unwrap_or_default();
   let (stands, mut texts) = Stands::comes(|| Stands::now(&(here.runs)(), &here.shipped.root, &config, &taken), &mut *face)?;
@@ -365,29 +349,31 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let told = told(Some(&stands), &config, &wakes.1);
   let interpreter = Interpreter::new(here.interpreter, here.cache)?.with_fuel(FUEL);
   let sandbox = fresh(here, &interpreter, &mut texts, &mut next)?;
-  let sent = Sent::open(slot.file("sent"))?;
   let mut window = Window {
-    here, interpreter, sandbox, texts, config, page: Stored::new(slot.file("left"), PAGE), parts, face, painter: Painter::default(), link, room, row: 0, clock: None, watch: 0.0, told, wakes,
-    next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), later: None, news: None, redraw: false, picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, slot, sent,
+    here, interpreter, sandbox, texts, config, tree: String::new(), left, face, painter: Painter::default(), link, room, row: 0, clock: None, watch: 0.0, told, wakes,
+    next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), later: None, redraw: false, picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, slot, kept: old.to_string(), sent: Sent { lines, promise: None },
     goes: Goes::On, wrong: String::new(), taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, stands: Some(stands), newer: Newer::Out,
   };
-  window.painter.empty = empty;
-  let done = window.begin(&to_raw_value(&old)?, others).and_then(|()| window.keep(f64::INFINITY));
-  if done.is_ok() && window.refused().is_none() && let Some(edit) = edit {
+  window.painter.empty = window.left.2;
+  let done = window.begin(others).and_then(|()| window.keep(f64::INFINITY));
+  if done.is_ok() && window.slot.refused.is_none() && let Some(edit) = edit {
     drop(fs::remove_file(edit));
   }
   let done = done.and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   window.link.end();
-  let lost = window.refused().map(|why| Fault(format!("what you wrote last is not kept: {why}. It stands here alone:\n{}", serde_json::from_str::<Value>(&window.slot.state.text).ok().as_ref().and_then(|all| all.pointer("/draft/text")?.as_str()).unwrap_or_default())));
-  let (goes, slot) = window.left()?;
+  let lost = window.slot.refused.as_ref().map(|why| Fault(format!("what you wrote last is not kept: {why}. It stands here alone:\n{}", serde_json::from_str::<Value>(&window.kept).ok().as_ref().and_then(|all| all.pointer("/draft/text")?.as_str()).unwrap_or_default())));
+  let Window { goes, slot, mut face, programs, .. } = window;
+  if matches!(goes, Goes::Over | Goes::To(_)) { face.does(Act::Over)?; }
+  // It gives the terminal back, which a newer build needs.
+  drop((face, programs));
   done?;
   lost.map_or(Ok(()), Err)?;
   if matches!(goes, Goes::Over | Goes::Edits(_)) { slot.leave()?; }
   match goes {
-    Goes::Over => again(here.program, env::args_os().skip(1), &slot.file("left")),
-    Goes::To([id, agent]) => again(here.program, ["--agent", &agent, "--in"].into_iter().chain(id.splitn(2, ' ')).map(Into::into), &slot.file("left")),
-    Goes::Edits(path) => again(Path::new("/bin/sh"), ["-c", EDITS, "furb"].map(OsString::from).into_iter().chain([path.into(), here.program.into()]).chain(env::args_os().skip(1)), &slot.file("left")),
+    Goes::Over => again(here.program, env::args_os().skip(1), &slot.path),
+    Goes::To([id, agent]) => again(here.program, ["--agent", &agent, "--in"].into_iter().chain(id.splitn(2, ' ')).map(Into::into), &slot.path),
+    Goes::Edits(path) => again(Path::new("/bin/sh"), ["-c", EDITS, "furb"].map(OsString::from).into_iter().chain([path.into(), here.program.into()]).chain(env::args_os().skip(1)), &slot.path),
     Goes::On | Goes::Out => Ok(()),
   }
 }
@@ -395,55 +381,51 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
 /// Go on with these words as the build that stands there now. The state of the widgets stands on the disk, so the draft goes over.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
 fn again(program: &Path, words: impl IntoIterator<Item = OsString>, left: &Path) -> Result<()> {
-  Err(Fault::at(program)(Command::new(program).args(words).env(UNDER, left).exec()))
+  Err(Fault::at(program)(Command::new(program).args(words).env(HANDED, left).exec()))
 }
 
 /// Lets a person write a text in his own editor, and begins a window behind it. Its name stands in words of a shell, since people set it with
-/// options, as `code --wait`. An interrupt is for the editor alone.
-const EDITS: &str = r#"trap : INT; eval "${VISUAL:-${EDITOR:-vi}} \"\$1\""; echo $? > "$1.end"; shift; exec "$@""#;
+/// options, as `code --wait`. An interrupt is for the editor alone. The window hears how it ended.
+const EDITS: &str = r#"trap : INT; eval "${VISUAL:-${EDITOR:-vi}} \"\$1\""; export FURB_EDITED=$?; shift; exec "$@""#;
+
+/// Opens a thing by the program with which this machine does so. An address goes to the one that `BROWSER` names first, since a terminal that he uses
+/// from elsewhere names one there that opens it where he sits. What it starts can write for as long as it lives.
+const OPENS: &str = r#"exec </dev/null >/dev/null 2>&1; case $1 in http*) [ "$BROWSER" ] && "$BROWSER" "$1" && exit;; esac; exec "$0" "$1""#;
 
 /// What he saved there, also when the terminal closed over the editor. It gives the file, which goes once a window keeps that text. When the editor
 /// failed, it stays in a file that he is told of.
 fn edited(slot: &Slot, next: &mut Events) -> Result<Option<PathBuf>> {
-  let path = slot.file("edit").with_extension("md");
-  let ended = path.with_extension("md.end");
-  let end = fs::read_to_string(&ended).unwrap_or_else(|_| "0".to_owned());
-  drop(fs::remove_file(ended));
+  let path = slot.edit();
+  let failed = env::var("FURB_EDITED").is_ok_and(|end| end != "0");
   if !path.exists() {
     return Ok(None);
   }
-  if end.trim() == "0" && let Ok(said) = fs::read_to_string(&path) {
+  if !failed && let Ok(said) = fs::read_to_string(&path) {
     return next.add(&("edited", said.trim_end_matches('\n'))).map(|()| Some(path));
   }
   let kept = files::aside(&path).map_err(Fault::at(&path))?;
-  next.add(&("note", format!("your editor {}, so your message is as it was. What you saved there stands in {}", if end.trim() == "0" { "saved no plain text" } else { "ended with a fault" }, kept.display())))?;
+  next.add(&("note", format!("your editor {}, so your message is as it was. What you saved there stands in {}", if failed { "ended with a fault" } else { "saved no plain text" }, kept.display())))?;
   Ok(None)
 }
 
 impl Window<'_> {
-  /// Give the terminal back and end all that ran beside it. A newer build needs these two.
-  fn left(mut self) -> Result<(Goes, Slot)> {
-    if matches!(self.goes, Goes::Over | Goes::To(_)) {
-      self.face.does(Act::Over)?;
-    }
-    Ok((self.goes, self.slot))
-  }
-
   /// Give a new sandbox what it needs before its first frame. `others` is what closed windows kept, which the widgets see once.
-  fn begin(&mut self, old: &RawValue, others: Vec<Value>) -> Result<()> {
+  fn begin(&mut self, others: Vec<Value>) -> Result<()> {
     let folder = self.here.far.map_or_else(|| self.here.places.short(&self.here.site.folder), str::to_owned);
     // A sandbox counts what it sends from one, so each sandbox needs a name of its own: two events with one key are one event to a session.
     let id = format!("{:x}{:x}.{}", process::id(), now().to_bits() >> 12, self.row);
-    (self.slot.state.text, self.hands) = (old.get().to_owned(), Hands::Free);
+    self.hands = Hands::Free;
     // A person opens it now, unless a newer build or a new sandbox goes on where he was.
     let (opened, anew, words) = (self.here.agent.unwrap_or_default(), self.row == 0 && !self.slot.mine, self.here.words);
     let session = self.here.site.session.file_name().and_then(OsStr::to_str);
     self.face.does(Act::Asks)?;
-    let about = json!({"id": id, "session": session, "far": self.here.far.is_some(), "folder": folder, "offset": offset(), "width": self.room.wide, "height": self.room.high, "cell": self.room.cell, "opened": opened, "anew": anew, "words": words});
+    #[expect(clippy::disallowed_methods, reason = "it ends at once, and no session waits for this process")]
+    let zone = Command::new("date").arg("+%z").output().map_or_default(|done| String::from_utf8_lossy(&done.stdout).trim().to_owned());
+    let about = json!({"id": id, "session": session, "far": self.here.far.is_some(), "folder": folder, "zone": zone, "width": self.room.wide / self.room.column, "height": self.room.high, "cell": self.room.cell, "opened": opened, "anew": anew, "words": words});
     let mut events = mem::take(&mut self.next);
-    events.first(&format!("[\"open\",{about},{old},{}]", Value::from(others)));
-    if !self.parts.is_empty() {
-      events.first(&format!("[\"left\",{}]", self.parts));
+    events.first(&format!("[\"open\",{about},{},{}]", self.kept, Value::from(others)));
+    if let (parts, ..) = &self.left && !parts.is_empty() {
+      events.first(&format!("[\"left\",{parts}]"));
     }
     self.step(false, &mut events, &Bump::new())
   }
@@ -464,13 +446,13 @@ impl Window<'_> {
         events.add(&said)?;
       }
       // What a session says and what a person does never share a step, since only the second one may speak for him.
-      if !events.0.is_empty() || [self.clock, self.news].into_iter().flatten().any(|due| due <= self::now()) {
+      if !events.0.is_empty() || [self.clock, self.painter.tells].into_iter().flatten().any(|due| due <= self::now()) {
         self.step(false, &mut events, arena)?;
       }
       if !typed.0.is_empty() && self.hands != Hands::Wait {
         let acts = mem::take(&mut acting);
         if acts {
-          self.sent.moves();
+          self.sent.promise = None;
         }
         self.step(acts, &mut typed, arena)?;
       }
@@ -487,7 +469,7 @@ impl Window<'_> {
 
   /// Wait for a key, for the session or for the next moment at which something is due. It says whether a person did something.
   fn wait(&mut self, now: f64, typed: &mut Events, arena: &Bump) -> Result<bool> {
-    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.face.due(), (!self.next.0.is_empty()).then_some(now), self.painter.lives().then_some(self.picture), Some(self.slot.state.due), Some(self.sent.file.due)];
+    let times = [self.clock, self.painter.tells, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.face.due(), (!self.next.0.is_empty()).then_some(now), self.painter.lives().then_some(self.picture), Some(self.slot.due)];
     let due = times.into_iter().flatten().fold(self.watch, f64::min);
     let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
     let [keys, ends] = self.face.waits();
@@ -519,23 +501,17 @@ impl Window<'_> {
     if let Some(said) = self.moved()? {
       typed.add(&said)?;
     }
-    let mut gone = bumpalo::vec![in arena];
-    for (name, (one, busy)) in &mut self.programs {
-      let ended = one.receive(|line| {
-        let Some(said) = line.and_then(|line| serde_json::from_str::<Value>(line.get()).ok()) else { return Ok(()) };
-        *busy = said.get("busy").and_then(Value::as_bool).unwrap_or(*busy);
-        self.next.add(&("said", name, said))
-      })?;
-      if ended {
-        gone.push((name.clone(), one.ended()));
-      }
-    }
-    for (name, why) in gone {
-      self.programs.remove(&name);
-      match (name.as_str(), why.as_str()) {
+    // One whose words cannot be passed on ends too.
+    let gone: Vec<_> = self.programs.extract_if(.., |name, (one, busy)| one.receive(|line| {
+      let Some(said) = line.and_then(|line| serde_json::from_str::<Value>(line.get()).ok()) else { return Ok(()) };
+      *busy = said.get("busy").and_then(Value::as_bool).unwrap_or(*busy);
+      self.next.add(&("said", name, said))
+    }).unwrap_or(true)).collect();
+    for (name, (mut one, _)) in gone {
+      match (&*name, &*one.ended()) {
         (READY, "") => (self.newer, self.watch) = (Newer::Ready, 0.0),
-        (READY, _) => self.stays(&why)?,
-        _ => self.next.add(&("ended", name, why))?,
+        (READY, why) => self.stays(why)?,
+        (_, why) => self.next.add(&("ended", name.as_str(), why))?,
       }
     }
     self.link.receive(&mut self.next, now)?;
@@ -573,7 +549,7 @@ impl Window<'_> {
           return Ok(false);
         }
         ("key", "enter" | "tab") if by && let Some((x, y)) = at => {
-          typed.add(&(if text == "enter" { "click" } else { "menu" }, self.painter.at(x, y), x, y))?;
+          typed.add(&(if text == "enter" { "click" } else { "menu" }, self.painter.named(self.painter.at(x, y)), x / self.room.column, y))?;
           return Ok(true);
         }
         // The hand is at the keys, so nothing stays lit under a pointer that rests where it was left.
@@ -586,9 +562,8 @@ impl Window<'_> {
     match what {
       "turned" => return Ok(false),
       "draws" | "resized" => return self.sized().map(|()| false),
-      "releases" => return self.next.add(&("releases",)).map(|()| false),
-      "key" | "type" | "paste" | "release" | "focused" | "paper" => {}
-      _ => return self.moused(what, at, typed),
+      "key" | "type" | "paste" | "release" | "releases" | "focused" | "paper" => {}
+      _ => return self.moused(what, (at.0, at.1 / self.room.row), typed),
     }
     typed.add(&(what, text)).map(|()| acts)
   }
@@ -600,14 +575,14 @@ impl Window<'_> {
       self.pointer.still = None;
     }
     self.pointer.at = Some((x, y));
-    let name = self.painter.at(x, y).to_owned();
+    let name = self.painter.named(self.painter.at(x, y)).to_owned();
     let caret = name.strip_prefix("caret ").and_then(|at| at.parse::<usize>().ok());
     let held = if what == "up" { self.held.take() } else { self.held.clone() };
-    let slips = self.presses.1.0 == y && self.presses.1.1.abs_diff(x) < 2;
+    let slips = self.presses.1.0 == y && self.presses.1.1.abs_diff(x) < 2 * self.room.column;
     match (what, held.as_deref()) {
       ("down", _) => {
         let (many, place, at) = self.presses;
-        let many = if place == (y, x) && now() - at < TWICE { many % 3 + 1 } else { 1 };
+        let many = if place.0 == y && place.1.abs_diff(x) < self.room.column && now() - at < TWICE { many % 3 + 1 } else { 1 };
         self.presses = (many, (y, x), now());
         self.painter.mark(None);
         if many > 1 && still(&name) {
@@ -637,11 +612,11 @@ impl Window<'_> {
         (self.later, self.redraw) = (None, true);
         if rows.iter().all(|(row, ..)| row.is_empty()) {
           self.painter.mark(None);
-          return if slips { typed.add(&("click", from, x, y)).map(|()| true) } else { Ok(false) };
+          return if slips { typed.add(&("click", from, x / self.room.column, y)).map(|()| true) } else { Ok(false) };
         }
         typed.add(&("marked", rows))?;
       }
-      ("menu", _) => return typed.add(&("menu", name, x, y)).map(|()| true),
+      ("menu", _) => return typed.add(&("menu", name, x / self.room.column, y)).map(|()| true),
       ("wheelup" | "wheeldown", _) => typed.add(&("wheel", what, name))?,
       _ => {}
     }
@@ -651,20 +626,21 @@ impl Window<'_> {
   /// What follows from where the pointer is now: how it looks, what it stands on, and what the widgets hear of it.
   fn moved(&mut self) -> Result<Option<Value>> {
     self.pointer.still.take_if(|until| *until <= now());
-    let new = self.painter.hover(self.pointer.at.filter(|_| self.held.is_none() && self.pointer.still.is_none()));
-    let name = &*self.painter.over;
+    let over = self.pointer.at.filter(|_| self.held.is_none() && self.pointer.still.is_none()).map_or(0, |(x, y)| self.painter.at(x, y));
+    let new = mem::replace(&mut self.painter.over, over) != over;
+    let name = self.painter.named(self.painter.over);
     let caret = name.starts_with("caret ");
     let cursor = if caret { "text" } else if still(name) { "default" } else { "pointer" };
     if self.held.is_none() && cursor != self.pointer.cursor {
       self.pointer.cursor = cursor;
-      self.face.does(Act::Pointer(cursor))?;
+      self.face.does(Act::Pointer(cursor.to_owned()))?;
     }
     if new {
       self.redraw = true;
       self.later = (!name.is_empty() && !caret).then(|| (json!(["rest", name]), now() + REST));
     }
-    let left = !self.pointer.rests.is_empty() && self.pointer.rests != name;
-    Ok(left.then(|| { self.pointer.rests.clear(); json!(["rest", ""]) }))
+    let left = self.pointer.rests != 0 && self.pointer.rests != self.painter.over;
+    Ok(left.then(|| { self.pointer.rests = 0; json!(["rest", ""]) }))
   }
 
   /// What time alone brings: the pointer rests on something, or a drag at an edge pulls the feed on.
@@ -673,7 +649,7 @@ impl Window<'_> {
     if said.get(0) == Some(&json!("pull")) {
       self.later = Some((said.clone(), at.max(now - PULL) + PULL));
     } else {
-      said.get(1).and_then(Value::as_str).unwrap_or_default().clone_into(&mut self.pointer.rests);
+      self.pointer.rests = self.painter.over;
     }
     Some(said)
   }
@@ -681,25 +657,24 @@ impl Window<'_> {
   /// Take the size of the terminal, which most of them tell at once when it changes.
   fn sized(&mut self) -> Result<()> {
     let room = self.face.room();
-    if room != self.room {
-      self.room = room;
-      self.next.add(&("size", room.wide, room.high))?;
-      self.next.add(&("cell", room.cell))?;
-    }
+    let had = mem::replace(&mut self.room, room);
+    if (Room { cell: room.cell, ..had }) != room { self.next.add(&("size", room.wide / room.column, room.high))?; }
+    // Told after the first frames, when it draws images, and that moves nothing.
+    if had.cell != room.cell { self.next.add(&("cell", room.cell))?; }
     Ok(())
   }
 
   /// What changed in a kit alone shows here at once. The window that goes over some seconds later has it from its start.
   fn lives(&mut self) -> Result<()> {
     let Some(Ok(mut new)) = self.stands.as_ref().map(Stands::texts) else { return Ok(()) };
-    if (&new.kernel, &new.engine, new.kits.first()) != (&self.texts.kernel, &self.texts.engine, self.texts.kits.first()) {
+    if new.iter().take(OWN).ne(self.texts.iter().take(OWN)) {
       return Ok(());
     }
-    new.kits.retain(|(_, code)| !never(self.here, code).exists());
-    for (name, _) in self.texts.kits.iter().filter(|(name, _)| new.kits.iter().all(|(one, _)| one != name)) {
+    new.retain(|(_, code)| !never(self.here, code).exists());
+    for (name, _) in self.texts.iter().filter(|(name, _)| new.iter().all(|(one, _)| one != name)) {
       self.next.add(&("kit", name, ""))?;
     }
-    for (name, code) in new.kits.iter().filter(|one| !self.texts.kits.contains(one)) {
+    for (name, code) in new.iter().filter(|one| !self.texts.contains(one)) {
       self.next.add(&("kit", name, code))?;
     }
     self.texts = new;
@@ -710,7 +685,7 @@ impl Window<'_> {
   /// of the window, a paste that is under way or a text that he marked. He can also have left that, so it holds nothing for ever. What the disk refuses stands here alone.
   /// With its own folder gone the rest holds it no more, since each program that it starts from there fails.
   fn cuts(&self, now: f64) -> bool {
-    self.refused().is_some() || self.here.shipped.root.is_dir() && (self.programs.values().any(|(_, busy)| *busy) || self.held.is_some() || self.face.due().is_some() || (self.hands == Hands::Full || self.painter.marked()) && now - self.touched < LEFT)
+    self.slot.refused.is_some() || self.here.shipped.root.is_dir() && (self.programs.values().any(|(_, busy)| *busy) || self.held.is_some() || self.face.due().is_some() || (self.hands == Hands::Full || self.painter.marked()) && now - self.touched < LEFT)
   }
 
   /// Whether something newer stands where this window came from: its program, the folder that holds it, a text or a setting. It goes over once that
@@ -741,12 +716,11 @@ impl Window<'_> {
   fn again(&mut self, why: &str) -> Result<()> {
     self.keep(f64::INFINITY)?;
     self.next.0.clear();
-    let old = RawValue::from_string(mem::take(&mut self.slot.state.text))?;
     self.sandbox = fresh(self.here, &self.interpreter, &mut self.texts, &mut self.next)?;
     self.programs.retain(|name, _| name == READY);
     self.link.end();
     self.next.add(&("note", why))?;
-    self.begin(&old, Vec::new())
+    self.begin(Vec::new())
   }
 
   /// Give the events of one moment to the widgets, do what they ask, and show what they give.
@@ -755,7 +729,6 @@ impl Window<'_> {
     if let Some(news) = self.painter.news() {
       events.first(news);
     }
-    self.news = None;
     let done = block_on(self.sandbox.step(now(), self.row, events.whole()));
     events.0.clear();
     let said = done.and_then(|()| self.sandbox.said()).map(|said| (said.clock, &*arena.alloc_str(said.calls.get()), &*arena.alloc_str(said.waits.get())));
@@ -765,6 +738,7 @@ impl Window<'_> {
       Err(why) => return self.failed(why),
     };
     self.clock = clock;
+    if tree != "null" { tree.clone_into(&mut self.tree); }
     for call in calls {
       match self.call(acting, call, arena) {
         Err(why) if self.goes == Goes::Out => return Err(why),
@@ -781,8 +755,9 @@ impl Window<'_> {
     }
     self.painter.time = now();
     self.picture = self.painter.time + self.pace;
-    self.face.shows(&self.painter.frame(Tree::of(tree, arena)?, (self.room.wide, self.room.high), arena)?)?;
-    self.news = self.painter.tells().then(|| now() + STILL);
+    let page = self.painter.frame(Tree::of(tree, arena)?, (self.room, &mut |text, marks, tell| self.face.measure(text, marks, tell)), arena)?;
+    self.face.shows(&page)?;
+    if self.left.1 == tree { self.left.2 = self.painter.empty; } // the widgets left it before it was laid out
     if self.painter.moved {
       self.pointer.still = Some(now() + STILL);
     }
@@ -799,9 +774,9 @@ impl Window<'_> {
       Stopped::Raised(why) => (String::new(), why),
     };
     // Without its own widgets a window shows nothing, so they stay.
-    if let Some(at) = self.texts.kits.iter().skip(1).position(|(name, _)| *name == guilty) {
+    if let Some(at) = self.texts.iter().skip(OWN).position(|(name, _)| *name == guilty) {
       self.faults = 0;
-      self.texts.kits.remove(at + 1);
+      self.texts.remove(at + OWN);
       return self.again(&format!("window.py of {guilty} computed too long, so it is off until something here changes: {why}"));
     }
     if self.faults >= FAULTS {
@@ -816,8 +791,10 @@ impl Window<'_> {
       "send" => {
         let line: Value = serde_json::from_str(one)?;
         if self.sent.takes(acting, &line, now()) {
-          let why = self.sent.file.keep(f64::INFINITY);
-          self.tell(why)?;
+          if self.sent.lines.last() == Some(&line) {
+            self.slot.due = 0.0;
+            self.keep(f64::INFINITY)?;
+          }
           // What was judged goes, and not the text of the widget: that can hold a line within it.
           self.link.give(&line.to_string());
         } else {
@@ -827,12 +804,11 @@ impl Window<'_> {
       "promise" => self.sent.promises(acting, &serde_json::from_str(one)?, now()),
       "keep" => {
         self.sent.keeps(one, arena)?;
-        let state = &mut self.slot.state;
-        one.clone_into(&mut state.text);
-        state.due = state.due.min(now() + PAUSE);
+        one.clone_into(&mut self.kept);
+        self.slot.due = self.slot.due.min(now() + PAUSE);
         if more.get() == "true" { self.keep(f64::INFINITY)? }
       }
-      "parts" => (self.parts, self.page.due) = (one.to_owned(), now()),
+      "parts" => (self.left, self.slot.due) = ((one.to_owned(), self.tree.clone(), self.painter.empty), now()),
       "theme" => self.painter.dress(tree(one)?),
       "hands" => self.hands = match tree(one)?.text() { "wait" => Hands::Wait, "early" => Hands::Early, "full" => Hands::Full, _ => Hands::Free },
       "open" if acting => self.opens(tree(one)?.text())?,
@@ -843,7 +819,7 @@ impl Window<'_> {
         let why = tree(one)?.text();
         self.goes = Goes::Out;
         if !why.is_empty() {
-          self.slot.state.due = f64::INFINITY;
+          self.slot.due = f64::INFINITY;
           return Err(Fault(why.to_owned()));
         }
       }
@@ -858,20 +834,21 @@ impl Window<'_> {
       "give" => if let Some((program, _)) = self.programs.get_mut(tree(one)?.text()) {
         if more.get() == "null" { program.end() } else { program.give(more.get()) }
       },
-      kind => self.face.does(Act::Asked(kind, tree(one)?, tree(more.get())?))?,
+      "act" => self.face.does(serde_json::from_str(one)?)?,
+      _ => return Err(Fault("nothing here has that name".to_owned())),
     }
     Ok(())
   }
 
   /// Something else takes this terminal, unless the disk refuses what he wrote last, since that stands here alone.
   fn goes_to(&mut self, kind: &str, to: [&str; 2]) -> Result<()> {
-    if let Some(why) = self.refused() {
+    if let Some(why) = &self.slot.refused {
       return self.next.add(&("note", format!("this window stays, or what you wrote last would be lost: {why}")));
     }
     self.goes = match kind {
       "anew" => Goes::Over,
       "editor" => {
-        let path = self.slot.file("edit").with_extension("md");
+        let path = self.slot.edit();
         files::replace(&path, to[0].as_bytes()).map_err(Fault::at(&path))?;
         Goes::Edits(path)
       }
@@ -880,26 +857,21 @@ impl Window<'_> {
     Ok(())
   }
 
-  /// Opens what a person pressed. A link goes to the program that `BROWSER` names, since a terminal that he uses from elsewhere names one there that
-  /// opens it where he sits. When that one fails, and for a file, it is the program with which this machine opens things.
-  #[expect(clippy::disallowed_methods, reason = "it ends at once, and no session waits for this process")]
+  /// Opens what a person pressed: an address, or a file of this machine.
+  #[expect(clippy::disallowed_methods, reason = "no session waits for this process")]
   fn opens(&mut self, what: &str) -> Result<()> {
     let web = what.starts_with("https://") || what.starts_with("http://");
-    if !web && let Some(far) = self.here.far {
-      return self.next.add(&("note", format!("{what} stands on {far}, and this machine opens only its own files")));
-    }
-    let path = if web { PathBuf::from(what) } else {
-      let path = self.here.places.real(".", what);
-      if !path.exists() {
-        return self.next.add(&("note", format!("there is no {}", path.display())));
+    let path = if web { what.into() } else { self.here.places.real(".", what) };
+    let why = match self.here.far {
+      Some(far) if !web => format!("{what} stands on {far}, and this machine opens only its own files"),
+      _ if !web && !path.exists() => format!("there is no {}", path.display()),
+      _ => {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", OPENS, if cfg!(target_os = "macos") { "open" } else { "xdg-open" }]).arg(path);
+        return Program::start(command).map(drop).map_err(Fault::at("/bin/sh"));
       }
-      path
     };
-    let program = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    let named = env::var_os("BROWSER").filter(|_| web);
-    let opened = move |by: &OsString| Command::new(by).arg(&path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|end| end.success());
-    thread::spawn(move || named.into_iter().chain([program.into()]).any(|by| opened(&by)));
-    Ok(())
+    self.next.add(&("note", why))
   }
 
   /// Start a program of a kit beside this window, in a folder where it can keep what it needs and in a group of its own, so the end of the
@@ -932,22 +904,7 @@ impl Window<'_> {
 
   /// Write what must outlive this window once its time came, and with no end of the time all of it before this returns.
   fn keep(&mut self, now: f64) -> Result<()> {
-    if self.page.due.is_finite() && now >= self.page.due {
-      self.page.text = json!([[self.room.wide, self.room.high], self.parts, self.face.leaves(&self.painter.page()), self.painter.empty]).to_string();
-    }
-    // Nobody misses a page that the disk refuses: the next window begins on an empty one.
-    let _refused = self.page.keep(now);
-    let all = [self.slot.state.keep(now), self.sent.file.keep(now)];
-    all.into_iter().try_for_each(|why| self.tell(why))
-  }
-
-  /// He reads it when the disk begins to refuse something.
-  fn tell(&mut self, why: Option<String>) -> Result<()> {
-    why.map_or(Ok(()), |why| self.next.add(&("note", format!("what you write here is not kept until the disk takes it: {why}"))))
-  }
-
-  /// Why the disk does not take what must outlive this window.
-  fn refused(&self) -> Option<&String> {
-    [&self.slot.state, &self.sent.file].into_iter().find_map(|one| one.refused.as_ref())
+    // He reads it when the disk begins to refuse something.
+    self.slot.keep((&self.kept, &self.sent.lines, &self.left), now).map_or(Ok(()), |why| self.next.add(&("note", format!("what you write here is not kept until the disk takes it: {why}"))))
   }
 }

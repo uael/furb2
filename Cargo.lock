@@ -801,6 +801,7 @@ dependencies = [
  "furb-machine",
  "furb-protocol",
  "furb-session",
+ "furb-tui",
  "serde",
  "serde_json",
  "trash",
@@ -835,7 +836,6 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
- "signal-hook",
  "unicode-segmentation",
  "unicode-width",
 ]
@@ -906,6 +906,20 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "furb-tui"
+version = "0.1.0"
+dependencies = [
+ "bumpalo",
+ "furb-client",
+ "furb-machine",
+ "indexmap",
+ "rustix",
+ "signal-hook",
+ "unicode-segmentation",
+ "unicode-width",
 ]
 
 [[package]]

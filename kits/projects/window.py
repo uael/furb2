@@ -294,7 +294,7 @@ def sign(title):
   shot = next((one for path, one in logos.got.items() if one and titled(path) == title), None) if me.cell and not over_page() else None
   if not shot: return "▪ ", HUES[sum(n * ord(c) for n, c in enumerate(title, 1)) % len(HUES)]
   number = int(shot[0], 16) or 1
-  if number not in painted: do("image", [number, 2, 1], shot[1])
+  if number not in painted: do("act", {"image": [number, 2, 1, shot[1]]})
   painted[number] = me.now
   return seats(2, 1)[0], f"#{number:06x} aside"
 def header(whose, rows):

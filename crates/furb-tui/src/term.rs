@@ -1,15 +1,17 @@
 //! term: the terminal of the person. It is raw while the window is open and as it was afterwards, and its bytes become keys with names.
-use super::{UNDER, face::{self, Act, BOLD, CLUSTERS, Cell, DIMMED, Face, HALF, ITALIC, Input, OPEN, Page, REVERSE, Room, STRIKE, Style, put}, now};
-use crate::{Fault, List, Result};
+use furb_client::{Fault, List, Result, face::{Act, BOLD, CARET, CLUSTERS, Cell, DIMMED, Face, GAP, ITALIC, HANDED, Input, OPEN, Page, REVERSE, Room, SPACE, STRIKE, Style, UNDER, put}, text};
+use furb_machine::now;
 use bumpalo::Bump;
 use rustix::{io::{self as calls, Errno}, termios::{self, InputModes, LocalModes, OptionalActions, OutputModes, Termios}};
 use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}};
-use std::{collections::BTreeSet, env, fmt::{self, Display, Write as _}, io::{self, IsTerminal as _, Stdin, Stdout, Write as _}, os::{fd::{AsFd as _, BorrowedFd}, unix::net::UnixStream}};
+use unicode_segmentation::UnicodeSegmentation as _;
+use unicode_width::UnicodeWidthStr as _;
+use std::{collections::BTreeSet, env, fmt::{self, Display, Write as _}, io::{self, IsTerminal as _, Stdin, Stdout, Write as _}, iter::repeat_n, mem, os::{fd::{AsFd as _, BorrowedFd}, unix::net::UnixStream}};
 
-/// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
-/// their names and with their release, then its own name, and whether it reports by OSC 7501 what a program waits for.
 /// Takes the second screen of the terminal, with nothing on it.
 const SCREEN: &str = "\x1b[?1049h\x1b[2J";
+/// Paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
+/// their names and with their release, then its own name, and whether it reports by OSC 7501 what a program waits for.
 const ENTER: &str = "\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[>q\x1b]7501;?\x1b\\";
 const LEAVE: &str = "\x1b]2;\x07\x1b]22;\x1b\\\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
 /// Asks whether it took that release, and for the color of its paper.
@@ -17,7 +19,9 @@ const ASKS: &str = "\x1b[?u\x1b]11;?\x1b\\";
 /// How each terminal names itself that draws an image in the place of the signs that stand for it. Another one that knows images shows these signs.
 const DRAWS: [&str; 3] = ["kitty(", "ghostty ", "rex "];
 /// Each mark that shows, with what a terminal calls it.
-const CODES: [(u16, u8); 6] = [(BOLD, 1), (DIMMED, 2), (ITALIC, 3), (face::UNDER, 4), (STRIKE, 9), (REVERSE, 7)];
+const CODES: [(u16, u8); 6] = [(BOLD, 1), (DIMMED, 2), (ITALIC, 3), (UNDER, 4), (STRIKE, 9), (REVERSE, 7)];
+/// The second column of a wide sign.
+const HALF: u32 = 0;
 /// The bytes of an image that one sequence may hold.
 const PART: usize = 4096;
 const PASTE: &[u8] = b"\x1b[200~";
@@ -43,18 +47,20 @@ pub(crate) struct Term {
   rest: Rest,
   /// Whether it tells the person itself what a program waits for, by OSC 7501.
   reports: bool,
-  /// The images that it holds, by their numbers, when it draws them.
+  /// Each image that it was given, by its number, when it draws them.
   images: Option<BTreeSet<usize>>,
   shown: Shown,
 }
 
 /// What stands on the terminal, and the bytes that bring it from there to the next page. It keeps its memory from one page to the next.
 #[derive(Default)]
-pub(super) struct Shown {
+pub(crate) struct Shown {
+  /// One for each column of each row, now and for the next page, of which `line` is one row.
   cells: Vec<Cell>,
+  new: Vec<Cell>,
+  line: Vec<Cell>,
   wide: usize,
-  caret: Option<(usize, usize)>,
-  pub(super) out: String,
+  pub(crate) out: String,
 }
 
 /// The bytes that are no whole input yet.
@@ -108,15 +114,24 @@ fn codes(style: Style, pen: Option<Style>, to: &mut String) {
 
 impl Shown {
   /// What changes the page that stands to this one, or nothing.
-  pub(super) fn changes(&mut self, page: &Page<'_>) {
-    if (self.wide, self.cells.len()) != (page.wide, page.cells.len()) {
+  pub(crate) fn changes(&mut self, page: &Page<'_>) {
+    self.new.clear();
+    for y in 0..page.high {
+      page.line(y, &mut self.line);
+      for cell in &self.line {
+        let (first, rest) = if cell.glyph == GAP { (Cell { glyph: SPACE, wide: 1, ..*cell }, SPACE) } else { (*cell, HALF) };
+        self.new.push(first);
+        self.new.extend(repeat_n(Cell { glyph: rest, ..first }, usize::from(cell.wide).saturating_sub(1)));
+      }
+    }
+    if (self.wide, self.cells.len()) != (page.wide, self.new.len()) {
       self.cells.clear();
     }
     let (to, wide) = (&mut self.out, page.wide.max(1));
     to.clear();
     to.push_str("\x1b[?2026h\x1b[?25l");
     let (start, mut pen, mut next) = (to.len(), None, usize::MAX);
-    for (at, cell) in page.cells.iter().enumerate().filter(|(_, cell)| cell.glyph != HALF) {
+    for (at, cell) in self.new.iter().enumerate().filter(|(_, cell)| cell.glyph != HALF) {
       if self.cells.get(at).is_some_and(|was| was.glyph == cell.glyph && was.style == cell.style) {
         continue;
       }
@@ -132,14 +147,15 @@ impl Shown {
       next = if cell.glyph >= CLUSTERS { usize::MAX } else { at + usize::from(cell.wide) };
       put(page.signs, to, cell.glyph);
     }
-    if to.len() == start && page.caret == self.caret {
+    if to.len() == start {
       return to.clear();
     }
-    (self.wide, self.caret) = (page.wide, page.caret);
-    page.cells.clone_into(&mut self.cells);
+    self.wide = page.wide;
+    mem::swap(&mut self.cells, &mut self.new);
     to.push_str("\x1b[0m");
-    if let Some((x, y)) = page.caret {
-      let _all = write!(to, "\x1b[{};{}H\x1b[?25h", y + 1, x + 1);
+    // It is a mark of its cell, so a caret that moves changes two cells.
+    if let Some(at) = self.cells.iter().position(|cell| cell.style.marks & CARET != 0) {
+      let _all = write!(to, "\x1b[{};{}H\x1b[?25h", at / wide + 1, at % wide + 1);
     }
     to.push_str("\x1b[?2026l");
   }
@@ -163,7 +179,7 @@ impl Term {
     raw.make_raw();
     let term = Self { stdin, stdout: io::stdout(), ends, was, rest: Rest::default(), reports: false, images: None, shown: Shown::default() };
     termios::tcsetattr(&term.stdin, OptionalActions::Now, &raw).map_err(Fault::at("the terminal"))?;
-    if !held || env::var_os(UNDER).is_none() {
+    if !held || env::var_os(HANDED).is_none() {
       term.write(SCREEN)?;
     }
     term.write(ENTER)?;
@@ -173,13 +189,11 @@ impl Term {
   /// Give the terminal a PNG in base64, which it draws over so many columns and rows where the signs with this number stand. With no bytes it lets go of it.
   fn image(&mut self, [number, wide, high]: [usize; 3], bytes: &str) -> Result<()> {
     let Some(images) = &mut self.images else { return Ok(()) };
-    if images.remove(&number) {
-      self.write(&format!("\x1b_Ga=d,d=I,i={number},q=2\x1b\\"))?;
-    }
+    images.insert(number);
+    self.write(&format!("\x1b_Ga=d,d=I,i={number},q=2\x1b\\"))?;
     if bytes.is_empty() || !bytes.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"+/=".contains(&byte)) {
       return Ok(());
     }
-    self.images.get_or_insert_default().insert(number);
     let (mut rest, mut head) = (bytes, format!("a=T,U=1,f=100,i={number},c={wide},r={high},q=2,"));
     while !rest.is_empty() {
       let (part, more) = rest.split_at(rest.len().min(PART));
@@ -202,7 +216,12 @@ impl Face for Term {
     let (wide, high) = size.map_or((80, 24), |size| (usize::from(size.ws_col), usize::from(size.ws_row)));
     let part = |pixels: u16, cells: u16, usual| pixels.checked_div(cells).filter(|part| *part > 0).unwrap_or(usual);
     let cell = size.filter(|_| self.images.is_some()).map(|size| (part(size.ws_xpixel, size.ws_col, 8), part(size.ws_ypixel, size.ws_row, 16)));
-    Room { wide, high, cell }
+    Room { wide, high, column: 1, row: 1, cell }
+  }
+
+  /// No mark makes a sign of a terminal wider, and none takes more than two columns.
+  fn measure(&mut self, text: &str, _: u16, tell: &mut dyn FnMut(&str, u16)) {
+    text.graphemes(true).for_each(|sign| tell(sign, sign.width().try_into().map_or(2, |wide: u16| wide.min(2))));
   }
 
   fn shows(&mut self, page: &Page<'_>) -> Result<()> {
@@ -236,34 +255,24 @@ impl Face for Term {
     Some(got)
   }
 
-  fn does(&mut self, act: Act<'_>) -> Result<()> {
+  fn does(&mut self, act: Act) -> Result<()> {
     match act {
       Act::Asks => self.write(ASKS),
       Act::Waits(said) => {
         let Room { wide, high, .. } = self.room();
-        self.write(&format!("\x1b[{};{}H\x1b[0;2m\x1b[2K{said}\x1b[0m", (high / 2).max(1), (wide.saturating_sub(said.len()) / 2).max(1)))
+        self.shown = Shown::default();
+        self.write(&format!("\x1b[2J\x1b[{};{}H\x1b[0;2m{said}\x1b[0m", (high / 2).max(1), (wide.saturating_sub(said.len()) / 2).max(1)))
       }
-      Act::Asked("copy", said, _) => self.write(&format!("\x1b]52;c;{}\x07", plain(said.text()))),
-      Act::Asked("title", said, _) => self.write(&format!("\x1b]2;{}\x07", plain(said.text()))),
+      Act::Copy(said) => self.write(&format!("\x1b]52;c;{}\x07", plain(&said))),
+      Act::Title(said) => self.write(&format!("\x1b]2;{}\x07", plain(&said))),
       // A terminal that reports has his question by the status of the window already. The second bell reaches him where the terminal knows no notice.
-      Act::Asked("notify", said, _) => if self.reports { Ok(()) } else { self.write(&format!("\x1b]9;{}\x07\x07", plain(said.text()))) },
-      Act::Asked("status", state, said) => self.write(&format!("\x1b]7501;app=furb:state={}{}:msg={}\x07", plain(state.text()), if state.text() == "blocked" { ":kind=question" } else { "" }, plain(said.text()))),
+      Act::Notify(said) => if self.reports { Ok(()) } else { self.write(&format!("\x1b]9;{}\x07\x07", plain(&said))) },
+      Act::Status(state, said) => self.write(&format!("\x1b]7501;app=furb:state={}{}:msg={}\x07", plain(&state), if state == "blocked" { ":kind=question" } else { "" }, plain(&said))),
       Act::Pointer(shape) => self.write(&format!("\x1b]22;{shape}\x1b\\")),
-      Act::Asked("image", place, bytes) => self.image([0, 1, 2].map(|at| place.at(at).size()), bytes.text()),
-      Act::Asked(..) => Err(Fault("nothing here has that name".to_owned())),
+      Act::Image { number, wide, high, bytes } => self.image([number, wide, high], &bytes),
       // The last frame stays on the screen until the first one of the next window, and what he types meanwhile stays too.
       Act::Over => { hands(&mut self.was, true); Ok(()) }
     }
-  }
-
-  fn leaves(&self, page: &Page<'_>) -> String {
-    let mut whole = Shown::default();
-    whole.changes(page);
-    whole.out
-  }
-
-  fn begins(&mut self, left: &str) -> Result<()> {
-    self.write(if left.is_empty() { "\x1b[2J" } else { left })
   }
 }
 
@@ -461,6 +470,64 @@ fn told<'a>(bytes: &'a [u8], arena: &'a Bump) -> Option<(Input<'a>, usize)> {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::count;
+  use furb_client::face::{Row, Signs};
+
+  /// What a terminal gets for each of these pages of one row, one after the other. Each part of a page is a text with its style.
+  fn written(pages: &[&[(&str, Style)]]) -> Vec<String> {
+    let (mut screen, signs) = (Shown::default(), Signs::new());
+    pages.iter().map(|parts| {
+      let cells: Vec<Cell> = parts.iter().flat_map(|(text, style)| text.chars().map(|sign| Cell { glyph: sign.into(), style: *style, on: 0, wide: 1 })).collect();
+      let (wide, rows) = (cells.len(), [Row { x: 0, y: 0, from: 0, to: cells.len() }]);
+      screen.changes(&Page { cells: &cells, rows: &rows, wide, high: 1, signs: &signs });
+      screen.out.clone()
+    }).collect()
+  }
+
+  #[test]
+  fn a_page_writes_only_what_changed_and_the_ink_alone_where_no_more_did() {
+    let ink = |ink: u32| Style { ink: 0x0100_0000 | ink, paper: 0x0120_2020, marks: BOLD };
+    let said = written(&[&[("one two", Style::default())], &[("one six", Style::default())], &[("one six", Style::default())], &[("one ", Style::default()), ("s", ink(1)), ("i", ink(2)), ("x", ink(3))]]);
+    assert_eq!(said[1..], [
+      "\x1b[?2026h\x1b[?25l\x1b[1;5H\x1b[0msix\x1b[0m\x1b[?2026l", "",
+      "\x1b[?2026h\x1b[?25l\x1b[1;5H\x1b[0;1;38;2;0;0;1;48;2;32;32;32ms\x1b[38;2;0;0;2mi\x1b[38;2;0;0;3mx\x1b[0m\x1b[?2026l",
+    ]);
+  }
+
+  /// A terminal that gives an umbrella with its sign for a picture one cell kept a letter of the page before in the other one.
+  #[test]
+  fn both_cells_of_a_joined_sign_are_free_before_it_is_drawn() {
+    let (umbrella, mut screen) = ("\u{2602}\u{fe0f}", Shown::default());
+    let signs = Signs::from_iter([umbrella.into()]);
+    let mut step = |cells: &[Cell]| {
+      screen.changes(&Page { cells, rows: &[Row { x: 0, y: 0, from: 0, to: cells.len() }], wide: 2, high: 1, signs: &signs });
+      screen.out.clone()
+    };
+    let cell = |glyph, wide| Cell { glyph, style: Style::default(), on: 0, wide };
+    step(&[cell('a'.into(), 1), cell('b'.into(), 1)]);
+    assert!(step(&[cell(CLUSTERS, 2)]).contains(&format!("\x1b[2X{umbrella}")));
+  }
+
+  /// Under the wheel each row of the page is another one, also below a list that lies over it, and a page writes into the memory of the last one.
+  #[test]
+  fn a_page_takes_no_memory_of_its_own() {
+    let (wide, high, signs, mut screen) = (120, 40, Signs::new(), Shown::default());
+    let pages = ['a', 'b'].map(|sign| vec![Cell { glyph: sign.into(), style: Style::default(), on: 0, wide: 1 }; wide * high]);
+    let mut rows: Vec<Row> = (0..high).map(|y| Row { x: 0, y, from: y * wide, to: (y + 1) * wide }).collect();
+    rows.extend((9..20).map(|y| Row { x: 30, y, from: 0, to: 50 }));
+    let mut round = || pages.iter().for_each(|cells| screen.changes(&Page { cells, rows: &rows, wide, high, signs: &signs }));
+    round();
+    round();
+    let before = count::begin(true);
+    (0..16).for_each(|_| round());
+    count::held("frame", before.told("frame", 16), 0);
+  }
+
+  /// The bar of a box was painted with the color that the terminal had told, and stood in a black cell on a page with a picture behind it.
+  #[test]
+  fn a_sign_with_no_ground_gets_none() {
+    assert!(!written(&[&[("|", Style { paper: OPEN, ..Style::default() })]])[0].contains("48;2"));
+  }
 
   #[expect(clippy::disallowed_methods, reason = "each input that a test compares borrows from the arena, and the test ends soon")]
   fn all(mut bytes: &'static [u8]) -> (Vec<Input<'static>>, usize) {

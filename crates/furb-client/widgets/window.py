@@ -7,7 +7,7 @@ widget below stands in for it. furb://kits/README.md lists each door, and furb:/
 furb: top, side, room, input, foot and more."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(title="", leaves=0, left_at=0, near=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, changed=0.0, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(title="", leaves=0, left_at=0, near=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, looks=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, changed=0.0, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
 class Stack(list):
   """The views over the page, the newest last. What an agent opens goes under the one that has the keys, else under his draft."""
   def append(self, d):
@@ -65,7 +65,7 @@ def text(*x, lead=None, right=None, rest=None, **o):
 def nodes(xs): return [text(x) if isinstance(x, (str, tuple)) else x for x in xs if x is not None and x is not False]
 def column(*x, **o): return ["c", o, nodes(x)]
 def row(*x, **o):
-  """Widgets side by side: one with w=20 is that wide, one with grow=True takes the rest."""
+  """Widgets side by side: one with w=20 is that wide, one with grow=True takes the rest, as also in a column."""
   return ["r", o, nodes(x)]
 def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
   """A frame around a widget: edge is round, bar, level or none, and pad is the air inside of all but the first."""
@@ -101,7 +101,7 @@ def table(rows, ends=()):
   before = lambda cell, w, end: [[" " * ((w - 2 - measured(cell)) // {"right": 1, "middle": 2}[end]), ""]] if end else []
   head, *rest = [row(*[text(*before(cell, w, end), *([p[0], p[1] + " bold" * (n == 0), *p[2:]] for p in cell), w=w, inset=2) for cell, w, end in zip(cells, wide, [*ends, *[""] * len(wide)])]) for n, cells in enumerate(rows)]
   return column(head, *([y for x in rest for y in (rule, x)] if sum(wide) > 66 else [rule, *rest]))  # long cells wrap
-def middle(x, **o): return ["m", o, *nodes([x])]
+def middle(x="", **o): return column(middle(), row(middle(), x, middle()), middle(), grow=True, **o) if x else column(grow=True)
 def feed(items, skip=0, **o):
   """Named widgets, one under the other, of which the end is seen. Only this hides rows of a list, and skip says how many of the end."""
   return ["f", {**o, "skip": skip}, items]
@@ -287,7 +287,7 @@ def picture(path, name="", wide=0, deep=0):
   part = min(1, wide * x / across, high * y / down)
   wide, high = max(1, min(wide, round(across * part / x))), max(1, min(high, round(down * part / y)))
   number = int(shot.sha[:6], 16) ^ (wide << 7 | high) or 1  # one that has another size there is another image to the terminal
-  if number not in painted: do("image", [number, wide, high], shot.bytes)
+  if number not in painted: do("act", {"image": [number, wide, high, shot.bytes]})
   painted[number] = me.now
   return column(*[text((row, f"#{number:06x} aside", f"file {path}"), cut=True) for row in seats(wide, high)], said)
 
@@ -306,7 +306,7 @@ no_result = types.SimpleNamespace(after=1200, every=60)  # seconds with no chang
 held_for = types.SimpleNamespace(images=60)  # seconds without being seen, from which on the terminal need not hold an image
 def forgets():
   """Let go of what nobody saw for a minute, in the terminal and here."""
-  for number in [n for n, at in painted.items() if me.now - at > held_for.images]: del painted[number]; do("image", [number, 0, 0], "")
+  for n in [n for n, at in painted.items() if me.now - at > held_for.images]: del painted[n]; do("act", {"image": [n, 0, 0, ""]})
   if not painted: shots.clear()
 
 def by_line(said):  # of a text that was colored as one, since a line inside of a long string says nothing of that by itself
@@ -529,7 +529,7 @@ looks = state("looks", away=False, told="")  # whether he looks at another windo
 def title(text):
   """What the tab of the terminal says. Once a kit gave one, furb gives none."""
   me.title = text
-  do("title", homed(text))
+  do("act", {"title": homed(text)})
 def do(kind, *x): out.append([kind, *x])
 def save():
   """Keep the state on the disk now, and not with the next change."""
@@ -545,7 +545,7 @@ def again(wait):
 
 def copy(text):
   """Put a text on the clipboard of this person, also over ssh."""
-  do("copy", base64.b64encode(text.encode()).decode()); now.marked = text
+  do("act", {"copy": base64.b64encode(text.encode()).decode()}); now.marked = text
   notice(f"copied {len(text):,} character{'s' * (len(text) != 1)}: {short(text[:999].strip().split(chr(10))[0], 40)}", "", 3)
 
 def notice(said, style="dim", stay=8):
@@ -1473,6 +1473,7 @@ def _opens(about, old, others):
   """A window begins, and knows nothing of the session yet. The kits of its snapshot stand here, and what they said counts from now."""
   for at in [one.pop("torn") for one in (old, *others) if "torn" in one]: notice(f"this window lost what it kept: its file was torn, and is kept beside {at}", "warn", 60)
   me.__dict__.update(about, wide=about["width"], began=me.now, back=bool(old or me.left))
+  me.offset = int(about["zone"][:3] or 0) * 3600 + int(about["zone"][:1] + about["zone"][3:] or 0) * 60  # as `date` says it: +0530
   left = me.left
   for name, had in old.items(): state(name).update(had)
   notices[:] = [n for n in state("said", those=[]).those if n[2] > me.now] + [[said, style, at + me.now] for said, style, at in notices]
@@ -1490,7 +1491,7 @@ def laid(those):
 
 def leaves():
   """The page in its parts, which the next window shows until the session has told it its own."""
-  do("parts", {"session": me.session, "view": view.agent, "size": [me.wide, me.height], "paper": me.paper, "parts": me.shown if me.whole else me.held})
+  do("parts", {"session": me.session, "view": view.agent, "size": [me.wide, me.height], "paper": me.paper, "theme": me.looks, "parts": me.shown if me.whole else me.held})
 
 def draw():
   gap, me.quiet = me.quiet, None
@@ -1526,15 +1527,15 @@ def drawn():
   if painted: forgets()
   if side: tree = row([tree[0], {**tree[1], "grow": True}, *tree[2:]], behind_it(side, over_page()))
   if (theme := show("theme")) != me.theme:
-    me.theme = theme
-    do("theme", {**theme, **{f"{name}-air": look[3:] for name, look in theme.items() if look[:3] == "on:"}})  # a paper as an ink
+    me.theme, me.looks = theme, {**theme, **{f"{name}-air": look[3:] for name, look in theme.items() if look[:3] == "on:"}}
+    do("theme", me.looks)  # with each paper as an ink too
   if (me.whole or late()) and (status := show("status")) != me.status:
     me.status = status
     kind, said, *asked = [homed(re.sub(r"[\0-\x1f\x7f-\x9f]", "", str(one))) for one in status]  # no sign of control in a status
-    do("status", kind, base64.b64encode(said.encode()).decode())
+    do("act", {"status": [kind, base64.b64encode(said.encode()).decode()]})
     if asked and looks.told != asked[0]:
       looks.told = asked[0]
-      if not me.focused: do("notify", f"furb in {me.folder.rstrip('/').split('/')[-1]}{f': {asked[1]}' if asked[1:] else f' asks: {said}'}")
+      if not me.focused: do("act", {"notify": f"furb in {me.folder.split('/')[-1]}{f': {asked[1]}' if asked[1:] else f' asks: {said}'}"})
   if me.whole:  # the next window begins here, also after a kill: soon after he scrolled or typed, or he is back on an old page
     if me.near > me.left_at and me.now - me.near >= 0.3 or me.leaves and me.now >= me.leaves: me.leaves, me.left_at = 0, me.now; leaves()
     elif len(items) != me.had: me.had, me.leaves = len(items), min(me.leaves or me.now + 1, me.now + 1); again(1)  # for a kill

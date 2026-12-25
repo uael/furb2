@@ -157,7 +157,7 @@ def played(name, planted=""):
     for _ in range(up): w.type(UP); w.read(0.02)
     w.rest(1.5)
     late, stood = time.monotonic() + window.LAST, time.time()
-    while way in ("kill", "fault") and not any(one.stat().st_mtime > stood for one in w.session().glob("left.*.json")): w.read(0.05); assert time.monotonic() < late, "stands: no page was kept"  # it is kept each second, and later on a busy disk: neither a kill nor a fault can tell more
+    while way in ("kill", "fault") and not any(one.stat().st_mtime > stood for one in w.session().glob("window.*.json")): w.read(0.05); assert time.monotonic() < late, "stands: no page was kept"  # it is kept each second, and later on a busy disk: neither a kill nor a fault can tell more
     film = motion.Film(w)
     was = page(film.frames[-1])
     had = w.raw.count(BEGINS)
@@ -255,7 +255,7 @@ def first(planted=""):
   try:
     w.kill()
     for path in snapshots(base): path.unlink()
-    for path in (base / "home/sessions").rglob("left.*.json"):
+    for path in (base / "home/sessions").rglob("window.*.json"):
       if not planted: path.unlink(); continue
       before, shown = path.read_bytes().rsplit(b',"', 1); shown, after = shown.rsplit(b'"', 1)
       path.write_bytes(before + b',"' + re.sub(rb"(?s)(\\u001b\[[^a-zA-Z]*[a-zA-Z])|\\?.", lambda one: one[1] or planted.encode() * len(one[0]), shown) + b'"' + after)
@@ -269,7 +269,7 @@ def first(planted=""):
 
 ALONE = {"menu": menu, "tidied": tidied, "first": first}
 PLANTS = {
-  "opens": (" ", "first"),  # a page of before with nothing on it
+  "opens": (r'[\"t\",{},[]]', "first"),  # a page of before with nothing on it
   "stands": ('ends = [0 if me.whole else me.now + 9]\n@on("open")\ndef _(*_): ends[0] = me.now + 9\n@wrap("top")\ndef _(top): return column(top, *["it blinks"] * 4) if me.now < ends[0] else top\n', "kill_up"),
   "rests": ("loop.call_later = lambda wait, f, *a: type(loop).call_later(loop, wait + 2, f, *a)\n", "build"),
   "types": ('def lost(*_):\n  if not me.whole: state("draft").text = ""\nlost()\non("open")(lost)\n', "kill_up"),

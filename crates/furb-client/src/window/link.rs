@@ -18,8 +18,6 @@ pub(super) struct Link {
   program: Option<Program>,
   /// When it says next that the window still stands, once the other side opened its socket.
   ping: Option<f64>,
-  /// The first command may ask the person, since no window stands yet.
-  asked: bool,
   missed: usize,
   /// The id of the session that it stood in last, so that the other side joins no other one and makes none anew.
   stood: Value,
@@ -37,7 +35,8 @@ impl Link {
     if self.program.is_some() || now < self.next {
       return Ok(());
     }
-    match Program::start((here.link)(!mem::replace(&mut self.asked, true))) {
+    // It may ask the person until the other side opened once, since no window stands before that.
+    match Program::start((here.link)(self.stood.is_null())) {
       Ok(program) => self.program.insert(program).give(&format!("{{\"stood\":{},{}", self.stood, here.open.trim_start_matches('{'))),
       Err(why) => self.lost(why.to_string(), events, now)?,
     }

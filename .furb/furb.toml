@@ -77,7 +77,7 @@ skills = ["team", "window", "window-feel", "window-judge", "window-widget"]
 [[kits.team.experts]]
 name = "terminal"
 was = ["window-rust"]
-owns = ["crates/furb-client/src", "xtask/check/reload.py", "xtask/check/motion.py", "xtask/check/smooth.py", "xtask/check/frame.py", "xtask/check/paint.py", ".agents/skills/design-window"]
+owns = ["crates/furb-client/src", "crates/furb-tui", "xtask/check/reload.py", "xtask/check/motion.py", "xtask/check/smooth.py", "xtask/check/frame.py", "xtask/check/paint.py", ".agents/skills/design-window"]
 skills = ["team", "rust", "rust-io", "window-feel", "design-window", "measure"]
 
 [[kits.team.experts]]

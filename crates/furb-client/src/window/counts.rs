@@ -1,16 +1,26 @@
-//! counts: what one key takes from the global allocator, from its bytes to the bytes of the frame.
+//! counts: what one key takes from the global allocator, from its input to the page.
 #![cfg(test)]
 use super::*;
 use crate::count;
+use unicode_segmentation::UnicodeSegmentation as _;
+use unicode_width::UnicodeWidthStr as _;
 
 /// Three calls of wasmtime, one for each socket of the interpreter, and what `serde_json` takes to follow brackets and escapes. None is our own.
 const KEY: u64 = 13;
+
+/// A room whose unit is a column, and the widths of its signs, as a terminal has them.
+pub(super) fn columns(wide: usize, high: usize) -> Room {
+  Room { wide, high, column: 1, row: 1, cell: None }
+}
+
+pub(super) fn measure(text: &str, _: u16, tell: &mut dyn FnMut(&str, u16)) {
+  text.graphemes(true).for_each(|sign| tell(sign, sign.width().try_into().map_or(2, |wide: u16| wide.min(2))));
+}
 
 /// The widgets of a window and its painter, with no terminal and no session.
 struct Parts {
   sandbox: Sandbox,
   painter: Painter,
-  shown: term::Shown,
   row: i64,
   bump: Bump,
   next: Events,
@@ -35,11 +45,11 @@ impl Parts {
         self.painter.dress(Tree::of(one.get(), arena).unwrap());
       }
     }
-    self.shown.changes(&self.painter.frame(Tree::of(arena.alloc_str(said.waits.get()), arena).unwrap(), (100, 30), arena).unwrap());
+    let size = self.painter.frame(Tree::of(arena.alloc_str(said.waits.get()), arena).unwrap(), (columns(100, 30), &mut measure), arena).unwrap().cells.len();
     if let Some(news) = self.painter.news() {
       self.next.first(news);
     }
-    self.shown.out.len()
+    size
   }
 }
 
@@ -64,8 +74,8 @@ fn a_key() {
   let path = env::temp_dir().join(format!("furb-client-counts-{}", process::id()));
   let sandbox = block_on(interpreter.open(&Start { memory: None, snapshot: &path, texts: &base, chance: 0 })).unwrap();
   fs::remove_file(&path).unwrap();
-  let mut parts = Parts { sandbox, painter: Painter::default(), shown: term::Shown::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
-  parts.next.add(&("open", json!({"id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
+  let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
+  parts.next.add(&("open", json!({"id": "x", "folder": "~/room", "zone": "+0000", "width": 100, "height": 30}), ())).unwrap();
   parts.step("");
   for n in 1..=200 {
     let entry = json!({"n": n, "agent": "main", "row": n, "cause": 0, "at": 1e9, "said": ["message", "@bob", "@people", "", format!("thing **{n}** of many")], "undone": null});
@@ -80,7 +90,7 @@ fn a_key() {
     size += parts.step("y");
   }
   let calls = before.told("key", 32);
-  println!("  key: {} bytes a round go to the terminal, and {} stand in its arena", size / 32, parts.bump.allocated_bytes());
+  println!("  key: {} cells a round go to the face, and {} stand in its arena", size / 32, parts.bump.allocated_bytes());
   assert!(size > 0, "a key drew nothing");
   count::held("key", calls, KEY);
 }

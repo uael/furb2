@@ -164,13 +164,14 @@ impl Here {
       self.site.session = self.shipped.home.join("far").join(named([&*far.name(), far.once.unwrap_or_default()].concat().as_bytes()));
       private(&self.site.session)?;
     }
+    if let Some(name) = &name { talk::note(&format!("reaching {name}"))?; }
     let link = |asks| far.map_or_else(|| {
       let mut near = process::Command::new(&called);
       near.arg("socket");
       near
     }, |far| far.link(&self.shipped.home, asks));
     let (places, interpreter, cache) = (self.places(), self.interpreter()?, self.cache());
-    furb_client::open(&furb_client::Here { site: &self.site, shipped: &self.shipped, places: &places, interpreter: &interpreter, cache: &cache, link: &link, open: &open.to_string(), far: name.as_deref(), agent, words: &words, program: &program, runs: &runs })
+    furb_client::open(&furb_client::Here { site: &self.site, shipped: &self.shipped, places: &places, interpreter: &interpreter, cache: &cache, link: &link, open: &open.to_string(), far: name.as_deref(), agent, words: &words, program: &program, face: &furb_tui::enter, runs: &runs })
   }
 }
 
