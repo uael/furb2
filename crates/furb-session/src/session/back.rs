@@ -26,12 +26,10 @@ impl Session {
     let Some(to) = self.log.moment(way.to)? else {
       return self.gone_nowhere(&way.event, &format!("row {} is no moment of {} that it can go back to", way.to, self.name));
     };
-    let own = (way.event.key.clone(), way.event.settles.clone());
-    match self.way.replace(Way { to, ..way }) {
-      // He says it once more, as after a lost answer.
-      Some(before) if (&before.event.key, &before.event.settles) != (&own.0, &own.1) => self.gone_nowhere(&before.event, "another row was named after it"),
-      _ => Ok(()),
-    }
+    // With the same key he says it once more, as after a lost answer.
+    let other = self.way.take().filter(|before| (&before.event.key, &before.event.settles) != (&way.event.key, &way.event.settles));
+    self.way = Some(Way { to, ..way });
+    other.map_or(Ok(()), |before| self.gone_nowhere(&before.event, "another row was named after it"))
   }
 
   /// Tell who asked for a way back why it leads nowhere.

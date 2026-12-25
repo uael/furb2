@@ -12,8 +12,7 @@ pub(super) const ABOUT: &str = "Begin anew. `/clear back` brings the past again,
 impl Session {
   /// Do what `/clear` with these words says. What it cannot do is told, and changes nothing.
   pub(super) fn clear(&mut self, words: &str, event: Event) -> Result<()> {
-    let own = |word: &&str| *word != "stop";
-    let (all, stops) = (words.split_whitespace().filter(own).collect::<Vec<_>>(), !words.split_whitespace().all(|word| own(&word)));
+    let (stops, all): (Vec<_>, Vec<_>) = words.split_whitespace().partition(|word| *word == "stop");
     let to = match all.as_slice() {
       _ if !event.key.as_ref().is_some_and(|key| key.starts_with('@')) => Err(format!("only a person can clear {}", self.name)),
       [] => self.log.heard_since_birth(None)?.map(|(row, _)| row).ok_or_else(|| format!("nothing was said to {} yet", self.name)),
@@ -21,7 +20,7 @@ impl Session {
       ["back", row] => row.parse().map_err(|_not_a_number| format!("{row} is no row: what furb said of it names the one to go back to")),
       _ => Err("say /clear, /clear stop or /clear back".to_owned()),
     };
-    let busy = if stops { Vec::new() } else { self.under_way()? };
+    let busy = if stops.is_empty() { self.under_way()? } else { Vec::new() };
     match to.and_then(|row| if busy.is_empty() { Ok(row) } else { Err(format!("{} is still working, so nothing changed. /clear{} stop stops this first: {}", self.name, words.trim_end(), busy.join(", "))) }) {
       Ok(row) => {
         if self.asleep.is_some() {
