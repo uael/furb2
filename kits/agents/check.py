@@ -87,6 +87,9 @@ PLANTS = [
   ("the bound counts labels and no agents", "me.begun.update({a.result(): True})", "me.begun.update({label: True})"),
   ("a scratch folder is emptied with no word before", "  if told:\n    for size", "  if True:\n    for size"),
   ("what is in use goes from a scratch folder", ' and used == "0": gone', ": gone"),
+  ("a build that nobody uses stays on the disk", '"$one"\ndone', '"$one.none"\ndone'),
+  ("a cache that is in use goes", " -o -type f -amin -360", ""),
+  ("the caches are looked for at each word", "  me.swept = now\n", ""),
   ("a scratch folder is emptied below its bound", "if left > most and used", "if used"),
   ("one that judges begins as any other", ' | ({"bare": True} if bare else {})', ""),
   ("nobody knows who made an agent", '"by": me.name, ', ""),
@@ -500,7 +503,7 @@ def bounded(texts, Walk):
   """The scratch folder of an agent that lives has a bound: it reads what is large there, and a day later the oldest that nobody touched goes, until the folder is under it."""
   w, day, big = Walk(texts, ["agents"]), 86400, 1024 * 1024
   w.step("created", "main", "haiku", {}); w.say("")
-  looks = lambda: [(name, words[0]) for name, words in waiting(w, "bash") if "du -sk" in words[0] or "rm -rf" in words[0]]
+  looks = lambda: [(name, words[0]) for name, words in waiting(w, "bash") if "du -sk" in words[0] or "rm -rf -- " in words[0]]
   read = lambda: "\n".join(t[1] for t in w.furb.history + w.furb.inbox if t[0] == "agents")
   if looks(): return "a new agent looks at its folder"
   rows = f"{big} 0 old\n{big} 1 in use\n{big} 0 a b\n{big} 0 new\n"
@@ -522,6 +525,27 @@ def bounded(texts, Walk):
   if "went from $TMPDIR, as you read a day ago: old, a b" not in read(): return f"it reads {read()!r}"
   w.now += day + 1; w.say(""); w.give(looks()[0][0], [0, rows])
   if looks(): return "what is over the bound again goes with no word of it"
+
+def swept(texts, Walk):
+  """A cache in a scratch folder goes once nobody built in it or read it for six hours, also that of an agent at rest. One in use stays, and so does all that no program can make again."""
+  import os, pathlib, subprocess, tempfile, time
+  w = Walk(texts, ["agents"]); w.step("created", "main", "haiku", {}); w.say("")
+  looks = lambda: [words[0] for _, words in waiting(w, "bash") if "CACHEDIR.TAG" in words[0]]
+  if looks(): return "a new session looks for caches"
+  w.now += 3601; w.say(""); w.say("")
+  if len(looks()) != 1: return f"after an hour it looks {len(looks())} times"
+  with tempfile.TemporaryDirectory() as room:
+    root, old = pathlib.Path(room), time.time() - 7 * 3600
+    for path in "rose/tmp/a b/target/CACHEDIR.TAG", "rose/tmp/a b/target/debug/door", "rose/tmp/a b/src", "rose/tmp/built/CACHEDIR.TAG", "rose/tmp/built/debug/door", "main/tmp/read/CACHEDIR.TAG", "main/tmp/read/door", "main/tmp/words", "main/jobs/CACHEDIR.TAG":
+      (root / path).parent.mkdir(parents=True, exist_ok=True); (root / path).write_text("x")
+    for one in [*root.rglob("*")][::-1]: os.utime(one, (old, old))
+    os.utime(root / "rose/tmp/built/debug/door", (old, time.time())); os.utime(root / "main/tmp/read/door", (time.time(), old))
+    subprocess.run(["bash", "-c", looks()[0]], env={**os.environ, "TMPDIR": f"{root}/main/tmp"}, check=True)
+    stays_ = sorted(str(one.relative_to(root)) for one in root.rglob("*") if one.is_file())
+  if stays_ != (wants := ["main/jobs/CACHEDIR.TAG", "main/tmp/read/CACHEDIR.TAG", "main/tmp/read/door", "main/tmp/words", "rose/tmp/a b/src", "rose/tmp/built/CACHEDIR.TAG", "rose/tmp/built/debug/door"]): return f"these stay: {stays_}, and not {wants}"
+  for given, most in ({"by": "main"}, 2), ({}, -1):
+    w = Walk(texts, ["agents"]); w.kits["agents"][2] = {**w.kits["agents"][2], "scratch": most, "rest": -1}; w.step("kit", *w.kits["agents"]); w.step("created", "main", "haiku", given); w.say(""); w.now += 3601; w.say("")
+    if looks(): return f"with {given} and a bound of {most} it looks for caches"
 
 def cleaned(texts, Walk):
   """What agents that nobody uses any more left on the disk goes by itself after the days that are set, once a day at the word of somebody to the first agent, and the log of each stays."""
@@ -728,7 +752,7 @@ def paid(texts, Walk):
   if got != (wants := [("consult", ""), ("consult", "namer"), ("copy", ""), ("hers", "namer"), ("his", ""), ("mine", "")]): return f"these kits pay: {got}, and not {wants}"
 
 
-SCENES = {"a kit begins an agent": paid, "words to another session": carried, "a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "the last wish of who asks": wished, "an agent with a new name": renamed, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "a copy that nobody names": called, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "a model at its limit for a day": limited, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands, "a limit of days": full, "a limit moves the work on": gives_way, "the model that goes on lacks a login": lacks, "a listener": waits, "a person thinks": person, "a command of minutes": looks, "two calls at once": single, "an ask that nothing runs for": unworked}
+SCENES = {"a kit begins an agent": paid, "words to another session": carried, "a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "the last wish of who asks": wished, "an agent with a new name": renamed, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "a cache that nobody uses": swept, "a copy that nobody names": called, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "a model at its limit for a day": limited, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands, "a limit of days": full, "a limit moves the work on": gives_way, "the model that goes on lacks a login": lacks, "a listener": waits, "a person thinks": person, "a command of minutes": looks, "two calls at once": single, "an ask that nothing runs for": unworked}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""

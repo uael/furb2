@@ -38,7 +38,7 @@ title = "Max scratch folder of an agent"
 words = { "-1" = "no limit", "*" = "* GB" }
 type = "number"
 default = 2
-about = "How many GB the scratch folder of an agent may hold. The agent reads once a day that it holds more, and a day later what nobody touched since goes, the oldest first, until it holds less. -1 sets no bound"
+about = "How many GB the scratch folder of an agent may hold. In it a build, or another folder that its program marks as a cache, goes once nobody used it for six hours. The agent reads once a day that it holds more, and a day later what nobody touched since goes, the oldest first, until it holds less. -1 sets no bound"
 
 [settings.first_programs]
 title = "Startup code"

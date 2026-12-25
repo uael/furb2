@@ -385,6 +385,19 @@ async def _bounds(*_):
 
 _SIZES = """cd "$TMPDIR" && ls -Atr | while IFS= read -r one; do echo "$(du -sk "./$one" 2>/dev/null | cut -f1) $(find "./$one" -mtime -1 2>/dev/null | head -1 | grep -c .) $one"; done"""
 
+@on("message", "ask", "done")
+async def _sweeps(*_):
+  """Each hour the first agent clears the caches in the scratch folders of all, also of those at rest. A build folder of 1 to 5 GB for each try came to 17 GB at one agent within a day, before the bound above had said a word."""
+  now = loop().time(); me.swept = getattr(me, "swept", now)
+  if settings["scratch"] < 0 or "by" in me.given or now - me.swept < 3600: return
+  me.swept = now
+  await bash(_UNUSED, timeout=3000, ok=None)
+
+# What a program can make again bears CACHEDIR.TAG, as each `target` of cargo. One goes when nobody wrote a file in it or read one for six hours.
+_UNUSED = r"""cd "$TMPDIR/../.." && find ./*/tmp -mindepth 2 -maxdepth 6 \( -name .git -o -name node_modules \) -prune -o -name CACHEDIR.TAG -print 2>/dev/null | while IFS= read -r tag; do
+  one=${tag%/CACHEDIR.TAG}; [ -n "$(find "$one" -maxdepth 3 \( -mmin -360 -o -type f -amin -360 \) -print 2>/dev/null | head -1)" ] || rm -rf "$one"
+done"""
+
 def _ended(created):
   if not created.cancelled() and not created.exception(): retire(created.result()).heard = True
 
