@@ -131,10 +131,7 @@ pub(crate) fn stop(here: &Here) -> Result<()> {
 
 /// Print each entry as it comes, once, from the first one on or with the `last` before now.
 pub(crate) fn watch(here: &Here, last: Option<u32>) -> Result<()> {
-  talk(&mut here.daemon(), None, last, |line| {
-    writeln!(io::stdout(), "{line}")?;
-    Ok(false)
-  })
+  talk(&mut here.daemon(), None, last, |line| print(&line.to_string()).map(|()| false))
 }
 
 /// Gives the session to the furb that worked before this one. An open window can start a daemon at any moment, and that one reads the same note.
