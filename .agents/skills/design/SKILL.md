@@ -159,7 +159,7 @@ A law is held at the first of these steps that can hold it:
 
 ## Walls
 
-- At most 15,600 lines of Rust that ship, the window of a terminal and all that windows share included, and 1,400 more for the window of macOS alone. Both only fall. The owner chose the first over 12,000, which would have cost most of 30 powers that people use. Correct code is never cut to meet that count: only what is dead, stands twice or is wrong goes. Tests and documentation, `///` and `//!`, are counted apart and shown beside them. A line of more than 140 characters counts as two, and `xtask/check/size.py` holds the wall in `cargo xtask check`.
+- At most 15,600 lines of Rust that ship, the window of a terminal and all that windows share included, 1,400 more for the window of macOS alone, and 800 for the app of iPhone and iPad alone. All three only fall. The owner chose the first over 12,000, which would have cost most of 30 powers that people use. Correct code is never cut to meet that count: only what is dead, stands twice or is wrong goes. Tests and documentation, `///` and `//!`, are counted apart and shown beside them. A line of more than 140 characters counts as two, and `xtask/check/size.py` holds the wall in `cargo xtask check`.
 - At most 6,000 tokens (o200k) for the engine with agents, compaction, memory and skills, and 2,000 more for the instructions.
 - One command checks everything. It fails past its own bound of work.
 

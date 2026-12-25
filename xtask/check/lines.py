@@ -6,8 +6,8 @@
 import io, pathlib, re, subprocess, tarfile
 
 WIDE = 140
-MAC = "Rust of furb-macos"
-ALLOWED = {"Rust": 15_600, MAC: 1_400, "Python": 8_000}  # the owner alone moves these, and from here they only fall. Each has its own, so what goes from one language into the other, or into the window of macOS, is no cut
+MAC, PHONE = "Rust of furb-macos", "Rust of furb-ios"
+ALLOWED = {"Rust": 15_600, MAC: 1_400, PHONE: 800, "Python": 8_000}  # the owner alone moves these, and from here they only fall. Each has its own, so what goes from one language into the other, or into the window of macOS or of the iPhone, is no cut
 TEXTS = {"AGENTS.md": 8_000, "SKILL.md": 24_000, "kits/README.md": 14_200}  # the most signs of each, four to a token: skills.py tells one that has more, and land.py refuses what adds to it. That of the kits has 2,500 words by its criterion
 DOC = re.compile(r"//(!|/(?!/))")  # rustc takes four slashes for a plain comment
 
@@ -26,7 +26,7 @@ def split(name, text):
 def ships(name, text):
   """The lines of a file that ship, by their language: all in crates/ but tests. A kit is no part of the core, and checks and tools stand in xtask."""
   if not name.startswith("crates/"): return {}
-  if name.endswith(".rs"): return {MAC if name.startswith("crates/furb-macos/") else "Rust": split(name, text)[0]}
+  if name.endswith(".rs"): return {MAC if name.startswith("crates/furb-macos/") else PHONE if name.startswith("crates/furb-ios/") else "Rust": split(name, text)[0]}
   if name.endswith(".py") and "/tests/" not in name: return {"Python": sum(1 + (len(line) > WIDE) for line in text.splitlines())}
   return {}
 

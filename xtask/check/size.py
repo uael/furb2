@@ -17,7 +17,7 @@ With a word it judges the texts alone, or the code alone: each is a criterion of
 # lands = ["kits/README.md", "kits/*/agent.py", "crates/furb-agent/text/*"]
 # ///
 import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib
-from lines import ALLOWED, MAC, WIDE, held, split, total
+from lines import ALLOWED, MAC, PHONE, WIDE, held, split, total
 
 root = pathlib.Path(__file__).resolve().parents[2]
 stood = held("HEAD", root)
@@ -67,6 +67,7 @@ def unseen():
     "lines of 140": (beyond({"crates/a.rs": ("/" * WIDE + "\n") * WALL}), False), "no file": (beyond({}), True),
     "documentation beside a full wall": (beyond({"crates/a.rs": "//! a\n" + full + "  /// b\n"}), False), "four slashes": (beyond({"crates/a.rs": full + "//// a\n"}), True),
     "a full wall beside a full one of the Mac": (beyond({"crates/a.rs": full, "crates/furb-macos/src/a.rs": "//\n" * WALLS[MAC]}), False), "a line too many of the Mac": (beyond({"crates/furb-macos/src/a.rs": "//\n" * (WALLS[MAC] + 1)}), True),
+    "a full wall beside a full one of the iPhone": (beyond({"crates/a.rs": full, "crates/furb-ios/src/a.rs": "//\n" * WALLS[PHONE]}), False), "a line too many of the iPhone": (beyond({"crates/furb-ios/src/a.rs": "//\n" * (WALLS[PHONE] + 1)}), True),
     "a full wall of Python": (beyond({"crates/a/b.py": "#\n" * WALLS["Python"], "kits/a/agent.py": "#\n", "xtask/a.py": "#\n"}), False), "Python too much": (beyond({"crates/a/b.py": "#\n" * (WALLS["Python"] + 1)}), True)}
   return [name for name, (got, want) in cases.items() if got != want]
 
