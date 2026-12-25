@@ -316,7 +316,7 @@ lines = [
   { says = "Each session of a folder can be opened again by its name, also a run that is over, and one whose folder moved after the first session there was removed.", run = "breaks:orphaned + run", at = "crates/furb" },
   { says = "The largest session opens in 15 seconds with 500 MB at most.", run = "open-fast", at = "crates/furb-session" },
   { says = "The same events give the same session.", run = "no-drift", at = "crates/furb-agent/interpreter" },
-  { says = "The whole past of an agent plays to the same end also from a first memory that is made anew.", at = "crates/furb-agent/interpreter" },
+  { says = "The whole past of an agent plays to the same end also from a first memory that is made anew.", run = "walks:a set of calls in a memory made anew", at = "crates/furb-agent/interpreter" },
   { says = "By a setting, sessions are copied to a second disk or machine while they work.", run = "breaks:secondcopy", at = "crates/furb-log" },
   { says = "When the files of the furb that runs go away under an open session, each kit goes on as it was, and one line says what is gone.", run = "breaks:unbuilt", at = "crates/furb-session" },
   { says = "When the folder of one kit goes away while furb runs, one line names the kit and how it comes back, and that line goes once the folder is there again.", run = "breaks:kitgone", at = "crates/furb-session" },
