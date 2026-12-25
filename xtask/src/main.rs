@@ -62,10 +62,10 @@ enum Task {
     #[command(subcommand)]
     part: Part,
   },
-  /// Build furb for each system, and the script that installs it
+  /// Bring the release of a commit into target/dist, built and proved at GitHub for each system
   Release {
-    /// Where it goes [default: target/dist]
-    out: Option<String>,
+    /// The commit [default: the last one]
+    commit: Option<String>,
   },
 }
 
@@ -181,7 +181,7 @@ impl Repo {
       }
       Task::Bench { names } => self.script("xtask/check/all.py", ["--bench".to_owned()].into_iter().chain(names)),
       Task::New { part: Part::Kit { name } } => kit::new(&self.root, &name),
-      Task::Release { out } => self.script("xtask/dist.py", out),
+      Task::Release { commit } => self.script("xtask/dist.py", commit),
     }
   }
 }
