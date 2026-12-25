@@ -7,7 +7,7 @@ import json, os, pathlib, pwd, re, shutil, signal, sqlite3, struct, subprocess, 
 # - A window that goes to another session shows the last page of that one until the new one is drawn. So a scene waits with `until()` for what is gone from it, and asserts nothing right behind the way.
 # - In a scene another agent asks by `furb --in ID say "/run talk('cedar', command='/run await ask(..)')"`: `furb say` names no agent. A pointer that rests where a dialog closed tells nothing new, so point elsewhere first. An empty new session has no name and stands in no list, so count others by what `ctrl+n` leads to and never by how many rows there are.
 # - The row of an agent at rest moves while the first programs of the others end late, up to ten seconds on a busy machine: between `find` and `press` another one stood there in five of nine plays. So a scene waits until the order stood for ten seconds, points again until the signs stand on that row, and takes `all` where it does not matter which.
-# - The page of the window before stands until the new one has the list of sessions, and a press on it does nothing. So a scene that came from another session points at a row first, waits for its `¶`, and presses then.
+# - The page of the window before stands until the new one has the list of sessions, and a press on it does nothing. So a scene that came from another session points at a row first, waits for its `¶`, and presses then. What he chose, such as a pin and the order, is read after the first rows, up to 4 s later on a busy machine. The input names an agent too, as `Message ash`, so a pattern for a row looks in the side alone, as `at` in `talks` does.
 
 
 def arranges(w):
@@ -168,7 +168,7 @@ def unread(w):
   def looks():
     since = time.time()
     while not any(json.loads(file.read_text()).get("seen", {}).get(id, 0) > since - 3 for file in w.base.rglob("chosen.json")): w.rest(0.2); assert time.time() - since < 30, "his look was not kept"
-  def there(): w.press(*w.find(row)); w.until("(?s)┃ Paint the door.*to main +script"); looks(); w.press(*w.find(home)); w.until("(?s)┃ Wash the car.*to main +script"); w.point(9, 9); w.until(row)
+  def there(): w.press(*w.find(row)); w.until("(?s)┃ Paint the door.*to main +script"); looks(); w.rest(1); w.press(*w.find(home)); w.until("(?s)┃ Wash the car.*to main +script"); w.point(9, 9); w.until(row)
   there(); w.rest(2); assert "● Paint" not in w.text(), w.text()
   for file in w.base.rglob("chosen.json"): file.write_text(json.dumps({**(kept := json.loads(file.read_text())), "seen": {**kept["seen"], id: time.time() - 20}}))  # he was there a moment ago
   furb("sessions", "rename", id, "Paint the doors"); furb("sessions", "rename", id, "Paint the door"); w.rest(3); assert "● Paint" not in w.text(), "a new name alone is told as something to read:\n" + w.text()
@@ -270,23 +270,29 @@ def asides(w):
 
 
 def talks(w):
-  """Two talks in one session of a folder are two rows in the list of another one: he names one, goes there, comes back, and puts it away after a question, while the first one stays."""
+  """A session of several agents is one row in the list of another one, with how many work. He finds one of them by its name in the list of all, and what he keeps at the top, or what asks him, has a row: he names it, goes there, comes back, and puts it away after a question."""
   w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   (shop := w.base / "shop").mkdir(); id = furb("sessions", "new", str(shop)); furb("sessions", "rename", id, "Paint the door")
   furb("--in", id, "say", "Paint the door"); furb("--in", id, "say", "/start_agent ash"); furb("--in", id, "say", "@ash saw the wood")
-  time = "( +(now|\\dm|working|idle))? *$"
-  w.until("(?m) Paint the door" + time); w.until("(?m) ash" + time); w.point(9, 9); w.shown("talks")
+  time = "( +(now|\\dm( ago)?|working|idle))* *$"; at = lambda name: "(?m)(?<=.{145}) " + name + time  # in the side alone, since the input names an agent too
+  w.until(at("Paint the door")); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions"); w.type("ash"); w.until("ash .*(now|idle)", 60); w.shown("talks")
+  assert not any("ash" in row[150:] for row in w.text().split("\n")), w.text()
 
   def picks(row, act):
-    w.until(row); w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)
-  picks("(?m) ash" + time, "rename it"); w.until("Name this agent"); w.type("\x15oak\r"); w.until("(?m) oak" + time); w.until(r"(?s)\A(?!.* ash )")
-  w.press(*w.find("(?m) oak" + time)); w.until("(?s)┃ saw the wood.*to oak +script"); w.point(9, 9); w.shown("talks_there")
+    w.rest(1); w.until(row); w.rest(0.5); w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(20, 1)  # the side of the window before stands for a moment, and what he chose is read after the first rows
+  w.press(*w.find("ash .*(now|idle)")); w.until("to ash +script")
+  picks(at("ash"), "keep it at the top"); w.until("ash ▴"); w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script"); time = "( ▴)?" + time
+  picks(at("ash"), "rename it"); w.until("Name this agent"); w.type("\x15oak\r"); w.until(at("oak")); w.until(r"(?s)\A(?!.* ash )")
+  w.press(*w.find(at("oak"))); w.until("(?s)┃ saw the wood.*to oak +script"); w.point(9, 9); w.shown("talks_there")
   w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script")
-  picks("(?m) oak" + time, "archive it"); w.until("oak is archived"); w.until(r"(?s)\A(?!.* oak +(now|\dm|idle))"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions"); w.until("oak +archived"); w.shown("talks_aside"); w.press(*w.find("oak +archived")); w.until("to oak +script")
+  picks(at("oak"), "archive it"); w.until("oak is archived"); w.until(r"(?s)\A(?!.* oak +(now|\dm|idle))"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions"); w.type("oak"); w.until("(?m)^ +oak +shop"); w.shown("talks_aside"); w.press(*w.find("oak +shop")); w.until("to oak +script")
   w.press(*w.find(f"▪ {w.room.name}")); w.until("(?s)┃ Wash the car.*to main +script")
-  picks("(?m) oak" + time, "retire it"); w.until("Retire oak"); w.type("\r"); w.until(r"(?s)\A(?!.* oak )"); w.until("(?m) Paint the door" + time)
-
+  picks(at("oak"), "retire it"); w.until("Retire oak"); w.type("\r"); w.until(r"(?s)\A(?!.* oak )"); w.until(at("Paint the door"))
+  for name in "elm", "fir": furb("--in", id, "say", f"/start_agent {name}"); furb("--in", id, "say", f"@{name} hello"); furb("--in", id, "say", f"""/run talk('{name}', command="/run await bash('sleep 99')")""")
+  w.until("Paint the door +2 at work"); w.point(9, 9); w.shown("talks_work")
+  subprocess.Popen([w.furb, "--in", id, "say", """/run talk('elm', command="/run await ask(bool, 'May I paint it red?', '@people')")"""], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+  w.until("elm +asks you"); assert not re.search("(?m) fir +(now|working|idle)", w.text()), w.text(); w.shown("talks_asks")
 
 def goes_back(w):
   """He goes to another session and one step back leads to the one before, with its page, its side and the draft that he left there: by alt+left, by the side button of a mouse, also over a draft, and by the list, which names it. In a draft alt+left goes by a word."""
@@ -377,7 +383,7 @@ WINDOW_PLANTS = {
   "asks_there": ('""] * (asks > 3)', '""] * (asks > 9)'),
   "carried": ('if got == "read": reads.rows', 'if False: reads.rows'),
   "new_talk": ('(text_ := told.chosen.get("carried", {}).get(self_))', '(text_ := "")'),
-  "talks": ('  if one["id"] == me.session or not more: return [one]', "  return [one]"),
+  "talks": (' and ("/" not in one["id"] or one["id"] in placed_)', ""),
   "goes_back": ('if not gone and not back: tell(act="came"', 'if False: tell(act="came"'),
   "opens": ("on=opens if placed(whose) else folds", "on=folds"),
 }

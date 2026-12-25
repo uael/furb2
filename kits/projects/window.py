@@ -10,6 +10,8 @@ siblings = types.SimpleNamespace(rows=None, wrong=[], said={}, at=0.0, runs=None
 UNREAD = "● "
 HOW = {"asks": ("? ", "asks you", "warn"), "works": ("", "working", "dim"), "silent": ("", "not answering", "warn"), "halted": ("■ ", "cannot go on", "bad"), "paused": ("‖ ", "paused", "warn"), "rests": ("", "idle", ""), "ended": ("", "closed", "")}  # the signs and inks of an agent that stands so
 
+def at_it(one): return sum(t.get("state") == "works" for t in one.get("talks") or []) * ("/" not in one["id"])  # how many of its agents work
+
 def talks_of(one):
   """The rows of a session: itself, then each other agent with which a person talks in it, as session/agent. Those of this session stand below it as its agents."""
   first, *more = one.get("talks") or [one]
@@ -17,7 +19,7 @@ def talks_of(one):
   asks_ = {t["name"]: [a for a in one["asks"] if a[0] == t["name"]] for t in more}
   own_ = [a for a in one["asks"] if a[0] not in asks_]
   does_ = lambda t: t["does"] and [t["name"], *t["does"]]
-  return [{**one, **first, "name": one["name"], "does": does_(first), "asks": own_, "state": "asks" if own_ else first["state"]},
+  return [{**one, **first, "name": one["name"], "does": does_(first), "asks": own_, "state": "asks" if own_ else "works" if first["state"] in ("rests", "ended") and at_it(one) else first["state"], "own": first["state"]},
     *({**one, **t, "id": f"{one['id']}/{t['name']}", "named": "person", "does": does_(t), "asks": asks_[t["name"]], "size": None} for t in more)]
 
 @widget("told_sessions")  # furb tells what stands here, and a kit in far and lost what stands on other machines. None ends what furb tells
@@ -189,7 +191,7 @@ def _(*_):
 def unread(one):
   """Whether an agent in a session at rest said something to people since he last looked at it. One that he never saw in a window counts as read."""
   seen = told.chosen.get("seen", {}).get(one["id"])
-  return bool(seen) and one["id"] != me.session and one.get("state") in ("rests", "halted", "ended") and (one.get("said") or 0) - seen > 12  # his look is kept each 10 s, so what was said just after it he saw too
+  return bool(seen) and one["id"] != me.session and (one.get("own") or one.get("state")) in ("rests", "halted", "ended") and (one.get("said") or 0) - seen > 12  # his look is kept each 10 s, so what was said just after it he saw too
 
 def is_new(one): return one["news"] in ("done", "halted") or unread(one)
 
@@ -211,7 +213,8 @@ def grouped():
   away_ = {one["id"] for one in rows if one["archived"]}
   told.away = {id: at for id, at in told.away.items() if id not in away_ and me.now - at < 30}  # one that a word brought back before the list was read never says that it was away
   pinned = chose("pinned", [])
-  rows = [one for one in rows if one["id"] == me.session or not one["archived"] and one["id"] not in told.away or one.get("state") == "asks"]
+  placed_ = {*pinned, *told.chosen.get("groups", {})}
+  rows = [one for one in rows if one["id"] == me.session or one.get("state") == "asks" or not one["archived"] and one["id"] not in told.away and ("/" not in one["id"] or one["id"] in placed_)]  # an agent of another session has a row while it asks him or where he put it: 37 of one project left no room for the rest
   if new := [one["id"] for one in sorted(rows, key=lambda one: -(one.get("at") or 0)) if one["id"] not in order_()]: own.order = [*new, *order_()]
   if told.runs and told.chosen and (late := [id for id in own.order if id not in {*told.chosen.get("order", [])}]) != told.placed: told.placed = late; late and tell(act="order", name=late)  # also those that got their place before his choices were read, or the next window gives them another one
   place = {id: (id not in pinned, n) for n, id in enumerate(order_())}
@@ -228,6 +231,7 @@ def state_of(one):
   told.sent.pop(one["id"], None)
   if one.get("gone"): return "folder gone", "dim", ""
   sign_, word, look_ = one["stands"]
+  if one.get("state") == "works" and at_it(one) > 1: word = f"{at_it(one)} at work"
   return (word, look_, sign_) if look_ else (ago(one["at"]) if one.get("at") else "", "faint", "")
 
 def folded(whose): return (whose in own.shut) != (whose == id_of(""))  # what he archived is folded until he opens it
@@ -331,7 +335,6 @@ def several(*last):
 # The same sign before the name of a project wherever he reads it, and the list of all sessions under these names.
 
 def signed(one): return sign(titled(whose_(one)))
-def at_it(one): return sum(t.get("state") == "works" for t in one.get("talks") or []) * ("/" not in one["id"])  # how many of its agents work
 def at_work(one):
   """The one thing that he wants to know of a session, in plain words: what it asks him, what it does and with how many, or at rest what it was for."""
   (_, kind_, said), asks, first_ = one.get("does") or ("", "", ""), one.get("asks") or [], (one["first"] or "").strip()
@@ -339,11 +342,10 @@ def at_work(one):
   if one.get("gone"): return "folder gone"
   if one.get("state") == "silent": return "not answering now"
   if one["stands"][0]: return one["stands"][1] + f": {one['why']}" * bool(one.get("why") and one["stands"][1] != "paused")
-  if not kind_ and one.get("state") == "works": return "at work"
   many = at_it(one)
-  if not kind_ and many: return f"{many} agents at work" if many > 1 else "1 agent at work"
+  if not kind_ and one.get("state") == "works": return f"{many} agents at work" if many > 1 else "1 agent at work" if many and one.get("own") != "works" else "at work"
   if not kind_: return "" if first_[:1] in "~/" or first_ == one["called"] else first_.split("\n")[0]
-  return {"reply": "thinking", "bash": "running a command", "ask": "waiting for " + said.lstrip("@").split(" ")[0]}.get(kind_, f"at work on {kind_}") + f", {many} agents at work" * (many > 1)
+  return {"reply": "thinking", "bash": "running a command", "read": "reading files", "write": "changing files", "ask": "waiting for " + said.lstrip("@").split(" ")[0]}.get(kind_, f"at work on {kind_}") + f", {many} agents at work" * (many > 1)
 
 @wrap("deeds")
 def _(below):
@@ -353,9 +355,7 @@ def _(below):
   for a in mine:
     one = rows[a.thing]
     a.sign = signed(one)
-    if not p:
-      if at_it(one) and a.tells: a.tells = "working", *a.tells[1:]
-      continue
+    if not p: continue
     new_, state_, whose = unread(one) and (not one["stands"][0] or one.get("state") == "silent") and not one["archived"], one.get("state"), titled(whose_(one))
     sign_ = one["stands"]
     if not p.value.strip() and not one["archived"]: a.name = plainly(one)
@@ -364,7 +364,7 @@ def _(below):
     a.about = "new answer" if new_ and not one.get("does") else at_work(one)
     a.tells = "", (ago(one["at"]) if one.get("at") else ""), "accent" if new_ else a.tells[2] if state_ in ("asks", "halted") else ""
     p.heads = getattr(p, "heads", None) or {}  # a row keeps its place while he looks
-    if not p.value.strip(): a.under = "Archived" if one["archived"] else p.heads.setdefault(a.thing, "Waits for you" if new_ or one.get("asks") or state_ in ("asks", "halted") else "Working" if state_ == "works" or at_it(one) else "Idle")
+    if not p.value.strip(): a.under = "Archived" if one["archived"] else p.heads.setdefault(a.thing, "Waits for you" if new_ or one.get("asks") or state_ in ("asks", "halted") else "Working" if state_ == "works" else "Idle")
   if not p or p.value.strip(): return below
   place = {id: n for n, id in enumerate(order_())}  # those at work keep their place while they work
   rank = lambda a, one: (bool(one["archived"]), {"asks": 0, "works": 1}.get(one.get("state"), 2), place.get(one["id"], -1) if one.get("state") == "works" else -(one.get("at") or 0))
