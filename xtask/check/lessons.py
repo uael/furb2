@@ -15,6 +15,7 @@ A law with none of them is refused, and so is a gap that names no place, `where`
 # requires-python = "==3.14.*"
 # [tool.furb.lessons]
 # when = "commit"
+# lands = ["xtask/check/lessons.toml"]
 # ///
 import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])

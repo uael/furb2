@@ -4,7 +4,7 @@
 
 Each part plays in a small copy of this repository, whose build is a program that names its commit. Another one has two texts half written in the main folder meanwhile, and a reader looks at target/ready all the time.
 `turns` lands seven times beside a furb that runs, a session that rests and one that reads its texts there, `refuses` one that does not live, by a stand-in for xtask/check/lives.py, `judges` one with a slow window or a broken judge, by one for xtask/check/judged.py,
-`kept` the same program four times, `together` some in the 30 minutes after a move of target/ready, `broken` one whose trial breaks, `hears` some that wait for a build, `stands` one that hangs, `misnamed` one with a name that nothing binds, `reuses` one whose Rust a try has built, `saves` one beside which another saves, and `links` one whose push does not go. Each planted fault is one in land.py, and the part that holds its law must see it."""
+`kept` the same program four times, `together` some in the 30 minutes after a move of target/ready, `broken` one whose trial breaks, `hears` some that wait for a build, `stands` one that hangs, `misnamed` one with a name that nothing binds, `told` one that breaks a check of texts, `reuses` one whose Rust a try has built, `saves` one beside which another saves, and `links` one whose push does not go. Each planted fault is one in land.py, and the part that holds its law must see it."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.placed]
@@ -38,6 +38,14 @@ RM = """#!/bin/sh
 case "$*" in */builds/[0-9a-f]????????) echo "$*" >> "$0.seen" ;; esac
 exec /bin/rm "$@"
 """
+TELLS = """# /// script
+# [tool.furb.tells]
+# lands = ["kits/web/tells.md"]
+# ///
+import pathlib, sys
+text = pathlib.Path(__file__).resolve().parents[2].joinpath("kits/web/tells.md")
+sys.exit("planted: it is wrong" if text.exists() and "wrong" in text.read_text() else 0)
+"""
 CP = """#!/bin/sh
 # A landing runs on macOS alone. Here `-c` goes, which only that one knows, so its laws are proved on Linux too.
 case "$1" in -cp) shift; exec /bin/cp -p "$@" ;; -Rc) shift; exec /bin/cp -R "$@" ;; esac
@@ -61,6 +69,7 @@ def small(main):
   """A repository with the few files that a landing reads or puts in place, as they stand here, committed or not. One with all files cost each landing some seconds of copies that prove nothing more."""
   for name in git("ls-files", ":(glob)xtask/check/*.py", ":!xtask/check/names.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets/window.py", "kits/web", "kits/rex", ".gitignore", ".furb/furb.toml", at=ROOT).split("\n"):
     if (ROOT / name).is_file(): (main / name).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / name, main / name)
+  for one in (main / "xtask/check").glob("*.py"): one.write_text(one.read_text().replace("\n# lands = ", "\n# plays_not = "))  # they judge files that this copy lacks
   git("init", "-q", "-b", "main", at=main); git("add", "-A", at=main)
 
 def laid(box, plant):
@@ -69,7 +78,7 @@ def laid(box, plant):
   (box / "bin").mkdir(parents=True)
   for name, text in ("cargo", CARGO), ("rm", RM), *[("cp", CP)] * (sys.platform != "darwin"): (box / "bin" / name).write_text(text); (box / "bin" / name).chmod(0o755)
   small(main)
-  (main / "xtask/check/lives.py").write_text(LIVES); (main / "xtask/check/judged.py").write_text(JUDGED); (main / "xtask/check/names.py").write_text(NAMES)
+  (main / "xtask/check/lives.py").write_text(LIVES); (main / "xtask/check/judged.py").write_text(JUDGED); (main / "xtask/check/names.py").write_text(NAMES); (main / "xtask/check/tells.py").write_text(TELLS)
   (main / "Cargo.lock").write_text("one\n"); (main / BUILT).write_text("none\n")
   git("add", "xtask/check", "Cargo.lock", BUILT, at=main)
   git("-c", "core.hooksPath=/dev/null", "commit", "-qam", "test: The landing of this tree", at=main)
@@ -337,6 +346,17 @@ def swells(box, plant=None):
     code, said = landing("text", "x\n" * rows, name)
     if code: return f"a text that {how} is refused: {said}"
 
+def told(box, plant=None):
+  """What is wrong when a landing breaks a check of texts whose file it brings: it is refused with the words of that check, and one that main breaks already stops nobody."""
+  main, landing = laid(box, plant); name = "kits/web/tells.md"
+  (main / name).write_text("right\n"); git("add", name, at=main); git("-c", "core.hooksPath=/dev/null", "commit", "-qm", "test: A text", at=main)
+  code, said = landing("breaks", "wrong\n", name)
+  if code != 1 or "tells: planted: it is wrong" not in said or git("show", f"main:{name}", at=main) != "right": return f"a text that breaks its check ended with {code}: {said}"
+  code, said = landing("holds", "right again\n", name)
+  if code: return f"a text that holds is refused: {said}"
+  theirs(main, name, "wrong\n"); code, said = landing("later", "wrong too\n", name)
+  if code: return f"what main breaks already stops another: {said}"
+
 def reuses(box, plant=None):
   """What is wrong when a try built the very Rust that lands, from files that were open then: its furb is taken and nothing is built. Other Rust is built, and so is one whose Cargo.lock cargo would write anew."""
   main, landing = laid(box, plant)
@@ -430,6 +450,8 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("each look goes over all files", '"--json", *changed)', '"--json")', "is not looked at by itself", misnamed),
   ("a text that is too long grows on", "if new > max(was, most)", "if new > 10 ** 9", "over its bound that grows ended", swells),
   ("nobody can shorten a text in steps", "if new > max(was, most)", "if new > most", "gets shorter is refused", swells),
+  ("a text that breaks its check lands", "if wrong := texts.result():", "if wrong := []:", "breaks its check ended", told),
+  ("what main breaks stops all texts", "if name not in before and", "if", "stops another", told),
   ("no text may grow", "if new > max(was, most)", "if new > was", "grows below its bound is refused", swells),
   ("each landing is a new program", "if same and (last / lock).read_bytes() != (new / lock).read_bytes()", "if True", "a text alone", kept),
   ("a program that is linked anew is a new one", 'last / "furb" if same else built', "built", "a text alone", kept),
@@ -442,7 +464,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
 def main():
   base = goes(TMP / f"furb-placed/{os.getpid()}"); sweep(base.parent)
   try:
-    parts = [part for part in (turns, refuses, judges, kept, together, broken, hears, stands, misnamed, swells, reuses, saves, links) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    parts = [part for part in (turns, refuses, judges, kept, together, broken, hears, stands, misnamed, swells, told, reuses, saves, links) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
     plants = [plant for plant in PLANTS if plant[4] in parts]
     plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]

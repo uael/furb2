@@ -14,6 +14,7 @@ With a word it judges the texts alone, or the code alone: each is a criterion of
 # [tool.furb.size]
 # when = "commit"
 # reads = ["crates/furb-agent/text", "kits", "crates/*.rs", "crates/*.py", "crates/*/Cargo.toml", "xtask/check/lines.py"]
+# lands = ["kits/README.md", "kits/*/agent.py", "crates/furb-agent/text/*"]
 # ///
 import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib
 from lines import ALLOWED, WIDE, held, split, total

@@ -9,6 +9,7 @@ alone by `uv run xtask/check/size.py`. Each table under `tool.furb` is a check:
   # [tool.furb.window]
   # when = "after"           # commit: at each commit, in a second or two. change: while you work, with those of a commit. after: on main, at each push. rare: there too, but four times a day, since it takes many machines. bench: by `cargo xtask bench`. asked: only by its name
   # reads = ["crates/furb-agent/text", "kits"] # the places whose change calls for it, beside its own file and what that imports. With none it is all that stands here
+  # lands = ["docs/a.toml"] # the files with which it plays before a landing too, for a check of texts that needs a second or two and no build
   # builds = true            # it runs furb, which is built first, and it reads all that furb is made of. "tests": it runs tests of the workspace
   # args = ["80"]            # its words
   # on = "mac"               # at GitHub it plays on macOS. "here": it plays on no machine there, since it needs a login or a session of a person
@@ -112,7 +113,7 @@ def declared(files, path):
   try: tables = tomllib.loads(re.sub(r"(?m)^#", "", head[1]))["tool"]["furb"].items()
   except (tomllib.TOMLDecodeError, KeyError, AttributeError) as why: raise ValueError(f"the head of {path}: {why!r}")
   for name, needs in tables:
-    if not isinstance(needs, dict) or needs.keys() - {"when", "reads", "builds", "args", "split", "on"} or needs.get("when") not in ("commit", "change", "after", "rare", "bench", "asked"): raise ValueError(f"the head of {path}: {name} takes when, reads, builds, args, split and on, and when is commit, change, after, rare, bench or asked: {needs}")
+    if not isinstance(needs, dict) or needs.keys() - {"when", "reads", "builds", "args", "split", "on", "lands"} or needs.get("when") not in ("commit", "change", "after", "rare", "bench", "asked"): raise ValueError(f"the head of {path}: {name} takes when, reads, builds, args, split, on and lands, and when is commit, change, after, rare, bench or asked: {needs}")
     if gone := [place for place in needs.get("reads", []) if not any(within(file, place) for file in files)]: raise ValueError(f"{path} reads {gone[0]}, and nothing here has that name")
     builds, places = needs.get("builds", False), {*needs.get("reads", [])}
     if builds: places |= {place for place in (*RUST, *TEXTS) if not place.startswith("xtask")}

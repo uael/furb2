@@ -17,6 +17,7 @@
 # requires-python = "==3.14.*"
 # [tool.furb.skills]
 # when = "commit"
+# lands = [".agents/skills/*"]
 # ///
 import os, sys
 if sys.version_info < (3, 11): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])

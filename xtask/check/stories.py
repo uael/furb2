@@ -19,6 +19,7 @@ A run is `CHECK`, `CHECK:CASE,CASE` as `cargo xtask check` takes them, or the na
 # when = "commit"
 # reads = ["docs/stories.toml", "AGENTS.md", "xtask/check", "kits"]
 # args = ["--judge"]
+# lands = ["docs/stories.toml"]
 # ///
 import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])

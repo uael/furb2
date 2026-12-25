@@ -8,6 +8,7 @@
 # [tool.furb.pages]
 # when = "change"
 # reads = ["docs", "README.md", "llms.txt", "kits/README.md", "xtask/bench"]
+# lands = ["README.md", "llms.txt", "kits/README.md", "docs/*"]
 # ///
 import ast, hashlib, json, os, pathlib, re, subprocess, sys, tempfile
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
