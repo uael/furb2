@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TASKS = "ten"
-MODELS = {"sonnet": ("Claude Sonnet 5.6", "bc7f4a56b", "claude"), "opus": ("Claude Opus 5.6", "034a8df75", "claude"), "astra": ("GPT-6.3 Astra", "4fc7e837d", "codex")}  # its name, the build of furb that played it, and the harness of its maker
+MODELS = {"sonnet": ("Claude Sonnet 5.6", "bc7f4a56b", "claude"), "opus": ("Claude Opus 5.6", "44c1d0d79", "claude", "--alone", "yes"), "astra": ("GPT-6.3 Astra", "4fc7e837d", "codex")}  # its name, the build of furb that played it, the harness of its maker, and what else chooses its runs: with --alone the others count by that label too, so all played in the same hours
 AGENTS = {"furb": "furb", "claude": "Claude Code", "codex": "Codex"}
 MARKS = "<!-- made by docs/measured.py -->\n", "<!-- end of what docs/measured.py makes -->"
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
@@ -21,8 +21,8 @@ INKS = {"": dict(text="#1f2328", quiet="#59636e", empty="#d1d9e0", furb="#bc4c00
 def measured():
   """Each model with its agents: [name, [[agent, solved, tasks, dollars, calls, minutes]]]."""
   made = []
-  for model, (name, label, beside) in MODELS.items():
-    said = subprocess.run(["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-I", "xtask/bench/bench.py", "table", "--model", model, "--tasks", TASKS, "--label", label], cwd=ROOT, text=True, capture_output=True).stdout
+  for model, (name, label, beside, *more) in MODELS.items():
+    said = subprocess.run(["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-I", "xtask/bench/bench.py", "table", "--model", model, "--tasks", TASKS, "--label", label, *more], cwd=ROOT, text=True, capture_output=True).stdout
     table = [[cell.strip() for cell in line.strip("| ").split("|")] for line in said.split("\n\n")[0].splitlines() if line.startswith("|")]
     found = {row[0]: dict(zip(table[0], row)) for row in table if len(row) == len(table[0]) and re.fullmatch(r"\d+ of \d+", row[1])}
     rows = [[AGENTS[key], *map(int, found[key]["solved"].split(" of ")), float(found[key]["dollars"]), int(found[key]["calls"]), int(found[key]["seconds"]) / 60] for key in ("furb", beside) if key in found]

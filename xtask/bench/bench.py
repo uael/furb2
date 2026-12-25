@@ -138,7 +138,8 @@ def played(task, patch, at):
       text = re.sub(r"(?<![\w.}/])/(app|logs|tests)(?=[/\s\"';:)]|$)", rf"{at}/\1", text, flags=re.M); text = re.sub(r"/opt/(jest-)?ctrf\b", str(BASE / f"ctrf-{task}"), text)
     path.write_text(text, errors="surrogateescape")
   (at / "logs/artifacts/model.patch").write_bytes(patch)
-  env = near(task, at / "home", at / "tmp", at / "app") | {"APP_DIR": str(at / "app"), "TESTS_DIR": str(at / "tests"), "VERIFIER_DIR": str(at / "logs/verifier"), "ARTIFACTS_DIR": str(at / "logs/artifacts")}
+  env = near(task, at / "home", at / "tmp", at / "app") | {"APP_DIR": str(at / "app"), "TESTS_DIR": str(at / "tests"), "VERIFIER_DIR": str(at / "logs/verifier"), "ARTIFACTS_DIR": str(at / "logs/artifacts"),
+    "PYTEST_TIMEOUT": "200"}  # over the 20 s of a repository: at a load of 200 its untouched tests ran into them too, and so did two patches that passed each test that was hidden
   try: said = subprocess.run(["bash", str(at / "tests/test.sh")], cwd=at / "app", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=3600).stdout
   except subprocess.TimeoutExpired as slow: said = (slow.stdout or b"") + b"\nthe judge took more than 3600 s"
   (at / "said.txt").write_bytes(said)

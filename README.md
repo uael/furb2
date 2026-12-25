@@ -4,7 +4,9 @@
 
 # furb
 
-**A coding agent with a terminal UI that acts by writing Python. In one reply it can edit files, run commands side by side, start other agents and use their answers, without going back to the model between the steps.**
+**A coding agent for the terminal with no tool calls. Each reply of the model is a Python program, which runs while the model is still writing it. The same programs can change furb itself: ask for a new part of the window or a new habit of the agent, and it is there in the session that you have open.**
+
+One reply can do what takes several rounds of tool calls elsewhere. With Claude Sonnet 5.6 a task cost about 40 percent less than in Claude Code: [what we measured](#measured).
 
 [Install](#install) · [The first hour](docs/start.md) · [Commands](docs/commands.md) · [Settings](docs/settings.md) · [AGPL-3.0](LICENSE)
 
@@ -36,9 +38,69 @@ That is one reply. The program waits for all three agents, collects their report
 
 We gave Claude Code the same prompt and model, three times each. It also starts agents and also got every test to pass. furb made 10 to 13 requests against 18 to 20 and cost $0.09 on average against $0.20. It was slower: about 42 seconds against 29.
 
+## Not another code mode
+
+Most coding agents work by tool calls. The model names a tool, waits for the result and is asked again. A code mode puts a script into one of these calls. In furb there is no tool and no call around the code: the whole reply is the program.
+
+| | What the model writes | When it runs |
+|---|---|---|
+| Tool calls, the usual way of Claude Code, Codex and Pi | The name of a tool and its arguments, one or several at a time | After the call is complete. Every result goes back to the model |
+| Code mode, in [Pi](https://pi.dev/docs/latest/codemode), [Codex](https://github.com/openai/codex/blob/main/codex-rs/code-mode-protocol/src/description.rs) and others | A script, as the input of one tool beside the others | After the script is complete, in a sandbox from which it calls the other tools |
+| One Python tool, in [Unharnessed](https://github.com/unharnessed-agent/Unharnessed) and [Prime Agent](https://www.primeintellect.ai/blog/prime-agent) | Python, as the input of that tool | After the call is complete, in an interpreter that stays |
+| **furb** | **Only the program, with no text around it** | **Each statement as soon as it is written, in an interpreter that stays and comes back after a restart** |
+
+Three things follow from that:
+
+- **Work begins before the reply ends.** The tests can be running while the model still writes what to do with their result.
+- **Everything is a value in one language**: the output of a command, the answer of another agent, your own choice. The model puts an `if` or a loop around them, where other agents need another round.
+- **The agent and the program that runs it are written in the same Python.** The model reads the source of [the engine](crates/furb-agent/text/engine.py) as its instructions, and what it writes can add to that engine while it runs.
+
+That a model acts better in code than in JSON is not our idea: [CodeAct](https://arxiv.org/abs/2402.01030) showed it in 2024, and [smolagents](https://github.com/huggingface/smolagents) is a library built on it. We know of no other coding agent in which the reply is nothing but the program, and in which that program can extend the agent that runs it.
+
+## It extends itself
+
+Ask for something that furb does not have, and the model writes it into the session in which you are:
+
+> Keep the result of the tests in the top row of my window, and run them again by yourself after each file that you change. Then fix what fails.
+
+furb has no such setting. In one reply of a real run the model wrote a new command, a habit of the agent and a new part of the window, and turned them on. This is the text of that reply, with the drawing of the row and the descriptions left out at `[...]`:
+
+```python
+agent = '''
+async def tests():
+  """Run the tests, for what they wrote. The window shows the result in its top row."""
+  return await bash("python3 -m unittest 2>&1", ok=None)
+
+@on("done")
+async def _after_write(id, value, error):
+  if id.startswith("write") and not error:
+    out = await tests()
+    to_inbox("tests", f"after {id}, exit {out.code}: " + " ".join(out.strip().splitlines()[-1:]))
+'''
+window = '''
+@wrap("top")
+def tests_row(top):
+  [...]
+  return column(text((said, style + " bold"), cut=True), top)
+'''
+print(await make_kit("tests", agent=agent, window=window, about=[...]))
+```
+
+The open window showed the row with no restart: first five tests of six that did not pass. The next reply repaired three files, the tests ran by themselves after each one, and the row turned green:
+
+<div align="center">
+
+<img src="docs/extends.webp" width="820" alt="The window of furb after that run: a new first row says tests: OK, Ran 6 tests, above the prompt, the three changed files and the answer of the agent">
+
+<sub>Claude Sonnet 5.6 on the project of the film: 9 replies, two and a half minutes and $0.15 at list price. The picture shows the recorded replies played again. <a href="docs/extends.json">Everything the model wrote in it</a>.</sub>
+
+</div>
+
+What it made is a kit: a folder of a little Python that belongs to this session. One more sentence, such as "keep this in all my projects", moves it there. A kit can add commands, functions that the model calls, reactions to events, parts of the window and providers of models. Most of furb is made of them: going back, the cut of a full context, skills, the list of what you asked for and the connection to Claude are among the 47 kits in [`kits/`](kits/README.md), and you can read, replace or turn off each one. A kit that fails shows one line, and the rest goes on.
+
 ## Why furb
 
-Here the tools of the agent are Python functions. One program edits files, searches the web, starts other agents, gets a typed answer from each and chooses with an `if` what to do next, and the model reads the result once, at the end. It helps most when a job has many similar parts, such as one change in forty files: one loop edits each file, runs its tests and prints only the failures. For a single feature it needs about as many replies as others do, as the [table](#measured) shows. If a statement fails, the program stops there, and the model reads the error and what already ran.
+One program edits files, searches the web, starts other agents, gets a typed answer from each and chooses with an `if` what to do next, and the model reads the result once, at the end. It helps most when a job has many similar parts, such as one change in forty files: one loop edits each file, runs its tests and prints only the failures. For a single feature it needs about as many replies as others do, as the [table](#measured) shows. If a statement fails, the program stops there, and the model reads the error and what already ran.
 
 **Variables and functions are kept.** `own` and `reports` can be used in the next reply, and tomorrow. After a restart furb replays the Python and takes the result of each command from the log of the session, so no command runs twice. For that, this Python has most of the standard library but no direct access to files or the network: it goes through calls such as `bash` and `read`. Your project's own packages run where they always do, in a command.
 
@@ -55,8 +117,6 @@ if await ask(bool, f"Can this change lose data?\n{diff}", judge):
 
 **Several people can share a session.** Invite somebody into your session over SSH. You decide whether they may only read, or write messages too. Whoever can write to an agent can have it run commands as you, so give that only to people whom you would give a shell.
 
-**You can change furb while you use it.** Ask for "the open pull requests in the sidebar". furb writes a kit, which is a small Python plugin, and your open window loads it without a restart. Most of what comes with furb is a [kit](kits/README.md) too, so you can turn it off, change it or replace it.
-
 **You can read the whole prompt.** The first request of a new session has about 10,400 tokens, as Claude Sonnet counts them, against 18,400 in Claude Code and 2,500 in Pi. Four fifths of it are [the engine](crates/furb-agent/text/engine.py) and the kits that are on by default, and the rest is [the instructions](crates/furb-agent/text). The engine is the Python source of furb's own functions, which the model reads as their documentation. Your own `AGENTS.md` or `CLAUDE.md` and each kit that you add come on top. The window shows how many tokens each part takes.
 
 ## Measured
@@ -64,7 +124,7 @@ if await ask(bool, f"Can this change lose data?\n{diff}", judge):
 Ten feature requests in ten open source repositories, each judged by tests that the agent never saw. The tasks are from [DeepSWE](https://github.com/datacurve-ai/deep-swe). They were chosen before the first run: we sorted all tasks by the hash of their names and took the first ten from ten different repositories that can run on a Mac. One try for each task, medium effort. Each model stands beside the agent of its own maker. Cost, replies and time are averages per task, at list price:
 
 <!-- made by docs/measured.py -->
-<picture><source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="docs/measured-narrow-dark.svg"><source media="(max-width: 767px)" srcset="docs/measured-narrow.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/measured-dark.svg"><img src="docs/measured.svg" alt="Claude Sonnet 5.6: furb solved 9 of 10 for $0.49, 10 replies and 7.1 minutes, Claude Code solved 8 of 10 for $0.80, 13 replies and 8.1 minutes. Claude Opus 5.6: furb solved 6 of 10 for $1.29, 12 replies and 17.7 minutes, Claude Code solved 9 of 10 for $1.93, 12 replies and 14.2 minutes. GPT-6.3 Astra: furb solved 8 of 10 for $1.56, 50 replies and 10.7 minutes, Codex solved 8 of 10 for $1.55, 43 replies and 8.4 minutes."></picture>
+<picture><source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="docs/measured-narrow-dark.svg"><source media="(max-width: 767px)" srcset="docs/measured-narrow.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/measured-dark.svg"><img src="docs/measured.svg" alt="Claude Sonnet 5.6: furb solved 9 of 10 for $0.49, 10 replies and 7.1 minutes, Claude Code solved 8 of 10 for $0.80, 13 replies and 8.1 minutes. Claude Opus 5.6: furb solved 7 of 10 for $1.31, 12 replies and 18.3 minutes, Claude Code solved 8 of 10 for $1.99, 14 replies and 20.0 minutes. GPT-6.3 Astra: furb solved 8 of 10 for $1.56, 50 replies and 10.7 minutes, Codex solved 8 of 10 for $1.55, 43 replies and 8.4 minutes."></picture>
 
 <details>
 <summary>The same numbers as a table</summary>
@@ -73,22 +133,22 @@ Ten feature requests in ten open source repositories, each judged by tests that 
 |---|---|---|---|---|---|
 | Claude Sonnet 5.6 | furb | 9 of 10 | $0.49 | 10 | 7.1 |
 |  | Claude Code | 8 of 10 | $0.80 | 13 | 8.1 |
-| Claude Opus 5.6 | furb | 6 of 10 | $1.29 | 12 | 17.7 |
-|  | Claude Code | 9 of 10 | $1.93 | 12 | 14.2 |
+| Claude Opus 5.6 | furb | 7 of 10 | $1.31 | 12 | 18.3 |
+|  | Claude Code | 8 of 10 | $1.99 | 14 | 20.0 |
 | GPT-6.3 Astra | furb | 8 of 10 | $1.56 | 50 | 10.7 |
 |  | Codex | 8 of 10 | $1.55 | 43 | 8.4 |
 
 </details>
 <!-- end of what docs/measured.py makes -->
 
-With Sonnet, furb cost about 40 percent less per task than Claude Code. With Astra it solved as many tasks as Codex for the same money, and took a quarter longer. With Opus it cost about a third less, took a quarter longer and solved six tasks where Claude Code solved nine. Two of the four that it lost ended at the limit of 30 minutes, which each agent has: the change was written but not committed, and furb waited for a long test suite. In the third the tests of the judge took the place of a file of its own, and its other tests no longer compiled. Claude Code lost the fourth too.
+With Sonnet, furb cost about 40 percent less per task than Claude Code. With Astra it solved as many tasks as Codex for the same money, and took a quarter longer. With Opus it cost about a third less than Claude Code, took about as long and solved seven tasks where Claude Code solved eight. Both lost the same two: one that no recorded run of any agent has solved, and one where each reached the limit of 30 minutes with its change written and not committed. furb lost a third, in which one of 82 tests found that a new request did not cancel the one before it.
 
-Each task was run once, so expect other numbers on yours, and ten tasks are too few to say which agent solves more. The three models played with three different builds of furb. No build had played the ten tasks before Sonnet did. Later builds, those for Opus and Astra too, have repairs that came from faults seen in some of them. Two tasks with Astra were played again by furb, after a repair of a fault that they had shown, and the chart shows the second play. Pi, on the same ten tasks, solved nine with Sonnet as furb did and cost $0.60 a task. With Opus it solved six as furb did and cost $1.50. The machine was busy with other work, so all times are longer than on an idle one. [Every run that was judged is recorded](xtask/bench/runs.jsonl). Three with Sonnet, two of furb and one of Claude Code, were cut by the machine before that, and played anew.
+Each task was run once, so expect other numbers on yours, and ten tasks are too few to say which agent solves more. The three models played with three different builds of furb. No build had played the ten tasks before Sonnet did. Later builds, those for Opus and Astra too, have repairs that came from faults seen in some of them. Two tasks with Astra were played again by furb, after a repair of a fault that they had shown, and the chart shows the second play. Pi, on the same ten tasks, solved nine with Sonnet as furb did and cost $0.60 a task. With Opus it solved four and cost $1.68, and five of its ten runs ended at the limit. The machine was busy with other work, so all times are longer than on an idle one. The numbers with Opus are from a later round, after such a repair, in which all three agents played in the same hours. In the first round furb had solved six tasks and Claude Code nine, at the same saving. [Every run that was judged is recorded](xtask/bench/runs.jsonl). Three with Sonnet, two of furb and one of Claude Code, were cut by the machine before that, and played anew.
 
 <details>
 <summary>Intervals, versions, and how to run it yourself</summary>
 
-The 95% interval of the saving with Sonnet is 31 to 45 percent against Claude Code, over the ratios of the ten tasks. With Astra, furb took 1.04 to 1.51 times as long as Codex, and 0.77 to 1.25 times the money. With Opus it cost 0.58 to 0.76 times as much as Claude Code, and took 0.96 to 1.59 times as long. Versions: furb `bc7f4a56b` for Sonnet, `034a8df75` for Opus and `4fc7e837d` for Astra, Claude Code 2.1.357, Codex 0.180.0, Pi 1.10.0. The numbers come from `cargo xtask compare table --model sonnet --tasks ten --label bc7f4a56b`, and from the same line with the model and the build of the others.
+The 95% interval of the saving with Sonnet is 31 to 45 percent against Claude Code, over the ratios of the ten tasks. With Astra, furb took 1.04 to 1.51 times as long as Codex, and 0.77 to 1.25 times the money. With Opus it cost 0.59 to 0.73 times as much as Claude Code, and took 0.71 to 1.21 times as long. A round with Opus between the first and this one was stopped, because four of its ten runs had ended at the limit on a machine that was too busy. One task of furb and one of Claude Code were judged again with more time for each test: an old test had run out of its 20 seconds, as it also did without any change. Versions: furb `bc7f4a56b` for Sonnet, `44c1d0d79` for Opus and `4fc7e837d` for Astra, Claude Code 2.1.357, Codex 0.180.0, Pi 1.10.0. The numbers come from `cargo xtask compare table --model sonnet --tasks ten --label bc7f4a56b`, and from the same line with the model and the build of the others, for Opus with `--alone yes`.
 
 You need a Mac with Rust, git, uv, npm and Go, a clone of this repository, the programs `pi` and `claude`, and a file with the token that `claude setup-token` prints. One round with Sonnet uses about $19 at list price, and it does not start until you allow that with `BENCH_BOUND`.
 

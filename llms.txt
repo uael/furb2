@@ -1,6 +1,6 @@
 # furb
 
-> A coding agent for the terminal. The model writes a Python program in place of single tool calls, and each line runs while the next one is written. Sessions survive restarts, and people and models work in the same one. It runs commands without asking, unless the kit guard is on.
+> A coding agent for the terminal with no tool calls. The reply of the model is a Python program, and each line runs while the next one is written. It extends itself while it runs: a function, a command or a part of the window that it writes works at once, in the open session. Sessions survive restarts, and people and models work in the same one. It runs commands without asking, unless the kit guard is on.
 
 - [README](README.md): what it is, why, and how to start
 - [The first hour](docs/start.md): the window in ten steps

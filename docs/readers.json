@@ -1,8 +1,8 @@
 {
- "read": "33bcb8b11124dfe70aa3ec40073ea115806fe6556feba5ae4e2b650e8281f6ee",
+ "read": "7f9025840e112116b4a6fbd6a34dd7ba44691079ece8aadfa0ba54f9217c4bf8",
  "struck": [],
  "first": [
-  "In one reply, the model can write a Python program that starts agents in parallel, waits for their answers and acts on them without another call to the main model.",
-  "The agent acts by writing a Python program, so one reply can edit files, run commands side by side, start other agents and work on with their answers, where other agents go back to the model between those steps."
+  "Each reply runs as Python while the model is still writing it, so I can ask it to change its own behavior or interface without restarting my session.",
+  "Each reply of the model is itself a Python program, with no tool calls, that runs while it is still being written and can also change furb in the session that you have open, which with Claude Sonnet 5.6 cost about 40 percent less per task than Claude Code."
  ]
 }

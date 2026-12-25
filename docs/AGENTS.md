@@ -16,26 +16,31 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 
 ## The pages
 
-- For people `README.md`, `start.md`, `drive.md` and `kits/README.md`, and `llms.txt` names all. `pages.py --write` makes `settings.md` and `commands.md`, by a job of the owner each hour, so no landing has to. `measured.py --write` makes the charts from the runs in `xtask/bench`, and `pages` is red when they differ.
+- For people `README.md`, `start.md`, `drive.md` and `kits/README.md`, and `llms.txt` names all. `pages.py --write` makes `settings.md` and `commands.md`, by a job each hour. `measured.py --write` makes the charts from the runs in `xtask/bench`, and `pages` is red when they differ.
 - Play each command of a page as it stands, in a new `HOME`, and once where it refuses. What a stranger lacks shows only there: with no `python3` in `PATH` furb was installed and could answer nothing.
 - Two bare readers who use other harnesses say what they do not believe. They leave at a number that differs from its table, at a claim with no figure, and where how it works stands before the gain. `evals` checks each sentence on a measure or another harness.
-- The film is one real run, `film.json`, drawn by `film.py` (92; a script of ours 45, since nobody believed it). It is made anew once a week at most, as each adds 2 MB for ever. Look at its frames as a stranger does.
+- The first screen says what furb is not: no tool calls, no code mode inside of a call, and an agent that extends itself while it runs, each by one real run and never by an adjective.
+- Look up "the first", "the only" and "no other" before they stand there, in the words that a rival would use of himself: a claim to be the first agent with no tool calls fell in one search. What holds is the exact form that nobody else has, with "we know of no other".
+- The film is one real run, `kits/demo/run.json`, which `/demo` plays for a person too, drawn by `film.py` (92; a script of ours 45, since nobody believed it). It is made anew once a week at most, as each adds 2 MB for ever. Look at its frames as a stranger does.
 - **License**: AGPL-3.0-only, with `LICENSE-KITS` for kits under any license, and `CONTRIBUTING.md` gives the owner other terms (84, chosen by the owner). FSL-1.1 (74) is no open source. Apache-2.0 (62) cannot be taken back.
 
 ## Hold the direction until all criteria hold
 
 - Red criteria, then `now`, and nothing new of later. Who is done takes lines from who has most.
 - Look each hour who holds how much, `brief_state()`: an expert with more than three asks is what all wait for. He keeps the three that hurt a person most, and the rest goes to others by name, or each list to a fork of his with files of its own: two forks landed six rows of a review while he went on.
-- Play a criterion at GitHub first, on what landed: `cargo xtask try main --cloud -- '<its check>'`. 1,000 kills took three minutes there on four machines, where a place here alone was a wait of half an hour. What is red there and holds here on the same commit is a fault of the check. What needs a session of his or macOS stays here.
+- Play a criterion at GitHub first, on what landed: `cargo xtask try main --cloud -- '<its check>'`. 1,000 kills took three minutes there on four machines. What is red there and holds here on the same commit is a fault of the check. What needs a session of his or macOS stays here.
 - One ask holds the whole share of an expert: he is asked for each open ask in turn, also where he cannot work yet.
 - Hold nothing because another session asks for a quiet machine: ask first for the word of the person behind it. Take what loads the machine to GitHub, and let the rest go on.
 - What ends a wait is asked each hour: a wish that begins "after" another one begins now, when its first step touches nothing of that one. A reading touches nothing.
-- A check that only reads files plays on main and never in the tree, which holds the open edits of others: `git clone -q --shared --branch main . $TMPDIR/docs-try`, copy your files in, play it there. That took 73 s, where a `try` waited 449 s for its place.
-- `takes-over` and `one-check` hold only on files that stand still: one commit is the candidate, and nobody lands.
+- A check that only reads files plays on main and never in the tree, which holds the open edits of others: `git clone -q --shared --branch main . $TMPDIR/docs-try`, copy your files in, play it there.
+- The candidate is one commit, and what judges it plays at GitHub by its hash, so nobody holds still for it (85; a stop of all landings before the end 30).
+- An hour that a person names for a step of his own ends no work of ours: a reset at nine became a last landing for forty agents. Ask of each end that you set who needs it.
 - Before you tell a person a number of an expert, play it on the session that he uses: a page that came after 2 to 8 s stood empty for over 60 s an hour later, on a newer build, and he had read the first number. With a share say what the whole is: 198 of 225 weak points sounded like nine tenths of his words, and all 225 had been picked as weak before.
+- Tell a person what a command did only after you read that it did: a command that had ended nothing was once told as done.
 - Of many rows that a reader found, seek the one cause and send that, with the rows as examples.
+- A wish that became a rule of a skill is half done: ask in the same go which of them the product does not follow yet, with the place that has to change, and give these to builders at once. Of 243 rules taken in one night 91 were so, and a single agent had them behind all its other work.
 - A large reading: the best model reads whole, code counts that no row is missing, and a second reader of another maker judges with wrong places planted. When more than one of twenty is weak he reads all: 7 of 20 were, and of the other 154 rows 27 had lost a measure, a case or who begins it.
-- Before a candidate fresh readers go over what landed since the last review, one for each part, with leave to change nothing. After ten minutes one had a session that stands still for ever when a newer furb takes over, while every check held.
+- Before a candidate fresh readers go over what landed since the last review, one for each part, with leave to change nothing. After ten minutes one had a session that a newer furb left standing for ever, while every check held.
 
 ## Where furb goes
 

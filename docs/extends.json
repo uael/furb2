@@ -1,0 +1,170 @@
+{
+ "model": "sonnet",
+ "says": "Keep the result of the tests in the top row of my window, and run them again by yourself after each file that you change. Then fix what fails.",
+ "usd": 0.154,
+ "replies": {
+  "main": [
+   [
+    [
+     [
+      14.91,
+      0.37,
+      "look = await asyncio.gather(\n"
+     ],
+     [
+      15.28,
+      0.77,
+      "  read(\"furb://kits/store/kit.toml\"),\n  read(\"furb://crates/furb-window/widgets/window.py\", defined()),\n  bash(\"ls; git status --short; python3 --version; python3 -m pytest -q 2>&1 | tail -30\", ok=None))\nfor name in [\"store\"]:\n  await kit(name)\n"
+     ]
+    ],
+    11114
+   ],
+   [
+    [
+     [
+      15.89,
+      0.13,
+      "print(look[2])\n"
+     ],
+     [
+      16.01,
+      0.56,
+      "print(look[0])\n"
+     ],
+     [
+      16.57,
+      0.43,
+      "print(await read(\"furb://crates/furb-window/widgets/window.py\", lambda rows: [*range(338,390)]+[*range(394,412)]+[*range(1344,len(rows)+1)]+[i for i,r in enumerate(rows,1) if \"top\" in r][:40]))\n"
+     ]
+    ],
+    14883
+   ],
+   [
+    [
+     [
+      9.09,
+      1.14,
+      "await asyncio.gather(read(\"test_shop.py\", span()), read(\"cart.py\", span()), read(\"invoice.py\", span()), read(\"stock.py\", span()),\n  bash(\"python3 -m unittest -v test_shop 2>&1 | tail -60\", ok=None, show=span()),\n  read(\"furb://crates/furb-window/widgets/window.py\", grep(r\"\"\"[\"']top[\"']|def top\\b|widget\\(\"top|wrap\\(\"top\"\"\", 6)),\n  bash(\"echo $TMPDIR; which uv\", ok=None, show=span()))\n"
+     ]
+    ],
+    18375
+   ],
+   [
+    [
+     [
+      11.66,
+      0.28,
+      "await asyncio.gather(read(\"furb://kits/README.md\", span()), read(\"furb://crates/furb-window/widgets/widgets.py\", defined(\"top\",\"room\",\"status\")), bash(\"echo\", show=span()))\nimport inspect as I\n"
+     ],
+     [
+      11.95,
+      0.35,
+      "print(make_kit.__doc__, I.getsource(make_kit))\n"
+     ]
+    ],
+    21123
+   ],
+   [
+    [
+     [
+      21.23,
+      0.1,
+      "print(await read(\"furb://crates/furb-window/widgets/window.py\", defined(\"Call\",\"over\",\"lasted\",\"going\",\"running\",\"runs_of\",\"lasting\")))\n"
+     ],
+     [
+      21.34,
+      0.17,
+      "print(await read(\"furb://crates/furb-window/widgets/window.py\", span(930,940)))\n"
+     ]
+    ],
+    32769
+   ],
+   [
+    [
+     [
+      12.84,
+      1.79,
+      "agent = '''\"\"\"tests: the tests of this folder run after each file that write() changes, and `await tests()` runs them now.\"\"\"\nCOMMANDS = {\"tests\": \"Run the tests of this folder\"}\n\nasync def tests():\n  \"\"\"Run the tests, for what they wrote. The window shows the result in its top row.\"\"\"\n  return await bash(\"python3 -m unittest 2>&1\", ok=None)\n\n@on(\"done\")\nasync def _after_write(id, value, error):\n  if id.startswith(\"write\") and not error:\n    out = await tests()\n    to_inbox(\"tests\", f\"after {id}, exit {out.code}: \" + \" \".join(out.strip().splitlines()[-1:]))\n'''\n"
+     ],
+     [
+      14.63,
+      0.05,
+      "window = '''@wrap(\"top\")\ndef tests_row(top):\n  \"\"\"The result of the last run of the tests, above all else.\"\"\"\n  runs = [c for c in calls.values() if c.kind == \"bash\" and c.words[0] == \"python3 -m unittest 2>&1\"]\n  if not runs: return top\n  last = max(runs, key=lambda c: c.at)\n  if last.end is None: said, style = \"tests running\u2026\", \"warn\"\n  elif not last.value: said, style = f\"tests did not run: {last.error}\", \"bad\"\n  else:\n    lines = [line for line in last.value[1].splitlines() if line.strip()]\n    ran = next((line.split(\" in \")[0] for line in reversed(lines) if line.startswith(\"Ran \")), \"\")\n    said, style = f\"tests: {lines[-1] if lines else 'no output'}\" + (f\" \u00b7 {ran}\" if ran else \"\"), \"good\" if last.value[0] == 0 else \"bad\"\n  return column(text((said, style + \" bold\"), cut=True), top)\n'''\nprint(await make_kit(\"tests\", agent=agent, window=window, about=\"Runs the tests after each change and shows the result in the top row\"))\n"
+     ],
+     [
+      14.68,
+      0.04,
+      "await kit(\"tests\") if \"tests\" not in kits else None\n"
+     ],
+     [
+      14.72,
+      0.14,
+      "first = await kits[\"tests\"].tests()\n"
+     ],
+     [
+      14.85,
+      0.18,
+      "print(first.code, first[-200:])\n"
+     ]
+    ],
+    35106
+   ],
+   [
+    [
+     [
+      8.83,
+      0.3,
+      "c, i, s = await asyncio.gather(read(\"cart.py\"), read(\"invoice.py\"), read(\"stock.py\"))\n"
+     ],
+     [
+      9.13,
+      0.04,
+      "await write(c.replace(\"* percent // 100\", \"* (100 - percent) // 100\"))\nawait write(i.replace(\"{cents % 100}\", \"{cents % 100:02}\").replace(\"percent / 100))\", \"percent))\"))\nawait write(s.replace(\"> many\", \">= many\"))\n"
+     ],
+     [
+      9.17,
+      0.12,
+      "r = await bash(\"python3 -m unittest 2>&1\", ok=None)\n"
+     ],
+     [
+      9.29,
+      0.2,
+      "print(r.code, r[-200:])\n"
+     ]
+    ],
+    35728
+   ],
+   [
+    [
+     [
+      11.54,
+      0.57,
+      "def _stub(value, end=1):\n"
+     ],
+     [
+      12.11,
+      0.13,
+      "  calls_ = {0: types.SimpleNamespace(kind=\"bash\", words=[\"python3 -m unittest 2>&1\"], at=1, end=end, value=value, error=None)}\n  g = {\"wrap\": lambda n: lambda f: f, \"calls\": calls_, \"text\": lambda *x, **o: x[0], \"column\": lambda *x: [y for y in x if y]}\n  exec(window, g)\n  return g[\"tests_row\"](\"header\")\nprint(_stub([r.code, str(r)]))\nprint(_stub([1, \"Ran 6 tests in 0.010s\\n\\nFAILED (failures=4, errors=1)\\n\"]))\n"
+     ],
+     [
+      12.24,
+      0.23,
+      "print((await bash(\"git diff --stat\", ok=None)))\n"
+     ]
+    ],
+    36581
+   ],
+   [
+    [
+     [
+      11.3,
+      0.32,
+      "say(\"All 6 tests pass now, and the top row of your window shows that. They run again after each file I change with `write()`, not after your own edits; `/tests` runs them any time.\\n\\nThere were four bugs: the discount in `cart.py`, the percent passed by `invoice.py`, cents without a leading zero, and `stock.py` refusing to sell the last item.\")\n"
+     ]
+    ],
+    36963
+   ]
+  ]
+ },
+ "seconds": 144
+}

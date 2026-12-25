@@ -114,6 +114,7 @@ lines = [
   { says = "In the past of an agent he reads, in order, all that it was given and all that ran, also what furb and its kits did by themselves.", run = "flows:given", at = "crates/furb-window/widgets" },
   { says = "When a model made up the result of a command, one row says so at that place, so he can tell it from a real result and from a fault of the window.", run = "window:invents", at = "crates/furb-window/widgets" },
   { says = "A picture that an agent looked at stands small below its open program, and a press opens it.", run = "window:looked", at = "kits/sight" },
+  { says = "After a program failed or was stopped, its lines that never ran are grey, so he sees how far it came.", run = "window:undone", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
@@ -374,7 +375,7 @@ lines = [
   { says = "The window outlives its daemon: it links again by itself, says what it waits for, and keeps his draft.", run = "window:once,draft", at = "crates/furb-window" },
   { says = "After a restart of the terminal or the machine each window comes back on its session, its place and its draft, and nothing went with the temporary files.", run = "flows:returns", at = "crates/furb-window" },
   { says = "When the window starts again its page never leaves the screen, and after a kill it stands there again within a second.", run = "reload + reload_places + reload_texts + reload_kills + reload_daemon + reload_memory", at = "crates/furb-window" },
-  { says = "After it starts again his draft, the caret, his place in the text, the open view and each fold stand as before, and no message is lost or sent twice.", run = "reload + reload_places + reload_texts + reload_kills + reload_daemon + reload_sees + reload_sees_more + reload_memory", at = "crates/furb-window" },
+  { says = "After it starts again his draft, the caret, his place in the text, the open view and each fold stand as before, and no message is lost or sent twice, also after the second newer furb in a row and while he pastes.", run = "reload + reload_places + reload_texts + reload_kills + reload_daemon + reload_sees + reload_sees_more + reload_memory + window:updates", at = "crates/furb-window" },
   { says = "He sees which build runs and whether a newer one waits.", run = "window:newer", at = "crates/furb-window/widgets" },
   { says = "While a long session is read, the window says at once that it opens, and how far it is.", at = "crates/furb-window/widgets", run = "reload" },
   { says = "A session that an agent brings back for him opens in a pane with its name, where he can see it.", run = "kit:rex + window:one_name", at = "kits/rex" },
@@ -442,29 +443,71 @@ way = [
 lines = [
   { says = "He accepts how it looks, on images of a real session.", run = "looks-right", at = "crates/furb-window/widgets" },
   { says = "Each part that takes a press lights under the pointer, says what it does, and answers to a key and a command too.", run = "window:mouse", at = "crates/furb-window/widgets" },
-  { says = "The two side buttons of a mouse go back and forward through the views, as in a browser, and what he began to write stays in the input.", run = "window:flips", at = "crates/furb-window" },
   { says = "Each word can be read on dark and on light paper, and one setting changes the colors.", run = "window:colors", at = "crates/furb-window/widgets" },
   { says = "He moves through sets of colors with the page as the sample, keeps one for each window by enter or a press, and esc brings the colors of before back. Each reads well on dark and on light paper.", run = "window:skinned", at = "kits/skins" },
-  { says = "One key goes back and one goes forward over the agents and all that he opened in a context, each stands in the top row as a press, and each dialog closes by esc.", run = "window:trails", at = "crates/furb-window/widgets" },
   { says = "After an answer or a search the talk stands right above the input, with no empty rows, and a name behind a sign that nobody has says so while he types it.", run = "window:settles", at = "crates/furb-window/widgets" },
-  { says = "The way forward stands in the top row only until he says, answers or commands something.", run = "window:trails", at = "crates/furb-window/widgets" },
   { says = "The arrow up brings back what he sent, one message after the other, also past a command: the list of that command opens only once he types.", run = "window:recalls", at = "crates/furb-window/widgets" },
   { says = "The list beside the room is quiet, in a clear order, and shows only what lives.", run = "window:side", at = "crates/furb-window/widgets" },
-  { says = "Markdown, thoughts and changes are drawn as well as the best others draw them.", run = "window:draws", at = "crates/furb-window/widgets" },
-  { says = "An answer stands as on a page: code in bold, lists and code inside of a quote, a block of code with its name and its numbers, and no sign of the source.", run = "window:markdown", at = "crates/furb-window/widgets" },
-  { says = "Of a line that a command writes over and over he sees the newest state alone.", run = "window:rewrites", at = "crates/furb-window/widgets" },
-  { says = "A change below the line that made it has the colors of the language of its file.", run = "window:tints", at = "crates/furb-window/widgets" },
-  { says = "While a model thinks, one row shows its last words and how many tokens it took, a click opens all of it, and an opened program keeps what was thought before it.", run = "window:thinks", at = "kits/musings" },
   { says = "What he writes while an agent works can wait for the end of that work: one key leaves it above the input, where he edits it, sends it at once or drops it.", run = "window:waits", at = "kits/followups" },
+  { says = "On a phone or in a narrow window each panel, such as that of the context, has the look and the order of the one at the side of a wide window.", run = "window:contexts", at = "crates/furb-window/widgets" },
+]
+
+[[story]]
+name = "words-kept"
+when = "now"
+ruled = 2026-12-23
+wants = "What I write is never lost, whatever breaks while I write, so I write long messages there without fear."
+way = [
+  "He writes a long message, in the input or in his own editor.",
+  "The disk is full, the editor fails or the terminal closes.",
+  "He opens the window again, and his words stand there.",
+]
+lines = [
+  { says = "An answer of his that is refused stays in the input as he typed it, with the caret in its place and the reason beside it.", run = "window:refusals", at = "crates/furb-window/widgets" },
+  { says = "What he wrote in a dialog of several rows and did not give yet stands there when he opens it again, after esc and after a kill.", run = "window:halves", at = "crates/furb-window/widgets" },
+  { says = "What he saved in his own editor is there also when that editor ends with a fault or the terminal closes over it.", run = "window:rescues", at = "crates/furb-window/src" },
+  { says = "While the disk refuses to write, nothing that he asks for takes the window from him, and a window that must end leaves his words in the terminal.", run = "window:fulldisk", at = "crates/furb-window/src" },
+]
+
+[[story]]
+name = "by-key-or-press"
+when = "now"
+ruled = 2026-12-23
+wants = "I reach everything by a key or a press, and one key leads me back, so I never search for a way."
+way = [
+  "He opens an agent, then the context, then a part of it.",
+  "He goes back and forward through what he opened.",
+  "He looks up a key that he forgot, and presses it there.",
+]
+lines = [
+  { says = "The two side buttons of a mouse go back and forward through the views, as in a browser, and what he began to write stays in the input.", run = "window:flips", at = "crates/furb-window" },
+  { says = "One key goes back and one goes forward over the agents and all that he opened in a context, each stands in the top row as a press, and each dialog closes by esc.", run = "window:trails", at = "crates/furb-window/widgets" },
+  { says = "The way forward stands in the top row only until he says, answers or commands something.", run = "window:trails", at = "crates/furb-window/widgets" },
   { says = "One key goes from each message of a person to the one before, and one to the next, also through what is not loaded yet.", run = "window:steps", at = "kits/shortcuts" },
-  { says = "One key opens all that the last command wrote, and folds it again.", run = "window:last_output", at = "kits/shortcuts" },
   { says = "One view lists each key with what it does, also those of the kits, finds one by its words and presses it.", run = "window:all_keys", at = "kits/shortcuts" },
   { says = "The context stands beside the input as a colored bar, a press opens what fills it, and a press on a part shows that part.", run = "window:context", at = "kits/gauge" },
   { says = "The list of all that he can do finds a file of the folder too, and enter puts its name into the message.", run = "window:names_it", at = "crates/furb-window/widgets" },
   { says = "A press on a part of the context opens all of it, drawn as the talk draws it, and one key leads back to where he was.", run = "flows:fills", at = "kits/gauge" },
   { says = "What he does each day has a key that the list of commands shows, and he reaches each other command by a few letters behind one key, or by a press.", run = "window:trails", at = "crates/furb-window/widgets" },
-  { says = "An answer of his that is refused stays in the input as he typed it, with the caret in its place and the reason beside it.", run = "window:refusals", at = "crates/furb-window/widgets" },
-  { says = "What he wrote in a dialog of several rows and did not give yet stands there when he opens it again, after esc and after a kill.", run = "window:halves", at = "crates/furb-window/widgets" },
+]
+
+[[story]]
+name = "reads-well"
+when = "now"
+ruled = 2026-12-23
+wants = "I read an answer, a thought or a change as on a good page, so I take in long work quickly."
+way = [
+  "An answer with code, a table and a list comes.",
+  "He opens the thought and the output below it.",
+  "He reads the change that it made, in the colors of its language.",
+]
+lines = [
+  { says = "Markdown, thoughts and changes are drawn as well as the best others draw them.", run = "window:draws", at = "crates/furb-window/widgets" },
+  { says = "An answer stands as on a page: code in bold, lists and code inside of a quote, a block of code with its name and its numbers, and no sign of the source.", run = "window:markdown", at = "crates/furb-window/widgets" },
+  { says = "Of a line that a command writes over and over he sees the newest state alone.", run = "window:rewrites", at = "crates/furb-window/widgets" },
+  { says = "A change below the line that made it has the colors of the language of its file.", run = "window:tints", at = "crates/furb-window/widgets" },
+  { says = "While a model thinks, one row shows its last words and how many tokens it took, a click opens all of it, and an opened program keeps what was thought before it.", run = "window:thinks", at = "kits/musings" },
+  { says = "One key opens all that the last command wrote, and folds it again.", run = "window:last_output", at = "kits/shortcuts" },
 ]
 
 [[story]]
@@ -528,6 +571,7 @@ way = [
 ]
 lines = [
   { says = "The README says in its first lines why furb and not another, with images and a short film of the window. They are made anew by themselves after a landing that changed how it looks, once a week at most, and no landing waits for them.", run = "pages", at = "docs" },
+  { says = "The first screens of the README say in plain words how furb differs from an agent with tool calls and from one with a code mode, and show by one real run how a model gave the open window a new part.", run = "pages", at = "docs" },
   { says = "The README says that furb asks for no approval, by design, and that a container is the way to be safe.", run = "pages", at = "docs" },
   { says = "The README reads as written by a person with care, with no sentence that would stand in any other project.", run = "pages", at = "docs" },
   { says = "The mark of furb reads at the size of an icon. It is black and white, of pixels or of one letter drawn as by a calligrapher, and plays on the ouroboros, as modern as the marks of Pi and fx.", run = "pages", at = "docs" },
@@ -703,9 +747,22 @@ lines = [
   { says = "A draft that he lets go of, or that waits in a window that closes, comes back with the arrow up as he wrote it, with what he pasted. A message that no link took comes back with the name of its agent.", run = "hands", at = "crates/furb-window/widgets" },
   { says = "A list that an agent opens while he writes takes none of his keys before tab, and stands above his draft.", run = "hands", at = "crates/furb-window/widgets" },
   { says = "He takes single points of an answer into his input as quotes, writes below each, and the agent gets each reply with its point.", at = "crates/furb-window/widgets" },
+  { says = "A message can wait until the work rests: he sees it stand there, and can change it or take it back.", at = "crates/furb-window/widgets" },
+]
+
+[[story]]
+name = "commands-near"
+when = "next"
+ruled = 2026-12-23
+wants = "Each command is a few letters away, so I learn none by heart."
+way = [
+  "He types a slash and a few letters.",
+  "He sees what fits, with its key.",
+  "He presses enter, and it runs.",
+]
+lines = [
   { says = "The list behind a slash holds what a person uses, grouped by kit, and a few letters find the rest.", run = "flows:commands", at = "crates/furb-window/widgets" },
   { says = "Behind a slash a command tells its key, and letters that lie apart in a name find it as a guess, which the first enter only puts into the input.", run = "window:guesses", at = "crates/furb-window/widgets" },
-  { says = "A message can wait until the work rests: he sees it stand there, and can change it or take it back.", at = "crates/furb-window/widgets" },
   { says = "An exclamation mark before a command runs it in the folder at once, as other harnesses do, and the agent knows what it gave.", at = "crates/furb-window/widgets" },
 ]
 
@@ -749,6 +806,8 @@ lines = [
   { says = "A command that he types by the name that it has in Claude Code, Codex, opencode or Pi offers the one that does it here.", run = "flows:other-names", at = "crates/furb-window/widgets" },
   { says = "A path outside of the folder completes behind @.", run = "flows:outside", at = "crates/furb-session" },
   { says = "An emoji completes by its name.", run = "flows:emoji", at = "kits/emoji" },
+  { says = "A name that he takes from a list, such as an agent or a file behind @, keeps its sign and its color in the input and in the message that he sent, each time.", at = "crates/furb-window/widgets" },
+  { says = "Of all files with the same name the one nearest to the root stands first behind @, and the list follows each letter within a tenth of a second, in a large folder too.", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
@@ -839,6 +898,7 @@ lines = [
   { says = "The whole session shows as one graph in color, with what goes between the agents: he goes nearer and farther, moves around, and acts on a program where it stands.", at = "crates/furb-window/widgets" },
   { says = "With 27 agents open he still reads in the list what each one is for.", run = "window:crowd_told", at = "kits/agents" },
   { says = "An agent that is paused stands so in the list, one alone and among many.", run = "flows:paused-one + flows:paused-crowd", at = "crates/furb-window/widgets" },
+  { says = "The row of a program at rest says whom it asked and the first words of what each answered, or why one did not, and a press on a name opens that agent.", run = "window:answers", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
@@ -967,7 +1027,7 @@ way = [
 ]
 lines = [
   { says = "A part of the window shows half a second after its text ends, and the draft and the caret stay.", run = "extend-window", at = "crates/furb-window/widgets" },
-  { says = "A part with a fault shows it where it would stand, and all else of the window works.", run = "window:widget", at = "crates/furb-window" },
+  { says = "A part with a fault shows it where it would stand, and all else of the window works, also when the part computes without end or is no Python.", run = "window:widget,endless", at = "crates/furb-window" },
   { says = "A kit can do with the window what an extension of Pi can.", run = "like-pi", at = "crates/furb-window/widgets" },
   { says = "He asks for a part in his own words, and a real model makes it in the open window.", run = "paid: ready:makes", at = "kits/store" },
 
@@ -1246,17 +1306,29 @@ way = [
 lines = [
   { says = "A name in a program tells under the pointer which line bound it, and how a function of the agent or a verb of furb is called, with the first sentence of what it does. A press goes to that line, and alt+left leads back.", run = "window:leads", at = "kits/bindings" },
   { says = "A name in a program shows under the pointer its type and what it holds, and never a key or a password.", run = "window:leads", at = "kits/bindings" },
-  { says = "He opens a function that an agent wrote into a file, and asks at a line for a change.", run = "flows:asks-at-line", at = "kits/git" },
-  { says = "He reads the code of the project in the window, and jumps to a definition.", at = "crates/furb-window/widgets" },
   { says = "He holds a program before one of its lines, and lets it go on.", at = "crates/furb-window/widgets" },
   { says = "The window can be drawn as it stood at an earlier moment, so that a fault that passed can still be looked at.", at = "crates/furb-window/widgets" },
-  { says = "After a change that he asked for at a line, its old and new lines stand there for his yes.", at = "crates/furb-window/widgets" },
   { says = "When an agent has recorded what it learned, one row says so, and a press shows what and in which file.", run = "flows:says-learned", at = "kits/learn" },
   { says = "After a program failed, he and the agent can both read the values that its names hold.", run = "flows:failed-values", at = "crates/furb-agent/interpreter" },
+  { says = "The names inside of the function that failed can be read too.", run = "walks:a fault inside of a function", at = "crates/furb-agent/interpreter" },
+]
+
+[[story]]
+name = "reads-code"
+when = "later"
+ruled = 2026-12-23
+wants = "I read and change the code of my project in the window, so I need no editor beside it."
+way = [
+  "He opens a file in the window and jumps to a definition.",
+  "He asks for a change at one line, and says yes to it there.",
+]
+lines = [
+  { says = "He opens a function that an agent wrote into a file, and asks at a line for a change.", run = "flows:asks-at-line", at = "kits/git" },
+  { says = "He reads the code of the project in the window, and jumps to a definition.", at = "crates/furb-window/widgets" },
+  { says = "After a change that he asked for at a line, its old and new lines stand there for his yes.", at = "crates/furb-window/widgets" },
   { says = "A function in code shows under the pointer how it is called and the first line of its documentation, beside the row and never on it, and a press opens its code there.", at = "crates/furb-window/widgets" },
   { says = "In the code and in the changes a name shows its type under the pointer, a press lists each place that uses it, and a fault that the language server found stands at its line.", at = "crates/furb-window/widgets" },
   { says = "He asks at a line of a function that lives only in a program, in no file.", at = "crates/furb-window/widgets" },
-  { says = "The names inside of the function that failed can be read too.", run = "walks:a fault inside of a function", at = "crates/furb-agent/interpreter" },
 ]
 
 [[story]]
