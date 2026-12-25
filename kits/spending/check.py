@@ -27,6 +27,7 @@ PLANTS = [
   ("a bound for another agent becomes its own", 'if name not in ("", me.name): return', "if False: return"),
   ("it takes away the bound that a person gave", "if own and wider and", "if False and"),
   ("what keeps the cache warm asks for a price", " and value[0].strip()", ""),
+  ("/budget alone takes the bound away", "if usd is None and tokens is None: return _stands()", "if usd is None and tokens is None: usd = tokens = 0"),
   ("its own bound holds for good", "me.bound_by_other = not own", "me.bound_by_other = True"),
 ]
 
@@ -102,6 +103,19 @@ def stands(texts, Walk):
   one = Walk(texts, ["spending"]); one.step("ask", "ask99", "int", "work", []); one.give(_open(one, "reply")[0], ["budget(5.0)", 100, spends])
   if not _open(one, "reply"): return f"an agent that bound itself is asked no more, and open is {one.open}"
 
+def looks(texts, Walk):
+  """/budget alone says what stands, what is used of it and how it ends, and takes nothing away."""
+  spends = {"window": 1_000_000, "keeps": 300, "new": 100, "out": 20, "written": 0, "usd": 0.5}
+  w = Walk(texts, ["spending"]); w.step("ask", "ask99", "int", "work", [])
+  play = lambda: w.give(_open(w, "reply")[0], [f"print({len(w.furb.history)}, budget())", 100, spends])
+  for given, may, want in ("/budget 0", [0, 0], "may spend without a bound. /budget 5 stops it at $5"), ("/budget usd=5", [5.0, 0], "spent $0.00 of $5.00. /budget 10 sets another bound and counts from zero, and /budget 0 ends it"), ("/budget tokens=1000", [5.0, 1000], "spent $0.50 of $5.00 and 0 of 1,000 tokens. /budget 10 sets another bound and counts from zero, and /budget 0 0 ends it"), ("/budget 0", [0, 1000], "spent 120 of 1,000 tokens. /budget tokens=100000 sets another bound and counts from zero, and /budget tokens=0 ends it"):
+    w.command(given)
+    before = w.furb.me.may, w.furb.me.spent
+    w.command("/budget")
+    if (w.furb.me.may, w.furb.me.spent) != before or before[0] != may: return f"{given} and /budget alone leave {w.furb.me.may} and {w.furb.me.spent} of {before}"
+    play()
+    if want not in _reads(w): return f"after {given} it reads {_reads(w)[-300:]} and not {want}"
+
 def warned(texts, Walk):
   """It reads what is used at half and at nine tenths, once each, and at no other reply."""
   w = Walk(texts, ["spending"]); w.command("/budget 5 1000000"); w.step("ask", "ask99", "int", "work", [])
@@ -120,9 +134,9 @@ def given(texts, Walk):
   sent = [a for a in w.open.values() if a[0] == "talk"]
   if len(sent) != 1 or "judge" not in str(sent[0]) or ".budget(3, None)" not in str(sent[0]) or any(getattr(w.furb.me, "may", [])): return f"budget(3, name='judge') sent {sent}, and its own bound is {w.furb.me.may}"
   w = Walk(texts, ["spending"]); w.step("ask", "ask99", "int", "work", [])
-  if play("budget(5.0)") != [5.0, 0] or play("budget(9.0)") != [9.0, 0] or play("budget()") != [0, 0]: return f"of its own bound is left {w.furb.me.may}"
+  if play("budget(5.0)") != [5.0, 0] or play("budget(9.0)") != [9.0, 0] or play("print(budget())") != [9.0, 0] or play("budget(0)") != [0, 0]: return f"of its own bound is left {w.furb.me.may}"
   w.command("/budget 5")
-  if (got := play("budget(9.0)")) != [5.0, 0] or play("budget()") != [5.0, 0]: return f"a person gave 5, and it took {got}, then {w.furb.me.may}"
+  if (got := play("budget(9.0)")) != [5.0, 0] or play("print(budget())") != [5.0, 0]: return f"a person gave 5, and it took {got}, then {w.furb.me.may}"
   if play("budget(2.0)") != [2.0, 0] or play("budget(5.0)") != [2.0, 0]: return f"it made the bound smaller, and has {w.furb.me.may}"
   w.command("/budget 7")
   if w.furb.me.may != [7.0, 0]: return f"a person gave 7, and it has {w.furb.me.may}"
@@ -146,7 +160,7 @@ def keeps(texts, Walk):
   spend(usd=4.0, new=200_000); w.command("/budget 9")
   if stands()[2:] != (0, 1) or "tokens" not in str(w.open[_open(w, "ask")[0]]): return f"more dollars let it go on past its tokens: {stands()}"
 
-SCENES = {"spending() asks its own program": told, "a program that fails": fails, "what it cannot tell": refuses, "one bound leaves the other": keeps, "an agent has a ceiling": bound, "each window reads what is used of it": stands, "it reads how much is left": warned, "a bound for another agent": given}
+SCENES = {"spending() asks its own program": told, "a program that fails": fails, "what it cannot tell": refuses, "one bound leaves the other": keeps, "an agent has a ceiling": bound, "each window reads what is used of it": stands, "it reads how much is left": warned, "/budget alone changes nothing": looks, "a bound for another agent": given}
 
 def _fill(w, *agents):
   """Other sessions of this home, as furb makes them: (session, agent, dollars, model, account or None for what is to pay, days ago). They end two minutes from now, so no midnight comes between."""

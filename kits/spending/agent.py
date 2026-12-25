@@ -16,9 +16,9 @@ async def spending(by="agent", days=1) -> str:
 MARKS = 0.5, 0.9  # a line at each reply would cost tokens in each later request
 
 def budget(usd: float = None, tokens: int = None, name=""):
-  """What you may spend from now on, or the agent of that name, in dollars or in tokens that came from no cache. It is told at half and at nine tenths. Once all is spent a person is asked, and no model before he answers. 0 is no bound, and the one that you leave out stays."""
+  """What you may spend from now on, or the agent of that name, in dollars or in tokens that came from no cache. It is told at half and at nine tenths. Once all is spent a person is asked, and no model before he answers. 0 is no bound, and the one that you leave out stays. With neither it says what is used."""
   if name not in ("", me.name): return talk(name, command=f"/run if 'spending' not in kits: await kit('spending')\nkits['spending'].budget({usd!r}, {tokens!r})")
-  if usd is None and tokens is None: usd = tokens = 0
+  if usd is None and tokens is None: return _stands()  # a look, as by /budget alone: it took the bound away, and only a 0 that somebody wrote may
   old, spent, p = getattr(me, "may", [0, 0]), getattr(me, "spent", [0, 0]), asking.get()
   own = p is not None and (p.who or me.name) == me.name
   wider = any(was and now is not None and not 0 < now <= was - took for was, now, took in zip(old, (usd, tokens), spent))
@@ -29,6 +29,13 @@ def budget(usd: float = None, tokens: int = None, name=""):
   if (held := getattr(me, "holds", None)) in calls.values(): held.cancel()
   _tell()
   _over()
+
+def _stands():
+  """The bound, what is used of it, and how to change or end it."""
+  (usd, tokens), (paid, took) = getattr(me, "may", [0, 0]), getattr(me, "spent", [0, 0])
+  used = [f"${paid:.2f} of ${usd:.2f}"] * bool(usd) + [f"{took:,} of {tokens:,} tokens"] * bool(tokens)
+  if not used: return f"{me.name} may spend without a bound. /budget 5 stops it at $5, and /budget tokens=100000 at so many tokens."
+  return f"{me.name} spent {' and '.join(used)}. /budget {'10' if usd else 'tokens=100000'} sets another bound and counts from zero, and /budget {'0 0' if usd and tokens else '0' if usd else 'tokens=0'} ends it."
 
 def _tell():
   """What is used of the bound, as one open call that each window reads as it reads a pause. It is no question, and it belongs to no ask, so none waits for it."""
