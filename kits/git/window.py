@@ -3,7 +3,8 @@ import functools, itertools
 PATH, THREADS = ".furb/git/changes.diff", ".furb/git/threads.jsonl"  # as in agent.py
 KEY = json.dumps({"files": [PATH, THREADS]})
 own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, mates={}, sides={}, kinds={}, was={}, sums={}, laid=(None, [], {}), box=None, boxed="", base="", prefix="", talks=None, stood=None, first=0, leaps=False)
-view = state("changes", pick=0, shut=[], notes={}, mark=None)
+view = state("changes", pick=0, shut=[], notes={}, mark=None, knew=[])
+FEW = 10  # so many files stand open. Of more each is one row, which a click or enter opens
 
 def parsed(diff):
   """The rows of a diff as [sign, number, text, path], where a file begins with the sign f."""
@@ -137,7 +138,9 @@ def those():
     own.base = cwd
     own.plain = parsed(diff)
     own.mates, own.kinds, own.was, own.sides = mated(own.plain), kinds_of(diff), numbers_before(own.plain), sides_of(own.plain)
-    own.sums = {}
+    if len(own.kinds) > FEW: view.shut = [*view.shut, *(path for path in own.kinds if path not in view.knew)]  # what he opened stays open
+    elif len(view.knew) > FEW: view.shut = []
+    view.knew, own.sums = [*own.kinds], {}
     for r in own.plain:
       if r[0] in "+-": own.sums[r[3]] = tuple(had + (r[0] == sign) for had, sign in zip(own.sums.get(r[3], (0, 0)), "+-"))
   own.text, own.stood, own.rows, own.threads = now, (now, own.talks), [*own.plain], {}
@@ -259,7 +262,7 @@ def drawn(n, r, wide, lit):
   if sign == "f":
     rows, shut = [x for x in own.rows if x[3] == path], path in view.shut
     more, less = sum(x[0] == "+" for x in rows), sum(x[0] == "-" for x in rows)
-    written, open_ = sum(last_line(k).startswith(path + ":") for k in view.notes), sum(here(x[0]) == path for x in own.talks or [])
+    written, open_ = sum(last_line(k).startswith(path + ":") for k in view.notes), sum(here(x[0]) == path for x in own.talks or []) + sum(last_line(k).startswith(path + ":") for k in own.threads)
     folder, _, file = path.rpartition("/") if said == path else ("", "", said)
     counts = [(f"  {many(open_, 'discussion')}", "dim")] * bool(open_ and shut) + [(f"  {many(written, 'comment')}", "warn")] * bool(written)
     return column(text(*[(folder + "/", "dim", f"changed folder {folder}")] * bool(folder), (file, "bold"), (f"  +{more}", "good") if more else "", (f"  −{less}", "bad") if less else "", *counts, lead=("▸ " if shut else "▾ ", "accent" if on else "faint"), cut=True, fill="mark" if on else "", on=f"change {n}"), *([] if shut else talked(r)))
@@ -291,7 +294,8 @@ def all_files(rows, high):
 LETTERS = {"A": "good", "D": "bad", "R": "accent", "M": "dim"}
 
 def goes_to(path):
-  """To the head of a file, wherever it stands."""
+  """To the head of a file, wherever it stands, which opens it."""
+  view.shut = [p for p in view.shut if p != path]
   view.mark, own.leaps, view.pick = None, True, next((n for n, r in enumerate(seen_rows()) if r[0] == "f" and r[3] == path), view.pick)
 
 async def seeks():
@@ -513,6 +517,8 @@ def panel(key, *x):
       starts = [n for n, one in enumerate(rows) if one[0] in "+-" and (not n or rows[n - 1][0] not in "+-")]
       if two_sides(): lines, line_of = laid_out(rows); starts = [next(m for m in lines[line_of[n]][::-1] if m is not None) for n in starts]  # beside each other he means the new one
       n = next((n for n in (starts if key == "]" else starts[::-1]) if (n > view.pick) == (key == "]") and n != view.pick), None)
+      closed = next((m for m, one in ([*enumerate(rows)][view.pick:] if key == "]" else [*enumerate(rows)][:view.pick][::-1]) if one[3] in view.shut), None)
+      if closed is not None and (n is None or (closed < n) == (key == "]")): view.shut = [p for p in view.shut if p != rows[closed][3]]; return panel(key)  # the next change stands in a file that is folded
       if n is None: notice(f"no change {'below' if key == ']' else 'above'} this one", "dim", 3)
       else: view.mark, view.pick = None, n
     case "l" if own.kinds: return seeks()
@@ -532,7 +538,7 @@ def panel(key, *x):
     case "r": ask_again()
     case "click" if x[0].startswith("change "):
       n = int(x[0][7:])
-      if n == view.pick: return panel("enter")
+      if n == view.pick or n < len(rows) and rows[n][0] == "f": view.pick = n; return panel("enter")
       view.pick = n
     case "click" if x[0].startswith("noting "):
       view.mark, view.pick = None, int(x[0][7:])
@@ -543,7 +549,10 @@ def panel(key, *x):
 @click("changing")
 def _pressed(which): return panel(which)
 @tip("change")
-def _(_): return [("click picks the line, and again writes a comment there", "faint")]
+def _(n):
+  rows = seen_rows()
+  if int(n) < len(rows) and rows[int(n)][0] == "f": return [("click to " + ("show what changed in it" if rows[int(n)][3] in view.shut else "fold it"), "faint")]
+  return [("click picks the line, and again writes a comment there", "faint")]
 @tip("noting")
 def _(_): return [("click writes a comment at this line", "faint")]
 @tip("changed")
