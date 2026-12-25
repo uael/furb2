@@ -1,0 +1,141 @@
+alone-39: holds (41.3 s, 19 of processor)
+alone-50: holds (41.7 s, 28 of processor)
+window-9: holds (138.5 s, 63 of processor)
+window-21: holds (153.0 s, 61 of processor)
+window-22: fails (123.2 s, 58 of processor)
+  side: FAULT 'Agents.* 1 working' did not come in 90 s:
+     main   waiting for tests 1m, review 1m   29s
+     ? review  asks you   1m
+     tests   waiting for main, review   ¶ ×
+     docs   idle   1m
+     Waiting for tests, review 29s   tests  waiting for main, review
+    came and went: ┃ review asks you  Is it good?            click to answer   waits 1m 06s     ▐
+    came and went: ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ ▐
+    came and went: Agents   Usage                                                     esc ×   ▐
+    came and went: tests   writing code                                               ¶ ×
+    came and went: Waiting for tests, review 0.0s   tests  Prove it   script
+    came and went: main    waiting for tests 1m, review 1m                             9s
+  ages: SKIPPED, no build from before /home/runner/work/furb2/furb2/target/builds/852188e4a/furb stands beside it
+  empties: holds (14.5 s)
+  homeward: holds (7.5 s)
+  one_sign: holds (3.3 s)
+  roomless: holds (3.0 s)
+  typing: holds (2.7 s)
+  shares: holds (2.9 s)
+  undoes: holds (3.0 s)
+  shows_branch: holds (3.4 s)
+  logo: holds (4.3 s)
+  reads_here: holds (1.1 s)
+  takes_points: holds (3.0 s)
+  import_takes: holds (4.2 s)
+  trust: sees what was planted:   furb  /tmp/furb-client-kcsvriey/room                                        1.0k  no price known
+      on #101014 the faintest signs have 1.0 to 1: e, #101014 on #101014, in ↑ ↓ move   esc close
+  colors: sees what was planted: ('#101014', (1.0, 'e, #101014 on #101014, in ↑ ↓ move   esc close'))
+  corrects: sees what was planted: 'Warn if Claude is silent for +soon' did not come in 15 s:
+  halts: sees what was planted: 'Working \\d' did not come in 15 s:
+  longs: sees what was planted: the word that changed stands on the ground of its line, 312228:   furb  /tmp/furb-client-52fvqu56/room                  
+  refuses: sees what was planted: 'is not kept until the disk\\s+takes it' did not come in 15 s:
+  stuck: sees what was planted: '(?s)main cannot go on +try again.*no kit that' did not come in 15 s:
+  graph_fits: sees what was planted: (62, 40) with 1 agent:
+  weighs: sees what was planted: 'SQLite  recommended  one file, but one writer .* 82\\b' did not come in 15 s:
+  talks_at_lines: sees what was planted: 'Ask at src/log.py:2-4' did not come in 15 s:
+  differ: sees what was planted: '(?m)■ Saw the wood +cannot go on$' did not come in 15 s:
+  exports: sees what was planted: the copy lacks ```python:
+  goes_along: sees what was planted: 'Message main' did not come in 15 s:
+  takes_one: sees what was planted: 'Kits +\\d+ found' did not come in 15 s:
+alone-42: holds (38.9 s, 29 of processor)
+alone-23: holds (114.2 s, 33 of processor)
+alone-20: holds (36.9 s, 35 of processor)
+alone-1: fails, stopped (240.2 s, 18 of processor)
+  FAULT too slow: alone-1 did not end in 240 s, so it was stopped. It is of dx, who owns xtask/check/alone.py. It used 18 s of processor in 240 s, at a load of 1 on 4 cores
+  it stood at xtask/check/alone.py:82 in play < xtask/check/alone.py:112 in <lambda>
+  it stood at xtask/check/alone.py:112 in <genexpr> < xtask/check/alone.py:112 in each
+  it stood at xtask/check/alone.py:118 in judged < xtask/check/alone.py:132 in main < xtask/check/alone.py:142 in <module>
+  strangers: window strays holds (2.6 s)
+  strangers: window mouse holds (11.7 s)
+  strangers: window exports holds (4.5 s)
+  strangers: window discussions_typed holds (19.4 s)
+  strangers: window reopens is red, and plays again (47.9 s):   came and went: Working 9s      esc esc stop   / commands   @ files   ⌃P palette          1 wish
+alone-6: fails (157.7 s, 40 of processor)
+  strangers: breaks commands holds (1.5 s)
+  strangers: breaks misworded holds (3.2 s)
+  strangers: breaks stood holds (10.5 s)
+  strangers: window codes holds (2.6 s)
+  strangers: window jots holds (2.8 s)
+  strangers: window trails holds (3.7 s)
+  strangers: window folds_many holds (3.1 s)
+  strangers: window rewinds_unkept holds (7.6 s)
+  strangers: window follows holds (5.2 s)
+  none: window stuck is red, and plays again (51.3 s):    Done in 2s   / commands   @ files   ⌃P palette
+  none: window stuck: FAULT:    Done in 2s   / commands   @ files   ⌃P palette
+  stuck: FAULT '(?s)\\w+, \\w+ and \\w+ work again\\s+after \\d+s\\.\\s+What\\s+was\\s+wrong: +no[\\s▐]+kit' did not come in 45 s:
+    furb  /tmp/furb-client-y16bvvcy/room   3 agents
+    ▕ hello main   22:49
+    ▕ you to ann   22:49
+    ▕ hello ann
+    ▕ you to ben   22:49   ▐
+    ▕ hello ben   ▐
+    ▕ /model script   22:49   ▐
+     ✗ /model script  no kit that is on answers for the model   ▐
+     script. Turn one on: /config kits.script.on true, or `furb ▐
+     config kits.script.on true` in a terminal   ▐
+    ▕ /model script   22:49   ▐
+     ✗ /model script  no kit that is on answers for the model   ▐
+     script. Turn one on: /config kits.script.on true, or `furb ▐
+     config kits.script.on true` in a terminal   ▐
+    ▕ /model script   22:49   ▐
+     ✗ /model script  no kit that is on answers for the model   ▐
+     script. Turn one on: /config kits.script.on true, or `furb ▐
+     config kits.script.on true` in a terminal   ▐
+     ben   22:49   ▐
+     ben answers again   ▐
+     main   22:49   ▐
+     main answers again   ▐
+     ann   22:49   ▐
+     ann answers again   ▐
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  effort
+     Done in 2s   / commands   @ files   ⌃P palette
+  2 worlds, 15 plays, 1 faults
+
+window-22: fails (118.4 s, 54 of processor)
+  side: FAULT 'Agents.* 1 working' did not come in 90 s:
+     main   waiting for tests 1m, review 1m   30s
+     ? review  asks you   1m
+     tests   waiting for main, review   30s
+     docs   idle   1m
+     Waiting for tests, review 30s   ↑ ↓ move   enter open   tab usage
+    came and went: ┃ review asks you  Is it good?            click to answer   waits 1m 06s     ▐
+    came and went: ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ ▐
+    came and went: Agents   Usage                                                     esc ×   ▐
+    came and went: Waiting for tests, review 0.0s   ↑ ↓ move   enter open   tab usage
+    came and went: main    waiting for tests 1m, review 1m                             9s
+    came and went: tests   waiting for main, review                                    9s
+  ages: SKIPPED, no build from before /home/runner/work/furb2/furb2/target/builds/852188e4a/furb stands beside it
+  empties: holds (13.3 s)
+  homeward: holds (3.9 s)
+  one_sign: holds (3.0 s)
+  roomless: holds (2.0 s)
+  typing: holds (2.1 s)
+  shares: holds (2.8 s)
+  undoes: holds (2.9 s)
+  shows_branch: holds (2.6 s)
+  logo: holds (4.0 s)
+  reads_here: holds (1.1 s)
+  takes_points: holds (3.4 s)
+  import_takes: holds (3.7 s)
+  trust: sees what was planted:   furb  /tmp/furb-client-5vxibrvd/room                                        1.0k  no price known
+      on #101014 the faintest signs have 1.0 to 1: e, #101014 on #101014, in ↑ ↓ move   esc close
+  colors: sees what was planted: ('#101014', (1.0, 'e, #101014 on #101014, in ↑ ↓ move   esc close'))
+  corrects: sees what was planted: 'Warn if Claude is silent for +soon' did not come in 15 s:
+  halts: sees what was planted: 'Working \\d' did not come in 15 s:
+  longs: sees what was planted: the word that changed stands on the ground of its line, 312228:   furb  /tmp/furb-client-7o7dj3xz/room                  
+  refuses: sees what was planted: 'is not kept until the disk\\s+takes it' did not come in 15 s:
+  stuck: sees what was planted: '(?s)main cannot go on +try again.*no kit that' did not come in 15 s:
+  graph_fits: sees what was planted: (62, 40) with 1 agent:
+  weighs: sees what was planted: 'SQLite  recommended  one file, but one writer .* 82\\b' did not come in 15 s:
+  talks_at_lines: sees what was planted: 'Ask at src/log.py:2-4' did not come in 15 s:
+  differ: sees what was planted: '(?m)■ Saw the wood +cannot go on$' did not come in 15 s:
+  exports: sees what was planted: the copy lacks ```python:
+  goes_along: sees what was planted: 'Message main' did not come in 15 s:
+  takes_one: sees what was planted: 'Kits +\\d+ found' did not come in 15 s:
