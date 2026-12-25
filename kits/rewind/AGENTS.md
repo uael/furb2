@@ -15,7 +15,7 @@ A person or an agent goes back to a message, with the files as they were or not,
 
 The files, by git, in a store beside that of the project (83). A commit or a stash of the project (58) changes what the person sees.
 
-- They are kept from the moment that somebody speaks, and the model waits for that one second at most (88). What takes longer counts when it is done before the first work of the agent, else who goes back reads why there are none.
+- They are kept from the moment that somebody speaks, and the model waits for that one second at most (88). What takes longer counts when it is done before the first work of the agent. Else each write of the agent since then is taken back by itself, as by `revert()`, and who goes back reads that what a command changed stays, and why (90). To put nothing back there (45): his list promised that the changes of a file go, and the file stayed.
 - A repository inside is counted, and neither walked nor kept (90).
 - A folder that no git tracks has a store in the folder of the session, and nothing of furb in itself (88), up to 2,000 files and 50 MB, never a home, without `node_modules` and its like. `git init` there (5) changes what is his.
 - On a Mac without the tools of its maker `/usr/bin/git` opens a dialog, so the script asks `xcode-select -p` first.

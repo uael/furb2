@@ -259,7 +259,8 @@ def begins():
 
 def rests():
   """Whether esc twice takes a message back here: else it stops what runs, or leaves a view."""
-  return not (draft.text or dialogs or view.agent != me.first or begins() or any(a.by for a in running() if a.kind != "ask"))
+  lies = not me.beside and (show("list open") or getattr(state("context"), "open", False))  # what lies over a narrow window goes first
+  return not (lies or draft.text or dialogs or view.agent != me.first or begins() or any(a.by for a in running() if a.kind != "ask"))
 
 @wrap("offers")
 def _(those): return [*those[:-1], ("esc esc", "rewind", "esc"), *those[-1:]] if rests() and any(agent == me.first and mine for (agent, _), (*_, mine) in moments.items()) else those
