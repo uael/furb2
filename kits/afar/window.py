@@ -1,15 +1,15 @@
-"""afar in the window: the sessions of the machines that kits.afar.machines holds stand among those of this one, and a press goes on there. watch.py of this kit asks each by ssh, beside this window."""
+"""afar in the window: the sessions of the machines that kits.afar.machines holds and those that a program in the folder ways of furb leads to stand among those of this one, and a press goes on there. watch.py of this kit asks each, beside this window."""
 import types
 
-its = types.SimpleNamespace(names=[], runs=None, rows=[], lost=[], seeks=None, at=0.0)
-own = state("afar", hosts=[], been=[])  # the machines that his ssh knows by a name, and those where he has been
+its = types.SimpleNamespace(names=([], False), ways=[], runs=None, rows=[], lost=[], seeks=None, at=0.0)
+own = state("afar", hosts=[], been=[], ways=False)  # the machines that his ssh knows by a name, those where he has been, and whether programs can lead to more
 
 def heard(line, run=None):
   """What watch.py tells, or None at its end. Then none of theirs stands in the list any more."""
   if run is not its.runs: return  # the one before, for other names
   if line is None and its.runs and its.runs.why: notice(f"Your other machines are not in the list: {its.runs.why}", "bad")
   if line is None: its.runs = None
-  its.rows, its.lost = (line["sessions"], line["wrong"]) if line else ([], [])
+  its.rows, its.lost, its.ways = (line["sessions"], line["wrong"], line["ways"]) if line else ([], [], [])
   show("told_sessions", {"far": its.rows, "lost": its.lost})
 
 @on("line")
@@ -19,16 +19,16 @@ def _(*_):
   watches()
 def watches():
   names = [*dict.fromkeys([*(named() or []), *own.been])]
-  if names == its.names: return
+  if (names, own.ways) == its.names: return
   if its.runs: its.runs.end()
-  its.names, its.runs = names, None
-  if names: its.runs = run = Program("watch.py", lambda line: heard(line, run), *names)
+  its.names, its.runs = (names, own.ways), None
+  if names or own.ways: its.runs = run = Program("watch.py", lambda line: heard(line, run), *names)
   else: heard(None)
 
 # Before the first words he chooses the machine, as he chooses the project and the model.
 
 def here_(): return me.folder.partition(":")[0] if me.far else ""
-def machines(): return [*dict.fromkeys([*[here_()] * bool(me.far), *(named() or []), *own.been, *own.hosts])]
+def machines(): return [*dict.fromkeys([*[here_()] * bool(me.far), *(named() or []), *its.ways, *own.been, *own.hosts])]
 def named(): return next((one["value"] for one in me.config["keys"] if one["key"] == "kits.afar.machines"), None)
 
 @on("drawn")
@@ -38,8 +38,8 @@ def _(*_):
 def seeks(*words): its.seeks = Program("hosts.py", found, *words)
 def found(line):
   if line is None: its.seeks, its.at = None, me.now
-  elif (line["hosts"], line["been"]) != (own.hosts, own.been):
-    own.hosts, own.been, me.dirty = line["hosts"], line["been"], True
+  elif (line["hosts"], line["been"], line["ways"]) != (own.hosts, own.been, own.ways):
+    own.hosts, own.been, own.ways, me.dirty = line["hosts"], line["been"], line["ways"], True
     if not me.far: watches()
 
 def list_(): return next((one for one in dialogs if getattr(one, "only", "") == "Machines"), None)
@@ -56,7 +56,7 @@ def _(below):
   for machine in machines():
     if machine == here_(): rows.append(one(machine, "", "No folder" if homeless(me.folder, "") else me.folder.partition(":")[2], "you are here")); continue
     rows.append(one(machine, f"{machine}:", away.get(machine) or "A session with no folder there", "away" if machine in away else ""))
-    if machine in own.been and machine not in (named() or []): rows[-1].also, rows[-1].says = lambda machine=machine: seeks(f"-{machine}"), ("begin there", "leave it out of your list")
+    if machine in own.been and machine not in [*(named() or []), *its.ways]: rows[-1].also, rows[-1].says = lambda machine=machine: seeks(f"-{machine}"), ("begin there", "leave it out of your list")
     places = {}
     for each in its.rows:
       if each["machine"] == machine and each["project"] and not each.get("gone"): places.setdefault(each["project"], []).append(each)
@@ -67,6 +67,7 @@ def _(below):
 @command
 def machines_():
   """Choose another machine, on which a new session begins, or go back to this one"""
+  if not its.seeks: seeks()
   show("lists", "Machines", "Search your machines, or type one with its folder, as mini:~/shop")
 
 @wrap("steers")

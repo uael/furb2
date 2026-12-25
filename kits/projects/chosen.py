@@ -48,6 +48,17 @@ id=$("$f" sessions new "$@") && echo "$id" && "$f" sessions --json"""
 
 def far(machine, folder):
   """Begin a session on another machine, for all that leads there: its id, the machine and the folder. It asks no question, since nobody sees its terminal."""
+  way = os.path.join("..", "..", "ways", machine)  # a program that goes there in the place of ssh
+  if os.path.isfile(way):
+    def says(*words):
+      got = subprocess.run([way], input=json.dumps({"sessions": words}) + "\n", capture_output=True, text=True)
+      last = (got.stdout.strip().splitlines() or ["{}"])[-1]
+      why = json.loads(last).get("why", "") if last[:1] == "{" else ""
+      return last, why or got.stderr.strip() * bool(got.returncode)
+    id, why = says("new", *[folder] * bool(folder))
+    rows, why = says("--json") if not why else ("", why)
+    one = next((one for one in json.loads(rows)["sessions"] if one["id"] == id), None) if not why else None
+    return (f"{one['id']} {machine}:{one['folder']}", "") if one else ("", why or "it began and is not in the list there")
   line = " ".join(map(shlex.quote, ["sh", "-c", THERE, "sh", *[folder] * bool(folder)]))
   got = subprocess.run(["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ClearAllForwardings=yes", "--", machine, line], stdin=subprocess.DEVNULL, capture_output=True, text=True)
   rows = [line for line in got.stdout.splitlines() if line.strip()]  # a login can say something before

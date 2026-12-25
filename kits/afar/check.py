@@ -1,5 +1,5 @@
 """The sessions of other machines stand in the list of this one, each with the name of its machine, and one that is away says so. A press goes on there."""
-import contextlib, json, os, shutil, sqlite3, subprocess
+import contextlib, json, os, shutil, sqlite3, subprocess, sys
 
 SSH = """#!/bin/sh
 # In place of ssh: mini is a home beside this one, and each other machine sleeps.
@@ -63,5 +63,37 @@ def on_machine(w):
 def _said(home, id):
   with contextlib.closing(sqlite3.connect(f"file:{home / 'sessions' / id / 'main/log'}?mode=ro", uri=True)) as log: return [json.loads(one)[4] for one, in log.execute("select said from entry where kind = 'message'")]
 
-WINDOWS = {"lists_far": ('say("You are welcome.")', lists_far), "on_machine": ('say("You are welcome.")', on_machine, {".ssh/config": "Host mini asleep\n  HostName 10.0.0.7\nHost *.corp\n  User ada\nHost github.com\n  User git\n"})}
-WINDOW_PLANTS = {"lists_far": ('(line["sessions"], line["wrong"]) if line', '([], []) if line'), "on_machine": ('if rest == "git":', 'if False:', "hosts.py")}
+WAY = """#!{python}
+# In place of the program of another kit that leads to mini with no ssh: its first line says what it is for.
+import json, os, subprocess, sys
+line = sys.stdin.buffer.raw.readline(); words = json.loads(line).get("sessions")
+env = {{**os.environ, "FURB_HOME": "{base}/mini", "FURB_AGENT": ""}}
+if words is not None: sys.exit(subprocess.run(["{furb}", "sessions", *(["--json", "--watch"] if words is True else [one.replace("~", "{base}") for one in words])], cwd="{base}", env=env).returncode)
+run = subprocess.Popen(["{furb}", "socket"], cwd="{base}", env=env, stdin=subprocess.PIPE)
+while line: run.stdin.write(line); run.stdin.flush(); line = sys.stdin.buffer.raw.readline()
+run.stdin.close(); run.wait()
+"""
+
+def leads_far(w):
+  """He names no machine and has no ssh. A program that comes into the folder ways while the window is open brings the sessions of mini, a press goes on there, and one begins there. When it leaves, they leave the list."""
+  mini, shop, ways, tools = w.base / "mini", w.base / "shop", w.base / "home/ways", w.base / "tools"
+  w.until("to main +script"); w.kill(); w.daemon()
+  for one in shop, ways, tools: one.mkdir()
+  shutil.copytree(w.base / "home", mini, symlinks=True, ignore=shutil.ignore_patterns("sessions", "state", "ways"))
+  (tools / "ssh").write_text("#!/bin/sh\necho no ssh here >&2; exit 255\n"); (tools / "ssh").chmod(0o755)
+  furb = lambda *words: subprocess.run([w.furb, *words], cwd=shop, env={**os.environ, "FURB_HOME": str(mini), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True, timeout=120).stdout.strip()
+  try:
+    furb("say", "Wash the car"); id = json.loads(furb("sessions", "--json"))["sessions"][0]["id"]; furb("sessions", "rename", id, "Clean car")
+    w.size, w.env = (198, 50), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open(); w.until("to main +script"); assert "Clean car" not in w.text(), w.text()
+    way = ways / "mini"; (ways / ".mini").write_text(WAY.format(python=sys.executable, base=w.base, furb=w.furb)); (ways / ".mini").chmod(0o755); (ways / ".mini").rename(way)
+    w.until("Clean car on mini", 60); w.type("go\r"); w.until("You are welcome"); w.until(r"▪ mini *\n.*Clean car +shop"); w.shown("leads_far")
+    w.press(*w.find("Clean car +shop")); w.until("Wash the car"); w.until("to main +script"); w.type("And the wheels\r"); w.until("And the wheels")
+    for _ in range(200):
+      if any("And the wheels" in said for said in _said(mini, id)): break
+      w.rest(0.1)
+    else: raise AssertionError(f"his word did not reach the other machine: {_said(mini, id)}")
+  finally:
+    subprocess.run(["pkill", "-KILL", "-f", f"serve (/private)?({shop}|{mini})"])
+
+WINDOWS = {"leads_far": ('say("You are welcome.")', leads_far), "lists_far": ('say("You are welcome.")', lists_far), "on_machine": ('say("You are welcome.")', on_machine, {".ssh/config": "Host mini asleep\n  HostName 10.0.0.7\nHost *.corp\n  User ada\nHost github.com\n  User git\n"})}
+WINDOW_PLANTS = {"leads_far": ("if machine in led else [*SSH", "if False else [*SSH", "watch.py"), "lists_far": ('(line["sessions"], line["wrong"], line["ways"]) if line', '([], [], []) if line'), "on_machine": ('if rest == "git":', 'if False:', "hosts.py")}

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""hosts: the machines that the ssh of this person knows by a name, and those on which he began or opened a session, as {"hosts": [name, ..], "been": [name, ..]}.
+"""hosts: the machines that the ssh of this person knows by a name, and those on which he began or opened a session, as {"hosts": [name, ..], "been": [name, ..], "ways": whether
+programs of furb lead to others}.
 It reads ~/.ssh/config with the files that this includes, and asks no machine. A name as its word is kept as one where he has been, and -name is forgotten.
 
 A pattern is no machine, and neither is a host at which the user is git."""
@@ -39,4 +40,4 @@ with open("been.lock", "w") as lock:
   if been != had:
     with open("been.new", "w") as file: json.dump(been, file)
     os.replace("been.new", "been.json")
-print(json.dumps({"hosts": [*hosts], "been": been}), flush=True)
+print(json.dumps({"hosts": [*hosts], "been": been, "ways": os.path.isdir("../../ways")}), flush=True)

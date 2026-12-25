@@ -169,7 +169,7 @@ impl Here {
       let mut near = process::Command::new(&called);
       near.arg("socket");
       near
-    }, |far| far.ssh(asks));
+    }, |far| far.link(&self.shipped.home, asks));
     let (places, interpreter, cache) = (self.places(), self.interpreter()?, self.cache());
     furb_window::open(&furb_window::Here { site: &self.site, shipped: &self.shipped, places: &places, interpreter: &interpreter, cache: &cache, link: &link, open: &open.to_string(), far: name.as_deref(), agent, words: &words, program: &program, runs: &runs })
   }

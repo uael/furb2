@@ -1,5 +1,5 @@
 //! far: both ends of a link to a session. A window speaks through the stdin and the stdout of `furb socket`, which ssh starts on another
-//! machine. ssh brings the login, the keys and the encryption.
+//! machine. ssh brings the login, the keys and the encryption, and so does a program that stands in its place.
 use crate::{Here, sessions::named};
 use furb_machine::{Fault, Result, files::there};
 use furb_protocol::person;
@@ -31,12 +31,13 @@ impl<'a> Far<'a> {
     format!("{}:{}", self.machine, self.folder)
   }
 
-  /// The program that holds the link. `asks` lets ssh ask the person for a passphrase or about a new machine.
+  /// The program that holds the link: ssh, or what stands under the name of the machine in the folder `ways` of `home`. That one reaches the machine by a way
+  /// of its own, so it passes over the words for ssh. `asks` lets ssh ask the person for a passphrase or about a new machine.
   #[expect(clippy::disallowed_methods, reason = "the window starts the program and waits for it")]
-  pub(crate) fn ssh(&self, asks: bool) -> Command {
-    let mut ssh = Command::new("ssh");
-    ssh.args(SSH).args(["-o", if asks { "BatchMode=no" } else { "BatchMode=yes" }, "--", self.machine, REMOTE]);
-    ssh
+  pub(crate) fn link(&self, home: &Path, asks: bool) -> Command {
+    let mut link = Command::new(Some(home.join("ways").join(self.machine)).filter(|way| way.is_file()).unwrap_or_else(|| "ssh".into()));
+    link.args(SSH).args(["-o", if asks { "BatchMode=no" } else { "BatchMode=yes" }, "--", self.machine, REMOTE]);
+    link
   }
 }
 
