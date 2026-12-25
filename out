@@ -1,0 +1,8 @@
+reload: holds (23.0 s, 13 of processor)
+laws-5: holds (16.9 s, 9 of processor)
+laws-2: holds (43.7 s, 19 of processor)
+reload_daemon: holds (10.9 s, 9 of processor)
+faces: holds (0.2 s, 0 of processor)
+waits: holds (0.1 s, 0 of processor)
+walks-1: holds (7.9 s, 21 of processor)
+laws-1: holds (100.3 s, 22 of processor)
