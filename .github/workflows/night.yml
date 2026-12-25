@@ -1,0 +1,27 @@
+# Work that goes on alone for hours while limits, a lost network, hung replies and kills come, with one seed on each machine: gh workflow run night -f seeds='["1","2"]'. Two play at once, since all work shares 20 machines. No work waits for it, and it asks no real model.
+# prove.yml ends each command after 18 minutes, and some faults come only with age: one lost each answer of a person from minute 95 on.
+name: night
+on:
+  workflow_dispatch:
+    inputs:
+      seeds: { description: "a list in JSON, one machine for each", default: '["1","2","3","4"]' }
+      seconds: { description: "how long each plays", default: "7200" }
+permissions: { contents: read }
+jobs:
+  night:
+    name: seed ${{ matrix.seed }}
+    strategy: { fail-fast: false, max-parallel: 2, matrix: { seed: "${{ fromJSON(inputs.seeds) }}" } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - id: key
+        run: echo "furb=$(python3 xtask/check/cloud.py key)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/furb
+        with: { key: "${{ steps.key.outputs.furb }}" }
+      - name: The night
+        env: { SECONDS_: "${{ inputs.seconds }}", SEED: "${{ matrix.seed }}" }
+        run: |
+          mkdir -p ~/.cache/furb-v2 && cp -R out/interpreter ~/.cache/furb-v2/
+          FURB=$PWD/out/furb FURB_ROOT=$PWD uv run -q --no-project -p 3.14 python -B xtask/check/night.py "$SECONDS_" "$SEED"
