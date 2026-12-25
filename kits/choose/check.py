@@ -350,6 +350,15 @@ def weighs(w):
   for said in "weight of 100", "SQLite  recommended  one file, but one writer .* 82\\b", "Postgres  many writers, but a server to keep .* 71\\b", "Files  nothing to learn, but no search .* 9\\b": w.until(said)
   w.resize(60, 24); w.until("(?s)weight of 100.* 82\\b.* 71\\b.* 9\\b.*Type your own answer")  # a low window cuts what is said of an answer, and no answer
 
+def coded(w):
+  """A code mark in the name of an answer or in what speaks for it is drawn as in the question, never as its sign: in the card, in the row that waits, in the list that /later offers and in /decisions."""
+  signs = lambda: [line for line in w.text().split("\n") if "`" in line and "await" not in line]
+  w.resize(110, 44); w.until("to main +script"); w.type("Go\r"); w.until("┃ Which of shop/target may go"); w.until("shop/target/debug, last written today")
+  w.until("it holds the oldest build"); w.shown("marks"); assert not signs(), f"a sign shows in the card: {signs()}"
+  w.type("\x1b"); w.rest(1); w.type("/later "); w.until("Which of shop/target may go.*\n(?s:.*)/later"); assert not signs(), f"a sign shows behind /later: {signs()}"
+  w.type("\x15"); w.type("\t"); w.until("enter answer"); w.rest(1); w.type("\r"); w.until("It is over"); w.shown("marks_over"); assert not signs(), f"a sign shows once he answered: {signs()}"
+  w.type("/decisions\r"); w.until("Decisions +1"); w.until("shop/target/debug, last written today +Whic"); w.type("\r"); w.until("weight of 100"); w.until("it holds the oldest build"); w.shown("marks_list"); assert not signs(), f"a sign shows in /decisions: {signs()}"
+
 def plain(w):
   """Each other question to people stands in the same card, and its answer has the answer_type that was asked for. A program shows its questions while it is written, so the bar of the card is what tells that one is asked."""
   w.until("to main +script"); w.type("Go\r")
@@ -649,6 +658,8 @@ say(f"got {got}")""", asks_long),
   "above_input": ("""asked = choose("Which store?", ["SQLite", "Postgres"], best="SQLite")
 say("/decisions", about="/")
 say(f"got {await asked}")""", above_input),
+  "coded": ("""got = await choose("Which of `shop/target` may go?", {"`shop/target/debug`, last written today": [82, "it holds the `oldest` build"], "None": [20, "the disk is full"]}, his=True)
+say("It is over")""", coded),
   "weighs": ("""await choose("Which store?", {"SQLite": [82, "one file, but one writer"], "Postgres": [71, "many writers, but a server to keep"], "Files": [9, "nothing to learn, but no search"]}, best="SQLite")""", weighs),
   "picks": (TWO, picks), "grabs": (TWO, grabs),
   "runs_out": ("""try: won
@@ -671,6 +682,7 @@ WINDOW_PLANTS = {
   "lapses": ("return which.lent and not held", "return False and not held"),
   "decided": ('  if own.way == way: press("enter")\n  own.way = way', '  own.way = way; press("enter")'),
   "typed": ("dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]", "dialogs[:] = [takes, *(d for d in dialogs if d is not takes)]; takes.on = True"),
+  "coded": ('inline(name_, "bold", f"choice pick {i}")', '[(name_, "bold")]'),
   "weighs": ('right=(side, "dim")', 'right=("", "dim")'),
   "asks_back": ("back = words and ", "back = not words and "), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),
   "keeps": ("before if before and before not in held_ else max(", "max("),

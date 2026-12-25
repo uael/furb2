@@ -1098,7 +1098,7 @@ def summed(those, bad, alone):
       did = {}
       for b in of: did.setdefault(next((said for word, said in (("begin", "started"), ("end", "ended"), ("look", "looked at")) if word in b.words[1]), "talked to"), []).append(helper(b))
       for j, (said, names_) in enumerate(did.items()): made += [((", " if j else "") + said + " ", ""), *whom(names_)]
-    elif len(of) == 1 and alone and k == "ask" and str(of[0].words[0]) in ("people", "@people"): made += [("asked ", ""), (short(str(of[0].words[2]).strip().split("\n")[0], 48), "dim"), *([("  " + (stopped_by(of[0]) if of[0].error == "stopped" else plain(str(of[0].error or told_value(of[0].value)))), ""), *(show("heard", of[0]) or [])] if of[0].end is not None else came_of(of[0]))]
+    elif len(of) == 1 and alone and k == "ask" and str(of[0].words[0]) in ("people", "@people"): made += [("asked ", ""), (short(unmarked(str(of[0].words[2])).strip().split("\n")[0], 48), "dim"), *([("  ", ""), *inline(stopped_by(of[0]) if of[0].error == "stopped" else plain(str(of[0].error or told_value(of[0].value)))), *(show("heard", of[0]) or [])] if of[0].end is not None else came_of(of[0]))]
     elif k == "ask" and all(str(b.words[0]) in ("people", "@people") for b in of): made.append(("waiting for you" if any(b.end is None for b in of) else "asked a question" if len(of) == 1 else f"asked {len(of)} questions", ""))
     elif k == "ask":  # up to three say at rest what they answered
       made.append(("asked ", "")); each = {str(b.words[0]).lstrip("@"): b for b in of}

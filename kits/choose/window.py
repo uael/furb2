@@ -184,7 +184,8 @@ def several():
   state("past").said = [*state("past").said, draft.text]
   draft.text, draft.caret = "", 0
 
-def told(value): return short(", ".join(f"{k}: {told(v)}" for k, v in value.items()) if isinstance(value, dict) else ", ".join(map(str, value)) if isinstance(value, list) else {True: "yes", False: "no"}.get(value, value) if isinstance(value, bool) else value)
+def bare(words): return re.sub(r"`([^`]+)`", r"\1", str(words))  # where a name stands in a row of one ink
+def told(value): return bare(short(", ".join(f"{k}: {told(v)}" for k, v in value.items()) if isinstance(value, dict) else ", ".join(map(str, value)) if isinstance(value, list) else {True: "yes", False: "no"}.get(value, value) if isinstance(value, bool) else value))
 
 def pick(a, f, s, i):
   s.at = i
@@ -284,7 +285,7 @@ def one(i, f, s, on, how=2):
   about, best, side = f.looks.get(label, ["", ""])[0], "  recommended" if label in f.best else "", f"  {f.weights.get(label, 0):g} " * (label in f.weights)
   name_, lead_ = re.sub(rf"^{i + 1}[.)] ", "", label), 5 + 4 * bool(f.many)
   below_ = about and stacked(f)
-  first_ = text((name_, "bold"), (best, "accent"), *[("  ", ""), *map(tuple, inline(about, "dim"))] * bool(about and not below_), lead=[(f"{'›' if here else ' '} {i + 1}  ", ink), *[icon("ticked" if i in s.marks else "unticked", ink)] * bool(f.many)], right=(side, "dim"), cut=not how)
+  first_ = text(*map(tuple, inline(name_, "bold", f"choice pick {i}")), (best, "accent"), *[("  ", ""), *map(tuple, inline(about, "dim"))] * bool(about and not below_), lead=[(f"{'›' if here else ' '} {i + 1}  ", ink), *[icon("ticked" if i in s.marks else "unticked", ink)] * bool(f.many)], right=(side, "dim"), cut=not how)
   return column(first_, *[row(text("", w=lead_), text(*map(tuple, inline(about, "dim")), grow=True))] * bool(below_ and how > 1), fill="mark" if here else "fill", on=f"choice pick {i}")  # its ground is that of the card, so the whole of its rows lights under the pointer
 
 rows_at = {}  # how many rows a part takes at a width, as [part, rows]: the parts of a text stay the same from frame to frame
@@ -615,17 +616,17 @@ def in_row(one, on):
   """What was asked, then what holds. Who took it stands at the right, since one that nobody was asked for is what he looks for."""
   asked, taken = title(types.SimpleNamespace(words=["", "", one.asked]), 400), ", ".join(one.taken)
   who = [(f"{one.agent}  ", "dim")] * (me.width > 90) + [(by(one) if me.width > 70 else "", "faint" if one.who[:1] == "@" else "dim"), (f"  {time.strftime('%H:%M', time.localtime(one.at + me.offset)):>5}  ", "faint")]
-  return text((short(taken, 60), "bold"), (f"  {asked}", "dim"), lead="  ", right=["  ", *who], cut=True, fill="mark" if on else "", on=f"decision {named_by(one)}")
+  return text((short(bare(taken), 60), "bold"), (f"  {asked}", "dim"), lead="  ", right=["  ", *who], cut=True, fill="mark" if on else "", on=f"decision {named_by(one)}")
 
 def of_one(one, high):
   """The question whole, then each way with its weight, the heaviest first, and what speaks for and against it."""
   order = [*[x for x in one.taken if x in one.looks], *sorted((x for x in one.looks if x not in one.taken), key=lambda x: -one.weights.get(x, 0))]
   head = [text((by(one)[:1].upper() + by(one)[1:], "dim"), ("" if one.over is None else f", and {one.agent} {'has done' if one.over else 'still does'} the task that needed it", "dim"), right=(time.strftime("%H:%M", time.localtime(one.at + me.offset)), "faint"), cut=True), "", markdown(one.asked), text("", right=("  weight of 100  " if one.weights else "", "faint"))]
-  rows = [text((x, "bold"), lead=("› ", "dim")) for x in one.taken if x not in one.looks]
+  rows = [text(*map(tuple, inline(x, "bold")), lead=("› ", "dim")) for x in one.taken if x not in one.looks]
   for way in order:
     said, preview = [*one.looks[way], "", ""][:2]
     held_ = way in one.taken
-    rows.append(column(text((way, "bold" if held_ else ""), ("   holds" if held_ else "", "dim"), lead="  ", right=(f"  {one.weights[way]:g}  " if way in one.weights else "", "" if held_ else "dim"), cut=True), *([text((said, "dim"), lead="  ")] if said else []), *([markdown(preview)] if preview and own.way == way else []), fill="mark" if own.way == way else "", on=f"way {way}"))
+    rows.append(column(text(*map(tuple, inline(way, "bold" if held_ else "", f"way {way}")), ("   holds" if held_ else "", "dim"), lead="  ", right=(f"  {one.weights[way]:g}  " if way in one.weights else "", "" if held_ else "dim"), cut=True), *([text(*map(tuple, inline(said, "dim", f"way {way}")), lead="  ")] if said else []), *([markdown(preview)] if preview and own.way == way else []), fill="mark" if own.way == way else "", on=f"way {way}"))
     rows.append("")
   return column(*head, *rows[:-1], most=high)
 
@@ -686,7 +687,7 @@ def was_choice(below, a, named=False, whole=False):
   if a.end is None or a.words[0][:1] != "@" or not first_programs(a).get("looks") or not its(a): return below
   one = types.SimpleNamespace(weights=first_programs(a).get("weights") or {})
   held_ = its(a)
-  others = [text((way, "bold" if way in held_ else ""), ("  holds" if way in held_ else "", "dim"), (f"  {short(said[0], 200)}", "dim"), lead="  ", right=(f"  weight {one.weights[way]:g}" * (way in one.weights), "dim"), cut=True) for way, said in sorted(first_programs(a)["looks"].items(), key=lambda x: -one.weights.get(x[0], 0))]
+  others = [text(*map(tuple, inline(way, "bold" if way in held_ else "")), ("  holds" if way in held_ else "", "dim"), ("  ", ""), *map(tuple, inline(short(said[0], 200), "dim")), lead="  ", right=(f"  weight {one.weights[way]:g}" * (way in one.weights), "dim"), cut=True) for way, said in sorted(first_programs(a)["looks"].items(), key=lambda x: -one.weights.get(x[0], 0))]
   return column(below, *others, text(("Press here to take another way. /decisions has all of them", "faint"), lead="  "), on=f"decision {name(a)}")
 
 @widget("heard")
@@ -709,5 +710,5 @@ def queued_(b):
 def offered_(_):
   """The questions to people of the agent that he looks at, those that are put off last, since only /later on=no wants them."""
   rows = [(a not in questions(), a) for a in asked_here() if a.agent == view.agent and not posture(a.words)]
-  return [[a.name, "put off: " * off + short(str(a.words[2]).split("\n")[0], 70)] for off, a in sorted(rows, key=lambda r: r[0])]
+  return [[a.name, "put off: " * off + title(a, 70)] for off, a in sorted(rows, key=lambda r: r[0])]
 offered_.none = "No question is open"
