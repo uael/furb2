@@ -756,6 +756,7 @@ lines = [
   { says = "What he says goes to his agent at once: no command runs before it, and the session does little for each message, under a bound that a check holds.", run = "kit:wishes + counts", at = "crates/furb-session" },
   { says = "A session of usual size answers within a second after he opens it.", run = "breaks:usual", at = "crates/furb-session" },
   { says = "An open session of usual size runs the new build within seconds of a landing.", run = "builds:soon", at = "crates/furb-session" },
+  { says = "His open window runs the build of its session within seconds too, with his draft and his place, and what he chooses in it always takes hold.", at = "crates/furb-window" },
 ]
 
 [[story]]
@@ -1197,11 +1198,11 @@ lines = [
   { says = "He changes for one model how much it may read before its past gets shorter, and the settings show it in a row of its own.", run = "flows:model-limit", at = "kits/compact" },
   { says = "Once he has signed in to a provider, the same view offers him the models of that account at once.", at = "crates/furb-window/widgets" },
   { says = "An agent that lives already takes a new model of the session from its next reply on, unless it was given one of its own.", run = "breaks:follows", at = "crates/furb-agent/text" },
-  { says = "The bound on what a model reads starts at what its maker gives.", run = "kit:compact", at = "kits/compact" },
   { says = "He says which models are cheap and which are for hard work, and how much one may think, and furb chooses by that.", run = "breaks:lists", at = "crates/furb-config" },
-  { says = "After another model is taken the next compaction goes by what that one can read.", run = "walks:another model is taken", at = "kits/compact" },
+  { says = "The bound on what a model reads starts at what its maker gives, and after another model is taken the next compaction goes by what that one can read.", run = "kit:compact + walks:another model is taken", at = "kits/compact" },
   { says = "The context shows the share of the new model as soon as it is taken.", run = "flows:share-at-once + flows:share-after", at = "kits/gauge" },
   { says = "He names what goes on while a model is at its limit, also of another provider and several in a row, and the first that is open again comes back by itself.", run = "kit:patience + openai + codex + claude:limit,a full account is tried each minute", at = "kits/patience" },
+  { says = "When a model is at a limit that ends only hours later, the list of agents says for each one that waits which limit it is and until when, and he hears it once, with the command that lets another model go on.", at = "kits/patience" },
   { says = "He adds a provider by its name alone, and its address, its prices and what its models read are there.", run = "kit:openai + openai", at = "kits/openai" },
 ]
 
