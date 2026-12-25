@@ -74,7 +74,26 @@ key enter
 see/9 it says from the shell'''
 
 [accounts]
-login = '''models window 9 | He signs in by /login, sees why it failed when it does, and has the models at once'''
+login = '''models window 9 | He signs in by /login, sees why it failed when it does, and has the models at once
+$ python3 -B $R/kits/models/try.py home
+open
+type /login claude
+key enter
+see/9 Sign in to Claude on this page
+see the code that the page shows
+type wrong
+key enter
+see not signed in: Invalid code
+key enter
+see the code that the page shows
+type good
+key enter
+see claude is signed in
+see/9 ada@example.com
+key esc
+type Go
+key enter
+see/9 login'''
 machine = '''models real 9 | With no account named the login of this machine answers, and the first screen says so
 $ python3 -B $R/kits/models/try.py home login=
 say Go
@@ -98,7 +117,18 @@ state a: at its
 wait 11
 say Again
 see lifted'''
-bars = '''models window 9 | /usage has each account with a bar for each limit, their order, which one serves and when each comes back'''
+bars = '''models window 9 | /usage has each account with a bar for each limit, their order, which one serves and when each comes back
+$ python3 -B $R/kits/models/try.py home 'a=limit 3600' 'b=text say("served by b")\n'
+open
+type Go
+key enter
+see/9 served by b
+type /usage
+key enter
+see in the order in which they serve
+see/15 100%
+see back at
+see new at'''
 full = '''models real 9 | When all are full he reads which one opens when, and the work goes on by itself then
 $ python3 -B $R/kits/models/try.py home 'a=limit 3600' 'b=limit 6\ntext say("open again")\n'
 say Go
@@ -817,7 +847,21 @@ see began again
 see my draft
 type s
 see/1 my drafts'''
-ended = '''painter window 7 | It calls a session ended only once nothing of it runs and no link can come back'''
+ended = '''painter window 7 | It calls a session ended only once nothing of it runs and no link can come back
+model await bash("sleep 29.25")
+open
+type Go
+key enter
+see/9 sleep 29.25
+kill daemon
+wait 1
+gone ended
+see sleep 29.25
+do {"do":"end"}
+window 1
+see ended
+$ pgrep -f "sleep 29.2[5]" || echo nothing of it runs
+see nothing of it runs'''
 
 [light]
 bound = '''daemon real 9 | What an agent starts has a bound of memory that furb holds'''
@@ -953,7 +997,7 @@ disk = '''painter window 7 | While the disk refuses to write nothing takes the w
 open
 type my words
 wait 1
-$ find "$FURB_HOME" ! -name socket -exec chmod a-w {} +
+$ find "$FURB_HOME" ! -name socket ! -type l -exec chmod a-w {} +
 kill daemon
 window 1
 wait 1

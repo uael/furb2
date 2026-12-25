@@ -162,7 +162,7 @@ class World:
     outside = {named(kit): pathlib.Path(kit).expanduser().resolve() for kit in [*filter(None, os.environ.get("FURB_KITS", "").split(":")), *kits]}
     (self.home / "kits").mkdir()
     for name, kit in outside.items(): (self.home / "kits" / name).symlink_to(kit)
-    (self.home / "furb.toml").write_text(f'model = "scripted/{self.model}/model.py"\n' + "".join(f"[kits.{name}]\non = true\n" for name in outside))
+    (self.home / "furb.toml").write_text(f'model = "scripted/{self.model}/model.py"\n' + "".join(f"[kits.{name}]\non = true\n" for name in ["scripted", *outside]))
     (self.folder / "a.py").write_text("x = 1\ny = 2\n")
     subprocess.run("git init -qb main && git add a.py && git -c user.name=a -c user.email=a@b commit -qm one", shell=True, cwd=self.folder, check=True)
     self.told, self.names, self.windows, self.face, self.link_, self.programs, self.daemon = [], [], [], None, None, 0, None
