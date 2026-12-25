@@ -68,6 +68,11 @@ def share(kind, many):
       for one in busy: one.kill(); one.wait()
     print("RUN " + json.dumps([kind, took, failed, parts]), flush=True)
 
+def asked(words):
+  """How many runs these words ask for, and 0 when they say what this program does not know."""
+  words = words or ["40"]
+  return int(words[0]) if len(words) == 1 and words[0].isdecimal() else 0
+
 def shares(many):
   """What each machine plays: half of the runs at rest and half under load, and no machine more than its share."""
   for kind, half in ("rest", many - many // 2), ("load", many // 2):
@@ -88,6 +93,7 @@ def control():
   for many in (1, 2, 7, 40):
     parts = [*shares(many)]
     if sum(n for _, n in parts) != many or any(not 0 < n <= SHARE for _, n in parts): wrong.append(f"{many} runs go to machines as {parts}")
+  if (known := [asked(words) for words in ([], ["7"], ["0"], ["--help"], ["-3"], ["7", "8"])]) != [40, 7, 0, 0, 0, 0]: wrong.append(f"words that nobody knows begin a play: {known}")
   _, failed, parts, _ = once(["apart"])
   if [*parts] != ["apart"] or failed not in ((), ("apart",)): wrong.append(f"what a run of cargo xtask check says: {failed} {parts}")
   print(f"FAULT the judge is wrong on {wrong}" if wrong else f"the control is seen: {len(cases)} cases of the judge hold, and a load ends in time and with who began it")
@@ -96,7 +102,8 @@ def control():
 def main(words):
   if words == ["--control"]: return control()
   if words[:1] == ["--share"]: return share(words[1], int(words[2]))
-  many, said = int((words + [40])[0]), io.StringIO()
+  if not (many := asked(words)): print(__doc__); return 2
+  said = io.StringIO()
   git = lambda *more: subprocess.run(["git", *more], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
   at, home = git("rev-parse", "HEAD"), pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
   commands = [f"uv run -q --no-project -p 3.14 python -u -B xtask/check/steady.py --share {kind} {n}  # it calls cargo, alone" for kind, n in shares(many)]  # by the first word a machine there takes what cargo built before, and by the last one nothing plays beside it
