@@ -133,11 +133,11 @@ else:
     for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionAll, 0):
       at = w["kCGWindowBounds"]
       if w.get("kCGWindowOwnerName") == "Ghostty" and w.get("kCGWindowName") == title and at["Width"] > 300 and at["Height"] > 200: return w["kCGWindowNumber"]
-  real.window = window
+  real.window, real.idle = window, lambda: 300  # its start gives the folder at once and leaves the front alone, as 40 looks at it showed, so it waits for no rest of the person
   run_ = subprocess.run
   def run(words, *a, **k):
-    if words[:3] == ["open", "-g", "-n"]: words = ["open", "-g", "-n", "-a", "Ghostty", str(real.HOME), *words[words.index("--args"):]]
-    elif words[:3] == ["open", "-g", "-a"]: return None
+    if words[:3] == ["/usr/bin/open", "-g", "-n"]: words = [words[0], "-g", "-n", "-a", "Ghostty", str(real.HOME), *words[words.index("--args"):]]
+    elif words[:3] == ["/usr/bin/open", "-g", "-a"]: return None
     return run_([w.replace("--title=furb-eyes", f"--title={title}") if isinstance(w, str) else w for w in words], *a, **k)
   real.subprocess = type("P", (), {"run": staticmethod(run), "Popen": subprocess.Popen, "PIPE": subprocess.PIPE, "DEVNULL": subprocess.DEVNULL})
   to, size = real.mirror(SIZE)

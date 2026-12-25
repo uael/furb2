@@ -73,7 +73,7 @@ def idle():
   return Quartz.CGEventSourceSecondsSinceLastEventType(Quartz.kCGEventSourceStateHIDSystemState, Quartz.kCGAnyInputEventType)
 def mirror(size):
   """The way into that window, which begins when none is open. An app that `open -g` starts has no window before it was active once, or before it gets a folder to open.
-  That can take the front for a moment, so it begins only when nobody touched the machine for five minutes."""
+  That can take the front for a moment, so it begins only when nobody touched the machine for five minutes. `open` by its whole path, since eye.py puts a stand-in of that name into PATH: for a day no window came."""
   s = socket.socket(socket.AF_UNIX)
   try: s.connect(AT)
   except OSError:
@@ -81,9 +81,9 @@ def mirror(size):
     if not os.path.exists("/Applications/Ghostty.app"): sys.exit("Ghostty is not in /Applications, and a comparison needs a real terminal")
     if idle() < 300: sys.exit(f"somebody touched this machine {idle():.0f} s ago, and the first start of the window takes the front for a moment: call again after five minutes at rest")
     was = front()
-    subprocess.run(["open", "-g", "-n", "-a", "Ghostty", "--args", "--config-default-files=false", "--window-save-state=never", f"--window-width={size[0]}", f"--window-height={size[1]}", "--window-padding-x=0", "--window-padding-y=0",
+    subprocess.run(["/usr/bin/open", "-g", "-n", "-a", "Ghostty", "--args", "--config-default-files=false", "--window-save-state=never", f"--window-width={size[0]}", f"--window-height={size[1]}", "--window-padding-x=0", "--window-padding-y=0",
                     "--font-size=13", "--background=14191f", "--title=furb-eyes", "--confirm-close-surface=false", "--quit-after-last-window-closed=true", "--macos-titlebar-style=hidden", f"--command=/usr/bin/python3 {HOME}/mirror.py {AT}"], check=True)
-    time.sleep(2); subprocess.run(["open", "-g", "-a", "Ghostty", str(HOME)], check=True)
+    time.sleep(2); subprocess.run(["/usr/bin/open", "-g", "-a", "Ghostty", str(HOME)], check=True)
     for _ in range(600):  # at a load of 300 it came 30 s after its start
       time.sleep(0.1)
       try: s.connect(AT); break
