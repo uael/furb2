@@ -33,14 +33,15 @@ pub(crate) fn entries(db: &Connection, (after, upto): (i64, i64), most: i64, Out
 const SHOWS: &str = "select row, at from log where row >= ?1 and row < ?2 and kind not in ('kit', 'commands')
   and not (kind in ('files', 'config') and (select said ->> '$[1]' from entry where entry.row = log.row) is null)
   and not (kind = 'done' and (key glob 'done files*' or key glob 'done config*')
-    and (select said ->> '$[1]' from entry where entry.row = cast(ltrim(substr(log.key, 6), 'cfgilenos') as integer)) is null) order by row desc";
+    and (select said ->> '$[1]' from entry where entry.row = cast(ltrim(substr(log.key, 6), 'cfgilenos') as integer)) is null) order by row desc limit ?3";
 
-/// The rows by which an agent and people speak, each kind by the index of its own.
-const TALK: &str = "select row, at from log where row >= ?1 and row < ?2 and kind in ('say', 'ask', 'answer', 'message', 'command', 'answered') order by row desc";
+/// The rows by which an agent and people speak, each kind by the index of its own. Only those that are wanted are read, each at its own place of the disk.
+const TALK: &str = "select row, at from log where row in (select row from log where row >= ?1 and row < ?2
+  and kind in ('say', 'ask', 'answer', 'message', 'command', 'answered') order by row desc limit ?3) order by row desc";
 
-pub(crate) fn shows(db: &Connection, (from, before): (i64, i64), talk: bool, most: usize) -> Result<Vec<(i64, f64)>> {
+pub(crate) fn shows(db: &Connection, (from, before): (i64, i64), talk: bool, most: i64) -> Result<Vec<(i64, f64)>> {
   let mut ask = db.prepare_cached(if talk { TALK } else { SHOWS })?;
-  Ok(ask.query_map([from, before], |r| Ok((r.get(0)?, r.get(1)?)))?.take(most).collect::<rusqlite::Result<_>>()?)
+  Ok(ask.query_map(params![from, before, most], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?)
 }
 
 pub(crate) fn entry(db: &Connection, row: i64, Out { also, to }: Out) -> Result<()> {

@@ -50,6 +50,8 @@ const UNBORN: &str = ".unborn";
 const ONCE: &str = "only a client that stays reads along or logs in, and a call of an agent gets one answer: read(\"agent://NAME\") gives the past of an agent";
 /// The most bytes of a past that a window gets at once, but for one row that is longer.
 const PAST: usize = 1 << 20;
+/// So many rows of one log are looked up at a time for a page, since each stands at a place of its own on the disk.
+const FEW: i64 = 32;
 /// So many letters of a label stand in the name of an agent, since a name is a folder and a disk takes 255 bytes.
 const LABEL: usize = 60;
 /// Each key of furb begins with one of these words, and one of an agent with its name.
@@ -1323,19 +1325,18 @@ fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (befo
   loop {
     let next = sides.iter_mut().filter_map(|side| Some((side.3.as_mut().map_or(Some(side.0.at), |rows| rows.peek().map(|row| row.1))?, side)));
     let Some((_, (session, born, upto, rows))) = next.max_by(|one, other| one.0.total_cmp(&other.0)) else { break };
-    let Some(rows) = rows else {
+    let Some(some) = rows else {
       let other = Some(&session.id) != own;
-      *rows = Some(session.log.shows((if other { *born } else { 0 }, *upto), other, most + 1)?.into_iter().peekable());
+      *rows = Some(session.log.shows((if other { *born } else { 0 }, *upto), other, FEW)?.into_iter().peekable());
       continue;
     };
-    let Some(&(row, _)) = rows.peek().filter(|_| past.len() < most) else { break };
+    let Some(&(row, _)) = some.peek().filter(|_| past.len() < most) else { break };
     let mut entry = Vec::new();
     session.log.entry(row, Out { also: &session.also, to: &mut entry })?;
     size += entry.len();
-    if size > PAST && !past.is_empty() {
-      break;
-    }
-    rows.next();
+    if size > PAST && !past.is_empty() { break }
+    some.next();
+    if some.peek().is_none() { *rows = None }
     *upto = row;
     past.push(entry);
   }
