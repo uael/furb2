@@ -92,6 +92,7 @@ def ends(room):
   if (got := room.tries("mine", "--", "cat", "mine", "target/x"))[:2] != (0, "twobuilt"): return f"what is left of a copy that git lost stops the next, or its build is gone: {got}"
   if (got := room.tries("mine", "--", "sh", "-c", "exit 0", "--and", "sh", "-c", "echo no; exit 4"))[0] != 4 or "== exit 4: sh -c echo no; exit 4\nno" not in got[1]: return f"the exit code of one of several: {got}"
   if (got := room.tries("mine", "--", "cargo", "--version", "--and", "sh", "-c", 'test -n "$FURB"'))[0]: return f"beside cargo another command does not know which furb it plays: {got}"
+  if (got := room.tries("mine", "--", "cat mine", "echo no; exit 4"))[0] != 4 or "== exit 0: cat mine\ntwo" not in got[1]: return f"commands that are one word each, as --cloud takes them: {got}"
   said = {line: room.tries("mine", "--", "env", "A=1", "sh", "-c", line)[1].splitlines()[-1:] for line in (
     'for n in $(seq 2); do cargo --version 2>&1 | grep -E "a|b"; done; echo "${FURB:-none}"', 'cargo --version; python3 -c ""; echo "${FURB:-none}"', 'cargo --version; echo "$(python3 -c "")${FURB:-none}"')}
   if [*said.values()] != [["none"], ["/usr/bin/true"], ["/usr/bin/true"]]: return f"a line of cargo alone waits for a furb, or another one gets none: {said}"
@@ -151,6 +152,7 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("what is left of a copy", ends, '"-e", "/target", at=to', "at=to"),
   ("a line of cargo alone", ends, 'begun <= {"cargo", *READS}', "True"),
   ("a line of cargo alone", ends, 'return "cargo" in begun', "return False"),
+  ("commands that are one word each", ends, 'if all(" " in word for word in words) else', "if [] else"),
   ("the exit code", ends, "return max(codes, key=abs)", "return 0"),
   ("the copy of the same files", pair, "mark(one).read_text() != key", "False"),
   ("one Rust is built twice", once, "fcntl.flock(mine, fcntl.LOCK_EX)", "pass"),

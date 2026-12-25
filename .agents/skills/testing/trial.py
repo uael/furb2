@@ -223,6 +223,11 @@ def since(when, paths, command):
   for line, (code, last) in zip(commits, told): print(f"{'breaks' if code else 'holds '} {line[:80]}{' | ' + last if code else ''}")
   return any(code for code, _ in told)
 
+def said(words):
+  """The commands to play here: words with --and between them, or as --cloud takes them, each one written as one word. That form had waited fifteen minutes for its place and then was no program."""
+  parts_ = [[word] for word in words] if all(" " in word for word in words) else [[*part] for join, part in itertools.groupby(words, lambda word: word == "--and") if not join]
+  return [part if part[1:] or " " not in part[0] else ["bash", "-c", part[0]] if re.search(r"[;&|<>$`()*#\n]", part[0]) else shlex.split(part[0]) for part in parts_]
+
 def main():
   faulthandler.cancel_dump_traceback_later()  # the command that it plays has the minute, and a build before it a bound of its own
   if "--" not in sys.argv or not sys.argv[sys.argv.index("--") + 1:]: sys.exit(__doc__)
@@ -230,7 +235,7 @@ def main():
   ask = argparse.ArgumentParser(usage=__doc__)
   ask.add_argument("words", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--over"); ask.add_argument("--since"); ask.add_argument("--cloud", action="store_true"); ask.add_argument("--mac", action="store_true")
   given, command = ask.parse_intermixed_args(sys.argv[1:cut]), sys.argv[cut + 1:]
-  commands = [[*part] for join, part in itertools.groupby(command, lambda word: word == "--and") if not join]
+  commands = said(command)
   sent = os.environ.pop("TRY_CLOUD", "")  # cloud.py asks for it, and reads there why nothing ran
   if given.cloud or sent:
     tree = pathlib.Path(git("rev-parse", "--show-toplevel").strip())
