@@ -35,5 +35,6 @@ jobs:
           gh release download "interpreter-$(echo "$sums" | head -c 12)" -D out/interpreter
           (cd out/interpreter && echo "$sums" | shasum -a 256 -c)
           mkdir -p ~/.cache/furb-v2 && cp -R out/interpreter ~/.cache/furb-v2/
-          cargo build -q --workspace --release && cp target/release/furb out/
+          cargo build -q --workspace --release  # alone in its line: `bash -e` goes on after a red command before `&&`, and then the cache kept a build with no furb
+          cp target/release/furb out/
           cargo xtask --help > /dev/null
