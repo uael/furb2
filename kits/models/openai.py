@@ -1,0 +1,229 @@
+"""Each service that speaks as OpenAI does, as <service>/<model>: OpenRouter, those that a key is enough for, one that a person names with its url, and as local/<model> what Ollama, LM Studio or llama.cpp has on this machine."""
+import hashlib, json, os, re, threading, time, urllib.parse, urllib.request
+from common import LOST, Fault, by_page, got, keyed, listed, lists, parted, refusal, secret, stream
+
+KEEPS = 0
+# The address of each, the variable of its key, and the page where a person makes one, as its own documents say.
+SERVICES = {name: more for name, *more in map(str.split, """
+openrouter https://openrouter.ai/api/v1 OPENROUTER_API_KEY openrouter.ai/settings/keys
+openai https://api.openai.com/v1 OPENAI_API_KEY platform.openai.com/api-keys
+gemini https://generativelanguage.googleapis.com/v1beta/openai GEMINI_API_KEY aistudio.google.com/apikey
+groq https://api.groq.com/openai/v1 GROQ_API_KEY console.groq.com/keys
+xai https://api.grok.com/v1 XAI_API_KEY console.x.ai/team/default/api-keys
+mistral https://api.mistral.ai/v1 MISTRAL_API_KEY console.mistral.ai/api-keys
+deepseek https://api.deepseek.com DEEPSEEK_API_KEY platform.deepseek.com/api_keys
+together https://api.together.ai/v1 TOGETHER_API_KEY api.together.ai/settings/api-keys
+moonshot https://api.moonshot.ai/v1 MOONSHOT_API_KEY platform.kimi.ai/console/api-keys
+zai https://api.z.ai/api/paas/v4 ZAI_API_KEY z.ai/manage-apikey/apikey-list
+huggingface https://router.huggingface.co/v1 HF_TOKEN huggingface.co/settings/tokens
+xiaomi https://api.xiaomimimo.com/v1 MIMO_API_KEY platform.xiaomimimo.com/#/console/api-keys
+cerebras https://api.cerebras.ai/v1 CEREBRAS_API_KEY cloud.cerebras.ai
+fireworks https://api.fireworks.ai/inference/v1 FIREWORKS_API_KEY app.fireworks.ai/settings/users/api-keys
+nvidia https://integrate.api.nvidia.com/v1 NVIDIA_API_KEY build.nvidia.com/settings/api-keys
+deepinfra https://api.deepinfra.com/v1/openai DEEPINFRA_API_KEY deepinfra.com/dash/keys
+sambanova https://api.sambanova.ai/v1 SAMBANOVA_API_KEY cloud.sambanova.ai/apis
+nebius https://api.tokenfactory.nebius.com/v1 NEBIUS_API_KEY tokenfactory.nebius.com
+novita https://api.novita.ai/openai/v1 NOVITA_API_KEY novita.ai/settings/key-management
+siliconflow https://api.siliconflow.com/v1 SILICONFLOW_API_KEY cloud.siliconflow.com/account/ak
+minimax https://api.minimax.io/v1 MINIMAX_API_KEY platform.minimax.io/console/keys
+vercel https://ai-gateway.vercel.sh/v1 AI_GATEWAY_API_KEY vercel.com/dashboard/ai-gateway
+baseten https://inference.baseten.co/v1 BASETEN_API_KEY app.baseten.co/settings/api_keys
+cohere https://api.cohere.ai/compatibility/v1 COHERE_API_KEY dashboard.cohere.com/api-keys
+perplexity https://api.perplexity.ai PERPLEXITY_API_KEY console.perplexity.ai/project/keys
+ollama-cloud https://ollama.com/v1 OLLAMA_API_KEY ollama.com/settings/keys
+""".strip().splitlines())}
+NONSENSE = (*LOST, ValueError, KeyError, TypeError, AttributeError, IndexError)  # what a port with no server of models comes to
+LEAST = 16384  # tokens that an agent needs to begin and to go on
+# Where each server of this machine says how much a model reads now, and what gives it more. A name of None is each model.
+KINDS = {
+  "Ollama": ("/api/ps", lambda said: {one["name"]: one["context_length"] for one in said["models"]}, "Set OLLAMA_CONTEXT_LENGTH=64000 for Ollama and start it again"),
+  "LM Studio": ("/api/v1/models", lambda said: {one["key"]: one["loaded_instances"][0]["config"]["context_length"] for one in said["models"] if one["loaded_instances"]}, "Load it in LM Studio with a longer context"),
+  "llama.cpp": ("/props", lambda said: {None: said["default_generation_settings"]["n_ctx"]}, "Start llama.cpp with --ctx-size 64000")}
+# Asked for a program as text, DeepSeek V4.1 Flash gave one in 4 of 32 replies, and as the argument of one tool in 32 of 32.
+TOOL = {"type": "function", "function": {"name": "python", "description": "Runs your reply, which is one Python program.", "parameters": {
+  "type": "object", "properties": {"program": {"type": "string", "description": "The whole program"}}, "required": ["program"]}}}
+# The part of a JSON string that can be decoded before the rest arrives: it ends before its quote, a cut escape or half of a pair.
+WHOLE = re.compile(r'(?:[^"\\]|\\[^u]|\\u(?![dD][89abAB])[0-9a-fA-F]{4}|\\u[dD][89abAB]..\\u[0-9a-fA-F]{4})*')
+
+
+def here(): return [name for name, (_, variable, _) in SERVICES.items() if os.environ.get(variable)] + ["openrouter"]
+
+
+def accounts(service, settings): return [{"name": service}] if service in SERVICES or service == "local" else []
+
+
+def where(account, settings, name=""):
+  """The address of a service and its key. The key of a variable goes to its own service alone."""
+  given, (url, variable, _) = account.given, SERVICES.get(account.of) or ("", "", "")
+  if account.of == "local" and not given.get("url"): return loaded(name, settings) + "/v1", ""
+  if not given.get("url") and not url: raise Fault("person", "nobody knows where %s is. /login %s looks for it" % (account.of, account.of))
+  try: key = secret(given["key"]) if "key" in given else secret({"env": variable}) if not given.get("url") else ""
+  except Fault as no: raise Fault("person", "%s has no key: %s. /login %s" % (account.name, no, account.of))
+  return (given.get("url") or url).rstrip("/"), key
+
+
+def servers(settings):
+  """The models of this machine by name, each with its address, the kind of its server and what it reads now. The first port that has a name counts."""
+  found = {}
+
+  def look(port):
+    url, kind, reads = "http://127.0.0.1:%d" % port, "A server", {}
+    try: names = [one["id"] for one in got(url + "/v1/models", timeout=1)["data"] or [] if "embed" not in one["id"].lower()]
+    except NONSENSE: return
+    for name, (path, how, _) in KINDS.items():
+      try:
+        kind, reads = name, how(got(url + path, timeout=1))
+        break
+      except NONSENSE: pass
+    found[port] = {name: {"url": url, "kind": kind, "reads": reads.get(name, reads.get(None))} for name in names}
+  work = [threading.Thread(target=look, args=(port,), daemon=True) for port in settings["ports"]]
+  for one in work: one.start()
+  for one in work: one.join(3)
+  return {name: one for port in reversed(settings["ports"]) for name, one in found.get(port, {}).items()}
+
+
+def loaded(name, settings):
+  """The address of a model of this machine. Ollama loads one first, since only then it says how much that reads, and it cuts what is longer in silence."""
+  all_ = servers(settings)
+  one = all_.get(name)
+  if not one: raise Fault("person", "%s is no model of this machine. There are: %s" % (name, ", ".join(all_)) if all_ else "no server of models answers on this machine. Start Ollama, LM Studio or llama.cpp. Looked for at the ports %s" % ", ".join(map(str, settings["ports"])))
+  if one["kind"] == "Ollama" and not one["reads"]:
+    got(one["url"] + "/api/generate", {"model": name}, timeout=settings["stall"])
+    one = servers(settings).get(name) or one
+  if one["reads"] and one["reads"] < LEAST: raise Fault("person", "%s reads only %d tokens there, and an agent needs %d. %s" % (name, one["reads"], LEAST, KINDS[one["kind"]][2]))
+  lists("local", {name: {"reads": one["reads"], "price": [0, 0, 0, 0]} for name, one in all_.items()})
+  return one["url"]
+
+
+def begin(t):
+  url, key = where(t.account, t.settings, t.name)
+  router, claude, without = t.way.service == "openrouter", t.name.startswith("anthropic/"), t.way.without
+  calls = not claude and "tool" not in without  # Claude writes a program as text, and refuses a forced call while it thinks
+  parts = lambda rows: [{"type": "text", "text": one} if isinstance(one, str) else {"type": "image_url", "image_url": {"url": "data:image/%s;base64,%s" % one}} for one in t.pieces(rows)]
+  said = [{"role": "system", "content": [{"type": "text", "text": t.system}] if claude else t.system}]
+  for n, (words, read) in enumerate(t.turns):
+    data, spoken = parted(read) if words and calls else ([], read)
+    if words:
+      kept = (t.before(n).get("thought") or [{}])[0]
+      id = kept.get("id") or "call_%d" % n
+      said.append(dict({"role": "assistant"}, **{"content": None, "tool_calls": [{"id": id, "type": "function", "function": {"name": "python", "arguments": json.dumps({"program": words})}}]} if calls else {"content": words}, **{"reasoning_details": kept["details"]} if kept.get("details") else {}))
+    looks = parts(data)
+    if words and calls: said.append({"role": "tool", "tool_call_id": id, "content": "".join(one["text"] for one in looks if one["type"] == "text")})  # a result takes text alone
+    more = [one for one in looks if one["type"] != "text"] + (parts(spoken) if spoken else [])
+    if more: said.append({"role": "user", "content": more if claude or len(more) > 1 or more[0]["type"] != "text" else more[0]["text"]})
+  for one in [said[0], *[one for one in said if one["role"] == "user"][-2:]] * claude: one["content"][-1]["cache_control"] = {"type": "ephemeral"}
+  effort = "effort" not in without and t.effort
+  body = {"model": t.name, "messages": said, "stream": True, "tools": calls and [TOOL], "tool_choice": calls and {"type": "function", "function": {"name": "python"}}}
+  body.update({"usage": {"include": True}, "reasoning": effort and {"effort": effort}, "provider": t.account.given.get("hosts") and {"order": t.account.given["hosts"], "allow_fallbacks": False},
+    "session_id": hashlib.sha256((t.agent + t.system).encode()).hexdigest()} if router else {"stream_options": {"include_usage": True}, "reasoning_effort": effort})  # the session keeps an agent on the host that holds its cache
+  t.id, t.details, t.raw, t.opened, t.index, t.why, t.beside_it, t.counts, t.calls = None, [], "", False, 0, None, "", {}, calls
+  heads = {"Content-Type": "application/json", "X-Title": "furb", "User-Agent": "furb", **({"Authorization": "Bearer " + key} if key else {})}
+  yield from stream(t, urllib.request.Request(url + "/chat/completions", json.dumps({key: value for key, value in body.items() if value}).encode(), heads))
+  yield b'{"over": true}'
+
+
+def hear(t, event):
+  if event.get("error"): raise refusal(500, json.dumps(event))
+  if event.get("over"):
+    if t.why == "length": raise Fault("too much", "it was longer than the model may write")
+    if t.why not in ("stop", "tool_calls"): raise Fault("cut" if t.why in (None, "error") else "refused", "the host left before the end" if t.why is None else "it stopped: %s" % t.why)
+    if t.beside_it: yield "text", t.beside_it  # no call came, so the words are the program
+    if t.details: yield "thought", {"id": t.id, "details": t.details}
+    parts = t.counts.get("prompt_tokens_details") or {}
+    read, written = parts.get("cached_tokens") or 0, parts.get("cache_write_tokens") or 0
+    yield "used", dict({"read": read, "written": written, "new": (t.counts.get("prompt_tokens") or 0) - read - written, "out": t.counts.get("completion_tokens") or 0}, **{"usd": t.counts["cost"]} if t.counts.get("cost") is not None else {})
+    yield "end", None
+    return
+  if not t.heard: yield "used", {"model": event.get("model") or t.name}
+  t.counts = event.get("usage") or t.counts
+  for choice in event.get("choices") or []:
+    delta, t.why = choice.get("delta") or {}, choice.get("finish_reason") or t.why
+    details = delta.get("reasoning_details") or []
+    for one in details: joined(t.details, one)
+    words = delta.get("reasoning") or delta.get("reasoning_content") or "".join(one.get("text") or one.get("summary") or "" for one in details)  # OpenRouter says the same words in two fields
+    if words: yield "thinks", words
+    for call in delta.get("tool_calls") or []:
+      t.id, t.beside_it = t.id or call.get("id"), None
+      piece = argued(t, call.get("index") or 0, (call.get("function") or {}).get("arguments") or "")
+      if piece: yield "text", piece
+    if delta.get("content") and not t.calls: yield "text", delta["content"]
+    elif delta.get("content") and t.beside_it is not None: t.beside_it += delta["content"]
+
+
+def argued(t, index, piece):
+  """What a piece of the argument of a call adds to the program. A second call goes on in the same one."""
+  before = "\n" * (index != t.index)
+  if before: t.index, t.raw, t.opened = index, "", False
+  t.raw += piece
+  if not t.opened: t.raw, t.opened = re.subn(r'\A\s*\{\s*"program"\s*:\s*"', "", t.raw)
+  part = WHOLE.match(t.raw).group() if t.opened else ""
+  t.raw = t.raw[len(part):]
+  return before + json.loads('"%s"' % part, strict=False)
+
+
+def joined(blocks, piece):
+  """Take a piece of what the model thought. A stream cuts a text, and its signature comes with the last piece."""
+  last, key = blocks[-1] if blocks else {}, {"reasoning.text": "text", "reasoning.summary": "summary"}.get(piece.get("type"))
+  if not key or (last.get("type"), last.get("index")) != (piece["type"], piece.get("index")) or last.get("signature"): blocks.append(dict(piece))
+  else: last.update({one: value for one, value in piece.items() if value is not None}, **{key: (last.get(key) or "") + (piece.get(key) or "")})
+
+
+def refuses(t, status, body, headers):
+  """A model that takes no effort, no thought back, no image or no tool is asked at once without it."""
+  for what, words in ("effort", "reasoning_effort|reasoning value|support thinking") if t.effort else ("", "$^"), ("thought", "reasoning|thinking|signature|thought"), ("image", "image"), ("tool", "tool"):
+    if status in (400, 404, 422) and what not in t.way.without and re.search(words, body): return t.way.without.add(what)
+  no = refusal(status, body, headers)
+  return Fault("person", "%s. /login %s" % (no, t.way.service)) if no.kind == "person" and status in (400, 401) else no
+
+
+def provider(service, url=""):
+  """What the open list models.dev says of a service: its address, its variable, and of each model what it reads and costs."""
+  all_, variable = got("https://models.dev/api.json", timeout=60), (SERVICES.get(service) or ["", None])[1]
+  return next((one for one in all_.values() if url and (one.get("api") or "").rstrip("/") == url or variable in (one.get("env") or [])), None) or all_.get(service) or {}
+
+
+def most(one):
+  """How much a model reads, by the word that its service has for it. Of several hosts any can answer."""
+  hosts = [host["context_length"] for host in one.get("providers") or [] if isinstance(host, dict) and host.get("context_length")]
+  return next((one[word] for word in ("context_length", "max_model_len", "context_window", "max_context_length", "context_size") if one.get(word)), None) or (one.get("meta") or {}).get("n_ctx") or min(hosts, default=None)
+
+
+def looks(account, settings):
+  """What a service has, once a day. Its own word goes before that of models.dev."""
+  url, key = where(account, settings)
+  said, known = got(url + "/models", heads={"Authorization": "Bearer " + key} if key else {}), {}
+  if url.startswith("https://") and account.of != "openrouter":
+    try: known = provider(account.of, url).get("models") or {}
+    except NONSENSE: pass
+  found = {}
+  for one in said if isinstance(said, list) else said.get("data") or []:
+    name = re.sub("^models/", "", one["id"])
+    more, thinks = known.get(name) or {}, one.get("supported_parameters")
+    cost = more.get("cost") or {}
+    found[name] = {"reads": most(one) or (more.get("limit") or {}).get("context"), "efforts": ["low", "medium", "high"] * ("reasoning" in thinks) if thinks else [], "price": [cost["input"], cost["output"], cost.get("cache_read", cost["input"]), cost.get("cache_write", cost["input"])] if "input" in cost and "output" in cost else None}
+  lists(account.of, found)
+  with account.changes() as known: known.update(looked=time.time(), who="billed by use" if key else "")
+
+
+def tends(t):
+  if t.way.service != "local" and time.time() - t.account.known().get("looked", 0) > 86400: looks(t.account, t.settings)
+
+
+def models(account, settings):
+  if account.of == "local" and not account.given.get("url"): return {name: {"reads": one["reads"], "efforts": []} for name, one in servers(settings).items()}
+  where(account, settings)
+  if time.time() - account.known().get("looked", 0) > 86400: looks(account, settings)
+  return listed(account.of)
+
+
+def login(name, account, settings):
+  """By a key. OpenRouter gives one on its page, and models.dev knows the address of a service that furb does not."""
+  given, service = dict(account.given), account.of
+  if service == "openrouter":
+    page = lambda back, state, challenge: "https://openrouter.ai/auth?" + urllib.parse.urlencode({"callback_url": back, "code_challenge": challenge, "code_challenge_method": "S256", "key_label": "furb"})
+    code, proof, _ = by_page(page)
+    return keyed(given, "", got("https://openrouter.ai/api/v1/auth/keys", {"code": code, "code_verifier": proof, "code_challenge_method": "S256"})["key"])
+  if service in SERVICES or given.get("url"): return keyed(given, (SERVICES.get(service) or ["", "", ""])[2])
+  one = provider(service)
+  if not re.fullmatch(r"https://[^${}\s]+", one.get("api") or ""): raise Fault("person", "models.dev knows no address of %s. Any service that speaks as OpenAI does goes into kits.models.accounts with its url" % service)
+  return keyed(dict(given, url=one["api"]), re.sub("^https://", "", one.get("doc") or ""))

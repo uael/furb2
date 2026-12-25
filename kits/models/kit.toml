@@ -1,0 +1,80 @@
+title = "Models"
+about = "Claude by your subscription or a key, ChatGPT by your subscription, OpenRouter, each service that a key is enough for, and what Ollama, LM Studio or llama.cpp has on this machine."
+default = true
+
+[provider]
+program = "ask.py"
+models = ["*"]
+
+[settings.accounts]
+title = "Accounts"
+type = "list of tables"
+default = []
+about = "Who answers, in your order. /login writes it. With none, the sign-in of Claude Code and of Codex on this machine serve, and a key in the environment. The next account of the same service goes on when one is at its limit"
+
+[settings.accounts.fields]
+name = { type = "text", about = "What you call it" }
+of = { type = "text", about = "Its service: claude, codex, openrouter, local, or another one, which is the first word of its models, such as desk/qwen3" }
+token = { type = "secret", about = "Claude: where a token of `claude setup-token` stands, as { file = \"~/a.token\" }, { env = \"NAME\" } or { keychain = \"service\" }" }
+folder = { type = "text", about = "Claude: a folder where Claude Code is signed in" }
+login = { type = "secret", about = "ChatGPT: the file of the sign-in" }
+key = { type = "secret", about = "Where a key stands, billed by use" }
+url = { type = "text", about = "The address of a service that furb does not know, up to the part before /chat/completions" }
+hosts = { type = "list of texts", about = "OpenRouter: the hosts that may run a model, first choice first" }
+at_once = { type = "number", about = "How many requests it takes at once from all sessions of this machine. The others wait" }
+
+[settings.order]
+title = "Use accounts by"
+words = { reset = "earliest reset", list = "list order" }
+type = "reset or list"
+default = "reset"
+about = "With reset the account whose rest is lost first, and a conversation stays where its cache is. With list always the first that is free"
+
+[settings.fallback]
+title = "Fallback models"
+type = "list of models"
+default = []
+about = "What goes on while every account of a model is at its limit, or when a safety check stops a reply, the first that is free. The model before comes back by itself. With none, the work waits"
+
+[settings.credits]
+title = "Use paid credits of Claude"
+type = "yes or no"
+default = false
+about = "Whether Claude goes on with credits that you pay, once the limit of an account is reached"
+
+[settings.thoughts]
+title = "Show what Claude thinks"
+type = "yes or no"
+default = false
+about = "A summary of each thought, by which a reply begins about a second later"
+
+[settings.keep]
+title = "Keep the cache warm while idle"
+words = { "0" = "never", "*" = "* times" }
+type = "number"
+default = 2
+about = "How many times the past of an agent at rest is read once more, so that Claude keeps it 4 minutes longer each time. That costs a twentieth of the input, and to write it again 25 times as much"
+
+[settings.quiet]
+title = "Warn if a model is silent for"
+type = "seconds"
+default = 30
+about = "After how much silence you are told"
+
+[settings.stall]
+title = "Ask again if a model is silent for"
+type = "seconds"
+default = 600
+about = "After how much silence it is asked again"
+
+[settings.ports]
+title = "Local server ports"
+type = "list of numbers"
+default = [11434, 1234, 8080, 9931]
+about = "The ports of this machine at which Ollama, LM Studio and llama.cpp are looked for"
+
+[settings.claude]
+title = "Claude Code command"
+type = "list of texts"
+default = ["claude"]
+about = "The program Claude Code, with words that go before its flags"

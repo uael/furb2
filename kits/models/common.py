@@ -1,0 +1,267 @@
+"""What every maker shares: files, faults and their classes, secrets, the network, an account with its limits, and a sign-in on a page."""
+import base64, contextlib, fcntl, hashlib, http.client, http.server, json, os, queue, re, secrets, socketserver, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+
+HOME = os.path.join(os.environ.get("FURB_HOME") or os.path.expanduser("~/.furb"), "models")
+LOST = OSError, http.client.HTTPException  # what a network that comes and goes raises
+# What the words of a maker mean. The first that fits counts, and a status counts before the last two.
+CLASSES = (
+  ("shut", "account is on hold|organization has been disabled|disabled Claude subscription access"),
+  ("person", "/login|not logged in|(invalid|incorrect|pass a valid) api key|oauth (access )?token|authentication_error|invalid bearer|insufficient_quota|issue with the selected model"),
+  ("limit", "(?<!not your )(usage|spend)[ _]limit|credit balance|out of (extra )?usage|limit.*resets"),
+  ("too long", "(prompt|input) is too long|context.(length|limit|window)|request too large|too many (input )?tokens"),
+  ("refused", "invalid_prompt|cyber_policy|content_filter"),
+  ("no network", "connect|network|socket|fetch failed|ENOTFOUND|ECONN"),
+  ("busy", "timed? ?out|overload|server.error|unavailable|rate.?limit|capacity"))
+STATUS = {**dict.fromkeys((401, 402, 403, 404), "person"), 413: "too long", **dict.fromkeys((408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529), "busy")}
+
+
+class Fault(Exception):
+  """Why a try gave no whole reply: its class, words for a person, when it is over, and for which model alone."""
+  def __init__(self, kind, why, until=0, only="all"):
+    super().__init__(why)
+    self.kind, self.until, self.only = kind, until, only
+
+
+def say(**line): print(json.dumps(line), flush=True)
+
+
+def load(path):
+  """What was kept, or nothing when it is gone or torn."""
+  try:
+    with open(path) as file: kept = json.load(file)
+    return kept if isinstance(kept, dict) else {}
+  except (OSError, ValueError): return {}
+
+
+def save(path, value):
+  """Write a file whole or not at all, for this person alone."""
+  os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+  part = "%s.%d" % (path, os.getpid())
+  with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file: file.write(value if isinstance(value, str) else json.dumps(value))
+  os.replace(part, path)
+
+
+def touched(path):
+  try: return os.path.getmtime(path)
+  except OSError: return 0
+
+
+def tidy(*calls):
+  """Do what stands beside a reply. That was paid, so nothing that fails here may lose it."""
+  for call in calls:
+    try: call()
+    except Exception as no: print("note: %s: %s" % (type(no).__name__, no), file=sys.stderr)
+
+
+@contextlib.contextmanager
+def locked(path):
+  os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+  with open(path + ".lock", "a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    yield
+
+
+def classed(said, status=None, until=0):
+  found = next((kind for kind, words in CLASSES if re.search(words, said, re.I | re.S)), None)
+  if until and status == 429: found = "limit"
+  if found in (None, "no network", "busy"): found = STATUS.get(status) or found or ("busy" if not said or (status or 0) >= 500 else "refused")
+  return Fault(found, said or "no word of why", until)
+
+
+def refusal(status, body, headers={}):
+  """What an answer that is no reply means, in the words of the maker and of the host behind it, and never the JSON or the page around them."""
+  try:
+    error = json.loads(body)
+    error = error[0] if isinstance(error, list) else error
+    error = error.get("error") or error.get("detail") or error
+  except (ValueError, AttributeError, IndexError): error = "" if body.lstrip()[:1] == "<" else body.strip()[:500]
+  error = error if isinstance(error, dict) else {"message": str(error)}
+  behind, after, reset = error.get("metadata") or {}, headers.get("Retry-After") or "", headers.get("X-RateLimit-Reset") or ""
+  until = error.get("resets_at") or (int(reset) / 1000 if reset.isdigit() else 0)
+  wait = error.get("resets_in_seconds") or (int(after) if after.isdigit() else 0)
+  why = "%s%s (%s)" % (error.get("message") or "", ": %s says %s" % (behind.get("provider_name"), str(behind["raw"])[:300]) if behind.get("raw") else "", error.get("code") or error.get("type") or status)
+  return classed(why, status, until or wait and time.time() + wait)
+
+
+class Stays(urllib.request.HTTPRedirectHandler):
+  def redirect_request(self, *_): return None
+
+DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}), Stays)
+
+
+def opened(request, timeout=20):
+  """An answer. What this machine is asked goes through no proxy and follows no way out of it."""
+  near = urllib.parse.urlsplit(getattr(request, "full_url", request)).hostname in ("127.0.0.1", "localhost", "::1")
+  return (DIRECT.open if near else urllib.request.urlopen)(request, timeout=timeout)
+
+
+def got(url, body=None, heads={}, timeout=20):
+  """The JSON of an answer."""
+  with opened(urllib.request.Request(url, body and json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "furb", **heads}), timeout) as answer: return json.load(answer)
+
+
+def secret(place):
+  """What a setting names by { file }, { env } or { keychain }. A failure names the place, and never the secret."""
+  (kind, name), found = next(iter(place.items())), ""
+  if kind == "env": found = os.environ.get(name, "")
+  elif kind == "keychain":
+    try: found = subprocess.run(["security", "find-generic-password", "-w", "-s", name], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60).stdout.decode()
+    except subprocess.TimeoutExpired: raise Fault("person", "the keychain asks whether `security` may read %s" % name)
+  elif os.path.exists(os.path.expanduser(name)):
+    with open(os.path.expanduser(name)) as file: found = file.read()
+  if not found.strip(): raise Fault("person", "nothing stands in %s %s" % (kind, name))
+  return found.strip()
+
+
+def listed(service):
+  """What is known of the models of a service by name: `reads`, `efforts`, `model`, its exact name, and `price`, dollars for a million tokens that are new, written by it, read from its cache and written there."""
+  return load(os.path.join(HOME, "lists", re.sub(r"\W", "_", service) + ".json"))
+
+
+def lists(service, models): save(os.path.join(HOME, "lists", re.sub(r"\W", "_", service) + ".json"), models)
+
+
+class Account:
+  """One account, and what each reply of this person learned of it, in a file that all of them read."""
+  def __init__(self, of, given):
+    self.of, self.given, self.name = of, given, given["name"]
+    self.path = os.path.join(HOME, "accounts", re.sub(r"\W", "_", "%s %s" % (of, self.name)))
+    self.out = 0, 0, ""  # how often this reply found nobody signed in, when, and why. No other one hears of it: one process that could not reach the login once stopped them all
+
+  def known(self): return load(self.path + ".json")
+
+  @contextlib.contextmanager
+  def changes(self):
+    with locked(self.path):
+      known = self.known()
+      was = json.dumps(known)
+      yield known
+      if json.dumps(known) != was: save(self.path + ".json", known)
+
+  def ends(self, name):
+    """When its limit for this model ends, or 0."""
+    full = self.known().get("full") or {}
+    return max(full.get("all", 0), full.get(name, 0))
+
+  def ready(self, name, pause):
+    """Whether it can be asked now. One at its limit is tried again after `pause`, since a person can lift a limit, and a refusal costs no token."""
+    known, now, (times, at, _) = self.known(), time.time(), self.out
+    if times and at > known.get("signed", 0) and now < at + min(600, 2 ** times) or known.get("shut", 0) > now: return False
+    return self.ends(name) <= now or now - known.get("tried", 0) >= pause
+
+  def takes(self, name, pause):
+    """The same, and of all replies that wait for its limit this one alone tries."""
+    if self.ends(name) <= time.time(): return self.ready(name, pause)
+    with self.changes() as known:
+      mine = self.ready(name, pause)
+      if mine: known["tried"] = time.time()
+      return mine
+
+  def answers(self, began):
+    """It answers, so its limit is over for all. An answer that began before the limit says nothing of it."""
+    known = self.known()
+    if (known.get("full") or known.get("why")) and known.get("parked", 0) < began:
+      with self.changes() as known: known.update(full={}, why="")
+
+  def fails(self, no, name):
+    """Learn from a fault that another account may not meet."""
+    now = time.time()
+    if no.kind == "person": self.out = self.out[0] + 1, now, str(no)
+    else:
+      with self.changes() as known:
+        known["why"] = str(no)
+        if no.kind == "shut": known["shut"] = now + 86400  # no time ends that and each ask only adds to it
+        else: known.update(parked=now, tried=now, full=dict(known.get("full") or {}, **{name if no.only != "all" else "all": max(no.until or now + 300, now + 5)}))
+
+  def lost(self):
+    """When what it still holds is lost: its week ends, or a free reset, which helps only one that is used up. A key loses nothing and is billed, so it comes last."""
+    known = self.known()
+    return float("inf") if "key" in self.given else min([known.get("resets") or 0, *(known.get("free") or ())])
+
+
+def stream(t, request, heads=lambda headers: None):
+  """The data of an answer that comes in events. Whoever stops listening ends it with this process."""
+  with opened(request, t.settings["stall"] + 60) as answer:
+    heads(answer.headers)
+    for line in answer:
+      if line.startswith(b"data:"): yield line[5:].strip()
+
+
+def parted(read):
+  """What a model reads, as what its program gave, and what somebody said. These models take a result as data: gpt-6-luna went on as before in 8 of 8 tries when a person changed the plan there."""
+  data = [row for row in read if re.fullmatch(r"(?:reply|run|bash|read|write|kit|call|first|begin)\d+|turn|past|fault|kit .*", row[0])]
+  return data, [row for row in read if row not in data]
+
+
+@contextlib.contextmanager
+def seat(account):
+  """One of the requests that an account takes at once from all sessions of this machine. A kill lets go of it."""
+  most, told = int(account.given.get("at_once") or 0), False
+  if most: os.makedirs(os.path.dirname(account.path), mode=0o700, exist_ok=True)
+  while most:
+    for n in range(most):
+      file = open("%s.%d.seat" % (account.path, n), "a")
+      try:
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        break
+      except BlockingIOError: file.close()
+    else:
+      if not told: say(waits="%s takes %d at once, and others came first" % (account.name, most), until=None)
+      told = True
+      time.sleep(0.2)
+      continue
+    if told: say(waits="", until=None)
+    with file: yield
+    return
+  yield
+
+
+class Door(socketserver.ThreadingTCPServer): allow_reuse_address = daemon_threads = True  # HTTPServer asks DNS for the name of this machine: 30 s on a Mac that has none
+
+
+def answers(question):
+  """What a person writes back, which no log keeps."""
+  say(asks=question)
+  return sys.stdin.readline().strip()
+
+
+def keyed(given, page, key=""):
+  """An account with a key that a person makes on a page. It stands in a file of its own, or in the one that he names."""
+  if not key:
+    say(open="https://" + page, says="Make a key on this page")
+    key = answers("The key, or the file in which it stands")
+  if not key: raise Fault("person", "no key was given")
+  if not re.match(r"[~/.]", key):
+    path = os.path.join(HOME, "keys", re.sub(r"\W+", "-", given["name"]) + ".key")
+    save(path, key)
+    key = path
+  return dict(given, key={"file": key})
+
+
+def by_page(page, port=0):
+  """The code that a page gives once a person allows it there, and the proof that it was asked here. It comes to a port of this machine, or he pastes the address of the page that found nobody."""
+  proof, state, found = secrets.token_urlsafe(48), secrets.token_urlsafe(16), queue.Queue()
+
+  class Back(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_): pass
+    def do_GET(self):
+      self.send_response(200)
+      self.end_headers()
+      self.wfile.write(b"You can close this page and go back to furb.")
+      found.put(self.path)
+  try: server = Door(("127.0.0.1", port), Back)
+  except OSError: raise Fault("person", "another sign-in runs on port %d" % port)
+  back = "http://localhost:%d/auth/callback" % server.server_address[1]
+  challenge = base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b"=").decode()
+  threading.Thread(target=server.serve_forever, daemon=True).start()
+  threading.Thread(target=lambda: [found.put(line) for line in sys.stdin], daemon=True).start()
+  say(open=page(back, state, challenge), says="Allow furb on this page")
+  say(asks="When the browser stands on another machine: the address of the page that it cannot open")
+  until = time.time() + 900
+  while time.time() < until:
+    try: words = dict(urllib.parse.parse_qsl(found.get(timeout=1).strip().partition("?")[2]))
+    except queue.Empty: continue
+    if words.get("state", state) != state: continue
+    if "code" in words: return words["code"], proof, back
+    if "error" in words: raise Fault("person", "the page gave no sign-in: %s" % (words.get("error_description") or words["error"]))
+  raise Fault("person", "nobody signed in within 15 minutes")
