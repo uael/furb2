@@ -1,0 +1,5 @@
+settings: holds (18.4 s, 8 of processor)
+laws-7: holds (35.7 s, 15 of processor)
+inks: holds (1.3 s, 1 of processor)
+nightly: holds (21.1 s, 2 of processor)
+breaks-4: holds (39.6 s, 79 of processor)
