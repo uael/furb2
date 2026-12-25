@@ -1,0 +1,6 @@
+commands: holds (12.5 s, 23 of processor)
+states_seen: holds (17.8 s, 11 of processor)
+agents: holds (9.1 s, 17 of processor)
+reload: holds (22.3 s, 13 of processor)
+older: holds (8.7 s, 15 of processor)
+laws-2: holds (43.8 s, 21 of processor)
