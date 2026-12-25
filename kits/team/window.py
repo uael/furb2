@@ -18,6 +18,14 @@ def _queued(b):
   flow = live.get((b.agent, b.name))
   return bool(getattr(b, "heavy", False) and flow and flow.text.startswith("[waits for a place") and "\n[has its place]" not in flow.text)
 
+@once
+def _owns(): return {one["name"]: one.get("owns", []) for k in me.config["keys"] if k["key"] == "kits.team.experts" for one in k["value"] or []}
+@wrap("purpose")
+def _(below, agent):
+  """An expert is there for what it owns, whatever it was asked first."""
+  owns = _owns().get(agent)
+  return ", ".join(owns[:3]) + f" and {len(owns) - 3} more" * (len(owns) > 3) if owns else below
+
 @wrap("hides")
 def _twice(below, a): return below or getattr(a, "replaced", False)
 

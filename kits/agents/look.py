@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What happened since a moment: a few rows out of the logs, for a person who comes back. It only reads.
 
-stdin: {"since": "09:00" or seconds, "everywhere": false, "work": [[who, [what, ..]], ..], "wish": {"words", "state", "with", "result"}}. A since that is no moment, as "red door", seeks who has that work, in each session. {"gave": true} asks for the time of the last result of each agent, as JSON. It runs on the python3 of the machine, 3.9 on macOS."""
+stdin: {"since": "09:00" or seconds, "everywhere": false, "work": [[who, [what, ..]], ..], "wish": {"words", "state", "with", "result"}}. A since that is no moment, as "red door", seeks who has that work, in each session. {"gave": true} asks for the time of the last result of each agent, and {"for": [names]} what each of these was begun for, as JSON. It runs on the python3 of the machine, 3.9 on macOS."""
 import collections, concurrent.futures, datetime, json, os, pathlib, re, sqlite3, subprocess, sys, time
 
 MOST = 12
@@ -125,6 +125,47 @@ def results(own, now):
     except (OSError, ValueError, sqlite3.Error): pass  # one that cannot be read is not known, and nothing is said of it
   return got
 
+LEADS = re.compile(r"\s*(?:You are (?:now |from here on )?(?:an? |the |my )?(?:copy|fork)\b(?: of (?:the expert )?[\w-]+)?(?:,? named [\w-]+)?|From (?:him|her|me|it)|One (?:thing|work)\b[^:.\n]{0,60}:|(?:for |with )?one (?:thing|work)(?: alone)?:?|(?:part|item) \d+ of ask\d+[^:.]{0,30}:|of (?:your own|ask\d+)(?:[^:.\n]|\d:\d){0,70}:|are the expert of|that takes?|and|you|take|build|now|please|[,.:])(?=[\s,.:])\s*", re.I)
+
+MINE = re.compile(r"your (?:own )?(?:part|share|piece|rows?|work|task)\b[^:.]{0,40}:\s*", re.I)
+def parts(said, name=""):
+  """The sentences of a task, with neither what it quotes nor who the agent is, and of a path its last name."""
+  said = re.sub(r"[*`]+", "", re.sub(r"(?:~|\B)/(?:[\w.@-]+/)+([\w.@-]+)", r"\1", re.sub(r"(?m)\[[^\]\n]* asks: answer with .*|^>.*", "", str(said))))[:12000]
+  for one in re.split(r"(?<=[\w)][.?!;])\s+|\n+", re.sub(r"(?m)^\s*(?:[-+#]+|\d+[.)])\s+", "", said)):
+    one = re.sub(r"^(?:You )?are (?:now |not )?%s\b[.,:]*\s*" % re.escape(name), "", " ".join(one.split())) if name else " ".join(one.split())
+    while m := LEADS.match(one + " "): one = one[m.end():]
+    if one := one.rstrip(".;: "): yield one
+
+def purposes(asked):
+  """What each agent was begun for, out of {name: its first task}: the first sentence that no other of them was given too. One with none of its own has "", since what several share tells nobody apart."""
+  names = re.compile(r"\b(?:%s)\b" % "|".join(map(re.escape, sorted(asked, key=len, reverse=True)))) if asked else None
+  same = lambda one: "".join(sorted(re.findall(r"\w+", names.sub("", one))))
+  told = {name: [*parts(said, name)] for name, said in asked.items()}
+  count = collections.Counter(one for all_ in told.values() for one in {*map(same, all_)})
+  got = {}
+  for name, all_ in told.items():
+    own = [one for n, one in enumerate(all_) if count[same(one)] < 2 and (n < 6 or MINE.match(one))]  # far behind what all were told, only what is given to it alone says what it is for
+    own = [MINE.sub("", one) for one in own]
+    got[name] = first(". ".join(own[:1 + (len((own or [""])[0]) < 20)]), 160)  # a few words alone, such as the name of a wish, say nothing yet
+  return got
+
+def begun(own, names):
+  """What each of these agents was begun for: the first task that another gave it, or the first words of a person. "" where nobody asked it for anything yet."""
+  got, left = {}, set(names)
+  for log in [own / name / "log" for name in names] + sorted(own.glob("[!.]*/log")):  # one that has another name by now is found among all
+    if not left: break
+    try:
+      db = opened(log)
+      name, born = called(db, log)
+      if name not in left: continue
+      left.discard(name)
+      mine = ("ask", log.parent.name, name)
+      asked = [(row, json.loads(said)[3]) for row, key, said in db.execute("select row, key, said from entry where kind = 'ask' and key is not null and row > ? and undone is null order by row limit 20", (born,)) if key.split()[0] not in mine]
+      words = [(row, said[4]) for row, said in ((row, json.loads(said)) for row, said in db.execute("select row, said from entry where kind = 'message' and row > ? and undone is null order by row limit 20", (born,))) if said[1][:1] == "@"]
+      got[name] = min(asked[:1] + words[:1], default=(0, ""))[1]
+    except (OSError, ValueError, IndexError, sqlite3.Error): pass  # one that cannot be read is not known
+  return purposes(got)
+
 def home_of(room):
   """The folder in which a session works."""
   try: return pathlib.Path((room / "folder").read_text().strip())
@@ -174,6 +215,7 @@ def main():
   home = pathlib.Path(os.environ.get("FURB_HOME") or pathlib.Path.home() / ".furb")
   own = pathlib.Path(said.get("session") or os.environ.get("FURB_SESSION") or pathlib.Path(os.environ["TMPDIR"]).resolve().parents[1])
   if said.get("gave"): return print(json.dumps(results(own, now)))
+  if "for" in said: return print(json.dumps(begun(own, said["for"])))
   since = moment(said["since"], now)
   if since is None: return print(whose((home / "sessions").glob("[!.]*/[!.]*/log"), own, said["since"], now - 30 * 86400, now))
   rooms = collections.defaultdict(list)

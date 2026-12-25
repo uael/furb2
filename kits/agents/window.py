@@ -14,10 +14,21 @@ def made(name):
       if other["name"] in agents: agents[other["name"]]["by"] = other.get("by") or ""
   return one.get("by") or ""
 
+begun = {}  # what each agent was begun for, and when that was seen
+@once
+def unknown(): return [name for name in living() if not begun.get(name, ("",))[0] and me.now - begun.get(name, ("", -99))[1] > 60]
+@widget("purpose")
+def purpose(agent):
+  """What an agent is for, in the words of its first task, which its log knows."""
+  names = [] if agent in begun else unknown()
+  got = look(kit="agents", said={"for": living()}) if names else None
+  if got and "why" not in got: begun.update({name: (got.get(name, ""), me.now) for name in living()})
+  return begun.get(agent, ("",))[0]
+
 @tip("agent")
 def _(name):
   one, by = agents.get(name, {}), made(name)
-  return [(f"{name}  ", "bold"), (short_model(one.get("model")) or "no model", ""), (f"  started by {by}" if by not in ("", "main") else "", "dim"), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   click to open it" if name != view.agent else "", "faint")]
+  return [(f"{name}  ", "bold"), (f"{short(show('purpose', name) or '', 90)}   ".lstrip(), ""), (short_model(one.get("model")) or "no model", ""), (f"  started by {by}" if by not in ("", "main") else "", "dim"), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   click to open it" if name != view.agent else "", "faint")]
 
 @wrap("gave")
 def _(below, agent):

@@ -140,7 +140,20 @@ def results(home, program):
   want = {"main": NOW - 3 * 3600, "smith": NOW - 2 * 3600, "twin": 0}
   return "" if got == want else "%r and not %r" % (got, want)
 
+def begun(home, program):
+  """What each agent was begun for: the first task of another, or the first words of a person, and never what a copy has from its source."""
+  task = lambda ago, words: (ago, "ask", "main main.ask%d" % ago, ["ask1", "str", words, [], "main"])
+  log(home, "s1", "smith", [task(3, "You are a copy of main. Take the red door: paint it by noon. Then rest.\n[main asks: answer with str]"), task(2, "Hang the lamp")])
+  log(home, "s1", "twin", [task(3, "Dig the well"), (2, "ask", "main main.ask2", ["ask2", "str", "Read /work/one/doc/lamps.md whole", [], "main"])], born=1)
+  log(home, "s1", "cook", [(2, "message", None, ["@kid", "", "", "Sweep the yard"]), (1, "ask", "main main.ask3", ["ask3", "str", "Mow the lawn", [], "main"])]); log(home, "s1", "idle", [(1, "bash", None, ["bash", "ask1", "ls"])])
+  for name, rows in ("ash", "the bell"), ("elm", "the lock"): log(home, "s1", name, [(1, "ask", "main main.ask4", ["ask4", "str", "You are %s. Judge one piece with care.\nYour rows: %s" % (name, rows), [], "main"])])
+  spec = importlib.util.spec_from_file_location("look_begun", str(program)); made = importlib.util.module_from_spec(spec); spec.loader.exec_module(made)
+  got = made.begun(home / "sessions/s1", ["smith", "twin", "cook", "idle", "ash", "elm", "gone"])
+  want = {"smith": "the red door: paint it by noon", "twin": "Read lamps.md whole", "cook": "Sweep the yard", "idle": "", "ash": "the bell", "elm": "the lock"}
+  return "" if got == want else "%r and not %r" % (got, want)
+
 CASES = {
+  begun: [("if count[same(one)] < 2", "if count[same(one)] < 9"), ("while m := LEADS.match(one + \" \"): one = one[m.end():]", "pass"), ("words[:1], default", "words[:0], default"), ("is not null and row > ? and undone is null order by row limit 20", "is not null and ? >= 0 and undone is null order by row limit 20")],
   results: [("< now - 3600: continue", "< 0: continue"), ("*brought[:1]", "*brought[:0]"), ("kind = ? and row > ? and undone", "kind = ? and ? >= 0 and undone"), ("kind = 'named' and row > ?", "kind = 'named' and ? >= 0")],
   session: [("order by row\", (born,)): name = json.loads(said)[1]", "order by row\", (born,)): pass"), ("where at >= ? and row > ? and", "where at >= ? and ? >= 0 and"), ("where at >= ? and", "where ? > 0 and"), ('not in ("ask", ', "not in ("), ('str(said[2] or "@")[0] == "@"', "True"), ("rows.sort(key=lambda x: (-x[0], x[1]))", "rows.sort(key=lambda x: x[1])")],
   machine: [("append(one)\n    except (OSError, ValueError, sqlite3.Error) as no", "append(one)\n    except ZeroDivisionError as no"), ('"%s of %s" % (one["name"], place.name)', 'one["name"]'), ('if row[-1] != ":"', "if row"), (' and row.strip()[:1] != "|"', "")],

@@ -553,6 +553,20 @@ def begun_by(w):
   w.point(*w.find(r"tests +waiting for .*\ds")); w.until("script .*click to open it")
   assert "by main" not in w.text(), w.text()
 
-WINDOWS = {"begun_by": ("""if me.name == "main": await ask(str, "Prove it", await start_agent("tests"))
+def crowd_told(w):
+  """With ten agents the whole list says what one that rests is for, in the words of its task, and what each other one does now. ctrl+p finds one by such a word."""
+  w.resize(198, 50); w.until("to main +script"); w.type("/start_agent rose\r"); w.until("rose +idle"); w.type("@rose Water the beds\r"); w.until("It is wet")
+  w.type("go\r")
+  w.until(r"\d more, \d working"); w.rest(1)
+  w.press(*w.find(r"\d more, \d working")); w.until(r"rose +Water the beds"); w.until(r"hand2 +sleep 66 +\d+s"); w.until(r"hand8 +sleep 66 +\d+s")
+  w.type("\x10"); w.until("esc"); w.type("lawn"); w.until("Go to hand8.*Mow the lawn")
+  w.type("\r"); w.until("to hand8 +script")
+
+WINDOWS = {"crowd_told": ("""if me.name == "main":
+  await config("kits.agents.most", "0", place="session")
+  tasks = "Paint the red door", "Mend the gate", "Hang the lamp", "Dig the well", "Sweep the yard", "Oil the lock", "Fix the bell", "Mow the lawn"
+  await asyncio.gather(*[ask(str, words, await start_agent(f"hand{n}")) for n, words in enumerate(tasks, 1)])
+elif me.name == "rose": say("It is wet.")
+else: await bash("sleep 66")""", crowd_told), "begun_by": ("""if me.name == "main": await ask(str, "Prove it", await start_agent("tests"))
 elif me.name == "tests": await ask(str, "Make it", await start_agent("fixture"))
 else: await bash("sleep 66")""", begun_by)}

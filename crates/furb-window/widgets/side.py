@@ -62,10 +62,16 @@ def card(agent, how):
     else: time_ = f"no result {since(dry)}"
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
   if rank == 1 and on: first_, *more_ = pieces(says); says = [*shine(first_[0], "dim"), *more_]  # light on what he looks at alone, not work
-  called = short(agent, max(12, breadth() - 21)) if says else agent  # what it does or asks keeps its place beside a long name
-  if says[:1] == [("waiting for ", "dim")] and sum(len(p[0]) for p in says) > breadth() - 9 - len(over.deep + time_) - max(len(called), over.names): says = [("for ", "dim"), *says[1:]]  # the names matter more
-  if says: called = called.ljust(over.names)  # what each one does begins in one column
-  return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1], *[f"how {agent}"] * bool(sign[0].strip())), right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
+  ago_, time_ = time_, "" if (for_ := over.rest and rank == 3 and agent != me.first and show("purpose", agent)) else time_  # who opens the whole list seeks what one that rests is for, and what each other one does now
+  if for_: says = [(for_, "faint")]
+  room_ = breadth() - 6 - len(over.deep)
+  most_, column_ = min(24, room_ - len(time_) - 1), over.names * (room_ - over.names >= 16)  # what each one does begins in one column, where that leaves room for it
+  called = agent if len(agent) <= most_ else "…" + agent[1 - most_:]  # agents of one family differ at the end
+  left_, long_ = room_ - max(len(called), column_) - len(time_) - 3, lambda: sum(len(p[0]) for p in pieces(says))
+  if says[:1] == [("waiting for ", "dim")] and long_() > left_: says = [("for ", "dim"), *says[1:]]  # the names matter more
+  if long_() > left_ < 12: says, time_ = [], ago_  # a scrap says nothing: the tip has all of it, and the time still tells who works
+  if says: called = called.ljust(column_)
+  return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1], *[f"how {agent}"] * bool(sign[0].strip())), right=(time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
 
 @widget("accounts")
 def paid_by(wide):
@@ -201,7 +207,7 @@ def side():
   rows = cards if over.rest else [*shown_, *[None] * bool(rest_)]  # the last row stands for all others
   rows = show("ranks", rows) or rows  # a kit parts them, by rows of its own
   high = max(1, min(len(rows), most - over.rest))
-  over.names = min(max((len(c[0]) + 2 * (c[0] in (show("kept") or {})) for c in cards), default=0), wide - 25)  # of all
+  over.names = min(max((len(c[0]) + 2 * (c[0] in (show("kept") or {})) for c in cards), default=0), 24)  # of all
   over.first = max(0, min(over.first, len(rows) - high))
   under = len(rows) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)

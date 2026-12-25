@@ -39,6 +39,7 @@ A filter of `fork(keep=..)` runs once, in the source, so its fault stands at the
 | `/recap red door`: words that are no moment seek who has that work, in each session | 86. A word `about=` (60) |
 | A row says `no result 48m` after 20 minutes of work with no change, answer, word to a person or landing in its log | 85. What the window itself saw (45): it holds the past of one agent |
 | `/btw`: a copy answers and ends, the agent goes on, and nothing of it stays in the past | 88. The agent answers between two steps (40): it can turn the work |
+| What an agent is for, as the opened list, its tip and ctrl+p say it (`begun` of `look.py`): the first sentence of its first task that no other agent was given too, without who it is. The row of one that works or waits says what it does now, and its time alone where that has no room, since a bright name with nothing beside it tells no work. An expert is there for the paths that it owns | 88. The first sentence (45): of 14 agents of a real session four read `You go on with the work of the session of that name` and five the same quote of a person. A word that who begins one must write (55): those that stand have none |
 
 - `look.py` is asked while a machine is busy: no query goes over all rows of a log, whose one index beside its rows is `kind`, and what asks git goes side by side. One `min(at)` took a minute on a long session.
 - The table `call` of a log holds what is open. A question that somebody stopped has a row `stop` and none that says `done`.
