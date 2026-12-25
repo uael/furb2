@@ -123,14 +123,15 @@ def git(at, *words):
 
 
 def came(name=""):
-  """Where each installed kit came from, by its name: the repository, the commit that runs and the numbers that GitHub gave to it and to its owner."""
+  """Where each installed kit came from, by its name: the repository, the commit that runs, the newest one of the repository in it, and the numbers that GitHub gave to it and to its owner."""
   repos, got = home() / "repos", {}
   for link in sorted((home() / "kits").glob(name or "*")):
     if not link.is_symlink() or repos not in pathlib.Path(os.readlink(str(link))).parents: continue
     clone = repos / pathlib.Path(os.readlink(str(link))).relative_to(repos).parts[0]
     sha, at = (git(clone, "log", "-1", "--format=%H %ct").split(" ") + ["0"])[:2]
     from_ = re.sub(r"(\.git)?/*$", "", git(clone, "config", "remote.origin.url"))
-    got[link.name] = {"repo": from_[len(WEB) + 1:] if from_.startswith(WEB + "/") else from_, "sha": sha, "changed": int(at or 0), "id": int(git(clone, "config", "furb.repository") or 0), "owner": int(git(clone, "config", "furb.owner") or 0)}
+    branch = git(clone, "symbolic-ref", "-q", "HEAD") and git(clone, "merge-base", "HEAD", "@{upstream}")  # none at a version that he named, which stays
+    got[link.name] = {"repo": from_[len(WEB) + 1:] if from_.startswith(WEB + "/") else from_, "sha": sha, "changed": int(at or 0), "base": [branch, int(git(clone, "log", "-1", "--format=%ct", branch) or 0)] if branch else None, "id": int(git(clone, "config", "furb.repository") or 0), "owner": int(git(clone, "config", "furb.owner") or 0)}
   return got
 
 

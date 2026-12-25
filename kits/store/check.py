@@ -9,6 +9,7 @@ PLANTS = [
   ("a kit that is tried here is on for all", '  if place == "session": await config(f"kits.{name}.on", "no", place="mine")', '  if False: await config(f"kits.{name}.on", "no", place="mine")'),
   ("an agent says that a person read its page", 'if not (seen and hearer(asking.get()).who[:1] == "@"):', "if not seen:"),
   ("he said no and it comes", 'if why and not await ask(bool, why, to="@people"): raise', 'if why and await ask(bool, why, to="@people") is None: raise'),
+  ("he said no and what is new comes", 'if not await ask(bool, said.strip(), to="@people"):', 'if await ask(bool, said.strip(), to="@people") is None:'),
   ("a kit of this session runs in each session of the folder", "default = false", "default = true"),
   ("another session of the folder writes over it", 'folder, key = f"{await _here()}/{name}"', 'folder, key = f".furb/kits/{name}"'),
   ("a kit that came with furb loses its place", "if name in kits and not there and not stands:", "if False:"),
@@ -124,13 +125,13 @@ def moves(texts, Walk):
 
 def _comer(texts, Walk):
   """An agent beside a store that plays its part, with what then ran. what holds the question of the store and the answer of a person."""
-  w = Walk(texts, ["store"]); did, what = [], {"asks": "", "yes": True}
+  w = Walk(texts, ["store"]); did, what = [], {"asks": "", "yes": True, "news": "abc\nTake what is new in Hails?\n"}
   w.step("ask", "ask9", "int", "work", [])
   def runs(works=True):
     while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None):
-      name, (kind, _, words) = found; ours = kind == "bash" and next((one for one in ("asks", "uninstall", "install", "upgrade", "holds") if f"store.py {one}" in words[0]), "")
+      name, (kind, _, words) = found; ours = kind == "bash" and next((one for one in ("asks", "uninstall", "install", "news", "upgrade", "holds") if f"store.py {one}" in words[0]), "")
       did.append(" ".join(filter(None, map(str, words))) if kind == "config" else f"{kind} {words[0]}" if kind == "ask" else f"store {ours}" if ours else kind)
-      if ours: got = [0, what["asks"] if ours == "asks" else "hails is gone.\n" if ours == "uninstall" else "cloned\nhails from ada/hails\n"]
+      if ours: got = [0, what["asks"] if ours == "asks" else "hails is gone.\n" if ours == "uninstall" else what["news"] if ours == "news" else "hails is at abc.\n" if ours == "upgrade" else 'It takes the place of another.\n{"name": "hails", "title": "Hails", "sha": "abc", "date": "2026-12-01", "does": ["/hail"]}\n']
       elif kind == "ask": got = what["yes"]
       elif kind == "reload": got = "taken" + "\nnot taken: the kit hails: NameError: x" * (not works)
       elif kind == "config" and not words[1]: got = 'kits.hails.on = false  (h/furb.toml:5)\n    Greets\nkits.hails.size = 3  (h/furb.toml:6)\nkits.hails.way = "a"  (default)\n'
@@ -147,10 +148,10 @@ def comes(texts, Walk):
   w, did, what, do, _ = _comer(texts, Walk)
   comes_ = ["store asks", "store install", "kits.hails.on yes mine", "reload"]
   for code, runs, says, acts in (
-    ("install('ada/hails')", True, "The kit hails runs from now on", comes_), ("install('ada/hails')", False, "/upgrade hails takes a repaired one", comes_),
-    ("install('ada/hails', place='session')", True, "The kit hails runs in this session", ["store asks", "store install", "kits.hails.on no mine", "kits.hails.on yes session", "reload"]),
+    ("install('ada/hails')", True, "Hails is on, at abc of 2026-12-01. It adds /hail. It takes the place of another. /uninstall hails takes it away.", comes_), ("install('ada/hails')", False, "/upgrade hails takes a repaired one", comes_),
+    ("install('ada/hails', place='session')", True, "Hails is on in this session, at abc", ["store asks", "store install", "kits.hails.on no mine", "kits.hails.on yes session", "reload"]),
     ("install('ada/hails', place='project')", True, "and not in project", []),
-    ("upgrade('hails')", True, "What is new runs from now on", ["store upgrade", "reload"]), ("upgrade()", False, "the text before it runs on: the kit hails: NameError", ["store upgrade", "reload"]),
+    ("upgrade('hails')", True, "What is new runs from now on", ["store news", "ask @people", "store upgrade", "reload"]), ("upgrade()", False, "the text before it runs on: the kit hails: NameError", ["store news", "ask @people", "store upgrade", "reload"]),
     ("uninstall('hails')", True, "The kit hails is gone", ["store holds", "kits.hails.on no", "kits.hails", *[f"kits.hails.{key} default {place}" for key in ("on", "size") for place in ("session", "mine")], "store uninstall"])):
     if says not in (got := do(code, runs)) or did != acts: return f"{code} does {did} and not {acts}, and reads {got[-600:]}"
 
@@ -166,7 +167,17 @@ def asks_first(texts, Walk):
   did.clear(); w.command("/install ada/hails seen=abc"); runs()
   if did != ["store install", "kits.hails.on yes mine", "reload"]: return f"he read its page, and there ran {did}"
 
-SCENES = {"a kit of a repository comes and goes": comes, "the first kit of somebody waits for a yes": asks_first, "an agent makes a kit": makes, "a kit moves out of its session": moves, "off and on at once end in their order": in_turn}
+def news_first(texts, Walk):
+  """What is new in a kit runs after a person read it and said yes, also when an agent asks for it. With nothing new nobody is asked."""
+  w, did, what, do, runs = _comer(texts, Walk)
+  what["yes"] = False; got = do("upgrade('hails')")
+  if did != ["store news", "ask @people"] or "since a person said no" not in got: return f"he said no, there ran {did}, and it reads {got[-600:]}"
+  did.clear(); w.command("/upgrade hails"); runs()
+  if did != ["store news", "ask @people"]: return f"he said no to his own command, and there ran {did}"
+  what["news"] = "\nhails is at its newest commit, abc.\n"; got = do("upgrade()")
+  if did != ["store news"] or "newest commit" not in got: return f"nothing is new, there ran {did}, and it reads {got[-600:]}"
+
+SCENES = {"a kit of a repository comes and goes": comes, "the first kit of somebody waits for a yes": asks_first, "what is new in a kit waits for a yes": news_first, "an agent makes a kit": makes, "a kit moves out of its session": moves, "off and on at once end in their order": in_turn}
 
 def marks(w):
   """An agent adds a widget to the window of this session, changes it and takes it back, with no restart and with the draft in its place."""
@@ -216,6 +227,17 @@ def takes_one(w):
   assert not link.is_symlink() and [line for line in settings.read_text().split("\n") if line and line[0] != "["] == [line for line in was.split("\n") if line and line[0] != "["], settings.read_text()
   w.type("\x1b"); w.until(r"(?s)\A(?!.*Kits +\d+ found)"); assert "Could not read furb.toml" not in w.text(), w.text()
 
+def takes_newer(w):
+  """The page of a kit says when its repository holds a newer commit. A press shows what changes, and only his yes brings it."""
+  import shutil
+  w.resize(120, 44); hub, code = _hub(w, True), w.base / "home/kits/pocket/window.py"
+  w.type("/install someone/furb-pocket\r"); w.until("your first kit from someone"); w.until("enter"); w.type("\r"); w.until("Pocket is on, at"); w.until(r"\A(?s:.{0,400})POCKET stands")
+  hub.put("someone/furb-pocket", {"window.py": '@wrap("top")\ndef _(below): return column(below, text("POCKET " + "newer"))\n@key("f8")\ndef _(): "It opens the page"\n'}, "Say more at the top"); shutil.rmtree(w.base / "home/repos/.seen", ignore_errors=True)
+  w.type("/kits pocket\r"); w.until("Pocket +by someone +on"); w.type("\t"); w.until(r"Newer +\w{7} of "); w.shown("takes_newer_page")
+  w.type("u"); w.until("Take what is new in Pocket"); w.until("Say more at the top"); w.until("New in Pocket: f8"); w.shown("takes_newer"); assert "newer" not in code.read_text(), "it runs before he said so"
+  w.type("\r"); w.until("POCKET newer"); w.until("What is new runs from now on")
+  w.type("/kits pocket\r"); w.until("Pocket +by someone +on"); w.type("\t"); w.until(r"(?s)\A(?=.*Version +\w{7} of)(?!.*Newer +\w{7})"); assert "newer" in code.read_text()
+
 def by_pointer(w):
   """Before the first words the pointer alone chooses all in the row of the input: a project, in which a new session begins, then the model, its effort and the kits. A kit that he turns off is off in the session, and the words that he then sends are answered there."""
   import os, re, subprocess
@@ -232,10 +254,10 @@ def by_pointer(w):
   w.type("Paint the door\r"); w.until("Begun: Paint the door"); assert not re.search(r"\d+ kits", w.text()), f"the row still offers the kits:\n{w.text()}"
 
 BEGUN_ = 'said = [t[1] for t in history if t[0][:1] == "@"][-1]\nsay(f"Begun: {said}")'
-WINDOWS = {"by_pointer": (BEGUN_, by_pointer), "takes_one": (BEGUN_, takes_one), "finds_all": ("""mark = "@wrap('top')\\ndef _(below): return column(below, text('MARK one'))"
+WINDOWS = {"by_pointer": (BEGUN_, by_pointer), "takes_one": (BEGUN_, takes_one), "takes_newer": (BEGUN_, takes_newer), "finds_all": ("""mark = "@wrap('top')\\ndef _(below): return column(below, text('MARK one'))"
 clock = "@wrap('top')\\ndef _(below): return column(below, text('CLOCK two'))\\n@key('f7')\\ndef _(): return None"
 await make_kit('mark', window=mark)
 await make_kit('clock', window=clock, about='Tells the hour')
 say('both are ' + 'there')""", finds_all), "made_kit": ("def port(name):\n  'The port on which a service listens here.'\n  return bash(f'echo 4{len(name)}00 for {name}')\nawait make_kit('ports', port, about='Which service listens on which port')\nsay('it is ' + 'there')", made_kit), "marks": ("""mark = "@wrap('foot')\\ndef _(below): return column(below, text('MARK one'))"\nawait make_kit('mark', window=mark)
 say('it is ' + 'there')""", marks)}
-WINDOW_PLANTS = {"finds_all": ('" on=no" * (act == "off")', '""'), "by_pointer": ("""'yes' if act == 'on' else 'no'""", "'yes'"), "takes_one": ("""if "is gone" in str(said) and (p := Shelf.shown())""", "if False"), "made_kit": ("json.dumps(about or f'What", "json.dumps(f'What", "agent.py")}
+WINDOW_PLANTS = {"takes_newer": ('new["sha"] != from_["base"][0] and', "False and"), "finds_all": ('" on=no" * (act == "off")', '""'), "by_pointer": ("""'yes' if act == 'on' else 'no'""", "'yes'"), "takes_one": ("""if "is gone" in str(said) and (p := Shelf.shown())""", "if False"), "made_kit": ("json.dumps(about or f'What", "json.dumps(f'What", "agent.py")}

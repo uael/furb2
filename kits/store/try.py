@@ -49,6 +49,16 @@ class Place:
     assert ran.returncode == code and 'Traceback' not in ran.stderr and all(one in told for one in says), (words, ran.returncode, ran.stdout, ran.stderr)
     return ran.stdout
 
+  def renews(self, *words, code=0, says=()):
+    """/upgrade of a person who says yes to what he reads."""
+    ran = subprocess.run(self.words('news', *words), env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+    if ran.returncode == 0 and ran.stdout.split('\n')[0]:
+      after = subprocess.run(self.words('upgrade', *words, '--seen=' + ran.stdout.split('\n')[0]), env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+      ran.returncode, ran.stdout, ran.stderr = after.returncode, ran.stdout + after.stdout, after.stderr
+    told = ran.stderr if code else ran.stdout
+    assert ran.returncode == code and 'Traceback' not in ran.stderr and all(one in told for one in says), (words, ran.returncode, ran.stdout, ran.stderr)
+    return told
+
   def hub(self):
     """A GitHub of its own, with three kits of two makers."""
     hub = try_github.GitHub(self.base / 'hub')
@@ -70,8 +80,9 @@ class Place:
 
 
 def one_kit(at):
-  told = at.runs('install', at.commit('furb-kit-notes', {'kit.toml': KIT}), says=['keeps notes', 'first', 'Its program notes.py runs'])
-  assert told.splitlines()[-1].split()[0] == 'notes' and at.kits() == ['notes'] and (at.home / 'kits/notes/kit.toml').read_text() == KIT, (told, at.kits())
+  told = at.runs('install', at.commit('furb-kit-notes', {'kit.toml': KIT}), says=['Its program notes.py runs'])
+  one = json.loads(told.splitlines()[-1])
+  assert (one['name'], one['title'], len(one['sha'])) == ('notes', 'notes', 7) and at.kits() == ['notes'] and (at.home / 'kits/notes/kit.toml').read_text() == KIT, (told, at.kits())
   at.runs('install', str(at.base / 'ada/furb-kit-notes'))
 
 
@@ -96,8 +107,8 @@ def a_version(at):
   notes = at.commit('notes', {'kit.toml': KIT})
   at.git(notes, 'tag', 'v1')
   at.commit('notes', {'kit.toml': KIT + '# new\n'}, 'second')
-  at.runs('install', notes, '--version=v1', says=['first'])
-  at.runs('upgrade', says=['stays at'])
+  at.runs('install', notes, '--version=v1')
+  at.renews(says=['stays at'])
   assert (at.home / 'kits/notes/kit.toml').read_text() == KIT, 'another version stands there'
   at.runs('install', notes, '--version=-f', code=1, says=['is no version'])
 
@@ -116,9 +127,9 @@ def a_version_that_fits_not(at):
 def newer(at):
   notes = at.commit('notes', {'kit.toml': KIT})
   at.runs('install', notes)
-  at.runs('upgrade', 'notes', says=['is at its newest commit'])
+  at.renews('notes', says=['is at its newest commit'])
   at.commit('notes', {'kit.toml': KIT + '# new\n'}, 'second')
-  at.runs('upgrade', says=['new commits', 'second'])
+  at.renews(says=['Take what is new in notes?', '- second', '+# new', 'notes is at'])
   assert (at.home / 'kits/notes/kit.toml').read_text() == KIT + '# new\n', 'the old text stands there'
 
 
@@ -133,11 +144,11 @@ def a_change_of_yours(at):
   (here / 'own').write_text('new')
   for n, word in enumerate(('second', 'third'), 10):
     at.commit('notes', {'more': LONG.replace('line 10\n', 'theirs %d\n' % n)}, word)
-    at.runs('upgrade', says=[word, 'keeps your change in more'])
+    at.renews(says=[word, 'Your change in more stays on top'])
     said = (here / 'more').read_text()
     assert 'mine\n' in said and 'theirs %d\n' % n in said and (here / 'own').read_text() == 'new', said
   assert at.git(here, 'status', '--porcelain').split() == ['M', 'more', '??', 'own'] and at.git(here, 'log', '-1', '--format=%s') == 'third', at.git(here, 'status')
-  at.runs('upgrade', says=['is at its newest commit', 'keeps your change in more'])
+  at.renews(says=['is at its newest commit'])
 
 
 def a_change_taken_back(at):
@@ -147,7 +158,7 @@ def a_change_taken_back(at):
   (at.home / 'kits/notes/more').write_text(LONG)
   os.utime(str(at.home / 'kits/notes/more'), (1, 1))
   at.commit('notes', {'kit.toml': KIT + '# new\n'}, 'second')
-  assert 'keeps your change' not in at.runs('upgrade', says=['second']), 'a change that is gone is told'
+  assert 'stays on top' not in at.renews(says=['second']), 'a change that is gone is told'
 
 
 def the_same_lines(at):
@@ -158,8 +169,8 @@ def the_same_lines(at):
   here = at.home / 'kits/notes'
   (here / 'more').write_text('mine\n')
   was = at.git(here, 'rev-parse', 'HEAD')
-  at.runs('upgrade', 'notes', code=1, says=['the same lines as you in more', 'git merge origin/main'])
-  at.runs('upgrade', says=['notes: what is new changes', 'other has these new commits'])
+  at.renews('notes', code=1, says=['the same lines as you in more', 'git merge origin/main'])
+  at.renews(says=['notes: what is new changes', 'other is at'])
   assert ((here / 'more').read_text(), at.git(here, 'rev-parse', 'HEAD')) == ('mine\n', was), (here / 'more').read_text()
 
 
@@ -171,7 +182,7 @@ def his_own_commit(at):
   at.git(here, 'commit', '--quiet', '-am', 'of mine')
   (here / 'more').write_text(LONG.replace('line 3\n', 'mine\n').replace('line 17\n', 'written\n'))
   at.commit('notes', {'more': LONG.replace('line 10\n', 'theirs\n')}, 'second')
-  at.runs('upgrade', says=['second', 'keeps your change in more'])
+  at.renews(says=['second', 'Your change in more stays on top'])
   said, log = (here / 'more').read_text(), at.git(here, 'log', '--format=%s').split('\n')
   assert all(one in said for one in ('mine\n', 'written\n', 'theirs\n')) and {'of mine', 'second'} <= set(log) and at.git(here, 'status', '--porcelain') == 'M more', (said, log)
 
@@ -182,7 +193,7 @@ def written_anew(at):
   at.runs('install', notes)
   at.git(notes, 'commit', '--quiet', '--amend', '-m', 'another first')
   for _ in range(2):
-    at.runs('upgrade', 'notes', code=1, says=['git merge: '])
+    at.renews('notes', code=1, says=['git merge: '])
 
 
 def cut_short(at):
@@ -193,13 +204,13 @@ def cut_short(at):
   at.git(here, 'update-ref', 'MERGE_AUTOSTASH', at.git(here, 'stash', 'create'))
   at.git(here, 'checkout', '--quiet', '.')
   at.commit('notes', {'kit.toml': KIT + '# new\n'}, 'second')
-  at.runs('upgrade', code=1, says=['git stash apply'])
+  at.renews(code=1, says=['git stash apply'])
 
 
 def gone_upstream(at):
   at.runs('install', at.commit('kits', {'kits/one/kit.toml': KIT, 'more': 'a'}))
   at.commit('kits', {'kits/one/kit.toml': None}, 'second')
-  at.runs('upgrade', says=['one is no longer in its repository'])
+  at.renews(says=['one is no longer in its repository'])
 
 
 def uninstalls(at):
@@ -253,7 +264,7 @@ def another_version_over_a_commit(at):
 def a_clone_that_is_gone(at):
   at.runs('install', at.commit('notes', {'kit.toml': KIT}))
   shutil.rmtree(str(at.home / 'repos' / at.clones()[0]))
-  at.runs('upgrade', code=1, says=['is gone: uninstall'])
+  at.renews(code=1, says=['is gone: uninstall'])
   at.runs('uninstall', 'notes', says=['notes is gone'])
   assert at.kits() == [], at.kits()
 
@@ -302,7 +313,53 @@ def the_commit_that_he_saw(at):
   hub.put('someone/furb-pocket', {'pocket.js': 'another'}, 'second')
   at.runs('install', 'someone/furb-pocket', '--seen=' + saw[:12])
   assert at.git(at.home / 'kits/pocket', 'rev-parse', 'HEAD') == saw, 'code that he never saw runs'
-  at.runs('upgrade', says=['second'])
+  at.renews(says=['second'])
+
+
+def before_an_upgrade(at):
+  """He reads what is new before any of it runs: the commits, what the kit does now that it did not, and the lines. A commit that came after that waits for the next question."""
+  hub = at.hub()
+  at.runs('install', 'someone/furb-pocket')
+  here = at.home / 'kits/pocket'
+  text = (here / 'agent.py').read_text()
+  hub.put('someone/furb-pocket', {'agent.py': text + 'def wallet():\n  return 1\n', 'more.sh': 'true\n'}, 'Add a wallet')
+  said = at.runs('news', 'pocket', says=['Take what is new in Pocket?', '- Add a wallet `', 'New in Pocket: /wallet, the program more.sh.', '/someone/furb-pocket/compare/', '+def wallet():'])
+  assert (here / 'agent.py').read_text() == text and at.looks()['came']['pocket']['base'][0] != said.split('\n')[0], 'it runs before he said so'
+  hub.put('someone/furb-pocket', {'agent.py': 'third'}, 'third')
+  at.runs('news')
+  at.runs('upgrade', '--seen=' + said.split('\n')[0])
+  assert (here / 'agent.py').read_text() == text, 'a commit that he never read runs'
+  at.renews(says=['third'])
+  assert (here / 'agent.py').read_text() == 'third' and at.looks()['came']['pocket']['base'][0] == at.git(here, 'rev-parse', 'HEAD')
+
+
+def another_hand(at):
+  """A name at GitHub that leads to another repository or another owner by now brings nothing, and neither does one of which GitHub says nothing."""
+  hub = at.hub()
+  at.runs('install', 'someone/furb-pocket')
+  was = at.git(at.home / 'kits/pocket', 'rev-parse', 'HEAD')
+  number = hub.repos['someone/furb-pocket']['id']
+  for more, says in ({'id': 5}, 'is another repository by now'), ({'id': number, 'owner': 8}, 'is of somebody else by now'):
+    hub.put('someone/furb-pocket', {'pocket.js': str(more)}, 'theirs', **more)
+    at.renews(code=1, says=[says])
+  hub.down = 500
+  at.renews(code=1, says=['nobody can say whether someone/furb-pocket'])
+  assert at.git(at.home / 'kits/pocket', 'rev-parse', '@{upstream}') == was, 'it was fetched all the same'
+
+
+def too_old_a_furb(at):
+  """A kit for a newer furb than this one is not put in place, and the version that runs stays."""
+  furb = at.base / 'furb.py'
+  furb.write_text('#!%s\nimport os, pathlib\nfor one in pathlib.Path(os.environ["FURB_HOME"]).glob("kits/*/kit.toml"):\n  if "9.0" in one.read_text(): print("wrong\\n  %%s:1: it needs furb 9.0, and this is furb 0.5.0: x says how to get a newer one" %% one)\n' % sys.executable)
+  furb.chmod(0o755)
+  at.env['FURB_BIN'] = str(furb)
+  new = 'furb = "9.0"\n' + KIT
+  at.runs('install', at.commit('later', {'kit.toml': new}), code=1, says=['later is not installed: it needs furb 9.0, and this is furb 0.5.0'])
+  assert (at.kits(), at.clones()) == ([], []), (at.kits(), at.clones())
+  at.runs('install', at.commit('notes', {'kit.toml': 'furb = "0.1"\n' + KIT}))
+  at.commit('notes', {'kit.toml': new}, 'second')
+  at.renews(code=1, says=['notes runs on as it stands: it needs furb 9.0'])
+  assert '"0.1"' in (at.home / 'kits/notes/kit.toml').read_text(), 'the version that ran is gone'
 
 
 def no_github(at):
@@ -347,14 +404,14 @@ CASES = {
   a_kit_of_yours: [("if (link.exists() or link.is_symlink()) and not", "if False and not"), ("if name and name not in links:", "if False:")],
   a_version: [("git('checkout', '--quiet', version, at=clone)", "pass"), ("if stands_at(clone) == was:", "if False:"), ("if version.startswith('-'):", "if False:")],
   a_version_that_fits_not: [("git('checkout', '--quiet', was, at=clone)", "pass"), ("version and others and print(", "None and print(")],
-  newer: [("news and renew(clone, was, new)", "None")],
-  a_change_of_yours: [("'--ff-only', '--autostash', new", "'--ff-only', new"), ("mine and print('%s keeps", "None and print('%s keeps")],
+  newer: [("git('merge', '--quiet', '--ff-only', '--autostash', fits(clone, was, new), at=clone)", "pass")],
+  a_change_of_yours: [("'--ff-only', '--autostash', fits", "'--ff-only', fits"), ("' Your change in %s stays on top.' % ', '.join(mine) * bool(mine)", "''")],
   a_change_taken_back: [("git('update-index', '-q', '--refresh', at=clone, ok=(0, 1))", "pass")],
-  the_same_lines: [("written and joined(new, written, clone)", "None"), ("if faults and len(faults) == len(clones):", "if faults:")],
+  the_same_lines: [("written and joined(new, written, clone)", "None"), ("if faults and not asks and not rest:", "if faults:")],
   his_own_commit: [("ok=(0, 1)) != was:", "ok=(0, 1)) == '':")],
   written_anew: [("git('merge-base', '--fork-point', '@{upstream}', at=clone, ok=(0, 1)) != was", "git('rev-list', '@{upstream}..HEAD', at=clone)")],
   cut_short: [("  if cut:", "  if False:")],
-  gone_upstream: [("(KITS / one / 'kit.toml').exists() or", "True or")],
+  gone_upstream: [("if top + 'kit.toml' not in those:", "if False:")],
   uninstalls: [("if one != name and clone_of(link) == clone]", "if False]"), ("others or mine or shutil.rmtree", "True or shutil.rmtree")],
   a_commit_of_yours: [(" or git('log', '--oneline', 'HEAD', '--branches', '--not', '--remotes', at=clone)", "")],
   a_commit_at_a_version: [("'HEAD', '--branches', '--not'", "'--branches', '--not'"), (" or git('stash', 'list', at=clone)", "")],
@@ -364,6 +421,9 @@ CASES = {
   no_repository: [("if not re.fullmatch(r'[\\w.-]+/[\\w.-]+', repository):", "if False:"), ("if not folders:", "if False:"), ("if not re.fullmatch(r'\\w[\\w-]*', name, re.A):", "if False:")],
   the_first_of_a_maker: [("owner == look.MAKER or any(", "any("), ("git('config', key, number, at=part)", "pass"), ("== str(owner) for clone", "!= '' for clone")],
   the_commit_that_he_saw: [("if seen and not version:", "if False:")],
+  before_an_upgrade: [("if new not in those or not git(", "if not git("), ("if one not in before['does'])", "if False)")],
+  another_hand: [("if had and had != str(number):", "if False:")],
+  too_old_a_furb: [("if why := held_back(name, (folder / 'kit.toml').read_text()):", "if why := '':"), ("git('show', '%s:./kit.toml' % sha, at=installed(one)[one].resolve(), ok=(0, 128))", "''")],
   no_github: [("except (OSError, tarfile.TarError) as no:\n", "except ZeroDivisionError as no:\n"), ("except (OSError, tarfile.TarError) as no: got", "except ZeroDivisionError as no: got"), ("if no.code in (403, 429):", "if False:")],
   the_catalogue: [("    if old is None: raise\n    return old", "    raise"), ("if age < last: return old", "if False: return old"), ("except OSError: return {kit: files", "except OSError: return {} and {kit: files")],
   before_it_runs: [('for place, folder in ("session", session), ("project", project),', 'for place, folder in ("project", project), ("session", session),'), ('sha = those.pax_headers.get("comment", "")', 'sha = ""')],

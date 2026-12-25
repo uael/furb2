@@ -101,18 +101,23 @@ async def install(repository, kit="", version="", place="mine", seen=""):
   if not (seen and hearer(asking.get()).who[:1] == "@"):
     why = (await bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", "asks", repository, *[f"--kit={kit}"] * bool(kit)]), timeout=60)).strip()
     if why and not await ask(bool, why, to="@people"): raise Refused(f"{repository} is not installed, since a person said no")
-  said = (await _store("install", repository, kit and "--kit=" + kit, version and "--version=" + version, seen and "--seen=" + seen)).strip()
-  name = said.split("\n")[-1].split()[0]
+  *notes, last = (await _store("install", repository, kit and "--kit=" + kit, version and "--version=" + version, seen and "--seen=" + seen)).strip().split("\n")
+  one = json.loads(last); name = one["name"]
   if place == "session": await config(f"kits.{name}.on", "no", place="mine")  # its own kit.toml can turn it on for all
   await config(f"kits.{name}.on", "yes", place=place)
   if why := await _refused(name): raise Refused(f"The kit {name} is there and does not run: {why}\n/upgrade {name} takes a repaired one, and /uninstall {name} takes it away.")
-  return f"{said}\nThe kit {name} runs {'in this session' if place == 'session' else 'from now on'}. /uninstall {name} takes it away."
+  return " ".join([f"{one['title']} is on{' in this session' * (place == 'session')}, at {one['sha']} of {one['date']}.", *[f"It adds {', '.join(one['does'])}."] * bool(one["does"]), *notes, f"/uninstall {name} takes it away."])
 
 async def upgrade(name=""):
-  """Take the newest commit of an installed kit, or of each, and tell what changed. What you changed in it stays on top."""
-  said = await _store("upgrade", name)
-  if why := await _refused(name): raise Refused(f"{said.strip()}\nWhat is new does not run, so the text before it runs on: {why}")
-  return f"{said.strip()}\nWhat is new runs from now on."
+  """Take the newest commit of an installed kit, or of each, once a person has read what changes in it and said yes. What you changed in it stays on top."""
+  new, _, said = (await _store("news", name)).partition("\n")
+  if not new: return said.strip()
+  if not await ask(bool, said.strip(), to="@people"):
+    if hearer(asking.get()).who[:1] == "@": return "Nothing was taken, and what runs here stays as it is."
+    raise Refused("nothing was taken, since a person said no")
+  took = (await _store("upgrade", name, "--seen=" + new)).strip()
+  if why := await _refused(name): raise Refused(f"{took}\nWhat is new does not run, so the text before it runs on: {why}")
+  return f"{took}\nWhat is new runs from now on."
 
 async def uninstall(name):
   """Turn an installed kit off and take it away, with what its settings hold."""

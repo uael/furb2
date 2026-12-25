@@ -19,9 +19,9 @@ AGENT = 'def hail(who: str):\n  """Greet somebody."""\n  return "%s " + who\n'
 PLANTED = {
   'the kit is not turned on': ('  await config(f"kits.{name}.on", "yes", place=place)\n', ''),
   'it is told before the kit runs': ('  if why := await _refused(name): raise Refused(f"The kit {name} is there', '  if why := "": raise Refused(f"The kit {name} is there'),
-  'one that does not run is told as new': ('  if why := await _refused(name): raise Refused(f"{said', '  await reload()\n  if why := "": raise Refused(f"{said'),
-  'the clone stays old': ('await _store("upgrade", name)', 'await _store("holds", name)'),
-  'the kit is not taken away': ('  await _store("uninstall", name)\n', ''),
+  'one that does not run is told as new': ('  if why := await _refused(name): raise Refused(f"{took', '  await reload()\n  if why := "": raise Refused(f"{took'),
+  'the clone stays old': ('(await _store("upgrade", name, "--seen=" + new)).strip()', '"told"'),
+  'the kit is not taken away': ("(await _store('uninstall', name)).strip()", "f'{name} is gone.'"),
 }
 
 
@@ -41,10 +41,24 @@ def plays(s):
     if not holds:
       raise AssertionError(' '.join(map(str, seen))[:900])
 
+  def upgrade():
+    """/upgrade of a person, who says yes to what he reads."""
+    s.keys += 1
+    key, many = f'c{s.keys}', len(s.seen)
+    s.send({'key': key, 'to': '', 'command': '/upgrade hails'})
+    said = lambda: next((x['entry'] for x in s.seen[many:] if 'entry' in x and x['entry']['said'][0] == 'ask' and x['entry']['said'][2] == '@people'), None)
+    asked = s.wait('question of /upgrade', 60, said)
+    law('Take what is new in hails?' in asked['said'][4], 'the question', asked)
+    law((was := s.command('/hail ada')) == before[0], 'what is new runs before the yes', was)
+    s.send({'key': key + 'y', 'to': 'main', 'answer': f"ask{asked['row']}", 'value': True})
+    name = f"command{s.wait('its row', 60, lambda: next((x for x in s.seen if x.get('kept') == key), None))['row']}"
+    return s.wait('answer to /upgrade', 60, lambda: next((x['entry']['said'][4] for x in s.seen if 'entry' in x and x['entry']['said'][:2] == ['say', name] and x['entry']['said'][3] == name), None))
+
+  before = ['hello ada']
   s.open()
   commit('hello')
   got = s.command('/install %s' % notes)
-  law('The kit hails runs' in got, '/install', got)
+  law('hails is on, at' in got, '/install', got)
   law((got := s.command('/hail ada')) == 'hello ada', '/hail right after /install', got)
   s.wait('its verb after /install', WITHIN, lambda: 'hail' in s.can)
   s.end()
@@ -52,23 +66,25 @@ def plays(s):
   law((got := s.command('/hail ada')) == 'hello ada', '/hail after a kill', got)
   commit('good day')
   law((got := s.command('/hail ada')) == 'hello ada', 'a new commit runs before /upgrade', got)
-  got = s.command('/upgrade hails')
+  got = upgrade()
   law('runs from now on' in got, '/upgrade', got)
   law((got := s.command('/hail ada')) == 'good day ada', '/hail after /upgrade', got)
+  before = [got]
   mine = s.folder / 'h/kits/hails/agent.py'
   mine.write_text('def bye(who: str):\n  return "bye " + who\n\n\n' + mine.read_text())
   commit('good evening')
-  got = s.command('/upgrade hails')
-  law('keeps your change in agent.py' in got, '/upgrade over his change says', got)
+  got = upgrade()
+  law('Your change in agent.py stays on top' in got, '/upgrade over his change says', got)
   law((got := s.command('/hail ada')) == 'good evening ada', '/hail after /upgrade over his change', got)
+  before = [got]
   law((got := s.command('/bye ada')) == 'bye ada', 'his change after /upgrade', got)
   mine.write_text(AGENT % 'good evening')
   commit('broken', 'raise ValueError("%s")\n')
-  got = s.command('/upgrade hails')
+  got = upgrade()
   law('does not run' in got and 'broken' in got, '/upgrade to one that does not run', got)
   law((got := s.command('/hail ada')) == 'good evening ada', '/hail after a newer one that does not run', got)
   commit('good night')
-  law('runs from now on' in (got := s.command('/upgrade hails')), '/upgrade to the repaired one', got)
+  law('runs from now on' in (got := upgrade()), '/upgrade to the repaired one', got)
   law((got := s.command('/hail ada')) == 'good night ada', '/hail after the repair', got)
   law('hails' in (got := s.command('/install %s' % notes)), '/install once more', got)
   got = s.command('/uninstall hails')
@@ -78,7 +94,7 @@ def plays(s):
   law(not (s.folder / 'h/kits/hails').is_symlink() and [*(s.folder / 'h/repos').iterdir()] == [s.folder / 'h/repos/.lock'], 'its files stay', [*(s.folder / 'h/repos').iterdir()])
   law('no kit hails was installed' in (got := s.command('/uninstall hails')), '/uninstall of nothing', got)
   got = s.command('/run await install(%r)' % str(notes))
-  law('The kit hails runs' in got, 'install() of an agent', got)
+  law('hails is on, at' in got, 'install() of an agent', got)
   s.end()
 
 
@@ -101,7 +117,7 @@ def apart(s):
   scenes = lambda: check('-p', '3.15', 'python', '-B', 'xtask/check/kit.py', str(link), '--walks', '12')
   s.open()
   law('compact' not in s.can and 'kits.compact.limit' not in s.config, 'furb still holds the kit, so this proves nothing')
-  law('The kit compact runs' in (got := s.command('/install %s' % own)), '/install of a kit of furb', got)
+  law('is on, at' in (got := s.command('/install %s' % own)), '/install of a kit of furb', got)
   s.wait('its verb and its settings', WITHIN, lambda: 'compact' in s.can and 'kits.compact.limit' in s.config)
   s.command('/config kits.compact.limit 200000')
   s.wait('its setting', WITHIN, lambda: s.value('kits.compact.limit') == 200000)
@@ -136,7 +152,7 @@ def fails(name='', plays=plays):
   except AssertionError as why:
     return str(why)
   except Exception as why:
-    return 'it did not play: %s: %s' % (type(why).__name__, why)
+    return 'it did not play: %s: %s. The daemon said: %s' % (type(why).__name__, why, s.told())
   finally:
     if hasattr(s, 'daemon'):
       s.daemon.kill()

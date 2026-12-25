@@ -3,14 +3,15 @@
 
   store.py asks REPOSITORY [--kit=NAME]
   store.py install REPOSITORY [--kit=NAME] [--version=REV] [--seen=COMMIT]
-  store.py upgrade [NAME]
+  store.py news [NAME]
+  store.py upgrade [NAME] --seen=COMMIT,..
   store.py holds NAME
   store.py uninstall NAME
 
-The commit that runs is the one that the clone holds, so nothing changes before `upgrade`. One of these programs runs at a time. A clone with a change of yours is never thrown away.
+The commit that runs is the one that the clone holds, so nothing changes before `upgrade`, and that takes only a commit that `news` told: its first line names them, and what stands below it is for the person who decides. One of these programs runs at a time. A clone with a change of yours is never thrown away.
 `asks` prints what a person decides on before the first kit of somebody comes here, and nothing when one of his is here already. --seen is the commit that he looked at: a newer one waits for `upgrade`.
-The last line of `install` begins with the name of the kit."""
-import argparse, fcntl, json, os, pathlib, re, shlex, shutil, subprocess, sys, tarfile
+The last line of `install` is what stands there now, as JSON."""
+import argparse, fcntl, json, os, pathlib, re, shlex, shutil, subprocess, sys, tarfile, tempfile
 
 import look
 
@@ -31,9 +32,17 @@ def git(*words, at=None, ok=(0,)):
   return ran.stdout.strip()
 
 
-def about(folder):
-  found = re.search(r'^about\s*=\s*"(.*)"', (folder / 'kit.toml').read_text(), re.M)
-  return found.group(1) if found else 'it does not say what it is for'
+def held_back(name, toml):
+  """Why the furb of this session is too old for a kit, by its own words, or nothing. It is asked before the kit stands where a session would read it, since an older furb leaves such a kit off and its text of before does not run on."""
+  program = next((one for one in (os.path.join(os.environ.get('FURB_SESSION', ''), '.build/furb'), os.environ.get('FURB_BIN', '')) if os.path.isfile(one)), '')
+  if not program or not re.search(r'^furb\s*=', toml, re.M):
+    return ''
+  with tempfile.TemporaryDirectory() as home:
+    (pathlib.Path(home) / 'kits' / name).mkdir(parents=True)
+    (pathlib.Path(home) / 'kits' / name / 'kit.toml').write_text(toml)
+    said = subprocess.run([program, 'config'], cwd=home, env=dict(os.environ, FURB_HOME=home), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, timeout=30).stdout
+  found = re.search(r'kits/%s/kit\.toml:\d+: (it needs furb .*)' % re.escape(name), said)
+  return found.group(1) if found else ''
 
 
 def bare(name):
@@ -150,6 +159,8 @@ def install(repository, kit, version, seen):
       sys.exit('%s is no name for a kit: it takes letters, digits, _ and -' % name)
     if (link.exists() or link.is_symlink()) and not (link.is_symlink() and os.readlink(link) == str(folder)):
       sys.exit('a kit %s stands in %s already' % (name, link))
+    if why := held_back(name, (folder / 'kit.toml').read_text()):
+      sys.exit('%s is not installed: %s' % (name, why))
     KITS.mkdir(parents=True, exist_ok=True)
     link.is_symlink() or link.symlink_to(folder)
   except SystemExit:
@@ -159,12 +170,12 @@ def install(repository, kit, version, seen):
       git('checkout', '--quiet', was, at=clone)
     raise
   runs = re.search(r'^program\s*=\s*"(.*)"', (folder / 'kit.toml').read_text(), re.M)
-  print('%s\nfrom %s at %s' % (about(folder), address, git('log', '-1', '--format=%h of %as, %s', at=clone)))
   runs and print('Its program %s runs on this machine with your rights.' % runs.group(1))
   (OWN / name).is_dir() and print('It takes the place of the kit %s that comes with furb, until you uninstall it.' % name)
   others = beside(name, clone)
   version and others and print('%s now runs this version too, since one clone holds them.' % ', '.join(others))
-  print('%s stands in %s' % (name, link))
+  one, (sha, date) = look.told(name, look.standing(folder)), git('log', '-1', '--format=%h %as', at=clone).split()
+  print(json.dumps({'name': name, 'title': one['title'], 'sha': sha, 'date': date, 'does': one['does'][:8]}))
 
 
 def joined(new, mine, clone):
@@ -175,8 +186,8 @@ def joined(new, mine, clone):
   return tree
 
 
-def renew(clone, was, new):
-  """Moves a clone to the commit `new`, with what he committed there and what he only wrote on top of it."""
+def fits(clone, was, new):
+  """The commit that holds `new` and what he committed there, and what he only wrote, or why both do not go together. Nothing of the clone moves."""
   cut = git('rev-parse', '--quiet', '--verify', 'MERGE_AUTOSTASH', at=clone, ok=(0, 1))
   if cut:
     sys.exit('an upgrade was cut before it put your change back. In %s run git stash apply %s, then git update-ref -d MERGE_AUTOSTASH' % (clone, cut[:9]))
@@ -186,36 +197,104 @@ def renew(clone, was, new):
   git('update-index', '-q', '--refresh', at=clone, ok=(0, 1))  # a change that he took back has another time, and stash ends with 1 on it
   written = git('stash', 'create', at=clone)
   written and joined(new, written, clone)
-  git('merge', '--quiet', '--ff-only', '--autostash', new, at=clone)
+  return new
 
 
-def upgrade(name):
-  clones, faults = {}, []
+def same_hands(clone):
+  """Stops when the name of a repository leads to another one by now, or to another owner, since who has a name next is not who he trusted."""
+  repo = on_github(git('remote', 'get-url', 'origin', at=clone))
+  if not repo:
+    return
+  try:
+    now = numbers(repo)
+  except OSError as no:
+    sys.exit('nobody can say whether %s is still of the same person, so nothing was taken: %s' % (repo, no))
+  for what, key, number in zip(('another repository', 'somebody else'), ('furb.repository', 'furb.owner'), now):
+    had = git('config', key, at=clone, ok=(0, 1))
+    if had and had != str(number):
+      sys.exit('%s at GitHub is %s by now, so nothing was taken. What runs here stays as it is, and /uninstall takes it away' % (repo, what if key == 'furb.repository' else 'of ' + what))
+
+
+SHOWS = 60  # the lines of a change that a person reads in the question itself: more hides what he is asked
+
+
+def changes(clone, names, was, new):
+  """What is new, for a person who decides on it: the commits, what the kit does now that it did not, and the lines."""
+  said = [git('log', '--reverse', '--format=- %s `%h`', was + '..' + new, at=clone)]
+  for name in names:
+    folder = installed(name)[name].resolve()
+    top = '' if folder == clone.resolve() else str(folder.relative_to(clone.resolve())) + '/'
+    those = [one for one in git('ls-tree', '-r', '--name-only', new, '--', top or '.', at=clone).split('\n') if re.search(r'\.(toml|py|js|ts|sh|rb|swift)$', one)]
+    if top + 'kit.toml' not in those:
+      said.append('%s is no longer in its repository, so it runs no more after this.' % name)
+      continue
+    now, before = look.told(name, {one[len(top):]: git('show', '%s:%s' % (new, one), at=clone) for one in those}), look.told(name, look.standing(folder))
+    more = [*(one for one in now['does'] if one not in before['does']), *('the program ' + one for one in now['programs'] if one not in before['programs']), *(one.replace('commands', 'commands of the shell') for one in now['acts'] if one not in before['acts'])]
+    more and said.append('New in %s: %s.' % (now['title'], ', '.join(more)))
+  base = git('merge-base', was, new, at=clone, ok=(0, 1)) or was
+  lines, repo = git('diff', '--no-color', '--no-ext-diff', base, new, at=clone).split('\n'), on_github(git('remote', 'get-url', 'origin', at=clone))
+  told = git('diff', '--shortstat', base, new, at=clone)
+  said.append('%s. %s' % (told, '[All of it at GitHub](%s/%s/compare/%s...%s)' % (look.WEB, repo, base, new) if repo else 'All of it: `git -C %s diff %s %s`' % (clone, base[:9], new[:9])))
+  shown = '\n'.join(lines[:SHOWS])
+  fence = '`' * max(3, 1 + max(map(len, re.findall('`+', shown)), default=0))
+  return '\n\n'.join(said + ['%sdiff\n%s\n%s' % (fence, shown, fence)] + ['%d lines more stand there.' % (len(lines) - SHOWS)] * (len(lines) > SHOWS))
+
+
+def clones_of(name):
+  """Each clone with the names of its kits, or that of one."""
+  clones = {}
   for one, link in installed(name).items():
     clones.setdefault(clone_of(link), []).append(one)
-  for clone, names in clones.items():
-    names = ', '.join(names)
+  return clones.items()
+
+
+def news(name):
+  """Fetches what is new and takes none of it: a person reads it first."""
+  new, asks, rest, faults = [], [], [], []
+  for clone, names in clones_of(name):
     try:
       was = git('rev-parse', 'HEAD', at=clone)
       if stands_at(clone) == was:
-        print('%s stays at %s, the version that you named' % (names, was[:7]))
+        rest.append('%s stays at %s, the version that you named.' % (', '.join(names), was[:7]))
         continue
+      same_hands(clone)
       git('fetch', '--quiet', 'origin', at=clone)
-      new = git('rev-parse', '@{upstream}', at=clone)
-      news = git('log', '--format=  %h %s', was + '..' + new, at=clone)
-      news and renew(clone, was, new)
+      sha = git('rev-parse', '@{upstream}', at=clone)
+      if not git('rev-list', was + '..' + sha, at=clone):
+        rest.append('%s is at its newest commit, %s.' % (', '.join(names), sha[:7]))
+        continue
+      fits(clone, was, sha)
+      for one in names:
+        if why := held_back(one, git('show', '%s:./kit.toml' % sha, at=installed(one)[one].resolve(), ok=(0, 128))):
+          sys.exit('what is new waits, and %s runs on as it stands: %s' % (one, why))
+      asks.append((names, changes(clone, names, was, sha)))
+      new.append(sha)
+    except SystemExit as no:
+      faults.append('%s: %s' % (', '.join(names), no))
+  if faults and not asks and not rest:
+    sys.exit('\n'.join(faults))
+  titles = [look.told(one, look.standing(installed(one)[one]))['title'] for names, _ in asks for one in names]
+  print(','.join(new))
+  titles and print('Take what is new in %s?\n' % ' and '.join(filter(None, [', '.join(titles[:-1]), titles[-1]])))
+  print('\n\n'.join([*(('**%s**\n\n' % ', '.join(names) if len(asks) > 1 else '') + said for names, said in asks), *rest, *faults] or ['no kit was installed from a repository']))
+
+
+def upgrade(name, seen):
+  faults, those = [], seen.split(',')
+  for clone, names in clones_of(name):
+    try:
+      was = git('rev-parse', 'HEAD', at=clone)
+      new = '' if stands_at(clone) == was else git('rev-parse', '@{upstream}', at=clone)
+      if new not in those or not git('rev-list', was + '..' + new, at=clone):
+        continue  # another commit than the one that he read waits for the next question
+      git('merge', '--quiet', '--ff-only', '--autostash', fits(clone, was, new), at=clone)
       mine = git('diff', '--name-only', new, at=clone).split()
     except SystemExit as no:
-      faults.append('%s: %s' % (names, no))
+      faults.append('%s: %s' % (', '.join(names), no))
       continue
-    print('%s %s' % (names, 'has these new commits:\n' + news if news else 'is at its newest commit, ' + new[:7]))
-    mine and print('%s keeps your change in %s' % (names, ', '.join(mine)))
-    for one in names.split(', '):
-      (KITS / one / 'kit.toml').exists() or print('%s is no longer in its repository, so it runs no more: /uninstall %s' % (one, one))
-  if faults and len(faults) == len(clones):
+    print('%s is at %s.' % (', '.join(names), new[:7]) + ' Your change in %s stays on top.' % ', '.join(mine) * bool(mine))
+  if faults:
     sys.exit('\n'.join(faults))
-  # The others are newer now, so this is no failure of the whole.
-  print('\n'.join(faults) if faults else '' if clones else 'no kit was installed from a repository', end='\n' * bool(faults or not clones))
 
 
 def uninstall(name):
@@ -240,7 +319,10 @@ def main():
   one = each.add_parser('asks')
   one.add_argument('repository')
   one.add_argument('--kit', default='')
-  each.add_parser('upgrade').add_argument('name', nargs='?', default='')
+  for name in 'news', 'upgrade':
+    one = each.add_parser(name)
+    one.add_argument('name', nargs='?', default='')
+  one.add_argument('--seen', required=True)
   for name in 'holds', 'uninstall':
     each.add_parser(name).add_argument('name')
   given = vars(words.parse_args())
@@ -249,7 +331,7 @@ def main():
   with open(str(REPOS / '.lock'), 'w') as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     try:
-      {'asks': asks, 'install': install, 'upgrade': upgrade, 'holds': installed, 'uninstall': uninstall}[does](**given)
+      {'asks': asks, 'install': install, 'news': news, 'upgrade': upgrade, 'holds': installed, 'uninstall': uninstall}[does](**given)
     except (OSError, tarfile.TarError) as no:
       sys.exit('%s: %s' % (given.get('repository') or given.get('name') or 'the kits', no))
 
