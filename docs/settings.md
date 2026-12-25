@@ -10,6 +10,7 @@ You can say it to furb in your own words, open the form with `/config` or F6, ru
 
 | Setting | What it does | At the start |
 |---|---|---|
+| `at_once` | How many replies of agents ask a model at the same time in a session, such as 8, or also of one model or effort alone, such as "8, opus 3, */max 1". One above the number waits and goes on by itself, and an answer to your own words never waits. Empty is no bound |  |
 | `cheap` | The models for small work, such as ["haiku/low", "codex/gpt-6-luna"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names | `["haiku", "codex/gpt-6-luna/low"]` |
 | `close` | How many minutes the process of a session stays once nothing runs in it, no window looks on, no timer is set and no question waits for you. Nothing is lost: your next word or window begins it again. -1 lets it stay | `10.0` |
 | `memory` | How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short | `50.0` |
@@ -25,7 +26,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 
 | Kit | What it gives | At the start |
 |---|---|---|
-| [acp](#acp) | Other agents as models, such as acp/codex or acp/opencode/&lt;its model>: each works in the folder of the session with its own tools, and answers you. | on |
+| [acp](#acp) | Other agents as models, such as acp/codex or acp/opencode/&lt;its model>: each works in the folder of the session with its own tools, and answers you. | off |
 | [agents](#agents) | Agents beside yours, fresh or a copy of you: /graph draws them all, and one that waits long is asked whether that is right. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
 | [choose](#choose) | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
@@ -33,7 +34,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [codex](#codex) | The models of OpenAI, through your subscription of ChatGPT. | on |
 | [compact](#compact) | Shows how full the context of an agent is and what fills it, opens each part of what it reads, and compacts it when it grows too long: the agent chooses what stays. | on |
 | [copies](#copies) | Copies each session to a second disk or another machine while it works, so that one lost disk loses at most some minutes. | off |
-| [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
+| [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | off |
 | discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | off |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
@@ -85,7 +86,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.agents.long_wait` | After how many minutes of waiting an agent is asked. Each answer that brings nothing new doubles it, up to eight times | `15` |
 | `kits.agents.most` | How many agents that one agent began for its own work may owe it an answer at once. One more is refused, and consult() waits for a place. What a person begins does not count. 0 sets no bound | `6` |
 | `kits.agents.rest` | How many minutes after its last answer an agent that another agent began goes to rest: it leaves the list and the memory of this computer. Nothing of it is lost, and a word, an ask or a copy finds it as it was. The first agent of a session, one that a person began or talks with, and an expert stay. -1 lets each stay | `0` |
-| `kits.agents.scratch` | How many GB the scratch folder of an agent may hold. The agent reads once a day that it holds more, and a day later what nobody touched since goes, the oldest first, until it holds less. -1 sets no bound | `2` |
+| `kits.agents.scratch` | How many GB the scratch folder of an agent may hold. In it a build, or another folder that its program marks as a cache, goes once nobody used it for six hours. The agent reads once a day that it holds more, and a day later what nobody touched since goes, the oldest first, until it holds less. -1 sets no bound | `2` |
 
 ### choose
 
