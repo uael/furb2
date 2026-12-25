@@ -9,7 +9,7 @@ A check that was killed while git cloned into its folder left that folder, since
 # [tool.furb.gone]
 # when = "after"
 # builds = true
-# reads = ["xtask/check/scripted", "xtask/check/after.py", "kits/claude/claude.py", "kits/codex/codex.py", "kits/openai/openai.py"]
+# reads = ["xtask/check/scripted", "xtask/check/after.py", "xtask/check/land.py", "kits/claude/claude.py", "kits/codex/codex.py", "kits/openai/openai.py"]
 # ///
 import json, os, re, shutil, signal, subprocess, sys, time
 sys.dont_write_bytecode = True
@@ -96,6 +96,15 @@ def asked(base):
     shutil.rmtree(at)
   return wrong
 
+def begun():
+  """What is wrong with what a landing begins and hears only later, as its push: ended, it must not lie there as a dead process until then."""
+  import land
+  run, until = land.begun("echo", "said"), time.monotonic() + 10
+  while state := subprocess.run(["ps", "-o", "stat=", "-p", str(run.pid)], capture_output=True, text=True).stdout.strip():
+    if time.monotonic() > until: return f"10 s after its end what a landing began still stands as {state}"
+    time.sleep(0.05)
+  if (heard := land.heard(run, time.monotonic() + 5)) != (0, "said"): return f"a landing hears {heard} of what ended before it asked"
+
 def main():
   base, wrong = TMP / f"furb-gone/{os.getpid()}", []
   names = "stopped", "killed", "planted"
@@ -118,6 +127,7 @@ def main():
     if not lives([str(base / "planted")]): wrong.append("the control is not seen: a check that told nobody of its folder left nothing")
     elif said := old(base / "planted"): wrong.append(said)
     wrong += asked(base / "asked"); (base / "asked").rmdir()
+    if said := begun(): wrong.append(said)
   finally:
     for one in runs.values(): one.kill()
     for name in names: over([str(base / name)], True)

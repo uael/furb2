@@ -357,7 +357,10 @@ def looked(at, last, tell):
     else: tell(said if code in (0, 3) else f"the window was not judged: {said[-600:]}")
   return fault
 
-def begun(*command, **env): return subprocess.Popen(command, text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, **env})
+def begun(*command, **env):
+  run = subprocess.Popen(command, text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, **env})
+  threading.Thread(target=run.wait, daemon=True).start()  # the push ends minutes before anybody hears it, and lay there as a dead process of each landing
+  return run
 
 def heard(run, end):
   """How a trial ended and what it said. Past that moment it is ended with all that it began, and what it said until then stands."""
