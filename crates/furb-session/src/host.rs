@@ -965,8 +965,7 @@ impl Host {
         n += 1;
         name = format!("{plain}{n}");
       }
-      // A client that begins one by itself names a list too.
-      let model = if lists(&begin.model) { self.home.config.real(&begin.model, |_, _| Value::Null) } else { begin.model.clone() };
+      let model = if begin.model.is_empty() && source.is_none() { self.home.config.model() } else if lists(&begin.model) { self.home.config.real(&begin.model, |_, _| Value::Null) } else { begin.model.clone() };
       let first = self.birth((&name, &model, &begin.given), source)?;
       let log = self.folder.join(&name).join("log");
       let session = self.create(&name, Birth { made: &made, first: &first, source: "" }, source.map(|source| (source, row)))

@@ -348,7 +348,7 @@ pub enum Whom {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Begin {
-  /// Its model, or nothing for that of its source.
+  /// Its model, which can be the name of a list, or nothing for that of its source, and with no source for that of the settings.
   pub model: String,
   /// What it finds in `me.given`.
   pub given: Value,
