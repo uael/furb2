@@ -1,0 +1,101 @@
+# What broke before furb was built anew, and can break here again: each law with what holds it now. "" is a law that nothing holds yet, and check/wall.py counts these and names a holder that is gone.
+# engine, kit: a law with a planted fault. rust: a test. story: a play on the real program. year: a bound of check/year.py. bounds: check/bounds.py. shape: the fault cannot be written, for this reason.
+
+[lost]
+"An event and the calls that it made stand on the disk in one step, before anybody is told" = "rust: a_step_stands_whole_and_an_open_call_ends_once"
+"A kill at any moment loses nothing and does nothing twice" = "story: never-lost.kill"
+"What a person says stands there once and in its order, whatever is cut around it" = "story: never-lost.once"
+"What a person typed outlives a redraw, a newer build and a lost daemon" = "story: comes-back.links"
+"A message of a person that waited is read once the agent goes on" = "story: pauses.words"
+"No compact drops an open ask, or the last words of people" = "kit: Of the words of people the newest stay"
+"A file is replaced whole or not at all" = ""
+"A write replaces only what its Text was made from, and the loser of two is told" = "engine: A write shows what the program does not spell"
+"A write takes nothing of a change at other lines away" = ""
+"A write through a link goes to the file that it names, and a killed one leaves no hidden copy" = ""
+"A log that is damaged is set aside under a name that is told, and its session opens from the copy" = "story: gets-it-back.damaged"
+"A log of a version that this furb does not know is refused, and stays as it is" = ""
+"Two windows of one person keep both drafts" = ""
+"One program at a time packs the objects of git in a folder" = ""
+
+[taken-for-nothing]
+"A command whose supervisor was killed ends as lost, and never as an empty output" = "story: gets-going.down"
+"A command that began is taken up, and never begun again" = "story: never-lost.kill"
+"A reply whose provider ended before it did is a fault, and is asked again" = "story: any-model.cut"
+"A reply that breaks off is told, and what stood whole in it ran once" = "engine: A reply that breaks off is told and asked for again"
+"A pipe whose first part fails is told as failed" = ""
+"A saved memory that the disk changed is thrown away, and the log makes it again" = "story: never-lost.same"
+"A file of settings that is torn, as in the middle of an edit, changes nothing and is named" = "story: sets-it.wrong"
+"A kit that cannot be read leaves out that kit alone and is named" = "story: gets-going.kit-gone"
+
+[stands-still]
+"One place asks a model, and an open ask with nothing that runs is asked" = "engine: An answer has the type of its ask"
+"A program that waits for itself, or a ring of them, is told" = "engine: A wait for nothing is told"
+"A result that nobody awaited wakes the agent" = "engine: A call that nobody awaits wakes the agent at its end"
+"An agent that gets nowhere asks a person" = "engine: Replies with nothing new end in a question"
+"A wait names what it waits for, since when and who can act" = "story: gets-going.names"
+"Who waits for an answer gets it, however often the daemon begins anew, or hears why none comes" = "story: arrives-once.pipe"
+"A question to another agent reaches it, and its answer or its stop comes back" = "story: hands-on.writes"
+"What waits at a limit goes on by itself once a model opens" = "story: accounts.full"
+"The clock of an agent that rests moves, and nothing asks for the same moment twice" = "year"
+
+[older-and-newer]
+"Three builds take over in turn while programs, commands and replies run, and nothing is cut" = "story: never-lost.newest"
+"A furb that does not serve gives way to the one before, with no session lost" = ""
+"What crosses into a new memory is there, and what cannot is named" = "engine: What is bound and what is unread crosses into the next heap"
+"No furb is taken away that still runs, nor its texts" = ""
+"What was compiled from one interpreter never runs for another one" = "shape: its file bears the name of its bytes and of the settings of the compiler"
+
+[twice]
+"A key counts once, also after a kill" = "story: arrives-once.script"
+"A stopped command does not run after a kill" = "story: arrives-once.stop"
+"A stop ends what it names, and nothing beside it" = "story: stops.only"
+"A reply that came whole is never paid again" = "story: any-model.cut"
+"No statement of a reply runs twice when the next account takes it over" = "story: accounts.next"
+
+[same-again]
+"The same events make the same agent" = "engine: The same events make the same agent"
+"The interpreter has no clock, no file and no chance of its own" = "shape: exports.rs gives it the time and the seed of the event, and no other door"
+"The past grows only at its end, so the beginning that the model has stays paid" = "engine: The past grows only at its end"
+"What a model reads is what its request held, and no list beside it says so" = "rust: what_a_model_read_is_folded_from_its_requests"
+"Random orders of all events keep every law" = "engine: A person is heard at each moment"
+
+[grows]
+"The past after a compact, what crosses into a new memory and the log that a start plays stay within a bound for a year" = "year"
+"A step has a bound of work" = "rust: a_program_with_no_end_is_cut_by_its_count"
+"A program without end is stopped alone, and costs the session no furb" = "story: gets-going.endless"
+"A command cannot take the memory of the machine, nor fill its disk, also with what it left running" = ""
+"What a command leaves running keeps its bounds, and is told" = ""
+"A client that does not read cannot fill the memory of the daemon" = ""
+"No agent of many holds a memory while it rests" = ""
+"What is old goes by its age, and never what a person said" = ""
+"A window that opens reads what it shows, and no other past" = "story: never-lags.opens"
+
+[strangers]
+"What a cloned folder sets counts only once the person said yes to it" = ""
+"No setting of a cloned folder sends a key anywhere" = ""
+"No key goes into what a compact keeps" = "kit: No key goes into what it keeps"
+"A text of furb is open to its owner alone, also while it is written" = ""
+"A right that is taken away ends what it began" = ""
+
+[half]
+"A kit that is off leaves no verb, no hook and no job" = "engine: A kit brings verbs and hooks, and takes all back"
+"An agent that ends leaves no command and no asker behind" = ""
+"What an agent began to do for one answer ends with it" = "kit: One that is consulted begins, answers and ends"
+"A second stop ends a program that catches everything" = ""
+"A person is answered beside a reply that runs" = "engine: A person is answered beside a reply"
+"A pause survives a kill, and a stop ends what is paused" = "story: pauses.kill"
+
+[outside]
+"A path that is too long for a socket still serves" = ""
+"What a tool of a maker adds by itself is seen on a stand-in" = ""
+"A signal gives the terminal back as it was" = "story: comes-back.shell"
+"No text can send a command to the terminal" = "rust: no_text_can_send_a_command_to_the_terminal"
+"Each command of a person finds the programs that his shell finds" = "story: first-minutes.shell"
+
+[false-green]
+"Each law of the engine and of a kit has a planted fault that it must see" = "shape: law() and prove() take none without one"
+"A play is red on a furb with nobody in it" = "shape: check/wall.py --deaf"
+"A bound counts every file, and moves alone, never in the commit that needs it" = "bounds"
+"A red play is played again before it counts, so load makes none" = "shape: check/wall.py plays it once more"
+"Others get a furb only once its daemon, its window and an answer came" = ""
+"What runs only on Linux is built and played there with each push" = ""
