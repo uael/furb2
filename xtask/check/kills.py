@@ -298,7 +298,8 @@ class Session:
 
   def meets(self):
     """The kill of the control: while a command of the task runs, since 60 by chance took 240 s on a machine of 4 cores and met none that ended unheard."""
-    self.until("command of the task", 60, lambda: self.rows("select 1 from call join entry on entry.row = call.row where entry.kind = 'bash' and entry.said like '%>> out.txt%'"))
+    of_task = "select call.name from call join entry on entry.row = call.row where entry.kind = 'bash' and entry.said like '%>> out.txt%'"
+    self.until("command of the task", 60, lambda: any((self.place / f"main/jobs/{name}/claim").exists() for name, in self.rows(of_task)))  # a call with no claim runs nothing yet, and a kill there leaves nothing that ends
     self.end()
 
   def plant(self):
@@ -442,7 +443,7 @@ def main():
   again = f"Its moments again: python3 xtask/check/kills.py {'--plant ' * plant}{kills} {seed} {many}"
   # Each name is a kind of call of the engine. To begin an agent is a "talk" too, and the name that it had before could never be met.
   unseen = {"bash", "reply", "write", "read", "reload", "talk", "no call", "a shut socket", "a build that begins"} - {what for what, n in during.items() if n}
-  if kills < 500 and unseen: print(f"none met {sorted(unseen)}, and only 500 kills or more are judged by that"); unseen = set()  # on a machine that is full most of 80 come at a start
+  if kills < 500 and unseen and not plant: print(f"none met {sorted(unseen)}, and only 500 kills or more are judged by that"); unseen = set()  # on a machine that is full most of 80 come at a start
   if not plant and unseen: wrong.append(f"no kill met {sorted(unseen)}")
   if plant:
     missed = [m for s in all_ for m in getattr(s, "missed", ["the texts: no session came to its end"])]
