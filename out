@@ -1,0 +1,7 @@
+install: holds (59.3 s, 60 of processor)
+laws-3: holds (63.9 s, 13 of processor)
+lives: holds (66.4 s, 13 of processor)
+apart: holds (3.6 s, 2 of processor)
+pages: holds (4.1 s, 1 of processor)
+states_seen: holds (17.1 s, 11 of processor)
+kills: holds (22.3 s, 49 of processor)
