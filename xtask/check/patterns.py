@@ -5,7 +5,7 @@ Each text in the code that is a pattern is played, with and without re.S, on tex
 # requires-python = "==3.14.*"
 # [tool.furb.patterns]
 # when = "commit"
-# reads = ["crates/furb-window/widgets", "kits/*/window.py"]
+# reads = ["crates/furb-client/widgets", "kits/*/window.py"]
 # ///
 import ast, multiprocessing, pathlib, re, signal, sys, warnings
 from concurrent.futures import ProcessPoolExecutor
@@ -42,7 +42,7 @@ def patterns(text):
 
 warnings.simplefilter("ignore")
 if not slow(r"""say\((\"\"\"|\')(?:\\.|(?!\1).)*\1"""): sys.exit("FAULT the control is not seen: a pattern that takes a backslash in two ways")
-files, seen, faults = [*root.glob("crates/furb-window/widgets/*.py"), *root.glob("kits/*/window.py")], {}, []
+files, seen, faults = [*root.glob("crates/furb-client/widgets/*.py"), *root.glob("kits/*/window.py")], {}, []
 for path in sorted(files):
   for line, form in patterns(path.read_text()):
     seen.setdefault(form, (path, line))

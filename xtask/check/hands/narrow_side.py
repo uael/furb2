@@ -1,7 +1,7 @@
 from hands import Hand, W
 import json, re
 
-SIDE, DOORS = "crates/furb-window/widgets/side.py", "crates/furb-window/widgets/window.py"
+SIDE, DOORS = "crates/furb-client/widgets/side.py", "crates/furb-client/widgets/window.py"
 
 def begins(h):
   """A program of two lines whose second one runs a command."""

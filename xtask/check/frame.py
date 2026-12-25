@@ -45,15 +45,15 @@ def begun(lines, tree):
   tree = pathlib.Path(tree)
   sys.modules["_furb"] = types.SimpleNamespace(library=lambda name: None)
   sys.modules["kernel"] = kernel = types.ModuleType("kernel")
-  exec(compile((tree / "crates/furb-agent/interpreter/kernel.py").read_text() + (tree / "crates/furb-window/widgets/kernel.py").read_text(), "kernel", "exec"), kernel.__dict__)
-  own = sorted((p for p in (tree / "crates/furb-window/widgets").glob("*.py") if p.name not in ("kernel.py", "window.py")), key=lambda p: (p.name != "widgets.py", p.name))
+  exec(compile((tree / "crates/furb-agent/interpreter/kernel.py").read_text() + (tree / "crates/furb-client/widgets/kernel.py").read_text(), "kernel", "exec"), kernel.__dict__)
+  own = sorted((p for p in (tree / "crates/furb-client/widgets").glob("*.py") if p.name not in ("kernel.py", "window.py")), key=lambda p: (p.name != "widgets.py", p.name))
   kits = [p for p in sorted(tree.glob("kits/*/window.py")) if tomllib.loads((p.parent / "kit.toml").read_text()).get("default")]
-  kernel.begin((tree / "crates/furb-window/widgets/window.py").read_text(), [["furb", "".join(f"\x0c{p.name}\n{p.read_text()}" for p in own)], *[[p.parent.name, p.read_text()] for p in kits]], {})
+  kernel.begin((tree / "crates/furb-client/widgets/window.py").read_text(), [["furb", "".join(f"\x0c{p.name}\n{p.read_text()}" for p in own)], *[[p.parent.name, p.read_text()] for p in kits]], {})
   furb, now, rows = kernel.furb, [time.time(), 0], [json.loads(line.partition(b" ")[2]) for line in open(lines, "rb") if b"{" in line]
   def step(*events, far=0.12):
     now[:] = now[0] + far, now[1] + 1
     began = time.process_time(); kernel.step(json.dumps([*now, events])); return (time.process_time() - began) * 1000
-  own = sorted((p for p in (tree / "crates/furb-window/widgets").glob("*.py") if p.name not in ("kernel.py", "window.py")), key=lambda p: (p.name != "widgets.py", p.name))
+  own = sorted((p for p in (tree / "crates/furb-client/widgets").glob("*.py") if p.name not in ("kernel.py", "window.py")), key=lambda p: (p.name != "widgets.py", p.name))
   step(["open", {"id": "x", "session": "x", "folder": "~/room", "offset": 0, "width": 200, "height": 57, "opened": "", "anew": False, "far": False, "words": []}, None])
   furb.seen.update({row["seen"]: {"at": 0, "got": []} for row in rows if "seen" in row})
   return furb, step, rows
@@ -86,7 +86,7 @@ def more(lines, new, before, what):
   (path, name), (cost, line) = max(now.items(), key=lambda one: one[1][0] - was.get(one[0], (0, 0))[0])
   old = was.get((path, name), (0, 0))[0]
   print(json.dumps({"path": path, "name": name, "line": line, "new": cost, "before": old} if cost > 1.2 * old + 0.05 else None))
-PLACES = {"window": "crates/furb-window/widgets/window.py", **{p.name: f"crates/furb-window/widgets/{p.name}" for p in (ROOT / "crates/furb-window/widgets").glob("*.py") if p.name not in ("window.py", "kernel.py")}}
+PLACES = {"window": "crates/furb-client/widgets/window.py", **{p.name: f"crates/furb-client/widgets/{p.name}" for p in (ROOT / "crates/furb-client/widgets").glob("*.py") if p.name not in ("window.py", "kernel.py")}}
 
 def play(lines, tree=ROOT):
   furb, step, rows = begun(lines, tree)

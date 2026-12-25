@@ -9,7 +9,7 @@ def forth(w):
   ready = w.base / "ready"; one = ready.resolve()
   def lands(word):
     new = one.with_name(word); shutil.copytree(one, new)
-    path = new / "crates/furb-window/widgets/widgets.py"; text = path.read_text()
+    path = new / "crates/furb-client/widgets/widgets.py"; text = path.read_text()
     assert (old := '("@", "files", "type @")') in text, "the foot has no such words, so this proves nothing"
     path.write_text(text.replace(old, f'("@", "{word}", "type @")'))
     if word == "deeds": (fresh := new / "kits/fresh").mkdir(); (fresh / "kit.toml").write_text('about = "of the newest alone"\n[settings.loud]\nabout = "how loud"\ndefault = 1\ntype = "number"\n'); (fresh / "agent.py").write_text('"""fresh: of the newest alone."""\n')

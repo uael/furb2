@@ -43,7 +43,7 @@ This folder is a copy of the repository of furb for you alone. AGENTS.md says wh
 2. Write xtask/check/cases/{name}.py: one function `{name}(s)` that plays the fault on the real program, as the cases in xtask/check/breaks.py do. Its first line
    says in one sentence what went wrong for a person or an agent. law() must break in it on the text of now, by what the session does and never by a
    text of the code. `law`, `json`, `time` and `os` are bound in it. Run it with: FURB={furb} FURB_ROOT=$PWD python3 -B xtask/check/breaks.py {name}
-3. Repair the cause for its whole class, with the least code, in crates/furb-agent/text/, crates/furb-window/widgets/, crates/furb-agent/interpreter/kernel.py, kits/ or crates/. The checks and all other
+3. Repair the cause for its whole class, with the least code, in crates/furb-agent/text/, crates/furb-client/widgets/, crates/furb-agent/interpreter/kernel.py, kits/ or crates/. The checks and all other
    files are those of your judge: a change of them is refused. Only a change in crates/ needs a build: cp -Rc {root}/target target once, then
    cargo build -q -j 4 -p furb, and FURB=$PWD/target/debug/furb in the line above.
 4. Leave the change in this folder with no commit, and answer with one line for its commit, such as "fix: ...", that says what changes for a person.'''
@@ -112,7 +112,7 @@ TOLD = re.compile(r"\A(A task raised that nobody awaits:\n|Your program caught t
 
 def file_of(name):
   """Where the text stands that a traceback calls by this name, or nothing when it is none of furb."""
-  known = {"furb": "crates/furb-agent/text/engine.py", "kernel": "crates/furb-agent/interpreter/kernel.py", "window": "crates/furb-window/widgets"}
+  known = {"furb": "crates/furb-agent/text/engine.py", "kernel": "crates/furb-agent/interpreter/kernel.py", "window": "crates/furb-client/widgets"}
   return known.get(name) or (f"kits/{name}" if re.fullmatch(r"\w+", name) and (ROOT / "kits" / name).is_dir() else "")
 
 def told_in(text):

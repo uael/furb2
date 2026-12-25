@@ -14,7 +14,7 @@ furb-config = { workspace = true }
 furb-machine = { workspace = true }
 furb-protocol = { workspace = true }
 furb-session = { workspace = true }
-furb-window = { workspace = true }
+furb-client = { workspace = true }
 clap = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

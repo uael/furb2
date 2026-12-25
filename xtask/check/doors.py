@@ -151,10 +151,10 @@ def main(names=()):
     sys.exit("\n".join(f"FAULT {one}" for one in bad) or print(f"{len(names)} commands of a window through {len(DOORS)} doors, 0 faults"))
   bad = [f"no case here for /{name} of a window" for name in OWN if name not in CASES] + [f"no window has /{name}" for name in CASES if name not in OWN]
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-root-", dir="/tmp")).resolve())
-  for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
-  code = (base / "crates/furb-window/widgets/window.py").read_text()
+  for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
+  code = (base / "crates/furb-client/widgets/window.py").read_text()
   if HEARS not in code: bad.append("the place of the control is gone")
-  (base / "crates/furb-window/widgets/window.py").write_text(code.replace(HEARS, HEARS + " if False"))
+  (base / "crates/furb-client/widgets/window.py").write_text(code.replace(HEARS, HEARS + " if False"))
   # All at once, each in a process of its own: a window of xtask/check/window.py reads for all others of its process, and two threads would read one terminal.
   once = subprocess.Popen([sys.executable, "-B", "xtask/check/commands.py"], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
   with multiprocessing.Pool(6) as pool:

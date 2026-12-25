@@ -1,6 +1,6 @@
 from hands import Hand
 
-DOORS = "crates/furb-window/widgets/window.py"
+DOORS = "crates/furb-client/widgets/window.py"
 
 def gone_view(change):
   """A view of an older version whose name stands for a mere function now does not come back: it would draw nothing and take each key, also after each restart."""

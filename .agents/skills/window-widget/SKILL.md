@@ -1,12 +1,12 @@
 ---
 name: window-widget
-description: Use before you write or change code of the window of furb, such as crates/furb-window/widgets/*.py or the window.py of a kit, for a widget, a view, a row, a key, a press, a menu, a tip, a command, a dialog or a state that outlives a restart.
+description: Use before you write or change code of the window of furb, such as crates/furb-client/widgets/*.py or the window.py of a kit, for a widget, a view, a row, a key, a press, a menu, a tip, a command, a dialog or a state that outlives a restart.
 ---
 
 # A widget of the window
 
 Read `window` first for what it should look like, and see each change by `window-judge`.
-`ran/window.py` in the folder of this skill is a whole view in some 85 lines, with each door that a view needs. Read it before you write one, and begin a view from a copy of it. `furb://kits/README.md` lists every door, part, event and node. Read the function that you call in `crates/furb-window/widgets/window.py`.
+`ran/window.py` in the folder of this skill is a whole view in some 85 lines, with each door that a view needs. Read it before you write one, and begin a view from a copy of it. `furb://kits/README.md` lists every door, part, event and node. Read the function that you call in `crates/furb-client/widgets/window.py`.
 
 ## Where it goes
 
@@ -22,7 +22,7 @@ Put a fact into a row that exists before you add a row, and a row beside a part 
 - What a press opens below its row: `show("hold", KEY)`, with the key of its item, keeps that row in place. With `where.at` as `None` the page is at its end, so set only `me.dirty`, or what opened lies below the screen, as `stays()` in `kits/reader/window.py`.
 - The first page, before any word was said, draws `welcome` and no `dialog`: what must show there too, such as how far a beginning is, goes into both, as `begins_` in `kits/starters/window.py`.
 
-What only one kit needs stands in that kit. `crates/furb-window/widgets/AGENTS.md` says what holds for the widgets of furb itself.
+What only one kit needs stands in that kit. `crates/furb-client/widgets/AGENTS.md` says what holds for the widgets of furb itself.
 
 ## A widget is a function of what is known now
 

@@ -1,7 +1,7 @@
 from hands import Hand, W
 import json, re, types
 
-HOME = "crates/furb-window/widgets/"
+HOME = "crates/furb-client/widgets/"
 
 def plain(node): return "".join(re.findall(r'\["([^"]*)"', json.dumps(node, ensure_ascii=False)))
 def kit(h, name): return next(m[3].__globals__ for m in h.furb.made if m[0] == name and hasattr(m[3], "__globals__"))

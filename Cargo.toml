@@ -15,7 +15,7 @@ furb-log = { path = "crates/furb-log" }
 furb-machine = { path = "crates/furb-machine" }
 furb-protocol = { path = "crates/furb-protocol" }
 furb-session = { path = "crates/furb-session" }
-furb-window = { path = "crates/furb-window" }
+furb-client = { path = "crates/furb-client" }
 anyhow = "1"
 base64 = "0.23"
 clap = { version = "4", features = ["derive"] }

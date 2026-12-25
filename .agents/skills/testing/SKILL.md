@@ -111,7 +111,7 @@ A test that fails sometimes is a defect. Look for the race in the product first,
 `python3 xtask/check/unplayed.py engine` names each line that no scene and no walk runs, of the engine, the kernel or a kit. Their number may only fall, and main says when it rose. Ask first which event brings such a line: one had waited for an event that never comes, so the feature had never worked.
 
 ## A unit test: what nobody can bring about from outside, on every order, with values from the rule
-`sent.rs` in `crates/furb-window` is the model: it opens the file again in place of a restart, gives the time as a value, and each expected value is a literal from the rule. Bad: `sent.keys.len() == 1`, since the map can go while the rule stays, and `one["key"] == key`, which computes the answer as the code does.
+`sent.rs` in `crates/furb-client` is the model: it opens the file again in place of a restart, gives the time as a value, and each expected value is a literal from the rule. Bad: `sent.keys.len() == 1`, since the map can go while the rule stays, and `one["key"] == key`, which computes the answer as the code does.
 
 - For a pure core, enumerate in place of examples: each order of calls up to a bound, with the store failing at each place, then a new process on what the store holds. Its law: at most once, nothing told is lost, the same state after a replay. Take the largest bound that runs in under a second.
 - Compare whole values with `assert_eq!`.

@@ -68,7 +68,7 @@ How to write a test stands in `testing`, how several agents share the work in `c
 
 Who comes new asks what runs, what can be turned off, what a person can do and how a change is proved. Each question is a folder. `cargo xtask check skills` refuses one at the top that no line here names.
 
-- **Four at the top**, 88: `crates/`, `kits/`, `docs/` and `xtask/`. A part stands whole in the crate that runs it: the engine and the interpreter in `crates/furb-agent/`, the widgets in `crates/furb-window/`. They change together, and an edit of their Python still needs no build. A release holds the same paths, so one in a text is right in both.
+- **Four at the top**, 88: `crates/`, `kits/`, `docs/` and `xtask/`. A part stands whole in the crate that runs it: the engine and the interpreter in `crates/furb-agent/`, the widgets in `crates/furb-client/`. They change together, and an edit of their Python still needs no build. A release holds the same paths, so one in a text is right in both.
 - **`clients/` stands there as the fifth**, 84: a person copies one of its files into his own program, under terms of his own, so it is part of nothing that runs furb. In `docs/`, 62: a page shows them, and nobody looks for a program there. In `crates/furb-protocol/`, 40: they run the program `furb` and link no crate.
 - **Weighed against**: six, with the engine and the window beside their hosts, 70; three, with no `docs/`, 60; nine, as until 24 December 2026, 38.
 - **What only who works on furb needs is in `xtask/`**, 82: the checks, the benchmark and the release beside the door that starts them. The checks at the top, 70: one step less to them, and a second place for the same people.

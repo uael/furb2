@@ -796,11 +796,11 @@ dependencies = [
  "clap",
  "compio",
  "furb-agent",
+ "furb-client",
  "furb-config",
  "furb-machine",
  "furb-protocol",
  "furb-session",
- "furb-window",
  "serde",
  "serde_json",
  "trash",
@@ -817,6 +817,26 @@ dependencies = [
  "serde",
  "serde_json",
  "wasmtime",
+]
+
+[[package]]
+name = "furb-client"
+version = "0.1.0"
+dependencies = [
+ "bumpalo",
+ "furb-agent",
+ "furb-config",
+ "furb-machine",
+ "furb-protocol",
+ "futures-executor",
+ "indexmap",
+ "notify",
+ "rustix",
+ "serde",
+ "serde_json",
+ "signal-hook",
+ "unicode-segmentation",
+ "unicode-width",
 ]
 
 [[package]]
@@ -885,26 +905,6 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "furb-window"
-version = "0.1.0"
-dependencies = [
- "bumpalo",
- "furb-agent",
- "furb-config",
- "furb-machine",
- "furb-protocol",
- "futures-executor",
- "indexmap",
- "notify",
- "rustix",
- "serde",
- "serde_json",
- "signal-hook",
- "unicode-segmentation",
- "unicode-width",
 ]
 
 [[package]]

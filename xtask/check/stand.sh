@@ -12,8 +12,8 @@ if [ ! -d "$b" ]; then
   rm -rf "$n"; mkdir -p "$n"; git archive "$m" | tar -x -C "$n"
   rsync -rlpc --delete --exclude /target "$n/" "$t/"; rm -rf "$n"
   (cd "$t" && CARGO_TARGET_DIR=$t/target cargo build -q -p furb 9>&-)
-  mkdir -p "$n/crates/furb-agent" "$n/crates/furb-window"
-  cp "$t/target/debug/furb" "$n/furb"; cp -R "$t/kits" "$n/kits"; cp -R "$t/crates/furb-agent/text" "$t/crates/furb-agent/interpreter" "$n/crates/furb-agent/"; cp -R "$t/crates/furb-window/widgets" "$n/crates/furb-window/"
+  mkdir -p "$n/crates/furb-agent" "$n/crates/furb-client"
+  cp "$t/target/debug/furb" "$n/furb"; cp -R "$t/kits" "$n/kits"; cp -R "$t/crates/furb-agent/text" "$t/crates/furb-agent/interpreter" "$n/crates/furb-agent/"; cp -R "$t/crates/furb-client/widgets" "$n/crates/furb-client/"
   mv "$n" "$b"; ls -dt "$s"/builds/* | tail -n +5 | xargs -r rm -rf
 fi
 rm -rf "target/builds/$as"; cp -R --reflink=auto "$b" "target/builds/$as"

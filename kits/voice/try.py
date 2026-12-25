@@ -1618,7 +1618,7 @@ if __name__ == "__main__":
       remove(old)
   # A session takes each new text of a kit at once, and begins its programs again: with the tree itself, a save of another agent brought back what a
   # planted fault had kept away. So all of a run stands on the texts of its first moment.
-  for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits":
+  for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets", "kits":
     shutil.copytree(ROOT / part, BASE / "texts" / part, ignore=shutil.ignore_patterns("__pycache__"))
   if shows := {"page": pages, "app": phoned}.get(sys.argv[1] if sys.argv[1:] else ""):
     bad = asyncio.run(shows(pathlib.Path(sys.argv[2] if sys.argv[2:] else TMP / "furb-voice-pictures")))

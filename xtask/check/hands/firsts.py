@@ -1,6 +1,6 @@
 from hands import Hand, W
 import json
-HOME = "crates/furb-window/widgets/"
+HOME = "crates/furb-client/widgets/"
 
 def firsts(change):
   """The first rows behind `@` hold files, folders and agents, however many agents there are, the agent to whom he writes comes after the others, and an agent that asks him before all. The count says how many names there are and that a letter finds more, and nothing of how many files the folder has."""

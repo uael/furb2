@@ -11,13 +11,13 @@ Give them another way first, raise the version in crates/furb/Cargo.toml, say in
 # requires-python = "==3.14.*"
 # [tool.furb.outside]
 # when = "change"
-# reads = ["crates/furb-agent/text/engine.py", "crates/furb-agent/text/*.py", "crates/furb-window/widgets/*.py", "kits/*/kit.toml", "crates/furb-protocol/src/lib.rs", "xtask/check/outside.toml"]
+# reads = ["crates/furb-agent/text/engine.py", "crates/furb-agent/text/*.py", "crates/furb-client/widgets/*.py", "kits/*/kit.toml", "crates/furb-protocol/src/lib.rs", "xtask/check/outside.toml"]
 # ///
 import ast, builtins, json, pathlib, re, symtable, sys, tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIST = pathlib.Path(__file__).with_suffix(".toml")
-SIDES = {"agent": "crates/furb-agent/text/engine.py", "window": "crates/furb-window/widgets/window.py"}
+SIDES = {"agent": "crates/furb-agent/text/engine.py", "window": "crates/furb-client/widgets/window.py"}
 LINES, MORE = "crates/furb-protocol/src/lib.rs", {"settings": "another kit", "socket": "the lines of a session"}  # what is a mere word, each with where it stands
 OWN = {"agent": {"settings", "print"}, "window": {"loop"}}  # what each kit gets from the program that runs it, bound by no line of these files
 

@@ -10,7 +10,7 @@ The control plants each name and each verb in each form, and each form of a seco
 # requires-python = "==3.14.*"
 # [tool.furb.apart]
 # when = "commit"
-# reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/*.rs", "crates/*/Cargo.toml", "crates/furb-window/widgets", "kits", "xtask/check/orders.py"]
+# reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/*.rs", "crates/*/Cargo.toml", "crates/furb-client/widgets", "kits", "xtask/check/orders.py"]
 # ///
 import ast, pathlib, re, sys
 
@@ -18,19 +18,19 @@ root = pathlib.Path(__file__).resolve().parents[2]
 kits = sorted(p.parent.name for p in (root / "kits").glob("*/kit.toml"))
 agents = sorted((root / "kits").glob("*/agent.py"))
 words = [root / name for name in ("crates/furb-agent/text/engine.py", "crates/furb-agent/text/instructions.md", "crates/furb-agent/interpreter/kernel.py", "xtask/check/orders.py")]
-window = sorted(root.glob("crates/furb-window/widgets/*.py"))
+window = sorted(root.glob("crates/furb-client/widgets/*.py"))
 rust = sorted(root.glob("crates/**/*.rs"))
 core = {d.name for d in ast.parse(words[0].read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))}  # a kit can say such a verb again for more, as the cost of all agents, and the core keeps its own
 FIELDS = {"agents", "models", "rename"}  # a field of the protocol or of a setting has the name of this verb, so Rust says it between quotes and calls no kit
 verbs = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and d.name not in core]
 open_ = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_" and d.name not in core]
 OURS = "agents", "tasks"  # the core says these words of what it runs itself, so a kit of such a name counts there as a path alone
-OTHER = {**{("crates/furb-window/widgets/widgets.py", word): "a way that quit() offers only where a kit gives that command" for word in ("pause", "Pause", "/pause")},
-  ("crates/furb-window/widgets/window.py", "guard"): "a word of Swift", ("crates/furb-window/widgets/window.py", "away"): "whether the terminal has lost the front", ("crates/furb-config/tests/suite/main.rs", '"away"'): "a folder of a test", ("crates/furb-config/tests/suite/main.rs", '"later"'): "a value of a test", ("crates/furb-agent/text/engine.py", "Store"): "a class of the module ast",
+OTHER = {**{("crates/furb-client/widgets/widgets.py", word): "a way that quit() offers only where a kit gives that command" for word in ("pause", "Pause", "/pause")},
+  ("crates/furb-client/widgets/window.py", "guard"): "a word of Swift", ("crates/furb-client/widgets/window.py", "away"): "whether the terminal has lost the front", ("crates/furb-config/tests/suite/main.rs", '"away"'): "a folder of a test", ("crates/furb-config/tests/suite/main.rs", '"later"'): "a value of a test", ("crates/furb-agent/text/engine.py", "Store"): "a class of the module ast",
   ("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module", ("crates/furb-agent/text/engine.py", "guard"): "a word of Swift, which begins no definition",
   ("crates/furb-agent/src/host.rs", '"step"'): "the function of the kernel that takes an event", ("crates/furb-log/src/lib.rs", "`step`"): "a function there, which keeps an event",
-  ("crates/furb-window/widgets/widgets.py", "away"): "a person whose window is not open", ("crates/furb-window/widgets/widgets.py", "wake"): "the field of a state that says which command ends it", ("crates/furb-window/widgets/widgets.py", "/resume"): "the command for a state that names none",
-  ("crates/furb-agent/interpreter/kernel.py", "Task("): "a class of asyncio", ("crates/furb-session/src/host/counts.rs", '"task"'): "a key of a test", ("crates/furb-window/widgets/widgets.py", "task"): "what a kit may say that an agent has in work",
+  ("crates/furb-client/widgets/widgets.py", "away"): "a person whose window is not open", ("crates/furb-client/widgets/widgets.py", "wake"): "the field of a state that says which command ends it", ("crates/furb-client/widgets/widgets.py", "/resume"): "the command for a state that names none",
+  ("crates/furb-agent/interpreter/kernel.py", "Task("): "a class of asyncio", ("crates/furb-session/src/host/counts.rs", '"task"'): "a key of a test", ("crates/furb-client/widgets/widgets.py", "task"): "what a kit may say that an agent has in work",
   ("crates/furb-agent/text/engine.py", "git"): "the program git, whose searches in a command it knows", ("xtask/check/orders.py", "git"): "the same program, in the commands of a scene",
   ("crates/furb-agent/text/instructions.md", "plan"): "a plan that a drawing shows", ("crates/furb-log/src/entries.rs", "'plan'"): "a field: a subscription covers some of the cost",
   ("crates/furb-log/src/events.rs", "'plan'"): "the same field", ("crates/furb-log/tests/suite/main.rs", '"plan"'): "the same field", ("crates/furb-log/tests/suite/main.rs", '"memory"'): "a folder of a test", ("crates/furb-log/tests/suite/main.rs", '"away"'): "a folder of a test", ("crates/furb-log/tests/suite/main.rs", '"alone"'): "a folder of a test",
@@ -38,10 +38,10 @@ OTHER = {**{("crates/furb-window/widgets/widgets.py", word): "a way that quit() 
   ("crates/furb-log/src/spares.rs", "`prove`"): "a function there, which reads a spare whole",
   **{(path, word): "how much memory of the machine a command may hold, a setting of the core" for path, word in [("crates/furb-config/src/config.rs", '"memory"'), ("crates/furb-config/tests/suite/main.rs", '"memory"'), ("crates/furb-machine/tests/suite/job.rs", '"memory"'), ("crates/furb-session/src/work.rs", "`memory`"), ("xtask/check/orders.py", "memory")]},
   **{(path, word): "the repository or the folder that a session, a setting or a yes belongs to, a word of the core before the kit was" for path, word in [("crates/furb-agent/text/instructions.md", "project"), ("crates/furb/src/main.rs", '"project"'), ("crates/furb/src/sessions.rs", "`project`"), ("crates/furb/src/sessions.rs", '"project"'), ("crates/furb-config/src/config/trust.rs", '"project"'), ("crates/furb-config/src/config.rs", '"project"'), ("crates/furb-config/src/lib.rs", "`project`")]},
-  **{(path, '"theme"'): "the word by which the window hands its looks to Rust" for path in ("crates/furb-window/src/window.rs", "crates/furb-window/src/window/counts.rs")},
+  **{(path, '"theme"'): "the word by which the window hands its looks to Rust" for path in ("crates/furb-client/src/window.rs", "crates/furb-client/src/window/counts.rs")},
   ("xtask/check/orders.py", "theme"): "a setting that a scene makes up",
   ("crates/furb-config/src/config.rs", '"skills"'): "the folder of its skills that each kit can have",
-  ("crates/furb-window/widgets/chips.py", "skill"): "a kind of chip, for a word that begins with $, whoever reads it", ("crates/furb-window/widgets/chips.py", "git"): "the first words of a diff of the program git", ("crates/furb-window/widgets/widgets.py", "git"): "the same program, as the first word of a command"}
+  ("crates/furb-client/widgets/chips.py", "skill"): "a kind of chip, for a word that begins with $, whoever reads it", ("crates/furb-client/widgets/chips.py", "git"): "the first words of a diff of the program git", ("crates/furb-client/widgets/widgets.py", "git"): "the same program, as the first word of a command"}
 if len(agents) < 2 or not window or len(rust) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
 
 def keeps(text):

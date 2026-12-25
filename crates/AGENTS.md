@@ -26,7 +26,7 @@ of its own.
 | `furb-config` | Each setting, each kit, and the texts that furb and its kits bring |
 | `furb-protocol` | What a client and a session say to each other, and how a person gets in |
 | `furb-session` | The loop that owns a session: who may do what in it, and what follows from each thing that happens |
-| `furb-window` | What a person sees |
+| `furb-client` | What a person sees |
 | `furb` | The commands of the program |
 
 - Where two crates would need each other, the lower one takes a value: a job gets the program of its supervisor, the window the place of its session, and `furb-config` has a type of its own for a wish to change a setting (84 to 88). One more crate for the words that both use (50 to 66) has no subject of its own.
@@ -72,7 +72,7 @@ Every allocation counts: arenas and allocators fit to each need. The aim is that
 - A test counts each call of the global allocator, also those of the crates, and holds it to a bound from both sides (90): more than three
   calls under the bound fail too, since a needless copy would pass there. A bound from above alone (55) lets the count grow back.
 
-The bounds stand in the tests: `MESSAGE` and `CALL` in `crates/furb-session/src/host/counts.rs`, and `KEY` in `crates/furb-window/src/window/counts.rs`. Two in
+The bounds stand in the tests: `MESSAGE` and `CALL` in `crates/furb-session/src/host/counts.rs`, and `KEY` in `crates/furb-client/src/window/counts.rs`. Two in
 three calls of a message, and nearly each one of a key, are in the crates of others, so our own code has the smaller part to win.
 
 - Each time that another program runs in an agent, the kernel tells the host its name for two calls, so what the kernel hangs on a task runs in the context of that task.

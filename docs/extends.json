@@ -14,7 +14,7 @@
      [
       15.28,
       0.77,
-      "  read(\"furb://kits/store/kit.toml\"),\n  read(\"furb://crates/furb-window/widgets/window.py\", defined()),\n  bash(\"ls; git status --short; python3 --version; python3 -m pytest -q 2>&1 | tail -30\", ok=None))\nfor name in [\"store\"]:\n  await kit(name)\n"
+      "  read(\"furb://kits/store/kit.toml\"),\n  read(\"furb://crates/furb-client/widgets/window.py\", defined()),\n  bash(\"ls; git status --short; python3 --version; python3 -m pytest -q 2>&1 | tail -30\", ok=None))\nfor name in [\"store\"]:\n  await kit(name)\n"
      ]
     ],
     11114
@@ -34,7 +34,7 @@
      [
       16.57,
       0.43,
-      "print(await read(\"furb://crates/furb-window/widgets/window.py\", lambda rows: [*range(338,390)]+[*range(394,412)]+[*range(1344,len(rows)+1)]+[i for i,r in enumerate(rows,1) if \"top\" in r][:40]))\n"
+      "print(await read(\"furb://crates/furb-client/widgets/window.py\", lambda rows: [*range(338,390)]+[*range(394,412)]+[*range(1344,len(rows)+1)]+[i for i,r in enumerate(rows,1) if \"top\" in r][:40]))\n"
      ]
     ],
     14883
@@ -44,7 +44,7 @@
      [
       9.09,
       1.14,
-      "await asyncio.gather(read(\"test_shop.py\", span()), read(\"cart.py\", span()), read(\"invoice.py\", span()), read(\"stock.py\", span()),\n  bash(\"python3 -m unittest -v test_shop 2>&1 | tail -60\", ok=None, show=span()),\n  read(\"furb://crates/furb-window/widgets/window.py\", grep(r\"\"\"[\"']top[\"']|def top\\b|widget\\(\"top|wrap\\(\"top\"\"\", 6)),\n  bash(\"echo $TMPDIR; which uv\", ok=None, show=span()))\n"
+      "await asyncio.gather(read(\"test_shop.py\", span()), read(\"cart.py\", span()), read(\"invoice.py\", span()), read(\"stock.py\", span()),\n  bash(\"python3 -m unittest -v test_shop 2>&1 | tail -60\", ok=None, show=span()),\n  read(\"furb://crates/furb-client/widgets/window.py\", grep(r\"\"\"[\"']top[\"']|def top\\b|widget\\(\"top|wrap\\(\"top\"\"\", 6)),\n  bash(\"echo $TMPDIR; which uv\", ok=None, show=span()))\n"
      ]
     ],
     18375
@@ -54,7 +54,7 @@
      [
       11.66,
       0.28,
-      "await asyncio.gather(read(\"furb://kits/README.md\", span()), read(\"furb://crates/furb-window/widgets/widgets.py\", defined(\"top\",\"room\",\"status\")), bash(\"echo\", show=span()))\nimport inspect as I\n"
+      "await asyncio.gather(read(\"furb://kits/README.md\", span()), read(\"furb://crates/furb-client/widgets/widgets.py\", defined(\"top\",\"room\",\"status\")), bash(\"echo\", show=span()))\nimport inspect as I\n"
      ],
      [
       11.95,
@@ -69,12 +69,12 @@
      [
       21.23,
       0.1,
-      "print(await read(\"furb://crates/furb-window/widgets/window.py\", defined(\"Call\",\"over\",\"lasted\",\"going\",\"running\",\"runs_of\",\"lasting\")))\n"
+      "print(await read(\"furb://crates/furb-client/widgets/window.py\", defined(\"Call\",\"over\",\"lasted\",\"going\",\"running\",\"runs_of\",\"lasting\")))\n"
      ],
      [
       21.34,
       0.17,
-      "print(await read(\"furb://crates/furb-window/widgets/window.py\", span(930,940)))\n"
+      "print(await read(\"furb://crates/furb-client/widgets/window.py\", span(930,940)))\n"
      ]
     ],
     32769

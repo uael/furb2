@@ -20,8 +20,8 @@ MOST = 60  # seconds for all of it, on a Mac that is full of work too
 PLANTS = [  # what stands there, what takes its place, and what the fault must say
   ("a program that ends at once", "furb", None, "#!/bin/sh\necho planted >&2; exit 3\n", "planted"),
   ("an engine that is half merged", "crates/furb-agent/text/engine.py", "", "<<<<<<< HEAD\n", "SyntaxError"),
-  ("a window that is half merged", "crates/furb-window/widgets/window.py", "", "<<<<<<< HEAD\n", "SyntaxError"),
-  ("a window that fails once the session speaks", "crates/furb-window/widgets/window.py", '    case ["linked"]:\n', '    case ["linked"]:\n      raise ValueError("planted")\n', "planted"),
+  ("a window that is half merged", "crates/furb-client/widgets/window.py", "", "<<<<<<< HEAD\n", "SyntaxError"),
+  ("a window that fails once the session speaks", "crates/furb-client/widgets/window.py", '    case ["linked"]:\n', '    case ["linked"]:\n      raise ValueError("planted")\n', "planted"),
   ("a script that answers nothing", "check", 'say(chr(9730))', 'say("nothing")', "the answer"),
 ]
 
@@ -80,7 +80,7 @@ def control():
     at, plant = base / str(n), PLANTS[n - 1] if n else None
     at.mkdir(parents=True)
     subprocess.run(["cp", *CLONES, FURB, at / "furb"], check=True)
-    for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets"): (at / name).parent.mkdir(parents=True, exist_ok=True); subprocess.run(["cp", "-R", *CLONES, ROOT / name, at / name], check=True)
+    for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets"): (at / name).parent.mkdir(parents=True, exist_ok=True); subprocess.run(["cp", "-R", *CLONES, ROOT / name, at / name], check=True)
     env = dict(os.environ)
     if plant:
       _, name, old, new, _ = plant

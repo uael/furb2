@@ -17,7 +17,7 @@ from after import below, file, listed, programs
 os.environ["FURB_FIRST"] = "1"  # all others wait for a landing, so it and what it starts do not stand behind the checks: at a load of 260 each call of git took half as long again there
 from kills import TMP
 
-QUIET = re.compile(r"crates/furb-window/widgets/|kits/[^/]+/window\.py$|xtask/|docs/|\.agents/|\.github/|(.*/)?(AGENTS|README)\.md$")  # what keeps no daemon from its start when it is wrong
+QUIET = re.compile(r"crates/furb-client/widgets/|kits/[^/]+/window\.py$|xtask/|docs/|\.agents/|\.github/|(.*/)?(AGENTS|README)\.md$")  # what keeps no daemon from its start when it is wrong
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TREE, CHECK, READY = TMP / "furb-v2-land", TMP / "furb-v2-check", TMP / "furb-v2-ready"  # where one trial at a time builds, where one landing at a time asks whether its Rust compiles, and whence a trial takes the texts of target/ready
 BY = os.environ.get("FURB_BY", "").partition("@")[0]  # the agent who lands, as furb names him to what it starts
@@ -400,7 +400,7 @@ def looked(at, last, tell):
   code, names = ran("git", "diff", "--name-only", "--no-renames", last.name, at.name) if last else (1, "")  # with no such commit any more all is looked at
   quiet = not code and all(map(QUIET.match, names.splitlines())) and filecmp.cmp(last / "furb", at / "furb", shallow=False)
   life = None if quiet else begun(sys.executable, "-B", check / "lives.py", at / "furb")
-  judge = begun(sys.executable, "-B", check / "judged.py", at / "furb", last / "furb") if last and (code or re.search(r"(?m)^(crates/furb-window/|kits/[^/]+/window\.py$)", names)) else None
+  judge = begun(sys.executable, "-B", check / "judged.py", at / "furb", last / "furb") if last and (code or re.search(r"(?m)^(crates/furb-client/|kits/[^/]+/window\.py$)", names)) else None
   end, fault = time.monotonic() + 75, ""  # for all of them together: one after the other they held a line for 300 s
   if life:
     code, said = heard(life, end)
@@ -436,8 +436,9 @@ def placed(built, builds, now):
     last, lock = builds.with_name("ready").resolve(), "crates/furb-agent/interpreter/interpreter.lock"
     same = (last / lock).exists() and filecmp.cmp(last / "furb", built, shallow=False)  # cargo links anew what comes out the same
     must("cp", "-cp", last / "furb" if same else built, new / "furb")  # what is open knows another program by its size and its time, and then begins again. Texts alone it reads where it stands
-    for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "xtask/check"): (new / name).parent.mkdir(parents=True, exist_ok=True); parts.cloned(READY / name, new / name)
-    for name, goes in {"text": "furb-agent/text", "interpreter": "furb-agent/interpreter", "window": "furb-window/widgets"}.items(): (new / name).symlink_to(f"crates/{goes}")  # where a furb from before 24 December 2026 looks, when its session opens again
+    for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets", "xtask/check"): (new / name).parent.mkdir(parents=True, exist_ok=True); parts.cloned(READY / name, new / name)
+    for name, goes in {"text": "furb-agent/text", "interpreter": "furb-agent/interpreter", "window": "furb-client/widgets"}.items(): (new / name).symlink_to(f"crates/{goes}")  # where a furb from before 24 December 2026 looks, when its session opens again
+    (new / "crates/furb-window").symlink_to("furb-client")  # where one from before 25 December 2026, 17:00, looks for its widgets
     (new / "snapshots").mkdir()  # so its first memories go with it: 270 of them, 5 GB, stood in the home after two days
     if same and (last / lock).read_bytes() != (new / lock).read_bytes(): (new / "furb").touch()  # a process keeps the interpreter that it began with
     new.rename(at)

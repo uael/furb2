@@ -11,4 +11,4 @@ def keeps_place(change):
   says("ann", "note", "of a kit", cause=""); h.step(far=5); assert order() == was, f"nobody worked, and {was} became {order()}"
   works("ann"); assert order() == ["ann", "bob"], order()
 
-LAWS = [(keeps_place, None, {"crates/furb-window/widgets/side.py": [("if how[0] != 3 or not me.whole", "if 1")]})]
+LAWS = [(keeps_place, None, {"crates/furb-client/widgets/side.py": [("if how[0] != 3 or not me.whole", "if 1")]})]

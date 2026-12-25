@@ -2,7 +2,7 @@
 from hands import Hand, W
 import json, re
 
-SIDE, BAR = "crates/furb-window/widgets/side.py", "kits/compact/window.py"
+SIDE, BAR = "crates/furb-client/widgets/side.py", "kits/compact/window.py"
 
 def plain(node): return "".join(re.findall(r'\["((?:[^"\\]|\\.)*)", "', json.dumps(node, ensure_ascii=False)))
 def runs(h, agent, program, command, after=1):

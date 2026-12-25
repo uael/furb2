@@ -7,12 +7,12 @@ Each law is played with a planted fault too, in the lines of the widgets, and mu
 # requires-python = "==3.15.*"
 # [tool.furb.hands]
 # when = "commit"
-# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-window/widgets", "kits/shortcuts/window.py", "kits/choose/window.py", "kits/git/window.py", "kits/headroom", "kits/projects/window.py", "kits/store/window.py", "kits/theme/window.py", "xtask/check/hands"]
+# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/text/engine.py", "crates/furb-client/widgets", "kits/shortcuts/window.py", "kits/choose/window.py", "kits/git/window.py", "kits/headroom", "kits/projects/window.py", "kits/store/window.py", "kits/theme/window.py", "xtask/check/hands"]
 # ///
 import builtins, functools, json, os, pathlib, re, statistics, sys, time, types
 
 ROOT = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parents[2])
-WIDGETS = ROOT / "crates/furb-window/widgets"
+WIDGETS = ROOT / "crates/furb-client/widgets"
 CHOOSE, PREFER, ENGINE = "kits/choose/window.py", "kits/theme/window.py", "crates/furb-agent/text/engine.py"
 OFFERS = 'typing.Literal["Postgres", "SQLite"]'
 
@@ -202,7 +202,7 @@ def stacked(change, kits=()):
   h.key("esc"); assert "of the agent" in over(), f"the view of the agent is not there after his: {over()}"; h.key("esc"); assert "of the agent" in over(), "esc of a draft shut the view of the agent"
   h.key("tab", "esc"); assert "of the agent" not in over() and not h.furb.dialogs, "esc shuts no view"
 
-W, P, K, R = (f"crates/furb-window/widgets/{name}.py" for name in ("widgets", "palette", "window", "recall"))
+W, P, K, R = (f"crates/furb-client/widgets/{name}.py" for name in ("widgets", "palette", "window", "recall"))
 def floats(change):
   """A press beside a menu or a list shuts it and does nothing else, and one on its own ground leaves it open."""
   h = Hand(change); h.step(["menu", "nothing", 5, 5]); h.step(["click", "tell float"]); assert h.own["now"].menu, "a press on its ground shuts the menu"
@@ -300,13 +300,13 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (digit, (), {W: [("    if me.now - at < 2: said = was + said", "    if 0: said = was + said")]}), (digit, ("choose",), {CHOOSE: [("return press(key, typed + x[0])", "return press(key, x[0])")]}),
   (refused, (), {W: [("    keeps(str(own))", "    pass"), ("    elif not by.text: by.text", "    elif 0: by.text")]}),
   (presses, None, {W: [('def _(_): opens_list("model")', 'def _(_): fill("/model ")')]}), (lit, None, {P: [("self.pick = names_.index(self.saw[1])", "pass")]}),
-  (levels, None, {"crates/furb-window/widgets/recall.py": [("  if leveler(1): return\n", "")]}), (levels, None, {P: [('"level", "key"', '"key"')]}), (levels, None, {W: [("on_row.levels[name] = (all_[", "on_row.levels.clear(); on_row.levels[name] = (all_[")]}),
+  (levels, None, {"crates/furb-client/widgets/recall.py": [("  if leveler(1): return\n", "")]}), (levels, None, {P: [('"level", "key"', '"key"')]}), (levels, None, {W: [("on_row.levels[name] = (all_[", "on_row.levels.clear(); on_row.levels[name] = (all_[")]}),
   (first, None, {P: [("(self.pick or not self.value and not self.of) and self.saw and", "self.saw and")]}),
   (opened, ("theme",), {K: [("d.on, d.asks = me.acting, not me.acting", "d.on, d.asks = True, False")]}), (fields, ("theme",), {PREFER: [('"").startswith("/config ") and form.edit is None: form.update(', '"").startswith("/config "): form.update(')]}),
-  (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-window/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
+  (pasted, None, {W: [("+ whole(draft.text)); return leaves_by()", "+ draft.text); return leaves_by()")]}), (closed, None, {"crates/furb-client/widgets/recall.py": [('whole(own_.get("text", ""), held_)', 'own_.get("text", "")')]}),
   (works, None, {R: [('[3:] == ["agent"]: name', '[3:] == [""]: name')]}), (taken, ("projects",), {"kits/projects/window.py": [("past.said, from_here.took = [*dict.fromkeys(said_), *past.said]", "past.said, from_here.took = [*past.said]")]}),
   (listed, None, {P: [('commands, agents and settings")', 'commands, agents and settings").on = True')]}), (called, None, {W: [("    back(one, \"\")", "    fill(one[\"text\"])")]}),
-  (floats, None, {"crates/furb-window/widgets/window.py": [('"shuts", lambda _: False)(what))): pressed', '"shuts", lambda _: False)(what)) or 1): pressed')]}),
+  (floats, None, {"crates/furb-client/widgets/window.py": [('"shuts", lambda _: False)(what))): pressed', '"shuts", lambda _: False)(what)) or 1): pressed')]}),
   (stacked, ("theme", "schedule"), {K: [("else self.index(over)", "else len(self)")]}), (stacked, ("theme", "schedule"), {K: [("return None if taker() else next(", "return next(")]}),
   (signed_in, None, {W: [('(got[0][0][:1] != "/" or at[0] == "@")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
   (apart, None, {W: [("if i.call.value else not i.call.error or i.call.error == \"stopped\" and not stopper(i.call))", "if i.call.value else 0)")]}),
@@ -315,8 +315,8 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (comes, None, {K: [('("kit" if kit else "session")', '"session"')]}),
   (took, None, {W: [("*rest_[1:]] if rest_ else [])]", "*rest_[1:]] * bool(rest_))]")]}),
   (on_him, None, {W: [("if on_him(a) else (spin()", "if 0 else (spin()")]}),
-  (waits, None, {"crates/furb-window/widgets/side.py": [("or open_ or [0]), getattr(", "or open_ or [0]), 0 and getattr(")]}),
-  (starts, None, {"crates/furb-window/widgets/side.py": [("me.now - a.at < 600", "me.now - a.at < 60000")]}),
+  (waits, None, {"crates/furb-client/widgets/side.py": [("or open_ or [0]), getattr(", "or open_ or [0]), 0 and getattr(")]}),
+  (starts, None, {"crates/furb-client/widgets/side.py": [("me.now - a.at < 600", "me.now - a.at < 60000")]}),
   (ended, None, {W: [('"the same statements came five times"', '"never"')]}),
 ]
 

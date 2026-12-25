@@ -8,8 +8,8 @@ Its control reads every file as empty and then twice, and must miss each place b
 # requires-python = "==3.15.*"
 # [tool.furb.places]
 # when = "change"
-# reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits", "xtask/check/hands", "xtask/check/hands.py", "xtask/check/orders.py", "xtask/check/aware.toml"]
-# lands = ["crates/furb-agent/*.py", "crates/furb-window/widgets/*.py", "kits/*.py", "xtask/check/hands/*.py", "xtask/check/hands.py", "xtask/check/orders.py", "xtask/check/aware.toml"]
+# reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets", "kits", "xtask/check/hands", "xtask/check/hands.py", "xtask/check/orders.py", "xtask/check/aware.toml"]
+# lands = ["crates/furb-agent/*.py", "crates/furb-client/widgets/*.py", "kits/*.py", "xtask/check/hands/*.py", "xtask/check/hands.py", "xtask/check/orders.py", "xtask/check/aware.toml"]
 # ///
 import ast, functools, pathlib, sys, tomllib
 

@@ -10,7 +10,7 @@ It counts instructions, in millions a second: a busy Mac does not change them. A
 # when = "after"
 # on = "here"  # a machine at GitHub counts no instructions
 # builds = true
-# reads = ["crates/furb-window/widgets", "kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "xtask/check/window.py", "xtask/check/judged.py"]
+# reads = ["crates/furb-client/widgets", "kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "xtask/check/window.py", "xtask/check/judged.py"]
 # ///
 import ctypes, pathlib, re, shutil, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor
@@ -33,10 +33,10 @@ def holds(pid):
 def beside(base, built):
   """The texts of this tree, beside a program as a landing lays them, or beside none as in a work tree."""
   root = base / "texts"
-  for part in "crates/furb-agent/text", "kits", "crates/furb-window/widgets", "crates/furb-agent/interpreter": shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__"))
+  for part in "crates/furb-agent/text", "kits", "crates/furb-client/widgets", "crates/furb-agent/interpreter": shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__"))
   if built: shutil.copy2(FURB, root / "furb")
   else:
-    with (root / "crates/furb-window/widgets/widgets.py").open("a") as page: page.write('\n@wrap("top")\ndef ticks(it):\n  again(1)\n  return it\n')
+    with (root / "crates/furb-client/widgets/widgets.py").open("a") as page: page.write('\n@wrap("top")\ndef ticks(it):\n  again(1)\n  return it\n')
   return root
 
 def cost(built):

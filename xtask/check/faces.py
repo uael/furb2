@@ -8,13 +8,13 @@ What stood before may stay, and its count only falls: a file is counted as it st
 # requires-python = "==3.14.*"
 # [tool.furb.faces]
 # when = "change"
-# reads = ["crates/furb-window/widgets", "kits/*/window.py"]
-# lands = ["crates/furb-window/widgets/*.py", "kits/*/window.py"]
+# reads = ["crates/furb-client/widgets", "kits/*/window.py"]
+# lands = ["crates/*/widgets/*.py", "kits/*/window.py"]
 # ///
 import ast, collections, io, pathlib, re, subprocess, sys, tarfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PLACES = "crates/furb-window/widgets/*.py", "kits/*/window.py"
+PLACES = "crates/*/widgets/*.py", "kits/*/window.py"
 KINDS = {  # each with what says the same for every face
   "a sign as an icon": 'icon("failed") names it, and a new one gets its name in ICONS of window.py. hints() draws a key',
   "a line, a bar or a ground made of signs": "plate(), box(), table() or picture() draws it",
@@ -71,7 +71,7 @@ def risen(before, now):
 
 def held():
   """The files of the window as main has them."""
-  whole = subprocess.run(["git", "archive", "--format=tar", "main", "crates/furb-window/widgets", "kits"], cwd=ROOT, stdout=subprocess.PIPE, check=True).stdout
+  whole = subprocess.run(["git", "archive", "--format=tar", "main", "crates", "kits"], cwd=ROOT, stdout=subprocess.PIPE, check=True).stdout
   with tarfile.open(fileobj=io.BytesIO(whole)) as tar: return {one.name: tar.extractfile(one).read().decode() for one in tar if one.isfile() and any(pathlib.PurePath(one.name).full_match(place) for place in PLACES)}
 
 def main():

@@ -112,7 +112,7 @@ def torn(base):
   """Other bytes in the middle of each snapshot of a window."""
   for path in snapshots(base):
     with path.open("r+b") as file: file.seek(path.stat().st_size // 2); file.write(b"\x5a" * 65536)
-def retexted(base): path = base / "ready/crates/furb-window/widgets/window.py"; path.write_text(path.read_text() + "\n# another text\n")
+def retexted(base): path = base / "ready/crates/furb-client/widgets/window.py"; path.write_text(path.read_text() + "\n# another text\n")
 MEMORY = {"kill_woken": lambda base: None, "kill_torn": torn, "kill_texts": retexted}  # what comes over the snapshots while no window is there
 
 def begins(way, w, base, between=lambda base: None):

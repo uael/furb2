@@ -9,7 +9,7 @@ use std::{collections::BTreeSet, env, fs, io::{self, IsTerminal as _, Write as _
 
 /// Says a line on stderr. A terminal gets `~` for the home, since a person reads there, and a pipe gets each path whole, since a program does.
 pub(crate) fn tell(text: &str) -> io::Result<()> {
-  furb_window::gives_back();
+  furb_client::gives_back();
   let mut to = io::stderr();
   let home = env::home_dir().filter(|_| to.is_terminal());
   writeln!(to, "{}", home.map_or_else(|| text.to_owned(), |home| homed(&home, text)))

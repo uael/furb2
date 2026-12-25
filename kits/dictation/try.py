@@ -683,7 +683,7 @@ def main():
       if "holds (" not in said: bad += 1; broke.append(name)
     def planted(at, name, file, old, new):
       root = pathlib.Path(copies) / str(at)
-      for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__", "target", "*.part"))
+      for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets", "kits": shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__", "target", "*.part"))
       path = root / "kits/dictation" / file; code = path.read_text(); assert old in code, f"no place for the fault {old}"
       path.write_text(code.replace(old, new, 1)); return run(name, root, last=15)  # each fault waits for this bound
     those = [(at, *fault) for at, fault in enumerate(FAULTS) if fault[0] in names and fault[0] not in broke]  # a case that does not hold proves no fault

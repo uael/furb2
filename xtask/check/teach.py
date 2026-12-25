@@ -476,7 +476,7 @@ def proves(to, proof, answer=""):
   return subprocess.run(["sh", "-c", proof], cwd=to, env={name: held for name, held in os.environ.items() if name[:4] != "FURB"} | {"ANSWER": answer}, stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
 
 def played(model, name, text, label, task, proof, files, how, place):
-  for part in ("crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "crates/furb-window/widgets"):  # a run has a text of its own, since one that writes to furb: changes it
+  for part in ("crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "crates/furb-client/widgets"):  # a run has a text of its own, since one that writes to furb: changes it
     if (text / part).exists(): shutil.copytree(text / part, place / "text" / part, symlinks=True)
   env = {name: value for name, value in kills.alone(kills.goes(place), model).items() if name[:4] != "FURB" or name == "FURB_HOME"}  # nothing of a person: no rule, no skill and no login but the accounts
   # The program stands beside its text, as that of a person does: with FURB_ROOT a check that an agent played in its folder read the engine of the run, and not the one that it had changed.

@@ -17,7 +17,7 @@ function with several words that has no such line is a fault."""
 # requires-python = "==3.15.*"
 # [tool.furb.commands]
 # when = "change"
-# reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/renew.py", "kits", "crates/furb-window/widgets"]
+# reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/renew.py", "kits", "crates/furb-client/widgets"]
 # ///
 import functools, inspect, json, multiprocessing, os, pathlib, pickle, re, sys, typing
 from collections import Counter
@@ -186,7 +186,7 @@ def said(walk):
   every = {name: now for one in walk.furb.kits.values() for name, now in one.COMMANDS.items()} | walk.furb._COMMANDS
   yield from [f"/{name} says {now!r}: six words at most before its first point, the first with a capital, no name of a function and no `you`, and twenty words at most behind it" for name, now in every.items() if wordy(now)]
   means = {(name, kit, word): of for kit, one in walk.furb.kits.items() for name, words in one.WORDS.items() for word, of in words.items()} | {(name, "", word): of for name, words in walk.furb._WORDS.items() for word, of in words.items()}
-  drawn = {path.relative_to(ROOT): path.read_text() for path in (*(ROOT / "crates/furb-window/widgets").glob("*.py"), *(ROOT / "kits").glob("*/window.py"))}
+  drawn = {path.relative_to(ROOT): path.read_text() for path in (*(ROOT / "crates/furb-client/widgets").glob("*.py"), *(ROOT / "kits").glob("*/window.py"))}
   brings = {kind for text in drawn.values() for kind in re.findall(r'complete\("([^"]+)"\)', text)}
   commands = {"clear"} | {*walk.furb._actions()} - older(walk) | {name for name, _ in windows(ROOT)}
   # /clear is of the session itself, so it stands with no kit too.

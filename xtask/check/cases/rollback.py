@@ -9,7 +9,7 @@ def rollback(s):
   for room in rooms: room.mkdir()
   def whole(name):
     at = s.folder / name; at.mkdir()
-    for part in "crates/furb-agent/interpreter", "crates/furb-agent/text", "crates/furb-window/widgets", "kits": shutil.copytree(text / part, at / part, ignore=shutil.ignore_patterns("__pycache__"))
+    for part in "crates/furb-agent/interpreter", "crates/furb-agent/text", "crates/furb-client/widgets", "kits": shutil.copytree(text / part, at / part, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(s.program, at / "furb")
     if name == "one":  # an older furb can say in other words that a session went back
       program, words = (at / "furb").read_bytes(), b"This session went back to the furb before"

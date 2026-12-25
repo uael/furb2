@@ -13,7 +13,7 @@ A check on a session that was made up held while a real window took 450 ms for e
 # when = "after"
 # on = "here"  # a machine at GitHub counts no instructions, and its time says nothing of this bound
 # builds = true
-# reads = ["crates/furb-window/widgets", "kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window", "xtask/check/frame.py"]
+# reads = ["crates/furb-client/widgets", "kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client", "xtask/check/frame.py"]
 # ///
 import collections, ctypes, fcntl, hashlib, json, os, pathlib, pty, re, select, shutil, signal, socket, struct, subprocess, sys, termios, threading, time, traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -28,10 +28,10 @@ SIGN, FRAME = "judged-to-the-end", b"\x1b[?2026l"
 SHAPE = {"agents": 35, "open": 195, "programs": 540, "of": [[1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 91, 82], [2, 401, 1427], [1, 1501, 1919], [4, 6268, 2282], [6, 40874, 1031], [9, 36802, 3533], [5, 44323, 13954], [2, 836693, 60700]]}  # `of` samples the programs: how many calls, the letters that these gave, and those that it printed. The last is the dearest one of all, so one program alone is made of it
 SAYS = {"rest": "a second at rest", "key": "a key", "wheel": "a turn of the wheel", "restart": "the first whole frame"}
 PLANTS = [  # what is wrong, the measure and the function that must be named, the file, what stands there and what takes its place
-  ("a turn of the wheel reads each call", "wheel", "receive", "crates/furb-window/widgets/window.py", '    case ["wheel", name, on]:\n', '    case ["wheel", name, on]:\n      [json.dumps([a.words, a.value]) for a in calls.values()]\n'),
-  ("a key reads each call", "key", "receive", "crates/furb-window/widgets/window.py", '    case ["type", said]: ', '    case ["type", said]:\n      [json.dumps([a.words, a.value]) for a in calls.values()]\n      '),
-  ("a frame reads each call", "rest", "drawn", "crates/furb-window/widgets/window.py", "  if me.tip: tipped()\n", "  if me.tip: tipped()\n  [json.dumps([a.words, a.value]) for a in calls.values()]\n"),
-  ("each row that comes reads each call again", "restart", "enters", "crates/furb-window/widgets/window.py", '  own = agents.setdefault(agent, State())\n  own["at"]', '  [json.dumps(a.words) for a in [*calls.values()][-100:]]\n  own = agents.setdefault(agent, State())\n  own["at"]'),
+  ("a turn of the wheel reads each call", "wheel", "receive", "crates/furb-client/widgets/window.py", '    case ["wheel", name, on]:\n', '    case ["wheel", name, on]:\n      [json.dumps([a.words, a.value]) for a in calls.values()]\n'),
+  ("a key reads each call", "key", "receive", "crates/furb-client/widgets/window.py", '    case ["type", said]: ', '    case ["type", said]:\n      [json.dumps([a.words, a.value]) for a in calls.values()]\n      '),
+  ("a frame reads each call", "rest", "drawn", "crates/furb-client/widgets/window.py", "  if me.tip: tipped()\n", "  if me.tip: tipped()\n  [json.dumps([a.words, a.value]) for a in calls.values()]\n"),
+  ("each row that comes reads each call again", "restart", "enters", "crates/furb-client/widgets/window.py", '  own = agents.setdefault(agent, State())\n  own["at"]', '  [json.dumps(a.words) for a in [*calls.values()][-100:]]\n  own = agents.setdefault(agent, State())\n  own["at"]'),
 ]
 
 class Unjudged(Exception):
@@ -282,7 +282,7 @@ def named(what, life, new, before, repo=None):
   if run.returncode:
     kind, place = re.findall(r"(?m)^([A-Za-z.]+)(?(?::|$)", wrong) or ["a fault"], re.findall(r'([^/"]+)", line ([0-9]+)', wrong) or [("frame.py", "0")]
     return f"no widget is named, since xtask/check/frame.py ended with {kind[-1]} at {':'.join(place[-1])}"
-  if not (most := json.loads(out)): return "no widget takes more, so it is in crates/furb-window"
+  if not (most := json.loads(out)): return "no widget takes more, so it is in crates/furb-client"
   said = f"{most['name']} at {most['path']}:{most['line']} takes {most['new']:.1f} ms of it in the Python of this machine, and {most['before']:.1f} before"
   if repo:
     since = subprocess.run(["git", "log", "--format=  %h %s", f"{pathlib.Path(before).name}..HEAD", "--", most["path"]], cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.rstrip()
@@ -351,7 +351,7 @@ def control():
   def tree(n, *plant):
     at = trees / str(n); at.mkdir(parents=True)
     for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter"): (at / name).parent.mkdir(parents=True, exist_ok=True); (at / name).symlink_to(ROOT / name)
-    shutil.copytree(ROOT / "crates/furb-window/widgets", at / "crates/furb-window/widgets", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(ROOT / "crates/furb-client/widgets", at / "crates/furb-client/widgets", ignore=shutil.ignore_patterns("__pycache__"))
     for path, old, new in plant:
       if (whole := (at / path).read_text()).count(old) != 1: raise SystemExit(f"FAULT {old!r} stands {whole.count(old)} times in {path}, so nothing was planted")
       (at / path).write_text(whole.replace(old, new))

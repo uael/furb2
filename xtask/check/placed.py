@@ -22,7 +22,7 @@ with open(pathlib.Path(sys.argv[1]).parents[2] / "tries", "a") as note: note.wri
 sys.exit("planted" if "broken" in (pathlib.Path(sys.argv[1]).parent / "crates/furb-agent/text/engine.py").read_text() else 0)
 """
 JUDGED = """import pathlib, sys
-window = (pathlib.Path(sys.argv[1]).parent / "crates/furb-window/widgets/window.py").read_text()
+window = (pathlib.Path(sys.argv[1]).parent / "crates/furb-client/widgets/window.py").read_text()
 if "crash" in window: sys.exit("planted crash")
 print("planted slow" if "slow" in window else "")
 sys.exit(3 if "slow" in window else 0)
@@ -67,7 +67,7 @@ def git(*words, at): return subprocess.run(["git", *words], cwd=at, check=True, 
 
 def small(main):
   """A repository with the few files that a landing reads or puts in place, as they stand here, committed or not. One with all files cost each landing some seconds of copies that prove nothing more."""
-  for name in git("ls-files", ":(glob)xtask/check/*.py", ":!xtask/check/names.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets/window.py", "kits/web", "kits/rex", ".gitignore", ".furb/furb.toml", at=ROOT).split("\n"):
+  for name in git("ls-files", ":(glob)xtask/check/*.py", ":!xtask/check/names.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets/window.py", "kits/web", "kits/rex", ".gitignore", ".furb/furb.toml", at=ROOT).split("\n"):
     if (ROOT / name).is_file(): (main / name).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / name, main / name)
   for one in (main / "xtask/check").glob("*.py"): one.write_text(one.read_text().replace("\n# lands = ", "\n# plays_not = "))  # they judge files that this copy lacks
   git("init", "-q", "-b", "main", at=main); git("add", "-A", at=main)
@@ -253,7 +253,7 @@ def whole(main, at, texts):
   (rust, how), commit = (at / "furb").read_text().split()[2:4], at.name
   if how != "fast": return "a program that is not optimized"
   if rust != git("rev-parse", f"{commit}:{BUILT}", at=main): return "a program of other Rust than its texts"
-  for name in ("crates/furb-agent/text/engine.py", "crates/furb-agent/text/instructions.md", "kits/web/agent.py", "crates/furb-window/widgets/window.py", "crates/furb-agent/interpreter/kernel.py"):
+  for name in ("crates/furb-agent/text/engine.py", "crates/furb-agent/text/instructions.md", "kits/web/agent.py", "crates/furb-client/widgets/window.py", "crates/furb-agent/interpreter/kernel.py"):
     if (commit, name) not in texts: texts[commit, name] = git("show", f"{commit}:{name}", at=main)
     if (at / name).read_text().strip() != texts[commit, name]: return f"{name} is not that of its program"
 
@@ -340,10 +340,10 @@ def judges(box, main, landing):
   code, said = landing("good", "# good\n")
   if code: return f"a good one: {said}"
   good = (main / "target/ready").resolve()
-  code, said = landing("slow", "# slow\n", "crates/furb-window/widgets/window.py")
+  code, said = landing("slow", "# slow\n", "crates/furb-client/widgets/window.py")
   if (main / "target/ready").resolve() != good: return "one whose window is too slow has the name"
   if code != 1 or "planted slow" not in said or "owner slow: test: Landing slow" not in said: return f"one whose window is too slow does not name its owner, or ended with {code}: {said}"
-  code, said = landing("quick", "# crash\n", "crates/furb-window/widgets/window.py")
+  code, said = landing("quick", "# crash\n", "crates/furb-client/widgets/window.py")
   if code or (main / "target/ready").resolve() == good or "not judged: planted crash" not in said: return f"one whose judge cannot run ended with {code}, or did not get the name, or does not say so: {said}"
 
 def swells(box, plant=None):

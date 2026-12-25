@@ -56,7 +56,7 @@ def listed():
 def typed():
   """Each command that a person can give in the window, by where it comes from."""
   got = {name: (about, kit) for name, about, kit in listed() if about and about[0] != "/"}
-  for path in sorted([*ROOT.glob("crates/furb-window/widgets/*.py"), *ROOT.glob("kits/*/window.py")]):
+  for path in sorted([*ROOT.glob("crates/furb-client/widgets/*.py"), *ROOT.glob("kits/*/window.py")]):
     for node in ast.parse(path.read_text()).body:
       if isinstance(node, ast.FunctionDef) and any(ast.unparse(one).split("(")[0] == "command" for one in node.decorator_list) and (about := (ast.get_docstring(node) or "").split("\n")[0]):
         got.setdefault(node.name.strip("_"), (about, path.parent.name if path.parent.parent.name == "kits" else ""))
@@ -125,7 +125,7 @@ def main():
   for name in "mark", "mark-dark": found += looks(seen[0], (ROOT / f"docs/{name}.svg").read_text(), seen[1])
   if len([*looks(seen[0].replace("without asking", ""), '<svg viewBox="0 0 24 24"><path fill="#f00" d="M1.5 0"/>', seen[1][:24] + bytes(6))]) != 3: found.append("the control did not see a first page with three faults")
   kept = json.loads((ROOT / "docs/readers.json").read_text())
-  dates = [int(subprocess.run(["git", "log", "-1", "--format=%ct", "--", at], cwd=ROOT, check=True, capture_output=True, text=True).stdout) for at in (":/docs/film.webp", ":/crates/furb-window/widgets")]  # from the top, since a play can stand in a copy below target/
+  dates = [int(subprocess.run(["git", "log", "-1", "--format=%ct", "--", at], cwd=ROOT, check=True, capture_output=True, text=True).stdout) for at in (":/docs/film.webp", ":/crates/furb-client/widgets")]  # from the top, since a play can stand in a copy below target/
   found += judged(seen[0], kept, *dates)
   if len([*judged(seen[0] + "Boundless.", {"read": "", "struck": ["Boundless."], "first": ["not said"]}, 0, 9 * 86400)]) != 4: found.append("the control did not see a first page that nobody read, with a film that is old")
   charts = measured.made()

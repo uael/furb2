@@ -3,7 +3,7 @@
 A widget is a function with a public name that gives what it shows: after @widget("clock"), show("clock") gives what this function gives.
 The same name again replaces the widget. @wrap("top") takes what a widget gives, and gives something around it or in its place. A kit brings
 its own from its window.py by the same doors, and an open window shows them within a second. A fault of a widget shows as a line, and the
-widget below stands in for it. furb://kits/README.md lists each door, and furb://crates/furb-window/widgets/widgets.py holds the widgets of
+widget below stands in for it. furb://kits/README.md lists each door, and furb://crates/furb-client/widgets/widgets.py holds the widgets of
 furb: top, side, room, input, foot and more."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 

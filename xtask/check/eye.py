@@ -46,7 +46,7 @@ A step is one of these, played in their order. Between two of them the screen co
   count=1             the numbers of the layout: its edges at both sides, plates, colors, contrasts and empty rows, a bar that is shorter than its plate, a text that is cut and does not say
                       so, each with the zoom= and area= that show it
   text=1              its rows, each with its number
-A step that comes after a save of crates/furb-window/widgets/*.py or kits/*/window.py waits until the window shows it. zoom=24 before an image draws it as large as a screen of twice
+A step that comes after a save of crates/furb-client/widgets/*.py or kits/*/window.py waits until the window shows it. zoom=24 before an image draws it as large as a screen of twice
 the density, and area=40,0,120,12 takes a part of it alone: columns and rows, from and to.
 FURB_BIN names the furb, else target/ready/furb of the main folder. FURB_ROOT names another tree whose window it shows. A bed stands in $FURB_EYES, or in /tmp/furb-eyes.
 Each command says its verdict as text first. LOOK names an image with what it costs in tokens: open it when the question is how it looks, since a dump of text shows no color, no
@@ -85,7 +85,7 @@ def windows():
   for name in "open", "xdg-open":
     if not (stand := BEDS / "bin" / name).exists(): stand.write_text(f'#!/bin/sh\necho "$@" >> "$FURB_OPENED"\n'); stand.chmod(0o755)
   if str(BEDS / "bin") not in os.environ["PATH"].split(":"): os.environ["PATH"] = f"{BEDS / 'bin'}:{os.environ['PATH']}"
-  for left in pathlib.Path("/tmp").glob("furb-window-*"):  # a command that ends after its window writes its end once more, so an empty shell of the folder comes back
+  for left in pathlib.Path("/tmp").glob("furb-client-*"):  # a command that ends after its window writes its end once more, so an empty shell of the folder comes back
     try: aged = time.time() - left.stat().st_mtime > 600
     except FileNotFoundError: continue  # another window took it away at this moment
     if aged and not (left / "home/furb.toml").exists(): shutil.rmtree(left, ignore_errors=True)
@@ -129,7 +129,7 @@ class Hand:
   def __init__(self, w):
     self.w, self.light, self.at, self.saw, self.told, self.film_, self.zoom, self.area, self.sizes, self.panels, self.left = w, False, None, {}, [], None, 15, None, SIZES, [], None
     self.seen = self.saved()
-  def saved(self): return max((p.stat().st_mtime for p in [*ROOT.glob("crates/furb-window/widgets/*.py"), *ROOT.glob("kits/*/window.py")]), default=0)
+  def saved(self): return max((p.stat().st_mtime for p in [*ROOT.glob("crates/furb-client/widgets/*.py"), *ROOT.glob("kits/*/window.py")]), default=0)
   def rows(self): self.paint().images.update(self.w.images()); return [*map(tuple, self.paint().look(self.w.screen))]
   def paint(self):
     import paint

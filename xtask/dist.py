@@ -11,7 +11,7 @@ import gzip, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, t
 import notices, packages
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PARTS = "crates/furb-agent/text", "crates/furb-window/widgets", "kits", "crates/furb-agent/interpreter/kernel.py"
+PARTS = "crates/furb-agent/text", "crates/furb-client/widgets", "kits", "crates/furb-agent/interpreter/kernel.py"
 INTERPRETER = "crates/furb-agent/interpreter"
 MAC = "aarch64-apple-darwin"
 TARGETS = MAC, "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"

@@ -9,7 +9,7 @@ def trouble(w):
     """A window on a session of its own, whose furb has one file with a fault in it."""
     base = main.stage("trouble"); root = base / "root"; root.mkdir()
     if (planted := w.base / "home/kits/zz").exists(): shutil.copytree(planted, base / "home/kits/zz")
-    for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(main.ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__"))
+    for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets", "kits": shutil.copytree(main.ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__"))
     at = root / change; at.write_text(at.read_text() + "\nraise ValueError('INSIDE')\n")
     return main.Window(base, env={"FURB_ROOT": str(root)}), at
   w.until("to main +script"); at = w.base / "home/furb.toml"; good = at.read_text()
@@ -29,7 +29,7 @@ def trouble(w):
     assert "Traceback" not in one.text(), "the trace stands there unasked"
     one.press(*one.find("all of it")); one.until("Traceback")
   finally: one.over()
-  one, at = beside("crates/furb-window/widgets/widgets.py")
+  one, at = beside("crates/furb-client/widgets/widgets.py")
   try:
     one.until("cannot show this session: ValueError: INSIDE at line \\d+ of widgets.py"); one.until("furb rollback")
     at.write_text(at.read_text().replace("\nraise ValueError('INSIDE')\n", "")); one.open(); one.until("to main +script")

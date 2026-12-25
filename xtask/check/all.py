@@ -39,7 +39,7 @@ for name in [name for name in os.environ if name.startswith("GIT_")]: del os.env
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LOGS = ROOT / "target/xtask"  # what each check said, for who follows it
 RUST = [*parts.RUST, "xtask/src", "xtask/Cargo.toml", "xtask/clippy.toml", "clippy.toml"]  # all that a build of the workspace reads
-TEXTS = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "crates/furb-window/widgets"]  # what the program reads as it runs
+TEXTS = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "crates/furb-client/widgets"]  # what the program reads as it runs
 NAMED = re.compile("FAULT|NOT SEEN|Error|Broken")  # a line that names a fault can stand far above the end of what a check said
 MOST = 60  # seconds by the clock for a check, and for a round of them. 52 checks with a bound for each alone held the machine for 91 minutes
 BUILD = 600 if os.environ.get("CI") else 300  # seconds for a build of what changed, and at GitHub for one from nothing

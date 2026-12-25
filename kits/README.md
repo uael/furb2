@@ -137,7 +137,7 @@ Of two kits with one name the first of these places wins: the session, `.furb/ki
 
 ## The doors of the window
 
-`window.py` has each public name of `furb://crates/furb-window/widgets/window.py`, and none of the files beside it.
+`window.py` has each public name of `furb://crates/furb-client/widgets/window.py`, and none of the files beside it.
 
 | Door | What it does |
 |---|---|

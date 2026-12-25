@@ -1,4 +1,4 @@
-# crates/furb-window/widgets/: the widgets of furb
+# crates/furb-client/widgets/: the widgets of furb
 
 Load `window-widget` before you write a widget, and `window`, `window-feel` and `window-judge` before you change what a person sees or does.
 

@@ -48,7 +48,7 @@ def world(base, name, plant=False):
   root, copies, front, program = at / "root", at / "copies", at / "furb", at / ("program" if name == "strangers" else "furb")  # with nothing to put in its place the program stands there itself, where a case asks for it
   (root / "kits").mkdir(parents=True); (at / "snapshots").mkdir()
   shutil.copy(os.environ.get("FURB") or (READY / "furb" if HOME == READY else ROOT / "target/debug/furb"), program)  # a landing moves the one that stands there
-  for part, landed in ("crates/furb-agent/text", "text"), ("crates/furb-agent/interpreter", "interpreter"), ("crates/furb-window/widgets", "window"): shutil.copytree(next(p for p in (HOME / part, HOME / landed) if p.is_dir()), root / part, symlinks=True)
+  for part, landed in ("crates/furb-agent/text", "text"), ("crates/furb-agent/interpreter", "interpreter"), ("crates/furb-client/widgets", "window"): shutil.copytree(next(p for p in (HOME / part, HOME / landed) if p.is_dir()), root / part, symlinks=True)
   if plant and name == "none":
     engine = root / "crates/furb-agent/text/engine.py"
     text = engine.read_text()

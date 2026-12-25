@@ -45,7 +45,7 @@ def turn(folder):
 
 def sources(root):
   """What furb reads of this tree, in a folder of its own. The whole tree takes 7 to 11 s, and no session reads the rest."""
-  for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "crates/furb-window/widgets": shutil.copytree(os.path.join(os.environ.get("FURB_ROOT", ROOT), part), root / part)
+  for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "crates/furb-client/widgets": shutil.copytree(os.path.join(os.environ.get("FURB_ROOT", ROOT), part), root / part)
 
 class Play(Session):
   """A session whose model never has anything to say: each ask brings its own first programs."""

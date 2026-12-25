@@ -53,7 +53,7 @@ held = [
   { law = "A write that waited does not cover one that came meanwhile.", case = "xtask/check/breaks.py between" },
   { law = "No compaction drops an open ask or what a person said.", case = "xtask/check/orders.py what a person said is forgotten" },
   { law = "What a person typed outlives a redraw, a reload and a lost daemon.", case = "xtask/check/window.py draft" },
-  { law = "Messages that waited go once and in the order in which they were said, also after the window began anew, and soon after each crash. xtask/check/sent.py plays it by its name.", at = "crates/furb-window/widgets/window.py", line = 'for one in sorted(state("sent").values()' },
+  { law = "Messages that waited go once and in the order in which they were said, also after the window began anew, and soon after each crash. xtask/check/sent.py plays it by its name.", at = "crates/furb-client/widgets/window.py", line = 'for one in sorted(state("sent").values()' },
   { law = "A session whose log and both spares are gone begins anew, no name of a call comes twice, and its agent reads where its past can be found again.", case = "xtask/check/breaks.py unlogged" },
   { law = "A saved memory that the disk changed is thrown away, and its agent plays its past from the log.", case = "xtask/check/breaks.py flipped", at = "crates/furb-session", line = "(was == by).then_some(all == own)", instead = "(was == by).then_some(true)" },
   { law = "What a client wrote before he closed is heard up to its end, however many lines he handed over at once.", case = "xtask/check/breaks.py lastline", at = "crates/furb-session", line = "Came::Sent { well: false, .. } => {}", instead = "Came::Sent { client, well: false, .. } => drop(self.clients.remove(&client))," },
@@ -144,7 +144,7 @@ held = [
   { law = "A new text of the engine brings the move of the state that it changes, and takes back the names that it drops.", case = "xtask/check/orders.py nobody moves the state that a new text changed" },
   { law = "A session that an older build began goes on: its word, its timer and its command finish.", case = "xtask/check/breaks.py build" },
   { law = "A copy that a kill and a new build kept from its creation is created before it hears anything else, also what came sooner.", case = "xtask/check/breaks.py newer", at = "crates/furb-session", line = "self.queue.push_front(made.", instead = "self.queue.push_back(made." },
-  { law = "A window stays on its build, with the text in the input, when a newer one does not run.", case = "xtask/check/window.py trial", at = "crates/furb-window", line = "(READY, _) => self.stays(&why)?,", instead = "(READY, _) => (self.newer, self.watch) = (Newer::Ready, 0.0)," },
+  { law = "A window stays on its build, with the text in the input, when a newer one does not run.", case = "xtask/check/window.py trial", at = "crates/furb-client", line = "(READY, _) => self.stays(&why)?,", instead = "(READY, _) => (self.newer, self.watch) = (Newer::Ready, 0.0)," },
   { law = "While a daemon becomes another build, however long that takes, no other one gets its session, begun by a window or by a program of a kit.", case = "xtask/check/builds.py hand", at = "crates/furb-machine", line = "signer(&file).is_none()", instead = "signer(&file).is_none_or(|_| true)" },
   { law = "A session whose newer furb fails at a step goes back to the one before, whole, says so once and loses no word.", case = "xtask/check/builds.py whole", at = "crates/furb-session", line = "if runs && !program && !much && self.ours(kit) {", instead = "if runs && !program && !much && self.ours(kit) && agent.is_empty() {" },
   { law = "A step that fails in the newer furb and in the one before is the fault of its event: the newer one goes on, and the step is undone.", case = "xtask/check/builds.py both", at = "crates/furb-session", line = "if self.build.excuses(&event)? {", instead = "if self.build.excuses(&why.replace(why, \"\"))? {" },
@@ -379,7 +379,7 @@ held = [
   { law = "A kernel of any age takes the next one.", at = "crates/furb-agent/interpreter/renew.py", line = 'space["renewed"](old, code)' },
   { law = "What a kit keeps on the disk is read by a kit of another age, or left out.", case = "kits/claude/try.py limits of another build" },
   { law = "The window and `furb say` of the build before work with the daemon of now, and the other way round.", case = "xtask/check/window.py ages" },
-  { law = "A newer furb knows the word by which an open window of before tries it, else that window stays on what it has until a person begins it anew.", at = "crates/furb-window", line = 'const READY: &str = "FURB_READY"' },
+  { law = "A newer furb knows the word by which an open window of before tries it, else that window stays on what it has until a person begins it anew.", at = "crates/furb-client", line = 'const READY: &str = "FURB_READY"' },
 ]
 
 [[mistake]]
@@ -411,7 +411,7 @@ name = "leak"
 cause = "What was meant for one reader stood where others read it."
 once = "Words that a person dictated, quoted in files that become public, and notes of a session among the files of the project."
 held = [
-  { law = "No file quotes what the owner said.", never = '''[Hh]is words: ["“«]|\b([Tt]he owner|[Tt]he person|[Hh]e)( (said|says|asked|wrote|judged)\b[^".|]{0,30})?[:,] ["“«]|«''', in = [".agents", "AGENTS.md", "crates/furb-agent/text", "crates", "kits", "crates/furb-window/widgets", "xtask/src"], sample = 'What a landing waits for. Its build alone, 95. The owner: "do it"' },
+  { law = "No file quotes what the owner said.", never = '''[Hh]is words: ["“«]|\b([Tt]he owner|[Tt]he person|[Hh]e)( (said|says|asked|wrote|judged)\b[^".|]{0,30})?[:,] ["“«]|«''', in = [".agents", "AGENTS.md", "crates/furb-agent/text", "crates", "kits", "crates/furb-client/widgets", "xtask/src"], sample = 'What a landing waits for. Its build alone, 95. The owner: "do it"' },
   { law = "Knowledge stands in the memory file, a skill or a text for models, and in no other Markdown.", case = "xtask/check/lessons.py strays" },
   { law = "No two kits keep a thing of their own under one name of `me`.", case = "xtask/check/apart.py", once = "One kit put None where another one kept a list of names, so no agent with both could make its past shorter, and a counter took experts off the list." },
   { law = "No two files of the window take a press of one name.", case = "xtask/check/apart.py", once = "A draft that waits took the name of the line for what was set aside, so a press on that line opened nothing, and its scene was red under another name." },
@@ -565,7 +565,7 @@ held = [
   { law = "Rust that does not build never moves main.", case = "xtask/check/placed.py Rust that does not build lands" },
   { law = "A program that landed reads the texts of its own commit, whatever stands open in a tree.", case = "xtask/check/placed.py the texts come from the folder in which others write" },
   { law = "A landing takes no build away whose texts an open session reads.", case = "xtask/check/placed.py the texts that a session reads are taken away" },
-  { law = "A window whose folder was taken away goes on in the newest furb at once, and shows no error of a file.", case = "xtask/check/reload.py tidied", at = "crates/furb-window", line = "self.here.shipped.root.is_dir() && (self.programs", instead = "true && (self.programs" },
+  { law = "A window whose folder was taken away goes on in the newest furb at once, and shows no error of a file.", case = "xtask/check/reload.py tidied", at = "crates/furb-client", line = "self.here.shipped.root.is_dir() && (self.programs", instead = "true && (self.programs" },
   { law = "An upgrade takes no furb away that still runs.", case = "xtask/check/installer.py what an open window runs" },
   { law = "Others get a build only once its daemon, its window and an answer came, and the landing names the owner of one that fails.", case = "xtask/check/placed.py a build that does not live is given to all" },
   { law = "What breaks on main is told with what changed since it held, so its owner repairs it at once.", at = "xtask/check/suite.py", line = "makers.setdefault(landed.get(commit" },

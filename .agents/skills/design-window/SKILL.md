@@ -75,7 +75,7 @@ How a window begins anew, after a build, another text, a fault or a kill, on a r
 | The memory of its sandbox beside its slot, from which the next window goes on | 60 | It stood here until 24 December 2026: 1,130 million instructions until the last page, and 5,540 without it. Its texts had to be the same, so after most landings and most kills nothing fitted, all kits were compiled again for 3 s, and each window took 27 to 96 MB of the disk. |
 | The entries of the session in a file of the window | 50 | A second truth, and the widgets read all of it again. |
 
-Frames, plates and tables are Python in `crates/furb-window/widgets/`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
+Frames, plates and tables are Python in `crates/furb-client/widgets/`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
 needs a build, and a kit cannot change one. The setting `order` says which kit stands over which, in the window as for the agents (88).
 
 ### What stands beside the room
@@ -89,7 +89,7 @@ needs a build, and a kit cannot change one. The setting `order` says which kit s
 | Who waits for several others | Its row names each of them with since when, and a press on a name opens the work of that agent. A name whose wait is as long as the time at the right shows none of its own, and `for` stands in the place of `waiting for` where the names need the room | 80. A row below for each name (50): the list moves under the pointer |
 | How many lists of the agents there are | One. Each way to it, by a press, a key or a sign in the input, opens the same list and goes to an agent alike. `ordered()` in `side.py` gives the order and `does_()` the words | 80. One for each place (40): three orders and three ways to say who works |
 | Who measures the width of the room | `me.width` is what the list leaves of `me.wide`, so no other widget changes | 88. Each widget asks what stands beside it (40) |
-| Where its code stands | `crates/furb-window/widgets/side.py`, a file of furb that Rust joins to the widgets. A fault names that file and its line | 80. A kit of its own (78): the messages and `esc` of the core would have to know it |
+| Where its code stands | `crates/furb-client/widgets/side.py`, a file of furb that Rust joins to the widgets. A fault names that file and its line | 80. A kit of its own (78): the messages and `esc` of the core would have to know it |
 
 The context stands at the right of the input, on the last rows of the screen, and never moves: its share, its bar and what it cost (88). What fills
 it opens above these rows (84, below them 62), so the second press at one place folds it again. Under 110 columns it stands

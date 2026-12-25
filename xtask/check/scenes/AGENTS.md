@@ -5,7 +5,7 @@ What a check needs that opens a window. All else stands in the folder above.
 ## Write one
 
 - `NAME.py` holds `WORDS`, `PLANT` and one function of its own name, or each scene stops with a `KeyError`. `BARE = True` takes each kit off. One that rests on a kit goes into the `check.py` of that kit, and one on several says `KITS = "why"`: `alone.py none` leaves it out.
-- A key that the kit of a scene takes can become one of furb. Take one that `git grep -nE '"f[0-9]+"' crates/furb-window/widgets kits` does not name.
+- A key that the kit of a scene takes can become one of furb. Take one that `git grep -nE '"f[0-9]+"' crates/furb-client/widgets kits` does not name.
 - The plant takes away what the scene looks for, by a wrap on what stands below: `@wrap("notices")` over `def _(below): return None`. `notices.clear()` comes too late. A plant on a `state()` or for the first key stands in `@on("open")`. A def of a widget is out of its reach: change `me` in a wrap. One that raises, or whose words stand elsewhere, is `NOT SEEN`.
 - A fault in the window of a kit is planted into the lines of that kit: `WINDOWS` and `WINDOW_PLANTS` of its `check.py`.
 - `until()` takes a pattern and has a bound of its own. A loop of yours gets one, as `assert time.monotonic() < late` with `LAST` of `sys.modules["__main__"]`. That something went is `w.until(r"(?s)\A(?!.*its words)")`.

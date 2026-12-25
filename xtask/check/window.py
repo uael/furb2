@@ -895,7 +895,7 @@ def lands(w):
   for word, more in ("orders", "rd"), ("deeds", " more"):
     new = ready.resolve().with_name(word)
     shutil.copytree(ready.resolve(), new)
-    text = (path := new / "crates/furb-window/widgets/widgets.py").read_text()
+    text = (path := new / "crates/furb-client/widgets/widgets.py").read_text()
     assert (old := f'("@", "{last}", "type @")') in text, "the foot has no such words, so this proves nothing"
     path.write_text(text.replace(old, f'("@", "{word}", "type @")')); last = word
     (link := w.base / "next").symlink_to(new); link.replace(ready)
@@ -1273,12 +1273,12 @@ def still(_, frame): raise Still(f"it stood still for {STILL} s:\n{''.join(trace
 
 def stage(name):
   """A home and a room of their own, with the script of a scenario in place of a model."""
-  base = kills.goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-window-", dir="/tmp")).resolve())
+  base = kills.goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-client-", dir="/tmp")).resolve())
   (base / "room").mkdir()
   if name.rstrip("!") in ("newer", "trial", "agent"): shutil.copy2(FURB, base / "furb")  # its time tells a newer build
   if name.rstrip("!") in ("lands", "forth"):
     (one := base / "builds/one").mkdir(parents=True); shutil.copy2(FURB, one / "furb")
-    for part in "crates/furb-agent/text", "kits", "crates/furb-window/widgets", "crates/furb-agent/interpreter": shutil.copytree(ROOT / part, one / part, ignore=shutil.ignore_patterns("__pycache__"))
+    for part in "crates/furb-agent/text", "kits", "crates/furb-client/widgets", "crates/furb-agent/interpreter": shutil.copytree(ROOT / part, one / part, ignore=shutil.ignore_patterns("__pycache__"))
     (base / "ready").symlink_to(one)
   if files := HOMES.get(name):
     (base / "person/.cache").mkdir(parents=True)
@@ -1304,11 +1304,11 @@ def stage(name):
 
 def without_kits(names):
   """The control: with a window that takes no kit of a person, each of these must fail."""
-  base = kills.goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-window-root-", dir="/tmp")).resolve())
-  for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
-  code, place = (base / "crates/furb-window/widgets/window.py").read_text(), "def load(name, code):\n"
+  base = kills.goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-client-root-", dir="/tmp")).resolve())
+  for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
+  code, place = (base / "crates/furb-client/widgets/window.py").read_text(), "def load(name, code):\n"
   assert code.count(place) == 1, "the place of the control is gone"
-  (base / "crates/furb-window/widgets/window.py").write_text(code.replace(place, place + f"  if name not in {sorted(kit.name for kit in (ROOT / 'kits').iterdir())}: return\n"))  # by what furb brings: a scene named its kit anew, and the fault that is planted here went unseen
+  (base / "crates/furb-client/widgets/window.py").write_text(code.replace(place, place + f"  if name not in {sorted(kit.name for kit in (ROOT / 'kits').iterdir())}: return\n"))  # by what furb brings: a scene named its kit anew, and the fault that is planted here went unseen
   each = {name: subprocess.run([sys.executable, "-B", __file__, name], env={**os.environ, "FURB_ROOT": str(base)}, capture_output=True, text=True) for name in names}
   shutil.rmtree(base, ignore_errors=True)
   if silent := {name: got.stderr.strip()[-600:] for name, got in each.items() if f"{name}: " not in got.stdout}: print(f"FAULT the control did not play: {silent}"); return True

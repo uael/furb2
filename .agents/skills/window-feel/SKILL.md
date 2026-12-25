@@ -59,7 +59,7 @@ Go over the screen word by word. For each noun answer: what does it show when he
 - The list of commands takes half of the height at most. In it each command is a block: its name with its key at the right, its slash form, one sentence on what it does, and an empty row.
 - The help stands in four to six groups by what he wants to do, fits on 40 rows, shows each sign of a state beside its word, and opens the rest by a press.
 - No act needs a key with ⌘, since a terminal keeps those for itself.
-- A new key: first `git grep -nE '@key\(' main -- crates/furb-window/widgets kits` for those that are taken, and ask the experts of `kits/projects` and the window which one they are about to take: two chose ctrl+n in the same hour. Give it a row in `KEYS` of `kits/shortcuts/window.py`, or its first line of docstring is all that `/keys` tells.
+- A new key: first `git grep -nE '@key\(' main -- crates/furb-client/widgets kits` for those that are taken, and ask the experts of `kits/projects` and the window which one they are about to take: two chose ctrl+n in the same hour. Give it a row in `KEYS` of `kits/shortcuts/window.py`, or its first line of docstring is all that `/keys` tells.
 
 ## The input
 

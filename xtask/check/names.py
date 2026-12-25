@@ -1,6 +1,6 @@
 """names: each name in the Python of this repository is bound somewhere and used, no def hides another one, each call gives what its function takes, somebody calls each function of a kit and a widget, and each command says what it does and has its play in xtask/check/doors.py. No short check runs a try.py or a
 branch that only a fault takes, so a name or a call that a change left behind there breaks long after it. A kit runs under the names of furb, and its part of the window
-under those of crates/furb-window/widgets/window.py alone.
+under those of crates/furb-client/widgets/window.py alone.
 
   xtask/check/names.py         a fault of each rule is planted at each run and must be seen in each kind of file
   xtask/check/names.py --json [FILE...]  the lines alone, for a landing, which refuses those that main has not: of all, or of these files and of each that takes names from one of them, also when it is gone"""
@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 KEPT = pathlib.Path.home() / ".cache/furb-v2/words.json"  # what idle() read of each file, by its text: to parse them all takes 2 s of processor, and on a full machine that was 40 s of each landing
 RULES = "F401", "F811", "F821", "F823", "F841"
 CALLS = "missing-argument", "too-many-positional-arguments", "unknown-argument", "parameter-already-assigned", "positional-only-parameter-as-kwarg"  # its rules on types find some 500 lines that are right
-GIVES = "crates/furb-agent/text", "crates/furb-window/widgets", "crates/furb-agent/interpreter"  # what a file imports there is for those that run under it
+GIVES = "crates/furb-agent/text", "crates/furb-client/widgets", "crates/furb-agent/interpreter"  # what a file imports there is for those that run under it
 PLANT = """
 planted_late = 0
 def planted(): return nothing_binds_this
@@ -47,7 +47,7 @@ def given(kind):
   if kind == "agent": return [ROOT / "crates/furb-agent/text/engine.py", ROOT / "crates/furb-agent/interpreter/kernel.py"], {"settings", "source"}
   if kind == "case": return [], {"law", "json", "os", "time"}
   if kind == "nothing": return [], set()
-  return [ROOT / "crates/furb-window/widgets/window.py", *(p for p in sorted((ROOT / "crates/furb-window/widgets").glob("*.py")) if kind == "window" and p.name != "window.py"), ROOT / "crates/furb-agent/interpreter/kernel.py"], {"settings", "source", "blame"}
+  return [ROOT / "crates/furb-client/widgets/window.py", *(p for p in sorted((ROOT / "crates/furb-client/widgets").glob("*.py")) if kind == "window" and p.name != "window.py"), ROOT / "crates/furb-agent/interpreter/kernel.py"], {"settings", "source", "blame"}
 
 def look(kind, files, box, few):
   """What ruff and ty say of these files and of a planted one, or of the few that are named, each as path:line:column and what is wrong."""
@@ -62,7 +62,7 @@ def look(kind, files, box, few):
   takes = next((name for name, n in verbs.items() if isinstance(n, ast.FunctionDef) and not n.decorator_list and len(n.args.args) > len(n.args.defaults)), "planted_twice")
   for top in {p.relative_to(ROOT).parts[0] for p in files}: (box / top).symlink_to(ROOT / top)  # a copy of all 661, written and deleted, was 17 of 23 s in each landing
   copies = {box / "planted/first.py": files[0].read_text() + PLANT + f"def planted_verb(): return {takes}()\n",
-            box / "planted/beside.py": "def planted(): return clock()\n"}  # a name of crates/furb-window/widgets/widgets.py
+            box / "planted/beside.py": "def planted(): return clock()\n"}  # a name of crates/furb-client/widgets/widgets.py
   for at, text in copies.items(): at.parent.mkdir(parents=True, exist_ok=True); at.write_text(text)
   asked = [*map(str, copies), *(str(box / p.relative_to(ROOT)) for p in files if not few or p in few)]
   (box / "xtask/check").mkdir(parents=True, exist_ok=True)
@@ -112,7 +112,7 @@ def idle(root):
 
 def windows(root):
   """Each command that only a window has, with the file that gives it."""
-  for path in sorted([*root.glob("crates/furb-window/widgets/*.py"), *root.glob("kits/*/window.py")]):
+  for path in sorted([*root.glob("crates/furb-client/widgets/*.py"), *root.glob("kits/*/window.py")]):
     for name in re.findall(r"(?m)^(?:@command\n(?:async )?def |command\()(\w+)", path.read_text()): yield name.rstrip("_"), path
 
 def wordy(says):
@@ -136,7 +136,7 @@ def wider(files, few):
   words = "|".join(re.escape(path.stem) for path in few if path.parent == ROOT / "xtask/check")
   beside = {folder: "|".join(re.escape(path.stem) for path in few if path.parent == folder) for folder in {path.parent for path in few}}
   takes = lambda path: any(some and re.search(rf"(?m)^\s*(?:import|from)\b.*\b(?:{some})\b", path.read_text()) for some in {words, beside.get(path.parent, "")})
-  lost = {"window"} if any(path.parent == ROOT / "crates/furb-window/widgets" and not path.exists() for path in few) else set()  # given() finds no file that is gone, and all widgets ran under it
+  lost = {"window"} if any(path.parent == ROOT / "crates/furb-client/widgets" and not path.exists() for path in few) else set()  # given() finds no file that is gone, and all widgets ran under it
   found = {kind: [path for path in those if path in few or kind in lost or few & {*given(kind)[0]} or takes(path)] for kind, those in files.items()}
   return {kind: files[kind] for kind, those in found.items() if those}, {path for those in found.values() for path in those}
 
@@ -147,9 +147,9 @@ def main():
   if not few or any(path.is_relative_to(ROOT / one) for path in few for one in ("kits", "crates")): faults += idle(ROOT)
   if few: files, few = wider(files, few)
   else:  # what breaks a name far from the file that changed, as xtask/check/parts.py for land.py, must be among what a landing looks at
-    for one, other, no in ("xtask/check/parts.py", "xtask/check/land.py", "kits/web/agent.py"), ("crates/furb-window/widgets/window.py", "kits/choose/window.py", "xtask/check/land.py"), ("crates/furb-agent/text/engine.py", "kits/web/agent.py", "kits/choose/window.py"):
+    for one, other, no in ("xtask/check/parts.py", "xtask/check/land.py", "kits/web/agent.py"), ("crates/furb-client/widgets/window.py", "kits/choose/window.py", "xtask/check/land.py"), ("crates/furb-agent/text/engine.py", "kits/web/agent.py", "kits/choose/window.py"):
       if not (found := wider(files, {ROOT / one})[1]) >= {ROOT / one, ROOT / other} or ROOT / no in found: faults.append(f"after a change of {one} a landing looks at {len(found)} files, and not at {other} without {no}")
-    if ROOT / "crates/furb-window/widgets/stopped.py" not in wider(files, {ROOT / "crates/furb-window/widgets/planted_gone.py"})[1]: faults.append("after a widget file is gone a landing does not look at those that ran under it")
+    if ROOT / "crates/furb-client/widgets/stopped.py" not in wider(files, {ROOT / "crates/furb-client/widgets/planted_gone.py"})[1]: faults.append("after a widget file is gone a landing does not look at those that ran under it")
   with tempfile.TemporaryDirectory() as at, concurrent.futures.ThreadPoolExecutor() as pool:
     (planted := pathlib.Path(at) / "hollow/kits/planted").mkdir(parents=True); (planted / "kit.toml").write_text('about = "Nothing"\n')
     if not [*hollow(pathlib.Path(at) / "hollow")]: faults.append("a kit that brings its kit.toml alone was not seen")
@@ -164,7 +164,7 @@ def main():
       for rule in (*RULES, "missing-argument"):
         if not any(rule in line and "first.py" in line for line in planted): faults.append(f"the planted fault of {rule} was not seen in the files under {kind}")
       if sum("missing-argument" in line for line in planted) < 2: faults.append(f"a wrong call of what the files under {kind} find there was not seen")
-      if kind == "part" and not any("clock" in line for line in planted): faults.append("a kit that uses a name of crates/furb-window/widgets/widgets.py was not seen")
+      if kind == "part" and not any("clock" in line for line in planted): faults.append("a kit that uses a name of crates/furb-client/widgets/widgets.py was not seen")
   if sys.argv[1:2] == ["--json"]: return print(json.dumps(faults))
   print(*faults[:40], f"{sum(map(len, files.values()))} files, {len(faults)} names or calls that are wrong", sep="\n")
   return bool(faults)

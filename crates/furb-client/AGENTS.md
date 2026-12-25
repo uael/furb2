@@ -1,10 +1,10 @@
-# furb-window: what widgets cannot reach
+# furb-client: what widgets cannot reach
 
 Load `rust` before you change a line here, and `rust-io` for `link.rs`, `program.rs`, `slot.rs`, `sent.rs` and `term.rs`. The head of each file says what it holds.
 
 ## Is it Rust at all?
 
-A look, a word, a key, a color and an order are Python in `crates/furb-window/widgets/`, and need no build. Rust gets what a sandbox cannot do: cells and their width, the terminal, the clock, the disk, the session and programs beside the window. When a widget cannot say what it needs, give `draw.rs` one more option on a node that it has, never a shape with a name.
+A look, a word, a key, a color and an order are Python in `crates/furb-client/widgets/`, and need no build. Rust gets what a sandbox cannot do: cells and their width, the terminal, the clock, the disk, the session and programs beside the window. When a widget cannot say what it needs, give `draw.rs` one more option on a node that it has, never a shape with a name.
 
 ## The border to Python
 
@@ -12,9 +12,9 @@ Both sides of it change in one commit, since no type holds them together:
 
 | From | To | Where it is read |
 |---|---|---|
-| a node such as `["t", {options}, pieces]`, made in `crates/furb-window/widgets/window.py` | cells | `Painter` in `draw.rs`. An option that it does not know does nothing and says nothing |
+| a node such as `["t", {options}, pieces]`, made in `crates/furb-client/widgets/window.py` | cells | `Painter` in `draw.rs`. An option that it does not know does nothing and says nothing |
 | what a widget asks, by `do(kind, ...)` | an act of the window | `Window::call`. An unknown kind shows as a line |
-| what happened, by `Events::add` | the widgets | `receive` in `crates/furb-window/widgets/window.py`, then each `@on(kind)` |
+| what happened, by `Events::add` | the widgets | `receive` in `crates/furb-client/widgets/window.py`, then each `@on(kind)` |
 
 ## What must stay true
 

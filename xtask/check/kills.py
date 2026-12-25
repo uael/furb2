@@ -205,7 +205,7 @@ class Session:
     (kit / "script.py").write_text(f"#!{sys.executable}\n{script}")
     (kit / "script.py").chmod(0o755)
     (kit / "words").write_text(WORDS)
-    for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(TEXTS / part, folder / "root" / part)  # a change writes there
+    for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-client/widgets", "kits": shutil.copytree(TEXTS / part, folder / "root" / part)  # a change writes there
     if own := os.environ.get("KITS_AT_HOME"): shutil.copytree(own, folder / "h/kits", dirs_exist_ok=True)  # alone.py: the kits of a stranger
     (home / ".cache").mkdir(parents=True)
     (home / ".cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")

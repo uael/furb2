@@ -238,7 +238,7 @@ fn offset() -> i64 {
 impl Stands {
   /// What stands there now, or nothing while a landing moves the link.
   fn now(program: &Path, root: &Path, config: &Config, taken: &BTreeSet<String>) -> Option<Self> {
-    let folder = root.join("crates/furb-window/widgets");
+    let folder = root.join("crates/furb-client/widgets");
     let first = [root.join("crates/furb-agent/interpreter/kernel.py"), folder.join("kernel.py"), folder.join("window.py"), folder.join("widgets.py")];
     let mut own: Vec<PathBuf> = fs::read_dir(&folder).into_iter().flatten().flatten().map(|one| one.path()).filter(|path| path.extension().is_some_and(|end| end == "py") && !first.contains(path)).collect();
     own.sort_unstable();

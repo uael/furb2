@@ -18,7 +18,7 @@ Run a command on main with your files over it, and with no open edit of anybody 
         does a check see this fault? OLD must stand once in the file
   cargo xtask try HEAD -- cargo xtask check window:mouse
         is this red mine or that of main? Several revisions are merged in their order first, so it also shows what two branches do together
-  cargo xtask try crates/furb-window/widgets/widgets.py -- uv run -q --no-project xtask/check/window.py mouse --and uv run -q --no-project xtask/check/window.py tips
+  cargo xtask try crates/furb-client/widgets/widgets.py -- uv run -q --no-project xtask/check/window.py mouse --and uv run -q --no-project xtask/check/window.py tips
         several commands at once on one copy and one build, with the exit code of each
   cargo xtask try -- COMMAND
         all that is open in your tree, the edits of others too

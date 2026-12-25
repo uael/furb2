@@ -4,7 +4,7 @@ The controls take one rule out of the grammar each: every one must be seen."""
 # requires-python = "==3.14.*"
 # [tool.furb.inks]
 # when = "commit"
-# reads = ["crates/furb-window/widgets/window.py"]
+# reads = ["crates/furb-client/widgets/window.py"]
 # ///
 import ast, collections, functools, pathlib, re, subprocess, sys
 
@@ -58,7 +58,7 @@ def wrong(text, files):
     if said(code(whole := path.read_text(), lang)) != whole: found.append(f"{path}: the pieces are not the text")
   return found, read
 
-window = (root / "crates/furb-window/widgets/window.py").read_text()
+window = (root / "crates/furb-client/widgets/window.py").read_text()
 known = doors(window)["LANGUAGES"]
 files = [path for one in subprocess.run(["git", "ls-files"], cwd=root, stdout=subprocess.PIPE, text=True).stdout.splitlines() if (path := root / one).suffix[1:] in known and path.is_file()]
 bad, read = wrong(window, files)

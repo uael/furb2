@@ -12,7 +12,7 @@ What an image cannot tell: how a font looks at the size and on the glass of a pe
 # [tool.furb.paint]
 # when = "change"
 # on = "mac"
-# reads = ["crates/furb-window/widgets", "kits/*/window.py"]
+# reads = ["crates/furb-client/widgets", "kits/*/window.py"]
 # args = ["--control"]
 # ///
 import ast, functools, glob, hashlib, io, json, os, pathlib, re, sys, unicodedata, urllib.request
@@ -74,7 +74,7 @@ def has(sign):
   return None if colored(sign) else next((n for n, one in enumerate(faces()) if one[0].get_char_index(ord(sign[0]))), None)
 
 ALONE = "‖"  # Menlo lacks it and macOS draws it in one cell from another font. No sign that both have says that something is paused
-def sources(): return {str(p.relative_to(ROOT)): p.read_text() for p in [*ROOT.glob("crates/furb-window/widgets/*.py"), *ROOT.glob("kits/*/window.py")]}
+def sources(): return {str(p.relative_to(ROOT)): p.read_text() for p in [*ROOT.glob("crates/furb-client/widgets/*.py"), *ROOT.glob("kits/*/window.py")]}
 def strange():
   """The signs in the code of the window that JetBrains Mono or Menlo lacks, with their places. A terminal takes such a one from another font, where it is wider than its cell or stands askew. What a terminal draws itself, emojis and the signs of a script are none."""
   fonts, found = [faces()[0][0], *([freetype.Face(MENLO)] if os.path.exists(MENLO) else [])], []

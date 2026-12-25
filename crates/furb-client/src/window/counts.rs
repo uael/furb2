@@ -49,9 +49,9 @@ fn a_key() {
   let home = Path::new(&env::var("HOME").unwrap()).join(".cache/furb-v2");
   let text = |name: &str| fs::read_to_string(root.join(name)).unwrap();
   let interpreter = Interpreter::new(&home.join("interpreter"), &home).unwrap();
-  let mut own: Vec<_> = fs::read_dir(root.join("crates/furb-window/widgets")).unwrap().map(|one| one.unwrap().path()).filter(|path| path.extension().is_some_and(|end| end == "py")).collect();
+  let mut own: Vec<_> = fs::read_dir(root.join("crates/furb-client/widgets")).unwrap().map(|one| one.unwrap().path()).filter(|path| path.extension().is_some_and(|end| end == "py")).collect();
   own.sort();
-  let mut widgets = text("crates/furb-window/widgets/widgets.py");
+  let mut widgets = text("crates/furb-client/widgets/widgets.py");
   for path in own {
     let name = path.file_name().unwrap().to_str().unwrap();
     if !["kernel.py", "window.py", "widgets.py"].contains(&name) {
@@ -60,8 +60,8 @@ fn a_key() {
       }
     }
   }
-  let base = json!([text("crates/furb-agent/interpreter/kernel.py") + &text("crates/furb-window/widgets/kernel.py"), text("crates/furb-window/widgets/window.py"), [("furb", widgets)]]).to_string();
-  let path = env::temp_dir().join(format!("furb-window-counts-{}", process::id()));
+  let base = json!([text("crates/furb-agent/interpreter/kernel.py") + &text("crates/furb-client/widgets/kernel.py"), text("crates/furb-client/widgets/window.py"), [("furb", widgets)]]).to_string();
+  let path = env::temp_dir().join(format!("furb-client-counts-{}", process::id()));
   let sandbox = block_on(interpreter.open(&Start { memory: None, snapshot: &path, texts: &base, chance: 0 })).unwrap();
   fs::remove_file(&path).unwrap();
   let mut parts = Parts { sandbox, painter: Painter::default(), shown: term::Shown::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
