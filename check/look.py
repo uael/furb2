@@ -8,15 +8,10 @@ import play
 def shown(world): return "\n".join(f"{n:>3} {row}" for n, row in enumerate(world.face.text().split("\n"), 1)) if world.face else "No window is open: begin with the step open"
 
 def main(steps):
-  world, bad = play.World(), False
+  kits = [one for one in steps[:1] if (pathlib.Path(one).expanduser() / "kit.toml").exists()]
+  world, bad = play.World(kits=kits), False
   try:
-    if steps and (kit := pathlib.Path(steps[0]).expanduser().resolve()).joinpath("kit.toml").exists():
-      name = kit.name.removeprefix("furb-")
-      (world.home / "kits").mkdir()
-      (world.home / "kits" / name).symlink_to(kit)
-      with (world.home / "furb.toml").open("a") as file: file.write(f"[kits.{name}]\non = true\n")
-      steps = steps[1:]
-    for step in [*steps, "wait 0.3", "look"]:
+    for step in [*steps[len(kits):], "wait 0.3", "look"]:
       begun = time.monotonic()
       try: step in ("look", "past") or world.step(step)
       except (play.Red, OSError) as why: bad = f"RED at `{step}`: {why}"

@@ -45,6 +45,8 @@ KEYS = {"enter": "\r", "esc": "\x1b", "tab": "\t", "shift+tab": "\x1b[Z", "space
 class Red(Exception):
   """What did not come, for the owner of the story."""
 
+def named(kit): return pathlib.Path(kit).expanduser().resolve().name.removeprefix("furb-")
+
 def flat(value):
   if isinstance(value, dict): value = [*value.values()]
   return " ".join(map(flat, value)) if isinstance(value, list) else str(value)
@@ -128,7 +130,7 @@ class Window:
 
 class World:
   """A person, his home and one project, with nothing of who runs this."""
-  def __init__(self, counts=False):
+  def __init__(self, counts=False, kits=()):
     self.at = pathlib.Path(tempfile.mkdtemp(prefix="fp", dir="/tmp"))
     self.home, self.folder, self.model = self.at / "h", self.at / "p", self.at / "m"
     for one in (self.home, self.folder, self.model, self.at / "u"): one.mkdir()
@@ -140,7 +142,10 @@ class World:
       (self.at / name).chmod(0o755)
     self.env = {"PATH": f"{self.at}:{FURB.parent}:{os.environ['PATH']}", "EDITOR": str(self.at / "editor"), "SSH_TTY": "/dev/null", "HOME": str(self.at / "u"), "FURB_HOME": str(self.home), "FURB_ROOT": str(root), "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8", "SHELL": "/bin/sh"}
     (self.model / "model.py").write_text(MODEL)
-    (self.home / "furb.toml").write_text(f'model = "scripted/{self.model}/model.py"\n')
+    outside = {named(kit): pathlib.Path(kit).expanduser().resolve() for kit in [*filter(None, os.environ.get("FURB_KITS", "").split(":")), *kits]}
+    (self.home / "kits").mkdir()
+    for name, kit in outside.items(): (self.home / "kits" / name).symlink_to(kit)
+    (self.home / "furb.toml").write_text(f'model = "scripted/{self.model}/model.py"\n' + "".join(f"[kits.{name}]\non = true\n" for name in outside))
     (self.folder / "a.py").write_text("x = 1\ny = 2\n")
     subprocess.run("git init -qb main && git add a.py && git -c user.name=a -c user.email=a@b commit -qm one", shell=True, cwd=self.folder, check=True)
     self.told, self.names, self.windows, self.face, self.link_, self.programs, self.daemon = [], [], [], None, None, 0, None
@@ -273,9 +278,9 @@ def stories():
   those = tomllib.loads((root / "check/stories.toml").read_text())
   return sorted((Story(f"{part}.{key}", text) for part, rows in those.items() for key, text in rows.items()), key=lambda one: one.hour)
 
-def play(story, kills=0, tell=lambda line: None):
-  """Why it is red, or nothing."""
-  world, line = World(story.way == "count"), ""
+def play(story, kills=0, tell=lambda line: None, kits=()):
+  """Why it is red, or nothing. FURB_KITS names folders of kits that are on in each play, with a colon between them, and kits those of this one."""
+  world, line = World(story.way == "count", kits), ""
   try:
     if kills:
       world.link
@@ -288,6 +293,18 @@ def play(story, kills=0, tell=lambda line: None):
     faults = (world.home / "faults").read_text()[-600:] if (world.home / "faults").exists() else ""
     return f"at `{line}`: {fault}", "\n".join([shown[-4000:], faults, *world.told])
   finally: world.end()
+
+def prove(kit, laws):
+  """The laws of a kit that only the real furb shows: {name: (the text of a story, (old, new))}. Each is green as the kit stands, and red once old is new in a copy of it."""
+  for name, (text, (old, new)) in laws.items():
+    story = Story(name, text)
+    if why := play(story, kits=[kit]): sys.exit(f"RED {name}: {why[0]}\n{why[1]}")
+    with tempfile.TemporaryDirectory(dir="/tmp") as at:
+      copy = shutil.copytree(pathlib.Path(kit).expanduser(), pathlib.Path(at, named(kit)), ignore=shutil.ignore_patterns(".git", "node_modules", "target"))
+      if not (there := [one for one in copy.rglob("*.py") if one.name != "check.py" and old in one.read_text()]): sys.exit(f"{name}: no file of the kit has {old!r}")
+      for one in there: one.write_text(one.read_text().replace(old, new))
+      if not play(story, kits=[copy]): sys.exit(f"BLIND {name}: it is green with {new!r} for {old!r} too")
+    print(f"holds: {name}", flush=True)
 
 if __name__ == "__main__":
   asked, bad = [one for one in sys.argv[1:] if one[0] != "-"], 0
