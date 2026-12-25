@@ -14,10 +14,11 @@ A flow is a file of xtask/check/flows/: its goal in one sentence, what answers i
 # [tool.furb.laws]
 # when = "after"
 # builds = true
+# split = 7
 # args = ["--control"]
 # ///
 import concurrent.futures, contextlib, functools, itertools, json, multiprocessing, os, pathlib, random, re, shutil, subprocess, sys, time, tomllib
-import eye, motion
+import eye, kills, motion
 
 HERE = pathlib.Path(__file__).resolve().parent / "flows"
 AT_ONCE = int(os.environ.get("FURB_WINDOWS", 3))  # windows that play side by side: each has a daemon and about 60 MB
@@ -441,44 +442,44 @@ PLANTS = {
   "failed": '@wrap("foot")\ndef broken(foot): return foot if not state("draft").text else 1 / 0\n',
   "draft": '@on("wheel")\ndef eats(*x): state("draft").text = ""\n',
   "cut": '@wrap("top")\ndef short(top): return column(top, text("a name that is cut too early…" + " " * 30 + "x"))\n',
-  "hidden": '@wrap("top")\ndef says(top): return column(top, text("ctrl+end to the end"))\n',
+  "hidden": '@wrap("top")\ndef says(top): return column(top, text("ctrl+end to the latest"))\n',
   "dead": 'turn = {"n": 0}\n@wrap("top")\ndef dead(top):\n  turn["n"] += 1\n  again(0.1)\n  return column(top, text("   " + "⠋⠙⠹⠸"[turn["n"] % 4] + f" thinks  {turn[\'n\'] // 10}s"), text(("   nothing at all   ", "accent", "nothing here")))\n@click("nothing")\ndef _(rest): pass\n',
   "under": 'here = {"n": 0}\n@wrap("top")\ndef goes(top): return column(top, *[text("")] * here["n"], text(("   a thing that goes   ", "accent", "goes here")))\n@click("goes")\ndef _(rest): here["n"] = 3 - here["n"]\n',
-  "flash": 'at = {"n": 99}\n@on("key", "type")\ndef _(*x): at["n"] = 0\n@wrap("top")\ndef blinks(top):\n  at["n"] += 1\n  again(0.05)\n  return column(top, text("" if at["n"] % 4 == 3 and at["n"] < 24 else "   a line that goes out and comes back"))\n',  # one frame each time, and some times, since a slow machine ends a step in the middle of one
+  "flash": 'at = {"n": 0}\n@on("key", "type")\ndef _(*x): at["n"] = me.now\n@wrap("top")\ndef blinks(top):\n  gone = me.now - at["n"]\n  if gone < 9: again(0.05)\n  return column(top, text("" if gone < 9 and gone % 0.5 > 0.35 else "   a line that goes out and comes back"))\n',  # by the clock and some times: a slow machine draws few frames, and one that is empty for a single frame is never seen there
   "back": '@key("*")\ndef _(name, *x): return None if state("held", on=0).on else False\n@key("type")\ndef _(said):\n  if state("held", on=0).on or "delta" in state("draft").text: state("held").on = 1; return None\n  return False\n',
   "late": '@on("type")\ndef slow(*x): sum(n * n for n in range(6_000_000))\n',
 }
-STEPS = {"failed": ["keys=amber "], "draft": ["keys=amber ", "wheel=-1"], "cut": ["wait=0.1"], "hidden": ["wait=0.1"], "dead": ["press=nothing at all"], "under": ["press=a thing that goes"], "flash": ["keys=amber ", "wait=0.5"], "back": ["keys=delta ", "keys=x"], "late": ["keys=amber "]}
+STEPS = {"failed": ["keys=amber "], "draft": ["keys=amber ", "wheel=-1"], "cut": ["wait=0.1"], "hidden": ["wait=0.1"], "dead": ["press=nothing at all"], "under": ["press=a thing that goes"], "flash": ["keys=amber ", "wait=3"], "back": ["keys=delta ", "keys=x"], "late": ["keys=amber "]}
 NOISE = ["hover=furb", "wheel=1", "size=80x24", "size=120x40", "keys=<left>"]
 GOOD = '@wrap("top")\ndef more(top): return column(top, text(("  one more row  ", "accent", "more here")), text("open" if state("more", on=0).on else ""))\n@click("more")\ndef _(rest): state("more").on = 1 - state("more").on\n'
 
 def control():
   """Each law sees its fault and shrinks it to the steps that make it, and a good change of the window breaks none."""
-  eye.windows(); bad = []
+  eye.windows(); bad, out = [], str(eye.BEDS / "control.png")
+  mine = [one for one in kills.share([*PLANTS, "odd ways", "each", "copied", "rested", "good"]) if one != "copied" or shutil.which("sandbox-exec")]  # a bed of a real session stands behind a wall of macOS
+  tells = functools.partial(print, flush=True)
   with processes() as pool:
-    good = pool.submit(replay_all, GOOD, [*NOISE, "press=one more row", "keys=amber ", "press=one more row", "wheel=-1", "keys=<esc>"])
-    for law, plant in PLANTS.items():
-      steps, why, tries = shorter(pool, (120, 40), [*NOISE, *STEPS[law], *NOISE[:2]], law, plant)
+    for law in [one for one in mine if one in PLANTS]:
+      steps, why, tries = shorter(pool, (120, 40), [*NOISE, *STEPS[law], *NOISE[:2]], law, PLANTS[law])
       held = why and why[0] == law and len(steps) <= len(STEPS[law]) + 1
-      print(f"{law}: " + (f"sees it in {len(steps)} steps of {len(NOISE) + len(STEPS[law]) + 2} ({tries} tries): {why[1][:100]}" if held else f"NOT SEEN, {steps} {why}"), flush=True)
+      tells(f"{law}: " + (f"sees it in {len(steps)} steps of {len(NOISE) + len(STEPS[law]) + 2} ({tries} tries): {why[1][:100]}" if held else f"NOT SEEN, {steps} {why}"))
       if not held: bad.append(law)
-    out = str(eye.BEDS / "control.png")
-    asks = {("odd ways", "a wheel that empties the input"): pool.submit(detour, "asks", 2, "scrolls up and down", out, PLANTS["draft"]), ("odd ways", ""): pool.submit(detour, "asks", 2, "turns the light on", out),
-      ("each", "a thing that lights and does nothing"): pool.submit(pressed, (WALK, False), [], (120, 40), (10, 2), out, PLANTS["dead"]), ("each", ""): pool.submit(pressed, (WALK, False), [], (120, 40), (10, 2), out, GOOD)}
-    for (name, planted), got in asks.items():
+    plays = {"odd ways": lambda: [("a wheel that empties the input", pool.submit(detour, "asks", 2, "scrolls up and down", out, PLANTS["draft"])), ("", pool.submit(detour, "asks", 2, "turns the light on", out))],
+      "each": lambda: [("a thing that lights and does nothing", pool.submit(pressed, (WALK, False), [], (120, 40), (10, 2), out, PLANTS["dead"])), ("", pool.submit(pressed, (WALK, False), [], (120, 40), (10, 2), out, GOOD))]}
+    for name, planted, got in [(name, *one) for name in mine if name in plays for one in plays[name]()]:
       said = got.result(); said = said[0] if isinstance(said, tuple) else said
       seen = bool(said) and (name != "each" or "DEAD" in said)
-      print(f"{name}: " + (f"{'sees' if seen else 'NOT SEEN,'} {planted}: {str(said)[:90]!r}" if planted else "FAULT it refuses what is good: " + str(said) if seen else "what is good passes"))
+      tells(f"{name}: " + (f"{'sees' if seen else 'NOT SEEN,'} {planted}: {str(said)[:90]!r}" if planted else "FAULT it refuses what is good: " + str(said) if seen else "what is good passes"))
       if seen != bool(planted): bad.append(name)
-    if why := copied(): bad.append("copied"); print(f"FAULT {why}")
-    elif not copied(held=False): bad.append("copied"); print("NOT SEEN: a copy that acts")
-    else: print("a copy of a session does nothing, and one that acts is seen")
-    if why := rested(): bad.append("rested"); print(f"FAULT {why}")
-    elif not rested(1000): bad.append("rested"); print("NOT SEEN: a bed that never ends")
-    else: print("a bed that nobody asks for ends and opens again, and one that never ends is seen")
-    if good.result(): bad.append("good"); print(f"FAULT a good change is refused: {good.result()}")
-    else: print("a good change passes")
+    if "good" in mine and (why := pool.submit(replay_all, GOOD, [*NOISE, "press=one more row", "keys=amber ", "press=one more row", "wheel=-1", "keys=<esc>"]).result()): bad.append("good"); tells(f"FAULT a good change is refused: {why}")
+  for name, law, other, says in ("copied", copied, False, "a copy of a session does nothing, and one that acts is seen"), ("rested", rested, 1000, "a bed that nobody asks for ends and opens again, and one that never ends is seen"):
+    if name not in mine: continue
+    if why := law(): bad.append(name); tells(f"FAULT {why}")
+    elif not law(other): bad.append(name); tells(f"NOT SEEN: {name}")
+    else: tells(says)
+  print(f"{len(mine)} of {len(PLANTS) + 5} laws of what a person does, {len(bad)} faults")
   return bool(bad)
+
 def copied(held=True):
   """What is wrong with the copy of a session at work, or nothing. A copy went on with the programs of its agents beside the real ones, in the folders and on the accounts of the person."""
   base, bed = eye.BEDS / f"copied{held:d}", eye.BEDS / f"copy{held:d}"
