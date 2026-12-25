@@ -257,13 +257,14 @@ fn reason(err: &str) -> Option<String> {
 
 /// What the program that asks a model told, once it ended well. One whose supervisor was killed has no exit code, and its answer may still stand whole.
 fn answered(folder: &Path, end: End) -> Outcome<Value> {
+  let out = fs::read_to_string(folder.join("out"));
   if end.how == How::Stopped {
-    return furb_protocol::spent(&fs::read_to_string(folder.join("out")).unwrap_or_default()).ok_or_else(|| "it was stopped".to_owned());
+    return furb_protocol::replied(&out.unwrap_or_default(), true);
   }
   if end.how != How::Lost && (end.how != How::Ended || end.code.get() != 0) {
     return Err(reason(&job::output(&folder.join("err")).text).unwrap_or_else(|| format!("the program that asks the model ended with code {} and gave no reason", end.code.get())));
   }
-  furb_protocol::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?)
+  furb_protocol::replied(&out.map_err(|why| why.to_string())?, false)
 }
 
 async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {

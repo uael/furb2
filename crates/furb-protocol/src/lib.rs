@@ -548,8 +548,5 @@ pub async fn send(stream: &UnixStream, bytes: Vec<u8>, last: bool) -> (bool, Vec
 /// It writes a JSON object to a line too: `{"text": part}` for each part of the program, and `{"done": {"used": n}}` at the end.
 /// A line with `again` takes back the text and the thought before it: the reply broke off, and the provider asks once more.
 /// `{"thinks": part}`, the next words of a thought, and `{"thought": n}`, its tokens by now, are for a person alone, so [`replied`] drops them.
-/// As soon as the model says what it read, `{"spent": {..}}` tells that in the form of `done`, so that a reply which is stopped counts too.
-pub fn replied(out: &str) -> result::Result<Value, String> { socket::replied(out) }
-
-/// What a reply that was stopped spent, in the form of [`replied`] with no program, when its provider said so before the stop.
-pub fn spent(out: &str) -> Option<Value> { socket::spent(out) }
+/// As soon as the model says what it read, `{"spent": {..}}` tells that in the form of `done`, so that a reply which was `stopped` gives `[null, 0, spent]`.
+pub fn replied(out: &str, stopped: bool) -> result::Result<Value, String> { socket::replied(out, stopped) }

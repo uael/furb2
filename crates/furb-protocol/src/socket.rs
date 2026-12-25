@@ -270,30 +270,27 @@ pub(crate) async fn send(mut stream: &UnixStream, bytes: Vec<u8>, last: bool) ->
   (got.is_ok() && ended, bytes)
 }
 
-pub(crate) fn spent(out: &str) -> Option<Value> {
-  let said = |line: &str| {
-    let line: Value = serde_json::from_str(line).ok()?;
-    line.get("done").or_else(|| line.get("spent")).cloned()
-  };
-  out.lines().rev().find_map(said).map(|spent| json!([null, 0, spent]))
-}
-
-pub(crate) fn replied(out: &str) -> Result<Value, String> {
+pub(crate) fn replied(out: &str, stopped: bool) -> Result<Value, String> {
   let (mut code, mut spent) = (String::new(), None);
   for line in out.lines() {
-    let mut line: Value = serde_json::from_str(line).map_err(|why| format!("the provider wrote a line that is no JSON, {why}: {line:.300}"))?;
+    let mut line: Value = match serde_json::from_str(line) {
+      Err(why) if !stopped => return Err(format!("the provider wrote a line that is no JSON, {why}: {line:.300}")),
+      line => line.unwrap_or_default(),
+    };
     if line.get("again").is_some() {
       code.clear();
     }
     if let Some(text) = line.get("text").and_then(Value::as_str) {
       code += text;
     }
-    if let Some(done) = line.get_mut("done") {
-      let used = done.as_object_mut().and_then(|done| done.remove("used"));
+    let told = if stopped && line.get("spent").is_some() { "spent" } else { "done" };
+    if let Some(done) = line.get_mut(told) {
+      let used = done.as_object_mut().filter(|_| !stopped).and_then(|done| done.remove("used"));
       spent = Some((used.and_then(|used| used.as_u64()).unwrap_or(0), done.take()));
     }
   }
-  spent.map(|(used, done)| json!([code, used, done])).ok_or_else(|| "the provider ended before its reply did".to_owned())
+  let (used, done) = spent.ok_or(if stopped { "it was stopped" } else { "the provider ended before its reply did" })?;
+  Ok(json!([(!stopped).then_some(code), used, done]))
 }
 
 #[cfg(test)]
