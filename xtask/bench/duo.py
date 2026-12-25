@@ -62,7 +62,7 @@ class Land(http.server.BaseHTTPRequestHandler):
 
 def opened(side, scene, size):
   if side == "furb":
-    w = eye.staged((scene["ours"], False), size, outside=scene.get("outside", ()))
+    w = eye.staged((scene["ours"], False), size, outside=("projects", *scene.get("outside", ())))  # what a person sees of his other sessions is all of that kit
     furb = lambda *words: subprocess.run([w.furb, *map(str, words)], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
     for folder, words in scene.get("elsewhere", []):
       (at := w.base / folder).mkdir(exist_ok=True); other = furb("sessions", "new", at); furb("--in", other, "say", words)
