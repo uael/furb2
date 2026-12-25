@@ -118,8 +118,9 @@ def words(box, plant=None):
   code, said = land("feat: One that does not build", built)
   if not code or git("rev-parse", "main", at=main) != stands or f" M {built}" not in git("status", "--porcelain", at=main): return f"one that does not build ended with {code} and moved something: {said}"
   git("checkout", "--", built, at=main)
-  code, said = land("')[1]\nprint(await lands(title, paths))", "kits/web")
-  if not code or "this is no title" not in said: return f"a piece of a program as a title gives {code}: {said}"
+  for title in "')[1]\nprint(await lands(title, paths))", "feat: One word" + " and one more" * 24:
+    code, said = land(title, "kits/web")
+    if not code or "this is no title" not in said: return f"a piece of a program as a title gives {code}: {said}"
   (main / "kits/web/agent.py").write_text("<<<<<<< HEAD\none = 1\n=======\none = 2\n>>>>>>> other\n")
   code, said = land("feat: One that was merged in haste", "kits/web")
   if not code or "kits/web/agent.py (>>>>>>> other)" not in said or git("rev-parse", "main", at=main) != stands: return f"the marks of a conflict give {code}: {said}"
