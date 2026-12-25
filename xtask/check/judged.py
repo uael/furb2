@@ -37,7 +37,7 @@ PLANTS = [  # what is wrong, the measure and the function that must be named, th
 class Unjudged(Exception):
   """Why nothing can be said of a window. It stops no landing."""
 
-def begins(line): return "entries" in line or "view" in line and not {"before", "look", "key"} & {*line}  # the two ways in which a window asks for its first page
+def begins(line): return "entries" in line or "view" in line and line.get("most") != 0 and not {"before", "look", "key"} & {*line}  # the two ways in which a window asks for its first page. With `most` 0 it only says whom it shows, and nothing comes: each wait for that was 25 s, until the session closed a link that said nothing
 
 LIB = ctypes.CDLL(None)
 def work(pid):

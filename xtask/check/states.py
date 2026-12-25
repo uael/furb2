@@ -21,6 +21,7 @@ import collections, concurrent.futures, contextlib, hashlib, json, multiprocessi
 import eye
 
 STATES, HOURS = {}, 3 * 3600 + 90
+LAST = 80  # seconds that a word may take: beside three other checks on a machine of GitHub a page took over 40
 SIGNS = set("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⣇⡏⠟⠻⢹⣸⣴⣦")
 def state(stands, *steps, size=None):
   """One state: a pattern that shows that it stands, and what a person does to come there."""
@@ -232,11 +233,11 @@ def drawn(name, size, light, plant, real):
   door, wrong = socket.socket(socket.AF_UNIX), ""
   door.bind(str(place / "socket")); serves(door, page, life)
   w = window.Window(base, *size, env={"TZ": ten(page.now), "HOME": str(base)})
-  hand = eye.Hand(w); hand.most, lit = 40, set()
+  hand = eye.Hand(w); hand.most, lit = LAST, set()
   try:
-    if steps: w.until("The sum is right", 40); w.until("to main", 40)  # a list that opens before the talk came keeps its first rows, and what came later stands at its end
+    if steps: w.until("The sum is right", LAST); w.until("to main", LAST)  # a list that opens before the talk came keeps its first rows, and what came later stands at its end
     if light: hand.paper(True)
-    hand.play(steps); w.until(stands, 40); hand.rest(0.2, 1)
+    hand.play(steps); w.until(stands, LAST); hand.rest(0.2, 1)
     rows, lit = steady(hand)
     if fault := re.search(r"\w+ of \w+ failed: .*", w.text()): wrong = fault[0].strip()
   except (AssertionError, ValueError) as why: rows, wrong = hand.rows(), (re.search(r"\w+ of [\w-]+ failed: .*", str(why)) or [str(why).splitlines()[0]])[0].strip()

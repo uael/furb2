@@ -204,17 +204,18 @@ def watch():
       return
     state["red"][name] = sha
     held = state["green"].get(name + one.get("on", ""))  # one that moved to another machine never held there
+    file = next((f"xtask/check/{scene}.py" for line in one["said"] for scene in re.findall(r": (window|breaks) \w+(?: is red|: FAULT)", line)), one["file"])  # `alone` plays the scenes of others, and its own owner got five faults of the window
     since = lambda places: [row.split("\t") for row in git("log", "--no-merges", "--format=%h\t%s", f"{held}..{sha}", "--", *places).split("\n") if row] if held and places else []
     named = sorted({path for line in one["said"] for path in re.findall(r"[\w.-]+(?:/[\w.-]+)+\.\w+", line)} - {one["file"]})
-    owner = next((who for path in [*named, one["file"]] if (who := door.owner(path)) != "nobody"), "dx")  # a fault can name a path that is none here
+    owner = next((who for path in [*named, file] if (who := door.owner(path)) != "nobody"), "dx")  # a fault can name a path that is none here
     makers, stopped = {}, "stopped" in one["head"]; shaky = stopped or state["shaky"].get(name, 0)
     for commit, title in since(named) or since([*filter(None, one["places"])]): makers.setdefault(landed.get(commit, owner), []).append(f"{commit} {title}")
     made = held and makers and not shaky and len(makers) < 3
-    if not made: makers = {"dx" if stopped else door.owner(one["file"]): [row for rows in makers.values() for row in rows]}  # a bound that is met is the work of the tools
+    if not made: makers = {"dx" if stopped and file == one["file"] else door.owner(file): [row for rows in makers.values() for row in rows]}  # a bound that is met is the work of the tools
     state["owes"][name] = {"who": [*makers], "made": bool(made), "first": sha, "sha": sha, "since": int(time.time()), "fault": next((line for line in one["said"] if "no fault" not in line), one["head"])[:300], "ref": ref}
     first = "\n".join(f"  {line}" for line in one["said"][:8])
     why = f"It held on {held[:9]}{', but chance or its bound breaks it too' * bool(shaky)}" if held else "It never held there, so the check itself can be wrong on that machine, and .github/AGENTS.md says what it lacks"
-    for who, own in (makers or {door.owner(one["file"]): []}).items():
+    for who, own in (makers or {door.owner(file): []}).items():
       since = f" Of what it reads, {'these changed' if len(makers) == 1 and who == door.owner(one['file']) else 'you changed'} since: {'; '.join(own[-4:])}." + f" So did {', '.join(sorted(makers.keys() - {who}))}." * (len(makers) > 1) if own else ""
       told.setdefault(who, []).append(f"`{name}` is red on main at {sha[:9]}, {'twice in a row' if one.get('once more', True) else 'at its one play'} at GitHub: {one['head']}. {why}.{since}\n{first}\n  See it here: `cargo xtask try main -- cargo xtask check {name}`. All that it said there: `git --git-dir {os.path.relpath(at, home)} show {ref}:out`")
   order = lambda ref: (int(ref[len(SHELF):].split("-")[0]), ref.endswith("-end"))
