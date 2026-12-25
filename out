@@ -1,0 +1,7 @@
+names: holds (11.5 s, 10 of processor)
+awarely: holds (1.9 s, 1 of processor)
+skills: holds (0.9 s, 1 of processor)
+backends: holds (0.0 s, 0 of processor)
+reload_daemon: holds (17.0 s, 10 of processor)
+reload_texts: holds (29.1 s, 18 of processor)
+reload_memory: holds (30.6 s, 13 of processor)
