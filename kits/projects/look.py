@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """What a person sent in the other sessions of a project, for the arrow up and the grey rest in a new one. It only reads.
 
-stdin: {"who": "@ann"}. It prints {"said": [[text, id of the session], ..]}, the newest first and each text once. It runs on the python3 of the machine, 3.9 on macOS."""
-import json, os, pathlib, sqlite3, sys, time
+stdin: {"who": "@ann", "but": a pattern of what stays out, such as a key}. It prints {"said": [[text, id of the session], ..]}, the newest first and each text once. It runs on the python3 of the machine, 3.9 on macOS."""
+import json, os, pathlib, re, sqlite3, sys, time
 
 MANY, MOST = 500, 200_000  # texts, and letters of all of them
 LAST = 5  # seconds: of a project with many long logs come those of the sessions that moved last
@@ -32,8 +32,8 @@ def sent(log, who):
     if kind == "message" and not words[1] and words[2].strip(): yield at, words[2].strip()
     if kind == "command" and words[0].startswith("/run "): yield at, words[0].strip()
 
-def elsewhere(own, who, until):
-  """All of it, the newest first."""
+def elsewhere(own, who, but, until):
+  """All of it, the newest first. What stays out is sought here and not in the window: over all these letters that takes longer than a key may wait."""
   here, got = project((own / "folder").read_text().strip()), []
   rooms = [room for room in own.parent.glob("[!.]*") if room != own and (room / "folder").is_file() and (said := (room / "folder").read_text().strip()) and project(said) == here]
   for log in sorted((log for room in rooms for log in room.glob("[!.]*/log")), key=moved, reverse=True):
@@ -42,10 +42,11 @@ def elsewhere(own, who, until):
     except (OSError, ValueError, IndexError, sqlite3.Error): pass  # one that cannot be read brings nothing
   once, left = {}, MOST
   for _, text, id in sorted(got, reverse=True):
-    if text in once: continue
+    if text in once or re.search(but, text): continue
     if (left := left - len(text)) < 0 or len(once) == MANY: break
     once[text] = id
   return [[text, id] for text, id in once.items()]
 
 if __name__ == "__main__":
-  print(json.dumps({"said": elsewhere(pathlib.Path(os.path.realpath(os.environ["FURB_SESSION"])), json.load(sys.stdin)["who"], time.monotonic() + LAST)}))
+  asked = json.load(sys.stdin)
+  print(json.dumps({"said": elsewhere(pathlib.Path(os.path.realpath(os.environ["FURB_SESSION"])), asked["who"], asked["but"], time.monotonic() + LAST)}))

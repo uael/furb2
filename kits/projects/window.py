@@ -320,22 +320,21 @@ def _(_): return [("this session   ", ""), (f"click to open {me.first}", "faint"
 
 # What he sent in the other sessions of this project, for the arrow up and the grey rest in this one.
 
-sent = types.SimpleNamespace(at=0.0, got=[], those=None, mine=None, all=None)
+sent = types.SimpleNamespace(at=0.0, got=[], mine=None, all=None)
 @on("drawn")
 def _(*_):
   """It is asked for once the page stands, so nothing waits for it, and again after ten minutes in which something is drawn."""
   if me.now - sent.at < 600: return
-  got = look(kit="projects", said=(said := {"who": "@" + me.who}))
+  got = look(kit="projects", said=(said := {"who": "@" + me.who, "but": me.secret.pattern}))
   if got is None: return
-  sent.at, sent.got, sent.those = me.now, got.get("said", []), None
+  sent.at, sent.got, sent.all = me.now, got.get("said", []), None
   seen.pop(json.dumps({"kit": "projects", "said": said}), None)  # it is 200,000 letters, and stands here now
 
 @widget("all sent")
 def all_sent():
   """What he sent in the project with the ids of the sessions, the oldest first. What he sent here has none and stands last. Each key asks for it, so it is made once."""
-  mine = state("past").said or []
-  if sent.those is None: sent.those, sent.mine = {text_: id for text_, id in reversed(sent.got) if not me.secret.search(text_)}, None
-  if sent.mine is not mine: here = dict.fromkeys(mine, ""); sent.mine, sent.all = mine, {**{text_: id for text_, id in sent.those.items() if text_ not in here}, **here}
+  mine = state("past").said
+  if sent.all is None or sent.mine is not mine: here = dict.fromkeys(mine or (), ""); sent.mine, sent.all = mine, {**{text_: id for text_, id in reversed(sent.got) if text_ not in here}, **here}
   return sent.all
 
 # The list behind ctrl+r: all of it, found by its words.
