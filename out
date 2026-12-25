@@ -1,0 +1,5 @@
+plants-5: holds (58.5 s, 86 of processor)
+plants-10: holds (60.3 s, 91 of processor)
+team: holds (60.8 s, 52 of processor)
+walks_all-2: holds (11.1 s, 35 of processor)
+states: holds (39.2 s, 14 of processor)
