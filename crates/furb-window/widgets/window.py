@@ -24,7 +24,7 @@ A text and (text, style) show ~ for the home of the machine of the session, and 
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(title="", leaves=0, moved=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(title="", leaves=0, moved=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, changed=0.0, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -1033,9 +1033,9 @@ def look(**what):
     for old in [k for k, one in seen.items() if "asked" in one and me.now - one["asked"] > 60]: del seen[old]
   one = seen.setdefault(key, {"at": 0, "got": None if kit else [] if kind == "files" else seen.get(kind, [])})
   if kit: one["asked"] = me.now
-  old = kind == "files" and me.did > one["at"]  # in a busy session a command ends each moment
-  if me.linked and me.now - one["at"] > (2 if old else 10): one["at"] = me.now; do("send", {"look": key, **what})
-  elif old: again(one["at"] + 2.01 - me.now)
+  wait = 2 if kind == "files" and me.did > one["at"] else 600 if kind in ("agents", "context") and me.changed < one["at"] else 10
+  if me.linked and me.now - one["at"] > wait: one["at"] = me.now; do("send", {"look": key, **what})
+  elif wait == 2: again(one["at"] + 2.01 - me.now)  # in a busy session a command ends each moment
   if "came" not in one and me.frame is not None: me.frame["late"] = True
   return one["got"]
 
@@ -1072,7 +1072,7 @@ def line(said):
     case {"waits": now}: waits.update(now)
     case {"halted": now}: halted[:] = now; plays.clear(); plays.update(said.get("plays", ()))
     case {"agents": dict(now)}:
-      if not me.told: me.told = True; look(agents=True)  # so its commands are here before the model shows
+      me.told, me.changed = me.told or look(agents=True) is not None, me.now  # so its commands are here before the model shows
       for name, about in now.items():
         if about is None: ends(name)
         else: agents.setdefault(name, State()).update(about); me.anew = me.anew and name != me.opened
