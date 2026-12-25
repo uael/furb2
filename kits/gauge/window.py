@@ -317,7 +317,7 @@ def parts():
     for name, said, kind in those for path, did, rows in (files_in(said) if name[:10] == "from reply" else [("", "", [said])])]
   rate = rates.get(view.agent, 3.6)
   came_in.parts = [types.SimpleNamespace(at=n, name=name, said=said, kind=kind, how=how, same=1, tokens=(len(said) + len(name) + 8) / rate, title=part_title(name), look=looks_as(name, kind))
-    for n, (name, said, kind, how) in enumerate(those) if said]
+    for n, (name, said, kind, how) in enumerate(those) if said and not unread(name)]
   whole = sum(p.tokens for p in came_in.parts) if not (view.read or {}).get("upto") else 0
   scale = filled(view.agent)[0] / whole if whole else 1  # all the parts together are what the panel says of them
   for n, p in enumerate(came_in.parts): p.at = n; p.tokens *= scale or 1
@@ -325,10 +325,12 @@ def parts():
   for p in came_in.parts: here = came_in.holds.setdefault(p.kind, {}); here[p.name] = here.get(p.name, 0) + p.tokens
   return came_in.parts
 
+def again_as(p): return p.name if p.kind == "Files" else p.kind == "Results" and p.title
+
 def by_file(those):
-  """The same with each file once, however often it was read or changed, the largest first. A press on one opens all that was read of it."""
+  """The same with each file once, however often it was read or changed, and so with a command that ran again, the largest first. A press on one opens all that was read of it."""
   got = {}
-  for p in those: got.setdefault(p.name if p.kind == "Files" else p.at, []).append(p)
+  for p in those: got.setdefault(again_as(p) or p.at, []).append(p)
   alone = lambda ps: types.SimpleNamespace(**{**vars(ps[0]), "said": "", "cuts": [(1, "")], "how": f"  {len(ps)} times" * (len(ps) > 1), "same": 1, "tokens": sum(p.tokens for p in ps)})
   return sorted(map(alone, got.values()), key=lambda p: -p.tokens)
 
@@ -338,10 +340,16 @@ def part_title(name):
   """A part under a name that a person would say."""
   a = calls.get((view.agent, name.removeprefix("from ").removesuffix(" ended")))
   if name[:10] == "from reply" or name[:5] == "reply": return ("Output of a program" if name[0] == "f" else "Program") + (f"  {clock(a.at)}" if a else "")
+  if a and a.kind == "first_programs": return short(re.split(r"[.:,\n]", str(a.words[0]).removeprefix("# "))[0])  # furb gives them a first line that says what they are for
   if name[:4] == "kit ": return f"The kit {name[4:]}"
   word, _, rest = name.partition(" ")
   if rest and word in of_kits(): return of_kits()[word][3].format(rest)
   return TITLES.get(name) or ("".join(s for s, _ in pieces(label(a))) if a else name)
+
+def unread(name):
+  """Whether it is what a kit ran for itself since the last reply. The session tells each row of that time, and no model reads this one."""
+  a = calls.get((view.agent, name.removesuffix(" ended")))
+  return a and not a.by and a.kind in ("bash", "files", "read", "write")
 
 def looks_as(name, kind):
   if name[:1] == "@": return "person"
@@ -361,7 +369,7 @@ def cut_up(p):
 def parts_shown():
   """The parts that the view shows now."""
   r, those = view.read, parts()
-  if r["at"] is not None and r["at"] < len(those) and (one := those[r["at"]]).name == r["name"]: return [p for p in those if p is one or p.kind == "Files" and p.name == one.name]
+  if r["at"] is not None and r["at"] < len(those) and (one := those[r["at"]]).name == r["name"]: return [p for p in those if p is one or again_as(p) and again_as(p) == again_as(one)]
   if r["kind"] == "Files": return by_file(p for p in those if p.kind == "Files")
   got = []
   for p in those:

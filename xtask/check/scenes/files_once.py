@@ -24,4 +24,6 @@ def files_once(w):
   w.press(*w.find("■ notes.txt")); w.until("(?s)■ notes.txt +read +\\d\\d:\\d\\d.*■ notes.txt +read.*■ notes.txt +changed.*Changed at 3"); w.rest(0.5); w.shown("versions")
   assert w.text().count("Next  ") == 1, "what comes next stands not once, behind the last version:\n" + w.text()
   assert "other.txt" not in w.text()[:w.text().find("Largest")] or "■ other.txt" not in w.text(), "the versions of another file stand there too:\n" + w.text()
-  w.press(*w.find("■ Files")); w.until("■ other.txt"); w.type("\x1b"); w.until("There is nothing more to read")
+  w.press(*w.find("■ Files")); w.until("■ other.txt"); w.rest(0.5)
+  w.press(*w.find("■ Results")); w.until("■ Output of a program"); w.rest(0.5); assert "week=" not in w.text(), "what a kit runs for itself stands as read:\n" + w.text()
+  w.type("\x1b"); w.until("There is nothing more to read")

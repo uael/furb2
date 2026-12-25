@@ -252,6 +252,7 @@ async def _wish(words, rule=False, source="", of="", everywhere=False, **more):
   def put(rows):
     new = _flat(words)
     r = _named(rows, of) if of not in ("", "new") else next((r for r in rows if new in map(_flat, _quotes(r)) and r["state"] in ("open", "rule")), None)
+    if not r and not of and more.get("until"): r = next((o for o in rows if _mine(o) and not o.get("until") and any(new in q or q in new for q in map(_flat, _quotes(o)))), None)  # wish() put it there a moment before, so the goal is of that one
     for old, q in [(o, _flat(q)) for o in rows if not of and not r and o["agent"] != me.name and o["state"] in ("open", "rule") for q in _quotes(o)]:
       if _difflib.SequenceMatcher(None, new.lower().split(), q.lower().split()).ratio() > 0.75: raise Refused(f"{old['agent']} put nearly the same there: {_line(old)}\nWhen it is the same, add yours with of={old['id']!r}, and else say of='new'")
     if r:
@@ -448,6 +449,7 @@ def _shows():
   open_ = {r["id"] for r in _rows(_own["text"]) if r.get("until") and _mine(r) and r["state"] == "open"}
   now = {id: [one["rounds"], one.get("ran", 0), one.get("last", "")] for id, one in _own.get("goals", {}).items() if id in open_}
   old = getattr(me, "goals", None)
+  if old and old.of == now and old.done() and not old.cancelled(): return  # somebody answered it, which it asked of nobody: made again at once it could be answered without end
   if old not in calls.values(): old = None
   if now == (old.of if old else {}): return
   if old: old.cancel()
@@ -518,7 +520,10 @@ async def drop_wish(id, why=""):
   """Take a wish off the list, with the words by which a person took it back. A point of a report is refused with your own reason."""
   await _load()
   if not _person() and _named(_all(), id).get("report") and why.strip(): return await _set(id, "dropped", why=why.strip(), refused=True)
-  return await _set(id, "dropped", why=why if _person() or _speaker(why) else "")
+  if not _person():
+    try: _speaker(why)
+    except Refused as x: raise Refused(f"{x}\nOnly his own words take it off. When it wanted no more than an answer, and you gave it, it is done: await prove_wish({_id(id)!r}, 'true', 'your answer in one sentence')")
+  return await _set(id, "dropped", why=why)
 
 async def reopen_wish(id, why=""):
   """Open a wish again that was done or dropped, or that no longer holds always."""
@@ -707,7 +712,7 @@ async def _rests(*_):
   _shows()
   if settings.get("push", True) and open_ - goals and open_ != _own["asked"]:
     begins = {r["id"]: f" (after {r['after']})" for r in _rows(_own["text"]) if r.get("after")}
-    to_inbox("wishes", f"You rest, and these are open: {', '.join(id + begins.get(id, '') for id in sorted(open_ - goals, key=lambda id: int(id[4:])))}. Go on with them and prove_wish() each, give what is the work of another to him by assign_wish(), or say() who wished what keeps you from it.")
+    to_inbox("wishes", f"You rest, and these are open: {', '.join(id + begins.get(id, '') for id in sorted(open_ - goals, key=lambda id: int(id[4:])))}. Go on with them and prove_wish() each, give what is the work of another to him by assign_wish(), or say() who wished what keeps you from it. When you just said that, rest: this comes once.")
     room.unread = True
   _own["asked"] = open_
   if goals & open_ and not room.unread: await _goals(room)

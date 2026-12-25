@@ -70,6 +70,7 @@ PLANTS = [
   ("a wish ends and nobody says what can be tried now", "if command and not (_person() or result.strip())", "if False"),
   ("what can be tried stands beside a wish that is open again", 'r.pop("result", None), r.update', "r.update"),
   ("a proof that is given again ends the wish a second time", 'if to not in (r["state"], "rule")', 'if to != "rule"'),
+  ("how far a goal is comes back without end once somebody answered it", "if old and old.of == now and old.done() and not old.cancelled(): return", "pass"),
   ("a yes of a person wakes no goal", 'if one.pop("waits", None): one["at"] = None', "pass"),
   ("his answer to a question is kept nowhere", "  if _human(who): await _keep(who, value)\n", ""),
   ("the end of a wish waits for a word", 'if not _person(): asks["room"].words = ', "if False: asks[\"room\"].words = "),
@@ -373,8 +374,14 @@ def refused(texts, Walk):
 def halted(texts, Walk):
   """Who stops the work of a goal has rest until somebody speaks. A copy has none of it."""
   w = _begun(texts, Walk); w.command("/goal check"); w.settle(proof=1)
-  w.step("stop", w.reply()); w.settle(proof=1)
+  w.step("stop", w.reply()); w.settle(proof=1); w.step("stop", "x", "@ada")  # it can name who sent it
   if w.replies_open(): return "after a stop the goal goes on by itself"
+  states = lambda: [n for n, a in w.open.items() if a[0] == "ask" and "'goals'" in str(a[2])]
+  if len(states()) != 1: return f"at rest a window reads {len(states())} times how far the goal is"
+  for _ in range(3):
+    for name in states(): w.give(name, 1)
+    w.settle(proof=1)
+  if states(): return "what windows read of a goal is answered, which nobody asked for, and stands there again at once, without end"
   w.say(""); w.settle()
   if not _round(w, 1, "red"): return "after his next word the goal is forgotten"
   w.copy(); w.settle(proof=1); w.say(""); w.settle(proof=1)
@@ -391,6 +398,8 @@ def idle_goals(texts, Walk):
   if not w.replies_open(): w.say(""); w.settle()
   w.does("await goal('check', 'message 0')", proof=1)
   if [r.get("until") for r in rows(w)] != ["check"] or not w.replies_open(): return f"a goal in the words of a person: {rows(w)} with {w.open}"
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait goal('check', 'message 0 of ada')", proof=1)
+  if [(r.get("until"), r.get("also")) for r in rows(w)] != [("check", ["message 0 of ada"])]: return f"a goal of what was just listed is a second wish: {rows(w)}"
 
 def copied(texts, Walk):
   """What a person said to an agent is sorted by that one, and its copy is told to sort only what is said to itself."""
@@ -530,6 +539,7 @@ def owns(texts, Walk):
     if not w.replies_open(): w.say(""); w.settle()
     w.does(code)
     if [r["state"] for r in rows(w)] != ["open"]: return f"after {code} the list holds {rows(w)}"
+  if "it is done: await prove_wish(" not in str(w.furb.history + w.furb.inbox): return "who listed a mere question reads no way to end it"
   w.does("await drop_wish('wish1', 'of ada')")
   if rows(w)[0]["state"] != "dropped": return "the words of a person take no wish back"
   w.command("/reopen_wish wish1"); w.settle(); w.command("/drop_wish wish1 not blue"); w.settle()
