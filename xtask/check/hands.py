@@ -247,6 +247,16 @@ def leads(change, kits=()):
   own["siblings"].rows = [{"id": "v9", "name": "shop", "folder": "/home/ada/shop", "project": "/home/ada/shop"}]; h.out.clear(); h.step(["click", "switch v9"])
   assert ["session", "v9"] in [c[:2] for c in h.out] and "Opening shop" in str(h.own["notices"]), (h.out, h.own["notices"])
 
+def calm(change):
+  """With nobody at the keys for a minute the page is drawn once a second, and his first key brings each change back at once: a window that nobody looked at took 15% of a core beside many agents."""
+  h = Hand(change); h.step(far=100)
+  def frames():
+    each = set()
+    for _ in range(20): h.entry("ask", "room", "kid", "str", "Dig", []); each.add(h.furb.me.drawn)
+    return len(each)
+  alone = frames(); h.types("a"); beside = frames()
+  assert alone <= 4 and beside >= 8, (alone, beside)
+
 def comes(change):
   """The page of another session stands with the first answers of that one, and waits for no program of a kit: on a busy machine one held it back for most of a second."""
   def shown(what):
@@ -279,6 +289,7 @@ LAWS = [  # each with what it is played with, and the lines of its planted fault
   (signed_in, None, {W: [('(got[0][0][:1] != "/" or at[0] == "@")', "1")]}), (stopped, None, {W: [('stop.words = {"name": "what runs", ', "stop.words = {")]}),
   (apart, None, {W: [("if i.call.value else not i.call.error or i.call.error == \"stopped\" and anew(i.call))", "if i.call.value else 0)")]}),
   (leads, ("projects",), {"kits/projects/window.py": [("notice(f\"Opening {headed(one)", "str(f\"Opening {headed(one)")]}),
+  (calm, None, {K: [("me.began) > 60)", "me.began) > 6000)")]}),
   (comes, None, {K: [('("kit" if kit else "session")', '"session"')]}),
   (took, None, {W: [("*rest_[1:]] if rest_ else [])]", "*rest_[1:]] * bool(rest_))]")]}),
   (on_him, None, {W: [("if on_him(a) else (spin()", "if 0 else (spin()")]}),

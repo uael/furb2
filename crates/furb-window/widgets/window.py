@@ -7,7 +7,7 @@ widget below stands in for it. furb://kits/README.md lists each door, and furb:/
 furb: top, side, room, input, foot and more."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(title="", leaves=0, moved=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, changed=0.0, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(title="", leaves=0, left_at=0, near=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, changed=0.0, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
 class Stack(list):
   """The views over the page, the newest last. What an agent opens goes under the one that has the keys, else under his draft."""
   def append(self, d):
@@ -1348,7 +1348,7 @@ def receive(kind, *x):
   me.quiet = gap if me.quiet is None else min(me.quiet, gap)
   me.acting = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel"
   if me.acting: me.promised, me.focused, looks.away = None, True, False
-  if me.acting or kind == "wheel": me.moved = me.now
+  if me.acting or kind in ("wheel", "focused", "size", "rest"): me.near = me.now
   if me.acting and kind != "type" and x[0][:7] != "notice ": notices[:] = [n for n in notices if n[1] != "bad"]  # what failed is over with his next act
   match [kind, *x]:
     case ["open", about, old, *others]: _opens(about, old or {}, sum(others, []))
@@ -1430,7 +1430,8 @@ def leaves():
 
 def draw():
   gap, me.quiet = me.quiet, None
-  if gap and not me.dirty and me.now < (next_ := min(me.then or 1e300, me.drawn + gap)): me.due = min(me.due or 1e300, next_); return None  # what others write and what is as before shows with the next frame
+  next_ = max(me.drawn + (me.now - max(me.near, me.began) > 60), min(me.then or 1e300, me.drawn + (gap or 0)))  # what others write shows with the next frame, and with nobody at the keys for a minute it draws once a second
+  if me.near != me.now > 0 and not me.dirty and me.now < next_: me.due = min(me.due or 1e300, next_); return None
   me.frame, opens = {}, not me.whole and me.now - me.began < 1
   early = not me.whole and me.now - me.began < 10
   hands = ("wait" if dialogs else "early") if early else "" if all(map(lasts, dialogs)) else "full"  # his keys wait for their view, a press for the past, and a newer build for him
@@ -1470,10 +1471,10 @@ def drawn():
       looks.told = asked[0]
       if not me.focused: do("notify", f"furb in {me.folder.rstrip('/').split('/')[-1]}{f': {asked[1]}' if asked[1:] else f' asks: {said}'}")
   if me.whole:  # the next window begins here, also after a kill: soon after he scrolled or typed, or he is back on an old page
-    if me.moved and me.now - me.moved >= 0.3 or me.leaves and me.now >= me.leaves: me.leaves = me.moved = 0; leaves()
+    if me.near > me.left_at and me.now - me.near >= 0.3 or me.leaves and me.now >= me.leaves: me.leaves, me.left_at = 0, me.now; leaves()
     elif len(items) != me.had: me.had, me.leaves = len(items), min(me.leaves or me.now + 1, me.now + 1); again(1)  # for a kill
     elif not me.leaves: me.leaves = me.now + 4; again(4)
-    if me.moved: again(0.3)
+    if me.near > me.left_at: again(0.3)
   if me.whole: emit("drawn", view.agent)  # what must outlive a kill is kept as it changes, since a kill says no word before it
   if me.whole: panels.those = [[d.__module__, getattr(d, "__name__", type(d).__name__), getattr(d, "on", True), getattr(d, "asks", False)] for d in dialogs if lasts(d)]
   if me.dirty: me.dirty = False; do("keep", kept, False)

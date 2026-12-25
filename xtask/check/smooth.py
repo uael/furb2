@@ -102,7 +102,7 @@ def opens(w):
     began, late = used(w.pid), time.monotonic() + 5
     w.type(key)
     while any(re.search(sign, row) for row in film.frames[-1].texts) != there:
-      w.read(0.005); assert time.monotonic() < late, f"menu: {did} shows nothing"
+      w.read(0.005); assert time.monotonic() < late, f"menu: {did} shows nothing:\n" + "\n".join(film.frames[-1].texts)
     costs[did].append((stood[0] - began) * 1000); w.rest(0.3)
   for _ in range(8):
     for name, (key, sign) in MENUS.items(): film.cut(); step(name, key, sign, True); step(f"the way out of {name}", "\x7f" if key.isprintable() else "\x1b", sign, False)
