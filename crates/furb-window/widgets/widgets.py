@@ -2041,7 +2041,7 @@ def meets(key, n, step, was=None):
   below()
 
 @key("ctrl+f")
-def search():
+def search(said=""):
   def anew(said): now.seek, now.hit, now.past, now.none = said, None, "", ""; find(1)
   def dialog(name, *x):
     match name:
@@ -2051,7 +2051,7 @@ def search():
       case "wheelup" | "pageup": scroll(3)
       case "wheeldown" | "pagedown": scroll(-3)
       case _ if (said := edit_by(now.seek, len(now.seek), name, *x)[0]) != now.seek: anew(said)
-  anew("")
+  anew(said)
   dialogs.append(dialog)
 
 @on("marked")
@@ -2359,8 +2359,7 @@ resume.words = {"agent": "agent that stands still"}
 @command
 def find_(said=""):
   """Find a text in this session, back in time. ctrl+f does the same."""
-  search()
-  if said: press("type", said)
+  search(said)
 
 @command
 def copy_(what=""):

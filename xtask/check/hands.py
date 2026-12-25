@@ -274,7 +274,14 @@ def hundreds(change):
   assert len(shown) > 99 and shown == sorted(shown), f"the rows stand as {shown[:30]}"
   assert (beside := statistics.median(key() for _ in range(9))) < 15 * alone, f"a key takes {beside * 1000:.1f} ms, and {alone * 1000:.1f} with nothing beside it"
 
+def finds(change):
+  """An agent that gives /find with a word while he writes seeks that word, and his draft stays as it was, also behind tab and esc."""
+  h = Hand(change); h.types("my own words"); h.entry("reply", "room", "opus/high", 0, [], []); h.entry("say", "room", "", "/", "/find heard"); h.step()
+  assert (h.draft, h.own["now"].seek) == ("my own words", "heard"), (h.draft, h.own["now"].seek)
+  h.key("tab", "esc"); assert (h.draft, h.own["now"].seek) == ("my own words", None), (h.draft, h.own["now"].seek)
+
 LAWS += [
+  (finds, None, {W: [("  search(said)\n", "  search()\n  if said: press('type', said)\n")]}),
   (notes, None, {W: [('of = [notes[m] for', 'of = not said and [notes[m] for')]}), (fades, None, {K: [("isinstance(d, Dialog) and d.on for d in dialogs", "False for d in dialogs")]}),
   (hundreds, None, {W: [("programs.get((a.agent, a.name), []), key=lambda b: b.row)", "programs.get((a.agent, a.name), []), key=lambda b: -b.row)")]}), (hundreds, None, {W: [("def foot():\n", "def foot():\n  [1 for a in running() for b in calls.values() for _ in range(19)]\n")]}),
 ]
