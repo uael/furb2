@@ -868,7 +868,7 @@ impl Window<'_> {
       "theme" => self.painter.dress(tree(one)?),
       "hands" => self.hands = match tree(one)?.text() { "wait" => Hands::Wait, "full" => Hands::Full, _ => Hands::Free },
       "open" if acting => self.opens(tree(one)?.text())?,
-      "session" if acting && self.here.far.is_none() => self.goes = Goes::To(tree(one)?.text().to_owned()),
+      "session" if (acting || self.sent.takes(false, &json!({"key": "session", "say": tree(one)?.text()}), now())) && self.here.far.is_none() => self.goes = Goes::To(tree(one)?.text().to_owned()),
       "anew" if acting => self.goes = Goes::Over,
       "anew" => return Err(Fault("only a key or a press of yours begins this window anew".to_owned())),
       "editor" if acting => self.goes = Goes::Edits(tree(one)?.text().to_owned()),

@@ -159,9 +159,43 @@ def unread(w):
     while not any(json.loads(file.read_text()).get("seen", {}).get(id, 0) > since - 3 for file in w.base.rglob("chosen.json")): w.rest(0.2); assert time.time() - since < 30, "his look was not kept"
   def there(): w.press(*w.find(row)); w.until("(?s)┃ Paint the door.*to main +script"); looks(); w.press(*w.find(home)); w.until("(?s)┃ Wash the car.*to main +script"); w.point(9, 9); w.until(row)
   there(); w.rest(2); assert "● Paint" not in w.text(), w.text()
-  w.rest(13); furb("--in", id, "say", "Saw the wood"); w.until("● " + row); w.shown("unread")
+  for file in w.base.rglob("chosen.json"): file.write_text(json.dumps({**(kept := json.loads(file.read_text())), "seen": {**kept["seen"], id: time.time() - 100}}))  # he was there some time ago
+  furb("--in", id, "say", "Saw the wood"); w.until("● " + row); w.shown("unread")
   w.kill(); w.open(); w.until("● " + row); w.type("/sessions\r"); w.until("Paint the door.*unread"); w.shown("unread_list"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
   there(); w.until(r"(?s)\A(?!.*● Paint)")
+
+
+def asks_there(w):
+  """The first page of a new session shows in the color of a question which others ask him, and says how many when they are more than its rows. A press goes there."""
+  env = {**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}
+  furb = lambda *words: subprocess.run([w.furb, *words], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  w.resize(150, 50); w.until("to main +script"); ids, asks = {}, []
+  def asked(says):
+    furb("sessions", "rename", ids.setdefault(says, furb("sessions", "new", str(w.base))), says)
+    asks.append(subprocess.Popen([w.furb, "--in", ids[says], "say", "/run await ask(bool, 'May I paint it red?', '@people')"], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))  # it waits for the end
+  try:
+    asked("Paint the door"); w.until("(?s)Or go on with.*Paint the door +asks you"); x, y = w.find("asks you *$"); inks = w.inks(y); assert inks[x] != inks[w.find("Or go on with")[0]], "it has the color of all others"; assert "sessions ask you" not in w.text(), w.text(); w.shown("asks_there_one")
+    for says in ("Saw the wood", "Feed the cat", "Mend the roof"): asked(says)
+    w.until(r"(?s)What shall we do.*\b4 sessions ask you.*Or go on with"); w.shown("asks_there"); w.press(*w.find("4 sessions ask you")); w.until("Search sessions"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Search sessions)")
+    w.press(*w.find("Mend the roof +asks you")); w.until("(?s)May I paint it red.*yes")
+  finally: [furb("--in", id, "stop") for id in ids.values()]; [one.wait() for one in asks]
+
+
+def new_talk(w):
+  """ctrl+n begins a new talk in this folder and leads back from one with no word yet, and each draft stays where he wrote it. Before the first words the row of the input says the project, a press on it lists all of them, and what he wrote goes along to the one that he picks. A folder that is not there leaves him where he is, with the reason."""
+  w.resize(150, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  all_ = lambda: {one["id"]: one["folder"] for one in json.loads(furb("sessions", "--json"))["sessions"]}
+  (shop := w.base / "shop").mkdir(); furb("--in", furb("sessions", "new", str(shop)), "say", "Saw the wood"); w.until("▪ shop +(now|\\dm)")
+
+  def project(): _, y = w.find("to main +script.*▪ "); line = w.screen.display[y - 1]; return line.index("▪ ", line.index("to main")) + 3, y
+  had = all_(); w.type("a draft"); w.until("┃ a draft"); w.type("\x0e"); w.until("What shall we do in"); w.until("to main +script.*▪ " + w.room.name); assert "a draft" not in w.text(), w.text(); w.shown("new_talk")
+  assert len(new := {*all_()} - {*had}) == 1, new
+  w.type("Paint"); w.until("┃ Paint"); w.type("\x0e"); w.until("┃ a draft"); w.type("\x0e"); w.until("┃ Paint"); assert {*all_()} - {*had} == new, "a second press began one more"
+  w.press(*project()); w.until("Search your projects"); w.until("▪ +shop"); w.shown("new_talk_list")
+  w.type(str(w.base / "none") + "\r"); w.until("No session began: .*No such file"); w.until("┃ Paint")
+  w.press(*project()); w.until("Search your projects"); w.type("shop\r"); w.until("What shall we do in shop"); w.until("┃ Paint"); w.shown("new_talk_shop"); assert str(shop.resolve()) in {folder for id, folder in all_().items() if id not in had}, all_()
+  w.type(" the door\r"); w.until("┃ Paint the door"); w.until("You are welcome"); w.resize(68, 50); w.type("/new\r"); w.until("What shall we do in shop"); w.shown("new_talk_narrow")
 
 
 WINDOWS = {
@@ -173,6 +207,8 @@ WINDOWS = {
   "lists_all": ('say("You are welcome.")', lists_all),
   "seeks": ('say("You are welcome.")', seeks),
   "unread": ('await bash("sleep 2")\nsay("You are welcome.")', unread),
+  "new_talk": ('say("You are welcome.")', new_talk),
+  "asks_there": ('say("You are welcome.")', asks_there),
 }
 WINDOW_PLANTS = {
   "seeks": ('@key("ctrl+r")', '@key("alt+f9")'),
@@ -183,4 +219,6 @@ WINDOW_PLANTS = {
   "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'),
   "arranges": ('or not one["archived"] and one["id"] not in told.away or', "or True or"),
   "unread": ("return bool(seen) and one[", "return False and one["),
+  "asks_there": ("if asks <= 3 or", "if asks or"),
+  "new_talk": ('(text_ := told.chosen.get("carried", {}).get(me.session))', '(text_ := "")'),
 }
