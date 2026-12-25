@@ -19,6 +19,7 @@ from placed import CP, begins, edits, ended, small
 OWNERS, TIMES = 8, 3
 JUDGED = 'import pathlib, sys\nview = pathlib.Path(sys.argv[1]).parent / "crates/furb-window/widgets/seen.py"\nsys.exit(3 if view.exists() and "slow" in view.read_text() else 0)\n'
 CARGO = """#!/bin/sh
+echo "$*" >> "$0.count"
 grep -q SLOW crates/furb-agent/interpreter/renew.py && touch "$(dirname "$0")/../slow" && while [ ! -e "$(dirname "$0")/../go" ]; do sleep 0.1; done
 grep -q BROKEN crates/furb-agent/interpreter/renew.py && { echo "it is BROKEN"; exit 1; }
 mkdir -p target/release; printf '#!/bin/sh\\nexit 0\\n' > target/release/furb; chmod +x target/release/furb
@@ -201,8 +202,10 @@ def beside(box, plant=None):
         if time.monotonic() > late: return "the slow build did not begin"
         time.sleep(0.05)
       for one in (view, kit): (main / one).write_text(text := "# seen\n")
+      count = box / "bin/cargo.count"; asked = count.read_text()
       code, said = ended(main, begins(box, main, "fix: A view", view, kit), 70)
       if code: return f"a change of the window waits for the build of another, or ended with {code}: {said}"
+      if count.read_text() != asked: return "a change of the window waits for the build of a program that stands"
       if any((ready / one).read_text() != text for one in (view, kit)): return f"who uses furb has not the change of the window: {said}"
       if builds.done(): return f"the slow build did not wait: {builds.result()}"
     finally: (box / "go").write_text("")
@@ -267,7 +270,7 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("Python has no wall", '"crates/*.rs", "crates/*.py")', '"crates/*.rs")', "from one language into the other", walls),
   ("a cut gives no room when main rose since", "*since})]", "})]", "had just taken out gave", walls),
   ("a height of long ago gives room", 'f"--since={ROOM} hours ago"', '"--since=9 hours ago"', "above the wall gave", walls),
-  ("a change of the window waits for each build", 'program, fault = (last / "furb", "") if same', 'program, fault = (last / "furb", "") if []', "waits for the build", beside),
+  ("a change of the window waits for each build", 'program, fault = (last / "furb", "") if same', 'program, fault = (last / "furb", "") if []', "waits for the build of a program", beside),
   ("a window is given to all before it was looked at", 'fault = looked(at, last, said.append)', 'stand(at, ready); fault = looked(at, last, said.append)', "a window that is slower", beside),
   ("a build lands on the main from which it began", 'if not brings and on == made(', 'if not brings or on == made(', "that text had moved", beside),
   ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside", words),

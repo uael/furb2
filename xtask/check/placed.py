@@ -45,8 +45,9 @@ exec /bin/cp "$@"
 """
 CARGO = """#!/bin/sh
 mkdir -p target/release
-echo >> "$0.count"
+echo "$*" >> "$0.count"
 grep -q unbuilt crates/furb-agent/built.rs && { echo planted unbuilt; exit 1; }
+[ "$1" = check ] && exit 0
 echo written by a build > Cargo.lock
 case "$*" in *--release*) how=fast ;; *) how=slow ;; esac
 printf '#!/bin/sh\\n# %s '$how'\\n[ "$1" = serve ] && sleep 300\\nexit 0\\n' ${SAME:-$(git rev-parse HEAD:crates/furb-agent/built.rs)} > target/release/new
@@ -146,7 +147,8 @@ def together(box, plant=None):
   for top, name, text in (box / "over", other, "# three\n"), (meets, common, "\n".join(["another", "more", *rows[2:]])): (top / name).parent.mkdir(parents=True); (top / name).write_text(text)
   (main / common).write_text("\n".join(["one", rows[1], "one", "one", *rows[4:]])); (main / kernel).write_text("# two\n")
   edits(main, ("EACH = 0 ", "EACH = 1800 "))  # target/ready is from this moment
-  for words in ["test: One", common], ["test: Two", kernel], ["test: Three", "--over", box / "over"]:
+  for words in ["test: One", common, BUILT], ["test: Two", kernel, BUILT], ["test: Three", "--over", box / "over"]:
+    if BUILT in words: (main / BUILT).write_text(f"// {words[0]}\n")
     code, said = left(begins(box, main, *words), 40)
     if code or titles()[0] != words[0]: return f"a landing waits for the trial of another, or ended with {code}: {titles()}, {said}"
   code, said = left(begins(box, main, "test: Four", "--over", meets), 40)
@@ -156,6 +158,7 @@ def together(box, plant=None):
   os.utime(main / "target/ready", (0, 0))  # 30 minutes later
   if not until(lambda: verdict(main)): return f"nobody tries what landed: {(main / '.git/followed').read_text()}"
   if trials() != 1 or (main / "target/ready").resolve().name != git("rev-parse", "--short=9", "main", at=main): return f"three landings took {trials()} trials, or are not with who uses furb"
+  if (built := (box / "bin/cargo.count").read_text().count("--release")) != 1: return f"two landings of Rust took {built} builds of a whole furb"
   if titles() != ["test: Three", "test: Two", "test: One"] or git("status", "--porcelain", "--untracked-files=no", ":!xtask/check/land.py", at=main): return f"the main folder is not as main: {git('status', '--porcelain', at=main)}"
   (main / kernel).write_text("# waits\n"); code, said = left(begins(box, main, "test: Waits", kernel), 40)
   if code or "on. A fault there" not in said: return f"a landing does not say when it reaches who uses furb, {code}: {said}"
@@ -183,7 +186,7 @@ def hears(box, plant=None):
   main, _ = laid(box, plant)
   runs, outs, rust = [], [], (BUILT, "crates/furb-agent/interpreter/renew.py")
   for n, name in enumerate(rust): (at := box / f"over{n}" / name).parent.mkdir(parents=True); at.write_text("# mine\n")
-  with open(main / ".git/land.lock", "a") as lock:
+  with open(main / ".git/check.lock", "a") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     try:
       for n in range(2): outs.append(box / f"out{n}"); runs.append(begins(box, main, f"test: Mine {n}", "--over", box / f"over{n}", out=open(outs[n], "w")))
@@ -408,8 +411,8 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("the fault of one is that of all who come after", '"fresh": bool(fault) and not tried()["fault"]', '"fresh": bool(fault)', "who came after the fault of another", refuses),
   ("a window that is too slow is given to all", "if code == 3 and not fault", "if code == 9 and not fault", "one whose window is too slow has", judges),
   ("a judge that cannot run holds a landing back", "if code == 3 and not fault", "if code and not fault", "one whose judge cannot run", judges),
-  ("what a build wrote stays in the tree of the landings", '  parts.detached(TREE, commit, ROOT)', '  parts.detached(TREE, commit, ROOT) if new else must("git", "checkout", "-q", "--detach", commit, at=TREE)', "holds a landing of it back", refuses),
-  ("what people use is a slow program", '"--workspace", "--release"', '"--workspace"', "that is not optimized", turns),
+  ("what a build wrote stays in the tree of the landings", '  parts.detached(tree, commit, ROOT)', '  parts.detached(tree, commit, ROOT) if new else must("git", "checkout", "-q", "--detach", commit, at=tree)', "holds a landing of it back", refuses),
+  ("what people use is a slow program", '["build", "--release"]', '["build"]', "that is not optimized", turns),
   ("what a try built is built again", "if one.exists() and not anew:", "if one.exists() and []:", "is built again", reuses),
   ("a stale lock lands with what a try built", "if one.exists() and not anew:", "if one.exists():", "lands with no build", reuses),
   ("nobody learns whose it is", '"--format=  %h %an: %s"', '"--format=  %h"', "does not name its owner", judges),
@@ -419,6 +422,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("what mends waits as all others", "  if urgent: NOW.write_text(now)", "  if []: NOW.write_text(now)", "does not come at once", together),
   ("a trial that breaks is told to nobody", '  if code: noted(now', '  if []: noted(now', "a trial that breaks ended", broken),
   ("Rust that does not build lands", "    if fault: sys.exit", "    if []: sys.exit", "or moved main", together),
+  ("each landing of Rust builds a whole furb", ", whole=False); step", "); step", "builds of a whole furb", together),
   ("one that hangs holds the line", 'holds(HOLD, "built")', 'holds(10 ** 6, "built")', "did not land", stands),
   ("what a landing began outlives it", "try: os.kill(pid, 15)", "try: pass", "still runs", stands),
   ("a wrong name lands", "if wrong := names.result():", "if wrong := []:", "is not looked at by itself", misnamed),

@@ -1,8 +1,8 @@
 """land.py 'TITLE' [--now] PATH... | 'TITLE' --over FOLDER | origin/main | main: the one way into main. It commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay.
 
-main moves within seconds, once git and a look at its names found no fault, and no landing waits for another one. Only Rust that no try built in the last hour is built before that. A conflict, a wrong name or a build that fails moves nothing, and says where. All checks play at GitHub after the push.
+main moves within seconds, once git and a look at its names found no fault, and no landing waits for another one. Only Rust that no try built in the last hour is asked before that whether it compiles, by `cargo check`. A conflict, a wrong name or a build that fails moves nothing, and says where. All checks play at GitHub after the push.
 
-Then a program that nobody waits for brings the main of now to target/ready of the main folder, for all that landed until then: the newest that lives, and whole at each moment. It moves once in 30 minutes, since each move stops the session of a person, and at once for a landing with --now, which is for a build that mends what stops people. When its daemon, its window or an answer does not come (xtask/check/lives.py), or its window is slower on the session of this folder than the one before (xtask/check/judged.py), target/ready stays on the build of before. .git/ready.json holds the fault and its owners.
+Then a program that nobody waits for brings the main of now to target/ready of the main folder, for all that landed until then, by one build: the newest that lives, and whole at each moment. It moves once in 30 minutes, since each move stops the session of a person, and at once for a landing with --now, which is for a build that mends what stops people. When its daemon, its window or an answer does not come (xtask/check/lives.py), or its window is slower on the session of this folder than the one before (xtask/check/judged.py), target/ready stays on the build of before. .git/ready.json holds the fault and its owners.
 
 No branch lands, since all work stands in one folder. `origin/main` brings in what origin has and main lacks, and `main` tries the main of now once more and waits for the verdict."""
 # /// script
@@ -19,7 +19,7 @@ from kills import TMP
 
 QUIET = re.compile(r"crates/furb-window/widgets/|kits/[^/]+/window\.py$|xtask/|docs/|\.agents/|\.github/|(.*/)?(AGENTS|README)\.md$")  # what keeps no daemon from its start when it is wrong
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-TREE, READY = TMP / "furb-v2-land", TMP / "furb-v2-ready"  # where one landing at a time builds, and whence one at a time takes the texts of target/ready
+TREE, CHECK, READY = TMP / "furb-v2-land", TMP / "furb-v2-check", TMP / "furb-v2-ready"  # where one trial at a time builds, where one landing at a time asks whether its Rust compiles, and whence a trial takes the texts of target/ready
 
 def ran(*command, at=ROOT, **env):
   """The exit code and the output of a command. While another git holds the index of a folder that many use, it waits for a minute."""
@@ -56,11 +56,6 @@ def grabs(name, what=""):
     if not what: return lock.close()
   print(f"waits for {what}", flush=True)
   fcntl.flock(lock, fcntl.LOCK_EX); return lock
-
-def rests(what):
-  """One moment of a wait, of which the first says for what."""
-  if what not in WAITS: WAITS.add(what); print(f"waits for {what}", flush=True)
-  time.sleep(0.1)
 
 def taken(title, paths, draft=""):
   """A commit on main of now that holds these paths as they stand in the main folder and the files of a draft, and nothing else. It touches no file and no index there."""
@@ -167,7 +162,7 @@ LOOK = 60  # seconds for a look at the names. It takes 5, and one that waited fo
 PUSH = 30  # seconds for a push from its begin, and for the look at what refused it
 DEAD = 120  # seconds after which an empty lock of the index that no process has open is one that a killed git left
 HOLD, REST = 600, 240  # seconds that a landing may build, and that it may take to try a build, while others wait for either
-UNTIL, WAITS = [], set()
+UNTIL = []
 CALLS = []  # each command that it started, by its seconds
 STEPS = [("", time.monotonic())]  # each step of this landing by the moment at which it ended
 BEGAN, MOVED = time.time_ns(), []  # when this command began, and what xtask/check/landed.py judges: main before and after, with the seconds from the command until main moved
@@ -247,21 +242,27 @@ def misnamed(one):
   left = collections.Counter(map(bare, before)); left.subtract(map(bare, after))
   return "\n".join(row for row in after if left[bare(row)] < 0)
 
-def compiled(at, anew=False):
-  """The furb of the Rust of a commit, or what is wrong with its build. One that a try or a landing built in the last hour lies in .tmp/furbs: the second build of the same files was 147 of the 180 s of a landing. at() names the commit, again each time that main moves while this waits. anew asks cargo itself, for a Cargo.lock that is not as it writes it."""
-  lock, seen, main = None, None, ROOT / ".git/refs/heads/main"
+def compiled(at, anew=False, whole=True):
+  """The furb of the Rust of a commit, or what is wrong with its build. One that a try or a landing built in the last hour lies in .tmp/furbs: the second build of the same files was 147 of the 180 s of a landing. at() names the commit, again each time that main moves while this waits. anew asks cargo itself, for a Cargo.lock that is not as it writes it. With whole=False it only says whether it compiles, in a tree of its own, which is all that a landing has to know: each once built a whole furb behind the others, 1,084 s in the middle, for a main that nobody then had."""
+  tree, how = (TREE, ["build", "--release"]) if whole else (CHECK, ["check"])
+  lock, over, seen, main = [], [], None, ROOT / ".git/refs/heads/main"
+  def turn():  # who asked first gets it first: one that only asked again and again stood 63 minutes behind all who came later
+    lock.append(got := grabs("land" if whole else "check", "the build of another landing"))
+    if over: got.close()
+  waits = threading.Thread(target=turn, daemon=True)
   while True:
     if seen != (seen := main.stat().st_mtime_ns if main.exists() else 0): one = TMP / "furbs" / parts.rust(ROOT, commit := at())
-    if one.exists() and not anew: os.utime(one); return one, ""  # so nobody takes it away as an old one meanwhile
+    if one.exists() and not anew: os.utime(one); over.append(1); [got.close() for got in lock]; return one, ""  # so nobody takes it away as an old one meanwhile
     if lock: break
-    if not (lock := grabs("land")): rests("the build of another landing")
-  holds(HOLD, "built"); new = not TREE.exists()
-  parts.detached(TREE, commit, ROOT)  # a build can have written a file here, such as a lock that nobody landed
-  if new: parts.cloned(ROOT / "target", TREE / "target")
-  code, out = ran("nice", "-n", "5", "cargo", "build", "-q", "--locked", "-j", "8", "--workspace", "--release", at=TREE)
+    if not waits.ident: waits.start()
+    waits.join(0.1)
+  holds(HOLD, "built"); new = not tree.exists()
+  parts.detached(tree, commit, ROOT)  # a build can have written a file here, such as a lock that nobody landed
+  if new and whole: parts.cloned(ROOT / "target", TREE / "target")
+  code, out = ran("nice", "-n", "5", "cargo", *how, "-q", "--locked", "-j", "8", "--workspace", at=tree)
   holds(float("inf"))
-  if not code: one.parent.mkdir(exist_ok=True); mine = one.with_name(f"{one.name}.{os.getpid()}"); parts.cloned(TREE / "target/release/furb", mine); mine.replace(one)
-  lock.close()
+  if whole and not code: one.parent.mkdir(exist_ok=True); mine = one.with_name(f"{one.name}.{os.getpid()}"); parts.cloned(TREE / "target/release/furb", mine); mine.replace(one)
+  lock[0].close()
   if code and "--locked" in out: return None, "Cargo.lock is not as cargo writes it for these crates. `cargo check` writes it: land it with them"
   return (None, f"it does not build\n{out.strip()[-6000:]}") if code else (one, "")
 
@@ -288,7 +289,7 @@ def land(own, brings=False, draft=False, urgent=False):
     if draft: laid(now)
     return now
   if rust := differ("diff", "--name-only", "--no-renames", f"{one}^", one, "--", *parts.RUST):
-    _, fault = compiled(fits, anew=any(name.endswith(("Cargo.toml", "Cargo.lock")) for name in rust)); step("build")
+    _, fault = compiled(fits, anew=any(name.endswith(("Cargo.toml", "Cargo.lock")) for name in rust), whole=False); step("build")
     if fault: sys.exit(f"nothing moved: {fault}")
   before, now = moves(own, brings, draft); step("main moves")
   MOVED[:] = before[:9], now[:9], [round((time.time_ns() - BEGAN) / 1e9, 1)]
