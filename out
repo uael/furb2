@@ -1,0 +1,7 @@
+plants-2: holds (42.1 s, 80 of processor)
+installs: holds (56.3 s, 25 of processor)
+reload_daemon: holds (17.1 s, 12 of processor)
+pages: holds (2.6 s, 1 of processor)
+gone: holds (10.9 s, 2 of processor)
+kills: holds (26.3 s, 45 of processor)
+install: holds (92.6 s, 79 of processor)
