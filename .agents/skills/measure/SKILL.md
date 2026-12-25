@@ -19,6 +19,7 @@ Take the largest real case and ten times that, not the case on your desk. A sess
 | He feels | Command |
 | --- | --- |
 | The start, a key, the memory and the disk while furb rests | `uv run -q --no-project xtask/check/better.py --feel`, and `--feel PROGRAM READY` for another program in the same terminal |
+| What a window, its daemon with twenty agents and one alone take at rest | `uv run -q --no-project xtask/check/rest.py`, in instructions, so a full machine changes little. Who does that little work says `sample <pid> 30 1`: count what stands outside the wait. 27 of 37 such samples answered a question that the window asked again each ten seconds |
 | How long the largest session takes to open | `python3 xtask/check/open.py` |
 | How long a change takes from its last word into main | `cargo xtask bench` |
 | What a real task costs and how long it takes, against other harnesses | `xtask/bench/bench.py`, below |
