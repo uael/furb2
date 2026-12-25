@@ -5,7 +5,7 @@ use compio::{process::{Child, Command}, runtime::{JoinHandle, spawn_blocking}, t
 use futures_util::{FutureExt as _, select_biased};
 use rustix::{io::{Errno, FdFlags, fcntl_setfd}, process::{Signal, kill_process_group, setsid}};
 use std::{env, fs::{self, File}, io::{self, Write as _}, os::unix::{fs::{FileExt as _, MetadataExt as _}, process::ExitStatusExt as _}};
-use std::{path::Path, pin::pin, process, time::Duration};
+use std::{path::Path, pin::pin, process, time::{Duration, Instant}};
 
 /// What a command gets to end itself after it was told to.
 const GRACE: Duration = Duration::from_secs(2);
@@ -214,31 +214,43 @@ impl Noted {
   }
 }
 
-/// Ready once the command must end, with the reason.
+/// Ready once the command must end, with the reason. Its time stands still while a file `held` is in the folder: whoever stopped the processes of the
+/// command for a while, as a guard of the memory, puts it there before and takes it away after.
+#[expect(clippy::disallowed_methods, reason = "the time of a command is counted here, at the edge")]
 async fn due(folder: &Path, claim: &File, (spec, limit): (&Spec, Option<f64>), leader: Option<Leader>) -> io::Result<How> {
-  let looks = async {
-    let (mut kin, mut noted) = (Kin::default(), Noted { most: NOTED, writes: None });
-    loop {
-      if let Some(leader) = leader && let Some(weight) = kin.weigh(leader) {
-        if let Some(share) = spec.memory && let Some(why) = kin.bound(leader, &weight, share) {
-          told(folder, spec, &why).await?;
-          return Ok(How::Memory);
-        }
-        noted.note(claim, &weight)?;
+  let (mut kin, mut noted) = (Kin::default(), Noted { most: NOTED, writes: None });
+  let (mut rest, mut last) = (Duration::from_secs_f64(limit.unwrap_or(1e9).clamp(0.0, 1e9)), Instant::now());
+  loop {
+    if let Some(leader) = leader && let Some(weight) = kin.weigh(leader) {
+      if let Some(share) = spec.memory && let Some(why) = kin.bound(leader, &weight, share) {
+        told(folder, spec, &why).await?;
+        return Ok(How::Memory);
       }
-      for _ in 0..LOOKS {
-        if folder.join("stop").exists() || gone(folder, claim)? {
-          return Ok(How::Stopped);
-        }
-        let wrote: u64 = ["out", "err"].iter().filter_map(|name| fs::metadata(folder.join(name)).ok()).map(|one| one.len()).sum();
-        if wrote > MOST || wrote > KEPT && room(folder)? < ROOM {
-          return Ok(How::Full);
-        }
-        sleep(WATCH).await;
-      }
+      noted.note(claim, &weight)?;
     }
-  };
-  timeout(Duration::from_secs_f64(limit.unwrap_or(1e9).clamp(0.0, 1e9)), looks).await.unwrap_or(Ok(How::Late))
+    for _ in 0..LOOKS {
+      if folder.join("stop").exists() || gone(folder, claim)? {
+        return Ok(How::Stopped);
+      }
+      let wrote: u64 = ["out", "err"].iter().filter_map(|name| fs::metadata(folder.join(name)).ok()).map(|one| one.len()).sum();
+      if wrote > MOST || wrote > KEPT && room(folder)? < ROOM {
+        return Ok(How::Full);
+      }
+      let went = last.elapsed();
+      last += went;
+      if folder.join("held").exists() {
+        // Its beginning moves on by as much, so another supervisor counts none of it either.
+        let alive = File::open(folder.join("alive"))?;
+        alive.set_modified(alive.metadata()?.modified()? + went)?;
+      } else {
+        rest = rest.saturating_sub(went);
+        if rest.is_zero() {
+          return Ok(How::Late);
+        }
+      }
+      sleep(WATCH.min(rest)).await;
+    }
+  }
 }
 
 /// Wait for the end of a command, and bring it about once it is due. One that nobody can end gives nothing beside the reason.

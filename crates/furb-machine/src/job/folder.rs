@@ -7,6 +7,7 @@
 //! | `claim` | A supervisor began: its id, then that of the command and its birth. A folder without this file never ran anything |
 //! | `alive` | Each process of the command holds its lock, unless it closed what it inherited. So one that is held says that a part of it runs |
 //! | `stop` | The job must end. It is empty |
+//! | `held` | Its time stands still, since a guard stopped its processes for a while. It is empty |
 //! | `supervisor` | What a supervisor wrote to stderr |
 //! | `end` | An `End`: the job is over. A free `lock` with no `end` says that the supervisor was killed |
 

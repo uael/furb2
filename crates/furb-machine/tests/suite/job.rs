@@ -170,6 +170,29 @@ fn what_a_command_leaves_running_stays_under_its_bounds() {
   fs::remove_dir_all(folder).unwrap();
 }
 
+/// A command that a guard of the memory had stopped for a while ended at its timeout as soon as it went on, also by a second supervisor.
+#[test]
+fn the_time_of_a_command_stands_still_while_it_is_held() {
+  let folder = place("held");
+  let job = made(&folder, "echo $$ > new; mv new began; exec sleep 600", |spec| spec.timeout = Some(0.5));
+  fs::write(job.join("held"), "").unwrap();
+  let waits = thread::spawn({ let job = job.clone(); move || ran(&job) });
+  let leader = until("command", || number(&folder.join("began")));
+  let stood = |since: Duration| until("time that stood still", || {
+    let of = |path: PathBuf| fs::metadata(path).unwrap().modified().unwrap();
+    of(job.join("alive")).duration_since(of(folder.join("began"))).ok().filter(|now| *now > since + Duration::from_secs(1))
+  });
+  let before = stood(Duration::ZERO);
+  let first = supervisor(&job).unwrap();
+  kill_process(first, Signal::KILL).unwrap();
+  until("second supervisor", || supervisor(&job).filter(|now| *now != first));
+  stood(before);
+  assert!(gone(leader).is_none(), "it ended while it was held");
+  fs::remove_file(job.join("held")).unwrap();
+  assert_eq!(waits.join().unwrap().how, How::Late, "its time never went on");
+  fs::remove_dir_all(folder).unwrap();
+}
+
 /// A stop of all said that all had ended when each supervisor of a job had died, and it took what a kill left half made or half removed for a job.
 #[test]
 fn a_stop_of_all_is_told_only_when_each_ended() {

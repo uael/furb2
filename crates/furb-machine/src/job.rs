@@ -54,7 +54,9 @@
 //! | `out` | What the command wrote to stdout, and to stderr too unless [`Spec::apart`] is set |
 //! | `err` | What it wrote to stderr when [`Spec::apart`] is set |
 //!
-//! They grow while the command runs, and [`Tail`] reads along. All other files belong to the supervisor.
+//! They grow while the command runs, and [`Tail`] reads along. All other files belong to the supervisor, but for `held`: whoever stops the
+//! processes of the command for a while, as a guard of the memory, makes it before and removes it once they go on. The time of the command stands
+//! still meanwhile, and its other limits and a [`stop`] hold on.
 
 use puns::{Pun, num::i32le};
 use serde::{Deserialize, Serialize};
@@ -76,7 +78,7 @@ pub struct Spec {
   /// Variables that it gets on top of those of furb.
   pub env: Vec<(String, String)>,
   /// The seconds after which it is ended, or nothing when it may run for ever. The time that the machine
-  /// sleeps does not count, but it does for a supervisor that took over from one that was killed.
+  /// sleeps does not count, but it does for a supervisor that took over from one that was killed. Nor does the time while it is held.
   pub timeout: Option<f64>,
   /// The share of the memory of the machine, from 0 to 1, that it may hold with all that it started, or nothing when it may take all.
   /// While the machine is critically short of memory it may hold a third of that.
