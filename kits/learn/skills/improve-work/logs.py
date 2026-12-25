@@ -7,10 +7,11 @@ def search_logs(pattern, who="", kinds="ask,answer,message,say", most=60):
 
 _FINDS = r"""
 import glob, os, re, sqlite3, sys, time
+from concurrent.futures import ThreadPoolExecutor
 pattern, who, kinds, most = sys.argv[1:]
 find, kinds, found = re.compile(pattern, re.I).search, kinds.split(","), []
 logs = [one for one in glob.glob(os.environ["TMPDIR"].rstrip("/") + "/../../*/log") if not who or one.split("/")[-2] in who.split(",")]
-for log in logs:
+def seek(log):
   try:
     db = sqlite3.connect("file:%s?mode=ro" % log, uri=True, timeout=5)
     since = db.execute("select coalesce(max(upto), 0) from inherited").fetchone()[0]
@@ -18,6 +19,7 @@ for log in logs:
       hit = find(said)
       if hit: found.append((at, log.split("/")[-2], row, kind, said[max(0, hit.start() - 150):hit.start() + 350]))
   except sqlite3.Error as why: print("not read: %s, %s" % (log.split("/")[-2], why))
+with ThreadPoolExecutor(16) as those: list(those.map(seek, logs))  # a cold disk gives many logs side by side as fast as one
 found.sort()
 print("%d rows of %d logs hold it%s" % (len(found), len(logs), ", and here are the last %s" % most if len(found) > int(most) else ""))
 for at, name, row, kind, said in found[-int(most):]: print(time.strftime("%d %b %H:%M", time.localtime(at)), name, row, kind + ":", said.replace("\n", " "))
