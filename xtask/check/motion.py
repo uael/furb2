@@ -17,6 +17,7 @@ import pyte
 END = b"\x1b[?2026l"
 SPIN = set("⣇⡏⠟⠻⢹⣸⣴⣦⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")  # what shows that work goes on is made to change
 BACK = 0.3  # seconds within which a cell that comes back was a flash
+NEAR = 4  # rows below the last one that went up: a message that gets its time as the page goes up is no longer the same text, and its lower edge stands four rows below what is
 CELLS = 12  # the fewest cells of a flash: a word that goes to the next row as the text grows is shorter
 LATE = 0.05  # seconds from an input to its frame, three frames of a display
 Frame = collections.namedtuple("Frame", "at size rows texts caret")
@@ -143,7 +144,7 @@ def flashes(frames, keys):
     head = next((y for y, text in enumerate(a.texts) if "Writing code" in text), None)
     if head is not None and "Writing code" not in b.texts[head] and b.texts[head].strip(): was.clear()  # what a program does takes the place of its source, in one frame
     if moved := [y for text in sum(moves(a, b).values(), []) for y in (a.texts.index(text), b.texts.index(text))]:  # rows that scroll pass other rows by, which is no flash
-      was = {at: had for at, had in was.items() if at[0] > max(moved) + 3}
+      was = {at: had for at, had in was.items() if at[0] > max(moved) + NEAR}
     back = collections.Counter()
     for y, (old, new) in enumerate(zip(a.rows, b.rows)):
       if old is new or old == new: continue
@@ -152,7 +153,7 @@ def flashes(frames, keys):
         left = [(had, at) for had, at in was.get((y, x), ()) if b.at - at < BACK] + [(one, b.at)]
         # one that came back over several others was gone for a moment too, unless a key began it, but a light that goes over a word changes its ink alone
         if any(had == two and (n == len(left) - 2 or any((other[0], other[2]) != (two[0], two[2]) for other, _ in left[n + 1:])) and not any(at - LATE * (n < len(left) - 2) <= t <= b.at for t, _ in keys) for n, (had, at) in enumerate(left[:-1])): back[y] += 1
-        if not moved or y > max(moved) + 3: was[y, x] = left
+        if not moved or y > max(moved) + NEAR: was[y, x] = left
     if back.total() >= CELLS: y = back.most_common(1)[0][0]; made.append((round(b.at - frames[0].at, 2), back.total(), (b.texts[y].strip() or f"{a.texts[y].strip()} which was empty before and after")[:80]))
   return made
 
