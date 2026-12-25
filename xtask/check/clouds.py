@@ -12,6 +12,7 @@ import contextlib, io, json, os, pathlib, subprocess, sys, tempfile, time, types
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).parent
 FAULTS = {
+  "a play ends once our calls of the hour are used up": ('time.sleep(60); continue', "pass"),
   "each command takes a machine": ("SIDE = 3", "SIDE = 1"),
   "a run that the list lacks has ended": ('or json.loads(api(f"runs/{run}", home))["status"]', 'or "completed"'),
   "the run of a killed play stays": ("for one in run: said(", "for one in []: said("),
@@ -55,6 +56,11 @@ def faults(text):
     count = cloud.going(home)
     if count or there.cancelled != ["7"]: found.append(f"after a play that was killed {count} machines count, and these runs are cancelled: {there.cancelled}")
     if (split := cloud.machines(["a", "b # alone", "c", "d", "e"])) != [[1], [0, 2, 3], [4]]: found.append(f"five commands, one of them alone, go to {split}")
+    answers = iter([1] * 5 + [0])
+    cloud.subprocess = types.SimpleNamespace(DEVNULL=None, run=lambda *_, **__: types.SimpleNamespace(returncode=next(answers), stdout="yes", stderr="gh: API rate limit exceeded"))
+    try: got = there.real("gh", "api", "x")
+    except cloud.Nothing as why: got = why
+    if got != "yes": found.append(f"a play ends once our calls of the hour are used up: {got}")
   tempfile.tempdir = None
   return found
 

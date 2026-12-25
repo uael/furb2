@@ -19,7 +19,7 @@ MOST = 1000  # minutes in a month while the repository is private: nobody pays f
 EACH = 20  # minutes that one machine can take, as prove.yml bounds it
 SLOTS = 20  # machines at once for an account that pays nothing. What is more waits there
 TAKES = 75  # seconds from the call to the verdict there, beside those of the command itself: 60 to 90 with a furb that is kept
-LOOK = 4  # seconds between two looks. All who wait share one, since a person has 5,000 of them in an hour
+LOOK = 15  # seconds between two looks. All who wait share one, since a person has 5,000 calls in an hour: at one look a second for each play that the list lacked they were gone in ten minutes, and every play broke
 TAIL = 25  # lines of each command that are told, and its whole output lies in a file
 SIDE = 3  # commands side by side on one machine: most of ours wait more than they compute, and a play of nine had taken nine of the 20 machines. One with `# alone` at its end has its own
 DRAFTS = "refs/drafts/"
@@ -29,11 +29,13 @@ class Nothing(Exception):
   """Nothing ran there, and why."""
 
 def said(*words, at=".", ok=False, **env):
-  """What a program writes. A fault of the net is tried twice more."""
-  for n in range(3):
+  """What a program writes. A fault of the net is tried twice more. Once our calls of this hour are used up GitHub answers none, and who needs one waits until it does."""
+  tries = 0
+  while tries < 3:
     got = subprocess.run([*map(str, words)], cwd=at, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", env={**os.environ, **env})
     if not got.returncode: return got.stdout
-    if n < 2: time.sleep(3)
+    if not ok and "API rate limit" in got.stderr: time.sleep(60); continue
+    if (tries := tries + 1) < 3: time.sleep(3)
   if ok: return ""
   raise Nothing(f"{' '.join(map(str, words[:4]))}: {got.stderr.strip()[-600:]}")
 
@@ -46,7 +48,7 @@ def runs(home):
   with open(shelf(home) / "runs.lock", "w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     if not kept.exists() or time.time() - kept.stat().st_mtime > LOOK:
-      got = json.loads(api("workflows/prove.yml/runs?per_page=60", home))["workflow_runs"]
+      got = json.loads(api("workflows/prove.yml/runs?per_page=100", home))["workflow_runs"]
       new = kept.with_suffix(".new"); new.write_text(json.dumps([{"id": one["id"], "name": one["display_title"], "status": one["status"], "private": one["repository"]["private"]} for one in got])); new.replace(kept)
     return json.loads(kept.read_text())
 
@@ -135,7 +137,7 @@ def plays(at, tree, home, commands, mac=False, raw=False):
     mine.write_text(json.dumps([len(groups), None if lands else name, run]))
     told(f"{len(commands)} command{'s' * (len(commands) > 1)} on {at[:9]} at GitHub{'' if built else ', with a build of furb first'}: gh run view {run}")
     while not over:  # with no bound: each machine ends after EACH minutes, and who is stopped while he waits begins anew at the end of the line
-      time.sleep(1); over = (next((one["status"] for one in runs(home) if one["id"] == run), "") or json.loads(api(f"runs/{run}", home))["status"]) == "completed"  # the list lacks one at times that still waits
+      time.sleep(LOOK); over = (next((one["status"] for one in runs(home) if one["id"] == run), "") or json.loads(api(f"runs/{run}", home))["status"]) == "completed"  # the list lacks one at times that still waits
   finally:
     if run and not over: said("gh", "run", "cancel", run, at=home, ok=True)
     if not lands: said("git", "push", "-q", origin, f":{DRAFTS}{name}", at=tree, ok=True)
