@@ -152,7 +152,7 @@ impl Host {
   /// At a start with a past: a kit that changed while nobody looked is tried before an agent gets it.
   pub(super) fn first_look(&mut self) -> Result<()> {
     let first = eldest(&self.agents).map(Session::texts).transpose()?;
-    self.running.ran = self.home.texts.clone().into_iter().chain(first.into_iter().flat_map(|first| first.kits).map(|(kit, text, _)| (kit, text))).collect();
+    self.running.ran = self.home.texts.clone().into_iter().chain(first.into_iter().flat_map(|first| first.into_owned().kits).map(|(kit, text, _)| (kit, text))).collect();
     self.compare(Arc::clone(&self.home.config))
   }
 
@@ -227,7 +227,7 @@ impl Host {
   /// whole. With none before it, and for any other text, the one that failed is left out. Else the event is to blame, or its program.
   pub(super) fn doubt(&mut self, agent: &str, step: Step, why: Stopped) -> Result<()> {
     let Some(session) = self.agents.get(agent) else { return Ok(()) };
-    let has = session.texts()?;
+    let has = session.texts()?.into_owned();
     let brings = brought(&step.event.said)?.and_then(|(kit, text, _)| Some((kit, text?)));
     let (kit, runs) = brings.as_ref().map_or(("", &has.engine), |(kit, text)| (kit, text));
     let program = brings.is_none() && matches!(&why, Stopped::Cut { program, .. } if !program.is_empty());

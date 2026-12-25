@@ -17,7 +17,7 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - An agent has no `life` until something comes to it, and none again after `STAYS`, also while its reply or command is open, so who must know what it has wakes it. A changed text of furb reaches it as it wakes, and what is said before stands in front of that text (`doubt` in `src/host/change.rs`).
 - What must count for a word is known before it is queued, as `early` holds the first words until the model is known. Two calls that change one thing end in the order in which they were said (`think`, `lists`).
 - Who judges an agent after a wait asks first whether it still lives.
-- What an agent needs to wake is read on the loop, by `snapshot` in `src/session.rs`, so nothing there may grow with its past. The log keeps the texts that stood at one row (`ran`, 88; the last row of each kit 70, since a kit that came back then stands at another place).
+- What an agent needs to wake is read on the loop, by `wake` in `src/session.rs`, so nothing there may grow with its past. One question to a cold log takes up to 0.4 s: an agent that gave its place away keeps its texts (86), and the thread that lays a reply reads its history (`Lays`, 92). The log keeps the texts that stood at one row (`ran`, 88).
 - `clock` says nothing of a person's work, since a kit sets one too. What his words began and only sleeps has no open call either: `waits` names it as `room`, and `busy` in `src/session.rs` goes by that.
 - What comes due for an agent by itself stands in `next` of `src/session.rs`: `due` acts by it and `rest` sleeps by it, and a test in `src/host/counts.rs` holds both together. What comes due for the host needs its moment in `rest` of `src/host.rs` under the condition of `due`: without it, it comes up to a minute late, and one on which `due` may not act makes the loop turn for ever and hear nothing.
 - The ask of a person is no open call of the agent, so what must happen at its answer stands before the look at `open` in `answer`. What a command gives goes by `say` too, about its own call: count only what is about another as a word to people.
@@ -38,7 +38,6 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - A session that nobody needs ends its process after ten minutes, the setting `close` (85). `needs_nothing` says what needs it, and in `src/host.rs` each client does. What a command left behind goes on.
 - `"end": "rest"` lets the sandbox go and keeps all else (91). What wakes it stands in `uses`.
 - What a start asks of each log stands in `opened` of `src/host.rs`, on 16 threads (30 s of a cold disk).
-- A save asks the system which pages were written (`written`, 90).
 - 12 sandboxes stay open (`OPEN`, 88; 32 60), together a part of the machine, and an idle one goes after 10 s (`STAYS`). Each way to open one goes through `waits_for_place`, or it holds gigabytes.
 - The words of a person open an agent that ended, and it plays its past (88, 72). An agent, a question and a command open nothing.
 - An agent has no future of its own (84; 48), and its call is a client with the number `CALL` (88).

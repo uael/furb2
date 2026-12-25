@@ -11,3 +11,7 @@ answer([*got, str(await bash("ls -A"))])""", to=who), who) for who in ("main", "
   for who, (text, names, below, told, work) in got.items():
     law(text == below == told == f"{who}\nmore\n" and names == ["$TMPDIR/notes.md"], f"{who} finds in its own folder", [text, names, below, told])
     law("TMPDIR" not in work, "a note stands in the folder of the work", work)
+  # The session was begun inside of a command of another one.
+  s.env["FURB_SESSION"] = "/none"; s.again()
+  got = s.answer(s.ask("where", "answer(str(await bash('echo $FURB_SESSION')))"), most=60).strip()
+  law(got == str(s.place.resolve()), "a command finds its session at", got)

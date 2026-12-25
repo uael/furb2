@@ -173,6 +173,9 @@ pub(crate) struct Session {
   /// The output of each job that runs, open for all who read along.
   tails: BTreeMap<String, job::Tail>,
   life: Option<Life>,
+  /// What it ran on as it gave its place away, so its wake asks the log for none of it: from a cold disk that held the loop for up to 0.2 s.
+  /// One that rests keeps none, since it can do so for days and there can be hundreds.
+  texts: Option<Texts>,
   queue: VecDeque<(Event, u8)>,
   /// How often the event of this step was cut before.
   cuts: u8,
@@ -239,21 +242,6 @@ fn ran(log: &Log, before: Option<i64>) -> Result<Texts> {
     note(&format!("{} does not keep the texts of its agent, so its next wake reads each change again: {why}", log.path().display()));
   }
   Ok(texts)
-}
-
-/// What brings an agent back from its log. With `before` it is as it was before the event in that row, whose timers nobody knows.
-pub(crate) fn snapshot(log: &Log, home: &Home, before: Option<i64>) -> Result<(Snapshot, Texts)> {
-  let life = log.life()?;
-  let from = Snapshot {
-    base: home.base(&life.base),
-    life,
-    interpreter: Rc::clone(&home.interpreter),
-    log: log.path().to_owned(),
-    before,
-    saves: false,
-    plays: Rc::default(),
-  };
-  Ok((from, ran(log, before)?))
 }
 
 /// Whether an event says that somebody uses the agent, or that what he had it do came to its end. A text of furb, a setting and what a kit looked
@@ -343,9 +331,6 @@ pub(crate) fn begun(log: Log) -> Result<Begun> {
   // The list of the sessions tells this of each agent that lives. A copy has no words of its own before its birth stands in the log.
   let born = log.place(&life.made, |row, _| row)?.filter(|_| !life.ended);
   let first = born.map(|born| log.first(born)).transpose()?.map(|first| first.map_or_else(|| (row, String::new(), None), |(said, who)| (row, short(&said), who)));
-  if log.open_calls()?.iter().any(|call| kind(&call.said) == "reply") {
-    log.sent(None)?;
-  }
   Ok((log, life, works, known, first.unwrap_or((-1, String::new(), None))))
 }
 
@@ -360,7 +345,7 @@ impl Session {
     let mut session = Self {
       names, also: also(&name), name, id, known, works: News::new(works), commands: 1, writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, places, held: Held::new(folder.join("log")), size: Memory::size(&folder.join("log")), folder, row, at, streams: BTreeMap::new(), tails: BTreeMap::new(),
-      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, said: None, first, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, long: None, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
+      made: life.made, since: life.since, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, said: None, first, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, long: None, life: None, texts: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
     // It hears first that its log was lost, so no name of a call that was lost with it is given again.
@@ -403,14 +388,14 @@ impl Session {
 
   /// Open the sandbox, for the first event since a start or after a step that was cut, or as it was before the event in a row.
   pub(crate) fn wake(&mut self, before: Option<i64>) -> Result<()> {
-    let (mut from, texts) = match snapshot(&self.log, &self.home, before) {
+    let texts = self.texts.take().filter(|_| before.is_none()).map_or_else(|| ran(&self.log, before), Ok);
+    let (life, texts) = match self.log.life().and_then(|life| Ok((life, texts?))) {
       Err(why) if *self.id != *MAIN => {
         self.wants.push(Want::Unopened(why.to_string()));
         return Ok(());
       }
       got => got?,
     };
-    from.saves = self.saves;
     let mut next = texts.clone();
     for (event, _) in self.queue.iter().filter(|(event, _)| matches!(kind(&event.said), "furb" | "kit")) {
       next.after(&event.said)?;
@@ -418,12 +403,15 @@ impl Session {
     // Nothing comes before it, also not what came sooner: a copy that hears another event first goes on as its source, and then forgets it.
     if self.born.is_none() {
       let made = self.queue.iter().position(|(event, _)| event.key.as_ref() == Some(&self.made)).and_then(|at| self.queue.remove(at));
-      self.queue.push_front(made.unwrap_or((Event { key: Some(self.made.clone()), said: self.log.life()?.first, ..Event::default() }, 0)));
+      self.queue.push_front(made.unwrap_or((Event { key: Some(self.made.clone()), said: life.first.clone(), ..Event::default() }, 0)));
     }
     (self.row, self.at) = self.log.last()?;
-    self.life = Some(Life { sandbox: Place::Opens(Rc::clone(&from.plays)), prints: Vec::new(), since: 0, texts, next });
+    let plays = Rc::default();
+    self.life = Some(Life { sandbox: Place::Opens(Rc::clone(&plays)), prints: Vec::new(), since: 0, texts, next });
     self.turn()?;
-    self.steps.push(Task::Open(Box::new(from)));
+    self.steps.push(Task::Open(Box::new(Snapshot {
+      base: self.home.base(&life.base), life, interpreter: Rc::clone(&self.home.interpreter), log: self.log.path().to_owned(), before, saves: self.saves, plays,
+    })));
     Ok(())
   }
 
@@ -501,8 +489,8 @@ impl Session {
   }
 
   /// The texts that the agent runs on.
-  pub(crate) fn texts(&self) -> Result<Texts> {
-    self.life.as_ref().map_or_else(|| ran(&self.log, None), |life| Ok(life.texts.clone()))
+  pub(crate) fn texts(&self) -> Result<Cow<'_, Texts>> {
+    self.life.as_ref().map(|life| &life.texts).or(self.texts.as_ref()).map_or_else(|| ran(&self.log, None).map(Cow::Owned), |texts| Ok(Cow::Borrowed(texts)))
   }
 
   /// Whether the agent is open and still has to hear a text.
@@ -903,7 +891,7 @@ impl Session {
   /// Give the place of an open sandbox to another agent. The next event then opens it and plays the little that the disk lacks.
   pub(crate) fn leaves_place(&mut self) {
     self.log.idles();
-    self.sleep();
+    self.texts = self.life.take().filter(|_| self.asleep.is_none()).map(|life| life.texts);
   }
 
   /// The work that its memory on the disk lacks, once that is so much that it should go there. On a way back this is the memory of a moment that is
@@ -944,7 +932,7 @@ impl Session {
 
   /// Let the sandbox go. The next event opens it again.
   pub(crate) fn sleep(&mut self) {
-    self.life = None;
+    (self.life, self.texts) = (None, None);
   }
 
   /// Open the sandbox, unless it is open or cannot be.
@@ -1350,7 +1338,7 @@ impl Session {
       Ok(Call::Bash(one)) => {
         let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: self.signs(), timeout: one.timeout, memory: Some(self.home.config.memory()), apart: false };
         let folder = self.job(&call);
-        Want::Do(if folder.exists() { Task::Job { call, folder, work: Work::Command } } else { Task::Lay { call, folder, made: Made { spec, files: vec![("stdin", one.stdin.into_bytes())], scratch: Some(self.folder.join(SCRATCH)) }, work: Work::Command } })
+        Want::Do(if folder.exists() { Task::Job { call, folder, work: Work::Command } } else { Task::Lay { call, folder, made: Made { spec, file: ("stdin", Box::new(|| Ok(one.stdin.into_bytes()))), scratch: Some(self.folder.join(SCRATCH)) }, work: Work::Command } })
       }
       Ok(Call::Reply(one)) => return self.reply(call, &one),
       Ok(Call::Read(one)) => match one.path.strip_prefix("agent://") {
@@ -1713,8 +1701,7 @@ impl Session {
     if let Some(sent) = self.log.system()? {
       return Ok(home.config.cut(&sent).into_iter().map(|(name, text)| (name, text.to_owned())).collect());
     }
-    let texts = self.life.as_ref().map_or_else(|| ran(&self.log, None).map(Cow::Owned), |life| Ok(Cow::Borrowed(&life.texts)))?;
-    Ok(home.config.parts(&home.instructions, &texts))
+    Ok(home.config.parts(&home.instructions, &*self.texts()?))
   }
 
   /// The text of one part that stands before the turns, as a look at an agent asks for it. The refusal names those that there are.
@@ -1769,11 +1756,6 @@ impl Session {
     };
     // The log alone says what stands before a reply: one that no model answered, or that was stopped at once, stands there too.
     let row = call.strip_prefix("reply").and_then(|row| row.parse::<i64>().ok()).ok_or_else(|| Fault(format!("{call} is no name of a reply")))?;
-    let history = self.log.sent(Some(row.saturating_add(1)))?;
-    if history.len() != one.same.saturating_add(one.new.len()) {
-      let why = format!("this reply goes on from {} turns and brings {}, and the log holds {}", one.same, one.new.len(), history.len());
-      return self.end(&call, Err(why));
-    }
     // What it read first stays as it was sent until it forgets its past, so its provider finds all of that in its cache.
     let system = if let Some(system) = self.log.system()? { system } else {
       let system: String = self.system()?.into_iter().map(|(_, text)| text).collect();
@@ -1781,9 +1763,18 @@ impl Session {
       system
     };
     let (model, effort) = kit.split(&one.model);
-    let ask = json!({"model": model, "effort": effort, "system": system, "history": history, "same": one.same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit)}).to_string();
+    let mut ask = BTreeMap::from([("model", json!(model)), ("effort", json!(effort)), ("system", json!(system)), ("same", json!(one.same)), ("agent", json!(&*self.name)), ("folder", json!(home.places.folder)), ("settings", json!(home.config.given(kit)))]);
+    let (log, same, new) = (self.log.path().to_owned(), one.same, one.new.len());
+    let lays = move || match Log::sends(&log, Some(row.saturating_add(1))) {
+      Ok(history) if history.len() == same.saturating_add(new) => {
+        ask.insert("history", json!(history));
+        Ok(text(&ask).into_bytes())
+      }
+      Ok(history) => Err(format!("this reply goes on from {same} turns and brings {new}, and the log holds {}", history.len())),
+      Err(why) => Err(why.to_string()),
+    };
     let spec = Spec { program: look::starts(&kit.folder.join(&kit.program)), cwd: folder.clone(), env: Vec::new(), timeout: None, memory: Some(home.config.memory()), apart: true };
-    self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())], scratch: None }, work: Work::Reply }));
+    self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, file: ("ask.json", Box::new(lays)), scratch: None }, work: Work::Reply }));
     Ok(())
   }
 }

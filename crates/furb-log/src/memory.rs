@@ -38,10 +38,15 @@ fn put(memory: &Memory, new: &Path) -> io::Result<()> {
   Ok(())
 }
 
-pub(crate) fn load(log: &Path, by: &str, before: Option<i64>) -> Result<(Option<Kept>, Vec<Past>)> {
+/// A link to a log for one long read. Each long text lies at another place of the file: 950 MB of them took 137 s by reads of 4 KB, and 14 s through a map.
+pub(crate) fn reads(log: &Path) -> Result<Connection> {
   let db = Connection::open_with_flags(log, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-  // Each long text lies at another place of the file: 950 MB of them took 137 s by reads of 4 KB, and 14 s through a map.
   db.pragma_update(None, "mmap_size", i64::MAX)?;
+  Ok(db)
+}
+
+pub(crate) fn load(log: &Path, by: &str, before: Option<i64>) -> Result<(Option<Kept>, Vec<Past>)> {
+  let db = reads(log)?;
   let path = log.with_file_name("pages");
   let mut found = kept(&path, PAGES).map_err(Fault::at(&path))?.and_then(|file| Some((step(file.note(), by)?, file)));
   if let Some(((row, at), _)) = found {

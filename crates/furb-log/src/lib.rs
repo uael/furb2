@@ -425,6 +425,9 @@ impl Log {
   /// `before` is as in [`Log::changes`].
   pub fn sent(&self, before: Option<i64>) -> Result<Vec<Box<RawValue>>> { life::sent(self.db()?, before) }
 
+  /// [`Log::sent`] of the log at this path by a link of its own, for a thread that may wait: from a cold disk it takes up to half a second.
+  pub fn sends(log: &Path, before: Option<i64>) -> Result<Vec<Box<RawValue>>> { life::sent(&memory::reads(log)?, before) }
+
   /// What the model of the agent reads before the turns, as it was last sent, or nothing since the agent forgot its past.
   pub fn system(&self) -> Result<Option<String>> { life::system(self.db()?) }
 

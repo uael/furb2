@@ -76,11 +76,15 @@ pub(crate) type Plays = Rc<Cell<usize>>;
 /// memory held.
 pub(crate) type Opened = (Box<Sandbox>, Vec<u64>, Option<f64>, u64);
 
+/// Makes a text on the thread that lays it: the history of a reply comes from the log, whose pages can be cold.
+pub(crate) type Lays = Box<dyn FnOnce() -> Outcome<Vec<u8>> + Send>;
+
 /// The folder of a job that does not stand yet.
 pub(crate) struct Made {
   pub(crate) spec: Spec,
-  pub(crate) files: Vec<(&'static str, Vec<u8>)>,
-  /// The folder for what is temporary, which a command of the agent gets as TMPDIR.
+  /// The file that its program reads.
+  pub(crate) file: (&'static str, Lays),
+  /// The folder for what is temporary, which a command of the agent gets as TMPDIR, and that of its session as `FURB_SESSION`.
   pub(crate) scratch: Option<PathBuf>,
 }
 
@@ -164,18 +168,18 @@ pub(crate) async fn run(task: Task) -> Done {
     Task::Save { log, memory } => Done::Saved(apart(move || memory.save(&log).map_err(|why| why.to_string())).await),
     Task::Lay { call, folder, made, work } => {
       let got = apart(move || {
-        let Made { mut spec, files, scratch } = made;
+        let Made { mut spec, file: (name, text), scratch } = made;
         if let Some(scratch) = scratch {
           fs::create_dir_all(&scratch).map_err(|why| format!("{}: {why}", scratch.display()))?;
           spec.env.push(("TMPDIR".to_owned(), scratch.display().to_string()));
+          spec.env.extend(scratch.ancestors().nth(2).map(|session| ("FURB_SESSION".to_owned(), session.display().to_string())));
         }
         // The same ask would only meet it again, so the people are asked at once.
         if work == Work::Reply && let Some(why) = look::lacks(&spec.program) {
           return Err(why);
         }
         spec.env.extend(build::path().map(|path| ("PATH".to_owned(), path)));
-        let files: Vec<(&str, &[u8])> = files.iter().map(|(name, text)| (*name, text.as_slice())).collect();
-        job::make(&folder, &spec, &files).map_err(|why| format!("{}: {why}", folder.display()))
+        job::make(&folder, &spec, &[(name, &text()?)]).map_err(|why| format!("{}: {why}", folder.display()))
       }).await;
       Done::Laid { call, got, work }
     }
