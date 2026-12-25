@@ -1,0 +1,68 @@
+plants-4: holds (99.4 s, 98 of processor)
+breaks-4: fails (107.5 s, 91 of processor)
+  furb: the session 88e76a854a0b was removed, or has another id: it does not stand in /home/runner/work/furb2/.tmp/furb-breaks/2561/removed/w
+  standing: The list of all sessions named each one and never said how it stands, so who wanted to know which one waits for him opened one after the other.
+    Broken: reply90 of twin is asked without the words ['is the door red?'] in [['setup', 'This is your start: programs that furb wrote, or who made you, and what came of each.'], ['turn', 'Your turn'], ['first_programs12', '# furb wrote this program and it ran, as each of yours will. A thought stands in a comment, as this one. The kits bring what holds here, and you read it b
+       78 18:34:19         ["done","talk76","twin",null]
+       79 18:34:19    +0.4 ["command","@runner","/resume"]
+       80 18:34:19         ["stop", "command79", "ask71"]
+       81 18:34:19         ["say", "command79", "@runner", "command79", "done", false]
+       82 18:34:19         ["talk", null, "", {"look": "", "agents": true}]
+       83 18:34:19         ["done","talk82",[{"asks":{},"at":1798223659.1490388,"born":"kid","by":"main","ended":false,"errand":null,"folder":".","halted":null,"model":"scripted","name":"
+       84 18:34:19         ["talk", null, "ann", {"command": "/resume"}]
+       85 18:34:19         ["talk", null, "twin", {"command": "/resume"}]
+       86 18:34:19    +0.1 ["done","talk84","ann",null]
+       87 18:34:19         ["done","talk85","twin",null]
+       88 18:34:24    +4.9 ["ask","ask88","typing.Any","b",["bob = await start_agent('bob') / await ask(str, 'work', bob, first_programs=[\"await bash('touch up; sleep 60')\"])"],"@runner"
+       89 18:34:24         ["bash", null, "bash -o pipefail /home/runner/work/furb2/.tmp/furb-breaks/2561/standing/h/sessions/346988760f5d/.build/kits/rewind/keep.sh keep 2026-52  # furb 
+       90 18:34:24    +0.2 ["done","bash89",[0," /  / 4b825dc642cb6eb9a060e54bf8d69288fbee4904 /  / /home/runner/work/furb2/.tmp/furb-breaks/2561/standing/w / "],null]
+       91 18:34:24         ["first_programs", "ask88", "bob = await start_agent('bob') / await ask(str, 'work', bob, first_programs=[\"await bash('touch up; sleep 60')\"])"]
+       92 18:34:24         ["done","first_programs91",["bob = await start_agent('bob') / await ask(str, 'work', bob, first_programs=[\"await bash('touch up; sleep 60')\"])",0],null]
+       93 18:34:24         ["talk", "ask88", "bob", {"begin": {"model": "scripted", "given": {"by": "main", "deep": 1, "own": false}, "source": "", "row": 0}}]
+       94 18:34:25    +0.3 ["done","talk93","bob",null]
+       95 18:34:25         ["ask", "ask88", "bob", "str", "work", ["await bash('touch up; sleep 60')"]]
+       96 18:34:28    +3.7 ["done","ask95",null,"bob cannot go on: row 51 of its past gives other calls now: [[\"bash\", \"ask31\", \"touch up; sleep 60\", \"\", 600, \".\"]] and not [[\"
+       !! ask95: bob cannot go on: row 51 of its past gives other calls now: [["bash", "ask31", "touch up; sleep 60", "", 600, "."]] and not [["bash", "ask31", "touch up; sleep 61", "", 600, "."]]. /back 51 goes on from before it, and what came since is set aside
+       97 18:34:28         ["reply", "ask88", "scripted", 0, [["setup", "This is your start: programs that furb wrote, or who made you, and what came of each."], ["turn", "Your turn"], ["
+       !! from first_programs91: furb.Refused: bob cannot go on: row 51 of its past gives other calls now: [["bash", "ask31", "touch up; sleep 60", "", 600, "."]] and not [["bash", "ask31", "touch up; sleep 61", "", 600, "."]]. /back 51 goes on from before it, and what came since is set aside
+       open: reply97 of main, since 18:34:28, 1 s
+    == /home/runner/work/furb2/.tmp/furb-breaks/2561/standing/h/sessions/346988760f5d runs the build de0b6b3e2feca00-1acde48, which had it 0 s after it stood there
+    what it did: python3 xtask/check/log.py /home/runner/work/furb2/.tmp/furb-breaks/2561/standing
+  35 cases, 1 break, and these took longest: playsonce 60.3 s, spare_kid 41.4 s, filtered 20.5 s, standing 18.2 s, farset 18.0 s
+    standing: Broken: reply90 of twin is asked without the words ['is the door red?'] in [['setup', 'This is your start: programs that furb wrote, or who made you, and what came of each.'], ['turn', 'Your turn'], ['first_programs12', '# furb wrote this program and it ran, as each of yours will. A thought stands in a comment, as this one. The kits bring what holds here, and you read it b
+breaks-5: holds (113.5 s, 222 of processor)
+outside: holds (0.1 s, 0 of processor)
+limits: holds (27.9 s, 7 of processor)
+limited: holds (13.9 s, 4 of processor)
+reload_texts: holds (24.4 s, 16 of processor)
+
+breaks-4: fails (30.2 s, 67 of processor)
+  names: A session was called by the first words that anybody said there, cut in the middle: a greeting, or a notice of furb.
+    Broken: after a greeting it is {'archived': None, 'asks': [], 'at': 0.0, 'branch': None, 'by': None, 'does': None, 'first': '', 'folder': '/home/runner/work/furb2/.tmp/furb-breaks/35614/names/w', 'gone': False, 'id': '85f1cd69e640', 'name': '', 'named': 'folder', 'project': '/home/runner/work/furb2/.tmp/furb-breaks/35614/names/w', 'said': None, 'size': 0, 'state': 'rests', 'talks': [], 'texts': None, 'why': None}
+       13 18:35:41         ["files", null, ["~/.claude/plugins/installed_plugins.json", "~/.codex/config.toml", "$TMPDIR/../../.furb/kits/*/skills/*/SKILL.md"], {}, 1, "."]
+       14 18:35:41         ["done","config4","kits.acp.on = false  (default) /     Other agents as models, such as acp/codex or acp/opencode/<its model>: each works in the folder of the se
+       15 18:35:41         ["ask","ask15","str","Name a session of work by what its person wants there: two to four words, in the language in which he writes, as a title with no quotes an
+       16 18:35:41         ["bash", null, "bash -o pipefail /home/runner/work/furb2/.tmp/furb-breaks/35614/names/h/sessions/85f1cd69e640/.build/kits/rewind/keep.sh keep 2026-52  # furb ke
+       17 18:35:41         ["done","config11","kits.acp.on = false  (default) /     Other agents as models, such as acp/codex or acp/opencode/<its model>: each works in the folder of the s
+       18 18:35:41         ["done","files6",[],null]
+       19 18:35:41         ["done","files5",[["furb://kits/agents/skills/programs/SKILL.md","-"],["furb://kits/learn/skills/improve-work/SKILL.md","-"],["furb://kits/starters/skills/impor
+       20 18:35:41         ["files", null, ["furb://kits/agents/skills/programs/SKILL.md", "furb://kits/learn/skills/improve-work/SKILL.md", "furb://kits/starters/skills/import-project/SK
+       21 18:35:41         ["done","files13",[],null]
+       22 18:35:41         ["done","files12",[["furb://kits/agents/skills/programs/SKILL.md","-"],["furb://kits/learn/skills/improve-work/SKILL.md","-"],["furb://kits/starters/skills/impo
+       23 18:35:41         ["files", null, ["furb://kits/agents/skills/programs/SKILL.md", "furb://kits/learn/skills/improve-work/SKILL.md", "furb://kits/starters/skills/import-project/SK
+       24 18:35:41         ["done","files20",[["furb://kits/agents/skills/programs/SKILL.md","--- / name: programs / description: Use before you do the same step for many items or in round 
+       25 18:35:41         ["done","files23",[["furb://kits/agents/skills/programs/SKILL.md","--- / name: programs / description: Use before you do the same step for many items or in round 
+       26 18:35:41         ["done","bash16",[0," /  / 4b825dc642cb6eb9a060e54bf8d69288fbee4904 /  / /home/runner/work/furb2/.tmp/furb-breaks/35614/names/w / "],null]
+       27 18:35:41         ["done","bash3",[0," /  / 4b825dc642cb6eb9a060e54bf8d69288fbee4904 /  / /home/runner/work/furb2/.tmp/furb-breaks/35614/names/w / "],null]
+       28 18:35:41         ["first_programs", "setup", "# Only who asked hears you: what you say is the answer, and two replies with no name are none. / _replies = [] / def say(text, *_, **
+       29 18:35:41         ["done","first_programs28",["# Only who asked hears you: what you say is the answer, and two replies with no name are none. / _replies = [] / def say(text, *_, **
+       30 18:35:41         ["first_programs", "setup", "answer()"]
+       31 18:35:41         ["done","first_programs30",["answer()",0],null]
+       32 18:35:41         ["answer", "setup", "setup", null]
+       33 18:35:41         ["reply", "ask15", "scripted", 0, [["setup", "This is your start: programs that furb wrote, or who made you, and what came of each."], ["turn", "Your turn"], ["
+       34 18:35:41         ["done","reply33",["if asking.get().id == 'room': say('ok') / else: answer('' if 'hello' in next(said for name, said in history if name == asking.get().id) else 
+       35 18:35:41         ["answer", "ask15", "ask15", ""]
+    == /home/runner/work/furb2/.tmp/furb-breaks/35614/names/h/sessions/85f1cd69e640 runs the build de0b6b3e2feca00-1acde48, which had it 0 s after it stood there
+    what it did: python3 xtask/check/log.py /home/runner/work/furb2/.tmp/furb-breaks/35614/names
+  35 cases, 1 break, and these took longest: farset 15.2 s, playsonce 14.7 s, spare_kid 10.0 s, standing 9.9 s, filtered 6.0 s
+    names: Broken: after a greeting it is {'archived': None, 'asks': [], 'at': 0.0, 'branch': None, 'by': None, 'does': None, 'first': '', 'folder': '/home/runner/work/furb2/.tmp/furb-breaks/35614/names/w', 'gone': False, 'id': '85f1cd69e640', 'name': '', 'named': 'folder', 'project': '/home/runner/work/furb2/.tmp/furb-breaks/35614/names/w', 'said': None, 'size': 0, 'state': 'rests', 'talks': [], 'texts': No
