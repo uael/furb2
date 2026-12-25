@@ -8,10 +8,11 @@ there, and a word of which `furb say` tells that it did not go may be missing. A
 message once, those of one window in the order in which they were typed. A probe starts a program and syncs a file all the while: a message that is
 late while the probe too takes ten times as long as it mostly does says nothing about furb, so it is told apart, and more than one in ten of them
 is a fault. A run of 1,000 messages lets no other one be late, on a machine that has room. The probe also counts how many
-times longer than its own seconds of the processor a short piece of work takes, since others compute too. On a full machine the bound is that
-many times longer, and two such programs with their syncs come on top, since a daemon that begins again and the word that starts it are two: at a load
-of 230 one of them took 1.9 s, and the processor told a factor of 2.3 alone. There, and in a shorter run, which plays after each landing, half of them may be late, for either reason, and none by more
-than two bounds, which is still less than one wait too many. Then two people each give a command at one time, to two agents that number it alike, and each must read the answer to his own.
+times longer than its own seconds of the processor a short piece of work takes, since others compute too. On a full machine the bound of each message is that
+many times longer, as the probe saw it in the seconds of that message, and two starts of furb with their syncs come on top, since a daemon that begins again and
+the word that starts it are two. One bound for a whole run of eight minutes was wrong: 39 of 477 were late by it at a load that went from 100 to 350. There, and in a shorter run, which plays after each landing, half of them may be late, for either reason, and none by more
+than two bounds, which is still less than one wait too many. A wait for a word on
+the screen ends after a minute, so it finds what never comes and judges no time: one of 10 s ended 1.3 s before the word, on a machine that took twenty times as long. Then two people each give a command at one time, to two agents that number it alike, and each must read the answer to his own.
 
   uv run --no-project --with pyte python -B xtask/check/sent.py [messages] [seed]
   uv run --no-project --with pyte python -B xtask/check/sent.py --plant    the control alone, which one more window plays at each run: a proxy that loses one message and answers for the door must be seen"""
@@ -34,7 +35,7 @@ from window import FURB, SCRIPT, Window
 WITHIN, WINDOWS = 1.0, 4
 
 class Probe:
-  """How long this machine takes for a program that ends at once and for one sync of a file, again and again."""
+  """How long this machine takes for furb when it only says its version and for one sync of a file, again and again."""
   def __init__(self):
     self.took, self.shares, self.over = [], [], False
     threading.Thread(target=self.live, daemon=True).start()
@@ -42,15 +43,19 @@ class Probe:
     with tempfile.NamedTemporaryFile(dir="/tmp") as file:
       while not self.over:
         began = time.time()
-        subprocess.run(["true"]); file.write(b"x" * 4096); file.flush(); os.fsync(file.fileno())
+        subprocess.run([FURB, "--version"], stdout=subprocess.DEVNULL); file.write(b"x" * 4096); file.flush(); os.fsync(file.fileno())
         self.took.append((began, time.time())); time.sleep(0.05)
         began, used = time.perf_counter(), time.thread_time()
         while time.thread_time() < used + 0.005: pass
-        self.shares.append((time.perf_counter() - began) / (time.thread_time() - used))
+        self.shares.append((time.time(), (time.perf_counter() - began) / (time.thread_time() - used)))
   def stalls(self, a, b):
     """The seconds between two moments in which the machine stood still for the probe too."""
     usual = sorted(e - s for s, e in self.took)[len(self.took) // 2]
     return sum(min(e, b) - max(s, a) for s, e in self.took if e > a and s < b and e - s > 10 * usual)
+  def bound(self, a, b, strict):
+    """What a message may take between two moments: the bound as many times as others held up the processor then, and two starts of furb as they were then."""
+    shares, took = [n for at, n in self.shares if a - 1 < at < b + 1], [e - s for s, e in self.took if e > a - 1 and s < b + 1]
+    return WITHIN * max(1, statistics.mean(shares or [n for _, n in self.shares])) + (0 if strict else 2 * statistics.mean(took or [e - s for s, e in self.took]))
 
 class Proxy:
   """Stands at the door in the place of the daemon, and hands on what each side says until it cuts the link."""
@@ -188,9 +193,9 @@ def scene(number, many, seed, plant):
       if n % 4 == 2 and not plant: time.sleep(chance.uniform(0, 0.02)); crash(w, proxy); met["the daemon dies after a message"] += 1
       typed.append(n)
       if n % 16 == 3:
-        w.until(f"typed {n} end", 10); w.kill(); w.open(); w.until("to main", 60); met["the window dies after it shows a message"] += 1  # an enter before its first page is no key of the input
+        w.until(f"typed {n} end", 60); w.kill(); w.open(); w.until("to main", 60); met["the window dies after it shows a message"] += 1  # an enter before its first page is no key of the input
       if storm: w.rest(chance.uniform(0, 0.3)); continue
-      try: w.until(rf"to everyone\s+(✓ received|\d\d:\d\d)[^\n]*\n[^\n]*typed {n} end", 5 if plant else 20)
+      try: w.until(rf"to everyone\s+(✓ received|\d\d:\d\d)[^\n]*\n[^\n]*typed {n} end", 5 if plant else 60)
       except AssertionError as why:
         wrong.append(f"message {n} does not show as received. {len(serving(w.room))} daemons run, {sorted(p.name for p in w.session().iterdir())}, {(w.session() / 'daemon.log').read_text()[-300:]!r}, {time.monotonic() % 1000:.3f} {list(proxy.links)}: {str(why)[:300]}\n{w.text()}"); break
       if n: took.append((began, time.time(), n))  # the first one waits for what took the window to the proxy
@@ -270,13 +275,13 @@ def main():
     except ValueError: wrong.append(f"a scene broke: {err[-900:]}"); continue
     wrong += got["wrong"]; spans += got["took"]; met.update(got["met"]); count += got["count"]
   probe.over = True
-  slow = max(1, statistics.mean(probe.shares))  # others that compute take the processor for a while each, so the middle one of these says nothing
+  slow = max(1, statistics.mean(n for _, n in probe.shares))  # others that compute take the processor for a while each, so the middle one of these says nothing
   strict, begins = many >= 1000 and slow < 1.5, statistics.median(b - a for a, b in probe.took)
   bound = WITHIN * slow + (0 if strict else 2 * begins)
   took = sorted(b - a for a, b, _ in spans)
-  late = [(round(b - a, 2), round(probe.stalls(a, b), 2), n) for a, b, n in spans if b - a > bound]
-  ours = [one for one in late if one[0] - one[1] > bound]
-  if ours and (strict or took[len(took) // 2] > bound or max(ours)[0] > 3 * bound): wrong.append(f"{len(ours)} of {len(took)} showed as received only after {bound:.1f} s, as [seconds, of them the machine stood still, number of the message]: {ours[:6]}")
+  late = [(round(b - a, 2), round(probe.stalls(a, b), 2), n, round(own, 2)) for a, b, n in spans if b - a > (own := probe.bound(a, b, strict))]
+  ours = [one for one in late if one[0] - one[1] > one[3]]
+  if ours and (strict or took[len(took) // 2] > bound or any(one[0] > 3 * one[3] for one in ours)): wrong.append(f"{len(ours)} of {len(took)} showed as received later than the machine let them, as (seconds, of them it stood still, number of the message, its bound): {sorted(ours, key=lambda one: -one[0] / one[3])[:6]}")
   if len(late) - len(ours) > len(took) / (10 if strict else 2): wrong.append(f"the machine stood still at {len(late) - len(ours)} messages, so this says nothing: {late[:6]}")
   if plant:
     seen = any("lost" in one for one in wrong)
