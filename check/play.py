@@ -16,7 +16,7 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
   file PATH TEXT, wait 1, kill daemon, kill window, kill all as a machine that goes down, kills 9 of the daemon by chance while the play goes on
 $P is the folder of the project and $R that of furb. The play of a number runs there, with the home of who runs it.
 """
-import base64, fcntl, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
+import base64, contextlib, fcntl, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
 
 root = pathlib.Path(__file__).resolve().parents[1]
 FURB = pathlib.Path(os.environ.get("FURB") or root / "target/debug/furb")
@@ -179,7 +179,7 @@ class World:
   def kill(self, what="daemon"):
     if what == "window": return self.windows.pop().process.kill()
     if what == "all": return self.sweep()
-    if pid := self.serves(): os.kill(pid, signal.SIGKILL)
+    with contextlib.suppress(ProcessLookupError): (pid := self.serves()) and os.kill(pid, signal.SIGKILL)
   def kills(self, times):
     """The daemon dies so often, each time at a moment of chance."""
     def go():
