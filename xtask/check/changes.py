@@ -47,7 +47,7 @@ CACHE = r'''if asking.get().id != "room":
     await reload()
   if k == 4: forget([], "what was")
   if k == 7: answer("[]")
-  print(k)'''
+  else: print(k)  # a word after the answer asks once more, and the reply to that took the place of an older one here'''
 
 class Session(kills.Session): shares = True
 
