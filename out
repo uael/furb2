@@ -1,0 +1,6 @@
+breaks-2: holds (70.4 s, 77 of processor)
+plants-6: holds (101.0 s, 96 of processor)
+limits: holds (40.7 s, 10 of processor)
+limited: holds (16.8 s, 5 of processor)
+names: holds (8.0 s, 11 of processor)
+breaks-5: holds (121.8 s, 255 of processor)
