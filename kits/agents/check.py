@@ -124,6 +124,8 @@ PLANTS = [
   ("a command that no program awaits is told", 'a.by.state == "works" and ', ""),
   ("who asked an agent whose model is full hears nothing", 'send("say", who, ""', '"".format(who, ""'),
   ("a host that fails for a minute is told as a limit", 'or not one.get("waits", "").startswith("limit")', ""),
+  ("a wish that is over stands before the last one", 'key=lambda r: r.get("at") or 0)', 'key=lambda r: -(r.get("at") or 0))'),
+  ("an agent with a new name is known by its old one", "me.begun.update({new: me.begun.pop(name)}))", "None)"),
   ("two calls at once leave two timers", "  old, me.watch = getattr(me, \"watch\", None), asyncio.current_task()", "  old = getattr(me, \"watch\", None); await asyncio.sleep(0); me.watch = asyncio.current_task()"),
 ]
 
@@ -550,6 +552,26 @@ def recapped(texts, Walk):
     told = "\n".join(text for _, text in w.furb.history + w.furb.inbox)
     if reads not in told: return f"the agent reads {told[-300:]}"
 
+def wished(texts, Walk):
+  """recap() gives its program the last wish of whoever asks, by the kit that keeps it, with what came of it."""
+  w = Walk(texts, ["agents", "wishes"]); w.step("ask", "ask99", "int", "work", [])
+  w.furb.me.wishes["text"] = "".join("\n[[wish]]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in one.items()) for one in (
+    {"id": "wish2", "who": "@eve", "state": "open", "words": "a red door", "at": 5000, "with": ["judge", "beds"]}, {"id": "wish1", "who": "@ada", "state": "done", "words": "a blue one", "at": 4000}))
+  kept = w.furb.me.wishes["text"]
+  while not waiting(w, "reply"): name, (kind, *_) = next(iter(w.open.items())); w.give(name, [] if kind == "files" else [0, ""])  # the first look of that kit finds no list
+  w.furb.me.wishes["text"] = kept; w.give(waiting(w, "reply")[0][0], ["print('SAID', await recap())", 100]); w.give(waiting(w, "agents")[0][0], [])
+  given = [json.loads(words[1]) for _, words in waiting(w, "bash") if "/kits/agents/look.py" in words[0]]
+  if [one.get("wish") for one in given] != [{"words": "a red door", "state": "open", "result": "", "with": "judge, beds"}]: return f"it is given {given}"
+
+def renamed(texts, Walk):
+  """An agent that this one began is known to it by its new name once it has that one, and keeps the old one when that fails."""
+  for fault, knows in (None, "umpire"), ("the name is taken", "judge"):
+    w, give = begun(texts, Walk); give("await start_agent('judge')"); w.give(waiting(w, "begin")[0][0], "judge")
+    if [*w.furb.me.begun] != ["judge"]: return f"it began {w.furb.me.begun}, so this proves nothing"
+    w.say(""); give("rename('judge', 'umpire')")
+    w.give(next(n for n, (verb, _, words) in w.open.items() if verb == "talk" and "rename" in words[1]), None if fault else "umpire", fault)
+    if [*w.furb.me.begun] != [knows]: return f"after {fault or 'the new name'} it knows {w.furb.me.begun}"
+
 def stands(texts, Walk):
   """/recap alone says what each agent owes to others, and the next time it begins where he asked last. His last wish comes from the kit that keeps it, and with no such kit he reads the rest."""
   w = Walk(texts, ["agents"]); w.now, seen = 5000, []
@@ -706,7 +728,7 @@ def paid(texts, Walk):
   if got != (wants := [("consult", ""), ("consult", "namer"), ("copy", ""), ("hers", "namer"), ("his", ""), ("mine", "")]): return f"these kits pay: {got}, and not {wants}"
 
 
-SCENES = {"a kit begins an agent": paid, "words to another session": carried, "a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "a copy that nobody names": called, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "a model at its limit for a day": limited, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands, "a limit of days": full, "a limit moves the work on": gives_way, "the model that goes on lacks a login": lacks, "a listener": waits, "a person thinks": person, "a command of minutes": looks, "two calls at once": single, "an ask that nothing runs for": unworked}
+SCENES = {"a kit begins an agent": paid, "words to another session": carried, "a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "the last wish of who asks": wished, "an agent with a new name": renamed, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "a copy that nobody names": called, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "a model at its limit for a day": limited, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands, "a limit of days": full, "a limit moves the work on": gives_way, "the model that goes on lacks a login": lacks, "a listener": waits, "a person thinks": person, "a command of minutes": looks, "two calls at once": single, "an ask that nothing runs for": unworked}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""
