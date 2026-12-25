@@ -1,0 +1,6 @@
+reload_places: holds (52.7 s, 39 of processor)
+plants-5: holds (66.5 s, 111 of processor)
+laws-2: holds (67.6 s, 39 of processor)
+pages: holds (1.8 s, 2 of processor)
+older: holds (17.7 s, 29 of processor)
+names: holds (7.2 s, 13 of processor)
