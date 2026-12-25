@@ -1,3 +1,5 @@
+NEEDS = ["invite"]
+
 def onelogin(s):
   """A window that had a name of its own would have made two people of one who sits at two machines. A person is his login: all his windows speak as him, and who is here names him once."""
   import getpass, hashlib, socket

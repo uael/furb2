@@ -1,3 +1,5 @@
+NEEDS = ["schedule"]
+
 def timed(s):
   """Nothing in furb began work at a time of day: an agent had to hold a program that slept. A job comes once at its time, also when the daemon was killed before it, and a def that finds nothing asks no model."""
   at = lambda seconds: time.strftime("%H:%M:%S", time.localtime(time.time() + seconds))

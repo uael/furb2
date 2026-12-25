@@ -1,3 +1,5 @@
+NEEDS = ["invite"]
+
 def lookers(s):
   """A second window, a second person or one who only looks could have shut out the others, or heard another order. All of them hear one session, and who may only look changes nothing."""
   import getpass, hashlib, re, socket

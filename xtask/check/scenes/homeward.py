@@ -1,4 +1,5 @@
 import json, os, shutil, subprocess, sys
+NEEDS = ["invite"]
 WORDS = 'say("heard")'
 KITS = "he comes in by /invite"
 PLANT = '@on("drawn")\ndef _(*_): brought.get(("key", "f12"), [])[:] = []\n'  # the press leads nowhere

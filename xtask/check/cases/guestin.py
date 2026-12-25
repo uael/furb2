@@ -1,3 +1,5 @@
+NEEDS = ["invite"]
+
 def guestin(s):
   """Who was invited into a second session of a folder read an address of the folder alone, which means its first session, and there he was told that nobody invited him."""
   import hashlib, pty, re, subprocess

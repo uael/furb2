@@ -676,3 +676,4 @@ WINDOW_PLANTS = {
   "keeps": ("before if before and before not in held_ else max(", "max("),
   "puts_off": ('late.append(text(("for later  "', 'late.append(text(("put away  "'),
   "reads_on": ("  if count <= high: return column(", "  if 1: return column("), "reads_low": ("if small := low(", "if small := 0 and low(")}
+NEEDS = ["invite"]  # picks asks a guest too

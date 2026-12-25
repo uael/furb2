@@ -1251,7 +1251,7 @@ say("It is gone")''',
 SCENARIOS = {f.__name__: f for f in (paused, homed, tilde, draft, palette, once, speaks, promises, keys, scrolls, pasted, chips, widget, sizes, effort, versions, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
-NEEDS = {"wishes": ["wishes"]}  # the kits that a scenario rests on, turned on also where a new person has them off
+NEEDS = {"wishes": ["wishes"], "people": ["invite"], "trial": ["invite"], "agent": ["invite"]}  # the kits that a scenario rests on, turned on also where a new person has them off
 for path in sorted((ROOT / "xtask/check/scenes").glob("*.py")):  # a scenario in a file of its own, so two that are made at once never meet in this one
   exec(compile(path.read_text(), str(path), "exec"), own := {})
   assert path.stem not in SCENARIOS, f"two scenarios are named {path.stem}"

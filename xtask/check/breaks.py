@@ -19,7 +19,7 @@ in what an agent read splits it in its own program, as 'holds all ' + 'of it', s
 import concurrent.futures, contextlib, fcntl, getpass, hashlib, inspect, json, os, plistlib, re, shutil, signal, socket, sqlite3, stat, struct, subprocess, sys, time
 from kills import FURB, ROOT, TMP, Session, share
 
-CASES, ME = {}, getpass.getuser()
+CASES, NEEDS, ME = {}, {}, getpass.getuser()  # NEEDS holds the kits that a case rests on, turned on also where a new person has them off
 def case(f, among=CASES):
   """A second case of one name would take the place of the first in silence, so that name is red until one of them has another."""
   at = lambda one: f"{one.__code__.co_filename}:{one.__code__.co_firstlineno}"
@@ -54,6 +54,7 @@ class Play(Session):
     self.shares = name not in ("early", "stillborn", "damaged", "foreign", "snapshot", "snapshot2")  # these harm the first snapshot, or count how many there are
     super().__init__(TMP / f"furb-breaks/{os.getpid()}/{name}", 1)
     (self.folder / "h/kits/scripted/words").write_text(self.words)
+    with (self.folder / "h/furb.toml").open("a") as file: file.write("".join(f"kits.{one}.on = true\n" for one in NEEDS.get(name, [])))
     self.begin()
 
   def begin(self):
@@ -537,6 +538,7 @@ def rights(s):
 @case
 def keys(s):
   """A key of a guest opens this session alone and names one person, nobody is invited with a key that cannot be his, and his key goes once no session wants him."""
+  s.gives("/config kits.invite.on yes")
   file, key = s.folder / "h/authorized_keys", lambda who: f"ssh-ed25519 {hashlib.sha256(who.encode()).hexdigest()}"
   for line, why in ("bob", "give his public key"), ("bob ssh-ed25519 short", "no public key"): law(why in s.gives(f"/invite {line}"), line, s.said("say"))
   law(not file.exists() and not s.person("bob"), "a wrong key let somebody in")
@@ -1648,6 +1650,7 @@ def asked_back(s):
 for path in sorted((ROOT / "xtask/check/cases").glob("*.py")):  # each one is a fault that a session met and xtask/check/repair.py repaired
   exec(compile(path.read_text(), str(path), "exec"), found := {"law": law, "json": json, "os": os, "time": time})
   case(found[path.stem])
+  NEEDS[path.stem] = found.get("NEEDS", [])
 
 def play(name):
   began, s = time.monotonic(), None

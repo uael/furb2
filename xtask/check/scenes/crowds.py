@@ -1,4 +1,5 @@
 import re, subprocess, sys
+NEEDS = ["invite"]
 WORDS = """await config("kits.agents.most", "0", place="session")
 for n in range(12): await start_agent(f"hand{n}")
 say("It is done")"""
