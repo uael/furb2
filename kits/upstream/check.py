@@ -24,7 +24,7 @@ def fetches(w):
   lists = lambda: (w.press(*w.find(r"(?<=▪ )" + w.room.name + r"(?=\b.*\d+ ki)")), w.until("Search your projects"))
   lists(); w.until("Your repositories on GitHub +.*not here", 30); w.type("your rep"); w.until("Run gh auth login"); w.shown("fetches_signed_out"); w.type("\x1b"); gone("Search your projects"); out.unlink()
   w.kill(); w.open(); w.until(r"to main +script.*▪ ", 60); w.rest(1); lists(); w.until("ada/red-door.*on GitHub", 90); assert not re.search("(?m)^ +ada/shop", w.text()), f"one that stands here is offered again:\n{w.text()}"
-  w.shown("fetches"); w.type("red"); w.until("goes into .*/code/"); w.shown("fetches_where"); w.press(*w.find("ada/red-door")); w.until("Fetching ada/red-door into"); w.shown("fetches_comes")
+  w.shown("fetches"); w.type("red"); w.until("goes into .*/code/"); w.shown("fetches_where"); w.rest(1); w.press(*w.find("ada/red-door")); w.until("Fetching ada/red-door into"); w.shown("fetches_comes")
   assert not (code / "red-door").exists(), "half of it stands in its place"
   pathlib.Path(f"{gh}.go").touch(); w.until("ada/red-door is in .*begin there", 30); assert "Fetching" not in w.text(), w.text(); w.shown("fetches_there")
   lists(); w.type("hall"); w.until("ada/hall"); w.press(*w.find("ada/hall")); w.until("ada/hall was not fetched: fatal: the hall is locked", 30); assert not (code / "hall").exists()

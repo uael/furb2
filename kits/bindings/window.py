@@ -119,7 +119,7 @@ def line_of(which): return which.rpartition(" ")[0]
 
 def tells(said, does, goes=""):
   """How a thing is called and the first sentence of what it does, in one row. The foot leaves out what has no room, and the way there stands last."""
-  room = me.width - 2 * edge() - 4 - len(goes) - (15 + len(home())) * (view.agent != home())
+  room = me.width - 2 * edge() - 5 - len(goes) - (15 + len(home())) * (view.agent != home())
   said, first = short(said, max(room, 12)), re.split(r"(?<=\.)\s", " ".join(does.split("\n\n")[0].split()))[0]
   return [(said, ""), *[(f"  {short(first, room - len(said) - 2)}", "dim")] * bool(first and room - len(said) > 20), (goes, "faint")]
 
