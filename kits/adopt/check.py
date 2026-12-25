@@ -3,7 +3,7 @@ import hashlib, json, os, pathlib, runpy, shlex, tempfile, tomllib
 HELD = {"kits.guard.rules": [{"do": "ask", "words": "sudo"}], "kits.guard.on": False, "kits.guard.keeps": [], "kits.guard.others": "run", "kits.mcp.on": False, "kits.mcp.servers": [], "kits.memory.also": []}
 FILES = {".claude/settings.json": json.dumps({"permissions": {"deny": ["Bash(git push:*)", "Read(./.env)"], "ask": ["Bash(npm publish)"]}, "hooks": {"PostToolUse": [{"matcher": "Edit", "hooks": []}]}}),
   ".cursor/mcp.json": '{"mcpServers": {"docs": {"command": "npx", "args": ["-y", "docs-mcp"]}, "shut": {"url": "https://x", "headers": {"Authorization": "Bearer abc"}}}}', "GEMINI.md": "Use tabs.\n", "CLAUDE.md": "Be short.\n"}
-LOOK = runpy.run_path("kits/adopt/look.py")
+LOOK = runpy.run_path(str(pathlib.Path((lambda: 0).__code__.co_filename).with_name("look.py")))  # beside this file, from whatever folder a check runs it
 KIT = {".furb/kits/pretty/kit.toml": 'about = "Formats"\n', ".furb/kits/pretty/agent.py": "COMMANDS = {}\n"}
 PRETTY = f"await propose_import('pretty', 'Format it', 'A hook does it', files={KIT!r}, sets={{'kits.pretty.on': True}})"
 PROGRAMS = [PRETTY]
