@@ -42,7 +42,12 @@ def begins(line): return "entries" in line or "view" in line and not {"before", 
 LIB = ctypes.CDLL(None)
 def work(pid):
   """What a process did so far: millions of instructions on macOS. On Linux the milliseconds of its processor times 14, which other work moves by some percent."""
-  if sys.platform != "darwin": return sum(int(one.read_text().split()[0]) for one in pathlib.Path(f"/proc/{pid}/task").glob("*/schedstat")) * 14 / 1e6
+  if sys.platform != "darwin":
+    done = 0
+    for one in pathlib.Path(f"/proc/{pid}/task").glob("*/schedstat"):
+      try: done += int(one.read_text().split()[0])
+      except (ProcessLookupError, FileNotFoundError): pass  # a thread that ended since it was listed
+    return done * 14 / 1e6
   got = (ctypes.c_uint64 * 64)()
   if LIB.proc_pid_rusage(pid, 4, ctypes.byref(got)): raise ProcessLookupError(pid)
   return got[31] / 1e6
