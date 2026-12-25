@@ -85,7 +85,8 @@ class Play(Session):
         link.sendall("".join(json.dumps(line) + "\n" for line in lines).encode())
         while len(got) < len(lines) and (more := link.recv(65536)):
           *whole, rest = (rest + more).split(b"\n")
-          got += [said for line in whole if not (said := json.loads(line)).keys() & {"answered", "ended"}]  # these come later, and the log has them too
+          for said in map(json.loads, whole):  # answered and ended come later, and the log has them too. A search of paths answers again once the whole folder was read
+            if not said.keys() & {"answered", "ended"} and not ("paths" in said and any(one.get("seen") == said["seen"] for one in got)): got.append(said)
       if len(got) >= len(lines) or time.monotonic() > until or self.daemon.poll() is not None: break
       self.until("socket", 60, self.open)
     law(len(got) == len(lines), "the socket answers", got, "to", lines)
