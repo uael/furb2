@@ -12,8 +12,8 @@ def spoke(s):
     return row()["said"]
   law((now := runs("one", "1")) is None, "with nothing said to anybody it has", now)
   law((now := runs("other", "say('go on', 'main')")) is None, "with a word to an agent alone it has", now)
-  said = runs("tell", "say('It is red')")
-  law(said and abs(time.time() - said) < 60, "after a word to people it has", said)
+  runs("tell", "say('It is red')"); said = s.until("time of the word to people", 40, lambda: row()["said"])
+  law(abs(time.time() - said) < 60, "after a word to people it has", said)
   law((now := runs("two", "2")) == said, "with housekeeping alone it went from", said, "to", now)
   s.end(); s.begin_again()
   law((now := runs("three", "3")) == said, "after a kill it went from", said, "to", now)
