@@ -1,0 +1,6 @@
+breaks-2: holds (51.5 s, 76 of processor)
+plants-3: holds (72.8 s, 117 of processor)
+usage: holds (5.9 s, 2 of processor)
+taught: holds (16.1 s, 29 of processor)
+reload_places: holds (41.0 s, 27 of processor)
+install: holds (113.1 s, 82 of processor)
