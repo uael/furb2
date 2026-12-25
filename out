@@ -1,0 +1,5 @@
+control: holds (13.0 s, 8 of processor)
+reload: holds (35.5 s, 25 of processor)
+gone: holds (11.3 s, 1 of processor)
+taught: holds (34.8 s, 41 of processor)
+breaks-2: holds (54.5 s, 103 of processor)
