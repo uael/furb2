@@ -1,0 +1,7 @@
+plants-9: holds (37.4 s, 72 of processor)
+unplayed: holds (37.8 s, 67 of processor)
+laws-4: holds (8.9 s, 7 of processor)
+walks-1: holds (7.9 s, 24 of processor)
+places: holds (2.1 s, 2 of processor)
+drives-5: holds (36.0 s, 1 of processor)
+states_seen: holds (101.5 s, 13 of processor)
