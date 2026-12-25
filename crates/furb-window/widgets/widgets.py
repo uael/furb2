@@ -650,7 +650,7 @@ def came_of(b):
     if wrong := fault_of(b): return few(wrong, "warn")
     if b.value and b.value[0] == 1 and not count and re.search(r"grep|\brg\b", str(b.words[0])): return few("found nothing")
     says = "" if re.fullmatch(r"[\d.]+ ?m?s|True|False|None" + r"|[\d.,]+" * (b.end is None), last) else last  # a word that says nothing alone, and a time beside the time
-    return [[*one] for one in few(says if says and len(says) <= 48 else many(count, "line") if says or count > 1 else "")]  # as it was printed
+    return [[*one] for one in few(says if says and len(says) <= 48 else many(count, "line") if says or count > 1 else "")]  # as printed
   if b.end is None or b.kind == "talk": return []
   if b.kind == "write":
     signs = [r[0] for r in changes(b)]
@@ -1472,7 +1472,7 @@ def commands(so):
     if word.startswith(low) and (n not in same or word == low): same[n] = word
   got = [(fit, not label, [n, label or about, keyed(HAS_KEY.get(n, "")) or of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None and (fit < 1 or n not in same)]
   got += [(0.5 if same[n] == low else 2.5, not label, [n, label or about, f"/{same[n]}"]) for n, (_, about, _, label) in every.items() if n in same and not n.lower().startswith(low)]
-  got += [(1.5 if n.startswith(low) else 2.2, False, [n, about, does]) for n, (about, does, _) in (show("asleep") or {}).items() if low in n]
+  got += [(1.5 if n.startswith(low) else 2.2, False, [n, told, does]) for n, (told, does, _) in (show("asleep") or {}).items() if low in n]
   got += [(fit, False, [n, about, what.removesuffix("s")]) for n, about, what in signed_names(low) if n not in every and (fit := rank(n, "", about)) is not None and (fit < 3 or len(low) > 2)]
   if not got and low[1:]:  # letters that lie apart are a guess, so enter only puts it in
     seek = re.compile("(?:^|_)" + ".*?".join(map(re.escape, low)))
@@ -1499,9 +1499,9 @@ def nearest(paths, so):
 
 @complete("@")
 def names(so):
-  """What he can name in a message: with no letter three changed files, the folder, then who can answer. Else what the session finds, best
+  """What he can name in a message: with no letter three changed files, the folder and who can answer. Else what the session finds, best
   first, with an agent or a person before it when that is the whole word, and behind three of them when it begins so."""
-  who = [*([m, f"agent, {does_(how)}", "", "agent"] for m, how in ordered()), *([p["name"][1:], f"{'owner' if p['owner'] else 'guest'}, {'here' if p['here'] else 'away'}", "", "person"] for p in others())]
+  who = [*([m, f"agent, {does_(how)}", "", "agent"] for m, how in sorted(ordered(), key=lambda one: one[0] == view.agent)), *([p["name"][1:], f"{'owner' if p['owner'] else 'guest'}, {'here' if p['here'] else 'away'}", "", "person"] for p in others())]
   if others(): who.append(["everyone", "all who are here, and no agent", "", "person"])
   low = so.lower()
   stands, one = (len(calls), len(running())), asked_paths(so)
@@ -1516,14 +1516,16 @@ def names(so):
   if "came" not in one:
     if (wait := one.setdefault("since", me.now) + 0.3 - me.now) > 0: again(wait)
     got = before.get("got", [])
-    if wait > 0 and not so: return []
+    if not so: return who[:4] * (wait <= 0)  # what comes later stands below these
   got = [p for p in (got if "came" in one else nearest(got, so)) if p != so or p[-1:] != "/"]
   if not so:
     inside = [p for p in got if "/" not in p[:-1]]
     changed = touched_last() if agents.get(view.agent, {}).get("folder", ".") == "." else []
     got = [*dict.fromkeys([*[*changed, *(p for p in got if p not in inside)][:3], *inside])]
   rows = [[p, "", "", "folder" if p[-1:] == "/" else "file"] for p in got]
-  if not so: return [*rows, *who]
+  if not so:  # those in sight hold each kind in turn
+    top = [k[n] for n in range(8) for kind in SORT_SIGNS if (k := [one for one in [*rows, *who] if one[3] == kind])[n:]][:8]
+    return sorted([*rows, *who], key=lambda one: one not in top)
   part = lambda one: 0 if one[0].lower() == low else 1 if one[0].lower().startswith(low) else 2 if low in one[0].lower() else 3
   return [*(w for w in who if part(w) == 0), *rows[:3], *(w for w in who if part(w) == 1), *rows[3:], *(w for w in who if part(w) == 2)]
 names.sorts = True
@@ -1624,6 +1626,7 @@ def lettered(name, so, room, look, folder):
   cuts = [0, *(n for n in range(1, len(shown)) if inks[n] != inks[n - 1]), len(shown)]
   return [(shown[a:b], inks[a]) for a, b in zip(cuts, cuts[1:])]
 
+def sorted_(got): return ", ".join(many(n, k).replace("persons", "people") for k in SORT_SIGNS if (n := sum(g[3:] == [k] for g in got)))
 def named_row(i, name, about, kind, so):
   """A row of the list behind `@`: the sign of its kind, then its name, with its last part bright and the letters that he typed marked."""
   lit = i == now.pick
@@ -1716,8 +1719,8 @@ def listed():
   whole_ = [] if got[now.pick][3:] or at[1] and got[now.pick][2:] or 2 * sum(map(cut_, got)) < len(got) or not any(map(cut_, got[lo:lo + 8])) else ["", text((short(all_, 2 * room_ - 16) * cut_(got[now.pick]), ""), lead="  "), *[""] * (len(all_) <= room_ - 2)]  # what the row of the chosen one cuts stands below, always as tall
   rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else worded_row(i, of, name, about, kit, at[1], wide, at[0] == "/model") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
-  on_row.tall = max(len(rows), on_row.tall if "since" in one and ("came" not in one or me.now - on_row.first >= 0.3) else 0)  # what comes later moves no row, since the list stands on the input
-  on_row.drawn = plate(column(*rows, *[""] * (on_row.tall - len(rows)), text((f"{now.pick + 1} of {len(got)}" + "   type to find more" * bool(more), "faint"), *([("   ", ""), *shine("looking for more")] if late else []), lead="  ") if len(got) > 8 or more or "since" in one else None, *whole_), "fill", pad=0)
+  on_row.tall = max(len(rows), 8 * bool(late and not at[1]), on_row.tall if "since" in one and ("came" not in one or me.now - on_row.first >= 0.3) else 0)  # what comes later moves no row, since the list stands on the input
+  on_row.drawn = plate(column(*rows, *[""] * (on_row.tall - len(rows)), text(("" if late else f"{now.pick + 1} of {len(got)}" + ": " * bool(got[0][3:]) + sorted_(got) + "   type to find more" * bool(more), "faint"), *([("   ", ""), *shine("looking for more")] if late else []), lead="  ") if len(got) > 8 or more or "since" in one else None, *whole_), "fill", pad=0)
   return on_row.drawn
 
 @widget("steers")
@@ -2215,7 +2218,7 @@ def _(which):
   if not (those := calls_at(which)): return [("click to show one row of the line" if folds.get(which) else "click to show all of the line", "faint")]
   one = those[0]
   came = (stopped_by(one) if one.error == "stopped" else plain(str(one.error))) if one.error else "" if one.end is None else f"exit {one.value[0]}  {wrote(one)[1]}".removeprefix("exit 0  ") if one.kind == "bash" and one.value else told_value(one.value, 160) if one.value is not None and one.kind not in ("read", "write", "files") else ""
-  first = str(calls[one.agent, which.split(" ")[1]].value[0]).split("\n")[one.line - 1].strip() if which.count(" ") > 1 else str(one.words[0])
+  first = str(calls[one.agent, which.split()[1]].value[0]).split("\n")[one.line - 1].strip() if which.count(" ") > 1 else str(one.words[0])
   return [(f"{when(one.at)}  ", "dim"), (seconds(max(a.lasted for a in those)), "dim"), (f"  {short(' '.join(came.split()), 200)}" if came else "", "" if not one.error else "dim" if one.error == "stopped" else "bad"), (f"  {short(first, 400)}", "dim" if came else "")]
 @tip("fold")
 def _(which):
