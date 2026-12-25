@@ -1,12 +1,13 @@
 # The kit memory: the agent files of each folder
 
-- Each path that the kit asks for counts from the folder of the session, since `me.cwd` moves.
+- Each path that the kit asks for counts from the folder of the session, since `me.cwd` moves. An agent also sets `me.cwd` to that folder by its whole path: one did for five hours, so each file had two names, one change was told twice in a turn, and each of its writes counted as one in another project. Compare a file by one name of its place, and give a scene such a `me.cwd`.
 - `stays` holds only what outlives a compaction: whether an agent has read a file, and in which text, the engine reads from the past by `_known(path)`. `_seen` is another thing, what the disk held at the last look. `_tops` names the folders whose files it was given, `_told_of` those that one line named.
 - Give each file of a scene a text of its own: one text under two names is told once, and the write beside it then goes out.
-- The list of the folders below is what a look names from, and no proof that a folder has no file: it ends at three levels and is a minute old. `_last` says for each path whether somebody looked.
+- The list of the folders below is what a look names from, and no proof that a folder has no file: it ends at three levels and is up to ten minutes old (`_WHOLE`). `_last` says for each path whether somebody looked.
 - A call that a kit holds back is in no list of what runs, so furb stops the program that awaits it: a timer keeps it. The end of such a call is no event `done`, so who follows the ends looks at it later: its own writes came back to an agent as the change of others.
 - A folder is marked as written at two places: `_bring`, for what nobody looked at yet, and `follow`, for the rest. Each look for the folders below lets go of the paths that hold nothing, so the next `write()` goes by the first again, and only a command that names a folder with files reaches the second. A scene with a `write()` alone sees no fault there.
-- `tree()` in `check.py` gives an agent in a folder with files, and `w.did` the calls that ended. A `write()` there changes nothing in `w.disk`: set the new text by hand. A `read()` of a folder gives `NAME text` there and no list: set `w.disk[NAME]` to the names, as `deep/`, for that one step.
+- A look that began on the text of before a new one ends on it, over a memory that the new one has moved: one told each agent the rules of its person a second time. Whoever moves the memory lets such a look tell nothing.
+- `tree()` in `check.py` gives an agent in a folder with files, and `w.did` the calls that ended. A `write()` there changes nothing in `w.disk`: set the new text by hand, and only once `w.did` holds that write. One in a folder that was not read yet is held, and a message cuts the reply that is open, so `do()` right after it can play nothing: a scene then blamed the kit for a change that it had made itself. A `read()` of a folder gives `NAME text` there and no list: set `w.disk[NAME]` to the names, as `deep/`, for that one step.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|

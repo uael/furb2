@@ -58,7 +58,7 @@ def _binds(tops, there=()):
   return [top for top in have if top in _tops or top[0] in "/~" or top.startswith("..") or not any(one.startswith(top + "/") for one in have)]
 
 def _unlooked(tops):
-  """Those of these folders where nobody looked for files yet. The list of the folders below ends at three levels and is a minute old, so it proves none."""
+  """Those of these folders where nobody looked for files yet. The list of the folders below ends at three levels and is up to ten minutes old, so it proves none."""
   return [top for top in tops if any(path not in _last for path in _named([top]))]
 
 def _ours_here():
@@ -67,11 +67,20 @@ def _ours_here():
 
 def _files(top): return _named([top]) + [path for path, by in _brought.items() if by == top]
 
+_WHOLE = 600  # seconds from one look at all names to the next. Between two a message brings only what changed in the files that this agent has: of 8,400 looks in an hour 85 of 100 found nothing
+
 @on("ask", "message")
 async def look(*words):
   """Tell what you lack, of the folders whose files you were given."""
   if str(words[1:2])[2:3] == "@" or _bare(): return
-  me.looked, me.stood = loop().time(), me.cwd
+  now, by = loop().time(), f"{(words[4:5] or words[:1] or '@')[0]}"
+  if by[:1] != "@" and now - getattr(me, "looked", -_WHOLE) < 60: return  # agents write to each other many times in a minute
+  whole = not getattr(me, "risen", False) or me.cwd != getattr(me, "stood", "") or now - getattr(me, "whole", -_WHOLE) >= _WHOLE
+  me.looked, me.stood = now, me.cwd
+  if not whole:  # one question in place of three: each is a step of its own, on which the reply waits
+    knows = {path: _sha(text) for path, text in _seen.items() if text and (_keeps(top := _brought.get(path) or _top(path)) or _known(path) and top in _tops)}
+    if not knows or not await _find([*knows], knows): return
+  me.whole = now
   for top in [top for top, why in _tops.items() if why == "own"]: _tops[top] = ""
   _tops.update(dict.fromkeys(await _works_in(), "own"))
   below = _below(False)
@@ -155,7 +164,7 @@ async def look_above(*_):
   """The folders above are looked for by their real names, and those below by a look that holds the first reply."""
   if _bare(): return
   _tops.update(({} if me.given.get("bare") else {"~/.agents": "up", "~/.claude": "up", "~/.codex": "up"}) | dict.fromkeys(await _works_in(), "own"))
-  below = _below(True)
+  below, me.whole = _below(True), loop().time()
   await _tell([top for top, why in _tops.items() if why or any(map(_known, _files(top)))], up=12)
   me.risen = True
   await _homed(await below, True)
