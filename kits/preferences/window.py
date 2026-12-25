@@ -163,3 +163,24 @@ def _(line, said):
 def _(one, why):
   """What the session refused stands in its field again, but for one in which he writes by now."""
   if settle in dialogs and (one or {}).get("line", {}).get("command", "").startswith("/config ") and form.edit is None: form.update(form.was)
+
+ACTS = {"look": ("/config trust", "Shows each of them, with its file. Nothing starts."), "use": ("/config trust yes", "Takes them as they are now. A later change asks again.")}
+
+@wrap("requests")
+def _(below):
+  """A row at the input while this folder brings what he has not said yes to. It says that nothing of it is in use yet, and goes once nothing waits. The names give way to the two presses, and no key takes one, since a stranger wrote what would start."""
+  names = sorted(me.config.get("waits") or {})  # .furb, its settings and kits, stands first
+  if not names: return below
+  folder = homed(me.folder) if me.width >= 90 else ""
+  if not folder or len(folder) > 30: folder = short(me.folder.rstrip("/").rpartition("/")[2] or "/", 24)
+  acts = [("look", "accent", "waits look"), ("   ", ""), ("use them", "accent", "waits use"), ("  ", "")] if me.may == "command" else []
+  still = "   not in use yet" if me.width >= 90 else ""
+  room_, n = me.width - 6 - len(f"{folder} brings {still}") - sum(len(p[0]) for p in acts), len(names)
+  while n > 1 and len(", ".join(names[:n])) + 5 * (n < len(names)) > room_: n -= 1
+  said = short(", ".join(names[:n]), max(room_ - 5 * (n < len(names)), 12)) + (f", …+{len(names) - n}" if n < len(names) else "")
+  return column(below, "", text((f"{folder} brings ", "warn"), said, (still, "dim"), lead=("  ? ", "warn"), right=["  ", *acts], cut=True))
+
+@click("waits")
+def _(what): send(command=ACTS[what][0], to=view.agent)
+@tip("waits")
+def _(what): return [(ACTS[what][1], "")]
