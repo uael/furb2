@@ -668,6 +668,47 @@ send Go
 see Which color?
 key ctrl+c
 see was refused'''
+touch = '''choose window 9 | On a phone he reads all of a question by touch alone: a tap on what is cut opens it whole and sends nothing
+model d = "```py" + chr(10) + chr(10).join(f"row = {n}" for n in range(12)) + chr(10) + "```"\nv = await choose("How should it be repaired?", {n: [w, "This is the smallest repair of all: it makes ten percent of a hundred give ninety and keeps the test. It still accepts nonsense such as 150 or -10, and the result stays a float that nobody rounds. " + n.upper() + " HAS ITS END.", d] for n, w in (("by hundred", 65), ("with a check", 60), ("as decimals", 40), ("as a fraction", 20))})\nsay("so " + v)
+open 70x28
+send Go
+see 4 as a fraction
+wait 1
+press more rows
+see BY HUNDRED HAS ITS END
+see row = 11
+press back
+see 4 as a fraction
+press 3  as decimals
+gone recommended preview
+press more rows
+see AS DECIMALS HAS ITS END
+press back
+size 70x55
+see row = 1
+wait 1
+press more rows
+see row = 11
+press back
+press Send
+see so as decimals'''
+change = '''choose window 9 | After his answer the window says for some seconds what it was, and one press gives another one in its place
+model d = "```py" + chr(10) + chr(10).join(f"row = {n}" for n in range(12)) + chr(10) + "```"\nv = await choose("How should it be repaired?", {n: [w, "This is the smallest repair of all: it makes ten percent of a hundred give ninety and keeps the test. It still accepts nonsense such as 150 or -10, and the result stays a float that nobody rounds. " + n.upper() + " HAS ITS END.", d] for n, w in (("by hundred", 65), ("with a check", 60), ("as decimals", 40), ("as a fraction", 20))})\nsay("so " + v)
+model say("I take " + message_ if (message_ := [t for n, t in history if n[:1] == "@"][-1]) else "")
+open 70x28
+send Go
+see 4 as a fraction
+wait 1
+press 2  with a check
+wait 1
+press Send
+see so with a check
+see You answered with a check
+press change
+see What holds instead?
+press as decimals
+key enter
+see I take that back: as decimals, and not with a check'''
 choices = '''choose window 1 | A question has choices and room for his own words, and its answers are in sight, on a phone and on a wide screen
 model d = "```py" + chr(10) + chr(10).join(f"row = {n}" for n in range(12)) + chr(10) + "```"\nv = await choose("Which color?", {n: [w, f"**Pro:** {n} is bold." + chr(10) * 2 + f"**Con:** {n} fades.", d] for n, w in (("red", 82), ("blue", 76), ("green", 58))})\nsay("so " + v)
 open 70x28

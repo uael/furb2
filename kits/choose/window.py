@@ -33,16 +33,16 @@ def numbers():
 def last_of(name): return max(0, me.laid.get(name, 0) - parts[name])  # the row from which its end shows
 hidden = []  # the answer on which he stands, all that speaks for it with what it looks like, and the word that leads there, while the window is too low for it
 class Preview(Page):
-  """All that belongs to one answer, in the place of the talk."""
+  """All that belongs to one answer, or with none to the question, in the place of the talk."""
   said = ""
-  def body(self): return [markdown(self.said)]
+  def body(self): return [markdown(self.said)] if self.said else [node for q in questions()[:1] for node in (markdown(q.text), *linked(q))]
 @press("preview", tip="click to see all of it")
-def previews(_=""): show_view("Preview", title=hidden[0], said=hidden[1])
+def previews(what=""): show_view("Preview", **{"title": "The question"} if what else {"title": hidden[0], "said": hidden[1]})
 def rows_of(said, wide): return sum(1 + max(0, len(unmarked(line)) - 1) // max(1, wide) for line in said.split("\n"))
 def closed(said): return said if "```" in said else re.sub(r"\n[ \t]*\n+", "\n", said)  # what speaks for an answer is one block, and empty rows part the answers
 def reads(by):
   last = max(map(last_of, parts), default=0) if questions() else 0
-  if not last and hidden and by > 0 and questions(): return previews() or True
+  if not last and any(hidden[2:]) and by > 0 and questions(): return previews() or True
   if not last: return False
   card.read = max(0, min(card.read + by, last))
 key("pagedown")(lambda: reads(me.height // 4))
@@ -56,7 +56,8 @@ press("reads", tip="click to read on")(lambda _: reads(me.height // 4))
 @draws("asked")
 def _(below, q):
   parts.clear()
-  return long_(f"asked {q.key}", column(below(), *linked(q)), max(4, me.height // 3))
+  made = long_(f"asked {q.key}", column(below(), *linked(q)), max(4, me.height // 3))
+  return column(made, on="preview question") if last_of(f"asked {q.key}") else made
 LINKED = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)\s]+\.(?:md|txt|diff|patch))\)")
 def linked(q):
   """Each text that a question links to stands whole below it, so he reads it where he answers."""
@@ -85,23 +86,24 @@ def _(below, q):
   room_, least = me.height - 20 - min(rows_of(q.text, wide) + 99 * bool(linked(q)), max(4, me.height // 3)), min(rows_of(shown_, wide), 6) + 2 if shown_ else 0
   def left(some):
     """How many rows the look has beside or above these answers."""
-    said = 2 * len(those) + 1 + sum(rows_of(closed(o["said"]), (wide * 2 // 5 if beside_ else wide) - 3) for o in some if o.get("said"))
+    said = 2 * len(those) + 1 + longer + sum(rows_of(closed(o["said"]), (wide * 2 // 5 if beside_ else wide) - 3) for o in some if o.get("said"))
     return min(room_, room_ + least - said) if beside_ else room_ - said
   one_ = those[at:at + 1] if at >= 0 else []
+  longer = sum(rows_of(way_name(o), (wide * 2 // 5 if beside_ else wide) - 24) - 1 for o in one_)  # its name stands whole
   few = left(those) < least
   low = few and left(one_) < least
-  hidden[:] = [way_name(one_[0]), "\n\n".join(filter(None, [one_[0].get("said"), shown_])), "preview" if shown_ else "more"] if low and one_ else []
+  hidden[:] = [way_name(one_[0]), "\n\n".join(filter(None, [one_[0].get("said"), shown_])), ("preview" if shown_ else "more") * low] if one_ else []
   def way(n, o):
     ticked = [icon("ticked" if n in (now_.marks or []) and now_.of == q.key else "unticked")] * several
-    head = text(*map(tuple, inline(way_name(o), "bold")), ("  recommended" * (not n and not final), "accent"), lead=[(f"{n + 1}  ", "bold warn" if n == at else "faint"), *ticked], right=[*[(f"  {word_}", "accent", "preview") for word_ in hidden[2:] if n == at], (f"  {o['weight']:g}", "dim")], cut=True)
+    head = text(*map(tuple, inline(way_name(o), "bold")), ("  recommended" * (not n and not final), "accent"), lead=[(f"{n + 1}  ", "bold warn" if n == at else "faint"), *ticked], right=[*[(f"  {word_}", "accent", "preview") for word_ in hidden[2:] if word_ and n == at], (f"  {o['weight']:g}", "dim")], cut=n != at)
     said = closed(o.get("said", ""))
-    return column(head, box(column(markdown(re.sub(r"(?<!`)`([^`\n]+)`(?!`)", r"\1", said) if n == at else said, 0, "dim"), **{"most": max(2, room_ - len(those))} if low else {}), edge="none", left=3 + 4 * several) if said and (n == at or not few) else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
+    return column(head, box(column(markdown(re.sub(r"(?<!`)`([^`\n]+)`(?!`)", r"\1", said) if n == at else said, 0, "dim"), **{"most": max(2, room_ - len(those) - longer)} if low else {}), edge="none", **{"fill": "mark", "on": "preview"} if low else {}, left=3 + 4 * several) if said and (n == at or not few) else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
   parts_ = [node for n, o in enumerate(those) for node in ([""] * bool(n and not few and any(o_.get("said") for o_ in those)) + [way(n, o)])]
   rows = [text((final, "warn"), lead=icon("notice", "warn")) if final else None, *parts_, *[""] * (len(parts_) > len(those)), text(("or write your own words below", "faint"), left=3) if q.form.get("free") and not low else None]
   if low: return column(*rows)
   top_, alike.high = max(4, me.height // 3 - 2), 0
   if high := one_height(those, wide * 3 // 5 - 6 if beside_ else wide - 6): alike.high = min(high, top_)
-  image = box(long_(f"shows {q.key} {at}", markdown(shown_, wide * 3 // 5 - 6 if beside_ else wide - 6), max(4, min(me.height // 3, left(one_ if few else those) - 2))), title=(f" {short(way_name(those[at]), 40)} ", "dim"), style="line") if shown_ else None
+  image = box(long_(f"shows {q.key} {at}", markdown(shown_, wide * 3 // 5 - 6 if beside_ else wide - 6), max(4, min(me.height // 3, left(one_ if few else those) - 2))), title=(f" {short(way_name(those[at]), 40)} ", "dim"), style="line", on="preview") if shown_ else None
   alike.high = 0
   if beside_: return row(column(*rows, w=wide * 2 // 5), text(" ", w=2), column(image, grow=True))
   return column(image, *rows)
@@ -161,6 +163,25 @@ class Later(View):
 
 # What is over.
 
+def holds_(b): return taken(b) if led(b) else [str(v) for v in (b.value if isinstance(b.value, list) else [b.value])]
+def instead(b, to):
+  """Another way holds now, and its agent hears it at once."""
+  send("say", text=f"I take that back: {to}, and not {', '.join(holds_(b))}", about=b.name)
+  keys.on = ""
+class Just(View):
+  """What he has just answered, for some seconds, and the way to another answer."""
+  def of(self): return next((b for b, _ in zip(reversed(view.talk.acts.values()), range(99)) if ways(b) and not led(b) and b.end is not None and not b.error and b.who == me.who and me.now - b.end < 15), None)
+  def stands(self): return bool(self.of())
+  def draw(self):
+    again(1)
+    b = self.of()
+    return column(text(("You answered  ", "dim"), (", ".join(holds_(b)), "bold"), (f"   {short(unmarked(str(b.words[2])), 80)}", "faint"), right=[("  change", "accent", f"instead {b.name}")], lead="  ", cut=True), "")
+class Instead(Sheet):
+  """The other answers of a question that he has just answered."""
+  over, of = True, ""
+  def rows(self): return [item(o["label"], [(way_name(o), "")], [(f"{o['weight']:g}", "dim")], [("enter", "take this instead", lambda o=o: instead(view.talk.acts[self.of], o["label"]))], said=unmarked(o["said"])) for o in ways(view.talk.acts[self.of]) if o["label"] not in holds_(view.talk.acts[self.of])]
+press("instead", tip="click to take another answer")(lambda name: show_view("Instead", title="What holds instead?", of=name))
+
 @draws("gave ask")
 def _(below, b):
   """What was taken, and by how much it led. After an answer of his: whether its agent has read it."""
@@ -171,7 +192,7 @@ def _(below, b):
 def _(below, b):
   """All that was asked, each way with what spoke for it, and what holds."""
   if not ways(b): return None
-  held = taken(b) if led(b) else [str(v) for v in (b.value if isinstance(b.value, list) else [b.value])]
+  held = holds_(b)
   rows = [column(text((o["label"], "bold" if o["label"] in held else ""), ("  holds" * (o["label"] in held), "accent"), right=(f"  {o['weight']:g}", "dim"), cut=True), box(markdown(closed(o["said"]), 0, "dim"), edge="none", left=2)) for o in ways(b)]
   own = [text((v, "bold"), ("  holds, in his own words", "accent")) for v in held if b.value is not None and v not in [o["label"] for o in ways(b)]]
   return column(markdown(str(b.words[2])), "", *rows, *own)
@@ -188,10 +209,7 @@ class Decisions(Sheet):
     return [item(b.name, [(short(unmarked(str(b.words[2])), 80), "")], [(", ".join(taken(b)), "accent"), (f"  {ways(b)[0]['weight']:g}", "dim"), (f"  {clock(b.at)}", "faint")], [("enter", "take it back", lambda b=b: self.takes_back(b))], lambda b=b: self.told(b)) for b in sorted(view.talk.acts.values(), key=lambda b: -b.row) if led(b)]
   def told(self, b): return [text((o["label"], "bold" if o["label"] in taken(b) else ""), (f"  {short(unmarked(o['said']), 160)}", "dim"), right=(f"  {o['weight']:g}", "dim"), cut=True) for o in ways(b)]
   def takes_back(self, b):
-    def holds(to):
-      send("say", text=f"I take that back: {to}, and not {', '.join(taken(b))}", about=b.name)
-      keys.on = ""
-    self.asks("What holds instead?", holds, those=[(o["label"], o["label"]) for o in ways(b) if o["label"] not in taken(b)])
+    self.asks("What holds instead?", lambda to: instead(b, to), those=[(o["label"], o["label"]) for o in ways(b) if o["label"] not in taken(b)])
 @command
 def decisions():
   """What was decided without you, with its ways and weights, and the way to take one back."""

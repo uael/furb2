@@ -372,7 +372,7 @@ def question(below, q, n):
   here_, kind, those = q.talk.id == view.id, q.form.get("kind", "text"), picks(q)
   takes_ = f"your message goes to {q.talk.name}, and does not answer it" if here_ and not_for(q) and draft.text else {"text": "your next words answer it", "number": "it takes a number", "many": "space marks an answer, enter sends all"}.get(kind, "" if those else f"it takes {q.form.get('type', 'a value')}")
   head = text((q.talk.name or "furb", "bold"), (" asks" + (f", and {many(n - 1, 'more question')} wait{'s' * (n == 2)}" if n > 1 else ""), "dim"), lead=icon("asks"), right=[(f"  {takes_ if here_ else 'click to go there'}" * (me.width >= 90 or not here_), "faint"), (f"  the best answer holds at {clock(q.form['until'])}" if q.form.get("until") else f"  {clock(q.at)}", "faint")], cut=True, on="" if here_ else f"goes {q.talk.id}")
-  send_ = text(("  Send  ", "bold mark", "submits"), (f"  {keyed('enter')}", "faint")) if here_ and (kind == "many" or draft.text or any(o.get("shows") for o in those)) else None
+  send_ = text(("  Send  ", "bold mark", "submits"), (f"  {keyed('enter')}", "faint")) if here_ and (kind == "many" or draft.text or weighed(q)) else None
   return column(plate(column(head, show("asked", q), *[""] * bool(those), show("choices", q) if those else None, *["", send_] * bool(send_)), "quiet", edge="bar", style="warn"), "")
 @draws("asked")
 def asked(below, q):
@@ -384,15 +384,16 @@ def choices(below, q):
   """Each choice as a row that takes a press."""
   at, several = stands_at(q) if q.talk.id == view.id and not draft.text else -1, q.form.get("kind") == "many"
   return column(*[text((str(o.get("label") or told(o["value"])), "bold" if n == at else ""), lead=[(f"{n + 1}  ", "faint"), *[icon("ticked" if n in choice.marks and choice.of == q.key else "unticked")] * several], fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}") for n, o in enumerate(picks(q))])
+def weighed(q): return any(o.get("shows") or o.get("said") for o in picks(q))  # he looks at one before he gives it
 press("submits", tip="click to answer so")(lambda _: sends())
 @press("answer", tip="click to answer so")
 def _(rest_):
-  """A press on a choice answers. Where several count it marks, and where one shows more he looks at it first."""
+  """A press on a choice answers. Where several count it marks, and where one has more to read he turns to it first."""
   *key_, k = rest_.split(" ")
   if not (q := next((q for q in questions() if q.key == " ".join(key_)), None)): return
   if q.talk.id == view.id and hasty(q): return notice("this question has just come: press again", "dim")
   if q.form.get("kind") == "many": ticks(q, int(k) - 1)
-  elif any(o.get("shows") for o in picks(q)) and stands_at(q) != int(k) - 1: choice.at = int(k) - 1
+  elif weighed(q) and stands_at(q) != int(k) - 1: choice.at = int(k) - 1
   else: answers(q, picks(q)[int(k) - 1]["value"])
 
 # What he does with it.
