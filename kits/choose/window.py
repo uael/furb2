@@ -61,7 +61,7 @@ press("reads", tip="click to read on")(lambda _: reads(me.height // 4))
 
 def beside_it():
   """The rows of the window that neither the question nor its answers have. The talk keeps some of them, but not on a phone with its keyboard open."""
-  return (19 if me.height >= 32 else 14) + min(max(3, me.height // 3), rows_of(state("draft").text, me.width - 2 * edge() - 4))
+  return (19 if me.height >= 30 else 14) + min(max(3, me.height // 3), rows_of(state("draft").text, me.width - 2 * edge() - 4))
 def asked_high(q): return max(2, min(max(4, me.height // 3), me.height - beside_it() - 5 - len(q.form.get("options") or [])))  # the answers stay in sight below it, with what speaks for one
 @draws("asked")
 def _(below, q):
@@ -97,7 +97,7 @@ def _(below, q):
   room_, least = me.height - beside_it() - min(rows_of(q.text, wide) + 99 * bool(linked(q)), asked_high(q)) - (rows_of(final, wide) if final else 0) - 2 * (len(questions()) > 1), min(rows_of(shown_, wide), 6) + 2 if shown_ else 0
   def left(some):
     """How many rows the look has beside or above these answers."""
-    said = 2 * len(those) + 1 + longer + sum(rows_of(closed(o["said"]), (wide * 2 // 5 if beside_ else wide) - 3) for o in some if o.get("said"))
+    said = 2 * len(those) + 2 + longer + sum(rows_of(closed(o["said"]), (wide * 2 // 5 if beside_ else wide) - 3) for o in some if o.get("said"))
     return min(room_, room_ + least - said) if beside_ else room_ - said
   one_ = those[at:at + 1]
   longer = sum(rows_of(way_name(o), (wide * 2 // 5 if beside_ else wide) - 24) - 1 for o in one_)  # its name stands whole

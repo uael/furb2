@@ -1138,7 +1138,7 @@ press back
 press Submit
 see so way 8'''
 choices = '''choose window 1 | A question has choices and room for his own words, and its answers are in sight, on a phone and on a wide screen
-model d = "```py" + chr(10) + chr(10).join(f"row = {n}" for n in range(12)) + chr(10) + "```"\nv = await choose("Which color?", {n: [w, f"**Pro:** {n} is bold." + chr(10) * 2 + f"**Con:** {n} fades.", d] for n, w in (("red", 82), ("blue", 76), ("green", 58))})\nsay("so " + v)
+model d = "```py" + chr(10) + chr(10).join(f"row = {n}" for n in range(12)) + chr(10) + "```"\nv = await choose("Which color?", {n: [w, f"**Pro:** {n} is bold." + chr(10) * 2 + f"**Con:** {n} fades.", d] for n, w in (("red", 82), ("blue", 76), ("green", 58))}, his="Paint costs")\nsay("so " + v)
 open 70x28
 send Go
 see 1 red
@@ -1147,6 +1147,14 @@ see 3 green
 see Type your own answer
 see Submit
 wait 1
+size 70x31
+type One
+key shift+enter
+type Two
+see Two
+see Submit
+key ctrl+u backspace ctrl+u
+size 70x28
 press 2  blue
 see blue is bold
 press preview
