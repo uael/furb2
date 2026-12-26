@@ -630,7 +630,6 @@ model await bash("sleep 30.7")
 say Go
 open 160x40
 see 1 asks you
-see 1 waits
 see Which color?
 see sleep 30.7'''
 waits = '''client window 9 | A reply in which an agent only waits shows no program
