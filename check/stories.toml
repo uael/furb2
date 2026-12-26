@@ -3502,8 +3502,14 @@ model a, b = await asyncio.gather(choose("With a percent discount too, when is i
 open 120x40
 send Go
 see so red
+see Decided for you after the discount, red
+press Decided for you
+see 2 done
+press 2 done
 see after the discount taken for you by 90 to 20
 see red taken for you by 90 to 20
+press Decided for you
+gone taken for you by
 gone stopped
 gone ✗
 send /decisions
