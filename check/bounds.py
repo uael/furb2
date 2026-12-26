@@ -82,7 +82,7 @@ def measured(path, raw):
   tokens = lambda text: len(code.encode_ordinary(text))
   try: text = raw.decode()
   except UnicodeDecodeError:
-    size = 0 if re.search(r"\.(png|webp|jpe?g|gif|woff2)$|^check/old-home\.txz$", path) else len(raw) // 4  # nobody reads an image as text, nor the one home that a play opens, and what decodes counts whatever its name says
+    size = 0 if re.search(r"\.(png|webp|jpe?g|gif|woff2)$", path) else len(raw) // 4  # nobody reads an image as text, and what decodes counts whatever its name says
     return size, 0, 0, size
   return tokens(text), ships(path, text), tokens(face(text)) if re.match(r"kits/[^/]+/agent\.py$", path) else 0, tokens(small(text)) if re.match(r"crates/furb-agent/.*\.py$", path) else tokens(text)
 
