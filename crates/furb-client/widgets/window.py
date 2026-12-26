@@ -1008,7 +1008,9 @@ class Talk:
     if kind == "say": return self.says(Said(self, row, at, self.name, w[2], own=True, to=w[0], about=w[1], by=by, left=r.get("left", 0)))
     if kind == "answer": return self.says(Said(self, row, at, self.name, f"It cannot be done: {w[2]}" if w[2:] else told(w[1]), own=True, to=self.itself(w[0]) or w[0].rpartition(".")[0].removeprefix("@") and w[0].rpartition(".")[0], by=by))
     if kind in ("pause", "resume") and w: self.holds.setdefault(w[0], {})[row] = at, kind == "pause"
-    if kind in CONTROLS and (had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == kind and s.cause == r["cause"]), None)): had.text = ""; had.names += w[:1]; return  # one act of his is one row, whatever it ends
+    if kind in CONTROLS and (had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == kind and s.cause == r["cause"]), None)):  # one act of his is one row, whatever it ends
+      if not {*w[:1]} <= {*had.names}: had.text = ""; had.names += w[:1]  # to stop a call ends what waits there too, by the same name
+      return
     if kind in CONTROLS: return self.log.append(Said(self, row, at, "", w[0] if w else "", sort=kind, cause=r["cause"], by=by, names=w[:1]))
     a = self.acts[r["name"]] = Act(self, r["name"], kind, by, r.get("line"), w, at, row)
     a.cut = r.get("left", 0)

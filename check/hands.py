@@ -505,12 +505,13 @@ def just_moved(hand):
   h.step(["click", on, 1, 1, 0.1]); assert not h.of("answer"), h.said
   h.step(["click", on, 1, 1, 0.5]); assert h.of("answer"), (on, h.said)
 
-@law((PARTS, "  if agent: then", "  if 0: then"), (PARTS, '*[f"goes {agent}"] * bool(agent)', ""))
+@law((PARTS, "  if agent: then", "  if 0: then"), (PARTS, '*[f"goes {agent}"] * bool(agent)', ""), (WINDOW, "if not {*w[:1]} <= {*had.names}: ", ""))
 def stopped_agent(hand):
   """After a stop its row names the agent that it was about, and a press on it leads there, where all that this one knows still stands."""
   h = hand(); h.stands("judge"); h.knows(); one = h.begins("reply"); h.writes(one, "await ask(str, 'Which?', 'judge')"); asked = h.begins("ask", "judge", "str", "Which bound holds?", by=one, line=1); h.rests(2)
-  h.makes("call", name="stop#", kind="stop", by="", line=None, words=[asked]); h.tells(); h.ends(asked, error="it was stopped", stopped="@ada"); h.ends(one, error="it was stopped", stopped="@ada"); h.rests()
-  assert "stopped judge" in h.page and h.finds("Open judge to go on from there") == "goes judge", h.page
+  for at in 0, 1: h.makes("call", name="stop#", kind="stop", by="", line=None, words=[asked], cause=h.row + 1 - at)  # it ends by its own name what waits for it too
+  h.tells(last=2); h.ends(asked, error="it was stopped", stopped="@ada"); h.ends(one, error="it was stopped", stopped="@ada"); h.rests()
+  assert "stopped judge  Open" in h.page and h.finds("Open judge to go on from there") == "goes judge", h.page
 
 @law((WINDOW, "if rows and isinstance(rows[-1], list) and bad(one_)", "if 0 and bad(one_)"), (WORK, 'return (next_.key, "retried" if same else "went on") if next_ else None', "return None"), (WORK, "  folds[f\"{name}|\"] = True\n  leaps", "  leaps"), (WORK, 'f"open {name}|")', '"")'), (f"{WIDGETS}/widgets.py", "if folds != sight.folds:", "if 0:"), (WORK, "*([] if open_ else outcome(calls_))", "*[]"))
 def one_row(hand):
