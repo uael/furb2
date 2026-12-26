@@ -789,7 +789,7 @@ class Sheet(Page):
     share, own = 1 - (me.now - (self.places.get(i.name) or (0, -9))[1]) / 1.2, "mark" if on_ else ""
     if share <= 0 or "accent" not in me.theme or not setting("motion", True): return own
     again(0)
-    return "on:" + mix(me.theme[own or ("fill" if self.over else "quiet")][3:], me.theme["accent"], 0.45 * share)
+    return "on:" + mix(me.theme[own or ("fill" if self.over else "quiet")][3:], me.theme["accent"], 0.3 * share)
   def moves(self, by, turns=False):
     """To a row that many further, and with turns from the last one to the first."""
     if one_ := self.here(): those = [i.name for i in self.seen if i.name]; to = those.index(one_.name) + by; self.at = those[to % len(those) if turns else max(0, min(to, len(those) - 1))]
