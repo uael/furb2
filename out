@@ -1,0 +1,50 @@
+alone-17: holds (153.2 s, 65 of processor)
+window-6: holds (176.3 s, 124 of processor)
+window-14: holds (222.5 s, 137 of processor)
+alone-59: holds (67.5 s, 48 of processor)
+alone-63: holds (141.5 s, 65 of processor)
+window-20: fails (129.5 s, 99 of processor)
+      w.resize(wide, 40); w.rest(1.5); rows = w.text().split("\n"); first = next(n for n, row in enumerate(rows) if "Fix this" in row)
+                                                                            ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  StopIteration
+  heights: FAULT at 12 rows the last row of the talk is not clear:
+    furb  /tmp/furb-client-6mid6j86/room                                        1.0k  no price known
+  
+      The row 57 is dry.
+  
+      The row 58 is dry.
+                                                                                                     ▐
+      The row 59 is dry.                                                                             ▐
+    ● Press a line of the work to see what it did                                               hide
+    ┃
+    ┃ Message main
+    ┃
+      Done         / commands   @ files   ⌃P palette
+  needs: holds (6.2 s)
+  rewrites: holds (2.7 s)
+  tells_heard: holds (5.0 s)
+  above_input: holds (1.1 s)
+  shows_checks: holds (9.7 s)
+  unnamed: holds (32.4 s)
+  thinks: holds (4.7 s)
+  runs_line: holds (5.3 s)
+  doctor_repairs: holds (4.5 s)
+  held: holds (4.7 s)
+  taken: sees what was planted: 'THE TOP OF LATE' did not come in 15 s:
+  confines: sees what was planted: 'SEEN' did not come in 15 s:
+  grounds: sees what was planted: a press at (5, 7) closed the list:
+  loads_once: sees what was planted: ['loading the session', 'Loading the session']:
+  refreshes: sees what was planted: '┃ +my own draft' did not come in 15 s:
+  stops_own: sees what was planted: 'Stopped 3 commands of main +/resume goes on with them' did not come in 15 s:
+  wipes: sees what was planted: '▸ Ran printf, wc' did not come in 15 s:
+  undoes: sees what was planted: 'Choose above, or write your own words' did not come in 15 s:
+  shows_wide: sees what was planted: '5 − row 5 .* 5 [+] new 5(?!0)' did not come in 15 s:
+  limited: sees what was planted:   furb  /tmp/furb-client-b7oyy3xo/room                              2 agents  1.0k  no price known
+  invents: sees what was planted: 'The model made up a result here\\.\\s+furb\\s+cut\\s+it' did not come in 15 s:
+  quotes_in_sight: sees what was planted: '(?m)^ +Paint the door' did not come in 15 s:
+  finds_all: sees what was planted: '(?s)\\A(?!.*MARK one)' did not come in 15 s:
+  28 scenarios, 2 faults
+alone-53: holds (62.1 s, 41 of processor)
+alone-39: holds (54.4 s, 35 of processor)
+alone-8: holds (83.7 s, 69 of processor)
+alone-19: holds (33.3 s, 29 of processor)
