@@ -79,7 +79,7 @@ def main():
     with concurrent.futures.ProcessPoolExecutor(PLACES) as pool: blind = [one.name for one, got in zip(plays, pool.map(judged, plays)) if not got and one.way != "count"]
     sys.exit(f"BLIND: {blind}" if blind else f"{len(plays)} plays are red on a furb with nobody in it")
   kept.parent.mkdir(exist_ok=True)
-  still = pathlib.Path(tempfile.mkdtemp(prefix="fw", dir="/tmp"))
+  os.environ["WALL_AT"] = str(still := play.after(pathlib.Path(tempfile.mkdtemp(prefix="fw", dir="/tmp"))))  # each process of this wall bears it, so none outlives it
   if built:  # the program and its texts as they stand now, whatever others write or build meanwhile
     shutil.copytree(play.root, still, symlinks=True, ignore=shutil.ignore_patterns("target", ".git"), dirs_exist_ok=True)
     (still / ".git").write_text(f"gitdir: {play.root}/.git")

@@ -161,10 +161,39 @@ class Window:
   def brief(self): return "\n".join(re.sub(r" {4,}", "   ", row) for row in self.text().split("\n") if row.strip())
   def once(self, text): return " ".join(self.text().split()).count(text)
 
+def sweeps(*those):
+  """Ends each process that names one of these folders in its command or its environment, which alone names the home of a daemon: one that still compiled had no socket, and 62 of them stood here at once. What they began goes too, since a Mac shows no environment of a script of /bin/sh. It says whether one was there."""
+  rows = [row.split(None, 2) for row in subprocess.run(["ps", *(["-axEww"] if sys.platform == "darwin" else ["axeww"]), "-o", "pid=,ppid=,command="], capture_output=True, text=True, errors="replace").stdout.splitlines() if " --after" not in row]  # an heir clears what is its own
+  ours = {pid for pid, _, *said in rows if said and any(str(at) in said[0] for at in those)} - {str(os.getpid())}
+  while more := {pid for pid, by, *_ in rows if by in ours} - ours: ours |= more
+  for pid in ours:
+    with contextlib.suppress(OSError): os.kill(int(pid), signal.SIGKILL)
+  return bool(ours)
+
+def clears(at):
+  shutil.rmtree(at, ignore_errors=True)
+  if os.path.exists(at): subprocess.run(f"hdiutil detach -force {at}/h2 || sudo -n umount {at}/h2; chmod -R u+w {at}; rm -rf {at}", shell=True, capture_output=True)  # a play had shut a folder or made a disk
+
+heir, one_heir = [], threading.Lock()
+def after(at):
+  """This folder, and a word to the process that outlives this one: the pipe between both ends however this one died, by a KILL too, and then all that runs in such a folder ends, and the folder goes."""
+  with one_heir:
+    if not heir: heir.append(subprocess.Popen([sys.executable, "-B", __file__, "--after"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
+    heir[0].stdin.write(f"{at}\n".encode())
+    heir[0].stdin.flush()
+  return at
+
+def inherits():
+  those = [line.strip() for line in sys.stdin]
+  for _ in range(40):
+    if not sweeps(*those): break
+    time.sleep(0.5)
+  for at in those: clears(at)
+
 class World:
   """A person, his home and one project, with nothing of who runs this."""
   def __init__(self, way="", kits=()):
-    self.at = pathlib.Path(tempfile.mkdtemp(prefix="fp", dir="/tmp"))
+    self.at = after(pathlib.Path(tempfile.mkdtemp(prefix="fp", dir="/tmp")))
     self.home, self.folder, self.model = self.at / "h", self.at / "p", self.at / "m"
     for one in (self.home, self.folder, self.model, self.at / "u"): one.mkdir()
     self.cache = self.at / "u/.cache/furb"
@@ -359,15 +388,10 @@ class World:
     for one in (pathlib.Path.home() / ".Trash").glob("furb *.gone"):  # a Mac has one trash for all, whatever HOME says: 22 sessions of plays lay in that of the person
       if one.name[-21:-5] in own: shutil.rmtree(one, ignore_errors=True)
     shares(self.cache / "made", CACHE / "made")
-    shutil.rmtree(self.at, ignore_errors=True)
-    if self.at.exists(): subprocess.run(f"hdiutil detach -force {self.at}/h2 || sudo -n umount {self.at}/h2; chmod -R u+w {self.at}; rm -rf {self.at}", shell=True, capture_output=True)  # a play had shut a folder or made a disk
+    clears(self.at)
   def sweep(self):
     self.kill()
-    # with the environment, which alone names the home of a daemon: one that still compiled had no socket, and 62 of them stood here at once
-    for row in subprocess.run(["ps", *(["-axEww"] if sys.platform == "darwin" else ["axeww"]), "-o", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
-      if str(self.at) in row and int(row.split()[0]) != os.getpid():
-        try: os.kill(int(row.split()[0]), signal.SIGKILL)
-        except OSError: pass
+    sweeps(self.at)
 
 class Story:
   """One line of check/stories.toml: `owner way hour | what he has`, and its play below it."""
@@ -422,6 +446,7 @@ def prove(kit, laws):
   if bad: sys.exit(1)
 
 if __name__ == "__main__":
+  if sys.argv[1:] == ["--after"]: sys.exit(inherits())
   asked, all_, bad = [one for one in sys.argv[1:] if one[0] != "-"], stories(), 0
   if "FURB_PLAYED" in os.environ: print("played on", FURB)
   for word in asked or [""]:
