@@ -25,4 +25,5 @@ why = "A judge looked up each law of the furb before this one, and 125 of them h
 [sizes]
 engine = 4250
 kernel = 2340
-why = "Six repairs of the engine that hold off tokens paid twice and a word that is lost: a text that stands in the past is named and not repeated, one bound for all that a turn shows, replies that bring nothing end, only a person is answered while the past is chosen, a word outlives its reply, and the names of the engine say where they come from. The kernel gives the past as plain JSON to the window. What is not used goes back"
+start = 5600
+why = "Six repairs of the engine that hold off tokens paid twice and a word that is lost: a text that stands in the past is named and not repeated, one bound for all that a turn shows, replies that bring nothing end, only a person is answered while the past is chosen, a word outlives its reply, and the names of the engine say where they come from. The kernel gives the past as plain JSON to the window. start is all that an agent holds before the first word, from the first request of a fresh home with the kits that are on by default: 5,342 at 09:49, and the kit that shows images comes into it. The owner of furb gave 6,000 for all of it. What is not used goes back"
