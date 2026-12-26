@@ -3,7 +3,8 @@ What is counted is what git holds, so a file that is moved, renamed or split is 
 
 bounds.py                what each area holds now, with the files that are not committed yet
 bounds.py --commit       what is about to be committed, as check/hooks/pre-commit asks: a commit that adds above a bound is refused, one that takes away never
-bounds.py --range A..B   each commit of a push, as GitHub asks"""
+bounds.py --range A..B   each commit of a push, as GitHub asks
+bounds.py --kits [DIR ..]  each kit with a repository of its own, by the same count: those beside this tree, or these. Its license is left out"""
 # /// script
 # requires-python = ">=3.11"
 # dependencies = ["tiktoken", "python-minifier==3.4.0"]
@@ -20,6 +21,7 @@ AREAS = {  # tokens of all files with their tests, lines that ship, and whose fi
   "engine": (25_000, 450, r"crates/furb-agent/(text/|interpreter/|needs\.md$|check\.py$)|kits/(agents|compact|memory|skills)/|kits/README\.md$"),
   "daemon": (160_000, 9_000, r"crates/|Cargo\.|\.cargo/|rust"),
 }
+OWN = 10_000  # tokens of a kit in a repository of its own. One whose whole power needs more says so in its kit.toml, as size = { tokens = 12000, why = ".." }
 REST = "reserve"  # what no area has: main gives of it in check/given.toml, as [daemon] tokens = 5000, lines = 300, why = "..", and the wholes stay. A size: [sizes] kernel = 2400, why = ".."
 ALONE = r"check/(bounds\.py$|hooks/|given\.toml$)"
 CODE, TEST, WIDE = r".*\.(rs|py|js|ts|tsx|swift|kt|c|h|sh|html|css|sql)$", r"(.*/)?(check|tests|benches|skills)/(?!agent\.py|window\.py)|(.*/)?check\.py$", 140
@@ -38,6 +40,11 @@ def tree(rev=""):
     size = int(got[at:end].split()[-1])
     files[path], at = got[end + 1:end + 1 + size], end + size + 2
   return files
+
+def lying(at="."):
+  """Each file that git holds or would take, as it lies in a folder."""
+  names = git("-C", at, "ls-files", "-coz", "--exclude-standard").decode().split("\0")
+  return {path: file.read_bytes() for path in names if path and (file := pathlib.Path(at, path)).is_file()}
 
 def ships(path, text):
   """The lines that ship: neither blank nor of a test. Comments count, and a line of more than 140 characters counts as often as it would fill 140."""
@@ -104,6 +111,19 @@ def bounds(files):
     most[f"{REST}, {kind}"] = whole - sum(most[f"{area}, {kind}"] for area in AREAS if f"{area}, {kind}" in most)
   return most
 
+def kits(folders):
+  """Tells what each of these kits holds, and gives what is wrong."""
+  if not folders: yield "no folder furb-NAME with a kit.toml stands beside this tree, so nothing was counted"
+  for at in map(pathlib.Path, folders):
+    name, files = at.resolve().name.removeprefix("furb-"), {path: raw for path, raw in lying(at).items() if path != "LICENSE"}
+    if "kit.toml" not in files: yield f"{at} holds no kit"; continue
+    own, (tokens, _, read, _) = tomllib.loads(files["kit.toml"].decode()).get("size", {}), map(sum, zip(*(measured(f"kits/{name}/{path}", raw) for path, raw in files.items())))
+    most = own.get("tokens", OWN)
+    print(f"{tokens:>9,} of {most:>7,}  {name}, tokens. An agent reads {read:,}" + f". {own.get('why')}" * bool(own))
+    if own and not own.get("why"): yield f"{name}: size in its kit.toml says no why"
+    if tokens > most: yield f"{name}: {tokens:,} of {most:,} tokens. Find a simpler idea, or say in its kit.toml which power needs more: size = {{ tokens = {-(-tokens // 500) * 500}, why = \"..\" }}"
+    if read > KIT: yield f"{name}: an agent reads {read:,} of {KIT:,} tokens"
+
 def judged(now, before):
   """Why this change is refused: each bound that it goes above, with the files that grew."""
   new, old, most, was = held(now), held(before), bounds(now), bounds(before)
@@ -122,8 +142,9 @@ if __name__ == "__main__":
       now, before = tree(), tree("HEAD")
       faults = [*judged(now, before)]
     case ["--range", span]: faults = [f"{one[:9]} {why}" for one in git("rev-list", "--reverse", span).decode().split() for why in judged(tree(one), tree(f"{one}^"))]
+    case ["--kits", *those]: faults = [*kits(those or sorted(one.parent for one in pathlib.Path(__file__).resolve().parents[2].glob("furb-*/kit.toml")))]
     case _:
-      files = {path: pathlib.Path(path).read_bytes() for path in git("ls-files", "-coz", "--exclude-standard").decode().split("\0") if path and pathlib.Path(path).is_file()}
+      files = lying()
       most, faults = bounds(files), []
       for name, parts in sorted(held(files).items()):
         total = sum(parts.values())
