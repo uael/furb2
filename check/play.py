@@ -29,7 +29,8 @@ MODEL = r"""
 import json, pathlib, re, time
 here, took = pathlib.Path(__file__).parent, pathlib.Path("took.py")
 def reply(ask):
-  (here / f"ask{time.time_ns()}.json").write_text(json.dumps(ask))
+  (whole := here / f"{time.time_ns()}").write_text(json.dumps(ask))
+  whole.rename(here / f"ask{whole.name}.json")  # who looks finds it whole
   if not took.exists():
     for one in sorted(here.glob("next*")):
       try: one.rename(took)
