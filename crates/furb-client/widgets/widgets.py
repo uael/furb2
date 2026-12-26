@@ -79,11 +79,14 @@ def opening(over_, told_, floats):
   try:
     list_ = show("list")
     airy = [""] * (me.height >= (30 if list_ else 24))  # a list that he opens leaves its keys on the screen
-    page_ = column(text(("furb", "bold accent"), lead="  "), "", show("welcome"), "", *over_, show("input"), list_, *airy, show("foot"), *told_, show("offers"), "", text(("Work continues after you close this window.", "faint"), lead="  "))
+    page_ = column(text(("furb", "bold accent"), lead="  "), "", show("welcome"), "", *over_, show("input"), list_, *airy, show("foot"), *told_, show("offers"), "", before_clear() or text(("Work continues after you close this window.", "faint"), lead="  "))
     side = (wide - me.width) // 2 + edge()
   finally: me.width = wide
   low = 15 if airy else 9
   return column(paged(show("top")), *[""] * max(1, min((me.height - low) * 2 // 5, me.height - low - 14 * bool(list_))), box(page_, edge="none", left=side, inset=side), middle(""), *floats)
+def before_clear():
+  """After a /clear the page is that of a new session, and one quiet row leads to what stood there."""
+  if hides(): return text(("Read what stood here before", "dim", "back"), *[("   go back there by ", "faint"), ("/rewind", "dim", "orders /rewind")] * (("command", "rewind") in doors), lead=icon("back", "faint"))
 draws("offers")(lambda below: None)  # what a kit offers to begin with, below the input of the first screen
 @draws("welcome")
 def welcome(below):
@@ -106,7 +109,7 @@ def top(below):
     beside_ = [(*one_[:2], "view sessions") for one_ in counted([s for s, _ in near()])]  # with the one in view, as each other count of them
     if not measured(counted(others_)): beside_ = [(f"   {len(others_) + 1} sessions", "dim", "view sessions")] * bool(others_)
     why = [*why, *beside_, *([] if first else show("filled") or [])]
-  back = [(*icon("back"), "back")] * bool(view.was) + [(*icon("next"), "ahead")] * bool(view.ahead)
+  back = [(*icon("back"), "back")] * bool(view.was or hides()) + [(*icon("next"), "ahead")] * bool(view.ahead)
   room_ = me.width - 2 * edge() - 14 - measured(back) - len(me.at + name) - measured(pieces(why)) - min(len(off) + 6, 30) * bool(off)
   folder, _, last = tailed(f"{folder}/{last}" if folder else last, room_).rpartition("/")
   return text(*[("furb  ", "bold accent")] * (not first), *back, (f"{me.at}  " * bool(me.at), "warn"), (name + "  " * bool(name), "bold", "view sessions"), (folder + "/" * bool(folder), "faint", "folder"), (last or "/", "" if name else "bold", "folder"), *[("   in ", "faint"), (tailed(off, 24), "dim")] * bool(off), right=why, cut=True)
@@ -183,7 +186,7 @@ def room(below):
   while at >= 0 and left > 0:
     if node := drawn_row(rows[at]): made.append([keys[at], with_line(keys[at], lit_row(keys[at], node))]); left -= me.laid.get(keys[at], 1)
     at -= 1
-  if at < 0 and t.first and not t.whole: older(); made.append(["older", text(*shine("loading more", "dim"), lead="  ")])
+  if at < 0 and t.first and not t.whole and not hides(): older(); made.append(["older", text(*shine("loading more", "dim"), lead="  ")])
   if len(sight.drawn) > 400: sight.drawn.clear()
   return feed(made[::-1], skip, seek=sight.seek or "", hit=sight.hit, to=sight.to, first=first, far=far, hold="" if sight.to else hold, stay=not sight.ends or skip > 0, still=still_, calm=not any(a.kind == "reply" for a in running()), yields=me.height < 32 and bool(asked_here()), **({"bar": [max(0, all_ - me.room - below_), me.room, all_]} if all_ > me.room else {}), left=edge(), inset=edge())
 
@@ -365,7 +368,7 @@ def shrunk(below, s):
   """A line across the page where a past was cut: from how much to how much it came, and a press opens what the agent kept."""
   if fresh_cut() is s and (all_ := filling()[1]).get("Engine") and (new := [s.talk.state.get("used", 0), round(sum(all_.values()))]) != cuts.sizes.get(s.key): cuts.sizes = {**cuts.sizes, s.key: new}
   was, now_ = cuts.sizes.get(s.key) or (0, 0)
-  s.text = f"The past went from {size(was)} to {size(now_)} tokens" if was > now_ else s.text
+  s.text = f"The past went from {size(was)} to {size(now_)} tokens" if was > now_ and s.sign != "anew" else s.text
   open_ = folds.get(f"more {s.key}")
   return column("", text((f"{s.text} ", "dim"), lead=("── ", "line"), rest=("─", "line"), right=(f" {clock(s.at)}", "faint"), left=2, inset=2, cut=True, on=f"more {s.key}"), box(markdown(whole_of(s.row, s.left, s.more, lambda r: r["text"])), edge="none", left=4, inset=2) if open_ else None)
 @draws("note")

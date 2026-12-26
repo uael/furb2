@@ -446,6 +446,7 @@ def sends():
   away.rows = []
   news.line = ""
   shuts[:] = [one_ for one_ in shuts if one_[0][:4] != "row "]
+  shows_older(0)
   to_end()  # what he sent stands at the end, and so does its answer
   if slash: order(said)
   else: send("say", text=said)
@@ -641,7 +642,7 @@ def quiet():
 @still
 def stretch():
   """When the work of this view began, when it ended or None, and how that was: "Done", "Stopped" or "Failed". It is its programs with less than two seconds between them and no stop. The time in which it waited for him is not counted."""
-  those = sorted([a for a in view.talk.log if isinstance(a, Act)], key=lambda a: (-(a.end or me.now), -a.at))  # what ends last can have begun first
+  those = sorted([a for a in view.talk.log if isinstance(a, Act) and stays(a)], key=lambda a: (-(a.end or me.now), -a.at))  # what ends last can have begun first
   halted_ = lambda a: stopped(a) or a.halted or a.kind == "run" and a.code[:5] == "stop("
   if not those: return None, None, ""
   begun, waited_, last_ = those[0].at, 0, max(those, key=lambda a: a.row)
@@ -742,7 +743,7 @@ def find(step):
         if sought in f"{b.words[0] if b.words else ''}\n{b.value}".lower(): folds[f"{a.key}|{b.line}"] = True
     sight.hit, sight.to = (key_of(rows[at]), 0 if step > 0 else 1 << 30), True
     return
-  if step > 0 and view.talk.first and not view.talk.whole:  # the session looks through what is not here
+  if step > 0 and view.talk.first and not view.talk.whole and not hides():  # the session looks through what is not here
     sight.none = "looking further back"
     def comes(got, why):
       if got and got["rows"]: older(got["rows"][-1]["row"], lambda: find(step))

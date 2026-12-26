@@ -946,7 +946,7 @@ class Talk:
       if s.line["do"] == "say": del sent[r["key"]]
     if did == "said": self.log.append(Said(self, row, at, self.name if self.itself(r["who"]) else r["who"], re.sub(r"\n\[[^\n]* asks[^\n]*\]\Z", "", r["text"]) if r.get("ask") else r["text"], about=r.get("about", ""), to=self.itself(r["who"]), ask=r.get("ask", ""), left=r.get("left", 0)))  # without what tells the model how to answer
     elif did == "call": self.calls(r)
-    elif did == "cut": self.log.append(Said(self, row, at, "", "The past was cut, and the agent goes on with what it kept", sort="cut", sign="next", more=r["text"]))
+    elif did == "cut": self.log.append(Said(self, row, at, "", "The past was cut, and the agent goes on with what it kept", sort="cut", sign="next", more=r["text"]) if not r["text"].startswith("A person began anew") else Said(self, row, at, "", "Began anew by /clear", sort="cut", sign="anew", more=r["text"]))
     elif did == "back": self.away.append((r["to"], row)); self.log.append(Said(self, row, at, "", "Went back, and what stood here since then is no part of the past any more", sort="note", sign="back"))
     elif a := self.acts.get(r["name"]): self.goes(a, r)
     elif did != "told" or re.match(r"(reply|run)\d+$", r["name"]): self.loose[r["name"]].append(r)
@@ -1060,7 +1060,7 @@ class Talk:
 
 left = set()  # the sessions that it follows no more
 talks, stands = {}, {}  # each session that this window follows, and how each one stands that a person has
-view = types.SimpleNamespace(id="", talk=None, was=[], ahead=[])  # the session in view, where he was before, and from where he went back, each by stood()
+view = types.SimpleNamespace(id="", talk=None, was=[], ahead=[], older=0)  # the session in view, where he was before, and from where he went back, each by stood(). older: the row of the /clear before which he reads
 view.talk = Talk("")
 seen = {}  # what the daemon gave last to each thing that this window asked
 sent = {}  # what was said to the daemon and has no answer yet, by its key
@@ -1121,7 +1121,7 @@ def leaves(id):
 def stood(**more):
   """Where he is, for the ways that lead back here: the session, the view over its talk with how it stands, the words that he seeks, and the row that he reads."""
   v = one(keys.on)
-  return types.SimpleNamespace(**{"id": view.id, "name": v.name if v else "", "how": dict(vars(v)) if v else {}, "seek": None, "at": None} | more)
+  return types.SimpleNamespace(**{"id": view.id, "name": v.name if v else "", "how": dict(vars(v)) if v else {}, "seek": None, "at": None, "older": view.older, "since": me.now} | more)
 def goes_to(id, back=False):
   """Show another session. back says that he goes one of the ways of ways.py."""
   if id == view.id or not id: return
@@ -1129,7 +1129,7 @@ def goes_to(id, back=False):
   if not first: keeps_state()
   if not back and not first: view.was.append(stood())
   if not back: view.ahead[:] = [one_ for one_ in view.ahead if one_.id != id]
-  view.id, view.talk = id, talks.get(id) or follows(id)
+  view.id, view.talk, view.older = id, talks.get(id) or follows(id), 0
   do("session", id)
   if not view.talk.come: follows(id)
   send("settings", then=lambda got, why: got and me.__dict__.update(settings=got["keys"], wrong=got["wrong"]))
@@ -1193,10 +1193,20 @@ def is_step(one_):
   if isinstance(one_, Act): return one_.kind == "reply" and one_.place < 1 << 60
   return one_.sort == "note" and one_.sign in ("came", "gave") or one_.sort == "talk" and not one_.ask and one_.to != "itself" and one_.who[:1] != "@" and (not one_.own or one_.to[:1] not in ("", "@"))
 @still
+def cleared():
+  """The last /clear of a person, or the cut that it made where only that is here: the talk begins anew below it, at once, though the past is cut only once the program that runs there has ended."""
+  asks_ = lambda o: isinstance(o, Act) and o.kind == "run" and o.code.strip() in ("__builtins__['clear']()", "clear()") and not o.fault
+  return max((o for o in view.talk.log if (asks_(o) or getattr(o, "sign", "") == "anew") and view.talk.past(o.row)), key=lambda o: (isinstance(o, Act), o.row), default=None)
+def hides(): return (c := cleared()) and view.older < c.row and c  # what stands above it is out of sight until he goes there
+def stays(o):
+  """Whether a thing of the log is on the page. What ran on through a /clear is, but nothing of the command itself."""
+  if not view.talk.past(o.row) or not (c := hides()): return view.talk.past(o.row)
+  return o is not c and (o.row > c.row or isinstance(o, Act) and (not o.end or o.last > c.row)) and getattr(o, "sign", "") != "anew"
+@still
 def settled():
   """The rows of the page in their order, with the key of each, and those from the first reply on that is written or runs. What the agent did with no words to a person between its steps is one row, a list."""
   rows, bad = [], lambda one_: isinstance(one_, Act) and bool(unwritten(one_))
-  for one_ in sorted((o for o in view.talk.log if view.talk.past(o.row)), key=lambda o: o.place):
+  for one_ in sorted(filter(stays, view.talk.log), key=lambda o: o.place):
     if isinstance(one_, Act) and one_.place < 1 << 60 and show("empty", one_) or isinstance(one_, Said) and (one_.sort in ("told", "pause", "resume") or one_.to == "itself") and show(one_.sort, one_) is None: continue
     if is_step(one_):
       if rows and isinstance(rows[-1], list) and bad(one_) == bad(rows[-1][-1]): rows[-1].append(one_); continue

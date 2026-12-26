@@ -121,7 +121,7 @@ def fresh(): return bool(view.id and view.talk.come and not page())  # what furb
 def begins_in(folder):
   """Begin a session in another folder. One in view that has no word yet makes place for it, and his draft comes along."""
   keys.on = ""
-  was, said = (view.id, whole()) if fresh() else ("", "")
+  was, said = (view.id, whole()) if fresh() and not cleared() else ("", "")
   begins(folder=folder, then=lambda: was and (fills(said), send("remove", was)))
 press("begins", tip="click to begin a session there")(begins_in)
 class Projects(Sheet):

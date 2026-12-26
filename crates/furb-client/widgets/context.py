@@ -20,7 +20,10 @@ known = types.SimpleNamespace(got=None, of=None, parts=[], at=None, rate=1 / 3) 
 
 def past_of():
   """The row at which the past ended that he has open, or 0 for that of now."""
-  return one("Context").past if one("Context").stands() else 0
+  return one("Context").past if one("Context").stands() else cut_at(view.older)
+def cut_at(row_):
+  """The row of the first cut of the past behind a row, or 0 where none is yet."""
+  return next((at for at, _ in view.talk.state.get("cuts") or [] if at >= row_), 0) if row_ else 0
 def up_to(row_): return {"upto": row_ - 1} if row_ else {}  # a cut stands at the first row of what comes after it
 def text_at(n, size_):
   """All that a part of the past says, or None until the daemon gave it: until then its time of asking stands there."""
@@ -323,7 +326,7 @@ class Context(Page):
 def shows_context(kind="", part=None):
   """Open the page, or turn it to another kind or part. The same one pressed again leads back: from a part to its kind, from a kind to all, and from all to the talk."""
   v = one("Context")
-  if not v.stands(): show_view("Context", kind=kind, part=part, past=0)
+  if not v.stands(): show_view("Context", kind=kind, part=part, past=cut_at(view.older))
   elif part is not None: v.ends() if v.part == part else v.opens(v.kind, part)
   elif v.part is None and v.kind == kind: v.opens("") if kind else v.ends()
   else: v.opens(kind)
@@ -334,15 +337,20 @@ def _(n): shows_context(part=int(n))
 @press("by", tip=lambda name: "what stands in the context" if name == "Kind" else "what the last reply found in the cache")
 def _(name): reads.by = name
 press("paid", tip=lambda name: CACHE[name][1])(lambda _: None)
-@press("past", tip=lambda row_: "what the model read before it was compacted   click to " + ("go back to that of now" if past_of() == int(row_) else "open it"))
+def anew_at(row_): return not one("Context").stands() and (c := hides()) and cut_at(c.row) == int(row_)  # beside the talk it leads there, and in the context to what the model read then
+@press("past", tip=lambda row_: "click to read what stood here before /clear" if anew_at(row_) else "what the model read before it was compacted   click to " + ("go back to that of now" if past_of() == int(row_) else "open it"))
 def _(row_):
-  if not one("Context").stands(): show_view("Context", kind="", part=None, past=0)
+  if anew_at(row_): view.was.append(stood(at=(place.key, place.skip))); return goes_older()
+  if not one("Context").stands():
+    if past_of() == int(row_): return shows_older(0)
+    show_view("Context", kind="", part=None, past=0)
   one("Context").goes_past(0 if past_of() == int(row_) else int(row_))
 @menu("past")
 def _(row_): return [(hours_of(int(row_)), None), ("read what the model read then", lambda: doors["press", "past"][0][1](row_)), ("go to it in the talk", lambda: jumps(int(row_)))]
 def jumps(row_):
   """Show the talk at a row of the log, however old it is."""
   keys.on = ""
+  if hides() and row_ <= hides().row: shows_older(hides().row)
   if one_ := next((one_ for one_ in page() if isinstance(one_, Said) and one_.row == row_), None): leaps(one_.key)
   elif not view.talk.whole: older(row_, lambda: jumps(row_))
 @command
@@ -350,7 +358,7 @@ def context_():
   """See what fills the context, and all that the model was given."""
   if breadth(): reads.open = not reads.open; opens("side context", context_ if reads.open else None)
   elif one("Context").stands(): keys.on = ""
-  else: show_view("Context")
+  else: shows_context()
 key("f4")(context_)
 press("context", tip=lambda _: in_one(f"{size(view.talk.state.get('used') or 0)} of {size(most_())}" if most_() else "", f"it chooses what stays at {size(at)}" if (at := compacts_at()) else "", "click to " + (("fold it" if reads.open else "show what fills it") if breadth() else "see what fills it")))(lambda _: context_())
 @menu("context")

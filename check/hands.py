@@ -833,6 +833,20 @@ def removed(hand):
   h = hand(); h.stands("kid"); h.state("kid"); h.own["goes_to"]("kid"); h.rests(); h.step(["told", {"removed": "kid"}]); h.rests()
   assert h.own["view"].id == "main", h.own["view"].id
 
+CLEARS = "__builtins__['clear']()"
+@law((WINDOW, "not (c := hides()): return", "(c := hides()) or 1: return"), (WINDOW, "(not o.end or o.last > c.row)", "0"), (WINDOW, ' and getattr(o, "sign", "") != "anew"', ""), (WINDOW, 'getattr(o, "sign", "") == "anew")', "0)"), (WINDOW, "(asks_(o) or ", "("), (WAYS, "  elif to_older(): goes_older()\n", ""), (INPUT, "  shows_older(0)\n", ""), (INPUT, "isinstance(a, Act) and stays(a)]", "isinstance(a, Act)]"), (CONTEXT, "  if anew_at(row_):", "  if 0:"), (CONTEXT, "if past_of() == int(row_): return shows_older(0)", "pass"))
+def begins_anew(hand):
+  """After /clear the talk is that of a new session at once, but for what runs on and what that says. One step back leads to what stood there, and esc, a word of his or the step forward to what is now."""
+  h = hand(wide=150, high=50); h.says("Blue it is", "@ada"); old = h.begins("reply"); h.writes(old, 'say("Old")'); h.ends(old); h.rests(3); assert "Done" in h.page, h.page
+  one = h.begins("reply"); h.writes(one, "make()"); run = h.begins("run", "@ada", CLEARS); h.ends(run); h.rests(); assert "Blue" not in h.page and "/clear" not in h.page and "make" in h.page, h.page
+  h.says("Green it is"); h.ends(one); h.makes("cut", text="A person began anew here by /clear."); h.tells(); h.rests(); assert "Green" in h.page and "Blue" not in h.page and "anew" not in h.page and "Done" in h.page, h.page
+  h.key("back"); h.rests(); assert "Blue" in h.page and "Green" not in h.page, h.page
+  h.key("forward"); h.rests(); assert "Blue" not in h.page, h.page
+  h.key("back"); h.rests(); h.key("esc"); h.rests(); assert "Blue" not in h.page, h.page
+  h.key("back"); h.rests(); assert "Blue" in h.page, h.page; h.sends("red"); h.rests(); assert "Blue" not in h.page, h.page
+  h.state(cuts=[[h.row, h.now]]); h.key("f4"); h.rests(); h.press("until"); h.rests(); assert "Blue" in h.page and "as it stood" in h.page, h.page; h.press("until"); h.rests(); assert "Blue" not in h.page and "Green" in h.page, h.page
+  h = hand(); h.says("Blue it is", "@ada"); one = h.begins("reply"); h.writes(one, "make()"); h.ends(one); h.makes("cut", text="A person began anew here by /clear."); h.tells(); h.rests(); assert "Blue" not in h.page and "Done" not in h.page, h.page  # its command is not here
+
 @law((WAYS, 'if isinstance(v, Page) or v.name in ("Input", "Search"): view.ahead', "if 0: view.ahead"), (WINDOW, "if do_ in SPEAKS: view.ahead.clear()", "if 0: view.ahead.clear()"))
 def forward(hand):
   """Who went back finds the way forward beside it, until he says something."""

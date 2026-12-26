@@ -14,7 +14,7 @@ def unseen():
   return rows[at:]
 def lacks():
   """Whether some that he has not seen stand before the rows that are here."""
-  return bool(place.seen and view.talk.first > place.seen + 1 and not view.talk.whole)
+  return bool(place.seen and view.talk.first > place.seen + 1 and not view.talk.whole and not hides())
 def reaches(most=1 << 60, then=lambda: None):
   """Ask for what he has not seen, page by page, until its first row is here or so many are. Whether more has to come."""
   if not me.linked or not lacks() or view.talk.last - view.talk.first > most: then(); return False
