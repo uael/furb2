@@ -13,4 +13,6 @@ Each step takes a minute or two and works by itself.
 9. **Go away.** Close the window. The work goes on, and the next `furb` shows what happened since.
 10. **Make it yours.** Say what you miss: "Put the state of CI at the top of the window." furb writes a kit for it, and your open window has it without a restart. [Write a kit](../kits/README.md) says how that works.
 
+When furb or a session does not start, `furb repair` in a shell mends what it can and says what was wrong.
+
 `/help` finds each key and command by a few letters, and `/config` each setting with what it does.

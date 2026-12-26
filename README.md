@@ -87,6 +87,7 @@ Ten tasks are too few to say which one solves more. These are builds of December
 | You close the window | The work goes on. `furb` in the same folder shows it again |
 | furb is killed, or updated while it works | Commands keep running, and the session takes them up again |
 | The machine goes down | What was said, the variables and each finished result are kept. A command that was cut is told to the agent as cut, and does not begin again by itself |
+| The log of a session is damaged | It goes on from a second copy, about a minute old at most, and says what it no longer knows. The damaged one stays beside it |
 | The context fills up | The agent puts what it learned into the `AGENTS.md` or the skill where the next one looks, then chooses what to keep. Its variables stay |
 
 ## Install

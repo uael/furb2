@@ -26,7 +26,7 @@ KINDS = {  # what a page names, and whether it is there
   "heading": (r"\]\((?!https?:)([^)\s]*#[^)\s]+)", anchored),
   "path": (r"`(?!kits/watch/)((?:crates|kits|check|docs|\.agents|\.github)/[\w./-]+)`", lambda page, word: (root / word).exists()),
   "command": (r"`/([a-z]+)`", lambda page, word: re.search(rf"[\"'/]{word}\b", code)),
-  "program": (r"(?:`|\w \| )furb ([a-z]+)\b", lambda page, word: re.search(rf'"{word}"', code)),
+  "program": (r"(?:`|\w \| )furb ([a-z]+)\b", lambda page, word: re.search(rf"(?m)^  {word.capitalize()}\b", (root / "crates/furb/src/main.rs").read_text())),
   "setting": (r"`kits\.(\w+\.\w+)`", lambda page, word: f"[settings.{word.split('.')[1]}]" in ((root / "kits" / word.split(".")[0] / "kit.toml").read_text() if (root / "kits" / word.split(".")[0] / "kit.toml").exists() else "")),
 }
 

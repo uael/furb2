@@ -30,8 +30,8 @@ What is not of a first start is a kit in a repository of its own, and its `check
 
 1. Find its story in `check/stories.toml`, or write it there first with its play, as something that a person does and sees: that one file each owner changes for his part. It is red until its play ran on the real program, and a play that never does what the story says is green for nothing.
 2. Read the contract of the part, which is the column above, and `docs/design.md` when you decide something. A weight there is out of 100 and stands beside the strongest other way, so bring a new fact before you weigh again.
-3. Change the files of the one owner. In a file of another owner you ask him: `await ask(str, "..", "daemon")`. A contract changes once both sides said yes, and in one commit with both sides.
-4. Play the story. Then commit your own paths, and push: `git commit -m 'fix: What is so now' -- <paths>`. A new file needs `git add` first. While another commit holds `.git/index.lock`, wait some seconds, and never take that file away. All work stands in this folder on `main`: no branch, no worktree, no copy.
+3. Change the files of the one owner. In a file of another owner you ask him: `await ask(str, "..", "daemon")`. A contract changes once both sides said yes, and in one commit with both sides. One that others wait for comes before all else.
+4. Play the story. What a person waits for goes in as soon as his own case is right on the screen, and its other cases come after it. Commit your own paths, and push: `git commit -m 'fix: What is so now' -- <paths>`. A new file needs `git add` first. While another commit holds `.git/index.lock`, wait some seconds, and never take that file away. All work stands in this folder on `main`: no branch, no worktree, no copy.
 
 A title says what is so now, in one plain sentence. `fix: ` in front means that it repairs what had been committed, and only that: the count of repairs reads it.
 
