@@ -460,16 +460,19 @@ def begins_command(c, was=""):
   else: order(f"/{c['name']}")
 key("f3")(lambda: begins_command(command_of("effort")))
 def command_rows(those): return [item(f"/{c['name']}", [(f"/{c['name']:<14}", ""), (f"  {c['about']}", "dim")], (" ".join(f"{w['name']}" if w["must"] else f"[{w['name']}]" for w in c["words"]), "faint"), [("enter", "do it", lambda c=c: begins_command(c))]) for c in sorted(those, key=lambda c: c["name"])]
+SIGNS = (("asks", "Asks you"), ("paused", "Paused until you resume it"), ("failed", "Failed"), ("stuck", "Cannot go on by itself"), ("stop", "Press it to stop the work"), ("done", "Done"), ("unread", "Wrote something that you did not read yet"), ("folded", "Press it to open a row, and again to fold it"), ("close", "Press it to close a view"))
 class Help(Sheet):
+  title, over, hint = "Help", True, "Search keys and commands"
   def rows(self):
     made, known = [], set()
     presses_ = lambda name: (setattr(keys, "on", ""), [strikes("type", name) if len(name) == 1 else strikes(one_) for one_ in name.split()])
     for line in HELP.split("\n"):
       name, _, what = line.partition("|")
       known.add(name)
-      made.append(item(name, [(f"{name:<15}", ""), (f"  {what}", "dim")], does=[("enter", "press it", lambda name=name: presses_(name))]) if what else item("", (name, "bold")))
+      made.append(item(name, [(f"{keyed(name):<15}", ""), (f"  {what}", "dim")], does=[("enter", "press it", lambda name=name: presses_(name))]) if what else item("", (name, "bold")))
     own = [(name, those[-1][1].__doc__) for (sort, name), those in doors.items() if sort == "key" and name not in (*known, "paste") and those[-1][0] != "furb" and those[-1][1].__doc__]
     if own: made += [item("", ("From kits", "bold")), *[item(name, [(f"{name:<15}", ""), (f"  {what.splitlines()[0]}", "dim")], does=[("enter", "press it", lambda name=name: presses_(name))]) for name, what in own]]
+    made += [item("", ("Signs", "bold")), *[item(f"sign {name}", [(f"{icon(name)[0].strip():<15}", icon(name)[1]), (f"  {what}", "dim")]) for name, what in SIGNS]]
     kits_of = {}
     for c in all_commands(): kits_of.setdefault(c.get("kit", ""), []).append(c)
     for kit_, those in kits_of.items(): made += [item("", (f"Commands of {me.kits.get(kit_, {}).get('title') or kit_}" if kit_ else "Commands", "bold")), *command_rows(those)]
@@ -478,6 +481,7 @@ class Help(Sheet):
 def help_(words_=""):
   """See what you can do: each key and each command."""
   show_view("Help", sought=words_)
+key("f1")(help_)
 @draws("deeds")
 def deeds(below):
   """All that he can do now, as its group, its name in plain words, what it does, its command, all that is said of it, its key and how it stands."""
@@ -504,7 +508,6 @@ def fits_word(word_, one_):
   if word_ in one_.slash.lower(): return 1.5, ()
   if re.search(rf"\b{own_}", f"{one_.about} {one_.now}".lower()): return 3, ()
   if len(word_) > 1 and (m := re.search(r"\b" + "(?:.*?)".join(f"({re.escape(c)})" for c in word_), low)): return 4 + (m.end() - m.start()) / 100, [m.start(k) for k in range(1, len(word_) + 1)]
-key("f1")(help_)
 class Palette(Sheet):
   """All that he can do, found by a few letters: enter or a press does the thing."""
   title, over, hint = "Go to", True, "Search commands, sessions and settings"

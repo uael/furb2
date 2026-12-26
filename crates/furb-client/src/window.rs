@@ -16,7 +16,7 @@ use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::RawValue};
 use sha2::{Digest as _, Sha256};
-use std::{env, ffi::OsStr, fs::{self, File}, io::{ErrorKind, Write as _}, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, SystemTime}};
+use std::{env, ffi::OsStr, fs::{self, File}, io::{ErrorKind, Write as _}, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, Instant, SystemTime}};
 
 /// The longest wait. The clock of a wait stands still while the machine sleeps, so what is due is looked up again.
 const LOOK: f64 = 10.0;
@@ -164,8 +164,14 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
       let interpreter = Interpreter::new(&place.interpreter, cache)?.with_fuel(FUEL);
       fresh(cache, &interpreter, &texts).map(|sandbox| (interpreter, sandbox))
     });
-    if comes.recv_timeout(LOADS) == Err(RecvTimeoutError::Timeout) && env::var_os(HANDED).is_none() {
-      face.does(Act::Waits("Getting furb ready".to_owned()))?;
+    let (began, mut said) = (Instant::now(), None);
+    while comes.recv_timeout(LOADS) == Err(RecvTimeoutError::Timeout) {
+      // It stands anew after each turn of a phone, and its time says that it lives.
+      let now = Some((began.elapsed().as_secs(), face.room()));
+      if now != said && env::var_os(HANDED).is_none() {
+        face.does(Act::Waits(format!("Getting furb ready  {}s\nonce for each new version", began.elapsed().as_secs())))?;
+        said = now;
+      }
     }
     work.join().unwrap_or_else(|_| Err(Fault("the interpreter of the window did not begin".to_owned())))
   })?;

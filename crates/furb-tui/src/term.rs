@@ -316,7 +316,8 @@ impl Face for Term {
       Act::Waits(said) => {
         let Room { wide, high, .. } = self.room();
         self.shown = Shown::default();
-        self.write(&format!("\x1b[2J\x1b[{};{}H\x1b[0;2m{said}\x1b[0m", (high / 2).max(1), (wide.saturating_sub(said.len()) / 2).max(1)))
+        let rows: String = said.lines().enumerate().map(|(at, row)| format!("\x1b[{};{}H{row}", (high / 2 + at).max(1), (wide.saturating_sub(row.len()) / 2).max(1))).collect();
+        self.write(&format!("\x1b[?2026h\x1b[?25l\x1b[0;2m\x1b[2J{rows}\x1b[0m\x1b[?2026l"))
       }
       Act::Copy(said) => self.write(&format!("\x1b]52;c;{}\x07", plain(&said))),
       Act::Title(said) => self.write(&format!("\x1b]2;{}\x07", plain(&said))),

@@ -771,7 +771,7 @@ wait 1
 press more rows
 see row = 11
 press back
-press Send
+press Submit
 see so as decimals'''
 change = '''choose window 9 | After his answer the window says for some seconds what it was, and one press gives another one in its place
 model d = "```py" + chr(10) + chr(10).join(f"row = {n}" for n in range(12)) + chr(10) + "```"\nv = await choose("How should it be repaired?", {n: [w, "This is the smallest repair of all: it makes ten percent of a hundred give ninety and keeps the test. It still accepts nonsense such as 150 or -10, and the result stays a float that nobody rounds. " + n.upper() + " HAS ITS END.", d] for n, w in (("by hundred", 65), ("with a check", 60), ("as decimals", 40), ("as a fraction", 20))})\nsay("so " + v)
@@ -782,7 +782,7 @@ see 4 as a fraction
 wait 1
 press 2  with a check
 wait 1
-press Send
+press Submit
 see so with a check
 see You answered with a check
 press change
@@ -797,7 +797,7 @@ send Go
 see 1 red
 see 2 blue
 see 3 green
-see Send
+see Submit
 wait 1
 press 2  blue
 see blue is bold
@@ -808,7 +808,7 @@ see 3 green
 size 150x60
 see row = 3
 see red is bold
-press Send
+press Submit
 see so blue'''
 clear = '''choose real 1 | An answer that leads clearly is taken by itself, he reads that it was, and can take another one
 model v = await choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]})\nsay("so " + v)
@@ -1658,9 +1658,9 @@ wait 1
 press 3  green
 wait 1
 see enter answer
-point Send
+point Submit
 see click to answer
-press Send
+press Submit
 see you took green
 wait 1
 gone click to answer
@@ -1839,7 +1839,7 @@ open 120x40
 press main
 see heard: Hello
 press ←
-see Say what you want done here
+see What shall we do
 press →
 see heard: Hello
 press ←
@@ -1991,7 +1991,7 @@ type moon
 wait 0.5
 key enter
 gone First here
-see Say what you want
+see What shall we do
 key esc
 see First here'''
 row = '''client window 5 | A right click on a session renames, pauses, ends or archives it or, after one question, removes it
@@ -2247,8 +2247,8 @@ see a newer one says what changed
 see his sessions stay, and nothing else'''
 screen = '''client window 1 | The first screen shows what furb can do, and the first useful thing
 open
-see Say what you want
-press all commands
+see What shall we do
+press commands
 see /find'''
 no-model = '''providers window 9 | With no kit that asks models he reads once how to turn one on, and then his message is answered
 try home login= && echo 'on = false' >> $FURB_HOME/furb.toml
@@ -2301,7 +2301,9 @@ $ mkdir many && cd many && seq 1 20000 | xargs touch
 model say(chr(10).join(f"- row {n} of the talk" for n in range(4000)))
 open
 send Go
-see/20 row 3999 of the talk
+see/20 row 9 of the talk
+key end
+see row 3999 of the talk
 type a
 wait 1
 type b
@@ -2326,9 +2328,7 @@ $ echo iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAAAAADUTGJQAAAAG0lEQVR42u3BAQ0AAADCoPdPb
 model say("""![the door](shot.png)""")\nfor n in range(100): say(f"row {n}")
 open 100x30 kitty(0.41.1)
 send Go
-see/20 row 99
-wheel up 130
-see the door
+see/20 the door
 raw a=T
 wheel down 160
 see row 99
@@ -2396,15 +2396,74 @@ see row
 gone A needle
 send /find needle
 see A needle'''
-first-line = '''client window 2 | He reads a long answer from its first line, and the key end leads to the newest row
+first-line = '''client window 2 | He reads a long answer from its first line: the page stops there, says how much more stands below, and the key end leads to the newest row
 model say("""The top\n""" + """row\n""" * 90 + "The bottom")
 open
 send Go
-see The bottom
-wheel up 60
 see The top
+see more lines
+gone The bottom
 key end
-see The bottom'''
+see The bottom
+gone more lines'''
+turned-early = '''tui window 9 | What a window says before furb is there stands after each turn of the phone, and counts the seconds
+$ rm -rf "$HOME/.cache/furb/made"
+open/0 70x55
+see/20 Getting furb ready
+size 70x20
+see Getting furb ready
+see 2s
+see/120 What shall we do'''
+new-below = '''client window 2 | While he reads further up, one row over the input says how much came below, a press leads to where it begins, and the next one to its end
+model say("The top of one" + "".join(f"{chr(10)}{n}. a line of one" for n in range(1, 41)))
+model await bash("while [ ! -e go ]; do sleep 0.1; done")\nsay("The top of two" + "".join(f"{chr(10)}{n}. a line of two" for n in range(1, 41)) + chr(10) + "The end of two")
+open 70x28
+send Go
+see/20 The top of one
+key end
+see 40. a line of one
+send More
+see/20 Running
+wheel up 6
+see to the end
+gone new lines
+$ touch go
+window 1
+see/20 new lines
+see 30. a line of one
+gone The top of two
+press new lines
+see The top of two
+see more lines
+gone The end of two
+key esc
+see The end of two
+gone more lines'''
+new-since = '''client window 2 | When he comes back to a session, its page begins where that begins which he has not seen, under a line that says so
+model say("The top of one" + "".join(f"{chr(10)}{n}. a line of one" for n in range(1, 41)))
+model await bash("while [ ! -e go ]; do sleep 0.1; done")\nsay("The top of two" + "".join(f"{chr(10)}{n}. a line of two" for n in range(1, 41)) + chr(10) + "The end of two")
+open 70x55
+send Go
+see/20 The top of one
+key end
+see 40. a line of one
+send More
+see/20 Running
+kill window
+$ touch go
+holds/30 furb log main | grep "The end of two"
+open 70x28
+see/20 The top of two
+see new ──
+see more lines
+key end
+see The end of two
+wait 1
+kill window
+open 70x28
+see The end of two
+wait 1
+gone more lines'''
 mouse = '''tui window 2 | What the mouse takes is what was said, with no mark and no gutter
 open
 send Hello
@@ -2528,7 +2587,7 @@ see heard: @loop (session
 type @loo
 press session of Recipes
 key enter
-see Say what you want done here'''
+see What shall we do'''
 slash = '''client window 2 | / opens the commands by kit, $ the skills and @ files, folders and agents, the best first with the letters lit, hidden files and other folders too
 file sub/other-file.txt a\n
 file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
@@ -3122,7 +3181,7 @@ file ../h/kits/top/kit.toml title = "Top"\nabout = "A row"\n
 file ../h/kits/top/agent.py """top: a row."""\n
 file ../h/kits/top/window.py @draws("foot")\ndef _(below): return column(below(), text("a row of top", lead="  "))\n
 open
-see Say what you want
+see What shall we do
 gone a row of top
 run await kit("top")
 window 1

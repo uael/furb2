@@ -910,6 +910,8 @@ impl<'a> Frame<'_, 'a> {
   /// many rows, or what he seeks. Who reads the end sees rows go up alone: what gets shorter there leaves empty rows under it, and what comes next fills them.
   /// Once it is `calm` nothing comes to fill them, so two are left at most, or those that he made himself when he closed something there.
   ///
+  /// With `first` it begins at the first row of that widget, or at the end where all from there on fits. What is `far` stands below the screen, and is only measured.
+  ///
   /// With `top` it is a page that is read from its first row on, and hides so many above.
   fn feed(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> Rows<'a> {
     let opts = node.at(1);
@@ -917,12 +919,17 @@ impl<'a> Frame<'_, 'a> {
     let (hit, to) = (opts.get("hit"), opts.get("to").yes());
     let top = if let top @ Tree::Number(_) = opts.get("top") { Some(top.size().cast_signed()) } else { None };
     self.seek = self.all(opts.get("seek").text().chars().flat_map(char::to_lowercase));
+    for one in opts.get("far").list() {
+      let lines = self.block(one.at(1), wide, None);
+      self.laid.push((one.at(0).text(), lines.len()));
+    }
+    let first = Some(opts.get("first").text()).filter(|key| !key.is_empty());
     let (mut parts, mut tall, mut met) = (self.list(), 0, false);
     for one in node.at(2).list().iter().rev() {
       let (key, lines) = (one.at(0).text(), self.block(one.at(1), wide, None));
       self.laid.push((key, lines.len()));
-      let shown = top.is_some() || tall < high + skip || to && !met;
-      met |= key == hit.at(0).text();
+      let shown = top.is_some() || tall < high + skip || (to || first.is_some()) && !met;
+      met |= key == first.unwrap_or(hit.at(0).text());
       tall += lines.len();
       if shown {
         parts.push((item(key), lines));
@@ -938,6 +945,8 @@ impl<'a> Frame<'_, 'a> {
     }
     let high = high.min(lines.len().max(if high < usize::MAX / 4 { high } else { 0 }));
     let (last, held) = (node.at(2).list().last().map_or(0, |one| item(one.at(0).text())), Some(opts.get("hold").text()).filter(|key| !key.is_empty()).map(item));
+    // What he reads from its beginning, where that is above the screen of the end.
+    let begins = first.and_then(|key| (0..lines.len()).find(|row| self.painter.ids.get(*row).is_some_and(|id| id.0 == item(key)) && !lines.get(*row).is_none_or(|line| line.is_empty()))).map(usize::cast_signed);
     let sought = self.sought(&mut lines, hit).filter(|_| to).map(usize::cast_signed);
     let Painter { ids, before, rest, .. } = &mut *self.painter;
     // All that follows counts the rows that stand below the screen. Under zero it is how many are empty, and `most` shows the first row at the top.
@@ -949,6 +958,8 @@ impl<'a> Frame<'_, 'a> {
     let free = any.map_or(0, |_| rest.free);
     let below = if let Some(top) = top {
       (most - top).max(0)
+    } else if let Some(row) = begins.filter(|row| most > *row || skip > 0) {
+      (most - row).max(0)
     } else if let Some(row) = sought {
       // In the middle, or where it is in sight already.
       any.filter(|below| (most - below..most - below + rows).contains(&row)).unwrap_or((most - row + rows / 2).max(0))

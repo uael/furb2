@@ -9,7 +9,7 @@ People judge furb by its window and by nothing else, so a part that only works i
 
 `window-feel` says what a press, a key, a wait and a motion do. `window-judge` says how the work goes and how you see and judge it: load it with either. `window-widget` says how the code is written, and `design-window` what was decided.
 
-**What he knows stays.** People use this window all day. A change of its look or its keys comes from a wish or from a fault that somebody saw, never from a tidier code. Before you take a part away, find what it was there for, and give that another place.
+**The look and the feel of a view change only by his words.** People use this window all day, so each row, word, sign, indent, color and key of a view stays until somebody wished it otherwise or saw a fault in it. A tidier code, a new engine under it or your own taste is no reason. A view that is written anew has the same rows in the same order as the one before, and answers, opens, closes and keeps its place as that one did. So hold it beside that one in images, in dark and in light, narrow and wide, and in the frames of `check/motion.py`, since no image shows a motion, before anybody else sees it. What seems poor for a reason to you, weigh and ask: a part that went without a word was missed at first sight. Before you take one away by a wish, find what it was there for, and give that another place.
 
 This page says how it has to be. What of it holds stands in `check/stories.toml`, and what lacks is open work.
 
