@@ -19,7 +19,6 @@ def because_of(b):
   first, *more_ = plain(b.error).strip().split("\n")
   return f"exit {b.exit}" + (f": {more_[-1]}" if more_ else "") if b.exit else (more_ or [first])[-1]
 def passed(a): return any(b.kind == "reply" and b.row > a.row for b in reversed(a.talk.acts.values()))  # its agent went on, so its fault is past
-HALTED = re.compile(r"(Refused: )?(it was )?stopped").match
 def stopped(b): return bool(HALTED(b.error)) and not (b.kind == "ask" and show("gave ask", b))  # one that a kit took for him is over
 def wrong(b): return bool(b.error) and not HALTED(b.error)
 def found_none(b): return b.exit == 1 and not b.lines and bool(re.match(r"\s*(git grep|e?grep|rg|diff|cmp|test|\[)\b", str(b.words[0])))

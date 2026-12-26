@@ -385,6 +385,11 @@ def guessed(hand):
   h.key("enter"); assert h.draft.strip() == "/model" and not h.said and "type to filter" not in h.page.lower(), (h.draft, h.page)
   h.key("enter"); assert "type to filter" in h.page.lower() and "swift" in h.page, h.page
 
+@law((WINDOW, 'HALTED = re.compile(r"(Refused: )?(it was )?stopped").match', ""))
+def unwritten(hand):
+  """A model that failed before it wrote a word says why in one row, and the page stands."""
+  h = hand(); one = h.begins("reply"); h.ends(one, error="no such account"); h.rests(); assert "did not answer: no such account" in h.page, h.page
+
 # What stands over it.
 
 @law((PARTS, 'press("view", tip="click to open it")(lambda name: show_view(name.capitalize()))', 'press("view")(lambda name: fills("/model "))'))

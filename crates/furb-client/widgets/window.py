@@ -1021,6 +1021,7 @@ def whole_code(a):
   for part_ in a.parts:
     if part_[2] and (got := given("whole", 1e9, row=part_[0])): part_[1:] = got["text"] or "", 0; a.code = "".join(p[1] for p in a.parts)
   return a.code
+HALTED = re.compile(r"(Refused: )?(it was )?stopped").match
 def unwritten(a):
   """Why the model wrote nothing for a program, or nothing where it wrote or was stopped."""
   return "" if a.code or HALTED(a.error or "") else a.error or ""
