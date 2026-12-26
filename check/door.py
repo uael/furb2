@@ -22,7 +22,7 @@ def behind(at, *command, lends=()):
   own = " ".join(f'(subpath "{os.path.realpath(one)}")' for one in (at, ROOT / "target", *(HOME / one for one in WRITES), *lends))
   images = " ".join(rf'(regex #"^{re.escape(os.path.realpath(one))}/.*\.(png|gif|mp4|svg)$")' for one in ("/tmp", tempfile.gettempdir()))
   return "/usr/bin/sandbox-exec", "-p", f"""(version 1)(allow default)
-(deny file-write*)(allow file-write* {own} (subpath "/dev") (regex #"^/private/(tmp/diff[.][^/]+$|var/folders/.*/(xcrun_db|T/TemporaryItems/NSIRD_))"))
+(deny file-write*)(allow file-write* {own} (subpath "/dev") (regex #"^/private/(tmp/diff[.][^/]+$|var/folders/.*/(xcrun_db|T/(TemporaryItems/NSIRD_|com[.]google[.]Chrome[.])))"))
 (allow file-write-create file-write-data {images})(allow file-write* (regex #"^{re.escape(str(HOME))}/[.]Trash/furb [^/]+[.]gone"))
 (deny network-outbound (subpath "/"))(allow network-outbound {own} (literal "/private/var/run/mDNSResponder"))
 (deny signal)(allow signal (target same-sandbox))

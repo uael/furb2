@@ -87,6 +87,7 @@ def told(kit):
     those.append((play.Story(f"{name}.{one}", f"{name} real {next((hour for line, hour in lines.items() if words.startswith(line)), 9)} | {words}"), None if how == "holds:" else how != "not played:" and (f"{how} {first}", shown[-4000:])))
   for line, hour in lines.items():
     if not any(words.startswith(line) for words in parts[3::4]): those.append((play.Story(f"{name}.{line[:40]}", f"{name} real {hour} | {line}"), (f"no line says how it stands, and {ended}: {' '.join(said.split())[-90:]}", said[-4000:])))
+  if ran.returncode and not any(why for _, why in those): those.append((play.Story(f"{name}.laws", f"{name} real 9 | Each law of its check.py holds"), (f"{ended}: {' '.join(said.split())[-90:]}", said[-4000:])))
   return those
 
 def laws():
