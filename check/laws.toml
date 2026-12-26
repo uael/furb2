@@ -32,7 +32,7 @@
 
 [twice]
 "A reply that comes while the disk is full comes whole, and is asked and paid once" = "kit: What comes while the disk is full comes whole and once"
-"Agents that begin alike at once pay one time for what they share" = "kit: Of agents that part at one place and find nothing in the cache, one writes what they share"
+"Agents that begin alike at once pay one time for what they share" = "kit: Of forks, and of new agents, that find nothing in the cache one writes what they share"
 "What is said twice with one key counts once, also while the first still waits, and takes nothing beside it down" = "story: never-lost.again"
 "Of two links of one person the newer one hears that his word stands, whichever is read last" = "story: never-lost.answered"
 
@@ -49,7 +49,7 @@
 "What is old goes by its age, and never what a person said" = "rust: what_nobody_used_goes_a_day_after_its_agent_heard_so"
 
 [strangers]
-"No key goes into what a compact keeps" = "kit: No key goes into what it keeps"
+"No key goes into what a compact keeps" = "kit: The newest work stays word for word but for a key, whatever is named"
 
 [half]
 "A call that cannot begin ends with the reason, also when its log or its thread is refused" = "shape: a job bears its name from its begin, and the fault of a start is the end of that call"
@@ -71,4 +71,4 @@
 "A red play is played again before it counts, so load makes none" = "shape: check/wall.py plays it once more"
 "Others get a furb only once its daemon, its window and an answer came" = "shape: release/ready.py plays FIRST on the program as it was packed, before it installs it"
 "The window of each kit loads and draws on the widgets of now" = "story: gets-better.windows"
-"What runs only on Linux is built and played there with each push" = ""
+"What runs only on Linux is built and played there with each push" = "shape: .github/workflows/prove.yml builds furb and plays all on both systems"

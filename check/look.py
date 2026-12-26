@@ -180,4 +180,6 @@ def main(steps):
   finally: world.end()
   return bool(bad)
 
-if __name__ == "__main__": sys.exit(main(sys.argv[1:]))
+if __name__ == "__main__":
+  sys.stdout.reconfigure(line_buffering=True)  # what it saw stands there too when a limit ends it
+  sys.exit(main(sys.argv[1:]))

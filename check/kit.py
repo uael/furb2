@@ -61,6 +61,7 @@ class Kit(engine.World):
     return (json.loads(got.stdout), None) if not got.returncode else (None, got.stderr[-2000:])
   def do_furb(self, id, line):
     try: return (self.furb(line), None) if self.furb else (None, "No daemon is here")
+    except TypeError: raise  # a stand-in that takes other words is wrong, and no refusal of furb
     except Exception as x: return None, str(x)
   def plain(self, text): return text.replace(str(self.folder.resolve()), "/room").replace(str(self.folder), "/room")  # its name holds that of whoever plays, as main
   def past(self, *what): return self.plain(super().past(*what))

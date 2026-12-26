@@ -81,9 +81,10 @@ def laws():
   for file in ("laws", "uses", "criteria"):
     held = [by for part in tomllib.loads((play.root / f"check/{file}.toml").read_text()).values() for by in part.values()]
     gone = [by for by, (how, _, words) in ((by, by.partition(": ")) for by in held) if words not in (plays if how == "story" else tests if how in ("engine", "kit", "rust") else outside.get(how, words))]
-    says.append(f"{len(held)} {file}, {held.count('')} that nothing holds yet" + f", and gone: {gone}" * bool(gone))
+    says.append(f"{len(held)} {file}, {held.count('')} that nothing holds yet" + f"\nRED: a holder is gone: {gone}" * bool(gone))
   return "\n".join(says)
 def main():
+  if "--help" in sys.argv: return print(__doc__)
   with contextlib.suppress(PermissionError): os.nice(10)  # a command of an agent stands at the lowest place already
   begun, asked, kills = time.time(), [one for one in sys.argv[1:] if one[0] != "-"], 5 * ("--kills" in sys.argv)
   last = json.loads(kept.read_text()) if (kept := play.root / "target/wall.json").exists() else {}
@@ -147,7 +148,7 @@ def main():
   for name, row in sorted(counts.items(), key=lambda one: EXPERTS.index(one[0]) if one[0] in EXPERTS else 9): print(f"{name:14}{row[0]:>6}{row[1]:>6}{row[2]:>9}")
   print(f"{'all':14}" + "".join(f"{sum(column):>{wide}}" for column, wide in zip(zip(*counts.values()), (6, 6, 9))))
   print("The longest, in seconds:", ", ".join(f"{name} {took[name]:.0f}" for name in sorted(took, key=took.get, reverse=True)[:None if part else 12]))
-  if not asked and not part: print(laws())
+  print(held := "" if asked or part and part[0] != "1" else laws())
   reds = [one for one in those if why.get(one.name)]
   for one in reds[:22]: print(f"{one.hour} {one.who} {one.name}: {why[one.name][0][:150]}")
   fcntl.flock(turn := open(kept.with_suffix(".lock"), "w"), fcntl.LOCK_EX)
@@ -156,6 +157,6 @@ def main():
   if part: (play.root / "target/took.json").write_text(json.dumps({name: round(seconds, 1) for name, seconds in took.items()}))
   if not asked and not part:
     with (play.root / "target/wall.jsonl").open("a") as file: file.write(json.dumps({"at": time.strftime("%F %T"), "kills": bool(kills), **counts}) + "\n")
-  sys.exit(bool(reds))
+  sys.exit(bool(reds) or "RED" in held)
 
 if __name__ == "__main__": main()
