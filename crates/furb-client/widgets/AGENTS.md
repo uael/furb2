@@ -9,7 +9,8 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `widgets.py` | the widgets of the talk. `screen` puts them in their order, from `top` to `foot` |
 | `work.py` | what an agent did, in the talk: a stretch of it as one row, a program with its lines, and what came of each call |
 | `input.py` | the draft, the card of a question, the foot, what he seeks, and how a window closes |
-| `views.py` | the side, `/sessions`, `/model`, `/context`, `/config`, `/kits`, `/help`, what ctrl+p finds, and the menu of the right button |
+| `context.py` | what the model reads: its panel at the side, and the page with each part of it |
+| `views.py` | the side, `/sessions`, `/model`, `/config`, `/kits`, `/help`, what ctrl+p finds, and the menu of the right button |
 
 - All files here but `kernel.py` run in one space, so a new name takes the place of an old one for all who call it: `check/hands.py` refuses a name that two files define.
 - Widgets see a copy of the names of `window.py`, without those that begin with `_`: change its lists in place, `notices[:] = ...`. A kit sees the names of `window.py` alone.
@@ -23,6 +24,8 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - A piece of a row has two parts or three: `for s, look_, *on_ in pieces(x)`. One with no press gives it to the row below it. `short()` takes the blanks in front away.
 - `text(right=.., w=9)` with nothing at its left cut `effort` to `effo`. A word that ends at the right edge stands behind a text with `grow=True`, in the `w` that `measured()` gives it.
 - A row that is one choice gets a `fill`, and lights whole. A ground that takes a press and has named rows in it gives them `on="tell NAME"`.
+- `room`, `over`, `floats` and `was` of a view are words of `screen()`, which asks each view for them: a page that counted its own rows in `self.over` lay over the talk as soon as he scrolled. Give a value of your own another name.
+- A page of more than some hundred rows draws the parts near the screen alone, as `Context.draw()`: `top` of a feed lays out all that it is given, and what stands above the screen is laid out below it once, so the way up knows its height.
 - A place that can be pressed may have no call behind it: ask first whether `view.talk.acts.get(name)` is there.
 - What shuts a list that a press opened stands below its rows that scroll.
 - Between two things of a row `me.rests` is empty for 0.2 s: what stands only under the pointer stays half a second longer.

@@ -259,13 +259,17 @@ open
 send Go
 see said
 send /context
-see the kit compact
-see what holds now
-press furb itself
-see This is the code that runs under you
-key esc
-press program reply
-see inner note'''
+press Everything
+see How to work in furb
+press Engine
+see The engine
+type compact
+see The kit compact
+key esc esc
+gone The kit compact
+press Talk
+see Whose turn it is
+see print("inner note")'''
 alone = '''client window 9 | What furb and its kits tell the agent alone is no row: he sees which file and skills it read, and at its program what woke it
 file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
 file .agents/skills/look/SKILL.md ---\nname: look\ndescription: How to look\n---\nLook twice.\n
@@ -845,7 +849,9 @@ open 120x40
 send Hello
 see heard: Hello
 send /context
-see the kit two-words'''
+press Everything
+type two-words
+see The kit two-words'''
 hand = '''client window 3 | /context names a program that he ran himself as his, and not as one of the agent
 open 120x40
 send Hello
@@ -858,7 +864,7 @@ key ctrl+y
 send More
 see heard: More
 send /context
-see furb itself
+press Talk
 see @owner ran
 gone by the hand of'''
 full = '''client window 3 | /context says how full the past is and which parts fill it, in tokens, each file once, and how much came from the cache
@@ -866,7 +872,10 @@ open
 send Hello
 see heard: Hello
 send /context
-see tokens'''
+see Everything
+see Free
+press Cache
+see Not cached'''
 changed = '''engine real 3 | When others change a file that an agent has before it, it reads the changed lines with its next message
 model t = await read("a.py", span())
 say Go
@@ -1664,6 +1673,7 @@ gone →'''
 back = '''client window 2 | One key, a side button of the mouse or a press in the top row goes back and forward over all that he opened, and esc closes each dialog
 open
 send /context
+press Everything
 see tokens
 key esc
 gone tokens'''
@@ -1678,18 +1688,41 @@ open
 send Hello
 see heard: Hello
 key f4
-see tokens
-press program
+see Everything
+press Talk
+see Whose turn it is
+press Everything
+see How to work in furb
+key esc
+gone How to work in furb
 see heard: Hello
-key esc esc
-see heard: Hello'''
+key f4
+gone Everything'''
+in-turn = '''client window 9 | What fills the context opens at its place at the side, each kind with its tokens and its share. A press on one shows all of it as it was read, a file that was read twice is one row, and a press on that shows it alone
+file prices.py def tax(price):\n  return price * 0.2\n
+model await read("prices.py", span())\nawait read("prices.py", span())\nsay("It takes a fifth")
+open 150x50
+send What does it take?
+see It takes a fifth
+send And of two?
+see heard: And of two?
+press Context
+see Free
+press Files  1
+see Largest in Files
+press prices.py  2 times
+see return price * 0.2
+key esc
+gone return price * 0.2
+press Everything
+see How to work in furb'''
 palette = '''client window 2 | One key opens the list of all that he can do, and a few letters find a command with its key, or a file
 open
 key ctrl+p
 type conte
 see /context
 key enter
-see tokens'''
+see Everything'''
 
 [reads-well]
 page = '''client window 1 | Markdown, thoughts and code are drawn as on a page, with no sign of the source, and a change in the colors of its language
@@ -2327,9 +2360,9 @@ type /cntxt
 see /context
 key enter
 wait 1
-gone tokens
+gone Everything
 key enter
-see tokens'''
+see Everything'''
 spaced = '''client window 2 | A folder with a blank in its name is one word behind a command
 $ mkdir "my room"
 open

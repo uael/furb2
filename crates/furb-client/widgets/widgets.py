@@ -297,7 +297,7 @@ cuts = state("cuts", sizes={})  # by the row of each cut, from how many tokens t
 @draws("cut")
 def shrunk(below, s):
   """From how much to how much a past came, on the row that opens to what the agent kept."""
-  if fresh_cut() is s and (all_ := filling()[1])["furb and its kits"] and (new := [s.talk.state.get("used", 0), round(sum(all_.values()))]) != cuts.sizes.get(s.key): cuts.sizes = {**cuts.sizes, s.key: new}
+  if fresh_cut() is s and (all_ := filling()[1]).get("Engine") and (new := [s.talk.state.get("used", 0), round(sum(all_.values()))]) != cuts.sizes.get(s.key): cuts.sizes = {**cuts.sizes, s.key: new}
   was, now_ = cuts.sizes.get(s.key) or (0, 0)
   s.text = f"The past went from {size(was)} to {size(now_)} tokens" if was > now_ else s.text
   return noted(below, s)

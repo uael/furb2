@@ -10,7 +10,7 @@ import ast, builtins, functools, itertools, json, os, pathlib, sys, time, types
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
 INPUT, VIEWS, PARTS, WINDOW, WORK = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work"))
-CHOOSE = "kits/choose/window.py"
+CHOOSE, CONTEXT = "kits/choose/window.py", f"{WIDGETS}/context.py"
 LAWS, compiles = [], builtins.compile
 kept = functools.lru_cache(None)(compiles)  # each hand reads the same texts, but for the one that a fault changed
 builtins.compile = lambda text, name, mode="exec", *x, **more: (kept if isinstance(text, str) and not x and not more else compiles)(text, name, mode, *x, **more)
@@ -147,7 +147,8 @@ class Hand:
       case "run" | "back" | "name" | "end": return [{"kept": {"key": key, "row": 0}}]
       case "past": return given({"in": name, "rows": [], "first": True})
       case "look": return given(self.gives.get(f"{line['kit']} {line['name']}"))
-      case _: return given(self.gives.get(do, [] if do in ("sent", "paths", "context", "models") else None))
+      case "context": return given([one for n, one in enumerate(self.gives.get(do, [])) if line.get("part") in (None, n)])
+      case _: return given(self.gives.get(do, [] if do in ("sent", "paths", "models") else None))
   def of(self, do): return [line for line in self.said if line["do"] == do]
 
 def fault(f, kits, change=()):
@@ -389,7 +390,7 @@ def guessed(hand):
 @law((PARTS, 'press("view", tip="click to open it")(lambda name: show_view(name.capitalize()))', 'press("view")(lambda name: fills("/model "))'))
 def presses(hand):
   """A press on the model opens its list, and esc leaves his draft as it was."""
-  h = hand(); h.types("a long message"); h.press("opus/high"); assert "swift" in h.page, h.page
+  h = hand(); h.types("a long message"); h.press("opus"); assert "swift" in h.page, h.page
   h.key("esc"); assert h.draft == "a long message" and "swift" not in h.page, (h.draft, h.page)
 @law((VIEWS, 'key("ctrl+p")(lambda', 'key("ctrl+1")(lambda'), (VIEWS, "one_.lit, one_.group = {n for _, places_ in each for n in places_}", "one_.lit, one_.group = set()"), (VIEWS, 'made.append(item("as typed"', '0 and made.append(item("as typed"'))
 def goes_to(hand):
@@ -421,5 +422,51 @@ def forward(hand):
   h.step(["click", "back", 1, 1]); h.rests(); assert h.own["view"].id == "main"
   h.step(["click", "ahead", 1, 1]); h.rests(); assert h.own["view"].id == "kid", h.own["view"].id
   h.step(["click", "back", 1, 1]); h.sends("stay"); h.rests(); assert "ahead" not in [on for _, on, _ in drawn(h.tree)[0]], drawn(h.tree)[0]
+
+# What fills the context.
+
+def filled(hand, wide=150):
+  """A window on a session that read some files, whose context stands open: at the side, or as a page where there is no side."""
+  h = hand(wide=wide, high=60)
+  read_ = lambda n, path, code: {"name": f"read{n}", "text": f"{path}, 2 of 2 lines\n{code}"}
+  parts = [{"name": "furb", "text": json.dumps("Work in small steps.") + "\nclass Engine: pass"}, {"name": "first", "text": "/home/ada/room/AGENTS.md\nEach price is in cents."}, {"name": "@ada", "text": "Repair the total"}, {"name": "program reply1", "text": "await read(\"src/cart.py\")"},
+    *(read_(n, "src/cart.py", f"def total{n}(items):\n  return {n}") for n in (2, 3, 4)), read_(5, "src/tax.py", "def tax(price):\n  return 7" + " # by country" * 20), {"name": "bash6", "text": "$ pytest\n12 passed"}]
+  h.gives["context"] = [{"head": one["text"].split("\n")[0][:120], "size": len(one["text"])} | one for one in parts]
+  h.state(used=20000, cached=15000); h.key("f4"); h.rests()
+  return h
+def looks_of(h, on): return [look for row in drawn(h.tree) for _, word, look in row if word == on]
+
+@law((CONTEXT, "*(panel(wide) if open_ else [])", "*[]"), (CONTEXT, "rows += paid + [", "rows += paid or ["))
+def unfolds(hand):
+  """The context opens in its place at the side, above its own row, and a press on its switch or on it again moves no row that stands under the pointer."""
+  h = filled(hand); at = lambda word: next((n for n, row in enumerate(h.page.split("\n")) if word in row), -1)
+  assert all(word in h.page for word in ("Everything", "Engine", "Memory files  1", "Files  2", "Free")) and at("Kind") < at("Context ▾") == at("no price known") - 2, h.page
+  far = at("Context ▾") - at("Kind"); h.press("Cache"); assert "From the cache" in h.page and at("Context ▾") - at("Kind") == far, h.page
+  h.press("Context ▾"); assert "Kind" not in h.page and at("Context ▸") == at("no price known") - 2, h.page
+
+@law((CONTEXT, 'v.opens("") if kind else v.ends()', "None"), (CONTEXT, '(kind, "bold" if on_ else "")', '(kind, "")'), (CONTEXT, "some = [p for p in all_ if self.kind in", "some = [p for p in all_ if '' in"))
+def turns(hand):
+  """A press on a kind shows all of that kind in the place of the talk, with its row lit. The same press again leads to everything, and then to the talk."""
+  h = filled(hand); h.says("It holds"); h.press("Results"); h.rests()
+  assert "12 passed" in h.page and "Repair the total" not in h.page and "bold" in looks_of(h, "kind Results") and "Largest in Results" in h.page, h.page
+  h.press("Results", 1); h.rests(); assert "Repair the total" in h.page and "12 passed" in h.page and "bold" not in looks_of(h, "kind Results"), h.page
+  h.press("Everything", 1); h.rests(); assert "It holds" in h.page and "12 passed" not in h.page, h.page
+
+@law((CONTEXT, "[:6], key=lambda p: p.at)", "[:6], key=lambda p: -p.tokens)"), (CONTEXT, '(p.kind, p.title) if p.kind == "Files" else p.at', "p.at"), (CONTEXT, "(lambda: self.opens(part=then.at)) if then else self.steps", "self.steps"), (CONTEXT, "self.kind, self.sought, self.at, self.hid = self.came;", "self.kind = '';"))
+def one_file(hand):
+  """A file that was read three times is one row, a press opens each reading of it below one name, tab goes to the next one, and esc back to where he was."""
+  h = filled(hand); h.press("Files"); h.rests(); assert h.page.count("src/cart.py  3 times") == 1 and "total2" not in h.page, h.page
+  assert [said for row in drawn(h.tree) for said, *_ in row if said[:4] == "src/"] == ["src/cart.py"] * 2 + ["src/tax.py"] * 2, h.page
+  h.press("src/cart.py  3 times"); h.rests(); assert all(f"total{n}" in h.page for n in (2, 3, 4)) and "def tax" not in h.page and "Next  src/tax.py" in h.page, h.page
+  h.key("tab"); h.rests(); assert "def tax" in h.page and "total2" not in h.page, h.page
+  h.key("esc"); h.rests(); assert "3 times" in h.page and "def tax" not in h.page and "Output of a program" not in h.page, h.page
+
+@law((CONTEXT, 'if not breadth() and not alone_: made_.append', 'if 0: made_.append'), (CONTEXT, 'elif self.sought: self.sought, self.at, self.hid = "", 0, 0', 'elif 0: pass'))
+def narrow(hand):
+  """In a narrow window the page begins with the same rows as the side of a wide one, letters find a part by what it says, and esc takes one step back at a time."""
+  h = filled(hand, 70); assert "Kind" in h.page and "Files  2" in h.page and "Work in small steps." in h.page, h.page
+  h.types("tax"); h.rests(); assert "def tax" in h.page and "Repair the total" not in h.page, h.page
+  h.key("esc"); h.rests(); assert "Repair the total" in h.page, h.page
+  h.key("esc"); h.rests(); assert "Kind" not in h.page, h.page
 
 if __name__ == "__main__": prove()

@@ -71,7 +71,7 @@ def counted(those):
 @draws("sessions")
 def _(below, wide):
   """The sessions of this project, then those of his others. How many work, wait and ask him stands in the head, and those that are paused elsewhere are one row."""
-  those, others, fit = near(), afar(), max(4, me.height - 22)
+  those, others, fit = near(), afar(), max(4, me.height - (42 if reads.open else 22))
   awake = [s for s in others if s["does"] != "paused"]
   all_, held_ = len(those) + len(awake), len(others) - len(awake)
   head = text(("Sessions", "bold"), *counted([*[s for s, _ in those], *awake]), right=(keyed("ctrl+b"), "faint", "key ctrl+b"), cut=True, on="view sessions")
@@ -113,16 +113,13 @@ def _(below, wide):
 def _(below):
   """What stands at the right of a wide window."""
   if not (wide := breadth()): return None
-  s, inner = view.talk.state, breadth() - 4
-  all_ = filling()[1]
-  used, whole_ = sum(all_.values()), most_()
+  inner = breadth() - 4
+  context, accounts_ = show("filling", inner), show("accounts", inner)
   above_ = [show("sessions", inner), show("work", inner)]
-  kinds = [text(("■ ", KINDS[kind]), (kind, "dim"), right=(size(n), "faint"), on="view context") for kind, n in all_.items() if n >= 1]
-  accounts_ = show("accounts", inner)
-  if me.height - 6 < sum(tall(x, inner) for x in (*above_, accounts_, *kinds) if x): kinds.clear()  # what fills it stands there while there is room
-  return column(*above_, column(grow=True), accounts_,
-    text(("Context", "bold"), (" ▸", "faint"), right=[(size(used) if used or whole_ else "", "dim"), (f" of {size(whole_)}" if whole_ else "", "faint")], on="view context"), text(*context_bar(inner), on="view context"), *kinds,
-    text((f"${s['cost']:,.2f}" if s.get("cost") else "", "faint", "orders /usage"), right=(short(s.get("model", ""), 18), "faint", "view model"), cut=True), w=wide, left=2, inset=2)
+  room_ = lambda *those: me.height > sum(tall(x, inner) for x in those if x)
+  if not room_(*above_, accounts_, context): above_ = above_[:1]  # an open context needs the height
+  if not room_(*above_, accounts_, context): accounts_ = None
+  return column(*above_, column(grow=True), accounts_, context, w=wide, left=2, inset=2)
 @key("ctrl+b")
 def _():
   """Show or hide what stands beside the talk."""
@@ -358,105 +355,6 @@ def model_(name: "model" = ""):
   """Change the model, and how much it thinks."""
   takes_model(name) if name else show_view("Model")
 key("f2")(model_)
-
-# What fills the context.
-
-KINDS = {"What people said": "you", "Programs": "keyword", "Thinking and images": "warn", "What came of them": "good", "Files": "number", "Skills": "rose", "furb and its kits": "faint"}
-def kind_of(name):
-  first = name.split(" ")[0]
-  if first[:1] == "@" or first in (s["name"] for s in stands.values()): return "What people said"
-  return {"program": "Programs", "by": "Programs", "skill": "Skills"}.get(first) or ("What came of them" if re.fullmatch(r"[a-z_]+\d+", first) else "Files" if "/" in name or re.search(r"\.\w+$", name) else "furb and its kits")
-was_full = types.SimpleNamespace(at=None)
-def filling():
-  """What the model read last, as [its place, its name, its kind, its tokens, its first words], and how much each kind has. Three letters are about a token. What the parts leave of the whole no text shows: what the model thought, and the images."""
-  now_ = view.id, view.talk.state.get("used"), view.talk.state.get("read")
-  parts = []
-  for n, p in enumerate(given("context", 1 << 30 if now_ == was_full.at else 0) or []):
-    name, head = part_named(p["name"], p.get("head", ""))
-    parts.append([n, name, kind_of(p["name"] if re.match("program |by the hand of ", p["name"]) else name), p["size"] / 3, head])
-  if me.linked: was_full.at = now_
-  used, told_ = view.talk.state.get("used", 0), sum(p[3] for p in parts)
-  if used and told_ > used: parts = [[*p[:3], p[3] * used / told_, p[4]] for p in parts]
-  all_ = dict.fromkeys(KINDS, 0)
-  for _, _, kind, n, _ in parts: all_[kind] += n
-  all_["Thinking and images"] = max(0, used - told_)
-  if cut_ := fresh_cut():
-    parts = [p for p in parts if p[2] in STAYS and p[1] not in ("what holds now", "fault")] + [[-1, "what it kept", "What came of them", len(cut_.more) / 3, short(cut_.more, 120), cut_.more]]
-    all_ = {kind: n if kind in STAYS else 0 for kind, n in all_.items()} | {"What came of them": len(cut_.more) / 3}
-  return parts, all_
-STAYS = ("What people said", "furb and its kits")
-def fresh_cut():
-  """The cut of the past after which no reply was asked yet: what the last one read is gone by then."""
-  for x in reversed(view.talk.log):
-    if x.row <= view.talk.state.get("read", 0): return None
-    if isinstance(x, Said) and x.sort == "cut": return x
-def most_():
-  """How many tokens the past can hold: the last reply said it, and before the first one the list of models."""
-  s = view.talk.state
-  return s.get("window") or next((m["window"] for m in given("models", 600) or [] if m["name"] == model_now()[0]), 0) if s.get("model") else 0
-def context_bar(wide):
-  _, all_ = filling()
-  return bar([(n, KINDS[kind]) for kind, n in all_.items()], wide, most_() or max(200_000, sum(all_.values())))
-@draws("filled")
-def _(below):
-  """How full the past is, in the row under the input of a window with no side."""
-  used = sum(filling()[1].values())
-  return [("  ", ""), *[(*one_, "view context") for one_ in context_bar(8)], (f" {used / most_():.0%}" if most_() else f" {size(used)}", "dim", "view context")]
-def part_named(name, head):
-  """What a part of the past is, and its first words. What came before the first reply has one name, and its text says whose it is."""
-  if by_ := re.match(r"by the hand of (\S+), not yours", name): return f"{by_[1]} ran", re.sub(r"^# @\S+(?:\\n|\s)*", "", head).partition("\\n")[0]
-  if name != "first": return {"furb": "furb itself", "turn": "what holds now", "program first": "ran at the start"}.get(name, "the " * (name[:4] == "kit ") + name), head.strip("'\"").partition("\\n")[0]
-  if of_ := re.match(r'"""([\w-]+): ?(.*)', head): return f"the kit {of_[1]}", of_[2].rstrip('"')
-  return (head, "") if re.fullmatch(r"\S*/\S+", head) else ("at the start", head)
-class Context(Sheet):
-  kind, empty, opens = "", "Nothing yet: the model reads this at its first reply", -1
-  heads = property(lambda self: len(KINDS) + 3 if me.height > 34 else 3)
-  def head(self):
-    s, (parts, all_) = view.talk.state, filling()
-    used, whole_, cached = sum(all_.values()), most_(), 0 if fresh_cut() else s.get("cached", 0)
-    kinds = [text(("■ ", KINDS[kind]), (kind, "bold" if kind == self.kind else ""), right=(f"  {size(n)}", "dim"), on=f"kind {kind}", w=min(40, me.width - 8)) for kind, n in all_.items() if n >= 1]
-    return column(text(("Context", "bold"), (f"  {size(used)}" + f" of {size(whole_)}" * bool(whole_) + " tokens", ""), (f"  {used / whole_:.0%}" if whole_ else "", "dim"), (f"  {cached / used:.0%} of it from the cache" if cached and used else "", "dim"), (f"  “{self.sought}”" * bool(self.sought), "accent"), left=2, cut=True),
-      box(column(text(*context_bar(min(100, me.width - 8))), *kinds * (me.height > 34), show("context", me.width - 8)), edge="none", left=2))
-  def row(self, n, name, kind, tokens, head="", said=None):
-    return item(str(n), [("■ ", KINDS[kind]), (name, ""), (f"  {unmarked(head)}", "dim")], (size(max(1, tokens)), "dim"), [("enter", "read it", lambda: show_view("Part", number=n, title=name, said=said)), ("tab", "one kind", self.steps)], find=f"{kind} {head}")
-  def rows(self):
-    """In the order in which the model reads them: each past that became shorter, what the last reply read, and what came since."""
-    s, late, cut_ = view.talk.state, [], fresh_cut()
-    for x in view.talk.log:
-      if x.row <= (cut_.row if cut_ else s.get("read", 0)): continue
-      if isinstance(x, Act): late += [(f"program {x.name}", x.code)] + [(f"from {x.name}", x.printed)] * bool(x.printed)
-      elif x.sort == "talk" and not x.own: late.append((x.who, x.text))
-    pasts = [] if self.kind else [item(f"past {row_}", [icon("back"), (f"the past until {clock(at)}", "")], does=[("enter", "go there", lambda row_=row_: jumps(row_))]) for row_, at in s.get("cuts") or []]
-    now_ = [self.row(*p) for p in filling()[0] if self.kind in ("", p[2])]
-    next_ = [self.row(f"late {n}", name, kind_of(name), len(said) / 3, short(said, 120), said) for n, (name, said) in enumerate(late) if self.kind in ("", kind_of(name))]
-    return [item("", ("Before", "bold")), *pasts] * bool(pasts) + [item("", ("What stays of it" if cut_ else "What the last reply read", "bold"))] * bool(pasts or next_) + now_ + [item("", ("Comes with the next reply", "bold")), *next_] * bool(next_)
-  def steps(self):
-    those = ["", *(kind for kind in KINDS if any(p[2] == kind for p in filling()[0]))]
-    self.kind = those[(those.index(self.kind) + 1) % len(those)] if self.kind in those else ""
-  def ends(self):
-    if self.kind and not self.sought: self.kind = ""
-    else: super().ends()
-def jumps(row_):
-  """Show the talk at a row of the log, however old it is."""
-  keys.on = ""
-  if any(key_of(one_) == str(row_) for one_ in page()): place.key, place.skip = str(row_), 0
-  elif not view.talk.whole: older(row_, lambda: jumps(row_))
-@press("kind", tip="click to see these alone")
-def _(name): (v := one("Context")).kind = "" if v.kind == name else name
-class Part(Page):
-  """One part of what the model read, whole."""
-  number, said = 0, None
-  def body(self):
-    got = [{"text": self.said}] if self.said is not None else given("context", 1e9, part=self.number)
-    if got is None: return [text(*shine("loading", "dim"))]
-    said = got[0].get("text", "").rstrip() if got else "It is no part of the past any more"
-    return [fenced(said, "py")] if kind_of(self.title) == "Programs" else [markdown(said)] if kind_of(self.title) == "What people said" else [text((line, "")) for line in plain(said).split("\n")]
-  def ends(self): keys.on = "Context"
-@command
-def context_():
-  """What fills the context, and all that the model was given."""
-  show_view("Context")
-key("f4")(context_)
 
 # The settings and the kits.
 
