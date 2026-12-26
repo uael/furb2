@@ -323,7 +323,7 @@ def cut_of(s):
   if s.to != "itself": return None
   rest = sorted((x for x in s.talk.log if isinstance(x, Said) and x.row >= s.row and (x.sort == "cut" or x.own and x.to == "itself")), key=lambda x: x.row)
   gave_, cut_ = (next((x for x in rest if (x.sort == "cut") == one_), None) for one_ in (False, True))
-  return cut_ if gave_ and cut_ and gave_.row < cut_.row and (gave_.left or short(cut_.more, 60)[:-1] in short(gave_.text, 9000)) else None
+  return cut_ if gave_ and cut_ and gave_.row < cut_.row and (gave_.left or any(x.strip() and x in cut_.more for x in gave_.text.splitlines())) else None
 @draws("talk")
 def talk(below, s):
   """A message: of a person on a plate, of the agent as it is, and between agents as one row."""

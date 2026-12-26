@@ -491,6 +491,14 @@ def offers(hand):
   at("Ran make"); h.press("Copy the command"); assert any("bWFrZQ" in json.dumps(did) for did in h.did), h.did
   at("@src/a.py"); h.press("Add it to my message"); assert h.draft == "@src/a.py ", h.draft
 
+@law((PARTS, 'any(x.strip() and x in cut_.more for x in gave_.text.splitlines())', 'gave_.text == cut_.more'))
+def one_cut(hand):
+  """What an agent asks itself before a cut of its past, and what it answers, is the row of that cut alone, whatever the kit writes around the answer. An answer that no cut followed stays."""
+  h = hand(); h.says("Shorten it", who="@ada"); gives = lambda n, said: (h.makes("said", who=f"ask{n}", about="", text="What stays?", ask=f"ask{n}"), h.tells(), h.makes("call", name="answer#", kind="answer", by="", line=None, words=[f"ask{n}", said]), h.tells())
+  gives(41, "keep: first\nThe doors are red"); h.makes("cut", text="What people said is done.\nThe doors are red"); h.tells(); h.rests()
+  assert "past was cut" in h.page and "What stays" not in h.page and "The doors" not in h.page, h.page
+  gives(42, "The roof is blue"); h.rests(); assert "The roof is blue" in h.page, h.page
+
 @law((PARTS, 'word_ = [f"{icon(', 'word_ = [f"{str('), (PARTS, 'lead=("── ", "line")', 'lead="   "'))
 def signed(hand):
   """The name of a session in a message has the sign of one, and a press goes there. Where a past was cut a line goes across the page, and opens to what the agent kept."""
