@@ -2198,7 +2198,13 @@ gone hi over the input
 type Still here
 key enter
 see heard: Still here'''
-asks = '''tui model 9 | He asks for a part in his own words, and a real model makes it in the open window within a minute'''
+asks = '''tui model 9 | He asks for a part in his own words, and a real model makes it in the open window within a minute
+open 120x40
+type I want to see in the last row of this window how many letters my draft has, as in `7 letters`. Make a kit for it and turn it on.
+key enter
+see turn it on
+type abcde
+see/90 5 letters'''
 where = '''core real 9 | A kit can be for one session, a project or the person, from any folder, and a change of its file acts at once
 file ../h/kits/hi/kit.toml title = "Hi"\nabout = "Greets"\ndefault = true\n
 file ../h/kits/hi/agent.py def hi():\n  "Greets."\n  say("the first hello")\n
@@ -2437,7 +2443,12 @@ gone Hi there
 gone pause()'''
 invite = '''invite real 9 | /invite lets somebody in with the rights that he names'''
 hangs = '''discussions window 9 | A talk can hang on a place in the code or on a call'''
-machine = '''daemon real 9 | He begins and reaches a session on another machine'''
+machine = '''daemon real 9 | He begins and reaches a session on another machine
+file ../u/bin/ssh #!/bin/sh\nwhile test "$1" != --; do shift; done\ntest "$2" = box || { echo "no machine is named $2" >&2; exit 255; }\nunset FURB_AT\nexport FURB_HOME="$(cd "$(dirname "$0")/../../h2" && pwd)"\nexec sh -c "$3"\n
+$ chmod +x ../u/bin/ssh; mkdir ../h2; cp ../h/furb.toml ../h2; export PATH="$P/../u/bin:$PATH"; furb --at box begin far --in "$P"; furb --at box ask far "What is it?"; furb --at nowhere sessions; furb say far "Anybody here?"
+see heard: What is it?
+see no furb answers at nowhere: no machine is named nowhere
+see no session is named "far"'''
 remote = '''tailnet real 9 | /remote opens the way for his devices, a code on the screen lets one in, a press ends one, and no port is open to the world'''
 voice = '''voice model 9 | He talks with a session from his phone, is answered at once, can cut in, and only his voice counts'''
 
