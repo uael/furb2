@@ -2666,6 +2666,10 @@ say Hello
 state/60 heard: Hello
 $ ls -ld ../h
 see drwx------'''
+shown = '''dx real 9 | What he shares of furb holds no key, no path of his home and no word of his machine: such a push is refused, and says where
+$ python3 -B $R/check/public.py
+see exit 0
+gone FAULT'''
 
 [looks-inside]
 
