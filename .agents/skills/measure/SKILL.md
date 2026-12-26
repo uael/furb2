@@ -25,6 +25,7 @@ Take the largest real case and ten times that, not the case on your desk. A sess
 | What one thread of a living program does with its time, and who asks for it | `python3 .agents/skills/measure/loop.py <pid> 20`. A wait for the disk counts too: 12% of the loop of a session was one `fstat`, asked again at each round |
 | Which single calls held that thread, for how long and who asked | `python3 .agents/skills/measure/stands.py <pid> 30`, when somebody waits now and then and each share is small |
 | How long the largest session takes to open | `check/year.py --disk 14` |
+| Whether the work goes better than yesterday: the wait for a wish, what a person came back to, repairs, tokens of a commit, and the whole with each kit beside it | `uv run -q .agents/skills/measure/day.py` counts once and says only what got worse, `--show` each day |
 | How long a change takes from its last word into main | Nothing counts it yet. `old:xtask/check/landed.py` did |
 | What a real task costs and how long it takes, against other harnesses | `old:xtask/bench/bench.py`, below |
 
