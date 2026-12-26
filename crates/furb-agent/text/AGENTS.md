@@ -9,8 +9,8 @@ Each line here is paid at each reply of each agent of everybody who uses furb. L
 
 - The text of the tree runs in each play of everyone at once. So write a change of `engine.py` or of the kernel in one go, and prove it at once: `check/engine.py` plays each law and its fault, then makes `engine.min.py` anew and plays the laws and random walks on that. It ends with 1 when that file is new, so run it once more.
 - A fault that no scene sees is `BLIND`, and no walk seeks it: write its scene below an `@law(text, old, new)`. One whose line is gone ends the run there. Then play the `check.py` of each kit whose text or doors changed.
-- Look at the bounds before the commit, and take lines out of the part that you change, by a simpler idea.
-- **A new text takes what an older one packed.** `pack()` of the kernel gives the past, the asks, the news, what is held, the open calls and each name, and `unpack()` of the newer text takes them at the next compact. So a field whose form changes takes a new name, with its default, and a Text or a call that was packed with other values must still open. No name is taken for granted before `begin`. A kit reads what crossed by `vars(me).update({..} | vars(me))`.
+- Look at the bounds before the commit, and take lines out of the part that you change, by a simpler idea. A docstring whose words stand in `kits/README.md` too goes first, since only who writes a kit needs it.
+- **A new text takes what an older one packed.** `pack()` of the kernel gives the past, the asks, the news, what is held, the open calls and each name, and `unpack()` of the newer text takes them at the next compact. So a field whose form changes takes a new name, with its default, and a Text or a call that was packed with other values must still open. No name is taken for granted before `begin`. A kit reads what crossed by `vars(me).update({..} | vars(me))`. What cannot be taken raises in the step of `begin`: what becomes of the session then only a play on the real program shows, since the daemon decides it.
 - What stands before the ask of an agent is the same for all that begin there: one number of a row, one name or one time in it costs each 15,000 to 38,000 tokens. The story `many-agents.alike` holds it.
 - A new form of what an agent writes and Rust reads comes in three steps: the program takes both, the texts change, the program refuses the old one by the new one.
 - The text of the engine and of the kits that are on for all goes out together, since each open agent pays its whole past again for it.
@@ -30,7 +30,7 @@ Each line here is paid at each reply of each agent of everybody who uses furb. L
 - A new event, name or word of a call, or one that goes, also changes `needs.md` for the host and `kits/README.md` for a kit: they hold every door, and no check compares them with the code.
 - Seek a new private name first, `git grep -nw _name -- crates/furb-agent kits`: a second `_news` hid the first.
 - A timer that starts an `async def` changes its state in the callback itself: what came between that and its first line had set the state anew.
-- What computes in the product of its input, as `difflib`, uses up a step on one long table. In the furb before `_matcher()` bounded it. Here `Text.replace()` and the kit memory take it as it is.
+- What computes in the product of its input, as `difflib`, uses up a step on one long table. `Text.replace()` and the kit memory take it as it is.
 
 ## The wall
 
