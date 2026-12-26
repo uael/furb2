@@ -67,7 +67,7 @@ def inside(): return "DOOR" in os.environ and (not MAC or ctypes.CDLL(None).sand
 def folder(begins):
   """A new folder, with a name as short as those of a person: a long one broke the rows in which a play looks for a word."""
   while True:
-    with contextlib.suppress(FileExistsError): os.mkdir(at := f"{begins}{random.randrange(4096):03x}", 0o700); return at
+    with contextlib.suppress(FileExistsError): os.mkdir(at := f"{begins}{random.randrange(256):02x}", 0o700); return at
 
 def enters(*command):
   """Goes behind the door with this command, which keeps the number of this process."""
