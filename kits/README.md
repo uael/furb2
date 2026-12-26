@@ -30,7 +30,7 @@ default = 60
 about = "How long a watch waits before its next run"
 ```
 
-`/config` shows the value with its unit, so the title names none. A type of `seconds` says `1 minute` by itself. For a number write `words = { "0" = "no bound", "*" = "* tokens" }`: the words for a value, with `*` for each other one, and he can type them too.
+`/config` shows the value with its unit, so the title names none: `seconds` says `1 minute` by itself. For a number write `words = { "0" = "no bound", "*" = "* tokens" }`: the words for a value, with `*` for each other one, and he can type them too.
 
 `kits/watch/agent.py`
 
@@ -193,7 +193,7 @@ class Branches(Sheet):
 
 def goes(name):
   keys.on = ""
-  run("await bash({line}, show=span())", line=("git", "switch", name))
+  run("await bash({line}, show=span())", line=("git", "switch", name), says=f"/branches {name}")
 
 @command
 def branches(name: "branch" = ""):
@@ -209,8 +209,8 @@ key("f6")(lambda: show_view("Branches"))
 
 | Door | What the function below it does |
 |---|---|
-| `@draws("top")` | `f(below, *x)` gives what stands in that part, and `below()` is what stands there without you. The parts are below |
-| `class Mine(Sheet)` | a list in the place of the talk: `rows()` gives each `item()`. Arrows, a search by typing and esc are there already. `show_view("Mine")` opens it. `item(name, left, right, does, below=.., find=..)` has rows that show while he stands on it, and more words by which he finds it. `over = True` lays it over the talk, and `hint` is what its search says before he types. `self.asks("New name?", then, text=name)` asks a text there, `those=[(value, words)]` one of some, `hidden=True` a key |
+| `@draws("top")` | `f(below, *x)` gives what stands in that part, and `below()` is what stands there without you |
+| `class Mine(Sheet)` | a list in the place of the talk: `rows()` gives each `item()`. Arrows, esc and a search by typing are there. `show_view("Mine")` opens it. `item(name, left, right, does, below=.., find=..)` has rows that show while he stands on it, and more words by which he finds it. A press on it does what enter does. With `reads = True` it only opens `below`, where there is one: for each list whose first act changes something. `over = True` lays it over the talk, and `hint` is what its search says before he types. `self.asks("New name?", then, text=name)` asks a text there, `those=[(value, words)]` one of some, `hidden=True` a key |
 | `class Mine(Page)` | one long thing that scrolls: `body()` gives its widgets from the top |
 | `class Mine(View)` | rows over the input that stand as long as `stands()` says so. `draw()` gives them, `keys()` its keys while it has them, by `keys.on = "Mine"` |
 | `@command` | `def name(words)` is `/name`, and its docstring the line in the list. A kind in quotes as its type completes a word, as in `agent.py` |
@@ -220,7 +220,7 @@ key("f6")(lambda: show_view("Branches"))
 | `@key("f6")` | a key that nothing else takes at that moment. `/help` shows its docstring |
 | `@on("row")` | `f(talk, row)` hears each row of a session. Also `"view"` when he goes to another session, `"says"` with his words, where True takes them from the agent, `"strikes"` with each key as `f(name, said)`, where True takes it from the view and `said` can hold several signs that he typed fast, and each kind of `Told` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs), as `"notes"` or `"state"` |
 
-A function that raises shows as one line with its place in your file, and what stood below it stands in. A name that the window has already, as `changed`, comes to yours first for every place that bears it: take one of your own, or give `False` for what is not yours. A press and a key do the same thing by one function, and each thing has both.
+A function that raises shows as one line with its place in your file, and what stood below it stands in. A name that the window has already, as `changed`, comes to yours first for every place that bears it: take one of your own, or give `False` for what is not yours. Each thing has a press and a key, by one function.
 
 ## The parts
 
@@ -230,11 +230,11 @@ A function that raises shows as one line with its place in your file, and what s
 | `hints` | the keys in the foot, each as `(key, what it does)`: `[*below(), ("f6", "branches")]`. Where there is no room, yours are left out first |
 | `standing` | the pieces at the left of the foot, which say how the session stands: `[*below(), ("  3 open", "dim")]` |
 | `work, wide` | rows of the side below the sessions, for what goes on, as a list of tasks. With nothing to tell give `below()` |
-| `session, s` | the pieces behind the name of a session in each list, as `[*below(), ("  red", "dim")]` |
+| `session, s` | the pieces behind the name of a session in each list |
 | `marks, s` | the pieces at the right end of his message `s`, as what became of it: `[("done", "dim", "branch"), *below()]` |
 | `elsewhere` | sessions that another daemon has, for the list of all: `[*below(), {"machine": "box", "why": "away", "sessions": []}]`, each session as in `stands`. Enter opens one by `furb --at box ID` |
 | `context, wide` | rows in `/context` under the bar |
-| `model` | the pieces behind the name of the model under his input: `[*below(), ("  plan", "accent", "plan")]` |
+| `model` | the pieces behind the name of the model under his input |
 | `question, q, n` | the card of a question that waits. What your agent gave as `form` is in `q.form`. Its parts are `asked, q`, the text, and `choices, q`, the answers |
 | `questions` | the questions to him, in their order: the first is on the card, and one that you leave out waits elsewhere |
 | `gave search, b` | what came of a call of your kind `search`, at the right end of its row: `("3 found", "dim")`, or several such pieces |
@@ -263,10 +263,10 @@ Your names are those of [`window.py`](../crates/furb-client/widgets/window.py), 
 | `settings` | the values of your kit |
 | `look("branch", "branches", folder)` | what that function in your `look.py` gives, asked anew each 10 seconds while it shows. `None` before the first answer |
 | `given("paths", word="src")` | the same for each line of the protocol that reads |
-| `run("stop({name})", name=x)` | a program in the session in his name, only from a key or a press. Each value stands there as Python writes it, and a tuple as a command line with each word quoted. Never build a program from a text yourself: the name of a branch or of a file can hold code |
+| `run("stop({name})", name=x)` | a program in the session in his name, only from a key or a press. Each value stands there as Python writes it, and a tuple as a command line with each word quoted. Build none from a text yourself: the name of a branch can hold code. `says="Stop the build"` stands in the talk for the code, which he never wrote |
 | `send("begin", "", folder=.., name=..)` | each other line. With `then=f`, `f(value, why)` gets the answer, and may speak for him when a press of his began it |
 | `Program("hear.py", heard, "word")` | a program of your kit where he sits, for what only that machine has, as a microphone. Each side writes one JSON to a line: `.say(at=1)`, `.end()`, and `heard(line)`, with `None` at its end and the reason in `.why` |
-| `emit("finished", talk, row, at, "branch red", title, result, sign)` | what he asked for ended, or stands open again, as `row` says: his talk tells it in place of its older row, with `result` as what he can try now and the press `branch red`. `sign` is `done`, `asks` for his look, `drop` or `todo`. What ended while he was away stands together |
+| `emit("finished", talk, row, at, "branch red", title, result, sign)` | what he asked for ended, or stands open again, as `row` says: his talk tells it in place of its older row, with `result` as what he can try now and the press `branch red`. `sign` is `done`, `asks` for his look, `drop` or `todo` |
 | `note("branch.pins", [..])` | what your kit keeps for him: each window of his has it in `me.notes`, also after a restart |
 | `state("mine", open=False)` | an object that stays with the view of this session, also after a restart |
 | `notice("copied")`, `copy(text)`, `again(1)` | a line for some seconds, his clipboard, and one more frame in a second |
@@ -277,7 +277,7 @@ Your names are those of [`window.py`](../crates/furb-client/widgets/window.py), 
 uv run -q --no-project -p 3.14 --with pyte --with pillow python -B check/look.py kits/branch 'open 120x24' 'wait 1' look 'type /branches' 'key enter' 'wait 1' 'png /tmp/a.png'
 ```
 
-It opens the real window on the real furb with your kit on, does each step of [`check/play.py`](../check/play.py), and prints the screen at each `look` and at the end. `png` draws it as a person sees it: look at that image before you call a view good, and at `open 70x28` too.
+It opens the real window with your kit on, does each step of [`check/play.py`](../check/play.py), and prints the screen at each `look` and at the end. `png` draws it as a person sees it: look at that image before you call a view good, and at `open 70x28` too.
 
 The same steps are a law of your window in `check.py`, with a fault for which it must break:
 
