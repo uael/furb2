@@ -381,6 +381,34 @@ def _():
   w.say("More", "@ada")
   assert w.last() != thinks and thinks not in w.sent[-1][1] and w.replies() == 1
 
+@law("What stands in the past already is named, and not given again", "if there else shorten(text)", "if 0 else shorten(text)")
+def _():
+  w, id = start()
+  w.file = "x = 1\n" * 200
+  w.part(id, "t = await read('a.py', span())\nprint(t)\n")
+  w.done("read")
+  assert w.past().count("x = 1\n" * 150) == 1 and f"It stands in {id} already" in w.past(id)
+  w.step("run", "print('x = 1\\n' * 200)\n")
+  assert w.past().count("x = 1\n" * 150) == 2, "a person reads the answer to his own command whole"
+
+@law("What show picked is told once, also where nothing takes the value", "and what.shown", "and 0")
+def _():
+  w, id = start()
+  w.part(id, "await read('a.py', span())\n")
+  w.done("read")
+  w.part(id, "bash('make', show=span())\n")
+  w.done()
+  w.wrote(id, "1\n")
+  assert "x = 1" in w.past() and "a.py, 2 lines" not in w.past() and w.past().count("make ran") == 1
+
+@law("A kit that loads again as it was tells nothing", "if new != old: tell(", "tell(")
+def _():
+  w, _ = start()
+  w.load("web", KITS["web"])
+  assert not w.past("kit web")
+  w.load("web", KITS["web"].replace("Read a page.", "Read a whole page."))
+  assert "whole page" in w.past("kit web")
+
 @law("Replies with nothing new end in a question", "me.idle % 4 == 0", "0")
 def _():
   w, _ = start()

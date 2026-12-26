@@ -14,7 +14,7 @@ def whole(w):
   w.born()
   w.say("Hello")
   w.settle()
-  assert w.past().count("The end of AGENTS.md") == w.past().count("The end of CLAUDE.md") == 1 and "is left out here" not in w.past(), len(w.past())
+  assert w.past().count("The end of AGENTS.md") == w.past().count("The end of CLAUDE.md") == 1 and "is left out here" not in w.past() and "already" not in w.past(), len(w.past())
 
 def refuses(w):
   """The first write in a folder is refused once, with the rules of the nearest folder"""

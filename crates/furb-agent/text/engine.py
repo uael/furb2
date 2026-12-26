@@ -26,6 +26,7 @@ class Refused(Exception): pass
 
 class Text(str):
   """A str with its path. Each change gives a new Text for write()."""
+  shown = False  # whether you read just now what show picked of it
   def __new__(cls, path, text="", disk=None, *_):
     self = super().__new__(cls, text)
     self.path, self.disk = path, text if disk is None else disk
@@ -70,7 +71,6 @@ def defined(*names):
 
 class Out(Text):
   """What a command wrote, stderr too, with its exit code."""
-  shown = False  # you read what show picked of it, so its name is enough
   code = property(lambda self: self.disk)
   def __repr__(self): return super().__repr__() if self.shown else f"{self.path}\n{shorten(self, 4000) or 'It wrote nothing'}"
 
@@ -180,7 +180,12 @@ def shorten(text, most=40000):
   return text if len(text) <= most else f"{text[:half]}\n[Of {len(text)} characters [{half}:{-half}] is left out here]\n{text[-half:]}"
 
 def tell(who, what, by=""):
-  text = shorten(repr(what) if isinstance(what, Text) else str(what))
+  if isinstance(what, Text) and what.shown:  # you read what its show picked
+    what.shown = False
+    return
+  text = repr(what) if isinstance(what, Text) else str(what)
+  there = [name for name, t in history if text[500:] and by != "reply" and who[:3] != "run" and text.strip() in t]
+  text = f"It stands in {there[-1]} already" if there else shorten(text)
   history.append([who, text])
   if (by or who)[:5] == "reply": news.add(who)
   bare = re.sub(r"\d", "", text)  # a number that grows is nothing new
@@ -207,9 +212,11 @@ def load(name, code="", **given):
   for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
   for t in asyncio.all_tasks():
     if t.get_name() == name: t.cancel()
+  old = name in kits and face(kits[name])
   kits[name] = {"__name__": name, "__builtins__": verbs, **given}
   define(name, code, kits[name])
-  tell(f"kit {name}", face(kits[name]) or "It is off")
+  new = face(kits[name])
+  if new != old: tell(f"kit {name}", new if code else "It is off")
   if not code: del kits[name]
   share()
 

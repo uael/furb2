@@ -9,7 +9,7 @@ news,held,hooks=set(),set(),collections.defaultdict(list)
 program=contextvars.ContextVar('program',default='')
 class Refused(Exception):0
 class Text(str):
-	'A str with its path. Each change gives a new Text for write().'
+	'A str with its path. Each change gives a new Text for write().';shown=False
 	def __new__(cls,path,text='',disk=None,*_):self=super().__new__(cls,text);self.path,self.disk=path,text if disk is None else disk;return self
 	def __repr__(self):return f"{self.path}, {len(self.lines)} lines"
 	@property
@@ -34,7 +34,7 @@ def defined(*names):
 			if(m:=re.match(head,row)):body=itertools.takewhile(re.compile(rf"{m[1]}[\s)\]}}{{]|\s*$").match,rows[n:]if names else());yield from range(n,n+1+len([*body]))
 	return how
 class Out(Text):
-	'What a command wrote, stderr too, with its exit code.';shown=False;code=property(lambda self:self.disk)
+	'What a command wrote, stderr too, with its exit code.';code=property(lambda self:self.disk)
 	def __repr__(self):return super().__repr__()if self.shown else f"{self.path}\n{shorten(self,4000)or"It wrote nothing"}"
 class Call(Future):
 	'What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound: `await bash12` works in each reply.';heard,rest=False,''
@@ -81,7 +81,8 @@ async def starts(kit):
 	return'\n'.join(map(str,filter(None,told)))or None
 def shorten(text,most=40000):half=most//2;return text if len(text)<=most else f"{text[:half]}\n[Of {len(text)} characters [{half}:{-half}] is left out here]\n{text[-half:]}"
 def tell(who,what,by=''):
-	text=shorten(repr(what)if isinstance(what,Text)else str(what));history.append([who,text])
+	if isinstance(what,Text)and what.shown:what.shown=False;return
+	text=repr(what)if isinstance(what,Text)else str(what);there=[name for(name,t)in history if text[500:]and by!='reply'and who[:3]!='run'and text.strip()in t];text=f"It stands in {there[-1]} already"if there else shorten(text);history.append([who,text])
 	if(by or who)[:5]=='reply':news.add(who)
 	bare=re.sub('\\d','',text)
 	if bare not in seen:me.idle=0
@@ -96,7 +97,8 @@ def load(name,code='',**given):
 	for fs in hooks.values():fs[:]=[f for f in fs if f.__module__!=name]
 	for t in asyncio.all_tasks():
 		if t.get_name()==name:t.cancel()
-	kits[name]={'__name__':name,'__builtins__':verbs,**given};define(name,code,kits[name]);tell(f"kit {name}",face(kits[name])or'It is off')
+	old=name in kits and face(kits[name]);kits[name]={'__name__':name,'__builtins__':verbs,**given};define(name,code,kits[name]);new=face(kits[name])
+	if new!=old:tell(f"kit {name}",new if code else'It is off')
 	if not code:del kits[name]
 	share()
 def receive(kind,*words):

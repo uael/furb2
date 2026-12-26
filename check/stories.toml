@@ -3248,6 +3248,13 @@ see two
 see heard: Which color?'''
 
 [strong-hands]
+twice = '''engine real 3 | What an agent has read already is named to it and not given again, so its past stays small
+$ seq 1000 1400 > long.txt
+model await bash("cat long.txt", show=span())
+model await bash("cat long.txt", show=span())
+say Go
+read/30 401 of 401 lines
+read/30 It stands in reply'''
 traceback = '''engine real 3 | A test that fails is read with the file and the line where it failed
 file t.py def f():\n  assert 1 == 2\nf()\n
 model await bash('python3 "$PWD/t.py"')
