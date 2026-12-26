@@ -3,7 +3,7 @@
 uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py [OWNER or STORY ..] [--red] [--kills | --deaf]
 
 It builds furb, plays all and the check.py of each kit outside, and prints for each owner how many are green, red and without a play, then the first reds in the order in which he meets them. A play that was not red like that at the last wall
-goes once more with less beside it, so a loaded machine makes no red. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --red plays what was red there. --kills ends the daemon at moments of chance while each play goes on.
+goes once more with less beside it, so a loaded machine makes no red, and the wall says why it was red at first. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --red plays what was red there. --kills ends the daemon at moments of chance while each play goes on.
 --deaf plays them on a furb with nobody in it, where each play that is green is blind. --part=2/8 is the share of the second of eight machines, as in prove.yml."""
 import concurrent.futures, collections, contextlib, fcntl, itertools, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
 if "--deaf" in sys.argv: os.environ["FURB_PLAYED"] = str(pathlib.Path(__file__).resolve().parent / "deaf/furb")
@@ -149,7 +149,8 @@ def main():
   if part: those = plays = [one for one in plays if one.name in why]
   new = lambda one, got: got and got[0] != last.get(one.name, [""])[0]
   again, fell = [one for one in go if new(one, why.get(one.name))], [kit for kit in kits if any(new(*one) for one in its[kit])]
-  print(f"{time.strftime('%H:%M')} Once more, with less beside them:", *(one.name for one in again), *map(play.named, fell), flush=True)
+  first = [(one, why[one.name]) for one in again] + [pair for kit in fell for pair in its[kit] if new(*pair)]
+  print(f"{time.strftime('%H:%M')} Once more, with less beside them:", *(f"\n{'::warning::' * bool(part)}{one.name} was red: {got[0][:300]}" for one, got in first), flush=True)
   with concurrent.futures.ProcessPoolExecutor(3) as pool:
     runs = [pool.submit(told, kit) for kit in fell]
     for one, got in zip(again, pool.map(judged, again, [kills] * len(again))): why[one.name] = got
