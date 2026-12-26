@@ -7,6 +7,7 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 - A program beside it runs on the `python3` of the person, 3.9 on macOS, with nothing installed, no `timeout` and no `flock`, and on Linux too, where the suite plays it. `bash()` gives stderr back with the rest: send that of what may fail to `/dev/null`. One that only reads is named `look.py`.
 - The daemon starts the `look.py` that a window asks for, with `$FURB_SESSION`, `$FURB_PROJECT` and `$FURB_HOME`. Begin side by side what it runs: on a busy machine each `git` takes 2 s. A fault shows as one line, `NAME cannot look: ..`, and `look()` gives what it gave before, so look at it once in the real window. Where a file stands only the machine of the session knows, so a window asks for the path.
 - A time in a window is that of the world, and `time.localtime` of its sandbox knows no zone: take `clock(at)`, or add `me.offset` where it is drawn, and never where it is kept.
+- Of two kits with one key the later one has it, whatever the foot of the other promises: its function gives `False` where the other needs it. Seek a key by `grep -n '@key(' kits/*/window.py ../furb-*/window.py`, and play both kits at once.
 
 ## Verbs and names
 
