@@ -1,5 +1,5 @@
 """choose in the window: what speaks for each answer, its weight and how it looks, the questions that he puts off, and what was decided without him."""
-card = state("card", key="", of="", read=0)  # the question that he turned to, the answer of which he reads what it shows, and how far he read
+card = state("card", of="", read=0)  # the answer of which he reads what it shows, and how far he read
 parts = {}  # what of the card can be longer than its place, by name, and how high that place is
 
 def ways(b): return b.words[3]["options"] if b.kind == "ask" and b.words[3:] and isinstance(b.words[3], dict) and b.words[3].get("options") else []
@@ -17,9 +17,9 @@ def puts_off(keys_):
 
 @draws("questions")
 def _(below, those):
-  """Those that he put off wait elsewhere, and the one that he turned to comes first."""
+  """Those that he put off wait elsewhere."""
   if not (those := below()): nums.clear()
-  return sorted((q for q in those if q.key not in off()), key=lambda q: q.key != card.key)
+  return [q for q in those if q.key not in off()]
 nums = state("numbers")  # by the key of a question its number and its words: it keeps it until none is open, also when it comes again
 def numbers():
   those = sorted(questions(), key=lambda q: (q.at, q.key))
@@ -34,6 +34,7 @@ def last_of(name): return max(0, me.laid.get(name, 0) - parts[name])  # the row 
 @press("stands", tip="click to see the next answers")
 def _(rest_):
   *key_, n = rest_.split(" ")
+  takes_keys(" ".join(key_))
   if choice.of != " ".join(key_): choice.of, choice.marks = " ".join(key_), []
   choice.at, choice.by = int(n), state("draft").text
 hidden = []  # the answer on which he stands, all that speaks for it with what it looks like, and the word that leads there, while the window is too low for it
@@ -60,7 +61,7 @@ press("reads", tip="click to read on")(lambda _: reads(me.height // 4))
 
 def beside_it():
   """The rows of the window that neither the question nor its answers have. The talk keeps some of them, but not on a phone with its keyboard open."""
-  return 20 if me.height >= 32 else 14 + min(max(3, me.height // 3), rows_of(state("draft").text, me.width - 2 * edge() - 4))
+  return (19 if me.height >= 32 else 14) + min(max(3, me.height // 3), rows_of(state("draft").text, me.width - 2 * edge() - 4))
 def asked_high(q): return max(2, min(max(4, me.height // 3), me.height - beside_it() - 5 - len(q.form.get("options") or [])))  # the answers stay in sight below it, with what speaks for one
 @draws("asked")
 def _(below, q):
@@ -85,9 +86,9 @@ def _(below, q):
   """Each answer with what speaks for and against it, its weight and, beside them or above, what the one looks like on which he stands."""
   those = q.form.get("options") or []
   if not any("weight" in o for o in those): return below()
-  mine_, several, final = q.talk.id == view.id, q.form["kind"] == "many", q.form.get("final")
+  mine_, several, final = has_keys(q), q.form["kind"] == "many", q.form.get("final")
   at = stands_at(q) if mine_ else 0
-  on_, at = at if mine_ and gives(q) == "answer" else -1, max(at, 0)  # what is lit is what enter gives. With none, the first one shows what speaks for it all the same
+  on_, at = at if gives(q) == "answer" else -1, -1 if gives(q) == "words" else max(at, 0)  # what is lit is what enter gives. With none, the first one shows what speaks for it all the same
   shown_ = those[at].get("shows") if 0 <= at < len(those) else ""
   if shown_ and card.of != f"{q.key} {at}": card.of, card.read = f"{q.key} {at}", 0
   wide = me.width - 2 * edge() - 6
@@ -133,14 +134,13 @@ def _(below, q, n):
   while at and sum(map(measured, tabs[:at + 1])) > me.width - 2 * edge() - 6: tabs, at = tabs[1:], at - 1  # the one that he sees always has its place
   return column(text(*sum(tabs, []), cut=True), "")
 def turns(to):
-  card.key, card.read, state("came")[to] = to, 0, [0, False]  # what he does next is meant for it
-  if (q := next((q for q in questions() if q.key == to), None)) and q.talk.id != view.id: goes_to(q.talk.id)
+  choice.up, card.read, state("came")[to] = to, 0, [0, False]  # what he does next is meant for it
 press("turns", tip="click to see this question")(turns)
 @key("tab")
 def _():
   """The next question."""
   those = [*numbers().values()]
-  if len(those) < 2 or state("draft").text: return False
+  if len(those) < 2 or state("draft").text or not has_keys(questions()[0]): return False
   turns(those[(next((n for n, q in enumerate(those) if q.key == questions()[0].key), 0) + 1) % len(those)].key)
 @on("says")
 def _(said):

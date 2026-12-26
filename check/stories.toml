@@ -1023,10 +1023,17 @@ send /rename blue moon
 raw \x1b\][02];[^\x07\x1b]*blue moon'''
 
 [asks-me]
-after-open = '''client window 9 | A question from any project stands over the input as soon as the window opens
-$ mkdir ../far && cd ../far && furb begin core && furb run core "ask(str, 'Which port?', '@people')"
+after-open = '''client window 9 | A question of any project stands over the input as soon as the window opens, he answers it there, and what is lit is what goes
+$ mkdir ../far && cd ../far && furb begin core && (furb run core "print(await choose('Which port?', {'red': [9, 'old'], 'blue': [9, 'new']}, his='It stays'))" > ../ran 2>&1 &)
 open 100x30
 see Which port?
+wait 1
+press blue
+press Type your own answer
+press Submit
+see write your answer first
+send green
+holds grep green ../ran
 '''
 names = '''choose window 2 | A number that he types lights the answer that it names, and what he alone may decide shows its reasons before he chose
 model v = await choose("Which door?", {"red": [50, "It is warm", "a red door"], "green": [40, "It is calm", "a green door"]})\nsay("so " + v)

@@ -187,7 +187,7 @@ def takes_model(name, level="", those=()):
   if those: return notice(f"{many(len(those), 'session')} now {'asks' if len(those) == 1 else 'ask'} {name}")
   last = next((a for a in reversed(view.talk.log) if isinstance(a, Act) and a.kind == "reply"), None)
   if not last or not last.error or last.code or stopped(last) or last.end is None: return
-  if q := asked_here(): answers(q, "Go on")
+  if (q := asked_here()) and q.talk.id == view.id: answers(q, "Go on")
   else: send("say", text="Go on")
 class Model(Sheet):
   """The models by who serves them, the one in use first, with how much the lit one can think as buttons at the end of its row."""

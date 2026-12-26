@@ -342,7 +342,7 @@ def outpaced(hand):
   assert "bob answered" in h.page and "Ship it?" in h.page, h.page
   h.press("go on"); h.rests(); assert "bob answered" not in h.page, h.page
 
-@law((PARTS, 'paged(show("asks in a row", questions()[0])) if questions() else ""', '""'), (INPUT, '  keys.on = ""\n  if id != view.id: goes_to(id)', "  pass"))
+@law((PARTS, 'paged(show("asks in a row", questions()[0])) if questions() else ""', '""'), (INPUT, '  keys.on = ""\n  takes_keys(key_)', "  pass"))
 def in_a_row(hand):
   """While a list has the page a question is one row over it, and a press there brings its card."""
   h = hand(); h.asks("Which one?", "Postgres", "SQLite"); h.rests(); h.furb.show_view("Context"); h.rests()
@@ -1189,7 +1189,7 @@ def only_tried(hand):
   h.says("It is not there"); one = h.begins("reply"); h.writes(one, "await bash(..)"); runs("python3 -m unittest", None, one, value="FAILED (failures=1)", code=1); h.ends(one); h.rests(); assert bad(), h.page
   one = h.begins("reply"); h.writes(one, "await bash(..)"); runs("python3 -m unittest", None, one, value="OK", code=0); runs("ls nowhere", None, one, value="no such folder", code=1); h.ends(one); h.says("It holds"); h.rests(); assert not bad(), (bad(), h.page)
 
-@law((WINDOW, '"answer" if named_by(q) else "words"', '"words"'), (WINDOW, "return (named_by(q) or [choice.at])[0]", "return choice.at"), (INPUT, "if ready(q) or gives(q) == \"words\" else", "if 1 else"), (INPUT, "or q and picks(q) and ready(q)), sends)", "or q and picks(q)), sends)"), (CHOOSE, "max(at, 0)", "at"), kits=("choose",))
+@law((WINDOW, '"answer" if named_by(q) else "words"', '"words"'), (WINDOW, "return (named_by(q) or [choice.at])[0]", "return choice.at"), (INPUT, "if ready(q) or gives(q) == \"words\" and draft.text.strip() else", "if 1 else"), (INPUT, "or q and picks(q) and ready(q)), sends)", "or q and picks(q)), sends)"), (CHOOSE, "max(at, 0)", "at"), kits=("choose",))
 def names_answer(hand):
   """A number that he types lights the answer that it names, and enter gives that one. What only he may decide has none lit, shows what speaks for the first one, and says that he has to choose before enter gives it."""
   h = hand(); two = [{"value": one, "label": one, "weight": 50, "said": f"It is {one}", "shows": f"a {one} door"} for one in ("red", "green")]

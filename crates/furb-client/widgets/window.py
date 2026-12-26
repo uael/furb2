@@ -143,8 +143,15 @@ def hasty(q):
   at, _ = had = came.setdefault(q.key, [me.now, said])
   had[1] = had[1] and said
   return me.now - at < 0.7
+def has_keys(q): return q.talk.id == view.id or q.key == choice.up
+def takes_keys(key_):
+  """A question of another session is answered here from now on, until esc puts it back. What he had begun to write stays a message."""
+  if key_ != choice.up and not key_.startswith(f"{view.id} "): choice.up, came.setdefault(key_, [0, False])[1] = key_, bool(state("draft").text)
+def his_own(q): return choice.of == q.key and choice.at == -2  # he turned to his own words, until he lights an answer
 def gives(q):
   """What enter does while this question waits, which the card, the row under the input and the foot all say: "answer" gives the one on which he stands, "words" gives what he wrote, and "message" sends what he had begun before it came, so it stays open. Who lights an answer after his last letter means that one, and his draft stays."""
+  if not has_keys(q): return "message"
+  if his_own(q): return "words"
   said = state("draft").text
   if not said or (choice.of, choice.by) == (q.key, said): return "answer"
   return "message" if hasty(q) or came[q.key][1] else "answer" if named_by(q) else "words"
@@ -157,7 +164,7 @@ def ways_named(q, said):
 def named_by(q):
   """Those that his draft names, but not once he lit one himself after its last letter."""
   said = state("draft").text
-  return ways_named(q, said) if said.strip() and (choice.of, choice.by) != (q.key, said) else []
+  return ways_named(q, said) if said.strip() and not his_own(q) and (choice.of, choice.by) != (q.key, said) else []
 def stands_at(q):
   """The answer that enter gives, or -1 where he has to choose it himself, since nobody can undo it."""
   if choice.of != q.key: choice.of, choice.at, choice.marks = q.key, -1 if q.form.get("final") else 0, []
@@ -689,7 +696,7 @@ def when(at): return time.strftime("%H:%M:%S" if clock(at)[2:3] == ":" else "%a 
 keys = state("keys", on="")  # the view that has the keys, by its name. With none, or one that stands no more, it is his input
 dialogs = state("dialogs")  # what he wrote into a field of a list and did not send
 folds = state("folds")  # each thing of the page that he opened or closed, by its key
-choice = state("choice", of="", at=0, marks=[], by=None)  # the answer on which he stands in the question over the input, those that he marked, and what stood in his draft as he chose it
+choice = state("choice", of="", at=0, marks=[], by=None, up="")  # up: the question to which he turned. The answer on which he stands in it, -2 for his own words, those that he marked, and what stood in his draft as he chose it
 shuts = []  # what he opened and esc closes, the last one first: (its name, how). What stands beside the talk is named `side ..`. All else is `row ..`: it belongs to where he is now, until he sends something or goes to another session
 def opens(name, shut=None):
   """He opened this, or with no way to shut it he closed it."""
@@ -1128,7 +1135,7 @@ def goes_to(id, back=False):
   send("settings", then=lambda got, why: got and me.__dict__.update(settings=got["keys"], wrong=got["wrong"]))
   takes_state(first)
   shuts[:] = [one_ for one_ in shuts if one_[0][:4] != "row "]
-  me.seq += 1
+  me.seq, choice.up = me.seq + 1, ""
   emit("view", id)
   early[:], those = [], [*early]
   for key_ in those: his(strikes, *key_)
@@ -1168,10 +1175,10 @@ def asks_him(s):
   """Whether a question to people is open in a session. A pause does not end it."""
   return bool(s.get("question")) and s["does"] != "ended"
 def questions():
-  """Each question to this person in the sessions that he follows, that of the session in view first."""
+  """Each question to this person in the sessions that he follows, the one to which he turned first, then those of the session in view."""
   those = [types.SimpleNamespace(talk=t, key=f"{t.id} {q['name']}", **q) for t in talks.values() for q in t.state.get("asks", ()) if q["to"] in ("@people", me.who)]
   gone = {(s.line.get("in"), s.line.get("name")) for s in sent.values() if s.line["do"] == "answer"}
-  return show("questions", sorted((q for q in those if (q.talk.id, q.name) not in gone), key=lambda q: (q.talk.id != view.id, q.at))) or []
+  return show("questions", sorted((q for q in those if (q.talk.id, q.name) not in gone), key=lambda q: (q.key != choice.up, q.talk.id != view.id, q.at))) or []
 
 def still(f):
   """Work something out once for as long as no word came and nothing else asked for the frame. What calls given() or look() takes none of it: only a drawn one asks the daemon again."""
