@@ -54,6 +54,18 @@ def anew(w):
   w.go("/clear()")
   assert "Blue" not in w.past() and "past('words') finds it" in w.past("past"), w.past()
 
+def finds(w):
+  """What it seeks from before a cut is not hidden by the question about it, nor by its own search"""
+  asked = []
+  w.do_furb = lambda id, line: asked.append(line["before"])
+  w.go("past('Blue')")
+  w.go("/clear()")
+  w.go("@Which color?")
+  w.go("later = 1")
+  row = w.heap.loop.row
+  w.go("past('Blue')")
+  assert asked[0] is None and 0 < (asked[-1] or 0) <= row, (asked, row)
+
 def heavy(w):
   """Large names are told after a compact"""
   w.go("big = 'x' * 1200000\nforget()")
@@ -97,6 +109,7 @@ prove("kits/compact", {
   goes_on: ("news.update(", "set("),
   closed: (' and a.id not in source(who.strip("@"))', ""),
   anew: ("history[:] = [t for t in history if t[0] in asks]", "pass"),
+  finds: ("me.cut = loop.row", "pass"),
   heavy: ("> 1000000", "> 10000000"),
   keeps: ("stay.append(name)", "pass"),
   people: ("if said < 0: history.remove(t)", "pass"),

@@ -1,6 +1,6 @@
 """compact: you choose what stays of a past that grew too long. me.used says how many tokens it had at your last reply."""
 COMMANDS = {"compact": "Make the past of the agent shorter, and say what must stay", "clear": "Begin anew: the agent forgets what stands here, and you can still read it"}
-vars(me).update({"used": 0, "window": 0} | vars(me))
+vars(me).update({"used": 0, "window": 0, "cut": None} | vars(me))  # cut: the row at which this past began anew
 _must, _why = [], set()  # what must stay, and what woke the agent, while it is asked
 _KEY = re.compile(r"\b(?:sk|pk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}|\b(?:AKIA|AIza|eyJ)[\w.-]{12,}")
 
@@ -11,11 +11,11 @@ def compact(keep=""):
 
 def clear():
   history[:] = [t for t in history if t[0] in asks]
-  forget((), "A person began anew here by /clear. What was said before stands no more in your past, and past('words') finds it: look there before you say that something is not here.")
+  forget((), "A person began anew here by /clear. What was said before stands no more in your past, and await past('words') finds it: look there before you say that something is not here.")
 
-def past(words, most=3):
-  """The newest rows with these words of all that you ever read, also before a compact."""
-  return call("furb", {"do": "find", "text": words, "most": most})
+def past(words, most=5):
+  """The newest rows with these words from before your past was cut."""
+  return call("furb", {"do": "find", "text": words, "most": most, "before": me.cut})
 
 def _parts(names, room):
   """The newest of these parts that fit. Of the words of people some 8,000 tokens stay."""
@@ -61,5 +61,6 @@ async def _full(id, value, error, *_):
 
 @on("begin")
 def _large(state="", rows={}, *_):
+  if state: me.cut = loop.row
   sizes = collections.Counter({k: len(data) for k, (_, data) in rows.items() if k[:3] != "me."})
   if sizes.total() > 1000000: tell("past", f"Each compact carries your names. del what is over, largest first: {sizes.most_common(20)}")
