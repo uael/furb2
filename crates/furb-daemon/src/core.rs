@@ -37,6 +37,8 @@ const HERE: f64 = 35.0;
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Whom {
   Face(u64),
+  /// A person whose link closed before his line was heard. Nobody waits for the answer.
+  Gone(String),
   /// A call `furb` of a session, by the id of that and the name of the call.
   Call(String, String),
 }
@@ -341,7 +343,7 @@ impl Core {
         _ => Phase::Apart { why: format!("{why}, so it stands aside and all others go on"), until: f64::INFINITY },
       };
       let top = projects.get(&info.project).cloned().unwrap_or_default();
-      (info.id.clone(), Session { later: ((1..=OPENS).contains(&opens) && stand.row == 0).then(Vec::new), phase, ..Session::new(info, stand, top) })
+      (info.id.clone(), Session { later: ((1..=OPENS).contains(&opens) && stand.at == 0.0).then(Vec::new), phase, ..Session::new(info, stand, top) })
     }).collect();
     let mut core = Self { hello, sessions, projects, people, faces: BTreeMap::new(), waits: BTreeMap::new(), looked: now, offered: 0.0, tidied: now - HOUR + 10.0, kits: Vec::new(), accounts: Vec::new(), limits: Limits::default(), wrong: Wrong::new(), gone: BTreeMap::new(), took: BTreeSet::new(), newer: None, shown: String::new(), acts: Vec::new() };
     if let Some(seen) = seen {
@@ -396,12 +398,22 @@ impl Core {
         self.offers(now, OFFERS);
       }
       Happened::Left { face } => {
-        if let Some(face) = self.faces.remove(&face).filter(|face| face.here > 0.0) {
-          self.gone.insert(face.who, now);
-        }
+        let who = self.faces.remove(&face).map(|face| {
+          if face.here > 0.0 {
+            self.gone.insert(face.who.clone(), now);
+          }
+          face.who
+        });
         for one in self.sessions.values_mut() {
           one.faces.remove(&face);
-          one.later.iter_mut().for_each(|later| later.retain(|(whom, _)| *whom != Whom::Face(face)));
+          // What he said before he went is heard. Only his look at the session goes with him.
+          one.later.iter_mut().for_each(|later| later.retain_mut(|(whom, line)| {
+            if *whom != Whom::Face(face) {
+              return true;
+            }
+            *whom = Whom::Gone(who.clone().unwrap_or_default());
+            !matches!(line.what, What::Open { .. })
+          }));
         }
         self.waits.retain(|_, one| one.whom != Whom::Face(face));
       }
@@ -886,6 +898,7 @@ impl Core {
   fn tell(&mut self, whom: &Whom, told: Told) {
     match whom {
       Whom::Face(face) => self.acts.push(Act::Tell { face: *face, told }),
+      Whom::Gone(_) => {}
       Whom::Call(id, name) => {
         let done = match told {
           Told::Given { value, .. } => json!(["done", name, value, null]),
@@ -1112,11 +1125,15 @@ impl Core {
 
   #[expect(clippy::too_many_lines, reason = "each act of a face is one arm")]
   fn does(&mut self, whom: &Whom, line: Line, now: f64) -> Result<(), String> {
-    let face = if let Whom::Face(face) = whom { self.faces.get(face).map_or_default(|face| face.who.clone()) } else { String::new() };
+    let face = match whom {
+      Whom::Face(face) => self.faces.get(face).map_or_default(|face| face.who.clone()),
+      Whom::Gone(who) => who.clone(),
+      Whom::Call(..) => String::new(),
+    };
     // An agent has the rights of the person for whom it works, and speaks by its own name. By a link only the owner lets one speak.
     let agent = match whom {
       Whom::Call(id, _) => Some(id.clone()),
-      Whom::Face(_) => self.named("", &line.by).filter(|_| face == self.hello.you),
+      Whom::Face(_) | Whom::Gone(_) => self.named("", &line.by).filter(|_| face == self.hello.you),
     };
     let person = agent.as_ref().map_or(face, |id| self.person(id));
     let who = agent.as_ref().and_then(|id| self.sessions.get(id)).map_or_else(|| person.clone(), |one| one.info.name.clone());

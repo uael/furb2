@@ -173,7 +173,7 @@ fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeq
   }
   commit(&mut body, gives, &mut steps, &stand, &mut taken).inspect_err(|_| taken.drain(..).rev().for_each(|came| queue.push_front(came)))?;
   if anew {
-    site.index()?.opened(&info.id)?;
+    site.index()?.opened(info, &gives.stand)?;
     let folder = site.folder(&info.id);
     if let Some(lost) = Lost::of(&folder) && body.log.holds(&lost.key)?.is_some() {
       fs::remove_file(Lost::path(&folder)).map_err(Fault::at(&folder))?;
@@ -361,17 +361,31 @@ fn open(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<B
     gives.stand = Stand { name: info.name.clone(), model: info.model.clone(), ..Stand::default() };
     lost(site, &info.id, known, why)
   };
-  if !folder.join("log").exists() && (known > 0 || site.spare(&info.id).exists()) {
-    loses(gives, "it is gone")?;
+  let log = folder.join("log");
+  // An empty file in its place is no better than none.
+  let empty = Log::reads(&log).and_then(|log| log.last()).is_ok_and(|last| last == 0);
+  if empty && (known > 0 || site.spare(&info.id).exists() && site.second(&info.id)?.is_some()) {
+    loses(gives, GONE)?;
   }
   let body = opens(on, gives, queue).or_else(|why| {
-    let Some(damage) = damage(&folder.join("log")) else { return Err(why) };
+    let Some(damage) = furb_log::damage(&log)? else { return Err(why) };
     loses(gives, &damage)?;
     opens(on, gives, queue)
   })?;
   if let Some(Lost { key, row, text }) = Lost::of(&folder) && body.log.holds(&key)?.is_none() {
-    for reply in gives.stand.open.iter().filter(|(_, open)| open.kind == "reply").map(|(row, _)| format!("reply{row}")) {
-      queue.push_front(Came::new(json!(["done", reply, null, "cut: the log was lost from here on"])));
+    for (row, open) in &gives.stand.open {
+      let name = format!("{}{row}", open.kind);
+      let kept = match open.kind.as_str() {
+        "bash" => folder.join("jobs").join(&name),
+        "write" => folder.join("writes").join(&name),
+        _ => PathBuf::new(),
+      };
+      let why = match open.kind.as_str() {
+        "reply" => "cut: the log was lost from here on",
+        "bash" | "write" if !kept.exists() => "nobody knows whether it ran, since what was kept of it went with the log. Look what of it was done before you do it again",
+        _ => continue,
+      };
+      queue.push_front(Came::new(json!(["done", name, null, why])));
     }
     gives.stand.row = gives.stand.row.max(row);
     queue.push_back(Came::keyed(key, json!(["say", "furb", text])));
@@ -387,6 +401,9 @@ fn open(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<B
 /// must not be taken for what it says from now on.
 const JUMP: i64 = 1_000_000;
 
+/// What is wrong with a log that nobody finds.
+const GONE: &str = "it is gone";
+
 /// What an agent has to hear of its log that was lost. It stands in a file until the new log has it.
 #[derive(Serialize, Deserialize)]
 struct Lost {
@@ -401,18 +418,18 @@ impl Lost {
   fn of(folder: &Path) -> Option<Self> { serde_json::from_slice(&fs::read(Self::path(folder)).ok()?).ok() }
 }
 
-/// What is wrong with a log, or nothing when all of it can be read.
-pub(crate) fn damage(log: &Path) -> Option<String> { Log::reads(log).map_or_else(|why| Some(why.0), |log| log.damage()) }
-
 /// Sets a log aside that nobody can read, and puts its spare in its place.
 pub(crate) fn lost(site: &Site, id: &str, known: i64, why: &str) -> Result<()> {
   let (folder, copy, at) = (site.folder(id), site.spare(id), now());
   let aside = folder.join(format!("damaged{at:.0}"));
-  let back = Log::reads(&copy).ok().filter(|log| log.damage().is_none()).and_then(|log| log.entry(log.last().ok()?).ok()?);
+  let back = site.second(id).map_err(|at| Fault(format!("its log could not be read: {why}. {at}")))?;
   let last = back.as_ref().map_or(0, |one| one.row);
   if Lost::of(&folder).is_none() {
+    // A damaged log can still give what people said last.
+    let said = Log::reads(&folder.join("log")).and_then(|log| log.after(last)).ok().map(|rows| rows.iter().filter(|one| one.by.is_none() && one.kind() == "say" && one.text(1).starts_with('@')).count());
+    let said = said.filter(|_| why != GONE).map_or_else(|| "Whether people wrote to you after it nobody knows".to_owned(), |many| format!("People wrote to you {many} times after it"));
     let text = match &back {
-      Some(one) => format!("Your log could not be read: {why}. You go on from its second copy, which ends {:.0} s ago with the row {last}. You remember nothing of what you did since then, but files, other agents and people do: look before you do it again.", at - one.at),
+      Some(one) => format!("Your log could not be read: {why}. You go on from its second copy, which ends {:.0} s ago with the row {last}. {said}. You remember nothing of what you did since then, but files, other agents and people do: look before you do it again.", at - one.at),
       None => format!("Your log could not be read: {why}. It had no second copy, so you begin anew and remember nothing of before. Files, other agents and people do: ask before you do something again."),
     };
     let notice = Lost { key: format!("lost {at}"), row: (known.max(last) / JUMP + 1) * JUMP, text: format!("{text} What is left of the old one lies in {}", aside.display()) };
@@ -462,11 +479,12 @@ fn opens(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<
       return Ok(body);
     }
     let of = &info.by;
+    // It is made before it hears what came sooner, and its chance is its own.
+    queue.push_front(Came::new(json!(["run", format!("# furb\nasks.clear()\n__import__('random').seed()\nprint({})", json!(format!("You are {}, a copy of {} from here on, made by {of}. What ran there goes on there", info.name, stand.name)))])));
     for (row, open) in stand.open.iter().rev() {
       queue.push_front(Came::new(json!(["done", format!("{}{row}", open.kind), null, format!("it runs in {} alone, of which you are a copy", stand.name)])));
     }
     queue.push_front(Came::new(json!(["set", format!("me.name, me.model = {}, {}", json!(info.name), json!(if info.model.is_empty() { &stand.model } else { &info.model }))])));
-    queue.push_back(Came::new(json!(["run", format!("# furb\nasks.clear()\nprint({})", json!(format!("You are {}, a copy of {} from here on, made by {of}. What ran there goes on there", info.name, stand.name)))])));
     gives.stand = Stand { name: info.name.clone(), was: Vec::new(), ..stand };
     return Ok(body);
   }
@@ -497,17 +515,17 @@ fn opened(on: On<'_>, log: Log) -> Result<Body> {
   let (Some(born), events) = log.past(last)? else { return Err(Fault(format!("{} has no begin", log.path().display()))) };
   let heap = site.folder(&info.id).join("heap");
   let by = site.interpreter.name();
-  // A memory that somebody else spoiled, or of a moment that is no more in the past, counts for nothing.
+  // A memory that the disk or somebody else spoiled, or of a moment that is no more in the past, counts for nothing.
   let saved = kept(&heap, HEAP).ok().flatten().and_then(|file| {
     let mut words = file.note().split(' ');
     let (of, row): (i64, i64) = (words.next()?.parse().ok()?, words.next()?.parse().ok()?);
-    (words.next() == Some(by) && of == born.row && events.iter().any(|one| one.row == row)).then_some((row, file))
+    let fits = words.next() == Some(by) && of == born.row && events.iter().any(|one| one.row == row);
+    let print = words.next().unwrap_or_default().to_owned();
+    let sandbox = fits.then(|| site.interpreter.open(&Start { memory: Some(&file), snapshot: &heap, kernel: "", engine: "", kits: &[], chance: born.said.get(4).and_then(Value::as_i64).unwrap_or(0) }))?.ok()?;
+    sandbox.memory().get(..file.size()).is_some_and(|memory| furb_agent::print(memory) == print).then_some((row, sandbox))
   });
-  let from = saved.as_ref().map_or(0, |(row, _)| *row);
-  let mut body = Body { sandbox: match &saved {
-    Some((_, memory)) => site.interpreter.open(&Start { memory: Some(memory), snapshot: &heap, kernel: "", engine: "", kits: &[], chance: born.said.get(4).and_then(Value::as_i64).unwrap_or(0) })?,
-    None => fresh(site, &log, &born.said)?,
-  }, log, born: born.row, spent: 0, opened: 0, now: born.at, version: 0 };
+  let (from, sandbox) = saved.map_or_else(|| Ok((0, fresh(site, &log, &born.said)?)), Ok::<_, Fault>)?;
+  let mut body = Body { sandbox, log, born: born.row, spent: 0, opened: 0, now: born.at, version: 0 };
   again(on, &mut body, events.into_iter().filter(|one| one.row > from).collect(), |_, _| {})?;
   Ok(body)
 }
@@ -521,7 +539,11 @@ fn again(on: On<'_>, body: &mut Body, events: Vec<Entry>, mut heard: impl FnMut(
       told = Some(part);
       (on.again)(part);
     }
-    let (step, said) = plays(body, event)?;
+    let row = event.row;
+    let (step, said) = plays(body, event).map_err(|Fault(why)| {
+      let copy = json!({"do": "begin", "folder": on.info.folder, "name": format!("{}-before", on.info.name), "copy": [on.info.name, row - 1]});
+      Fault(format!("{why}. A copy goes on from before it with all that it knew till then: furb run ANOTHER 'await call(\"furb\", {copy})'"))
+    })?;
     heard(&step, &said);
   }
   body.opened = body.spent;
@@ -575,7 +597,7 @@ fn as_it_was(on: On<'_>, log: Log, top: i64) -> Result<(Body, Stand, Vec<Came>)>
 /// Lets the living part go. Its memory is saved when to play it again would take long.
 pub(crate) fn rest(site: &Site, info: &Info, body: Body, stand: &Stand) -> Result<()> {
   if body.spent > WORTH {
-    let note = format!("{} {} {}", body.born, body.log.past(stand.row)?.1.last().map_or(0, |one| one.row), site.interpreter.name());
+    let note = format!("{} {} {} {}", body.born, body.log.past(stand.row)?.1.last().map_or(0, |one| one.row), site.interpreter.name(), furb_agent::print(body.sandbox.memory()));
     let heap = site.folder(&info.id).join("heap");
     keep(&heap, HEAP, &note, body.sandbox.memory()).map_err(Fault::at(&heap))?;
   }

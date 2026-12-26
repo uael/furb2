@@ -315,6 +315,8 @@ fn judged(call: &Entry, end: End, folder: &Path) -> Result<Value> {
   if end.left {
     out.push_str("\n[A part of it still runs after its end]");
   }
+  // After the machine went down this says whether its memory can have been the cause.
+  let peak = job::peak(folder).filter(|_| end.how == How::Lost).map_or_default(|peak| format!(". It had held {:.1} of the {:.0} GB of this machine at most", peak.held, peak.machine));
   let why = match end.how {
     How::Ended | How::Failed | How::Late => {
       let fine = call.said.get(5).is_none_or(|ok| ok.as_array().is_none_or(|ok| ok.iter().any(|one| one.as_i64() == Some(i64::from(code)))));
@@ -331,7 +333,7 @@ fn judged(call: &Entry, end: End, folder: &Path) -> Result<Value> {
     How::Lost => "the process that kept it was killed from outside, so nobody has its exit code. It runs no more. Look what of it was done before you run it again",
     How::Stopped => "it was stopped",
   };
-  Err(Fault(format!("{why}. It wrote:\n{out}")))
+  Err(Fault(format!("{why}{peak}. It wrote:\n{out}")))
 }
 
 #[cfg(test)]

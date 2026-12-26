@@ -11,7 +11,7 @@
 pub use furb_machine::{Fault, Result};
 
 use furb_machine::files::{digest, there};
-use rusqlite::{Connection, OpenFlags, OptionalExtension as _, Row, params, types::Type};
+use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension as _, Row, params, types::Type};
 use serde_json::{Value, json};
 use std::{fs, ops::RangeInclusive, path::{Path, PathBuf}};
 
@@ -332,20 +332,25 @@ impl Log {
     Ok(())
   }
 
-  /// What is wrong with the file, or nothing when each part of it can be read. That reads all of it.
-  pub fn damage(&self) -> Option<String> {
-    match self.db.query_row("pragma quick_check(1)", [], |r| r.get::<_, String>(0)) {
-      Ok(said) => (said != "ok").then_some(said),
-      Err(why) => Some(why.to_string()),
-    }
-  }
-
   fn one(&self, which: &str, by: impl rusqlite::Params) -> Result<Option<Entry>> {
     Ok(self.db.prepare_cached(&format!("select {FIELDS} from log where {which}"))?.query_row(by, entry).optional()?)
   }
 
   fn all(&self, which: &str, by: impl rusqlite::Params) -> Result<Vec<Entry>> {
     Ok(self.db.prepare_cached(&format!("select {FIELDS} from log where {which}"))?.query_map(by, entry)?.collect::<rusqlite::Result<_>>()?)
+  }
+}
+
+/// What is wrong with the log at a path, or nothing when each part of it can be read.
+///
+/// That reads all of it. A fault says that nobody can read it now, as with no
+/// right to it or on a disk that fails: it can be whole, so nothing may take its place.
+pub fn damage(path: &Path) -> Result<Option<String>> {
+  let said = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).and_then(|db| db.query_row("pragma quick_check(1)", [], |r| r.get::<_, String>(0)));
+  match said {
+    Ok(said) => Ok((said != "ok").then_some(said)),
+    Err(why) if matches!(why.sqlite_error_code(), Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)) => Ok(Some(why.to_string())),
+    Err(why) => Err(Fault::at(path)(why)),
   }
 }
 

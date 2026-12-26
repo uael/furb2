@@ -73,7 +73,7 @@ pub(crate) fn compile(folder: &Path, target: &str) -> Result<()> {
 
 /// What tells a memory that the disk spoiled from the one that was kept. A digest of 32 MB took a window 40 ms of its start, and nobody has to be kept
 /// from making another memory of the same print: who can write there can change the program too.
-fn print(memory: &[u8]) -> String { FixedState::with_seed(0).hash_one(memory).to_string() }
+pub(crate) fn print(memory: &[u8]) -> String { FixedState::with_seed(0).hash_one(memory).to_string() }
 
 /// The same sandbox, once one of its exports took the texts.
 async fn took(mut sandbox: Sandbox, export: &str, texts: &str) -> Result<Sandbox> {

@@ -34,6 +34,8 @@ pub use solo::Solo;
 
 /// A furb that served for so long is good enough to come back to.
 const GOOD: Duration = Duration::from_secs(10);
+/// And for so long, to take the place of the one that stands there.
+const PROVED: Duration = Duration::from_secs(3600);
 /// So many seconds the loop sleeps at most before it looks whether its home still stands.
 const LOOKS: f64 = 20.0;
 
@@ -83,12 +85,17 @@ pub fn serve(place: Place) -> Result<()> {
   thread::Builder::new().name("before".to_owned()).spawn({
     let site = Arc::clone(&site);
     move || {
+      let serves = before::Furb::stands(&site.own, &site.program, &interpreter);
       thread::sleep(GOOD);
-      if let Err(why) = before::keeps(&site.home.0, &site.own, &site.program, &interpreter) {
-        site.tells(format!("No furb of before could be kept: {why}"));
-      }
       if let Err(why) = tidy::cache(&site.cache, site.interpreter.name()) {
         note(&format!("what is old in the cache could not be taken away: {why}"));
+      }
+      // The one that stands there has served, and a fault of a newer one can show late.
+      if site.home.0.join("before").exists() {
+        thread::sleep(PROVED);
+      }
+      if let Err(why) = serves.and_then(|serves| before::keeps(&site.home.0, &site.own, &site.program, &interpreter, serves)) {
+        site.tells(format!("No furb of before could be kept: {why}"));
       }
     }
   })?;
@@ -159,13 +166,23 @@ pub fn repair(place: Place) -> Result<Vec<String>> {
   // What furb compiled once it can compile again.
   there(fs::remove_dir_all(&cache)).map_err(Fault::at(&cache))?;
   let site = Site::new(home, root, program, (&interpreter, cache))?;
+  let found = site.index()?.finds(&site.home.0)?;
+  if found > 0 {
+    told.push(format!("{found} that stood only as a second copy are back in the list"));
+  }
+  let known: BTreeMap<String, i64> = site.all()?.into_iter().map(|(info, stand, _)| (info.id, stand.row)).collect();
   let folders = site.home.0.join("sessions");
   for one in fs::read_dir(&folders).map_err(Fault::at(&folders))? {
     let path = one?.path();
     let Some(id) = path.file_name().and_then(|name| name.to_str()).filter(|name| !name.contains(' ')) else { continue };
-    if let Some(why) = path.join("log").exists().then(|| work::damage(&path.join("log"))).flatten() {
-      work::lost(&site, id, 0, &why)?;
-      told.push(format!("The log of {id} was damaged: {why}. {}", if path.join("log").exists() { "Its second copy stands in its place" } else { "It had no second copy, so it begins anew" }));
+    let log = path.join("log");
+    match if log.exists() { furb_log::damage(&log) } else { Ok(None) } {
+      Ok(None) => {}
+      Ok(Some(why)) => told.push(match work::lost(&site, id, known.get(id).copied().unwrap_or(0), &why) {
+        Ok(()) => format!("The log of {id} was damaged: {why}. {}", if log.exists() { "Its second copy stands in its place" } else { "It had no second copy, so it begins anew" }),
+        Err(why) => format!("The log of {id} stays as it is: {why}"),
+      }),
+      Err(why) => told.push(format!("Nobody can read the log of {id} now, so it stays as it is: {why}")),
     }
     there(fs::remove_file(path.join("heap"))).map_err(Fault::at(&path))?;
   }
@@ -196,6 +213,26 @@ struct Shell {
 }
 
 impl Shell {
+  fn stops(&self, id: String, name: String, anew: Option<String>) {
+    let site = Arc::clone(&self.site);
+    self.stops.does(&id.clone(), true, move || {
+      if let Err(why) = jobs::stop(&site, &id, &name, anew.as_deref()) {
+        site.tells(format!("{name} could not be stopped: {why}"));
+      }
+    });
+  }
+
+  fn holds(&self, id: String, name: String, on: bool) {
+    let (site, steps) = (Arc::clone(&self.site), self.steps.clone());
+    self.stops.does(&id.clone(), true, move || {
+      let folder = jobs::place(&site, &id, &name);
+      match job::hold(&folder, on) {
+        Ok(()) => steps.does(&id, true, move || job::settle(&folder)),
+        Err(why) => site.tells(format!("{name} could not be paused or resumed: {why}")),
+      }
+    });
+  }
+
   fn does(&self, act: Act) -> Result<()> {
     let (site, says) = (Arc::clone(&self.site), self.says.clone());
     // With no loop left nobody hears it, and the next daemon asks the log.
@@ -240,27 +277,14 @@ impl Shell {
           say(Happened::Came { id, came: work::Came::new(json!(["done", call, null, format!("it could not begin: {why}")])) });
         }
       }
-      Act::Stop { id, name, anew } => self.stops.does(&id.clone(), true, move || {
-        if let Err(why) = jobs::stop(&site, &id, &name, anew.as_deref()) {
-          site.tells(format!("{name} could not be stopped: {why}"));
-        }
-      }),
+      Act::Stop { id, name, anew } => self.stops(id, name, anew),
       Act::Remove { info, whom, key } => drop(thread::Builder::new().name("remove".to_owned()).spawn(move || {
         say(Happened::Answered { whom, told: match site.remove(&info) {
           Ok(()) => Told::Kept { key, row: 0 },
           Err(why) => Told::Refused { key, why: why.0 },
         } });
       })?),
-      Act::Hold { id, name, on } => {
-        let steps = self.steps.clone();
-        self.stops.does(&id.clone(), true, move || {
-          let folder = jobs::place(&site, &id, &name);
-          match job::hold(&folder, on) {
-            Ok(()) => steps.does(&id, true, move || job::settle(&folder)),
-            Err(why) => site.tells(format!("{name} could not be paused or resumed: {why}")),
-          }
-        });
-      }
+      Act::Hold { id, name, on } => self.holds(id, name, on),
       Act::Begin { whom, key, mut info, copy } => {
         self.steps.does(&info.id.clone(), true, move || {
           let (own, of, made) = (info.model.clone(), copy.is_some(), site.begin(&mut info, copy));

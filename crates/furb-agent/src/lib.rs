@@ -16,6 +16,9 @@
 
 pub use furb_machine::Fault;
 
+/// What tells a memory that the disk spoiled from the one that was kept.
+pub fn print(memory: &[u8]) -> String { host::print(memory) }
+
 use furb_machine::files::Kept;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

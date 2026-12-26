@@ -2,7 +2,7 @@
 
 use crate::{core::{Limits, Own, Watched, Wrong}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
 use furb_agent::Interpreter;
-use furb_log::Log;
+use furb_log::{Entry, Log};
 use furb_machine::{Fault, Result, files::{self, Places, digest, there}, job::{self, Supervisor}};
 use furb_protocol::{Home, May, Model, Setting};
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -21,6 +21,8 @@ const TRUST: &str = "trust";
 const PLACE: &str = "place";
 /// Who keeps in the notes what each file of settings said when it was whole last.
 const WHOLE: &str = "whole";
+/// Under this name the index keeps each folder of the setting `spare` that furb made.
+const SPARE: &str = "spare";
 /// A session at whose opening the daemon ended more often than this in a row stands aside, until `furb repair`.
 pub(crate) const OPENS: u32 = 8;
 /// The end of the name of a folder that goes into the trash.
@@ -117,21 +119,41 @@ impl Site {
   /// The folder of a session: its log, its jobs, what is temporary.
   pub(crate) fn folder(&self, id: &str) -> PathBuf { self.home.0.join("sessions").join(id) }
   /// Where the second copy of its log stands.
-  pub(crate) fn spare(&self, id: &str) -> PathBuf { spares(&self.home.0).join(id) }
+  pub(crate) fn spare(&self, id: &str) -> PathBuf { spares(&self.home.0).0.join(id) }
+  /// The last row of that copy, or nothing when none stands there that is whole. One that nobody can read now is a fault, and never taken for none: a new log
+  /// would stand in the place of one that can come back.
+  pub(crate) fn second(&self, id: &str) -> Result<Option<Entry>> {
+    let (folder, away) = spares(&self.home.0);
+    if let Some(away) = away && self.made(&away)? {
+      return Err(Fault(format!("Its second copy stands in {}, as the setting `spare` says, and that folder is not there. It opens once the folder is back or the setting names another one", away.display())));
+    }
+    let copy = folder.join(id);
+    if there(fs::metadata(&copy)).map_err(Fault::at(&copy))?.is_none() || furb_log::damage(&copy)?.is_some() {
+      return Ok(None);
+    }
+    let log = Log::reads(&copy)?;
+    log.entry(log.last()?)
+  }
+  fn made(&self, folder: &Path) -> Result<bool> { Ok(self.index()?.notes(SPARE)?.contains_key(&*folder.to_string_lossy())) }
   /// Brings the second copy of a session up to its log.
   pub(crate) fn spares(&self, id: &str) -> Result<()> {
-    let (log, spare) = (self.folder(id).join("log"), self.spare(id));
-    if !log.exists() {
+    let log = self.folder(id).join("log");
+    if Log::reads(&log)?.last()? == 0 {
       return Ok(());
     }
-    if let Some(folder) = spare.parent() {
-      fs::create_dir_all(folder).map_err(Fault::at(folder))?;
+    let (mut folder, away) = spares(&self.home.0);
+    // The named one is made once. When it is gone later its disk is, and the copies stand beside the sessions until it is back.
+    if let Some(away) = away && !self.made(&away)? && fs::create_dir(&away).is_ok() {
+      self.index()?.note(SPARE, &away.to_string_lossy(), &Value::Bool(true))?;
+      folder = away;
     }
-    let copy = Log::open(&spare).or_else(|_| {
-      there(fs::remove_file(&spare)).map_err(Fault::at(&spare))?;
-      Log::open(&spare)
-    })?;
-    copy.follow(&log)
+    fs::create_dir_all(&folder).map_err(Fault::at(&folder))?;
+    let spare = folder.join(id);
+    // Only a damaged one goes. One that cannot be read now can be the last whole one tomorrow.
+    if there(fs::metadata(&spare)).map_err(Fault::at(&spare))?.is_some() && Log::open(&spare).is_err() && furb_log::damage(&spare)?.is_some() {
+      fs::remove_file(&spare).map_err(Fault::at(&spare))?;
+    }
+    Log::open(&spare)?.follow(&log)
   }
   /// What went wrong with furb itself since its start.
   pub(crate) fn faults(&self) -> Vec<String> { self.faults.lock().unwrap_or_else(PoisonError::into_inner).0.clone() }
@@ -183,7 +205,8 @@ impl Site {
     for (info, stand, opens) in &mut all {
       if *opens > 0 {
         let said = || serde_json::from_str(&Log::reads(&self.folder(&info.id).join("log")).ok()?.stands().ok()??).ok();
-        *stand = said().unwrap_or_else(|| Stand { name: info.name.clone(), model: info.model.clone(), ..Stand::default() });
+        // Its last known row outlives its log, or a call to come would bear the name of one of before.
+        *stand = said().unwrap_or_else(|| Stand { row: stand.row, name: info.name.clone(), model: info.model.clone(), ..Stand::default() });
       }
     }
     Ok(all)
@@ -380,6 +403,11 @@ impl Site {
     let mut all = vec![("FURB_HOME", self.home.0.display().to_string()), ("FURB_ROOT", self.root().display().to_string()), ("FURB", self.program().unwrap_or_else(|_| self.program.clone()).display().to_string()), ("PATH", self.path().to_owned())];
     if !info.id.is_empty() {
       all.extend([("FURB_SESSION", info.id.clone()), ("FURB_PROJECT", self.private(&info.project).display().to_string()), ("TMPDIR", self.folder(&info.id).join("tmp").display().to_string())]);
+    }
+    // Many commit in one folder, and two that pack its objects at once took commits away. So no command packs by itself, unless the person set these.
+    if env::var_os("GIT_CONFIG_COUNT").is_none() {
+      let sets = [("GIT_CONFIG_COUNT", "2"), ("GIT_CONFIG_KEY_0", "gc.auto"), ("GIT_CONFIG_VALUE_0", "0"), ("GIT_CONFIG_KEY_1", "maintenance.auto"), ("GIT_CONFIG_VALUE_1", "false")];
+      all.extend(sets.map(|(name, value)| (name, value.to_owned())));
     }
     all.into_iter().map(|(name, value)| (name.to_owned(), value)).collect()
   }
@@ -610,11 +638,14 @@ fn verb(line: &str) -> Option<&str> {
   rest.split(|c: char| !c.is_alphanumeric() && c != '_').next().filter(|name| name.contains(char::is_lowercase) && !name.starts_with('_'))
 }
 
-/// Where second copies stand: in the folder that the setting names while that is there, and else beside the sessions.
-fn spares(home: &Path) -> PathBuf {
+/// Where second copies stand: in the folder that the setting names while that is there, and else beside the sessions. Behind it stands the named one that is not there.
+fn spares(home: &Path) -> (PathBuf, Option<PathBuf>) {
   let file = home.join("furb.toml");
   let named = settings::joined(fs::read_to_string(&file).ok().map(|text| (file, text))).get("spare").and_then(|one| Some(his(one.as_str().filter(|one| !one.is_empty())?)));
-  named.filter(|folder| folder.is_dir() || fs::create_dir(folder).is_ok()).unwrap_or_else(|| home.join("spares"))
+  match named {
+    Some(folder) if folder.is_dir() => (folder, None),
+    away => (home.join("spares"), away),
+  }
 }
 
 /// The kits that settings name by their folder, which counts from the project or the folder of its file.
@@ -645,17 +676,34 @@ impl Index {
       }
     };
     let Some(why) = why else { return Ok((index, None)) };
-    let (mut many, spares) = (0, spares(home));
-    let info = |log: &Path| serde_json::from_str::<Info>(&Log::reads(log).ok()?.named().ok()??).ok();
+    let mut many = 0;
     for one in fs::read_dir(&all).map_err(Fault::at(&all))? {
+      many += usize::from(index.takes(&one?.path().join("log"))?);
+    }
+    many += index.finds(home)?;
+    Ok((index, (many > 0).then(|| format!("The list of the sessions could not be read: {why}. It was made anew from the logs of {many}. Drafts, pins and the rights of others are gone"))))
+  }
+
+  /// Takes the session of a log into the list, when the log can say which one it is.
+  fn takes(&self, log: &Path) -> Result<bool> {
+    let said = || serde_json::from_str::<Info>(&Log::reads(log).ok()?.named().ok()??).ok();
+    let Some(info) = said() else { return Ok(false) };
+    self.put(&info)?;
+    self.0.execute("insert or ignore into project(id, folder) values(?, ?)", params![info.project, shared(&info.folder).to_string_lossy()])?;
+    Ok(true)
+  }
+
+  /// Takes each session of which a second copy stands alone, as when the disk of all went. Another machine can keep its own copies there, so no start does this
+  /// while the list is whole.
+  pub(crate) fn finds(&self, home: &Path) -> Result<usize> {
+    let (known, mut many) = (self.all()?.into_iter().map(|(info, ..)| info.id).collect::<BTreeSet<_>>(), 0);
+    for one in there(fs::read_dir(spares(home).0))?.into_iter().flatten() {
       let one = one?;
-      if let Some(info) = info(&one.path().join("log")).or_else(|| info(&spares.join(one.file_name()))) {
-        index.put(&info)?;
-        index.0.execute("insert or ignore into project(id, folder) values(?, ?)", params![info.project, shared(&info.folder).to_string_lossy()])?;
-        many += 1;
+      if one.file_name().to_str().is_some_and(|name| !name.contains('-') && !known.contains(name)) {
+        many += usize::from(self.takes(&one.path())?);
       }
     }
-    Ok((index, (many > 0).then(|| format!("The list of the sessions could not be read: {why}. It was made anew from the logs of {many}. Drafts, pins and the rights of others are gone"))))
+    Ok(many)
   }
 
   fn at(path: &Path) -> Result<Self> {
@@ -708,9 +756,9 @@ impl Index {
     Ok(())
   }
 
-  /// It is open, and at work.
-  pub(crate) fn opened(&self, id: &str) -> Result<()> {
-    self.0.prepare_cached("update session set busy = 1 where id = ?")?.execute([id])?;
+  /// It is open, and at work. Its row stands here too, for the day on which its log is gone.
+  pub(crate) fn opened(&self, info: &Info, stand: &Stand) -> Result<()> {
+    self.0.prepare_cached("update session set busy = 1, stand = ? where id = ?")?.execute(params![serde_json::to_string(stand)?, info.id])?;
     Ok(())
   }
 
