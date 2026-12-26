@@ -593,11 +593,23 @@ see Which color?
 key ctrl+c
 see was refused'''
 choices = '''choose window 1 | A question has choices and room for his own words, and its answers are in sight, on a phone and on a wide screen
-model v = await ask(typing.Literal["red", "blue"], "Which color?", "@people")\nsay("so " + v)
-open
+model d = "```py" + chr(10) + chr(10).join(f"row = {n}" for n in range(12)) + chr(10) + "```"\nv = await choose("Which color?", {n: [w, f"**Pro:** {n} is bold." + chr(10) * 2 + f"**Con:** {n} fades.", d] for n, w in (("red", 82), ("blue", 76), ("green", 58))})\nsay("so " + v)
+open 70x28
 send Go
-see red
+see 1 red
+see 2 blue
+see 3 green
+see Send
 press 2  blue
+see blue is bold
+press preview
+see row = 11
+press back
+see 3 green
+size 150x60
+see row = 3
+see red is bold
+press Send
 see so blue'''
 clear = '''choose real 1 | An answer that leads clearly is taken by itself, he reads that it was, and can take another one
 model v = await choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]})\nsay("so " + v)
@@ -649,8 +661,12 @@ model q = "color"\nv = await choose(f"Which {q}?", {"red": [60, "It is bold"], "
 open 120x40
 send Go
 see Which color?
-key ctrl+l
+send /later
 see for later Which color?
+gone recommended
+key ctrl+l
+see recommended
+key ctrl+l
 gone recommended
 press for later
 see recommended
@@ -742,6 +758,7 @@ send /compact
 wait 2
 send After
 see heard: After
+gone keep: ,
 see heard: Hello'''
 says = '''engine real 3 | By /compact he says what must stay
 say Remember 77
@@ -1190,7 +1207,14 @@ see Sessions
 see two
 gone old one'''
 narrow = '''client window 6 | In a narrow window each panel has the look and the order of the one at the side of a wide one
-open 70x55
+file ../h/kits/more/kit.toml title = "More"\nabout = "Two more hints"\ndefault = true\n
+file ../h/kits/more/window.py @draws("hints")\ndef _(below): return [*below(), ("ctrl+space", "dictates"), ("alt+enter", "after the work")]
+open 150x40
+see after the work
+size 70x28
+see / commands
+gone after the work
+size 70x55
 key f4
 see tokens
 size 70x28
@@ -1332,6 +1356,7 @@ send /sessions
 see type to find
 type red door
 gone First here
+see “heard: The red door”
 key enter
 see heard: The red door
 send Over here

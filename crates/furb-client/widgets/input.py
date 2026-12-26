@@ -114,7 +114,7 @@ press("writes", tip="click to write it")(lambda said: change(*(picked() or (draf
 # The names behind / and @ and $, and the words of a command.
 
 OLDER = dict(new="clear", reset="clear", abort="stop", cancel="stop", halt="stop", hold="pause", models="model", thinking="effort", resume_session="sessions", settings="config", refresh="reload", restart="reload", keys="help", hotkeys="help",
-  exit="quit", install="kits", publish="kits", plugins="kits", mcp="kits", task="tasks", wishes="tasks", cost="usage", spending="usage", graph="agents", unsay="rewind", undo="rewind", diff="changes", members="invite", tailnet="remote", claude_login="login", codex_login="login", search="find", tokens="context")
+  exit="quit", install="kits", publish="kits", plugins="kits", mcp="kits", task="tasks", wishes="tasks", cost="usage", spending="usage", graph="agents", unsay="rewind", undo="rewind", diff="changes", members="invite", tailnet="remote", claude_login="login", codex_login="login", openrouter_login="login", add_provider="login", claude_accounts="usage", accounts="usage", search="find", tokens="context")
 def all_commands():
   """Each command: those of the window, then those that kits bring to the session."""
   own = {}
@@ -160,7 +160,7 @@ def found(whole_=False):
   else: those = values(sign, at[1])
   if whole_: return any(w[0].lower() == low for w in those)
   got = [w for w in {w[0]: w for w in those}.values() if low in w[0].lower() and w[0].lower() != low]
-  got.sort(key=lambda w: (not w[0].lower().startswith(low), not w[0].rpartition("/")[2].lower().startswith(low)))
+  got.sort(key=lambda w: (not w[0].lower().startswith(low), not w[0].rpartition("/")[2].lower().startswith(low), not re.search(rf"\b{re.escape(low)}", w[0].lower())))
   if sign == "/" and low: got += [[OLDER[w], f"/{w} is this one here"] for w in OLDER if w.startswith(low) and command_of(OLDER[w]) and OLDER[w] not in [g[0] for g in got] and OLDER[w] != low][:2]
   return got
 def takes(to=None):
@@ -287,7 +287,7 @@ def sends():
   if said[0] == "@" and (to := next((s["id"] for s in stands.values() if s["name"] == said[1:]), None)): fills(""); return goes_to(to)
   if emit("says", said): keeps(said); return empties()  # a kit had a use for it, as one message for several questions
   slash = re.match(r"/([\w:-]+)(\s|$)", said)
-  if slash and not command_of(slash[1]): return notice(f"no command is named {slash[0].strip()}", "warn")  # and his words stay
+  if slash and not command_of(slash[1]): return None if nobody() else notice(f"no command is named {slash[0].strip()}", "warn")  # and his words stay
   if q and said[0] != "/":
     try: value = meant(q, said)
     except ValueError as why: return notice(f"not taken: {why}", "bad", 60)
@@ -440,7 +440,7 @@ def standing(below):
   does, why = s.get("does", "rests"), short(bared(s.get("why", "")), max(24, me.width // 3))
   ago = lambda at: (f" {seconds(int(me.now - at))}" if at else "", "faint")
   if view.id and not me.linked: again(1 - me.now % 1); return [("Gone", "warn"), ago(me.since)]
-  if does == "opens": again(1 - me.now % 1); return [*shine("Opening"), ago(s.get("since")), ("  its past plays again" + f": {why}" * bool(why), "dim")]
+  if does == "opens": return [*shine("Opening"), ("  its past plays again" + f": {why}" * bool(why), "dim")]  # which share of it, so no time stands beside it
   mine_ = [*unsent(), *filter(None, [waits_still()])]
   if does in ("rests", "waits") and mine_ and not any(a.kind == "reply" for a in running()): return [*shine("Preparing"), ago(mine_[0].at)]
   if does == "paused": return [icon("paused"), ("Paused", "warn"), ago(s.get("since")), (f"  {why}", "dim")]
@@ -449,7 +449,7 @@ def standing(below):
   if asked_here(): again(1 - me.now % 1); return [("Waits for you", "warn"), ago(asked_here().at)]
   if begun is None: return []
   if does == "asks": again(1 - me.now % 1); return [("Waiting", "dim"), ago(begun), ("  for an answer that you put off", "dim")]
-  if end is not None and does == "rests": return [("Done", "dim"), (f" {seconds(end - begun)}", "faint"), (f"  {clock(end)}", "faint")]
+  if end is not None and does == "rests": return [("Done", "dim"), *[(f" {seconds(end - begun)}", "faint")] * (end - begun >= 1), (f"  {clock(end)}", "faint")]
   again(1 - me.now % 1)
   if does == "waits": return [("Paused", "warn") if s.get("held") else ("Waiting", "dim"), ago(begun), (f"  {'' if s.get('held') else 'for '}{why}" if why else "", "dim")]
   writes_ = [a for a in running() if a.kind == "reply" and a.wrote is None]

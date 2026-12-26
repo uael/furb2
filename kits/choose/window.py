@@ -8,6 +8,7 @@ def taken(b):
   """What was taken without him: the first way, or each one that weighed enough."""
   those = ways(b)
   return [o["label"] for o in those if b.words[3]["kind"] == "many" and o["weight"] >= min(those[0]["weight"], 70)] or [those[0]["label"]]
+def way_name(o): return re.sub(r"^\d+[.)]\s+", "", o["label"])  # the card numbers them itself
 def off(): return me.notes.get("later") or []
 def puts_off(keys_):
   me.notes["later"] = [*keys_]
@@ -21,8 +22,17 @@ def _(below, those):
 # The card.
 
 def last_of(name): return max(0, me.laid.get(name, 0) - parts[name])  # the row from which its end shows
+hidden = []  # the answer on which he stands, all that speaks for it with what it looks like, and the word that leads there, while the window is too low for it
+class Preview(Page):
+  """All that belongs to one answer, in the place of the talk."""
+  said = ""
+  def body(self): return [markdown(self.said)]
+@press("preview", tip="click to see all of it")
+def previews(_=""): show_view("Preview", title=hidden[0], said=hidden[1])
+def rows_of(said, wide): return sum(1 + max(0, len(unmarked(line)) - 1) // max(1, wide) for line in said.split("\n"))
 def reads(by):
   last = max(map(last_of, parts), default=0) if questions() else 0
+  if not last and hidden and by > 0 and questions(): return previews() or True
   if not last: return False
   card.read = max(0, min(card.read + by, last))
 key("pagedown")(lambda: reads(me.height // 4))
@@ -48,12 +58,23 @@ def _(below, q):
   if shown_ and card.of != f"{q.key} {at}": card.of, card.read = f"{q.key} {at}", 0
   wide = me.width - 2 * edge() - 6
   beside_ = any(o.get("shows") for o in those) and wide >= 82
+  # In a low window the names of all answers stay: first what speaks for the others goes, then the look of this one behind a press.
+  room_, least = me.height - 20 - min(rows_of(q.text, wide), max(4, me.height // 3)), min(rows_of(shown_, wide), 6) + 2 if shown_ else 0
+  def left(some):
+    """How many rows the look has beside or above these answers."""
+    said = len(those) + 2 + sum(rows_of(o["said"], (wide * 2 // 5 if beside_ else wide) - 3) for o in some if o.get("said"))
+    return min(room_, room_ + least - said) if beside_ else room_ - said
+  one_ = those[at:at + 1] if at >= 0 else []
+  few = left(those) < least
+  low = few and left(one_) < least
+  hidden[:] = [way_name(one_[0]), "\n\n".join(filter(None, [one_[0].get("said"), shown_])), "preview" if shown_ else "more"] if low and one_ else []
   def way(n, o):
     ticked = [icon("ticked" if n in (now_.marks or []) and now_.of == q.key else "unticked")] * several
-    head = text(*map(tuple, inline(o["label"], "bold")), ("  recommended" * (not n and not final), "accent"), lead=[(f"{n + 1}  ", "bold warn" if n == at else "faint"), *ticked], right=(f"  {o['weight']:g}", "dim"), cut=True)
-    return column(head, box(markdown(o["said"], 0, "dim"), edge="none", left=3 + 4 * several) if o.get("said") else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
-  rows = [text((final, "warn"), lead=icon("notice", "warn")) if final else None, *[way(n, o) for n, o in enumerate(those)], text(("or write your own words below", "faint"), left=3) if q.form.get("free") else None]
-  image = box(long_(f"shows {q.key} {at}", markdown(shown_, wide * 3 // 5 - 6 if beside_ else wide - 6), max(4, me.height // 3)), title=(f" {short(those[at]['label'], 40)} ", "dim"), style="line") if shown_ else None
+    head = text(*map(tuple, inline(way_name(o), "bold")), ("  recommended" * (not n and not final), "accent"), lead=[(f"{n + 1}  ", "bold warn" if n == at else "faint"), *ticked], right=[*[(f"  {word_}", "accent", "preview") for word_ in hidden[2:] if n == at], (f"  {o['weight']:g}", "dim")], cut=True)
+    return column(head, box(column(markdown(o["said"], 0, "dim"), **{"most": max(2, room_ - len(those))} if low else {}), edge="none", left=3 + 4 * several) if o.get("said") and (n == at or not few) else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
+  rows = [text((final, "warn"), lead=icon("notice", "warn")) if final else None, *[way(n, o) for n, o in enumerate(those)], text(("or write your own words below", "faint"), left=3) if q.form.get("free") and not low else None]
+  if low: return column(*rows)
+  image = box(long_(f"shows {q.key} {at}", markdown(shown_, wide * 3 // 5 - 6 if beside_ else wide - 6), max(4, min(me.height // 3, left(one_ if few else those) - 2))), title=(f" {short(way_name(those[at]), 40)} ", "dim"), style="line") if shown_ else None
   if beside_: return row(column(*rows, w=wide * 2 // 5), text(" ", w=2), column(image, grow=True))
   return column(image, *rows)
 @draws("question")
@@ -89,19 +110,24 @@ def _(said):
 
 # For later.
 
+@command
 @key("ctrl+l")
-def _():
-  """Put the question off. It waits over the input until you take it up."""
+def later():
+  """Put the question off. It waits over the input until the same key takes it up."""
   if those := questions(): puts_off([*off(), those[0].key])
+  elif those := one("Later").those(): takes_up(f"{those[0][0].id} {those[0][1]['name']}")
+  else: notice("no question waits for you", "dim")
+@draws("hints")
+def _(below): return [*below(), *[("ctrl+l", "later")] * bool(questions())]
 @press("takeup", tip="click to take it up")
-def _(key_):
+def takes_up(key_):
   puts_off([k for k in off() if k != key_])
   turns(key_)
 class Later(View):
   """The questions that he put off, in one row over the input."""
   def those(self): return [(t, a) for t in talks.values() for a in t.state.get("asks", ()) if f"{t.id} {a['name']}" in off()]
   def stands(self): return bool(self.those())
-  def draw(self): return text(("for later  ", "faint"), *[(short(unmarked(a["text"]), 40) + "    ", "dim", f"takeup {t.id} {a['name']}") for t, a in self.those()], right=("  click to take it up", "faint"), lead="  ", cut=True, on=f"takeup {self.those()[0][0].id} {self.those()[0][1]['name']}")
+  def draw(self): return text(("for later  ", "faint"), *[(short(unmarked(a["text"]), max(24, (me.width - 40) // len(self.those()))) + "    ", "dim", f"takeup {t.id} {a['name']}") for t, a in self.those()], right=[("  ", ""), (keyed("ctrl+l"), "dim"), (" takes it up", "faint")], lead="  ", cut=True, on=f"takeup {self.those()[0][0].id} {self.those()[0][1]['name']}")
 
 # What is over.
 

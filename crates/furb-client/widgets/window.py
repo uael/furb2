@@ -643,12 +643,15 @@ class Sheet(Page):
     one_ = self.here(those)
     at = next((n for n, i in enumerate(those) if i is one_), 0)
     under = [*((one_.below() if callable(one_.below) else one_.below) or []), *([self.drawn_field()] if self.field else [])] if one_ else []
-    if one_ and measured(one_.left) + measured(one_.right) > me.width - 8: under.insert(0, text((one_.left[-1][0].strip(), "dim")))  # what is cut in the row where he stands is whole below it
+    if one_ and (room_ := me.width - 8 - measured(one_.right) - measured(one_.left[:-1])) < measured(one_.left[-1:]):  # what is cut in the row where he stands goes on below it
+      words_ = one_.left[-1][0]
+      cut_ = words_.rfind(" ", 0, max(0, room_ - 3)) + 1
+      under.insert(0, text(("… " * bool(words_[:cut_].strip()) + words_[cut_:].strip(), "dim")))
     lo, hi, left = at, at + 1, me.height - 7 - self.heads - sum(1 + measured(x[2]) // max(1, me.width - 12) if x and x[0] == "t" else 9 * bool(x) for x in under)
     while left > 0 and (lo > 0 or hi < len(those)):  # as many rows as there is room for around the one where he stands
       if hi == len(those) or lo > 0 and at - lo < hi - at: lo -= 1; left -= 2 - bool(those[lo].name)
       else: hi += 1; left -= 2 - bool(those[hi - 1].name)
-    if hi > at + 1 and not those[hi - 1].name: hi -= 1  # a heading with nothing below it
+    if at + 1 < hi < len(those) and not those[hi - 1].name: hi -= 1  # a heading whose rows do not show
     for i in those[lo:hi]:
       drawn += [""] * (not i.name and bool(drawn)) + [text(*i.left, right=[("  ", ""), *i.right], cut=True, lead="  " if i.name else "", fill="mark" if i is one_ else "", on=f"sheet {i.name}" if i.name else "")]
       if i is one_ and under: drawn.append(box(column(*under, most=max(4, me.height // 2)), edge="none", left=4))
@@ -763,8 +766,8 @@ class Talk:
     elif r["name"] not in ("first", "past") and r["name"][:4] != "kit " and r["name"][:1] != "@":
       file, fault_ = r["name"][:1] == "/", r["name"] == "fault"  # of a file its name says enough, and a press shows it
       by_ = next((name for name in reversed(re.findall(r'File "([\w-]+)", line', r["text"])) if name in me.kits), "")
-      said = f"Read {inside(r['name'])}" if file else f"{f'The kit {by_}' if by_ else 'furb'} failed: {short(r['text'].strip().rpartition(chr(10))[2], 160)}" if fault_ else f"{r['name']}: {short(r['text'], 160)}"
-      self.log.append(Said(self, row, at, "", said, sort="note", sign="failed" if fault_ else "came", more=r["text"] if file or fault_ or len(r["text"]) > 160 else ""))
+      said = f"Read {inside(r['name'])}" if file else f"{f'The kit {by_}' if by_ else 'furb'} failed: {short(r['text'].strip().rpartition(chr(10))[2], 160)}" if fault_ else r["name"] if r.get("left") else f"{r['name']}: {short(r['text'], 160)}"  # of a long one only its end is here
+      self.log.append(Said(self, row, at, "", said, sort="note", sign="failed" if fault_ else "came", more=r["text"] if file or fault_ or len(r["text"]) > 160 else "", left=r.get("left", 0)))
   def calls(self, r):
     kind, w, row, at, by = r["kind"], r["words"], r["row"], r["at"], r["by"]
     if kind == "say" and w[1] == "/":  # an agent gives a command to the window that is open on it. What only a person can do is refused there
@@ -841,7 +844,9 @@ SPEAKS = {"say", "ask", "answer", "run", "back", "end", "remove", "set", "allow"
 
 def told(value):
   """An answer in words."""
-  if isinstance(value, dict): return ", ".join(f"{k}: {told(v)}" for k, v in value.items())
+  if isinstance(value, dict):  # its parts that say something, and one alone needs no name
+    parts_ = {k: told(v) for k, v in value.items() if v not in ("", [], {}, None)}
+    return next(iter(parts_.values())) if len(parts_) == 1 else ", ".join(f"{k}: {v}" for k, v in parts_.items()) or "nothing"
   return ", ".join(map(told, value)) if isinstance(value, list) else {True: "yes", False: "no", None: "done"}[value] if value is None or isinstance(value, bool) else str(value)
 def send(do_, to=None, then=None, **words_):
   """Say a line of furb-protocol, which stands here until it has its answer, so no lost link loses it. then(value, why) hears that answer. What speaks for this person needs a key or a press of his."""
@@ -976,7 +981,7 @@ def order(line):
   if not commands(): view.talk.orders.append(line); return notice(f"/{name} waits until the session has begun", "dim")
   if not (c := next((c for c in commands() if c["name"] == name), None)): return notice(f"no command is named /{name}", "warn")
   code_, needs = as_call(c, rest)
-  if needs: return notice(f"/{name} needs {' and '.join(needs)}", "warn")
+  if needs: return notice(f"/{name} needs {' and '.join(needs)}: {c['about']}", "warn")
   run(code_)
 
 # What comes in, and what goes out.

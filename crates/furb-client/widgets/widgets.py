@@ -84,7 +84,8 @@ def typed_as(code_):
   try: node = ast.parse(code_.strip(), mode="eval").body
   except SyntaxError: return code_
   if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id not in [c["name"] for c in commands()]: return code_
-  try: words_ = [str(ast.literal_eval(x)) for x in node.args] + [f"{k.arg}={ast.literal_eval(k.value)}" for k in node.keywords]
+  as_word = lambda x: {True: "yes", False: "no"}.get(value, str(value)) if isinstance(value := ast.literal_eval(x), bool) else str(value)
+  try: words_ = [as_word(x) for x in node.args] + [f"{k.arg}={as_word(k.value)}" for k in node.keywords]
   except ValueError: return code_
   return " ".join([f"/{node.func.id}", *words_])
 def unsent():
@@ -252,6 +253,11 @@ def whole_of(row, left, said, pick):
   got = given("whole", 1e9, row=row)
   return pick(got) if got else said
 
+def hour_beside(said, right):
+  """A message in Markdown with its hour in its first row, which is one of its own only where a list, a fence or the like begins it."""
+  first, _, more_ = said.partition("\n")
+  if "[" in first or not re.match(r"(?!\d+[.)] )[^\W_]", first) or more_[:1] not in ("", "\n"): return column(text("", right=right), markdown(said))
+  return column(text(*inline(first), right=right), *["", markdown(more_.strip("\n"))] * bool(more_.strip()))
 @draws("talk")
 def talk(below, s):
   """A message: of a person on a plate, of the agent as it is, and between agents as one row."""
@@ -265,7 +271,7 @@ def talk(below, s):
     said, more_ = beyond(said, s.key)
     head = [("you" if mine else s.who, "bold you" if mine else "bold"), *to, *about] if to or about or not mine else None
     if s.plain and said[:1] != "/": body = column(*[text(*(row_ or [""]), role="code", right=right if not n and not head else None) for n, row_ in enumerate(by_line(python(said)))])
-    else: body = text((said, "bold" if s.plain else ""), right=None if head else right) if s.plain else text(*inline(said), right=None if head else right) if "\n" not in said and "[" not in said else markdown(said) if head else column(text("", right=right), markdown(said))
+    else: body = text((said, "bold" if s.plain else ""), right=None if head else right) if s.plain else text(*inline(said), right=None if head else right) if "\n" not in said and "[" not in said else markdown(said) if head else hour_beside(said, right)
     return column("", plate(column(text(*head, right=right, cut=True) if head else None, dressed(body, things, s.key), more_), "fill", edge="bar", style="you" if mine else "dim"))
   if not own or s.to and s.to[:1] != "@":  # what agents say to each other is one row, and a press opens it
     open_ = folds.get(f"more {s.key}")

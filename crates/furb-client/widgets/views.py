@@ -51,7 +51,7 @@ def doing(s):
   if s["does"] == "opens": return f"opens {s.get('why', '')}"
   return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(bared(s.get("why", "")), 60) if s["does"] in ("halted", "waits") else ""
 QUIET = 1200  # seconds with no row, from which on what works has a mark
-def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks", "opens") and me.now - s["since"] < 86400 else clock(s["since"])
+def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") or s["does"] == "opens" else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks") and me.now - s["since"] < 86400 else clock(s["since"])
 draws("session", "elsewhere", "model")(lambda below, *x: [])  # kits put theirs into these lists
 def session_row(s, deep=0):
   """One row of the list of sessions: how it stands, its name, what it does and since when."""
@@ -171,15 +171,20 @@ class Sessions(Sheet):
     return made
   def row(self, s, away_, chosen):
     said, top = " ".join((s.get("said") or {}).get("text", "").split()), top_of(s)
-    words_ = doing(s) or (s.get("first", "") if s.get("name") else "") or said
+    words_ = self.words(s)
     place_ = [top.rpartition("/")[2]] * away_ + [s["folder"].rstrip("/").rpartition("/")[2]] * (s["folder"] != top)
-    return item(s["id"], [icon("ticked") if s in chosen else sign(s), (called(s), "bold" if s["id"] == view.id else ""), *[(" ", ""), icon("pinned")] * (s["id"] in (me.notes.get("pins") or [])), (f"  of {called(stands[s['by']])}" if s["by"] in stands else "", "faint"), ("  " + "/".join(place_) if place_ else "", "faint"), *show("session", s), (f"  {short(unmarked(words_), 120)}", "dim")],
+    return item(s["id"], [icon("ticked") if s in chosen else sign(s), (called(s), "bold" if s["id"] == view.id else ""), *[(" ", ""), icon("pinned")] * (s["id"] in (me.notes.get("pins") or [])), (f"  of {called(stands[s['by']])}" if s["by"] in stands else "", "faint"), ("  " + "/".join(place_) if place_ else "", "faint"), *show("session", s), (f"  {unmarked(words_)}", "dim")],
       [(f"{size(s['used'])}  " if s.get("used") else "", "faint"), (since(s), "warn" if since(s)[:5] == "quiet" else "dim")],
       [*acts_on(s, chosen), ("tab", "choose", lambda: self.chooses(s["id"])), ("ctrl+n", "new session there", lambda: begins_in(top))], lambda: self.told(s), find=f"{s.get('first', '')} {said} {s['folder']} {s['does']}")
+  def words(self, s):
+    """What its row says of it: what it does now, else its first words, or its last ones where the first are its name."""
+    return doing(s) or (s.get("first", "") if s.get("name") else "") or " ".join((s.get("said") or {}).get("text", "").split())
   def told(self, s):
-    """Who began it, and for what when its row says something newer, and where it works on which model."""
+    """What its row does not say yet: its first words, the last ones, who began it, and where it works on which model."""
     who = called(stands[s["by"]]) if s["by"] in stands else "you" if s["by"] == me.who else s["by"]
-    return [text((f"“{s['first']}”", "dim"), cut=True) if s.get("first") and s.get("name") and doing(s) else None, text((f"{who} began it {clock(s['born'])}   {homed(s['folder'])}   {s['model']}" + f"   ${s['cost']:,.2f}" * bool(s.get("cost")), "faint"), cut=True)]
+    said, seen = s.get("said") or {}, [self.words(s), *[s.get("first", "")] * (not s.get("name"))]
+    more_ = [w for w in dict.fromkeys(" ".join(w.split()) for w in (s.get("first", ""), said.get("text", ""))) if w and w not in map(lambda w: " ".join(w.split()), seen)]
+    return [*[text((f"“{unmarked(w)}”", "dim"), cut=True) for w in more_], text((f"{who} began it {clock(s['born'])}   {homed(s['folder'])}   {s['model']}" + f"   ${s['cost']:,.2f}" * bool(s.get("cost")), "faint"), cut=True)]
   def chooses(self, id):
     """One more of those for which the next key counts, or one less."""
     self.chosen = [k for k in self.chosen if k != id] + [id] * (id not in self.chosen)
