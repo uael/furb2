@@ -42,6 +42,13 @@ state sleep 4
 say Quick
 see/3 heard: Quick
 see/9 long over'''
+silent = '''core real 1 | When the agent does what he asked and says no word, it is asked for one, so he never waits in front of nothing
+model await write("b.py", "z = 3")
+model say("b.py stands")
+say Write b.py
+see/9 b.py stands
+state rests
+holds grep -q z b.py'''
 three = '''core real 1 | Three messages in a row while a program runs are each answered, in their order, and none waits for that program
 model await bash("sleep 6")\nsay("long over")
 say Begin
@@ -282,6 +289,14 @@ wait 3
 holds test "$(cat ran)" = a
 run resume("$1")
 see through'''
+moment = '''daemon real 3 | A command that is paused and resumed within a moment goes on, and one that is paused as it begins stands still
+run b = bash("while sleep 0.1; do echo x >> ticks; done"); await asyncio.sleep(0.5); pause(b.id); await asyncio.sleep(0.1); resume(b.id)
+holds/30 [ $(wc -l < ticks) -gt 40 ]
+run stop(b.id); c = bash("sleep 0.3; touch made"); pause(c.id)
+wait 2
+holds [ ! -e made ]
+run resume(c.id)
+holds/10 [ -e made ]'''
 process = '''daemon real 3 | A command that is paused stands still, and so does its time limit
 model await bash("for i in 1 2 3 4 5 6 7 8; do echo $i >> ticks; sleep 0.5; done", timeout=8)\nsay("ticked")
 say Go
@@ -1569,7 +1584,10 @@ see , 0 faults'''
 safe = '''knowledge count 9 | It says that furb asks for no approval, and that a container is the way to be safe
 $ grep -cE 'asks for no approval|a container' README.md
 see exit 0'''
-python = '''daemon real 9 | On a machine with no python3 his first message is answered'''
+python = '''daemon real 9 | On a machine with no python3 his first message is answered
+$ at=$(dirname $(readlink ../u/.cache/furb/interpreter))/python; mkdir -p $at ../h2; ln -s $at ../u/.cache/furb/python; cp ../h/furb.toml ../h2; printf '#!/bin/sh\nexit 1\n' > ../python3; chmod +x ../python3; export FURB_HOME=$(cd ../h2; pwd) PATH=$(cd ..; pwd):$PATH; echo "PATH='$PATH'" > ../u/.profile; furb begin one; furb ask one Hello; furb run one 'print(await bash("command -v python3"))'
+see/200 heard: Hello
+see furb/python/3'''
 
 [newest-models]
 list = '''models window 2 | The list of models is current, by maker, the one in use first, with version and size, and what needs a sign-in last beside the way to it
