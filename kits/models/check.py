@@ -5,19 +5,27 @@ python3 -B kits/models/check.py home a="SCRIPT" b=    puts such accounts of Clau
 
 A script has a line for each reply of its account, and with none left it writes say("NAME"). Its steps stand between ` | `:
   text CODE, thinks WORDS, words WORDS (beside a call), pause 2, told (how much is used), limit SECONDS [of that model alone], status 503 WORDS, refused, cut, torn"""
-import base64, concurrent.futures, contextlib, fcntl, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import base64, concurrent.futures, contextlib, fcntl, http.server, itertools, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 sys.dont_write_bytecode = True
 KIT = os.path.dirname(os.path.abspath(__file__))
 from common import Door, load, save
 
 
+MARK = re.compile(r', "cache_control": {[^}]*}')
+def kept(old, new):
+  """How much of an ask the one before it left in the cache: what both begin with, as far as a mark of the older one, or all when it has none."""
+  parts = MARK.split(old)
+  same = len(os.path.commonprefix(["".join(parts), MARK.sub("", new)]))
+  return max([at for at in itertools.accumulate(map(len, parts[:-1])) if at <= same] or [0 if parts[1:] else same])
+
+
 def replies(plays, who, body, maker):
-  """The next reply of this account, each step in the words of its maker. What an ask before began with is read from the cache."""
+  """The next reply of this account, each step in the words of its maker."""
   text, begun = json.dumps(body), False
   with open(plays + "/asked", "a+") as file:
     fcntl.flock(file, fcntl.LOCK_EX)
     file.seek(0)
-    read = max((len(os.path.commonprefix([text, json.dumps(one["body"])])) for one in map(json.loads, file) if one["who"] == who), default=0) // 4
+    read = max((kept(json.dumps(one["body"]), text) for one in map(json.loads, file) if one["who"] == who), default=0) // 4
     file.write(json.dumps({"who": who, "at": time.time(), "body": body}) + "\n")
     with open(plays + "/" + who) as script: first, _, rest = script.read().partition("\n")
     with open(plays + "/" + who, "w") as script: script.write(rest)
@@ -341,7 +349,7 @@ def cache(world):
 
 @play("claude", "codex", "desk")
 def together(world):
-  """Of agents that part at one place and find nothing in the cache, one writes what they share, and the others read it. A mark too many is taken back."""
+  """Of forks, and of new agents, that find nothing in the cache one writes what they share, and the others read it, also after a cut. A mark too many is taken back."""
   w = world(a="")
   w.goes_on(w.ask().done(), ["ask1", "Look"])
   ends = lambda: shutil.rmtree(w.at + "/home/models/said")
@@ -351,16 +359,20 @@ def together(world):
     with open(w.at + "/a", "w") as file: file.write("status 400 A maximum of 4 blocks with cache_control may be provided. Found 5")
     holds(not w.ask().until(lambda _: len(w.asked()) == 3).waits and [marks(one) for one in w.asked()] == [1, 2, 1], [marks(one) for one in w.asked()])
     w.replies[-1].done()
-  ends()
-  shared, before = w.history, len(w.asked())
-  with open(w.at + "/a", "w") as file: file.write("pause 1 | text x\\n")
-  for name in "bcd":
-    w.history = shared[:-1] + [["ask2", name]] + shared[-1:]
-    w.ask(name)
-  for one in w.replies: one.done()
-  first, *more = w.asked()[before:]
-  holds(len(more) == 2 and min(one["at"] for one in more) > first["at"] + 0.9, "each wrote what they share")
-  holds(w.of != "claude" or [marks(one) for one in (first, *more)] == [2, 1, 1], "nothing marks where they part")
+  begins, model = [["program first", "look()\n"], ["first", "A rule. " * 3000]], "desk/anthropic/m" if w.of == "desk" else ""
+  wrote = lambda one: sum(one.done().last("used")[word] for word in ("written", "new"))
+  for shared in w.history[:-1], begins:
+    ends()
+    before = len(w.asked())
+    with open(w.at + "/a", "w") as file: file.write("pause 1 | text x\\n")
+    for name in "bcd":
+      w.history = [*shared, ["ask2", name], ["turn", "9"]]
+      w.ask(name, model)
+    each = sorted(map(wrote, w.replies[-3:]))
+    first, *more = w.asked()[before:]
+    holds(len(more) == 2 and min(one["at"] for one in more) > first["at"] + 0.9 and each[1] < 300, "each wrote what they share:", each)
+  w.history = [*begins, ["@ada", "Go"], ["program reply7", "x = 1\n"], ["past", "It went well"], ["turn", "10"]]
+  holds(wrote(w.ask("e", model)) < 300, "after a cut an agent writes what each one begins with")
 
 
 @play()
@@ -487,8 +499,11 @@ FAULTS = [
   ("made_up", "ask.py", "found = MADE_UP.match(line)", "found = None"),
   ("cache", "ask.py", 'if kept.get("beside") == self.beside(n, *more) else {}', 'if False else {}'),
   ("together", "ask.py", "return fcntl.flock(self.first, fcntl.LOCK_EX | fcntl.LOCK_NB)", "return None"),
-  ("together", "claude.py", "  if t.first: said[-3]", "  if False: said[-3]"),
-  ("together", "claude.py", """if t.first and "cache_control" in""", """if False and "cache_control" in"""),
+  ("together", "claude.py", "  if t.marked: (said", "  if False: (said"),
+  ("together", "openai.py", "heard[0][0], *", "*"),
+  ("together", "ask.py", "    if at: yield text[:at]", "    at = 0"),
+  ("together", "ask.py", """or name == "first" and next""", """or False and next"""),
+  ("together", "claude.py", """if t.marked and "cache_control" in""", """if False and "cache_control" in"""),
   ("keeps", "ask.py", 'if over.is_set() or load(agent).get("ask") != START: return', "pass"),
   ("keeps", "ask.py", "left and left - 1", "left"),
   ("keeps", "ask.py", "t.kept = 0  #", "pass  #"),

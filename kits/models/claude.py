@@ -50,7 +50,7 @@ def begin(t):
     said.append({"role": "user", "content": [{"type": "text", "text": one} if isinstance(one, str) else {"type": "image", "source": {"type": "base64", "media_type": "image/" + one[0], "data": one[1]}} for one in t.pieces(read)]})
   if said[0]["role"] == "assistant": said.insert(0, {"role": "user", "content": [{"type": "text", "text": "#start"}]})
   said[-1]["content"][-1]["cache_control"] = {"type": "ephemeral", "ttl": "5m"}  # our own mark, since a version of Claude Code may add a line after the last message
-  if t.first: said[-3]["content"][-1]["cache_control"] = said[-1]["content"][-1]["cache_control"]  # where others part from this past
+  if t.marked: (said[-3]["content"][-1] if t.turns[1:] else said[-1]["content"][0])["cache_control"] = said[-1]["content"][-1]["cache_control"]  # where others part from this past
   rows = [{"type": "attachment", "attachment": one} for one in t.context if one] + [{"type": one["role"], "message": one} for one in said[:-1]]
   for at, row in enumerate(rows):
     row.update(uuid=str(uuid.UUID(int=at + 1)), parentUuid=str(uuid.UUID(int=at)) if at else None, sessionId=session, isSidechain=False, userType="external", cwd="/", timestamp="2026-01-01T00:00:00.000Z")
@@ -90,7 +90,7 @@ def hear(t, event):
     for one in event["message"].get("content") or []:
       if one["type"] in ("thinking", "redacted_thinking"): yield "thought", one
   elif kind == "result":
-    if t.first and "cache_control" in str(event.get("result")):  # Claude takes four marks, and Claude Code had set one more
+    if t.marked and "cache_control" in str(event.get("result")):  # Claude takes four marks, and Claude Code had set one more
       t.way.without.add("mark")
       raise Fault("again", event["result"])
     if event.get("is_error") and not t.over: raise classed(str(event.get("result") or event.get("errors") or event.get("subtype")), event.get("api_error_status"))

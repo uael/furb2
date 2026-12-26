@@ -209,7 +209,7 @@ def stream(t, request, heads=lambda headers: None):
 
 def parted(read):
   """What a model reads, as what its program gave, and what somebody said. These models take a result as data: gpt-6-luna went on as before in 8 of 8 tries when a person changed the plan there."""
-  data = [row for row in read if re.fullmatch(r"(?:reply|run|bash|read|write|kit|call|first|begin)\d+|turn|past|fault|kit .*", row[0])]
+  data = [row for row in read if re.fullmatch(r"(?:reply|run|bash|read|write|kit|call|begin)\d+|first|turn|past|fault|kit .*", row[0])]
   return data, [row for row in read if row not in data]
 
 

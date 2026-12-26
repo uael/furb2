@@ -49,15 +49,18 @@ def ways(models, settings):
 
 
 def turns(history):
-  """The past as [what the model wrote, what it read then], a pair for each row `turn`. The same rows give the same pairs for ever."""
+  """The past as [what the model wrote, what it read then], a pair for each row `turn`. The same rows give the same pairs for ever. What a cut left of its programs stands behind `first`, with which each agent of a folder begins."""
   made, words, read = [], {}, []
-  for name, text in history:
+  for at, (name, text) in enumerate(history):
     if name.startswith("program "): words[name] = words.get(name, "") + (text if text.endswith("\n") else text + "\n")  # two can be written side by side
     else: read.append((name, text))
-    if name == "turn":
+    if name == "turn" or name == "first" and next(row[0] for row in history[at + 1:] if row[0].startswith(("turn", "first", "program ")))[0] == "p":
       made.append(("".join(words.values()) or "pass\n" * bool(made), read))
       words, read = {}, []
   return made
+
+
+def digest(*said): return hashlib.sha256(json.dumps(said).encode()).hexdigest()[:32]
 
 
 class Try:
@@ -65,13 +68,16 @@ class Try:
   def __init__(self, ask, way):
     self.way, self.maker, self.account, self.name, self.effort = way, way.maker, way.account, way.name, way.effort
     self.system, self.settings, self.agent, self.turns = ask["system"], ask["settings"], ask["agent"], turns(ask["history"])
-    self.places, sofar = [], hashlib.sha256(json.dumps([way.service, way.name, ask["system"]]).encode())
-    for row in ask["history"]:
-      sofar.update(json.dumps(row).encode())
-      if row[0] == "turn": self.places.append(stands("said", sofar.hexdigest()[:32]))  # where stands what followed on this very past: who has it in the cache, and the thought
+    self.places, sofar = [], digest(2, way.service, way.name, ask["system"])  # 2 is the form in which makers get a past: with another one no thought holds
+    alike = [row for row in self.turns[0][1] if row[0] == "first"]
+    self.start = alike and stands("said", digest(self.account.name, sofar, self.turns[0][0], alike))
+    for pair in self.turns:
+      sofar = digest(sofar, pair)
+      self.places.append(stands("said", sofar))  # where stands what followed on this very past: who has it in the cache, and the thought
+    self.shared = self.places[-2] if self.places[1:] else self.start  # what other agents can begin with too: forks all but the last turn, and a new one, or one after a cut, the row `first`
     warm = self.warm()
     self.model = warm.get("model") if warm.get("account") == self.account.name else None  # its whole name while the cache lasts, since a newer one behind a short name reads none of it
-    self.used, self.thought, self.kept, self.since, self.heard, self.first, self.stop = {}, [], 0, time.time(), False, None, lambda: None
+    self.used, self.thought, self.kept, self.since, self.heard, self.first, self.marked, self.stop = {}, [], 0, time.time(), False, None, False, lambda: None
     self.read, self.pictures, total, most = self.since, {}, 0, 20 << 20
     for name in dict.fromkeys(name for _, read in self.turns for _, text in read for name in IMAGE.findall(text)):
       path = os.path.join(ask["images"], name)
@@ -85,14 +91,18 @@ class Try:
 
   def warm(self):
     """The newest reply on this past that the maker still has in its cache."""
-    return next((load(place) for place in reversed(self.places) if time.time() - touched(place) < (self.maker.KEEPS or 3600)), {})
+    return next((load(place) for place in reversed(self.places) if self.stays(place)), {})
+
+  def stays(self, place): return time.time() - touched(place) < (self.maker.KEEPS or 3600)
 
   def waits(self):
-    """Of agents that part here and find nothing in the cache, as forks after a long program, one writes what they share, and the others ask once it was heard. Nobody waits while no answer comes."""
+    """Of agents that begin alike and find nothing in the cache, one writes what they share, and the others ask once it was heard. Nobody waits while no answer comes."""
     waited = False
-    while self.places[1:] and "mark" not in self.way.without and not self.warm():
-      os.makedirs(os.path.dirname(self.places[-2]), mode=0o700, exist_ok=True)
-      self.first = open(self.places[-2] + ".first", "a")
+    while self.shared and "mark" not in self.way.without and not self.warm():
+      self.marked = True  # a maker keeps only what ends at a mark
+      if self.stays(self.shared): break
+      os.makedirs(os.path.dirname(self.shared), mode=0o700, exist_ok=True)
+      self.first = open(self.shared + ".first", "a")
       try: return fcntl.flock(self.first, fcntl.LOCK_EX | fcntl.LOCK_NB)
       except BlockingIOError: self.first = None
       if time.time() > self.since + self.settings["quiet"] or os.path.exists(stands("down", self.way.service)): return
@@ -103,7 +113,7 @@ class Try:
   def shares(self):
     """It was heard, so what the others share with it stands in the cache now."""
     if self.first:
-      with self.first, changes(self.places[-2], {}) as kept: kept.update({"model": self.used.get("model"), **kept, "account": self.account.name, "at": time.time()})
+      with self.first, changes(self.shared, {}) as kept: kept.update({"model": self.used.get("model"), **kept, "account": self.account.name, "at": time.time()})
 
   def before(self, n, *more):
     """What the model thought before its words in turn n. It holds only behind the same images."""
@@ -112,12 +122,14 @@ class Try:
 
   def beside(self, n, *more):
     names = [name for _, read in self.turns[:n] for _, text in read for name in IMAGE.findall(text) if name in self.pictures]
-    return hashlib.sha256(json.dumps([names, *more]).encode()).hexdigest()[:16]
+    return digest(names, *more)
 
   def pieces(self, rows):
-    """What the model reads, as texts and (kind, base64) of the images that they name."""
-    text, at = "\n\n".join("#%s\n%s" % (name, HEAD.sub(" #", text)) for name, text in rows), 0
-    for line in IMAGE.finditer(text):
+    """What the model reads, as texts and (kind, base64) of the images that they name. The row `first` is a piece of its own, so that a mark can stand at its end."""
+    told = ["#%s\n%s" % (name, HEAD.sub(" #", text)) for name, text in rows]
+    text, at = "\n\n".join(told), len("\n\n".join(told[:sum(name == "first" for name, _ in rows)]))
+    if at: yield text[:at]
+    for line in IMAGE.finditer(text, at):
       if line[1] in self.pictures and "image" not in self.way.without:
         yield text[at:line.end()]
         data = self.pictures[line[1]]

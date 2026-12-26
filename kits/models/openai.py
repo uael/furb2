@@ -98,8 +98,10 @@ def begin(t):
     looks = parts(data)
     if words and calls: said.append({"role": "tool", "tool_call_id": id, "content": "".join(one["text"] for one in looks if one["type"] == "text")})  # a result takes text alone
     more = [one for one in looks if one["type"] != "text"] + (parts(spoken) if spoken else [])
-    if more: said.append({"role": "user", "content": more if claude or len(more) > 1 or more[0]["type"] != "text" else more[0]["text"]})
-  for one in [said[0], *[one for one in said if one["role"] == "user"][-2:]] * claude: one["content"][-1]["cache_control"] = {"type": "ephemeral"}
+    if more: said.append({"role": "user", "content": more if claude or any(one["type"] != "text" for one in more) else "".join(one["text"] for one in more)})
+  if claude:
+    heard = [one["content"] for one in said if one["role"] == "user"]
+    for one in said[0]["content"][-1], heard[0][0], *[one[-1] for one in heard[-2:]]: one["cache_control"] = {"type": "ephemeral"}  # heard[0][0] is the row `first`
   effort = "effort" not in without and t.effort
   body = {"model": t.name, "messages": said, "stream": True, "tools": calls and [TOOL], "tool_choice": calls and {"type": "function", "function": {"name": "python"}}}
   body.update({"usage": {"include": True}, "reasoning": effort and {"effort": effort}, "provider": t.account.given.get("hosts") and {"order": t.account.given["hosts"], "allow_fallbacks": False},

@@ -27,7 +27,7 @@ def image(side=403):
   return "[image %s]" % name
 
 
-def sent(more=(), without=()):
+def sent(more=(), without=(), past=()):
   """The first request of Claude Code for this past, and what its messages have to be."""
   got, came, folder = [], threading.Event(), tempfile.mkdtemp(dir=HOME)
 
@@ -45,6 +45,7 @@ def sent(more=(), without=()):
   with open(os.path.join(folder, "kept.txt"), "w") as file: file.write("THE WORDS OF A FILE")
   history = [["@ada", WORDS.format(folder if not more else "/x")], ["turn", "1"], ["program reply1", "x = 1\n"], ["read1", LARGE], ["turn", "2"], ["program reply2", "y = 2\n"], ["@ada", "one"], ["@bob", image() + "\nIt shows noise"], ["turn", "3"], *more]
   history[0][1] = WORDS.format("/x")  # the same bytes in both requests
+  history = [*past] or history
   os.environ["WIRE_TOKEN"] = "none"
   settings = {"claude": ["claude"], "thoughts": False, "keep": 0, "quiet": 30, "stall": 60, "fallback": [], "order": "list", "credits": False, "ports": [], "accounts": [{"name": "wire", "of": "claude", "key" if more else "token": {"env": "WIRE_TOKEN"}}]}  # the later request goes with a key of the API
   given = {"agent": "wire", "model": MODEL + "/high", "system": "You write Python.", "history": history, "settings": settings, "images": HOME}
@@ -53,7 +54,8 @@ def sent(more=(), without=()):
   claude.FLAGS = [one for one in flags if one not in without]
   os.chdir(folder)
   t = ask.Try(given, next(ask.ways([given["model"]], settings)))
-  ask.save(t.places[0], {"account": "wire", "model": MODEL, "thought": [THOUGHT], "beside": t.beside(1)})  # what the first reply thought
+  if past: t.waits()
+  else: ask.save(t.places[0], {"account": "wire", "model": MODEL, "thought": [THOUGHT], "beside": t.beside(1)})  # what the first reply thought
   said = []
   def runs_():
     try:
@@ -92,6 +94,9 @@ def faults(without=()):
   grown, _, out = sent([["program reply3", "z = 3\n"], ["@ada", "three"], ["turn", "4"]]) if not without else (dict(body, messages=[dict(body["messages"][0], content="other")]), 0, "")
   if not grown or kept(body, grown): found.append("past: the next request changes %s" % (kept(body, grown) if grown else out))
   if not without and grown and (body["key"], grown["key"]) != (None, "none"): found.append("key: a request bears another key than its account")
+  new, _, out = sent(without=without, past=[["program first", "look()\n"], ["first", "A rule. " * 3000], ["@ada", "Go"], ["turn", "1"]])
+  first = next((block for one in (new or {"messages": ()})["messages"] for block in blocks(one["content"]) if block.get("text", "").startswith("#first\n")), {})
+  if "cache_control" not in first or "@ada" in first["text"] or not json.dumps(new).count('"cache_control"') <= 4: found.append("first: no mark ends what each agent of a folder begins with: %s" % (first or out))
   if body.get("tools"): found.append("tools: %d of them" % len(body["tools"]))
   if body["system"][-1]["text"].strip() != "You write Python.": found.append("system: it ends with %r" % body["system"][-1]["text"][-80:])
   return found
