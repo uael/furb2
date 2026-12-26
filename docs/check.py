@@ -31,8 +31,9 @@ KINDS = {  # what a page names, and whether it is there
 }
 
 def faults(page, text):
+  said = re.sub(r"`[^`\n]+`", lambda one: " " * len(one[0]), text)  # a link in code is an example
   for kind, (names, there) in KINDS.items():
-    for found in re.finditer(names, text):
+    for found in re.finditer(names, said if kind in ("link", "heading") else text):
       word = next(filter(None, found.groups()))
       if not there(page, word): yield f"{page.relative_to(root)}:{text.count(chr(10), 0, found.start()) + 1}: no such {kind}: {word}"
 
