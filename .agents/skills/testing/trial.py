@@ -32,7 +32,7 @@ def copy(words=(), without=()):
       if (ROOT / name).is_symlink() or (ROOT / name).exists(): shutil.copy2(ROOT / name, to / name, follow_symlinks=False)
       else: (to / name).unlink(missing_ok=True)
     for name in without if not words else (): (to / name).write_bytes(git("show", f"HEAD:{name}"))
-    for one in to.rglob("AGENTS*.md"): one.unlink()  # else they come into the past of who looks there
+    for one in to.rglob("AGENTS*.md") if words != ["HEAD"] else (): one.unlink()  # else they come into the past of who looks there. A commit stays whole, since docs/check.py and release/make.py read them
     (to / ".git").write_text(f"gitdir: {ROOT}/.git")
     (to / "interpreter").mkdir(exist_ok=True)
     for name in ("interpreter.wasm", "library.json"): shutil.copy2(KEPT / name, to / "interpreter" / name)
@@ -43,7 +43,7 @@ def readied(command, to, build=False):
   """Its program, and the environment in which a check takes that program and these texts."""
   (to / "target").mkdir()
   if build:
-    subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", ROOT / "target/debug", to / "target/debug"], check=True)
+    subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", ROOT / "target/debug", to / "target/debug"], stderr=subprocess.DEVNULL)  # a build of another moves its files meanwhile, and cargo makes again what is missing
     for one in to.glob("crates/**/*.rs"): one.touch()  # or cargo takes the older crates for fresh
     if subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=to, env=os.environ | {"CARGO_BUILD_WARNINGS": "warn"}).returncode: sys.exit("It does not build, so nothing is played")
   else:
