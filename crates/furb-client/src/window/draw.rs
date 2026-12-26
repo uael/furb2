@@ -74,6 +74,9 @@ pub(crate) struct Painter {
   /// Which row of which item each row of the feed shows, now and in the frame before, and the row of the screen where the feed begins.
   ids: Vec<Id>,
   before: Vec<Id>,
+  /// What each of these rows says, as one number, and 0 for an empty one.
+  words: Vec<u64>,
+  were: Vec<u64>,
   rest: Rest,
   top: usize,
   /// How wide the feed is. What stands beside it is no part of a mark that goes over the feed.
@@ -128,10 +131,6 @@ type Id = (u64, usize);
 /// How the feed stood in the frame before.
 #[derive(Default)]
 struct Rest {
-  /// The item that it ended with, and how many of its rows stood below the screen.
-  stood: (u64, usize),
-  /// How tall each item was.
-  tall: Vec<(u64, usize)>,
   /// How many empty rows stood under the end of a list that is taller than the screen.
   free: isize,
   /// How many of them are there because he closed something.
@@ -277,6 +276,12 @@ fn item(key: &str) -> u64 {
   let mut hash = DefaultHasher::new();
   key.hash(&mut hash);
   hash.finish() | 1
+}
+
+/// What a row says, as one number, whatever its colors are, and 0 when it is empty.
+fn said(line: &[Cell]) -> u64 {
+  let signs = line.iter().map(|cell| u64::from(cell.glyph)).filter(|sign| *sign != u64::from(b' '));
+  signs.fold(0, |all, sign| (all ^ sign).wrapping_mul(0x0100_0000_01b3).rotate_left(23))
 }
 
 impl Painter {
@@ -478,10 +483,14 @@ impl Painter {
     self.top = 0;
     place(&mut self.names, "");
     mem::swap(&mut self.before, &mut self.ids);
+    mem::swap(&mut self.were, &mut self.words);
     self.ids.clear();
+    self.words.clear();
+    self.moved = 0;
     if other {
       self.rest = Rest::default();
       self.before.clear();
+      self.were.clear();
       // The widgets guess what a new size does to the last news, so they hear it again also when it is the same.
       self.news.clear();
     }
@@ -493,8 +502,6 @@ impl Painter {
     serde_json::to_writer(&mut self.spare, &("laid", laid.as_slice(), skip, rows, hits, self.ids.len().saturating_sub(self.rest.free.unsigned_abs())))?;
     self.tells = (self.spare != self.news).then_some(self.time + STILL);
     mem::swap(&mut self.spare, &mut self.news);
-    let mut same = self.before.iter().enumerate().filter(|(_, id)| id.0 != 0);
-    self.moved = same.find_map(|(y, id)| Some(self.ids.iter().position(|one| one == id)?.cast_signed() - y.cast_signed())).unwrap_or(0);
     if self.moved != 0 {
       self.over = 0;
     }
@@ -941,7 +948,7 @@ impl<'a> Frame<'_, 'a> {
 
   /// The end of a list of named widgets, without the rows that `skip` hides. One more screen above is laid out too, so the next scroll knows it.
   ///
-  /// One row of the frame before stays where it stood, whatever grows or shrinks around it. Only what a person does moves it: a turn of the wheel by so
+  /// The rows of the frame before stay where they stood, whatever grows or shrinks around them. Only what a person does moves them: a turn of the wheel by so
   /// many rows, or what he seeks. Who reads the end sees rows go up alone: what gets shorter there leaves empty rows under it, and what comes next fills them.
   /// Once it is `calm` nothing comes to fill them, so two are left at most, or those that he made himself when he closed something there.
   ///
@@ -972,23 +979,34 @@ impl<'a> Frame<'_, 'a> {
         break;
       }
     }
-    let was = mem::replace(&mut self.painter.rest.tall, parts.iter().map(|(item, lines)| (*item, lines.len())).collect());
     let mut lines = self.list();
     for (item, part) in parts.into_iter().rev() {
       self.painter.ids.extend((0..part.len()).map(|at| (item, at)));
       lines.extend(part);
     }
     let high = high.min(lines.len().max(if high < usize::MAX / 4 { high } else { 0 }));
-    let (last, held) = (node.at(2).list().last().map_or(0, |one| item(one.at(0).text())), Some(opts.get("hold").text()).filter(|key| !key.is_empty()).map(item));
+    let held = Some(opts.get("hold").text()).filter(|key| !key.is_empty()).map(item);
     // What he reads from its beginning, where that is above the screen of the end.
     let begins = first.and_then(|key| (0..lines.len()).find(|row| self.painter.ids.get(*row).is_some_and(|id| id.0 == item(key)) && lines.get(*row).is_some_and(|line| !line.is_empty()))).map(usize::cast_signed);
     let sought = self.sought(&mut lines, hit).filter(|_| to).map(usize::cast_signed);
-    let Painter { ids, before, rest, .. } = &mut *self.painter;
+    self.painter.words.extend(lines.iter().map(|line| said(line)));
+    let mut votes = self.list();
+    votes.resize(lines.len() + self.painter.were.len() + 1, 0_usize);
+    let Painter { ids, before, words, were, rest, moved, .. } = &mut *self.painter;
     // All that follows counts the rows that stand below the screen. Under zero it is how many are empty, and `most` shows the first row at the top.
     let [most, hidden, rows] = [lines.len().cast_signed() - high.cast_signed(), skip.cast_signed(), high.cast_signed()];
     // Where the first row of the frame before that is still here and that this fits stays in its place.
     let stays = |fits: &dyn Fn(&Id) -> bool| before.iter().enumerate().filter(|(_, id)| fits(id)).find_map(|(y, id)| Some(most - ids.iter().position(|one| one == id)?.cast_signed() + y.cast_signed()));
-    let any = stays(&|id| id.0 != 0);
+    // As many rows as can keep their place do, by their words: an item can grow in its middle, and what an agent wrote goes on as an item of the log.
+    let pairs = || were.iter().enumerate().filter(|(_, one)| **one != 0).flat_map(|(y, one)| words.iter().enumerate().filter(move |(_, two)| one == *two).map(move |(row, _)| (y, row)));
+    for (y, row) in pairs() {
+      if let Some(many) = votes.get_mut(row + were.len() - y) {
+        *many += 1;
+      }
+    }
+    let best = votes.iter().max();
+    let kept = pairs().find(|(y, row)| votes.get(row + were.len() - y) == best).map(|(y, row)| most - row.cast_signed() + y.cast_signed());
+    let any = kept.or_else(|| stays(&|id| id.0 != 0));
     // Another page has none of the empty rows that stood under the one before.
     let free = any.map_or(0, |_| rest.free);
     let below = if let Some(top) = top {
@@ -1005,23 +1023,25 @@ impl<'a> Frame<'_, 'a> {
       stays(&place).map_or(hidden, |below| below.min(whole))
     } else if skip == 0 && !opts.get("stay").yes() {
       any.unwrap_or(0).clamp(-if opts.get("calm").yes() { rest.own.max(2) } else { free.max(rows / 3) }, 0)
-    } else if opts.get("stay").yes() && rest.stood == (last, skip) {
-      // An item that is as tall as it was, since one that grows can grow above the row that he reads.
-      stays(&|id| was.iter().any(|one| one.0 == id.0 && rest.tall.contains(one))).or(any).unwrap_or(hidden).max(-free)
+    } else if opts.get("still").yes() {
+      any.unwrap_or(hidden).max(-free)
     } else {
       hidden - free
     }.min(most);
     let [over, under] = [below.max(0), (-below).max(0)].map(isize::unsigned_abs);
     self.skip = over;
-    (rest.stood, rest.free) = ((last, over), if most < 0 { 0 } else { under.cast_signed() });
+    *moved = any.map_or(0, |place| below - place);
+    rest.free = if most < 0 { 0 } else { under.cast_signed() };
     rest.own = if held.is_some() { rest.free } else { rest.own.min(rest.free) };
     self.bar = if most > 0 || skip > 0 { opts.get("bar").list() } else { &[] };
     lines.truncate(lines.len() - over);
     let above = lines.len().saturating_sub(high - under.min(high));
     lines.drain(..above);
     ids.drain(..above);
+    words.drain(..above);
     lines.resize(high, List::new_in(self.arena));
     ids.resize(high, (0, 0));
+    words.resize(high, 0);
     lines
   }
 

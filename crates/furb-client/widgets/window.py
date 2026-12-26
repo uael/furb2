@@ -894,7 +894,7 @@ class Act:
   times = 1  # so many replies that failed before a word, as one row
   known = lines = gone = cause = last = cut = upto = 0  # known: so many letters of its code stand in rows. upto: so many bytes of its output are here. last: the row of its end. cut: what is left out of its words, as left is of its value
   def __init__(self, talk, name, kind, by, line, words, at, row):
-    self.talk, self.name, self.kind, self.by, self.line, self.words, self.at, self.row, self.key, self.acts, self.parts, self.runs = talk, name, kind, by, line or 0, words, at, row, name, [], [], {}
+    self.talk, self.name, self.kind, self.by, self.line, self.words, self.at, self.row, self.key, self.acts, self.parts, self.said, self.runs = talk, name, kind, by, line or 0, words, at, row, name, [], [], [], {}  # said: the keys of what it said
     self.rows = [row]  # each row of the past that tells of it
   @property
   def stood(self):
@@ -910,7 +910,7 @@ class Act:
   def place(self): return (1 << 60) + self.row if self.end is None or any(b.end is None and b.by for b in self.acts) else max(self.last, self.row, *[b.last for b in self.acts], 0)
 class Said:
   """What somebody said, or one line that tells what happened."""
-  sort, about, to, ask, by, sign, more, on, left, cause, names, plain, own = "talk", "", "", "", "", "notice", "", "", 0, 0, (), False, False
+  sort, about, to, ask, by, sign, more, on, left, cause, names, plain, own, writes, quiet = "talk", "", "", "", "", "notice", "", "", 0, 0, (), False, False, False, False  # writes: its agent still writes it. quiet: and says it to nobody yet
   def __init__(self, talk, row, at, who, text, **more):
     self.talk, self.key, self.row, self.place, self.at, self.who, self.text = talk, str(row), row, row, at, who, text
     vars(self).update(more)
@@ -962,8 +962,8 @@ class Talk:
     if kind == "say" and w[1] == "/":  # an agent gives a command to the window that is open on it. What only a person can do is refused there
       self.log.append(Said(self, row, at, "", f"{self.name} gave this window {short(w[2], 80)}", sort="note", sign="gave", on=f"orders {w[2]}"))
       return guarded("furb", w[2].split(" ")[0], order, w[2]) if self.come and row == self.last and self.id == view.id else None
-    if kind == "say": return self.log.append(Said(self, row, at, self.name, w[2], own=True, to=w[0], about=w[1], by=by, left=r.get("left", 0)))
-    if kind == "answer": return self.log.append(Said(self, row, at, self.name, f"It cannot be done: {w[2]}" if w[2:] else told(w[1]), own=True, to=self.itself(w[0]) or w[0].rpartition(".")[0].removeprefix("@") and w[0].rpartition(".")[0], by=by))
+    if kind == "say": return self.says(Said(self, row, at, self.name, w[2], own=True, to=w[0], about=w[1], by=by, left=r.get("left", 0)))
+    if kind == "answer": return self.says(Said(self, row, at, self.name, f"It cannot be done: {w[2]}" if w[2:] else told(w[1]), own=True, to=self.itself(w[0]) or w[0].rpartition(".")[0].removeprefix("@") and w[0].rpartition(".")[0], by=by))
     if kind in ("pause", "resume") and w: self.holds.setdefault(w[0], {})[row] = at, kind == "pause"
     if kind in CONTROLS and (had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == kind and s.cause == r["cause"]), None)): had.text = ""; had.names += w[:1]; return  # one act of his is one row, whatever it ends
     if kind in CONTROLS: return self.log.append(Said(self, row, at, "", w[0] if w else "", sort=kind, cause=r["cause"], by=by, names=w[:1]))
@@ -976,6 +976,10 @@ class Talk:
       a.acts = sorted([b for b in self.acts.values() if b.by == a.name], key=lambda b: b.row)
     elif by in self.acts: self.acts[by].acts = sorted([*[b for b in self.acts[by].acts if b.name != a.name], a], key=lambda b: b.row)
     for one_ in self.loose.pop(a.name, ()): self.goes(a, one_)
+  def says(self, s):
+    """Words of the agent. Those of a program keep the key that they had while it was written, so nothing that knows them loses them."""
+    if a := self.acts.get(s.by): s.key = show("key", a, s.text) or s.key; a.said.append(s.key)
+    self.log.append(s)
   def goes(self, a, r):
     """What came of a program or a call."""
     a.rows.append(r["row"])
@@ -1179,8 +1183,8 @@ def is_step(one_):
   if isinstance(one_, Act): return one_.kind == "reply" and one_.place < 1 << 60
   return one_.sort == "note" and one_.sign in ("came", "gave") or one_.sort == "talk" and not one_.ask and one_.to != "itself" and one_.who[:1] != "@" and (not one_.own or one_.to[:1] not in ("", "@"))
 @still
-def page():
-  """The rows of the page in their order. What the agent did with no words to a person between its steps is one row, a list."""
+def settled():
+  """The rows of the page in their order, with the key of each, and those from the first reply on that is written or runs. What the agent did with no words to a person between its steps is one row, a list."""
   rows, bad = [], lambda one_: isinstance(one_, Act) and bool(unwritten(one_))
   for one_ in sorted((o for o in view.talk.log if view.talk.past(o.row)), key=lambda o: o.place):
     if isinstance(one_, Act) and one_.place < 1 << 60 and show("empty", one_) or isinstance(one_, Said) and (one_.sort in ("told", "pause", "resume") or one_.to == "itself") and show(one_.sort, one_) is None: continue
@@ -1188,10 +1192,12 @@ def page():
       if rows and isinstance(rows[-1], list) and bad(one_) == bad(rows[-1][-1]): rows[-1].append(one_); continue
       one_ = [one_]
     rows.append(one_)
-  return rows
+  at = next((n for n, one_ in enumerate(rows) if isinstance(one_, Act) and one_.kind == "reply"), len(rows))
+  return rows[:at], [*map(key_of, rows[:at])], rows[at:]
+def last_rows(): return [x for one_ in settled()[2] for x in isinstance(one_, Act) and show("spread", one_) or [one_]]  # with each word that came since
+def page(): return [*settled()[0], *last_rows()]
 def key_of(one_): return one_[0].key if isinstance(one_, list) else one_.key
-@still
-def page_keys(): return [key_of(one_) for one_ in page()]
+def page_keys(): return [*settled()[1], *map(key_of, last_rows())]
 
 # What a person writes behind a slash.
 

@@ -122,7 +122,7 @@ def status(below):
 
 # The place where he reads.
 place = state("place", key="", skip=0, seen=0)  # the last row that he sees and how many of its own are below, or no key at the end, and the row up to which he saw all
-sight = types.SimpleNamespace(hold="", drawn={}, folds={}, last="", ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
+sight = types.SimpleNamespace(hold="", drawn={}, folds={}, last="", keys=[], ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
 def typed_as(code_):
   """A program of a person as he wrote it: /name with its words where it is one command, and what a press of his ran in the words of that press."""
   code_ = re.sub(r"\A\s*__builtins__\['(\w+)'\]\(", r"\1(", code_)
@@ -159,14 +159,20 @@ def room(below):
   if not rows or not new and fresh(): return middle(show("welcome") if t.come else text(*shine("Loading the session", "dim")) if me.now - me.began >= 1 else again(1) or "")
   if news.opens and reaches(lets.most, lambda: vars(me).update(near=me.now)): return middle(text(*shine("Loading the session", "dim")) if me.now - me.near >= 1 else again(1) or "")
   if folds != sight.folds: sight.folds = {**folds}; sight.drawn.clear()  # what he opens shows at once, and also while the link is cut
-  if place.key not in keys: place.key = next((key_of(one_) for one_ in reversed(rows) if isinstance(one_, Said) and is_one(place.key, one_)), "")
-  if not place.key: place.skip = 0
+  still_ = (place.key, place.skip) == (sight.last, me.skip)  # he did not move since the last frame
+  if place.key and place.key not in keys:  # it stands in one row with others now, or is gone, and the one above it is still there
+    was = sight.keys[sight.keys.index(place.key)::-1] if place.key in sight.keys else []
+    to = next((key_of(one_) for one_ in rows if isinstance(one_, list) and any(x.key == place.key for x in one_)), "") or next((k for k in was if k in keys), "")
+    place.skip -= sum(me.laid.get(k, 1) for k in was[:was.index(to)]) if to in was else 0
+    place.key = to
+  place.skip = max(place.skip, 0) * bool(place.key)
   first, news.live = first_row(rows), True
   at, skip, hold = keys.index(first or place.key) if first or place.key else len(rows) - 1, place.skip * (not first), sight.hold
   if sight.to and sight.hit: at = keys.index(sight.hit[0]) if sight.hit[0] in keys else at
-  if hold or sight.to or first:  # what he opens or seeks can need the rows below it too, and only the painter knows how many
-    while at < len(rows) - 1 and skip < 2 * me.height: at += 1; skip += me.laid.get(keys[at], 1)
-  sight.last, sight.ends = keys[at], at == len(rows) - 1
+  if hold or sight.to or first or still_ and place.key:  # what gets shorter around the row that he reads, or what he opens or seeks, can need a screen of the rows below it, and only the painter knows how many
+    own_ = min(skip, me.laid.get(keys[at], 1))
+    while at < len(rows) - 1 and skip - own_ < me.height: at += 1; skip += me.laid.get(keys[at], 1)
+  sight.last, sight.ends, sight.keys = keys[at], at == len(rows) - 1, keys
   tall = [*map(me.laid.get, keys, itertools.repeat(4))]
   below_, all_ = sum(tall[at + 1:]) + skip, sum(tall)
   made, left = [], me.height * 3 // 2 + skip
@@ -178,7 +184,7 @@ def room(below):
     at -= 1
   if at < 0 and t.first and not t.whole: older(); made.append(["older", text(*shine("loading more", "dim"), lead="  ")])
   if len(sight.drawn) > 400: sight.drawn.clear()
-  return feed(made[::-1], skip, seek=sight.seek or "", hit=sight.hit, to=sight.to, first=first, far=far, hold="" if sight.to else hold, stay=not sight.ends or skip > 0, calm=not any(a.kind == "reply" for a in running()), yields=me.height < 32 and bool(asked_here()), **({"bar": [max(0, all_ - me.room - below_), me.room, all_]} if all_ > me.room else {}), left=edge(), inset=edge())
+  return feed(made[::-1], skip, seek=sight.seek or "", hit=sight.hit, to=sight.to, first=first, far=far, hold="" if sight.to else hold, stay=not sight.ends or skip > 0, still=still_, calm=not any(a.kind == "reply" for a in running()), yields=me.height < 32 and bool(asked_here()), **({"bar": [max(0, all_ - me.room - below_), me.room, all_]} if all_ > me.room else {}), left=edge(), inset=edge())
 
 @on("laid")
 def _(*_):
@@ -206,11 +212,12 @@ def scroll(rows):
   keys = page_keys()
   if not keys: return
   at, skip = keys.index(place.key) if place.key in keys else len(keys) - 1, place.skip + rows
-  tall = lambda n: me.laid.get(keys[n], 4)
-  while at and skip >= tall(at): skip -= tall(at); at -= 1
+  tall, leap_ = lambda n: me.laid.get(keys[n], 4), skip > 20 * me.height
+  sure = lambda n: leap_ or keys[n] in me.laid  # how tall a row is that no frame had yet the painter finds, and only a leap over hundreds of rows guesses it
+  while at and skip >= tall(at) and sure(at): skip -= tall(at); at -= 1
   above_ = 0
   for n in range(at, -1, -1):
-    if (above_ := above_ + tall(n)) - skip >= me.room: break
+    if not sure(n) or (above_ := above_ + tall(n)) - skip >= me.room: break
   else: skip = above_ - me.room  # the first row that is here is the end of the way up
   while skip < 0 and at < len(keys) - 1: at += 1; skip += tall(at)
   if at == len(keys) - 1 and skip <= 0: to_end()
@@ -331,6 +338,7 @@ def cut_of(s):
 def talk(below, s):
   """A message: of a person on a plate, of the agent as it is, and between agents as one row."""
   if cut_of(s): return None
+  if s.writes: again(1 - me.now % 1)  # each letter of it is new, and no other row
   mine, own, right = s.who == me.who, s.own, show("marks", s)
   if own and s.to and s.to[:1] != "@" and s.to != "itself": right = [("not read yet  " if s.row in s.talk.state.get("unread", ()) else "read  ", "dim"), *right]
   said_ = whole_of(s.row, s.left, s.text, lambda r: r["text"] if r["did"] == "said" else told(r["words"][2 if r["kind"] == "say" else 1]))
@@ -348,7 +356,7 @@ def talk(below, s):
     names = [(s.who, "", f"goes {s.who}"), (" asks " if s.ask else " to ", "faint"), (s.to or s.talk.name, ""), *about]
     if not open_: return column("", text(*names, (f"  {short(unmarked(said_), 200)}", "dim"), lead=icon("folded"), right=[("  ", ""), *right], cut=True, left=2, inset=2, on=f"more {s.key}"))
     return column("", box(column(text(*names, right=[*right, icon(" open")], cut=True, on=f"more {s.key}"), markdown(said_)), edge="none", left=2, inset=2))
-  return column("", box(column(text((s.who, "bold"), *to, *about, right=right, cut=True) if to or about else None, dressed(markdown(said_), [], s.key)), edge="none", left=2, inset=2))
+  return column("", box(column(text((s.who, "bold"), *to, *about, right=right, cut=True) if to or about else None, dressed(markdown(said_, base="dim" * s.quiet), [], s.key)), edge="none", left=2, inset=2))
 
 cuts = state("cuts", sizes={})  # by the row of each cut, from how many tokens the past came to how many
 @draws("cut")

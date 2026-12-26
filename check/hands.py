@@ -447,7 +447,7 @@ def long_path(hand):
   h.gives["paths"] = [path]; h.types("@talk"); h.rests(); assert "of-the-talk.py" in "".join(row[:58] for row in h.page.split("\n")), h.page
   h.key("ctrl+u"); h.state(cwd="/home/ada/" + path[:-3]); h.rests(); assert "of-the-talk" in h.page.split("\n")[0][:58], h.page
 
-@law((WORK, "elif not is_prose(said) or len(said) < 60: continue", "elif True: continue"), (WORK, "return bool(full) and len(", "return bool(full) or len("), (WORK, 'base="dim" if how == "quiet" else ""', 'base=""'))
+@law((WORK, "elif not is_prose(said) or len(said) < 60: continue", "elif True: continue"), (WORK, "return bool(full) and len(", "return bool(full) or len("), (PARTS, 'base="dim" * s.quiet', 'base=""'))
 def comes(hand):
   """A long text that a program builds and says afterwards comes as the words that it is, quietly, and as the answer once its say() stands there. A file of code comes as code."""
   h = hand(); one = h.begins("reply"); text = "# A cart\nA picture helps **a person** see that this is the right thing, and\nthen he reads `price` and all that stands beside it in the row.\n"

@@ -343,7 +343,7 @@ def _(row_): return [(hours_of(int(row_)), None), ("read what the model read the
 def jumps(row_):
   """Show the talk at a row of the log, however old it is."""
   keys.on = ""
-  if any(key_of(one_) == str(row_) for one_ in page()): leaps(str(row_))
+  if one_ := next((one_ for one_ in page() if isinstance(one_, Said) and one_.row == row_), None): leaps(one_.key)
   elif not view.talk.whole: older(row_, lambda: jumps(row_))
 @command
 def context_():
