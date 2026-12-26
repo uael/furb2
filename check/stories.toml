@@ -1128,9 +1128,15 @@ wait 1
 send Again
 see heard: Again
 send /context
-see the past until
-press the past until
-see heard: Hello'''
+see Earlier contexts
+press until
+see as it stood until
+press Talk
+see Whose turn it is
+see Hello
+gone Again
+key right
+see Again'''
 
 [past-fits]
 takes-any-form = '''engine real 3 | Whatever form a model gives to what stays of its past, the past is cut at the first answer, and he reads no fault of it
@@ -1221,7 +1227,7 @@ send /context
 see Everything
 see Free
 press Cache
-see Not cached'''
+see Added to it'''
 changed = '''engine real 3 | When others change a file that an agent has before it, it reads the changed lines with its next message
 model t = await read("a.py", span())
 say Go

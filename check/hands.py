@@ -160,7 +160,7 @@ class Hand:
         return given(None)
       case "past": return given({"in": name, "rows": [], "first": True})
       case "look": return given(self.gives.get(f"{line['kit']} {line['name']}"))
-      case "context": return given([one for n, one in enumerate(self.gives.get(do, [])) if line.get("part") in (None, n)])
+      case "context": return given([one for n, one in enumerate(self.gives.get(f"{do} {line['upto']}" if line.get("upto") else do, [])) if line.get("part") in (None, n)])
       case _: return given(self.gives.get(do, [] if do in ("sent", "paths", "models") else None))
   def of(self, do): return [line for line in self.said if line["do"] == do]
 
@@ -720,6 +720,18 @@ def many_models(hand):
   h = filled(hand); h.gives["models"][:0] = [{"name": f"far/{n}", "kit": "openai", "efforts": [], "window": 200000, "version": "", "by": "ada", "why": ""} for n in range(500)]; h.rests(700); h.rests()
   asked, now_ = [], h.own["model_now"]; h.own["model_now"] = lambda *x: asked.append(1) or now_(*x)
   h.types("a"); assert 0 < len(asked) < 60, len(asked)
+
+@law((CONTEXT, 'part=n, **upto())', "part=n)"), (CONTEXT, "if row_ != self.past: self.past = row_;", "if row_ != self.past:"), (CONTEXT, "0 if past_of() == int(row_) else int(row_)", "int(row_)"), (CONTEXT, '"Added to it": added', '"Added to it": 0'), (CONTEXT, 'if lasts > me.now else f"The cache ended', 'if 1 else f"The cache ended'))
+def earlier_ones(hand):
+  """What the model read before a compact opens whole from its row, left and right go from one past to the next, and a second press leads back. The cache says what it took and until when it holds."""
+  h = filled(hand); h.gives["context 5"], h.gives["context 9"] = [{"name": "@ada", "head": said, "size": 90, "text": said} for said in ["Paint it green"]], [{"name": "@ada", "head": said, "size": 90, "text": said} for said in ["Paint it blue"]]
+  h.state(used=30000, cached=20000, written=6000, lasts=h.now + 600, cuts=[[5, h.now - 7200], [9, h.now - 3600]]); h.rests()
+  h.step(["click", "past 9", 1, 1]); h.rests(); assert "Paint it blue" in h.page and "Repair the total" not in h.page and "as it stood from" in h.page and "Cache" not in h.page, h.page
+  h.key("left"); h.rests(); assert "Paint it green" in h.page and "Paint it blue" not in h.page and "as it stood until" in h.page, h.page
+  h.key("right", "right"); h.rests(); assert "Repair the total" in h.page and "Paint it" not in h.page, h.page
+  h.step(["click", "past 5", 1, 1]); h.rests(); h.step(["click", "past 5", 1, 1]); h.rests(); assert "Repair the total" in h.page and "Paint it" not in h.page, h.page
+  h.press("Cache"); assert all(re.search(said, h.page) for said in ("From the cache *20k", "Added to it *6k", "Not cached *4k", "The cache holds until")), h.page
+  h.rests(700); assert "The cache ended at" in h.page, h.page
 
 @law((CONTEXT, 'if not breadth() and not alone_: made_.append', 'if 0: made_.append'), (CONTEXT, 'elif self.sought: self.sought, self.at, self.hid = "", 0, 0', 'elif 0: pass'))
 def narrow(hand):
