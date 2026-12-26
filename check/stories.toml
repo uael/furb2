@@ -2843,12 +2843,16 @@ see the agent began one in no-folder'''
 apart = '''core real 7 | Two folders with no repository are two projects, also below the home in which furb keeps its files
 $ mkdir -p ../n/.furb/home ../n/red ../n/blue && cp ../h/furb.toml ../n/.furb/home && ln -s $(cd ../u/.cache && pwd) ../n/.cache && export HOME=$(cd ../n && pwd) && unset FURB_HOME && furb begin a --in ~/red && furb begin b --in ~/blue && furb sessions --json > ../all; kill $(lsof -t ~/.furb/home/socket); python3 -c "import json; print('they stand in', *sorted(one['top'].rpartition('/')[2] for one in json.load(open('../all'))))"
 see they stand in blue red'''
-older-name = '''core real 5 | An older name still finds its session, after a start too, until another one bears it
-$ furb begin one; furb ask one Hello
+older-name = '''core real 5 | An older name still finds its session, after a start too, until another one bears it, and its own name changes nothing
+$ furb begin one; furb begin two; furb ask one Hello
 see heard: Hello
 do {"do": "name", "in": "one", "name": "red door"}
-$ furb sessions
-see red door
+do {"do": "name", "in": "one", "name": "red door"}
+do {"do": "name", "in": "two", "name": "red door"}
+do {"do": "name", "in": "two", "name": "red door"}
+$ for one in ../h/sessions/*/log; do sqlite3 $one "select said from log where kind = 'set'"; done
+once red door\"
+gone red door3
 kill daemon
 $ furb ask one "What is it?"; furb log "red door"
 see heard: Hello

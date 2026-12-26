@@ -492,7 +492,7 @@ impl Core {
         let id = info.id.clone();
         self.moves(&info.project, &project);
         if !self.sessions.contains_key(&id) {
-          info.name = self.free(&info.name, &info.project);
+          info.name = self.free(&info.name, &info.project, &id);
           self.acts.push(Act::Put(info.clone()));
         }
         let stand = Stand { name: info.name.clone(), model: info.model.clone(), chosen, since: now, at: now, ..Stand::default() };
@@ -1186,9 +1186,9 @@ impl Core {
     }
   }
 
-  /// A name that no other session of the project has.
-  fn free(&self, name: &str, project: &str) -> String {
-    let taken: BTreeSet<&str> = self.sessions.values().filter(|one| one.info.project == project).map(|one| one.info.name.as_str()).collect();
+  /// The name for this session: the one that is asked, or the first with a number that no other one of the project has.
+  fn free(&self, name: &str, project: &str, own: &str) -> String {
+    let taken: BTreeSet<&str> = self.sessions.iter().filter(|(id, one)| *id != own && one.info.project == project).map(|(_, one)| one.info.name.as_str()).collect();
     let name = if name.is_empty() { "main" } else { name };
     let more = (2..=taken.len() + 1).map(|n| format!("{name}{n}"));
     [name.to_owned()].into_iter().chain(more).find(|name| !taken.contains(name.as_str())).unwrap_or_default()
@@ -1340,8 +1340,13 @@ impl Core {
       }
       What::Name { name } => {
         let id = own()?;
-        let name = self.free(&name, &project);
+        let name = self.free(&name, &project, &id);
         let Some(one) = self.sessions.get_mut(&id) else { return Ok(()) };
+        // A window sends the name of its place each time that it begins, and a kit that hears the new one sends it back: 107 times in ten seconds, once.
+        if one.info.name == name {
+          self.tell(whom, Told::Kept { key, row: 0 });
+          return Ok(());
+        }
         one.info.name.clone_from(&name);
         self.acts.push(Act::Put(one.info.clone()));
         self.speaks(&id, whom, key, full, json!(["set", format!("me.name = {}", json!(name))]), false, false);
