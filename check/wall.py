@@ -69,13 +69,16 @@ def main():
   last = json.loads(kept.read_text()) if (kept := play.root / "target/wall.json").exists() else {}
   if "--red" in sys.argv: asked = [*last]
   kits = [kit for kit in play.beside() if (kit / "check.py").exists() and (not asked or any(word.partition(".")[0] in ("kits", play.named(kit)) for word in asked))]
-  those = [one for one in play.stories() if not asked or any(word in (owner(one), one.who) or one.name.startswith(word) for word in asked)]
+  fits = lambda word, one: word in (owner(one), one.who) or one.name.startswith(word)
+  those = [one for one in play.stories() if not asked or any(fits(word, one) for word in asked)]
+  plays, all_, why = [one for one in those if one.steps and (one.way != "model" or "FURB_ACCOUNTS" in os.environ)], {one.name: one for one in play.stories()}, {}
+  if "--red" not in sys.argv and (idle := [word for word in asked if not any(fits(word, one) for one in plays) and word.partition(".")[0] not in ("kits" * bool(kits), *map(play.named, kits))]):
+    sys.exit(f"RED: nothing plays for {', '.join(idle)}. It is no owner, no story and no kit whose folder stands beside this one, or none of its stories has a play here")
   while built := "FURB_PLAYED" not in os.environ and subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=play.root, env={**os.environ, "CARGO_BUILD_WARNINGS": "warn"}, capture_output=True, text=True):
     if not built.returncode: break
     print(f"{time.strftime('%H:%M')} It does not build:", *re.findall(r"(?m)^error.*(?:\n +-->.*)?", built.stderr)[:3], sep="\n", flush=True)
     if time.time() - begun > 600: break  # so what was built last plays with the texts of now
     time.sleep(30)
-  plays, all_, why = [one for one in those if one.steps and (one.way != "model" or "FURB_ACCOUNTS" in os.environ)], {one.name: one for one in play.stories()}, {}
   if "--deaf" in sys.argv:
     with concurrent.futures.ProcessPoolExecutor(PLACES) as pool: blind = [one.name for one, got in zip(plays, pool.map(judged, plays)) if not got and one.way != "count"]
     sys.exit(f"BLIND: {blind}" if blind else f"{len(plays)} plays are red on a furb with nobody in it")

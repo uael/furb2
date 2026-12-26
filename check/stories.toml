@@ -2951,3 +2951,7 @@ see exit 1
 $ cd $FURB_HOME/t && git add . && python3 -B check/builds.py
 see exit 0
 gone REFUSED'''
+names = '''dx real 9 | A wall of a name that nobody has ends red and says so, and never as if nothing were wrong
+$ cd $R && uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py nobody-has-this work-day 2>&1
+see nothing plays for nobody-has-this.
+see exit 1'''
