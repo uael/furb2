@@ -2876,7 +2876,7 @@ gone a row of top
 run await kit("top")
 window 1
 see/9 a row of top'''
-none = '''core window 4 | With every kit off furb works and / shows the 17 commands, and two kits that take one name are told
+none = '''core window 4 | With every kit off furb works and / finds each of the 17 commands, and two kits that take one name are told
 $ mkdir -p ../h/kits/ah ../h/kits/hi; for one in ah hi; do printf 'title = "Hi"\nabout = "Greets"\ndefault = true\n' > ../h/kits/$one/kit.toml; printf 'def hi():\n  "Greets."\n  say("hello from %s")\n' $one > ../h/kits/$one/agent.py; done
 wait 2
 run hi()
@@ -2889,6 +2889,8 @@ run hi()
 see hello from hi
 open
 type /
+see type to find more
+type clear
 see /clear'''
 
 [sets-it]
