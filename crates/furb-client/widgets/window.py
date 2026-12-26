@@ -15,7 +15,7 @@ import ast, base64, bisect, collections, difflib, functools, inspect, itertools,
 
 me = types.SimpleNamespace(who="", may="command", people=[], home="", root="", folder="", offset=0, id="", opens="", begins=None, width=80, wide=80, height=24, room=18, now=0.0, due=None, linked=False, why="", since=0.0, began=0.0,
   near=0.0, drawn=0.0, saved=0.0, told=0.0, focused=True, paper="#16161c", cell=None, releases=False, count=0, late=None, seq=0, did=0.0, dirty=False, acting=False, rests="", rests_at=(0, 0), rows=[0], skip=0, hits=0, laid={}, theme=None,
-  status=None, asked="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="")
+  status=None, asked="", barred="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="")
 out, made, doors, notices = [], [], {}, []
 loading, files = "furb", {"furb"}  # whose code is read now, and the names of the code that a fault can name
 
@@ -757,8 +757,8 @@ class Talk:
       return guarded("furb", w[2].split(" ")[0], order, w[2]) if self.come and row == self.last and self.id == view.id else None
     if kind == "say": return self.log.append(Said(self, row, at, self.name, w[2], to=w[0], about=w[1], by=by, left=r.get("left", 0)))
     if kind == "answer": return self.log.append(Said(self, row, at, self.name, f"It cannot be done: {w[2]}" if w[2:] else told(w[1]), to=w[0].rpartition(".")[0].removeprefix("@") and w[0].rpartition(".")[0], by=by))
-    if kind in CONTROLS and (had := next((s for s in self.log[-50:] if getattr(s, "cause", 0) == r["cause"] and s.sort == kind), None)): had.text = ""; return  # one act of his is one row, whatever it ends
-    if kind in CONTROLS: return self.log.append(Said(self, row, at, "", w[0] if w else "", sort=kind, cause=r["cause"], by=by))
+    if kind in CONTROLS and (had := next((s for s in self.log[-50:] if getattr(s, "cause", 0) == r["cause"] and s.sort == kind), None)): had.text = ""; had.names += w[:1]; return  # one act of his is one row, whatever it ends
+    if kind in CONTROLS: return self.log.append(Said(self, row, at, "", w[0] if w else "", sort=kind, cause=r["cause"], by=by, names=w[:1]))
     a = self.acts[r["name"]] = Act(self, r["name"], kind, by, r.get("line"), w, at, row)
     a.cut = r.get("left", 0)
     self.open.add(a.name)
@@ -821,7 +821,7 @@ def told(value):
 def send(do_, to=None, then=None, **words_):
   """Say a line of furb-protocol, which stands here until it has its answer, so no lost link loses it. then(value, why) hears that answer. What speaks for this person needs a key or a press of his."""
   if do_ in SPEAKS and not me.acting: raise PermissionError(f"only a key or a press of a person can {do_}")
-  if do_ in SPEAKS and me.may == "read": emit("not taken", words_, ""); return notice("You can only read here, so nothing was sent", "warn")
+  if do_ in SPEAKS and me.may == "read": emit("not taken", words_, ""); return notice(f"You can only read here, so nothing was sent. {' or '.join(p['name'] for p in me.people if p['may'] == 'command')} can allow more", "warn")
   me.count += 1
   line = {"key": f"{me.id}.{me.count}", "do": do_, **({"in": to} if (to := view.id if to is None else to) else {}), **words_}
   if do_ not in ("close", "here"): sent[line["key"]] = types.SimpleNamespace(line=line, at=me.now, got=False, row=0, then=then)
@@ -834,7 +834,10 @@ def run(code, to=None, then=None, **values):
 def given(do_, every=10, **words_):
   """What the daemon answers to a line that reads: the last answer, or None before the first. It is asked again after so many seconds while it shows."""
   had = seen.setdefault(json.dumps([do_, view.id, words_]), {"at": -99, "got": None, "way": False, "why": ""})
-  def takes(got, why): had.update(got=got if got is not None else had["got"], why=why, way=False, came=True); me.seq += 1
+  def takes(got, why):
+    had.update(got=got if got is not None else had["got"], why=why, way=False, came=True)
+    me.seq += 1
+    if why and do_ == "look": notice(f"{words_['kit']} cannot look: {why}", "bad", 20)
   if me.linked and not had["way"] and me.now - had["at"] > (2 if me.did > had["at"] else every): had.update(at=me.now, way=True); send(do_, then=takes, **words_)
   if not had["way"] and every < 3600: again(had["at"] + every - me.now)  # what shows it may have no other reason to be drawn
   return had["got"]
@@ -880,7 +883,9 @@ def pages(page_):
   t.stand()
 
 def running(t=None): return [a for a in map((t or view.talk).acts.get, (t or view.talk).open) if a and a.end is None]
-def shown(a): return (a.by or "")[:5] not in ("", "first")  # all else is what furb and its kits do for themselves, and nobody asked for it
+def shown(a):
+  """Whether a person sees it: not what furb and its kits do for themselves, nor what they ask of the daemon, but for an agent that begins or ends."""
+  return (a.by or "")[:5] not in ("", "first") and (a.kind != "furb" or a.words[0]["do"] in ("begin", "end"))
 def whole_code(a):
   """The code of a program. A row holds 8 kB of it, and what is left out is asked for once he sees it."""
   for part_ in a.parts:
@@ -999,17 +1004,17 @@ def links():
   send("sessions", "", then=listed_, folder=None, ended=False)
   if me.opens and not view.id: send("open", me.opens, after=None, most=200, then=lambda got, why: why and do("quit", why))
 def listed_(got, why):
-  """The sessions are here. A window with no name takes the one that he had last in this folder, and begins one where none is."""
+  """The sessions are here. A window with no name takes the one that he had last in this folder, else that of somebody else, and begins one where none is."""
   lists(got or [])
   if view.id or me.opens or me.begins: return
   me.begins = True
-  own = [s for s in got or [] if s["folder"] == me.folder and s["by"] == me.who and s["does"] != "ended"]
-  if own: goes_to(max(own, key=lambda s: s["last"])["id"])
+  those = [s for s in got or [] if s["folder"] == me.folder and s["by"][:1] == "@" and s["does"] != "ended"]
+  if those: goes_to(max(those, key=lambda s: (s["by"] == me.who, s["last"]))["id"])
   else: begins()
 def begins(name="", model="", folder=""):
   """A new session, which is in view as soon as it stands."""
   def stands_(got, why):
-    if why: return notice(f"no session begins: {why}", "bad", 60)
+    if why: me.barred = why; return notice(f"no session begins: {why}", "bad", 60)
     lists([got]); goes_to(got["id"])
   send("begin", "", then=stands_, folder=folder or me.folder, name=name, model=model)
 

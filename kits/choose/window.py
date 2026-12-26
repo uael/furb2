@@ -106,7 +106,7 @@ class Later(View):
 @draws("gave ask")
 def _(below, b):
   """What was taken, and by how much it led. After an answer of his: whether its agent has read it."""
-  if led(b): return [(", ".join(taken(b)), ""), ("  taken for you by " + " to ".join(f"{o['weight']:g}" for o in ways(b)[:2]), "dim")]
+  if led(b): return [(short(", ".join(taken(b)), max(12, me.width // 4)), ""), ("  taken for you by " + " to ".join(f"{o['weight']:g}" for o in ways(b)[:2]), "dim")]
   if str(b.words[0])[:1] != "@" or b.end is None or b.error: return None
   return [(short(told(b.value), 60), ""), ("  read" if b.talk.last > b.last else "  sent", "faint")]
 @draws("call ask")
@@ -118,7 +118,10 @@ def _(below, b):
   own = [text((v, "bold"), ("  holds, in his own words", "accent")) for v in held if b.value is not None and v not in [o["label"] for o in ways(b)]]
   return column(markdown(str(b.words[2])), "", *rows, *own)
 @draws("stop")
-def _(below, s): return None if (b := s.talk.acts.get(s.text)) and led(b) else below()
+def _(below, s):
+  """An ask that the kit took by itself was not stopped for him."""
+  those = [s.talk.acts.get(name) for name in s.names]
+  return None if those and all(b and led(b) for b in those) else below()
 
 class Decisions(Sheet):
   """What was decided without him in this session, the newest first."""

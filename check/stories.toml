@@ -2167,7 +2167,7 @@ gone stopped
 gone ✗
 type /decisions
 key enter
-see It is much
+see It is calm
 press Which color?
 see What holds instead?
 key enter
@@ -2231,7 +2231,7 @@ see/9 One
 see You can only read here
 type Hi there
 key enter
-see may not do that here
+see You can only read here, so nothing was sent. @owner can allow more
 key ctrl+u
 type /pause
 key enter
