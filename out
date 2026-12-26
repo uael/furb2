@@ -1,0 +1,92 @@
+alone-60: holds (136.6 s, 50 of processor)
+window-24: holds (148.2 s, 66 of processor)
+uses-2: holds (60.7 s, 149 of processor)
+window-19: fails (216.3 s, 68 of processor)
+  heals: FAULT 'SHELL-IS-BACK' did not come in 90 s:
+    came and went: / commands   @ files   ⌃P palette
+  nears: holds (3.3 s)
+  resumes: holds (0.9 s)
+  trails: holds (3.4 s)
+  graph: holds (11.5 s)
+  asks_whole: holds (9.9 s)
+  talks_at_lines: holds (2.3 s)
+  fetches: holds (65.5 s)
+  returns: holds (7.7 s)
+  helped: holds (2.0 s)
+  demo_stop: FAULT '4 of 5' did not come in 90 s:
+    furb  Demo  …/2026-12-26-104506/shop   ━━━ 0%
+    ▕ Give each changed file an agent of its own to  10:45
+    ▕ review and fix, until every test passes.
+     ok
+     The demo stopped here
+     What it did so far stands above.
+     /demo  play it from the start
+     /login  sign in to a model of your own
+     back  to your session
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   demo/sonnet
+     Done 1m ago   / commands   @ files   ⌃P palette
+    came and went: ┃   Prompt    Python   ⌃Y   to main   script  effort
+    came and went: Done      / commands   @ files   ⌃P palette
+  closes: holds (12.4 s)
+  order: sees what was planted: 'THE TOP OF A' did not come in 15 s:
+  columns: sees what was planted:   furb  /tmp/furb-client-0mfk0pgo/room                    ≈ 7.5k
+  goes_past: sees what was planted: it stands open while the work goes on:
+  loaded: sees what was planted:   furb  /tmp/furb-client-mjejv4in/room                    1.0k  no price known
+  recalls: sees what was planted:   furb  /tmp/furb-client-12wgh814/room                                        1.0k  no price known
+  stops_early: sees what was planted:   furb  /tmp/furb-client-g4y32sqv/room                                        1.0k  no price known
+  widths: sees what was planted: 'to main +script' did not come in 90 s:
+  submits: sees what was planted: '● mark an answer first' did not come in 15 s:
+  keeps_inks: sees what was planted: fn in a comment is b7a0cf, the comment 989797, and fn outside of it b7a0cf:
+  unnamed: sees what was planted:   furb  /tmp/furb-client-gkfvnv3g/room                                        1.0k  no price known
+  thinks: sees what was planted: 'Thinking +1,200 tokens +.*nearer to it' did not come in 15 s:
+  takes_points: sees what was planted: '\\[✓\\] Paint the door red' did not come in 15 s:
+  takes_newer: sees what was planted: 'Newer +\\d+ \\w+ \\d+, see what is new' did not come in 15 s:
+doors: holds (46.3 s, 26 of processor)
+alone-16: holds (56.4 s, 37 of processor)
+alone-51: holds (145.7 s, 40 of processor)
+uses-1: holds (42.5 s, 68 of processor)
+alone-48: holds (29.1 s, 24 of processor)
+alone-52: holds (55.8 s, 29 of processor)
+
+window-19: fails (224.7 s, 58 of processor)
+  heals: FAULT 'SHELL-IS-BACK' did not come in 90 s:
+  fetches: FAULT '┃ Paint it' did not come in 90 s:
+     ▪ Feed the cat   1m
+     ▕ Describe a task, or ask anything
+     ▕   Prompt   Python   ⌃Y   to main   script  default effort   here   ▪ red-d…
+     / commands   ⌃N back   ⌃P palette
+     Or begin with   ↓
+     Make something new here:
+     Work continues after you close this window.
+    came and went: ▪ Feed the cat                                                           now
+  returns: holds (7.5 s)
+  helped: holds (1.7 s)
+  demo_stop: FAULT '4 of 5' did not come in 90 s:
+    furb  Demo  …/2026-12-26-105020/shop   ━━━ 0%
+    ▕ Give each changed file an agent of its own to  10:50
+    ▕ review and fix, until every test passes.
+     ok
+     The demo stopped here
+     What it did so far stands above.
+     /demo  play it from the start
+     /login  sign in to a model of your own
+     back  to your session
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   demo/sonnet
+     Done 1m ago   / commands   @ files   ⌃P palette
+    came and went: ┃   Prompt    Python   ⌃Y   to main   script  effort
+    came and went: Done      / commands   @ files   ⌃P palette
+  closes: holds (12.6 s)
+  order: sees what was planted: 'THE TOP OF A' did not come in 15 s:
+  columns: sees what was planted:   furb  /tmp/furb-client-im7s1ztu/room                    ≈ 7.5k
+  goes_past: sees what was planted: it stands open while the work goes on:
+  loaded: sees what was planted:   furb  /tmp/furb-client-616erkmn/room                    1.0k  no price known
+  recalls: sees what was planted:   furb  /tmp/furb-client-6lnjtu3u/room                                        1.0k  no price known
+  stops_early: sees what was planted:   furb  /tmp/furb-client-leazhyyk/room                                        1.0k  no price known
+  widths: sees what was planted: 'to main +script' did not come in 90 s:
+  submits: sees what was planted: '● mark an answer first' did not come in 15 s:
+  keeps_inks: sees what was planted: fn in a comment is b7a0cf, the comment 989797, and fn outside of it b7a0cf:
+  unnamed: sees what was planted:   furb  /tmp/furb-client-409f1aar/room                                        1.0k  no price known
+  thinks: sees what was planted: 'Thinking +1,200 tokens +.*nearer to it' did not come in 15 s:
+  takes_points: sees what was planted: '\\[✓\\] Paint the door red' did not come in 15 s:
