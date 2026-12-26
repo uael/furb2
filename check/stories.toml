@@ -3945,6 +3945,56 @@ passes 30 s
 see/30 There are three
 wait 2
 spends 1 request'''
+stops = '''core wire 9 | What he stops asks for nothing more, and each of his words asks once, also one that comes while the answer before it is written
+service first
+answers slow 20 s run seq 3 then says There are three.
+say How many are there?
+see/20 await bash("seq 3"
+run stop()
+passes 30 s
+wait 2
+spends 1 request
+answers slow 4 s run seq 4 then says There are four.
+answers says There are five.
+say And doors?
+see/20 await bash("seq 4"
+say And windows?
+see/20 There are five
+wait 2
+spends 3 requests
+grows'''
+newer-furb = '''core wire 9 | A newer furb changes no byte of a past: what the service holds is read by it, what is new in a kit stands behind that, and a newer engine comes with the next short past
+service first
+answers run seq -f 'row %g of the stock' 2000
+answers says It counts 2000 rows.
+say How many rows are there?
+see/20 It counts 2000 rows
+grows
+file go.sh kill $(lsof -t "$FURB_HOME/socket")\nwhile lsof -t "$FURB_HOME/socket"; do sleep 0.1; done\ncd ../new && FURB_ROOT=$PWD furb sessions\n
+kill link
+$ mkdir ../new && cp -R $R/crates $R/kits ../new && ln -s $R/interpreter ../new/interpreter && printf '\ndef newest():\n  "The kit is new."\n' >> ../new/kits/memory/agent.py && sh go.sh
+see main
+answers says There are 9 doors.
+say And doors?
+see/20 There are 9 doors
+grows
+holds furb log main | grep "The kit is new"
+kill link
+$ printf '\ndef newer(): return "The engine is new"\n' >> ../new/crates/furb-agent/text/engine.min.py && sh go.sh
+see main
+answers says There are 8 windows.
+say And windows?
+see/20 There are 8 windows
+grows
+answers shorter The stock has 2000 rows.
+answers says There are 7 lamps.
+run compact()
+see/20 The stock has 2000 rows
+say And lamps?
+see/20 There are 7 lamps
+anew 1 because system
+run print(newer())
+see The engine is new'''
 
 [makes-it-his]
 store = '''apps window 9 | He finds the kits of others in one list, installs one, and a newer one comes only after his yes with his own change kept
