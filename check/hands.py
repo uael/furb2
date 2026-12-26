@@ -595,6 +595,12 @@ def far(hand):
   h.key("end"); h.rests(); v = h.own["one"]("Context"); assert "part 399" in h.page and "Repair the total" not in h.page and v.at == len(v.shown) - 1 and v.hid > 0, (v.at, len(v.shown), v.hid)
   h.key("home"); h.rests(); assert "Repair the total" in h.page and "part 399" not in h.page, h.page
 
+@law((CONTEXT, 'own_ = "" if n else how_', "own_ = how_"))
+def in_its_first_seconds(hand):
+  """In the first seconds of a session the engine is not the first thing that the model reads, and its text is not here yet: the side says what there is."""
+  h = filled(hand); h.gives["context"] = [{"name": "@ada", "head": "Hi", "size": 2, "text": "Hi"}, {"name": "furb", "head": "", "size": 90, "text": "How to\nclass Engine: pass"}]
+  h.state(used=40000); h.rests(30); h.rests(); assert "Engine" in h.page and "Talk" in h.page, h.page
+
 @law((CONTEXT, 'if not breadth() and not alone_: made_.append', 'if 0: made_.append'), (CONTEXT, 'elif self.sought: self.sought, self.at, self.hid = "", 0, 0', 'elif 0: pass'))
 def narrow(hand):
   """In a narrow window the page begins with the same rows as the side of a wide one, letters find a part by what it says, and esc takes one step back at a time."""

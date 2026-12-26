@@ -61,8 +61,9 @@ def parts_read():
   for n, one_ in enumerate(got):
     name, head, size_ = one_["name"], one_.get("head", ""), one_["size"]
     if name == "furb":
-      if how_: made_.append(part_of("Instructions", "How to work in furb", "", "prose", ast.literal_eval(how_) if how_[:1] in "'\"" else how_))
-      made_.append(part_of("Engine", "The engine", "", "program", text_at(n, size_).partition("\n")[2] if how_ else None, size_ - len(how_), [(n, size_)]))
+      own_ = "" if n else how_  # in the first seconds of a session something else is the first part
+      if own_: made_.append(part_of("Instructions", "How to work in furb", "", "prose", ast.literal_eval(own_) if own_[:1] in "'\"" else own_))
+      made_.append(part_of("Engine", "The engine", "", "program", text_at(n, size_).partition("\n")[2] if own_ else None, size_ - len(own_), [(n, size_)]))
       continue
     kind, title, how, look_ = told_as(name, head)
     last = made_[-1] if made_ and made_[-1].name == name else None
