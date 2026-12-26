@@ -63,7 +63,7 @@ class Kit(engine.World):
     except Exception as x: return None, str(x)
   def settle(self):
     """Until nothing here goes on without a model, a person or the clock."""
-    while ids := [id for id in self.open if id[:5] != "reply" and id not in self.waits]: self.end(ids[0])
+    while ids := [id for id in self.open if id[:5] != "reply" and id not in self.waits and id not in self.state["held"]]: self.end(ids[0])
   def go(self, step):
     """One step, for what the agent reads of it."""
     before, heap = len(self.heap.furb.history), self.heap

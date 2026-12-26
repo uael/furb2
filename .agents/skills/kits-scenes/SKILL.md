@@ -12,12 +12,12 @@ What a check is for stands in the skill `testing`, and how the first `check.py` 
 A law is a function with one sentence in the present. `kit.prove` plays it on the kit as it stands, where it must hold, and on a copy in which `new` stands for `old`, where it must break:
 
 ```python
-def refuses(w):
-  """The first write in a folder is refused once, with the rules of that folder"""
+def waits(w):
+  """The first write in a folder waits until the agent has read the rules of that folder"""
   got = w.go("await write('deep/b.txt', 'x')")
   assert "Deep rule" in got and not (w.folder / "deep/b.txt").exists(), got
 
-prove("kits/memory", {refuses: ("old text", "new text")}, files={"deep/AGENTS.md": "Deep rule"})
+prove("kits/memory", {waits: ("old text", "new text")}, files={"deep/AGENTS.md": "Deep rule"})
 ```
 
 ## Play it with no wait

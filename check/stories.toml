@@ -3545,6 +3545,15 @@ see two
 see heard: Which color?'''
 
 [strong-hands]
+write-waits = '''engine real 8 | The first change in a folder with rules waits until the agent has read them, then it goes by itself, and its program goes on
+file sub/AGENTS.md Only blue doors here.
+model await write("sub/a.txt", "red")\nsay("it is" + " written")
+model say("I read" + " them")
+say Go
+holds/20 furb log main | grep -F "I read them"
+holds/20 grep red sub/a.txt
+holds furb log main | grep -F "Only blue doors here"
+holds/20 furb log main | grep -F "it is written"'''
 never-ran = '''engine real 4 | When he speaks while a program waits, the agent knows all that it wrote there, and what of it has not run yet
 model await bash("sleep 60")\nx = 1\npause 2\nprint("never" + "more")\npass
 say Go
