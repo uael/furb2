@@ -1,0 +1,172 @@
+window-23: holds (163.4 s, 141 of processor)
+window-11: fails (193.9 s, 121 of processor)
+  list_keys: FAULT   /tmp/furb-client-6u6xi5yn/room
+  router_in: FAULT 'The sign-in still\\s+waits' did not come in 90 s:
+  new_talk: FAULT 'to main +script.*▪ ' is not there:
+      Machines                                                                                         esc ×
+  
+        this machine  you are here  Where you sit
+  
+      ──────────────────────────────────────────────────────────────────────────────────────────────────────
+      › Search your machines, or type one with its folder, as mini:~/shop
+                                                                                                 draft saved
+     ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀    Context ▸                     ≈ 7.5k
+    ● Opening room                                                                                                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      ↑ ↓ move   enter stay   esc close                                                                                                  limit unknown
+  reverts_all: holds (5.5 s)
+  kits_cost: FAULT 'to main +script' did not come in 90 s:
+    furb  /tmp/furb-client-w63jo7a8/room   ≈ 7.5k
+     Spending   esc ×
+     $0.25 to pay   $5.00 covered by subscriptions, at list price
+     No price is known for 1 use. Each kit since it began. What it asks your agent counts as
+     the agent's.
+     Agents   Sessions   Accounts   Models   Kits   Hours   Limits   Features
+     covered   to pay   no price  share
+     voice  since 26 Dec   ━━━   $4.00   76%
+     learn  since 26 Dec   ━━━   $1.00   19%
+     dictation  since 26 Dec  ━   $0.25   1 use   5%
+     ↑ ↓ move   ← → by what   esc close
+    came and went: reading what each agent spent
+  themed: holds (22.3 s)
+  mouse: sees what was planted: nothing shows what the pointer is on
+  bars: sees what was planted: a bar stands in another column: [(2, 2), (2, 3), (2, 4), (3, 33), (3, 34), (3, 35), (3, 36), (3, 37)]
+  finds: sees what was planted: '(?m)^ *≡ window/widgets\\.py' did not come in 15 s:
+  keeps_row: sees what was planted: the row that he pressed moved away under the pointer: [('ash', 2), ('birch', 3), ('cedar', 4), ('doug', 5)] became [('as
+  own_time: sees what was planted: the time began anew:
+  slashes: sees what was planted: '/tidy-up +Tidy a folder.*skill' did not come in 15 s:
+  unqueues: sees what was planted: '(?s)\\A(?!.*queued)' did not come in 15 s:
+  overtaken: sees what was planted: ['go', 'no']
+  few_keys: sees what was planted:   furb  /tmp/furb-client-u4qo3s_u/room                    ≈ 7.5k
+  router_early: sees what was planted: '(?s)OpenRouter +ready.*Your key is in .*mine' did not come in 15 s:
+  carried: sees what was planted: 'main to main@.*Is the barn red.* read ' did not come in 15 s:
+  in_a_pane: sees what was planted: the key opened no pane: {'tabs': [['block:me']], 'focus': 'block:me', 'dead': [], 'made': []}
+alone-6: fails (206.2 s, 93 of processor)
+  none: window stuck: FAULT:    Done in 2s   / commands   @ files   ⌃P palette
+  stuck: FAULT '(?s)\\w+, \\w+ and \\w+ work again\\s+after \\d+s\\.\\s+What\\s+was\\s+wrong: +no[\\s▐]+kit' did not come in 45 s:
+    furb  /tmp/furb-client-zcxxrm9o/room   3 agents
+    ▕ hello main   10:46
+    ▕ you to ann   10:46
+    ▕ hello ann
+    ▕ you to ben   10:46   ▐
+    ▕ hello ben   ▐
+    ▕ /model script   10:46   ▐
+     ✗ /model script  no kit that is on answers for the model   ▐
+     script. Turn one on: /config kits.script.on true, or `furb ▐
+     config kits.script.on true` in a terminal   ▐
+    ▕ /model script   10:46   ▐
+     ✗ /model script  no kit that is on answers for the model   ▐
+     script. Turn one on: /config kits.script.on true, or `furb ▐
+     config kits.script.on true` in a terminal   ▐
+    ▕ /model script   10:46   ▐
+     ✗ /model script  no kit that is on answers for the model   ▐
+     script. Turn one on: /config kits.script.on true, or `furb ▐
+     config kits.script.on true` in a terminal   ▐
+     ben   10:46   ▐
+     ben answers again   ▐
+     main   10:46   ▐
+     main answers again   ▐
+     ann   10:46   ▐
+     ann answers again   ▐
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  effort
+     Done in 2s   / commands   @ files   ⌃P palette
+  strangers: window follows holds (9.6 s)
+  strangers: window rewinds_unkept: red with the kits of furb too, so no fault of this world:   came and went: Done in 2s   / commands   @ files   ⌃P palette
+  rewinds_unkept: FAULT 'esc again to rewind' did not come in 45 s:
+    furb  /tmp/furb-client-0i3ntnpj/room   master  +1   1.0k  no price known
+    ▕ Write two   10:46
+     ▸ Changed a +1 −1, read a   revert a
+     wrote it
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+    came and went: ● Press a line of the work to see what it did                                               hide
+alone-61: holds (72.5 s, 61 of processor)
+alone-49: holds (42.6 s, 38 of processor)
+alone-11: holds (139.7 s, 45 of processor)
+window-4: fails (181.5 s, 105 of processor)
+  signs_in: FAULT 'Search providers' did not come in 90 s:
+     Claude is signed in as ada@x.org.   ▐
+    ▕ /claude_accounts login   10:47   ▐
+     Accounts  the first one that is free is used  1   esc ×   ▐
+     1  Claude  ada@x.org, Acme   in use
+     Its limits show after its first reply.
+     +  Add an account  opens a page in your browser
+     ↑ ↓ move   enter use it first   esc close
+    came and went: Working 4s      ↑ ↓ move   enter use it first   esc close
+    came and went: ✗ /claude_login  Claude is not signed in: That code wasn't accepted.                           ▐
+    came and went: Accounts  the one that resets first is used  1                                         esc ×   ▐
+  says_why: holds (45.3 s)
+  asides: holds (16.1 s)
+  rewinds_unkept: FAULT 'esc again to rewind' did not come in 90 s:
+    furb  /tmp/furb-client-neozxpgr/room   master  +1   1.0k  no price known
+    ▕ Write two   10:47
+     ▸ Changed a +1 −1, read a   revert a
+     wrote it
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+    came and went: ● Press a line of the work to see what it did                                               hide
+    came and went: Done in 2s   / commands   @ files   ⌃P palette
+  looked: holds (3.8 s)
+  made_kit: holds (5.4 s)
+  versions: sees what was planted: 'script is now script-2-0. It was script-1-0' did not come in 15 s:
+      hovers: 50 frames, 0 rows jump, 181 cells flash, 20 inputs show after 0.4 ms at the median and 3.4 ms at most
+  hovers: sees what was planted: flash: cells changed and came back, as (seconds, how many, their row): [(2.79, 40, 'Done         / commands   @ files   
+  elsewhere: sees what was planted: 'Saw the long wood is done +go there' did not come in 15 s:
+  holds_row: sees what was planted:   furb  /tmp/furb-client-7ihl5tfj/room                                        1.0k  no price known
+  nests: sees what was planted: 'nested too deep to show' did not come in 15 s:
+  rolls: sees what was planted: 5 lines stand beside the one that runs in
+  twofold: sees what was planted: []
+  asks_whole: sees what was planted: at (58, 52) rows are cut:
+  reads_low: sees what was planted: '2  Leave it' did not come in 15 s:
+  says_why: sees what was planted: 'Standing still while memory is short' did not come in 15 s:
+  trashes: sees what was planted: 'Sew a coat is in the trash' did not come in 15 s:
+  unstarts: sees what was planted:   furb  /tmp/furb-client-45jq7apt/room                                        1.0k  no price known
+  alike: sees what was planted: 'recipes-qa-images +in greenhouse .*\\$4\\.00' did not come in 15 s:
+  still: sees what was planted: 86 pictures in 3 s, and the setting says still
+alone-54: holds (43.0 s, 41 of processor)
+alone-40: holds (43.1 s, 37 of processor)
+alone-31: holds (42.2 s, 41 of processor)
+
+window-4: fails (138.2 s, 81 of processor)
+  slashes: holds (1.3 s)
+  unqueues: holds (7.6 s)
+  overtaken: holds (6.7 s)
+  signs_in: FAULT 'Search providers' did not come in 90 s:
+    furb  /tmp/furb-client-0d3mflpo/room   context ━━━ 0%  $0.25
+     Claude looks at the code.
+     ✗ /claude_login  Claude is not signed in: That code wasn't accepted.
+    ▕ /claude_login login   10:50   ▐
+     Claude is signed in as ada@x.org.   ▐
+     I am back   ▐
+    ▕ /claude_accounts login   10:50   ▐
+     Accounts  the first one that is free is used  1   esc ×   ▐
+     1  Claude  ada@x.org, Acme   in use
+     Its limits show after its first reply.
+     +  Add an account  opens a page in your browser
+     ↑ ↓ move   enter use it first   esc close
+    came and went: ● Claude is used first from the next reply on
+    came and went: Working 5s      ↑ ↓ move   enter use it first   esc close
+    came and went: ✗ /claude_login  Claude is not signed in: That code wasn't accepted.                           ▐
+  says_why: holds (44.9 s)
+  asides: holds (16.2 s)
+  rewinds_unkept: holds (6.7 s)
+  looked: holds (3.1 s)
+  made_kit: holds (3.2 s)
+  versions: sees what was planted: 'script is now script-2-0. It was script-1-0' did not come in 15 s:
+      hovers: 50 frames, 0 rows jump, 103 cells flash, 20 inputs show after 0.5 ms at the median and 1.8 ms at most
+  hovers: sees what was planted: flash: cells changed and came back, as (seconds, how many, their row): [(3.19, 22, 'click to open, right-click for more 
+  elsewhere: sees what was planted: 'Saw the long wood is done +go there' did not come in 15 s:
+  holds_row: sees what was planted:   furb  /tmp/furb-client-r3134etg/room                                        1.0k  no price known
+  nests: sees what was planted: 'nested too deep to show' did not come in 15 s:
+  rolls: sees what was planted: 5 lines stand beside the one that runs in
+  twofold: sees what was planted: []
+  asks_whole: sees what was planted: at (58, 52) rows are cut:
+  reads_low: sees what was planted: '2  Leave it' did not come in 15 s:
+  says_why: sees what was planted: 'Standing still while memory is short' did not come in 15 s:
+  trashes: sees what was planted: 'Sew a coat is in the trash' did not come in 15 s:
+  unstarts: sees what was planted:   furb  /tmp/furb-client-zyi8g4zi/room                                        1.0k  no price known
+  alike: sees what was planted: 'recipes-qa-images +in greenhouse .*\\$4\\.00' did not come in 15 s:
+  still: sees what was planted: 85 pictures in 3 s, and the setting says still
+  29 scenarios, 1 faults
