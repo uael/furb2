@@ -1,5 +1,5 @@
 """Look at the window of furb: plays steps of check/play.py on the real program, in a home of its own, and prints the screen at each `look` and at the end. `png /tmp/a.png` keeps it as an image too, as a person sees it: look at that before you call a view good. `film /tmp/f.png`
-behind `open` and in front of the steps judges how it goes from one image to the next, and `diff /tmp/d.png` what differs from the last look, png or diff.
+behind `open` and in front of the steps judges how it goes from one image to the next, up to the next `film`, and `diff /tmp/d.png` what differs from the last look, png or diff.
 
 uv run -q --no-project -p 3.14 --with pyte --with pillow python -B check/look.py [KIT] 'open 70x28' 'wait 1' look 'type /branches' 'key enter' 'png /tmp/a.png' past
 KIT is a folder with a kit.toml, wherever it lies: it is on beside the kits of furb. `past` prints what the model read last. The steps stand at the top of check/play.py, and the model says "heard: .." unless a step `model` gives its program, or FURB_ACCOUNTS names the furb.toml of a real one."""
@@ -162,7 +162,9 @@ def main(steps):
       what, _, path = step.partition(" ")
       try:
         if what == "png": drawn(world.face).save(pathlib.Path(path).expanduser())
-        elif what == "film": films.append((Film(world.face), path))
+        elif what == "film":
+          while films: judged(*films.pop())
+          films.append((Film(world.face), path))
         elif what == "diff": differs(world.face, was, path)
         elif step not in ("look", "past"): world.step(step)
       except (play.Red, OSError) as why: bad = f"RED at `{step}`: {why}"
