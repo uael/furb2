@@ -4,6 +4,15 @@
 # Who holds a story stands in the table of AGENTS.md, and any other name is a kit outside. An owner who sees a play that is wrong, or has a smaller one, tells dx.
 
 [work-day]
+two-folders = '''engine real 3 | A folder that the agent sets starts where it stands, as cd does, so it works in two projects from one session
+file shop/a.txt first\n
+file clock/b.txt second\n
+model me.cwd = "shop"\none = await read("a.txt")\nme.cwd = "../clock"\nsay(str(one) + str(await read("b.txt")) + "from " + me.cwd.split("/")[-1])
+say Go
+see first second from clock'''
+answers-whole = '''engine model 9 | A text that he asks for stands in the answer whole, and no word says that it stands elsewhere
+say Write a haiku about clocks, and then explain in about 300 words how a quartz clock works, with a table. Write no file.
+holds/120 furb log main --json | python3 -c "import json, sys; rows = [json.loads(one) for one in sys.stdin]; sys.exit(not any(len(str(one)) > 1200 and one.get('kind') == 'say' for one in rows))"'''
 ask = '''client window 1 | He asks for a change, reads what was done, and opens the command that failed
 model await bash("echo fine; ls not-there", ok=None)\nawait bash("exit 3")
 model say("It is done")
