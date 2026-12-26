@@ -3610,6 +3610,16 @@ say And now
 see it reads 200000'''
 
 [worth-it]
+start = '''dx real 8 | All that an agent holds before the first word, the kits that are on by default too, stays within the tokens that main gave it, and one more kit is seen
+file ../count.py import glob, json, os, tiktoken, tomllib\nask = json.load(open(max(glob.glob("../m/ask*.json"), key=os.path.getmtime)))\nrows = [who for who, _ in ask["history"]]\nheld = ask["system"] + "\\n".join(text for _, text in ask["history"][:next(n for n, who in enumerate(rows) if who[0] == "@")])\nmost, held = tomllib.load(open(os.environ["FURB_ROOT"] + "/check/given.toml", "rb"))["sizes"]["start"], len(tiktoken.get_encoding("o200k_base").encode(held, disallowed_special=()))\nprint(held, "of", most, "tokens", "ABOVE" if held > most else "within")\n
+file ../h/kits/more/kit.toml title = "More"\nabout = "One more power"\ndefault = true\n
+$ python3 -c 'print(chr(34) * 3 + "more: " + "a power that nobody asked for " * 60 + chr(34) * 3)' > ../h/kits/more/agent.py
+say Hello
+see heard: Hello
+$ uv run -q --no-project -p 3.14 --with tiktoken python ../count.py
+see tokens ABOVE
+$ rm -r ../h/kits/more; furb restart; furb begin two && furb ask two Hello && uv run -q --no-project -p 3.14 --with tiktoken python ../count.py
+see tokens within'''
 small = '''engine count 8 | Before the first word stand 6,000 tokens of engine and kernel and 1,000 of each kit at most
 $ uv run -q check/bounds.py | grep whole
 see engine whole
