@@ -1,4 +1,5 @@
-"""The bounds of furb, and how each is counted. main alone moves what stands here, by the word of the owner of furb, and git takes a change of this file only by itself. Within it main weighs a size again in given.toml, by his word.
+"""The bounds of furb, and how each is counted. main alone moves what stands here, by the word of the owner of furb, and within it weighs a size again in given.toml.
+So git takes a change of what judges, ALONE, only by itself and only once `git config furb.bounds` holds its word(), which main sets by hand. GitHub names each bound that moved, however it came in.
 What is counted is what git holds, so a file that is moved, renamed or split is counted where it lands, and one that fits no area takes from the reserve.
 
 bounds.py                what each area holds now, with the files that are not committed yet
@@ -9,7 +10,7 @@ bounds.py --kits [DIR ..]  each kit with a repository of its own, by the same co
 # requires-python = ">=3.11"
 # dependencies = ["tiktoken", "python-minifier==3.4.0"]
 # ///
-import ast, collections, functools, pathlib, python_minifier, re, subprocess, sys, tiktoken, tomllib
+import ast, collections, functools, hashlib, pathlib, python_minifier, re, subprocess, sys, tiktoken, tomllib
 
 TOKENS, LINES = 1_000_000, 25_000  # every file of the repository, and all code that ships, its kits too
 ENGINE, KERNEL, KIT, OUTER = 4_000, 2_300, 1_000, 6_000  # tokens: crates/furb-agent/text whole and each other Python of furb-agent, both minified, what an agent reads of one kit, and the most that main may give the engine
@@ -124,6 +125,26 @@ def kits(folders):
     if tokens > most: yield f"{name}: {tokens:,} of {most:,} tokens. Find a simpler idea, or say in its kit.toml which power needs more: size = {{ tokens = {-(-tokens // 500) * 500}, why = \"..\" }}"
     if read > KIT: yield f"{name}: an agent reads {read:,} of {KIT:,} tokens"
 
+def judges(now, before): return sorted(path for path in {*now, *before} if re.match(ALONE, path) and now.get(path) != before.get(path))
+
+def word(files): return hashlib.sha256(b"\0".join(part for path in sorted(files) if re.match(ALONE, path) for part in (path.encode(), files[path]))).hexdigest()[:12]
+
+def moved(now, before):
+  """By name what a change of that which judges lets in: each bound that is larger or gone, each that counts less of the same files, and each hook that is another one."""
+  if not (those := judges(now, before)): return
+  def version(files):
+    space = {"__name__": "bounds"}
+    exec(files["check/bounds.py"], space)
+    return space
+  new, old = version(now), version(before)
+  most, was, counts, counted = new["bounds"](now), old["bounds"](before), new["held"](now), old["held"](now)
+  for name in [*was, "kit, tokens that an agent reads"]:
+    if name not in most and name[:3] != "kit": yield f"{name}: {was[name]:,} to no bound"
+    elif most[name] > was[name]: yield f"{name}: {was[name]:,} to {most[name]:,}"
+  for name, parts in counted.items():
+    if (less := sum(parts.values()) - sum(counts.get(name, {}).values())) > 0: yield f"{name}: {less:,} less are counted of the same files"
+  yield from (f"{path} is another one" for path in those if "/hooks/" in path)
+
 def judged(now, before):
   """Why this change is refused: each bound that it goes above, with the files that grew."""
   new, old, most, was = held(now), held(before), bounds(now), bounds(before)
@@ -132,8 +153,7 @@ def judged(now, before):
     if total > most[name] and (total > sum(old[name].values()) or most[name] < was[name]):
       grew = sorted(((n - old[name].get(path, 0), path) for path, n in parts.items()), reverse=True)[:5]
       yield f"{name}: {total:,} of {most[name]:,}. It grew by " + ", ".join(f"{n} in {path}" for n, path in grew if n > 0) + ". Find a simpler idea, or tell main which power does not fit and what it costs"
-  touched = {path for path in {*now, *before} if now.get(path) != before.get(path)}
-  alone = {path for path in touched if re.match(ALONE, path)}
+  touched, alone = {path for path in {*now, *before} if now.get(path) != before.get(path)}, {*judges(now, before)}
   if alone and touched - alone: yield f"{', '.join(sorted(alone))} may change only by itself, and here comes {', '.join(sorted(touched - alone)[:5])} too"
 
 if __name__ == "__main__":
@@ -141,7 +161,14 @@ if __name__ == "__main__":
     case ["--commit"]:
       now, before = tree(), tree("HEAD")
       faults = [*judged(now, before)]
-    case ["--range", span]: faults = [f"{one[:9]} {why}" for one in git("rev-list", "--reverse", span).decode().split() for why in judged(tree(one), tree(f"{one}^"))]
+      if judges(now, before) and "check/bounds.py" in before and word(now) != subprocess.run(["git", "config", "furb.bounds"], capture_output=True, text=True).stdout.strip():
+        faults.append(f"only main changes what judges everybody, and here moves {'; '.join(moved(now, before)) or 'no number'}. Tell main what does not fit and what it costs. It lets in this change alone, by `git config furb.bounds {word(now)}` right before the commit")
+    case ["--range", span]:
+      faults = []
+      for one in git("rev-list", "--reverse", span).decode().split():
+        now, before = tree(one), tree(f"{one}^")
+        faults += [f"{one[:9]} {why}" for why in judged(now, before)]
+        for what in moved(now, before): print(f"MOVED by {git('show', '-s', '--format=%h %s', one).decode().strip()}: {what}")
     case ["--kits", *those]: faults = [*kits(those or sorted(one.parent for one in pathlib.Path(__file__).resolve().parents[2].glob("furb-*/kit.toml")))]
     case _:
       files = lying()
