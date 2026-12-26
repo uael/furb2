@@ -481,7 +481,7 @@ FAULTS = [
   ("cut", "ask.py", "if program.text or no.kind in FINAL:", "if no.kind in FINAL:"),
   ("disk", "common.py", "tidy(lambda: save(path, known) or held.clear())", "save(path, known)"),
   ("disk", "common.py", "      held.update(known)\n", ""),
-  ("disk", "ask.py", "tidy(lambda: save(t.places[-1],", "print(end=save(t.places[-1],"),
+  ("disk", "ask.py", "tidy(lambda: save(t.places[-1],", "(lambda *_: None)(save(t.places[-1],"),
   ("down", "ask.py", 'known["since"] if time.time() - known.get("last", 0) < 900 else t.since', "t.since"),
   ("hangs", "ask.py", "if told or quiet >= stall: raise", "if False: raise"),
   ("made_up", "ask.py", "found = MADE_UP.match(line)", "found = None"),
@@ -516,7 +516,10 @@ def planted(name, file, old, new):
   shutil.copytree(KIT, kit)
   with open(kit + "/" + file) as source: text = source.read()
   with open(kit + "/" + file, "w") as out: out.write(text.replace(old, new))
-  try: return "that place is gone: " + old if text.count(old) != 1 else None if any(judged(one, kit) for one in PLAYS if one.startswith(name + ".")) else "nobody saw it: " + old
+  try:
+    compile(text.replace(old, new), file, "exec")  # every law sees what does not even begin, so it proves none
+    return "that place is gone: " + old if text.count(old) != 1 else None if any(judged(one, kit) for one in PLAYS if one.startswith(name + ".")) else "nobody saw it: " + old
+  except SyntaxError as no: return "%s: %s" % (no, new)
   finally: shutil.rmtree(os.path.dirname(kit))
 
 
