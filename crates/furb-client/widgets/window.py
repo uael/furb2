@@ -792,6 +792,7 @@ class Act:
   """What a session did or does: a program, whose kind is reply or run, or a call that one made. end is None while it runs."""
   end = wrote = value = fault = exit = left = halted = None
   error = code = printed = out = thinks = who = ""
+  times = 1  # so many replies that failed before a word, as one row
   known = lines = gone = cause = last = cut = upto = 0  # known: so many letters of its code stand in rows. upto: so many bytes of its output are here. last: the row of its end. cut: what is left out of its words, as left is of its value
   def __init__(self, talk, name, kind, by, line, words, at, row):
     self.talk, self.name, self.kind, self.by, self.line, self.words, self.at, self.row, self.key, self.acts, self.parts, self.runs = talk, name, kind, by, line or 0, words, at, row, name, [], [], {}

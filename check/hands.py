@@ -9,7 +9,7 @@ import ast, builtins, functools, itertools, json, os, pathlib, sys, time, types
 
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
-INPUT, VIEWS, PARTS, WINDOW = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window"))
+INPUT, VIEWS, PARTS, WINDOW, WORK = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work"))
 CHOOSE = "kits/choose/window.py"
 LAWS, compiles = [], builtins.compile
 kept = functools.lru_cache(None)(compiles)  # each hand reads the same texts, but for the one that a fault changed
@@ -228,7 +228,7 @@ def signs(hand):
   assert [next(p[2] for p in row if p[0].strip() and "aside" not in p[2]).split()[0] for row in rows] == ["dim", "number", "call", "call"], rows
   assert '"fill": "mark"' in json.dumps(h.tree), "no row is lit"
 
-@law((PARTS, "not found_none(b) and (b.words[4:5] == [None] or not excused(b))", "not excused(b)"), (PARTS, "and not found_none(b) and", "and"), (PARTS, 'if b.kind == "bash" and b.end is None else []', "if 0 else []"), (PARTS, "f\"{', failed' if those else 'Failed'} at line {bad[0]}\"", '"Computed"'))
+@law((WORK, "not found_none(b) and (b.words[4:5] == [None] or not excused(b))", "not excused(b)"), (WORK, "and not found_none(b) and", "and"), (WORK, 'if b.kind == "bash" and b.end is None else []', "if 0 else []"), (WORK, "f\"{', failed' if those else 'Failed'} at line {bad[0]}\"", '"Computed"'))
 def came_out(hand):
   """A command that failed says so in color, also where its program goes on from it, and a search that found nothing does not. What runs shows its last three rows, and a program that raised says at which line."""
   h = hand(); one = h.begins("reply"); h.writes(one, "await asyncio.gather(..)")
@@ -362,7 +362,7 @@ def long_path(hand):
   h.gives["paths"] = [path]; h.types("@talk"); h.rests(); assert "of-the-talk.py" in "".join(row[:58] for row in h.page.split("\n")), h.page
   h.key("ctrl+u"); h.state(cwd="/home/ada/" + path[:-3]); h.rests(); assert "of-the-talk" in h.page.split("\n")[0][:58], h.page
 
-@law((PARTS, "def passed(a): return ", "def passed(a): return 0 and "))
+@law((WORK, "def passed(a): return ", "def passed(a): return 0 and "))
 def passed(hand):
   """A fault is red until its agent went on."""
   h = hand(); one = h.begins("reply"); h.writes(one, "await bash('make')"); two = h.begins("bash", "make", by=one, line=1); h.ends(two, error="exit 2: make\nno rule"); h.makes("told", name=one, text="", fault={"line": 1, "why": "exit 2: make"}); h.tells(); h.ends(one); h.rests()

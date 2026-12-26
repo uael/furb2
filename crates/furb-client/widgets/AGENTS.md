@@ -7,6 +7,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `kernel.py` | the step of the sandbox, after `crates/furb-agent/interpreter/kernel.py` |
 | `window.py` | the doors, the nodes, the state, what comes from the session and what goes out. It draws nothing |
 | `widgets.py` | the widgets of the talk. `screen` puts them in their order, from `top` to `foot` |
+| `work.py` | what an agent did, in the talk: a stretch of it as one row, a program with its lines, and what came of each call |
 | `input.py` | the draft, the card of a question, the foot, what he seeks, and how a window closes |
 | `views.py` | the side, `/sessions`, `/model`, `/context`, `/config`, `/kits`, `/help`, what ctrl+p finds, and the menu of the right button |
 
