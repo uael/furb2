@@ -10,6 +10,10 @@ It works without asking for approval: [read this before you install it](#install
 
 [Install](#install) · [The first hour](docs/start.md) · [Write a kit](kits/README.md) · [Why it is so](docs/design.md) · [AGPL-3.0](LICENSE)
 
+<img src="docs/window.webp" width="900" alt="The window of furb. A person asked for vouchers in a small shop, with three edge cases and two agents as reviewers. Below stands the program that the model wrote: it ran the tests, which are OK, and waits for both agents. They work at the right, above the two changed files.">
+
+*Claude Sonnet adds vouchers to a small shop. This one reply changed two files, ran the tests and began both reviewers. The answer came 32 seconds after the question, for $0.05.*
+
 </div>
 
 You say:
