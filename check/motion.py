@@ -14,7 +14,7 @@ import play
 END = b"\x1b[?2026l"
 SPIN = set("⣇⡏⠟⠻⢹⣸⣴⣦")  # what shows that work goes on is made to change
 BACK = 0.3  # seconds within which a cell that comes back was a flash
-NEAR = 4  # rows below the last one that went up: a message that gets its time as the page goes up is no longer the same text, and its lower edge stands four rows below what is
+NEAR = 1  # rows below the last one that went up: the lower edge of a plate
 CELLS = 12  # the fewest cells of a flash: a word that goes to the next row as the text grows is shorter
 LATE = 0.05  # seconds from an input to its frame, three frames of a display
 
@@ -79,7 +79,9 @@ def flashes(frames, keys):
   made, was = {}, {}  # a cell to each value that it left a moment ago, with when that was
   for nth, (a, b) in enumerate(zip(frames, frames[1:]), 1):
     if a.size != b.size: was.clear(); continue
-    if moved := [y for text in sum(moves(a, b).values(), []) for y in (a.texts.index(text), b.texts.index(text))]:  # rows that scroll pass other rows by, which is no flash
+    # Rows that scroll pass other rows by, which is no flash. One that is short, that grows or that gets its time as it goes begins as it did.
+    far = [0, *moves(a, b)]  # what grows between two rows moves the one above it further than the one below
+    if moved := [y for down in range(min(far), max(far) + 1) if down for y, text in enumerate(a.texts) if re.search(r"\w", text) and 0 <= y + down < len(b.texts) and b.texts[y + down].startswith(text.rstrip()) for y in (y, y + down)]:
       was = {at: had for at, had in was.items() if at[0] > max(moved) + NEAR}
     back = collections.Counter()
     for y, (old, new) in enumerate(zip(a.buffer, b.buffer)):
