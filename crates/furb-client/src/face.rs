@@ -153,6 +153,8 @@ pub enum Act {
     /// In base64.
     bytes: String,
   },
+  /// Give the face to this program with its words, as `ssh -t` to another machine, and return once it ended.
+  #[serde(skip)] Becomes(Vec<String>),
   /// Let the person write this file in his own editor, and return once he closed it.
   #[serde(skip)] Edit(PathBuf),
   /// Another process goes on with this face: leave it as it stands.

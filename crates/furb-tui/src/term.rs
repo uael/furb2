@@ -3,10 +3,10 @@ use furb_client::{Fault, List, Result, face::{Act, BOLD, CARET, CLUSTERS, Cell, 
 use furb_machine::now;
 use bumpalo::Bump;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::{self as calls, Errno}, termios::{self, InputModes, LocalModes, OptionalActions, OutputModes, Termios}};
-use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM, SIGWINCH}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}};
+use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM, SIGWINCH}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}, low_level::raise};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
-use std::{collections::BTreeSet, env, fmt::{self, Display, Write as _}, io::{self, IsTerminal as _, Stdin, Stdout, Write as _}, iter::repeat_n, mem, os::{fd::{AsFd as _, BorrowedFd}, unix::net::UnixStream}, path::Path, process::Command};
+use std::{collections::BTreeSet, env, ffi::OsStr, fmt::{self, Display, Write as _}, io::{self, IsTerminal as _, Stdin, Stdout, Write as _}, iter::repeat_n, mem, os::{fd::{AsFd as _, BorrowedFd}, unix::net::UnixStream}, process::Command};
 
 /// Takes the second screen of the terminal, with nothing on it.
 const SCREEN: &str = "\x1b[?1049h\x1b[2J";
@@ -22,6 +22,8 @@ const DRAWS: [&str; 3] = ["kitty(", "ghostty ", "rex "];
 const CODES: [(u16, u8); 6] = [(BOLD, 1), (DIMMED, 2), (ITALIC, 3), (UNDER, 4), (STRIKE, 9), (REVERSE, 7)];
 /// Opens a file in his own editor. Its name stands in words of a shell, since people set it with options, as `code --wait`. An interrupt is for the editor alone.
 const EDITS: &str = r#"trap : INT; eval "${VISUAL:-${EDITOR:-vi}} \"\$1\"""#;
+/// Runs another program of his. When it fails, what it said stays until he read it.
+const RUNS: &str = r#"trap : INT; "$@" || { printf '\n%s ended with %s. Press enter to go back to furb ' "$1" $?; read -r _; }"#;
 /// The second column of a wide sign.
 const HALF: u32 = 0;
 /// What a terminal puts where a part of its page went away.
@@ -227,13 +229,17 @@ impl Term {
     Ok(())
   }
 
-  /// Gives the terminal to his editor, and takes it back once that ended.
-  fn edits(&mut self, path: &Path) -> Result<()> {
+  /// Gives the terminal to another program, and takes it back once that ended.
+  fn lends(&mut self, program: &str, words: &[&OsStr]) -> Result<()> {
     let set = |modes: &Termios| termios::tcsetattr(&self.stdin, OptionalActions::Flush, modes).map_err(Fault::at("the terminal"));
     let raw = termios::tcgetattr(&self.stdin).map_err(Fault::at("the terminal"))?;
     self.write(LEAVE)?;
     set(&self.was)?;
-    let done = Command::new("/bin/sh").args(["-c", EDITS, "furb"]).arg(path).status();
+    let done = Command::new("/bin/sh").args(["-c", program, "furb"]).args(words).status();
+    // An interrupt was for that program, and all else is for this one.
+    for signal in self.signals.pending().filter(|signal| *signal != SIGINT).collect::<Vec<_>>() {
+      raise(signal).map_err(Fault::at("the signals"))?;
+    }
     set(&raw)?;
     self.write(SCREEN)?;
     self.write(ENTER)?;
@@ -320,7 +326,8 @@ impl Face for Term {
       Act::Image { number, wide, high, bytes } => self.image([number, wide, high], &bytes),
       // The last frame stays on the screen until the first one of the next window, and what he types meanwhile stays too.
       Act::Over => { hands(&mut self.was, true); Ok(()) }
-      Act::Edit(path) => self.edits(&path),
+      Act::Edit(path) => self.lends(EDITS, &[path.as_os_str()]),
+      Act::Becomes(words) => self.lends(RUNS, &words.iter().map(OsStr::new).collect::<Vec<_>>()),
     }
   }
 }

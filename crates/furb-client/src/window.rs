@@ -319,6 +319,7 @@ impl Window<'_> {
       "theme" => self.painter.dress(Tree::of(one, arena)?),
       "act" => self.face.does(serde_json::from_str(one)?)?,
       "open" => self.opens(text()?)?,
+      "becomes" => self.lends(Act::Becomes(serde_json::from_str(one)?))?,
       "editor" => self.edits(text()?)?,
       "start" => self.link.starts(text()?, &serde_json::from_str::<Vec<String>>(more)?)?,
       "give" => self.link.says(text()?, more)?,
@@ -341,13 +342,19 @@ impl Window<'_> {
     Ok(())
   }
 
+  /// Another program has the face until it ends. All of the page is drawn anew then.
+  fn lends(&mut self, act: Act) -> Result<()> {
+    let done = self.face.does(act);
+    self.hand.redraw = true;
+    self.sized()?;
+    done
+  }
+
   /// Lets him write a text in his own editor. The file goes once its words are here, and stays when the editor failed.
   fn edits(&mut self, text: &str) -> Result<()> {
     let path = self.here.place.home.0.join(format!("edit.{}.md", process::id()));
     fs::write(&path, text).map_err(Fault::at(&path))?;
-    let done = self.face.does(Act::Edit(path.clone())).and_then(|()| fs::read_to_string(&path).map_err(Fault::at(&path)));
-    self.hand.redraw = true;
-    self.sized()?;
+    let done = self.lends(Act::Edit(path.clone())).and_then(|()| fs::read_to_string(&path).map_err(Fault::at(&path)));
     match done {
       Ok(said) => {
         self.next.add(&("edited", said.trim_end_matches('\n')))?;
