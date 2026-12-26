@@ -1,0 +1,82 @@
+window-18: fails (131.8 s, 74 of processor)
+  streams: FAULT flash: cells changed and came back, as (seconds, how many, their row): [(0.21, 79, 'Working         esc esc stop   enter send   @ files   ⌃P palette   ⌥enter after ')], and the screen was emptied 0 times
+  leads: FAULT the name that was bound is not lit
+  demo: FAULT 'Play the tests +2 of 5' did not come in 60 s:
+    furb  Demo  shop   discounts  +8  −4   4 agents  context ━━━ 2%  no price known
+     ▸ Asked stock  stock.py is…, cart  **cart.py r…, invoice  **invoice.p…, ran unittest …   16s
+     All 6 tests pass (python3 -m unittest test_shop, run again after all three agents finished).
+     The fixes are not committed, and test_shop.py is unchanged.
+     File   Fixed
+     cart.py   total() returned the discount instead of the discounted price
+     invoice.py  the discount was divided by 100 twice, and cents lost their leading zero (12.5
+     for 12.05); negative amounts now print correctly too
+     stock.py   selling the last items raised "sold out"; a negative quantity, which added
+     stock, is now refused
+     Left open, as neither the tests nor the docstrings settle them:
+     • Discount outside 0–100: it's accepted, so over 100 gives a negative bill.
+     • Fractional discount such as 12.5: total() returns fractional cents and the invoice prints
+     a malformed amount. Fixing it needs a rounding rule from you.
+     • Unknown item in take(): it raises KeyError, not ValueError.
+     That was a real piece of work
+     The agents, their commands, the tests and the changed files are real: they came to be on
+     this machine just now, in
+     /tmp/furb-client-13oke8yj/home/state/starters/2026-12-26-164428/shop. Only the words of the
+     model were kept, from one run of Claude Sonnet, so this cost nothing.
+     /login  sign in to a model of your own   back  to your session
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   demo/sonnet   account none needed
+     Done in 34s   / commands   @ files   ⌃P palette
+  replans: holds (6.2 s)
+  tall: sees what was planted: '(?s)Which\\? +2 of 50.*option 1\\b' did not come in 15 s:
+  climbs: sees what was planted: '┃ still here' did not come in 15 s:
+  glows: sees what was planted: the light has 2 steps
+  list_keys: sees what was planted:   /tmp/furb-client-np5pci6s/room
+  ran_what: sees what was planted: '✗ Ran nowhere/count.py' did not come in 15 s:
+  stops_cut: sees what was planted: what came after the stop ran
+  whither: sees what was planted: 'Message main in Wash the car' did not come in 15 s:
+  typed: sees what was planted: 'I read it' did not come in 15 s:
+  reads_changes: sees what was planted: a look at the changes leaves a row in the talk:
+  fetches: sees what was planted: one that stands here is offered again:
+  returns: sees what was planted: '(?s)Now the wall is dry.*New since \\d\\d:\\d\\d +─+.*and the door\\?.*The door too' did not come in 15 s:
+  runs_long: sees what was planted:   furb  /tmp/furb-client-cq8kjcfj/room                                            ≈ 7.5k
+window-10: fails (170.9 s, 84 of processor)
+  stills: FAULT 'ask\\(str.* paused +\\d' did not come in 90 s:
+  vast: holds (5.4 s)
+  reads_low: FAULT 'enter +answer' did not come in 90 s:
+    furb  /tmp/furb-client-p8cbz2g4/room   1.0k  no price known
+     Waiting for you   ■ stop ▾
+     1  change = "\n".join(["Shall it stand?", "```diff", " def keep(r…+102
+     ?  got = await choose(change, {"Take it"…+114   waiting for you 1m 29s   ▐
+    ▕ main asks   waits 1m 29s
+    ▕ Shall it stand?
+    ▕ › 1  Take it  recommended  it runs at once
+    ▕   2  Leave it  it stays
+    ▕   3  Type your own answer   Submit
+    ▕ Choose above, or type its number
+    ▕ answers main
+     enter submit   pgdn read on   ↑ ↓ move   ⌃C refuse   ⌃L later   esc back
+    came and went: Waiting for your answer   / commands   @ files   ⌃P palette
+    came and went: ?  got = await choose(change, {"Take it"…+114   waiting for you     9s   ▐
+    came and went: ┃ main asks                                                       waits 9s
+    came and went: ?  got = await choose(change, {"Take it"…+114   waiting for you    59s   ▐
+    came and went: ┃ main asks                                                      waits 59s
+  few_keys: holds (2.5 s)
+  own_model: holds (5.0 s)
+  unread: holds (25.7 s)
+  reverts: holds (2.4 s)
+  spends: holds (1.1 s)
+  still: holds (11.8 s)
+  draws: sees what was planted:     ╭─A TITLE──╮
+  awaits: sees what was planted: 'half a thought and more' did not come in 15 s:
+  files_once: sees what was planted: a row stands there that is no file:
+  jots: sees what was planted: a row of its own, or a time that says nothing:
+  outlasts: sees what was planted: '(?s)Look back at it.*Running 1 command.*sleep 7.*\\n[^\\n]*Message main' did not come in 15 s:
+  silences: sees what was planted: 'The session does not answer +\\d+s +restart it' did not come in 30 s:
+  unlit: sees what was planted:   furb  /tmp/furb-client-jvebtt_s/room
+  kept_words: sees what was planted: 'answered first: blue' did not come in 15 s:
+  discussions_row: sees what was planted:   furb  /tmp/furb-client-73vnhnsi/room                                        1.0k  no price known
+  own_model: sees what was planted: 'local/qwen +default +' did not come in 15 s:
+  asks_there: sees what was planted: '(?s)What shall we do.*\\b4 sessions ask you.*Or go on with' did not come in 15 s:
+  one_name: sees what was planted: 'goes on in shop' did not come in 15 s:
+  first_things: sees what was planted: the press sent it:
+  fits: sees what was planted: rows are cut, or the foot left the screen:
