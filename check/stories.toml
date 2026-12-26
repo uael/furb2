@@ -1143,6 +1143,20 @@ once w03
 once w04
 once w05
 once w06'''
+again = '''core real 7 | What is said again while the first one still waits is taken once, and all that came beside it arrives too
+say Hello
+see heard: Hello
+file twice.py import json, os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nlines = [{"do": "run", "key": "busy", "code": "sum(i * i for i in range(2_000_000))"}, *[{"do": "say", "key": key, "text": text} for key, text in [("a", "the first"), ("b", "a red door"), ("b", "a red door"), ("c", "the last")]]]\nlink.sendall(b"".join(json.dumps({**line, "in": "main"}).encode() + bytes([10]) for line in lines))\nfor line in link.makefile():\n  (kind, what), = json.loads(line).items()\n  if kind in ("kept", "refused"): print(kind, what["key"], what.get("why", ""))\n  if kind in ("kept", "refused") and what["key"] == "c": break\n
+$ python3 twice.py
+see kept a
+see kept b
+see kept c
+gone refused
+say Go on
+see heard: Go on
+once the first
+once a red door
+once the last'''
 newest = '''core real 7 | A newer furb takes over while work runs, in two seconds at most, and no program, command or reply is cut
 model pause 3\nawait bash("sleep 2; echo x >> ran")\nsay("crossed")
 say Go
