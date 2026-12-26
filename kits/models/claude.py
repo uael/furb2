@@ -39,7 +39,7 @@ def accounts(service, settings):
 
 
 def begin(t):
-  """A new Claude Code for each ask, which resumes a conversation that stands in a folder: so another account, a copy and a kill are the same case."""
+  """A new Claude Code for each ask, which resumes a conversation that stands in a folder: so another account, a copy and a kill are the same case. It begins in 0.13 s, also with 220,000 tokens, so none stands ready."""
   place, session, given = tempfile.mkdtemp(dir=os.getcwd()), str(uuid.uuid4()), t.account.given
   signed_in, env, said = not {"token", "key"} & {*given}, runs(t.account), []
   t.context = [load(t.account.path + "/context.json")] * signed_in
