@@ -1904,6 +1904,7 @@ kill daemon
 holds/40 ! ls ../h/sessions/*/tmp/left
 $ furb log two
 see kept words
+do {"do": "set", "name": "kits.agents.rest", "value": 900, "place": "person"}
 do {"do": "say", "in": "two", "text": "Are you there?"}
 holds/20 furb sessions | grep two && furb log two | grep "heard: Are you there?"'''
 guard = '''guard real 9 | An agent can be made that changes no file, and a path can be kept from all agents'''
