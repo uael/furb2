@@ -1,4 +1,10 @@
 #!/bin/sh
+# Where `git config furb.branch` names a branch, all work stands on it, in the folder of the repository itself: what stands elsewhere nobody else plays or builds on
+if one=$(git config furb.branch); then
+  at=$(git symbolic-ref -q --short HEAD || echo 'no branch')
+  [ "$(git rev-parse --path-format=absolute --git-dir --git-common-dir | uniq | wc -l)" -eq 1 ] || at="$at in a linked worktree"
+  [ "$at" = "$one" ] || { echo "REFUSED: this commit is on $at, and git config furb.branch wants it on $one, in the folder of the repository itself" >&2; exit 1; }
+fi
 # Refuses a commit that goes above a bound. The bounds of the last commit judge it, so no open edit of them loosens anything.
 export TIKTOKEN_CACHE_DIR="$HOME/.cache/furb-tiktoken"
 { git show HEAD:check/bounds.py 2>/dev/null || cat check/bounds.py; } | uv run -q --no-project -p 3.14 --with tiktoken --with python-minifier==3.4.0 python -B - --commit || exit 1
