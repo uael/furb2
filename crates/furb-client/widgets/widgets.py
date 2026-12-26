@@ -116,9 +116,9 @@ press("view", tip=lambda name: of_view(name))(lambda name: show_view(name.capita
 
 @draws("status")
 def status(below):
-  """What the tab of the terminal says, with the question that calls him when he looks elsewhere."""
-  if those := questions(): return ["asks", short(unmarked(those[0].text), 80), those[0].key]
-  return ["works" if any(shown(a) or a.kind == "reply" for a in running()) else "rests", view.talk.name or me.folder.rpartition("/")[2] or "furb"]
+  """What the tab of the terminal says, and behind that, when he looks elsewhere, for what it calls him and with which words."""
+  if those := questions(): return ["asks", (said := short(unmarked(those[0].text), 80)), those[0].key, f"furb asks: {said}"]
+  return ["works" if any(shown(a) or a.kind == "reply" for a in running()) else "rests", view.talk.name or me.folder.rpartition("/")[2] or "furb", *over()]
 
 # The place where he reads.
 place = state("place", key="", skip=0, seen=0)  # the last row that he sees and how many of its own are below, or no key at the end, and the row up to which he saw all

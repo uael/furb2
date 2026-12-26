@@ -9,7 +9,7 @@ import ast, builtins, dis, functools, itertools, json, os, pathlib, re, sys, tim
 
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
-INPUT, VIEWS, PARTS, WINDOW, WORK, SIDE, NEWS, STOPS = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work", "side", "news", "stops"))
+INPUT, VIEWS, PARTS, WINDOW, WORK, SIDE, NEWS, STOPS, RESTS = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work", "side", "news", "stops", "rests"))
 CHOOSE, CONTEXT, WAYS, TIPS = "kits/choose/window.py", f"{WIDGETS}/context.py", f"{WIDGETS}/ways.py", f"{WIDGETS}/tips.py"
 LAWS, compiles = [], builtins.compile
 kept = functools.lru_cache(None)(compiles)  # each hand reads the same texts, but for the one that a fault changed
@@ -88,7 +88,7 @@ class Hand:
   def rests(self, far=1.0): self.step(far=far / 2); self.step(far=far / 2)
   @property
   def page(self):
-    """The page as text, with nothing laid out: no row wraps here, so a law on a height asks h.own["tall"](node, columns)."""
+    """The page as text, with nothing laid out: no row wraps here, so a law on a height asks h.own["tall"](node, columns). What no act of his brought is drawn five times a second at most, as a rest of the pointer or what another session does: h.rests() stands before it."""
     return "\n".join("".join(one[0] for one in row).rstrip() for row in drawn(self.tree)).replace("\u00a0", " ")
   def lit(self):
     """The press of the row that is lit, since he leapt to it."""
@@ -1026,5 +1026,28 @@ def grouped(hand):
   was = row("Paint  "); h.press("Paint  "); assert h.of("set")[-1] == {"do": "set", "name": "kits.paint.on", "value": False, "place": "person", "in": "main"} or h.of("set")[-1]["value"] is False, h.said
   h.links({"kits": [kit("paint", False)]}); h.rests(); assert row("Paint  ") == was and "off" in h.page.split("\n")[was] and "1 on" in h.page, h.page
   h.key("esc"); h.sends("/kits"); h.rests(); assert row("Paint  ") > row("Cut  ") + 2, h.page
+
+# Once nothing runs.
+
+@law((RESTS, 'or rested.called: return []', ': return []'), (RESTS, 'if me.now - rested.at < 2:', 'if 0:'), (RESTS, 'if any(not cannot(s) for s in works_here()):', 'if works_here():'), (RESTS, 'if me.focused: rested.called = False', 'pass'))
+def calls_him(hand):
+  """When all work ended while he looks elsewhere the terminal calls him once, with what was said last, and also when none of it can go on. Not between two replies, not while he looks here, and not again before he looked."""
+  h = hand(); called = lambda: [one["notify"] for kind, one, _ in h.did if kind == "act" and "notify" in one]
+  def works(said, away=True): h.step(["focused", "" if away else "1"]); one = h.begins("bash", "make"); h.rests(); h.says(said); h.state(said={"who": "main", "text": said, "at": h.now}); h.ends(one)
+  works("The doors are **red**", away=False); h.rests(6); assert not called(), called()
+  works("The roof is **blue**"); h.rests(); assert not called(), called()
+  h.rests(6); assert called() == ["furb is done: The roof is blue"], called()
+  h.begins("bash", "make"); h.ends(h.sessions["main"]["runs"][-1]["name"]); h.rests(6); assert len(called()) == 1, called()
+  works("It is open"); h.rests(1); h.step(["focused", "1"]); works("It is shut"); h.rests(6); assert called()[1:] == ["furb is done: It is shut"], called()
+  h.step(["focused", "1"]); h.step(["focused", ""]); h.state(does="works", last=h.now, why="Not logged in"); h.rests(6); h.rests(6); assert "main cannot go on: Not logged in" in called()[-1], called()
+
+@law((RESTS, 'if hand.twice > me.now: hand.twice = 0.0; return offered[1]()', 'if hand.twice > me.now: hand.twice = 0.0; return'), (RESTS, 'if draft.text or not', 'if not'), (INPUT, 'if hand.twice > me.now and (offered', 'if 0 and (offered'))
+def twice_esc(hand):
+  """Esc twice while nothing runs does what a kit offers there, and the foot says it after the first. One press alone does nothing, nor does one that let go of his draft."""
+  h = hand(); h.links({"kits": [{"name": "back", "title": "", "about": "", "on": True, "window": '@draws("esc twice")\ndef _(below): return "go back to the start", lambda: run("went()")', "settings": {}, "folder": ""}]}); h.rests(); went = lambda: len(h.of("run"))
+  h.key("esc"); assert "Press esc again to go back to the start" in h.page and not went(), h.page
+  h.rests(6); assert "again to go back" not in h.page, h.page
+  h.key("esc"); assert not went(); h.key("esc"); assert went() == 1, h.said
+  h.types("Hel"); h.key("esc", "esc"); assert went() == 1 and "again to go back" not in h.page, h.page
 
 if __name__ == "__main__": prove()

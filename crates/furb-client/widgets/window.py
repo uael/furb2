@@ -1319,9 +1319,9 @@ def draw():
     me.status = status[:2]
     do("act", {"status": [status[0], base64.b64encode(homed(status[1]).encode()).decode()]})
     do("act", {"title": f"{homed(status[1])} · furb"})
-    if status[2:] and status[2] != me.asked:
-      me.asked = status[2]
-      if not me.focused: do("act", {"notify": f"furb asks: {status[1]}"})
+  if status and status[2:] and status[2] != me.asked:
+    me.asked = status[2]
+    if not me.focused: do("act", {"notify": status[3]})
   if me.dirty and view.id:
     if me.now - me.saved >= 0.3: keeps_state()
     else: again(0.3)

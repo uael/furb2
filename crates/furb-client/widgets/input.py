@@ -2,7 +2,7 @@
 
 draft = state("draft", text="", caret=0, start=None, python=False, things=[], back=0, held=None, aside=None, other=None, beside="", asked="")
 past_ = state("past", said=[])  # what he wrote here, the newest last, with what he let go. A line of Python begins with /run
-hand = types.SimpleNamespace(pick=0, shut=False, halt=0.0, quit=0.0, missed=0.0, down=None)
+hand = types.SimpleNamespace(pick=0, shut=False, halt=0.0, quit=0.0, missed=0.0, twice=0.0, down=None)
 WIDTH = 6, 800  # so many lines, or letters, of a paste are one thing
 DROPS = re.compile(r"(~|/).*/?[^/]+\.\w{1,8}$|(~|/(Users|home|root|tmp|private|Volumes|mnt|media|opt|var|etc|srv|usr))/.*[^/]|(?i:[^\s:]+/[^/]+\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$)")  # so /api/v1/users stays the words that it is
 # The draft and the things in it.
@@ -489,6 +489,7 @@ def leaves_off():
     else: hand.halt = me.now + 4
   elif place.key: to_new()
   elif before(): goes_before()
+  else: comes_twice()
 def lets_go():
   """ctrl+c: what is marked is copied, a draft goes, an open question is refused, and with none of them the window closes at the second press."""
   if p := picked(): return copy(draft.text[p[0]:p[1]])
@@ -686,6 +687,7 @@ def foot(below):
   """What a press on the thing under the pointer does, or the keys that do something now."""
   if hand.quit > me.now: again(hand.quit - me.now); return text((f"Press {keyed('ctrl+c')} again to close. Work continues in the background.", "warn"), lead="  ", cut=True)
   if hand.halt > me.now: again(hand.halt - me.now); return text((f"Press {keyed('esc')} again to stop the work", "warn"), lead="  ", cut=True)
+  if hand.twice > me.now and (offered := show("esc twice")): again(hand.twice - me.now); return text((f"Press {keyed('esc')} again to {offered[0]}", "warn"), lead="  ", cut=True)
   what, _, rest = me.rests.removeprefix("tell ").partition(" ")
   kit, tip_ = next(((kit, more_["tip"]) for kit, _, more_ in doors.get(("press", what), []) if more_.get("tip")), ("", ""))
   if callable(tip_): tip_ = guarded(kit, f"what a press on {what} does", tip_, rest)

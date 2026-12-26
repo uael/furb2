@@ -883,6 +883,12 @@ type Go
 key enter blur
 see/20 Which color?
 raw \x07|\x1b\]9;|\x1b\]777;|\x1b\]99;'''
+over = '''tui window 5 | When all work ended while he looks elsewhere his terminal calls him once, with what was said last
+open
+model pause 1\nsay("The doors are **red**")
+type Go
+key enter blur
+raw/20 furb is done: The doors are red'''
 back = '''client window 7 | When he comes back what ended stands together, the large first, and what asks him waits at the input
 open 120x40
 send Hello

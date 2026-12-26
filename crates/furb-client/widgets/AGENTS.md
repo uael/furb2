@@ -13,12 +13,12 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `context.py` | what the model reads: its panel at the side, and the page with each part of it |
 | `settings.py` | `/config` with each value in one column, the form of a setting with parts, and `/kits`. Its `Values(Sheet)` is a list of names with a value behind each |
 | `side.py` | what stands beside the talk, and over it in a narrow window: the sessions, what changed and the accounts |
+| `tips.py`, `stops.py`, `rests.py` | what the foot says of the thing under the pointer, what stops several sessions at once, and what furb says and offers once nothing runs |
 | `views.py` | `/sessions`, `/model`, `/help`, what ctrl+p finds, and the menu of the right button |
 
-- All files here but `kernel.py` run in one space, so a new name takes the place of an old one for all who call it: `check/hands.py` refuses a name that two files define, and a constant that stands twice in one.
+- All files here but `kernel.py` run in one space, so a new name takes the place of an old one for all who call it: `check/hands.py` refuses a name that two files define, a def or a constant that stands twice in one, and a press of one name in two files, of kits too: a kit that takes `on="part 3"` hides the `part` of all others.
 - Widgets see a copy of the names of `window.py`, without those that begin with `_`: change its lists in place, `notices[:] = ...`. A kit sees the names of `window.py` alone.
 - No kit has a name here: give a door. `show("gave search", b)` of a widget that nothing defines gives `None`, and `@draws("gave search")` in a kit fills it.
-- The first word of a press, as `part` in `on="part 3"`, is one for all files.
 - `hints()` puts `show("standing")` at the left of the foot and always keeps `esc`, the way out. At rest what the input takes stands before what a kit offers.
 - `show("side")` runs first and sets `me.width`. Each screen shows `top` and `foot`, since kits wrap these, and all but a view in place of the talk show `input`.
 - A `@draws` that raises gives what stood below it and says so in one line. What shall not stand is left out before `show()`.
