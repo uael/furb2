@@ -4,22 +4,18 @@ tokens = 3700
 why = "One program asks every model: 30,590 tokens where three had 149,000. Below that the sign-in at OpenRouter by its page, or the models on this machine, would go. 1,500 of it are the view of the accounts: each one with its limits, the order and the sign-in. 700 are a model that stands ready while a person talks by voice: without it each answer in a call begins 1 to 5 seconds later than before"
 
 [engine]
-tokens = 9300
-lines = 510
-why = "29,900 tokens hold what had 151,000 in the four kits alone, and 4,000 of them are engine.min.py, which is made from engine.py. 450 lines held engine and kernel alone. The agent side of agents, compact, memory and skills, and the C and the build of the interpreter, take 490 more, where the agent side of these four alone had 32,433 tokens before. 2,200 of it are the half of kits/README.md on the window, which counts here and comes from tui, and 200 are the local time in the interpreter, so that nine is nine where the person is"
+tokens = 9600
+lines = 520
+why = "29,900 tokens hold what had 151,000 in the four kits alone, and 4,000 of them are engine.min.py, which is made from engine.py. 450 lines held engine and kernel alone. The agent side of agents, compact, memory and skills, and the C and the build of the interpreter, take 490 more, where the agent side of these four alone had 32,433 tokens before. 2,200 of it are the half of kits/README.md on the window, which counts here and comes from tui, and 200 are the local time in the interpreter, so that nine is nine where the person is. 300, and 10 lines, at 06:06: a program that a person ran is told as his, with its law, a recap names who is paused, and a write keeps the changes of others"
 
 [tui]
-tokens = -2800
-why = "Its half of kits/README.md, 2,598 tokens, counts at engine, where the page stands"
-
-[texts]
-tokens = -12200
-why = "Lent until the owner has said yes to the count of bounds.py that knows kits/models: until then its 22,000 tokens fall to the reserve"
+tokens = 9200
+why = "What a person did each week with the furb before and cannot do here comes back into the views: files behind @, a review, words that wait, notices, a newer build by itself. 12,000 are for that, by a look at each old story on 26 December. Its half of kits/README.md, 2,800 tokens, counts at engine, where the page stands"
 
 [proofs]
-tokens = 8300
-why = "The area held 62,567 of 60,000 tokens at 01:40 on 26 December. The stories grew by their plays, which nobody had written before: 71 more of them are green than at 00:30, and seven of the list of sessions follow. The stories of the kits outside have left it. 4,000 of it, weighed at 02:32, are 1,900 for 14 more laws of the engine, 600 for the bounds and their test, and the plays of 9 stories and 18 laws that nothing holds yet. 300, at 04:00, are one play with all kits on at once: the first real trial found two kits that wrote over each other, which no check of one kit can see"
+tokens = 8900
+why = "The area held 62,567 of 60,000 tokens at 01:40 on 26 December. The stories grew by their plays, which nobody had written before: 71 more of them are green than at 00:30, and seven of the list of sessions follow. The stories of the kits outside have left it. 4,000 of it, weighed at 02:32, are 1,900 for 14 more laws of the engine, 600 for the bounds and their test, and the plays of 9 stories and 18 laws that nothing holds yet. 300, at 04:00, are one play with all kits on at once: the first real trial found two kits that wrote over each other, which no check of one kit can see. 600, at 06:05, are the plays of three repairs of the window and of a write that keeps the changes of others"
 
 [daemon]
-tokens = -4000
-why = "Lent until the owner has said yes to the count of bounds.py that knows kits/models, as at texts: the area held 145,867 of 160,000 tokens"
+lines = 500
+why = "A judge looked up each law of the furb before this one, and 125 of them had nothing here that holds them: a lost log, a torn setting, a right that is taken away. Their repairs come into the crates. It held 8,678 of 9,000 lines before them"
