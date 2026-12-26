@@ -129,7 +129,9 @@ class Disk(Year):
     (kit / "kit.toml").write_text('title = "Watch"\nabout = "It looks again by the clock."\ndefault = true\n')
     for path in (self.root / "kits").glob("*/look.py"):
       self.looks[path.parent.name] = one = types.ModuleType(path.parent.name)
+      sys.path.insert(0, str(path.parent))  # as for a program that begins there
       exec(compile(path.read_text(), str(path), "exec"), vars(one))
+      del sys.path[0]
     super().__init__(seed)
   def born(self): self.heap = types.SimpleNamespace(furb=types.SimpleNamespace(history=[], asks={}))
   def starts(self):
