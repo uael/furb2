@@ -112,7 +112,7 @@ def used(pid):
   """The milliseconds of the processor that a process took, and the bytes of memory that are its own."""
   if sys.platform != "darwin":
     at = pathlib.Path(f"/proc/{pid}")
-    return sum(map(int, (at / "stat").read_text().rpartition(")")[2].split()[11:13])) * 1000 / os.sysconf("SC_CLK_TCK"), int((at / "statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    return sum(map(int, (at / "stat").read_text().rpartition(")")[2].split()[11:13])) * 1000 / os.sysconf("SC_CLK_TCK"), (int((held := (at / "statm").read_text().split())[1]) - int(held[2])) * os.sysconf("SC_PAGE_SIZE")  # without the pages of files, which a Mac leaves out too
   told = (ctypes.c_uint64 * 12)()
   ctypes.CDLL(None).proc_pid_rusage(pid, 0, told)  # behind two words of its name: user, system, .., footprint
   return (told[2] + told[3]) / 24_000, told[9]
