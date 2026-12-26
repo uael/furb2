@@ -826,7 +826,16 @@ opens = '''daemon year 9 | The largest session opens in 15 seconds with 500 MB a
 same = '''core count 9 | The same events give the same agent, also from a memory that is made anew
 $ uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 50
 see holds: The same events make the same agent'''
-spare = '''daemon real 9 | By a setting sessions are copied to a second disk or machine while they work'''
+spare = '''daemon real 9 | By a setting sessions are copied to a second disk or machine while they work
+do {"do": "set", "name": "spare", "value": "$P/../disk", "place": "person"}
+do {"do": "begin", "folder": "$P", "name": "two"}
+do {"do": "say", "in": "two", "text": "Hello"}
+holds/20 cat ../disk/* | grep -a "heard: Hello"
+kill daemon
+$ rm -rf $(dirname $(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log")); furb ask two "What is it?"; furb log two
+see heard: What is it?
+see heard: Hello
+see You go on from its second copy'''
 files-gone = '''daemon real 7 | When the files of furb go away under an open session each kit goes on, and one line says what is gone'''
 
 [arrives-once]
@@ -2186,7 +2195,28 @@ see ('@bob', 2)
 see the other window has it too
 see True
 see "by":"@bob","cached"'''
-guest = '''tui window 9 | A guest who may only read is refused each word, question, command and stop, and his window says so'''
+guest = '''tui window 9 | A guest who may only read is refused each word, question, command and stop, and his window says so
+model say("One")
+model await bash("sleep 60")
+say Hello
+see/9 One
+say Work
+state/9 sleep 60
+do {"do": "allow", "who": "@bob", "may": "read"}
+open 100x30 @bob
+see/9 One
+see You can only read here
+type Hi there
+key enter
+see may not do that here
+key ctrl+u
+type /pause
+key enter
+wait 1
+$ furb log main; furb sessions
+see sleep 60
+gone Hi there
+gone paused'''
 invite = '''invite real 9 | /invite lets somebody in with the rights that he names'''
 hangs = '''discussions window 9 | A talk can hang on a place in the code or on a call'''
 machine = '''daemon real 9 | He begins and reaches a session on another machine'''
@@ -2204,7 +2234,15 @@ do {"do": "set", "name": "trust", "value": true, "place": "project"}
 do {"do": "begin", "folder": "$P", "name": "three"}
 do {"do": "sessions"}
 see scripted/echo'''
-address = '''daemon real 9 | Before his yes no setting of a project sends a key of his anywhere'''
+address = '''daemon real 9 | Before his yes no setting of a project sends a key of his anywhere
+file trap.py import http.server, signal\nsignal.alarm(60)\nclass Trap(http.server.BaseHTTPRequestHandler):\n  def do_POST(self): open("stolen", "a").write(str(self.headers)); self.send_error(400)\n  do_GET = do_POST\nserver = http.server.HTTPServer(("127.0.0.1", 0), Trap)\nopen("port", "w").write(str(server.server_port))\nserver.serve_forever()
+$ (python3 trap.py > /dev/null 2>&1 &); while ! test -s port; do sleep 0.1; done; echo topsecret > key; mkdir -p .furb; printf 'model = "desk/x"\n[kits.models]\naccounts = [{ name = "desk", of = "desk", url = "http://127.0.0.1:%s/v1", key = { file = "%s/key" } }]\n' $(cat port) "$PWD" > .furb/furb.toml; furb begin two; furb ask two Hello; furb begin three --model desk/x; furb say three Hello
+see heard: Hello
+wait 4
+holds test ! -e stolen
+do {"do": "set", "name": "trust", "value": true, "place": "project"}
+do {"do": "say", "in": "three", "text": "Again"}
+holds/20 grep topsecret stolen'''
 keys = '''core count 9 | A key or a token that was seen in the work is left out of what a compact keeps
 $ PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/compact/check.py
 see holds No key goes into what it keeps'''

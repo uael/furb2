@@ -38,6 +38,7 @@ def main():
   if "--deaf" in sys.argv:
     with concurrent.futures.ProcessPoolExecutor(8) as pool: blind = [one.name for one, got in zip(plays, pool.map(judged, plays)) if not got and one.way != "count"]
     sys.exit(f"BLIND: {blind}" if blind else f"{len(plays)} plays are red on a furb with nobody in it")
+  kept.parent.mkdir(exist_ok=True)
   turn = open(kept.with_suffix(".turn"), "w")
   try: fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
   except OSError: print("Another wall runs, and this one begins at its end", flush=True), fcntl.flock(turn, fcntl.LOCK_EX)
@@ -68,7 +69,6 @@ def main():
   if not asked: print(laws())
   reds = [one for one in those if why.get(one.name)]
   for one in reds[:22]: print(f"{one.hour} {one.who} {one.name}: {why[one.name][0][:150]}")
-  kept.parent.mkdir(exist_ok=True)
   kept.write_text(json.dumps({name: got for name, got in last.items() if name not in {one.name for one in those}} | {one.name: why[one.name] for one in reds}, indent=1))
   if not asked:
     with (play.root / "target/wall.jsonl").open("a") as file: file.write(json.dumps({"at": time.strftime("%F %T"), "kills": bool(kills), **counts}) + "\n")

@@ -74,7 +74,7 @@ class Year(engine.World):
   def settle(self, slow=False):
     """Until only the clock, a person or a slow command goes on with it."""
     while self.open:
-      if self.replies(): self.reply(self.program())
+      if self.replies() and (text := self.program()) and self.replies(): self.reply(text)  # it can stop a reply that wrote nothing yet
       elif ids := [id for id, (kind, what, *_) in self.open.items() if slow or "slow" not in what]: self.end(self.chance.choice(ids))
       else: break
       self.now += self.chance.choice([1, 5, 30])

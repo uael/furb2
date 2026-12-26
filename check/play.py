@@ -4,7 +4,7 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.besi
 
 A play is the lines below the head of a story in check/stories.toml. Each line is a step, and /9 behind its verb gives it 9 seconds in place of 5:
   model CODE            the next reply of the model, with \n between its lines. A line `pause 2`, `thinks why`, `waits why` as one that is held up, or `done cut: why` is no code. With none left it says "heard: " and the words
-  open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again. `open 120x40 kitty(0.41.1)` is a terminal that draws images, as raw \\x1b_G sees, and `open 120x40 light` one with light paper
+  open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again. `open 120x40 kitty(0.41.1)` is a terminal that draws images, as raw \\x1b_G sees, `open 120x40 light` one with light paper, and `open 120x40 @bob` that of a guest
   type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, the TEXT under the pointer, `up 3`. `menu` is the right button, `point` none, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
   say, run, do          words, a program or {"do": ..} by a face with no window
   $ COMMAND             in a shell of that folder
@@ -16,6 +16,8 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
   name REGEX            the same, and $1 is its group in all later steps. It takes the first place, and a kit runs a command of its own at the start: `name (bash\\d+) bash reply` is one of a reply
   read, unread          what the model was given with its last request has TEXT, or has it not
   file PATH TEXT, wait 1, kill daemon, kill window, kill all as a machine that goes down, kills 9 of the daemon by chance while the play goes on
+  walk 150 7            so many keys, presses, words and sizes of chance, by a seed: the window lives, and at the end it takes a word
+After `kill daemon` the link of the play starts the next one at once. What needs none, as a damaged file, takes a home of its own: `$ mkdir ../h2 && cp ../h/furb.toml ../h2 && export FURB_HOME=$(cd ../h2 && pwd) && ..`
 Wait for what shows that it is so, never for a time: a session reads its kits before its first reply, so after `wait 1` on a full machine the second message joins the first, and the play judges something else.
 $P is the folder of the project and $R that of furb. The play of a number runs there, with the home of who runs it. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
 """
@@ -99,12 +101,12 @@ class Window:
     import pyte
     self.world, (self.wide, self.high), self.rest, self.wrote, self.watch, self.went = world, map(int, size.split("x")), b"", b"", "", []
     self.paper, self.ink = ("f8f8f8", "181818") if "light" in how else ("101010", "d4d4d4")
-    self.brand = "".join(one for one in how if one != "light")
+    self.brand, who = ("".join(one for one in how if one != "light" and (one[0] == "@") == guest) for guest in (False, True))
     self.screen = pyte.Screen(self.wide, self.high)
     self.stream = pyte.ByteStream(self.screen)
     self.fd, inner = os.openpty()
     self.sized()
-    self.process = subprocess.Popen([FURB], cwd=world.folder, env=world.env, stdin=inner, stdout=inner, stderr=inner, start_new_session=True, preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+    self.process = subprocess.Popen([FURB], cwd=world.folder, env=world.env | {"FURB_AS": who}, stdin=inner, stdout=inner, stderr=inner, start_new_session=True, preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
     os.close(inner)
     threading.Thread(target=self.hear, daemon=True).start()
   def sized(self): fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", self.high, self.wide, *((self.wide * 10, self.high * 20) if self.brand else (0, 0))))
@@ -290,10 +292,31 @@ class World:
       case "file":
         (at := self.folder / rest.split()[0]).parent.mkdir(parents=True, exist_ok=True)
         at.write_text(rest.partition(" ")[2].replace("\\n", "\n"))
+      case "walk": self.walk(*map(int, rest.split()))
       case "kill": self.kill(rest or "daemon")
       case "kills": self.kills(int(rest))
       case "wait": time.sleep(float(rest))
       case _: raise Red(f"no such step: {line}")
+  def walk(self, steps, seed):
+    """Keys, presses and words of chance, as of a child. The window lives, and at the end it takes a word as before."""
+    dice, went = random.Random(seed), []
+    for n in range(steps):
+      cells = [(x, y) for y, row in enumerate(self.face.screen.display, 1) for x, one in enumerate(row, 1) if one not in " │─"]
+      (x, y), names = dice.choice(cells or [(1, 1)]), [*KEYS, *(f"ctrl+{one}" for one in "abefghjklnoprstuvwxy"), "?", "/"]
+      match what := dice.choices(("key", "press", "menu", "type", "wheel", "size"), (9, 9, 2, 3, 2, 1))[0]:
+        case "key": self.face.key(which := dice.choice(names))
+        case "press" | "menu": self.face.put(f"\x1b[<{2 * (what == 'menu')};{x};{y}M\x1b[<{2 * (what == 'menu')};{x};{y}m"); which = self.face.screen.display[y - 1][max(0, x - 9):x + 9].strip()
+        case "type": self.face.put(which := dice.choice(("Hello", "/", "@", "a.py", "yes", "2", "\u00e4\u6f22\U0001f642", "x" * 200)))
+        case "wheel": self.face.put(f"\x1b[<{(which := dice.choice((64, 65)))};{x};{y}M" * 5)
+        case "size": self.face.size(which := dice.choice(("120x40", "70x28", "40x12", "200x60")))
+      went.append(f"{what} {which}")
+      time.sleep(dice.choice((0.02, 0.02, 0.2)))
+      if self.face.process.poll(): raise Red(f"the window broke at step {n}: {went[-6:]}")
+      if self.face.process.returncode == 0: self.step(f"open {self.face.wide}x{self.face.high}")
+    self.face.size("120x40")
+    self.step("key " + "esc " * 8 + "ctrl+u")
+    self.face.put("zebra")
+    self.until(lambda: "zebra" in re.sub(r"[\s▕]", "", self.face.text()), 9, f"it takes no words any more: {went[-12:]}")
   def end(self):
     """Nothing of it stays: neither a process nor a file."""
     if self.link_: self.link_.over = True
