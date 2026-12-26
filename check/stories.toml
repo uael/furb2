@@ -1257,6 +1257,15 @@ say Hi
 read y = 33'''
 
 [never-lost]
+torn = '''tui window 9 | What a killed window left and nobody can read any more stays on the disk, and the next window says so
+$ mkdir -p "$FURB_HOME/waits" && printf '[{"do": "say", "te' > "$FURB_HOME/waits/x.json"
+open 100x40
+see cannot be read
+$ cat "$FURB_HOME"/waits/x.torn
+see "te
+window 1
+type still here
+see still here'''
 overtaken = '''engine real 6 | A person who asked gets his word, also when a command ends while the reply that owes it still thinks
 model bash("sleep 2; echo built", show=span())
 model pause 6\npass

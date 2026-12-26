@@ -14,7 +14,7 @@ furb-agent = { workspace = true }
 furb-machine = { workspace = true }
 furb-protocol = { workspace = true }
 indexmap = "2"
-rustix = { workspace = true, features = ["event"] }
+rustix = { workspace = true, features = ["event", "fs"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

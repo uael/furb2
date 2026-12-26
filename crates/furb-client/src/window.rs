@@ -12,7 +12,7 @@ use furb_machine::now;
 use furb_protocol::{Place, at};
 use hand::Hand;
 use link::Link;
-use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
+use rustix::{event::{PollFd, PollFlags, Timespec, poll}, fs::fsync, io::Errno};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::RawValue};
 use sha2::{Digest as _, Sha256};
@@ -207,25 +207,34 @@ impl Window<'_> {
     let (room, at) = (self.room, at());
     // The folder in which he stands is one of this machine.
     let folder = if at.is_some() { PathBuf::new() } else { env::current_dir()? };
-    let waits = self.waited(&id);
-    self.next.add(&("open", json!({"id": id, "waits": waits, "session": self.session, "at": at, "folder": folder, "width": room.wide / room.column, "height": room.high, "cell": room.cell, "cuts": self.cuts})))
+    let (waits, torn) = self.waited(&id);
+    self.next.add(&("open", json!({"id": id, "waits": waits, "session": self.session, "at": at, "folder": folder, "width": room.wide / room.column, "height": room.high, "cell": room.cell, "cuts": self.cuts})))?;
+    torn.iter().try_for_each(|path| self.next.add(&("note", format!("what waited here from before cannot be read, so a message of yours can be lost. It stands in {}", path.display()))))
   }
 
   /// The lines that wait in the files of other windows, killed ones most of all. From here on they stand in that of this one.
-  fn waited(&mut self, id: &str) -> Vec<Value> {
+  /// What cannot be read stays beside them, for him to look at, and is named.
+  fn waited(&mut self, id: &str) -> (Vec<Value>, Vec<PathBuf>) {
     // What he said to another machine, or as somebody else, is for no other daemon.
     let whose: String = [at(), env::var("FURB_AS").ok()].into_iter().flatten().collect();
     let folder = self.here.place.home.0.join("waits").join(whose);
-    let mut files: Vec<_> = fs::read_dir(&folder).into_iter().flatten().flatten().map(|one| one.path()).filter(|path| path.is_file()).filter_map(|path| Some((path.metadata().ok()?.modified().ok()?, path))).collect();
+    let mut files: Vec<_> = fs::read_dir(&folder).into_iter().flatten().flatten().map(|one| one.path()).filter(|path| path.is_file() && path.extension() != Some(OsStr::new("torn"))).filter_map(|path| Some((path.metadata().ok()?.modified().ok()?, path))).collect();
     files.sort_unstable();
-    let lines: Vec<Value> = files.iter().filter_map(|(_, path)| serde_json::from_slice::<Vec<Value>>(&fs::read(path).ok()?).ok()).flatten().collect();
+    let (mut lines, mut torn) = (Vec::new(), Vec::new());
+    for (_, path) in &files {
+      if let Some(those) = fs::read(path).ok().and_then(|text| serde_json::from_slice::<Vec<Value>>(&text).ok()) {
+        lines.extend(those);
+      } else if path.extension() == Some(OsStr::new("json")) && fs::rename(path, path.with_extension("torn")).is_ok() {
+        torn.push(path.with_extension("torn"));
+      }
+    }
     self.waits = folder.join(format!("{id}.json"));
     if self.keeps(&json!(lines).to_string()).is_ok() {
       for (_, path) in files {
         drop(fs::remove_file(path));
       }
     }
-    lines
+    (lines, torn)
   }
 
   /// Puts the lines that wait into the file of this window in one step, and takes it away with the last one.
@@ -234,7 +243,7 @@ impl Window<'_> {
       return fs::remove_file(&self.waits).or_else(|why| if why.kind() == ErrorKind::NotFound { Ok(()) } else { Err(why) }).map_err(Fault::at(&self.waits));
     }
     let new = self.waits.with_extension("new");
-    fs::create_dir_all(new.parent().unwrap_or(&new)).and_then(|()| fs::write(&new, lines)).and_then(|()| fs::rename(&new, &self.waits)).map_err(Fault::at(&new))
+    fs::create_dir_all(new.parent().unwrap_or(&new)).and_then(|()| File::create(&new)).and_then(|mut file| file.write_all(lines.as_bytes()).and_then(|()| Ok(fsync(&file)?))).and_then(|()| fs::rename(&new, &self.waits)).map_err(Fault::at(&new))
   }
 
   fn live(&mut self) -> Result<()> {
