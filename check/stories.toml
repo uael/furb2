@@ -202,7 +202,6 @@ see both
 see echo one
 press echo two
 see deep inside'''
-unsay = '''rewind window 9 | He takes back a message that he just sent, changes a word, sends it again, and only the new one counts'''
 waiting = '''tui window 3 | The key up on an empty input brings back a message that still waits, and no agent reads it before he sends it again
 open
 type /pause
@@ -217,7 +216,6 @@ type /resume
 key enter
 read Later or now
 once heard: Later'''
-plan = '''plan window 4 | By one key he asks for thinking alone: no file changes and no command runs until he takes it back, and the input shows it'''
 chain = '''tui window 5 | When an agent waits for one that waits, its row names what holds it up at the end of the chain, and a press leads there
 do {"do": "begin", "folder": "$P", "name": "two"}
 model v = await ask(str, "Which color?", "two")
@@ -227,7 +225,6 @@ type Go
 key enter
 see two
 see sleep 67.1'''
-steps = '''tasks window 4 | He reads the steps of long work before they come, and changes, drops or moves one'''
 
 [sees-why]
 cause = '''tui window 1 | At each reply he can see what made the model be asked, and what is still open
@@ -489,9 +486,6 @@ see asked again at
 see/40 It goes on after'''
 
 [work-in-sight]
-parts = '''tasks window 4 | While long work goes on he sees which parts are done, in work and left, each subject in one row'''
-list = '''tasks window 4 | Each thing that he asked for stands as in work, ready for his look or done, those for his look first'''
-none = '''tasks window 4 | When no agent works one row says why: all is done, or what is open and who must act'''
 long = '''tui window 9 | A command that runs longer than its agent expected says so, with the time that it may take
 $ echo 2.2 > n
 model await bash("sleep $(cat n)")\nsay("o" + "ver")
@@ -544,7 +538,6 @@ see over
 see It goes on after
 see What held it: the network is away
 see Done'''
-tells = '''tasks real 9 | While a wish of his is in work he is told what changed or what holds it up, so twenty minutes away never end with nothing'''
 
 [calls-me]
 elsewhere = '''painter window 9 | When a question waits, or work ends or stands still, and he looks elsewhere, his terminal tells him within a minute
@@ -764,7 +757,6 @@ see 42'''
 offers = '''core count 9 | The skills of a person, a project and his plugins are one list of 3,000 tokens at most
 $ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/skills/check.py
 see holds The list has 3,000 tokens at most'''
-wishes = '''tasks real 5 | What he asked for stays known until a run shows it done, through each compact and in the next session, with its images'''
 earlier = '''tui window 3 | From /context he goes to each earlier past of the agent
 open
 type Hello
@@ -1158,7 +1150,6 @@ open 160x40
 see Sessions
 see two
 gone old one'''
-queue = '''shortcuts window 9 | One key leaves what he writes above the input for the end of the work, where he edits it, sends it at once or drops it'''
 narrow = '''tui window 6 | In a narrow window each panel has the look and the order of the one at the side of a wide one
 open 70x55
 key f4
@@ -1256,7 +1247,6 @@ key enter
 see tokens
 key esc
 gone tokens'''
-messages = '''shortcuts window 2 | One key goes from each message of a person to the one before or the next, also through what is not loaded yet'''
 help = '''tui window 2 | /help has each key with what it does, those of kits too, finds one by its words and presses it
 open
 type /help
@@ -1301,7 +1291,6 @@ see over
 press printf
 see step 3
 gone step 1'''
-opens = '''shortcuts window 9 | One key opens all that the last command wrote, and folds it again'''
 
 [dictates]
 
@@ -1380,7 +1369,6 @@ see blue moon
 kill daemon
 $ furb sessions
 see blue moon'''
-named = '''naming model 9 | A session has a name of two to four words within a minute'''
 groups = '''tui window 5 | They stand by project, those that work first, with pins, groups, worktrees under one name, and many chosen for one act
 $ git init -q && git -c user.name=a -c user.email=a@b.c commit -q --allow-empty -m a && git worktree add -q ../side
 open 120x40
@@ -1785,8 +1773,6 @@ type  goes on
 see my draft goes on
 press gave this window /sessions
 see type to find'''
-quotes = '''shortcuts window 9 | He takes points of an answer into his input as quotes, and the agent gets each reply with its point'''
-bang = '''shortcuts real 9 | ! before a command runs it at once, and the agent knows what it gave'''
 
 [finds-words]
 slash = '''tui window 2 | / opens the commands by kit, $ the skills and @ files, folders and agents, the best first with the letters lit, hidden files and other folders too
@@ -1849,7 +1835,6 @@ skill = '''core real 2 | A message with /name or $name of a skill turns it on, w
 file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
 say $tone Hello
 read Say it softly.'''
-emoji = '''shortcuts window 9 | An emoji completes by its name'''
 grey = '''tui window 2 | A line that he wrote before, here or in the project, comes back in grey as he begins it, and one key takes it, also after a restart
 open
 type A long line to keep
@@ -1891,11 +1876,6 @@ key esc
 see my draft'''
 
 [goes-back]
-moment = '''rewind real 9 | He goes back to a moment with the files as they were, what another hand changed stays, and he reads first how many commands ran since'''
-tree = '''rewind window 9 | The talk shows as a tree with each way that he left, and a press goes there'''
-one = '''rewind window 9 | He takes back one change of one file by a press, and a second one brings it again'''
-changes = '''git window 4 | /changes shows the changes, he leaves a word at a line, a file or an image, and the agent answers there'''
-branch = '''git window 4 | A row shows the branch with its pull request and whether its checks run, passed or failed'''
 anew = '''core real 3 | /clear begins anew in the same agent, and what was before can come back
 open
 type Hello
@@ -1956,7 +1936,6 @@ see kept words
 do {"do": "set", "name": "kits.agents.rest", "value": 900, "place": "person"}
 do {"do": "say", "in": "two", "text": "Are you there?"}
 holds/20 furb sessions | grep two && furb log two | grep "heard: Are you there?"'''
-guard = '''guard real 9 | An agent can be made that changes no file, and a path can be kept from all agents'''
 most = '''daemon real 9 | He sets how many agents work at once, for all or for one model: one above it waits and goes on by itself
 do {"do": "set", "name": "agents.most", "value": 1, "place": "person"}
 do {"do": "begin", "folder": "$P", "name": "two"}
@@ -2387,7 +2366,6 @@ wait 2
 say four
 state/30 a: invalid bearer token. It goes on once
 holds test "$(tr '\n' ' ' < done)" = "one two three "'''
-goal = '''tasks real 4 | He names a goal and the command that shows it, and the work goes on until that ends well or says why it cannot'''
 none = '''choose real 9 | /away begins a task that asks nobody: each choice takes what is recommended, and he reads which ones
 model v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
 open 120x40
@@ -2403,7 +2381,6 @@ asks-itself = '''core count 9 | When what an agent began runs for 15 minutes wit
 $ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/agents/check.py
 see holds A command that runs long is told once'''
 issues = '''git real 9 | Issues that he wrote or approved come by themselves, an agent takes each, and its answer stands under it'''
-planned = '''schedule real 9 | /schedule has what begins by itself and when, how the last run ended, and a press starts, pauses or ends it'''
 decided = '''choose window 1 | /decisions has what was decided without him with its ways and weights, and one press takes one back
 model a, b = await asyncio.gather(choose("With a percent discount too, when is it taken off?", {"after the discount": [90, "It is fair"], "before the discount": [20, "It is much"]}), choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]}))\nsay("so " + b)
 open 120x40
@@ -2489,7 +2466,6 @@ $ furb log main; furb sessions
 see sleep 60
 gone Hi there
 gone pause()'''
-invite = '''invite real 9 | /invite lets somebody in with the rights that he names'''
 hangs = '''discussions window 9 | A talk can hang on a place in the code or on a call'''
 machine = '''daemon real 9 | He begins and reaches a session on another machine
 file ../u/bin/ssh #!/bin/sh\nwhile test "$1" != --; do shift; done\ntest "$2" = box || { echo "no machine is named $2" >&2; exit 255; }\nunset FURB_AT\nexport FURB_HOME="$(cd "$(dirname "$0")/../../h2" && pwd)"\nexec sh -c "$3"\n
@@ -2497,7 +2473,6 @@ $ chmod +x ../u/bin/ssh; mkdir ../h2; cp ../h/furb.toml ../h2; export PATH="$P/.
 see heard: What is it?
 see no furb answers at nowhere: no machine is named nowhere
 see no session is named "far"'''
-remote = '''tailnet real 9 | /remote opens the way for his devices, a code on the screen lets one in, a press ends one, and no port is open to the world'''
 
 [strangers]
 yes = '''daemon real 9 | A kit, a setting, a server or the code of a skill that comes with a project counts only after he read it and said yes on this machine, and again after a change
@@ -2528,7 +2503,6 @@ see on Windows through WSL'''
 
 [looks-inside]
 learned = '''learn window 9 | When an agent recorded what it learned one row says so, and a press shows what and where'''
-function = '''git window 9 | He opens a function that an agent wrote into a file, and asks at a line for a change'''
 
 [gets-better]
 repair = '''proofs model 9 | A planted fault becomes a repair that runs in the open session with nobody there, and its judge stands as it was
