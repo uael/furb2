@@ -1,0 +1,95 @@
+"""Brings what is committed into the furb of this person, as a stranger gets it.
+
+uv run -q --no-project -p 3.14 --with pyte python -B release/ready.py [--open]
+HEAD is built and packed in target/ready, plays FIRST as it was packed, and comes by install.sh. With --open that is one still copy of the tree:
+once git holds engine, kernel and bound, that word goes out with `lies` and `lost`.
+Each kit in $FURB_HOME/kits whose origin is a folder of this machine comes from its HEAD, once its check.py holds. What is red says why and reaches nobody."""
+import concurrent.futures, fcntl, os, pathlib, platform, re, shutil, subprocess, sys, tarfile
+
+OPEN = "--open" in sys.argv
+TREE = pathlib.Path(__file__).resolve().parents[1]
+READY, AT = TREE / "target/ready", TREE / "target/ready/tree"
+KITS = pathlib.Path(os.environ.get("FURB_HOME") or "~/.furb/home").expanduser() / "kits"
+SHIPS = "crates", "kits", "Cargo.*", ".cargo", "rust-toolchain.toml", "LICENSE*", "README.md"
+TARGET = platform.machine().replace("arm64", "aarch64") + {"Darwin": "-apple-darwin", "Linux": "-unknown-linux-musl"}[platform.system()]
+# Without these he stands before a closed door.
+FIRST = "work-day.thin", "work-day.window", "comes-back.place", "comes-back.build", "never-lost.newest", "hands-on.writes", "makes-it-his.tried"
+OVER = """daemon real 1 | Who works in the furb of before goes on in this one
+$ old="env -u FURB_ROOT OLD"; $old begin one; $old run one 'kept = 41; b = bash("sleep 6; echo it ended")'; furb restart; furb run one 'print("it kept", kept + 1)'; furb ask one "What is it?"; furb run one 'print(await b)'; furb log one
+see it kept 42
+see heard: What is it?
+see it ended"""
+
+def git(at, *words, fails=False, **env):
+  got = subprocess.run(["git", "-C", at, *words], capture_output=True, text=True, env=os.environ | env)
+  if got.returncode and not fails: sys.exit(f"git {' '.join(map(str, words))} in {at}: {got.stderr.strip()}")
+  return None if got.returncode else got.stdout.strip()
+
+def takes(source, at, what="HEAD"):
+  """A clone at what is committed there. What did not change keeps its time, so cargo builds only the rest."""
+  if not at.exists(): git(TREE, "clone", "-q", source, at)
+  git(at, "fetch", "-q", source, what)
+  git(at, "reset", "-q", "--hard", "FETCH_HEAD")
+
+def lies():
+  """What lies in the tree, as a commit that no branch names. The index of the others stays as it is."""
+  own = {"GIT_INDEX_FILE": str(READY / "index")}
+  git(TREE, "add", "-A", **own)
+  return git(TREE, "commit-tree", git(TREE, "write-tree", **own), "-p", "HEAD", "-m", "What lay open in the tree")
+
+def changed(*between): return git(AT, "diff", "--name-only", *between, "--", *SHIPS, fails=True)
+
+def newer(at):
+  """Whether a kit comes from a folder that has something newer."""
+  source = not at.is_symlink() and (at / ".git").exists() and git(at, "config", "remote.origin.url", fails=True) or ""
+  if source[:1] != "/": return False
+  if not (head := git(source, "rev-parse", "HEAD", fails=True)): print(f"The kit {at.name} stays as it was: nothing is committed in {source}")
+  return head and head != git(at, "rev-parse", "HEAD")
+
+def holds(kit):
+  """A kit as it is committed, where no session reads it, and why it cannot come."""
+  takes(git(KITS / kit, "config", "remote.origin.url"), new := READY / "kits" / kit)
+  got = subprocess.run(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", new / "check.py"], cwd=AT, env=os.environ | {"PYTHONPATH": str(AT / "check"), "FURB_ROOT": os.environ["STILL"]}, capture_output=True, text=True)
+  return got.returncode and (got.stdout + got.stderr)[-2000:]
+
+def main():
+  READY.mkdir(parents=True, exist_ok=True)
+  lock = open(READY / "lock", "w")
+  try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+  except BlockingIOError: print("Another one is at work. This one goes on after it", flush=True); fcntl.flock(lock, fcntl.LOCK_EX)
+  takes(TREE, AT, lies() if OPEN else "HEAD")
+  now = (pathlib.Path.home() / ".local/bin/furb").resolve()
+  has = now.parent.name if now.parents[1].name == "furb" else ""
+  was = has.removesuffix("-open").rpartition("-")[2] or "none"
+  core = changed(was, "HEAD") != ""
+  if has[-5:] == "-open" and not OPEN and (lost := {*changed(f"{was}^", was).split()} - {*git(AT, "log", "--format=", "--name-only", f"{was}^..HEAD").split()}):
+    core = print("He has what lay open in the tree, and HEAD would take it from him: commit it, or bring it by --open.", *sorted(lost))
+  those = sorted(KITS.glob("*"))
+  with concurrent.futures.ThreadPoolExecutor(8) as pool: kits = [at.name for at, new in zip(those, pool.map(newer, those)) if new]
+  if not core and not kits: return print(f"Nothing new: {has} stays")
+  still = READY / "still" if core else now.parent
+  if core:
+    for one in "parts", "out", "still": shutil.rmtree(READY / one, ignore_errors=True)
+    make = "nice", "-n", "19", sys.executable, "-B", AT / "release/make.py"
+    for words in ("part", TARGET, READY / "parts" / TARGET), ("join", READY / "parts", READY / "out", f"file://{READY / 'out'}"):
+      made = subprocess.run([*make, *words], capture_output=True, text=True)
+      if made.returncode: sys.exit(f"{made.stderr[-3000:]}\nIt does not build, so nothing changed for anybody")
+    script = READY / "out/install.sh"
+    if OPEN: script.write_text(re.sub("(NEW='[^']+)", r"\1-open", script.read_text(), count=1))
+    with tarfile.open(READY / f"out/furb-{TARGET}.tar.gz") as tar: tar.extractall(still)
+  os.environ |= {"FURB_PLAYED": str(still / "furb"), "STILL": str(still)}
+  sys.path.insert(0, str(AT / "check"))
+  import play
+  first = [one for one in play.stories() if one.name in FIRST] + [play.Story("goes-over", OVER.replace("OLD", str(now)))] * bool(has) if core else []
+  with concurrent.futures.ThreadPoolExecutor(5) as pool:
+    its = {kit: pool.submit(holds, kit) for kit in kits}
+    red = [f"RED {one.name} {'\n'.join(why)}" for one, why in zip(first, pool.map(lambda one: play.play(one) and play.play(one), first)) if why]  # twice: a full machine is slow
+  if red: sys.exit("\n".join([*red, "So nothing changed for anybody"]))
+  if core and subprocess.run(["sh", script]).returncode: sys.exit(1)
+  for kit, why in its.items():
+    if not (why := why.result()):
+      git(KITS / kit, "fetch", "-q", READY / "kits" / kit, "HEAD")
+      if git(KITS / kit, "merge", "-q", "--ff-only", "FETCH_HEAD", fails=True) is None: why = f"somebody changed it in {KITS / kit}, and /upgrade {kit} brings both together"
+    print(f"The kit {kit} stays as it was: {why}" if why else f"The kit {kit} is new:\n" + git(KITS / kit, "log", "--format=- %s", "ORIG_HEAD..HEAD"))
+
+main()

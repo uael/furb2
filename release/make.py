@@ -1,0 +1,61 @@
+"""A release of furb: for each system an archive that stands anywhere, and the script that brings it.
+
+release/make.py part TARGET OUT      what a machine of that system alone can make: the program, with the interpreter beside it
+release/make.py join PARTS OUT [AT]  the release from the parts, PARTS/<target>/. AT is where its files will lie. With none they lie at GitHub, and the notices of all that furb is made from go into each archive"""
+import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+TEXTS = "crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/furb-client/widgets", "kits", "LICENSE", "LICENSE-KITS", "README.md", *(f"check/{name}.py" for name in ("kit", "engine", "play", "look"))
+OTHERS = {  # what no crate names
+  "Python, in the interpreter": "https://raw.githubusercontent.com/python/cpython/v%s/LICENSE",
+  "wasi-libc, in the interpreter": "https://raw.githubusercontent.com/WebAssembly/wasi-libc/main/LICENSE",
+  "musl, in the programs for Linux": "https://raw.githubusercontent.com/kraj/musl/master/COPYRIGHT",
+  "The library of Rust": "https://raw.githubusercontent.com/rust-lang/rust/main/LICENSE-MIT"}
+
+def ran(*command, **env): return subprocess.run(command, cwd=ROOT, check=True, env={**os.environ, **env}, stdout=subprocess.PIPE, text=True).stdout
+
+def part(target, out):
+  ran("cargo", "build", "--locked", "--release", "-p", "furb", "--target", target, CARGO_PROFILE_RELEASE_STRIP="true")
+  (out / "interpreter").mkdir(parents=True)
+  shutil.copy2(ROOT / "target" / target / "release/furb", out)
+  for name in ("interpreter.wasm", "library.json"): shutil.copy2(pathlib.Path.home() / ".cache/furb/interpreter" / name, out / "interpreter")
+
+def notices():
+  """Each thing that furb is made from with its license, and each text of a license once."""
+  at, texts = {(one["name"], one["version"]): pathlib.Path(one["manifest_path"]).parent for one in json.loads(ran("cargo", "metadata", "--format-version", "1", "--locked"))["packages"]}, {}
+  for row in sorted(set(ran("cargo", "tree", "-p", "furb", "-e", "normal", "--target", "all", "--prefix", "none", "-f", "{p}|{l}", "--no-dedupe").splitlines())):
+    crate, _, license = row.partition("|")
+    name, version, *local = crate.split()
+    if any("/crates/" in one for one in local): continue
+    found = [one.read_text(errors="replace").strip() for one in sorted(at[name, version[1:]].iterdir()) if re.match(r"(?i)(licen[sc]e|copying|copyright|notice)", one.name) and one.is_file()]
+    for text in found or [f"Its license is {license}, and it brings no text of it."]: texts.setdefault(text, []).append(f"{name} {version[1:]}, {license}")
+  python = re.search(r"Python-([\d.]+)\.tar", (ROOT / "crates/furb-agent/interpreter/interpreter.lock").read_text())[1]
+  for name, url in OTHERS.items():
+    with urllib.request.urlopen(url.replace("%s", python), timeout=60) as said: texts.setdefault(said.read().decode().strip(), []).append(name)
+  return "\n\n".join("\n".join(names) + "\n\n" + text for text, names in texts.items()) + "\n"
+
+def join(parts, out, at=""):
+  short, when = ran("git", "log", "-1", "--format=%h %ct", "--abbrev=9").split()
+  version = re.search(r'(?m)^version = "(.+)"', (ROOT / "Cargo.toml").read_text())[1]
+  out.mkdir(parents=True)
+  (out / "changes").write_text(ran("git", "log", "--first-parent", "--format=%h %s", "--abbrev=9"))
+  (out / "NOTICES").write_text("" if at else notices())
+  files, sums = {name: ROOT / name for name in ran("git", "ls-files", "-co", "--exclude-standard", "--deduplicate", *TEXTS).splitlines()} | {name: out / name for name in ("changes", "NOTICES")}, []
+  def plain(one):  # the program is run by all, and a session knows a build by its size and time
+    one.uid, one.gid, one.uname, one.gname, one.mtime, one.mode = 0, 0, "", "", int(when), 0o755 if one.name == "furb" else 0o644
+    return one
+  for target in sorted(one for one in parts.iterdir() if one.is_dir()):
+    archive = out / f"furb-{target.name}.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+      for name, path in files.items() | {str(one.relative_to(target)): one for one in target.rglob("*") if one.is_file()}.items(): tar.add(path, name, filter=plain)
+    sums.append(f"{hashlib.sha256(archive.read_bytes()).hexdigest()} {target.name}")
+    print(f"{archive.name}: {archive.stat().st_size / 1e6:.1f} MB")
+  for name in ("changes", "NOTICES"): (out / name).unlink()
+  script = (ROOT / "release/install.sh").read_text()
+  for mark, value in {"@FROM@": at or f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/v{version}", "@NAME@": f"{version}-{short}", "@SUMS@": "\n".join(sums)}.items(): script = script.replace(mark, value)
+  (out / "install.sh").write_text(script)
+
+match sys.argv[1:]:
+  case ["part", target, out]: part(target, pathlib.Path(out).resolve())
+  case ["join", parts, out, *at]: join(pathlib.Path(parts).resolve(), pathlib.Path(out).resolve(), *at)
+  case _: sys.exit(__doc__)
