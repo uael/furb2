@@ -1,0 +1,50 @@
+window-22: fails (161.1 s, 93 of processor)
+  side: FAULT 'Agents.* 1 working' did not come in 90 s:
+    ▕ review asks you  Is it good?   click to answer   waits 1m 37s
+     Agents   Usage   esc ×
+     main   waiting for tests 1m, review 1m   30s
+     ? review  asks you   1m
+     tests   waiting for main, review   31s
+     docs   idle   1m
+     Waiting for tests, review 30s   ↑ ↓ move   enter open   tab usage
+    came and went: tests   sleep 66                                                    1m
+    came and went: Waiting for tests, review 0.0s   ↑ ↓ move   enter open   tab usage
+    came and went: tests   waiting for main, review                                    9s
+    came and went: main    waiting for tests 1m, review 1m                             9s
+  ages: SKIPPED, no build from before /home/runner/work/furb2/furb2/target/builds/0f1a22ba6/furb stands beside it
+  empties: holds (19.2 s)
+  homeward: holds (9.6 s)
+  one_sign: holds (6.7 s)
+  roomless: holds (5.6 s)
+  typing: holds (3.6 s)
+  shares: holds (4.6 s)
+  undoes: holds (4.5 s)
+  shows_branch: holds (11.9 s)
+  logo: holds (9.9 s)
+  reads_here: holds (3.3 s)
+  takes_points: holds (4.6 s)
+  import_takes: holds (12.8 s)
+  trust: sees what was planted:   furb  /tmp/furb-client-t_2il5b4/room                                        1.0k  no price known
+      on #101014 the faintest signs have 1.0 to 1: e, #101014 on #101014, in ↑ ↓ move   esc close
+  colors: sees what was planted: ('#101014', (1.0, 'e, #101014 on #101014, in ↑ ↓ move   esc close'))
+  corrects: sees what was planted: 'Warn if Claude is silent for +soon' did not come in 15 s:
+  halts: sees what was planted: 'Working \\d' did not come in 15 s:
+  longs: sees what was planted: the word that changed stands on the ground of its line, 312228:   furb  /tmp/furb-client-qwk5b5_4/room                  
+  refuses: sees what was planted: 'is not kept until the disk\\s+takes it' did not come in 15 s:
+  stuck: sees what was planted: '(?s)main cannot go on +try again.*no kit that' did not come in 15 s:
+  graph_fits: sees what was planted: (62, 40) with 1 agent:
+  weighs: sees what was planted: 'SQLite  recommended  one file, but one writer .* 82\\b' did not come in 15 s:
+  talks_at_lines: sees what was planted: 'Ask at src/log.py:2-4' did not come in 15 s:
+  differ: sees what was planted: '(?m)■ Saw the wood +cannot go on$' did not come in 15 s:
+  exports: sees what was planted: the copy lacks ```python:
+  goes_along: sees what was planted: 'Message main' did not come in 15 s:
+  takes_one: sees what was planted: 'Kits +\\d+ found' did not come in 15 s:
+window-21: holds (182.8 s, 92 of processor)
+window-3: holds (188.5 s, 98 of processor)
+alone-64: holds (48.4 s, 34 of processor)
+window-17: holds (102.8 s, 88 of processor)
+alone-5: holds (46.5 s, 37 of processor)
+alone-24: holds (97.7 s, 62 of processor)
+alone-30: holds (38.4 s, 32 of processor)
+alone-27: holds (68.8 s, 43 of processor)
+alone-7: holds (99.6 s, 44 of processor)
