@@ -502,12 +502,15 @@ wait 1
 unread Hi
 $ furb resume --project .
 read Hi'''
-told = '''engine real 3 | Who asks a paused agent reads so at once, and it costs no reply
+told = '''engine real 3 | Who asks a paused agent is told so at once, and it costs no reply
 begin two
 in two: run pause()
 model v = await ask(str, "Which color?", "two")
 say Go
-read/30 paused'''
+holds/30 furb log main | grep -q "It is paused, so"
+holds test $(furb log main | grep -c "began reply") = 1
+say Well
+read/30 It is paused, so'''
 key = '''client window 3 | One key holds the agent that he looks at and lets it go on, and a row beside the input names what that key brings back
 model await bash("sleep 2.1")\nsay("went " + "on")
 open
