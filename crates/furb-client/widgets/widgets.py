@@ -231,7 +231,7 @@ press("pasted", tip="click to open or fold it")(lambda rest: holds(rest.partitio
 
 def queued(s):
   """Whether no reply has read a message yet that came more than a second ago."""
-  if not isinstance(s.row, int) or s.row <= s.talk.state.get("read", 0) or s.who == s.talk.name or s.to: return False
+  if not isinstance(s.row, int) or s.row <= s.talk.state.get("read", 0) or s.own or s.to: return False
   if (left := s.at + 1 - me.now) > 0: again(left)
   return left <= 0
 def marks(s):
@@ -255,7 +255,7 @@ def whole_of(row, left, said, pick):
 @draws("talk")
 def talk(below, s):
   """A message: of a person on a plate, of the agent as it is, and between agents as one row."""
-  mine, own, right = s.who == me.who, s.who == s.talk.name, marks(s)
+  mine, own, right = s.who == me.who, s.own, marks(s)
   if own and s.to and s.to[:1] != "@": right = [("not read yet  " if s.row in s.talk.state.get("unread", ()) else "read  ", "dim"), *right]
   said_ = whole_of(s.row, s.left, s.text, lambda r: r["text"] if r["did"] == "said" else told(r["words"][2 if r["kind"] == "say" else 1]))
   to = [(" to everyone" if s.to == "@people" else f" to {s.to}", "dim")] if s.to not in ("", me.who) else []
@@ -439,7 +439,7 @@ def because(a):
   """What made the model be asked for this program, and what was still open then."""
   acts_ = [b for b in a.talk.acts.values() if b.row < a.row]
   since_ = max((b.row for b in acts_ if b.kind == "reply"), default=0)
-  came = [f"“{short(unmarked(s.text), 40)}” from {'you' if s.who == me.who else s.who}" for s in a.talk.log if isinstance(s, Said) and s.sort == "talk" and s.who != a.talk.name and since_ < s.row < a.row]
+  came = [f"“{short(unmarked(s.text), 40)}” from {'you' if s.who == me.who else s.who}" for s in a.talk.log if isinstance(s, Said) and s.sort == "talk" and not s.own and since_ < s.row < a.row]
   came += [f"the end of {worded(b, 40)}" for b in acts_ if shown(b) and since_ < b.last] + ["what the last one printed"] * any(b.printed and b.kind in ("reply", "run") and since_ <= b.row for b in acts_)
   still_ = [worded(b, 40) for b in acts_ if shown(b) and (b.end is None or b.last > a.row)]
   some = lambda those_: ", ".join(those_[:3]) + f" and {len(those_) - 3} more" * (len(those_) > 3)

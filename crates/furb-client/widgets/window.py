@@ -453,7 +453,7 @@ def takes_state(first=False):
   for name in {*firsts, *had}:
     one_ = kept.setdefault(name, State())
     one_.clear(); one_.update(json.loads(json.dumps(firsts.get(name, {}))) | had.get(name, {}))
-  me.dirty = False
+  me.dirty = bool(early_)  # what he wrote before it stood is kept too
   if first: emit("joins", early_)
 def copy(text):
   """Put a text on the clipboard of this person, also over ssh."""
@@ -725,7 +725,7 @@ class Act:
   def place(self): return (1 << 60) + self.row if self.end is None or any(b.end is None and b.by for b in self.acts) else max(self.last, self.row, *[b.last for b in self.acts], 0)
 class Said:
   """What somebody said, or one line that tells what happened."""
-  sort, about, to, ask, by, sign, more, on, left, cause, names, plain = "talk", "", "", "", "", "notice", "", "", 0, 0, (), False
+  sort, about, to, ask, by, sign, more, on, left, cause, names, plain, own = "talk", "", "", "", "", "notice", "", "", 0, 0, (), False, False
   def __init__(self, talk, row, at, who, text, **more):
     self.talk, self.key, self.row, self.place, self.at, self.who, self.text = talk, str(row), row, row, at, who, text
     vars(self).update(more)
@@ -763,8 +763,8 @@ class Talk:
     if kind == "say" and w[1] == "/":  # an agent gives a command to the window that is open on it. What only a person can do is refused there
       self.log.append(Said(self, row, at, "", f"{self.name} gave this window {short(w[2], 80)}", sort="note", sign="gave", on=f"orders {w[2]}"))
       return guarded("furb", w[2].split(" ")[0], order, w[2]) if self.come and row == self.last and self.id == view.id else None
-    if kind == "say": return self.log.append(Said(self, row, at, self.name, w[2], to=w[0], about=w[1], by=by, left=r.get("left", 0)))
-    if kind == "answer": return self.log.append(Said(self, row, at, self.name, f"It cannot be done: {w[2]}" if w[2:] else told(w[1]), to=w[0].rpartition(".")[0].removeprefix("@") and w[0].rpartition(".")[0], by=by))
+    if kind == "say": return self.log.append(Said(self, row, at, self.name, w[2], own=True, to=w[0], about=w[1], by=by, left=r.get("left", 0)))
+    if kind == "answer": return self.log.append(Said(self, row, at, self.name, f"It cannot be done: {w[2]}" if w[2:] else told(w[1]), own=True, to=w[0].rpartition(".")[0].removeprefix("@") and w[0].rpartition(".")[0], by=by))
     if kind in CONTROLS and (had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == kind and s.cause == r["cause"]), None)): had.text = ""; had.names += w[:1]; return  # one act of his is one row, whatever it ends
     if kind in CONTROLS: return self.log.append(Said(self, row, at, "", w[0] if w else "", sort=kind, cause=r["cause"], by=by, names=w[:1]))
     a = self.acts[r["name"]] = Act(self, r["name"], kind, by, r.get("line"), w, at, row)

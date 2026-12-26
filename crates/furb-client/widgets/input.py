@@ -525,7 +525,7 @@ def as_markdown():
 @command
 def copy_(what="answer"):
   """Copy the last answer, all of the talk as Markdown, or these words."""
-  copy(as_markdown() if what == "all" else what if what != "answer" else next((s.text for s in reversed(view.talk.log) if isinstance(s, Said) and s.who == view.talk.name), ""))
+  copy(as_markdown() if what == "all" else what if what != "answer" else next((s.text for s in reversed(view.talk.log) if isinstance(s, Said) and s.own), ""))
 @command
 def find_(words_=""):
   """Find something in this session."""

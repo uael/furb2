@@ -351,7 +351,7 @@ class Context(Sheet):
     for x in view.talk.log:
       if x.row <= s.get("read", 0): continue
       if isinstance(x, Act): late += [(f"program {x.name}", x.code)] + [(f"from {x.name}", x.printed)] * bool(x.printed)
-      elif x.sort == "talk" and x.who != view.talk.name: late.append((x.who, x.text))
+      elif x.sort == "talk" and not x.own: late.append((x.who, x.text))
     pasts = [] if self.kind else [item(f"past {row_}", [icon("back"), (f"the past until {clock(at)}", "")], does=[("enter", "go there", lambda row_=row_: jumps(row_))]) for row_, at in s.get("cuts") or []]
     now_ = [self.row(*p) for p in filling()[0] if self.kind in ("", p[2])]
     next_ = [self.row(f"late {n}", name, kind_of(name), len(said) / 4, short(said, 120), said) for n, (name, said) in enumerate(late) if self.kind in ("", kind_of(name))]
