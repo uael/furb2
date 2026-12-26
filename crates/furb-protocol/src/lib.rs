@@ -54,6 +54,12 @@ pub enum What {
     #[serde(default)]
     most: usize,
   },
+  /// Of the owner alone, as the first line of a link: from here on it is another person, with his rights, his drafts and his name, and never the owner again. So a door
+  /// that lets others in, as to a phone, passes on what he says as it is. After [`Told::Kept`] comes a second [`Told::Hello`], for him, and what came before is for no other eyes.
+  As {
+    /// Whom, as `@bob`.
+    who: String,
+  },
   /// Follows this session no more.
   Close,
   /// Read. Gives a [`Page`] of the rows before one.
@@ -570,6 +576,9 @@ pub enum Did {
   Said {
     /// A person as `@ada`, or the name of a session.
     who: String,
+    /// The person for whom it is, as `@bob`, when no agent has to answer. So are words that begin with his name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    to: String,
     /// What it is about, as `src/log.rs:12`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     about: String,
@@ -731,8 +740,8 @@ pub struct Setting {
   pub file: Option<(PathBuf, usize)>,
 }
 
-/// A model that a provider has.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// A model that a provider has, or a name that stands for one.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Model {
   /// Its name, as `opus`.
   pub name: String,
@@ -742,7 +751,7 @@ pub struct Model {
   pub efforts: Vec<String>,
   /// How many tokens it reads.
   pub window: u64,
-  /// The exact name for which its short one stands now, or an empty text.
+  /// The exact name for which its short one stands now, the model with its effort for which a name stands, or an empty text.
   #[serde(default, skip_serializing_if = "String::is_empty")]
   pub version: String,
   /// The account that would answer now.
@@ -834,12 +843,12 @@ impl What {
       Self::Open { .. } | Self::Close | Self::Past { .. } | Self::Sent { .. } | Self::Whole { .. } | Self::Find { .. } | Self::Context { .. } | Self::Sessions { .. } | Self::Paths { .. } | Self::Bytes { .. }
       | Self::Settings | Self::Models | Self::People | Self::Note { .. } | Self::Here => May::Read,
       Self::Say { .. } | Self::Ask { .. } | Self::Answer { .. } => May::Speak,
-      Self::Run { .. } | Self::Begin { .. } | Self::Back { .. } | Self::Name { .. } | Self::End | Self::Remove | Self::Set { .. } | Self::Allow { .. } | Self::Look { .. } | Self::Login { .. } | Self::Types { .. } | Self::Restart => May::Command,
+      Self::Run { .. } | Self::Begin { .. } | Self::Back { .. } | Self::Name { .. } | Self::End | Self::Remove | Self::Set { .. } | Self::Allow { .. } | Self::Look { .. } | Self::Login { .. } | Self::Types { .. } | Self::Restart | Self::As { .. } => May::Command,
     }
   }
 
   /// Whether the owner alone may do it, whatever right somebody else has.
-  pub const fn owners(&self) -> bool { matches!(self, Self::Allow { .. } | Self::Login { .. } | Self::Types { .. } | Self::Restart) }
+  pub const fn owners(&self) -> bool { matches!(self, Self::Allow { .. } | Self::Login { .. } | Self::Types { .. } | Self::Restart | Self::As { .. }) }
 }
 
 #[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
@@ -906,23 +915,34 @@ pub struct Ears(BufReader<UnixStream>);
 
 /// Links a face with the daemon, and starts one by `program serve` when none serves.
 ///
-/// A daemon that fails at its start ends the wait at once, with what it wrote last.
+/// When one fails at its start, that of before takes its place, which the daemon keeps in `before` of its home. With none the wait ends at once, with what it wrote last.
 pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
-  let (begun, mut started) = (Instant::now(), None::<Child>);
+  let (begun, mut started, mut failed) = (Instant::now(), None::<Child>, None::<String>);
+  let before = home.0.join("before/furb");
   loop {
     let why = match UnixStream::connect(home.socket()) {
-      Ok(link) => return Ok((Mouth(link.try_clone()?), Ears(BufReader::new(link)))),
+      Ok(link) => return as_other(Mouth(link.try_clone()?), Ears(BufReader::new(link))),
       Err(why) => why,
     };
     let Some(daemon) = &mut started else {
       fs::create_dir_all(&home.0).map_err(Fault::at(&home.0))?;
       let faults = File::options().create(true).append(true).open(home.faults()).map_err(Fault::at(home.faults()))?;
-      let mut serve = process::Command::new(program);
-      serve.arg("serve").env("FURB_HOME", &home.0).current_dir(&home.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(faults);
+      let mut serve = process::Command::new(if failed.is_some() { &before } else { program });
+      if let Some(why) = &failed {
+        serve.env_remove("FURB_ROOT").env_remove("FURB_INTERPRETER").env("FURB_WHY", why);
+      } else {
+        serve.env_remove("FURB_WHY");
+      }
+      serve.arg("serve").env("FURB_HOME", &home.0).env_remove("FURB_AS").current_dir(&home.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(faults);
       started = Some(serve.spawn().map_err(Fault::at(program))?);
       continue;
     };
     let ended = daemon.try_wait()?;
+    if ended.is_some_and(|end| !end.success()) && failed.is_none() && before.exists() {
+      let told = fs::read_to_string(home.faults()).unwrap_or_default();
+      (failed, started) = (Some(told.lines().last().unwrap_or("it says nothing").trim_start_matches("furb: ").to_owned()), None);
+      continue;
+    }
     // A new build of furb compiles its interpreter once, which takes a loaded machine most of a minute.
     if ended.is_some_and(|end| !end.success()) || begun.elapsed() > Duration::from_mins(2) {
       let told = fs::read_to_string(home.faults()).unwrap_or_default();
@@ -935,6 +955,23 @@ pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
       started = None;
     }
   }
+}
+
+/// Makes a new link that of the person whom `FURB_AS` names, for a door of somebody else and for who looks at furb as a guest does.
+fn as_other(mut mouth: Mouth, mut ears: Ears) -> Result<(Mouth, Ears)> {
+  if let Some(who) = env::var("FURB_AS").ok().filter(|who| !who.is_empty()) {
+    let own = key();
+    mouth.say(&Line { key: own.clone(), session: String::new(), by: String::new(), what: What::As { who } })?;
+    loop {
+      match ears.hear()? {
+        Some(Told::Kept { key, .. }) if key == own => break,
+        Some(Told::Refused { key, why }) if key == own => return Err(Fault(why)),
+        Some(_) => {}
+        None => return Err(Fault("the daemon ended the link".to_owned())),
+      }
+    }
+  }
+  Ok((mouth, ears))
 }
 
 impl Mouth {

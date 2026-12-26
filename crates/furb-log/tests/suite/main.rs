@@ -33,7 +33,7 @@ fn a_step_stands_whole_and_an_open_call_ends_once() {
   let mut log = Log::open(&path).unwrap();
   assert_eq!(log.holds("k").unwrap(), Some(first.event));
   assert_eq!(log.left("bash", 3).unwrap()[0].name(), "bash2");
-  assert_eq!(log.calls(1).unwrap(), ["bash", "told"]);
+  assert_eq!(log.calls(1).unwrap().iter().map(Entry::name).collect::<Vec<_>>(), ["bash2", "told3"]);
   keeps(&mut log, &[step(4, &json!(["done", "bash2", ["$ ls", "", 0], null]), &[])]);
   assert_eq!(log.left("bash", 4).unwrap(), []);
   assert_eq!(log.end("bash2").unwrap().unwrap().row, 4);

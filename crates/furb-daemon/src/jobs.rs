@@ -143,7 +143,7 @@ impl Job {
     if folder.exists() {
       return Ok(());
     }
-    let (kit, program, settings) = self.site.provider(&self.info, model)?;
+    let (model, kit, program, settings) = self.site.provider(&self.info, model)?;
     let born = log.born(call.row)?.ok_or_else(|| Fault("its log has no begin".to_owned()))?;
     let ask = json!({"agent": self.info.id, "model": model, "system": log.text(born.text(2))?, "history": log.sent(call.row)?, "settings": settings, "images": self.site.home.0.join("images")});
     let program = ["python3", "-B", &kit.join(program).display().to_string()].map(str::to_owned).to_vec();

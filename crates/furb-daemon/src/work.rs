@@ -6,7 +6,7 @@
 use crate::{site::{Info, Site}, stand::Stand, view};
 use furb_agent::{Sandbox, Said, Start};
 use furb_log::{Entry, Fault, Log, Result, Step};
-use furb_machine::{files::{Kind, digest, keep, kept, replace, there}, job, now};
+use furb_machine::{files::{Kind, digest, keep, kept, replace, there}, job, now, zone};
 use furb_protocol::Row;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -86,13 +86,13 @@ fn hears((site, info, now): (&Site, &Info, f64), body: Option<Body>, gives: &mut
   let anew = body.is_none();
   let mut body = match body {
     Some(body) => body,
-    None => open(site, info, gives, queue)?,
+    None => open((site, info, now), gives, queue)?,
   };
   let (mut steps, mut stand, mut taken) = (Vec::<Step>::new(), gives.stand.clone(), Vec::new());
   let mut told = String::new();
-  if body.version != site.version() {
+  if body.version != site.version() || stand.zone != zone(now) {
     body.version = site.version();
-    loads(site, info, &mut stand).into_iter().rev().for_each(|came| queue.push_front(came));
+    loads(site, info, &mut stand, now).into_iter().rev().for_each(|came| queue.push_front(came));
   }
   while let Some(came) = queue.pop_front() {
     if let Some(key) = &came.key && let Some(old) = body.log.holds(key)? {
@@ -186,11 +186,14 @@ fn used(used: &Value) -> Option<String> {
   (read > 0).then(|| format!("me.used, me.window = {read}, {}", number("reads")))
 }
 
-/// An event as the agent hears it. What a reply used stands in the log alone.
+/// An event as the agent hears it. What a reply used stands in the log alone, and so does the row of the text of a cut.
 fn heard(said: &[Value]) -> Value {
   let mut said = said.to_vec();
   if let [kind, name, used, ..] = said.as_mut_slice() && kind == "done" && name.as_str().is_some_and(|name| name.starts_with("reply")) {
     *used = Value::Null;
+  }
+  if said.first().is_some_and(|kind| kind == "begin") {
+    said.truncate(3);
   }
   Value::Array(said)
 }
@@ -252,7 +255,10 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
         let (path, text) = (json!(call.text(1)), json!(call.text(2)));
         next.extend([Came::new(json!(["set", format!("define({path}, {text}, names)")])), Came::new(json!(["done", name, [path, text], null]))]);
       }
-      "begin" => next.extend(beginning(site, info, &body.log, stand, call.said.get(1..).unwrap_or_default())?),
+      "begin" => {
+        let state: Vec<Value> = call.said.iter().skip(1).cloned().chain([stand.past.into()]).collect();
+        next.extend(beginning((site, info, step.event.at), &body.log, stand, &state)?);
+      }
       _ => {}
     }
   }
@@ -261,10 +267,12 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
 }
 
 /// What brings the kits of a session to what stands on the disk: those that are new or changed, and those that went.
-fn loads(site: &Site, info: &Info, stand: &mut Stand) -> Vec<Came> {
+fn loads(site: &Site, info: &Info, stand: &mut Stand, now: f64) -> Vec<Came> {
   let (on, model) = site.kits_on(info, &stand.kits);
   let gone: Vec<String> = stand.loaded.keys().filter(|name| !on.contains_key(*name)).cloned().collect();
-  let mut all: Vec<Came> = gone.iter().map(|name| Came::new(json!(["set", format!("load({})", json!(name))]))).collect();
+  let zone = zone(now);
+  let mut all: Vec<Came> = (mem::replace(&mut stand.zone, zone) != zone).then(|| Came::new(json!(["set", format!("me.zone = {zone}")]))).into_iter().collect();
+  all.extend(gone.iter().map(|name| Came::new(json!(["set", format!("load({})", json!(name))]))));
   stand.loaded.retain(|name, _| !gone.contains(name));
   // One that nobody gave a model of its own follows the setting.
   if !model.is_empty() && model != stand.chosen {
@@ -283,12 +291,13 @@ fn loads(site: &Site, info: &Info, stand: &mut Stand) -> Vec<Came> {
 }
 
 /// What a new memory hears first, with the newest engine and kits.
-fn beginning(site: &Site, info: &Info, log: &Log, stand: &mut Stand, state: &[Value]) -> Result<Vec<Came>> {
+fn beginning((site, info, now): (&Site, &Info, f64), log: &Log, stand: &mut Stand, state: &[Value]) -> Result<Vec<Came>> {
   let [kernel, engine] = site.texts()?;
   let born = json!(["born", log.keep(&kernel)?, log.keep(&engine)?, site.interpreter.name(), info.chance()]);
-  let mut all = vec![Came::new(born), Came::new(json!(["set", format!("me.name, me.model, me.cwd = {}, {}, {}", json!(info.name), json!(info.model), json!(info.folder))]))];
+  stand.zone = zone(now);
+  let mut all = vec![Came::new(born), Came::new(json!(["set", format!("me.name, me.model, me.cwd, me.zone = {}, {}, {}, {}", json!(info.name), json!(info.model), json!(info.folder), stand.zone)]))];
   stand.loaded.clear();
-  all.extend(loads(site, info, stand));
+  all.extend(loads(site, info, stand, now));
   all.push(Came::new(json!(["begin"].into_iter().map(Value::from).chain(state.iter().cloned()).collect::<Vec<_>>())));
   Ok(all)
 }
@@ -309,7 +318,7 @@ fn blame(came: &Came, stand: &Stand, why: &str, queue: &mut VecDeque<Came>) {
 }
 
 /// Opens a session. A log that is gone or damaged comes back from its spare first, and the agent hears so.
-fn open(site: &Site, info: &Info, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
+fn open((site, info, now): (&Site, &Info, f64), gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
   let folder = site.folder(&info.id);
   fs::create_dir_all(folder.join("tmp")).map_err(Fault::at(&folder))?;
   site.index()?.opens(&info.id)?;
@@ -321,10 +330,10 @@ fn open(site: &Site, info: &Info, gives: &mut Stepped, queue: &mut VecDeque<Came
   if !folder.join("log").exists() && (known > 0 || site.spare(&info.id).exists()) {
     loses(gives, "it is gone")?;
   }
-  let body = opens(site, info, gives, queue).or_else(|why| {
+  let body = opens((site, info, now), gives, queue).or_else(|why| {
     let Some(damage) = damage(&folder.join("log")) else { return Err(why) };
     loses(gives, &damage)?;
-    opens(site, info, gives, queue)
+    opens((site, info, now), gives, queue)
   })?;
   if let Some(Lost { key, row, text }) = Lost::of(&folder) && body.log.holds(&key)?.is_none() {
     for reply in gives.stand.open.iter().filter(|(_, open)| open.kind == "reply").map(|(row, _)| format!("reply{row}")) {
@@ -396,7 +405,7 @@ pub(crate) fn lost(site: &Site, id: &str, known: i64, why: &str) -> Result<()> {
 }
 
 /// Opens the log of a session, or lets it be born.
-fn opens(site: &Site, info: &Info, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
+fn opens((site, info, now): (&Site, &Info, f64), gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
   let log = Log::open(&site.folder(&info.id).join("log"))?;
   let stands = log.stands()?;
   if let Some(stand) = stands.as_deref().and_then(|stands| serde_json::from_str(stands).ok()) {
@@ -424,7 +433,7 @@ fn opens(site: &Site, info: &Info, gives: &mut Stepped, queue: &mut VecDeque<Cam
     gives.stand = stand;
     return Ok(body);
   }
-  let first = beginning(site, info, &log, &mut gives.stand, &[])?;
+  let first = beginning((site, info, now), &log, &mut gives.stand, &[])?;
   let sandbox = fresh(site, &log, &first.first().map_or_default(|born| born.said.clone()))?;
   first.into_iter().rev().for_each(|came| queue.push_front(came));
   Ok(Body { sandbox, log, born: 1, spent: 0, now: 0.0, version: site.version() })

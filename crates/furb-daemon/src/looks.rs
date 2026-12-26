@@ -1,11 +1,11 @@
 //! What a face asks for that only the disk knows. Each look has a thread, and the loop goes on meanwhile.
 
-use crate::{core::Act, paths::paths, settings::set as write, site::{Counts, Info, Site}, stand::line as first, view};
+use crate::{core::Act, paths::paths, settings::{secret, set as write}, site::{Counts, Info, Site}, stand::line as first, view};
 use furb_log::{Fault, Log, Result};
 use furb_machine::files::digest;
 use furb_protocol::{Bytes, Did, Line, Page, Part, Row, Scope, Settings, Spoken, Told, What};
 use serde_json::{Value, json};
-use std::{fs, path::PathBuf};
+use std::{fs, path::{Path, PathBuf}};
 
 /// The largest file that a face gets.
 const BYTES: u64 = 4 << 20;
@@ -36,6 +36,8 @@ pub(crate) struct Of {
   pub(crate) row: i64,
   /// Who asks.
   pub(crate) who: String,
+  /// Whether that is somebody else than the owner of this machine: he finds the files of the project alone, and no key.
+  pub(crate) guest: bool,
   /// All sessions of its project, the one that spoke last first.
   pub(crate) near: Vec<Info>,
 }
@@ -77,9 +79,16 @@ fn asked(site: &Site, of: &Of, line: &Line) -> Result<Value> {
       Ok(json!(parts.filter(|(n, _)| part.is_none_or(|part| part == *n)).map(|(_, (name, text))| Part { name, size: text.len() as u64, head: first(&text, 120), text: if part.is_some() { text } else { String::new() } }).collect::<Vec<_>>()))
     }
     What::Look { kit, name, words } => site.look(info, cwd, kit, name, words),
-    What::Models => Ok(json!(site.offers().models)),
-    What::Settings => Ok(json!(settings(site, info))),
+    What::Models => Ok(json!(site.models(info))),
+    What::Settings => {
+      let mut all = settings(site, info);
+      if of.guest {
+        hides(&mut all);
+      }
+      Ok(json!(all))
+    }
     What::Set { name, value, place } => set(site, info, name, value, *place),
+    What::Paths { word, .. } | What::Bytes { path: word, .. } if of.guest && !within(site, info, &site.places(info).real(&cwd.to_string_lossy(), word)) => Err(Fault(format!("{word} lies outside of the project"))),
     What::Paths { word, folders } => Ok(json!(paths(&site.places(info), cwd, word, *folders))),
     What::Bytes { path, known } => {
       let file = site.places(info).real(&cwd.to_string_lossy(), path);
@@ -97,7 +106,20 @@ fn asked(site: &Site, of: &Of, line: &Line) -> Result<Value> {
       all.truncate(*most);
       Ok(json!(all))
     }
-    What::Open { .. } | What::Close | What::Say { .. } | What::Ask { .. } | What::Answer { .. } | What::Run { .. } | What::Begin { .. } | What::Back { .. } | What::Name { .. } | What::End | What::Remove | What::Sessions { .. } | What::People | What::Login { .. } | What::Types { .. } | What::Allow { .. } | What::Note { .. } | What::Restart | What::Here => Err(Fault("nobody looks that up".to_owned())),
+    What::Open { .. } | What::Close | What::Say { .. } | What::Ask { .. } | What::Answer { .. } | What::Run { .. } | What::Begin { .. } | What::Back { .. } | What::Name { .. } | What::End | What::Remove | What::Sessions { .. } | What::People | What::Login { .. } | What::Types { .. } | What::Allow { .. } | What::Note { .. } | What::Restart | What::Here | What::As { .. } => Err(Fault("nobody looks that up".to_owned())),
+  }
+}
+
+/// Whether a path lies in the folder of a session or among the images that people gave, by its real place. A name that nobody has yet counts where its folder is.
+fn within(site: &Site, info: &Info, path: &Path) -> bool {
+  let real = path.ancestors().find_map(|one| fs::canonicalize(one).ok());
+  real.is_some_and(|real| [&info.folder, &site.home.0.join("images")].into_iter().any(|own| fs::canonicalize(own).is_ok_and(|own| real.starts_with(own))))
+}
+
+/// Takes the values out that can hold a key, for who is not the owner.
+pub(crate) fn hides(all: &mut Settings) {
+  for one in all.keys.iter_mut().filter(|one| secret(&one.kind, &one.fields)) {
+    one.value = one.default.clone();
   }
 }
 
@@ -146,4 +168,4 @@ fn again(log: &Log, row: i64) -> Result<Value> {
 }
 
 /// Whether an act is one that waits for the disk alone.
-pub(crate) const fn reads(act: &Act) -> bool { matches!(act, Act::Look { .. } | Act::Open { .. } | Act::Watch(..) | Act::Offers | Act::Settings(_)) }
+pub(crate) const fn reads(act: &Act) -> bool { matches!(act, Act::Look { .. } | Act::Open { .. } | Act::Watch { .. } | Act::Offers | Act::Settings(_)) }

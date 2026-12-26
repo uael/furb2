@@ -28,7 +28,7 @@ impl Logins {
 
   fn talks(&self, site: &Site, of: &(u64, String), (service, name): (&str, &str), say: &impl Fn(Happened)) -> Result<String> {
     let info = Info::default();
-    let (folder, program, settings) = site.provider(&info, &format!("{service}/"))?;
+    let (_, folder, program, settings) = site.provider(&info, &format!("{service}/"))?;
     let kit = site.counts(&info).kits.into_iter().find(|(_, (at, _))| *at == folder).map_or_default(|(kit, _)| kit);
     let mut child = Command::new("python3").arg("-B").arg(folder.join(program)).args(["login", service, name]).envs(site.env(&info)).current_dir(&site.home.0)
       .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;

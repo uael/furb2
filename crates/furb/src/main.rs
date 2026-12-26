@@ -294,7 +294,7 @@ fn failed(did: &Did) -> bool {
 /// One row as one paragraph.
 fn told(did: &Did) -> String {
   match did {
-    Did::Said { who, about, text, ask } => format!("{who}{}{}: {text}", if about.is_empty() { String::new() } else { format!(" about {about}") }, if ask.is_empty() { String::new() } else { format!(" asks as {ask}") }),
+    Did::Said { who, to, about, text, ask } => format!("{who}{}{}{}: {text}", if to.is_empty() { String::new() } else { format!(" to {to}") }, if about.is_empty() { String::new() } else { format!(" about {about}") }, if ask.is_empty() { String::new() } else { format!(" asks as {ask}") }),
     Did::Call { name, by, line, words, .. } => format!("{by}{} began {name}: {}", line.map_or_default(|line| format!(":{line}")), words.iter().map(|word| word.as_str().map_or_else(|| word.to_string(), str::to_owned)).collect::<Vec<_>>().join(" | ")),
     Did::Wrote { name, text } => format!("{name} wrote\n{}", text.as_deref().unwrap_or_default().trim_end()),
     Did::Told { name, text, .. } => format!("{name} told\n{}", text.trim_end()),

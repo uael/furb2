@@ -51,6 +51,10 @@ pub(crate) struct Stand {
   pub(crate) cost: f64,
   /// Since when it does what it does.
   pub(crate) since: f64,
+  /// The seconds by which the clock of the person is ahead of UTC, as its agent knows them.
+  pub(crate) zone: i32,
+  /// The row of the text that stands for the past which its agent cut, until it begins anew.
+  pub(crate) past: i64,
   /// Each row at which it began anew with a shorter past, and when.
   pub(crate) cuts: Vec<(i64, f64)>,
   /// What other sessions said and no reply has read yet: the id of who said it, and the row that it has there.
@@ -157,7 +161,10 @@ impl Stand {
           }
         }
       }
-      "begin" if event.said.len() > 1 => self.cuts.push((event.row, event.at)),
+      "begin" => {
+        self.past = 0;
+        self.cuts.extend((event.said.len() > 1).then_some((event.row, event.at)));
+      }
       _ => {}
     }
     if event.kind() == "say" && let Some((from, row)) = event.key.as_deref().and_then(|key| key.split_once(' ')) && let Ok(row) = row.parse() {
@@ -166,6 +173,7 @@ impl Stand {
     for call in &step.calls {
       match call.kind() {
         "commands" => self.commands = call.row,
+        "told" if call.text(1) == "past" => self.past = call.row,
         "say" if call.text(1).is_empty() || call.text(1).starts_with('@') => {
           let name = self.name.clone();
           self.speaks(&name, call.text(3), call.at);

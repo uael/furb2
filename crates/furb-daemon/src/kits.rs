@@ -1,11 +1,11 @@
 //! What a kit does outside of any agent: its functions in `look.py`, its program for a window, and the models that its program knows.
 
-use crate::site::{Info, Site};
+use crate::{core::Own, settings::{Joined, secret}, site::{Info, Site}};
 use furb_machine::{Fault, Result, now};
 use furb_protocol::{Account, Kit, Model};
 use rustix::process::{Pid, Signal, kill_process_group};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, fs, io::{Read, Write as _}, os::unix::process::CommandExt as _, path::Path, process::{Command, Stdio}, sync::{PoisonError, mpsc::{self, Receiver}}, thread, time::{Duration, Instant}};
+use std::{collections::{BTreeMap, BTreeSet}, fs, io::{Read, Write as _}, os::unix::process::CommandExt as _, path::Path, process::{Command, Stdio}, sync::{PoisonError, mpsc::{self, Receiver}}, thread, time::{Duration, Instant}};
 
 /// Calls a function of the `look.py` in a folder. What this prints itself goes before the last line, so it does no harm.
 const LOOK: &str = "import json, sys; folder, name, words = json.load(sys.stdin); sys.path.insert(0, folder); import look; print('\\n' + json.dumps(getattr(look, name)(*words)))";
@@ -15,8 +15,32 @@ const LOOK: &str = "import json, sys; folder, name, words = json.load(sys.stdin)
 pub(crate) struct Offers {
   /// The model of a person who chose none.
   pub(crate) first: String,
+  /// The names that stand for one of their models, as `cheap`, while no setting says otherwise.
+  pub(crate) names: BTreeMap<String, String>,
   pub(crate) models: Vec<Model>,
   pub(crate) accounts: Vec<Account>,
+}
+
+impl Offers {
+  /// The model that a word names, with its effort or without.
+  pub(crate) fn model(&self, word: &str) -> Option<&Model> { self.models.iter().find(|one| word.strip_prefix(one.name.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))) }
+
+  /// What a word means as a model: that for which a name stands by the settings, or else by the kits, and of a list the first one that somebody answers now.
+  /// An effort behind the name counts before the one that it stands for. Any other word is a model itself.
+  pub(crate) fn named(&self, joined: &Joined, word: &str) -> String {
+    let (name, effort) = word.split_once('/').map_or((word, None), |(name, effort)| (name, Some(effort)));
+    let all: Vec<String> = match joined.get(&format!("names.{name}")) {
+      Some(Value::Array(all)) => all.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+      Some(one) => one.as_str().map(str::to_owned).into_iter().collect(),
+      None => self.names.get(name).cloned().into_iter().collect(),
+    };
+    let there = |one: &&String| self.model(one).is_some_and(|one| one.why.is_empty());
+    match (all.iter().find(there).or(all.first()), effort) {
+      (Some(model), Some(effort)) => format!("{}/{effort}", self.model(model).map_or(model, |one| &one.name)),
+      (Some(model), None) => model.clone(),
+      (None, _) => word.to_owned(),
+    }
+  }
 }
 
 /// Runs a program to its end for what it wrote. Past its time all that it began ends with it.
@@ -79,26 +103,37 @@ impl Site {
     Ok(serde_json::from_str(out.trim_end().rsplit('\n').next().unwrap_or_default())?)
   }
 
-  /// Each kit as a face needs it, for a person and for the sessions that somebody uses. One that is on in any of them has its window.
-  pub(crate) fn kits(&self, infos: &[Info]) -> Vec<Kit> {
+  /// Each kit as a face needs it, for a person and for the sessions that somebody uses. One that is on in any of them, or that an agent there took, has its window.
+  pub(crate) fn kits(&self, sessions: &[Own]) -> Vec<Kit> {
     let mut all = Vec::<Kit>::new();
     let mut seen = BTreeSet::new();
-    for info in [&Info::default()].into_iter().chain(infos.iter().filter(|info| seen.insert(&info.project))) {
+    for (info, own) in [&Own::default()].into_iter().chain(sessions.iter().filter(|(info, own)| seen.insert((&info.project, own)))) {
       let counts = self.counts(info);
       for (name, (folder, kit)) in &counts.kits {
         let text = |key: &str| kit.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
-        let on = counts.on(name, &BTreeSet::new());
+        let on = counts.on(name, own);
+        // No window has to know a key, so none gets one.
+        let shown = || {
+          let mut all = counts.joined.kit(name, kit);
+          for (key, one) in kit.get("settings").and_then(Value::as_object).into_iter().flatten().filter(|(_, one)| secret(one.get("type").and_then(Value::as_str).unwrap_or_default(), one.get("fields").unwrap_or(&Value::Null))) {
+            all.as_object_mut().and_then(|all| all.insert(key.clone(), one.get("default").cloned().unwrap_or(Value::Null)));
+          }
+          all
+        };
         let old = all.iter().position(|one| one.name == *name);
         if let Some(one) = old.and_then(|at| all.get_mut(at)).filter(|one| on && !one.on) {
-          (one.on, one.settings) = (true, counts.joined.kit(name, kit));
+          (one.on, one.settings) = (true, shown());
         } else if old.is_none() {
           let window = fs::read_to_string(folder.join("window.py")).unwrap_or_default();
-          all.push(Kit { name: name.clone(), title: text("title"), about: text("about"), on, window, settings: counts.joined.kit(name, kit), folder: folder.clone() });
+          all.push(Kit { name: name.clone(), title: text("title"), about: text("about"), on, window, settings: shown(), folder: folder.clone() });
         }
       }
     }
     all
   }
+
+  /// What the programs that ask models offered last, without a wait: nothing when nobody asked them yet.
+  pub(crate) fn offered(&self) -> Offers { self.offers.lock().unwrap_or_else(PoisonError::into_inner).clone().map_or_default(|(.., offers)| offers) }
 
   /// What the programs that ask models offered last. Who asks before they answered for the settings of now waits for them.
   pub(crate) fn offers(&self) -> Offers {
@@ -145,6 +180,9 @@ fn offered(all: &mut Offers, name: &str, kit: &Value, told: &Value) {
   let rest = kit.get("provider").and_then(|one| one.get("models")).and_then(Value::as_array).is_some_and(|all| all.iter().any(|one| one == "*"));
   if rest || all.first.is_empty() {
     all.first = text(told, "first");
+  }
+  for (name, model) in told.get("names").and_then(Value::as_object).into_iter().flatten() {
+    all.names.entry(name.clone()).or_insert_with(|| model.as_str().unwrap_or_default().to_owned());
   }
   for (model, one) in told.get("models").and_then(Value::as_object).into_iter().flatten() {
     let efforts = one.get("efforts").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();

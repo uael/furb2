@@ -12,6 +12,7 @@ use furb_protocol::{Hello, Place, Told, What};
 use rustix::process::setsid;
 use std::{collections::BTreeMap, env, fs, os::unix::{fs::{MetadataExt as _, PermissionsExt as _}, net::UnixListener}, panic::{AssertUnwindSafe, catch_unwind}, sync::{Arc, Mutex, PoisonError, mpsc::{self, RecvTimeoutError, Sender}}, thread, time::Duration};
 
+mod before;
 mod core;
 mod faces;
 mod jobs;
@@ -28,6 +29,8 @@ mod work;
 
 pub use solo::Solo;
 
+/// A furb that served for so long is good enough to come back to.
+const GOOD: Duration = Duration::from_secs(10);
 /// So many seconds the loop sleeps at most before it looks whether its home still stands.
 const LOOKS: f64 = 20.0;
 
@@ -62,14 +65,17 @@ pub fn serve(place: Place) -> Result<()> {
   job::reap()?;
   let owner = format!("@{}", env::var("USER").unwrap_or_else(|_| "owner".to_owned()));
   let hello = Hello { you: owner.clone(), owner: true, build: env!("CARGO_PKG_VERSION").to_owned(), root: root.clone(), home: env::home_dir().unwrap_or_default(), now: now(), zone: zone(now()) };
-  let socket = home.socket();
+  let (socket, own_program, was) = (home.socket(), program.clone(), before::stamp(&program));
   let site = Arc::new(Site::new(home, root, program, (&interpreter, cache))?);
   site.sweep()?;
+  if let Some(why) = env::var("FURB_WHY").ok().filter(|why| !why.is_empty()) {
+    site.tells(format!("The furb of now does not start: {why}. So the one of before serves, until `furb restart` tries the other one again"));
+  }
   let (sessions, projects, people) = {
     let index = site.index()?;
     (index.all()?, index.projects()?, index.people()?)
   };
-  let seen = site.watch(&[], &projects);
+  let seen = site.watch(&[], &projects, false);
   let mut core = Core::new(hello, sessions, projects, people, seen);
   // The old socket goes once this one can serve, and nobody else can: the lock says so.
   if socket.exists() {
@@ -79,17 +85,26 @@ pub fn serve(place: Place) -> Result<()> {
   let (says, hears) = mpsc::channel::<Happened>();
   let (joins, joined) = mpsc::channel();
   thread::Builder::new().name("door".to_owned()).spawn({
-    let (site, says) = (Arc::clone(&site), says.clone());
-    move || faces::listen(&listener, &site, &owner, &says, &joins)
+    let says = says.clone();
+    move || faces::listen(&listener, &owner, &says, &joins)
   })?;
   // The shell of the person can take a second to say its folders, so it is asked before the first command waits for that.
   thread::Builder::new().name("path".to_owned()).spawn({
     let site = Arc::clone(&site);
     move || site.path().len()
   })?;
+  thread::Builder::new().name("before".to_owned()).spawn({
+    let site = Arc::clone(&site);
+    move || {
+      thread::sleep(GOOD);
+      if let Err(why) = before::keeps(&site.home.0, &site.root, &site.program, &interpreter) {
+        site.tells(format!("No furb of before could be kept: {why}"));
+      }
+    }
+  })?;
   let cores = thread::available_parallelism().map_or(4, usize::from);
   let shell = Shell { site, says, steps: pool("step", cores.saturating_sub(2).max(2))?, reads: pool("look", 4)?, asks: pool("ask", 8)?, spares: pool("spare", 1)?, logins: Arc::default() };
-  let mut mouths = BTreeMap::<u64, Mouth>::new();
+  let (mut mouths, mut newer) = (BTreeMap::<u64, Mouth>::new(), None);
   loop {
     for act in core.acts() {
       match act {
@@ -99,6 +114,13 @@ pub fn serve(place: Place) -> Result<()> {
             mouth.say(&told);
           }
         }
+        Act::Notes { face, who } => {
+          let notes = shell.site.index()?.notes(&who)?;
+          mouths.extend(joined.try_iter());
+          if let Some(mouth) = mouths.get(&face) {
+            mouth.say(&Told::Notes(notes));
+          }
+        }
         Act::End => return Ok(()),
         act => shell.does(act)?,
       }
@@ -106,6 +128,13 @@ pub fn serve(place: Place) -> Result<()> {
     // Nobody can reach a daemon whose home was deleted. The supervisor of each command ends it by the same sign.
     if !fs::metadata(&at).is_ok_and(|now| (now.dev(), now.ino()) == (own.dev(), own.ino())) {
       return Ok(());
+    }
+    // A build that is being written changes again within a second.
+    let is = before::stamp(&own_program).filter(|is| Some(*is) != was && is.1.elapsed().is_ok_and(|since| since.as_secs() > 1));
+    if is.is_some() && is != newer {
+      newer = is;
+      core.happens(Happened::Newer(is.map_or_default(|is| format!("{:?}", is.1))), now());
+      continue;
     }
     let wait = core.next(now()).map_or(LOOKS, |at| (at - now()).clamp(0.0, LOOKS));
     let happened = match hears.recv_timeout(Duration::from_secs_f64(wait)) {
@@ -194,8 +223,8 @@ impl Shell {
             say(Happened::Due);
           }
         }
-        Act::Watch(infos, projects) => {
-          if let Some(seen) = site.watch(&infos, &projects) {
+        Act::Watch { all, projects, anew } => {
+          if let Some(seen) = site.watch(&all, &projects, anew) {
             say(Happened::Watched(Box::new(seen)));
           }
         }
@@ -255,7 +284,7 @@ impl Shell {
       Act::Put(info) => site.index()?.put(&info),
       Act::Note { who, name, value } => site.index()?.note(&who, &name, &value),
       Act::Allow { who, project, may } => site.index()?.allow(&who, &project, may),
-      Act::Tell { .. } | Act::End | Act::Look { .. } | Act::Open { .. } | Act::Watch(..) | Act::Settings(_) | Act::Offers => Ok(()),
+      Act::Tell { .. } | Act::End | Act::Look { .. } | Act::Open { .. } | Act::Watch { .. } | Act::Notes { .. } | Act::Settings(_) | Act::Offers => Ok(()),
     }
   }
 }

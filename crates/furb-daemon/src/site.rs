@@ -1,10 +1,10 @@
 //! What all sessions of a person share: his folders, the texts of furb, his kits, and the index of his sessions.
 
-use crate::{core::{Limits, Watched}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
+use crate::{core::{Limits, Own, Watched}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
 use furb_agent::Interpreter;
 use furb_log::Log;
 use furb_machine::{Fault, Result, files::{Places, digest, there}, job::{self, Supervisor}};
-use furb_protocol::{Home, May, Setting};
+use furb_protocol::{Home, May, Model, Setting};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -182,7 +182,7 @@ impl Site {
   /// The kernel and the engine as they stand on the disk now.
   pub(crate) fn texts(&self) -> Result<[String; 2]> {
     let text = |path: &str| fs::read_to_string(self.root.join(path)).map_err(Fault::at(self.root.join(path)));
-    Ok([text("crates/furb-agent/interpreter/kernel.py")?, text("crates/furb-agent/text/engine.min.py")?])
+    Ok([text("crates/furb-agent/interpreter/kernel.py")?, text(ENGINE)?])
   }
 
   /// The four files of settings, the later one before the one above it. A session that is none yet has but the first.
@@ -260,7 +260,9 @@ impl Site {
   pub(crate) fn limits(&self) -> Limits {
     let joined = self.counts(&Info::default()).joined;
     let models = joined.keys.iter().filter_map(|(key, said)| Some((key.strip_prefix("agents.limits.")?.to_owned(), said.last()?.0.as_u64()?))).collect();
-    Limits { most: joined.get("agents.most").and_then(|most| most.as_u64()).unwrap_or(0), models }
+    let offers = self.offered();
+    let names = joined.keys.keys().filter_map(|key| key.strip_prefix("names.")).chain(offers.names.keys().map(String::as_str)).map(|name| (name.to_owned(), offers.named(&joined, name))).collect();
+    Limits { most: joined.get("agents.most").and_then(|most| most.as_u64()).unwrap_or(0), models, names }
   }
 
   /// The share of the memory of the machine that a command of a session may hold, or nothing when it may take all.
@@ -299,18 +301,19 @@ impl Site {
   pub(crate) fn version(&self) -> u64 { self.version.load(Ordering::Relaxed) }
 
   /// What a face and the sessions need of the settings, the kits and the projects, when any of it is not as at the last look.
-  pub(crate) fn watch(&self, infos: &[Info], projects: &BTreeMap<String, PathBuf>) -> Option<Watched> {
+  pub(crate) fn watch(&self, all: &[Own], projects: &BTreeMap<String, PathBuf>, anew: bool) -> Option<Watched> {
+    let infos: Vec<Info> = all.iter().map(|(info, _)| info.clone()).collect();
     let moved: Vec<(String, PathBuf)> = projects.iter().filter_map(|(id, folder)| Some((id.clone(), self.moved(id, folder).ok()??))).collect();
-    let changed = self.changed(infos);
+    let changed = self.changed(&infos);
     let (faults, told) = {
       let mut faults = self.faults.lock().unwrap_or_else(PoisonError::into_inner);
       (faults.0.clone(), mem::replace(&mut faults.1, true))
     };
-    if changed.is_none() && moved.is_empty() && told {
+    if !anew && changed.is_none() && moved.is_empty() && told {
       return None;
     }
     let wrong: BTreeSet<String> = infos.iter().chain([&Info::default()]).flat_map(|info| self.counts(info).joined.wrong).map(|(path, line, why)| format!("{}:{line} counts as not there: {why}", path.display())).collect();
-    Some(Watched { changed: changed == Some(true), kits: self.kits(infos), limits: self.limits(), wrong: faults.into_iter().chain(wrong).collect(), moved })
+    Some(Watched { changed: changed == Some(true), kits: self.kits(all), limits: self.limits(), wrong: faults.into_iter().chain(wrong).collect(), moved })
   }
 
   /// Where the folder of a project lies by now, when it has another name beside its old one.
@@ -353,17 +356,32 @@ impl Site {
     (changed || new).then_some(changed)
   }
 
-  /// The kit whose program asks a model: its folder, the name of the program and the settings that it reads.
-  pub(crate) fn provider(&self, info: &Info, model: &str) -> Result<(PathBuf, String, Value)> {
+  /// Each model that somebody can name in a session: first the names that stand for another one, then those that the kits offer.
+  pub(crate) fn models(&self, info: &Info) -> Vec<Model> {
+    let (offers, joined) = (self.offers(), self.counts(info).joined);
+    let all: BTreeSet<&str> = joined.keys.keys().filter_map(|key| key.strip_prefix("names.")).chain(offers.names.keys().map(String::as_str)).collect();
+    let named = all.into_iter().map(|name| {
+      let version = offers.named(&joined, name);
+      Model { name: name.to_owned(), ..offers.model(&version).cloned().map_or_default(|one| Model { version, ..one }) }
+    });
+    named.chain(offers.models.iter().cloned()).collect()
+  }
+
+  /// The kit whose program asks what a word means as a model: that model, its folder, the name of the program and the settings that it reads.
+  pub(crate) fn provider(&self, info: &Info, word: &str) -> Result<(String, PathBuf, String, Value)> {
     let counts = self.counts(info);
+    let model = self.offers().named(&counts.joined, word);
     let fits = counts.kits.iter().filter(|(name, _)| counts.on(name, &BTreeSet::new())).filter_map(|(name, (folder, kit))| {
       let provider = kit.get("provider")?;
       let long = provider.get("models")?.as_array()?.iter().filter_map(Value::as_str).filter(|one| one.strip_suffix('*').map_or(*one == model, |head| model.starts_with(head))).map(str::len).max()?;
       Some((long, folder.clone(), provider.get("program")?.as_str()?.to_owned(), counts.joined.kit(name, kit)))
     });
-    fits.max_by_key(|(long, ..)| *long).map(|(_, folder, program, given)| (folder, program, given)).ok_or_else(|| Fault(format!("no kit that is on asks the model {model:?}")))
+    fits.max_by_key(|(long, ..)| *long).map(|(_, folder, program, given)| (model.clone(), folder, program, given)).ok_or_else(|| Fault(format!("no kit that is on asks the model {model:?}")))
   }
 }
+
+/// The engine as a model reads it, below the folder of furb.
+const ENGINE: &str = "crates/furb-agent/text/engine.min.py";
 
 /// What counts for a session.
 pub(crate) struct Counts {
@@ -377,14 +395,16 @@ pub(crate) struct Counts {
 
 impl Counts {
   /// Each kit that is on and has a verb of another one, by the line of that verb. All verbs stand beside each other in an agent, so the second one would take
-  /// the place of the first. Those of furb go before those of a person, and then the name decides.
+  /// the place of the first. Those of furb go before those of a person, and then the name decides. A verb of the engine is free: each kit around it goes on to the one below.
   fn clashes(&self, root: &Path, own: &BTreeSet<String>) -> BTreeMap<String, (usize, String)> {
     let mut on: Vec<(bool, &String, &PathBuf)> = self.kits.iter().filter(|(name, _)| self.on(name, own)).map(|(name, (folder, _))| (!folder.starts_with(root), name, folder)).collect();
     on.sort();
+    let engine = fs::read_to_string(root.join(ENGINE)).unwrap_or_default();
+    let free: BTreeSet<&str> = engine.lines().filter_map(verb).collect();
     let (mut taken, mut broken) = (BTreeMap::<String, &String>::new(), BTreeMap::new());
     for (_, name, folder) in on {
       let code = fs::read_to_string(folder.join("agent.py")).unwrap_or_default();
-      let verbs: Vec<(usize, String)> = (1..).zip(code.lines()).filter_map(|(at, line)| Some((at, verb(line)?.to_owned()))).collect();
+      let verbs: Vec<(usize, String)> = (1..).zip(code.lines()).filter_map(|(at, line)| Some((at, verb(line).filter(|name| !free.contains(name))?.to_owned()))).collect();
       match verbs.iter().find_map(|(at, verb)| Some((at, verb, taken.get(verb)?))) {
         Some((at, verb, first)) => drop(broken.insert(name.clone(), (*at, format!("{name}: {verb} is a verb of {first} already. Rename one of them")))),
         None => taken.extend(verbs.into_iter().map(|(_, verb)| (verb, name))),
@@ -417,7 +437,8 @@ fn his(path: &str) -> PathBuf { path.strip_prefix("~/").and_then(|rest| Some(env
 /// The name that a line of a kit gives to its agent.
 fn verb(line: &str) -> Option<&str> {
   let rest = ["async def ", "def ", "class "].iter().find_map(|head| line.strip_prefix(head))?;
-  rest.split(|c: char| !c.is_alphanumeric() && c != '_').next().filter(|name| !name.is_empty() && !name.starts_with('_'))
+  // `FIRST`, `BEFORE` and their like are what a kit says to furb, and each one has its own.
+  rest.split(|c: char| !c.is_alphanumeric() && c != '_').next().filter(|name| name.contains(char::is_lowercase) && !name.starts_with('_'))
 }
 
 /// Where second copies stand: in the folder that the setting names while that is there, and else beside the sessions.

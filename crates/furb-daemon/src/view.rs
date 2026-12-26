@@ -7,6 +7,8 @@ use std::collections::HashMap;
 
 /// So much of a text a face gets with its row, in bytes.
 const MOST: usize = 8 << 10;
+/// The same for the text of a cut, which an agent wrote for itself.
+const PAST: usize = 40_000;
 
 /// A text cut to its begin, or to its end, with how much was left out.
 fn cut(text: &str, end: bool, left: &mut u64, most: usize) -> String {
@@ -43,16 +45,17 @@ pub(crate) fn row(entry: &Entry, whole: bool, call: impl Fn(i64) -> Option<Entry
   let did = match (&entry.by, entry.kind()) {
     (None, "say") => {
       let (who, about) = entry.text(1).split_once(" about ").unwrap_or((entry.text(1), ""));
+      let (who, to) = who.split_once(" to ").unwrap_or((who, ""));
       let ask = if entry.said.len() > 3 { who.to_owned() } else { String::new() };
-      Did::Said { who: if ask.is_empty() { who } else { who.rsplit_once('.').map_or(who, |(who, _)| who) }.to_owned(), about: about.to_owned(), text: cut(entry.text(2), false, &mut left, most), ask }
+      Did::Said { who: if ask.is_empty() { who } else { who.rsplit_once('.').map_or(who, |(who, _)| who) }.to_owned(), to: to.to_owned(), about: about.to_owned(), text: cut(entry.text(2), false, &mut left, most), ask }
     }
     (None, "wrote") => Did::Wrote { name: owned(1), text: Some(cut(entry.text(2), false, &mut left, most)) },
     (None, "back") => Did::Back { to: entry.said.get(1).and_then(Value::as_i64).unwrap_or(0) },
-    (None, "begin") if entry.said.len() > 1 => Did::Cut { text: String::new() },
+    (None, "begin") if entry.said.len() > 1 => Did::Cut { text: entry.said.get(3).and_then(Value::as_i64).and_then(&call).map_or_default(|past| cut(past.text(2), false, &mut left, most.max(PAST))) },
     (None, "done") => ended(entry, call(row_of(entry.text(1))?).as_ref(), &mut left, most),
     (None, _) | (Some(_), "commands" | "begin") => return None,
-    // Words that came stand there already, as the event that brought them.
-    (Some(_), "told") if call(entry.cause).is_some_and(|event| event.kind() == "say" && event.text(1) == entry.text(1)) => return None,
+    // Words that came stand there already, as the event that brought them, and the text of a cut stands where the agent begins anew.
+    (Some(_), "told") if call(entry.cause).is_some_and(|event| event.kind() == "say" && event.text(1) == entry.text(1) || event.kind() != "begin" && entry.text(1) == "past") => return None,
     (Some(_), "told") => {
       let text = entry.text(2);
       Did::Told { name: owned(1), text: cut(text, true, &mut left, most), fault: failed(text) }
