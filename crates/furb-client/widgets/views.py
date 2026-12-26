@@ -236,7 +236,7 @@ class Model(Sheet):
       now_, left_ = "current  " * (m["name"] == now[0]), room_ - wide - measured(bar_) - 2
       beside = "  current" * bool(now_ and left_ <= 8 and len(name) + 11 <= wide)  # the levels took the place where it stands else
       name_ = lettered(tailed(name, wide - 2), self.sought.strip(), "", "")
-      made.append(item(m["name"], [*name_, (beside, "accent"), (" " * (wide - measured(name_) - len(beside)), ""), (now_ * (left_ > 8), "accent"), (short(told_, max(1, left_ - len(now_))) * (left_ > 15), "" if lit else "dim")], bar_, self.does(m), said=told_))
+      made.append(item(m["name"], [*name_, (beside, "accent"), (" " * (wide - measured(name_) - len(beside)), ""), (now_ * (left_ > 8), "accent"), (short(told_, max(1, left_ - len(now_))) * (left_ > 15), "" if lit else "dim")], bar_, self.does(m, now), said=told_))
     return made
   def bar(self, m, lit, now, room_):
     """How much a model can think: each level a button while it is lit, else the one that it has."""
@@ -248,9 +248,9 @@ class Model(Sheet):
     while len(those) > 3 and measured(those) + 4 * (those != whole_) > room_:  # those near the lit one stay
       those = those[:-1] if 2 * next((k for k, one_ in enumerate(those) if one_[1]), 0) < len(those) else those[1:]
     return [("… ", "faint")] * (those[0] != whole_[0]) + those + [("… ", "faint")] * (those[-1] != whole_[-1])
-  def does(self, m):
+  def does(self, m, now=None):
     if m.get("why"): return [("enter", f"run {to[0]}" if (to := READY.search(m["why"])) else "say why", lambda: self.readies(m))]
-    whole_ = "/".join(filter(None, (m["name"], self.level(m))))
+    whole_ = "/".join(filter(None, (m["name"], self.level(m, now))))
     return [("enter", f"use {short(whole_, 30)}", lambda: takes_model(m["name"], self.level(m), self.those)), *[("left right", "effort", lambda: self.steps(m, 1)), ("left", "", lambda: self.steps(m, -1)), ("right", "", lambda: self.steps(m, 1))] * bool(m["efforts"]),
       ("ctrl+s", "and for new sessions", lambda: (send("set", name="model", value=whole_, place="person"), takes_model(m["name"], self.level(m), self.those)))]
   def readies(self, m):

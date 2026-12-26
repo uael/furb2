@@ -947,6 +947,12 @@ def turns(hand):
   h.step(["click", "kind Results", 1, 1]); h.rests(); assert "Repair the total" in h.page and "12 passed" in h.page and "bold" not in looks_of(h, "kind Results"), h.page
   h.step(["click", "kind Everything", 1, 1]); h.rests(); assert "It holds" in h.page and "12 passed" not in h.page, h.page
 
+@law((VIEWS, "self.does(m, now), said", "self.does(m), said"), (WINDOW, 'if name not in ("up", "down", "pageup", "pagedown", "home", "end"): v.seen = None', "v.seen = None"))
+def held_arrow(hand):
+  """A step holds all arrows that came during the one before it, and in the longest list they cost it no more than one."""
+  h = hand(); h.gives["models"] = [{"name": f"m{n}", "kit": "furb", "efforts": ["low", "high"], "window": 9000, "version": "", "by": "ada", "why": ""} for n in range(500)]; h.key("f2"); h.rests(61); h.rests()
+  ran = []; sys.setprofile(lambda frame, kind, _: kind == "call" and ran.append(frame.f_code.co_name))
+  h.step(*[["key", "down"]] * 40); sys.setprofile(None); assert "sheet m" in h.lit() and ran.count("found") < 4 and ran.count("model_now") < 20, (h.lit(), ran.count("found"), ran.count("model_now"))
 @law((CONTEXT, "[:6], key=lambda p: p.at)", "[:6], key=lambda p: -p.tokens)"), (CONTEXT, '(p.kind, p.title) if p.kind == "Files" else p.at', "p.at"), (CONTEXT, "(lambda: self.opens(part=then.at)) if then else self.steps", "self.steps"), (CONTEXT, "self.kind, self.sought, self.at, self.hid = self.came;", "self.kind = '';"))
 def one_file(hand):
   """A file that was read three times is one row, a press opens each reading of it below one name, tab goes to the next one, and esc back to where he was."""

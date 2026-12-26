@@ -751,7 +751,7 @@ def item(name, left, right="", does=(), below=None, find="", said=""):
 class Sheet(Page):
   """A list in the place of the talk: rows() gives its items. The arrows move, letters find, enter does the first thing of a row."""
   over, first, hint, lines, tells, reads = False, 0, "Type to find", 28, 2, False  # reads: a press on a row only opens what stands below it. over: it lies over the talk, which stays in sight behind it. first: its first row there. hint: what its field asks for. lines: how many of its rows show at most. tells: how many rows below its field stay free for what the lit row says
-  at, sought, empty, field, heads, opens, seen, places = "", "", "Nothing here", None, 1, 0, None, None  # places: under which heading each row stands, and since when, if it came there while he looked. heads: how many rows its head() has. opens: the row where he stands first, as -1 for the last. seen: its rows as he sees them, until his next key
+  at, sought, empty, field, heads, opens, seen, places = "", "", "Nothing here", None, 1, 0, None, None  # places: under which heading each row stands, and since when, if it came there while he looked. heads: how many rows its head() has. opens: the row where he stands first, as -1 for the last. seen: its rows as he sees them, until a key that can change them
   def rows(self): return []
   def asks(self, said, then, text=None, those=(), pick=0, hidden=False):
     """Ask something under the row where he stands: a text, one of those, each as (value, words), or with neither a yes by enter. then(value) takes it, and a ValueError of it says what is wrong.
@@ -882,7 +882,7 @@ def strikes(name, said=""):
   if emit("strikes", name, said): return  # a kit takes it before any view
   v = holder()
   did = guarded(v.kit, said or name, struck, v, name, said)
-  v.seen = None
+  if name not in ("up", "down", "pageup", "pagedown", "home", "end"): v.seen = None  # these change no row, and a step holds all that a held one brought
   if did is not FAILED or not keys.on: return
   keys.on = ""  # a view that fails closes, so the window stays, and what he types is not lost
   if name in ("type", "paste"): one("Input").type(name, said)
