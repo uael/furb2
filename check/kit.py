@@ -9,7 +9,8 @@ LOOK = "import json, sys; folder, name, words = json.load(sys.stdin); sys.path.i
 class Kit(engine.World):
   """One agent with these kits. furb is a function from a line of a face to its answer, or a class of such ones, since no daemon is here."""
   def __init__(self, *folders, model="scripted/echo", furb=None, files={}, plant=()):
-    self.folder, self.furb, self.asked, self.waits = pathlib.Path(tempfile.mkdtemp()), furb() if isinstance(furb, type) else furb, [], set()
+    self.held = tempfile.TemporaryDirectory()  # it goes with this world
+    self.folder, self.furb, self.asked, self.waits = pathlib.Path(self.held.name), furb() if isinstance(furb, type) else furb, [], set()
     self.kits = {pathlib.Path(one).name.removeprefix("furb-"): pathlib.Path(shutil.copytree(one, self.folder / "home/kits" / pathlib.Path(one).name.removeprefix("furb-"))).resolve() for one in folders}
     for path, text in files.items(): self.put(path, text)
     self.env = os.environ | {"FURB_HOME": str(self.folder / "home"), "FURB_PROJECT": str(self.folder / "home/project")}
