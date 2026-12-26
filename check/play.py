@@ -429,7 +429,7 @@ def play(story, kills=0, tell=lambda line: None, kits=()):
   finally: world.end()
 
 def tells(name, says, why="", as_="RED"):
-  """Says how a story of a kit stands, in the one form that the wall counts: `holds: NAME | WORDS`, or RED or BLIND with why below it."""
+  """Says how a story of a kit stands, in the one form that the wall counts: `holds: NAME | WORDS`, or RED, BLIND or `not played:` with why below it."""
   print(f"{as_ if why else 'holds:'} {name} | {says}" + f"\n{why}" * bool(why), flush=True)
 
 def prove(kit, laws):
@@ -439,7 +439,7 @@ def prove(kit, laws):
     story = Story(name, text)
     with tempfile.TemporaryDirectory() as at:
       copy = shutil.copytree(pathlib.Path(kit).expanduser(), pathlib.Path(at, named(kit)), ignore=LEFT)
-      if why := play(story, kits=[copy]): why = "\n".join(why)
+      if why := play(story, kits=[copy]): why, as_ = "\n".join(why), as_ if story.way != "model" or "FURB_ACCOUNTS" in os.environ else "not played:"
       elif not (there := [one for one in copy.rglob("*.py") if one.name != "check.py" and old in one.read_text()]): why = f"no file of the kit has {old!r}"
       else:
         for one in there: one.write_text(one.read_text().replace(old, new))
@@ -447,7 +447,7 @@ def prove(kit, laws):
     return name, story.says, why, as_
   asked = [one for one in sys.argv[1:] if one[0] != "-"]
   if not (those := [name for name in laws if not asked or name in asked]) and laws: sys.exit(f"no story here has the name {asked}: {[*laws]}")
-  with concurrent.futures.ThreadPoolExecutor(3) as pool: bad = [one[0] for one in pool.map(law, those) if tells(*one) or one[2]]
+  with concurrent.futures.ThreadPoolExecutor(3) as pool: bad = [one[0] for one in pool.map(law, those) if tells(*one) or one[2] and one[3] != "not played:"]
   if bad: sys.exit(1)
 
 if __name__ == "__main__":

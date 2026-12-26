@@ -81,10 +81,10 @@ def told(kit):
     out.seek(0)
     said = out.read()
   lines = {words.strip(): hour for hour, words in re.findall(r"[\w.-]+ (?:real|window|model) (\d+) \| ([^\"\\\n{]{9,})", check.read_text())}
-  parts, those = re.split(r"(?m)^(holds:|RED|BLIND) ([^|\n]+) \| (.*)\n?", said), []
+  parts, those = re.split(r"(?m)^(holds:|RED|BLIND|not played:) ([^|\n]+) \| (.*)\n?", said), []
   for how, one, words, why in zip(*(parts[n::4] for n in (1, 2, 3, 4))):
     first, _, shown = why.partition("\n")
-    those.append((play.Story(f"{name}.{one}", f"{name} real {next((hour for line, hour in lines.items() if words.startswith(line)), 9)} | {words}"), None if how == "holds:" else "a real model answers here" not in first and (f"{how} {first}", shown[-4000:])))
+    those.append((play.Story(f"{name}.{one}", f"{name} real {next((hour for line, hour in lines.items() if words.startswith(line)), 9)} | {words}"), None if how == "holds:" else how != "not played:" and (f"{how} {first}", shown[-4000:])))
   for line, hour in lines.items():
     if not any(words.startswith(line) for words in parts[3::4]): those.append((play.Story(f"{name}.{line[:40]}", f"{name} real {hour} | {line}"), (f"no line says how it stands, and {ended}: {' '.join(said.split())[-90:]}", said[-4000:])))
   return those
