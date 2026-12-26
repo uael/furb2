@@ -67,7 +67,7 @@
 "A play is red on a furb with nobody in it" = "shape: check/wall.py --deaf"
 "A bound counts every file, and moves alone, never in the commit that needs it" = "bounds"
 "Rust that does not compile never comes onto main" = "story: gets-better.compiles"
-"What a stopped or killed check began ends with it" = "story: gets-better.leaves"
+"No check, play or script behind the door can harm who runs it, and what it began ends with it, by a kill too" = "shape: check/test_door.py, which prove.yml runs on both systems"
 "A red play is played again before it counts, so load makes none" = "shape: check/wall.py plays it once more"
 "Others get a furb only once its daemon, its window and an answer came" = "shape: release/ready.py plays FIRST on the program as it was packed, before it installs it"
 "The window of each kit loads and draws on the widgets of now" = "story: gets-better.windows"

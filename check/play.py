@@ -23,7 +23,7 @@ Wait for what shows that it is so, never for a time: a session reads its kits be
 $P is the folder of the project, $R that of furb, and $T the tree of these stories, which holds what no install brings. The play of the way `count` runs there, with the home of who runs it. In one of the way `all` each kit is on, also those beside the tree. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
 """
 import base64, concurrent.futures, contextlib, difflib, fcntl, functools, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
-import service
+import door, service
 
 root = pathlib.Path(__file__).resolve().parents[1]
 FURB = pathlib.Path(os.environ.get("FURB_PLAYED") or root / ("furb" if (root / "furb").exists() else "target/debug/furb"))  # beside its texts, where it was installed. Not FURB, which each command of an agent has: that is the furb in which he works
@@ -171,7 +171,7 @@ class Window:
 
 def sweeps(*those):
   """Ends each process that names one of these folders in its command or its environment, which alone names the home of a daemon: one that still compiled had no socket, and 62 of them stood here at once. What they began goes too, since a Mac shows no environment of a script of /bin/sh. It says whether one was there."""
-  rows = [row.split(None, 2) for row in subprocess.run(["ps", *(["-axEww"] if sys.platform == "darwin" else ["axeww"]), "-o", "pid=,ppid=,command="], capture_output=True, text=True, errors="replace").stdout.splitlines() if " --after" not in row]  # an heir clears what is its own
+  rows = [row.split(None, 2) for row in subprocess.run(["ps", *(["-axEww"] if sys.platform == "darwin" else ["axeww"]), "-o", "pid=,ppid=,command="], capture_output=True, text=True, errors="replace").stdout.splitlines()]
   ours = {pid for pid, _, *said in rows if said and any(str(at) in said[0] for at in those)} - {str(os.getpid())}
   while more := {pid for pid, by, *_ in rows if by in ours} - ours: ours |= more
   for pid in ours:
@@ -182,42 +182,10 @@ def clears(at):
   shutil.rmtree(at, ignore_errors=True)
   if os.path.exists(at): subprocess.run(f"hdiutil detach -force {at}/h2 || sudo -n umount {at}/h2; chmod -R u+w {at}; rm -rf {at}", shell=True, capture_output=True)  # a play had shut a folder or made a disk
 
-heir, one_heir = [], threading.Lock()
-def after(at):
-  """This folder, and a word to the process that outlives this one: the pipe between both ends however this one died, by a KILL too, and then all that runs in such a folder ends, and the folder goes."""
-  with one_heir:
-    if not heir: heir.append(subprocess.Popen([sys.executable, "-B", __file__, "--after"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
-    heir[0].stdin.write(f"{at}\n".encode())
-    heir[0].stdin.flush()
-  return at
-
-def fresh(kind="fp"):
-  """A folder that bears the number of its maker, so the next play finds what a dead one left, when the KILL took its heir along."""
-  return after(pathlib.Path(tempfile.mkdtemp(prefix=f"{kind}{os.getpid()}-", dir="/tmp")))
-
-def orphans():
-  """The folders of plays, looks, walls and trials whose maker is gone."""
-  def lives(pid):
-    try: return os.kill(pid, 0) is None
-    except OSError as fault: return isinstance(fault, PermissionError)
-  return [str(at) for at in pathlib.Path("/tmp").glob("f[ptw]*-*") if (maker := re.match(r"f[ptw](\d+)-", at.name)) and not lives(int(maker[1]))]
-
-def inherits():
-  for one in (CACHE / "made").glob("*"):  # each text of a day leaves 18 MB here
-    with contextlib.suppress(OSError): time.time() - one.stat().st_mtime > 2 * 86400 and one.unlink()
-  if left := orphans():
-    sweeps(*left)
-    for at in left: clears(at)
-  those = [line.strip() for line in sys.stdin]
-  for _ in range(40):
-    if not sweeps(*those): break
-    time.sleep(0.5)
-  for at in those: clears(at)
-
 class World:
   """A person, his home and one project, with nothing of who runs this."""
   def __init__(self, way="", kits=()):
-    self.at = fresh()
+    self.at = pathlib.Path(tempfile.mkdtemp(prefix="fp"))
     self.home, self.folder, self.model = self.at / "h", self.at / "p", self.at / "m"
     for one in (self.home, self.folder, self.model, self.at / "u"): one.mkdir()
     self.cache = self.at / "u/.cache/furb"
@@ -227,7 +195,7 @@ class World:
     for name, code in {"pbcopy": f"cat > {self.at}/clip", "editor": """printf ' and more' >> "$1" """, **dict.fromkeys(("open", "xdg-open"), f'echo "$1" >> {self.at}/opened')}.items():
       (self.at / name).write_text(f"#!/bin/sh\n{code}\n")
       (self.at / name).chmod(0o755)
-    self.env = {"PATH": f"{self.at}:{FURB.parent}:{os.environ['PATH']}", "EDITOR": str(self.at / "editor"), "SSH_TTY": "/dev/null", "HOME": str(self.at / "u"), "FURB_HOME": str(self.home), "FURB_ROOT": os.environ.get("STILL", str(root)), "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8", "SHELL": "/bin/sh"}
+    self.env = {"PATH": f"{self.at}:{FURB.parent}:{os.environ['PATH']}", "EDITOR": str(self.at / "editor"), "SSH_TTY": "/dev/null", "DOOR": os.environ["DOOR"], "TMPDIR": tempfile.gettempdir(), "HOME": str(self.at / "u"), "FURB_HOME": str(self.home), "FURB_ROOT": os.environ.get("STILL", str(root)), "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8", "SHELL": "/bin/sh"}
     (self.model / "model.py").write_text(MODEL)
     outside = {named(kit): pathlib.Path(kit).expanduser().resolve() for kit in [*filter(None, os.environ.get("FURB_KITS", "").split(":")), *kits, *(beside() if way == "all" else ())]}
     (self.home / "kits").mkdir()
@@ -469,7 +437,7 @@ def prove(kit, laws):
   def law(name):
     (text, (old, new)), as_ = laws[name], "RED"
     story = Story(name, text)
-    with tempfile.TemporaryDirectory(dir="/tmp") as at:
+    with tempfile.TemporaryDirectory() as at:
       copy = shutil.copytree(pathlib.Path(kit).expanduser(), pathlib.Path(at, named(kit)), ignore=LEFT)
       if why := play(story, kits=[copy]): why = "\n".join(why)
       elif not (there := [one for one in copy.rglob("*.py") if one.name != "check.py" and old in one.read_text()]): why = f"no file of the kit has {old!r}"
@@ -483,7 +451,6 @@ def prove(kit, laws):
   if bad: sys.exit(1)
 
 if __name__ == "__main__":
-  if sys.argv[1:] == ["--after"]: sys.exit(inherits())
   asked, all_, bad = [one for one in sys.argv[1:] if one[0] != "-"], stories(), 0
   if "FURB_PLAYED" in os.environ: print("played on", FURB)
   for word in asked or [""]:

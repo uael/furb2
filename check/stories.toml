@@ -5169,19 +5169,7 @@ see/9 One
 send Look at it
 see/9 two
 walk 150 1'''
-leaves = '''dx real 9 | A play or a wall that is stopped or killed leaves no process and no folder behind, however it ends
-file t.py import os, subprocess, sys, tempfile, time\nsys.path.insert(0, "$R/check")\nimport play\nif not sys.argv[1:]: sys.exit(subprocess.run([sys.executable, "-B", "t.py", "within"], env={**os.environ, "WALL": str(play.after(tempfile.mkdtemp(dir="/tmp")))}).returncode)\nw = play.World()\nfor one in ("say Hello", "see/60 heard: Hello", 'do {"do": "run", "code": "await bash(\'touch began; sleep 977.5\')"}', "holds/20 test -e began"): w.step(one)\nopen("at", "w").write(str(w.at))\nopen("pid", "w").write(str(w.serves()))\nif sys.argv[1:] == ["alone"]: os.kill(play.heir[0].pid, 9); os.kill(os.getpid(), 9)\nos.kill(os.getppid(), 9)\ntime.sleep(60)\n
-$ uv run -q --no-project -p 3.14 --with pyte python -B t.py
-holds test -s pid
-holds/30 test ! -e "$(cat at)"
-holds ! kill -0 "$(cat pid)"
-holds ! ps axww | grep "[s]leep 977.5"
-$ rm at pid; uv run -q --no-project -p 3.14 --with pyte python -B t.py alone
-holds test -s pid
-$ cd $R/check && uv run -q --no-project -p 3.14 --with pyte python -B -c "import play; play.fresh()"
-holds/30 test ! -e "$(cat at)"
-holds ! kill -0 "$(cat pid)"
-holds ! ps axww | grep "[s]leep 977.5"'''
+
 compiles = '''dx count 9 | Rust that does not compile never comes onto main, also when what it lacks stands open beside it
 $ git init -q $FURB_HOME/t && cd $FURB_HOME/t && mkdir -p check crates/a/src && cp $R/check/builds.py check && printf '[workspace]\nmembers = ["crates/a"]\nresolver = "3"\n' > Cargo.toml && printf '[package]\nname = "a"\nversion = "0.1.0"\nedition = "2024"\n' > crates/a/Cargo.toml && echo 'pub fn one() -> i32 { 1 }' > crates/a/src/lib.rs && git add . && git -c user.name=a -c user.email=a@b commit -qm one && python3 -B check/builds.py
 see exit 0

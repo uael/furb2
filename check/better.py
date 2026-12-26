@@ -93,7 +93,7 @@ see/20 verdict:
 see/1 verdict: right''')
 
 def planted():
-  with tempfile.TemporaryDirectory(dir="/tmp") as at:
+  with tempfile.TemporaryDirectory() as at:
     texts = {"now": laid(play.root, pathlib.Path(at, "now")), "other": laid(play.root, pathlib.Path(at, "other"))}
     for path in (texts["other"] / "crates/furb-agent/text").glob("engine*.py"): path.write_text(path.read_text().replace(SAYS, ""))
     rows = compared(["planted"], texts, "", 4)
@@ -106,7 +106,7 @@ def main(*words):
   given = dict(word.split("=") for word in words if "=" in word)
   other, *names = [word for word in words if "=" not in word] or sys.exit(__doc__)
   if none := {*names} - {*STORIES, "aware"}: sys.exit(f"no story is named {none}")
-  with tempfile.TemporaryDirectory(dir="/tmp") as at:
+  with tempfile.TemporaryDirectory() as at:
     rows = compared(names or ["aware", *(name for name, story in STORIES.items() if story.way == "model")], {"now": laid(play.root, pathlib.Path(at, "now")), "other": laid(other, pathlib.Path(at, "other"))}, given.get("model", "sonnet"), int(given.get("runs", 4)))
   print(*(told(name, one) for name, one in rows.items()), sep="\n")
   return any(verdict(one)[0] == "worse" for one in rows.values())

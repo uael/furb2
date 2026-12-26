@@ -2,7 +2,7 @@
 uv run -q --no-project -p 3.14 python -B check/kit.py kits/watch 'watch("date", 5)' +60 '/watch("ls")' '@Is it on?'
 Each step is a program of the agent, +60 for a minute that goes by, /name(..) for a command of a person, @words of his, or =value for his answer. It prints all that the agent reads, in a new folder that it names. kits/README.md says how a test takes it."""
 import json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, tomllib
-import engine, kept
+import door, engine, kept
 
 LOOK = "import json, sys; folder, name, words = json.load(sys.stdin); sys.path.insert(0, folder); import look; print(json.dumps(getattr(look, name)(*words)))"
 

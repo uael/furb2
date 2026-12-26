@@ -1,0 +1,79 @@
+"""The door: each play, check and try of furb and of its kits runs behind it, so none can harm who runs it.
+
+python3 -B check/door.py COMMAND ..    a script of your own, whatever it does. What imports play, kit or trial goes behind the door by itself
+
+A run has one folder, /tmp/fd*, for its HOME and its TMPDIR. Of the home of the person it reads LENT there, and of his environment it has TAKES. On a Mac the system refuses all else: a write or a delete outside of that folder and of WRITES, a socket of another program, as that of his furb or his Rex, and a signal to one. `LENDS=PATH:PATH` in front of the command names what this one run may change too.
+Once the command has ended, by a KILL too, all that it began ends, in whatever session it runs, and the folder goes."""
+import contextlib, ctypes, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+
+ROOT, HOME, MAC = pathlib.Path(__file__).resolve().parents[1], pathlib.Path.home(), sys.platform == "darwin"
+TAKES = r"PATH|USER|LOGNAME|TERM|LANG|LC_\w+|CI|SDKROOT|CPATH|LIBRARY_PATH|VIRTUAL_ENV|(CARGO|RUST|UV|PYTHON|GITHUB|RUNNER|TIKTOKEN)\w*|GH_TOKEN|GIT_INDEX_FILE|CLAIMS|WALL|STILL|FURB_PLAYED|FURB_ACCOUNTS"
+WRITES = ".cache/uv", ".cache/furb/made", ".cache/furb-voice", ".cargo/registry", ".cargo/git", ".npm"
+LENT = ".cache/furb/interpreter", ".cache/furb-tiktoken", ".cargo", ".rustup", ".local/share/uv", ".local/share/mise", ".config/mise", "Library/Caches/ms-playwright", ".Trash", *WRITES
+CLEARS = """for one in "$0"/*/h2; do [ ! -d "$one" ] || hdiutil detach -force "$one" || sudo -n umount "$one"; done
+find "$0/.cache/furb/made/" -type f -mtime +2 -delete; chmod -R u+w "$0"; rm -rf "$0" """  # a play had shut a folder or made a disk, and each text of a day leaves 18 MB
+
+def behind(at, *command, lends=()):
+  """These words, as they run in this folder and can harm nothing outside of it."""
+  if not MAC: return command
+  own = " ".join(f'(subpath "{os.path.realpath(one)}")' for one in (at, ROOT / "target", *(HOME / one for one in WRITES), *lends))
+  images = " ".join(rf'(regex #"^{re.escape(os.path.realpath(one))}/.*\.(png|gif|mp4|svg)$")' for one in ("/tmp", tempfile.gettempdir()))
+  return "/usr/bin/sandbox-exec", "-p", f"""(version 1)(allow default)
+(deny file-write*)(allow file-write* {own} (subpath "/dev") (regex #"^/private/var/folders/.*/(xcrun_db|T/TemporaryItems/NSIRD_)"))
+(allow file-write-create file-write-data {images})(allow file-write* (regex #"^{re.escape(str(HOME))}/[.]Trash/furb [^/]+[.]gone"))
+(deny network-outbound (subpath "/"))(allow network-outbound {own} (literal "/private/var/run/mDNSResponder"))
+(deny signal)(allow signal (target same-sandbox))
+(deny appleevent-send)(deny process-exec (literal "/usr/bin/open") (literal "/bin/launchctl"))(allow process-exec (literal "/bin/ps") (with no-sandbox))
+(deny mach-lookup (global-name "{os.path.basename(at)}"))""", *command
+
+def those(at):
+  """All that still runs behind this door: a Mac says which process may not ask for its name, and Linux what a process was given."""
+  if MAC:
+    asks = ctypes.CDLL(None).sandbox_check
+    asks.argtypes = ctypes.c_int, ctypes.c_char_p, ctypes.c_int
+    held = lambda pid, name: asks(pid, b"mach-lookup", 2 | 1 << 30, ctypes.c_char_p(name.encode())) == 1
+    return [pid for pid in map(int, subprocess.run(["ps", "-axo", "pid="], stdout=subprocess.PIPE).stdout.split()) if held(pid, os.path.basename(at)) and not held(pid, "door")]
+  found = []
+  for one in pathlib.Path("/proc").glob("[0-9]*"):
+    with contextlib.suppress(OSError):
+      if at.encode() in (one / "environ").read_bytes() + (one / "cmdline").read_bytes() + os.fsencode(os.readlink(one / "cwd")): found.append(int(one.name))
+  return [pid for pid in found if pid != os.getpid()]
+
+def closes(at, maker):
+  """Waits outside until the maker of this folder is gone, and takes along what a door left that died with its closer."""
+  while os.getppid() == maker: time.sleep(0.1)
+  def lives(pid):
+    try: return os.kill(pid, 0) is None
+    except OSError as fault: return isinstance(fault, PermissionError)
+  for one in at, *(str(one) for one in pathlib.Path("/tmp").glob("fd*-*") if (by := re.match(r"fd(\d+)-", one.name)) and not lives(int(by[1]))):
+    for _ in range(100):
+      if not (left := those(one)): break
+      for pid in left:
+        with contextlib.suppress(OSError): os.kill(pid, 9)
+      time.sleep(0.05)
+    subprocess.run(behind(one, "/bin/sh", "-c", CLEARS, one))
+
+def apart(at):
+  """The environment in which git makes objects of this repository and writes none of them into it."""
+  objects, index = subprocess.run(["git", "-C", at, "rev-parse", "--path-format=absolute", "--git-path", "objects", "--git-path", "index"], check=True, stdout=subprocess.PIPE, universal_newlines=True).stdout.splitlines()
+  to = tempfile.mkdtemp()
+  return {"GIT_OBJECT_DIRECTORY": to, "GIT_ALTERNATE_OBJECT_DIRECTORIES": objects, "GIT_INDEX_FILE": shutil.copy2(index, to + "/index")}
+
+def inside(): return "DOOR" in os.environ and (not MAC or ctypes.CDLL(None).sandbox_check(os.getpid(), None, 0) == 1)
+
+def enters(*command):
+  """Goes behind the door with this command, which keeps the number of this process."""
+  if inside(): os.execvp(command[0], command)
+  at = tempfile.mkdtemp(prefix=f"fd{os.getpid()}-", dir="/tmp")
+  (HOME / ".cache/furb/made").mkdir(parents=True, exist_ok=True)
+  for one in LENT:
+    if (HOME / one).exists() and not (to := pathlib.Path(at, one)).exists(): to.parent.mkdir(parents=True, exist_ok=True); to.symlink_to(HOME / one)
+  subprocess.Popen([sys.executable, "-B", __file__, "--closes", at, str(os.getpid())], cwd="/", stdin=-3, stdout=-3, stderr=-3, start_new_session=True)
+  env = {name: os.path.expanduser(value) for name, value in os.environ.items() if re.fullmatch(TAKES, name)}
+  words = behind(at, *command, lends=[os.path.expanduser(one) for one in os.environ.get("LENDS", "").split(":") if one])
+  os.execvpe(words[0], words, {**env, "DOOR": at, "HOME": at, "TMPDIR": at, "FURB_ROOT": os.environ.get("STILL", str(ROOT)), "GIT_OPTIONAL_LOCKS": "0"})
+
+if __name__ != "__main__":
+  if not inside(): sys.exit("Give this program as a file: it begins anew behind the door") if sys.argv[0] in ("", "-") else enters(sys.executable, *getattr(sys, "orig_argv", ["", "-B", *sys.argv])[1:])
+elif sys.argv[1:2] == ["--closes"]: closes(sys.argv[2], int(sys.argv[3]))
+else: enters(*sys.argv[1:]) if sys.argv[1:] else sys.exit(__doc__)

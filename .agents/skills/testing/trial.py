@@ -15,6 +15,9 @@ Runs a command on a copy of furb, so that no open edit of another breaks it and 
 import contextlib, hashlib, os, pathlib, shlex, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "check"))
+import door
+del sys.path[0]
 KEPT = pathlib.Path.home() / ".cache/furb/interpreter"
 
 def git(*words): return subprocess.run(["git", "-C", ROOT, *words], capture_output=True, check=True).stdout
@@ -22,7 +25,7 @@ def git(*words): return subprocess.run(["git", "-C", ROOT, *words], capture_outp
 @contextlib.contextmanager
 def copy(words=(), without=()):
   """A copy in a short folder, since the path of a socket has 103 bytes: that of the last commit with the open files at these paths, or all that is open."""
-  at = pathlib.Path(tempfile.mkdtemp(prefix=f"ft{os.getpid()}-", dir="/tmp")).resolve()
+  at = pathlib.Path(tempfile.mkdtemp(prefix="ft")).resolve()
   (to := at / "furb").mkdir()
   try:
     if words: subprocess.run(["tar", "x", "-C", to], input=git("archive", "HEAD"), check=True)

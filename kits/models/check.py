@@ -9,6 +9,10 @@ so what has to have run before a cut stands above one more line and a pause: `te
 import base64, concurrent.futures, contextlib, fcntl, http.server, itertools, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 sys.dont_write_bytecode = True
 KIT = os.path.dirname(os.path.abspath(__file__))
+if __name__ == "__main__":  # a maker takes `steps` from here, also in a copy with no check/ beside it
+  sys.path.insert(0, KIT + "/../../check")
+  import door
+  del sys.path[0]
 from common import Door, load, save
 
 
@@ -143,7 +147,7 @@ def home(plays, service, scripts, url=""):
 class World:
   """A home of its own with these accounts."""
   def __init__(self, service_, kit=KIT, folder="", **scripts):
-    self.at, self.kit, self.of, self.replies = tempfile.mkdtemp(prefix="fm", dir="/tmp"), kit, service_, []
+    self.at, self.kit, self.of, self.replies = tempfile.mkdtemp(prefix="fm"), kit, service_, []
     self.known = "%s/home/models/accounts/%s_a.json" % (self.at, self.of)
     self.url = service(self.at) if service_ not in BROUGHT else ""
     self.env = dict(os.environ, FURB_HOME=self.at + "/home", FURB_OPENAI_URL=self.url)
@@ -772,7 +776,7 @@ def judged(name, kit=KIT, folder=""):
 
 
 def planted(name, file, old, new):
-  at = tempfile.mkdtemp(prefix="fm", dir="/tmp")
+  at = tempfile.mkdtemp(prefix="fm")
   kit, folder = at + "/models", at + "/maker"
   shutil.copytree(KIT, kit)
   shutil.copytree(os.path.dirname([*BROUGHT.values()][-1](at)["path"]), folder, ignore=shutil.ignore_patterns(".git"))

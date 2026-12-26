@@ -4,7 +4,7 @@ A bound holds on every day, so what grows with the days breaks one: each line sh
 uv run -q --no-project -p 3.14 python -B check/year.py [--disk] [days] [seed]
 --disk plays it in the closed Python of furb, with its log on the disk, and kills it each ten days: 40 days take two minutes."""
 import collections, contextlib, ctypes, gc, json, os, pathlib, random, re, resource, sqlite3, subprocess, sys, tempfile, time, tomllib, types
-import engine
+import door, engine
 
 DAY, KIT = 86400, engine.HOME.parent.parent / "kits/compact"
 SETTINGS = {name: one["default"] for name, one in tomllib.loads((KIT / "kit.toml").read_text())["settings"].items()}

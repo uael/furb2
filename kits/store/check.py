@@ -1,10 +1,9 @@
 """The laws of the kit store on the real git, each with its planted fault. In the folder of furb: PYTHONPATH=check python kits/store/check.py"""
 import http.server, json, os, pathlib, socketserver, subprocess, sys, tempfile, threading
+if not (stands_in := sys.argv[1:2] == ["github"]): from kit import prove  # for the story makes-it-his.store of check/stories.toml it only stands in, in the folder that it names
 here = pathlib.Path(__file__).parent
-stands_in = sys.argv[1:2] == ["github"]  # for the story makes-it-his.store of check/stories.toml, in the folder that it names
 theirs = pathlib.Path(sys.argv[2] if stands_in else tempfile.mkdtemp()).resolve()  # where the repositories of others stand
 theirs.mkdir(exist_ok=True)
-if not stands_in: from kit import prove
 owner = {"id": 7}
 
 class GitHub(http.server.BaseHTTPRequestHandler):

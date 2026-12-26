@@ -138,6 +138,7 @@ jobs:
       - *interpreter
       - *comes
       - *kept
+      - run: uv run -q python check/test_door.py
       - run: cargo test --workspace --no-run
       - run: |
           uv run -q --with python-minifier==3.4.0 python check/year.py --disk 100 & year=$!

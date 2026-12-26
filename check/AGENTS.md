@@ -29,9 +29,9 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 
 - Each check has a control that must fail, planted at each run, and prints by what it saw it. Read that once: a second play in one home got another name for its session, and so each planted fault seemed to be seen.
 - A fault that a session met gets the smallest play that shows it, in `check/stories.toml` or in the `check.py` of its kit, and its cause a line in `check/laws.toml`. What a person types or presses has a play in the window: a run through the socket says nothing of the window.
-- It starts what it needs with a `stdin` of its own, and drops `GIT_DIR` and each `FURB..` first. What ends a play in a `finally` raises nothing itself.
+- It starts what it needs with a `stdin` of its own. What ends a play in a `finally` raises nothing itself.
 - An exit code on which a program acts is one that Python never gives by itself, such as 3.
-- The path of a socket has 103 bytes at most, so a home for a play stands in `/tmp`, and never below `$TMPDIR`.
+- **A script of your own that plays, deletes or sets `HOME` has `python3 -B check/door.py` in front of its command.** Its `HOME` and its `$TMPDIR` are one new folder, short enough for the path of a socket, a Mac refuses it each write, delete, socket and signal outside, and at its end all that it began ends and the folder goes, so it cleans up nothing. What imports `play`, `kit` or `trial` goes behind that door by itself.
 - Who works at this machine keeps his pointer, his keys and the front of his screen. A program in `$TMPDIR` has no name of the standard library, or the next import takes it.
 - `python3` by hand is that of macOS, 3.9 with another SQLite: play what a person runs with it by `/usr/bin/python3` too.
 

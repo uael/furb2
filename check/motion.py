@@ -133,7 +133,7 @@ def reply(ask):
 @contextlib.contextmanager
 def opened(*programs, kit="", size="120x40", steps=()):
   """A window on a session whose model writes these programs, one for each reply, and the first word is said."""
-  with tempfile.TemporaryDirectory(dir="/tmp") as at:
+  with tempfile.TemporaryDirectory() as at:
     (planted := pathlib.Path(at, "planted")).mkdir()
     (planted / "kit.toml").write_text('about = "A planted fault"\n')
     (planted / "window.py").write_text(kit)

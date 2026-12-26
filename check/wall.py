@@ -5,9 +5,9 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py [OWNER or STO
 It builds furb, plays all and the check.py of each kit outside, and prints for each owner how many are green, red and without a play, then the first reds in the order in which he meets them. A play that was not red like that at the last wall
 goes once more with less beside it, so a loaded machine makes no red. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --red plays what was red there. --kills ends the daemon at moments of chance while each play goes on.
 --deaf plays them on a furb with nobody in it, where each play that is green is blind. --part=2/8 is the share of the second of eight machines, as in prove.yml."""
-import atexit, concurrent.futures, collections, contextlib, fcntl, itertools, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
+import concurrent.futures, collections, contextlib, fcntl, itertools, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
 if "--deaf" in sys.argv: os.environ["FURB_PLAYED"] = str(pathlib.Path(__file__).resolve().parent / "deaf/furb")
-import play
+import door, play
 
 EXPERTS = "product", "engine", "core", "providers", "client", "tui", "apps", "kits", "voice", "dx", "loop", "knowledge"
 PLACES = int(os.environ.get("WALL", 9))  # how many plays and checks of kits run at once on a machine of 14 cores, for all walls together
@@ -46,13 +46,15 @@ def weight(story):
 
 def mine(plays, n, of, how=""):
   """What the machine n of so many plays. All cut the same row, the longest plays first, into pieces of about as many seconds, and each takes a free one by a ref at GitHub, which only one can make: so a slow machine takes fewer. With no CLAIMS, as for a stranger, who may make none, the pieces are dealt."""
-  pieces, most, git = [[]], sum(map(weight, plays)) / of / 9, lambda *words, said="": subprocess.run(["git", *words], cwd=play.root, input=said, capture_output=True, text=True)
+  pieces, most = [[]], sum(map(weight, plays)) / of / 9
   for one in plays:
     if sum(map(weight, pieces[-1])) >= most: pieces.append([])
     pieces[-1].append(one)
   if not (claims := os.environ.get("CLAIMS")) or "--deaf" in sys.argv:
     for piece in pieces[n - 1::of]: yield from piece
     return
+  env = {**os.environ, **door.apart(play.root)}
+  git = lambda *words, said="": subprocess.run(["git", *words], cwd=play.root, env=env, input=said, capture_output=True, text=True)
   claims, me = claims + how, git("hash-object", "-w", "--stdin", said=f"{claims} {n}").stdout.strip()
   held, done, vain, said = {}, set(), 0, ""
   while vain < 9:
@@ -70,7 +72,7 @@ def mine(plays, n, of, how=""):
 def told(kit):
   """The stories of a kit outside, each with why it is red: its lines `KIT way hour | words` in check.py, by what play.tells() printed of them. One of which nothing is printed never ran."""
   name, check, root = play.named(kit), kit / "check.py", os.environ.get("STILL", str(play.root))
-  env = {key: value for key, value in os.environ.items() if key != "FURB_KITS"} | {"PYTHONPATH": f"{root}/check", "FURB_ROOT": root, "PYTHONDONTWRITEBYTECODE": "1"}
+  env = os.environ | {"PYTHONPATH": f"{root}/check", "FURB_ROOT": root, "PYTHONDONTWRITEBYTECODE": "1"}
   with place(), tempfile.TemporaryFile("w+") as out:
     ran = subprocess.Popen(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", check], cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     try: ended = f"check.py ended with {ran.wait(1200)}"
@@ -121,7 +123,7 @@ def main():
     with concurrent.futures.ProcessPoolExecutor(PLACES) as pool: blind = [one.name for one, got in zip(plays, pool.map(judged, plays)) if not got and one.way != "count"]
     sys.exit(f"BLIND: {blind}" if blind else f"{len(plays)} plays are red on a furb with nobody in it")
   kept.parent.mkdir(exist_ok=True)
-  os.environ["WALL_AT"] = str(still := play.fresh("fw"))  # each process of this wall bears it, so none outlives it
+  still = pathlib.Path(tempfile.mkdtemp(prefix="fw"))
   if built:  # the program and its texts as they stand now, whatever others write or build meanwhile
     shutil.copytree(play.root, still, symlinks=True, ignore=shutil.ignore_patterns("target", ".git"), dirs_exist_ok=True)
     (still / ".git").write_text(f"gitdir: {play.root}/.git")
@@ -130,7 +132,6 @@ def main():
     (still / "target/debug").mkdir(parents=True)
     play.FURB = pathlib.Path(shutil.copy2(play.FURB, still / "target/debug/furb"))
     os.environ |= {"FURB_PLAYED": str(play.FURB), "STILL": str(still)}
-  atexit.register(shutil.rmtree, still, True)
   copies = {kit: pathlib.Path(shutil.copytree(kit, still / kit.name, symlinks=True, ignore=play.LEFT)) for kit in (play.beside() if kits else ())}  # all of them, since one may use what stands beside it
   kits = [copies[kit] for kit in kits]
   ready = play.Story("ready", "dx real 1 | A new interpreter is compiled once\nsay Hello\nsee/150 heard: Hello")

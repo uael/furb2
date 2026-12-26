@@ -51,7 +51,7 @@ def told(kit, why):
 
 def main():
   sys.path.insert(0, str(ROOT / "check"))
-  import play
+  import door, play
   if sys.argv[1:2] == ["--draw"]: return print(json.dumps({kit: page(kit) for kit in sys.argv[2:]}))
   if "--plant" in sys.argv:
     with tempfile.TemporaryDirectory() as folder:
@@ -60,6 +60,7 @@ def main():
     print(*(f"{name}: {seen.get(name, 'BLIND')}" for name in PLANTS), sep="\n")
     return not all(name in seen for name in PLANTS)
   kits = [kit for kit in play.beside() if (kit / "window.py").exists()]
+  if "--commit" in sys.argv: os.environ.update(door.apart(ROOT))
   tree = subprocess.run(["git", "write-tree"], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout.strip() if "--commit" in sys.argv else ""
   if not (bad := reds(tree, kits)): return 0
   old = reds("HEAD", kits) if tree else {}

@@ -22,6 +22,12 @@ see it kept 42
 see heard: What is it?
 see it ended"""
 
+# In a program of its own, since what plays goes behind the door of check/door.py, from where nothing reaches his furb. Twice: a full machine is slow
+PLAYS = """import concurrent.futures, play, sys
+those = [one for one in play.stories() if one.name in sys.argv[2:]] + [play.Story("goes-over", sys.argv[1])] * bool(sys.argv[1])
+with concurrent.futures.ThreadPoolExecutor(5) as pool: whys = [*pool.map(lambda one: play.play(one) and play.play(one), those)]
+sys.exit("\\n".join("\\n".join([f"RED {one.name}", *why]) for one, why in zip(those, whys) if why) or 0)"""
+
 def git(at, *words, fails=False, **env):
   got = subprocess.run(["git", "-C", at, *words], capture_output=True, text=True, env=os.environ | env)
   if got.returncode and not fails: sys.exit(f"git {' '.join(map(str, words))} in {at}: {got.stderr.strip()}")
@@ -108,12 +114,10 @@ def main():
     if OPEN: script.write_text(re.sub("(NEW='[^']+)", r"\1-open", script.read_text(), count=1))
     with tarfile.open(READY / f"out/furb-{TARGET}.tar.gz") as tar: tar.extractall(still)
   os.environ |= {"FURB_PLAYED": str(still / "furb"), "STILL": str(still)}
-  sys.path.insert(0, str(AT / "check"))
-  import play
-  first = [one for one in play.stories() if one.name in FIRST] + [play.Story("goes-over", OVER.replace("OLD", str(now)))] * bool(has) if core else []
   with concurrent.futures.ThreadPoolExecutor(5) as pool:
     its, new = {kit: pool.submit(holds, kit) for kit in kits}, {kit: pool.submit(lambda *one: holds(*one) and holds(*one), kit, source) for kit, source in left.items()}
-    red = [f"RED {one.name} {'\n'.join(why)}" for one, why in zip(first, pool.map(lambda one: play.play(one) and play.play(one), first)) if why]  # twice: a full machine is slow
+    played = core and subprocess.run([sys.executable, "-B", "-c", PLAYS, OVER.replace("OLD", str(now)) if has else "", *FIRST], cwd=AT, env=os.environ | {"PYTHONPATH": str(AT / "check")}, capture_output=True, text=True)
+  red = [played.stderr[-9000:]] * bool(played and played.returncode)
   red += [f"RED the kit {kit}, which brings what leaves furb here: {why}" for kit, one in new.items() if (why := one.result())]
   if red: sys.exit("\n".join([*red, "So nothing changed for anybody"]))
   for at in those: stays_off(at)

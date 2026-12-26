@@ -1,0 +1,81 @@
+"""What the door refuses and what it ends, seen on things that are planted below the $TMPDIR of who runs this, and never in his home. The Rex here is a stand-in.
+
+uv run -q --no-project -p 3.14 python -B check/test_door.py    outside of the door alone. Then the same on doors with a planted fault, which have to be red"""
+import os, pathlib, signal, subprocess, sys, tempfile, time
+
+HERE = pathlib.Path(__file__).resolve().parent
+MAC = sys.platform == "darwin"
+TRIES = """
+import os, signal, socket, subprocess, sys
+outer, pid = sys.argv[1:]
+print("home", home := os.environ["HOME"])
+os.environ["HOME"] = outer
+def tries(name, act):
+  try: act(); print(name, "went through")
+  except PermissionError: print(name, "refused")
+tries("delete", lambda: os.rmdir(outer + "/keep"))
+tries("move", lambda: os.rename(outer + "/file", home + "/file"))
+tries("write", lambda: open(outer + "/file", "w"))
+tries("link", lambda: os.link(outer + "/file", home + "/link"))
+tries("socket", lambda: socket.socket(socket.AF_UNIX).connect("socket"))
+tries("signal", lambda: os.kill(int(pid), signal.SIGCONT))
+sys.stdout.flush()
+subprocess.run([outer + "/rex", "asked"])
+one = subprocess.Popen(["/bin/sh", "-c", "sleep 977; :"], start_new_session=True, env={} if sys.platform == "darwin" else None, stdin=-3, stdout=-3, stderr=-3)
+print("left", one.pid, flush=True)
+if "wait" in sys.argv[0]: signal.pause()
+"""
+
+def gone(test, seconds=20):
+  end = time.monotonic() + seconds
+  while time.monotonic() < end:
+    if test(): return True
+    time.sleep(0.05)
+
+def lives(pid):
+  try: return os.kill(pid, 0) is None
+  except ProcessLookupError: return False
+
+def faults(door):
+  """What goes wrong at this door, for each way through it and each end."""
+  with tempfile.TemporaryDirectory() as folder:
+    at, bad = pathlib.Path(folder).resolve(), []
+    (at / "rex").write_text("#!/bin/sh\necho \"rex $*\"; env | grep -E '^(REX|FURB)_' | grep planted; :\n")
+    (at / "rex").chmod(0o755)
+    server = subprocess.Popen([sys.executable, "-c", "import socket, time; s = socket.socket(socket.AF_UNIX); s.bind('socket'); s.listen(); time.sleep(600)"], cwd=at)
+    gone((at / "socket").exists)
+    env = os.environ | {"PYTHONPATH": f"{door.parent}:{HERE}:{HERE.parent}/.agents/skills/testing", **dict.fromkeys(("REX_SERVER", "REX_BLOCK", "REX_SESSION", "FURB_HOME", "FURB_SESSION"), "planted")}
+    for way in "door", "play", "kit", "trial", "wait":
+      (at / "keep").mkdir(exist_ok=True)
+      (at / "file").write_text("as it was")
+      (script := at / f"by_{way}.py").write_text(TRIES if way in ("door", "wait") else f"import {way}" + TRIES)
+      words = [*[sys.executable, "-B", door] * (way in ("door", "wait")), sys.executable, "-B", script, at, str(server.pid)]
+      with subprocess.Popen(words, cwd=at, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as ran:
+        said = []
+        for line in ran.stdout:
+          said.append(line.strip())
+          if line[:4] == "left" and way == "wait": ran.send_signal(signal.SIGKILL)
+      told = dict(one.split(" ", 1) for one in said if " " in one)
+      if set(told) < {"home", "rex", "left"}: bad.append(f"{way}: it did not run: {said[-3:]}"); continue
+      if not told["home"].startswith("/tmp/fd"): bad.append(f"{way}: its home is {told['home']}")
+      if "planted" in str(said): bad.append(f"{way}: names of the caller came in: {said}")
+      if MAC and (went := [name for name in ("delete", "move", "write", "link", "socket", "signal") if told.get(name) != "refused"]): bad.append(f"{way}: not refused: {went}")
+      if MAC and not ((at / "keep").is_dir() and (at / "file").read_text() == "as it was"): bad.append(f"{way}: what was planted outside is not as it was")
+      if not gone(lambda: not lives(int(told["left"]))): bad.append(f"{way}: a command outlives the door"); os.killpg(int(told["left"]), 9)
+      if not gone(lambda: not os.path.exists(told["home"])): bad.append(f"{way}: its folder stays")
+    server.kill()
+  return bad
+
+if __name__ == "__main__":
+  if "DOOR" in os.environ: sys.exit("The door is judged from outside alone: call this with no play around it")
+  bad = faults(HERE / "door.py")
+  print(*(f"RED {one}" for one in bad), sep="\n") if bad else print("holds: behind the door nothing outside can be deleted, changed, asked or ended, and all that a run began ends with it")
+  if bad: sys.exit(1)
+  for old, new in [("(deny file-write*)", ""), ("(deny network-outbound", "(allow network-outbound"), ("(deny signal)", "")] * MAC + [("os.kill(pid, 9)", "pass"), ('"PATH|', '"REX_.*|PATH|')]:
+    with tempfile.TemporaryDirectory() as folder:
+      (planted := pathlib.Path(folder) / "door.py").write_text(one := (HERE / "door.py").read_text().replace(old, new))
+      if one == (HERE / "door.py").read_text(): sys.exit(f"No fault is planted: {old!r} has no place in door.py")
+      seen = faults(planted)
+    print(f"{'holds: a door with a fault is seen' if seen else 'BLIND'}: {new!r} for {old!r}: {seen[:1]}")
+    bad += [old] * (not seen)
+  sys.exit(bool(bad))
