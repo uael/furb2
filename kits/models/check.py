@@ -242,10 +242,7 @@ def full(world):
   save(w.known, dict(load(w.known), tried=0))  # a minute later
   time.sleep(1.5)
   holds(len(w.asked()) == 2, "asked: ", len(w.asked()))
-  save(w.known, {})
-  first.until(lambda _: len(w.asked()) > 1, 3)
-  time.sleep(1)
-  save(w.known, {})
+  first.until(lambda _: save(w.known, {}) or all(one.last("done") is not None for one in [first, *more]))  # a limit that comes late is lifted too
   [one.done() for one in [first, *more]]
 
 
