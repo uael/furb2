@@ -65,6 +65,9 @@ impl<'a> Write<'a> {
       return Ok(if same { Put::Stands } else { Put::Other });
     }
     lay(&self.path, &self.part, text.as_bytes())?;
+    if self.note.with_extension("stop").exists() {
+      return cleared(&self.part).and(Err(io::Error::other("it was stopped before its text came to its place, so nothing is written")));
+    }
     let put = if let Some(before) = self.before {
       lays(self.note, format!("{before} {}", self.after).as_bytes())?;
       self.exchanged()

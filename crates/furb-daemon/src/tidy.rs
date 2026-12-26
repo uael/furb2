@@ -48,7 +48,7 @@ pub(crate) fn session(site: &Site, info: &Info, stand: &Stand, over: bool) -> Re
     }
   }
   // What a write noted is of no use once its agent heard of it.
-  let heard = |note: &PathBuf| note.file_name().and_then(|name| row_of(name.to_str()?)).is_some_and(|row| row <= stand.row && !stand.open.contains_key(&row));
+  let heard = |note: &PathBuf| note.file_stem().and_then(|name| row_of(name.to_str()?)).is_some_and(|row| row <= stand.row && !stand.open.contains_key(&row));
   inside(&own.join("writes")).iter().filter(|note| heard(note)).try_for_each(|note| goes(note))?;
   if over { ["tmp", "heap", "going", "writes"].iter().try_for_each(|name| goes(&own.join(name))).map(|()| Vec::new()) } else { unused(&own, SystemTime::now()) }
 }

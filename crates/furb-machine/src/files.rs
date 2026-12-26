@@ -26,7 +26,7 @@
 //!
 //! Each function here waits for the disk. A caller that must not wait runs it on another thread.
 
-use std::{fs::File, io, path::{Path, PathBuf}};
+use std::{fs::{self, File}, io, path::{Path, PathBuf}};
 
 mod kept;
 mod place;
@@ -133,6 +133,13 @@ pub fn read(places: &Places, path: &str, cwd: &str) -> Outcome<String> { texts::
 /// same again after a kill, so the same call then ends what was begun. `note` is a file for this write alone in a folder that stands: it says how far the
 /// write came, also when others wrote at the same place before that call. It can go once nobody will make the call again.
 pub fn write(real: &Path, path: &str, before: &str, new: &str, mark: &str, note: &Path) -> Outcome<Option<String>> { texts::write(real, path, before, new, mark, note) }
+
+/// Stops the write with this `note`, also one that waits for its turn or that a kill cut off: it ends with a fault and changes nothing. A text that came
+/// to its place stands.
+pub fn stop(note: &Path) -> io::Result<()> {
+  note.parent().map_or(Ok(()), fs::create_dir_all)?;
+  fs::write(note.with_extension("stop"), "")
+}
 
 /// Puts `text` in the place of the file at `path`. A kill or a loss of power leaves the old text or the new one, never a part of it.
 ///

@@ -40,6 +40,9 @@ pub(crate) fn place(site: &Site, id: &str, name: &str) -> PathBuf { site.folder(
 
 /// Stops a job. One that has no folder yet gets an empty one, so its thread finds it stopped. With `anew` a reply begins again, with that model.
 pub(crate) fn stop(site: &Site, id: &str, name: &str, anew: Option<&str>) -> io::Result<()> {
+  if name.starts_with("write") {
+    return files::stop(&site.folder(id).join("writes").join(name));
+  }
   if !name.starts_with("bash") && !name.starts_with("reply") {
     return Ok(());
   }
