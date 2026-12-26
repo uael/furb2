@@ -82,7 +82,7 @@ def main():
   if not files: sys.exit(f"Nothing is open at {' '.join(asked) or 'any path'}, so there is nothing to judge")
   held, red, late, told = [], 0, [], set()
   with trial.copy(files) as (at, to):
-    env = trial.readied([], to) | {"TMPDIR": str(at), "CARGO_TARGET_DIR": str(ROOT / "target/quick")}
+    env = trial.readied([], to) | {"TMPDIR": str(at), "CARGO_TARGET_DIR": str(ROOT / "target/quick"), "CARGO_INCREMENTAL": "0"}  # each copy has a new path, so none could take up what another one left
     os.environ.update(env)
     with contextlib.suppress(PermissionError): os.nice(5)  # a command of an agent stands at the lowest place already
     those, left = planned(files, to)
