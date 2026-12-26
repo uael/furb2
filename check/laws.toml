@@ -6,8 +6,10 @@
 "No compact drops an open ask, or the last words of people" = "kit: Of the words of people the newest stay"
 "A write replaces only what its Text was made from, and the loser of two is told" = "engine: A write shows what the program does not spell"
 "A write through a link goes to the file that it names, and a killed one leaves no hidden copy" = "story: never-lost.whole"
+"Words of a person that are too long for one turn can all be read" = "engine: Words that are too long for a turn stand whole in a name"
 
 [taken-for-nothing]
+"A fault in what an agent wants to see never takes the result of a call that ran" = "engine: A show that raises is told"
 "A command whose supervisor was killed ends as lost, and never as an empty output" = "story: gets-going.down"
 "A reply that breaks off is told, and what stood whole in it ran once" = "engine: A reply that breaks off is told and asked for again"
 "A pipe whose first part fails is told as failed" = "story: never-lost.files"
@@ -18,12 +20,14 @@
 "A program that waits for itself, or a ring of them, is told" = "engine: A wait for nothing is told"
 "A result that nobody awaited wakes the agent" = "engine: A call that nobody awaits wakes the agent at its end"
 "An agent that gets nowhere asks a person" = "engine: Replies with nothing new end in a question"
+"What reached no model is not tried again and again: a person reads the error" = "engine: A reply that reached no model is not asked for again"
 "The clock of an agent that rests moves, and nothing asks for the same moment twice" = "year"
 
 [older-and-newer]
 "Only a furb that served is kept as the way back, and none takes its place before it served for an hour" = "rust: only_a_furb_that_served_is_kept"
 "A copy is created before it hears what came sooner" = "shape: opens() in work.rs puts its creation in front of all that waits"
 "What crosses into a new memory is there, and what cannot is named" = "engine: What is bound and what is unread crosses into the next heap"
+"A newer engine that cannot take the state of a session leaves the session as it was" = ""
 "What was compiled from one interpreter never runs for another one" = "shape: its file bears the name of its bytes and of the settings of the compiler"
 
 [twice]
