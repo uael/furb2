@@ -649,7 +649,7 @@ pub enum Did {
     /// Why it failed.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     error: String,
-    /// What it gave: of a command its output, of a read the text, of an ask the answer.
+    /// What it gave: of a command its output, of a read the text, of an ask the answer, of a reply why this account answered and not the one before.
     #[serde(default)]
     value: Value,
     /// The exit code of a command.
@@ -661,7 +661,7 @@ pub enum Did {
     /// How many lines a write took away.
     #[serde(default)]
     gone: u64,
-    /// Who answered an ask.
+    /// Who answered an ask, or the account that answered a reply.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     who: String,
   },
