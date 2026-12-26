@@ -32,9 +32,9 @@ def ask(answer_type, message, to=""):
 
 def away(task=""):
   """For a person who goes away or wants to be asked nothing: choose() takes the best answer until he writes again."""
-  who = re.match(r"# (@[\w.-]+)|", source(program.get()))[1] or next((name for name, _ in history[::-1] if name[0] == "@"), "@people")
-  me.away, me.took = who, []
-  tell(who, task or "I am away: ask me nothing until I write again", "reply" if task else "")
+  his = program.get()[:3] == "run" and re.match(r"# (@[\w.-]+)|", source(program.get()))[1]
+  me.away, me.took = his or next((name for name, _ in history[::-1] if name[0] == "@"), "@people"), []
+  tell(his or "away", task or "I am away: ask me nothing until I write again", "reply" if task else "")
   return "You are asked nothing until you write again. /decisions has what is taken for you, and takes it back"
 
 @on("say")

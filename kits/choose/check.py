@@ -27,6 +27,7 @@ def back(w):
 def away(w):
   """While he is away the best is taken, he reads it when he writes again, and is asked again then"""
   w.go("@Hello")
+  assert "#away\nPaint it" in w.go("# @ada\naway('Paint it')")  # what an agent writes never stands in the name of a person
   w.go("/away('Paint it')")
   assert "so red" in w.go(CLOSE) and "asked nothing now" in w.go("await ask(str, 'Which size?', '@people')")
   w.go("forget()")
