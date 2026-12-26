@@ -1,8 +1,8 @@
 """A kit for real, with no furb and no build: its agent side runs under the engine, and its commands, its files and its look.py on this machine.
 uv run -q --no-project -p 3.14 python -B check/kit.py kits/watch 'watch("date", 5)' +60 '/watch("ls")' '@Is it on?'
 Each step is a program of the agent, +60 for a minute that goes by, /name(..) for a command of a person, @words of his, or =value for his answer. It prints all that the agent reads, in a new folder that it names. kits/README.md says how a test takes it."""
-import ast, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, tomllib
-import engine
+import json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, tomllib
+import engine, kept
 
 LOOK = "import json, sys; folder, name, words = json.load(sys.stdin); sys.path.insert(0, folder); import look; print(json.dumps(getattr(look, name)(*words)))"
 
@@ -43,13 +43,14 @@ class Kit(engine.World):
     except subprocess.TimeoutExpired: return os.killpg(one.pid, signal.SIGKILL)  # it stays open, as a long command does
     if ok is None or one.returncode in ok or one.returncode == 1 and not text: return [f"$ {command[:80]}" + f", exit {one.returncode}" * bool(one.returncode), text, one.returncode], None
     return None, f"exit {one.returncode}: {command[:200]}\n{text[-4000:]}"
+  def at(self, cwd, path): return self.folder / cwd / re.sub("^~(?=/)", str(self.folder / "home"), path)
   def do_read(self, id, what, cwd, code):
-    path = self.folder / cwd / what
+    path = self.at(cwd, what)
     if code: return [what, code], None
     if path.is_dir(): return [what, "".join(f"{one.name}{'/' * one.is_dir()}\n" for one in sorted(path.iterdir()))], None
     return ([what, path.read_text()], None) if path.exists() else (None, f"No file stands at {what}")
   def do_write(self, id, what, text, cwd, before):
-    path = self.folder / cwd / what
+    path = self.at(cwd, what)
     if (path.read_text() if path.exists() else "") != before: return None, f"{what} holds another text than the one that you changed: read it again"
     self.put(path, text)
     return [what, text], None
@@ -61,6 +62,8 @@ class Kit(engine.World):
   def do_furb(self, id, line):
     try: return (self.furb(line), None) if self.furb else (None, "No daemon is here")
     except Exception as x: return None, str(x)
+  def plain(self, text): return text.replace(str(self.folder.resolve()), "/room").replace(str(self.folder), "/room")  # its name holds that of whoever plays, as main
+  def past(self, *what): return self.plain(super().past(*what))
   def settle(self):
     """Until nothing here goes on without a model, a person or the clock."""
     while ids := [id for id in self.open if id[:5] != "reply" and id not in self.waits and id not in self.state["held"]]: self.end(ids[0])
@@ -78,25 +81,20 @@ class Kit(engine.World):
       if not self.replies(): self.say("Go on"); self.settle()
       self.reply(step + "\n")
     self.settle()
-    return "\n\n".join(f"#{who}\n{text}" for who, text in self.heap.furb.history[before * (heap is self.heap):])
-
-def kept(folder):
-  """The names of `me` under which a kit keeps a thing of its own."""
-  text = file.read_text() if (file := folder / "agent.py").exists() else ""
-  return {k.value for one in ast.walk(ast.parse(text)) if isinstance(one, ast.Call) and ast.unparse(one.func) == "vars(me).update" for k in next(d for d in ast.walk(one) if isinstance(d, ast.Dict)).keys if isinstance(k, ast.Constant)}
+    return self.plain("\n\n".join(f"#{who}\n{text}" for who, text in self.heap.furb.history[before * (heap is self.heap):]))
 
 def prove(kits, laws, **words):
-  """Each law holds on the kit as it stands, and breaks with its planted fault: (old, new) in a file of that kit. Neither the engine nor another kit of furb keeps a thing under the same name of `me`."""
+  """Each law holds on the kit as it stands, and breaks with its planted fault: (old, new) in a file of that kit, or with each of a list. Neither the engine nor another kit of furb keeps a thing under the same name of `me`."""
   blind = 0
-  known = {"the engine": {"zone", *re.findall(r"\bme\.(\w+)", engine.TEXTS[0])}} | {one.name: kept(one) for one in (engine.HOME.parent.parent / "kits").iterdir()}
-  for own in [pathlib.Path(one).resolve() for one in kits.split()]:
-    for other, names in known.items():
-      if other != own.name.removeprefix("furb-") and (both := kept(own) & names): raise SystemExit(f"{own.name} and {other} both keep me.{' and me.'.join(both)}, so each changes that of the other: give one of them another name")
-  for law, plant in laws.items():
+  if why := kept.clashes(*(pathlib.Path(one).resolve() for one in kits.split())): raise SystemExit(why)
+  for law, plants in laws.items():
     law(Kit(*kits.split(), **words))
-    try: law(Kit(*kits.split(), plant=plant, **words))
-    except Exception: print(f"holds {law.__doc__}", flush=True)
-    else: blind += 1; print(f"BLIND {law.__name__}: it holds with {plant[1]!r} for {plant[0]!r} too", flush=True)
+    unseen = blind
+    for plant in plants if isinstance(plants, list) else [plants]:
+      try: law(Kit(*kits.split(), plant=plant, **words))
+      except Exception: continue
+      blind += 1; print(f"BLIND {law.__name__}: it holds with {plant[1]!r} for {plant[0]!r} too", flush=True)
+    if blind == unseen: print(f"holds {law.__doc__}", flush=True)
   if blind: sys.exit(1)
 
 if __name__ == "__main__":
