@@ -690,9 +690,10 @@ class Sheet(Page):
     if self.seen is None or those is not None: self.seen = self.found() if those is None else those
     those = [i for i in self.seen if i.name]
     return next((i for i in those if i.name == self.at), those[self.opens] if those else None)
-  def moves(self, by):
-    if one_ := self.here(): those = [i.name for i in self.seen if i.name]; self.at = those[max(0, min(those.index(one_.name) + by, len(those) - 1))]
-  def wheel(self, rows): self.moves(1 if rows > 0 else -1)
+  def moves(self, by, turns=False):
+    """To a row that many further, and with turns from the last one to the first."""
+    if one_ := self.here(): those = [i.name for i in self.seen if i.name]; to = those.index(one_.name) + by; self.at = those[to % len(those) if turns else max(0, min(to, len(those) - 1))]
+  def wheel(self, rows): self.moves(rows)
   def head(self):
     n = sum(bool(i.name) for i in self.seen or [])
     if self.over: return text((self.title or self.name, "bold"), (f"  {n} found" * bool(self.sought and n), "faint"), right=way_out(*self.counts()), cut=True)
@@ -742,7 +743,7 @@ class Sheet(Page):
     if f:
       steps = lambda by: setattr(f, "pick", (f.pick + by) % len(f.those))
       return [("enter", "take it" if f.those else "yes" if f.text is None else "save", self.takes), *[("up", "", lambda: steps(-1)), ("down", "", lambda: steps(1))] * bool(f.those), ("esc", "leave it", self.leaves), ("ctrl+c", "", self.leaves)]
-    return [(name, word_, f) for name, word_, f in (i.does if i else []) if len(name) > 1 or not self.sought] + [("up", "", lambda: self.moves(-1)), ("down", "", lambda: self.moves(1)), ("pageup", "", lambda: self.moves(-9)), ("pagedown", "", lambda: self.moves(9)), ("home", "", lambda: self.moves(-1 << 20)), ("end", "", lambda: self.moves(1 << 20)),
+    return [(name, word_, f) for name, word_, f in (i.does if i else []) if len(name) > 1 or not self.sought] + [("up", "", lambda: self.moves(-1, self.over)), ("down", "", lambda: self.moves(1, self.over)), ("pageup", "", lambda: self.moves(-9)), ("pagedown", "", lambda: self.moves(9)), ("home", "", lambda: self.moves(-1 << 20)), ("end", "", lambda: self.moves(1 << 20)),
       ("esc", "all" if self.sought else "close" if self.over else "back", self.ends), ("ctrl+c", "", self.ends)]
   def type(self, name, said):
     if not self.field: self.sought = edit_by(self.sought, len(self.sought), name, said)[0]

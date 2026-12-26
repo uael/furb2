@@ -523,6 +523,17 @@ def sought(hand):
   assert "2 lines more" in row and "kid" in row and "paint" not in h.page and any("accent" in h.finds("wall", n, look=True) for n in (0, 1)), h.page
   h.key("enter"); assert h.draft.startswith("Look at this:") and "Messages" not in h.page, (h.draft, h.page)
   h.key("esc"); h.key("ctrl+u"); h.key("ctrl+r"); assert "paint" in h.page, h.page
+@law((WINDOW, "to % len(those) if turns else ", ""), (WINDOW, "len(those) - 1))]\n  def wheel(self, rows): self.moves(rows)", "len(those) - 1))]\n  def wheel(self, rows): self.moves(1)"), (VIEWS, "44 if room_ >= 86 and one_.slash else", "44 if room_ >= 86 else"), (VIEWS, '*[("tab", "edit", one_.edits)] * bool(one_.edits)', ""))
+def edited(hand):
+  """In the list of all that he can do the arrow goes from the first row to the last and the wheel three rows on, a setting shows its value whole, and tab asks a command for the words that it can do without."""
+  h = hand(wide=150); h.settings = [{"key": "kits.x.wait", "title": "Ask again if a model is silent for", "type": "text", "value": "all of these four words", "default": "", "about": "So long"}]
+  h.state(commands=[{"name": "recap", "about": "What happened", "words": [{"name": "since", "type": "str", "must": False}], "kit": "x"}]); h.rests()
+  lit = lambda: h.own["one"]("Palette").here().name
+  h.key("ctrl+p"); h.rests(); first, those = lit(), [i.name for i in h.own["one"]("Palette").seen if i.name]
+  h.key("up"); assert lit() == those[-1] != first, lit(); h.key("down"); assert lit() == first, lit()
+  h.step(["wheel", "wheeldown", "tell sheet"]); assert lit() == those[3], lit()
+  h.types("silent"); h.rests(); assert "all of these four words" in h.page, h.page
+  h.key("esc"); h.types("recap"); h.key("tab"); h.types("noon"); h.key("enter"); h.rests(); assert "['recap']('noon')" in json.dumps(h.said), (h.said, h.page)
 
 @law((WINDOW, 'if v.type(name, said) is not False or v.name == "Input": return', 'v.type(name, said); return'))
 def menus(hand):

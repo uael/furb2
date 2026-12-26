@@ -489,15 +489,16 @@ def deeds(below):
   stands_, own_ = dict(zip(("model", "effort"), model_now())), {name for sort, name in doors if sort == "command"}
   every = sorted(all_commands(), key=lambda c: (c["name"] not in own_, FIRST.index(c["name"]) if c["name"] in FIRST else 99, c.get("kit") or "furb", c["name"]))
   for c in every:
-    made.append(deed(phrase(c["about"]), lambda c=c: begins_command(c, "Palette"), f"/{c['name']}", c["about"], key_for(c["name"]), "Here" if c["name"] in own_ else "More", stands_.get(c["name"], "")))
+    made.append(deed(phrase(c["about"]), lambda c=c: begins_command(c, "Palette"), f"/{c['name']}", c["about"], key_for(c["name"]), "Here" if c["name"] in own_ else "More", stands_.get(c["name"], ""), edits=c["words"] and (lambda c=c: show_view("Words", of=c, was="Palette"))))  # tab asks for the words that it can do without
     if c["name"] == "cd": made.append(deed("Hide the sidebar" if breadth() else "Show the sidebar", lambda: doors["key", "ctrl+b"][-1][1](), about="Sessions, accounts and context", key="⌃B"))
+  made.append(deed("Write in your own editor", lambda: do("editor", whole()), about="Opens your message in $EDITOR, and takes it back once you save and close", key="⌃G"))
   if place.key: made.insert(len(questions()), deed("Go to the latest message", lambda: doors["key", "ctrl+end"][-1][1](), about="The newest message and work", key=keyed("ctrl+end")))
   others = [deed(called(s), lambda s=s: goes_to(s["id"]), about=f"Session in {homed(s['folder'])}   {doing(s)}", group="Sessions", now_=HOW.get(s["does"], ""), says="open", sign=sign(s)) for s in stands.values() if s["id"] != view.id and s["does"] != "ended"]
   at = next((n for n, one_ in enumerate(made) if one_.group == "More"), len(made))
   return [*made[:at], *others, *made[at:]]
-def deed(name, does, slash="", about="", key="", group="Here", now_="", says="run", sign=None):
+def deed(name, does, slash="", about="", key="", group="Here", now_="", says="run", sign=None, edits=None):
   """One thing that he can do, as the list of ctrl+p shows it. A kit adds its own: draws("deeds")(lambda below: [*below, deed("Review the changes", review, key="f5")])."""
-  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, says=says, sign=sign, lit=set())
+  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, says=says, sign=sign, edits=edits, lit=set())
 def fits_word(word_, one_):
   """How well a word that he typed fits a thing, 0 for best, with the places in its name that fit. None when it does not."""
   low, own_ = one_.name.lower(), re.escape(word_)
@@ -548,13 +549,13 @@ class Palette(Sheet):
       lit = (one_.slash or one_.name) == at
       if one_.group != group: group = one_.group; made.append(item("", (group, "warn" if group == "Waits for you" else "dim")))
       sign_ = 2 * bool(one_.sign)
-      wide = (44 if room_ >= 86 else room_ - slashes - 11) - 2 - sign_
+      wide = (44 if room_ >= 86 and one_.slash else room_ - slashes * bool(one_.slash) - 11) - 2 - sign_  # with no command its value takes that room
       now_ = short(one_.now, max(6, wide - len(one_.name) - 2)) if one_.now else ""
       name_ = lettered(short(one_.name, wide - (len(now_) + 2) * bool(now_)), one_.lit, "", "") + [(f"  {now_}", "" if lit else "dim")] * bool(now_)
       slash_ = one_.slash + " " * (slashes - len(one_.slash))
-      left = [*([one_.sign] if one_.sign else []), *name_, *([(" " * max(1, 42 - sign_ - measured(name_)), ""), (slash_, "" if lit else "faint")] if room_ >= 86 else [])]
+      left = [*([one_.sign] if one_.sign else []), *name_, *([(" " * max(1, 42 - sign_ - measured(name_)), ""), (slash_, "" if lit else "faint")] if room_ >= 86 and one_.slash else [])]
       does_ = lambda one_=one_: (setattr(keys, "on", ""), one_.does())
-      made.append(item(one_.slash or one_.name, left, [*[(slash_, "" if lit else "faint")] * (room_ < 86), (f"{one_.key:>7}", "" if lit else "faint")], [("enter", one_.says, does_)], said=one_.about))
+      made.append(item(one_.slash or one_.name, left, [*[(slash_, "" if lit else "faint")] * (room_ < 86 and bool(one_.slash)), (f"{one_.key:>7}", "" if lit else "faint")], [("enter", one_.says, does_), *[("tab", "edit", one_.edits)] * bool(one_.edits)], said=one_.about))
     return made
 THINKS = {"none": "Answers at once with no thought", "minimal": "Hardly thinks, answers soonest", "low": "Thinks little, answers soon", "medium": "Thinks a while, takes longer", "high": "Thinks hard, takes long", "xhigh": "Thinks harder, takes much longer", "max": "Thinks all it can, slowest of all"}
 class Words(Sheet):
