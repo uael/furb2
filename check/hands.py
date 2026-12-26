@@ -9,7 +9,7 @@ import ast, builtins, functools, itertools, json, os, pathlib, sys, time, tomlli
 
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
-INPUT, VIEWS, PARTS, WINDOW, WORK = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work"))
+INPUT, VIEWS, PARTS, WINDOW, WORK, SIDE = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work", "side"))
 CHOOSE, CONTEXT = "kits/choose/window.py", f"{WIDGETS}/context.py"
 LAWS, compiles = [], builtins.compile
 kept = functools.lru_cache(None)(compiles)  # each hand reads the same texts, but for the one that a fault changed
@@ -90,6 +90,7 @@ class Hand:
   def stands(self, name, **words):
     self.sessions[name] = {"id": name, "name": name, "project": "p", "folder": "/home/ada/room", "top": "/home/ada/room", "by": "@ada", "does": "rests", "why": "", "since": self.now, "born": self.now, "last": self.now, "first": "", "said": None, "question": "", "model": "opus/high", "used": 1000, "cached": 0,
       "window": 200000, "cost": 0.0, "cwd": "/home/ada/room", "runs": [], "asks": [], "owes": [], "held": [], "clock": None, "commands": [], "row": 0, "read": 1 << 30, "unread": [], "cuts": []} | words
+  def knows(self): self.step(["told", {"sessions": [self.brief(name) for name in self.sessions]}])
   def brief(self, name): return {k: v for k, v in self.sessions[name].items() if k not in ("cwd", "runs", "asks", "owes", "held", "clock", "commands", "row", "read", "unread", "cuts")}
   def state(self, name="main", **words):
     """How a session stands from now on."""
@@ -556,5 +557,60 @@ def narrow(hand):
   h.types("tax"); h.rests(); assert "def tax" in h.page and "Repair the total" not in h.page, h.page
   h.key("esc"); h.rests(); assert "Repair the total" in h.page, h.page
   h.key("esc"); h.rests(); assert "Kind" not in h.page, h.page
+
+# The side.
+
+@law((SIDE, "return [x for x in those if needs(x[0])] +", "return"), (SIDE, 'aside.first += 1 if rows > 0 else -1\n@wheel("changed")', 'pass\n@wheel("changed")'), (SIDE, "if s[\"id\"] in opened: rows +=", "if 0: rows +="))
+def crowd(hand):
+  """Of many agents who needs him keeps a row, then those that work. One row counts the rest and opens them in place, where the wheel turns the list."""
+  h = hand(); h.stands("red-door", by="main", does="asks", question="Which port?", since=h.now - 900)
+  for n in range(40): h.stands(f"kid-{n:02}", by="main", does="works" if n in (3, 4) else "rests", since=h.now - 900)
+  h.knows(); h.rests()
+  assert "red-door" in h.page and "kid-03" in h.page and "38 more" in h.page and "kid-20" not in h.page, h.page
+  h.press("38 more"); assert "kid-00" in h.page and "kid-39" not in h.page and "red-door" in h.page, h.page
+  for _ in range(40): h.step(["wheel", "wheeldown", "side"])
+  assert "kid-39" in h.page and "red-door" not in h.page, h.page
+
+@law((SIDE, "if closed and s is not own and not needs(s) and not must: continue", "if 0: continue"), (SIDE, "def needs(s): return ", "def needs(s): return 0 and "))
+def folds(hand):
+  """A press on a project folds its sessions, and one that needs him stays in sight. The next press opens it."""
+  h = hand()
+  for name in ("prices", "checkout"): h.stands(name, project="shop", top="/home/ada/shop", folder="/home/ada/shop", since=h.now - 900)
+  h.knows(); h.rests(); assert "prices" in h.page, h.page
+  h.press("shop"); assert "prices" not in h.page and "checkout" not in h.page and "shop" in h.page, h.page
+  h.state("prices", does="asks", question="Which one?"); h.rests(); assert "prices" in h.page and "checkout" not in h.page, h.page
+  h.press("shop"); assert "checkout" in h.page, h.page
+
+@law((SIDE, "right=tools if pointed() == id else", "right="), (SIDE, 'said = [called(s), s.get("model") or "no model", ', "said = [called(s), "), (SIDE, "if me.now - aside.left >= 0.3: aside.id = \"\"", "if 0: pass"))
+def pointed(hand):
+  """The pointer on a session tells its model and who began it, and brings a sign for a new name and one that puts it away, which go again behind it."""
+  h = hand(wide=160); h.stands("kid", by="main", since=h.now - 900, model="swift/low", first="Paint the door"); h.knows(); h.rests()
+  h.step(["rest", "near kid", 5, 5]); assert "¶" in h.page and "swift/low" in h.page and "main began it" in h.page and "Paint the door" in h.page, h.page
+  h.step(["rest", "", 50, 20]); assert "¶" in h.page, h.page
+  h.rests(); assert "¶" not in h.page, h.page
+  h.step(["rest", "near kid", 5, 5]); h.press("×"); assert h.of("end")[-1]["in"] == "kid", h.said
+
+@law((SIDE, 'else: show_view("Beside")', "else: pass"), (SIDE, 'setattr(self, "about", other)', "None"), (SIDE, "strikes_at(self.at)), (\"up\"", "None), (\"up\""))
+def sheet(hand):
+  """In a narrow window one key opens the sessions over the page, the arrows and enter go to one, and tab turns to what is used up."""
+  h = hand(wide=70); h.stands("kid", since=h.now - 900); h.knows(); h.rests(); assert "Sessions" not in h.page, h.page
+  h.key("ctrl+b"); assert "Usage" in h.page and "kid" in h.page, h.page
+  h.key("tab"); assert "Context" in h.page and "kid" not in h.page, h.page
+  h.key("tab", "up", "enter"); h.rests(); assert "Usage" not in h.page and "to kid" in h.page, (h.did[-3:], h.page)
+
+@law((SIDE, "right=counts(*map(sum, zip(*files_.values()))), cut=True", "cut=True"), (SIDE, "else: aside.files, aside.file = not aside.files, 0", "else: pass"))
+def altered(hand):
+  """The files that changed say in their head how many lines came and went in all, and a press there shows each one."""
+  h = hand()
+  for n in range(8): one = h.begins("write", f"/home/ada/room/part-{n}.md"); h.ends(one, lines=n, gone=1)
+  h.rests(); assert "8 files" in h.page and "+28 −8" in h.page and "part-7.md" in h.page and "part-0.md" not in h.page, h.page
+  h.press("Changed"); assert "part-0.md" in h.page, h.page
+
+@law((SIDE, 'if p.line["do"] == "say": aside.said', "if 0: aside.said"), (SIDE, "else wrote + 2", "else began"))
+def at_once(hand):
+  """The session to which he just wrote is at work in the side from that key on, before the daemon says so."""
+  h = hand(); h.state(first="Paint"); h.rests(5); h.deaf = True; turns = lambda: [row for row in drawn(h.tree) if any(p[2].startswith("accent turns") for p in row) and any("main" in p[0] for p in row)]
+  assert not turns(), h.page
+  h.sends("Go"); assert turns(), h.page
 
 if __name__ == "__main__": prove()

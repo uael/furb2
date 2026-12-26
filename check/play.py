@@ -301,8 +301,9 @@ class World:
         if verb == "drag": self.face.put(f"\x1b[<0;{x - half};{y}M\x1b[<32;{x};{y}M\x1b[<32;{x - half + len(rest) - 1};{y}M\x1b[<0;{x - half + len(rest) - 1};{y}m")
         else: self.face.put(f"\x1b[<35;{x};{y}M" if verb == "point" else f"\x1b[<{by};{x};{y}M\x1b[<{by};{x};{y}m")
       case "wheel":
-        way, times = rest.split()
-        self.face.put(f"\x1b[<{64 + (way == 'down')};{self.face.wide // 3};{self.face.high // 2}M" * int(times))
+        way, times, *over = rest.split(" ", 2)
+        x, y = self.until(lambda: self.face.at(over[0]), seconds, f"nothing to turn: {over[0]}") if over else (self.face.wide // 3, self.face.high // 2)
+        self.face.put(f"\x1b[<{64 + (way == 'down')};{x};{y}M" * int(times))
       case "size": self.face.size(rest)
       case "say" | "run" | "do":
         self.face = self.link

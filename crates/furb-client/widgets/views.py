@@ -8,125 +8,6 @@ def _(name):
   if (i := v.here()) and i.name == name and i.does: i.does[0][2]()
 press("field", tip="click to choose it")(lambda n: holder().takes(int(n)))
 
-# Beside the talk.
-
-def breadth():
-  """How wide the side is, or 0 when the window has no room for it or he hid it."""
-  return next((wide for least, wide in ((180, 48), (140, 40), (110, 34)) if me.wide >= least), 0) if view.id and me.notes.get("side") is not False else 0
-def bar(parts, wide, of=1.0):
-  """Shares of one whole as a line, each as (share, look), and what is left of it. A cell looks as the share at its middle, so many small ones make it no longer."""
-  ends = [*itertools.accumulate(share for share, _ in parts)]
-  all_ = ends[-1] if ends else 0
-  full = min(wide, max(round(all_ / (of or 1) * wide), int(all_ > 0)))
-  looks = [next(look_ for end, (_, look_) in zip(ends, parts) if (n + 0.5) * all_ < end * full) for n in range(full)]
-  return [*[("━" * len([*some]), look_) for look_, some in itertools.groupby(looks)], ("━" * (wide - full), "line")]
-def called(s): return s.get("name") or short(s.get("first", ""), 40) or "a new session"
-def near():
-  """The sessions of this project that are open, each below the one that began it, the newest first."""
-  own, pins = stands.get(view.id, {}).get("project"), me.notes.get("pins") or []
-  those = sorted((s for s in stands.values() if s.get("does") != "ended" and s.get("project") == own), key=lambda s: (s["id"] not in pins, -s.get("born", 0)))
-  names = {s["id"] for s in those}
-  def below(of, deep): return [x for s in those if (s["by"] if s["by"] in names else "") == of for x in ((s, deep), *below(s["id"], deep + 1))] if deep < 9 else []
-  return below("", 0)
-def ranked(s):
-  """Where it stands in a list: what he pinned first, then what asks him, then what works, then the newest."""
-  return s["id"] not in (me.notes.get("pins") or []), {"asks": 0, "halted": 0, "works": 1, "opens": 1, "waits": 1}.get(s["does"], 2), -s.get("last", 0)
-def afar():
-  """The open sessions of his other projects, without the agents that those began, but for one that asks him."""
-  own = stands.get(view.id, {}).get("project")
-  return sorted((s for s in stands.values() if s.get("does") != "ended" and s.get("project") != own and (s["by"] not in stands or s["does"] == "asks")), key=ranked)
-def unread(s):
-  """Whether it said something that he has not seen, in a session that he began or where he looked before."""
-  said = s.get("said") or {}
-  return said.get("who") not in (None, me.who) and said["at"] > me.notes.get(f"seen.{s['id']}", 0 if s["by"] == me.who else me.now)
-@on("state", "sessions", "view", "focused")
-def _(*_):
-  """What stands before him is read, in each window of his and also after a restart."""
-  at = (stands.get(view.id, {}).get("said") or {}).get("at", 0)
-  if me.focused and at > me.notes.get(f"seen.{view.id}", 0): note(f"seen.{view.id}", at)
-def sign(s):
-  """How a session stands, as one sign."""
-  match s.get("does"):
-    case "asks" | "paused" as does: return icon(does)
-    case "halted": return icon("stuck")
-    case "works" | "opens": return f"{spin()} ", "accent turns aside"
-    case "waits": return "· ", "accent aside"
-  return icon("unread") if unread(s) else ("  ", "")
-def doing(s):
-  """What a session does, in a few words."""
-  if s["does"] == "opens": return f"opens {s.get('why', '')}"
-  return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(bared(s.get("why", "")), 60) if s["does"] in ("halted", "waits") else ""
-QUIET = 1200  # seconds with no row, from which on what works has a mark
-def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") or s["does"] == "opens" else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks") and me.now - s["since"] < 86400 else clock(s["since"])
-draws("session", "elsewhere", "model")(lambda below, *x: [])  # kits put theirs into these lists
-def session_row(s, deep=0):
-  """One row of the list of sessions: how it stands, its name, what it does and since when."""
-  if s["does"] in ("works", "waits", "asks", "opens"): again(1 - me.now % 1)
-  return text((called(s), "bold" if s["id"] == view.id else "" if s["does"] != "rests" or unread(s) else "dim"), *show("session", s), (f"  {top_of(s).rpartition('/')[2]}" * (s.get("project") != stands.get(view.id, {}).get("project")), "faint"), (f"  {doing(s)}", "faint"), lead=[("  " * deep, ""), sign(s)], right=(f"  {since(s)}", "warn" if since(s)[:5] == "quiet" else "faint"), cut=True, on=f"goes {s['id']}", fill="quiet" if s["id"] == view.id else "")
-def counted(those):
-  """How many ask him, work and are held, for the head of a list. One that waits for its own command works, since he has nothing to do there."""
-  some = lambda *of: sum(s["does"] in of for s in those)
-  asks_, new, work_, held_ = some("asks"), sum(map(unread, those)), some("works", "opens", "waits"), some("paused", "halted")
-  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {new} unread" * bool(new), "accent"), *([("  ", ""), *shine(f"{work_} working")] if work_ else []), (f"  {held_} paused" * bool(held_), "warn")]
-@draws("sessions")
-def _(below, wide):
-  """The sessions of this project, then those of his others. How many work, wait and ask him stands in the head, and those that are paused elsewhere are one row."""
-  those, others, fit = near(), afar(), max(4, me.height - (42 if reads.open else 22))
-  awake = [s for s in others if s["does"] != "paused"]
-  all_, held_ = len(those) + len(awake), len(others) - len(awake)
-  head = text(("Sessions", "bold"), *counted([*[s for s, _ in those], *awake]), right=(keyed("ctrl+b"), "faint", "key ctrl+b"), cut=True, on="view sessions")
-  if len(those) > fit: those = [x for n, x in enumerate(those) if x[0]["does"] != "rests" or x[0]["id"] == view.id or n < fit // 2][:fit]
-  awake = awake[:max(3, fit - len(those))]
-  more = all_ - len(those) - len(awake)
-  return column(head, *[session_row(s, deep) for s, deep in those], *map(session_row, awake), text((f"  {more} more", "faint"), on="view sessions") if more else None, text((f"{held_} paused", "dim"), lead=icon("paused"), on="view sessions") if held_ else None)
-@draws("work")
-def _(below, wide):
-  """What this session changed, each file once. A kit puts its own under it."""
-  files_ = {}
-  for a in view.talk.acts.values():
-    if a.kind != "write" or not a.end or a.error or not a.words: continue
-    more, less, _ = files_.get(str(a.words[0]), (0, 0, 0))
-    files_[str(a.words[0])] = more + (a.lines or 0), less + (a.gone or 0), a.row
-  if not files_: return None
-  last = sorted(files_, key=lambda path: -files_[path][2])
-  counts = lambda path: [("  ", ""), (f"+{files_[path][0]}", "good"), (f" −{files_[path][1]}" * bool(files_[path][1]), "bad")]
-  return column("", text(("Changed", "bold"), (f"  {many(len(files_), 'file')}", "dim")), *[text(*named(tailed(untemp(inside(path)), wide - 4 - measured(counts(path))), lit=True), right=counts(path), cut=True, on=f"file {path}") for path in last[:6]], text((f"  {len(last) - 6} more", "faint")) if len(last) > 6 else None)
-@draws("accounts")
-def _(below, wide):
-  """What each account has left, by the limit that comes first."""
-  those = [(a, max(a.get("limits") or [], key=lambda one_: one_[1], default=None), show("account", a)) for a in me.accounts]
-  silent = {}
-  for a, most, says in those:
-    if says and not most: silent.setdefault(str(says), (says, []))[1].append(a["name"])
-  those = [(a["name"], most, says) for a, most, says in those if most] + [(names_[0] if len(names_) == 1 else many(len(names_), "account"), None, says) for says, names_ in silent.values()]
-  if not those: return None
-  first = min(max(len(name) for name, *_ in those), wide // 3)
-  over = 2 + max((len(clock(most[2])) for _, most, _ in those if most and most[2]), default=-2)  # when it opens again
-  if wide - first - 8 - over < 5: over = 0
-  line = wide - first - 8 - over
-  def left_(most, says):
-    if not most: return text(says)
-    _, share, until = most
-    return text(*(bar([(share, "bad" if share >= 1 else "warn" if share > 0.8 else "accent")], line) if line > 3 else []), right=[(f"  {clock(until)}" if until and (over or share > 0.8) else "", "faint"), (f"{min(share, 1):>6.0%}", "warn" if share > 0.8 else "dim")], cut=True)
-  return column(text(("Accounts", "bold"), right=("resets  used" if over else "used", "faint")), *[row(text(short(name, first), w=first + 2), left_(most, says)) for name, most, says in those], "")
-@draws("side")
-def _(below):
-  """What stands at the right of a wide window."""
-  if not (wide := breadth()): return None
-  inner = breadth() - 4
-  context, accounts_ = show("filling", inner), show("accounts", inner)
-  above_ = [show("sessions", inner), show("work", inner)]
-  room_ = lambda *those: me.height > sum(tall(x, inner) for x in those if x)
-  if not room_(*above_, accounts_, context): above_ = above_[:1]  # an open context needs the height
-  if not room_(*above_, accounts_, context): accounts_ = None
-  return column(*above_, column(grow=True), accounts_, context, w=wide, left=2, inset=2)
-@key("ctrl+b")
-def _():
-  """Show or hide what stands beside the talk."""
-  if me.wide >= 110: note("side", me.notes.get("side") is False)
-  elif keys.on == "Sessions": keys.on = ""
-  else: show_view("Sessions")
-
 # The sessions.
 
 def renames(s):
@@ -154,8 +35,10 @@ def acts_on(s, chosen=()):
   return [("enter", "open", lambda: (setattr(keys, "on", ""), goes_to(s["id"]))), *[("ctrl+r", "rename", lambda: renames(s))] * (not some),
     *[("ctrl+k", ("go on" if held_ else "pause") + some, lambda: [run("resume()" if held_ else "pause()", one_["id"]) for one_ in open_]), ("ctrl+e", "archive" + some, lambda: [send("end", one_["id"]) for one_ in open_])] * bool(open_),
     ("ctrl+t", ("unpin" if s["id"] in (me.notes.get("pins") or []) else "pin") + some, lambda: pins_(those)), ("ctrl+g", "group" + some, lambda: groups_(those)), ("ctrl+x", "remove" + some, lambda: removes(those))]
-@menu("goes")
-def _(name): return [(what, f) for _, what, f in acts_on(next(s for s in stands.values() if name in (s["id"], s["name"])))]
+@menu("goes", "near")
+def _(name):
+  s = next(s for s in stands.values() if name in (s["id"], s["name"]))
+  return [*[(what, f) for _, what, f in acts_on(s)], ("new session there", lambda: begins_in(top_of(s)))]
 def top_of(s): return str(s.get("top") or s["folder"])
 def every_session():
   """Those of all projects, the archived too."""

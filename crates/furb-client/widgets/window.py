@@ -388,6 +388,7 @@ def draws(*names): return bring("draws", *names)
 def press(*names, tip=""): return bring("press", *names, tip=tip)
 def key(*names): return bring("key", *names)
 def menu(*names): return bring("menu", *names)
+def wheel(*names): return bring("wheel", *names)  # f(rows) turns what bears this name while the pointer is on it. False lets the talk have it
 def on(*kinds): return bring("on", *kinds)
 def completes(*kinds): return bring("completes", *kinds)
 def command(f): return bring("command", f.__name__.strip("_"))(f)
@@ -1199,7 +1200,7 @@ def receive(kind, *x):
     case ["rest", name, *at]: me.rests, me.rests_at = name, at
     case ["wheel", name, on_]:
       rows, v = -3 if name == "wheelup" else 3, holder()
-      if not (v.room and v.wheel(rows) is not False) and not any(v.stands() and v.name == on_.removeprefix("tell ").split(" ")[0] and v.wheel(rows) is not False for v in views()): strikes(name)
+      if not (v.room and v.wheel(rows) is not False) and not any(v.stands() and v.name == on_.removeprefix("tell ").split(" ")[0] and v.wheel(rows) is not False for v in views()) and not any(guarded(kit, name, f, rows) is not False for kit, f, _ in reversed(doors.get(("wheel", on_.removeprefix("tell ").split(" ")[0]), []))): strikes(name)
     case ["goes"]:
       keeps_state()
       if (me.unkept or not me.linked) and (left := show("left")): do("act", {"leaves": left})  # it stands in his terminal then

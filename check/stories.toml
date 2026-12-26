@@ -572,6 +572,18 @@ see asked again at
 see/40 It goes on after'''
 
 [work-in-sight]
+changed = '''client window 9 | The files that changed say in their head how many lines came and went in all, and a press there shows each of many
+model for n in range(8): await write(f"part-{n}.md", "one" + chr(10) + "two" + chr(10))\nsay("all are written")
+open 150x40
+send Go
+see all are written
+see Changed  8 files
+see +16
+gone part-0.md
+press 8 files
+see part-0.md
+menu part-0.md
+see copy its path'''
 one-row = '''client window 2 | All work between two answers is one row that says what it was for, and one that failed leads to the program that went on
 model # Look around\nprint(await bash("echo one"))
 model # Prove it\nawait bash("sh test.sh")
@@ -1700,9 +1712,11 @@ size 70x28
 see / commands
 gone after the work
 key ctrl+b
-see Search sessions
+see Usage
+key tab
+see Context
 key ctrl+b
-gone Search sessions
+gone Usage
 size 70x55
 key f4
 see tokens
@@ -1876,6 +1890,38 @@ gone step 1'''
 [dictates]
 
 [sessions]
+folds = '''client window 9 | Each project stands over its sessions, and a press on its name folds them and opens them again, in his next window too
+$ mkdir -p ../shop && cd ../shop && furb begin prices && furb begin checkout
+open 150x50
+see prices
+see checkout
+press shop
+gone prices
+gone checkout
+open 150x50
+see shop
+gone prices
+press shop
+see prices'''
+signs = '''client window 9 | The pointer on a session tells its model and who began it, and gives signs at the end of its row to rename it and to put it away
+begin two
+say Hi
+see/20 heard: Hi
+open 150x40
+see two
+gone began it
+point two
+see you began it
+see ¶
+press ¶
+see A new name for two
+key esc
+gone A new name
+key esc
+gone new session
+point two
+press ×
+gone two'''
 new = '''client window 3 | /new begins another session in the same folder and opens it, and the one that he leaves keeps all that it had
 open
 send Remember blue
@@ -2006,6 +2052,8 @@ send First here
 see heard: First here
 begin blue moon
 in blue moon: say The red door
+$ sleep 1; furb log "blue moon"
+see heard: The red door
 window 1
 see blue moon
 menu blue moon
@@ -2022,7 +2070,7 @@ open 120x40
 send First here
 see heard: First here
 key ctrl+n
-see Say what you want
+see What shall we do
 send Over here
 see heard: Over here
 key esc
@@ -2034,8 +2082,7 @@ send /sessions
 see Search sessions
 type moon
 key ctrl+n
-see Say what you want
-see /far'''
+see What shall we do in far'''
 ends = '''core real 5 | A session that he ends leaves no command and nobody who waits for it, and a word opens it again with all that it knew
 begin two
 in two: run kept = 41\nbash('sleep 77.3')
@@ -2586,6 +2633,19 @@ see heard: Fresh
 unread Hello'''
 
 [many-agents]
+crowd = '''client window 5 | Of many agents one row counts those at rest and opens them in place, and the wheel turns the list
+model [await call("furb", {"do": "begin", "name": f"kid-{n:02}", "folder": me.cwd}) for n in range(40)]\nsay("all are there")
+open 150x40
+send Go
+see/30 all are there
+see/20 40 more
+gone kid-39
+press 40 more
+see kid-39
+gone kid-00
+wheel down 30 kid-39
+see kid-00
+gone kid-39'''
 unready = '''engine real 7 | When the program that prepares a new agent fails, that agent ends and is asked nothing, and who began it reads why
 run await consult(bool, "Is it red?", start_agent("judge", first="1/0"))
 see its first program failed

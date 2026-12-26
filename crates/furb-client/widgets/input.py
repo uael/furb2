@@ -747,7 +747,3 @@ def closes(code_=""):
 press("file", tip="click to open it")(lambda path: do("open", path))
 press("link", tip="click to open it")(lambda url: do("open", url))
 press("clip", tip="click to copy it")(lambda said: copy(said))
-@press("goes", tip="click to go there")
-def _(name):
-  """Another session, by its id or its name."""
-  if to := next((s["id"] for s in stands.values() if name in (s["id"], s["name"])), None): goes_to(to)
