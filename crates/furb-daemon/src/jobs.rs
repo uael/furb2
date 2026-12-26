@@ -172,9 +172,9 @@ impl Job {
     }
     let first = if model.is_empty() { self.site.offers().first } else { String::new() };
     let why = if model.is_empty() {
-      "No model yet: /login signs in, and /kits turns on what asks one".to_owned()
+      "/login signs in, and /kits turns on what asks a model. None is here yet".to_owned()
     } else if self.site.provider(&self.info, model).is_err() {
-      format!("No kit that is on asks {model}: /kits turns one on, /model takes another")
+      format!("/kits turns one on, /model takes another. No kit that is on asks {model}")
     } else {
       return true;
     };
