@@ -1,6 +1,6 @@
 # What a person has in furb. One story: who holds it, how it is played, at which step of his first hour he meets it (9 is later), what he has, and below that its play.
 # check/play.py says what a step is and plays one, check/wall.py plays all: a story is red until its play ran green on the real program, and nobody calls one green by word.
-# real = the real program with a scripted model and kills, window = the real window, engine = random orders of the engine too, year = a year of one agent in one run, model = a real model, count = a number, eye = a person looks.
+# real = the real program with a scripted model and kills, window = the real window, wire = the real program with a stand-in for the service of a model, whose cache and clock a play can see and move, engine = random orders of the engine too, year = a year of one agent in one run, model = a real model, count = a number, eye = a person looks.
 # Who holds a story stands in the table of AGENTS.md, and any other name is a kit outside. An owner who sees a play that is wrong, or has a smaller one, tells dx.
 
 [work-day]
@@ -3606,6 +3606,143 @@ see all, lines
 gone ABOVE
 $ uv run -q --no-project -p 3.14 python -B check/test_bounds.py
 see exit 0'''
+account = '''providers wire 9 | An account that is full in the middle of his work is followed by the next one. That writes the past once, and all after it is read
+service first second
+answers run seq -f 'row %g of the stock' 2000
+answers says It counts 2000 rows.
+say How many rows are there?
+see/20 It counts 2000 rows
+grows
+service full first 2 h
+answers run seq -f 'label %g' 900
+answers says There are 900 labels.
+say And labels?
+see/20 There are 900 labels
+anew 1 because account
+answers run seq -f 'shelf %g' 90
+answers says There are 90 shelves.
+service free first
+passes 2 min
+say And shelves?
+see/20 There are 90 shelves
+grows'''
+rest = '''providers wire 9 | After a short break nothing is paid twice, and after a long one the past is written once
+service first
+answers run seq -f 'row %g of the stock' 2000
+answers says It counts 2000 rows.
+say How many rows are there?
+see/20 It counts 2000 rows
+passes 12 min
+answers says There are 90 shelves.
+say And shelves?
+see/20 There are 90 shelves
+grows
+passes 40 min
+answers says There are 9 doors.
+say And doors?
+see/20 There are 9 doors
+anew 1 because rest'''
+night = '''providers wire 9 | A long talk that he leaves is made short while the service still holds it, so the morning begins with little
+service first
+set kits.compact.rest 10000
+answers run seq -f 'row %g of the stock' 2000
+answers says It counts 2000 rows.
+say How many rows are there?
+see/20 It counts 2000 rows
+grows
+answers shorter The stock has 2000 rows.
+passes 20 min
+see/20 The stock has 2000 rows
+grows'''
+shorter = '''providers wire 9 | A past that he makes short is read once more to choose what stays, and only what stays is written
+service first
+answers run seq -f 'row %g of the stock' 2000
+answers says It counts 2000 rows.
+say How many rows are there?
+see/20 It counts 2000 rows
+grows
+answers shorter The stock has 2000 rows.
+answers says There are 9 doors.
+run compact()
+see/20 The stock has 2000 rows
+say And doors?
+see/20 There are 9 doors
+anew 1 because shorter
+spends read 95 of 100
+answers says There are 8 windows.
+say And windows?
+see/20 There are 8 windows
+grows'''
+restart = '''providers wire 9 | A daemon that dies between two words and in the middle of a reply costs nothing twice
+service first
+answers run seq -f 'row %g of the stock' 2000
+answers says It counts 2000 rows.
+say How many rows are there?
+see/20 It counts 2000 rows
+kill daemon
+answers slow 20 s run seq -f 'label %g' 900
+answers says There are 900 labels.
+say And labels?
+see/20 seq -f 'label
+kill daemon
+passes 30 s
+see/30 There are 900 labels
+grows'''
+cut = '''providers wire 9 | A reply that breaks off in the middle of its program is gone on with, and the past before it is read
+service first
+answers run seq -f 'row %g of the stock' 2000
+answers cut run seq -f 'label %g' 900 then run seq -f 'door %g' 9
+answers says There are 900 labels.
+say How many labels are there?
+see/20 There are 900 labels
+grows
+answers says There are 8 windows.
+say And windows?
+see/20 There are 8 windows
+grows'''
+busy = '''providers wire 9 | A service that is busy is asked again, and what it holds is read
+service first
+answers run seq -f 'row %g of the stock' 2000
+answers busy
+answers says It counts 2000 rows.
+say How many rows are there?
+see/40 It counts 2000 rows
+grows'''
+copies = '''providers wire 9 | Two copies of an agent begin with its past, which the service holds already
+service first
+answers run seq -f 'row %g of the stock' 2000
+answers says It counts 2000 rows.
+say How many rows are there?
+see/20 It counts 2000 rows
+answers copies second: Count the doors + copies third: Count the windows
+answers returns there are 9
+answers returns there are 9
+answers says Both are counted.
+say Count the doors and the windows side by side.
+see/30 Both are counted
+grows
+spends read 80 of 100'''
+second-agent = '''providers wire 9 | A new agent reads what the one before it in the same folder has written into the cache
+service first
+file AGENTS.md rules of the till
+$ for n in $(seq 900); do echo "Rule $n: a shelf of the till bears a label of its own"; done >> AGENTS.md
+answers begins second: Count the doors
+answers returns there are 9
+answers says They are counted.
+say Let another one count the doors.
+see/30 They are counted
+grows
+spends read 60 of 100'''
+once = '''providers wire 9 | One message asks the model once, also when the daemon dies in the middle of its answer
+service first
+answers slow 20 s run seq 3 then says There are three.
+say How many are there?
+see/20 await bash("seq 3"
+kill daemon
+passes 30 s
+see/30 There are three
+wait 2
+spends 1 request'''
 
 [makes-it-his]
 together = '''dx all 7 | All kits that stand here serve one session at once, and none breaks what another one does

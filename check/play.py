@@ -18,10 +18,12 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
   file PATH TEXT, wait 1, kill daemon, kill window, kill all as a machine that goes down, kills 9 of the daemon by chance while the play goes on
   walk 150 7            so many keys, presses, words and sizes of chance, by a seed: the window lives, and at the end it takes a word
 After `kill daemon` the link of the play starts the next one at once. `kill link` cuts that first, for what needs none, as a damaged file, until a step speaks again.
+The steps of the way `wire` stand in the head of check/service.py: what the service of a model answers, what time goes by, and what the cache costs.
 Wait for what shows that it is so, never for a time: a session reads its kits before its first reply, so after `wait 1` on a full machine the second message joins the first, and the play judges something else.
 $P is the folder of the project and $R that of furb. The play of the way `count` runs there, with the home of who runs it. In one of the way `all` each kit is on, also those beside the tree. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
 """
 import base64, concurrent.futures, contextlib, difflib, fcntl, functools, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
+import service
 
 root = pathlib.Path(__file__).resolve().parents[1]
 FURB = pathlib.Path(os.environ.get("FURB_PLAYED") or root / ("furb" if (root / "furb").exists() else "target/debug/furb"))  # beside its texts, where it was installed. Not FURB, which each command of an agent has: that is the furb in which he works
@@ -217,6 +219,7 @@ class World:
     self.told, self.names, self.windows, self.face, self.link_, self.programs, self.daemon = [], [], [], None, None, 0, None
     self.lock = threading.Lock()
     if way == "model": (self.home / "furb.toml").write_text(pathlib.Path(os.environ["FURB_ACCOUNTS"]).expanduser().read_text())
+    self.service = way == "wire" and service.Service(self)
     if way == "count": self.folder, self.env = root, {**os.environ, "FURB_HOME": str(self.home)}  # else a kill in it begins a daemon in the home of who runs this
   @property
   def link(self):
@@ -366,6 +369,8 @@ class World:
       case "walk": self.walk(*map(int, rest.split()))
       case "kill": self.kill(rest or "daemon")
       case "kills": self.kills(int(rest))
+      case "service" | "answers" | "passes" | "grows" | "anew" | "spends":
+        if why := getattr(self.service, verb)(rest): raise Red(why)
       case "wait": time.sleep(float(rest))
       case _: raise Red(f"no such step: {line}")
   def walk(self, steps, seed):
