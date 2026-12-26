@@ -1,11 +1,11 @@
 r"""What makers do wrong, played: a stand-in for each service, and what ask.py makes of it. The check.py of a kit that brings a maker plays the same on it, once it stands in SMALL and BROUGHT.
 
-python3 -B kits/models/check.py [NAME ..]        each play below, or those that begin so. With --plant, or with no word, it breaks ask.py in one place after the other, and the play of that place has to see it
+python3 -B kits/models/check.py [NAME ..]        each play below, or those that begin so. With --plant beside the names, or with no word, it breaks ask.py in one place after the other, and the play of that place has to see it
 python3 -B kits/models/check.py home a="SCRIPT" b=    puts such accounts of the maker in check/maker into $FURB_HOME, for a play of the whole furb. The one with the name `login` is that of this machine
 
 A script has a line for each reply of its account, and with none left it writes say("NAME"). Behind `home` in a story `\n` ends a reply and `\\n` a line of its program. A statement runs only once the next line begins,
 so what has to have run before a cut stands above one more line and a pause: `text await bash("echo x >> ran")\\none = 1\\n | pause 1 | cut`. The steps of a reply stand between ` | `:
-  text CODE, thinks WORDS, words WORDS (beside a call), pause 2, told (how much is used), limit SECONDS [of that model alone], status 503 WORDS, refused, cut, torn"""
+  text CODE, thinks WORDS, words WORDS (beside a call), pause 2, told (how much is used), limit SECONDS [of that model alone], status 503 WORDS, refused, cut, torn, stray (a line that is no event)"""
 import base64, concurrent.futures, contextlib, fcntl, http.server, itertools, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 sys.dont_write_bytecode = True
 KIT = os.path.dirname(os.path.abspath(__file__))
@@ -21,7 +21,7 @@ def kept(old, new):
 
 
 def steps(plays, who, body, *more):
-  """The next reply of this account as its steps, each with its words: what was read from the cache and written comes before the first one."""
+  """The next reply of this account as its steps, each with its words: what was read from the cache of this model, the first of `more`, and written comes before the first one."""
   if os.path.exists(plays + "/service.py"):  # a story of the way `wire`: check/service.py answers, and keeps its cache by real rules and a clock that moves
     sys.path.append(plays)
     import service
@@ -30,8 +30,8 @@ def steps(plays, who, body, *more):
   with open(plays + "/asked", "a+") as file:
     fcntl.flock(file, fcntl.LOCK_EX)
     file.seek(0)
-    read = max((kept(json.dumps(one["body"]), text) for one in map(json.loads, file) if one["who"] == who), default=0) // 4
-    file.write(json.dumps({"who": who, "at": time.time(), "body": body}) + "\n")
+    read = max((kept(json.dumps(one["body"]), text) for one in map(json.loads, file) if [one["who"], one["of"]] == [who, [*more[:1]]]), default=0) // 4
+    file.write(json.dumps({"who": who, "of": more[:1], "at": time.time(), "body": body}) + "\n")
     with open(plays + "/" + who) as script: first, _, rest = script.read().partition("\n")
     with open(plays + "/" + who, "w") as script: script.write(rest)
   for step, _, words in [one.partition(" ") for one in (first or 'text say("%s")\\n' % who).split(" | ") + ["end"]]:
@@ -54,6 +54,8 @@ class Service(http.server.BaseHTTPRequestHandler):
   """One that speaks as OpenAI does."""
   raw = ""
   def log_message(self, *_): pass
+  def handle(self):
+    with contextlib.suppress(ConnectionError): super().handle()  # who asked can be gone
   def gives(self, code, value):
     self.send_response(code)
     self.end_headers()
@@ -66,12 +68,13 @@ class Service(http.server.BaseHTTPRequestHandler):
     self.gives(200 if known else 404, known)
   def do_POST(self):
     self.body = self.rfile.read(int(self.headers["Content-Length"]))
+    if self.path not in ("/oauth/token", "/v1/chat/completions", "/backend-api/codex/responses"): return self.gives(404, None)
     if self.path != "/oauth/token":
       self.body, plays, who = json.loads(self.body), self.plays, self.headers["chatgpt-account-id"]
       if who: self.__class__ = ChatGPT
-      return replies(self, plays, who or (self.headers["Authorization"] or "Bearer a")[7:], (self.body.get("input") or self.body["messages"]) + [self.body.get("tools")])
+      return replies(self, plays, who or (self.headers["Authorization"] or "Bearer a")[7:], (self.body.get("input") or self.body["messages"]) + [self.body.get("tools")], self.body["model"])
     with open(self.plays + "/renewed", "a") as file: file.write("x")
-    time.sleep(0.3)
+    time.sleep(1)  # so that each other one comes meanwhile
     self.gives(200, {"access_token": token("a", time.time() + 9999), "refresh_token": "r2", "expires_in": 9999})
   def tell(self, **event):
     self.wfile.write(b"data: %s\n\n" % json.dumps(event).encode())
@@ -93,6 +96,7 @@ class Service(http.server.BaseHTTPRequestHandler):
   def thinks(self, words): self.delta({"reasoning_details": [{"type": "reasoning.text", "index": 0, "text": words, "signature": "s"}]})
   def told(self, _): pass
   def torn(self, _): self.wfile.write(b'data: {"type": "resp\n\n')
+  def stray(self, _): self.wfile.write(b": still here\n\ndata: [DONE]\n\n")
   def refused(self, _): self.delta({}, "content_filter")
   def end(self, _):
     if self.raw: self.call('"}')
@@ -156,7 +160,8 @@ class World:
       with open(self.at + "/asked") as file: return [one for one in map(json.loads, file) if who in ("", one["who"])]
     except OSError: return []
   def runs(self, *words, said=""):
-    got = subprocess.run([sys.executable, "-B", self.kit + "/ask.py", *words], input=json.dumps({"settings": self.settings}) + "\n" + said, env=self.env, stdout=subprocess.PIPE, encoding="utf-8", timeout=60)
+    try: got = subprocess.run([sys.executable, "-B", self.kit + "/ask.py", *words], input=json.dumps({"settings": self.settings}) + "\n" + said, env=self.env, stdout=subprocess.PIPE, encoding="utf-8", timeout=60)
+    except subprocess.TimeoutExpired as no: raise AssertionError(no)
     return [json.loads(line) for line in got.stdout.splitlines()]
   def look(self, *words): return json.loads(subprocess.run([sys.executable, "-B", "-c", "import json, sys; sys.path.insert(0, %r); import look; print(json.dumps(look.account(*json.load(sys.stdin))))" % self.kit], input=json.dumps([self.settings, *words]), env=self.env, stdout=subprocess.PIPE, encoding="utf-8", timeout=60, check=True).stdout)
   def end(self):
@@ -173,7 +178,8 @@ class Reply:
   def __init__(self, world, agent, model, code, settings):
     folder, self.rows = tempfile.mkdtemp(dir=world.at), []
     with open(folder + "/ask.json", "w") as file: json.dump({"agent": agent, "model": model, "system": "Write Python. " * 3000, "history": world.history, "settings": dict(world.settings, **settings), "images": world.at}, file)
-    self.process = subprocess.Popen([sys.executable, "-B", *(["-c", "import sys; sys.path.insert(0, %r); %s" % (world.kit, code)] if code else [world.kit + "/ask.py"])], cwd=folder, env=world.env, stdout=subprocess.PIPE, start_new_session=True)
+    self.err = folder + "/err"
+    with open(self.err, "w") as err: self.process = subprocess.Popen([sys.executable, "-B", *(["-c", "import sys; sys.path.insert(0, %r); %s" % (world.kit, code)] if code else [world.kit + "/ask.py"])], cwd=folder, env=world.env, stdout=subprocess.PIPE, stderr=err, start_new_session=True)
     threading.Thread(target=lambda: [self.rows.append(json.loads(line)) for line in self.process.stdout], daemon=True).start()
   def last(self, word): return next((row[word] for row in reversed(self.rows) if word in row), None)
   @property
@@ -183,6 +189,8 @@ class Reply:
   def until(self, holds, seconds=20):
     end = time.time() + seconds
     while not holds(self):
+      if self.process.poll() and not time.sleep(0.2) and not holds(self):
+        with open(self.err) as err: raise RuntimeError("the program broke: " + err.read()[-600:])
       if time.time() > end: raise AssertionError("it never came: %s" % json.dumps(self.rows)[-900:])
       time.sleep(0.02)
     return self
@@ -241,6 +249,24 @@ def cut(world):
 
 
 @play("quill", "codex", "desk")
+def stray(world):
+  """A line that is no event is left out, and the reply goes on. One that came torn held words of the program, so that try ends: see `cut`."""
+  one = world(a="stray | text x = 1\\n | stray | text y = 2\\n | stray").ask().done()
+  holds(one.text == "x = 1\ny = 2\n" and not one.waits, one.rows)
+
+
+@play("quill", "codex", "desk")
+def in_words(world):
+  """A limit that a maker says in words alone sends the ask to the next account, and asks a person for nothing."""
+  said = ("429 The usage limit has been reached", "400 This is over your monthly spend limit", "400 Your credit balance is too low", "429 You are out of extra usage", "429 You have hit your limit, it resets at 3pm")
+  w = world(a="".join("status %s\n" % one for one in said), b="")
+  for n, words in enumerate(said, 1):
+    save(w.known, {})
+    one = w.ask().done()
+    holds(one.text == 'say("b")\n' and "/login" not in one.waits and len(w.asked("a")) == n, words, one.rows)
+
+
+@play("quill", "codex", "desk")
 def disk(world):
   """What comes while the disk is full comes whole and once, and a limit that no file can keep still sends the ask to the next account."""
   w = world(a="text x = 1\\n | pause 1 | told | text y = 2\\n\nlimit 3600", b="")
@@ -263,8 +289,11 @@ def down(world):
 
 @play("quill", "codex", "desk")
 def hangs(world):
+  """Silence is told and ends the ask, before the first line, where it is asked again, and in the middle, where what ran stays."""
   one = world(a="pause 60").ask(quiet=1, stall=2).done()
   holds("No word from a" in one.waits and one.text, one.rows)
+  one = world(a="text x = 1\\ny | pause 60").ask(quiet=1, stall=2).done("cut: no word for 2 seconds")
+  holds("No word from a" in one.waits and one.text == "x = 1\n", one.rows)
 
 
 @play("quill", "codex", "desk")
@@ -278,12 +307,13 @@ def refused(world):
 
 @play("quill", "codex", "desk")
 def signed_out(world):
-  """It waits with what to do, and goes on once he signed in."""
-  w = world(a="status 401 invalid bearer token\nstatus 401 invalid bearer token")
-  one = w.ask().until(lambda one: one.last("waits"))
-  holds(re.match("/login %s a[.] a: ." % w.of, one.waits), one.rows)
+  """It waits with what to do, and each agent goes on once he signed in, however long it would have waited."""
+  w = world(a="status 401 invalid bearer token\n" * 9)
+  both = [w.ask(name, code="import common; common.min = max; import ask; ask.main()").until(lambda one: one.last("waits")) for name in "ab"]  # so it looks again in 600 seconds
+  holds(all(re.match("/login %s a[.] a: ." % w.of, one.waits) for one in both), both[0].rows)
+  with open(w.at + "/a", "w"): pass
   save(w.known, {"signed": time.time()})
-  one.done()
+  for one in both: one.done()
 
 
 @play()
@@ -329,17 +359,45 @@ def made_up(world):
 @play("quill", "codex", "desk")
 def cache(world):
   """Each reply reads all that stood before from the cache, with its thoughts and with an image."""
-  w = world(a="\n".join("thinks t%d | text x = \"é%d\"\\n" % (n, n) for n in range(6)))
+  w = world(a="\n".join("thinks one%d | thinks two%d | text x = \"é%d\"\\n" % (n, n, n) for n in range(6)))
+  before, whole = 0, lambda used: used["read"] + used["written"] + used["new"]
   with open(w.at + "/one.png", "wb") as file: file.write(b"\x89PNG" + b"x" * 99)
   for n in range(6):
     one = w.ask().done()
     used = one.last("used")
     holds(one.text == 'x = "é%d"\n' % n, one.text)
     holds(w.of not in BROUGHT or 280 < used["lasts"] <= 300, "nobody is told when the cache ends:", used)
-    holds(not n or used["read"] >= 0.95 * (used["read"] + used["written"] + used["new"]), n, used)
+    holds(used["read"] >= 0.99 * before, n, used, "and the one before had", before)  # a share of the whole says nothing: most of that is the system text
+    before = whole(used)
     w.goes_on(one, ["read7", "[image one.png]"] if n == 2 else ["reply1", "129"], ["@ada", "On"])
   asked = json.dumps(w.asked()[-1]["body"])
-  holds("t0" in asked and "t4" in asked and base64.b64encode(b"\x89PNG" + b"x" * 99).decode() in asked, "a thought or the image is missing")
+  holds(all(0 < asked.find("one%d" % n) < asked.find("two%d" % n) for n in range(5)) and base64.b64encode(b"\x89PNG" + b"x" * 99).decode() in asked, "a thought or the image is missing")
+
+
+@play()
+def newer(world):
+  """While its past is in the cache a model stays the one that answered, also once a newer one has its short name. A new past takes that one."""
+  w = world(a="")
+  w.goes_on(w.ask().done(), ["@ada", "On"])
+  with open(w.at + "/newer", "w"): pass
+  used = w.ask().done().last("used")
+  holds(used["model"].endswith("-5") and used["read"] >= 0.95 * (used["read"] + used["written"] + used["new"]), used)
+  w.history = [["@ada", "Another"], ["turn", "0"]]
+  holds(w.ask("b").done().last("used")["model"].endswith("-6"), "a new past goes on with the old one")
+
+
+@play()
+def stays(world):
+  """A past stays with the account that has it in its cache, also when the rest of another one is lost sooner. A new past takes that one."""
+  w = world(a="", b="")
+  ends = lambda name, seconds: save("%s/home/models/accounts/%s_%s.json" % (w.at, w.of, name), {"resets": time.time() + seconds})
+  ends("a", 99), ends("b", 50)
+  one = w.ask(order="reset").done()
+  w.goes_on(one, ["@ada", "On"])
+  ends("a", 9)
+  holds(one.text == w.ask(order="reset").done().text == 'say("b")\n', "the past went to another account")
+  w.history = [["@ada", "Another"], ["turn", "0"]]
+  holds(w.ask("b", order="reset").done().text == 'say("a")\n', "a new past did not take the account whose rest is lost first")
 
 
 @play("quill", "codex", "desk")
@@ -367,7 +425,7 @@ def together(world):
 
 @play()
 def keeps(world):
-  """The past of an agent at rest is read once more before its maker lets go, and never beside its next reply."""
+  """The past of an agent at rest, and that of a long reply, is read once more before its maker lets go, and never beside the next reply."""
   w = world(a="")
   short = "sys.path.append(%r); import %s as maker; maker.KEEPS = 52; import ask; ask.main()" % (os.path.dirname(w.settings["makers"][-1]["path"]), w.of)
   w.ask(code=short, keep=2).done()
@@ -381,6 +439,9 @@ def keeps(world):
   w.ask().done()
   time.sleep(3)
   holds(len(w.asked()) == 7, "a keeper went on beside the next reply")
+  with open(w.at + "/a", "w") as file: file.write("text x = 1\\n | pause 7 | text y = 2\\n")
+  one = w.ask(code=short, keep=1).done()
+  holds(one.text == "x = 1\ny = 2\n" and len(w.asked()) > 8 and one.last("used")["kept"], "a reply that is longer than the cache lives lets go of its past:", len(w.asked()), one.rows)
 
 
 @play()
@@ -388,7 +449,9 @@ def unused(world):
   """The account whose rest is lost first answers, and one that its maker shut is never asked again."""
   w = world(a="", b="", c="status 403 Your organization has been disabled")
   for name, resets in ("a", 99), ("b", 50), ("c", 9): save("%s/home/models/accounts/%s_%s.json" % (w.at, w.of, name), {"resets": time.time() + resets})
-  holds([w.ask(order="reset").done().text for _ in "12"] == ['say("b")\n'] * 2 and len(w.asked("c")) == 1, w.asked())
+  for name in "de":  # a new agent, since a past stays with the account that has it in its cache
+    w.history[0] = ["@ada", name]
+    holds(w.ask(name, order="reset").done().text == 'say("b")\n' and len(w.asked("c")) == 1, name, w.asked())
 
 
 @play()
@@ -426,7 +489,11 @@ def renews(world):
   """A sign-in that ended is renewed by one process alone."""
   w = world(a="")
   with open(w.at + "/a.json", "w") as file: json.dump({"access": token("a", 1), "refresh": "r", "expires": 1000, "account": "a"}, file)
-  for one in [w.ask(name) for name in "abc"]: one.done()
+  go = "import os, time, ask\nwhile not os.path.exists(%r): time.sleep(0.01)\nask.main()" % (w.at + "/go")  # all at one moment, however full the machine is
+  three = [w.ask(name, code=go) for name in "abc"]
+  time.sleep(1)
+  open(w.at + "/go", "w").close()
+  for one in three: one.done()
   with open(w.at + "/renewed") as file: holds(file.read() == "x", "renewed more than once")
 
 
@@ -455,11 +522,15 @@ def models(world):
   os.makedirs(w.at + "/codex")
   with open(w.at + "/codex/config.toml", "w") as file: file.write('model = "gpt-6-luna"\nmodel_reasoning_effort = "low"\n[profiles.x]\nmodel = "another"\n')
   w.env["CODEX_HOME"] = w.at + "/codex"
-  if w.of in BROUGHT: save("%s/home/models/lists/%s.json" % (w.at, w.of), {"of-a-newer-furb": {}})
+  if w.of in BROUGHT:
+    path = "%s/home/models/lists/%s.json" % (w.at, w.of)
+    w.replies[-1].until(lambda _: SMALL[w.of][0] in load(path))  # what stands beside a reply is written once it is done
+    save(path, {"of-a-newer-furb": {}})
   if w.of == "desk": w.settings["accounts"].insert(0, dict(w.settings["accounts"][0], name="late", of="late", url=w.url + "/late/v1"))
-  said = w.runs("models")[-1]
+  said = (w.runs("models") or [{}])[-1]
+  holds("models" in said, "a name that this furb cannot ask hides all others")
   holds(w.of != "desk" or [*said["models"]][0][:5] == "late/", "the order of the models is that in which their services answered:", said["models"])
-  holds("models" in said and "of-a-newer-furb" not in said["models"], "a name that this furb cannot ask is in the way of all others:", said)
+  holds("of-a-newer-furb" not in said["models"], "a name that this furb cannot ask is offered:", said)
   holds(w.of != "codex" or said["first"] == "codex/gpt-6-luna/low", "the model that he had set in Codex is not the first:", said["first"])
   rows = {one["name"]: one for one in said["accounts"]}
   small = SMALL[w.of][0] if w.of != "desk" else None
@@ -488,6 +559,18 @@ FAULTS = [
   ("disk", "ask.py", "tidy(lambda: save(t.places[-1],", "(lambda *_: None)(save(t.places[-1],"),
   ("down", "ask.py", 'known["since"] if time.time() - known.get("last", 0) < 900 else t.since', "t.since"),
   ("hangs", "ask.py", "if told or quiet >= stall: raise", "if False: raise"),
+  ("hangs", "ask.py", "if told or quiet >= stall: raise", "if (told or quiet >= stall) and not t.heard: raise"),
+  ("stray", "ask.py", 'if line.startswith(b"{"): yield line', "yield line"),
+  *[("in_words", "common.py", words, other) for words, other in (("(usage|spend)[", "(spend)["), ("(usage|spend)[", "(usage)["), ("credit balance", "$^"), ("out of (extra )?usage", "$^"), ("limit.*resets", "$^"))],
+  ("signed_out", "common.py", 'at > known.get("signed", 0)', "True"),
+  ("cache", "openai.py", "/chat/completions", "/completions"),
+  ("cache", "chatgpt.py", "/codex/responses", "/responses"),
+  ("cache", "ask.py", "t.thought.append(value)", "t.thought[:] = [value]"),
+  ("newer", "ask.py", 'self.model = warm.get("model") if', "self.model = None if"),
+  ("stays", "ask.py", "way.account.name != warm.get(way.model)", "False"),
+  ("keeps", "ask.py", """if t.maker.KEEPS and t.settings["keep"]: threading""", "if False: threading"),
+  ("unused", "common.py", "now + 86400", "now"),
+  ("local", "openai.py", '+ ["local"]', "+ []"),
   ("apart", "ask.py", "except Exception as no:\n      def fails", "except KeyError as no:\n      def fails"),
   ("apart", "ask.py", "one.join(max(0, until - time.time()))", "one.join()"),
   ("made_up", "ask.py", "found = MADE_UP.match(line)", "found = None"),
@@ -532,7 +615,7 @@ def planted(name, file, old, new):
   with open(path, "w") as out: out.write(text.replace(old, new))
   try:
     compile(text.replace(old, new), file, "exec")  # every law sees what does not even begin, so it proves none
-    return "that place is gone: " + old if text.count(old) != 1 else None if any(judged(one, kit, folder) for one in PLAYS if one.startswith(name + ".")) else "nobody saw it: " + old
+    return "that place is gone: " + old if text.count(old) != 1 else None if any((judged(one, kit, folder) or "")[:9] == "Assertion" for one in PLAYS if one.startswith(name + ".")) else "nobody saw it: " + old  # what only breaks the program proves nothing
   except SyntaxError as no: return "%s: %s" % (no, new)
   finally: shutil.rmtree(at)
 
@@ -553,8 +636,8 @@ def lays(service, scripts):
 
 def main(*asked):
   names = [one for one in PLAYS if not asked or one.startswith(asked)]
-  faults = FAULTS if not asked or "--plant" in asked else []
-  with concurrent.futures.ThreadPoolExecutor(6) as pool: got = [*zip(names, pool.map(judged, names)), *zip(("fault " + one[0] for one in faults), pool.map(lambda one: planted(*one), faults))]
+  faults = [one for one in FAULTS if not asked or "--plant" in asked and (not names or one[0].startswith(asked))]
+  with concurrent.futures.ThreadPoolExecutor(12) as pool: got = [*zip(names, pool.map(judged, names)), *zip(("fault " + one[0] for one in faults), pool.map(lambda one: planted(*one), faults))]
   for name, why in got: print("RED %s: %s" % (name, why) if why else "green " + name)
   sys.exit(any(why for _, why in got))
 

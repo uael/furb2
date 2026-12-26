@@ -26,13 +26,14 @@ def begin(t):
     for turn, at in t.marks():
       if turn == n: pieces[at]["cache_control"] = {}
     asked += [{"wrote": words, "thought": t.before(n).get("thought")}, *pieces]
-  for step, *words in steps(OWN["plays"], who(t.account), asked, t.model or t.name + "-5", t.effort, t.agent): yield b'{"torn' if step == "torn" else json.dumps({step: words}).encode()
+  t.whole = t.model or t.name + ("-6" if os.path.exists(there("newer")) else "-5")  # what stands behind a short name changes one day
+  for step, *words in steps(OWN["plays"], who(t.account), asked, t.whole, t.effort, t.agent): yield b'{"torn' if step == "torn" else b"A newer Quill is there" if step == "stray" else json.dumps({step: words}).encode()
   yield b'{"over": []}'
 
 
 def hear(t, event):
   (step, words), = event.items()
-  if step == "begins": yield "used", dict(zip(("read", "written", "new"), words), model=t.name + "-5")
+  if step == "begins": yield "used", dict(zip(("read", "written", "new"), words), model=t.whole)
   elif step == "text": yield step, words[0]
   elif step == "thinks":
     yield step, words[0]
