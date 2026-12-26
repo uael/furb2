@@ -128,25 +128,31 @@ def listed(service):
   return load(stands("lists", service))
 
 
-def lists(service, models): save(stands("lists", service), models)
+def lists(service, models): tidy(lambda: save(stands("lists", service), models))
+
+
+@contextlib.contextmanager
+def changes(path, held):
+  """What is kept there, to change under its lock. What a full disk does not take stays in `held`, so no reply is lost by it, and none asks in a loop."""
+  with contextlib.ExitStack() as lock:
+    tidy(lambda: lock.enter_context(locked(path)))
+    known = dict(load(path), **held)
+    was = json.dumps(known)
+    yield known
+    if json.dumps(known) != was:
+      held.update(known)
+      tidy(lambda: save(path, known) or held.clear())
 
 
 class Account:
   """One account, and what each reply of this person learned of it, in a file that all of them read."""
   def __init__(self, of, given):
     self.of, self.given, self.name = of, given, given["name"]
-    self.path = stands("accounts", "%s %s" % (of, self.name))[:-5]
+    self.path, self.held = stands("accounts", "%s %s" % (of, self.name))[:-5], {}
     self.out = 0, 0, ""  # how often this reply found nobody signed in, when, and why. No other one hears of it: one process that could not reach the login once stopped them all
 
-  def known(self): return load(self.path + ".json")
-
-  @contextlib.contextmanager
-  def changes(self):
-    with locked(self.path):
-      known = self.known()
-      was = json.dumps(known)
-      yield known
-      if json.dumps(known) != was: save(self.path + ".json", known)
+  def known(self): return dict(load(self.path + ".json"), **self.held)
+  def changes(self): return changes(self.path + ".json", self.held)
 
   def ends(self, name):
     """When its limit for this model ends, or 0."""

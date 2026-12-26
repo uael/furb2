@@ -1,6 +1,6 @@
 """Claude by a subscription or by a key of the API, both through Claude Code: its terms let a subscription leave through no other program."""
 import glob, json, os, re, subprocess, sys, tempfile, threading, time, uuid
-from common import HOME, Fault, classed, keyed, listed, lists, load, save, say, secret, touched
+from common import HOME, Fault, classed, keyed, listed, lists, load, save, say, secret, tidy, touched
 
 KEEPS = 300  # an hour costs 2 times the input at each write, and this 1.25 times
 NAMES, EFFORTS = ("opus", "sonnet", "haiku", "fable"), ["low", "medium", "high", "xhigh", "max"]
@@ -50,6 +50,7 @@ def begin(t):
     said.append({"role": "user", "content": [{"type": "text", "text": one} if isinstance(one, str) else {"type": "image", "source": {"type": "base64", "media_type": "image/" + one[0], "data": one[1]}} for one in t.pieces(read)]})
   if said[0]["role"] == "assistant": said.insert(0, {"role": "user", "content": [{"type": "text", "text": "#start"}]})
   said[-1]["content"][-1]["cache_control"] = {"type": "ephemeral", "ttl": "5m"}  # our own mark, since a version of Claude Code may add a line after the last message
+  if t.first: said[-3]["content"][-1]["cache_control"] = said[-1]["content"][-1]["cache_control"]  # where others part from this past
   rows = [{"type": "attachment", "attachment": one} for one in t.context if one] + [{"type": one["role"], "message": one} for one in said[:-1]]
   for at, row in enumerate(rows):
     row.update(uuid=str(uuid.UUID(int=at + 1)), parentUuid=str(uuid.UUID(int=at)) if at else None, sessionId=session, isSidechain=False, userType="external", cwd="/", timestamp="2026-01-01T00:00:00.000Z")
@@ -67,7 +68,7 @@ def begin(t):
   finally:
     child.kill()
     child.wait()
-    if signed_in: learn(t.account, session)
+    if signed_in: tidy(lambda: learn(t.account, session))
   if not t.over:
     with open(place + "/err") as err: raise classed(err.read().strip()[-500:])
 
@@ -89,6 +90,9 @@ def hear(t, event):
     for one in event["message"].get("content") or []:
       if one["type"] in ("thinking", "redacted_thinking"): yield "thought", one
   elif kind == "result":
+    if t.first and "cache_control" in str(event.get("result")):  # Claude takes four marks, and Claude Code had set one more
+      t.way.without.add("mark")
+      raise Fault("again", event["result"])
     if event.get("is_error") and not t.over: raise classed(str(event.get("result") or event.get("errors") or event.get("subtype")), event.get("api_error_status"))
     if not event.get("is_error"): prices(t, event)
     if not t.over:

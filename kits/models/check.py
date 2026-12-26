@@ -4,7 +4,7 @@ python3 -B kits/models/check.py [NAME ..]        each play below, or those that 
 python3 -B kits/models/check.py home a="SCRIPT" b=    puts such accounts of Claude into $FURB_HOME, for a play of the whole furb. The one with the name `login` is that of this machine
 
 A script has a line for each reply of its account, and with none left it writes say("NAME"). Its steps stand between ` | `:
-  text CODE, thinks WORDS, words WORDS (beside a call), pause 2, limit SECONDS [of that model alone], status 503 WORDS, refused, cut, torn"""
+  text CODE, thinks WORDS, words WORDS (beside a call), pause 2, told (how much is used), limit SECONDS [of that model alone], status 503 WORDS, refused, cut, torn"""
 import base64, concurrent.futures, contextlib, fcntl, http.server, json, os, shutil, signal, subprocess, sys, tempfile, threading, time
 sys.dont_write_bytecode = True
 KIT = os.path.dirname(os.path.abspath(__file__))
@@ -52,6 +52,7 @@ class Claude:
   def limit(self, end, alone):
     end = {"status": "rejected", "resetsAt": end}
     self.tell("rate_limit_event", rate_limit_info=dict(end, rateLimitType="seven_day_haiku" if alone else "five_hour", unifiedWindows={"five_hour": dict(end, utilization=1)}))
+  def told(self, _): self.tell("rate_limit_event", rate_limit_info={"status": "allowed", "unifiedWindows": {"five_hour": {"utilization": 0.5, "resetsAt": time.time() + 99}}})
   def status(self, code, why): self.tell("system", subtype="api_retry", error=why, error_status=code) if code >= 500 else self.tell("result", is_error=True, result=why, api_error_status=code)
   def begins(self, read, new): self.part("message_start", message={"model": self.model, "usage": {"cache_read_input_tokens": read, "cache_creation_input_tokens": new, "input_tokens": 1}})
   def text(self, words): self.part("content_block_delta", delta={"type": "text_delta", "text": words})
@@ -103,6 +104,7 @@ class Service(http.server.BaseHTTPRequestHandler):
     for at in range(0, len(piece), 3): self.call(piece[at:at + 3])  # an escape comes in two parts
   def words(self, words): self.delta({"content": words})
   def thinks(self, words): self.delta({"reasoning_details": [{"type": "reasoning.text", "index": 0, "text": words, "signature": "s"}]})
+  def told(self, _): pass
   def torn(self, _): self.wfile.write(b'data: {"type": "resp\n\n')
   def refused(self, _): self.delta({}, "content_filter")
   def end(self, _):
@@ -166,7 +168,11 @@ class World:
   def end(self):
     for one in self.replies:
       with contextlib.suppress(OSError): os.killpg(one.process.pid, signal.SIGKILL)  # its stand-in too, which else sleeps on
+    self.shut(0o700)
     shutil.rmtree(self.at, ignore_errors=True)
+  def shut(self, right=0o500):
+    """A disk that takes no file more, as far as furb keeps any."""
+    for folder, *_ in os.walk(self.at + "/home"): os.chmod(folder, right)
 
 
 class Reply:
@@ -238,6 +244,17 @@ def cut(world):
   w = world(a='thinks x | cut\nstatus 503 overloaded\ntorn\ntext x = 1\\ny | cut')
   one = w.ask().done("cut", 30)
   holds(one.text == "x = 1\n" and len(w.asked()) == 4 and "Nothing is lost" in one.waits, one.rows)
+
+
+@play("claude", "codex", "desk")
+def disk(world):
+  """What comes while the disk is full comes whole and once, and a limit that no file can keep still sends the ask to the next account."""
+  w = world(a="text x = 1\\n | pause 1 | told | text y = 2\\n\nlimit 3600", b="")
+  one = w.ask().until(lambda one: one.text)
+  w.shut()
+  holds(one.done().text == "x = 1\ny = 2\n" and len(w.asked()) == 1, one.rows)
+  one = w.ask().done()
+  holds(one.text == 'say("b")\n' and "limit" in one.waits and len(w.asked("a")) == 2, one.rows)
 
 
 @play("claude", "codex", "desk")
@@ -318,6 +335,30 @@ def cache(world):
     w.goes_on(one, ["read7", "[image one.png]"] if n == 2 else ["reply1", "129"], ["@ada", "On"])
   asked = json.dumps(w.asked()[-1]["body"])
   holds("t0" in asked and "t4" in asked and base64.b64encode(b"\x89PNG" + b"x" * 99).decode() in asked, "a thought or the image is missing")
+
+
+@play("claude", "codex", "desk")
+def together(world):
+  """Of agents that part at one place and find nothing in the cache, one writes what they share, and the others read it. A mark too many is taken back."""
+  w = world(a="")
+  w.goes_on(w.ask().done(), ["ask1", "Look"])
+  ends = lambda: shutil.rmtree(w.at + "/home/models/said")
+  marks = lambda one: json.dumps(one["body"]).count("cache_control")
+  if w.of == "claude":
+    ends()
+    with open(w.at + "/a", "w") as file: file.write("status 400 A maximum of 4 blocks with cache_control may be provided. Found 5")
+    holds(not w.ask().until(lambda _: len(w.asked()) == 3).waits and [marks(one) for one in w.asked()] == [1, 2, 1], [marks(one) for one in w.asked()])
+    w.replies[-1].done()
+  ends()
+  shared, before = w.history, len(w.asked())
+  with open(w.at + "/a", "w") as file: file.write("pause 1 | text x\\n")
+  for name in "bcd":
+    w.history = shared[:-1] + [["ask2", name]] + shared[-1:]
+    w.ask(name)
+  for one in w.replies: one.done()
+  first, *more = w.asked()[before:]
+  holds(len(more) == 2 and min(one["at"] for one in more) > first["at"] + 0.9, "each wrote what they share")
+  holds(w.of != "claude" or [marks(one) for one in (first, *more)] == [2, 1, 1], "nothing marks where they part")
 
 
 @play()
@@ -420,10 +461,16 @@ FAULTS = [
   ("limit", "common.py", 'full=dict(known.get("full")', 'x=dict(known.get("full")'),
   ("full", "common.py", 'if mine: known["tried"] = time.time()', "pass"),
   ("cut", "ask.py", "if program.text or no.kind in FINAL:", "if no.kind in FINAL:"),
+  ("disk", "common.py", "tidy(lambda: save(path, known) or held.clear())", "save(path, known)"),
+  ("disk", "common.py", "      held.update(known)\n", ""),
+  ("disk", "ask.py", "tidy(lambda: save(t.places[-1],", "print(end=save(t.places[-1],"),
   ("down", "ask.py", 'known["since"] if time.time() - known.get("last", 0) < 900 else t.since', "t.since"),
   ("hangs", "ask.py", "if told or quiet >= stall: raise", "if False: raise"),
   ("made_up", "ask.py", "found = MADE_UP.match(line)", "found = None"),
   ("cache", "ask.py", 'if kept.get("beside") == self.beside(n, *more) else {}', 'if False else {}'),
+  ("together", "ask.py", "return fcntl.flock(self.first, fcntl.LOCK_EX | fcntl.LOCK_NB)", "return None"),
+  ("together", "claude.py", "  if t.first: said[-3]", "  if False: said[-3]"),
+  ("together", "claude.py", """if t.first and "cache_control" in""", """if False and "cache_control" in"""),
   ("keeps", "ask.py", 'if over.is_set() or load(agent).get("ask") != START: return', "pass"),
   ("keeps", "ask.py", "left and left - 1", "left"),
   ("keeps", "ask.py", "t.kept = 0  #", "pass  #"),

@@ -10,9 +10,9 @@
   login(name, account, settings)   signs in, and gives the account as the settings name it"""
 import copy, sys
 sys.dont_write_bytecode = True
-import base64, hashlib, json, os, queue, re, threading, time, types, urllib.error
+import base64, fcntl, hashlib, json, os, queue, re, threading, time, types, urllib.error
 import claude, chatgpt, openai
-from common import HOME, LOST, Account, Fault, far, listed, load, locked, save, say, seat, stands, tidy, touched
+from common import HOME, LOST, Account, Fault, changes, far, listed, load, save, say, seat, stands, tidy, touched
 
 FINAL = "too long", "too much", "refused"  # what the same ask would only meet again
 EFFORTS = "none minimal low medium high xhigh max ultra persistent".split()
@@ -71,7 +71,7 @@ class Try:
       if row[0] == "turn": self.places.append(stands("said", sofar.hexdigest()[:32]))  # where stands what followed on this very past: who has it in the cache, and the thought
     warm = self.warm()
     self.model = warm.get("model") if warm.get("account") == self.account.name else None  # its whole name while the cache lasts, since a newer one behind a short name reads none of it
-    self.used, self.thought, self.kept, self.since, self.heard, self.stop = {}, [], 0, time.time(), False, lambda: None
+    self.used, self.thought, self.kept, self.since, self.heard, self.first, self.stop = {}, [], 0, time.time(), False, None, lambda: None
     self.read, self.pictures, total, most = self.since, {}, 0, 20 << 20
     for name in dict.fromkeys(name for _, read in self.turns for _, text in read for name in IMAGE.findall(text)):
       path = os.path.join(ask["images"], name)
@@ -86,6 +86,24 @@ class Try:
   def warm(self):
     """The newest reply on this past that the maker still has in its cache."""
     return next((load(place) for place in reversed(self.places) if time.time() - touched(place) < (self.maker.KEEPS or 3600)), {})
+
+  def waits(self):
+    """Of agents that part here and find nothing in the cache, as forks after a long program, one writes what they share, and the others ask once it was heard. Nobody waits while no answer comes."""
+    waited = False
+    while self.places[1:] and "mark" not in self.way.without and not self.warm():
+      os.makedirs(os.path.dirname(self.places[-2]), mode=0o700, exist_ok=True)
+      self.first = open(self.places[-2] + ".lock", "a")
+      try: return fcntl.flock(self.first, fcntl.LOCK_EX | fcntl.LOCK_NB)
+      except BlockingIOError: self.first = None
+      if time.time() > self.since + self.settings["quiet"] or os.path.exists(stands("down", self.way.service)): return
+      waited = True
+      time.sleep(0.2)
+    return waited
+
+  def shares(self):
+    """It was heard, so what the others share with it stands in the cache now."""
+    if self.first:
+      with self.first, changes(self.places[-2], {}) as kept: kept.update({"model": self.used.get("model"), **kept, "account": self.account.name, "at": time.time()})
 
   def before(self, n, *more):
     """What the model thought before its words in turn n. It holds only behind the same images."""
@@ -181,8 +199,7 @@ def listen(t, program):
   ended, over, down = False, threading.Event(), stands("down", t.way.service)
 
   def ends():
-    save(t.places[-1], {"account": t.account.name, "model": t.used.get("model"), "thought": t.thought, "beside": t.beside(len(t.turns), *getattr(t, "context", ()))})
-    os.utime(t.places[-1], (t.read, t.read))
+    tidy(lambda: save(t.places[-1], {"account": t.account.name, "model": t.used.get("model"), "thought": t.thought, "beside": t.beside(len(t.turns), *getattr(t, "context", ()))}), lambda: os.utime(t.places[-1], (t.read, t.read)))
     say(used=t.cost())
     t.kept = 0  # it is told, so the next reply tells only what comes from here on
     say(done="")
@@ -201,7 +218,7 @@ def listen(t, program):
           say(used=t.cost())
           if not t.heard:
             t.heard = True
-            tidy(lambda: t.account.answers(t.since), lambda: os.path.exists(down) and os.remove(down))
+            tidy(lambda: t.account.answers(t.since), lambda: os.path.exists(down) and os.remove(down), t.shares)
             if t.maker.KEEPS and t.settings["keep"]: threading.Thread(target=keeps, args=(t, None, over), daemon=True).start()
         elif what == "end": program.add("", last=True)
         if what == "end" or program.over == "made up":
@@ -212,7 +229,9 @@ def listen(t, program):
     if not ended: raise Fault("cut", "%s left before the end" % t.account.name)
   except Exception:
     if not ended: raise
-  finally: over.set()
+  finally:
+    over.set()
+    if t.first: t.first.close()
 
 
 def keeps(t, left, over):
@@ -229,8 +248,8 @@ def keeps(t, left, over):
     weight = sum(used.get(word, 0) * price[at_] for word, at_ in (("new", 0), ("read", 2), ("written", 3))) / price[0]
     t.read, t.kept = at, t.kept + weight
     if left is not None:  # the next reply tells what this cost
-      os.utime(t.places[-1], (at, at))
-      with locked(agent): save(agent, dict(load(agent), kept=t.kept)) if load(agent).get("ask") == START else None
+      tidy(lambda: os.utime(t.places[-1], (at, at)))
+      with changes(agent, {}) as known: known.update({"kept": t.kept} if known.get("ask") == START else {})
 
 
 SAID = [None]
@@ -257,9 +276,7 @@ def pick(all_, settings, ask, soonest):
 def main():
   with open("ask.json") as file: ask = json.load(file)
   settings, agent = ask["settings"], stands("agents", ask["agent"])
-  with locked(agent):
-    kept = load(agent).get("kept") or 0
-    save(agent, {"ask": START})
+  with changes(agent, {}) as known: kept, known["ask"] = known.pop("kept", 0), START
   all_, tries, before, lost, soonest = [*ways([ask["model"], *settings["fallback"]], settings)], 0, None, None, 10  # a person who lifted a limit says something, and that begins a new reply
   while True:
     way, soonest = pick(all_, settings, ask, soonest), 60
@@ -269,10 +286,11 @@ def main():
       wait("%s. %s" % ("; ".join(whys.values()) or "no account answers for %s: /login" % ask["model"], "It goes on by itself then, or a minute after the limit is lifted" if ends else "It goes on once that is there"),
         min(ends, default=None), lambda: any(one.account.ready(one.name, 60) for one in all_), **{"down": round(min(ends) / 600) * 600} if ends else {})
       continue
-    if before and before is not way: say(waits="%s goes on with %s. %s: %s" % (way.account.name, way.model, before.account.name, lost), until=None)
-    before, program, t = way, Program(), Try(ask, way)
-    t.kept = kept
+    program, t = Program(), Try(ask, way)
     try:
+      if t.waits(): continue  # its past is in the cache now, of the account that asked first
+      if before and before is not way: say(waits="%s goes on with %s. %s: %s" % (way.account.name, way.model, before.account.name, lost), until=None)
+      before, t.kept = way, kept
       efforts = (listed(way.service).get(way.name) or {}).get("efforts")
       if way.effort and efforts and way.effort not in efforts: raise Fault("person", "%s has no effort %s. There are: %s" % (way.name, way.effort, ", ".join(efforts)))
       with seat(way.account): listen(t, program)
@@ -284,6 +302,7 @@ def main():
     except Fault as fault: no = fault
     except LOST as fault: no = far(way.account.name, fault)
     lost = str(no)
+    if no.kind == "again": continue
     if no.kind in ("limit", "person", "shut"): way.account.fails(no, way.name)
     if program.text or no.kind in FINAL:
       others = [one for one in all_ if one.rank > way.rank]
