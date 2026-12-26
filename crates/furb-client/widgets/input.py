@@ -54,7 +54,9 @@ def dropped(said):
   those = [re.sub(r"\\(.)", r"\1", one_.strip("'\"").removeprefix("file://")) for one_ in re.findall(r"'[^']+'|\"[^\"]+\"|(?:\\.|\S)+", said)]
   return [one_.rstrip("/") for one_ in those] if those and all(DROPS.match(one_) for one_ in those) else []
 def pastes(said):
-  if paths := dropped(said): new = " ".join(puts_in("picture" if IMAGE.search(path) else "file", path) for path in paths)
+  if paths := dropped(said):
+    new = " ".join(puts_in("picture" if IMAGE.search(path) else "file", path) for path in paths)
+    for path in paths * bool(me.at): send("paths", None, lambda got, why, path=path: got is not None and path not in [one_.rstrip("/") for one_ in got] and notice(f"{path} is not on {me.at}, where this session works. scp '{path}' {me.at}:/tmp brings it there", "warn", 30), word=path, folders=False)
   elif said.count("\n") + 1 >= WIDTH[0] or len(said) >= WIDTH[1]: new = puts_in("paste", said.strip("\n"))
   else: return change(*(picked() or (draft.caret, draft.caret)), said)
   lo, hi = picked() or (draft.caret, draft.caret)
