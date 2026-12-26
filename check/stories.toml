@@ -1077,7 +1077,7 @@ chooses = '''client window 3 | While the agent chooses what stays of its past on
 open 74x40
 send Hello
 see heard: Hello
-model pause 3\nanswer({"keep": [], "text": "What was so far"}, [*asks][-1])
+model pause 3\nanswer("What was so far", [*asks][-1])
 send /compact
 see Choosing what stays
 see The past went from
