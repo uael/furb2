@@ -25,6 +25,8 @@ const WHOLE: &str = "whole";
 const SPARE: &str = "spare";
 /// A session at whose opening the daemon ended more often than this in a row stands aside, until `furb repair`.
 pub(crate) const OPENS: u32 = 8;
+/// So often in a row the daemon can end while one opens, and the next one still opens it at once.
+pub(crate) const TWICE: u32 = 2;
 /// The end of the name of a folder that goes into the trash.
 const GONE: &str = ".gone";
 
@@ -772,8 +774,8 @@ impl Index {
     Ok(())
   }
 
-  /// Each session that stands aside may open again.
-  pub(crate) fn forgives(&self) -> Result<usize> { Ok(self.0.execute("update session set busy = 1 where busy > ?", [OPENS])?) }
+  /// Each session that stands aside or waits may open again.
+  pub(crate) fn forgives(&self) -> Result<usize> { Ok(self.0.execute("update session set busy = 1 where busy > ?", [TWICE])?) }
 
   /// Keeps how a session stands as its Python is let go.
   pub(crate) fn rests(&self, info: &Info, stand: &Stand) -> Result<()> {

@@ -1,6 +1,6 @@
 //! The link of a command to the daemon, and what a person and a command say to each other while it waits.
 
-use furb_machine::{Fault, Result, end_holder};
+use furb_machine::{Fault, Result, takes};
 use furb_protocol::{Asked, Does, Line, Mouth, Place, State, Stuck, Told, What, at, join, key};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, env, fmt::Display, io::{self, IsTerminal as _}, mem, process::{self, Stdio}, sync::mpsc::{self, Receiver, Sender}, thread, time::{Duration, Instant, UNIX_EPOCH}};
@@ -122,7 +122,7 @@ impl Link {
             _ => Vec::new(),
           },
           Err(_) if restarts && at().is_none() => {
-            end_holder(&self.place.home.lock())?;
+            drop(takes(&self.place.home.lock(), TICK)?);
             self.mouth = joined(&self.place, &self.comes.0)?;
             return Ok(Value::Null);
           }

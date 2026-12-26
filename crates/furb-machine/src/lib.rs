@@ -5,7 +5,7 @@
 //!
 //! Nothing here knows what a session is or keeps a state in memory. All that must outlive a kill stands in files, and the caller says where.
 
-use std::{error::Error, fmt, fs::File, io, path::Path, result};
+use std::{error::Error, fmt, fs::File, io, path::Path, result, time::Duration};
 
 pub mod files;
 pub mod job;
@@ -73,7 +73,7 @@ pub fn opens_many() -> io::Result<()> { base::opens_many() }
 /// The lock ends with the last copy of the file that this gives, so also with each process that got one.
 pub fn held(path: &Path) -> io::Result<Option<File>> { base::held(path) }
 
-/// Writes who this process is into a file whose lock it holds, so that [`end_holder`] can end it.
+/// Writes who this process is into a file whose lock it holds, so that [`takes`] can end it.
 ///
 /// Each one that takes the lock signs anew, since the file keeps the name of the one before.
 pub fn sign(lock: &File) -> io::Result<()> { job::processes::sign(lock) }
@@ -84,8 +84,8 @@ pub fn sign(lock: &File) -> io::Result<()> { job::processes::sign(lock) }
 /// A new holder has the lock before it signs, so for a moment this speaks of the one before.
 pub fn signer_lives(path: &Path) -> bool { job::processes::Leader::stands(path, 0) }
 
-/// Ends the process that holds the lock of the file at `path`, as one that hangs, and says whether one was told to end. It hears no word before.
+/// Takes the lock of the file at `path` from the process that holds it, which ends with no word before, and says whether one was ended.
 ///
-/// False says that nobody holds the lock, or that the holder did not [`sign`], also when it is about to: so look again before you believe it. True
-/// says that the system was asked. One that waits for a disk can go on for as long as the disk does, and once it is gone anybody can take the lock.
-pub fn end_holder(path: &Path) -> io::Result<bool> { job::processes::end_holder(path) }
+/// This stands in the row for the lock before that one ends. So of many that begin again the moment it is gone, as each window does, none comes first.
+/// It gives nothing when one lives on for so long, as one does that waits for a disk.
+pub fn takes(path: &Path, within: Duration) -> io::Result<Option<(File, bool)>> { job::processes::takes(path, within) }

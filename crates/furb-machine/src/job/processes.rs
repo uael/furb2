@@ -1,7 +1,8 @@
 //! What the system tells of processes and of its memory.
 
+use crate::base::opened;
 use rustix::process::{Pid, Signal, getpgid, getpid, kill_process};
-use std::{fs::File, io, os::unix::fs::FileExt as _, path::Path, sync::OnceLock, thread, time::Duration};
+use std::{fs::File, io, os::unix::fs::FileExt as _, path::Path, sync::{OnceLock, mpsc}, thread, time::{Duration, Instant}};
 use system::{all, held, machine, process};
 
 /// A process as the system shows it while it lives. Its number goes to another one later, but never with the same birth.
@@ -62,13 +63,27 @@ pub(crate) fn signer(file: &File) -> Option<Leader> {
   Leader::read(file, 0).filter(|one| one.born != 0 && one.id != getpid() && process(one.id).is_some_and(|now| now.born == one.born))
 }
 
-pub(crate) fn end_holder(path: &Path) -> io::Result<bool> {
-  if crate::held(path)?.is_some() {
-    return Ok(false);
+pub(crate) fn takes(path: &Path, within: Duration) -> io::Result<Option<(File, bool)>> {
+  let (file, until) = (opened(path)?, Instant::now() + within);
+  let (row, (says, hears)) = (file.try_clone()?, mpsc::channel());
+  thread::Builder::new().name("lock".to_owned()).spawn(move || says.send(row.lock()))?;
+  let (mut has, mut ended) = (false, false);
+  loop {
+    let holder = signer(&file);
+    if has && holder.is_none() {
+      return Ok(Some((file, ended)));
+    }
+    if Instant::now() > until {
+      return Ok(None);
+    }
+    ended |= holder.is_some_and(|one| kill_process(one.id, Signal::KILL).is_ok());
+    if has {
+      thread::sleep(Duration::from_millis(20));
+    } else if let Ok(got) = hears.recv_timeout(Duration::from_millis(20)) {
+      got?;
+      has = true;
+    }
   }
-  let Some(holder) = signer(&File::open(path)?) else { return Ok(false) };
-  kill_process(holder.id, Signal::KILL)?;
-  Ok(true)
 }
 
 /// So many looks at most find all of a command that starts processes while it is halted, and so many in a row that found nothing new end them.

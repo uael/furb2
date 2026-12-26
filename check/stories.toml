@@ -1699,8 +1699,10 @@ $ sqlite3 "$FURB_HOME/index" "update session set busy = 9 where name = 'two'"
 kill daemon
 say Again
 see heard: Again
-$ furb say two Hi; furb repair && furb ask two "What is it?"
+$ for n in 1 2 3 4 5 6 7 8; do (while [ ! -e ../ends ]; do furb serve; done) > /dev/null 2>&1 & done; sleep 1; furb say two Hi; perl -e 'alarm 60; exec @ARGV' furb repair; echo "it ended with $?"; touch ../ends; furb ask two "What is it?"
 see two stands aside
+once The daemon that ran was ended
+see it ended with 0
 see may open again
 see heard: What is it?'''
 replay = '''core window 9 | The largest session opens with no saved memory too, and the window shows from the first second how far it is

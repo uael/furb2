@@ -65,8 +65,10 @@ pub(crate) fn opens_many() -> io::Result<()> {
   Ok(setrlimit(Resource::Nofile, Rlimit { current: Some(most), ..now })?)
 }
 
+pub(crate) fn opened(path: &Path) -> io::Result<File> { fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path) }
+
 pub(crate) fn held(path: &Path) -> io::Result<Option<File>> {
-  let file = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path)?;
+  let file = opened(path)?;
   match file.try_lock() {
     // A process that becomes another program lets go of its lock until that one takes it, however long that lasts.
     Ok(()) => Ok(signer(&file).is_none().then_some(file)),

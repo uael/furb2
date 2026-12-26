@@ -23,7 +23,7 @@ No text of someone else is ever removed: it goes back to its place, or gets the 
 
 - After a kill the name alone tells what lies beside a file (90; digests 0: a part was put over the whole file). `.<name>.<mark>.part` is ours and perhaps not whole, `.<name>.<mark>.new` is whole: ours, or the text whose place it took. `mark` names one write of this machine and is made only where nothing stands (88).
 - After a kill the note of a write says how far it came (92): both digests from before the two texts change places, and nothing once its own stands. What stands in the file says nothing (0): all sessions begin again at once, and others write on before this write is heard of. One that judged by the text put the old one back over theirs. No test with states that somebody thought of met it, and four sessions that wrote on through 15 kills did in half of the runs: so prove a recovery by several that go on, as the story `never-lost.both` does.
-- `stopped` is asked once, under the lock and right before the text takes its place (88; before the write is sent off 0). So a test acts there as the other writer with no race.
+- Whether a write was stopped is asked once, by the file `.stop` beside its note, under the lock and right before the text takes its place (88; before the write is sent off 0).
 - A file that several furbs share, as below `~/.cache`, has the version of its form in its name (90). Else an older and a newer furb set the file of the other aside at each start, and of two at one moment one found nothing and was left (0).
 - No look from outside meets a half written text on macOS, so a test that waits for one runs for ever: judge a fixed number of writes by what stands beside the file.
 

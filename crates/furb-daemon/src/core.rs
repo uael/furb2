@@ -1,7 +1,7 @@
 //! What follows from each thing that happens. It owns how all sessions stand, and touches no disk, no process and no clock: what happened comes in, and what is
 //! to be done goes out.
 
-use crate::{looks, looks::Of, site::{Info, OPENS}, stand::{Open, Stand, head}, work::{Body, Came, Stepped}};
+use crate::{looks, looks::Of, site::{Info, OPENS, TWICE}, stand::{Open, Stand, head}, work::{Body, Came, Stepped}};
 use furb_log::{Entry, row_of};
 use furb_machine::files::digest;
 use furb_protocol::{Account, Command, Does, Hello, Kit, Line, May, Page, Person, Row, Settings, Stands, State, Stuck, Told, What, Word};
@@ -12,8 +12,6 @@ use std::{collections::{BTreeMap, BTreeSet}, mem, path::{Path, PathBuf}};
 const STAYS: f64 = 10.0;
 /// After so many seconds what found no place in a log is tried again.
 const AGAIN: f64 = 15.0;
-/// So often in a row the daemon can end while a session opens, and the next one still opens it at once.
-const TWICE: u32 = 2;
 /// So many sessions keep their Python at once, though they have nothing to do.
 const MOST: usize = 24;
 /// So many seconds pass between two looks at the settings and the kits, while somebody uses them.

@@ -7,7 +7,7 @@
 //! calls again: a command or a reply that still runs is found by its folder, and none runs twice.
 
 use crate::{core::{Act, Core, Happened, Whom}, faces::Mouth, pool::Pool, site::Site, work::Stepped};
-use furb_machine::{Fault, Result, end_holder, files::there, held, job, now, opens_many, sign, zone};
+use furb_machine::{Fault, Result, files::there, held, job, now, opens_many, sign, takes, zone};
 use furb_protocol::{Hello, Place, Told, What};
 use rustix::process::setsid;
 use serde_json::json;
@@ -36,6 +36,8 @@ pub use solo::Solo;
 const GOOD: Duration = Duration::from_secs(10);
 /// And for so long, to take the place of the one that stands there.
 const PROVED: Duration = Duration::from_secs(3600);
+/// So long a repair waits for the daemon to end.
+const ENDS: Duration = Duration::from_secs(20);
 /// So many seconds the loop sleeps at most before it looks whether its home still stands.
 const LOOKS: f64 = 20.0;
 
@@ -154,15 +156,12 @@ pub fn serve(place: Place) -> Result<()> {
 pub fn repair(place: Place) -> Result<Vec<String>> {
   let Place { home, root, program, interpreter, cache } = place;
   let mut told = Vec::new();
-  let lock = loop {
-    if let Some(lock) = held(&home.lock()).map_err(Fault::at(home.lock()))? {
-      break lock;
-    }
-    if end_holder(&home.lock()).map_err(Fault::at(home.lock()))? {
-      told.push("The daemon that ran was ended. Commands and replies go on".to_owned());
-    }
-    thread::sleep(Duration::from_millis(50));
+  let Some((lock, ended)) = takes(&home.lock(), ENDS).map_err(Fault::at(home.lock()))? else {
+    return Err(Fault(format!("the daemon that runs did not end within {} seconds, as one that waits for its disk. Nothing was changed. Look whether the disk of {} answers, and repair again", ENDS.as_secs(), home.0.display())));
   };
+  if ended {
+    told.push("The daemon that ran was ended. Commands and replies go on".to_owned());
+  }
   // What furb compiled once it can compile again.
   there(fs::remove_dir_all(&cache)).map_err(Fault::at(&cache))?;
   let site = Site::new(home, root, program, (&interpreter, cache))?;
