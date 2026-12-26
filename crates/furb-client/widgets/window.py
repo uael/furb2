@@ -473,8 +473,9 @@ def fault(why):
 class State(dict):
   """What a widget keeps, by name and as an attribute. It takes only what JSON can hold."""
   __getattr__ = dict.get
-  def __setattr__(self, k, v):
-    if self.get(k) != v: self[k] = v; me.dirty = True
+  def __setitem__(self, k, v):
+    if self.get(k) != v: super().__setitem__(k, v); me.dirty = True
+  __setattr__ = __setitem__
 kept, firsts = {}, {}  # what the view of a session keeps, and what each state holds when nothing was kept
 def state(name, **first):
   """The state of a widget in the session that he sees. The daemon holds it, so each window of his finds it again."""
@@ -658,7 +659,7 @@ class Page(View):
     return column(paged(self.head()), "", ["f", {"top": self.skip, "left": edge(), "inset": edge()}, [[f"page {self.name}", column(*self.body())]]], grow=True)
   def moves(self, rows): self.skip = max(0, min(self.skip + rows, self.last))
   def wheel(self, rows): self.moves(rows)
-  def keys(self): return [(name, "", lambda by=by: self.moves(by)) for name, by in (("up", -1), ("down", 1), ("pageup", 3 - me.room), ("pagedown", me.room - 3), ("home", -1 << 20), ("end", 1 << 20))] + [("esc", "back", self.ends), ("ctrl+c", "", self.ends)]
+  def keys(self): return [(name, "", lambda by=by: self.moves(by)) for name, by in (("up", -1), ("down", 1), ("pageup", -(me.room // 2)), ("pagedown", me.room // 2), ("home", -1 << 20), ("end", 1 << 20))] + [("esc", "back", self.ends), ("ctrl+c", "", self.ends)]
   def type(self, name, said): return True
   def ends(self): keys.on = ""
 
@@ -768,6 +769,7 @@ def show_view(name, **more):
   if not me.acting and state("draft").text: return
   v = one(name)
   vars(v).clear(); vars(v).update(more)  # it opens as it was made
+  view.ahead[:] = [one_ for one_ in view.ahead if not one_.name]  # it takes the place of those that he went back from
   keys.on = name
 
 def views(): return [those[-1][1] for (sort, _), those in doors.items() if sort == "view"]
@@ -802,6 +804,7 @@ def struck(v, name, said):
 def presses(name, *how):
   """A press on a thing: the first word of its name says who takes it."""
   what, _, rest = name.removeprefix("tell ").partition(" ")
+  if keys.on == "Menu" and what != "picks": return one("Menu").ends()  # one beside an open menu closes it and does nothing else
   if what == "key": return strikes(rest)
   for kit, f, _ in reversed(doors.get(("press", what), [])):
     if guarded(kit, f"a press on {what}", f, *([rest, *how] if what == "caret" else [rest])) is not False: return
@@ -948,7 +951,7 @@ class Talk:
       if a.end is not None: self.open.discard(a.name)
 
 talks, stands = {}, {}  # each session that this window follows, and how each one stands that a person has
-view = types.SimpleNamespace(id="", talk=None, was=[], ahead=[])  # the session in view, those from which he came here, and those from which he went back
+view = types.SimpleNamespace(id="", talk=None, was=[], ahead=[])  # the session in view, where he was before, and from where he went back, each by stood()
 view.talk = Talk("")
 seen = {}  # what the daemon gave last to each thing that this window asked
 sent = {}  # what was said to the daemon and has no answer yet, by its key
@@ -999,13 +1002,17 @@ def follows(id, most=200):
   t = talks.setdefault(id, Talk(id))
   send("open", id, after=t.last or None, most=most)
   return t
+def stood(**more):
+  """Where he is, for the ways that lead back here: the session, the view over its talk with how it stands, the words that he seeks, and the row that he reads."""
+  v = one(keys.on)
+  return types.SimpleNamespace(**{"id": view.id, "name": v.name if v else "", "how": dict(vars(v)) if v else {}, "seek": None, "at": None} | more)
 def goes_to(id, back=False):
-  """Show another session. esc leads back to the one before."""
+  """Show another session. esc leads back to the one before, and back says that he goes one of these ways."""
   if id == view.id or not id: return
   first = not view.id
   if not first: keeps_state()
-  if not back and not first: view.was.append(view.id)
-  view.ahead[:] = [one_ for one_ in view.ahead if one_ != id]
+  if not back and not first: view.was.append(stood())
+  if not back: view.ahead[:] = [one_ for one_ in view.ahead if one_.id != id]
   view.id, view.talk = id, talks.get(id) or follows(id)
   do("session", id)
   if not view.talk.come: follows(id)
@@ -1144,8 +1151,8 @@ def hears(said):
       for one_ in x: me.kits[one_["name"]] = one_; takes_kit(one_["name"], one_.get("window", "") if one_["on"] and not me.cuts else "", one_.get("settings") or {})
     case "newer": me.newer = x
     case "removed":
-      stands.pop(x, None); talks.pop(x, None); view.was[:], view.ahead[:] = ([id for id in those if id != x] for those in (view.was, view.ahead))
-      if x == view.id: view.id, view.talk, me.begins = "", Talk(""), None; view.was and goes_to(view.was.pop(), back=True) or send("sessions", "", then=listed_, folder=None, ended=False)
+      stands.pop(x, None); talks.pop(x, None); view.was[:], view.ahead[:] = ([one_ for one_ in those if one_.id != x] for those in (view.was, view.ahead))
+      if x == view.id: view.id, view.talk, me.begins = "", Talk(""), None; view.was and goes_to(view.was.pop().id, back=True) or send("sessions", "", then=listed_, folder=None, ended=False)
     case "notice": notice(x, "warn", 30)
     case "kept" if s := sent.get(x["key"]):
       s.got, s.row = True, x["row"]

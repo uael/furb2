@@ -309,6 +309,8 @@ ctrl+r|Find what you sent before
 Go
 ctrl+p|Find all that you can do
 esc|Close what is open, or go back to the session before
+alt+left|Back to what you saw before, as by the side button of a mouse
+alt+right|Forward again, with what you had open there
 ctrl+n|Begin a session beside this one
 ctrl+b|Show or hide what stands beside the talk
 Steer the work
@@ -457,7 +459,7 @@ class Menu(View):
     x, y = self.at
     rows = [text((what[:1].upper() + what[1:] if f else what, "dim" if not f else "bad" if what.split(" ")[0].lower() in ENDING else ""), right=[(" esc", "faint")] if not f else None, lead="  ", cut=True, fill="mark" if n == self.pick else "", on=f"picks {n}" if f else "") for n, (what, f) in enumerate(self.those)]
     return above(max(0, min(x, me.wide - wide)), max(0, min(y + 1, me.height - len(self.those) - 2)), plate(column(*rows), "float", soft=False, pad=0), wide)
-  def keys(self): return [("enter", "do it", lambda: self.picks(self.pick)), ("up", "", lambda: self.moves(-1)), ("down", "", lambda: self.moves(1)), ("esc", "close", self.ends), ("ctrl+c", "", self.ends)]
+  def keys(self): return [("enter", "do it", lambda: self.picks(self.pick)), *[(name, "", lambda by=by: self.moves(by)) for name, by in (("up", -1), ("down", 1), ("wheelup", -1), ("wheeldown", 1))], ("esc", "close", self.ends), ("ctrl+c", "", self.ends)]
   def moves(self, by):
     self.pick = (self.pick + by) % len(self.those)
     if not self.those[self.pick][1]: self.moves(by)

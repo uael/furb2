@@ -107,14 +107,10 @@ def top(below):
   room_ = me.width - 2 * edge() - 14 - measured(back) - len(me.at + name) - measured(pieces(why)) - min(len(off) + 6, 30) * bool(off)
   folder, _, last = tailed(f"{folder}/{last}" if folder else last, room_).rpartition("/")
   return text(*[("furb  ", "bold accent")] * (not first), *back, (f"{me.at}  " * bool(me.at), "warn"), (name + "  " * bool(name), "bold", "view sessions"), (folder + "/" * bool(folder), "faint", "folder"), (last or "/", "" if name else "bold", "folder"), *[("   in ", "faint"), (tailed(off, 24), "dim")] * bool(off), right=why, cut=True)
-press("back", tip="click to go back")(lambda _: goes_back())
 press("orders", tip="click to do it")(lambda line: order(line))
 press("newer", tip="click to take the newer furb. What runs goes on")(lambda _: reload())
 press("folder", tip="click to copy the path")(lambda _: copy(rooted()))
 press("view", tip="click to open it")(lambda name: show_view(name.capitalize()))
-press("ahead", tip="click to go forward again")(lambda _: view.ahead and goes_to(view.ahead[-1]))
-def goes_back():
-  if view.was: view.ahead.append(view.id); goes_to(view.was.pop(), back=True)
 
 @draws("status")
 def status(below):
@@ -124,7 +120,7 @@ def status(below):
 
 # The place where he reads.
 place = state("place", key="", skip=0, seen=0)  # the last row that he sees and how many of its own are below, or no key at the end, and the row up to which he saw all
-sight = types.SimpleNamespace(hold="", drawn={}, last="", ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
+sight = types.SimpleNamespace(hold="", drawn={}, folds={}, last="", ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
 OWN = ((r"me\.model = ('[^']*')(?:; resume\(\))?", "model"), (r"me\.cwd = ('[^']*')", "cd"))  # what a command of the window runs
 def typed_as(code_):
   """A program of a person as he wrote it: /name with its words where it is one command."""
@@ -160,6 +156,7 @@ def room(below):
   keys[last:last] = map(key_of, new)
   if not rows and me.barred and not view.id: return middle(text((me.barred, "warn")))
   if not rows or not new and fresh(): return middle(show("welcome") if t.come else text(*shine("Loading the session", "dim")) if me.now - me.began >= 1 else again(1) or "")
+  if folds != sight.folds: sight.folds = {**folds}; sight.drawn.clear()  # what he opens shows at once, and also while the link is cut
   if place.key not in keys: place.key = next((key_of(one_) for one_ in reversed(rows) if isinstance(one_, Said) and is_one(place.key, one_)), "")
   if not place.key: place.skip = 0
   first, news.live = first_row(rows), True
@@ -173,7 +170,7 @@ def room(below):
   made, left = [], me.height * 3 // 2 + skip
   far = [[keys[n], with_line(keys[n], drawn_row(rows[n]) or "")] for n in range(at + 1, len(rows)) if keys[n] not in me.laid or isinstance(rows[n], Act)][:60]  # how much stands below
   while at >= 0 and left > 0:
-    if node := drawn_row(rows[at]): made.append([keys[at], with_line(keys[at], node)]); left -= me.laid.get(keys[at], 1)
+    if node := drawn_row(rows[at]): made.append([keys[at], with_line(keys[at], lit_row(keys[at], node))]); left -= me.laid.get(keys[at], 1)
     at -= 1
   if at < 0 and t.first and not t.whole: older(); made.append(["older", text(*shine("loading more", "dim"), lead="  ")])
   if len(sight.drawn) > 400: sight.drawn.clear()
@@ -202,8 +199,8 @@ def scroll(rows):
   else: place.key, place.skip = keys[at], max(skip, 0)
 key("wheelup")(lambda: scroll(3))
 key("wheeldown")(lambda: scroll(-3))
-key("pageup")(lambda: scroll(me.room - 2))
-key("pagedown")(lambda: scroll(2 - me.room))
+key("pageup")(lambda: scroll(me.room // 2))  # half of what he read stays in sight
+key("pagedown")(lambda: scroll(-(me.room // 2)))
 key("ctrl+home")(lambda: scroll(1 << 20))
 
 def holds(key_, name):

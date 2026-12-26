@@ -5,7 +5,7 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.besi
 A play is the lines below the head of a story in check/stories.toml. Each line is a step, and /9 behind its verb gives it 9 seconds in place of 5:
   model CODE            the next reply of the model, with \n between its lines. A line `pause 2`, `thinks why`, `waits why` as one that is held up, or `done cut: why` is no code. With none left it says "heard: " and the words
   open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again. `open 120x40 kitty(0.41.1)` is a terminal that draws images, as raw \\x1b_G sees, `open 120x40 light` one with light paper, and `open 120x40 @bob` that of a guest
-  type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, the TEXT under the pointer, `up 3`. `send TEXT` types it and presses enter. `menu` is the right button, `point` none, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
+  type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, and `back` for the side button of a mouse, the TEXT under the pointer, `up 3`. `send TEXT` types it and presses enter. `menu` is the right button, `point` none, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
   say, run, do          words, a program or {"do": ..} by a face with no window. `begin NAME` begins another session in the folder, `in NAME: say Hi` or `run` speaks in it, and `set NAME VALUE` is a setting of the person
   $ COMMAND             in a shell of that folder. `try WORDS` runs kits/models/check.py there, the stand-in of a provider
   see, once, state, gone  TEXT stands there, stands there one time, stands in how it is now, or no more: on the screen, or in the rows and the state, or in what the command wrote, whichever acted last
@@ -49,7 +49,7 @@ def reply(ask):
   yield "".join(f"answer({kept if 'Its first line names' in text else 'heard: ' + text!r}, {name!r})\n" if re.search(r"ask\d+$", name) else f"say({'heard: ' + text!r})\n" for name, text in new) or "pass\n"
 """
 KEYS = {"enter": "\r", "esc": "\x1b", "tab": "\t", "shift+tab": "\x1b[Z", "space": " ", "backspace": "\x7f", "up": "\x1b[A", "down": "\x1b[B", "right": "\x1b[C", "left": "\x1b[D", "home": "\x1b[H", "end": "\x1b[F",
-  "pageup": "\x1b[5~", "pagedown": "\x1b[6~", "delete": "\x1b[3~", "shift+enter": "\x1b[13;2u", "alt+enter": "\x1b\r", "alt+left": "\x1b[1;3D", "alt+right": "\x1b[1;3C", "alt+up": "\x1b[1;3A", "alt+down": "\x1b[1;3B", "alt+pageup": "\x1b[5;3~", "alt+pagedown": "\x1b[6;3~", "f1": "\x1bOP", "f2": "\x1bOQ", "f3": "\x1bOR", "f4": "\x1bOS", **{f"f{n}": f"\x1b[{n + 10 + (n > 5) + (n > 10)}~" for n in range(5, 13)}, "blur": "\x1b[O", "focus": "\x1b[I"}
+  "pageup": "\x1b[5~", "pagedown": "\x1b[6~", "delete": "\x1b[3~", "shift+enter": "\x1b[13;2u", "alt+enter": "\x1b\r", "alt+left": "\x1b[1;3D", "alt+right": "\x1b[1;3C", "alt+up": "\x1b[1;3A", "alt+down": "\x1b[1;3B", "alt+pageup": "\x1b[5;3~", "alt+pagedown": "\x1b[6;3~", "back": "\x1b[<128;9;9M", "forward": "\x1b[<129;9;9M", "f1": "\x1bOP", "f2": "\x1bOQ", "f3": "\x1bOR", "f4": "\x1bOS", **{f"f{n}": f"\x1b[{n + 10 + (n > 5) + (n > 10)}~" for n in range(5, 13)}, "blur": "\x1b[O", "focus": "\x1b[I"}
 
 class Red(Exception):
   """What did not come, for the owner of the story."""
@@ -146,6 +146,8 @@ class Window:
   def key(self, name):
     if name in KEYS: return self.put(KEYS[name])
     kind, _, letter = name.rpartition("+")
+    if kind == "shift" and len(arrow := KEYS.get(letter, "")) == 3: return self.put(f"\x1b[1;2{arrow[-1]}")
+    if len(letter) != 1: raise Red(f"no key is named {name}: its letters would be typed")
     self.put(chr(ord(letter) & 31) if kind == "ctrl" else "\x1b" * (kind == "alt") + letter)
   def at(self, text):
     for y, row in enumerate(self.screen.display, 1):

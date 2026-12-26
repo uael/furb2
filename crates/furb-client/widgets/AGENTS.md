@@ -42,7 +42,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - A call with no `by` is work of a kit for itself: what counts, stops or words the work of a person asks for `b.by`.
 - `wrote` of a reply is the end of its writing, and `end` that of its program. Which line made a call says its `line`.
 - The rows of the page stand by `place`: what runs last, what ended by its last act, so one moves. `at` is when it began.
-- `view.was` is where `esc` leads, by `goes_back()`.
+- `view.was` and `view.ahead` hold places, each by `stood()`: the side button of a mouse goes through all of them by `goes_back()`, and `esc` past those of this session, by `goes_before()`.
 - A row that stands for a call inside of a program folds under `PROGRAM|LINE`, or under `PROGRAM|CALL` where one line made several.
 - What a word of a command can be stands by `@completes`, and the type of its argument names it.
 - `kits/choose` is on by default and draws the card of a question over `question`, `asked` and `choices`: play these with it and without.
@@ -68,7 +68,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - A dot says that something came since he last looked (82; only what ended while a window was open 60). `unread()` takes `said` and not `last`, which moves by what furb does by itself (90).
 - ctrl+r opens the list of all that he sent, as each shell has it, so the key for Python is ctrl+y (84). A row is named by its hour, since two texts can begin with the same line.
 - Several that he chose by `tab` take one act together, and its word says how many: `pause 3`.
-- `esc` and the side button of a mouse lead to the session before, `view.was` (86), and who comes again has no older view of that session behind him.
+- `esc` leads to the session before (86), and who comes again has no older view of that session behind him.
 
 Decided before, and not here yet. Bring one back by its reason:
 

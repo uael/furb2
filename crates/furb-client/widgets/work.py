@@ -316,7 +316,7 @@ def leads(name):
   if not row_: return
   if isinstance(row_, list) and row_[1:]: folds[f"run {key_of(row_)}"] = True
   folds[f"{name}|"] = True
-  place.key, place.skip = key_of(row_), 0
+  leaps(key_of(row_), f"open {name}|")
 def wasted(a):
   """The lines that did not run, since one above them raised or was stopped."""
   bad = (fault_in(a) or [0])[0] or a.halted and next((b.line for b in reversed(a.acts) if stopped(b)), 0)

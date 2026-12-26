@@ -10,7 +10,7 @@ import ast, builtins, dis, functools, itertools, json, os, pathlib, sys, time, t
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
 INPUT, VIEWS, PARTS, WINDOW, WORK, SIDE = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work", "side"))
-CHOOSE, CONTEXT = "kits/choose/window.py", f"{WIDGETS}/context.py"
+CHOOSE, CONTEXT, WAYS = "kits/choose/window.py", f"{WIDGETS}/context.py", f"{WIDGETS}/ways.py"
 LAWS, compiles = [], builtins.compile
 kept = functools.lru_cache(None)(compiles)  # each hand reads the same texts, but for the one that a fault changed
 builtins.compile = lambda text, name, mode="exec", *x, **more: (kept if isinstance(text, str) and not x and not more else compiles)(text, name, mode, *x, **more)
@@ -30,6 +30,10 @@ def drawn(node, on=""):
     case ["o", _, one]: return drawn(one, on)
     case ["e", o, value, *_]: return [[(value or o.get("hint", ""), o.get("on") or on, "")]]
   return []
+
+def nodes(node):
+  """Each text of a tree of widgets."""
+  return [node] if isinstance(node, list) and node[:1] == ["t"] else [x for one in (node if isinstance(node, list) else node.values() if isinstance(node, dict) else ()) for x in nodes(one)]
 
 class Hand:
   """A window on one session, `main`, whose clock moves with each step. It is its daemon too, which keeps rows, notes and questions, and answers each line at once, or not while `deaf`."""
@@ -86,6 +90,9 @@ class Hand:
   def page(self):
     """The page as text, with nothing laid out: no row wraps here, so a law on a height asks h.own["tall"](node, columns)."""
     return "\n".join("".join(one[0] for one in row).rstrip() for row in drawn(self.tree)).replace("\u00a0", " ")
+  def lit(self):
+    """The press of the row that is lit, since he leapt to it."""
+    return next((node[1].get("on") for node in nodes(self.tree) if node[1].get("fill") == "mark"), None)
   @property
   def draft(self): return self.own["whole"]()
   # What the daemon knows.
@@ -414,7 +421,7 @@ def in_words(hand):
   page = did("write", "await write('a.md', t)", "a.md", "x", ".", "", error="Refused: no\na.md stands there already", lines=11); assert "Could not change a.md" in page and "+11" not in page and "stands there already" in page, page
   page = runs("python3 big.py", error="exit 137: python3 big.py\nfurb ended this command, 2 of its 2 processes: with all that it started it held 9.4 GB of memory, and it may hold 8.0 GB of the 36.0 GB of this machine.", code=137); assert "may hold 8.0 GB" in " ".join(page.split()) and "The setting memory" in " ".join(page.split()), page
 
-@law((WINDOW, "if rows and isinstance(rows[-1], list) and bad(one_)", "if 0 and bad(one_)"), (WORK, 'return (next_.key, "retried" if same else "went on") if next_ else None', "return None"), (WORK, "  folds[f\"{name}|\"] = True\n  place.key", "  place.key"), (WORK, "*([] if open_ else outcome(calls_))", "*[]"))
+@law((WINDOW, "if rows and isinstance(rows[-1], list) and bad(one_)", "if 0 and bad(one_)"), (WORK, 'return (next_.key, "retried" if same else "went on") if next_ else None', "return None"), (WORK, "  folds[f\"{name}|\"] = True\n  leaps", "  leaps"), (WORK, 'f"open {name}|")', '"")'), (f"{WIDGETS}/widgets.py", "if folds != sight.folds:", "if 0:"), (WORK, "*([] if open_ else outcome(calls_))", "*[]"))
 def one_row(hand):
   """All work between two answers is one row: what it was for, then what ran, and what its last command said. One that failed leads to the program that went on."""
   h = hand()
@@ -423,8 +430,10 @@ def one_row(hand):
   works("# Prove it\nr = await bash('sh test.sh')", "sh test.sh", value="1 failed", code=1); h.says("It fails")
   assert "Prove it   ran sh test.sh" in h.page and "retried" not in h.page, h.page
   works("# Bring the tax in\nr = await bash('sh test.sh')", "sh test.sh", value="12 passed", code=0); h.says("It holds")
-  h.press("retried"); h.rests(); assert "# Bring the tax in" in h.page, h.page
+  h.rests(5); h.deaf = True; h.press("retried"); assert "# Bring the tax in" in h.page, h.page; h.deaf = False
   h.key("esc")
+  works("r = 0\nr = await bash('ls nowhere')", "ls nowhere", value="no such folder", code=1); works("r = 0\nr = await bash('ls nowhere .')", "ls nowhere .", value="a.py", code=0); h.says("It is here")
+  h.press("Ran ls", 0); h.rests(); h.press("retried", 1); assert h.lit() == h.finds("ls nowhere ."), (h.lit(), h.page)
   works("# Build it\nr = await bash('make')", "make", value=""); works("# Try it\nr = await bash('make test')", "make test", value="7 passed")
   assert "Build it, then try it   ran make, make test" in h.page and "7 passed" in h.page, h.page
   works("# Put it in\nr = await bash('git')", "git commit -m 'The price holds the tax'", value=""); assert "The price holds the tax   ran make, make test and git commit" in h.page.replace("make test, git", "make test and git"), h.page
@@ -567,19 +576,40 @@ def menus(hand):
   h = hand(); h.says("It stands", who="main"); h.types("a"); h.step(["menu", h.finds("main"), 5, 5]); h.types("b")
   assert h.draft == "ab", h.draft
 
-@law((WINDOW, "view.was and goes_to(view.was.pop(), back=True) or", "0 or"))
+@law((WINDOW, "view.was and goes_to(view.was.pop().id, back=True) or", "0 or"))
 def removed(hand):
   """The session in view that somebody removes gives way to the one from which he came."""
   h = hand(); h.stands("kid"); h.state("kid"); h.own["goes_to"]("kid"); h.rests(); h.step(["told", {"removed": "kid"}]); h.rests()
   assert h.own["view"].id == "main", h.own["view"].id
 
-@law((PARTS, "view.ahead.append(view.id); ", ""), (WINDOW, "if do_ in SPEAKS: view.ahead.clear()", "if 0: view.ahead.clear()"))
+@law((WAYS, 'if isinstance(v, Page) or v.name in ("Input", "Search"): view.ahead', "if 0: view.ahead"), (WINDOW, "if do_ in SPEAKS: view.ahead.clear()", "if 0: view.ahead.clear()"))
 def forward(hand):
   """Who went back finds the way forward beside it, until he says something."""
   h = hand(); h.stands("kid"); h.state("kid"); h.own["goes_to"]("kid"); h.rests()
   h.step(["click", "back", 1, 1]); h.rests(); assert h.own["view"].id == "main"
   h.step(["click", "ahead", 1, 1]); h.rests(); assert h.own["view"].id == "kid", h.own["view"].id
   h.step(["click", "back", 1, 1]); h.sends("stay"); h.rests(); assert "ahead" not in [on for _, on, _ in drawn(h.tree)[0]], drawn(h.tree)[0]
+
+@law((WAYS, "vars(v).clear(); vars(v).update(to.how); ", ""), (WAYS, 'if v.name not in ("Input", "Search"): keys.on = v.was', "if 0: pass"), (WAYS, "draft.text if (v := holder())", "0 if (v := holder())"), (WAYS, "to.at and not to.name and to.seek is None: place.key", "0: place.key"))
+def to_and_fro(hand):
+  """The side buttons of a mouse, and alt with an arrow while he writes nothing, close what lies over the talk and open it again as he left it, and go on to the session before and back."""
+  h = hand(); h.stands("kid"); h.state("kid"); h.own["goes_to"]("kid"); h.key("f1"); h.types("pal"); h.rests(); had = h.page; assert "Search keys" not in had and "pal" in had, had
+  h.key("back"); h.rests(); assert "Help" not in h.page and h.own["view"].id == "kid", h.page
+  h.key("back"); h.rests(); assert h.own["view"].id == "main"
+  h.key("alt+right"); h.rests(); assert h.own["view"].id == "kid" and "Help" not in h.page, h.page
+  h.key("forward"); h.rests(); assert h.page == had, h.page
+  h.key("back"); h.types("two words"); h.key("alt+left", "alt+left"); h.types("x"); assert h.draft == "xtwo words" and h.own["view"].id == "kid", h.draft
+  h.key("ctrl+c"); [h.says(f"word {n}", to="kid") for n in range(9)]; h.rests(); keys = h.own["page_keys"](); h.own["place"].key = keys[6]; h.own["leaps"](keys[2]); h.rests(); lit = json.dumps(h.tree).count('"fill": "mark"'); h.rests(9)
+  assert lit == 1 and '"fill": "mark"' not in json.dumps(h.tree), lit
+  h.own["place"].key = keys[3]; h.key("back"); assert h.own["place"].key == keys[6] and h.own["view"].id == "kid", h.own["place"].key
+  h = hand(); h.stands("kid"); h.state("kid"); h.key("f1"); h.types("pal"); h.own["goes_to"]("kid"); h.key("f1"); h.types("wheel"); h.key("esc", "esc"); h.key("back"); h.rests(); assert h.own["view"].id == "main" and "pal" in h.page and "wheel" not in h.page, h.page
+
+@law((WINDOW, 'if keys.on == "Menu" and what != "picks": return', "if 0: return"), (INPUT, 'if keys.on == "Menu": return one("Menu").ends()', "pass"))
+def beside(hand):
+  """A press beside an open menu closes it and does nothing else, in his draft too."""
+  h = hand(); h.says("It stands"); h.types("abc"); h.step(["menu", "", 5, 5]); assert "Copy the last answer" in h.page, h.page
+  h.press("opus"); assert "Copy the last answer" not in h.page and "swift" not in h.page, h.page
+  h.step(["menu", "", 5, 5]); h.step(["caret", 0, "down"]); h.types("x"); assert h.draft == "abcx" and "Copy the last answer" not in h.page, (h.draft, h.page)
 
 # What fills the context.
 

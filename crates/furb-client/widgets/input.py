@@ -476,7 +476,7 @@ def leaves_off():
     if hand.halt > me.now: hand.halt = 0.0; run("stop()")
     else: hand.halt = me.now + 4
   elif place.key: to_new()
-  else: goes_back()
+  elif before(): goes_before()
 def lets_go():
   """ctrl+c: what is marked is copied, a draft goes, an open question is refused, and with none of them the window closes at the second press."""
   if p := picked(): return copy(draft.text[p[0]:p[1]])
@@ -500,6 +500,7 @@ def moves(step):
 @on("caret")
 def _(at_, how):
   """The mouse in the draft sets the caret, and marks a part of it."""
+  if keys.on == "Menu": return one("Menu").ends()
   _, _, at = laid_out()
   to = max(k for k, x in enumerate(at) if x <= at_)
   if how == "drag": draft.start, draft.caret = draft.caret if draft.start is None else draft.start, to
@@ -532,7 +533,7 @@ class Input(View):
     q = asked_here()
     several = [("space", "mark", None), (" ", "", lambda: ticks(q, max(stands_at(q), 0)))] if q and not draft.text and q.form.get("kind") == "many" else []
     go = several + ([("right", "", lambda: change(draft.caret, draft.caret, rest())), ("alt+right", "", lambda: change(draft.caret, draft.caret, rest()[:jump(rest(), 0, 1)]))] if rest() else [])
-    return [("esc", "your draft" if draft.back else "" if at_work() else leads_to() if place.key else "back" * bool(view.was), leaves_off),
+    return [("esc", "your draft" if draft.back else "" if at_work() else leads_to() if place.key else "back" * bool(before()), leaves_off),
       ("enter", ("run" if draft.python else "answer" if q else "send") * bool(draft.text or q and picks(q)), sends), ("tab", "complete" * bool(found()), takes if found() else (lambda: waits_for("tab")) if unsure() else None), *go,
       *[(name, "", lambda: change(*(picked() or (draft.caret, draft.caret)), "\n")) for name in ("shift+enter", "ctrl+j", "alt+enter")],
       ("up", "", lambda: moves(-1)), ("down", "", lambda: moves(1)), ("end", "", None if draft.text else to_new), ("home", "", None if draft.text else lambda: scroll(1 << 20)),

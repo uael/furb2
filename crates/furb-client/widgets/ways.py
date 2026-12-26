@@ -1,0 +1,66 @@
+"""ways: back and forward through what he saw, as in a browser, by the side buttons of a mouse, by alt with an arrow while he writes nothing, and by the two arrows at the top."""
+
+def goes_back():
+  """What lies over the talk closes first, and waits on the way forward as he left it. Then it goes to where he was before."""
+  v = holder()
+  if v.name == "Menu" or v.name == "Input" and sight.seek is None and not view.was: return v.name == "Menu" and v.ends()
+  if isinstance(v, Page) or v.name in ("Input", "Search"): view.ahead.append(stood(seek=sight.seek, at=(place.key, place.skip)))
+  if v.name not in ("Input", "Search"): keys.on = v.was
+  elif sight.seek is not None: one("Search").ends()
+  else: steps_to(view.was.pop())
+def goes_ahead():
+  if not view.ahead: return
+  to = view.ahead.pop()
+  if to.id != view.id or not to.name and to.seek is None: view.was.append(stood(at=(place.key, place.skip)))
+  steps_to(to)
+def steps_to(to):
+  """To a place where he was, as he left it."""
+  if to.id != view.id: goes_to(to.id, back=True)
+  elif to.at and not to.name and to.seek is None: place.key, place.skip = to.at
+  if to.seek is not None: seeks(); sight.seek = to.seek; find(1)
+  elif v := one(to.name): vars(v).clear(); vars(v).update(to.how); keys.on = v.name
+def before():
+  """The session from which he came to this one. esc leads there past all places of this one."""
+  return next((one_ for one_ in reversed(view.was) if one_.id != view.id), None)
+def goes_before():
+  while view.was[-1].id == view.id: view.was.pop()
+  goes_back()
+
+WAYS = {**dict.fromkeys(("back", "alt+left", "alt+b"), goes_back), **dict.fromkeys(("forward", "alt+right", "alt+f"), goes_ahead)}
+@on("strikes")
+def _(name, said):
+  """Before any view hears such a key. Where he writes, alt goes by a word as ever."""
+  if name not in WAYS or name[:4] == "alt+" and (draft.text if (v := holder()).name == "Input" else v.name == "Search" or isinstance(v, Sheet) and (v.field or v.sought)): return False
+  WAYS[name]()
+  return True
+def place_of(one_):
+  """Where such a way leads, in words."""
+  return called(stands[one_.id]) if one_.id != view.id and one_.id in stands else one(one_.name).title or one_.name if one_.name and one(one_.name) else "where you were"
+press("back", tip=lambda _: f"click to go back to {place_of(view.was[-1])}" if view.was else "")(lambda _: goes_back())
+press("ahead", tip=lambda _: f"click to go forward to {place_of(view.ahead[-1])}" if view.ahead else "")(lambda _: goes_ahead())
+
+# A way that leads to one row of the talk.
+
+leapt = types.SimpleNamespace(key="", on="", until=0.0)
+def leaps(key_, on=""):
+  """To a row of the talk, as from a note or a list: it stands at the top and is lit for four seconds, and back leads to where he read. on is the press of the thing in it that he sought."""
+  view.was.append(stood(at=(place.key, place.skip)))
+  view.ahead.clear()
+  news.first, leapt.key, leapt.on, leapt.until = key_, key_, on, me.now + 4
+def lit_row(key_, node):
+  """The row to which he leapt, with the thing in it, or else its first words, on the ground of what is chosen."""
+  if key_ != leapt.key or me.now >= leapt.until: return node
+  again(leapt.until - me.now)
+  lit_, done = lit_first(node, leapt.on)
+  return lit_ if done else lit_first(node)[0]
+def lit_first(node, on=""):
+  if not isinstance(node, list): return node, False
+  kind, how, inside, *more = node
+  if kind == "t": return ([kind, {**how, "fill": "mark"}, inside, *more], True) if (how.get("on") == on if on else "".join(p[0] for p in inside).strip()) else (node, False)
+  if kind == "b": made_, done = lit_first(inside, on); return [kind, how, made_, *more], done
+  if kind not in ("c", "r"): return node, False
+  made_, done = [], False
+  for one_ in inside:
+    if not done: one_, done = lit_first(one_, on)
+    made_.append(one_)
+  return [kind, how, made_, *more], done

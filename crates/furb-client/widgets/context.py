@@ -302,7 +302,7 @@ def _(row_): jumps(int(row_))
 def jumps(row_):
   """Show the talk at a row of the log, however old it is."""
   keys.on = ""
-  if any(key_of(one_) == str(row_) for one_ in page()): place.key, place.skip = str(row_), 0
+  if any(key_of(one_) == str(row_) for one_ in page()): leaps(str(row_))
   elif not view.talk.whole: older(row_, lambda: jumps(row_))
 @command
 def context_():
