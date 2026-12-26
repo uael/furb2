@@ -1,7 +1,7 @@
 """memory: the AGENTS.md and CLAUDE.md of your folder and those above, and what others change in the files that you read."""
 import hashlib, posixpath
 FIRST = ["await rules()"]
-vars(me).update({"rules": {}, "files": {}, "wrote": [], "below": [], "waits": {}, "places": ["~", "."], "looked": 0, "last": 1e12} | vars(me))
+vars(me).update({"rules": {}, "files": {}, "wrote": [], "below": [], "waits": {}, "places": ["~", "."], "checked": 0, "last": 1e12} | vars(me))
 _one, _count = asyncio.Lock(), itertools.count()
 
 async def rules():
@@ -13,7 +13,7 @@ async def rules():
 async def _look(rules):
   digests = lambda those: {path: hashlib.sha256(text.encode()).hexdigest() for path, text in those.items()}
   new, changed, me.below, *me.places = await call("look", "memory", "now", [me.cwd, me.wrote, settings["files"], digests(rules), digests({path: text for path, (text, _) in me.files.items()})])
-  me.looked = loop.time()
+  me.checked = loop.time()
   return new, changed
 
 def _full(path): return posixpath.normpath(posixpath.join(me.places[1], me.cwd, re.sub("^~(?=/)", me.places[0], path)))
@@ -50,8 +50,8 @@ async def _ended(id, value, error, *_):
     me.files.pop(path := _full(value[0]), None)
     me.files = dict([*me.files.items(), (path, (value[-1], a.program or id))][-50:])
     if value[2:]: start(_changed)  # somebody else wrote there too
-  if loop.time() - me.looked > 60:
-    me.looked = loop.time()
+  if loop.time() - me.checked > 60:
+    me.checked = loop.time()
     start(_tells)
   if id[:5] == "reply" and not error and me.waits:
     if id in running: await asyncio.wait([running[id]], timeout=5)

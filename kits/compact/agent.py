@@ -1,6 +1,6 @@
 """compact: you choose what stays of a past that grew too long. me.used says how many tokens it had at your last reply."""
 COMMANDS = {"compact": "Make the past of the agent shorter, and say what must stay", "clear": "Begin anew: the agent forgets what stands here, and you can still read it"}
-vars(me).update({"used": 0, "window": 0, "cut": None, "tried": 0, "until": 0} | vars(me))  # cut: the row at which this past began anew. tried: its size when it was asked last. until: when its maker forgets it
+vars(me).update({"used": 0, "window": 0, "cut": None, "tried": 0, "forgets": 0} | vars(me))  # cut: the row at which this past began anew. tried: its size when it was asked last. forgets: when its maker does so
 _must, _why = [], set()  # what must stay, and what woke the agent, while it is asked
 _KEY = re.compile(r"\b(?:sk|pk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}|\b(?:AKIA|AIza|eyJ)[\w.-]{12,}")
 _IMAGE = re.compile(r"(?m)^\[(image [\w-]+\.\w+)\]$")
@@ -82,7 +82,7 @@ By themselves stay the newest {work:,.0f} tokens of work, what you owe, the last
 async def _full(id, value, error, *_):
   if id[:5] != "reply" or int(id[5:]) < me.anew: return  # asked before the cut
   if _must: _why.update(me.why)
-  me.until = loop.time() + lasts - 30 if (lasts := (value or {}).get("lasts")) else 0
+  me.forgets = loop.time() + lasts - 30 if (lasts := (value or {}).get("lasts")) else 0
   if str(error)[:8] == "too long": forget(_parts(_sizes()), "Your past was too long for your model, so its older part is gone: past('words') finds it.")
   else: await _due()
 
@@ -90,9 +90,9 @@ async def _due():
   """After each reply and each load of this kit: a past that is too long is cut, and one at rest before its maker forgets it."""
   if me.used <= me.tried * 7 / 6: return
   if me.used > _most(): compact()
-  elif me.until and me.used > settings["rest"]:
+  elif me.forgets and me.used > settings["rest"]:
     sent = me.sent
-    await asyncio.sleep(max(0, me.until - loop.time()))
+    await asyncio.sleep(max(0, me.forgets - loop.time()))
     if me.sent == sent: compact()
 start(_due)
 

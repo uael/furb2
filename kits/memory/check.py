@@ -153,7 +153,7 @@ prove("kits/memory", {
   few: ("if room < 0:", "if 0:"),
   cut: ("if one[1] in there}", "}"),
   late: ("if me.files.get(path) is had[path]", "if 1"),
-  soon: ("me.looked > 60", "me.looked > 6000"),
+  soon: ("me.checked > 60", "me.checked > 6000"),
   away: ("away > 3600", "away > 36000"),
   begins: ("if not text or text in seen", "if not text"),
   holds: ("    pause(a.id)\n", ""),
