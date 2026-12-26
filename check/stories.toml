@@ -1755,8 +1755,8 @@ how-many = '''core real 9 | Of a damaged log he and its agent read how old the c
 begin two
 in two: say Hello
 holds/20 furb log two | grep "heard: Hello"
+holds/20 sqlite3 ../h/spares/$(sqlite3 ../h/index "select id from session where name = 'two'") "select 1 from log where said like '%heard: Hello%'" | grep 1
 $ for n in 1 2 3 4 5; do furb ask two "$n $(head -c 900 /dev/zero | tr '\\0' x)" > /dev/null; done
-holds/20 sqlite3 ../h/spares/$(sqlite3 ../h/index "select id from session where name = 'two'") "select 1 from log limit 1" | grep 1
 kill link
 $ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); sqlite3 $log "pragma wal_checkpoint(truncate)"; page=$(sqlite3 $log "select pageno from dbstat where name = 'log' and path = '/000/'"); dd if=/dev/zero of=$log bs=4096 seek=$((page - 1)) count=1 conv=notrunc 2>/dev/null; furb ask two "What is it?"; furb log two > ../said; cat ../said; echo "$(($(grep -o "wrote to you [0-9]*" ../said | head -1 | tr -dc 0-9) + $(grep -c "asks as" ../said) - 1)) of 5 in all"
 see heard: What is it?
