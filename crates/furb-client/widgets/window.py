@@ -946,7 +946,7 @@ def questions():
   return show("questions", sorted((q for q in those if (q.talk.id, q.name) not in gone), key=lambda q: (q.talk.id != view.id, q.at))) or []
 
 def still(f):
-  """Work something out once for as long as no word came and nothing else asked for the frame."""
+  """Work something out once for as long as no word came and nothing else asked for the frame. What calls given() or look() takes none of it: only a drawn one asks the daemon again."""
   got = types.SimpleNamespace(at=None, of=None)
   @functools.wraps(f)
   def gives():

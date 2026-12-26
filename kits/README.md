@@ -216,7 +216,7 @@ key("f6")(lambda: show_view("Branches"))
 | `@press("branch", tip="..")` | `f(rest)` does what a press does on each thing whose `on=` is `branch` and maybe more words. `tip`, a text or a function of `rest`, stands in the foot under the pointer |
 | `@menu("session")` | `f(rest)` gives what the right button offers there, each as `[words, function]` |
 | `@key("f6")` | a key that nothing else takes at that moment. `/help` shows its docstring |
-| `@on("row")` | `f(talk, row)` hears each row of a session. Also `"view"` when he goes to another session, `"says"` with his words, where True takes them from the agent, `"strikes"` with each key as `f(name, said)`, where True takes it from the view, and each kind of `Told` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs), as `"notes"` or `"state"` |
+| `@on("row")` | `f(talk, row)` hears each row of a session. Also `"view"` when he goes to another session, `"says"` with his words, where True takes them from the agent, `"strikes"` with each key as `f(name, said)`, where True takes it from the view and `said` can hold several signs that he typed fast, and each kind of `Told` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs), as `"notes"` or `"state"` |
 
 A function that raises shows as one line with its place in your file, and what stood below it stands in. A press and a key do the same thing by one function, and each thing has both.
 
@@ -225,6 +225,8 @@ A function that raises shows as one line with its place in your file, and what s
 | Part, with its words | It is |
 |---|---|
 | `top`, `foot`, `input`, `welcome` | the first row, the last row, his draft, and the page of a session with no word yet |
+| `hints` | the keys in the foot, each as `(key, what it does)`: `[*below(), ("f6", "branches")]`. Where there is no room, yours are left out first |
+| `standing` | the pieces at the left of the foot, which say how the session stands: `[*below(), ("  3 open", "dim")]` |
 | `work, wide` | rows of the side below the sessions, for what goes on, as a list of tasks. With nothing to tell give `below()` |
 | `session, s` | the pieces behind the name of a session in each list, as `[*below(), ("  red", "dim")]` |
 | `elsewhere` | sessions that another daemon has, for the list of all: `[*below(), {"machine": "box", "why": "away", "sessions": []}]`, each session as in `stands`. Enter opens one by `furb --at box ID` |
