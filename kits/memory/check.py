@@ -10,7 +10,7 @@ def begins(w):
 
 def whole(w):
   """Each file comes once and whole, also when they are long and somebody speaks at the birth"""
-  for name in "AGENTS.md", "CLAUDE.md": w.put(name, f"{name} says\n" * 1500 + f"The end of {name}")
+  for name in "AGENTS.md", "CLAUDE.md": w.put(name, f"{name} says\n" * 2400 + f"The end of {name}")
   w.born()
   w.say("Hello")
   w.settle()

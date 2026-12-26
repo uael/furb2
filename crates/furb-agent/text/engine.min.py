@@ -82,7 +82,7 @@ async def starts(kit):
 def shorten(text,most=40000):half=most//2;return text if len(text)<=most else f"[The first and last {half} of {len(text)} characters]\n{text[:half]}\n[..]\n{text[-half:]}"
 def tell(who,what,by=''):
 	if getattr(what,'shown',0):what.shown=False;return
-	text=repr(what)if isinstance(what,Text)else str(what);there=[name for(name,t)in history if text[500:]and by!='reply'and who[:3]!='run'and text.strip()in t];shown=sum(len(t)for(name,t)in history[me.sent:]if name==who and by!='reply');text=f"It stands in {there[-1]} already"if there else shorten(text,max(1000,40000-shown//3));history.append([who,text])
+	text=repr(what)if isinstance(what,Text)else str(what);there=[name for(name,t)in history if text[500:]and by!='reply'and who[:3]!='run'and text.strip()in t];shown=sum(len(t)for(name,t)in history[me.sent:]if name==who!='first'and by!='reply');text=f"It stands in {there[-1]} already"if there else shorten(text,max(1000,40000-shown//3));history.append([who,text])
 	if(by or who)[:5]=='reply':news.add(who)
 	bare=re.sub('  File .*\\n(    .*\\n)*|\\d','',text)
 	if bare not in seen:me.idle=0

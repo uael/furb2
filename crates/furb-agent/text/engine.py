@@ -185,7 +185,7 @@ def tell(who, what, by=""):
     return
   text = repr(what) if isinstance(what, Text) else str(what)
   there = [name for name, t in history if text[500:] and by != "reply" and who[:3] != "run" and text.strip() in t]
-  shown = sum(len(t) for name, t in history[me.sent:] if name == who and by != "reply")
+  shown = sum(len(t) for name, t in history[me.sent:] if name == who != "first" and by != "reply")
   text = f"It stands in {there[-1]} already" if there else shorten(text, max(1000, 40000 - shown // 3))
   history.append([who, text])
   if (by or who)[:5] == "reply": news.add(who)
