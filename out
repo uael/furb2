@@ -1,0 +1,112 @@
+window-9: fails (184.7 s, 122 of processor)
+      a key: 62.4 ms at the median, 696.2 ms at most
+  keys: FAULT [0.027069870999994805, 0.02715626100000179, 0.038766996999996195, 0.03921166899999662, 0.04091709899999785, 0.044051035999999044, 0.044156162999996695, 0.04565958300000261, 0.04785156199999108, 0.048228862999991406, 0.04908742299998892, 0.04955815200000302, 0.050415327999999704, 0.051853742999995234, 0.051970185000001834, 0.053483940999996094, 0.056077891000001046, 0.05623013600001059, 0.05941932800000416, 0.05955134199999179, 0.06241272999999126, 0.06364834400000063, 0.0640187970000
+  draws: holds (10.0 s)
+  browses: holds (8.2 s)
+  fulldisk: holds (2.4 s)
+  letters: FAULT the list came [98, 547, 178, 149, 77, 74, 121, 213, 433, 330, 194, 211] ms after each letter
+  quiets: holds (7.7 s)
+  stays_put: holds (13.2 s)
+  utters: holds (9.6 s)
+  reads_on: holds (8.5 s)
+  discussions_hang: holds (11.7 s)
+  adds_by_name: holds (15.1 s)
+  seeks: holds (8.1 s)
+  rewinds_led: holds (7.6 s)
+  features: holds (3.4 s)
+  inked: holds (5.8 s)
+  people: sees what was planted: 'bob to everyone' did not come in 15 s:
+  as_named: sees what was planted: queued: [('queued', '@winner', 'plain'), ('queued', '@Makefile', 'plain'), ('queued', '@everyone', 'plain'), ('queued', 
+  files: sees what was planted: '≡ …\\S*/log\\.py' did not come in 15 s:
+  inherits: sees what was planted: '┃ Saw the wood' did not come in 15 s:
+  outcomes: sees what was planted: '▸ Changed src/log.py \\+1\\b.*2 tests OK *(\\d+s)? *(\\n|$)' did not come in 15 s:
+  signals: sees what was planted: '┃ my draft and more' did not come in 15 s:
+  unlisted: sees what was planted: '\\A\\s*furb +← +helper' did not come in 15 s:
+  card_edits: sees what was planted: '› 3 +one two\\b(?! three)' did not come in 15 s:
+  discussions_hang: sees what was planted: 'log.rs:4' did not come in 30 s:
+  adds_by_name: sees what was planted: what is on or cannot be added is offered:
+  unread: sees what was planted: '● Paint the door( +\\S+)? +(now|\\dm)' did not come in 15 s:
+  reverts: sees what was planted: 'Reverted   bring it back' did not come in 15 s:
+  bounded: sees what was planted: 'to main +script.* \\$2\\.25 of \\$5\\.00' did not come in 15 s:
+  paces: sees what was planted: after one step 18 minutes are left, after 59 18:
+  29 scenarios, 2 faults
+window-13: fails (200.4 s, 119 of processor)
+      a new widget shows after 413 ms
+  widget: holds (15.0 s)
+  newer: holds (10.9 s)
+  confines: holds (3.4 s)
+  grounds: holds (8.2 s)
+  loads_once: holds (5.0 s)
+  refreshes: holds (7.0 s)
+  stops_own: holds (11.2 s)
+  wipes: FAULT '▸ Ran printf, wc' did not come in 90 s:
+    furb  /tmp/furb-client-r54ft4pu/room   1.0k  no price known
+    ▕ Count the shelf   10:44
+     ▸ Ran wc  2 times   4 shelf.csv
+     It is counted.
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     Done 1m ago   / commands   @ files   ⌃P palette
+    came and went: Done         / commands   @ files   ⌃P palette
+  puts_off: holds (10.6 s)
+  holds_tables: holds (8.9 s)
+  router_early: holds (5.7 s)
+  carried: holds (14.8 s)
+  another: holds (10.1 s)
+  bounded: holds (5.9 s)
+  visuals: holds (10.4 s)
+  palette: sees what was planted: 'Change the model.*/model' did not come in 15 s:
+  begins: sees what was planted:   furb  /tmp/furb-client-ckqo85im/room
+  foot_says: sees what was planted: '(?m)^ +Working +\\d+s.*to the latest' did not come in 15 s:
+  leaves: sees what was planted: 'to main +script' did not come in 90 s:
+  plainly: sees what was planted: 'go +stopped +\\d\\d:\\d\\d' did not come in 15 s:
+  slips: sees what was planted: 'await bash' did not come in 15 s:
+  unseen: sees what was planted: '◆ main' did not come in 15 s:
+  plain: sees what was planted: 'Type a whole number' did not come in 15 s:
+  picks_files: sees what was planted: '○ f 5[.]txt' did not come in 15 s:
+  router_in: sees what was planted: 'openrouter/maker/one answers once you are signed in to OpenRouter' did not come in 15 s:
+  talks: sees what was planted:   furb  ▪ /tmp/furb-client-tt4m5dda/room                                                                                
+  steps: sees what was planted: '\\A[^\\n]*\\n\\W*question three' did not come in 15 s:
+  demo: sees what was planted: 'openrouter/maker/one answers once you are signed in to OpenRouter' did not come in 15 s:
+  replans: sees what was planted:   furb  /tmp/furb-client-9ffc4_zp/room                            1.0k  no price known
+  29 scenarios, 1 faults
+window-8: holds (223.6 s, 133 of processor)
+alone-9: holds (108.1 s, 75 of processor)
+alone-43: holds (99.1 s, 65 of processor)
+alone-21: holds (38.4 s, 43 of processor)
+window-18: fails (180.5 s, 117 of processor)
+  tells: holds (9.0 s)
+      streams: 156 frames, 0 rows jump, 0 cells flash, 40 inputs show after 34.6 ms at the median and 266.0 ms at most
+  streams: holds (11.2 s)
+  dries: holds (21.6 s)
+  heads: holds (4.7 s)
+  names_it: holds (3.7 s)
+  rescues: holds (5.2 s)
+  touches: holds (3.4 s)
+  begun_by: holds (11.1 s)
+  asks_long: holds (6.5 s)
+  takes_issues: holds (11.4 s)
+  on_machine: holds (9.0 s)
+  leads: FAULT the name that was bound is not lit
+  all_keys: holds (1.3 s)
+  demo: holds (45.4 s)
+  replans: holds (9.2 s)
+  tall: sees what was planted: '(?s)Which\\? +2 of 50.*option 1\\b' did not come in 15 s:
+  climbs: sees what was planted: '┃ still here' did not come in 15 s:
+  glows: sees what was planted: the light has 2 steps
+  list_keys: sees what was planted:   /tmp/furb-client-ir4y88qh/room
+  ran_what: sees what was planted: '✗ Ran nowhere/count.py' did not come in 15 s:
+  stops_cut: sees what was planted: what came after the stop ran
+  whither: sees what was planted: 'Message main in Wash the car' did not come in 15 s:
+  typed: sees what was planted: 'I read it' did not come in 15 s:
+  reads_changes: sees what was planted: a look at the changes leaves a row in the talk:
+  fetches: sees what was planted: one that stands here is offered again:
+  returns: sees what was planted: '(?s)Now the wall is dry.*New since \\d\\d:\\d\\d +─+.*and the door\\?.*The door too' did not come in 15 s:
+  runs_long: sees what was planted:   furb  /tmp/furb-client-8q0lkvbh/room                                            ≈ 7.5k
+  publishes: sees what was planted: 'What was public once nobody takes back' did not come in 15 s:
+  28 scenarios, 1 faults
+alone-35: holds (86.3 s, 93 of processor)
+alone-28: holds (68.3 s, 53 of processor)
+alone-20: holds (60.9 s, 60 of processor)
+
+window-9: holds, and failed before on the same files: chance or a busy machine breaks it (134.2 s, 94 of processor)
