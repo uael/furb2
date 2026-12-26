@@ -250,8 +250,8 @@ model t = await read("calc.py")\nawait write("calc.py", t.replace("price", "pric
 model say("It holds")
 open
 send Go
-see It holds
-press Read calc.py
+see/20 It holds
+press Changed calc.py
 press await write
 see 2 − total = price
 see 2 + total = price * tax'''
@@ -266,9 +266,12 @@ see/30 it may hold
 see The setting memory'''
 in-words = '''client window 1 | The row of finished work says what was done in his words: no word of the shell, no command that a kit ran for itself, no failure where a pipe had enough, and of a failure the line that names it
 $ printf '# Shop\nRun the tests: make\n' > notes
+$ printf 'printf "\\033[31m1 failed\\033[0m, 2 passed"; exit 1\n' > t.sh
 model await bash("yes | head -3")\nsay("One")
 model print(await recap())\nsay("Two")
 model await bash("cat notes; for f in a b; do echo $f; done; git -C /nowhere status", ok=None)\nsay("Three")
+model t = """one\n  # and more"""\nawait bash("git init -q . && printf x > f && git add -A && git -c user.name=a -c user.email=a@b commit -qm one")\nsay("Four")
+model await bash("sh t.sh", ok=None)\nsay("Five")
 open 120x40
 send Go
 see Ran yes
@@ -279,6 +282,14 @@ send Last
 see Three
 gone 141
 see Ran git -C /nowhere status
+send Again
+see Four
+see Ran git init, git add, git commit
+gone and more
+send Once more
+see Five
+see 1 failed, 2 passed
+gone [0m
 see cannot change to
 gone Run the tests'''
 unasked = '''engine window 9 | When no model could be asked he reads why, and each answer of his is one more try
