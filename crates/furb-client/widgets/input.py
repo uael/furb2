@@ -578,7 +578,7 @@ def goes_out(name):
     (model or "no model" * me.linked, "" if model else "warn", "view model"), *show("model"), *[("  ", ""), (level, "dim", "key f3")] * bool(level), *show("place")]
 def pays():
   """The account that serves the model, at the end of that row while no side tells it."""
-  name = next((m.get("by") for m in given("models", 60) or [] if m["name"] == model_now()[0]), "")
+  name = next((m.get("by") for one_ in [model_now()[0]] for m in given("models", 60) or [] if m["name"] == one_), "")
   return [(f"  account {name}", "faint", "orders /usage")] if name in [a["name"] for a in me.accounts] and me.width >= 70 and not breadth() and not draft.python else []
 def quiet():
   """What he can bring back, at the end of the row under the input."""

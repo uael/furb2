@@ -638,6 +638,13 @@ def in_its_first_seconds(hand):
   h = filled(hand); h.gives["context"] = [{"name": "@ada", "head": "Hi", "size": 2, "text": "Hi"}, {"name": "furb", "head": "", "size": 90, "text": "How to\nclass Engine: pass"}]
   h.state(used=40000); h.rests(30); h.rests(); assert "Engine" in h.page and "Talk" in h.page, h.page
 
+@law((CONTEXT, 'for name in [model_now()[0]] for m in given("models", 600) or [] if m["name"] == name', 'for m in given("models", 600) or [] if m["name"] == model_now()[0]'))
+def many_models(hand):
+  """With a provider of 500 models a letter that he types is there as fast as with three: no draw asks for the model of now once for each of them."""
+  h = filled(hand); h.gives["models"][:0] = [{"name": f"far/{n}", "kit": "openai", "efforts": [], "window": 200000, "version": "", "by": "ada", "why": ""} for n in range(500)]; h.rests(700); h.rests()
+  asked, now_ = [], h.own["model_now"]; h.own["model_now"] = lambda *x: asked.append(1) or now_(*x)
+  h.types("a"); assert 0 < len(asked) < 60, len(asked)
+
 @law((CONTEXT, 'if not breadth() and not alone_: made_.append', 'if 0: made_.append'), (CONTEXT, 'elif self.sought: self.sought, self.at, self.hid = "", 0, 0', 'elif 0: pass'))
 def narrow(hand):
   """In a narrow window the page begins with the same rows as the side of a wide one, letters find a part by what it says, and esc takes one step back at a time."""

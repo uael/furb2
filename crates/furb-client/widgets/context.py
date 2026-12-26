@@ -104,7 +104,7 @@ def fresh_cut():
 def most_():
   """How many tokens the past can hold with the model of the next reply, by the list of models, or else as the last reply said."""
   s = view.talk.state
-  return next((m["window"] for m in given("models", 600) or [] if m["name"] == model_now()[0]), 0) or s.get("window") or 0 if s.get("model") else 0
+  return next((m["window"] for name in [model_now()[0]] for m in given("models", 600) or [] if m["name"] == name), 0) or s.get("window") or 0 if s.get("model") else 0
 def context_bar(wide, of=None):
   all_ = of or filling()[1]
   most = most_() or max(200_000, sum(all_.values()))
