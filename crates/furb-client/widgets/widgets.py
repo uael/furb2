@@ -58,15 +58,18 @@ def top(below):
   why = [("a newer furb is here  ", "dim"), ("take it", "accent", "newer")] if me.newer else []
   if not me.linked or view.id and not view.talk.come: why = [*shine("loading the session" if me.linked else me.why or "starting", "warn"), (f" {seconds(me.now - (me.since or me.began))}", "dim")]
   if not why and not breadth(): why = [(*one_, "view sessions") for one_ in counted([s for s, _ in near() if s["id"] != view.id])]  # with no side beside the talk
-  back = [(*icon("back"), "back")] * bool(view.was)
+  back = [(*icon("back"), "back")] * bool(view.was) + [(*icon("next"), "ahead")] * bool(view.ahead)
+  room_ = me.width - 2 * edge() - 14 - measured(back) - len(me.at + view.talk.name) - measured(pieces(why))
+  folder, _, last = tailed(f"{folder}/{last}" if folder else last, room_).rpartition("/")
   return text(("furb  ", "bold accent"), *back, (f"{me.at}  " * bool(me.at), "warn"), (view.talk.name + "  " * bool(view.talk.name), "bold", "view sessions"), (folder + "/" * bool(folder), "faint", "folder"), (last or "/", "faint", "folder"), right=why, cut=True)
 press("back", tip="click to go back")(lambda _: goes_back())
 press("orders", tip="click to do it")(lambda line: order(line))
 press("newer", tip="click to take the newer furb. What runs goes on")(lambda _: reload())
 press("folder", tip="click to copy the path")(lambda _: copy(str(view.talk.state.get("cwd") or me.folder)))
 press("view", tip="click to open it")(lambda name: show_view(name.capitalize()))
+press("ahead", tip="click to go forward again")(lambda _: view.ahead and goes_to(view.ahead[-1]))
 def goes_back():
-  if view.was: goes_to(view.was.pop(), back=True)
+  if view.was: view.ahead.append(view.id); goes_to(view.was.pop(), back=True)
 
 @draws("status")
 def status(below):
@@ -333,6 +336,7 @@ def because_of(b):
   """Why a call failed, in one row: of a command its exit code, and the last line that it wrote."""
   first, *more_ = plain(b.error).strip().split("\n")
   return f"exit {b.exit}" + (f": {more_[-1]}" if more_ else "") if b.exit else (more_ or [first])[-1]
+def passed(a): return any(b.kind == "reply" and b.row > a.row for b in reversed(a.talk.acts.values()))  # its agent went on, so its fault is past
 HALTED = re.compile(r"(Refused: )?(it was )?stopped").match
 def stopped(b): return bool(HALTED(b.error)) and not (b.kind == "ask" and show("gave ask", b))  # one that a kit took for him is over
 def wrong(b): return bool(b.error) and not HALTED(b.error)
@@ -345,7 +349,7 @@ def gave(b, wide):
   """What came of a call, for the right end of its row: (text, look), or some of them."""
   if made_ := show(f"gave {b.kind}", b): return made_
   if b.end is None: return short(next((r for r in reversed(plain(b.out[-2000:]).split("\n")) if r.strip()), ""), wide), "dim"
-  if b.error: return ("stopped", "dim") if stopped(b) else (short(because_of(b), wide), "bad")
+  if b.error: return ("stopped", "dim") if stopped(b) else (short(because_of(b), wide), "dim" if passed(b) else "bad")
   match b.kind:
     case "bash":
       last = next((r for r in reversed(plain(str(b.value or "")[-2000:]).split("\n")) if re.search(r"\w", r)), "")
@@ -402,7 +406,7 @@ def worded(b, most=90):
     if script := re.match(r"(?s)((?:\S+/)?(?:python3?|node|bash|sh)\b[^\n]*?)(<<|-c\b)", first): first = f"{script[1].strip()} script"
   if b.kind == "look": return f"{verb} {b.words[0]}: {short(untemp(next((w for w in (b.words[2:3] or [[]])[0] or [] if isinstance(w, str) and w), str(b.words[1]))), most)}"
   if b.kind == "ask": return f"{verb} {short(unmarked(str(b.words[2])), most)}" if first[:1] == "@" else f"{verb} {first}  {short(unmarked(str(b.words[2])), most)}"
-  return f"{verb} {short(untemp(first) if b.kind == 'bash' else inside(untemp(first)), most)}"
+  return f"{verb} {short(untemp(first), most) if b.kind == 'bash' else tailed(inside(untemp(first)), most)}"
 def summed(those, most=90):
   """What some calls did, in one line: each sort with its number, and one alone by its words."""
   if len(those) == 1: return worded(those[0], most)
@@ -496,9 +500,9 @@ def program(below, a):
   if bad and any(wrong(b) and because_of(b) == bad[1] for b in those) and (each or len(those) == 1): bad = None  # the row of the call says it
   result = ("", "dim") if open_ or each else ("stopped", "dim") if those and stopped(those[-1]) else gave(those[0], me.width // 3) if len(those) == 1 and not bad else ("", "")
   right = [("  ", ""), result, (f"  {seconds(took)}" if took >= 1 and not runs_ else "", "dim"), *(controls(a.name, runs_) if runs_ else []), *[icon(" open")] * bool(open_)]
-  sign = icon("paused") if runs_ and is_held(a.name) else icon("failed") if bad else icon("failed", "dim") if failed else icon("stopped") if those and stopped(those[-1]) else "  " if open_ else icon("folded")
+  sign = icon("paused") if runs_ and is_held(a.name) else icon("failed", "dim" if not bad or passed(a) else None) if failed else icon("stopped") if those and stopped(those[-1]) else "  " if open_ else icon("folded")
   head = text(*what, lead=sign, right=right, cut=True, on=f"open {a.key}|")
-  if not open_: return column("", box(column(head, *each, text((bad[1], "bad"), lead="  ", cut=True) if bad else None), edge="none", pad=2))
+  if not open_: return column("", box(column(head, *each, text((bad[1], "dim" if passed(a) else "bad"), lead="  ", cut=True) if bad else None), edge="none", pad=2))
   return column("", plate(column(head, because(a) if folds.get(f"{a.key}|") else None, *lines_of(a, those, runs_, bad, folds.get(f"{a.key}|") or not runs_))))
 def act_row(a, b):
   """One act of a program that ended, with what came of it. A press opens all of it."""

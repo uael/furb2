@@ -321,7 +321,7 @@ def _(rest_): takes_model(*rest_.split(" "))
 def model_(name: "model" = ""):
   """Choose another model, and how much it thinks."""
   takes_model(name) if name else show_view("Model")
-key("f2")(lambda: show_view("Model"))
+key("f2")(model_)
 
 # What fills the context.
 

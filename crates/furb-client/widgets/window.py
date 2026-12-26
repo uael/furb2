@@ -135,6 +135,9 @@ def seconds(s):
   return f"{s // 60:.0f}m {s % 60:02.0f}s" if s < 3600 else f"{s // 3600:.0f}h {s % 3600 // 60:02.0f}m"
 def size(n): return f"{n:,.0f}" if n < 1000 else (f"{n / 1000:.1f}" if n < 9950 else f"{n / 1000:.0f}").removesuffix(".0") + "k" if n < 999_500 else f"{n / 1e6:.1f}".removesuffix(".0") + "M"
 def many(n, one): return f"{n} {one}" + "s" * (n != 1)
+def tailed(path, most):
+  """A path in so many columns: what is cut is its front, so the name of the file stays."""
+  return path if len(path) <= most else "…" + path[1 - max(most, 2):]
 def short(value, most=200):
   whole = str(value)
   line = " ".join(whole[:most * 20].split())  # a long text is cut first, since each frame asks
@@ -481,7 +484,11 @@ def as_typed(p, said):
   """A word of a command as the type of its parameter, or of what stands there without it, as an agent gets it."""
   kind = type(p.default) if p.annotation is p.empty else p.annotation
   if kind is bool and said in ("yes", "on", "true", "True", "no", "off", "false", "False"): return said in ("yes", "on", "true", "True")
-  return kind(said) if kind in (int, float) else said
+  return kind(said) if kind in (int, float) else said.removeprefix("@") if kind in ("path", "folder") else said
+def next_word(rest, last):
+  """The next word of a command, and what stands behind it. A path with a blank is one, as the input writes it."""
+  if (m := re.match(r'@"([^"]+)"(?:\s+|$)', rest)) and (not last or m.end() == len(rest)): return m[1], rest[m.end():]
+  return (rest, "") if last else (rest.split(None, 1) + [""])[:2]
 def words(f, rest):
   """The words after a command, each in the type that the signature gives. The last text takes the rest of the line."""
   every = [p for p in inspect.signature(f).parameters.values() if p.kind is not p.VAR_KEYWORD]
@@ -493,7 +500,7 @@ def words(f, rest):
     if not rest: break
     while (m := re.match(r"(\w+)=(\S+)\s*", rest)) and m[1] in [q.name for q in every]: named[m[1]] = m[2]; rest = rest[m.end():]
     if not rest or p.name in named: continue
-    one, rest = (rest, "") if i == len(takes) - 1 or p.kind is p.VAR_POSITIONAL else (rest.split(None, 1) + [""])[:2]
+    one, rest = next_word(rest, i == len(takes) - 1 or p.kind is p.VAR_POSITIONAL)
     got.append(as_typed(p, one))
   return got, {p.name: as_typed(p, named[p.name]) for p in every if p.name in named}
 def aligned(old, new):
@@ -857,7 +864,7 @@ class Talk:
       if a.end is not None: self.open.discard(a.name)
 
 talks, stands = {}, {}  # each session that this window follows, and how each one stands that a person has
-view = types.SimpleNamespace(id="", talk=None, was=[])  # the session in view, and those from which he came here
+view = types.SimpleNamespace(id="", talk=None, was=[], ahead=[])  # the session in view, those from which he came here, and those from which he went back
 view.talk = Talk("")
 seen = {}  # what the daemon gave last to each thing that this window asked
 sent = {}  # what was said to the daemon and has no answer yet, by its key
@@ -873,6 +880,7 @@ def send(do_, to=None, then=None, **words_):
   """Say a line of furb-protocol, which stands here until it has its answer, so no lost link loses it. then(value, why) hears that answer. What speaks for this person needs a key or a press of his."""
   if do_ in SPEAKS and not me.acting: raise PermissionError(f"only a key or a press of a person can {do_}")
   if do_ in SPEAKS and me.may == "read": emit("not taken", words_, ""); return notice(f"You can only read here, so nothing was sent. {' or '.join(p['name'] for p in me.people if p['may'] == 'command')} can allow more", "warn")
+  if do_ in SPEAKS: view.ahead.clear()
   me.count += 1
   line = {"key": f"{me.id}.{me.count}", "do": do_, **({"in": to} if (to := view.id if to is None else to) else {}), **words_}
   if do_ not in ("close", "here"): sent[line["key"]] = types.SimpleNamespace(line=line, at=me.now, got=False, row=0, then=then, acted=me.acting)
@@ -912,6 +920,7 @@ def goes_to(id, back=False):
   first = not view.id
   if not first: keeps_state()
   if not back and not first: view.was.append(view.id)
+  view.ahead[:] = [one_ for one_ in view.ahead if one_ != id]
   view.id, view.talk = id, talks.get(id) or follows(id)
   do("session", id)
   if not view.talk.come: follows(id)
@@ -988,7 +997,7 @@ def as_call(c, rest):
   while (m := re.search(r"(?:^|\s)(\w+)=(\S+)\s*$", rest)) and m[1] in [w["name"] for w in every]: named[m[1]] = m[2]; rest = rest[:m.start()]
   for n, w in enumerate(those := [w for w in every if w["name"] not in named]):
     if not (rest := rest.strip()): break
-    said, rest = (rest, "") if n == len(those) - 1 else (rest.split(None, 1) + [""])[:2]
+    said, rest = next_word(rest, n == len(those) - 1)
     got.append(typed_(w, said))
   words_ = [*got, *[f"{w['name']}={typed_(w, named[w['name']])}" for w in every if w["name"] in named]]
   return f"{c['name']}({', '.join(words_)})", [w["name"] for w in those[len(got):] if w.get("must")]
@@ -1037,7 +1046,7 @@ def hears(said):
       for one_ in x: me.kits[one_["name"]] = one_; takes_kit(one_["name"], one_.get("window", "") if one_["on"] and not me.cuts else "", one_.get("settings") or {})
     case "newer": me.newer = x
     case "removed":
-      stands.pop(x, None); talks.pop(x, None); view.was[:] = [id for id in view.was if id != x]
+      stands.pop(x, None); talks.pop(x, None); view.was[:], view.ahead[:] = ([id for id in those if id != x] for those in (view.was, view.ahead))
       if x == view.id: view.id, view.talk, me.begins = "", Talk(""), None; view.was and goes_to(view.was.pop(), back=True) or send("sessions", "", then=listed_, folder=None, ended=False)
     case "notice": notice(x, "warn", 30)
     case "kept" if s := sent.get(x["key"]):

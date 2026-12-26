@@ -76,7 +76,13 @@ def sent_():
 def rest():
   """What followed the last time that he began so."""
   if not draft.text or draft.caret < len(draft.text) or draft.back or sight.seek is not None or found(): return ""
-  return next((p[len(draft.text):] for p in reversed(sent_()) if len(p) > len(draft.text) and p.lower().startswith(draft.text.lower())), "")
+  those = [p for p in reversed(sent_()) if len(p) > len(draft.text) and p.lower().startswith(draft.text.lower())]
+  return next((p for p in those[:6] if not failed_(p)), "".join(those[:1]))[len(draft.text):]
+def failed_(said):
+  """Whether a line of his raised when he gave it last, or names a file that is gone."""
+  if next((fault_in(a) for a in reversed(view.talk.log) if isinstance(a, Act) and a.kind == "run" and typed_as(a.code).strip() == said.removeprefix("/run ")), None): return True
+  those = [m[0][1:].strip('"').rstrip("/") for m in NAMED.finditer(said) if m[0][0] == "@" and "." in m[0]]
+  return any(got is not None and path not in [one_.rstrip("/") for one_ in got] for path in those for got in [given("paths", 60, word=path, folders=False)])
 def waits_still():
   """The last message of his that no reply has read, when nothing came after it."""
   t = view.talk
@@ -179,16 +185,26 @@ def found(whole_=False):
   if whole_: return any(map(same, those))
   got = [w for w in {(w[0], w[1]): w for w in those}.values() if low in w[0].lower() and not same(w)]
   got.sort(key=lambda w: (not w[0].lower().startswith(low), not w[0].rpartition("/")[2].lower().startswith(low), not re.search(rf"\b{re.escape(low)}", w[0].lower())))
+  if sign == "@":  # of all with one name the one nearest to the root is the first
+    file_, at_ = lambda w: w[0].rstrip("/").rpartition("/")[2], {}
+    for w in got: at_.setdefault(file_(w), len(at_))
+    got.sort(key=lambda w: (at_[file_(w)], w[0].count("/")))
   if sign == "/" and low: got += [[OLDER[w], f"/{w} is this one here"] for w in OLDER if w.startswith(low) and command_of(OLDER[w]) and OLDER[w] not in [g[0] for g in got] and OLDER[w] != low][:2]
-  return got
+  return got or [w for w in those if apart(low, w[0].lower())] * (sign == "/" and len(low) > 1)
+def apart(low, name):
+  """Whether these letters stand in a name one after the other, which is a guess."""
+  rest_ = iter(name)
+  return all(one_ in rest_ for one_ in low)
 def takes(to=None):
   """Put the name that he chose in the place of the letters."""
   got, at = found(), word()
   if not got: return
   name, sort, *id_ = next((w for w in got if to in (w[0], f"{w[0]} {w[1]}")), got[hand.pick % len(got)])
-  if id_ and sessions_named(name)[0]["id"] != id_[0]: return change(at[2] - 1, draft.caret, puts_in("session", f"{name} of {sort[11:]}", id_[0]) + " ")
-  if at[0] == "@" and sort == "file" and name[-1:] != "/": change(at[2] - 1, draft.caret, puts_in("file", name) + " ")
-  else: change(at[2], draft.caret, name + " " * (name[-1:] != "/"))
+  draft.caret = next((n for n in range(draft.caret, len(draft.text)) if draft.text[n].isspace() or ord(draft.text[n]) >= SIGN), len(draft.text))  # all of the name around the caret goes
+  gap = " " * (not draft.text[draft.caret:draft.caret + 1].isspace())
+  if id_ and sessions_named(name)[0]["id"] != id_[0]: return change(at[2] - 1, draft.caret, puts_in("session", f"{name} of {sort[11:]}", id_[0]) + gap)
+  if at[0] == "@" and sort == "file" and name[-1:] != "/": change(at[2] - 1, draft.caret, puts_in("file", name) + gap)
+  else: change(at[2], draft.caret, name + gap * (name[-1:] != "/"))
 press("take", tip="click to take this one")(takes)
 def unsure():
   """Whether the session still looks for the file that he writes."""
@@ -219,8 +235,10 @@ def listed(below):
     k = name.lower().find(low) if low else -1
     return [(name[:k], ink), (name[k:k + len(low)], "accent"), (name[k + len(low):], ink)] if k >= 0 else [(name, ink)]
   sign, runs_ = "/" if word()[0] == "/" else "", isinstance(word()[0], dict) and word()[0].get("type", "").strip("'\"") == "run"
-  said = lambda name, about, ink: [(about, ink), (f"  {name}", "faint")] if runs_ else [sign, *lit(name, ink), (f"  {short(about, 100)}", "dim")]  # what runs is known by what it does
-  return plate(column(*[text(*said(name, about, "bold" if n == at else ""), lead="  ", cut=True, fill="mark" if n == at else "", on=f"take {name}" + f" {about}" * (about[:11] == "session of ")) for n, (name, about, *_) in enumerate(got[lo:lo + fit], lo)], *[text((f"{lo + 1} to {lo + fit} of {len(got)}", "dim"), lead="  ")] * (len(got) > fit)), "float", soft=False, edge="level")
+  said = lambda name, about, ink: [(about, ink), (f"  {name}", "faint")] if runs_ else [sign, *lit(name if sign else tailed(name, me.width - 2 * edge() - 16), ink), (f"  {short(about, 100)}", "dim")]  # what runs is known by what it does
+  does = {those[-1][1]: name for (sort, name), those in doors.items() if sort == "key"} if sign else {}
+  key_ = lambda name: (f"  {keyed(does.get(doors.get(('command', name), [[0, 0]])[-1][1], ''))}", "faint") if sign else None
+  return plate(column(*[text(*said(name, about, "bold" if n == at else ""), lead="  ", right=key_(name), cut=True, fill="mark" if n == at else "", on=f"take {name}" + f" {about}" * (about[:11] == "session of ")) for n, (name, about, *_) in enumerate(got[lo:lo + fit], lo)], *[text((f"{lo + 1} to {lo + fit} of {len(got)}", "dim"), lead="  ")] * (len(got) > fit)), "float", soft=False, edge="level")
 
 # What the agent asks him.
 
@@ -300,7 +318,8 @@ def sends():
   got, at, q, said = found(), word(), asked_here(), whole().strip()
   if got and not found(True) and (at[1] or at[0] in ("@", "$") or isinstance(at[0], dict) and at[0].get("must")):
     takes()
-    return sends() if at[0] == "/" and not any(w["must"] for w in command_of(draft.text[1:].strip())["words"]) else None
+    guess = all(at[1].lower() not in name.lower() and about[:1] != "/" for name, about, *_ in got)
+    return sends() if at[0] == "/" and not guess and not any(w["must"] for w in command_of(draft.text[1:].strip())["words"]) else None
   if not said: return chosen(q) if q and picks(q) else None
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
   if said[0] == "@" and (to := next((s["id"] for s in sessions_named(said[1:])), None) or (m := re.fullmatch(r"@[^()]+ \(session (\w+) of [^()]+\)", said)) and m[1]): fills(""); return goes_to(to)
@@ -543,7 +562,6 @@ class Search(View):
     """What the search opened folds again."""
     sight.seek, sight.hit, sight.to, keys.on = None, None, False, ""
     folds.clear(); folds.update(sight.was); me.dirty = True
-@key("ctrl+f")
 def seeks(): sight.seek, sight.hit, sight.was, keys.on = "", None, dict(folds), "Search"
 # The commands of the window itself.
 
@@ -555,6 +573,7 @@ def copy_(what="answer"):
   """Copy the last answer, all of the talk as Markdown, or these words."""
   copy(as_markdown() if what == "all" else what if what != "answer" else next((s.text for s in reversed(view.talk.log) if isinstance(s, Said) and s.own), ""))
 @command
+@key("ctrl+f")
 def find_(words_=""):
   """Find something in this session."""
   seeks()

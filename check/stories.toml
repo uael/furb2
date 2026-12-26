@@ -1404,6 +1404,22 @@ window 1
 raw \x1b\[\?1049l[\s\S]*my words and more'''
 
 [by-key-or-press]
+forward = '''client window 3 | After the way back the way forward stands beside it, until he says something
+say Hello
+state heard: Hello
+begin kid
+open 120x40
+press main
+see heard: Hello
+press ←
+see Say what you want done here
+press →
+see heard: Hello
+press ←
+see →
+send stay
+see heard: stay
+gone →'''
 back = '''client window 2 | One key, a side button of the mouse or a press in the top row goes back and forward over all that he opened, and esc closes each dialog
 open
 send /context
@@ -2014,6 +2030,55 @@ skill = '''engine real 2 | A message with /name or $name of a skill turns it on,
 file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
 say $tone Hello
 read Say it softly.'''
+near = '''client window 2 | Behind @ the file nearest to the root is the first of those with one name, it takes the place of the whole name around the caret, and a path too long for its row keeps the name of its file
+file docs/old/notes.md a\n
+file docs/notes.md a\n
+file notes.md a\n
+file one/rather/long/way/down/to/a/folder/with/another/one/in/it/far-away.md a\n
+open 60x40
+type read @notxx.md twice
+key home
+key right right right right right right right right right
+see docs/notes.md
+key tab
+wait 1
+key enter
+see/9 heard: read @notes.md twice
+type @far
+see far-away.md'''
+guess = '''client window 2 | Behind / a command tells its key, and letters that lie apart in a name find it: the first enter only writes that name
+open
+type /cont
+see f4
+key ctrl+u
+type /cntxt
+see /context
+key enter
+wait 1
+gone tokens
+key enter
+see tokens'''
+spaced = '''client window 2 | A folder with a blank in its name is one word behind a command
+$ mkdir "my room"
+open
+send /cd @"my room"
+model say("in " + await bash("pwd"))
+send Go
+see p/my room'''
+gone-file = '''client window 2 | The grey rest leaves out a line that names a file that is gone, and a command that failed, when an earlier one fits as well
+$ touch here.md gone.md
+open
+send look at @here.md now
+see heard: look at @here.md now
+send look at @gone.md now
+see heard: look at @gone.md now
+$ rm gone.md
+window 1
+type look at 
+wait 2
+key right
+send  again
+see/9 heard: look at @here.md now again'''
 grey = '''client window 2 | A line that he wrote before, here or in the project, comes back in grey as he begins it, and one key takes it, also after a restart
 open
 send A long line to keep
