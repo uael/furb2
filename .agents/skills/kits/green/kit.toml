@@ -1,0 +1,9 @@
+title = "Kept true"
+about = "Keeps a command true: it runs again after what an agent writes, and the agent reads of it once that breaks it."
+default = false  # whether each agent runs it from its start
+
+[settings.minutes]
+title = "Longest run of a command"
+type = "number"
+default = 10
+about = "How many minutes a command that is kept true may run before it counts as broken"

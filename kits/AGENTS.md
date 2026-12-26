@@ -1,0 +1,44 @@
+# kits: each power in a folder of its own
+
+Load the skill `kits` before the first edit, `kits-scenes` before you play or write a law, a story or a planted fault, and for a part of the window `window-widget`. The skill `kits` also says what to hold when a kit takes in another one or gets another name, and the traps of a program that lives on.
+
+- `PYTHONPATH=check uv run -q --no-project -p 3.14 --with pyte python -B kits/NAME/check.py` plays its laws with their planted faults in seconds, with no build, and then its stories on the real furb. `uv run -q check/bounds.py` counts what an agent reads of it.
+- Each agent reads the docstring of `agent.py`, and the head and docstring of each def that has one. A new head is paid for by shorter ones of your kits.
+- A program beside it runs on the `python3` of the person, 3.9 on macOS, with nothing installed, no `timeout` and no `flock`, and on Linux too, where the suite plays it. `bash()` gives stderr back with the rest: send that of what may fail to `/dev/null`. One that only reads is named `look.py`.
+- The daemon starts the `look.py` that a window asks for, with `$FURB_SESSION`, `$FURB_PROJECT` and `$FURB_HOME`. Begin side by side what it runs: on a busy machine each `git` takes 2 s. A fault shows as one line, `NAME cannot look: ..`, and `look()` gives what it gave before, so look at it once in the real window. Where a file stands only the machine of the session knows, so a window asks for the path.
+- A time in a window is that of the world, and `time.localtime` of its sandbox knows no zone: take `clock(at)`, or add `me.offset` where it is drawn, and never where it is kept.
+
+## Verbs and names
+
+- The name of a kit is no word that the core uses, in its singular either: `names` was refused at hundreds of lines, once all of it was built. `git grep` it first.
+- A verb that waits is an `async def` itself. One that gives back the coroutine of another is listed without `async`, so an agent never awaits it.
+- `me` is one for all kits, and each name at the top of `agent.py`, no verb alone, stands before that of the engine in every program and every later kit: a kit that binds `own` or `names` there hides it in silence. `git grep -nw NAME -- crates/furb-agent kits` first. What a hook reads from `me` behind an `await` can be gone by then.
+- A copy of a session begins with all of `me` of its source. A mark there that says what the agent read, or that a look ended, is judged anew at `begin`, by the turns that the copy has.
+- What a command gives stands in the past under its first 80 characters. Give it a name by the path in its `made`, as `guard_out` in the kit `guard`. A `made` is a verb, or it is lost over a compaction.
+- A notice that only the agent can act on, such as skills that cost too much, goes to it by `tell()` and never to `@people`. Tell it once, and again only when it got clearly worse. It wakes nobody, so what a kit does a day after a notice counts from the word with which the agent reads it.
+- A key of a line to the daemon has the name that `crates/furb-protocol/src/lib.rs` gives. After a word was changed everywhere, `git grep` each `.get("word")` of a window: `answered` for `answer` failed no check.
+
+## Hooks and calls
+
+- What `start()` began ends with its kit, and a newer text begins with none of it. A task that a job makes by `asyncio.create_task` bears no name of the kit and goes on beside the newer text, with globals of its own: a timer held so woke agents a day later, by 13 versions at once. So begin each by `start()`, and play the kit coming twice.
+- A hook that raises is told to the agent alone and stops nothing: look for `Error` in what it read. Each hook ends its words with `*_`, since an event can get one more: a stop did, and two hooks would have raised at it.
+- A hook on `call` hears each kind, also one with no word, as a task after the statement that set it off: ask `calls` what is open and keep no count.
+- A call belongs to the program that runs as it is made. In a `def call(..)` of a kit that is the program of the agent, and behind an `await` in a job it is none, so a program that waits for it is asked again: set `program` around it, as `_then` in the kit `guard`.
+- A program ends with no event: a hook on the `done` of its reply waits by `await asyncio.wait([running[id]])`. One that seeks an agent at rest looks again while `running` holds one, as `_rests` in the kit `tasks`. At rest means that `news`, `asks` and `held` hold nothing that is his and no call of a program is open. A reply that ended with no `say()` owes its person a word and is asked again, so it is no rest.
+- `add_done_callback` on a call counts as somebody who waits, so its end is told to nobody. Begin what follows in its `made`.
+- `loop.call_later(seconds, f)` with an async `f` runs nothing: `lambda: start(f)`. Judge again when it fires, and know the newest timer by a count and never by its time.
+- `call("furb", {"do": "run", "in": NAME, "code": ..})` ends once that agent has the program. For the end of its work ask it, `ask(list[str], .., NAME)`.
+
+## State and files
+
+- What a kit takes for known is set in the same step in which the agent is told of it, with no `await` between. What a verb changes in a list that wakes the agent goes into one write.
+- What stands in `history` under the name of a person can be of a kit: `sight` puts an image there so that it stays over a compaction. What he typed comes by the event `say`, so keep it from there, as `me.typed` of the kit `tasks`. A list of `history` took the line of an image for his last words.
+- What stands in a file is older than what the agent knows: judge by the asks and calls of now.
+- A place that a kit looks up again while others read by it has one lock around the look, as `_one` in the kit `discussions`, and what it found is set at its end. That lock stands at the top of the file and never on `me`: a copy that was made while its source held it has a lock that nobody lets go of, and each verb behind it then waits for ever with no word.
+- A file can come with a project that somebody cloned. So a kit runs a command or code from there only after a person said yes to the very text that is about to run: `me.trusts` in `kits/skills/agent.py`. Settings of a project count only once he said yes by `trust`.
+- What a kit keeps stands in `$FURB_PROJECT`, and what it keeps of one session bears the id of that session in its name, as in the kit `rewind`. That folder need not stand yet: each function that writes there makes it by `os.makedirs(.., exist_ok=True)`.
+
+## Programs and commits
+
+- What is committed in a kit outside comes into the furb of its person by `release/ready.py`, once its `check.py` holds. An open edit of a `window.py` runs at once in each open window whose furb takes its texts from that folder.
+- The same small change in each kit brings the rules of all, 30,000 tokens: let a script loop over `kits/*/kit.toml` and `../furb-*/kit.toml` and name no folder.
