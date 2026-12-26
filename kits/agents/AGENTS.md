@@ -40,19 +40,3 @@ A `consult` that is stopped while its agent begins leaves that agent here. In th
 ## A long wait
 
 - `_late` is the one timer of this kit, for a command that runs long and for an agent that nobody needs. One more reason to wake is one more line there, since a second timer asks a second time.
-
-## What the furb before did, and this kit does otherwise
-
-Each had its reason, and most were measured. Weigh one again before you bring it back.
-
-| What the furb before held | Weight, and the strongest other | Here |
-|---|---|---|
-| Each agent reads `start_agent`, `fork` and `consult` alone. `models`, `handover`, `pause` and `resume` stand below the line of `agent.py`, as verbs and commands: a start prints who can answer | 80. All seven in the text (50): 167 tokens of each reply for what few agents do | Each def with a docstring is read by every agent, and one without works unshown |
-| Ready filters such as `take()` or `quiet()` are none: one lambda over `history` says each | 88. A name for each (45): tokens in every agent | `fork()` takes no filter: a copy has the whole past |
-| `bare=True` for a judge: no instructions, no skills, nothing that a kit says at a start. Each kit sees `me.given["bare"]` | 87. For each fresh agent (35): one that works in a repository needs its rules | There is none: a judge begins with the rules, the skills and the words of each kit |
-| Agents that begin with the same `first_programs` are forks of the first, whose past they read from the cache | 88. Each fresh (30): 69 in one day each wrote 47,000 tokens anew | Each begins fresh, and `first` runs in it |
-| An open ask to people holds the next reply, with `[{"state": "paused", "who", "why", "until", "wake"}]` beside its type. Any kit can tell a state so | 88. A flag in the engine (45): a second way to stand still, of which nobody is told | `held` of the engine says it, with `""` for the agent itself, and `stop`, `pause` and `resume` take any name (88, in `docs/design.md`) |
-| A person who paused it through another agent stands as `for ada:` before the reason of that agent. The first agent of a session is paused by a person alone | 85. A word that names the person (40): an agent could say it of one who did nothing | The agent reads `pause()` as a program by the hand of who paused it: of the person, or of the agent that began this one |
-| A word of a person ends it, for that agent alone, which says that the others stay paused. The word of another agent ends none | 90. `/resume` alone (55): he had to know a command | His word waits until `/resume` |
-| A row says `no news 48m` after 20 minutes of work with no change, answer, word to a person or landing in its log | 85. What the window itself saw (45): it holds the past of one agent. `no result` (40): a person could not tell it from a failure | A row says since when the session stands so, as `works for 48 min` |
-| What an agent is for, as the opened list, its tip and ctrl+p say it (`begun` of `look.py`): the first sentence of its first task that no other agent was given too, without who it is. The row of one that works or waits says what it does now, and its time alone where that has no room, since a bright name with nothing beside it tells no work. An expert is there for the paths that it owns | 88. The first sentence (45): of 14 agents of a real session four read `You go on with the work of the session of that name` and five the same quote of a person. A word that who begins one must write (55): those that stand have none | A row says the question that waits, else the last word of the agent, else its first task |

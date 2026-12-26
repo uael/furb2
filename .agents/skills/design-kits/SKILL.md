@@ -4,7 +4,7 @@ description: Use before you change or judge what a kit is or may do, how kits me
 ---
 # Decisions: the core and its kits
 
-How a decision is taken stands in `design`.
+How a decision is taken stands in `design`. What was decided for a kit and is not built stands in `docs/not-built.md`: read its part before you build more of that kit.
 
 ## The core and its kits
 
