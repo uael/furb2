@@ -84,6 +84,7 @@ def paged(x, **o):
   """A widget between the two sides of the page. The room brings its own sides, and any other place of the screen has them."""
   return x and box(x, edge="none", left=edge(), inset=edge(), **o)
 def parted(**o): return text(rest=("─", "line"), **o)  # a thin line across
+def behind(x): return [x[0], {**x[1], "fill": f"{x[1].get('fill', '')} dimmed".strip()}, *x[2:]] if x else x  # a part of the screen as it stands behind a list
 def plate(x, fill="quiet", soft=True, **o):
   """A widget on a paper of its own, as a message or a program stands on one."""
   return (aired if soft else box)(x, **{"edge": "none" if fill == "float" else "level", "pad": 2, "fill": fill, **o})  # level: its paper begins where that of a box with a bar does
@@ -111,11 +112,26 @@ ICONS = {n: (glyph, ink) for n, glyph, ink in (one.replace("_", " ").split(":") 
   stop:■:faint asks:?:warn paused:‖:warn done:✓:dim todo:□: unread:◆:accent pinned:▴:faint new:●: notice:●: ticked:[✓]:accent unticked:[_]:dim picked:◉:accent
   unpicked:○:dim folded:▸:faint open:▾:faint rises:▴:accent falls:▾:accent back:←:dim next:→:dim more:↓:faint came:└:faint gave:→:faint
   swaps:↔:faint drop:✕:faint close:×:dim swatch:■: file:≡:call folder:◧:number agent:◇:keyword person:◉:you star:✶:faint""".split())}
+def places_of(so, name):
+  """Where his letters stand in a name that they found: side by side as far back as can be, else each as far back as it can."""
+  so, name = so.lower(), name.lower()
+  base = so.rfind("/") + 1
+  if not name.startswith(so[:base]): base = 0  # a folder that he wrote whole needs no mark
+  so = so[base:]
+  if (at := base if name.startswith(so, base) else name.rfind(so, base)) >= 0: return range(at, at + len(so))
+  at, places = len(name), []
+  for sign in reversed(so):
+    if (at := name.rfind(sign, base, at)) < 0: return []
+    places.append(at)
+  return places
+def lettered(name, so, look, folder="dim"):
+  """The pieces of a name with his letters lit, or with those at these places. folder is the look before its last part."""
+  end, lit = name[:-1].rfind("/") + 1, so if isinstance(so, set) else {*places_of(so, name)} if so else ()
+  inks = ["bold accent" if n in lit else folder if n < end else look for n in range(len(name))]
+  return [("".join(name[n] for n, _ in some), ink) for ink, some in itertools.groupby(enumerate(inks), key=lambda one: one[1])]
 def named(name, sort="file", low="", lit=False, sign=True):
   """What has a name, as each place shows it: the sign and the ink of its sort, the folders before it dim, and the letters by which he seeks it lit."""
-  hue, end, at = ICONS[sort][1] + " bold" * lit, name[:-1].rfind("/") + 1, name.lower().rfind(low.lower()) if low else -1
-  inks = ["bold accent" if at >= 0 and at <= n < at + len(low) else "dim" if n < end else hue for n in range(len(name))]
-  return [icon(sort)] * sign + [("".join(name[n] for n, _ in some), ink) for ink, some in itertools.groupby(enumerate(inks), key=lambda one: one[1])]
+  return [icon(sort)] * sign + lettered(name, low, ICONS[sort][1] + " bold" * lit)
 def icon(name, ink=None):
   """A sign by what it says, as icon("failed"). Its name in the style lets each client draw its own. " open" has its blank before it."""
   glyph, of = ICONS[name.strip()]
@@ -613,13 +629,16 @@ class View:
     """A letter, a paste or a key that edits. False lets it fall to the input."""
     return False
   def wheel(self, rows): return False
+def way_out(*more):
+  """The right end of the head of a page: what it tells there, and the press that closes it as esc does."""
+  return [*more, ("      esc ", "faint", "key esc"), (icon("close")[0].strip(), icon("close")[1], "key esc")]
 
 class Page(View):
   """A view in the place of the talk that scrolls: body() gives its nodes from the top. show_view("Mine") opens it, and esc goes back."""
   room, title, skip, last = True, "", 0, 1 << 30
   def stands(self): return keys.on == self.name
   def body(self): return []
-  def head(self): return text((self.title or self.name, "bold"), left=2)
+  def head(self): return text((self.title or self.name, "bold"), right=way_out(), left=2, cut=True)
   def draw(self):
     tall = me.laid.get(f"page {self.name}")
     if tall is not None: self.last = max(0, tall - me.room + 2); self.skip = min(self.skip, self.last)  # before its first frame nobody knows how tall it is
@@ -630,11 +649,12 @@ class Page(View):
   def type(self, name, said): return True
   def ends(self): keys.on = ""
 
-def item(name, left, right="", does=(), below=None, find=""):
-  """A row of a Sheet: its pieces, what stands at its right, what each key does with it, as [("enter", "open", f), ("d", "delete", g)], and nodes that show below it while he stands on it. One with no name is a heading."""
-  return types.SimpleNamespace(name=name, left=pieces(left), right=pieces(right), does=[*does], below=below, find=f"{name} {find} {''.join(p[0] for p in pieces(left))}".lower())
+def item(name, left, right="", does=(), below=None, find="", said=""):
+  """A row of a Sheet: its pieces, what stands at its right, what each key does with it, as [("enter", "open", f), ("d", "delete", g)], and nodes that show below it while he stands on it. One with no name is a heading. said is what a list over the talk says of it below its field."""
+  return types.SimpleNamespace(said=said, name=name, left=pieces(left), right=pieces(right), does=[*does], below=below, find=f"{name} {find} {''.join(p[0] for p in pieces(left))}".lower())
 class Sheet(Page):
   """A list in the place of the talk: rows() gives its items. The arrows move, letters find, enter does the first thing of a row."""
+  over, first, hint = False, 0, "Type to find"  # over: a list of few rows lies over the talk, which stays in sight behind it. first: its first row there. hint: what its field asks for
   at, sought, empty, field, heads, opens, seen = "", "", "Nothing here", None, 1, 0, None  # heads: how many rows its head() has. opens: the row where he stands first, as -1 for the last. seen: its rows as he sees them, until his next key
   def rows(self): return []
   def asks(self, said, then, text=None, those=(), pick=0, hidden=False):
@@ -664,8 +684,13 @@ class Sheet(Page):
   def moves(self, by):
     if one_ := self.here(): those = [i.name for i in self.seen if i.name]; self.at = those[max(0, min(those.index(one_.name) + by, len(those) - 1))]
   def wheel(self, rows): self.moves(1 if rows > 0 else -1)
-  def head(self): return text((self.title or self.name, "bold"), ("   " + (self.sought or "type to find"), "" if self.sought else "faint"), *[("▏", "accent")] * bool(self.sought), left=2)
+  def head(self):
+    n = sum(bool(i.name) for i in self.seen or [])
+    if self.over: return text((self.title or self.name, "bold"), (f"  {n} found" * bool(self.sought and n), "faint"), right=way_out(*self.counts()), cut=True)
+    return text((self.title or self.name, "bold"), ("   " + (self.sought or "type to find"), "" if self.sought else "faint"), *[("▏", "accent")] * bool(self.sought), right=way_out(*self.counts()), left=2, cut=True)
+  def counts(self): """What its head tells of all rows."""; return []
   def draw(self):
+    if self.over: return self.lies()
     those, drawn = self.found(), []
     one_ = self.here(those)
     at = next((n for n, i in enumerate(those) if i is one_), 0)
@@ -686,13 +711,30 @@ class Sheet(Page):
       if i is one_ and under: drawn.append(box(under_, edge="none", left=4))
     more = text((f"{lo + 1} to {hi} of {len(those)}", "faint"), left=2) if hi - lo < len(those) else None
     return column(paged(self.head()), "", paged(column(*drawn or [text((f"nothing holds “{self.sought}”" if self.sought else self.empty, "dim"), left=2)], more)), grow=True)
+  def lies(self):
+    """What a list over the talk shows, on one plate that grows up from the input: its title and the way out, its rows, a line, the field in which he types, and what there is to say of the lit row."""
+    those, lines = self.found(), []
+    one_ = self.here(those)
+    for i in those: lines += [None] * (not i.name and bool(lines)) + [i]
+    at, high = next((n for n, i in enumerate(lines) if i is one_), 0), max(3, min(28, me.height - 16))
+    if at <= self.first: self.first = at - (at > 0 and bool(lines[at - 1]) and not lines[at - 1].name)  # its heading too
+    self.first = max(0, min(max(self.first, at - high + 1), len(lines) - high))
+    seen_, more = lines[self.first:self.first + high], sum(bool(i and i.name) for i in lines[self.first + high:])
+    if more and seen_[-1] and not seen_[-1].name: seen_[-1] = None  # no heading at the end with nothing below it
+    lit = lambda i: [(i.left[0][0], f"{i.left[0][1]} bold", *i.left[0][2:]), *i.left[1:]] if i is one_ and i.left else i.left
+    rows = ["" if i is None else text(*lit(i), right=[("  ", ""), *i.right], lead="  ", cut=True, fill="tab" if i is one_ else "", on=f"sheet {i.name}") if i.name else text(*i.left, right=i.right, cut=True) for i in seen_]
+    room_ = me.width - 2 * edge() - 6
+    said_ = text((short(one_.said, 2 * room_ - 8) if one_ else "", "dim"), left=2)
+    field = self.drawn_field() if self.field else column(edit(self.sought, len(self.sought), hint=self.hint, lead=pieces(("› ", "accent"))), said_, *[""] * (2 - tall(said_, room_)))  # it keeps its height, so no row moves
+    under = (one_.below() if callable(one_.below) else one_.below) or [] if one_ else []
+    return plate(column(self.head(), "", *rows or [text((f"nothing holds “{self.sought}”" if self.sought else self.empty, "dim"), lead="  ")], text(icon("more"), (f"{more} more", "faint")) if more else "", *[box(column(*under, most=max(4, me.height // 3)), edge="none", left=2)] * bool(under), parted(), field), "fill", on="tell sheet")
   def keys(self):
     i, f = self.here(), self.field
     if f:
       steps = lambda by: setattr(f, "pick", (f.pick + by) % len(f.those))
       return [("enter", "take it" if f.those else "yes" if f.text is None else "save", self.takes), *[("up", "", lambda: steps(-1)), ("down", "", lambda: steps(1))] * bool(f.those), ("esc", "leave it", self.leaves), ("ctrl+c", "", self.leaves)]
     return [(name, word_, f) for name, word_, f in (i.does if i else []) if len(name) > 1 or not self.sought] + [("up", "", lambda: self.moves(-1)), ("down", "", lambda: self.moves(1)), ("pageup", "", lambda: self.moves(-9)), ("pagedown", "", lambda: self.moves(9)), ("home", "", lambda: self.moves(-1 << 20)), ("end", "", lambda: self.moves(1 << 20)),
-      ("esc", "back" if not self.sought else "all", self.ends), ("ctrl+c", "", self.ends)]
+      ("esc", "all" if self.sought else "close" if self.over else "back", self.ends), ("ctrl+c", "", self.ends)]
   def type(self, name, said):
     if not self.field: self.sought = edit_by(self.sought, len(self.sought), name, said)[0]
     elif self.field.text is not None:
@@ -1021,6 +1063,8 @@ def commands(): return view.talk.state.get("commands", [])
 def order(line):
   """Do a line that begins with a slash: a command of the window, or one of a kit, which runs in the session."""
   name, _, rest = line[1:].partition(" ")
+  deeds = state("deeds", used=[])  # what he does by a command, the newest first: a list with no letters begins with it
+  deeds.used = [name, *[n for n in deeds.used if n != name]][:9]
   if own := doors.get(("command", name)):
     got, named = words(own[-1][1], rest)
     return guarded(own[-1][0], f"/{name}", lambda: own[-1][1](*got, **named))

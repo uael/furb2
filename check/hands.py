@@ -218,7 +218,7 @@ def anew(hand):
   finally: Hand.links = own
   assert n.draft == "a long plan, and more", n.draft
 
-@law((WINDOW, "return [icon(sort)] * sign", "return []"), (INPUT, "if not low: paths = ", "if 0: paths = "), (INPUT, 'fill="mark" if n == at else "", on=f"take', 'on=f"take'))
+@law((INPUT, 'text("  ", icon(kind), w=4)', 'text("", w=4)'), (INPUT, "if not low: paths = ", "if 0: paths = "), (INPUT, 'o = {"fill": "mark" if on_ else "", ', 'o = {'))
 def signs(hand):
   """Behind @ each name has the sign and the color of its kind, the file that the agent changed last stands first, then the folders, and the row where he stands is lit."""
   h = hand(); h.gives["paths"] = ["b.md", "docs/", "a.md"]
@@ -376,13 +376,13 @@ def blank(hand):
   h.sends('/film @"a day.png" 3'); h.rests(); assert h.of("run")[-1]["code"] == "__builtins__['film']('a day.png', 3)", h.said
   h.sends('/cd @"my room"'); assert h.of("run")[-1]["code"] == "me.cwd = 'my room'", h.said
 
-@law((INPUT, "*[key_(name)] * bool(sign), ", ""), (INPUT, 'and not guess and', 'and'), (INPUT, 'return all(one_ in rest_ for one_ in low)', 'return False'))
+@law((INPUT, "key_for(name) or (command_of(name)", "(command_of(name)"), (INPUT, 'and not guess and', 'and'), (INPUT, 'return all(one_ in rest_ for one_ in low)', 'return False'))
 def guessed(hand):
   """A command tells its key, and letters that lie apart in its name find it: enter then only writes it, and runs it once he read it."""
   h = hand(); h.types("/mod"); assert "f2" in next(row for row in h.page.split("\n") if "/model" in row), h.page
   h.key("ctrl+u"); h.types("/mdl"); assert "/model" in h.page, h.page
-  h.key("enter"); assert h.draft.strip() == "/model" and "swift" not in h.page, (h.draft, h.page)
-  h.key("enter"); assert "swift" in h.page, h.page
+  h.key("enter"); assert h.draft.strip() == "/model" and not h.said and "type to filter" not in h.page.lower(), (h.draft, h.page)
+  h.key("enter"); assert "type to filter" in h.page.lower() and "swift" in h.page, h.page
 
 # What stands over it.
 
@@ -391,6 +391,16 @@ def presses(hand):
   """A press on the model opens its list, and esc leaves his draft as it was."""
   h = hand(); h.types("a long message"); h.press("opus/high"); assert "swift" in h.page, h.page
   h.key("esc"); assert h.draft == "a long message" and "swift" not in h.page, (h.draft, h.page)
+@law((VIEWS, 'key("ctrl+p")(lambda', 'key("ctrl+1")(lambda'), (VIEWS, "one_.lit, one_.group = {n for _, places_ in each for n in places_}", "one_.lit, one_.group = set()"), (VIEWS, 'made.append(item("as typed"', '0 and made.append(item("as typed"'))
+def goes_to(hand):
+  """One list holds all that he can do, each with its command and its key. A few letters narrow it and are light in what they fit, and enter does the thing: what needs a word asks for it in a list too."""
+  h = hand(); h.types("a draft"); h.key("ctrl+p"); row = lambda name: next((r for r in h.page.split("\n") if name in r), "")
+  assert "f2" in row("/model") and "f3" in row("/effort") and "/copy" in h.page, h.page
+  h.types("thin"); h.rests(); assert "/effort" in h.page and "/copy" not in h.page and "accent" in h.finds("thin", look=True), h.page
+  h.key("enter"); assert "Thinks hard" in h.page and "current" in row("Thinks hard"), h.page
+  h.types("ultra"); assert "as typed" in h.page, h.page
+  h.key("esc", "esc"); assert "Go to" in h.page, h.page
+  h.key("esc", "esc"); assert h.draft == "a draft" and "Go to" not in h.page, (h.draft, h.page)
 
 @law((WINDOW, 'if v.type(name, said) is not False or v.name == "Input": return', 'v.type(name, said); return'))
 def menus(hand):

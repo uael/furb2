@@ -146,7 +146,7 @@ def values(w, low):
     case "held": return [[name, ""] for name in view.talk.state.get("held", []) if name]
     case "session": return [[s["name"], s.get("first", "")] for s in stands.values() if s["id"] != view.id]
     case "path" | "folder": return [[path, "folder" if path[-1:] == "/" else "file"] for path in given("paths", word=low, folders=kind == "folder") or []]
-    case "model": return [[m["name"], m.get("why") or m["kit"]] for m in given("models", 60) or []]
+    case "model": return [[m["name"], about_model(m)] for m in given("models", 60) or []]
     case "effort": return [[one_, ""] for one_ in efforts()]
     case "kit": return [[k["name"], k["about"]] for k in me.kits.values()]
   return [pair for kit_, f, _ in doors.get(("completes", kind), []) for got in [guarded(kit_, kind, f, low)] if got and got is not FAILED for pair in got]
@@ -173,7 +173,7 @@ def callable_():
 def changed_():
   """The three files that the agent of this session changed last."""
   return [inside(str(a.words[0])) for a in sorted((a for a in view.talk.acts.values() if a.kind == "write" and a.end is not None and not a.error), key=lambda a: -a.row)][:3]
-def rows_(): return max(3, min(20, me.height // 2 - 4, max(8, me.height // 3)))  # of the list over the input, so that the talk stays in sight
+def rows_(): return max(3, min(8, me.height // 2 - 4))  # of the list over the input: eight, so that the talk stays in sight
 def phrase(about): return re.split(r"[,:.;] ", about)[0]  # what a command does, in a list: its first few words. All of it stands in /help
 
 def word():
@@ -185,17 +185,23 @@ def word():
   if (m := re.match(r"/([\w-]+) +(.*)$", said)) and (c := command_of(m[1])) and c["words"]:
     parts = m[2].split(" ")
     return c["words"][min(len(parts), len(c["words"])) - 1], parts[-1], len(said) - len(parts[-1])
+KEYS_ = {"effort": "f3", "stop": "esc esc", "quit": "ctrl+d"}  # keys that do so by another way than the command
 def key_for(name):
   """The key that does the same as a command, as it stands on the keys."""
+  if name in KEYS_: return keyed(KEYS_[name])
   f = doors.get(("command", name), [(0, 0)])[-1][1]
   return next((keyed(k) for (sort, k), those in doors.items() if sort == "key" and f and those[-1][1] is f), "")
-FIRST = "model effort sessions find copy stop context help".split()  # what one wants most behind a bare /
+FIRST = "model effort cd find copy stop config members allow help quit".split()  # what one wants most behind a bare /, in this order
+used = state("deeds", used=[])  # the commands that he gave last, the newest first
+def rank_of(name):
+  """The place of a command in a list with no letters: the three that he gave last, then those that one wants most."""
+  return used.used[:3].index(name) if name in used.used[:3] else 3 + FIRST.index(name) if name in FIRST else 99
 def found(whole_=False):
   """What this word can become, each as [name, what it is], the best first. whole_ says instead whether it is such a name already."""
   if hand.shut or not (at := word()): return []
   sign, low, _ = at
   low = low.lower()
-  if sign == "/": those = [[c["name"], c["about"]] for c in sorted(all_commands(), key=lambda c: (FIRST.index(c["name"]) if not low and c["name"] in FIRST else 9, c.get("kit", "furb") != "furb", c["name"]))]
+  if sign == "/": those = [[c["name"], c["about"]] for c in sorted(all_commands(), key=lambda c: (rank_of(c["name"]) if not low else 99, c.get("kit", "furb") != "furb", c["name"]))]
   elif sign == "@":
     those, paths = callable_(), [[path, "folder" if path[-1:] == "/" else "file"] for path in given("paths", word=at[1], folders=False) or []]
     if not low: paths = [[path, "file"] for path in changed_()] + sorted((one for one in paths if one[0] not in changed_()), key=lambda one: (one[1] != "folder", one[0].lower()))  # what the agent changed last, then as in a folder
@@ -240,6 +246,7 @@ def nobody():
   sign, low, _ = word() or ("", "", 0)
   return f"{sign}{low}" if isinstance(sign, str) and re.fullmatch(r"[\w:-]+" if sign == "/" else r"[a-z][\w:-]{2,}" if sign == "$" else r"[\w.~/-]+", low) and not hand.shut and not found(True) and not unsure() else ""
 def waits_for(): me.late = [me.now]
+HOW = {"rests": "idle", "opens": "working", "works": "working", "asks": "asks you", "waits": "waiting", "paused": "paused", "halted": "cannot go on", "ended": "ended"}  # how a session stands, in a list
 @on("given")
 def _(*_):
   """A tab that came before the names were there takes the first one now, and then come the keys behind it."""
@@ -250,27 +257,31 @@ def _(*_):
 
 @draws("list")
 def listed(below):
-  """The names that fit, over the input, with the letters lit that he wrote."""
+  """The names that fit, over the input: eight rows with his letters lit, and below them what the row of the chosen one cuts."""
   got, fit = found(), rows_()
-  if not got and unsure() and word()[1]: return plate(text(*shine("looking for", "dim"), (f" {word()[1]}", ""), lead="  ", cut=True), "float", soft=False, edge="level")
-  if not got: return plate(text((f"nothing is named {nobody()}", "warn"), lead="  ", cut=True), "float", soft=False, edge="level") if nobody() else None
-  at, low = hand.pick % len(got), word()[1].lower()
-  lo = max(0, min(at - fit // 2, len(got) - fit))
-  def lit(name, ink):
-    k = name.lower().find(low) if low else -1
-    return [(name[:k], ink), (name[k:k + len(low)], "bold accent"), (name[k + len(low):], ink)] if k >= 0 else [(name, ink)]
-  sign, runs_ = "/" if word()[0] == "/" else "", isinstance(word()[0], dict) and word()[0].get("type", "").strip("'\"") == "run"
-  wide = min(max(len(w[0]) for w in got[lo:lo + fit]), me.width // 3)
-  def said(name, about, ink):
-    if runs_: return [(about, ink), (f"  {name}", "faint")]  # what runs is known by what it does
-    if sort := {"file": "file", "folder": "folder", "session": "agent"}.get(about.partition(" ")[0]): return [*named(tailed(name, me.width - 2 * edge() - 12), sort, low, bool(ink)), (f"  {about}" * (sort == "agent"), "dim")]
-    if word()[0] == "$": return [("$", "rose aside"), *lit(name, f"rose {ink}"), (" " * (wide - len(name)) + f"  {short(about, 100)}", "dim")]
-    return [sign, *lit(name, ink), (" " * (wide - len(name)) + f"  {phrase(about) if sign else short(about, 100)}", "dim")]
-  key_ = lambda name: (f"  {key_for(name)}", "faint") if sign else None
-  across = me.width - 2 * edge() - 6
-  tells = short(got[at][1], 4 * across - 20) if word()[0] == "$" else ""  # of a skill he reads what it is for, in four rows that are always there
-  under = text((tells, "dim"), left=3, inset=2)
-  return plate(column(*[text(*said(name, about, "bold" if n == at else ""), lead="   ", right=[*[key_(name)] * bool(sign), "  "], cut=True, fill="mark" if n == at else "", on=f"take {name}" + f" {about}" * (about[:11] == "session of ")) for n, (name, about, *_) in enumerate(got[lo:lo + fit], lo)], *[text((f"{lo + 1} to {lo + fit} of {len(got)}", "dim"), lead="   ")] * (len(got) > fit), *["", under, *[""] * (4 - tall(under, across))] * bool(tells)), "float", edge="level", pad=1)
+  if not got and unsure() and word()[1]: return plate(text(*shine("looking for", "dim"), (f" {word()[1]}", ""), lead="  ", cut=True), "fill", soft=False, edge="level")
+  if not got: return plate(text((f"nothing is named {nobody()}", "warn"), lead="  ", cut=True), "fill", soft=False, edge="level") if nobody() else None
+  at, (sign, low, _), room_ = hand.pick % len(got), word(), me.width - 2 * edge() - 4
+  sign = sign if sign in ("/", "$") else ""
+  kinds = {"file": "file", "folder": "folder", "session": "agent"}
+  sort = lambda about: kinds.get(about.partition(" ")[0], "")
+  lo = max(0, min(at - 3, len(got) - fit))
+  long_ = sorted(len(w[0]) for w in got)  # the few longest of many names are cut, so that the words of all others have their room
+  wide = min(long_[-1 if len(got) <= 8 or long_[-1] <= 24 else len(got) * 3 // 4] + 4, me.width // 2)
+  says = lambda about: phrase(about) if sign == "/" else about.replace("**", "")
+  def drawn_(n, name, about, *id_):
+    on_ = n == at
+    o = {"fill": "mark" if on_ else "", "on": f"take {name}" + f" {about}" * (about[:11] == "session of ")}
+    if kind := sort(about):
+      told_ = f"agent{about[7:]}, {HOW.get((stands.get(id_[0]) or {}).get('does'), 'idle')}" if kind == "agent" and id_ else ""
+      return row(text("  ", icon(kind), w=4), text(*named(tailed(name, room_ - 4 - len(told_)), kind, low, on_, sign=False), grow=True, cut=True), text((told_, "" if on_ else "dim"), w=len(told_)), text(" ", w=2), **o)
+    look_, key_ = "rose " * (sign == "$") + "bold" * on_, (key_for(name) or (command_of(name) or {}).get("kit", "furb") * bool(low)) if sign == "/" else ""
+    return row(text(" ", w=2), text((sign, look_), *lettered(tailed(name, wide - 2 - len(sign)), low, look_, look_), w=wide - 2, cut=True), text(" ", w=2), text((says(about), "" if on_ else "dim"), grow=True, cut=True), *[text((f"  {key_}", "" if on_ else "faint"), w=len(key_) + 2)] * bool(key_), text(" ", w=2), **o)
+  cut_ = lambda w: not sort(w[1]) and len(says(w[1])) > room_ - wide
+  all_, seen_ = says(got[at][1]), got[lo:lo + fit]
+  under = ["", text((short(all_, 2 * room_ - 16) * cut_(got[at]), ""), lead="  "), *[""] * (len(all_) <= room_ - 2 or not cut_(got[at]))] if 2 * sum(map(cut_, got)) >= len(got) and any(map(cut_, seen_)) else []
+  many_ = " ".join([f"{len(got)} {'names' if sort(got[0][1]) else 'found'}"] * bool(low or sort(got[0][1])) + ["  type to find more"] * (not low))
+  return plate(column(*[drawn_(n, *w) for n, w in enumerate(seen_, lo)], *[text((many_, "faint"), lead="  ")] * (len(got) > fit), *under), "fill", pad=1)
 
 # What the agent asks him.
 
@@ -650,7 +661,7 @@ def copy_(what="answer"):
 @command
 @key("ctrl+f")
 def find_(words_=""):
-  """Find something in this session."""
+  """Find in this session."""
   seeks()
   if words_: one("Search").type("type", words_)
 @command
@@ -659,15 +670,15 @@ def clear():
   run("history[:] = [t for t in history if t[0] in asks]; forget()")
 @command
 def stop(name: "run" = ""):
-  """Stop all that runs here, or one of it."""
+  """Stop what runs: all of it here, or one by its name."""
   run("stop({name})", name=name) if name else run("stop()")
 @command
 def pause(name: "run" = ""):
-  """Hold the agent, or one thing that runs. What it began may end, and nothing new begins."""
+  """Pause the work: hold the agent, or one thing that runs. What it began may end, and nothing new begins."""
   run("pause({name})", name=name) if name else run("pause()")
 @command
 def resume(name: "held" = ""):
-  """Let the agent go on, or one thing that you paused."""
+  """Go on after a pause: the agent, or one thing that you paused."""
   held_ = view.talk.state.get("held", [])
   if not held_: return notice("nothing is paused here", "warn")
   name = name or ("" if "" in held_ else held_[0])
@@ -678,15 +689,15 @@ def _():
   run("resume()" if "" in view.talk.state.get("held", []) else "pause()")
 @command
 def cd(folder: "folder"):
-  """Work in another folder from here on."""
+  """Work in another folder, from here on."""
   run("me.cwd = {folder}", folder=folder)
 @command
 def effort(level: "effort"):
-  """How much the model thinks, from its next reply on."""
+  """Change how much it thinks, from the next reply on."""
   takes_model(model_now()[0], level)
 @command
 def reload():
-  """Take the newest furb: this window begins anew, and what runs goes on."""
+  """Refresh this window: it takes the newest furb, and what runs goes on."""
   do("anew", True)
 key("f7")(reload)
 @on("ended")
