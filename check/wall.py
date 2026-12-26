@@ -55,13 +55,15 @@ def told(kit):
   return those
 
 def laws():
-  """Which laws of check/laws.toml nothing holds, and which name a holder that is gone."""
-  held = {law: by for part in tomllib.loads((play.root / "check/laws.toml").read_text()).values() for law, by in part.items()}
-  plays = {one.name for one in play.stories() if one.steps}
+  """Which laws of check/laws.toml and uses of check/uses.toml nothing holds, and which name a holder that is gone. What a kit outside holds is looked up where its repository lies beside this one."""
+  plays, says = {one.name for one in play.stories() if one.steps}, []
   tests = "".join(one.read_text() for where in ("check/engine.py", "kits/*/check.py", "crates/*/src/**/*.rs", "crates/*/tests/**/*.rs") for one in play.root.glob(where))
-  gone = [by for by in held.values() if by[:6] == "story:" and by[7:] not in plays or re.match("engine|kit|rust", by) and by.partition(": ")[2] not in tests]
-  return f"{len(held)} laws, {sum(not by for by in held.values())} that nothing holds yet" + f", and gone: {gone}" * bool(gone)
-
+  outside = {f"furb-{play.named(kit)}": (kit / "check.py").read_text() for kit in play.beside() if (kit / "check.py").exists()}
+  for file in ("laws", "uses"):
+    held = [by for part in tomllib.loads((play.root / f"check/{file}.toml").read_text()).values() for by in part.values()]
+    gone = [by for by, (how, _, words) in ((by, by.partition(": ")) for by in held) if words not in (plays if how == "story" else tests if how in ("engine", "kit", "rust") else outside.get(how, words))]
+    says.append(f"{len(held)} {file}, {held.count('')} that nothing holds yet" + f", and gone: {gone}" * bool(gone))
+  return "\n".join(says)
 def main():
   if "--owners" in sys.argv: sys.exit(print(json.dumps(["crates", *sorted({owner(one) for one in play.stories() if one.steps})])))
   with contextlib.suppress(PermissionError): os.nice(10)  # a command of an agent stands at the lowest place already

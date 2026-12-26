@@ -2873,6 +2873,12 @@ wait 1
 say Are you there
 see/3 heard: Are you there
 see/9 it came: a door'''
+model = '''engine real 9 | It gives work to an agent on the model that it names
+$ printf '\n[names]\ncheap = "scripted/echo"\n' >> ../h/furb.toml
+model say("small begins as " + await start_agent("small", "cheap"))
+say Go
+see small begins as small
+holds/9 furb run small "print('on', me.model)" | grep -E "on (cheap|scripted/echo)"'''
 opens = '''client window 5 | He presses an agent, sees its work alone, talks with it, and goes back
 begin two
 in two: say The red door
@@ -2999,6 +3005,18 @@ so-far = '''engine real 9 | It reads what a command wrote so far, without a stop
 model a = bash("echo first; sleep 20; echo second")\nawait bash("sleep 1")\nsay("so far " + await bash(f'cat "$TMPDIR/../jobs/{a}/out"'))\nstop(a)
 say Go
 see so far first'''
+command = '''engine real 9 | It gives a command its input, a bound of time and the exit code that is no fault, and reads its errors apart
+model o = await bash('cat; ls nowhere 2>"$TMPDIR/err"; exit 3', "given", ok=[3])\nerrors = await bash('cat "$TMPDIR/err"')\ntry: await bash("sleep 9", timeout=1)\nexcept Exception as x: late = str(x)\nsay(f"{o} {o.code}, apart {'nowhere' in errors and 'nowhere' not in o}, cut {bool(late)}")
+say Go
+see/6 given 3, apart True, cut True'''
+picks = '''engine real 9 | It works in another folder from there on, and reads of a file there the one definition that it names
+$ mkdir sub; printf 'def red():\n  return 1\n\ndef blue():\n  return 2\n' > sub/door.py
+model me.cwd += "/sub"\nawait read("door.py", defined("blue"))
+model say("here lies " + await bash("ls"))
+say Go
+see here lies door.py
+read return 2
+unread return 1'''
 knows = '''engine real 9 | It knows from its start its system, folder, day, model and effort, and which models it can ask
 say Hi
 read $P'''
