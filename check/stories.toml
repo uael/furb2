@@ -1297,6 +1297,8 @@ open
 type keep this
 see keep this
 $ rm -rf ../u/.local/share/furb/1
+kill daemon
+holds/20 pgrep -f "[/]u/.local/bin/furb serve"
 window 1
 key f7
 holds/20 pgrep -f "[/]u/.local/bin/furb( main| [0-9a-f]+)?$"
