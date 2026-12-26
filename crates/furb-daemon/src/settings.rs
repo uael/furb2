@@ -180,11 +180,8 @@ fn plain(item: &Item) -> Value {
   }
 }
 
-/// A whole TOML file as a plain value, or an empty one.
-pub(crate) fn table(path: &Path) -> Value {
-  let text = fs::read_to_string(path).unwrap_or_default();
-  Document::parse(text.as_str()).map_or_else(|_| Value::Object(Map::new()), |file| plain(file.as_item()))
-}
+/// A whole TOML text as a plain value, or an empty one.
+pub(crate) fn table(text: &str) -> Value { Document::parse(text).map_or_else(|_| Value::Object(Map::new()), |file| plain(file.as_item())) }
 
 impl Joined {
   pub(crate) fn get(&self, key: &str) -> Option<Value> { self.keys.get(key)?.last().map(|(value, ..)| value.clone()) }

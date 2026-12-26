@@ -295,7 +295,7 @@ impl Site {
   /// What a project brings with it: its file of settings, and the text of each kit in it that this names.
   fn brought(file: &Path, text: &str) -> String {
     let mut all = text.to_owned();
-    for (folder, _) in named(&settings::joined([(file.to_owned(), text.to_owned())])).into_values() {
+    for folder in named(&settings::joined([(file.to_owned(), text.to_owned())])).into_values() {
       let mut names: Vec<PathBuf> = fs::read_dir(folder).into_iter().flatten().filter_map(|one| Some(one.ok()?.path())).collect();
       names.sort();
       all.extend(names.iter().filter_map(|path| fs::read_to_string(path).ok()));
@@ -341,11 +341,15 @@ impl Site {
       waits.push((self.own.clone(), 1, format!("the files of furb are gone from there, so it goes on with their copy in {}", root.display())));
     }
     let own = [root.join("kits"), self.home.0.join("kits")];
-    let mut kits: BTreeMap<String, (PathBuf, Value)> = own.iter().filter_map(|all| fs::read_dir(all).ok()).flatten().filter_map(|one| {
+    let lie = own.iter().filter_map(|all| fs::read_dir(all).ok()).flatten().filter_map(|one| {
       let path = one.ok()?.path();
-      path.join("kit.toml").exists().then(|| Some((path.file_name()?.to_str()?.to_owned(), (path.clone(), settings::table(&path.join("kit.toml"))))))?
+      path.join("kit.toml").exists().then(|| Some((path.file_name()?.to_str()?.to_owned(), path.clone())))?
+    });
+    let folders: BTreeMap<String, PathBuf> = lie.chain(named(&joined)).collect();
+    let kits = folders.into_iter().map(|(name, folder)| {
+      let says = self.said(&folder.join("kit.toml"), &mut waits).unwrap_or_default();
+      (name, (folder, settings::table(&says)))
     }).collect();
-    kits.extend(named(&joined));
     let known = settings::known(&kits);
     joined.judge(&known);
     joined.wrong.extend(waits);
@@ -365,8 +369,9 @@ impl Site {
       return Err(Fault(format!("no kit is named {name}. There are {}", counts.kits.keys().cloned().collect::<Vec<_>>().join(", "))));
     }
     let all = own.iter().cloned().chain([name.to_owned()]).collect();
-    match counts.clashes(&self.root(), &all).into_values().next() {
-      Some((_, why)) => Err(Fault(why)),
+    let before = counts.clashes(&self.root(), own);
+    match counts.clashes(&self.root(), &all).into_iter().find(|(one, _)| one == name || !before.contains_key(one)) {
+      Some((_, (_, why))) => Err(Fault(why)),
       None => counts.load(name, &self.root()),
     }
   }
@@ -565,7 +570,7 @@ pub(crate) struct Counts {
 }
 
 impl Counts {
-  /// Each kit that is on and has a verb of another one, by the line of that verb. All verbs stand beside each other in an agent, so the second one would take
+  /// Each kit that is on and whose code cannot be read, or has a verb of another one, by the line of that verb. All verbs stand beside each other in an agent, so the second one would take
   /// the place of the first. Those of furb go before those of a person, and then the name decides. A verb of the engine is free: each kit around it goes on to the one below.
   fn clashes(&self, root: &Path, own: &BTreeSet<String>) -> BTreeMap<String, (usize, String)> {
     let mut on: Vec<(bool, &String, &PathBuf)> = self.kits.iter().filter(|(name, _)| self.on(name, own)).map(|(name, (folder, _))| (!folder.starts_with(root), name, folder)).collect();
@@ -574,7 +579,17 @@ impl Counts {
     let free: BTreeSet<&str> = engine.lines().filter_map(verb).collect();
     let (mut taken, mut broken) = (BTreeMap::<String, &String>::new(), BTreeMap::new());
     for (_, name, folder) in on {
-      let code = fs::read_to_string(folder.join("agent.py")).unwrap_or_default();
+      // One that only draws, or only asks models, needs no code of an agent.
+      let bare = || folder.join("window.py").exists() || self.kits.get(name).is_some_and(|(_, kit)| kit.get("provider").is_some());
+      let code = match there(fs::read_to_string(folder.join("agent.py"))) {
+        Ok(Some(code)) => code,
+        Ok(None) if bare() => continue,
+        none => {
+          let why = none.err().map_or_else(|| "is gone".to_owned(), |why| format!("cannot be read: {why}"));
+          broken.insert(name.clone(), (1, format!("the kit {name} is off, since its agent.py {why}. It is on again once that is back")));
+          continue;
+        }
+      };
       let verbs: Vec<(usize, String)> = (1..).zip(code.lines()).filter_map(|(at, line)| Some((at, verb(line).filter(|name| !free.contains(name))?.to_owned()))).collect();
       match verbs.iter().find_map(|(at, verb)| Some((at, verb, taken.get(verb)?))) {
         Some((at, verb, first)) => drop(broken.insert(name.clone(), (*at, format!("{name}: {verb} is a verb of {first} already. Rename one of them")))),
@@ -649,12 +664,12 @@ fn spares(home: &Path) -> (PathBuf, Option<PathBuf>) {
 }
 
 /// The kits that settings name by their folder, which counts from the project or the folder of its file.
-fn named(joined: &Joined) -> BTreeMap<String, (PathBuf, Value)> {
+fn named(joined: &Joined) -> BTreeMap<String, PathBuf> {
   joined.keys.iter().filter_map(|(key, said)| {
     let (name, (from, file, _)) = (key.strip_prefix("kits.")?.strip_suffix(".from")?, said.last()?);
     let near = file.parent().map(|near| if near.ends_with(".furb") { near.parent().unwrap_or(near) } else { near })?;
     let folder = near.join(his(from.as_str()?));
-    folder.join("kit.toml").exists().then(|| (name.to_owned(), (folder.clone(), settings::table(&folder.join("kit.toml")))))
+    folder.join("kit.toml").exists().then(|| (name.to_owned(), folder.clone()))
   }).collect()
 }
 

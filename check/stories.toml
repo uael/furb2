@@ -629,6 +629,24 @@ kit-gone = '''core real 7 | A project opens also when a kit of it is broken or g
 file .furb/furb.toml [kits.gone]\non = true\nfrom = "./nowhere"\n
 say Hi
 see heard: Hi'''
+kit-torn = '''core real 7 | A kit whose code is gone or whose kit.toml is torn is named in one line with how it comes back, and the session goes on
+file ../h/kits/bad/kit.toml title = "Bad"\nabout = "It is torn"\ndefault = true\n
+file ../h/kits/bad/agent.py def bad():\n  return "whole"\n
+open 200x42
+send Hi
+see/20 heard: Hi
+$ mv ../h/kits/bad/agent.py ../kept
+window 1
+see/9 the kit bad is off, since its agent.py is gone. It is on again once that is back
+$ mv ../kept ../h/kits/bad/agent.py
+window 1
+gone/9 the kit bad is off
+$ echo 'title = "Bad' > ../h/kits/bad/kit.toml
+window 1
+see/9 kit.toml
+see/9 All else in the file counts as it did before
+$ furb run main 'print(bad())'
+see whole'''
 kit-fails = '''core real 5 | A kit whose code fails is never told as on: the call for it ends with the fault
 file ../h/kits/bad/kit.toml title = "Bad"\nabout = "It fails"\n
 file ../h/kits/bad/agent.py 1/0\n
