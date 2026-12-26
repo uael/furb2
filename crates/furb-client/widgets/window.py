@@ -89,6 +89,14 @@ def plate(x, fill="quiet", soft=True, **o):
   return (aired if soft else box)(x, **{"edge": "none" if fill == "float" else "level", "pad": 2, "fill": fill, **o})  # level: its paper begins where that of a box with a bar does
 WIDE = re.compile("[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\U0001f300-\U0001faff]")  # the signs that take two columns
 def measured(cell): return sum(len(p[0]) + len(WIDE.findall(p[0])) for p in cell)  # how wide these pieces stand in one row
+def tall(x, wide):
+  """About how many rows a widget takes at that width."""
+  match x:
+    case ["t", o, cell]: return 1 if o.get("cut") else 1 + max(0, measured(cell) + measured(o.get("lead") or []) - 1) // max(1, wide)
+    case ["c", _, those]: return sum(tall(y, wide) for y in those)
+    case ["r", _, those]: return max((tall(y, wide) for y in those), default=0)
+    case ["b", _, y]: return tall(y, wide - 4)
+  return 1
 def table(rows, ends=()):
   """Rows of cells, each a list of pieces, the first row as the head. What a column cannot hold goes on below. ends: "right" or "middle"."""
   wide = [max(1, *map(measured, cells)) + 2 for cells in zip(*rows)]; rule = row(parted(w=sum(wide) - 2))
@@ -647,14 +655,16 @@ class Sheet(Page):
       words_ = one_.left[-1][0]
       cut_ = words_.rfind(" ", 0, max(0, room_ - 3)) + 1
       under.insert(0, text(("… " * bool(words_[:cut_].strip()) + words_[cut_:].strip(), "dim")))
-    lo, hi, left = at, at + 1, me.height - 7 - self.heads - sum(1 + measured(x[2]) // max(1, me.width - 12) if x and x[0] == "t" else 9 * bool(x) for x in under)
-    while left > 0 and (lo > 0 or hi < len(those)):  # as many rows as there is room for around the one where he stands
-      if hi == len(those) or lo > 0 and at - lo < hi - at: lo -= 1; left -= 2 - bool(those[lo].name)
-      else: hi += 1; left -= 2 - bool(those[hi - 1].name)
+    under_ = column(*under, most=max(4, me.height // 2))
+    lo, hi, left = at, at + 1, me.height - 7 - self.heads - min(under_[1]["most"], tall(under_, me.width - 12))
+    needs = lambda n: 1 + (n < len(those) and not those[n].name)  # a heading has an empty row above it, but for the first of all
+    while (up := lo > 0 and left >= needs(lo)) or hi < len(those) and left >= needs(hi):  # as many rows as there is room for around the one where he stands
+      if up and (at - lo < hi - at or hi == len(those) or left < needs(hi)): left -= needs(lo); lo -= 1
+      else: left -= needs(hi); hi += 1
     if at + 1 < hi < len(those) and not those[hi - 1].name: hi -= 1  # a heading whose rows do not show
     for i in those[lo:hi]:
       drawn += [""] * (not i.name and bool(drawn)) + [text(*i.left, right=[("  ", ""), *i.right], cut=True, lead="  " if i.name else "", fill="mark" if i is one_ else "", on=f"sheet {i.name}" if i.name else "")]
-      if i is one_ and under: drawn.append(box(column(*under, most=max(4, me.height // 2)), edge="none", left=4))
+      if i is one_ and under: drawn.append(box(under_, edge="none", left=4))
     more = text((f"{lo + 1} to {hi} of {len(those)}", "faint"), left=2) if hi - lo < len(those) else None
     return column(paged(self.head()), "", paged(column(*drawn or [text((f"nothing holds “{self.sought}”" if self.sought else self.empty, "dim"), left=2)], more)), grow=True)
   def keys(self):

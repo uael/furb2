@@ -291,7 +291,7 @@ class Model(Sheet):
       of_ = m.get("version") or f"by {by_}" * bool(by_ and by_ not in m["name"].split("/"))
       efforts_ = levels(m)
       made.append(item(m["name"], [(ended_(m["name"], me.width - most - 14), "dim" if m.get("why") else "bold" if m["name"] == now_ else ""), (f"  {m['why'].split('. ')[0] if m.get('why') else of_}", "faint")],
-        [] if m.get("why") else [(f"  {size(m['window'])}" * bool(m.get("window")), "faint"), *([("  ", ""), *efforts_, (" " * (most - measured(efforts_)), "")] if wide else [(" tokens" * bool(m.get("window")), "faint")])], self.does(m), [text(*efforts_)] if efforts_ and not wide else None, find=f"{of_} {by_}"))
+        [] if m.get("why") else [(f"  {size(m['window'])}" if m.get("window") else "", "faint"), *([("  ", ""), *efforts_, (" " * (most - measured(efforts_)), "")] if wide else [(" tokens" * bool(m.get("window")), "faint")])], self.does(m), [text(*efforts_)] if efforts_ and not wide else None, find=f"{of_} {by_}"))
     return made
   def does(self, m):
     if m.get("why"): return [("enter", "make it ready", lambda: self.readies(m))]

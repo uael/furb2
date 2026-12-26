@@ -15,7 +15,7 @@ class Accounts(Sheet):
       if a.get("why") or not a["limits"]: made.append(item(name, (a.get("why") or "no limit is known", "warn" if a.get("why") else "faint"), (back, "bold"), does))
       for limit, share, until in a["limits"]:
         full, look_ = round(min(share, 1) * WIDE), "bad" if share >= 1 else "warn" if share > 0.8 else "accent"
-        made.append(item(f"{name} {limit}", [(f"{limit:<11}", ""), ("━" * full, look_), ("━" * (WIDE - full), "line"), (f" {share:>4.0%}", look_)], (f"new at {clock(until)}" * bool(until), "faint"), does))
+        made.append(item(f"{name} {limit}", [(f"{limit:<11}", ""), ("━" * full, look_), ("━" * (WIDE - full), "line"), (f" {share:>4.0%}", look_)], (f"new at {clock(until)}" if until else "", "faint"), does))
     return [*made, item("", ("Sign in", "bold")), *[item("at " + name, [(f"{name:<11}", ""), (about, "faint")], does=[("enter", "sign in", lambda name=name: self.adds(name))]) for name, about in KNOWN],
       item("at", ("any other service: /login and its name", "faint"))]
   def adds(self, service):
