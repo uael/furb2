@@ -66,7 +66,7 @@ jobs:
         run: cargo test --workspace && uv run -q --with python-minifier==3.4.0 python check/year.py --disk 100
       - if: matrix.part != 'crates'
         run: uv run -q --with pyte python check/wall.py "$PART"
-      - if: failure() && matrix.part != 'crates'
-        run: jq -r 'to_entries[] | "### \(.key)\n\(.value[0])\n````\n\(.value[1])\n````"' target/wall.json >> "$GITHUB_STEP_SUMMARY"
+      - if: failure() && hashFiles('target/wall.json') != ''
+        run: jq -r 'to_entries[] | "### \(.key)\n\(.value[0])\n````\n\(.value[1])\n````"' target/wall.json | tee -a "$GITHUB_STEP_SUMMARY"
       - if: "!cancelled() && github.event_name == 'schedule' && matrix.part != 'crates'"
         run: uv run -q --with pyte python check/wall.py "$PART" --kills && uv run -q --with pyte python check/wall.py "$PART" --deaf

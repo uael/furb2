@@ -136,8 +136,8 @@ class Disk(Year):
   def born(self): self.heap = types.SimpleNamespace(furb=types.SimpleNamespace(history=[], asks={}))
   def starts(self):
     if self.child: self.child.kill(), self.child.wait()
-    env = os.environ | {"FURB_HOME": str(self.home), "FURB_ROOT": str(self.root), "FURB_KITS": str(self.home / "kits/watch")}
-    self.child, self.spent, self.again = subprocess.Popen([self.root / "target/debug/examples/year", self.home], stdin=-1, stdout=-1, env=env), 0, self.day + 10
+    os.environ |= {"FURB_INTERPRETER": str(pathlib.Path.home() / ".cache/furb/interpreter")} | os.environ | {"FURB_HOME": str(self.home), "FURB_ROOT": str(self.root), "FURB_KITS": str(self.home / "kits/watch")}  # for each look.py too, which plays in here
+    self.child, self.spent, self.again = subprocess.Popen([self.root / "target/debug/examples/year", self.home], stdin=-1, stdout=-1), 0, self.day + 10
     size = sum(one.stat().st_size for one in (self.home / "sessions").rglob("*") if one.is_file())
     if self.day: self.sees("what a day adds to the disk, kB", (size - self.size) / 10240)
     self.size = size
