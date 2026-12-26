@@ -3,11 +3,11 @@
 //! A step is all or nothing. The Python hears an event, what the engine leaves to the host within the same moment follows at once, and then the log takes all of
 //! it in one commit. When that fails, the Python is thrown away with it, and the next try begins from the log.
 
-use crate::{site::{Info, Site}, stand::Stand, tidy, view};
+use crate::{looks, site::{Info, Load, Site}, stand::Stand, tidy, view};
 use furb_agent::{Sandbox, Said, Start};
 use furb_log::{Entry, Fault, Log, Result, Step};
 use furb_machine::{files::{Kind, digest, keep, kept, replace, there}, job, now, zone};
-use furb_protocol::Row;
+use furb_protocol::{Row, Scope};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::VecDeque, fs, mem, path::{Path, PathBuf}, time::{Duration, Instant}};
@@ -280,7 +280,7 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
         next.push(Came::new(json!(["done", call.text(1), call.said.get(2), call.said.get(3)])));
       }
       "kit" => {
-        let told = match site.kit(info, call.text(1)) {
+        let told = match wanted(site, info, call.text(1)) {
           Ok(load) => {
             stand.loaded.insert(call.text(1).to_owned(), load.mark());
             next.push(Came::set(load.whole()));
@@ -303,6 +303,16 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
   }
   next.into_iter().rev().for_each(|came| queue.push_front(came));
   Ok(())
+}
+
+/// What loads a kit that an agent asked for. Its verbs are shown in that session from then on, and this load says so already.
+fn wanted(site: &Site, info: &Info, name: &str) -> Result<Load> {
+  site.kit(info, name)?;
+  let key = format!("kits.{name}.shown");
+  if !looks::settings(site, info).keys.iter().any(|one| one.key == key && one.value == true) {
+    looks::set(site, info, &key, &true.into(), Scope::Session)?;
+  }
+  site.kit(info, name)
 }
 
 /// What brings the kits of a session to what stands on the disk: those that are new or changed, and those that went. While its engine or kernel is an `old` one

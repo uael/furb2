@@ -4903,8 +4903,21 @@ run print("loud", kits["loud"]["settings"]["shown"], "low", kits["low"]["setting
 see loud False low True
 run try: print("TAKEN", await call("furb", {"do": "set", "name": "kits.low.shown", "value": 3, "place": "person"}))\nexcept Exception as x: print(x)
 see kits.low.shown takes yes or no, and not 3
-run await call("furb", {"do": "set", "name": "kits.loud.shown", "value": True, "place": "session"}); await fork("twin")
-holds/20 furb run twin 'print("twin", kits["loud"]["settings"]["shown"])' | grep "twin True"'''
+begin other
+run await kit("loud"); print("asked", kits["loud"]["settings"]["shown"]); await fork("twin")
+see asked True
+holds/20 furb run twin 'print("twin", kits["loud"]["settings"]["shown"])' | grep "twin True"
+holds/20 furb run other 'print("other", kits["loud"]["settings"]["shown"])' | grep "other False"
+set kits.low.shown false
+set kits.low.on false
+wait 1
+run for one in ("low", "none"):\n  try: await kit(one)\n  except Exception as x: print(x)
+see low is off
+see no kit is named none
+holds ! grep -rqwE "low|none" ../h/sessions/*/furb.toml
+kill daemon
+run print("still", kits["loud"]["settings"]["shown"])
+see still True'''
 groups = '''client window 5 | /kits says how many are on, a kit that he turns moves to the other group at once and he with it, in each window, and one that could not be loaded stands above them with the reason
 file ../h/kits/bad/kit.toml title = "Bad"\nabout = "It fails"\n
 file ../h/kits/bad/window.py 1/0\n
