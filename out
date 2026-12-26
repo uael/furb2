@@ -1,0 +1,28 @@
+reload_sees_more: holds (47.6 s, 34 of processor)
+plants-7: holds (49.1 s, 117 of processor)
+shows: holds (2.1 s, 2 of processor)
+nightly: holds (22.2 s, 4 of processor)
+states: fails (112.1 s, 29 of processor)
+  failed: 'exit 2' did not come in 80 s:
+    ~/room
+     ▄▀▀   █
+     █▀▀ █  █ █▀▀ █▀▀█
+     █   █▄▄█ █   █▄▄█
+     What shall we do in room?
+     ▕ Describe a task, or ask anything
+     ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+     Or begin with   ↓
+     Make something new here:
+     Work continues after you close this window.
+    came and went: ┃   Prompt    Python   ⌃Y      to main
+    came and went: ┃   Prompt    Python   ⌃Y      to main   script  default effort
+  palette: 'The sum is right' did not come in 80 s:
+    furb  ~/room
+     Loading the session 79s
+    ▕ Describe a task, or ask anything
+    ▕   Prompt   Python   ⌃Y   to main
+     / commands   @ files   ⌃P palette
+  18 states, each twice, 2 at fault, 111.8 s
+
+states: holds, and failed before on the same files: chance or a busy machine breaks it (29.4 s, 12 of processor)
