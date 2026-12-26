@@ -11,7 +11,7 @@ if not importlib.util.find_spec("pyte"): os.execvp("uv", ["uv", "run", "-q", "--
 sys.path[:0] = [str(ROOT / "check"), str(ROOT / ".agents/skills/testing")]
 import trial
 
-OWNERS = [("crates/furb-agent", "engine"), ("crates/furb-client/widgets", "client tui"), ("crates/furb-client", "tui client"), ("crates/furb-tui", "tui client"), ("crates", "core"), ("kits/models", "providers"), ("kits/starters", "providers"), ("kits/import", "providers"), ("kits/store", "apps"), ("kits/choose", "client"), ("kits", "engine client"), ("clients", "apps"), ("release", "knowledge")]
+OWNERS = [("crates/furb-agent", "engine"), ("crates/furb-client/widgets", "client tui"), ("crates/furb-client", "tui client"), ("crates/furb-tui", "tui client"), ("crates", "core"), ("kits/models", "providers"), ("kits/starters", "providers"), ("kits/import", "providers"), ("kits/store", "apps"), ("kits/images", "apps"), ("kits/choose", "client"), ("kits", "engine client"), ("clients", "apps"), ("release", "knowledge")]
 LONG = re.compile(r"check/|wait \d\d|/\d{3} ")  # a play that begins a whole check, or waits for minutes
 
 def words(text): return re.findall(r"[a-z]{3,}", re.sub(r"([a-z])([A-Z])", r"\1 \2", text).lower())
@@ -29,6 +29,7 @@ def nearest(stories, diff, files):
 
 def planned(files, to):
   """What to play, the most telling first, as (name, command), and what is left to GitHub."""
+  sys.path.insert(0, str(to / "check"))  # its stories are those of the copy
   import hands, play
   python, bounds, left = [sys.executable, "-B"], ["uv", "run", "-q", "check/bounds.py"], []
   engine = any(one.startswith("crates/furb-agent/") and one.endswith(".py") or one == "check/engine.py" for one in files)
@@ -62,7 +63,7 @@ def fault(name, said, to):
   """The first fault with its line, and a little of what stood there."""
   rows = [row.rstrip() for row in said.replace(f"{to}/", "").split("\n") if row.strip()]
   if above := [" ".join(row.split()) for row in rows if row.endswith("ABOVE")]: return "\n".join(above)
-  at = next((n for n, row in enumerate(rows) if re.match(r"RED|BLIND|error|.*is new", row)), None)
+  at = next((n for n, row in enumerate(rows) if re.match(r"RED|BLIND|(?:\S+: )?error|\S+ is new", row)), None)
   if at is None and (places := re.findall(r'File "([^"/][^"]*)", line (\d+)', "\n".join(rows))): return f"{':'.join(places[-1])}: {rows[-1][:400]}"
   shown = rows[at or 0:][:14] if at is not None else rows[-8:]
   if step := re.match(r"RED at `(.*?)`: ", shown[0]):
