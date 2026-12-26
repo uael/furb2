@@ -1646,10 +1646,10 @@ open 100x30 kitty(0.41.1)
 type Go
 key enter
 see/20 row 99
-wheel up 90
+wheel up 130
 see the door
 raw a=T
-wheel down 120
+wheel down 160
 see row 99
 wait 62
 type a
