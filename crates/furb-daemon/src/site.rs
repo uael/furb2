@@ -40,6 +40,20 @@ fn mark(folder: &Path) -> Option<Value> {
   Some(json!([is.ino(), is.created().ok().and_then(|at| at.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0.0, |at| at.as_secs_f64())]))
 }
 
+/// The nearest folder at or above one that holds a repository or a `.furb`, or else that one itself. What a project brings with it stands there.
+pub(crate) fn top(folder: &Path) -> &Path { folder.ancestors().find(|one| one.join(".git").exists() || one.join(".furb").is_dir()).unwrap_or(folder) }
+
+/// The folder that names the project of a folder: its top, and for a worktree of git that of its repository, so all of them are one project.
+pub(crate) fn shared(folder: &Path) -> PathBuf {
+  let top = top(folder);
+  let of = || {
+    let link = fs::read_to_string(top.join(".git")).ok()?;
+    let git = top.join(link.strip_prefix("gitdir:")?.trim()).parent().filter(|all| all.ends_with(".git/worktrees"))?.join("../..");
+    fs::canonicalize(git).ok().filter(|repository| repository.is_dir())
+  };
+  of().unwrap_or_else(|| top.to_owned())
+}
+
 /// What never follows from the log of a session.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Info {
@@ -196,7 +210,7 @@ impl Site {
 
   /// The four files of settings, the later one before the one above it. A session that is none yet has but the first.
   pub(crate) fn files(&self, info: &Info) -> Vec<PathBuf> {
-    let own = [info.folder.join(".furb/furb.toml"), self.private(&info.project).join("furb.toml"), self.folder(&info.id).join("furb.toml")];
+    let own = [top(&info.folder).join(".furb/furb.toml"), self.private(&info.project).join("furb.toml"), self.folder(&info.id).join("furb.toml")];
     [self.home.0.join("furb.toml")].into_iter().chain(own.into_iter().filter(|_| !info.id.is_empty())).collect()
   }
 
@@ -213,7 +227,7 @@ impl Site {
 
   /// Says yes to what a project brings, as it stands now, or takes that back.
   pub(crate) fn trust(&self, info: &Info, yes: bool) -> Result<()> {
-    let file = info.folder.join(".furb/furb.toml");
+    let file = top(&info.folder).join(".furb/furb.toml");
     let brought = Self::brought(&file).filter(|_| yes).map_or(Value::Null, Value::String);
     self.index()?.note(TRUST, &file.to_string_lossy(), &brought)
   }
@@ -509,7 +523,7 @@ impl Index {
       let one = one?;
       if let Some(info) = info(&one.path().join("log")).or_else(|| info(&spares.join(one.file_name()))) {
         index.put(&info)?;
-        index.0.execute("insert or ignore into project(id, folder) values(?, ?)", params![info.project, info.folder.to_string_lossy()])?;
+        index.0.execute("insert or ignore into project(id, folder) values(?, ?)", params![info.project, shared(&info.folder).to_string_lossy()])?;
         many += 1;
       }
     }
@@ -526,10 +540,10 @@ impl Index {
     Ok(Self(db))
   }
 
-  /// The project of a folder: the nearest one at or above it that a repository or an earlier session made one.
+  /// The project of a folder.
   pub(crate) fn project(&self, folder: &Path) -> Result<(String, PathBuf)> {
     let known = |one: &Path| self.0.query_row("select id from project where folder = ?", [one.to_string_lossy()], |r| r.get::<_, String>(0)).optional();
-    let top = folder.ancestors().find(|one| one.join(".git").exists() || one.join(".furb").is_dir()).unwrap_or(folder);
+    let top = &*shared(folder);
     if let Some(id) = known(top)? {
       return Ok((id, top.to_owned()));
     }

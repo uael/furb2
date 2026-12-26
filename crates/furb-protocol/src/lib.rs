@@ -161,7 +161,7 @@ pub enum What {
   Remove,
   /// Read. Gives the list of [`Stands`] of the sessions in the project of a folder, or of all without one. From here on each that changes comes by [`Told::Sessions`].
   Sessions {
-    /// The folder.
+    /// Any folder of that project.
     #[serde(default)]
     folder: Option<PathBuf>,
     /// Whether those that ended are in it too.
@@ -375,6 +375,9 @@ pub struct Stands {
   pub project: String,
   /// The folder in which it began.
   pub folder: PathBuf,
+  /// The folder of its project, which bears the name of it. All worktrees of a repository are one project, and this is the folder of the repository.
+  #[serde(default)]
+  pub top: PathBuf,
   /// Who began it: a person, or the id of a session.
   pub by: String,
   /// What it does.

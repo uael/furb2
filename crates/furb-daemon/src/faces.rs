@@ -1,6 +1,6 @@
 //! The links to the faces: one thread reads what each says, and one writes what it is told.
 
-use crate::core::{Happened, Whom};
+use crate::{core::{Happened, Whom}, site::shared};
 use furb_protocol::{Line, Told, What};
 use std::{fs, io::{BufRead as _, BufReader, Write as _}, mem, net::Shutdown, os::unix::net::{UnixListener, UnixStream}, sync::{Arc, atomic::{AtomicUsize, Ordering}, mpsc::{self, Sender}}, thread};
 
@@ -58,9 +58,9 @@ fn serve(face: u64, stream: UnixStream, owner: String, says: &Sender<Happened>, 
   while reads.read_until(b'\n', &mut line).is_ok_and(|size| size > 0) {
     match serde_json::from_slice::<Line>(&line) {
       Ok(mut line) => {
-        // One folder has one name, also behind a link.
+        // One project has one name, also behind a link and for each worktree.
         if let What::Sessions { folder: Some(folder), .. } = &mut line.what && let Ok(real) = fs::canonicalize(&*folder) {
-          *folder = real;
+          *folder = shared(&real);
         }
         let other = if let What::As { who } = &line.what && !mem::replace(&mut guest, true) { Some(who.clone()) } else { None };
         drop(says.send(Happened::Line { whom: Whom::Face(face), line }));

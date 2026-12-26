@@ -514,6 +514,8 @@ pub(crate) fn rest(site: &Site, info: &Info, body: Body, stand: &Stand) -> Resul
     let heap = site.folder(&info.id).join("heap");
     keep(&heap, HEAP, &note, body.sandbox.memory()).map_err(Fault::at(&heap))?;
   }
+  // Its log closes after that, so who finds it closed finds all that it left.
+  site.index()?.rests(info, stand)?;
   drop(body);
-  site.index()?.rests(info, stand)
+  Ok(())
 }

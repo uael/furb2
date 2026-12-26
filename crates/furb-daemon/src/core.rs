@@ -130,6 +130,8 @@ enum Phase {
 
 struct Session {
   info: Info,
+  /// The folder of its project.
+  top: PathBuf,
   stand: Stand,
   phase: Phase,
   /// What came and is in no log yet.
@@ -221,8 +223,8 @@ pub(crate) struct Core {
 }
 
 impl Session {
-  fn new(info: Info, stand: Stand) -> Self {
-    Self { info, stand, phase: Phase::Away, inbox: Vec::new(), started: BTreeSet::new(), heard: BTreeSet::new(), faces: BTreeMap::new(), stuck: BTreeMap::new(), unanswered: BTreeSet::new(), commands: Vec::new(), prints: BTreeMap::new(), asks: 0, leaves: None, later: None, aside: false, spared: (0.0, 0), shown: String::new() }
+  fn new(info: Info, stand: Stand, top: PathBuf) -> Self {
+    Self { info, top, stand, phase: Phase::Away, inbox: Vec::new(), started: BTreeSet::new(), heard: BTreeSet::new(), faces: BTreeMap::new(), stuck: BTreeMap::new(), unanswered: BTreeSet::new(), commands: Vec::new(), prints: BTreeMap::new(), asks: 0, leaves: None, later: None, aside: false, spared: (0.0, 0), shown: String::new() }
   }
 
   fn stands(&self) -> Stands {
@@ -239,7 +241,7 @@ impl Session {
       why = stand.waits().map_or_default(|(row, one)| if one.text.is_empty() { format!("{}{row}", one.kind) } else { line(&one.text, 200) });
     }
     Stands {
-      id: self.info.id.clone(), name: self.info.name.clone(), project: self.info.project.clone(), folder: self.info.folder.clone(), by: self.info.by.clone(), does, why, since: stand.since, born: self.info.born, last: stand.at,
+      id: self.info.id.clone(), name: self.info.name.clone(), project: self.info.project.clone(), folder: self.info.folder.clone(), top: self.top.clone(), by: self.info.by.clone(), does, why, since: stand.since, born: self.info.born, last: stand.at,
       first: stand.first.clone(), said: stand.said.clone(), question: stand.open.values().find(|one| one.asks_people()).map_or_default(|one| one.text.clone()),
       model: if stand.model.is_empty() { self.info.model.clone() } else { stand.model.clone() }, used: stand.used, cached: stand.cached, window: stand.window, cost: stand.cost,
     }
@@ -301,7 +303,8 @@ impl Core {
     let sessions = sessions.into_iter().map(|(info, stand, opens)| {
       let aside = opens > OPENS;
       let phase = if aside { Phase::Halted { why: "furb ended again and again as it opened, so it stands aside and all others go on".to_owned(), at: now } } else { Phase::Away };
-      (info.id.clone(), Session { later: (!aside && opens > 0).then(Vec::new), aside, phase, ..Session::new(info, stand) })
+      let top = projects.get(&info.project).cloned().unwrap_or_default();
+      (info.id.clone(), Session { later: (!aside && opens > 0).then(Vec::new), aside, phase, ..Session::new(info, stand, top) })
     }).collect();
     let mut core = Self { hello, sessions, projects, people, faces: BTreeMap::new(), waits: BTreeMap::new(), looked: now, offered: 0.0, tidied: now - HOUR + 10.0, kits: Vec::new(), accounts: Vec::new(), limits: Limits::default(), wrong: Vec::new(), gone: BTreeMap::new(), took: BTreeSet::new(), newer: None, shown: String::new(), acts: Vec::new() };
     if let Some(seen) = seen {
@@ -421,7 +424,7 @@ impl Core {
         }
         let stand = Stand { name: info.name.clone(), model: info.model.clone(), since: now, at: now, ..Stand::default() };
         // A copy has a past that nobody read yet.
-        let one = self.sessions.entry(id.clone()).or_insert_with(|| Session { later: copy.then(Vec::new), ..Session::new(info, stand) });
+        let one = self.sessions.entry(id.clone()).or_insert_with(|| Session { later: copy.then(Vec::new), ..Session::new(info, stand, project) });
         let value = json!(one.stands());
         self.tell(&whom, Told::Given { key, value });
         self.steps(&id, true);
@@ -530,6 +533,7 @@ impl Core {
     let Some(from) = self.projects.insert(project.to_owned(), to.to_owned()).filter(|from| from != to) else { return };
     let mut all = Vec::new();
     for (id, one) in self.sessions.iter_mut().filter(|(_, one)| one.info.project == project) {
+      to.clone_into(&mut one.top);
       if let Ok(rest) = one.info.folder.strip_prefix(&from) {
         one.info.folder = to.join(rest).components().collect();
         self.acts.push(Act::Put(one.info.clone()));
@@ -1006,6 +1010,7 @@ impl Core {
     [name.to_owned()].into_iter().chain(more).find(|name| !taken.contains(name.as_str())).unwrap_or_default()
   }
 
+  /// The project in which a folder lies, as far as anybody knows it by now.
   fn project(&self, folder: &Path) -> Option<&String> { self.projects.iter().filter(|(_, top)| folder.starts_with(top)).max_by_key(|(_, top)| top.as_os_str().len()).map(|(id, _)| id) }
 
   /// What somebody may do in a project, and with an empty one in all of them.
@@ -1236,7 +1241,9 @@ impl Core {
 
   /// The sessions of a folder, or of all. From here on this face hears of each that changes.
   fn list(&mut self, whom: &Whom, who: &str, folder: Option<&Path>, ended: bool) -> Value {
-    let list = folder.map_or_default(|folder| self.project(folder).cloned().unwrap_or_else(|| "none".to_owned()));
+    // For a face it is the folder of a project already, or no project is there.
+    let exact = |folder: &Path| self.projects.iter().find(|(_, top)| *top == folder).map(|(id, _)| id);
+    let list = folder.map_or_default(|folder| if matches!(whom, Whom::Face(_)) { exact(folder) } else { self.project(folder) }.cloned().unwrap_or_else(|| "none".to_owned()));
     let all: Vec<Stands> = self.sessions.values().filter(|one| self.right(who, &one.info.project).is_some() && (list.is_empty() || one.info.project == list) && (ended || !one.info.ended)).map(Session::stands).collect();
     if let Whom::Face(face) = whom && let Some(face) = self.faces.get_mut(face) {
       face.list = Some(list);
