@@ -125,7 +125,7 @@ def session_row(s, wide, names, deep=0, title="", many=0):
   name, room_ = title or called(s), wide - 2 - 2 * deep - max(3, len(ago_)) - 2
   pin = [(" ", ""), icon("rises", "faint")] if id in (me.notes.get("pins") or []) else []
   name = short(name, max(8, room_ - 2 * bool(pin)))
-  more_ = [(f"{called(s)}  ", "dim")] * bool(title and called(s) not in (title, "main")) + [(f"{many} agents  ", "faint")] * (many > 1) + [("1 agent  ", "faint")] * (many == 1) + [(doing(s), "faint")] * bool(doing(s)) + pieces(show("session", s))
+  more_ = [(f"{called(s)}  ", "dim")] * bool(title and called(s) != title) + [(f"{many} agents  ", "faint")] * (many > 1) + [("1 agent  ", "faint")] * (many == 1) + [(doing(s), "faint")] * bool(doing(s)) + pieces(show("session", s))
   gap = max(2, names - 2 * deep - len(name) - 2 * bool(pin))
   look_ = "bold" if here else "" if does(s) != "rests" or unread(s) else "dim"
   tools = [(" " * max(2, len(ago_) - 1), ""), ("¶", "dim", f"renames {id}"), (" ", ""), (icon("close")[0].strip(), "dim", f"archives {id}")]

@@ -40,6 +40,14 @@ def acts_on(s, chosen=()):
 def _(name):
   s = next(s for s in stands.values() if name in (s["id"], s["name"]))
   return [*[(what, f) for _, what, f in acts_on(s)], ("new session there", lambda: begins_in(top_of(s)))]
+@menu("project")
+def _(key_):
+  """A project in the side, by its name: what he does there with all of its sessions at once."""
+  heads = places().get(key_) or []
+  those = [one_ for s in heads for one_ in (s, *(k for k, _ in below_of(s)))]
+  held_ = all(s["does"] == "paused" for s in those)
+  return heads and [(project_name(heads[0]) if key_ == heads[0]["project"] else key_, None), ("new session there", lambda: begins_in(top_of(heads[0]))),
+    ("go on with all" if held_ else "pause all", lambda: [run("resume()" if held_ else "pause()", s["id"]) for s in those if held_ or s["does"] != "paused"]), ("open" if key_ in (me.notes.get("shut") or []) else "fold", lambda: turns("shut", key_))]
 def top_of(s): return str(s.get("top") or s["folder"])
 def every_session():
   """Those of all projects, the archived too."""
@@ -458,11 +466,11 @@ class Menu(View):
   floats, those, pick, was = True, [], 0, ""
   def stands(self): return bool(self.those) and keys.on == "Menu"
   def draw(self):
-    """What has no act is the name of the thing. What stops or removes is red."""
+    """What has no act is the name of the thing, and lies over that. What stops or removes is red."""
     wide = max(measured(what) for what, _ in self.those) + 8
     x, y = self.at
     rows = [text((what[:1].upper() + what[1:] if f else what, "dim" if not f else "bad" if what.split(" ")[0].lower() in ENDING else ""), right=[(" esc", "faint")] if not f else None, lead="  ", cut=True, fill="mark" if n == self.pick else "", on=f"picks {n}" if f else "") for n, (what, f) in enumerate(self.those)]
-    return above(max(0, min(x, me.wide - wide)), max(0, min(y + 1, me.height - len(self.those) - 2)), plate(column(*rows), "float", soft=False, pad=0), wide)
+    return above(max(0, min(x, me.wide - wide)), max(0, min(y + bool(self.those[0][1]), me.height - len(self.those) - 2)), plate(column(*rows), "float", soft=False, pad=0), wide)
   def keys(self): return [("enter", "do it", lambda: self.picks(self.pick)), *[(name, "", lambda by=by: self.moves(by)) for name, by in (("up", -1), ("down", 1), ("wheelup", -1), ("wheeldown", 1))], ("esc", "close", self.ends), ("ctrl+c", "", self.ends)]
   def moves(self, by):
     self.pick = (self.pick + by) % len(self.those)
@@ -480,7 +488,7 @@ def _(name, x, y):
   v = holder()
   those = [pair for kit_, f, _ in doors.get(("menu", sort), []) for got in [guarded(kit_, f"the menu of {sort}", f, rest_)] if got and got is not FAILED for pair in got]
   if sort == "sheet" and isinstance(v, Sheet) and (i := next((i for i in v.rows() if i.name == rest_), None)): v.at = rest_; those += [(what, f) for _, what, f in i.does if what]
-  titled_ = next((s["name"] for s in stands.values() if sort == "goes" and rest_ in (s["id"], s["name"])), "") or (short(rest_, 40) if sort == "sheet" else "")
+  titled_ = next((called(s) for s in stands.values() if sort in ("goes", "near") and rest_ in (s["id"], s["name"])), "") or (short(rest_, 40) if sort == "sheet" else "")
   if any(f for _, f in those): those = [(titled_, None)] * bool(titled_ and those[0][1]) + those
   else: those = [(view.talk.name or "This session", None), ("copy the last answer", copy_), ("find in this session", seeks), ("what fills the context", context_), ("all that you can do", lambda: show_view("Palette"))]
   m = one("Menu")

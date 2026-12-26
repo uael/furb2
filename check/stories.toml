@@ -2291,12 +2291,15 @@ do {"do": "end", "in": "old one"}
 begin two
 in two: say Hi
 say Hi
-$ mkdir -p ../far && cd ../far && furb begin far-one && furb begin far-two && furb run far-two "ask(str, 'Which?', '@people')" && furb run far-two 'pause()'
+$ mkdir -p ../far && cd ../far && furb begin far-one && furb begin far-two && furb run far-two "ask(str, 'Which?', '@people')" && furb run far-two 'pause()' && mkdir ../lone && cd ../lone && furb begin main
 open 160x40
 see 1 asks you
+see lone main
 see far-one
 see paused: Which?
-gone old one'''
+gone old one
+menu far
+see Pause all'''
 narrow = '''client window 6 | In a narrow window each panel has the look and the order of the one at the side of a wide one
 file ../h/kits/more/kit.toml title = "More"\nabout = "Two more hints"\n
 file ../h/kits/more/window.py @draws("hints")\ndef _(below): return [*below(), ("ctrl+space", "dictates"), ("alt+enter", "after the work")]
