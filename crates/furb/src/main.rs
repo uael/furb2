@@ -7,7 +7,7 @@ use furb_machine::{Fault, Result, job};
 use furb_protocol::{Did, Does, Ears, Line, Mouth, Page, Place, Stands, Told, What, join, key};
 use serde_json::{Value, json};
 mod login;
-use std::{env, fs, io::{self, IsTerminal as _, Read as _}, path::{Path, PathBuf}, process};
+use std::{env, fmt::Display, fs, io::{self, IsTerminal as _, Read as _, Write as _}, path::{Path, PathBuf}, process};
 
 /// furb: an agent whose every reply is a program that runs at once.
 #[derive(Parser)]
@@ -211,7 +211,7 @@ fn does(furb: Furb) -> Result<()> {
     Command::Serve => return furb_daemon::serve(Place::found()?),
     Command::Repair => {
       for line in furb_daemon::repair(Place::found()?)? {
-        println!("{line}");
+        says(line);
       }
     }
     Command::Keep { folder } => return Runtime::new()?.block_on(job::keep(&folder)).map_err(Fault::at(&folder)),
@@ -232,12 +232,12 @@ fn does(furb: Furb) -> Result<()> {
       if let Some(text) = first {
         link.asks(&one.id, What::Say { text, about: String::new() })?;
       }
-      println!("{} {}", one.name, one.id);
+      says(format!("{} {}", one.name, one.id));
     }
     Command::Say { name, words: said } => drop(link.asks(&name, What::Say { text: words(&said)?, about: String::new() })?),
     Command::Ask { name, words: said, kind } => match link.asks(&name, What::Ask { text: words(&said)?, kind })? {
-      Value::String(text) => println!("{text}"),
-      value => println!("{value}"),
+      Value::String(text) => says(text),
+      value => says(value),
     },
     Command::Run { name, code } => print!("{}", link.asks(&name, What::Run { code: words(&code)? })?.as_str().unwrap_or_default()),
     Command::Pause(those) => link.runs(those, "pause()")?,
@@ -251,7 +251,7 @@ fn does(furb: Furb) -> Result<()> {
       let folder = folder.as_deref().map(whole).transpose()?;
       let got = link.asks("", What::Sessions { folder, ended: all })?;
       if json {
-        println!("{got}");
+        says(got);
       } else {
         table(&serde_json::from_value::<Vec<Stands>>(got)?);
       }
@@ -268,18 +268,26 @@ fn does(furb: Furb) -> Result<()> {
         }
       }
       for row in rows.split_off(rows.len().saturating_sub(last)) {
-        if json { println!("{}", serde_json::to_string(&row)?) } else { println!("{:>6} {}", row.row, told(&row.did)) }
+        says(if json { serde_json::to_string(&row)? } else { format!("{:>6} {}", row.row, told(&row.did)) });
       }
     }
     Command::Login { service, name } => login::login(link.ways, service, name)?,
     Command::Restart => drop(link.asks("", What::Restart)?),
     Command::Repair => {
       let all: Vec<Stands> = serde_json::from_value(link.asks("", What::Sessions { folder: None, ended: false })?)?;
-      println!("furb serves {} sessions", all.len());
+      says(format!("furb serves {} sessions", all.len()));
     }
     Command::Serve | Command::Keep { .. } => {}
   }
   Ok(())
+}
+
+/// Writes a line for who asked. Once nobody reads any more, as behind `head`, furb ends without a word.
+#[expect(clippy::exit, reason = "nobody is there who could hear more")]
+fn says(line: impl Display) {
+  if writeln!(io::stdout(), "{line}").is_err() {
+    process::exit(0);
+  }
 }
 
 /// Whether a call or a program failed there. What was stopped ended by somebody's word, and not by a fault.
@@ -318,6 +326,6 @@ fn table(all: &[Stands]) {
   for row in &rows {
     let [name, does, model, folder] = row;
     let [a, b, c] = widths;
-    println!("{name:a$}  {does:b$}  {model:c$}  {folder}");
+    says(format!("{name:a$}  {does:b$}  {model:c$}  {folder}"));
   }
 }

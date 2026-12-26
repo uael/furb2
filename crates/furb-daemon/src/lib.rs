@@ -97,7 +97,7 @@ pub fn serve(place: Place) -> Result<()> {
     let site = Arc::clone(&site);
     move || {
       thread::sleep(GOOD);
-      if let Err(why) = before::keeps(&site.home.0, &site.root, &site.program, &interpreter) {
+      if let Err(why) = before::keeps(&site.home.0, &site.own, &site.program, &interpreter) {
         site.tells(format!("No furb of before could be kept: {why}"));
       }
     }

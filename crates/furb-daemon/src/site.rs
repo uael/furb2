@@ -60,8 +60,8 @@ impl Info {
 
 pub(crate) struct Site {
   pub(crate) home: Home,
-  /// The folder of furb itself.
-  pub(crate) root: PathBuf,
+  /// The folder of furb itself. What is read below it goes through `root()`.
+  pub(crate) own: PathBuf,
   /// The program of furb, which supervises each job.
   pub(crate) program: PathBuf,
   pub(crate) interpreter: Interpreter,
@@ -89,7 +89,7 @@ impl Site {
     let (index, fault) = Index::open(&home.0)?;
     let (index, faults) = (Mutex::new(index), Mutex::new((Vec::from_iter(fault), false)));
     let interpreter = Interpreter::new(interpreter, &cache)?;
-    Ok(Self { home, root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), asking: Mutex::default(), path: OnceLock::new(), jobs: Mutex::default(), faults })
+    Ok(Self { home, own: root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), asking: Mutex::default(), path: OnceLock::new(), jobs: Mutex::default(), faults })
   }
 
   /// The folder of a session: its log, its jobs, what is temporary.
@@ -179,9 +179,16 @@ impl Site {
     Ok(())
   }
 
+  /// The folder with the texts of furb: its own one, or the copy of `before` while that is gone.
+  pub(crate) fn root(&self) -> PathBuf {
+    let copy = self.home.0.join("before");
+    if self.own.join(ENGINE).exists() || !copy.join(ENGINE).exists() { self.own.clone() } else { copy }
+  }
+
   /// The kernel and the engine as they stand on the disk now.
   pub(crate) fn texts(&self) -> Result<[String; 2]> {
-    let text = |path: &str| fs::read_to_string(self.root.join(path)).map_err(Fault::at(self.root.join(path)));
+    let root = self.root();
+    let text = |path: &str| fs::read_to_string(root.join(path)).map_err(Fault::at(root.join(path)));
     Ok([text("crates/furb-agent/interpreter/kernel.py")?, text(ENGINE)?])
   }
 
@@ -212,13 +219,17 @@ impl Site {
   /// What counts for a session: the four files joined, and each kit that there is. A line that says nothing counts as not there.
   pub(crate) fn counts(&self, info: &Info) -> Counts {
     let mut files = self.files(info);
-    let mut waits = None;
+    let mut waits = Vec::new();
     if let Some(own) = files.get(1).cloned() && let Some(brought) = Self::brought(&own) && self.index().and_then(|index| index.notes(TRUST)).ok().and_then(|all| all.get(&*own.to_string_lossy()).cloned()) != Some(Value::String(brought)) {
       files.remove(1);
-      waits = Some((own, 1, "it came with the project, so nothing in it counts until you say yes to it by the setting trust".to_owned()));
+      waits.push((own, 1, "it came with the project, so nothing in it counts until you say yes to it by the setting trust".to_owned()));
     }
     let mut joined = settings::joined(&files);
-    let own = [self.root.join("kits"), self.home.0.join("kits")];
+    let root = self.root();
+    if root != self.own {
+      waits.push((self.own.clone(), 1, format!("the files of furb are gone from there, so it goes on with their copy in {}", root.display())));
+    }
+    let own = [root.join("kits"), self.home.0.join("kits")];
     let mut kits: BTreeMap<String, (PathBuf, Value)> = own.iter().filter_map(|all| fs::read_dir(all).ok()).flatten().filter_map(|one| {
       let path = one.ok()?.path();
       path.join("kit.toml").exists().then(|| Some((path.file_name()?.to_str()?.to_owned(), (path.clone(), settings::table(&path.join("kit.toml"))))))?
@@ -228,7 +239,7 @@ impl Site {
     joined.judge(&known);
     joined.wrong.extend(waits);
     let mut counts = Counts { joined, kits, known, broken: BTreeMap::new() };
-    for (name, (line, why)) in counts.clashes(&self.root, &BTreeSet::new()) {
+    for (name, (line, why)) in counts.clashes(&root, &BTreeSet::new()) {
       let place = counts.kits.get(&name).map_or_default(|(folder, _)| folder.join("agent.py"));
       counts.joined.wrong.push((place, line, why.clone()));
       counts.broken.insert(name, why);
@@ -243,7 +254,7 @@ impl Site {
       return Err(Fault(format!("no kit is named {name}. There are {}", counts.kits.keys().cloned().collect::<Vec<_>>().join(", "))));
     }
     let all = own.iter().cloned().chain([name.to_owned()]).collect();
-    match counts.clashes(&self.root, &all).into_values().next() {
+    match counts.clashes(&self.root(), &all).into_values().next() {
       Some((_, why)) => Err(Fault(why)),
       None => counts.load(name),
     }
@@ -252,7 +263,7 @@ impl Site {
   /// The line that loads each kit that is on in a session, and the model that the settings name. A kit that cannot be read is left out, and the settings name it.
   pub(crate) fn kits_on(&self, info: &Info, own: &BTreeSet<String>) -> (BTreeMap<String, String>, String) {
     let counts = self.counts(info);
-    let broken = counts.clashes(&self.root, own);
+    let broken = counts.clashes(&self.root(), own);
     (counts.kits.keys().filter(|name| counts.on(name, own) && !broken.contains_key(*name)).filter_map(|name| Some((name.clone(), counts.load(name).ok()?))).collect(), counts.model())
   }
 
@@ -273,7 +284,7 @@ impl Site {
 
   /// Where the paths of an agent lie.
   pub(crate) fn places(&self, info: &Info) -> Places {
-    Places { folder: info.folder.clone(), home: env::home_dir().unwrap_or_default(), furb: self.root.clone(), kept: self.home.0.clone(), own: Some(self.folder(&info.id).join("tmp")) }
+    Places { folder: info.folder.clone(), home: env::home_dir().unwrap_or_default(), furb: self.root(), kept: self.home.0.clone(), own: Some(self.folder(&info.id).join("tmp")) }
   }
 
   /// What each program of furb finds in its environment, on top of that of the daemon.

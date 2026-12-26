@@ -812,7 +812,7 @@ impl Core {
     let now = one.stand.at;
     let new: Vec<(i64, Open)> = one.stand.open.iter().filter(|(row, open)| {
       let name = format!("{}{row}", open.kind);
-      open.kind != "run" && !one.started.contains(&name) && !one.unanswered.contains(&name)
+      open.kind != "run" && !open.waits && !one.started.contains(&name) && !one.unanswered.contains(&name)
     }).map(|(row, open)| (*row, open.clone())).collect();
     for (row, open) in new {
       let name = format!("{}{row}", open.kind);
@@ -933,6 +933,13 @@ impl Core {
       return;
     }
     let Some(open) = row_of(name).and_then(|row| one.stand.open.get(&row)).filter(|open| name.starts_with(&open.kind)).cloned() else { return };
+    if kind != "stop" && !one.started.contains(name) {
+      if let Some(open) = row_of(name).and_then(|row| one.stand.open.get_mut(&row)) {
+        open.waits = kind == "pause";
+      }
+      self.acts.push(Act::Hold { id: id.to_owned(), name: name.to_owned(), on: kind == "pause" });
+      return;
+    }
     let begun = !one.started.insert(name.to_owned());
     if open.kind == "ask" && !open.asks_people() {
       let ask = json!(format!("{}.{name}", one.info.name));
@@ -1102,6 +1109,10 @@ impl Core {
         let Some(one) = self.sessions.get_mut(&id) else { return Ok(()) };
         one.info.ended = true;
         self.acts.push(Act::Put(one.info.clone()));
+        let (name, asked) = (one.info.name.clone(), one.stand.asked.clone());
+        for (ask, asked) in asked {
+          self.answers(&format!("{id} stop {ask}"), &asked, Value::Null, &format!("{who} ended {name} before it answered"));
+        }
         self.speaks(&id, whom, key, full, json!(["run", format!("# {who}\nstop()")]), false, false);
       }
       What::Note { name, value } => {

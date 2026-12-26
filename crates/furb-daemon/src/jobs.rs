@@ -74,7 +74,7 @@ impl Job {
 
   fn bash(&self, call: &Entry) -> Result<Value> {
     let folder = place(&self.site, &self.info.id, &call.name());
-    let program = ["bash", "-o", "pipefail", "-c", call.text(1)].map(str::to_owned).to_vec();
+    let program = shell(call.text(1));
     let spec = Spec { program, cwd: self.site.places(&self.info).real(".", call.text(4)), env: self.site.env(&self.info), timeout: call.said.get(3).and_then(Value::as_f64), memory: self.site.memory(&self.info), apart: false };
     job::make(&folder, &spec, &[("stdin", call.text(2).as_bytes())]).map_err(Fault::at(&folder))?;
     let mut tail = None;
@@ -262,6 +262,12 @@ struct Writes {
   done: Option<String>,
 }
 
+/// Bash with a command. A `cd` that fails ends it, unless the command itself says what then: what follows was meant for another folder, and can delete here.
+fn shell(command: &str) -> Vec<String> {
+  let begins = r"set -E; trap 'case $BASH_COMMAND in cd|cd\ *|pushd\ *) exit 1;; esac' ERR; ";
+  ["bash", "-o", "pipefail", "-c", &format!("{begins}{command}")].map(str::to_owned).to_vec()
+}
+
 /// A search that finds nothing ends with 1, and that is no failure.
 fn unfound(command: &str, code: i32, out: &str) -> bool {
   let last = command.rsplit(['|', ';', '&', '\n']).next().unwrap_or_default().trim();
@@ -298,4 +304,25 @@ fn judged(call: &Entry, end: End, folder: &Path) -> Result<Value> {
     How::Stopped => "it was stopped",
   };
   Err(Fault(format!("{why}. It wrote:\n{out}")))
+}
+
+#[cfg(test)]
+#[expect(clippy::unwrap_used, clippy::indexing_slicing, reason = "a test ends at the first thing that is not so")]
+mod tests {
+  use std::process::Command;
+
+  #[test]
+  fn a_cd_that_fails_ends_the_command() {
+    let says = |command: &str| {
+      let words = super::shell(command);
+      let out = Command::new(&words[0]).args(&words[1..]).output().unwrap();
+      (out.status.code(), String::from_utf8(out.stdout).unwrap())
+    };
+    for ends in ["cd /nowhere; echo on", "cd /nowhere\necho on", "f() { cd /nowhere; echo on; }; f", "for one in 1; do cd /nowhere; echo on; done", "(cd /nowhere; echo on)", "pushd /nowhere; echo on"] {
+      assert_eq!(says(ends), (Some(1), String::new()), "{ends}");
+    }
+    for goes_on in ["cd /nowhere || cd /usr; echo on", "if cd /nowhere; then echo no; fi; echo on", "false; echo on", "cd /usr; echo on"] {
+      assert_eq!(says(goes_on), (Some(0), "on\n".to_owned()), "{goes_on}");
+    }
+  }
 }

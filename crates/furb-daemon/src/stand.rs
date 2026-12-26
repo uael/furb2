@@ -78,6 +78,8 @@ pub(crate) struct Open {
   pub(crate) limit: Option<f64>,
   /// Whether something of a reply came.
   pub(crate) began: bool,
+  /// Whether it was paused before it began, as one for which somebody has to say yes. It begins with its `resume`.
+  pub(crate) waits: bool,
 }
 
 /// The first line of a text, at most so many characters.
@@ -105,6 +107,7 @@ impl Open {
       to: to.to_owned(),
       form,
       began: false,
+      waits: false,
       limit: (call.kind() == "bash").then(|| call.said.get(3).and_then(Value::as_f64)).flatten(),
     }
   }
@@ -178,7 +181,12 @@ impl Stand {
           let name = self.name.clone();
           self.speaks(&name, call.text(3), call.at);
         }
-        kind if SAID.contains(&kind) => drop(self.outbox.insert(call.row)),
+        kind if SAID.contains(&kind) => {
+          if kind == "pause" && let Some(open) = row_of(call.text(1)).filter(|row| *row > event.row).and_then(|row| self.open.get_mut(&row)) {
+            open.waits = true;
+          }
+          self.outbox.insert(call.row);
+        }
         kind if TOLD.contains(&kind) => {}
         kind => {
           if kind == "reply" {
