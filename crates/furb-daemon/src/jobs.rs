@@ -7,7 +7,7 @@ use furb_machine::{Fault, files::{self, Basis, digest, there}, job::{self, End, 
 use furb_protocol::Stuck;
 use futures_util::{FutureExt as _, pin_mut, select};
 use serde_json::{Value, json};
-use std::{fs, io, path::{Path, PathBuf}, sync::{Arc, PoisonError, mpsc::Sender}, thread, time::Duration};
+use std::{fs, io, mem, path::{Path, PathBuf}, sync::{Arc, PoisonError, mpsc::Sender}, thread, time::Duration};
 
 /// One call at work.
 pub(crate) struct Job {
@@ -180,7 +180,7 @@ impl Job {
     // After a start of the daemon the program may have written more than its agent heard.
     let heard = log.wrote(&name)?.len();
     loop {
-      let (Writes { at, used, done, .. }, end) = self.writes(&name, &folder, heard)?;
+      let (Writes { at, used, done, .. }, end) = self.writes(&name, &folder, &model, heard)?;
       if let Some(why) = done {
         let version = |key: &str| used.get(key).and_then(Value::as_str);
         if let (Some(was), Some(is)) = (version("was"), version("model")) {
@@ -193,7 +193,7 @@ impl Job {
       let stopped = end.is_some_and(|end| end.how == How::Stopped);
       if at > 0 || stopped && anew.is_none() || tries == TRIES {
         let told = fs::read_to_string(folder.join("err")).unwrap_or_default();
-        return Ok(Some((used, if stopped { "it was stopped".into() } else { format!("cut: the program stopped. {}", told.trim()).trim().into() })));
+        return Ok(Some((used, if stopped && anew.is_some() { "cut: its model was changed or turned off".into() } else if stopped { "it was stopped".into() } else { format!("cut: the program stopped. {}", told.trim()).trim().into() })));
       }
       // Nothing came of it yet, so it begins again and nobody hears a word twice.
       tries += usize::from(anew.is_none());
@@ -208,10 +208,16 @@ impl Job {
     }
   }
 
-  /// Hears what the program of a reply writes, to the line `done` or to its end.
-  fn writes(&self, name: &str, folder: &Path, mut heard: usize) -> Result<(Writes, Option<End>)> {
-    let (mut all, mut from, mut tail, mut rest) = (Writes::default(), 0, None, String::new());
+  /// Hears what the program of a reply writes, to the line `done` or to its end. Once its model is turned off nobody hears more of it.
+  fn writes(&self, name: &str, folder: &Path, model: &str, mut heard: usize) -> Result<(Writes, Option<End>)> {
+    let (mut all, mut from, mut tail, mut rest, mut version, mut off) = (Writes::default(), 0, None, String::new(), self.site.version(), false);
     let end = self.watch(folder, Duration::from_millis(30), || {
+      if mem::replace(&mut version, self.site.version()) != version && self.site.provider(&self.info, model).is_err() {
+        off = stop(&self.site, &self.info.id, name, Some(model)).is_ok();
+      }
+      if off {
+        return true;
+      }
       let path = folder.join("out");
       tail = tail.take().or_else(|| Tail::open(&path));
       let Some(tail) = tail.as_mut() else { return true };
