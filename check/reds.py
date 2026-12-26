@@ -6,6 +6,7 @@ import json, os, re, subprocess, sys, time
 
 REPO = "uael/furb2"  # by its name, since the tree has no remote
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FAULT = r"##\[error\]|^error|^Traceback|\bRED\b|FAULT|FAILED|REFUSED|panicked"
 
 def gh(*words): return subprocess.run(["gh", *map(str, words)], check=True, stdout=subprocess.PIPE).stdout.decode(errors="replace")
 
@@ -16,7 +17,7 @@ def reds(log, where):
   mine = {}
   for hour, who, name, why in re.findall(r"(?m)^(?:.*Z )?(\d) ([\w-]+|kits outside) ([\w-]+\.[^:\n]+): (.+)$", log):
     if (row := f"{name}: {why}") not in mine.setdefault(who, []): mine[who].append(row)
-  last = [row.partition("Z ")[2] or row for row in log.splitlines() if re.search(r"##\[error\]|^error|RED|FAULT|refused", row)][-5:]
+  last = [row.partition("Z ")[2] or row for row in log.splitlines() if re.search(FAULT, row.partition("Z ")[2] or row)][-5:]
   return {who: [where, *rows] for who, rows in (mine or {"dx": last or ["it says no cause"]}).items()}
 
 def ended(commit):
@@ -29,14 +30,19 @@ def ended(commit):
     if not held and time.time() - since > 60: sys.exit(f"No push to GitHub holds {sha[:9]}, so nothing plays it: push main to its branch tmp")
     time.sleep(15)
 
+def around(log):
+  """What stood around each fault of a job with no story, since its end shows what went well beside it."""
+  rows = [row for row in log.splitlines() if not re.match(r"##\[(end)?group\]", row)]
+  return "\n".join(rows[n] for n in sorted({m for n, row in enumerate(rows) if re.search(FAULT, row) for m in range(max(n - 16, 0), min(n + 10, len(rows)))}))
+
 def shown(run):
-  """Each red story of this run with what stood there, once, and the end of a job that fell before its plays."""
+  """Each red story of this run with what stood there, once, and the faults of a job that fell with none."""
   seen = set()
   for job in json.loads(gh("run", "view", run["databaseId"], "-R", REPO, "--json", "jobs"))["jobs"]:
     if job["conclusion"] != "failure": continue
     log = re.sub(r"(?m)^\ufeff?\S+Z ", "", gh("api", f"repos/{REPO}/actions/jobs/{job['databaseId']}/logs")).split("Post job cleanup.")[0]
     who = {row.partition(":")[0]: owner for owner, rows in reds(log, "").items() for row in rows}
-    stories = [one.partition("\n") for one in re.split(r"(?m)^### ", log)[1:]] or [("", "", "\n".join(log.splitlines()[-25:]))]
+    stories = [one.partition("\n") for one in re.split(r"(?m)^### ", log)[1:]] or [("", "", around(log))]
     for name, _, page in stories:
       stood = page.partition("\n##[group]")[0].strip()[:2500]
       if name not in seen or not name: print(f"RED {who.get(name, 'dx')} {name or job['name']}, in {job['name']}\n{stood}\n")

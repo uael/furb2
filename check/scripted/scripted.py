@@ -52,6 +52,10 @@ def main():
   say(done="")
 
 
-if sys.argv[1:] == ["models"]: say(first="scripted/echo", models={"scripted/echo": {"efforts": [], "reads": 200000, "by": "scripted", "why": None}}, accounts=[])
-elif sys.argv[1:]: say(done="the scripted model needs no sign-in")
-else: main()
+def begin():
+  if sys.argv[1:] == ["models"]: say(first="scripted/echo", models={"scripted/echo": {"efforts": [], "reads": 200000, "by": "scripted", "why": None}}, accounts=[])
+  elif sys.argv[1:]: say(done="the scripted model needs no sign-in")
+  else: main()
+
+
+if __name__ == "__main__": begin()  # check/year.py takes words() from here
