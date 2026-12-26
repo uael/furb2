@@ -39,8 +39,8 @@ def timed(story, kills=0):
   return judged(story, kills), time.time() - begun
 
 def weight(story):
-  """About how many seconds a play takes, so the longest begin first and no machine ends long after the others: what it waits for, a check that it begins, and each step a little."""
-  return sum(float(least or 0) + float(most or 0) / 3 + 15 * ("check/" in step) + 0.2 for step in story.steps for least, most in [re.match(r"(?:wait ([\d.]+)|\S+?/([\d.]+) )?", step).groups()])
+  """About how many seconds a play takes, so the longest begin first and no machine ends long after the others: what it waits for, a check that it begins, each step a little, and what compiles the interpreter or a program. Three of those at once took 150 s each on a Mac of three cores, and 13 alone, so no machine gets them all."""
+  return sum(float(least or 0) + float(most or 0) / 3 + 15 * bool(re.search(r"check/|/check\.py", step)) + 20 * bool(re.search(r"furb repair|hdiutil|clients\.py", step)) + 0.2 for step in story.steps for least, most in [re.match(r"(?:wait ([\d.]+)|\S+?/([\d.]+) )?", step).groups()])
 
 def share(plays, n, of):
   """What the machine n of so many plays: each goes to the one that has the least yet."""

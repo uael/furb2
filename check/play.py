@@ -65,7 +65,7 @@ def beside():
 
 def shares(here, there):
   """What is compiled takes a minute and bears the name of its bytes, so each home has what another one made. By links: `furb repair` in a play took it from all."""
-  with contextlib.suppress(OSError): shutil.copytree(here, there, copy_function=os.link, dirs_exist_ok=True)
+  with contextlib.suppress(OSError): shutil.copytree(here, there, copy_function=os.link, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".*.part"))  # a daemon that was killed leaves half of one
 
 def flat(value):
   if isinstance(value, dict): value = [*value.values()]
@@ -201,6 +201,8 @@ def orphans():
   return [str(at) for at in pathlib.Path("/tmp").glob("f[ptw]*-*") if (maker := re.match(r"f[ptw](\d+)-", at.name)) and not lives(int(maker[1]))]
 
 def inherits():
+  for one in (CACHE / "made").glob("*"):  # each text of a day leaves 18 MB here
+    with contextlib.suppress(OSError): time.time() - one.stat().st_mtime > 2 * 86400 and one.unlink()
   if left := orphans():
     sweeps(*left)
     for at in left: clears(at)
