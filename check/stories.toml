@@ -2656,7 +2656,7 @@ model await bash("sleep 66.4")
 run await ask(str, "What?", "two")
 holds pgrep -f "[s]leep 66.4"
 $ furb end two; sleep 3
-holds/1 test $(sqlite3 -readonly ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/log "select count(*) from log where kind = 'reply'") = 1'''
+holds/1 test $(sqlite3 ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/log "select count(*) from log where kind = 'reply'") = 1'''
 closes = '''client window 5 | When he closes the last window on work that runs, he says whether it goes on, pauses or ends
 model await bash("sleep 3; echo x > ran")\nsay("over")
 open
