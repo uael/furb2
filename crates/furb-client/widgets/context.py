@@ -33,7 +33,7 @@ def text_at(n, size_):
   return texts[key_] if isinstance(texts[key_], str) else None
 
 FILE = re.compile(r"(?!\$ |https?:)([^\s,]*[./][^\s,]*), (\d+ of )?\d+ lines")
-ROW = re.compile(r'''(history\.append\(\[(?:'.*?'|".*?"), |[\w.]+(?:\[.*?\])? = )(r?("""|\'\'\'|"|'))(.*)''', re.S)  # a row of the past as the Python that it is: what stands before its words, the quotes, and they
+ROW = re.compile(r'''(history\.append\(\[(?:'.*?'|".*?"), (?:said\d+ := |\(said\d+ := me\.said\d+\) and )?|[\w.]+(?:\[.*?\])? = )(r?("""|\'\'\'|"|'))(.*)''', re.S)  # a row of the past as the Python that it is: what stands before its words, also the name that it gives them, the quotes, and they
 def says_in(head): return row_[4] if (row_ := ROW.match(head)) else head  # the words of a row, out of its Python
 def told_as(name, head):
   """Of what kind a part is, under a name that a person would say, what it did and in which language the words of its row are. None is Python to its end, as a program and what furb itself binds or says."""
