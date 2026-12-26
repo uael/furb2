@@ -249,7 +249,13 @@ mod system {
 mod system {
   use super::Process;
   use rustix::process::Pid;
-  use std::fs;
+  use std::{fs, sync::OnceLock};
+
+  /// What tells this start of the machine from each other one. Linux counts a birth from there, so after a restart a stranger can have the number and the birth of a command of before.
+  fn start() -> u64 {
+    static START: OnceLock<u64> = OnceLock::new();
+    *START.get_or_init(|| fs::read_to_string("/proc/sys/kernel/random/boot_id").ok().and_then(|id| u64::from_str_radix(id.get(..8)?, 16).ok()).unwrap_or(0) << 32)
+  }
 
   pub(super) fn process(id: Pid) -> Option<Process> {
     let bytes = fs::read(format!("/proc/{}/stat", id.as_raw_pid())).ok()?;
@@ -260,7 +266,7 @@ mod system {
     // One that ended and that nobody asked for its end still stands there.
     let lives = !matches!(rest.next()?, "Z" | "X");
     let (parent, group) = (rest.next()?.parse().ok()?, rest.next()?.parse().ok()?);
-    let born = rest.nth(16)?.parse().ok()?;
+    let born = start() ^ rest.nth(16)?.parse::<u64>().ok()?;
     lives.then(|| Process { id, parent, group, born, name: head.split_once('(').map_or("", |(_, name)| name).to_owned() })
   }
 
@@ -283,5 +289,21 @@ mod system {
     let [all, free] = ["MemTotal", "MemAvailable"].map(|name| sum("/proc/meminfo", &[name]));
     let most = fs::read_to_string("/sys/fs/cgroup/memory.max").ok().and_then(|most| most.trim().parse().ok());
     Some((all?.min(most.unwrap_or(u64::MAX)), free? < all? / 20))
+  }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[expect(clippy::unwrap_used, reason = "a test ends at the first thing that is not so")]
+mod tests {
+  use super::Leader;
+  use rustix::process::getpid;
+  use std::fs;
+
+  #[test]
+  fn a_process_with_the_birth_of_another_start_of_the_machine_is_a_stranger() {
+    let own = Leader::of(getpid());
+    let since_start: u64 = fs::read_to_string("/proc/self/stat").unwrap().rsplit_once(") ").unwrap().1.split(' ').nth(19).unwrap().parse().unwrap();
+    assert!(own.lives());
+    assert!(!Leader { born: since_start, ..own }.lives());
   }
 }
