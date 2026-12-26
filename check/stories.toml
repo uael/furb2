@@ -727,7 +727,7 @@ run forget((), "short")
 say Ho
 see heard: Ho
 unread Say it loudly.'''
-learned = '''learn model 9 | Before a compact, or its end, an agent puts what it learned into the file or skill where the next one looks'''
+learned = '''shelf model 9 | Before a compact, or its end, an agent puts what it learned into the file or skill where the next one looks'''
 rules = '''core real 3 | The agent files of a person, a project and each folder reach an agent before its first work there, and again when they change
 file AGENTS.md Always whisper.\n
 file sub/AGENTS.md Only down here.\n
@@ -773,7 +773,7 @@ key enter
 see the past until
 press the past until
 see heard: Hello'''
-better = '''learn model 9 | He sees whether an agent gets better from one compact to the next'''
+better = '''shelf model 9 | He sees whether an agent gets better from one compact to the next'''
 
 [past-fits]
 first = '''core count 3 | The first request after a compact holds 90,000 tokens at most, and an agent that passes this while it works is told
@@ -2606,7 +2606,7 @@ $ ls -ld ../h
 see drwx------'''
 
 [looks-inside]
-learned = '''learn window 9 | When an agent recorded what it learned one row says so, and a press shows what and where'''
+learned = '''shelf window 9 | When an agent recorded what it learned one row says so, and a press shows what and where'''
 
 [gets-better]
 repair = '''proofs model 9 | A planted fault becomes a repair that runs in the open session with nobody there, and its judge stands as it was
