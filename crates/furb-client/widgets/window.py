@@ -893,6 +893,7 @@ class Talk:
         a.error, a.value, a.exit, a.lines, a.gone, a.cause, a.last = r.get("error", ""), r.get("value"), r.get("code"), r.get("lines", 0), r.get("gone", 0), r["cause"], r["row"]
         a.left, a.who = r.get("left") or a.left, r.get("who") or a.who
         if raised := re.match(r"(?:Refused: )?exit (\d+): ", a.error): a.exit = int(raised[1])
+        if a.exit == 141: a.exit = 0  # who read its pipe had enough, as `yes | head` does
         if had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == "stop" and a.name in s.names), None): had.place = r["row"] + 0.5  # it stands below what it ended
         if a.kind in ("reply", "run"): a.wrote = r["at"]
         else: a.end = r["at"]
@@ -1039,15 +1040,19 @@ def still(f):
     if got.at != (me.seq, view.id): got.at, got.of = (me.seq, view.id), f()
     return got.of
   return gives
+def is_step(one_):
+  """What stands in one row with the work around it: a program that ended, what furb read for it, and what agents said to each other, but for a question to this one."""
+  if isinstance(one_, Act): return one_.kind == "reply" and one_.place < 1 << 60
+  return one_.sort == "note" and one_.sign in ("came", "gave") or one_.sort == "talk" and not one_.ask and one_.to != "itself" and one_.who[:1] != "@" and (not one_.own or one_.to[:1] not in ("", "@"))
 @still
 def page():
-  """The rows of the page in their order. Programs that ended with no words between them are one row, a list."""
-  rows = []
+  """The rows of the page in their order. What the agent did with no words to a person between its steps is one row, a list."""
+  rows, bad = [], lambda one_: isinstance(one_, Act) and bool(unwritten(one_))
   for one_ in sorted((o for o in view.talk.log if view.talk.past(o.row)), key=lambda o: o.place):
-    if isinstance(one_, Act) and one_.place < 1 << 60:
-      if show("empty", one_): continue
-      if one_.kind == "reply" and rows and isinstance(rows[-1], list) and bool(unwritten(one_)) == bool(unwritten(rows[-1][-1])): rows[-1].append(one_); continue
-      if one_.kind == "reply": one_ = [one_]
+    if isinstance(one_, Act) and one_.place < 1 << 60 and show("empty", one_) or isinstance(one_, Said) and one_.sort == "told" and show("told", one_) is None: continue
+    if is_step(one_):
+      if rows and isinstance(rows[-1], list) and bad(one_) == bad(rows[-1][-1]): rows[-1].append(one_); continue
+      one_ = [one_]
     rows.append(one_)
   return rows
 def key_of(one_): return one_[0].key if isinstance(one_, list) else one_.key

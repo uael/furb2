@@ -244,6 +244,40 @@ see two
 see sleep 67.1'''
 
 [sees-why]
+change = '''client window 3 | A change that he opens shows the number of each line and what came and went in it
+$ printf 'a = 1\ntotal = price\n' > calc.py
+model await write("calc.py", (await read("calc.py")).replace("price", "price * tax"))
+model say("It holds")
+open
+send Go
+see It holds
+press calc.py
+press await write
+see 2 − total = price
+see 2 + total = price * tax'''
+whole-reason = '''client window 4 | A command that furb ended for its memory says how much it held, how much it may hold and which setting moves that
+set memory 1
+$ printf 'import time\nx = []\nfor i in range(60):\n  x.append(bytearray(100000000)); time.sleep(0.3)\n' > big.py
+model await bash("python3 big.py")
+model say("So")
+open 70x55
+send Go
+see/30 it may hold
+see The setting memory'''
+in-words = '''client window 1 | The row of finished work says what was done in his words: no word of the shell, no command that a kit ran for itself, no failure where a pipe had enough, and of a failure the line that names it
+$ printf '# Shop\nRun the tests: make\n' > notes
+model await bash("yes | head -3")\nsay("One")
+model print(await recap())\nsay("Two")
+model await bash("cat notes; for f in a b; do echo $f; done; git -C /nowhere status", ok=None)\nsay("Three")
+open 120x40
+send Go
+see Ran yes
+see Ran /recap
+see Three
+gone 141
+see Ran git status
+see cannot change to
+gone Run the tests'''
 unasked = '''engine window 9 | When no model could be asked he reads why, and each answer of his is one more try
 model done no such account
 model done no such account
@@ -538,6 +572,37 @@ see asked again at
 see/40 It goes on after'''
 
 [work-in-sight]
+one-row = '''client window 2 | All work between two answers is one row that says what it was for, and one that failed leads to the program that went on
+model # Look around\nprint(await bash("echo one"))
+model # Prove it\nawait bash("sh test.sh")
+model say("It fails")
+model # Write the test first\nawait write("test.sh", "echo 12 passed")\nawait bash("sh test.sh")
+model say("It holds")
+open 120x40
+send Go
+see It holds
+see Look around, then prove it
+see 12 passed
+press retried
+see # Write the test first'''
+code-above = '''client window 4 | A press on the row over a program that is being written shows its lines from the first one on
+model first_one = 1\nx2 = 2\nx3 = 3\nx4 = 4\nx5 = 5\nx6 = 6\nx7 = 7\nx8 = 8\nx9 = 9\nx10 = 10\nx11 = 11\nx12 = 12\nx13 = 13\npause 6\nsay('Written')
+open
+send Write it
+see x12
+gone first_one
+press above
+see first_one
+see/12 Written'''
+words-come = '''client window 1 | A long answer that a program builds first and says at its end comes as the words that it is, with no code and no marks, and stands as the answer once it is said
+model essay = """# What a cart needs\n\nA picture helps a person see that this is **the right thing**, long before he reads.\npause 3\nA missing `price` is an error, and never a silent zero.\n"""\nsay(essay)
+open 70x28
+send Write it
+see/3 helps a person see
+gone Writing code
+gone **
+see/9 never a silent zero
+gone say('''
 long = '''client window 9 | A command that runs longer than its agent expected says so, with the time that it may take
 $ echo 2.2 > n
 model await bash("sleep $(cat n)")\nsay("o" + "ver")

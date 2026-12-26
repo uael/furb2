@@ -632,8 +632,9 @@ def find(step):
   at = next((k for k, row_ in enumerate(rows) if key_of(row_) == key_), len(rows))
   while 0 <= (at := at - step) < len(rows):
     if sought not in words_of(rows[at]).lower(): continue
-    for a in rows[at] if isinstance(rows[at], list) else [rows[at]] if isinstance(rows[at], Act) else []:  # what he seeks stands open
+    for a in rows[at] if isinstance(rows[at], list) else [rows[at]]:  # what he seeks stands open
       if isinstance(rows[at], list) and rows[at][1:]: folds[f"run {key_of(rows[at])}"] = True
+      if isinstance(a, Said): folds[f"more {a.key}"] = folds.get(f"more {a.key}") or isinstance(rows[at], list) and sought in words_of(a).lower(); continue
       if sought in words_of(a).lower(): folds[f"{a.key}|"] = True
       for b in a.acts:
         if sought in f"{b.words[0] if b.words else ''}\n{b.value}".lower(): folds[f"{a.key}|{b.line}"] = True
