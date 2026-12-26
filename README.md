@@ -4,7 +4,7 @@
 
 # furb
 
-**A coding agent for the terminal, with no tool calls. Each reply of the model is a Python program, which runs while the model is still writing it. The same programs can change furb itself: ask for a new command or a new row in its window, and it is there in the session that you have open.**
+**A coding agent with no tool calls. Each reply of the model is a Python program, which runs while the model is still writing it. The same programs can change furb itself: ask for a new command or a new row in its window, and it is there in the session that you have open.**
 
 It works without asking for approval: [read this before you install it](#install).
 
