@@ -1,0 +1,60 @@
+alone-12: fails (50.5 s, 41 of processor)
+  none: left out are 112 of 280 cases and 232 of 357 scenarios, which are of a kit
+  none: breaks message holds (1.2 s)
+  none: breaks displaced holds (1.5 s)
+  none: breaks serves holds (1.3 s)
+  none: window undone holds (2.3 s)
+  none: window darkens holds (4.2 s)
+  strangers: breaks far holds (1.3 s)
+  strangers: breaks daily holds (1.2 s)
+  strangers: breaks newname holds (5.5 s)
+  strangers: window agent is red, and plays again (4.2 s): agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-5lmdyt49/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/2618/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/2618/strangers/program', '--in', '79d9a76493e7', '--agent', 'writer']
+  strangers: breaks thinks holds (16.1 s)
+  strangers: window letters holds (7.1 s)
+  strangers: window unknowns holds (3.7 s)
+  strangers: window takes_issues holds (12.6 s)
+  strangers: window agent: FAULT: agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-eca8y7o0/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/2618/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/2618/strangers/program', '--in', '83b256a2368f', '--agent', 'writer']
+  agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-eca8y7o0/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/2618/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/2618/strangers/program', '--in', '83b256a2368f', '--agent', 'writer']
+  strangers: window reverts holds (2.4 s)
+  2 worlds, 14 plays, 1 faults
+alone-6: fails (157.9 s, 47 of processor)
+  strangers: breaks commands holds (1.3 s)
+  strangers: breaks misworded holds (6.6 s)
+  strangers: breaks stood holds (7.4 s)
+  strangers: window codes holds (2.5 s)
+  strangers: window jots holds (3.3 s)
+  strangers: window trails holds (3.4 s)
+  strangers: window folds_many holds (6.1 s)
+  strangers: window rewinds_unkept holds (7.2 s)
+  strangers: window follows holds (5.6 s)
+  none: window stuck is red, and plays again (51.1 s):    Done in 2s   / commands   @ files   ⌃P palette
+  none: window stuck: FAULT:    Done in 2s   / commands   @ files   ⌃P palette
+  stuck: FAULT '(?s)\\w+, \\w+ and \\w+ work again\\s+after \\d+s\\.\\s+What\\s+was\\s+wrong: +no[\\s▐]+kit' did not come in 45 s:
+    furb  /tmp/furb-client-zcqz2sfe/room   3 agents
+    ▕ hello main   16:45
+    ▕ you to ann   16:45
+    ▕ hello ann
+    ▕ you to ben   16:45   ▐
+    ▕ hello ben   ▐
+    ▕ /model script   16:45   ▐
+     ✗ /model script  no kit that is on answers for the model   ▐
+     script. Turn one on: /config kits.script.on true, or `furb ▐
+     config kits.script.on true` in a terminal   ▐
+    ▕ /model script   16:45   ▐
+     ✗ /model script  no kit that is on answers for the model   ▐
+     script. Turn one on: /config kits.script.on true, or `furb ▐
+     config kits.script.on true` in a terminal   ▐
+    ▕ /model script   16:45   ▐
+     ✗ /model script  no kit that is on answers for the model   ▐
+     script. Turn one on: /config kits.script.on true, or `furb ▐
+     config kits.script.on true` in a terminal   ▐
+     ann   16:45   ▐
+     ann answers again   ▐
+     ben   16:45   ▐
+     ben answers again   ▐
+     main   16:45   ▐
+     main answers again   ▐
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  effort
+     Done in 2s   / commands   @ files   ⌃P palette
+  2 worlds, 15 plays, 1 faults
