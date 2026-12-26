@@ -745,6 +745,9 @@ begin kid
 in kid: say Hello
 window 1
 see/20 kid, main cannot go on since
+size 70x28
+see 2 stuck
+size 140x42
 press another model for all
 see Another model for 2 sessions
 press echo
@@ -758,6 +761,7 @@ open 140x42
 send Go
 see/20 It waits for you: /login quill a. a: OAuth token has expired
 see Stuck
+name/9 a\s+(not signed in)\s+/login
 gone not asked yet
 send Are you there?
 see/40 It went on after

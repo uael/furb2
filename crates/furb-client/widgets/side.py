@@ -249,15 +249,15 @@ def _(below, wide):
   those = [(a, max(a.get("limits") or [], key=lambda one_: one_[1], default=None), show("account", a)) for a in me.accounts]
   silent = {}
   for a, most, says in those:
-    if says and not most: silent.setdefault(str(says), (says, []))[1].append(a["name"])
-  those = [(a["name"], most, says) for a, most, says in those if most] + [(names_[0] if len(names_) == 1 else many(len(names_), "account"), None, says) for says, names_ in silent.values()]
+    if says: silent.setdefault(str(says), (says, []))[1].append(a["name"])
+  those = [(a["name"], most, says) for a, most, says in those if most and not says] + [(names_[0] if len(names_) == 1 else many(len(names_), "account"), None, says) for says, names_ in silent.values()]
   if not those: return None
   first = min(max(len(name) for name, *_ in those), wide // 3)
   over = 2 + max((len(clock(most[2])) for _, most, _ in those if most and most[2]), default=-2)  # when it opens again
   if wide - first - 8 - over < 5: over = 0
   line = wide - first - 8 - over
   def left_(most, says):
-    if not most: return text(says)
+    if not most: return says
     _, share, until = most
     return text(*(bar([(share, "bad" if share >= 1 else "warn" if share > 0.8 else "accent")], line) if line > 3 else []), right=[(f"  {clock(until)}" if until and (over or share > 0.8) else "", "faint"), (f"{min(share, 1):>6.0%}", "warn" if share > 0.8 else "dim")], cut=True)
   return column(text(("Accounts", "bold"), right=("resets  used" if over else "used", "faint")), *[row(text(short(name, first), w=first + 2), left_(most, says)) for name, most, says in those], "")

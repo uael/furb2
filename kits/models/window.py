@@ -54,8 +54,10 @@ def _(below): return [*(below() or []), *[text((f"Let {title} answer, which is o
 
 @draws("account")
 def _(below, a):
-  """What the side says of an account while no limit of it is known: why it does not answer, or just that."""
-  return None if a["limits"] else (short(a["why"], 60), "warn") if a.get("why") else ("limits unknown", "faint") if a.get("who") not in (None, "", "billed by use") else None
+  """The one row of an account that shows no limits: the press for a missing sign-in, or why it does not answer."""
+  why = a.get("why") or ""
+  if way := re.search(r"/login( [\w.-]*[\w-]){1,2}", why): return text(("not signed in", "warn"), right=("  /login", "accent", f"orders {way[0]}"), cut=True)
+  if not a["limits"] and (why or a.get("who") not in (None, "", "billed by use")): return text((why, "warn") if why else ("limits unknown", "faint"), cut=True)
 
 @on("signs")
 def _(x):

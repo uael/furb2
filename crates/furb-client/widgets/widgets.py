@@ -102,8 +102,8 @@ def top(below):
   if not me.linked or view.id and not view.talk.come: why = [*shine("loading the session" if me.linked else me.why or "starting", "warn"), (f" {seconds(me.now - (me.since or me.began))}", "dim")]
   if not breadth() and (not why or me.width >= 80):  # with no side beside the talk
     others_ = [s for s, _ in near() if s["id"] != view.id]
-    beside_ = [(*one_[:2], "view sessions") for one_ in counted(others_)]
-    if not measured(beside_): beside_ = [(f"   {len(others_) + 1} sessions", "dim", "view sessions")] * bool(others_)
+    beside_ = [(*one_[:2], "view sessions") for one_ in counted([s for s, _ in near()])]  # with the one in view, as each other count of them
+    if not measured(counted(others_)): beside_ = [(f"   {len(others_) + 1} sessions", "dim", "view sessions")] * bool(others_)
     why = [*why, *beside_, *([] if first else show("filled") or [])]
   back = [(*icon("back"), "back")] * bool(view.was) + [(*icon("next"), "ahead")] * bool(view.ahead)
   room_ = me.width - 2 * edge() - 14 - measured(back) - len(me.at + name) - measured(pieces(why)) - min(len(off) + 6, 30) * bool(off)

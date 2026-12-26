@@ -400,7 +400,9 @@ def models():
       known, end = account.known(), account.ends("")
       limits = {name: [share, until] if (until or end) > time.time() else [0, None] for name, (share, until) in (known.get("limits") or {}).items()}
       if account.free(): limits["free reset"] = 0, min(account.free())
-      rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or end > time.time() and known.get("why") or known.get("no") or down, "until": end if end > time.time() else None, "limits": limits})
+      no = known.get("no") or ""
+      if no and not re.search(r"(^| )/[a-z]", no): no = "%s. %s" % (no.rstrip("."), helps(account, no))
+      rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or end > time.time() and known.get("why") or no or down, "until": end if end > time.time() else None, "limits": limits})
     for name, one in (all_ or listed(service)).items():
       full = name if bare(service) else "%s/%s" % (service, name)
       if named(full)[0] != service: continue  # a name that only another furb knows: nothing here could ask it

@@ -732,7 +732,7 @@ def chips(hand):
   hits(h.own["laid_out"]()[0].index("$review")); assert h.draft.endswith("@kid and $ it"), h.draft
   hits(at("≡")); assert "<pasted" not in h.draft and "line 8 and now" in h.draft, h.draft
 
-@law((SIDE, 'in (None, "", TURN)', 'in (None, "")'), (SIDE, "return wait <= 0", "return True"), (SIDE, "sum(map(cannot, those))", "0"), (STOPS, 'if any(s["id"] != view.id for s in those)}', "}"), (STOPS, "if not seen_: rows", "if 1: rows"), (VIEWS, "for id in those or [view.id]: run", "for id in [view.id]: run"))
+@law((SIDE, 'in (None, "", TURN)', 'in (None, "")'), (SIDE, "return wait <= 0", "return True"), (SIDE, "sum(map(cannot, those))", "0"), (STOPS, 'if any(s["id"] != view.id for s in those)}', "}"), (STOPS, "if not seen_: rows", "if 1: rows"), (VIEWS, "for id in those or [view.id]: run", "for id in [view.id]: run"), (PARTS, "counted([s for s, _ in near()])]", "counted(others_)]"))
 def stops_all(hand):
   """What stops several agents stands once over his input: whom, since when and why, and one press leads all of them to another model. What stops the one in view alone stands in its talk."""
   h = hand(wide=100); why = "a: OAuth token has expired. /login claude a"; h.says("It stands"); names = [f"kid{n}" for n in range(4)]; begun = [h.begins("reply", to=name) for name in names if h.stands(name, by="main") or 1]
@@ -741,7 +741,7 @@ def stops_all(hand):
   h.stands("late", does="works", why="as many agents work as the settings allow"); h.knows(); h.rests(); assert "cannot go on" not in h.page and "5 working" in h.page, h.page
   h.rests(6); assert "4 stuck  1 working" in h.page, h.page
   assert h.page.count("OAuth token has expired") == 1 and "kid3, kid2, kid1 and 1 more cannot go on" in h.page and "late cannot" not in h.page and h.finds("/login claude a").startswith("orders"), h.page
-  h.sessions["main"] |= {"does": "works", "why": why}; h.knows(); h.rests(6); assert "OAuth token has expired" not in h.page and "2 more cannot go on" in h.page, h.page
+  h.sessions["main"] |= {"does": "works", "why": why}; h.knows(); h.rests(6); assert "OAuth token has expired" not in h.page and "2 more cannot go on" in h.page and "5 stuck" in h.page, h.page
   for name in names[1:]: h.sessions[name]["why"] = ""
   h.sessions["kid0"]["why"] = ""; h.knows(); h.rests(); assert "cannot go on" not in h.page, h.page
   h.sessions["kid1"]["why"] = h.sessions["kid2"]["why"] = why; h.knows(); h.rests(6); h.press("another model for all"); h.rests(); assert "Another model for 3 sessions" in h.page, h.page
@@ -1026,6 +1026,14 @@ def grouped(hand):
   was = row("Paint  "); h.press("Paint  "); assert h.of("set")[-1] == {"do": "set", "name": "kits.paint.on", "value": False, "place": "person", "in": "main"} or h.of("set")[-1]["value"] is False, h.said
   h.links({"kits": [kit("paint", False)]}); h.rests(); assert row("Paint  ") == was and "off" in h.page.split("\n")[was] and "1 on" in h.page, h.page
   h.key("esc"); h.sends("/kits"); h.rests(); assert row("Paint  ") > row("Cut  ") + 2, h.page
+
+@law(("kits/models/window.py", 'f"orders {way[0]}"', '""'), (SIDE, "    if says: silent", "    if says and not most: silent"), kits=("models",))
+def not_signed_in(hand):
+  """An account whose sign-in is missing or over is one row at the side, whatever its limits were, and a press on its command signs it in."""
+  h = hand(wide=150); account = lambda name, why, *limits: {"name": name, "of": "claude", "who": "", "why": why, "until": None, "limits": [*limits]}
+  h.step(["told", {"accounts": [account("a", "nobody is signed in to Claude there. /login claude a"), account("b", "OAuth token has expired. /login claude b", ["week", 0.4, None]), account("c", "", ["week", 0.3, None])]}]); h.rests()
+  rows = [row.strip() for row in h.page.split("\n") if "/login" in row or "30%" in row]; assert len(rows) == 3 and sum("not signed in" in row for row in rows) == 2 and "40%" not in h.page, h.page
+  assert h.finds("/login", 1) == "orders /login claude b", h.page
 
 # Once nothing runs.
 
