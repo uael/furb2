@@ -1,8 +1,8 @@
 """A kit for real, with no furb and no build: its agent side runs under the engine, and its commands, its files and its look.py on this machine.
 uv run -q --no-project -p 3.14 python -B check/kit.py kits/watch 'watch("date", 5)' +60 '/watch("ls")' '@Is it on?'
 Each step is a program of the agent, +60 for a minute that goes by, /name(..) for a command of a person, @words of his, or =value for his answer. It prints all that the agent reads, in a new folder that it names. kits/README.md says how a test takes it."""
-import json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, tomllib
-import door, engine, kept
+import inspect, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, tomllib
+import door, engine, kept, touched
 
 LOOK = "import json, sys; folder, name, words = json.load(sys.stdin); sys.path.insert(0, folder); import look; print(json.dumps(getattr(look, name)(*words)))"
 
@@ -88,10 +88,13 @@ def prove(kits, laws, **words):
   """Each law holds on the kit as it stands, and breaks with its planted fault: (old, new) in a file of that kit, or with each of a list. Neither the engine nor another kit of furb keeps a thing under the same name of `me`."""
   blind = 0
   if why := kept.clashes(*(pathlib.Path(one).resolve() for one in kits.split())): raise SystemExit(why)
+  laws = {law: plants if isinstance(plants, list) else [plants] for law, plants in laws.items()}
+  those = touched.chosen(kits.split()[0], {law.__name__: (inspect.getsource(law), plants) for law, plants in laws.items()})
   for law, plants in laws.items():
+    if law.__name__ not in those: continue
     law(Kit(*kits.split(), **words))
     unseen = blind
-    for plant in plants if isinstance(plants, list) else [plants]:
+    for plant in plants:
       try: law(Kit(*kits.split(), plant=plant, **words))
       except Exception: continue
       blind += 1; print(f"BLIND {law.__name__}: it holds with {plant[1]!r} for {plant[0]!r} too", flush=True)

@@ -59,7 +59,7 @@ def holds(kit, source=""):
   new = READY / f"furb-{kit}"
   if source: takes(source, new)
   elif all(one.endswith(".md") for one in (git(new, "diff", "--name-only", git(KITS / kit, "rev-parse", "HEAD"), "HEAD", fails=True) or "?").split()): return 0  # a page alone changes nothing that runs
-  got = subprocess.run(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", new / "check.py"], cwd=AT, env=os.environ | {"PYTHONPATH": str(AT / "check"), "FURB_ROOT": os.environ["STILL"]}, capture_output=True, text=True)
+  got = subprocess.run(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", new / "check.py"], cwd=AT, env=os.environ | {"PYTHONPATH": str(AT / "check"), "FURB_ROOT": os.environ["STILL"], "ALL_LAWS": "1"}, capture_output=True, text=True)
   return got.returncode and (got.stderr + got.stdout)[-2000:]
 
 def stays_off(at):

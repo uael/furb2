@@ -27,7 +27,7 @@ jobs:
       - name: The laws of the engine and those of each kit, side by side
         run: |
           printf '%s\n' 'uv run -q --with python-minifier==3.4.0 python check/engine.py 3000' kits/*/check.py |
-            sed 's|^kits/.*|PYTHONPATH=check uv run -q python &|' | xargs -P 4 -I {} sh -c 'said=$(mktemp); {} > "$said" 2>&1 && echo "holds: {}" || { cat "$said"; echo "RED: {}"; exit 1; }'
+            sed 's|^kits/.*|ALL_LAWS=1 PYTHONPATH=check uv run -q python &|' | xargs -P 4 -I {} sh -c 'said=$(mktemp); {} > "$said" 2>&1 && echo "holds: {}" || { cat "$said"; echo "RED: {}"; exit 1; }'
   year:  # it measures time, so nothing runs beside it
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -23,7 +23,7 @@ Wait for what shows that it is so, never for a time: a session reads its kits be
 $P is the folder of the project, $R that of furb, and $T the tree of these stories, which holds what no install brings. The play of the way `count` runs there, with the home of who runs it. In one of the way `all` each kit is on, also those beside the tree. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
 """
 import base64, concurrent.futures, contextlib, difflib, fcntl, functools, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
-import door, service
+import door, service, touched
 
 root = pathlib.Path(__file__).resolve().parents[1]
 FURB = pathlib.Path(os.environ.get("FURB_PLAYED") or root / ("furb" if (root / "furb").exists() else "target/debug/furb"))  # beside its texts, where it was installed. Not FURB, which each command of an agent has: that is the furb in which he works
@@ -439,7 +439,7 @@ def tells(name, says, why="", as_="RED"):
   print(f"{as_ if why else 'holds:'} {name} | {says}" + f"\n{why}" * bool(why), flush=True)
 
 def prove(kit, laws):
-  """The stories of a kit that only the real furb shows: {name: (`KIT way hour | words` and its steps, (old, new))}. Each is green as the kit stands, and red once old is new in a copy of it. All are played, or those that the command names, and the end is exit 1 when one fell."""
+  """The stories of a kit that only the real furb shows: {name: (`KIT way hour | words` and its steps, (old, new))}. Each is green as the kit stands, and red once old is new in a copy of it. check/touched.py says which are played, and the end is exit 1 when one fell."""
   def law(name):
     (text, (old, new)), as_ = laws[name], "RED"
     story = Story(name, text)
@@ -451,8 +451,7 @@ def prove(kit, laws):
         for one in there: one.write_text(one.read_text().replace(old, new))
         if not play(story, kits=[copy]): why, as_ = f"it is green with {new!r} for {old!r} too", "BLIND"
     return name, story.says, why, as_
-  asked = [one for one in sys.argv[1:] if one[0] != "-"]
-  if not (those := [name for name in laws if not asked or name in asked]) and laws: sys.exit(f"no story here has the name {asked}: {[*laws]}")
+  those = touched.chosen(kit, {name: (text, faults) for name, (text, *faults) in laws.items()})
   with concurrent.futures.ThreadPoolExecutor(3) as pool: bad = [one[0] for one in pool.map(law, those) if tells(*one) or one[2] and one[3] != "not played:"]
   if bad: sys.exit(1)
 

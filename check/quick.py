@@ -50,7 +50,7 @@ def planned(files, to):
     if guard[n::3]: those.append((f"{len(guard[n::3])} laws of the hand", python + ["check/hands.py", "--once", *guard[n::3]]))
   if rust: those.append(("whether the Rust compiles", ["cargo", "check", "-q", "--message-format", "short", *(word for one in sorted({one.split("/")[1] for one in rust if one.startswith("crates/")}) for word in ("-p", one))]))
   for kit in sorted({one.split("/")[1] for one in files if one.startswith("kits/") and one.count("/") > 1}):
-    if (to / f"kits/{kit}/check.py").exists(): those.append((f"the laws of the kit {kit}", python + [f"kits/{kit}/check.py"]))
+    if (to / f"kits/{kit}/check.py").exists(): those.append((f"the laws of the kit {kit} that it touches", python + [f"kits/{kit}/check.py"])); left.append(f"the other laws of {kit}")
   built = (ROOT / "target/debug/furb").stat().st_mtime
   newer = [one for one in trial.git("ls-files", "-z", "--", "*.rs").decode().split("\0") if one and (ROOT / one).exists() and (ROOT / one).stat().st_mtime > built]
   if {*newer} & {*rust}: left.append("each story, since target/debug/furb is older than this Rust: play again after `cargo build`")

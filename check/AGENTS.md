@@ -12,11 +12,12 @@ What counts is the time from a saved file to its verdict. When all waited for on
 |---|---|---|---|
 | a text for people or agents | `docs/check.py` | 0.2 s | 2 s |
 | anything that git holds | `check/bounds.py`, as the hook does | 2.6 s | 3 s |
-| a kit | its `check.py` | 0.4 to 2.1 s | 10 s |
+| a kit | its `check.py`: the laws that the open diff touches, by `check/touched.py` | 0.5 s, 47 s with one in the window, where all of `tasks` took 142 | 10 s |
 | a widget, on the real sessions of this home | `check/lives.py` | 4 s for 19 | 10 s |
 | the engine | `check/engine.py 300` | 12 s | 10 s |
 | an open change of any part, before its commit | `check/quick.py` | 14 to 28 s, at a load of 75 | 30 s |
-| all | `check/wall.py`, at GitHub after a push | 30 to 45 minutes here, under 5 there on both systems | 5 minutes there |
+| single stories, at GitHub with the open files | `check/github.py` | 45 s, and some minutes with changed Rust | 60 s |
+| all | `check/wall.py`, at GitHub after a push, and `check/reds.py COMMIT` waits for it | 30 to 45 minutes here, under 5 there on both systems | 5 minutes there |
 
 - **When the seconds of a check are far above those of its processor, it waits for something: find what.** One check waited 59 s for looks at files that come twice a second, since its client left unread bytes in a socket, and took 6 s of processor.
 - **Beside many agents the bound is the processor, and then the files that are written.** At a load of 150 one second of it takes 16 s by the clock. Count that of the player too, over ten plays in one process, by `resource.getrusage` before and after each: when the tenth costs more than the first, something of the others still runs. A folder of 661 copies, written and deleted, took 60 s with 5 of processor, and links to the folders 5 s. So count both for each step of what all wait for.
@@ -52,7 +53,7 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 - A stand-in that must be found as a program is a copy of `sys.executable` with `PYTHONHOME`, and on Linux with `LD_LIBRARY_PATH`, or it ends at once: look that it lives after the step.
 - A stand-in that knows a late request of before knows it by what it names, and never by a count.
 - A planted fault names the state in which it acts, lasts as long as the check looks, plays only the part whose law sees it, and has folders of its own: a good one beside it else mends what it leaves, and it is blind on a full machine alone. One that only the collector shows gets a scene with `gc.collect()`. One that needs a race makes what the race leaves. One that is slow waits by the clock and computes nothing, and one that shall cost work computes `sum(range(1000))` 4,000 times: `json.dumps` of one long text cost nothing that could be measured.
-- For a check that breaks by chance play its one law 12 times in one play, before and after, and print what it saw. One that holds alone and fails beside two others can be a fault of the window: give it two names more before you believe either.
+- A new or changed play goes twelve times beside others before its commit, by `check/github.py --times=12`, and the law of a kit by `check/times.py 12`. One that holds alone and fails beside others can be a fault of the window, or of what plays share: a terminal, a port, a `pkill -f` whose words fit another play.
 - A `Pool` whose process dies waits for ever.
 - After a change of what a helper gives play each check that `git grep` names, and plant numbers of the size of real ones. After a change of words look for the old ones: `git grep -lF 'the text' -- check kits`, and in each `../furb-*/check.py`, which reads the words of a row too.
 

@@ -1,6 +1,6 @@
 """The wall: each story of check/stories.toml is red until its play ran green on the real program.
 
-uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py [OWNER or STORY ..] [--red] [--kills | --deaf]
+uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py OWNER or STORY .. [--red] [--kills | --deaf]     with no name GitHub plays all, and --here does it on this machine
 
 It builds furb, plays all and the check.py of each kit outside, and prints for each owner how many are green, red and without a play, then the first reds in the order in which he meets them. A play that was not red like that at the last wall
 goes once more with less beside it, so a loaded machine makes no red, and the wall says why it was red at first. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --red plays what was red there. --kills ends the daemon at moments of chance while each play goes on.
@@ -72,7 +72,7 @@ def mine(plays, n, of, how=""):
 def told(kit):
   """The stories of a kit outside, each with why it is red: its lines `KIT way hour | words` in check.py, by what play.tells() printed of them. One of which nothing is printed never ran."""
   name, check, root = play.named(kit), kit / "check.py", os.environ.get("STILL", str(play.root))
-  env = os.environ | {"PYTHONPATH": f"{root}/check", "FURB_ROOT": root, "PYTHONDONTWRITEBYTECODE": "1"}
+  env = os.environ | {"PYTHONPATH": f"{root}/check", "FURB_ROOT": root, "PYTHONDONTWRITEBYTECODE": "1", "ALL_LAWS": "1"}
   with place(), tempfile.TemporaryFile("w+") as out:
     ran = subprocess.Popen(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", check], cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     try: ended = f"check.py ended with {ran.wait(1200)}"
@@ -106,6 +106,7 @@ def main():
   begun, asked, kills = time.time(), [one for one in sys.argv[1:] if one[0] != "-"], 5 * ("--kills" in sys.argv)
   last = json.loads(kept.read_text()) if (kept := play.root / "target/wall.json").exists() else {}
   if "--red" in sys.argv: asked = [*last]
+  if not asked and not {"--here", "--deaf", "CI"} & {*sys.argv, *os.environ} and not any(one[:7] == "--part=" for one in sys.argv): sys.exit("GitHub plays all of it in 5 minutes, where this machine takes 45 from everybody: push main to its branch tmp, then `python3 -B check/reds.py HEAD` waits for it and tells what is red. Name an owner, a way or a kit to play that here, or say --here")
   kits = [kit for kit in play.beside() if (kit / "check.py").exists() and (not asked or any(word.partition(".")[0] in ("kits", play.named(kit)) for word in asked))]
   fits = lambda word, one: word in (owner(one), one.who) or one.name.startswith(word)
   those = [one for one in play.stories() if not asked or any(fits(word, one) for word in asked)]

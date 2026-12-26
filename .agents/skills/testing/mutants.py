@@ -1,6 +1,6 @@
 """mutants.py FILE.py NAME... -- COMMAND: which single edits of these functions does a check not see?
 
-  python3 .agents/skills/testing/mutants.py kits/compact/agent.py filled -- env PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/compact/check.py
+  python3 .agents/skills/testing/mutants.py kits/compact/agent.py filled -- env ALL_LAWS=1 PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/compact/check.py
 
 It makes each edit that still compiles in a copy of your tree, one at a time: a statement is dropped, a condition is turned round, one part of an
 `and` or an `or` goes, a filter of a comprehension lets all through. Then it runs COMMAND there. An edit SURVIVES when the command holds: either no

@@ -153,7 +153,7 @@ def wakes(w):
 prove("kits/watch", {wakes: ("last not in (None, out)", "not last")})
 ```
 
-`PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/watch/check.py` runs it, for one in `$FURB_HOME/kits` with `PYTHONPATH=$FURB_ROOT/check`. `w.go(step)` gives what the agent reads of it, `w.past()` its past, `w.said` what it said, `w.asked` what it asked, `w.folder` where it works. `prove(.., files={"a.txt": "one"})` lays files there first. `w.furb = f` answers the calls `furb`.
+`PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/watch/check.py` runs it, for one in `$FURB_HOME/kits` with `PYTHONPATH=$FURB_ROOT/check`. While the kit has open changes it plays the laws that these touch and names the others: `--all` plays all, and `wakes` that one. `w.go(step)` gives what the agent reads of it, `w.past()` its past, `w.said` what it said, `w.asked` what it asked, `w.folder` where it works. `prove(.., files={"a.txt": "one"})` lays files there first. `w.furb = f` answers the calls `furb`.
 
 # The side of the window
 
