@@ -332,6 +332,9 @@ class World:
     for one in self.windows: one.process.kill()
     self.kill()
     self.sweep()
+    own = {self.link_ and self.link_.session, *(one.stem for one in (self.home / "scripted").glob("*.json"))}
+    for one in (pathlib.Path.home() / ".Trash").glob("furb *.gone"):  # a Mac has one trash for all, whatever HOME says: 22 sessions of plays lay in that of the person
+      if one.name[-21:-5] in own: shutil.rmtree(one, ignore_errors=True)
     shutil.rmtree(self.at, ignore_errors=True)
     if self.at.exists(): subprocess.run(f"chmod -R u+w {self.at}; rm -rf {self.at}", shell=True)  # a play had shut a folder
   def sweep(self):
