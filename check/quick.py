@@ -33,7 +33,7 @@ def planned(files, to):
   import hands, play
   python, bounds, left = [sys.executable, "-B"], ["uv", "run", "-q", "check/bounds.py"], []
   engine = any(one.startswith("crates/furb-agent/") and one.endswith(".py") or one == "check/engine.py" for one in files)
-  those = [("the laws of the engine, and then the bounds", ["sh", "-c", 'said=$("$0" -B check/engine.py 0 2>&1); bad=$?; echo "$said"; case $bad$said in 0*|*"is new"*) "$@" || bad=1; esac; exit $bad', sys.executable, *bounds])] if engine else [("the bounds", bounds)]  # they count engine.min.py, which the laws make anew
+  those = [("the laws of the engine, and then the bounds", ["sh", "-c", 'said=$("$0" -B check/engine.py --once 2>&1); bad=$?; echo "$said"; case $bad$said in 0*|*"is new"*) "$@" || bad=1; esac; exit $bad', sys.executable, *bounds])] if engine else [("the bounds", bounds)]  # they count engine.min.py, which the laws make anew
   old = lambda path: subprocess.run(["git", "-C", str(ROOT), "show", f"HEAD:{path}"], capture_output=True, text=True).stdout
   diff = trial.git("diff", "-U3", "HEAD", "--", *files).decode(errors="replace") + "".join((to / one).read_text(errors="replace") for one in files if (to / one).is_file() and not old(one))
   begun = {f"{part}.{key}": text for part, rows in play.tomllib.loads(old("check/stories.toml")).items() for key, text in rows.items()}
@@ -59,7 +59,7 @@ def planned(files, to):
     those += [(one.name, python + ["check/play.py", one.name]) for one in [*ours, *near[:8]]]
     left.append(f"{len(stories) - len(ours) - 8} other stories")
     if newer: left.append(f"what a red story means while target/debug/furb is older than {newer[0]}: `cargo build`, then once more")
-  return those, left + ["the planted faults of the laws"] * bool(guard) + ["`cargo test`"] * bool(rust)
+  return those, left + ["the planted faults of the laws"] * bool(guard or engine) + ["`cargo test`"] * bool(rust)
 
 def fault(name, said, to):
   """The first fault with its line, and a little of what stood there."""

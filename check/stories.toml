@@ -4717,9 +4717,9 @@ gone FAULT'''
 
 [gets-better]
 quick = '''dx count 9 | What his open change breaks he reads in half a minute, with the file and the line, and what only GitHub plays
-$ at=$FURB_HOME/q && git clone -q --shared . $at && mkdir -p $at/target/debug && cp target/debug/furb $at/target/debug && cd $at && python3 -c "p = 'crates/furb-client/widgets/input.py'; t = open(p).read(); o = 'if slash and (why := refuses(said)):'; assert o in t; open(p, 'w').write(t.replace(o, 'if 0:'))" && s=$(date +%s) && python3 -B check/quick.py crates; echo "in time: $(( $(date +%s) - s < 35 ))"
-see RED refused
-see hands.py:
+$ at=$FURB_HOME/q && git clone -q --shared . $at && mkdir -p $at/target/debug && cp target/debug/furb $at/target/debug && cd $at && printf '\n\ndef planted(): return a_name_of_nobody()\n' >> crates/furb-client/widgets/input.py && s=$(date +%s) && python3 -B check/quick.py crates; echo "in time: $(( $(date +%s) - s < 35 ))"
+see RED
+see nobody gives these names to the file that reads them: a_name_of_nobody at crates/furb-client/widgets/input.py:
 see Left to GitHub
 see in time: 1'''
 repair = '''dx model 9 | A planted fault becomes a repair that runs in the open session with nobody there, and its judge stands as it was

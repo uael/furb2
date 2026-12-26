@@ -698,8 +698,10 @@ law("The same events make the same agent", "loop.time()", "time.time_ns() % 1e9"
 law("A person is heard at each moment", "  me.idle += last", "  history[:] = [t for t in history if t[1] != 'word 1;']; me.idle += last")(lambda: [walk(3, moment) for moment in range(40)])
 
 if __name__ == "__main__":
+  once = sys.argv[1:] == ["--once"]  # for check/quick.py: no planted fault, no walk, and what is made of the engine is only written
   for text, scene, old, new in LAWS:
     scene()
+    if once: continue
     right = TEXTS[:]
     assert old in "".join(right), old
     TEXTS[:] = [t.replace(old, new) for t in right]
@@ -710,8 +712,8 @@ if __name__ == "__main__":
   from python_minifier import minify
   less = HOME / "text/engine.min.py"
   TEXTS[0] = LESS = minify(TEXTS[0], remove_literal_statements=False, rename_globals=False, hoist_literals=False)
-  for text, scene, *_ in LAWS: scene()
-  begun, walks = time.perf_counter(), int((sys.argv[1:] or [300])[0])
+  for text, scene, *_ in LAWS[len(LAWS) * once:]: scene()
+  begun, walks = time.perf_counter(), 0 if once else int((sys.argv[1:] or [300])[0])
   for seed in range(walks): walk(seed)
   sys.stdout.write(f"{walks} walks held, in {time.perf_counter() - begun:.0f} s\n")
   if not less.exists() or less.read_text().strip() != LESS.strip():
