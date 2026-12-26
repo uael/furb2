@@ -8,10 +8,11 @@ Runs a command on a copy of furb, so that no open edit of another breaks it and 
   .. -- COMMAND                              all that is open in the tree, the edits of others too, as it stands at this moment
   .. PATH --without FILE -- COMMAND          the same, but this file as the last commit has it: does the check fail without the repair?
   .. PATH --plant FILE OLD NEW -- COMMAND    does a check see this fault? OLD must stand once in the file
-  .. PATH --build -- COMMAND                 builds the Rust of the copy first. Else it plays target/debug/furb as the tree was built last,
+        A play runs text/engine.min.py, so a fault in engine.py is seen by check/engine.py alone
+  .. PATH --build -- COMMAND                 builds the Rust of the copy first, once for each state of it. Else it plays target/debug/furb as the tree was built last,
         so HEAD is red for that alone while a text and the Rust that reads it are both open
 """
-import contextlib, os, pathlib, shlex, shutil, subprocess, sys, tempfile
+import contextlib, hashlib, os, pathlib, shlex, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 KEPT = pathlib.Path.home() / ".cache/furb/interpreter"
@@ -42,13 +43,20 @@ def copy(words=(), without=()):
 def readied(command, to, build=False):
   """Its program, and the environment in which a check takes that program and these texts."""
   (to / "target").mkdir()
-  if build:
+  made = hashlib.sha1()  # of all that cargo compiles, so one state of the Rust is built once for all trials
+  for one in sorted(at for of in ("crates/*/src/**/*", "crates/*/Cargo.toml", "Cargo.*", "rust-toolchain*", ".cargo/*") for at in to.glob(of) if at.is_file()): made.update(str(one.relative_to(to)).encode() + one.read_bytes())
+  kept = ROOT / "target/trials" / made.hexdigest()
+  if build and (not kept.exists() or command[0] == "cargo"):
     subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", ROOT / "target/debug", to / "target/debug"], stderr=subprocess.DEVNULL)  # a build of another moves its files meanwhile, and cargo makes again what is missing
     for one in to.glob("crates/**/*.rs"): one.touch()  # or cargo takes the older crates for fresh
     if subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=to, env=os.environ | {"CARGO_BUILD_WARNINGS": "warn"}).returncode: sys.exit("It does not build, so nothing is played")
+    kept.parent.mkdir(exist_ok=True)
+    shutil.copy2(to / "target/debug/furb", half := kept.with_suffix(f".{os.getpid()}"))
+    half.replace(kept)
+    for old in sorted(kept.parent.iterdir(), key=lambda one: one.stat().st_mtime)[:-6]: old.unlink(missing_ok=True)
   else:
     (to / "target/debug").mkdir()
-    shutil.copy2(ROOT / "target/debug/furb", to / "target/debug/furb")
+    shutil.copy2(kept if build else ROOT / "target/debug/furb", to / "target/debug/furb")
   return os.environ | {"FURB_PLAYED": str(to / "target/debug/furb"), "STILL": str(to), "PYTHONPATH": "check", "PYTHONDONTWRITEBYTECODE": "1"}
 
 def runs(command, at, env, **more): return subprocess.run(["bash", "-o", "pipefail", "-c", shlex.join(command)], cwd=at, env=env, stdin=subprocess.DEVNULL, **more)
