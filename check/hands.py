@@ -5,7 +5,7 @@ uv run -q --no-project -p 3.14 python -B check/hands.py [LAW ..]
 A law acts as he does, `h.key("ctrl+p")`, `h.types("go")`, `h.press("Send")` for a text that he sees, and looks at `h.page`, `h.draft` and `h.said`. It holds on the widgets as they are, and is
 played again with each fault that stands over it, as `@law((FILE, old, new))`: one that is green then proves nothing. A story of check/stories.toml says that the whole furb does a thing, and a law
 here that a key at a wrong moment does no harm. A kit outside plays its own by `hands.prove(LAWS)` in its check.py."""
-import ast, builtins, functools, itertools, json, os, pathlib, sys, time, types
+import ast, builtins, functools, itertools, json, os, pathlib, sys, time, tomllib, types
 
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
@@ -47,7 +47,7 @@ class Hand:
     self.furb = self.kernel.furb
     self.own = next(space for kit, _, _, f, _ in self.furb.made if kit == "furb" and "laid_out" in (space := getattr(f, "__globals__", {})))
     self.step(["open", {"id": f"w{id(self):x}", "session": "", "at": None, "folder": "/home/ada/room", "width": wide, "height": high, "cell": [10, 20], "cuts": 0, "waits": [*waits]}])
-    self.links({"kits": [{"name": pathlib.Path(kit).name.removeprefix("furb-"), "title": "", "about": "A kit", "on": True, "window": self.text(f"{kit if '/' in str(kit) else f'kits/{kit}'}/window.py"), "settings": {}, "folder": ""} for kit in kits]})
+    self.links({"kits": [{"name": pathlib.Path(kit).name.removeprefix("furb-"), "title": "", "about": "A kit", "on": True, "window": self.text(f"{kit if '/' in str(kit) else f'kits/{kit}'}/window.py"), "settings": {name: one["default"] for name, one in tomllib.loads(self.text(f"{kit if '/' in str(kit) else f'kits/{kit}'}/kit.toml")).get("settings", {}).items() if "default" in one}, "folder": ""} for kit in kits]})
     self.rests()
   def links(self, *told):
     """The link stands, for the first time or again."""
@@ -459,6 +459,11 @@ def filled(hand, wide=150):
   h.gives["context"] = [{"head": one["text"].split("\n")[0][:120], "size": len(one["text"])} | one for one in parts]
   h.state(used=20000, cached=15000); h.key("f4"); h.rests()
   return h
+@law((CONTEXT, 'if wide >= 20 and 0 < (at', 'if 0 and 0 < (at'), ("kits/compact/window.py", "0.6 * (holds", "0.3 * (holds"), kits=("compact",))
+def shrinks(hand):
+  """The bar of the context bears a mark where the agent makes its past shorter by itself: at its setting, or at 0.6 of what its model reads."""
+  h = filled(hand); row = next(row for row in h.page.split("\n") if "┿" in row or "━" in row).strip(); assert abs(row.find("┿") / len(row) - 0.6) < 0.03, row
+
 def looks_of(h, on): return [look for row in drawn(h.tree) for _, word, look in row if word == on]
 
 @law((CONTEXT, "*(panel(wide) if open_ else [])", "*[]"), (CONTEXT, "rows += paid + [", "rows += paid or ["))
@@ -474,8 +479,8 @@ def turns(hand):
   """A press on a kind shows all of that kind in the place of the talk, with its row lit. The same press again leads to everything, and then to the talk."""
   h = filled(hand); h.says("It holds"); h.press("Results"); h.rests()
   assert "12 passed" in h.page and "Repair the total" not in h.page and "bold" in looks_of(h, "kind Results") and "Largest in Results" in h.page, h.page
-  h.press("Results", 1); h.rests(); assert "Repair the total" in h.page and "12 passed" in h.page and "bold" not in looks_of(h, "kind Results"), h.page
-  h.press("Everything", 1); h.rests(); assert "It holds" in h.page and "12 passed" not in h.page, h.page
+  h.step(["click", "kind Results", 1, 1]); h.rests(); assert "Repair the total" in h.page and "12 passed" in h.page and "bold" not in looks_of(h, "kind Results"), h.page
+  h.step(["click", "kind Everything", 1, 1]); h.rests(); assert "It holds" in h.page and "12 passed" not in h.page, h.page
 
 @law((CONTEXT, "[:6], key=lambda p: p.at)", "[:6], key=lambda p: -p.tokens)"), (CONTEXT, '(p.kind, p.title) if p.kind == "Files" else p.at', "p.at"), (CONTEXT, "(lambda: self.opens(part=then.at)) if then else self.steps", "self.steps"), (CONTEXT, "self.kind, self.sought, self.at, self.hid = self.came;", "self.kind = '';"))
 def one_file(hand):

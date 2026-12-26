@@ -97,7 +97,13 @@ def most_():
   return next((m["window"] for m in given("models", 600) or [] if m["name"] == model_now()[0]), 0) or s.get("window") or 0 if s.get("model") else 0
 def context_bar(wide, of=None):
   all_ = of or filling()[1]
-  return bar([(n, (KINDS | CACHE)[kind][0]) for kind, n in all_.items()], wide, most_() or max(200_000, sum(all_.values())))
+  most = most_() or max(200_000, sum(all_.values()))
+  signs = [(sign, look_) for said, look_ in bar([(n, (KINDS | CACHE)[kind][0]) for kind, n in all_.items()], wide, most) for sign in said]
+  if wide >= 20 and 0 < (at := compacts_at()) < most: signs[int(wide * at / most)] = "┿", "dim"
+  return [("".join(sign for sign, _ in those), look_) for look_, those in itertools.groupby(signs, lambda one_: one_[1])]
+def compacts_at():
+  """At how many tokens the agent makes its past shorter by itself, by the kit that does it, or 0."""
+  return show("compacts", view.talk.state.get("model") or "", most_()) or 0
 def full(share): return "bad" if share >= 0.9 else "warn" if share >= 0.7 else ""
 @draws("filled")
 def _(below):
@@ -285,6 +291,6 @@ def context_():
   elif one("Context").stands(): keys.on = ""
   else: show_view("Context")
 key("f4")(context_)
-press("context", tip=lambda _: "click to " + (("fold it" if reads.open else "show what fills it") if breadth() else "see what fills the context"))(lambda _: context_())
+press("context", tip=lambda _: "click to " + (("fold it" if reads.open else "show what fills it") if breadth() else "see what fills the context") + (f"   at {size(at)} it chooses what stays" if (at := compacts_at()) else ""))(lambda _: context_())
 @menu("context")
 def _(_): return [("fold it" if reads.open else "show what fills it", context_), ("read all of it", lambda: shows_context())]
