@@ -92,7 +92,7 @@ class Try:
     waited = False
     while self.places[1:] and "mark" not in self.way.without and not self.warm():
       os.makedirs(os.path.dirname(self.places[-2]), mode=0o700, exist_ok=True)
-      self.first = open(self.places[-2] + ".lock", "a")
+      self.first = open(self.places[-2] + ".first", "a")
       try: return fcntl.flock(self.first, fcntl.LOCK_EX | fcntl.LOCK_NB)
       except BlockingIOError: self.first = None
       if time.time() > self.since + self.settings["quiet"] or os.path.exists(stands("down", self.way.service)): return
