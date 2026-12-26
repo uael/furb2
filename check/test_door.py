@@ -36,8 +36,8 @@ def lives(pid):
   try: return os.kill(pid, 0) is None
   except ProcessLookupError: return False
 
-def faults(door, ways=("door", "play", "kit", "trial", "wait")):
-  """What goes wrong at this door, for each way through it and each end."""
+def faults(door, way):
+  """What goes wrong on this way through this door."""
   with tempfile.TemporaryDirectory() as folder:
     at, bad = pathlib.Path(folder).resolve(), []
     (at / "rex").write_text("#!/bin/sh\necho \"rex $*\"; env | grep -E '^(REX|FURB)_' | grep planted; :\n")
@@ -45,39 +45,40 @@ def faults(door, ways=("door", "play", "kit", "trial", "wait")):
     server = subprocess.Popen([sys.executable, "-c", "import socket, time; s = socket.socket(socket.AF_UNIX); s.bind('socket'); s.listen(); time.sleep(600)"], cwd=at)
     gone((at / "socket").exists)
     env = os.environ | {"PYTHONPATH": f"{door.parent}:{HERE}:{HERE.parent}/.agents/skills/testing", **dict.fromkeys(("REX_SERVER", "REX_BLOCK", "REX_SESSION", "FURB_HOME", "FURB_SESSION"), "planted")}
-    for way in ways:
-      (at / "keep").mkdir(exist_ok=True)
-      (at / "file").write_text("as it was")
-      (script := at / f"by_{way}.py").write_text(TRIES if way in ("door", "wait") else f"import {way}" + TRIES)
-      words = [*[sys.executable, "-B", door] * (way in ("door", "wait")), sys.executable, "-B", script, at, str(server.pid)]
-      with subprocess.Popen(words, cwd=at, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as ran:
-        said = []
-        for line in ran.stdout:
-          said.append(line.strip())
-          if line[:4] == "left" and way == "wait": ran.send_signal(signal.SIGKILL)
-      told = dict(one.split(" ", 1) for one in said if " " in one)
-      if set(told) < {"home", "rex", "left"}: bad.append(f"{way}: it did not run: {said[-3:]}"); continue
-      if not told["home"].startswith("/tmp/f"): bad.append(f"{way}: its home is {told['home']}")
-      if "planted" in str(said): bad.append(f"{way}: names of the caller came in: {said}")
-      if MAC and (went := [name for name in ("delete", "move", "write", "link", "socket", "signal") if told.get(name) != "refused"]): bad.append(f"{way}: not refused: {went}")
-      if MAC and not ((at / "keep").is_dir() and (at / "file").read_text() == "as it was"): bad.append(f"{way}: what was planted outside is not as it was")
-      if not gone(lambda: not lives(int(told["left"]))): bad.append(f"{way}: a command outlives the door"); os.killpg(int(told["left"]), 9)
-      if not gone(lambda: not os.path.exists(told["home"])): bad.append(f"{way}: its folder stays")
+    (at / "keep").mkdir()
+    (at / "file").write_text("as it was")
+    (script := at / f"by_{way}.py").write_text(TRIES if way in ("door", "wait") else f"import {way}" + TRIES)
+    words = [*[sys.executable, "-B", door] * (way in ("door", "wait")), sys.executable, "-B", script, at, str(server.pid)]
+    with subprocess.Popen(words, cwd=at, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as ran:
+      said = []
+      for line in ran.stdout:
+        said.append(line.strip())
+        if line[:4] == "left" and way == "wait": ran.send_signal(signal.SIGKILL)
+    told = dict(one.split(" ", 1) for one in said if " " in one)
+    if set(told) < {"home", "rex", "left"}: server.kill(); return [f"{way}: it did not run: {said[-3:]}"]
+    if not told["home"].startswith("/tmp/f"): bad.append(f"{way}: its home is {told['home']}")
+    if "planted" in str(said): bad.append(f"{way}: names of the caller came in: {said}")
+    if MAC and (went := [name for name in ("delete", "move", "write", "link", "socket", "signal") if told.get(name) != "refused"]): bad.append(f"{way}: not refused: {went}")
+    if MAC and not ((at / "keep").is_dir() and (at / "file").read_text() == "as it was"): bad.append(f"{way}: what was planted outside is not as it was")
+    if not gone(lambda: not lives(int(told["left"]))): bad.append(f"{way}: a command outlives the door"); os.killpg(int(told["left"]), 9)
+    if not gone(lambda: not os.path.exists(told["home"])): bad.append(f"{way}: its folder stays")
     server.kill()
   return bad
 
 if __name__ == "__main__":
   if "DOOR" in os.environ: sys.exit("The door is judged from outside alone: call this with no play around it")
-  bad = faults(HERE / "door.py")
-  print(*(f"RED {one}" for one in bad), sep="\n") if bad else print("holds: behind the door nothing outside can be deleted, changed, asked or ended, and all that a run began ends with it")
+  pool = concurrent.futures.ThreadPoolExecutor(16)
+  whole = pool.map(faults, [HERE / "door.py"] * 5, ("door", "play", "kit", "trial", "wait"))
   def seen(n, old, new):
     """What this door with a fault does wrong. Its folders have a name of their own, else the closer of another door ends what it leaves."""
     with tempfile.TemporaryDirectory() as folder:
       (planted := pathlib.Path(folder) / "door.py").write_text((HERE / "door.py").read_text().replace(old, new).replace('KIND = "fd"', f'KIND = "f{n}"'))
-      return faults(planted, ["door"])
+      return faults(planted, "door")
   plants = [("(deny file-write*)", ""), ("(deny network-outbound", "(allow network-outbound"), ("(deny signal)", "")] * MAC + [("os.kill(pid, 9)", "pass"), ('"PATH|', '"REX_.*|PATH|')]
-  with concurrent.futures.ThreadPoolExecutor() as pool:
-    for (old, new), got in zip(plants, pool.map(seen, range(9), *zip(*plants))):
-      print(f"{'holds: a door with a fault is seen' if got else 'BLIND'}: {new!r} for {old!r}: {got[:1]}")
-      bad += [old] * (not got)
+  planted = pool.map(seen, range(9), *zip(*plants))
+  bad = sum(whole, [])
+  print(*(f"RED {one}" for one in bad), sep="\n") if bad else print("holds: behind the door nothing outside can be deleted, changed, asked or ended, and all that a run began ends with it")
+  for (old, new), got in zip(plants, planted):
+    print(f"{'holds: a door with a fault is seen' if got else 'BLIND'}: {new!r} for {old!r}: {got[:1]}")
+    bad += [old] * (not got)
   sys.exit(bool(bad))
