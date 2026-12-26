@@ -453,7 +453,9 @@ def models(world):
   os.makedirs(w.at + "/codex")
   with open(w.at + "/codex/config.toml", "w") as file: file.write('model = "gpt-6-luna"\nmodel_reasoning_effort = "low"\n[profiles.x]\nmodel = "another"\n')
   w.env["CODEX_HOME"] = w.at + "/codex"
+  save(w.at + "/home/models/lists/claude.json", {"of-a-newer-furb": {}})
   said = w.runs("models")[-1]
+  holds("models" in said and "of-a-newer-furb" not in said["models"], "a name that this furb cannot ask is in the way of all others:", said)
   holds(w.of != "codex" or said["first"] == "codex/gpt-6-luna/low", "the model that he had set in Codex is not the first:", said["first"])
   rows = {one["name"]: one for one in said["accounts"]}
   small = {"claude": "haiku", "codex": "codex/gpt-6-luna"}.get(w.of)
@@ -491,6 +493,7 @@ FAULTS = [
   ("keeps", "ask.py", "left and left - 1", "left"),
   ("keeps", "ask.py", "t.kept = 0  #", "pass  #"),
   ("models", "ask.py", "and chatgpt.first() or", "and"),
+  ("models", "ask.py", "if named(full)[0] != service: continue", "pass"),
   ("login", "common.py", "if said[0] != \"/\": say(", "if False: say("),
   ("first", "look.py", '"full": {}, ', ""),
   ("first", "common.py", "self.known().get(\"resets\") or 0, *self.free()", "self.known().get(\"resets\") or 0"),

@@ -358,8 +358,10 @@ def models():
       if account.free(): limits["free reset"] = 0, min(account.free())
       rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or end > time.time() and known.get("why") or known.get("no") or down, "until": end if end > time.time() else None, "limits": limits})
     for name, one in (all_ or listed(service)).items():
+      full = name if service == "claude" else "%s/%s" % (service, name)
+      if named(full)[0] != service: continue  # a name that only another furb knows: nothing here could ask it
       able = [account for account in own if account.ready(name, 1e9)]
-      told[name if service == "claude" else "%s/%s" % (service, name)] = {"efforts": one.get("efforts") or [], "reads": one.get("reads"), "model": one.get("model"), "by": able[0].name if able else None, "why": None if able else "; ".join(account.out[2] or account.known().get("why") or "" for account in own)}
+      told[full] = {"efforts": one.get("efforts") or [], "reads": one.get("reads"), "model": one.get("model"), "by": able[0].name if able else None, "why": None if able else "; ".join(account.out[2] or account.known().get("why") or "" for account in own)}
   services = [*dict.fromkeys(["claude", "codex", *(one.get("of", one["name"]) for one in settings["accounts"]), *openai.here()])]
   work = [threading.Thread(target=look, args=(service,), daemon=True) for service in services]
   for one in work: one.start()
