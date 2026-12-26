@@ -10,6 +10,13 @@ python3 -B check/public.py --commit || exit 1
 # Refuses a commit that goes above a bound. The bounds of the last commit judge it, so no open edit of them loosens anything.
 export TIKTOKEN_CACHE_DIR="$HOME/.cache/furb-tiktoken"
 { git show HEAD:check/bounds.py 2>/dev/null || cat check/bounds.py; } | uv run -q --no-project -p 3.14 --with tiktoken --with python-minifier==3.4.0 python -B - --commit || exit 1
+# A file of TOML that does not read stops each play of all, as when a story stands in it twice, so each one is read as it will stand
+for one in $(git diff --cached --name-only --diff-filter=d HEAD -- '*.toml'); do
+  git show ":$one" | uv run -q --no-project -p 3.14 python -c 'import re, sys, tomllib
+said = sys.stdin.read()
+try: tomllib.loads(said)
+except tomllib.TOMLDecodeError as x: sys.exit(f"REFUSED: {sys.argv[1]} does not read: {x}, in the value of " + ([""] + re.findall(r"(?m)^([\w.-]+) *=", "\n".join(said.split("\n")[:x.lineno])))[-1])' "$one" || exit 1
+done
 # Rust that does not compile stops all who work in this tree, so it is asked of the index as it will stand, and not of what lies open
 if git diff --cached --name-only HEAD | grep -qE '\.(rs|sql)$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain'; then python3 -B check/builds.py || exit 1; fi
 # A window of a kit that does not load stands in red above his input, so each one is drawn once with the widgets as they will stand
