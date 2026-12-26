@@ -79,7 +79,7 @@ pub(crate) struct Site {
   pub(crate) home: Home,
   /// The folder of furb itself. What is read below it goes through `root()`.
   pub(crate) own: PathBuf,
-  /// The program of furb, which supervises each job.
+  /// The program of furb as this daemon began. What is started goes through `program()`.
   pub(crate) program: PathBuf,
   pub(crate) interpreter: Interpreter,
   /// What can be made again.
@@ -192,7 +192,7 @@ impl Site {
   /// Ends all that runs for a session, and puts its files into the trash of the system.
   pub(crate) fn remove(&self, info: &Info) -> Result<()> {
     let own = self.folder(&info.id);
-    job::stop_all(&own.join("jobs"), &Supervisor(self.program.clone())).map_err(Fault::at(&own))?;
+    job::stop_all(&own.join("jobs"), &Supervisor(self.program()?)).map_err(Fault::at(&own))?;
     // Under this name no start of the daemon takes it for a session, and he knows it in his trash.
     let gone = own.with_file_name(format!("furb {} {}{GONE}", info.name.replace('/', "-"), info.id));
     if own.exists() {
@@ -224,6 +224,9 @@ impl Site {
     let copy = self.home.0.join("before");
     if self.own.join(ENGINE).exists() || !copy.join(ENGINE).exists() { self.own.clone() } else { copy }
   }
+
+  /// The program that supervises each job, now.
+  pub(crate) fn program(&self) -> Result<PathBuf> { self.home.goes_on(&self.program) }
 
   /// The kernel and the engine as they stand on the disk now.
   pub(crate) fn texts(&self) -> Result<[String; 2]> {
@@ -374,7 +377,7 @@ impl Site {
 
   /// What each program of furb finds in its environment, on top of that of the daemon.
   pub(crate) fn env(&self, info: &Info) -> Vec<(String, String)> {
-    let mut all = vec![("FURB_HOME", self.home.0.display().to_string()), ("FURB_ROOT", self.root().display().to_string()), ("FURB", self.program.display().to_string()), ("PATH", self.path().to_owned())];
+    let mut all = vec![("FURB_HOME", self.home.0.display().to_string()), ("FURB_ROOT", self.root().display().to_string()), ("FURB", self.program().unwrap_or_else(|_| self.program.clone()).display().to_string()), ("PATH", self.path().to_owned())];
     if !info.id.is_empty() {
       all.extend([("FURB_SESSION", info.id.clone()), ("FURB_PROJECT", self.private(&info.project).display().to_string()), ("TMPDIR", self.folder(&info.id).join("tmp").display().to_string())]);
     }

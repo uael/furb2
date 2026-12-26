@@ -880,6 +880,12 @@ impl Home {
   /// The socket of the daemon.
   pub fn socket(&self) -> PathBuf { self.0.join("socket") }
 
+  /// The program by which furb goes on here: this one, or once it is gone, as an older install that a newer one took away, the newest that is installed, or the copy in `before`.
+  pub fn goes_on(&self, program: &Path) -> Result<PathBuf> {
+    let installed = env::home_dir().unwrap_or_default().join(".local/bin/furb");
+    [program.to_owned(), installed, self.0.join("before/furb")].into_iter().find(|one| one.exists()).ok_or_else(|| Fault(format!("the program of furb is gone: {}. Install furb again, and it goes on", program.display())))
+  }
+
   /// The file whose lock the daemon holds.
   pub fn lock(&self) -> PathBuf { self.0.join("lock") }
 
@@ -976,7 +982,8 @@ pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
     let Some(daemon) = &mut started else {
       fs::create_dir_all(&home.0).map_err(Fault::at(&home.0))?;
       let faults = File::options().create(true).append(true).open(home.faults()).map_err(Fault::at(home.faults()))?;
-      let mut serve = process::Command::new(if failed.is_some() { &before } else { program });
+      let program = home.goes_on(program)?;
+      let mut serve = process::Command::new(if failed.is_some() { &before } else { &program });
       if let Some(why) = &failed {
         serve.env_remove("FURB_ROOT").env_remove("FURB_INTERPRETER").env("FURB_WHY", why);
       } else {

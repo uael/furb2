@@ -143,8 +143,17 @@ async fn started(folder: &Path, claim: &File, spec: &Spec) -> io::Result<End> {
   let child = match spawned(folder, spec, &out, claim.try_clone()?) {
     Ok(child) => child,
     Err(why) => {
-      let why = format!("{}: {why}\n", spec.program.first().map_or("", String::as_str));
-      roomy(|| (&out).write_all(why.as_bytes())).await?;
+      // The system says of neither the program nor the folder which of them is missing.
+      let program = spec.program.first().map_or("", String::as_str);
+      let why = if !spec.cwd.is_dir() {
+        format!("the folder in which it works is gone: {}. Make it again, or take another one\n", spec.cwd.display())
+      } else if why.kind() == io::ErrorKind::NotFound {
+        format!("{program} is not on this machine, or not in the PATH of your shell. Install it\n")
+      } else {
+        format!("{program}: {why}\n")
+      };
+      let said = if spec.apart { open(folder, "err")? } else { out };
+      roomy(|| (&said).write_all(why.as_bytes())).await?;
       return Ok(End { how: How::Failed, left: false, code: 127.into() });
     }
   };

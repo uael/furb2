@@ -50,7 +50,7 @@ pub fn serve(place: Place) -> Result<()> {
   job::reap()?;
   let owner = format!("@{}", env::var("USER").unwrap_or_else(|_| "owner".to_owned()));
   let hello = Hello { you: owner.clone(), owner: true, build: env!("CARGO_PKG_VERSION").to_owned(), root: root.clone(), home: env::home_dir().unwrap_or_default(), now: now(), zone: zone(now()) };
-  let (socket, own_program, was) = (home.socket(), program.clone(), before::stamp(&program));
+  let (socket, was) = (home.socket(), before::stamp(&program));
   let site = Arc::new(Site::new(home, root, program, (&interpreter, cache))?);
   site.sweep()?;
   if let Some(why) = env::var("FURB_WHY").ok().filter(|why| !why.is_empty()) {
@@ -119,7 +119,7 @@ pub fn serve(place: Place) -> Result<()> {
       return Ok(());
     }
     // A build that is being written changes again within a second.
-    let is = before::stamp(&own_program).filter(|is| Some(*is) != was && is.1.elapsed().is_ok_and(|since| since.as_secs() > 1));
+    let is = before::stamp(&shell.site.program().unwrap_or_default()).filter(|is| Some(*is) != was && is.1.elapsed().is_ok_and(|since| since.as_secs() > 1));
     if is.is_some() && is != newer {
       newer = is;
       core.happens(Happened::Newer(is.map_or_default(|is| format!("{:?}", is.1))), now());

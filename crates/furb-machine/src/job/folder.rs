@@ -157,7 +157,7 @@ fn waited(folder: &Path, supervisor: &Supervisor) -> io::Result<Option<End>> {
   if let Some(lock) = held(&folder.join("lock"))? && !folder.join("end").exists() {
     let log = open(folder, "supervisor")?;
     // It gets the lock as its stdin, so no moment exists at which nobody holds it.
-    own = Some(process::Command::new(&supervisor.0).arg("keep").arg(folder).stdin(lock).stdout(process::Stdio::null()).stderr(log).spawn()?);
+    own = Some(process::Command::new(&supervisor.0).arg("keep").arg(folder).stdin(lock).stdout(process::Stdio::null()).stderr(log).spawn().map_err(|why| io::Error::new(why.kind(), format!("{} did not start: {why}", supervisor.0.display())))?);
   }
   open(folder, "lock")?.lock()?;
   if let Some(mut own) = own {

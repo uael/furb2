@@ -110,7 +110,7 @@ impl Job {
 
   /// Runs a job to its end, and looks again and again at what it writes, until `look` says that this is enough.
   fn watch(&self, folder: &Path, every: Duration, mut look: impl FnMut() -> bool) -> Result<Option<End>> {
-    let supervisor = Supervisor(self.site.program.clone());
+    let supervisor = Supervisor(self.site.program()?);
     Runtime::new()?.block_on(async {
       let run = job::run(folder, &supervisor).fuse();
       pin_mut!(run);
@@ -203,8 +203,9 @@ impl Job {
       let anew = fs::read_to_string(folder.join(ANEW)).ok();
       let stopped = end.is_some_and(|end| end.how == How::Stopped);
       if at > 0 || stopped && anew.is_none() || tries == TRIES {
-        let told = fs::read_to_string(folder.join("err")).unwrap_or_default();
-        return Ok(Some((used, if stopped && anew.is_some() { "cut: another model answers from here on".into() } else if stopped { "it was stopped".into() } else { format!("cut: the program stopped. {}", told.trim()).trim().into() })));
+        // Of one that wrote nothing no part is lost, so its error is no cut and goes to who can help.
+        let (told, cut) = (fs::read_to_string(folder.join("err")).unwrap_or_default(), if at > 0 { "cut: " } else { "" });
+        return Ok(Some((used, if stopped && anew.is_some() { "cut: another model answers from here on".into() } else if stopped { "it was stopped".into() } else { format!("{cut}the program stopped. {}", told.trim()).trim().into() })));
       }
       // Nothing came of it yet, so it begins again and nobody hears a word twice.
       tries += usize::from(anew.is_none());

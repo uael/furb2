@@ -105,7 +105,7 @@ pub enum How {
   Late = 1,
   /// It was ended by [`stop`], or it had not begun when [`stop`] came and never ran.
   Stopped = 2,
-  /// It could not be started. `out` says why.
+  /// It could not be started. `out` says why, and with [`Spec::apart`] `err`.
   Failed = 3,
   /// Its supervisor was killed, so nobody has its exit code, or it never began. It runs no more.
   Lost = 4,
