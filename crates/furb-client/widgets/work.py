@@ -15,13 +15,14 @@ def fault_in(a):
   return a.fault.get("line") or next((b.line for b in reversed(a.acts) if b.error or b.exit), 0), next((because_of(b) for b in reversed(a.acts) if wrong(b) and plain(b.error).rstrip().endswith(why)), why)
 NAMES_IT = re.compile(r"(?i)\b(?:\w*error|\w*exception|fail(?:ed|ure|s)?|fatal|panic\w*|not found|no such|denied|refused|cannot|can't|unable|invalid|unknown|missing|expected|usage|killed|timed? out|out of \w+|must|already exists|not a|does not|is not|unbound|undefined|not permitted|furb ended)\b")
 ENDS_AS = {124: "ran out of time", 126: "may not be run", 127: "no such command", 130: "interrupted", 137: "killed", 139: "crashed", 143: "ended from outside"}
+def unlit(said): return re.sub(r"\[\d[\d;:]*m(?!\])", "", plain(said))  # what a command wrote, for a row with colors of its own: in an error the sign before each color is gone and its number is left
 def reason_in(said):
   """The line of what a failed command wrote that names its fault, the last one, or all when it is one line. Else nothing: some line of a file is no reason."""
-  rows = [r.strip() for r in plain(said[-8000:]).split("\n") if re.search(r"\w", r)]
+  rows = [r.strip() for r in unlit(said[-8000:]).split("\n") if re.search(r"\w", r)]
   return next((r for r in reversed(rows) if NAMES_IT.search(r) and not re.match(r"(?:\w+ )?\b0 (?:failed|errors?)\b", r)), rows[0] if len(rows) == 1 else "")
 def because_of(b):
   """Why a call failed: of a command how it ended and the line that names its fault, of all else the last line of its error."""
-  first, _, more_ = plain(b.error).strip().partition("\n")
+  first, _, more_ = unlit(b.error).strip().partition("\n")
   if furbs_ := re.search(r"(?s)furb ended this command.*", plain(b.error)): return " ".join(furbs_[0].split()) + " The setting memory moves this bound."
   if not b.exit: return (more_.strip() or first).rpartition("\n")[2]
   return ": ".join(filter(None, [ENDS_AS.get(b.exit, f"exit {b.exit}"), reason_in(more_ or str(b.value or ""))]))
@@ -242,7 +243,7 @@ def summed(those, most=90):
   if len(those) == 1: return lit_words(those[0], most)
   sorts, made_ = {}, []
   for b in those: sorts.setdefault(("Could not change", "file") if b.kind == "write" and b.error else sort_of(b), []).append(b)  # one that was refused changed nothing
-  for (verb, thing), some in sorts.items():
+  for (verb, thing), some in sorted(sorts.items(), key=lambda s: s[0][0] not in ("Changed", "Could not change")):  # what he has to look at stands before what was only read
     of_ = {str(b.words[0]): b for b in some} if thing == "file" else dict(enumerate(some))
     if some[0].kind == "write" and len(of_) < 4: words_ = [(f"{verb} ", "dim"), *[piece for n, path in enumerate(of_) for piece in [(", ", "dim")] * bool(n) + named(path.rpartition("/")[2], lit=True, sign=False) + lines_changed([b for b in some if str(b.words[0]) == path])]]
     elif thing == "agent" or some[0].kind == "ask": words_ = [(f"{verb} ", "dim"), *whom(map(helper, some))]
@@ -290,7 +291,7 @@ def outcome(those):
   """What the last command of some work wrote last, for the end of its row, when that is short and says how it went."""
   last = those[-1] if those and those[-1].kind == "bash" else None
   if not last or last.end is None or last.error or last.exit: return []
-  all_ = plain(str(last.value or "")[-4000:]).rstrip()
+  all_ = unlit(str(last.value or "")[-4000:]).rstrip()
   said = all_.rpartition("\n")[2].strip()
   if (tests_ := re.search(r"\bRan (\d+ tests?)\b", all_)) and said[:2] == "OK": said = f"{tests_[1]} OK"
   said = re.sub(r"\A=+ | =+\Z| in [\d.]+ ?m?s\b", "", said)  # its time stands beside it

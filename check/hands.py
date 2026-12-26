@@ -387,7 +387,7 @@ def comes(hand):
   assert h.page.count("helps") == 1 and "Computed" not in h.page, h.page
   two = h.begins("reply"); grows(two, 'page = """def area(x):\n  return cost(x) + 1\n\nclass Row:\n  high = area(3)\n  wide = area(high)\n"""\n'); assert "Writing code" in h.page and "return cost(x)" in h.page, h.page
 
-@law((WINDOW, "if a.exit == 141: a.exit = 0", "pass"), (WORK, '"=" not in name and name not in SHELL', '"=" not in name'), (WORK, 'if by_ := by_command(b): return f"{verb} {by_}"', "pass"), (WORK, "return next((r for r in reversed(rows) if NAMES_IT.search(r)", "return next((r for r in reversed(rows) if (r)"), (WORK, '"Could not change " if b.kind == "write" and b.error else ', ""), (WORK, " and k not in held_", ""), (WORK, 'said = BEFORE.sub(r"\\1", said)', "pass"))
+@law((WINDOW, "if a.exit == 141: a.exit = 0", "pass"), (WORK, '"=" not in name and name not in SHELL', '"=" not in name'), (WORK, 'if by_ := by_command(b): return f"{verb} {by_}"', "pass"), (WORK, "return next((r for r in reversed(rows) if NAMES_IT.search(r)", "return next((r for r in reversed(rows) if (r)"), (WORK, '"Could not change " if b.kind == "write" and b.error else ', ""), (WORK, " and k not in held_", ""), (WORK, 're.sub(r"\\[\\d[\\d;:]*m(?!\\])", "", plain(said))', "plain(said)"), (WORK, 'key=lambda s: s[0][0] not in ("Changed", "Could not change")', "key=lambda s: 0"), (WORK, 'said = BEFORE.sub(r"\\1", said)', "pass"))
 def in_words(hand):
   """The row of finished work says what was done in the words of a person: no word of the shell, no command that a kit ran for itself, no failure where a pipe had enough, no change that was refused, and of a failure the line that names it."""
   def did(kind, program_, *words, **ended):
@@ -400,6 +400,10 @@ def in_words(hand):
   page = runs("git init -q . && git add -A && git -c user.name=a commit -qm one", value=""); assert "Ran git init, git add, git commit" in page, page
   h = hand(); one = h.begins("reply"); h.writes(one, 't = """one\n  # and more"""\nawait bash("make")\n')
   h.ends(h.begins("bash", "make", "", 600, ".", None, by=one, line=3), value="y"); h.ends(one); h.rests(); assert "Ran make" in h.page and "and more" not in h.page, h.page
+  page = runs("make", error="exit 1: make\n[1;31m1 failed[0m, 11 passed", code=1); assert "1 failed, 11 passed" in page and "[0m" not in page, page
+  h = hand(); one = h.begins("reply"); h.writes(one, "t = await read('b.md')\nawait write('a.md', t)")
+  h.ends(h.begins("read", "b.md", ".", by=one, line=1), value="x"); h.ends(h.begins("write", "a.md", "x", ".", "", by=one, line=2), value="x", lines=1); h.ends(one); h.rests()
+  assert "Changed a.md" in h.page and h.page.index("a.md") < h.page.index("b.md"), h.page
   page = runs("make", value="one\nerror: no rule\nsee the notes", code=2); assert "exit 2: error: no rule" in page, page
   page = did("bash", "print(await recap())", "{ git status --short | cut -c4-; git log; }", value=""); assert "Ran /recap" in page and "git" not in page, page
   page = did("write", "await write('a.md', t)", "a.md", "x", ".", "", error="Refused: no\na.md stands there already", lines=11); assert "Could not change a.md" in page and "+11" not in page and "stands there already" in page, page
