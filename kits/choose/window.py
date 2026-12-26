@@ -34,9 +34,8 @@ def last_of(name): return max(0, me.laid.get(name, 0) - parts[name])  # the row 
 @press("stands", tip="click to see the next answers")
 def _(rest_):
   *key_, n = rest_.split(" ")
-  now_ = state("choice")
-  if now_.of != " ".join(key_): now_.of, now_.marks = " ".join(key_), []
-  now_.at, now_.by = int(n), state("draft").text
+  if choice.of != " ".join(key_): choice.of, choice.marks = " ".join(key_), []
+  choice.at, choice.by = int(n), state("draft").text
 hidden = []  # the answer on which he stands, all that speaks for it with what it looks like, and the word that leads there, while the window is too low for it
 class Preview(Page):
   """All that belongs to one answer, or with none to the question, in the place of the talk."""
@@ -84,11 +83,11 @@ def one_height(those, wide):
 @draws("choices")
 def _(below, q):
   """Each answer with what speaks for and against it, its weight and, beside them or above, what the one looks like on which he stands."""
-  those, now_ = q.form.get("options") or [], state("choice")
+  those = q.form.get("options") or []
   if not any("weight" in o for o in those): return below()
   mine_, several, final = q.talk.id == view.id, q.form["kind"] == "many", q.form.get("final")
-  at = now_.at if mine_ and now_.of == q.key else -1 if final else 0
-  on_ = at if mine_ and gives(q) == "answer" else -1  # what is lit is what enter gives
+  at = stands_at(q) if mine_ else 0
+  on_, at = at if mine_ and gives(q) == "answer" else -1, max(at, 0)  # what is lit is what enter gives. With none, the first one shows what speaks for it all the same
   shown_ = those[at].get("shows") if 0 <= at < len(those) else ""
   if shown_ and card.of != f"{q.key} {at}": card.of, card.read = f"{q.key} {at}", 0
   wide = me.width - 2 * edge() - 6
@@ -99,7 +98,7 @@ def _(below, q):
     """How many rows the look has beside or above these answers."""
     said = 2 * len(those) + 1 + longer + sum(rows_of(closed(o["said"]), (wide * 2 // 5 if beside_ else wide) - 3) for o in some if o.get("said"))
     return min(room_, room_ + least - said) if beside_ else room_ - said
-  one_ = those[at:at + 1] if at >= 0 else []
+  one_ = those[at:at + 1]
   longer = sum(rows_of(way_name(o), (wide * 2 // 5 if beside_ else wide) - 24) - 1 for o in one_)  # its name stands whole
   few = left(those) < least
   low = few and left(one_) < least
@@ -108,7 +107,7 @@ def _(below, q):
   cut_ = low and bool(shown_ or one_ and rows_of(closed(one_[0].get("said") or ""), wide - 5 - 4 * several) > own - longer)
   hidden[:] = [way_name(one_[0]), "\n\n".join(filter(None, [f"**{way_name(one_[0])}**" * (longer > 0), one_[0].get("said"), shown_])), ("preview" if shown_ else "more") * cut_] if one_ else []
   def way(n, o):
-    ticked = [icon("ticked" if n in (now_.marks or []) and now_.of == q.key else "unticked")] * several
+    ticked = [icon("ticked" if mine_ and n in those_marked(q) else "unticked")] * several
     head = text(*map(tuple, inline(way_name(o), "bold")), ("  recommended" * (not n and not final), "accent"), lead=[numbered(n, n == on_), *ticked], right=[*[(f"  {word_}", "accent", "preview") for word_ in hidden[2:] if word_ and n == at], (f"  {o['weight']:g}", "dim", *["preview"] * bool(cut_ and n == at))], cut=n != at or longer > own)
     said = closed(o.get("said", ""))
     return column(head, box(column(markdown(re.sub(r"(?<!`)`([^`\n]+)`(?!`)", r"\1", said) if n == at else said, 0, "dim"), **{"most": own - longer} if low else {}), edge="none", **{"fill": "mark" if n == on_ else "", "on": "preview"} if low else {}, left=5 + 4 * several) if said and (n == at and own - longer > 1 or not few) else None, fill="mark" if n == on_ else "", on=f"answer {q.key} {n + 1}")
@@ -189,7 +188,7 @@ def instead(b, to):
 class Just(View):
   """What he has just answered, for some seconds, and the way to another answer."""
   def of(self): return next((b for b, _ in zip(reversed(view.talk.acts.values()), range(99)) if ways(b) and not led(b) and b.end is not None and not b.error and b.who == me.who and me.now - b.end < 15), None)
-  def stands(self): return bool(self.of())
+  def stands(self): return bool(self.of()) and not questions()  # the next card stands on the input
   def draw(self):
     again(1)
     b = self.of()

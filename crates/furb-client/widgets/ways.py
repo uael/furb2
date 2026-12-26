@@ -19,12 +19,6 @@ def steps_to(to):
   elif to.at and not to.name and to.seek is None: place.key, place.skip = to.at
   if to.seek is not None: seeks(); sight.seek = to.seek; find(1)
   elif v := one(to.name): vars(v).clear(); vars(v).update(to.how); keys.on = v.name
-def before():
-  """The session from which he came to this one. esc leads there past all places of this one."""
-  return next((one_ for one_ in reversed(view.was) if one_.id != view.id), None)
-def goes_before():
-  while view.was[-1].id == view.id: view.was.pop()
-  goes_back()
 
 WAYS = {**dict.fromkeys(("back", "alt+left", "alt+b"), goes_back), **dict.fromkeys(("forward", "alt+right", "alt+f"), goes_ahead)}
 @on("strikes")

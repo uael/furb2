@@ -47,7 +47,7 @@ Go over the screen word by word. For each noun answer: what does it show when he
 |---|---|
 | `↑` `↓` | the next thing. They stop at the ends of a view, and go round in a short list |
 | `enter` | the main act of the chosen thing, the same as a press |
-| `esc` | one step back, and only one: the menu, the detail, the view, the session. It never throws a draft away. Where no step back is left and work runs, the first press says that a second one stops it |
+| `esc` | closes what he opened last, and only that: the menu, the detail, the view, a list at the side. It never changes the session, which `alt+left` does, and never throws a draft away. Where no step back is left and work runs, the first press says that a second one stops it |
 | `tab` | takes what is offered, or goes to the next group |
 | `ctrl+c` | empties the input, or closes what is open. With the input empty it refuses the question that has the keys, with no second press. On an empty input it stops nothing without saying so first |
 | `ctrl+d` | leaves. When work runs in the last window, he takes first whether it goes on, pauses or ends |

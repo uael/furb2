@@ -189,6 +189,7 @@ def turns(name, id):
   """Fold or open what stands under a name of the list, in each window of his."""
   had = me.notes.get(name) or []
   note(name, [one_ for one_ in had if one_ != id] + [id] * (id not in had))
+  opens(f"side {id}", (lambda: turns(name, id)) if (id in had) == (name == "shut") else None)
 press("project", tip=lambda key_: f"{next((homed(top_of(s)) for s in stands.values() if s['project'] == key_), key_)}   click to {'open' if key_ in (me.notes.get('shut') or []) else 'fold'} it")(lambda key_: turns("shut", key_))
 press("agents", tip=lambda id: "click to show fewer" if id in (me.notes.get("opened") or []) else "click to show each agent")(lambda id: turns("opened", id))
 press("renames", tip="click to give it another name")(lambda id: renames(stands[id]))
@@ -220,12 +221,12 @@ def _(rows):
 
 @draws("altered")
 def _(below):
-  """The files that this session wrote, the last one first, as {path: (lines that came, lines that went)}. A kit that knows git gives all that no commit has yet, and so also what a command changed."""
+  """The files that this session wrote, by their whole paths, the last one first, as {path: (lines that came, lines that went)}. A kit that knows git gives all that no commit has yet, and so also what a command changed."""
   files_ = {}
   for a in view.talk.acts.values():
     if a.kind != "write" or not a.end or a.error or not a.words: continue
-    more, less, _ = files_.get(str(a.words[0]), (0, 0, 0))
-    files_[str(a.words[0])] = more + (a.lines or 0), less + (a.gone or 0), a.row
+    more, less, _ = files_.get(file_of(a), (0, 0, 0))
+    files_[file_of(a)] = more + (a.lines or 0), less + (a.gone or 0), a.row
   return {path: files_[path][:2] for path in sorted(files_, key=lambda path: -files_[path][2])}
 @draws("work")
 def _(below, wide):
@@ -243,7 +244,7 @@ def _(below, wide):
 @press("changed", tip=lambda path: f"{homed(opened(path))}   click to open it" if path else "click to fold them" if aside.files else "click to show each file")
 def _(path):
   if path: presses(f"file {path}")
-  else: aside.files, aside.file = not aside.files, 0
+  else: aside.files, aside.file = not aside.files, 0; opens("side changed", (lambda: presses("changed")) if aside.files else None)
 @menu("changed")
 def _(path): return [("open it", lambda: presses(f"file {path}")), ("name it in the message", lambda: one("Input").type("type", f"@{inside(path)} ")), ("copy its path", lambda: copy(path))] if path else []
 @draws("accounts")
@@ -313,9 +314,13 @@ def strikes_at(on_):
   if on_[:5] == "near ": keys.on = ""
   if on_: presses(on_)
 press("about", tip="click to turn there")(lambda name: setattr(one("Beside"), "about", name))
+def shows_side():
+  shown = me.notes.get("side") is False
+  note("side", shown)
+  opens("row side", shows_side if shown else None)
 @key("ctrl+b")
 def _():
   """Show or hide what stands beside the talk."""
-  if me.wide >= 110: note("side", me.notes.get("side") is False)
+  if me.wide >= 110: shows_side()
   elif keys.on == "Beside": keys.on = ""
   else: show_view("Beside")

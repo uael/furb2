@@ -348,7 +348,7 @@ def jumps(row_):
 @command
 def context_():
   """See what fills the context, and all that the model was given."""
-  if breadth(): reads.open = not reads.open
+  if breadth(): reads.open = not reads.open; opens("side context", context_ if reads.open else None)
   elif one("Context").stands(): keys.on = ""
   else: show_view("Context")
 key("f4")(context_)

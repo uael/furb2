@@ -263,6 +263,7 @@ model await bash("echo one")\nawait bash("echo two; echo deep inside; exit 3", o
 open
 send Go
 see both
+press Ran echo
 see echo one
 press echo two
 see deep inside'''
@@ -286,6 +287,21 @@ see two
 see sleep 67.1'''
 
 [sees-why]
+below = '''client window 1 | Where the agent works below the folder of the session each file that it changed counts once, what waited for its rules has no row, and a test that failed before the repair is no failure
+file shop/AGENTS.md Each price is in cents.
+file shop/cart.py a = 1
+file shop/test_cart.py assert "2" in open("cart.py").read()
+model await write((await read("shop/cart.py")).replace("1", "3"))
+model x = 1
+model me.cwd += "/shop"\nawait bash("python3 test_cart.py", ok=None)\nprint("red")
+model await write((await read("cart.py")).replace("3", "2"))\nawait bash("python3 test_cart.py", ok=None)\nsay("It holds")
+open 150x45
+send Repair it
+see/20 It holds
+see 1 file
+see +2 −2
+gone ✗
+gone aused'''
 change = '''client window 3 | A change that he opens shows the number of each line and what came and went in it
 $ printf 'a = 1\ntotal = price\n' > calc.py
 model t = await read("calc.py")\nawait write("calc.py", t.replace("price", "price * tax"))
@@ -332,7 +348,7 @@ send Once more
 see Five
 see 1 failed, 2 passed
 gone [0m
-see cannot change to
+see fatal: cannot
 gone Run the tests'''
 unasked = '''engine window 9 | When no model could be asked he reads why, and each answer of his is one more try
 model done no such account
@@ -370,7 +386,7 @@ press Engine
 see The engine
 type compact
 see The kit compact
-key esc esc
+key esc
 gone The kit compact
 press Talk
 see Whose turn it is
@@ -569,6 +585,7 @@ see exit 3
 key esc esc
 see You stopped sleep 62.3
 see It waits for you
+see Stopped
 gone failed:
 holds ! pgrep -f "sleep 6[2].3"'''
 asks = '''client window 3 | A press on stop asks first, in its place, and names what would end. After some seconds it stands there as before, and a second press in time ends it
@@ -1005,6 +1022,26 @@ send /rename blue moon
 raw \x1b\][02];[^\x07\x1b]*blue moon'''
 
 [asks-me]
+names = '''choose window 2 | A number that he types lights the answer that it names, and what he alone may decide shows its reasons before he chose
+model v = await choose("Which door?", {"red": [50, "It is warm", "a red door"], "green": [40, "It is calm", "a green door"]})\nsay("so " + v)
+model v = await choose("Which one goes?", {"blue": [50, "It is old", "a blue door"], "pink": [40, "It is new", "a pink door"]}, his="It is gone for good")\nsay("then " + v)
+open 100x45
+send Go
+see Which door?
+wait 1
+type 2
+see with green
+key enter
+see so green
+send Again
+see Which one goes?
+wait 1
+see It is old
+see choose an answer first
+key down
+gone choose an answer first
+key enter
+see then blue'''
 plain = '''client window 1 | With every kit off, an ask to a person stands at his input with its type, what he was writing goes as his message, and only what he writes then answers it
 model pause 1\nv = await ask(str, "Which color?", "@people")\nsay("so " + v)
 open
@@ -1287,7 +1324,7 @@ $ grep -A3 "settings.limit.$" kits/compact/kit.toml
 see default = 250000'''
 chooses = '''client window 3 | While the agent chooses what stays of its past one row says so, and then from how much to how much it went
 open 74x40
-model print("a long talk " * 2000)\nsay("It is read")
+model print("a long talk " * 2000)\nsay("It is read" + chr(10) * 2 + chr(10).join(f"- row {n}" for n in range(50)))
 send Hello
 see It is read
 model pause 3\nanswer("What was so far", [*asks][-1])
@@ -1295,6 +1332,7 @@ send /compact
 see Choosing what stays
 see The past went from
 gone itself
+gone more line
 press The past went from
 see What was so far
 send After
@@ -2395,6 +2433,30 @@ window 1
 raw \x1b\[\?1049l[\s\S]*my words and more'''
 
 [by-key-or-press]
+closes = '''client window 1 | Esc closes what he opened last, and never leads to another session
+model for n in range(6): await write(f"{n}.py", "x")\nsay("They stand")
+open 150x45
+begin kid
+window 1
+press kid
+see to kid
+press main
+see to main
+send Make them
+see They stand
+send /context
+see Everything
+press 2 more
+see 0.py
+key esc
+gone 0.py
+see Everything
+key esc
+gone Everything
+wait 2
+key esc
+wait 1
+see to main'''
 second-button = '''client window 3 | The second button on a command that ran, a file and a session names it and offers what fits: open it, copy it, add it to the message
 $ echo a > plan.md
 model await bash("echo built")
@@ -2663,7 +2725,7 @@ send /new
 gone heard: Remember blue
 send Say red
 see heard: Say red
-key esc
+key back
 see heard: Remember blue'''
 finds = '''client window 5 | /sessions finds each past session by its words or its name, with size and age, and opens it
 open
@@ -2694,7 +2756,7 @@ wait 0.5
 key enter
 gone First here
 see What shall we do
-key esc
+key back
 see First here'''
 row = '''client window 5 | A right click on a session renames, pauses, ends or archives it or, after one question, removes it
 open
@@ -2805,7 +2867,7 @@ key ctrl+n
 see What shall we do
 send Over here
 see heard: Over here
-key esc
+key back
 see heard: First here
 $ mkdir ../far
 do {"do": "begin", "folder": "$P/../far", "name": "blue moon"}
@@ -3683,7 +3745,7 @@ press two
 see heard: The red door
 send And now
 see heard: And now
-key esc
+key back
 see heard: Hi'''
 uses = '''engine model 9 | A real model uses other agents well with the text of furb alone
 file one.md The shop opens at 9 each day. On Sunday it opens at 9 too.\n

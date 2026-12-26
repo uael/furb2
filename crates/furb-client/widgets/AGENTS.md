@@ -40,9 +40,10 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - What the session has not told yet is unknown and never none: "ended" only once `view.talk.come` is set, and `a.value` only once it is there. Of other sessions `talks` holds only what came since this window followed them.
 - A window hears what runs, in the state of the session, before the rows of its past: one that is here before its row waits for that row. A fault that no fresh session shows can need a rewind before it.
 - A call with no `by` is work of a kit for itself: what counts, stops or words the work of a person asks for `b.by`.
+- A command that raised has no `value` and no `lines`: what it wrote stands in `error` behind the first line. A path in `words` is as its agent stood: ask `file_of(b)`.
 - `wrote` of a reply is the end of its writing, and `end` that of its program. Which line made a call says its `line`.
 - The rows of the page stand by `place`: what runs last, what ended by its last act, so one moves. `at` is when it began.
-- `view.was` and `view.ahead` hold places, each by `stood()`: the side button of a mouse goes through all of them by `goes_back()`, and `esc` past those of this session, by `goes_before()`.
+- `view.was` and `view.ahead` hold places, each by `stood()`: the side button of a mouse goes through all of them by `goes_back()`. `esc` never changes the session: it closes what he opened last, so what opens by a press, a key or a command beside the talk or in it says so by `opens(name, shut)`.
 - `drawn_row()` gives a row of the talk as the frame before had it, until the session says something or `folds` change. A row that depends on anything else asks for its frame by `again()`, or is changed behind `drawn_row()`, as `with_line()` and `lit_row()` do: else a press shows nothing until the next word comes, and a law sees it only with `h.deaf = True`.
 - A row that stands for a call inside of a program folds under `PROGRAM|LINE`, or under `PROGRAM|CALL` where one line made several.
 - What a word of a command can be stands by `@completes`, and the type of its argument names it.
@@ -69,7 +70,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - A dot says that something came since he last looked (82; only what ended while a window was open 60). `unread()` takes `said` and not `last`, which moves by what furb does by itself (90).
 - ctrl+r opens the list of all that he sent, as each shell has it, so the key for Python is ctrl+y (84). A row is named by its hour, since two texts can begin with the same line.
 - Several that he chose by `tab` take one act together, and its word says how many: `pause 3`.
-- `esc` leads to the session before (86), and who comes again has no older view of that session behind him.
+- `esc` never leads to another session (90; to the one before 40: who pressed it to close a list gave his next command to another agent). `alt+left` does.
 
 Decided before, and not here yet. Bring one back by its reason:
 

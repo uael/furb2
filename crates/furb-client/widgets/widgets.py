@@ -225,6 +225,7 @@ key("ctrl+home")(lambda: scroll(1 << 20))
 def holds(key_, name):
   """Open or close a thing of the page. Its first row stays under his pointer."""
   folds[name] = not folds.get(name)
+  opens(f"row {name}", (lambda: holds(key_, name)) if folds[name] else None)
   sight.hold, me.dirty = key_, True
 
 # What people and agents said.
@@ -372,7 +373,9 @@ def controlled(below, s):
   if s.by == s.text: return None  # its end, told by itself: one that begins again, or whose stop stands above
   by, of = s.talk.acts.get(s.by), s.talk.acts.get(s.text)
   if of and not of.by and of.kind not in ("reply", "run"): return None  # what furb asked for itself
-  who = "You" if by and by.who == me.who else by and by.who or s.talk.name or "furb"
+  his = by and by.kind == "run"
+  if of and s.sort != "stop" and not his: return None  # a kit that holds one call for a moment, as until its rules came
+  who = "You" if by and by.who == me.who else by.who if his and by.who else s.talk.name or "furb"  # what a reply bears is its account
   ended = [b for b in map(s.talk.acts.get, s.names) if s.sort == "stop" and b and b.by and stopped(b)]
   of_ = ended if s.sort == "stop" else [b for b in map(s.talk.acts.get, s.names) if b and b.by]
   what = some_of([thing_of(b, 60) for b in of_], 3) or ("the program" if s.text in s.talk.acts else "its question" if re.fullmatch(r".+\.ask\d+", s.text) else s.text or "all that ran" if s.sort == "stop" else "the agent")

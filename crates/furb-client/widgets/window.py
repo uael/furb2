@@ -56,7 +56,12 @@ def opened(what):
   return posixpath.normpath(posixpath.join(stands_off() or rooted(), me.home + path[1:] if path[:2] == "~/" else path))
 def inside(path):
   """A path as it stands from the folder of the session."""
-  return homed(str(path)).removeprefix(homed(me.folder).rstrip("/") + "/").removeprefix("./")
+  return homed(str(path)).removeprefix(homed(rooted()).rstrip("/") + "/").removeprefix("./")
+def file_of(b):
+  """The whole path of what a call read or changed: its agent can stand in a folder below, so one file has several short names."""
+  path, at = str(b.words[0]), (b.words[2:3] if b.kind == "write" else b.words[1:2]) or [""]
+  if "://" in path: return path
+  return posixpath.normpath(posixpath.join(rooted(), str(at[0] or ""), me.home + path[1:] if path[:2] == "~/" else path)) + "/" * (path[-1:] == "/")
 def untemp(said): return TEMPS.sub("", said) if "/tmp/" in said or "/T/" in said else said  # a file is named by what it is
 def pieces(x):
   """A text, a (text, style), a (text, style, on) that takes a press, or a list of them, as the pieces of one paragraph."""
@@ -140,9 +145,24 @@ def hasty(q):
   return me.now - at < 0.7
 def gives(q):
   """What enter does while this question waits, which the card, the row under the input and the foot all say: "answer" gives the one on which he stands, "words" gives what he wrote, and "message" sends what he had begun before it came, so it stays open. Who lights an answer after his last letter means that one, and his draft stays."""
-  said, now_ = state("draft").text, state("choice")
-  if not said or (now_.of, now_.by) == (q.key, said): return "answer"
-  return "message" if hasty(q) or came[q.key][1] else "words"
+  said = state("draft").text
+  if not said or (choice.of, choice.by) == (q.key, said): return "answer"
+  return "message" if hasty(q) or came[q.key][1] else "answer" if named_by(q) else "words"
+def picks(q): return [{"value": True, "label": "yes"}, {"value": False, "label": "no"}] if q.form.get("kind") == "yes" else q.form.get("options") or []
+def ways_named(q, said):
+  """The answers that some words name, each by its number or its own words, with commas between them where several count. When one of them names none, no one is."""
+  of = lambda one_: next((n for n, o in enumerate(picks(q)) if one_.strip().lower() in (str(n + 1), str(o["value"]).lower(), str(o.get("label", "")).lower())), -1)
+  got = [*map(of, said.split(","))] if q.form.get("kind") == "many" else [of(said) if of(said) >= 0 else of({"y": "yes", "n": "no", "ok": "yes"}.get(said.strip().lower(), said))]
+  return [] if -1 in got else got
+def named_by(q):
+  """Those that his draft names, but not once he lit one himself after its last letter."""
+  said = state("draft").text
+  return ways_named(q, said) if said.strip() and (choice.of, choice.by) != (q.key, said) else []
+def stands_at(q):
+  """The answer that enter gives, or -1 where he has to choose it himself, since nobody can undo it."""
+  if choice.of != q.key: choice.of, choice.at, choice.marks = q.key, -1 if q.form.get("final") else 0, []
+  return (named_by(q) or [choice.at])[0]
+def those_marked(q): return named_by(q) or (choice.marks if choice.of == q.key else [])
 def own_words(q, n, on_=False): return text(("Your own answer" if on_ else "Type your own answer", "bold" if on_ else "faint"), lead=numbered(n, on_), fill="mark" if on_ else "", on=f"ownwords {q.key}") if q.form.get("free") else None
 def middle(x="", **o): return column(middle(), row(middle(), x, middle()), middle(), grow=True, **o) if x else column(grow=True)
 def feed(items, skip=0, **o):
@@ -669,6 +689,14 @@ def when(at): return time.strftime("%H:%M:%S" if clock(at)[2:3] == ":" else "%a 
 keys = state("keys", on="")  # the view that has the keys, by its name. With none, or one that stands no more, it is his input
 dialogs = state("dialogs")  # what he wrote into a field of a list and did not send
 folds = state("folds")  # each thing of the page that he opened or closed, by its key
+choice = state("choice", of="", at=0, marks=[], by=None)  # the answer on which he stands in the question over the input, those that he marked, and what stood in his draft as he chose it
+shuts = []  # what he opened and esc closes, the last one first: (its name, how). What stands beside the talk is named `side ..`. All else is `row ..`: it belongs to where he is now, until he sends something or goes to another session
+def opens(name, shut=None):
+  """He opened this, or with no way to shut it he closed it."""
+  shuts[:] = [(name, shut)] * bool(shut) + [one_ for one_ in shuts if one_[0] != name]
+def to_shut(works, beside):
+  """How esc closes what he opened last and what is in sight, or None. While work runs it leaves the page as it is, since esc stops the work there."""
+  return next((shut for name, shut in shuts if (not works if name[:4] == "row " else beside)), None)
 
 class View:
   """What can have the keys. It is never opened or closed: stands() says from the facts whether it is there. Its rows stand over the input."""
@@ -970,7 +998,9 @@ class Talk:
         if a.exit == 141: a.exit = 0  # who read its pipe had enough, as `yes | head` does
         if had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == "stop" and a.name in s.names), None): had.place = r["row"] + 0.5  # it stands below what it ended
         if a.kind in ("reply", "run"): a.wrote = r["at"]
-        else: a.end = r["at"]
+        else:
+          a.end = r["at"]
+          if (up := self.acts.get(a.by)) and up.end: up.end = max(up.end, a.end)  # one that was stopped ends before its calls do
         if a.kind in ("bash", "write", "look"): me.did = me.now
   def lets_go(self, most):
     """Once more than so many things are here, let go of the older half, for their keys. They come again as he goes up to them. What runs, or ended since, stays whole."""
@@ -1081,7 +1111,7 @@ def stood(**more):
   v = one(keys.on)
   return types.SimpleNamespace(**{"id": view.id, "name": v.name if v else "", "how": dict(vars(v)) if v else {}, "seek": None, "at": None} | more)
 def goes_to(id, back=False):
-  """Show another session. esc leads back to the one before, and back says that he goes one of these ways."""
+  """Show another session. back says that he goes one of the ways of ways.py."""
   if id == view.id or not id: return
   first = not view.id
   if not first: keeps_state()
@@ -1092,6 +1122,7 @@ def goes_to(id, back=False):
   if not view.talk.come: follows(id)
   send("settings", then=lambda got, why: got and me.__dict__.update(settings=got["keys"], wrong=got["wrong"]))
   takes_state(first)
+  shuts[:] = [one_ for one_ in shuts if one_[0][:4] != "row "]
   me.seq += 1
   emit("view", id)
   early[:], those = [], [*early]
@@ -1151,7 +1182,7 @@ def page():
   """The rows of the page in their order. What the agent did with no words to a person between its steps is one row, a list."""
   rows, bad = [], lambda one_: isinstance(one_, Act) and bool(unwritten(one_))
   for one_ in sorted((o for o in view.talk.log if view.talk.past(o.row)), key=lambda o: o.place):
-    if isinstance(one_, Act) and one_.place < 1 << 60 and show("empty", one_) or isinstance(one_, Said) and one_.sort == "told" and show("told", one_) is None: continue
+    if isinstance(one_, Act) and one_.place < 1 << 60 and show("empty", one_) or isinstance(one_, Said) and (one_.sort in ("told", "pause", "resume") or one_.to == "itself") and show(one_.sort, one_) is None: continue
     if is_step(one_):
       if rows and isinstance(rows[-1], list) and bad(one_) == bad(rows[-1][-1]): rows[-1].append(one_); continue
       one_ = [one_]

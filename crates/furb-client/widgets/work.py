@@ -8,11 +8,15 @@ WHOLE = 400  # rows of an output that he opened
 VERBS = {"begin": ("Started", "agent"), "end": ("Ended", "agent"), "bash": ("Ran", "command"), "read": ("Read", "file"), "write": ("Changed", "file"), "ask": ("Asked", "question"), "kit": ("Loaded", "kit"), "look": ("Used", "tool")}
 
 def fault_in(a):
-  """The fault that ended a program, as its line and its reason, or None. What was stopped is no fault."""
-  if a.fault and HALTED(a.fault["why"]): return None
-  if not a.fault: return None
-  why = re.sub(r"\A(furb\.)?Refused: |[.:] It wrote:$", "", a.fault["why"])
-  return a.fault.get("line") or next((b.line for b in reversed(a.acts) if b.error or b.exit), 0), next((because_of(b) for b in reversed(a.acts) if wrong(b) and plain(b.error).rstrip().endswith(why)), why)
+  """The fault that ended a program, as its line and its reason, or None. What was stopped is no fault, nor is a search that found nothing."""
+  return None if (by := ended_by(a)) and found_none(by) else raised_in(a)
+def raised_in(a):
+  if not a.fault or HALTED(a.fault["why"]): return None
+  return a.fault.get("line") or next((b.line for b in reversed(a.acts) if b.error or b.exit), 0), because_of(by) if (by := ended_by(a)) else REFUSED.sub("", a.fault["why"])
+REFUSED = re.compile(r"\A(furb\.)?Refused: |[.:] It wrote:$")
+def ended_by(a):
+  """The call whose fault ended a program, or None."""
+  return next((b for b in reversed(a.acts) if b.error and not HALTED(b.error) and plain(b.error).rstrip().endswith(REFUSED.sub("", a.fault["why"]))), None) if a.fault else None
 NAMES_IT = re.compile(r"(?i)\b(?:\w*error|\w*exception|fail(?:ed|ure|s)?|fatal|panic\w*|not found|no such|denied|refused|cannot|can't|unable|invalid|unknown|missing|expected|usage|killed|timed? out|out of \w+|must|already exists|not a|does not|is not|unbound|undefined|not permitted|furb ended)\b")
 ENDS_AS = {124: "ran out of time", 126: "may not be run", 127: "no such command", 130: "interrupted", 137: "killed", 139: "crashed", 143: "ended from outside"}
 def unlit(said): return re.sub(r"\[\d[\d;:]*m(?!\])", "", plain(said))  # what a command wrote, for a row with colors of its own: in an error the sign before each color is gone and its number is left
@@ -29,13 +33,23 @@ def because_of(b):
 def passed(a): return any(b.kind == "reply" and b.row > a.row for b in reversed(a.talk.acts.values()))  # its agent went on, so its fault is past
 def for_him(b): return b.kind == "ask" and HALTED(b.error) and show("gave ask", b) or []  # what a kit took for him, as pieces: that is over, and no stop
 def stopped(b): return bool(HALTED(b.error)) and not for_him(b)
-def wrong(b): return bool(b.error) and not HALTED(b.error)
-def found_none(b): return b.exit == 1 and not b.lines and bool(re.match(r"\s*(git grep|e?grep|rg|diff|cmp|test|\[)\b", str(b.words[0])))
-def excused(b):
-  """Whether the exit code of a command is one that its program expects: ok= names it, or a search found nothing."""
+def wrong(b): return bool(b.error) and not HALTED(b.error) and not found_none(b)
+def found_none(b):
+  """Whether a command only sought and found nothing, also behind what only prints: what else runs in it can have failed."""
+  if b.kind != "bash" or b.exit != 1: return False
+  said, those = b.error.partition("\n")[2] if b.error else str(b.value or ""), parts_of(plain(str(b.words[0])))
+  if not b.error and b.words[4:5] in ([], [[0]]) or not said.strip() and re.match(r"\s*(diff|cmp|test|\[)\s", str(b.words[0])): return True  # furb took it for a search itself
+  return bool(those) and all(map(SEEKS.match, those)) and not re.search(r"(?i)no such|not found|denied", said)
+CHECKS = re.compile(r"(?i)test|spec|check|lint|clippy|build|mypy|pyright|ruff|tsc|make|verify|prove")
+def checks(b): return {p for p in programs_of(plain(str(b.words[0]))) if CHECKS.search(p)}
+def still_red(b):
+  """Whether a command that its program let fail is a check of the work that no later run of it mended. All else that may fail was only a try."""
+  return bool(own_ := checks(b)) and not any(x.exit == 0 and own_ & checks(x) for x in itertools.takewhile(lambda x: x.row > b.row, reversed(b.talk.acts.values())) if x.kind == "bash" and x.end is not None)
+def failing(b):
+  """Whether the exit code of a command is a fault. ok= of its program names those that are none, and ok=None takes each, so then only a check counts that stayed red."""
+  if not b.exit or found_none(b) or by_command(b): return False
   ok = b.words[4] if b.words[4:] else [0]
-  return ok is None or b.exit in (ok if isinstance(ok, list) else [ok]) or found_none(b)
-def failing(b): return bool(b.exit) and not found_none(b) and (b.words[4:5] == [None] or not excused(b)) and not by_command(b)  # also one that its program reads and goes on from
+  return still_red(b) if ok is None else b.exit not in (ok if isinstance(ok, list) else [ok])
 
 TOTAL = re.compile(r"\s*[\d.,\s]+ total\Z")
 def gave(b, wide):
@@ -44,6 +58,7 @@ def gave(b, wide):
   if b.kind == "bash" and by_command(b) and not b.error: return "", "dim"
   if b.end is None and b.kind == "ask": return ("waiting for you", "warn") if b.words[0] in ("@people", me.who) else ("", "")
   if b.end is None: return short(next((r for r in reversed(plain(b.out[-2000:]).split("\n")) if r.strip()), ""), wide), "dim"
+  if found_none(b): return "nothing found" if SEEKS.search(str(b.words[0])) else "exit 1", "faint"
   if b.error: return ("stopped", "dim") if stopped(b) else (short(because_of(b), wide), "dim" if passed(b) else "bad")
   match b.kind:
     case "bash":
@@ -150,7 +165,7 @@ def detail(b):
   if wrong(b): return text((plain(b.error), "bad"), most=TAIL)
   if b.kind == "write": return column(*changed_by(b))
   if b.kind == "ask": return column(markdown(str(b.words[2])), *[text((told(b.value), "bold"), lead=icon("gave"))] * (b.end is not None and not b.error))
-  said = told((b.end and whole_of(b.last, b.left, b.value, lambda r: r["value"])) or "") or b.out  # one that was stopped has no other
+  said = told((b.end and whole_of(b.last, b.left, b.value, lambda r: r["value"])) or "") or b.out or (b.error.partition("\n")[2] if found_none(b) else "")  # one that was stopped has no other
   rows = rows_of(said)
   if rows == [""]: return text(("it wrote nothing" if b.end and not stopped(b) else "nothing came of it yet" if b.end is None else "it was stopped", "faint"))
   if sight.seek and (hit := next((n for n, r in enumerate(rows) if sight.seek.lower() in plain(r).lower()), None)) is not None: rows = rows[:max(hit + TAIL // 2, TAIL)]  # around what he seeks
@@ -168,6 +183,7 @@ def bared(command):
   return command[at:] or command
 SHELL = set("cd for in do done then else fi if until while case esac exit set export true : [ ) } break continue wait return read local shift trap".split())
 PREPARES = set("mkdir echo cat ls touch sleep pwd printf rm cp mv test which head tail sed wc date source kill".split())  # what only leads to the command that matters
+SEEKS = re.compile(r"(?:git\s+)?(?:e?grep|rg)\b|(?:%s)\b[^|]*\|\s*(?:e?grep|rg)\b" % "|".join(sorted(PREPARES)))  # a search, also in the pipe of what only prints
 PARTS = re.compile(r"""(?:\$\((?:[^()]|\([^()]*\))*\)|[^;&|\n"']|"(?:\\.|[^"\\])*"|'[^']*'|(?<!&)&(?!&)|(?<!\|)\|(?!\|))+""")
 AROUND = re.compile(r"""\s*(?:(?:do|then|else|if|elif|while|until|!|env|exec|command|nohup|bash -o pipefail|[^\s()'"$]+\)|(?:/usr/bin/)?time(?:\s+-\w+)*|nice(?:\s+-n)?(?:\s+-?\d+)?|timeout(?:\s+-\S+(?:\s+[A-Z]+)?)*\s+[\d.]+[smh]?|\w+=(?:"[^"]*"|'[^']*'|\$\((?:[^()]|\([^()]*\))*\)|\$|[^\s;|&"'$()])*)\s+|(?:\w+\(\))?\s*[({]\s*)*""")
 GIVEN = re.compile(r"(?s)<<-?\s*(['\"]?)(\w+)\1.*?(?:\n\s*\2[ \t]*(?=\n|$)|\Z)")
@@ -223,13 +239,13 @@ def worded(b, most=90):
     first = "a script" if one_ and SCRIPTED.match(one_) else one_ or ", ".join(programs_of(plain(first))) or bared(plain(first))
   if b.kind == "look": return f"{verb} {b.words[0]}: {short(untemp(next((w for w in (b.words[2:3] or [[]])[0] or [] if isinstance(w, str) and w), str(b.words[1]))), most)}"
   if b.kind == "ask": return f"{verb} {short(unmarked(str(b.words[2])), most)}" if first[:1] == "@" else f"{verb} {first}  {short(unmarked(str(b.words[2])), most)}"
-  return f"{verb} {short(untemp(first), most) if b.kind == 'bash' else tailed(inside(untemp(first)), most)}"
+  return f"{verb} {short(untemp(first), most) if b.kind == 'bash' else tailed(untemp(inside(file_of(b))) if b.kind in ("read", "write") else inside(untemp(first)), most)}"
 def lit_words(b, most=90):
   """The same with its file in the ink of files, and one that it changed bold, as pieces."""
   if for_him(b): return [("Decided for you  ", "dim"), (short(unmarked(str(b.words[2])), most), "dim")]
   if b.kind == "ask" or b.kind == "furb" and sort_of(b)[1] == "agent": return [(f"{sort_of(b)[0]} ", "dim"), *whom([helper(b)]), (f"  {short(unmarked(str(b.words[2])), most)}" if b.kind == "ask" else "", "dim")]
   if b.kind not in ("read", "write"): return [(worded(b, most), "dim")]
-  path = tailed(inside(untemp(str(b.words[0]))), most)
+  path = tailed(untemp(inside(file_of(b))), most)
   return [("Could not change " if b.kind == "write" and b.error else "Is changing " if b.kind == "write" and b.end is None else f"{sort_of(b)[0]} ", "dim"), *named(path, "folder" if path[-1:] == "/" else "file", lit=b.kind == "write" and not b.error, sign=False)]
 def lines_changed(those):
   """How many lines came and went by these writes."""
@@ -253,8 +269,8 @@ def summed(those, most=90):
   sorts, made_ = {}, []
   for b in those: sorts.setdefault(("Decided for you", "answer") if for_him(b) else ("Could not change", "file") if b.kind == "write" and b.error else sort_of(b), []).append(b)  # one that was refused changed nothing
   for (verb, thing), some in sorted(sorts.items(), key=lambda s: s[0][0] not in ("Decided for you", "Changed", "Could not change")):  # what he has to look at stands before what was only read
-    of_ = {str(b.words[0]): b for b in some} if thing == "file" else dict(enumerate(some))
-    if some[0].kind == "write" and len(of_) < 4: words_ = [(f"{verb} ", "dim"), *[piece for n, path in enumerate(of_) for piece in [(", ", "dim")] * bool(n) + named(path.rpartition("/")[2], lit=True, sign=False) + lines_changed([b for b in some if str(b.words[0]) == path])]]
+    of_ = {file_of(b): b for b in some} if thing == "file" else dict(enumerate(some))
+    if some[0].kind == "write" and len(of_) < 4: words_ = [(f"{verb} ", "dim"), *[piece for n, path in enumerate(of_) for piece in [(", ", "dim")] * bool(n) + named(path.rpartition("/")[2], lit=True, sign=False) + lines_changed([b for b in some if file_of(b) == path])]]
     elif thing == "answer": words_ = [(f"{verb}  ", "dim"), (", ".join(for_him(b)[0][0] for b in some), "")]
     elif thing == "agent" or some[0].kind == "ask": words_ = [(f"{verb} ", "dim"), *whom(map(helper, some))]
     elif some[0].kind == "bash" and some[1:]: words_ = [(f"{verb} {commands_of(some)}", "dim")]
@@ -308,8 +324,9 @@ def outcome(those):
   return [(said, "warn" if FAILS.search(said) else "dim")] if 0 < len(said) <= max(18, me.width // 3) and OUTCOME.match(said) and not re.search(r"\d:\d\d", said) else []
 def mended(a):
   """The program that went on after this one failed, with a word for it. After a command that failed only one that runs a command does: words to a person repair nothing."""
-  if not fault_in(a) and not any(map(failing, a.acts)): return None
-  tried_ = lambda p, bad=False: {" ".join(bared(plain(str(b.words[0]))).split()[:2]) for b in p.acts if b.kind == "bash" and (not bad or failing(b) or wrong(b))}
+  red_ = lambda b: b.kind == "bash" and (wrong(b) or failing(b) or bool(b.exit) and bool(checks(b)))  # also a check that is green by now
+  if not fault_in(a) and not any(map(red_, a.acts)): return None
+  tried_ = lambda p, bad=False: {" ".join(bared(plain(str(b.words[0]))).split()[:2]) for b in p.acts if b.kind == "bash" and (not bad or red_(b))}
   broke = tried_(a, True)
   later = [p for p in a.talk.log if isinstance(p, Act) and p.kind == "reply" and p.row > a.row and p.end is not None and p.code and not fault_in(p)][:30]
   same = next((p for p in later if tried_(p) & broke), None)
@@ -326,7 +343,7 @@ def leads(name):
   leaps(key_of(row_), f"open {name}|")
 def wasted(a):
   """The lines that did not run, since one above them raised or was stopped."""
-  bad = (fault_in(a) or [0])[0] or a.halted and next((b.line for b in reversed(a.acts) if stopped(b)), 0)
+  bad = (raised_in(a) or [0])[0] or a.halted and next((b.line for b in reversed(a.acts) if stopped(b)), 0)
   if not bad: return set()
   try: top_ = next((node for node in ast.parse(a.code).body if node.lineno <= bad <= node.end_lineno), None)
   except SyntaxError: return set()
@@ -356,7 +373,7 @@ def ran(below, those):
   key_ = f"run {key_of(those)}"
   calls_ = [b for a in acts_ for b in a.acts if shown(b)]
   open_ = folds.get(key_)
-  bad = [a for a in acts_ if fault_in(a) or any(b.exit and not excused(b) for b in a.acts if shown(b))][-1:]
+  bad = [a for a in acts_ if fault_in(a) or any(failing(b) for b in a.acts if shown(b))][-1:]
   inside_ = bool(bad) and (mended(bad[0]) or ("",))[0] in {a.key for a in acts_}  # who opens it sees both
   took = max(a.end or a.at for a in those_) - those_[0].at if (those_ := acts_) else 0
   said_ = [s for s in those if not isinstance(s, Act)]
