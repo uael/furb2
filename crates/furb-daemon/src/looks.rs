@@ -75,8 +75,12 @@ fn asked(site: &Site, of: &Of, line: &Line) -> Result<Value> {
       Ok(json!(Page { session: info.id.clone(), rows, first: false }))
     }
     What::Context { part } => {
-      let parts = log(site, info)?.sent(*top)?.into_iter().enumerate();
-      Ok(json!(parts.filter(|(n, _)| part.is_none_or(|part| part == *n)).map(|(_, (name, text))| Part { name, size: text.len() as u64, head: first(&text, 120), text: if part.is_some() { text } else { String::new() } }).collect::<Vec<_>>()))
+      let log = log(site, info)?;
+      let mut parts = log.sent(*top)?;
+      if !parts.is_empty() && let Some(born) = log.born(*top)? {
+        parts.insert(0, ("furb".to_owned(), log.text(born.text(2))?));
+      }
+      Ok(json!(parts.into_iter().enumerate().filter(|(n, _)| part.is_none_or(|part| part == *n)).map(|(_, (name, text))| Part { name, size: text.len() as u64, head: first(&text, 120), text: if part.is_some() { text } else { String::new() } }).collect::<Vec<_>>()))
     }
     What::Look { kit, name, words } => site.look(info, cwd, kit, name, words),
     What::Models => Ok(json!(site.models(info))),
