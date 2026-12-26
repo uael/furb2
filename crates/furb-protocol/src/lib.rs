@@ -394,6 +394,9 @@ pub struct Stands {
   /// Why it is halted, or on what it waits.
   #[serde(default, skip_serializing_if = "String::is_empty")]
   pub why: String,
+  /// The session on whose answer it waits, as it named that one.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub on: String,
   /// When it goes on by itself, while a reply of it waits for that, as for the limit of an account.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub until: Option<f64>,
@@ -468,8 +471,11 @@ pub struct State {
 pub struct Spoken {
   /// Who.
   pub who: String,
-  /// The words.
+  /// The words, or their first line in what a session said last.
   pub text: String,
+  /// The last 300 characters of these, where that is more: a question often stands at the end.
+  #[serde(default, skip_serializing_if = "String::is_empty")]
+  pub ends: String,
   /// When.
   pub at: f64,
   /// The id of the session in which he said it, where that is not told beside it.

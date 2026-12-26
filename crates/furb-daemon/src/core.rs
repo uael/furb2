@@ -241,7 +241,7 @@ impl Session {
 
   fn stands(&self) -> Stands {
     let stand = &self.stand;
-    let (mut does, mut why, mut until) = (stand.does(), String::new(), None);
+    let (mut does, mut why, mut on, mut until) = (stand.does(), String::new(), String::new(), None);
     if let Phase::Halted { why: halted, .. } | Phase::Apart { why: halted, .. } = &self.phase {
       (does, why) = (Does::Halted, halted.clone());
     } else if let Some(part) = self.plays {
@@ -251,13 +251,14 @@ impl Session {
       does = Does::Works;
     } else if self.info.ended {
       does = Does::Ended;
-    } else if does == Does::Waits {
-      why = stand.waits().map_or_default(|(row, one)| if one.text.is_empty() { format!("{}{row}", one.kind) } else { head(&one.text, 200) });
+    } else if does == Does::Waits && let Some((row, one)) = stand.waits() {
+      why = if one.text.is_empty() { format!("{}{row}", one.kind) } else { head(&one.text, 200) };
+      on.clone_from(&one.to);
     } else if does == Does::Works && let Some(one) = self.stuck.values().next() {
       (why, until) = (one.why.clone(), one.until);
     }
     Stands {
-      id: self.info.id.clone(), name: self.info.name.clone(), project: self.info.project.clone(), folder: self.info.folder.clone(), top: self.top.clone(), by: self.info.by.clone(), does, why, until, since: stand.since, born: self.info.born, last: stand.last,
+      id: self.info.id.clone(), name: self.info.name.clone(), project: self.info.project.clone(), folder: self.info.folder.clone(), top: self.top.clone(), by: self.info.by.clone(), does, why, on, until, since: stand.since, born: self.info.born, last: stand.last,
       first: stand.first.clone(), said: stand.said.clone(), question: stand.open.values().find(|one| one.asks_people()).map_or_default(|one| one.text.clone()),
       model: if stand.model.is_empty() { self.info.model.clone() } else { stand.model.clone() }, used: stand.used, cached: stand.cached, written: stand.written, lasts: stand.lasts, window: stand.window, cost: stand.cost,
     }

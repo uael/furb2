@@ -251,7 +251,11 @@ impl Stand {
     }
   }
 
-  fn speaks(&mut self, who: &str, text: &str, at: f64) { self.said = Some(Spoken { who: who.to_owned(), text: line(text, 200), at, session: String::new() }); }
+  fn speaks(&mut self, who: &str, text: &str, at: f64) {
+    let (all, first) = (text.trim(), line(text, 200));
+    let ends = if all == first { "" } else { all.char_indices().rev().nth(299).map_or(all, |(from, _)| all.split_at(from).1) };
+    self.said = Some(Spoken { who: who.to_owned(), ends: ends.to_owned(), text: first, at, session: String::new() });
+  }
 
   /// Keeps how long a command took, for the next one of the same words.
   fn takes(&mut self, text: String, seconds: f64) {

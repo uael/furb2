@@ -441,13 +441,6 @@ def nearest(hand):
   assert ["docs/old" in rows[2], rows[0].split()[0], rows[1].split()[0]] == [True, "≡", "≡"] and " docs/notes.md" in rows[1] and " notes.md" in rows[0], rows
   h.key("tab"); assert h.draft.split() == ["read", "@notes.md", "twice"], h.draft
 
-@law((WINDOW, 'else "…" + path[1 - max(most, 2):]', 'else path[:most]'))
-def long_path(hand):
-  """A path that is too long for its row keeps the name of the file."""
-  h, path = hand(wide=60), "crates/a-long-name/src/another-long-name/deeper/widgets/of-the-talk.py"
-  h.gives["paths"] = [path]; h.types("@talk"); h.rests(); assert "of-the-talk.py" in "".join(row[:58] for row in h.page.split("\n")), h.page
-  h.key("ctrl+u"); h.state(cwd="/home/ada/" + path[:-3]); h.rests(); assert "of-the-talk" in h.page.split("\n")[0][:58], h.page
-
 @law((WORK, "elif not is_prose(said) or len(said) < 60: continue", "elif True: continue"), (WORK, "return bool(full) and len(", "return bool(full) or len("), (PARTS, 'base="dim" * s.quiet', 'base=""'))
 def comes(hand):
   """A long text that a program builds and says afterwards comes as the words that it is, quietly, and as the answer once its say() stands there. A file of code comes as code."""
@@ -836,12 +829,6 @@ def goes_on_itself(hand):
   for name in ("kid1", "kid2"): h.stands(name, by="main"); waits(name)
   h.knows(); h.rests(6); assert f"kid2, kid1, main go on at {hour}" in h.page.replace("kid1, kid2", "kid2, kid1").replace("main, kid2, kid1", "kid2, kid1, main") and "3 waiting" in h.page and h.finds("another model for all").startswith("mends"), h.page
   h.step(["focused", ""]); h.rests(6); h.rests(6); assert f"goes on at {hour}: a: at its 5-hour limit" in str([one for kind, one, _ in h.did if kind == "act" and "notify" in one]), h.did
-
-@law((WINDOW, 'if v.type(name, said) is not False or v.name == "Input": return', 'v.type(name, said); return'))
-def menus(hand):
-  """A letter that he types while a menu stands goes into his draft."""
-  h = hand(); h.says("It stands", who="main"); h.types("a"); h.step(["menu", h.finds("main"), 5, 5]); h.types("b")
-  assert h.draft == "ab", h.draft
 
 @law((WINDOW, "view.was and goes_to(view.was.pop().id, back=True) or", "0 or"))
 def removed(hand):

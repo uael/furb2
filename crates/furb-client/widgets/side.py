@@ -66,8 +66,21 @@ def held_back(s):
   if wait > 0: again(wait)
   return wait <= 0
 def cannot(s): return held_back(s) and not s.get("until")  # what goes on by itself at an hour needs nobody
-def asks_now(s): return asks_him(s) and not cannot(s)  # also while it works on or is paused
-def needs(s): return asks_him(s) or cannot(s)
+@functools.lru_cache(99)
+def question_in(said):
+  """The last sentence of a text that ends with a question mark."""
+  return next(reversed(re.findall(r"(?:(?![.!?:]\s|\n).)+\?(?=[\s)*_\"”]|$)", said)), "").strip()
+def asks_what(s):
+  """What it asks him: a question to people, or one in its last words, which stands until somebody writes there."""
+  said = s.get("said") or {}
+  if asks_him(s) or s["does"] != "rests" or "@" not in s["by"][:1] or said.get("who", "@")[:1] == "@": return asks_him(s) and s["question"]
+  return question_in(said.get("ends") or said["text"])
+def asks_now(s): return bool(asks_what(s)) and not cannot(s)  # also while it works on or is paused
+def needs(s): return asks_now(s) or cannot(s)
+def waits_on(s):
+  """The name of the session for whose answer it waits."""
+  on_ = s.get("on", "") if s.get("does") == "waits" else ""
+  return next((called(one_) for one_ in stands.values() if one_["id"] == on_), on_)
 def busy(s): return does(s) in ("works", "opens", "waits")
 def sign(s):
   """How a session stands, as one sign. That of the one in view turns, and any other holds still: ten that turn are nothing to read beside."""
@@ -80,7 +93,8 @@ def sign(s):
 def doing(s):
   """What a session does, in a few words."""
   if s["does"] == "opens": return f"opens {s.get('why', '')}"
-  if asks_now(s): return "paused: " * (s["does"] == "paused") + short(unmarked(s["question"]), 60)
+  if asks_now(s): return "paused: " * (s["does"] == "paused") + short(unmarked(asks_what(s)), 60)
+  if waits_on(s): return f"waits for {waits_on(s)}"
   if held_back(s) and not cannot(s): return f"until {clock(s['until'])}"
   return s["does"] if s["does"] in ("paused", "ended") else short(bared(s.get("why", "")), 60) if cannot(s) or s["does"] == "waits" else ""
 QUIET = 1200  # seconds with no row, from which on what works has a mark
@@ -94,7 +108,8 @@ def aged(s):
 def alive(): return [s for s in stands.values() if awake(s) and (asks_him(s) or s["does"] != "paused")]
 def counted(those):
   """How many ask him, work and are held, for the head of a list. One that waits for its own command works, since he has nothing to do there."""
-  asks_, new, those = sum(map(asks_now, those)), sum(map(unread, those)), [s for s in those if not asks_now(s)]
+  asks_, those = sum(map(asks_now, those)), [s for s in those if not asks_now(s)]
+  new = sum(map(unread, those))
   some = lambda *of: sum(s["does"] in of for s in those)
   stuck_, held_ = sum(map(cannot, those)), some("paused")
   late_ = sum(map(held_back, those)) - stuck_

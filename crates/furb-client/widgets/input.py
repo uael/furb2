@@ -655,7 +655,7 @@ def stretch():
 def standing(below):
   """In one word how the agent stands, and since when."""
   s, (begun, end, how) = view.talk.state, stretch()
-  does, why = s.get("does", "rests"), short(bared(s.get("why", "")), max(24, me.width // 3))
+  does, why = s.get("does", "rests"), waits_on(s) or short(bared(s.get("why", "")), max(24, me.width // 3))
   ago = lambda at: (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")
   if view.id and not me.linked: again(1 - me.now % 1); return [("Gone", "warn"), ago(me.since)]
   if does == "opens": return [*shine("Opening"), ("  its past plays again" + f": {why}" * bool(why), "dim")]  # which share of it, so no time stands beside it
@@ -672,7 +672,7 @@ def standing(below):
     again(60 - over_ % 60)
     return [(how, "warn" if how == "Failed" else "dim"), (f" {seconds(int(over_)).split(' ')[0]} ago" if over_ >= 60 else f" {'in' if how == 'Done' else 'after'} {seconds(end - begun)}" if end - begun >= 1 else "", "faint")]
   again(1 - me.now % 1)
-  if own_ := [b for b in running() if b.kind == "bash" and b.by]: why = worded(own_[-1], max(24, me.width // 3)).partition(" ")[2]
+  if (own_ := [b for b in running() if b.kind == "bash" and b.by]) and not waits_on(s): why = worded(own_[-1], max(24, me.width // 3)).partition(" ")[2]
   if does == "waits": return [("Paused", "warn") if s.get("held") else ("Waiting", "dim"), ago(begun), (f"  {'' if s.get('held') else 'for '}{why}" if why else "", "dim")]
   writes_ = [a for a in running() if a.kind == "reply" and a.wrote is None]
   if dry := next((a for a in writes_ if a.runs.get("stuck")), None): return [("Waiting" if dry.runs["stuck"].get("until") else "Stuck", "warn"), ago(dry_since(dry)), "  ", *held_up(dry.runs["stuck"], False)]

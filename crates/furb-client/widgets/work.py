@@ -402,7 +402,7 @@ def asked_of(those):
   def one_(who):
     s = next((s for s in stands.values() if s["name"] == who), {"does": ""})
     holds_ = {"asks": "asks", "waits": "waits for", "halted": "is stuck:", "paused": "is"}.get(s["does"])
-    return who.replace("@people", "you") + (f", which {holds_} {doing(s)}" if holds_ and doing(s) else "")
+    return who.replace("@people", "you") + (f", which {holds_} {doing(s).removeprefix('waits for ')}" if holds_ and doing(s) else "")
   return ", ".join(dict.fromkeys(one_(str(b.words[0])) for b in those))
 def because(a):
   """What made the model be asked for this program, and what was still open then."""
