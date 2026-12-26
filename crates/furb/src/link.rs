@@ -79,10 +79,11 @@ impl Link {
       loop {
         let come = self.comes.1.recv_timeout(TICK);
         heard |= matches!(come, Ok(Comes::Told(_)));
-        let next = match come {
+        let mut next = Vec::new();
+        match come {
           Ok(Comes::Gone) => break,
-          Ok(Comes::Typed(text)) if signs => vec![to(&line.session, What::Types { of: line.key.clone(), text })],
-          Ok(Comes::Typed(text)) => waits.typed(text.trim()).iter().map(|(of, what)| to(of, what.clone())).collect(),
+          Ok(Comes::Typed(text)) if signs => next.push(to(&line.session, What::Types { of: line.key.clone(), text })),
+          Ok(Comes::Typed(text)) => next.extend(waits.typed(text.trim()).map(|(of, what)| to(&of, what))),
           Ok(Comes::Told(told)) => match told {
             Told::Given { key, value } if key == line.key => return Ok(value),
             Told::Refused { key, why } if key == line.key => return Err(Fault(why)),
@@ -91,7 +92,7 @@ impl Link {
                 return Ok(json!(row));
               }
               waits.row = row;
-              vec![to(&line.session, What::Open { after: Some(row), most: 0 })]
+              next.push(to(&line.session, What::Open { after: Some(row), most: 0 }));
             }
             Told::Signs { key, open, says, asks } if key == line.key => {
               if !open.is_empty() {
@@ -103,26 +104,19 @@ impl Link {
                 tells(format!("{asks}:"));
                 self.types();
               }
-              Vec::new()
             }
-            Told::People(all) => {
-              waits.here = all.iter().any(|one| one.here);
-              Vec::new()
-            }
+            Told::People(all) => waits.here = all.iter().any(|one| one.here),
             Told::State(state) => {
               let behind = waits.stands(*state);
               if !waits.open.is_empty() && person && io::stdin().is_terminal() {
                 self.types();
               }
               // Each name counts as it does for the session that asks there.
-              behind.into_iter().map(|(by, key, session)| Line { key, session, by, what: What::Open { after: None, most: 0 }, from: None }).collect()
+              next.extend(behind.into_iter().map(|(by, key, session)| Line { key, session, by, what: What::Open { after: None, most: 0 }, from: None }));
             }
-            Told::Refused { key, .. } if waits.seen.contains(&key) => Vec::new(),
-            Told::Refused { why: text, .. } | Told::Notice(text) => {
-              tells(text);
-              Vec::new()
-            }
-            _ => Vec::new(),
+            Told::Refused { key, .. } if waits.seen.contains(&key) => {}
+            Told::Refused { why: text, .. } | Told::Notice(text) => tells(text),
+            _ => {}
           },
           Err(_) if restarts && at().is_none() => {
             drop(takes(&self.place.home.lock(), TICK)?);
@@ -132,11 +126,10 @@ impl Link {
           Err(_) if !heard => {
             tells("the daemon has not answered for 5 seconds. `furb restart` ends it and begins another, and nothing is lost");
             heard = true;
-            Vec::new()
           }
-          Err(_) if self.types || waits.here => Vec::new(),
-          Err(_) => waits.nobody(person)?.iter().map(|(of, what)| to(of, what.clone())).collect(),
-        };
+          Err(_) if self.types || waits.here => {}
+          Err(_) => next.extend(waits.nobody(person)?.into_iter().map(|(of, what)| to(&of, what))),
+        }
         waits.over()?;
         for line in next {
           drop(self.mouth.say(&line));

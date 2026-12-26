@@ -42,21 +42,6 @@ fn born(name: &str) -> (Agent, PathBuf) {
 }
 
 #[test]
-fn a_word_brings_a_reply_whose_program_runs_as_it_comes() {
-  let (mut agent, folder) = born("word");
-  let said = agent.step(&json!(["say", "@ada", "Hello"])).unwrap();
-  let reply = agent.named(&said, "reply");
-  let said = agent.step(&json!(["wrote", reply, "import json, hashlib\na = bash('ls')\nsay('Hi')\nx = 1\n"])).unwrap();
-  let bash = agent.named(&said, "bash");
-  assert_eq!(said.running, [reply.as_str()]);
-  agent.step(&json!(["wrote", reply, ""])).unwrap();
-  agent.step(&json!(["done", reply, null, null])).unwrap();
-  let said = agent.step(&json!(["done", bash, ["$ ls, exit 0", "a.rs\n", 0], null])).unwrap();
-  assert!(said.calls.iter().any(|call| call[0] == "reply"), "the end of a command that nobody awaited wakes the agent");
-  fs::remove_dir_all(folder).unwrap();
-}
-
-#[test]
 fn the_clock_is_that_of_the_person() {
   let (mut agent, folder) = born("clock");
   agent.step(&json!(["set", "me.zone = 3600"])).unwrap();

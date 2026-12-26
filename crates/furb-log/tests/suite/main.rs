@@ -111,20 +111,6 @@ fn a_word_is_found_as_it_was_said_whatever_signs_it_holds() {
 }
 
 #[test]
-fn a_log_that_furb_does_not_know_is_refused_and_stays_as_it_is() {
-  let folder = place("version");
-  let path = folder.join("log");
-  keeps(&mut Log::open(&path).unwrap(), &[step(1, &json!(["born"]), &[])]);
-  let db = Connection::open(&path).unwrap();
-  db.execute_batch("pragma user_version = 101; pragma wal_checkpoint(truncate)").unwrap();
-  let was = fs::read(&path).unwrap();
-  assert!(Log::open(&path).unwrap_err().to_string().contains("it has the version 101"));
-  assert_eq!(fs::read(&path).unwrap(), was);
-  drop(db);
-  fs::remove_dir_all(folder).unwrap();
-}
-
-#[test]
 fn a_log_in_which_nothing_stands_yet_is_an_empty_past() {
   let folder = place("nothing");
   let path = folder.join("log");

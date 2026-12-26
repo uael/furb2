@@ -578,8 +578,8 @@ impl Counts {
     let free: BTreeSet<&str> = engine.lines().filter_map(verb).collect();
     let (mut taken, mut broken) = (BTreeMap::<String, &String>::new(), BTreeMap::new());
     for (_, name, folder) in on {
-      // One that only draws, or only asks models, needs no code of an agent.
-      let bare = || folder.join("window.py").exists() || self.kits.get(name).is_some_and(|(_, kit)| kit.get("provider").is_some());
+      // One that only draws, asks models, or brings skills or a theme, needs no code of an agent. Any other setting is for code that is gone.
+      let bare = || ["window.py", "skills"].iter().any(|one| folder.join(one).exists()) || self.kits.get(name).is_some_and(|(_, kit)| kit.get("provider").or_else(|| kit.get("settings")?.get("theme")).is_some());
       let code = match there(fs::read_to_string(folder.join("agent.py"))) {
         Ok(Some(code)) => code,
         Ok(None) if bare() => continue,

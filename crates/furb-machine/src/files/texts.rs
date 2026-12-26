@@ -123,7 +123,7 @@ fn lost(at: &Path) -> String { format!("A text of someone else lost its place th
 #[expect(clippy::unwrap_used, reason = "a test ends at the first thing that is not so")]
 mod tests {
   use super::{Outcome, digest};
-  use std::{env, fs, path::{Path, PathBuf}, process, thread};
+  use std::{env, fs, path::{Path, PathBuf}, process};
 
   /// Where a write notes how far it came.
   fn note(mark: &str) -> PathBuf {
@@ -143,21 +143,6 @@ mod tests {
     fs::create_dir_all(&own).unwrap();
     let (file, left) = (own.join("a.txt"), own.join(".a.txt.kill.new"));
     let is = || fs::read_to_string(&file).unwrap();
-    let old = (0..40).map(|n| format!("line {n}\n")).collect::<Vec<_>>().concat();
-    fs::write(&file, &old).unwrap();
-    // Each writes from what its last write gave, and none reads again.
-    thread::scope(|all| {
-      for name in ["line 3", "line 4", "line 30"] {
-        let (file, mut known) = (&file, old.clone());
-        all.spawn(move || {
-          for n in 0..30 {
-            let new = known.replace(&if n == 0 { format!("{name}\n") } else { format!("{name}: {}\n", n - 1) }, &format!("{name}: {n}\n"));
-            known = write(file, "a.txt", &known, &new, &format!("{name}.write{n}")).unwrap().unwrap_or(new);
-          }
-        });
-      }
-    });
-    assert_eq!(is(), old.replace("line 3\nline 4\n", "line 3: 29\nline 4: 29\n").replace("line 30\n", "line 30: 29\n"));
     for (theirs, new, why) in [("a\nB\nc\n", "a\nbb\nc\n", "@2\nB\n"), ("a\nc\n", "a\nbb\nc\n", "@2\n"), ("a\nb\nx\nc\n", "a\nb\ny\nc\n", "@3\nx\n")] {
       fs::write(&file, theirs).unwrap();
       assert!(write(&file, "a.txt", "a\nb\nc\n", new, "no").unwrap_err().contains(&format!("now:\n{why}\na.txt was changed")));

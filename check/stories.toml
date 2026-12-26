@@ -672,12 +672,17 @@ see heard: Hi'''
 kit-torn = '''core real 7 | A kit whose code is gone or whose kit.toml is torn is named in one line with how it comes back, and the session goes on
 file ../h/kits/bad/kit.toml title = "Bad"\nabout = "It is torn"\n
 file ../h/kits/bad/agent.py def bad():\n  return "whole"\n
+file ../h/kits/dusk/kit.toml title = "Dusk"\nabout = "A theme"\n[settings.theme]\ntitle = "Dusk"\ntype = "table"\ndefault = { accent = "#ff8800" }\nabout = "Its colors"\n
+file ../h/kits/crafts/kit.toml title = "Crafts"\nabout = "Skills"\n
+file ../h/kits/crafts/skills/knots/SKILL.md ---\nname: knots\ndescription: How to tie one\n---\nOver and under.\n
 open 200x42
 send Hi
 see/20 heard: Hi
 $ mv ../h/kits/bad/agent.py ../kept
 window 1
 see/9 the kit bad is off, since its agent.py is gone. It is on again once that is back
+gone the kit dusk is off
+gone the kit crafts is off
 $ mv ../kept ../h/kits/bad/agent.py
 window 1
 gone/9 the kit bad is off
