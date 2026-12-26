@@ -557,8 +557,15 @@ file ../h/kits/bad/agent.py 1/0\n
 say Hi
 see heard: Hi
 $ furb run main 'print(await kit("bad"))'; true
-see ZeroDivisionError
+see the kit bad is off: File "bad", line 1, in <module>: ZeroDivisionError: division by zero
 gone bad is on'''
+kit-row = '''core real 5 | The row of a kit that is off says first which kit, the line and the kind of its fault, and the way there comes behind
+file ../h/kits/bad/kit.toml title = "Bad"\nabout = "It fails"\ndefault = true\n
+file ../h/kits/bad/agent.py x = 1\ndef broken(:\n
+open 140x42
+send Hi
+see heard: Hi
+see the kit bad is off: File "bad", line 2: SyntaxError'''
 skill-broken = '''engine real 9 | A skill that is broken says so when it is turned on, with its file and what is wrong
 file .agents/skills/bad/SKILL.md ---\nname: [\n
 say $bad Hello
@@ -1182,6 +1189,13 @@ see it stands 77000
 see both are 42
 gone NameError
 holds cat b.txt'''
+newer-torn = '''engine real 7 | When a newer engine cannot take the state of a session, the session goes on by the one before with all that it had, and says so
+$ mkdir ../furb ../h2; cp -R $R/kits $R/crates $R/interpreter ../furb; cp ../h/furb.toml ../h2
+file go.sh export FURB_HOME=$(cd ../h2; pwd) FURB_ROOT=$(cd ../furb; pwd)\ntext=$FURB_ROOT/crates/furb-agent/text/engine.min.py\nfurb begin one; furb say one Hello; sleep 2\nfurb run one 'kept = 41'\nprintf '\ndef unpack(*_): raise ValueError("torn state")\n' >> $text\nsleep 3\nfurb run one 'forget([], "all of it")'\nsleep 3\nfurb run one 'print("kept is", kept + 1)'\nfurb ask one "Still there?"\nsleep 1; furb log one\n
+$ sh go.sh 2>&1
+see kept is 42
+see heard: Still there?
+see torn state'''
 whole = '''dx real 9 | A file that an agent writes is the old one or the new one at each moment, also when furb is killed
 run for n in range(80): await write("big", str(n % 10) * 3_000_000)
 holds/20 test -s big
@@ -3261,7 +3275,7 @@ $ cp ../h/furb.toml ../whole && printf 'quiet = 5\n[kits' > ../h/furb.toml
 $ furb run one "print('is', next(s['value'] for s in (await call('furb', {'do': 'settings', 'in': ''}))['keys'] if s['key'] == 'quiet'))"
 see is 77
 do {"do": "settings"}
-see goes on until it can be read
+see All else in the file counts as it did before
 $ : > ../h/furb.toml
 $ furb run one "print('is', next(s['value'] for s in (await call('furb', {'do': 'settings', 'in': ''}))['keys'] if s['key'] == 'quiet'))"
 see is 77
@@ -3272,6 +3286,16 @@ $ cp ../whole ../h/furb.toml
 do {"do": "set", "name": "quiet", "value": null, "place": "person"}
 $ furb run one "print('is', next(s['value'] for s in (await call('furb', {'do': 'settings', 'in': ''}))['keys'] if s['key'] == 'quiet'))"
 see is 1200'''
+torn-line = '''core real 9 | One wrong quote in his settings leaves his model as it was, so his next word is answered, and the row that he reads names the file and the line
+open 140x42
+send Hi
+see heard: Hi
+$ printf '\n[kits.choose]\nlead = "20\n' >> ../h/furb.toml
+window 1
+see All else in the file counts
+send Still there?
+see heard: Still there?
+gone log in'''
 no-key = '''core real 9 | A refusal of a wrong value shows no key that stands in it, and a value that cannot work is refused where it is written
 run key = "sk-" + "hidden"\nfor name, value in (("kits.models.accounts", key), ("kits.models.accounts", [{"name": "a", "of": "claude", "token": key}]), ("memory", -5), ("memory", key * 3)):\n  try: print("TAKEN", await call("furb", {"do": "set", "name": name, "value": value, "place": "person"}))\n  except Exception as x: print(x)
 see kits.models.accounts takes list of tables, and not a text

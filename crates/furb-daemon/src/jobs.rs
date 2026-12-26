@@ -1,13 +1,13 @@
 //! What a session has running outside: commands, replies and files. Each has a thread that waits for it and says what comes of it.
 
-use crate::{core::Happened, site::{Info, Site}, work::Came};
+use crate::{pool::held, core::Happened, site::{Info, Site}, work::Came};
 use compio::{runtime::Runtime, time::sleep};
 use furb_log::{Entry, Log, Result, row_of};
 use furb_machine::{Fault, files::{self, there}, job::{self, End, How, Output, Spec, Supervisor, Tail}};
 use furb_protocol::{Stuck, Told};
 use futures_util::{FutureExt as _, pin_mut, select};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, fs, io, mem, path::{Path, PathBuf}, sync::{Arc, PoisonError, mpsc::Sender}, thread, time::Duration};
+use std::{collections::BTreeSet, fs, io, mem, path::{Path, PathBuf}, sync::{Arc, mpsc::Sender}, thread, time::Duration};
 
 /// One call at work.
 pub(crate) struct Job {
@@ -46,7 +46,7 @@ pub(crate) fn stop(site: &Site, id: &str, name: &str, anew: Option<&str>) -> io:
   if !name.starts_with("bash") && !name.starts_with("reply") {
     return Ok(());
   }
-  let (folder, _alone) = (place(site, id, name), site.jobs.lock().unwrap_or_else(PoisonError::into_inner));
+  let (folder, _alone) = (place(site, id, name), held(&site.jobs));
   job::make(&folder, &Spec { program: vec!["true".to_owned()], cwd: site.home.0.clone(), env: Vec::new(), timeout: None, memory: None, apart: false, tells: Vec::new() }, &[])?;
   match anew {
     Some(model) => fs::write(folder.join(ANEW), model)?,
@@ -205,7 +205,7 @@ impl Job {
         }
         return Ok(Some((used, if why.is_empty() { Value::Null } else { Value::String(why) })));
       }
-      let alone = self.site.jobs.lock().unwrap_or_else(PoisonError::into_inner);
+      let alone = held(&self.site.jobs);
       let anew = fs::read_to_string(folder.join(ANEW)).ok();
       let stopped = end.is_some_and(|end| end.how == How::Stopped);
       if at > 0 || stopped && anew.is_none() || tries == TRIES {

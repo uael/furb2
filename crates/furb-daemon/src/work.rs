@@ -31,7 +31,9 @@ impl Came {
   pub(crate) fn new(said: Value) -> Self { Self { key: None, said: if let Value::Array(said) = said { said } else { vec![said] } } }
   pub(crate) fn keyed(key: String, said: Value) -> Self { Self { key: Some(key), ..Self::new(said) } }
   /// A word of furb that the agent reads with its next reply, and that wakes it for none.
-  pub(crate) fn tells(text: &str) -> Self { Self::new(json!(["set", format!("tell('furb', {})", json!(text))])) }
+  pub(crate) fn tells(text: &str) -> Self { Self::set(format!("tell('furb', {})", json!(text))) }
+  /// A line of furb that runs in the agent.
+  pub(crate) fn set(code: impl Into<Value>) -> Self { Self::new(Value::Array(vec!["set".into(), code.into()])) }
   pub(crate) fn kind(&self) -> &str { self.said.first().and_then(Value::as_str).unwrap_or_default() }
   pub(crate) fn text(&self, at: usize) -> &str { self.said.get(at).and_then(Value::as_str).unwrap_or_default() }
 }
@@ -110,7 +112,7 @@ fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeq
     None => open(on, gives, queue)?,
   };
   let (mut steps, mut stand, mut taken) = (Vec::<Step>::new(), gives.stand.clone(), Vec::new());
-  let mut told = String::new();
+  let (mut told, mut before) = (String::new(), None);
   // One that is born now hears it at its next step, since nothing can come before `born`.
   if (body.version != site.version() || stand.zone != zone(now)) && body.log.last()? > 0 {
     body.version = site.version();
@@ -137,13 +139,14 @@ fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeq
     if came.kind() == "done" && came.text(1).starts_with("reply") && told != came.text(1) && let Some(set) = came.said.get(2).and_then(used) {
       came.text(1).clone_into(&mut told);
       queue.push_front(came);
-      queue.push_front(Came::new(json!(["set", set])));
+      queue.push_front(Came::set(set));
       continue;
     }
     taken.push(came.clone());
     let row = stand.row + 1;
     body.now = now.max(body.now);
     if came.kind() == "born" {
+      before = Some((steps.len(), stand.clone()));
       body.sandbox = fresh(site, &body.log, &came.said)?;
       (body.born, body.spent, body.opened) = (row, 0, 0);
     }
@@ -153,13 +156,25 @@ fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeq
       Err(why) => {
         // What held so far holds. The Python is taken from there, and hears why this event has no place.
         taken.pop();
+        // An engine that cannot take what the agent had leaves him in the memory of before, where his past is cut already.
+        let stays = before.take().filter(|_| came.kind() == "begin" && came.said.len() > 1);
+        if let Some((many, was)) = &stays {
+          steps.truncate(*many);
+          stand.clone_from(was);
+          stand.loaded.clone_from(&gives.stand.loaded);
+        }
         commit(&mut body, gives, &mut steps, &stand, &mut taken)?;
         let why = why.to_string();
         if came.key.as_deref() == Some("blamed") {
           return Err(Fault(format!("it cannot hear {}: {why}", came.kind())));
         }
         body = opened(on, body.log)?;
-        blame(&came, &stand, &why, queue);
+        if stays.is_some() {
+          queue.push_front(Came::tells(&format!("You go on in the memory of before, with all that you had, since you could not begin anew: {why}")));
+          queue.push_front(Came::set("me.anew = False"));
+        } else {
+          blame(&came, &stand, &why, queue);
+        }
         continue;
       }
     };
@@ -260,7 +275,7 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
           Ok(load) => {
             stand.kits.insert(call.text(1).to_owned());
             stand.loaded.insert(call.text(1).to_owned(), load.mark());
-            next.push(Came::new(json!(["set", load.whole()])));
+            next.push(Came::set(load.whole()));
             json!(["done", name, format!("{} is on", call.text(1)), null])
           }
           Err(why) => json!(["done", name, null, why.0]),
@@ -269,7 +284,7 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
       }
       "write" if call.text(1).starts_with("furb://__main__/") => {
         let (path, text) = (json!(call.text(1)), json!(call.text(2)));
-        next.extend([Came::new(json!(["set", format!("define({path}, {text}, names)")])), Came::new(json!(["done", name, [path, text], null]))]);
+        next.extend([Came::set(format!("define({path}, {text}, names)")), Came::new(json!(["done", name, [path, text], null]))]);
       }
       "begin" => {
         let state: Vec<Value> = call.said.iter().skip(1).cloned().chain([stand.past.into()]).collect();
@@ -286,15 +301,17 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
 /// it gets no newer text of what furb brings, which was made for the newer ones: all of them come together as it begins anew.
 fn loads(site: &Site, info: &Info, stand: &mut Stand, now: f64, old: bool) -> Vec<Came> {
   let (on, model) = site.kits_on(info, &stand.kits);
-  let gone: Vec<String> = stand.loaded.keys().filter(|name| on.iter().all(|one| one.name != **name)).cloned().collect();
   let zone = zone(now);
-  let mut all: Vec<Came> = (mem::replace(&mut stand.zone, zone) != zone).then(|| Came::new(json!(["set", format!("me.zone = {zone}")]))).into_iter().collect();
-  all.extend(gone.iter().map(|name| Came::new(json!(["set", format!("load({})", json!(name))]))));
-  stand.loaded.retain(|name, _| !gone.contains(name));
+  let mut all: Vec<Came> = (mem::replace(&mut stand.zone, zone) != zone).then(|| Came::set(format!("me.zone = {zone}"))).into_iter().collect();
+  stand.loaded.retain(|name, _| {
+    let stays = on.iter().any(|one| one.name == *name);
+    all.extend((!stays).then(|| Came::set(format!("load({})", json!(name)))));
+    stays
+  });
   // One that nobody gave a model of its own follows the setting.
   if !model.is_empty() && model != stand.chosen {
     if stand.model == stand.chosen {
-      all.push(Came::new(json!(["set", format!("me.model = {}", json!(model))])));
+      all.push(Came::set(format!("me.model = {}", json!(model))));
     }
     stand.chosen = model;
   }
@@ -307,7 +324,7 @@ fn loads(site: &Site, info: &Info, stand: &mut Stand, now: f64, old: bool) -> Ve
       }
       _ => Some(one.whole()),
     };
-    all.extend(line.map(|line| Came::new(json!(["set", line]))));
+    all.extend(line.map(Came::set));
     stand.loaded.insert(one.name, [code, settings]);
   }
   all
@@ -324,7 +341,7 @@ fn beginning((site, info, now): (&Site, &Info, f64), log: &Log, stand: &mut Stan
   let mut held = kits.iter().map(|kit| log.keep(kit.text(1))).collect::<Result<Vec<_>>>()?;
   // The kits stand in the snapshot, which all that begin with the same ones share. One that fails there comes by itself, so its fault is told.
   if fresh(site, log, &born(&held)).is_ok() { kits.clear() } else { held.clear() }
-  let mut all = vec![Came::new(Value::Array(born(&held))), Came::new(json!(["set", format!("me.name, me.model, me.cwd, me.zone = {}, {}, {}, {}", json!(info.name), json!(info.model), json!(info.folder), stand.zone)]))];
+  let mut all = vec![Came::new(Value::Array(born(&held))), Came::set(format!("me.name, me.model, me.cwd, me.zone = {}, {}, {}, {}", json!(info.name), json!(info.model), json!(info.folder), stand.zone))];
   all.extend(sets.into_iter().chain(kits));
   all.push(Came::new(json!(["begin"].into_iter().map(Value::from).chain(state.iter().cloned()).collect::<Vec<_>>())));
   Ok(all)
@@ -334,7 +351,7 @@ fn beginning((site, info, now): (&Site, &Info, f64), log: &Log, stand: &mut Stan
 fn blame(came: &Came, stand: &Stand, why: &str, queue: &mut VecDeque<Came>) {
   let program = |name: &str| furb_log::row_of(name).and_then(|row| stand.open.get(&row)).map(|open| open.by.clone());
   let (what, stops) = match came.kind() {
-    "set" => (came.text(1).strip_prefix("load(\"").and_then(|kit| kit.split_once('"')).map_or_else(|| "furb could not put something in place".to_owned(), |(kit, _)| format!("the kit {kit} is off, since it could not be loaded")), None),
+    "set" => (came.text(1).strip_prefix("load(\"").and_then(|kit| kit.split_once('"')).map_or_else(|| "furb could not put something in place".to_owned(), |(kit, _)| format!("the kit {kit} is off")), None),
     "wrote" => (format!("{} was stopped", came.text(1)), Some(came.text(1).to_owned())),
     "done" => (format!("the end of {} could not be heard", came.text(1)), Some(program(came.text(1)).unwrap_or_default())),
     kind => (format!("furb could not hear {kind}"), Some(String::new())),
@@ -484,7 +501,7 @@ fn opens(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<
     for (row, open) in stand.open.iter().rev() {
       queue.push_front(Came::new(json!(["done", format!("{}{row}", open.kind), null, format!("it runs in {} alone, of which you are a copy", stand.name)])));
     }
-    queue.push_front(Came::new(json!(["set", format!("me.name, me.model = {}, {}", json!(info.name), json!(if info.model.is_empty() { &stand.model } else { &info.model }))])));
+    queue.push_front(Came::set(format!("me.name, me.model = {}, {}", json!(info.name), json!(if info.model.is_empty() { &stand.model } else { &info.model }))));
     gives.stand = Stand { name: info.name.clone(), was: Vec::new(), first: String::new(), said: None, spoke: Default::default(), ..stand };
     return Ok(body);
   }

@@ -1,11 +1,11 @@
 //! What a kit does outside of any agent: its functions in `look.py`, its program for a window, and the models that its program knows.
 
-use crate::{core::Own, settings::{Joined, secret}, site::{Info, Site}};
+use crate::{pool::held, core::Own, settings::{Joined, secret}, site::{Info, Site}};
 use furb_machine::{Fault, Result, now};
 use furb_protocol::{Account, Kit, Model};
 use rustix::process::{Pid, Signal, kill_process_group};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, fs, io::{Read, Write as _}, os::unix::process::CommandExt as _, path::Path, process::{Command, Stdio}, sync::{PoisonError, mpsc::{self, Receiver}}, thread, time::{Duration, Instant}};
+use std::{collections::{BTreeMap, BTreeSet}, fs, io::{Read, Write as _}, os::unix::process::CommandExt as _, path::Path, process::{Command, Stdio}, sync::{mpsc::{self, Receiver}}, thread, time::{Duration, Instant}};
 
 /// Calls a function of the `look.py` in a folder. What this prints itself goes before the last line, so it does no harm.
 const LOOK: &str = "import json, sys; folder, name, words = json.load(sys.stdin); sys.path.insert(0, folder); import look; print('\\n' + json.dumps(getattr(look, name)(*words)))";
@@ -133,19 +133,19 @@ impl Site {
   }
 
   /// What the programs that ask models offered last, without a wait: nothing when nobody asked them yet.
-  pub(crate) fn offered(&self) -> Offers { self.offers.lock().unwrap_or_else(PoisonError::into_inner).clone().map_or_default(|(.., offers)| offers) }
+  pub(crate) fn offered(&self) -> Offers { held(&self.offers).clone().map_or_default(|(.., offers)| offers) }
 
   /// What the programs that ask models offered last. Who asks before they answered for the settings of now waits for them.
   pub(crate) fn offers(&self) -> Offers {
-    let kept = self.offers.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let kept = held(&self.offers).clone();
     kept.filter(|(_, version, _)| *version == self.version()).map_or_else(|| self.renewed(0.0), |(.., offers)| offers)
   }
 
   /// Asks them again, unless they answered within so many seconds. Those who come at one moment wait for one answer.
   pub(crate) fn renewed(&self, within: f64) -> Offers {
     let come = now() - within;
-    let _one = self.asking.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some((_, _, offers)) = self.offers.lock().unwrap_or_else(PoisonError::into_inner).clone().filter(|(at, version, _)| *at >= come && *version == self.version()) {
+    let _one = held(&self.asking);
+    if let Some((_, _, offers)) = held(&self.offers).clone().filter(|(at, version, _)| *at >= come && *version == self.version()) {
       return offers;
     }
     let (at, version, counts) = (now(), self.version(), self.counts(&Info::default()));
@@ -169,7 +169,7 @@ impl Site {
         Err(why) => all.accounts.push(Account { name: name.clone(), kit: name.clone(), why: why.0, ..Account::default() }),
       }
     }
-    *self.offers.lock().unwrap_or_else(PoisonError::into_inner) = Some((at, version, all.clone()));
+    *held(&self.offers) = Some((at, version, all.clone()));
     all
   }
 }

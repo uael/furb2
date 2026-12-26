@@ -1,17 +1,17 @@
 //! A sign-in at a provider. The program of a kit does it, as `kits/PROVIDER.md` says, and nothing that the person types stays here.
 
-use crate::{core::{Happened, Whom}, looks, site::{Info, Site}};
+use crate::{pool::held, core::{Happened, Whom}, looks, site::{Info, Site}};
 use furb_machine::{Fault, Result};
 use furb_protocol::{Scope, Told};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, io::{BufRead as _, BufReader, Write as _}, process::{ChildStdin, Command, Stdio}, sync::{Mutex, MutexGuard, PoisonError}};
+use std::{collections::BTreeMap, io::{BufRead as _, BufReader, Write as _}, process::{ChildStdin, Command, Stdio}, sync::{Mutex, MutexGuard}};
 
 /// The sign-ins that run, by the face and the key that began them. One whose stdin closes gives up.
 #[derive(Default)]
 pub(crate) struct Logins(Mutex<BTreeMap<(u64, String), ChildStdin>>);
 
 impl Logins {
-  fn open(&self) -> MutexGuard<'_, BTreeMap<(u64, String), ChildStdin>> { self.0.lock().unwrap_or_else(PoisonError::into_inner) }
+  fn open(&self) -> MutexGuard<'_, BTreeMap<(u64, String), ChildStdin>> { held(&self.0) }
 
   /// Signs in to its end, and tells the face each step.
   pub(crate) fn runs(&self, site: &Site, of: &(u64, String), account: (&str, &str), say: &impl Fn(Happened)) {

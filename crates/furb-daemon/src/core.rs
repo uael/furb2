@@ -637,7 +637,7 @@ impl Core {
     }
     let (from, to) = (json!(from), json!(to));
     for id in all {
-      self.comes(&id, Came::new(json!(["set", format!("if f'{{me.cwd}}/'.startswith({from} + '/'): me.cwd = {to} + me.cwd[len({from}):]")])));
+      self.comes(&id, Came::set(format!("if f'{{me.cwd}}/'.startswith({from} + '/'): me.cwd = {to} + me.cwd[len({from}):]")));
       self.show(&id);
     }
   }

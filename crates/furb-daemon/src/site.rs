@@ -1,6 +1,6 @@
 //! What all sessions of a person share: his folders, the texts of furb, his kits, and the index of his sessions.
 
-use crate::{core::{Limits, Own, Watched, Wrong}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
+use crate::{pool::held, core::{Limits, Own, Watched, Wrong}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
 use furb_agent::Interpreter;
 use furb_log::{Entry, Log};
 use furb_machine::{Fault, Result, files::{self, Places, digest, there}, job::{self, Supervisor}};
@@ -8,7 +8,7 @@ use furb_protocol::{Home, May, Model, Setting};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, env, fs, os::unix::fs::{DirEntryExt as _, MetadataExt as _}, mem, path::{Path, PathBuf}, process::Command, sync::{Mutex, MutexGuard, OnceLock, PoisonError, atomic::{AtomicU8, AtomicU64, Ordering}}, time::{Duration, SystemTime}};
+use std::{collections::{BTreeMap, BTreeSet}, env, fs, os::unix::fs::{DirEntryExt as _, MetadataExt as _}, mem, path::{Path, PathBuf}, process::Command, sync::{Mutex, MutexGuard, OnceLock, atomic::{AtomicU8, AtomicU64, Ordering}}, time::{Duration, SystemTime}};
 use trash::Error;
 #[cfg(not(target_os = "macos"))]
 use trash::delete;
@@ -156,10 +156,10 @@ impl Site {
     Log::open(&spare)?.follow(&log)
   }
   /// What went wrong with furb itself since its start.
-  pub(crate) fn faults(&self) -> Vec<String> { self.faults.lock().unwrap_or_else(PoisonError::into_inner).0.clone() }
+  pub(crate) fn faults(&self) -> Vec<String> { held(&self.faults).0.clone() }
   /// Tells people that something of furb itself went wrong.
   pub(crate) fn tells(&self, fault: String) {
-    let mut faults = self.faults.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut faults = held(&self.faults);
     if !faults.0.contains(&fault) {
       faults.0.push(fault);
       faults.1 = false;
@@ -168,7 +168,7 @@ impl Site {
   /// What the daemon holds for a project.
   pub(crate) fn private(&self, project: &str) -> PathBuf { self.home.0.join("projects").join(project) }
   #[expect(clippy::unnecessary_wraps, reason = "who asks writes there")]
-  pub(crate) fn index(&self) -> Result<MutexGuard<'_, Index>> { Ok(self.index.lock().unwrap_or_else(PoisonError::into_inner)) }
+  pub(crate) fn index(&self) -> Result<MutexGuard<'_, Index>> { Ok(held(&self.index)) }
 
   /// Finds the project of a new session, its model, and its past when it is a copy: that of another one up to the step of a row.
   pub(crate) fn begin(&self, info: &mut Info, copy: Option<(String, Option<i64>)>) -> Result<PathBuf> {
@@ -266,7 +266,7 @@ impl Site {
 
   /// What a file of settings says. One that is torn, as while somebody writes it, still says what it did when it was whole last, and a line in `wrong` tells so.
   fn said(&self, path: &Path, wrong: &mut Vec<(PathBuf, usize, String)>) -> Option<String> {
-    let was = self.whole.lock().unwrap_or_else(PoisonError::into_inner).get(path).cloned();
+    let was = held(&self.whole).get(path).cloned();
     let (line, why) = match there(fs::read_to_string(path)) {
       Ok(None) => return None,
       Ok(Some(text)) if was.as_ref() == Some(&text) => return was,
@@ -280,13 +280,13 @@ impl Site {
       }
       Err(why) => (1, why.to_string()),
     };
-    wrong.push((path.to_owned(), line, format!("{why}. What the file said before goes on until it can be read")));
+    wrong.push((path.to_owned(), line, format!("{why}. All else in the file counts as it did before, and what is new in it once this is right")));
     was
   }
 
   /// Keeps what a file of settings says while it is whole, also for a start of the daemon.
   pub(crate) fn holds(&self, path: &Path, text: &str) {
-    self.whole.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), text.to_owned());
+    held(&self.whole).insert(path.to_owned(), text.to_owned());
     if let Err(why) = self.index().and_then(|index| index.note(WHOLE, &path.to_string_lossy(), &json!(text))) {
       self.tells(format!("what {} says could not be kept: {why}", path.display()));
     }
@@ -426,7 +426,7 @@ impl Site {
         let says = "No python3 is here, by which furb asks a model. So it fetches one of its own, some 25 MB, once".to_owned();
         self.tells(says.clone());
         let got = python("fetch");
-        let mut faults = self.faults.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut faults = held(&self.faults);
         faults.0.retain(|one| *one != says);
         faults.1 = false;
         got
@@ -454,7 +454,7 @@ impl Site {
     let moved: Vec<(String, PathBuf)> = projects.iter().filter_map(|(id, folder)| Some((id.clone(), self.moved(id, folder).ok()??))).collect();
     let changed = self.changed(&infos);
     let (faults, told) = {
-      let mut faults = self.faults.lock().unwrap_or_else(PoisonError::into_inner);
+      let mut faults = held(&self.faults);
       (faults.0.clone(), mem::replace(&mut faults.1, true))
     };
     let (was, scarce) = (self.scarce.load(Ordering::Relaxed), self.room());
@@ -509,7 +509,7 @@ impl Site {
     }
     // A kit that somebody puts there or takes away changes the time of its folder.
     files.insert(self.home.0.join("kits"));
-    let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut seen = held(&self.seen);
     let (mut changed, mut new) = (false, false);
     for path in files {
       let is = fs::metadata(&path).ok().and_then(|is| Some((is.modified().ok()?, is.len())));

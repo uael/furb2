@@ -1,6 +1,9 @@
 //! Threads that share one line of work, in which what a person waits for comes before all else.
 
-use std::{collections::VecDeque, io, sync::{Arc, Condvar, Mutex, PoisonError}, thread};
+use std::{collections::VecDeque, io, sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError}, thread};
+
+/// What a lock keeps, also behind a thread that fell while it held it.
+pub(crate) fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> { lock.lock().unwrap_or_else(PoisonError::into_inner) }
 
 type Work = Box<dyn FnOnce() + Send>;
 
@@ -38,13 +41,13 @@ impl Pool {
   }
 
   pub(crate) fn does(&self, of: &str, first: bool, work: impl FnOnce() + Send + 'static) {
-    self.0.all.lock().unwrap_or_else(PoisonError::into_inner).push_back(Waits { of: of.to_owned(), first, work: Box::new(work) });
+    held(&self.0.all).push_back(Waits { of: of.to_owned(), first, work: Box::new(work) });
     self.0.came.notify_all();
   }
 
   /// From now on a person waits for what a session has here.
   pub(crate) fn hurries(&self, of: &str) {
-    self.0.all.lock().unwrap_or_else(PoisonError::into_inner).iter_mut().filter(|one| one.of == of).for_each(|one| one.first = true);
+    held(&self.0.all).iter_mut().filter(|one| one.of == of).for_each(|one| one.first = true);
     self.0.came.notify_all();
   }
 }
@@ -52,7 +55,7 @@ impl Pool {
 impl Line {
   /// Waits for the next work: the oldest for which a person waits, or else the oldest, unless this thread is for him alone.
   fn next(&self, his: bool) -> Work {
-    let mut all = self.all.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut all = held(&self.all);
     loop {
       if let Some(one) = all.iter().position(|one| one.first).or((!his).then_some(0)).and_then(|at| all.remove(at)) {
         return one.work;

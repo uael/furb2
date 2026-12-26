@@ -1,9 +1,9 @@
 //! What agents leave on the disk has a bound, and goes by itself.
 
-use crate::{site::{Info, Site}, stand::Stand};
+use crate::{pool::held, site::{Info, Site}, stand::Stand};
 use furb_log::row_of;
 use furb_machine::{Fault, Result, files::{replace, there}, job};
-use std::{collections::BTreeMap, fs, path::{Path, PathBuf}, sync::PoisonError, time::{Duration, SystemTime}};
+use std::{collections::BTreeMap, fs, path::{Path, PathBuf}, time::{Duration, SystemTime}};
 
 /// So many ended calls of a session keep their whole output, the newest first.
 const CALLS: usize = 64;
@@ -35,7 +35,7 @@ fn goes(path: &Path) -> Result<()> { there(if path.is_dir() && !path.is_symlink(
 pub(crate) fn session(site: &Site, info: &Info, stand: &Stand, over: bool) -> Result<Vec<String>> {
   let own = site.folder(&info.id);
   {
-    let _alone = site.jobs.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = held(&site.jobs);
     let mut jobs: Vec<(i64, PathBuf)> = inside(&own.join("jobs")).into_iter().filter_map(|path| Some((row_of(path.file_name()?.to_str()?)?, path))).collect();
     jobs.retain(|(row, _)| *row <= stand.row && !stand.open.contains_key(row));
     jobs.sort_by(|one, other| other.cmp(one));

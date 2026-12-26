@@ -13,7 +13,11 @@ impl fmt::Display for Stopped {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match self {
       Self::Cut(why) => write!(f, "its step was cut: {why}"),
-      Self::Raised(why) => write!(f, "it raised: {why}"),
+      // Where it fell and why come first, since a row shows no more. The way there comes behind.
+      Self::Raised(why) => {
+        let row = |begins: &str| why.lines().rfind(|row| row.starts_with(begins)).unwrap_or_default().trim();
+        write!(f, "{}: {}\n{why}", row("  File "), row(""))
+      }
     }
   }
 }
