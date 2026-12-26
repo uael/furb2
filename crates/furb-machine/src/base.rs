@@ -8,8 +8,9 @@ pub(crate) fn at<E: fmt::Display>(place: impl AsRef<Path>) -> impl Fn(E) -> Faul
 }
 
 pub(crate) fn from<E: Error + 'static>(why: &E) -> Fault {
-  let from = type_name::<E>();
-  Fault(format!("{}: {why}", from.split_once("::").map_or(from, |(from, _)| from)))
+  let from = type_name::<E>().split("::").next().unwrap_or_default();
+  // The library of Rust passes on what the system says, and its own name, as `core`, tells nobody anything.
+  Fault(format!("{}: {why}", if ["alloc", "core", "std"].contains(&from) { "the system" } else { from }))
 }
 
 pub(crate) fn homed(home: &Path, text: &str) -> String {

@@ -86,13 +86,13 @@ pub fn serve(place: Place) -> Result<()> {
       if let Err(why) = before::keeps(&site.home.0, &site.own, &site.program, &interpreter) {
         site.tells(format!("No furb of before could be kept: {why}"));
       }
-      if let Err(why) = tidy::cache(&site.cache) {
+      if let Err(why) = tidy::cache(&site.cache, site.interpreter.name()) {
         note(&format!("what is old in the cache could not be taken away: {why}"));
       }
     }
   })?;
   let cores = thread::available_parallelism().map_or(4, usize::from);
-  let shell = Shell { site, says, steps: Pool::new("step", (cores / 2).max(2), 2)?, reads: Pool::new("look", 4, 0)?, asks: Pool::new("ask", 8, 0)?, spares: Pool::new("spare", 1, 0)?, logins: Arc::default() };
+  let shell = Shell { site, says, steps: Pool::new("step", (cores / 2).max(2), 2)?, reads: Pool::new("look", 4, 0)?, asks: Pool::new("ask", 8, 2)?, spares: Pool::new("spare", 1, 0)?, logins: Arc::default() };
   let (mut mouths, mut newer) = (BTreeMap::<u64, Mouth>::new(), None);
   loop {
     for act in core.acts() {
@@ -196,11 +196,17 @@ impl Shell {
     let say = move |happened| drop(says.send(happened));
     if looks::reads(&act) {
       let pool = if matches!(&act, Act::Offers) || matches!(&act, Act::Look { line, .. } if matches!(line.what, What::Models | What::Look { .. })) { &self.asks } else { &self.reads };
-      pool.does("", false, move || looks(&site, act, &say));
+      let (of, first) = if let Act::Look { of, .. } = &act { (of.info.id.clone(), of.first) } else { (String::new(), false) };
+      pool.does(&of, first, move || looks(&site, act, &say));
       return Ok(());
     }
     match act {
-      Act::First(id) => self.steps.hurries(&id),
+      Act::First { id, opens } => {
+        self.steps.hurries(&id);
+        if opens {
+          self.asks.hurries(&id);
+        }
+      }
       Act::Step { info, stand, body, came, first } => {
         let id = info.id.clone();
         self.steps.does(&info.id.clone(), first, move || {
@@ -231,17 +237,15 @@ impl Shell {
         } });
       })?),
       Act::Hold { id, name, on } => {
-        self.steps.does(&id.clone(), true, move || {
-          if let Err(why) = job::hold(&jobs::place(&site, &id, &name), on) {
-            note(&format!("{name} of {id} could not be held: {why}"));
-          }
-        });
+        let folder = jobs::place(&site, &id, &name);
+        job::hold(&folder, on)?;
+        self.steps.does(&id, true, move || job::settle(&folder));
       }
       Act::Begin { whom, key, mut info, copy } => {
         self.steps.does(&info.id.clone(), true, move || {
-          let (of, made) = (copy.is_some(), site.begin(&mut info, copy));
+          let (own, of, made) = (info.model.clone(), copy.is_some(), site.begin(&mut info, copy));
           say(match made {
-            Ok(project) => Happened::Begun { whom, key, info, project, copy: of },
+            Ok(project) => Happened::Begun { whom, key, chosen: if own.is_empty() { info.model.clone() } else { String::new() }, info, project, copy: of },
             Err(why) => Happened::Answered { whom, told: Told::Refused { key, why: why.0 } },
           });
         });
@@ -276,7 +280,7 @@ impl Shell {
       Act::Put(info) => site.index()?.put(&info)?,
       Act::Note { who, name, value } => site.index()?.note(&who, &name, &value)?,
       Act::Allow { who, project, may } => site.index()?.allow(&who, &project, may)?,
-      Act::Tell { .. } | Act::End | Act::Look { .. } | Act::Open { .. } | Act::Watch { .. } | Act::Notes { .. } | Act::Settings(_) | Act::Offers => {}
+      Act::Tell { .. } | Act::End | Act::Look { .. } | Act::Recall { .. } | Act::Open { .. } | Act::Watch { .. } | Act::Notes { .. } | Act::Settings(_) | Act::Offers => {}
     }
     Ok(())
   }
@@ -285,10 +289,16 @@ impl Shell {
 /// Does what waits for the disk or a kit alone, and says what it found.
 fn looks(site: &Site, act: Act, say: &impl Fn(Happened)) {
   match act {
-    Act::Open { face, info, after, most, row, commands } => {
+    Act::Open { face, info, after, most, row, commands, runs } => {
       let (page, commands) = looks::opened(site, &info, after, most, row, commands);
-      say(Happened::Opened { face, id: info.id, page, commands });
+      let wrote = jobs::wrote(site, &info.id, runs);
+      say(Happened::Opened { face, id: info.id, page, commands, wrote });
     }
+    Act::Recall { whom, key, info, row } => match looks::recall(site, &info, row) {
+      Ok(None) => {}
+      Ok(Some(value)) => say(Happened::Answered { whom, told: Told::Given { key, value } }),
+      Err(why) => say(Happened::Answered { whom, told: Told::Refused { key, why: why.0 } }),
+    },
     Act::Look { whom, line, of } => {
       let models = matches!((&whom, &line.what), (Whom::Face(_), What::Models));
       say(Happened::Answered { whom, told: looks::look(site, &line, &of) });

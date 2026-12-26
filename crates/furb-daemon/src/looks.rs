@@ -34,6 +34,8 @@ pub(crate) struct Of {
   pub(crate) cwd: PathBuf,
   /// Its last row.
   pub(crate) row: i64,
+  /// Whether a person has it open, or asks himself, so it goes before those of all others.
+  pub(crate) first: bool,
   /// Who asks.
   pub(crate) who: String,
   /// Whether that is somebody else than the owner of this machine: he finds the files of the project alone, and no key.
@@ -62,7 +64,6 @@ fn asked(site: &Site, of: &Of, line: &Line) -> Result<Value> {
       Ok(json!(Page { session: info.id.clone(), rows, first }))
     }
     // A line that came again: what its first try brought stands in the log.
-    What::Whole { row } if !line.by.is_empty() => again(&log(site, info)?, *row),
     What::Whole { row } => {
       let log = log(site, info)?;
       let row = log.entry(*row)?.and_then(|one| view::row(&one, true, |call| find(&log, call))).ok_or_else(|| Fault(format!("no row {row}")))?;
@@ -141,9 +142,13 @@ pub(crate) fn set(site: &Site, info: &Info, name: &str, value: &Value, place: Sc
   }
   let known = site.counts(info).known;
   let setting = known.iter().find(|one| one.key == name).ok_or_else(|| Fault(format!("no setting is named {name}")))?;
-  write(&path, setting, value)?;
+  if place == Scope::Project && let Some(file) = site.waits(info) {
+    return Err(Fault(format!("{} waits for your yes, since it came with the project, and this would say it unread. Read it and say yes by the setting trust, or set {name} in the place private, for yourself alone", file.display())));
+  }
+  site.holds(&path, &write(&path, setting, value)?);
+  site.moves_on();
   if place == Scope::Project {
-    // He wrote it himself.
+    // All else in it has his yes, and this line he wrote himself.
     site.trust(info, true)?;
   }
   Ok(json!(settings(site, info).keys.into_iter().find(|one| one.key == name)))
@@ -158,18 +163,18 @@ fn base64(data: &[u8]) -> String {
   }).collect()
 }
 
-/// The answer to an ask, or what a program of somebody printed, from the log.
-fn again(log: &Log, row: i64) -> Result<Value> {
+/// The answer to an ask, or nothing while it has none, or what a program of somebody printed.
+pub(crate) fn recall(site: &Site, info: &Info, row: i64) -> Result<Option<Value>> {
+  let log = log(site, info)?;
   let event = log.entry(row)?.ok_or_else(|| Fault(format!("no row {row}")))?;
-  let late = || Fault("its answer has not come yet: say it again later".to_owned());
   let after = log.after(row)?;
   if event.kind() == "say" {
-    let answer = after.iter().find(|one| one.by.is_some() && one.kind() == "answer" && one.text(1) == event.text(1)).ok_or_else(late)?;
-    return if answer.text(3).is_empty() { Ok(answer.said.get(2).cloned().unwrap_or_default()) } else { Err(Fault(answer.text(3).to_owned())) };
+    let answer = after.iter().find(|one| one.by.is_some() && one.kind() == "answer" && one.text(1) == event.text(1));
+    return answer.map(|answer| if answer.text(3).is_empty() { Ok(answer.said.get(2).cloned().unwrap_or_default()) } else { Err(Fault(answer.text(3).to_owned())) }).transpose();
   }
   let name = format!("run{}", row + 1);
-  Ok(after.iter().filter_map(|one| view::row(one, true, |_| None)).filter_map(|one| if let Did::Told { name: of, text, .. } = one.did && of == name { Some(text + "\n") } else { None }).collect::<String>().into())
+  Ok(Some(after.iter().filter_map(|one| view::row(one, true, |_| None)).filter_map(|one| if let Did::Told { name: of, text, .. } = one.did && of == name { Some(text + "\n") } else { None }).collect::<String>().into()))
 }
 
 /// Whether an act is one that waits for the disk alone.
-pub(crate) const fn reads(act: &Act) -> bool { matches!(act, Act::Look { .. } | Act::Open { .. } | Act::Watch { .. } | Act::Offers | Act::Settings(_)) }
+pub(crate) const fn reads(act: &Act) -> bool { matches!(act, Act::Look { .. } | Act::Recall { .. } | Act::Open { .. } | Act::Watch { .. } | Act::Offers | Act::Settings(_)) }

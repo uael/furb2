@@ -1,6 +1,6 @@
 //! The supervisor: the whole life of the process that runs one command and writes down how it ended.
 
-use crate::{files::{replace, room, there}, held, job::{End, How, Spec, folder::{BORN, GROUP, PEAK, SUPERVISOR, left, open}, processes::{Kin, Leader, Weight}}};
+use crate::{files::{replace, room, there}, held, job::{End, How, Spec, folder::{BORN, GROUP, PEAK, SUPERVISOR, halts, left, open, settle}, processes::{Kin, Leader, Weight}}};
 use compio::{process::{Child, Command}, runtime::{JoinHandle, spawn_blocking}, time::{sleep, timeout}};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::{io::{Errno, FdFlags, fcntl_setfd}, process::{Signal, kill_process_group, setsid}};
@@ -110,10 +110,15 @@ fn cut(folder: &Path) -> io::Result<()> {
   Ok(())
 }
 
-/// Say why it was ended, as the last line of what it wrote.
+/// Say why it was ended, as the last line of what it wrote. Once the command itself is over nobody reads that any more, so [`Spec::tells`] says it.
 async fn told(folder: &Path, spec: &Spec, why: &str) -> io::Result<()> {
   let to = open(folder, if spec.apart { "err" } else { "out" })?;
-  roomy(|| (&to).write_all(format!("\n{why}\n").as_bytes())).await
+  roomy(|| (&to).write_all(format!("\n{why}\n").as_bytes())).await?;
+  if folder.join("end").exists() && !spec.tells.is_empty() {
+    let words = format!("What {} left running: {why}", folder.file_name().unwrap_or_default().display());
+    process::Command::new(env::current_exe()?).args(&spec.tells).arg(words).envs(spec.env.iter().map(|(k, v)| (k, v))).stdin(process::Stdio::null()).stdout(process::Stdio::null()).spawn()?;
+  }
+  Ok(())
 }
 
 /// Do it once the disk has room for it.
@@ -145,8 +150,8 @@ async fn started(folder: &Path, claim: &File, spec: &Spec) -> io::Result<End> {
   };
   let leader = known(claim).await?;
   // Who paused it before the claim named it could halt nobody.
-  if folder.join("held").exists() && let Some(leader) = leader {
-    Kin::hold(leader, true);
+  if halts(folder) {
+    settle(folder);
   }
   let (how, status) = bounded(leader, due(folder, claim, (spec, spec.timeout), leader), child.wait()).await?;
   Ok(End { how, left: stays(folder).await?, code: status.map_or(0, |one| one.code().unwrap_or_else(|| 128 + one.signal().unwrap_or(0))).into() })
@@ -215,8 +220,7 @@ impl Noted {
   }
 }
 
-/// Ready once the command must end, with the reason. Its time stands still while a file `held` is in the folder: whoever stopped the processes of the
-/// command for a while, as a guard of the memory, puts it there before and takes it away after.
+/// Ready once the command must end, with the reason. Its time stands still while it is paused.
 async fn due(folder: &Path, claim: &File, (spec, limit): (&Spec, Option<f64>), leader: Option<Leader>) -> io::Result<How> {
   let (mut kin, mut noted) = (Kin::default(), Noted { most: NOTED, writes: None });
   let (mut rest, mut last) = (Duration::from_secs_f64(limit.unwrap_or(1e9).clamp(0.0, 1e9)), Instant::now());
@@ -238,7 +242,7 @@ async fn due(folder: &Path, claim: &File, (spec, limit): (&Spec, Option<f64>), l
       }
       let went = last.elapsed();
       last += went;
-      if folder.join("held").exists() {
+      if halts(folder) {
         // Its beginning moves on by as much, so another supervisor counts none of it either.
         let alive = File::open(folder.join("alive"))?;
         alive.set_modified(alive.metadata()?.modified()? + went)?;
@@ -263,6 +267,8 @@ async fn bounded<T>(
     how = due => how?,
   };
   signalled(leader, Signal::TERM)?;
+  // One that is paused hears it as it goes on.
+  signalled(leader, Signal::CONT)?;
   let mut got = timeout(GRACE, wait.as_mut()).await.ok();
   // On macOS a process that is born at that moment gets no signal, so the group gets KILL until nobody in it can. One of another user never does.
   for _ in 0..SETTLES {

@@ -119,7 +119,7 @@ fn texts(root: &Path) -> Result<[String; 2]> {
 /// A sandbox that has seen nothing yet, out of the snapshot of these texts. One that is missing is made, which takes seconds.
 fn fresh(cache: &Path, interpreter: &Interpreter, [kernel, engine]: &[String; 2]) -> Result<Sandbox> {
   let snapshot = snapshot(cache, interpreter.name(), kernel, engine);
-  let sandbox = interpreter.open(&Start { memory: None, snapshot: &snapshot, kernel, engine, chance: 0 })?;
+  let sandbox = interpreter.open(&Start { memory: None, snapshot: &snapshot, kernel, engine, kits: &[], chance: 0 })?;
   // The clock of its file says when it was used last. One that is open keeps what it holds, also when its file goes.
   let _old = File::open(&snapshot).and_then(|file| file.set_modified(SystemTime::now()));
   let used = |path: &PathBuf| fs::metadata(path).and_then(|file| file.modified()).ok();

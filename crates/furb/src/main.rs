@@ -231,7 +231,7 @@ fn main() {
 fn does(furb: Furb) -> Result<()> {
   // From here on it stands in the environment, so a window that begins anew keeps it.
   if let Some(named) = furb.at.filter(|named| at().as_ref() != Some(named)) {
-    let program = env::current_exe()?;
+    let program = Place::program()?;
     return Err(Fault::at(&program)(process::Command::new(&program).args(env::args_os().skip(1)).env("FURB_AT", named).exec()));
   }
   if let (Some(name), Some(_)) = (&furb.name, &furb.command) {
@@ -348,7 +348,7 @@ fn told(did: &Did) -> String {
 fn table(all: &[Stands]) {
   let rows: Vec<[String; 4]> = all.iter().map(|one| {
     let does = match one.does {
-      Does::Halted | Does::Waits | Does::Opens => format!("{}: {}", json!(one.does).as_str().unwrap_or_default(), one.why),
+      Does::Halted | Does::Waits | Does::Opens => format!("{}: {}", json!(one.does).as_str().unwrap_or_default(), one.why.split_whitespace().collect::<Vec<_>>().join(" ")),
       does => json!(does).as_str().unwrap_or_default().to_owned(),
     };
     [one.name.clone(), does, one.model.clone(), one.folder.display().to_string()]

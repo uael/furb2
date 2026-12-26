@@ -23,7 +23,7 @@ pub use furb_machine::{Fault, Result};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeMap, env, fs::{self, File}, hash::{BuildHasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::{fd::OwnedFd, unix::net::UnixStream}, path::{Path, PathBuf}, process::{self, Child, Stdio}, thread, time::{Duration, Instant}};
+use std::{collections::BTreeMap, env, fs::{self, File}, hash::{BuildHasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::{fd::OwnedFd, unix::net::UnixStream}, path::{self, Path, PathBuf}, process::{self, Child, Stdio}, thread, time::{Duration, Instant}};
 
 /// One line of a face.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -867,10 +867,13 @@ pub struct Home(pub PathBuf);
 impl Home {
   /// `$FURB_HOME`, or `~/.furb/home`.
   pub fn found() -> Result<Self> {
-    if let Some(named) = env::var_os("FURB_HOME").filter(|named| !named.is_empty()) {
-      return Ok(Self(named.into()));
+    let named = env::var_os("FURB_HOME").filter(|named| !named.is_empty()).map(PathBuf::from);
+    let home = Self(named.or_else(|| env::home_dir().map(|home| home.join(".furb/home"))).ok_or_else(|| Fault("no home: set HOME or FURB_HOME".to_owned()))?);
+    // macOS takes the fewest bytes for the name of a socket: 103.
+    if home.socket().as_os_str().len() > 103 {
+      return Err(Fault(format!("the path {} is too long for a socket: name a folder of at most 96 bytes in FURB_HOME", home.0.display())));
     }
-    env::home_dir().map(|home| Self(home.join(".furb/home"))).ok_or_else(|| Fault("no home: set HOME or FURB_HOME".to_owned()))
+    Ok(home)
   }
 
   /// The socket of the daemon.
@@ -899,10 +902,19 @@ pub struct Place {
 }
 
 impl Place {
+  /// The program that runs, by the name with which it was begun. An installed one runs behind a link, which leads to the newer one after an update, and Linux
+  /// tells only the file behind it.
+  pub fn program() -> Result<PathBuf> {
+    let (own, said) = (env::current_exe()?, PathBuf::from(env::args_os().next().unwrap_or_default()));
+    let (folders, real) = (env::var_os("PATH").unwrap_or_default(), fs::canonicalize(&own).map_err(Fault::at(&own))?);
+    let named = if said.components().count() > 1 { vec![path::absolute(&said)?] } else { env::split_paths(&folders).map(|one| one.join(&said)).collect() };
+    Ok(named.into_iter().find(|one| fs::canonicalize(one).is_ok_and(|one| one == real)).unwrap_or(own))
+  }
+
   /// Each of them from the environment, as `FURB_ROOT` and `FURB_INTERPRETER`, or by where the program stands. An agent has both from the furb in which it
   /// works, so the one that it puts in its place does not take the texts of that.
   pub fn found() -> Result<Self> {
-    let (home, program) = (Home::found()?, env::current_exe()?);
+    let (home, program) = (Home::found()?, Self::program()?);
     let named = |name: &str| env::var_os(name).filter(|named| !named.is_empty()).map(PathBuf::from);
     let above = |program: &Path| fs::canonicalize(program).ok()?.ancestors().find(|one| one.join("crates/furb-agent/text/engine.py").exists()).map(Path::to_owned);
     let theirs = named("FURB").and_then(|other| above(&other));
@@ -1013,9 +1025,6 @@ fn as_other(mut mouth: Mouth, mut ears: Ears) -> Result<(Mouth, Ears)> {
 impl Mouth {
   /// Says one line.
   pub fn say(&mut self, line: &Line) -> io::Result<()> { self.text(&serde_json::to_string(line)?) }
-
-  /// Ends the link, so its ears hear no more. What was said before still arrives.
-  pub fn end(self) { drop(self.0.shutdown(Shutdown::Both)); }
 
   /// Says that nothing more comes. What the daemon still says arrives.
   pub fn rests(&self) -> io::Result<()> { self.0.shutdown(Shutdown::Write) }

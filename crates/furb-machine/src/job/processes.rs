@@ -108,11 +108,14 @@ impl Kin {
   fn signal(&self, signal: Signal) -> usize { self.0.iter().filter(|one| kill_process(one.id, signal).is_ok()).count() }
 
   /// Halts all of it. One that copies itself halts only behind that call, and on a busy machine its child came after a look that had found nobody new: so many
-  /// looks in a row must find none.
-  fn halt(&mut self, leader: Leader) {
+  /// looks in a row must find none. It ends at once when it is `over`.
+  fn halt(&mut self, leader: Leader, over: impl Fn() -> bool) {
     let mut quiet = 0;
     for _ in 0..HALTS {
       self.signal(Signal::STOP);
+      if over() {
+        break;
+      }
       quiet = if self.look(leader) { 0 } else { quiet + 1 };
       if quiet == QUIET {
         break;
@@ -121,11 +124,18 @@ impl Kin {
     }
   }
 
-  /// Halts all that a command started, or lets it go on.
-  pub(crate) fn hold(leader: Leader, on: bool) {
+  /// Halts all that a command started while it is `held`, or lets it go on. Several can do this at once for one command, as when somebody pauses and resumes it
+  /// within a moment: each asks again behind its last signal, so the last signal of all is the right one.
+  pub(crate) fn settle(leader: Leader, held: impl Fn() -> bool) {
     let mut kin = Self::default();
     kin.look(leader);
-    if on { kin.halt(leader); } else { kin.signal(Signal::CONT); }
+    loop {
+      let on = held();
+      if on { kin.halt(leader, || !held()); } else { kin.signal(Signal::CONT); }
+      if held() == on {
+        return;
+      }
+    }
   }
 
   /// Looks for all of it anew, and at what it holds.
@@ -147,7 +157,7 @@ impl Kin {
     }
     let largest = holds.iter().zip(&self.0).max_by_key(|(holds, _)| **holds).map(|(holds, one)| format!("{} with {:.1} GB", one.name, gb(*holds)))?;
     // Each is halted first, so none is gone that would tell whose child one is.
-    self.halt(leader);
+    self.halt(leader, || false);
     let ended = self.signal(Signal::KILL);
     Some(format!(
       "furb ended this command, {ended} of its {} processes: with all that it started it held {sum:.1} GB of memory, and it may hold {most:.1} GB of the \

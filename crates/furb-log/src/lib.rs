@@ -12,7 +12,7 @@ pub use furb_machine::{Fault, Result};
 
 use furb_machine::files::{digest, there};
 use rusqlite::{Connection, OpenFlags, OptionalExtension as _, Row, params, types::Type};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{fs, ops::RangeInclusive, path::{Path, PathBuf}};
 
 /// The letters `furb`, as the `application_id` of the file, so no file of another program is taken for a log.
@@ -26,7 +26,16 @@ const COMMITS: &str = "pragma journal_mode = wal; pragma synchronous = normal; p
 
 const FIELDS: &str = "row, at, cause, key, by, line, said";
 
+/// A text of a row `begin` that has more letters than this stands apart, and the row names it. What crossed into two memories as it was stands there once.
+const LONG: usize = 1000;
+
+/// What names such a text. No name of an agent holds a space.
+const APART: &str = "the text";
+
 /// The log of one session, open to write. One alone has it.
+///
+/// In a process that has one open nothing but SQLite opens its file: the close of any other handle on
+/// it frees all locks of that process there, and two could write.
 #[derive(Debug)]
 pub struct Log {
   db: Connection,
@@ -89,9 +98,16 @@ impl Log {
     Ok(Self { db, path: path.to_owned() })
   }
 
-  /// Opens a log beside the one who writes there, to read alone. It never waits for him.
+  /// Opens a log beside the one who writes there, to read alone. It never waits for him. Where nothing stands yet, as before the first step of a session, it is
+  /// an empty one.
   pub fn reads(path: &Path) -> Result<Self> {
-    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let beside = there(fs::metadata(path)).map_err(Fault::at(path))?.map(|_| Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)).transpose()?;
+    let made = beside.as_ref().map_or(Ok(0), |db| db.query_row("select count(*) from sqlite_master", [], |r| r.get::<_, i64>(0)))?;
+    let Some(db) = beside.filter(|_| made > 0) else {
+      let db = Connection::open_in_memory()?;
+      db.execute_batch(include_str!("tables.sql"))?;
+      return Ok(Self { db, path: path.to_owned() });
+    };
     db.pragma_update(None, "mmap_size", i64::MAX)?;
     Ok(Self { db, path: path.to_owned() })
   }
@@ -112,7 +128,8 @@ impl Log {
       let mut put = to.prepare_cached("insert into log(row, at, cause, key, by, line, kind, said) values(?, ?, ?, ?, ?, ?, ?, ?)")?;
       for step in steps {
         for one in [&step.event].into_iter().chain(&step.calls) {
-          put.execute(params![one.row, one.at, one.cause, one.key, one.by, one.line, one.kind(), serde_json::to_string(&one.said)?])?;
+          let said = if one.kind() == "begin" { serde_json::to_string(&one.said.iter().map(|word| apart(word, &to)).collect::<Result<Vec<_>>>()?)? } else { serde_json::to_string(&one.said)? };
+          put.execute(params![one.row, one.at, one.cause, one.key, one.by, one.line, one.kind(), said])?;
         }
       }
       to.prepare_cached("insert or replace into stands(one, said) values(1, ?)")?.execute([stands])?;
@@ -257,15 +274,26 @@ impl Log {
   }
 
   /// Keeps a text of furb by its digest, which it gives, so that a past plays on the text with which it was lived.
-  pub fn keep(&self, text: &str) -> Result<String> {
-    let sha = digest(text.as_bytes());
-    self.db.prepare_cached("insert or ignore into text(sha, text) values(?, ?)")?.execute([&sha, text])?;
-    Ok(sha)
-  }
+  pub fn keep(&self, text: &str) -> Result<String> { keep(&self.db, text) }
 
   /// A text that [`Self::keep`] kept.
   pub fn text(&self, sha: &str) -> Result<String> {
     self.db.query_row("select text from text where sha = ?", [sha], |r| r.get(0)).optional()?.ok_or_else(|| Fault(format!("{} lacks the text {sha}", self.path.display())))
+  }
+
+  /// The words of a row `begin` with each text that stands apart. All else gives such a row as it is written, since nobody reads what crossed.
+  pub fn whole(&self, said: Vec<Value>) -> Result<Vec<Value>> {
+    said.into_iter().map(|word| Ok(match word {
+      Value::Array(all) => self.whole(all)?.into(),
+      Value::Object(all) => match all.get(APART).and_then(Value::as_str) {
+        Some(sha) => self.text(sha)?.into(),
+        None => {
+          let (names, all): (Vec<_>, Vec<_>) = all.into_iter().unzip();
+          Value::Object(names.into_iter().zip(self.whole(all)?).collect())
+        }
+      },
+      word => word,
+    })).collect()
   }
 
   /// Copies the log up to a row to a place where nothing stands. The copy has none of the keys, so what is said to one is not taken for said to the other, and
@@ -323,6 +351,22 @@ impl Log {
 
 /// The row of a call by its name, as 12 for `bash12`.
 pub fn row_of(name: &str) -> Option<i64> { name.trim_start_matches(|c: char| !c.is_ascii_digit()).parse().ok() }
+
+fn keep(db: &Connection, text: &str) -> Result<String> {
+  let sha = digest(text.as_bytes());
+  db.prepare_cached("insert or ignore into text(sha, text) values(?, ?)")?.execute([&sha, text])?;
+  Ok(sha)
+}
+
+/// A word in which each long text is named by its digest.
+fn apart(word: &Value, to: &Connection) -> Result<Value> {
+  Ok(match word {
+    Value::String(text) if text.len() > LONG => json!({ APART: keep(to, text)? }),
+    Value::Array(all) => all.iter().map(|one| apart(one, to)).collect::<Result<_>>()?,
+    Value::Object(all) => Value::Object(all.iter().map(|(name, one)| Ok((name.clone(), apart(one, to)?))).collect::<Result<_>>()?),
+    word => word.clone(),
+  })
+}
 
 fn entry(row: &Row<'_>) -> rusqlite::Result<Entry> {
   let said: String = row.get(6)?;

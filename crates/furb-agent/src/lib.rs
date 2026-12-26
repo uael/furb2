@@ -17,7 +17,7 @@
 pub use furb_machine::Fault;
 
 use furb_machine::files::Kept;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::Path;
 
@@ -33,12 +33,14 @@ pub struct Interpreter(host::Interpreter);
 pub struct Start<'a> {
   /// The whole memory of the agent as it was saved last. With it nothing is read from the snapshot.
   pub memory: Option<&'a Kept>,
-  /// The file of the snapshot. Its name must change with the two texts and with [`Interpreter::name`].
+  /// The file of the snapshot. Its name must change with the texts and with [`Interpreter::name`].
   pub snapshot: &'a Path,
   /// The text of `kernel.py`.
   pub kernel: &'a str,
   /// The text of `engine.py`.
   pub engine: &'a str,
+  /// What loads each kit, as `load("web", ..)`. One that calls something or reads `me` as it loads makes no snapshot: give it by a `set`.
+  pub kits: &'a [String],
   /// The number of the agent from which its random numbers come.
   pub chance: i64,
 }
@@ -101,7 +103,7 @@ impl Interpreter {
 
 impl Sandbox {
   /// Lets the agent hear one event, with the time and the row that the log gives it, and gives its answer.
-  pub fn step(&mut self, now: f64, row: i64, event: &Value) -> Result<Said, Stopped> {
+  pub fn step(&mut self, now: f64, row: i64, event: &(impl Serialize + ?Sized)) -> Result<Said, Stopped> {
     let event = serde_json::to_vec(event).map_err(|why| Stopped::Raised(why.to_string()))?;
     serde_json::from_str(self.hear(now, row, &event)?).map_err(|why| Stopped::Raised(why.to_string()))
   }

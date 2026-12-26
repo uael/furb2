@@ -3,7 +3,7 @@
 //! A step is all or nothing. The Python hears an event, what the engine leaves to the host within the same moment follows at once, and then the log takes all of
 //! it in one commit. When that fails, the Python is thrown away with it, and the next try begins from the log.
 
-use crate::{site::{Info, Site}, stand::Stand, view};
+use crate::{site::{Info, Site}, stand::Stand, tidy, view};
 use furb_agent::{Sandbox, Said, Start};
 use furb_log::{Entry, Fault, Log, Result, Step};
 use furb_machine::{files::{Kind, digest, keep, kept, replace, there}, job, now, zone};
@@ -111,9 +111,11 @@ fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeq
   };
   let (mut steps, mut stand, mut taken) = (Vec::<Step>::new(), gives.stand.clone(), Vec::new());
   let mut told = String::new();
-  if body.version != site.version() || stand.zone != zone(now) {
+  // One that is born now hears it at its next step, since nothing can come before `born`.
+  if (body.version != site.version() || stand.zone != zone(now)) && body.log.last()? > 0 {
     body.version = site.version();
-    loads(site, info, &mut stand, now).into_iter().rev().for_each(|came| queue.push_front(came));
+    let old = body.log.entry(body.born)?.is_some_and(|born| site.texts().is_ok_and(|texts| texts.map(|text| digest(text.as_bytes())) != [born.text(1), born.text(2)]));
+    loads(site, info, &mut stand, now, old).into_iter().rev().for_each(|came| queue.push_front(came));
   }
   while let Some(came) = queue.pop_front() {
     if let Some(key) = &came.key && let Some(old) = body.log.holds(key)? {
@@ -145,7 +147,7 @@ fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeq
       body.sandbox = fresh(site, &body.log, &came.said)?;
       (body.born, body.spent, body.opened) = (row, 0, 0);
     }
-    let heard = if came.kind() == "born" { Ok(Said { me: Value::Null, ..Said::default() }) } else { body.sandbox.step(body.now, row, &heard(&came.said)) };
+    let heard = if came.kind() == "born" { Ok(Said { me: Value::Null, ..Said::default() }) } else { body.sandbox.step(body.now, row, heard(&came.said)) };
     let said = match heard {
       Ok(said) => said,
       Err(why) => {
@@ -210,7 +212,7 @@ fn used(used: &Value) -> Option<String> {
 }
 
 /// An event as the agent hears it. The row of the text of a cut stands in the log alone.
-fn heard(said: &[Value]) -> Value { Value::Array(said.iter().take(if said.first().is_some_and(|kind| kind == "begin") { 3 } else { said.len() }).cloned().collect()) }
+fn heard(said: &[Value]) -> &[Value] { said.get(..3).filter(|said| said.first().is_some_and(|kind| kind == "begin")).unwrap_or(said) }
 
 /// A call as the engine says it: its kind, the program with its line, and its words.
 fn entry(row: i64, cause: i64, at: f64, call: &[Value]) -> Entry {
@@ -257,8 +259,8 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
         let told = match site.kit(info, call.text(1), &stand.kits) {
           Ok(load) => {
             stand.kits.insert(call.text(1).to_owned());
-            stand.loaded.insert(call.text(1).to_owned(), digest(load.as_bytes()));
-            next.push(Came::new(json!(["set", load])));
+            stand.loaded.insert(call.text(1).to_owned(), load.mark());
+            next.push(Came::new(json!(["set", load.whole()])));
             json!(["done", name, format!("{} is on", call.text(1)), null])
           }
           Err(why) => json!(["done", name, null, why.0]),
@@ -280,26 +282,33 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
   Ok(())
 }
 
-/// What brings the kits of a session to what stands on the disk: those that are new or changed, and those that went.
-fn loads(site: &Site, info: &Info, stand: &mut Stand, now: f64) -> Vec<Came> {
+/// What brings the kits of a session to what stands on the disk: those that are new or changed, and those that went. While its engine or kernel is an `old` one
+/// it gets no newer text of what furb brings, which was made for the newer ones: all of them come together as it begins anew.
+fn loads(site: &Site, info: &Info, stand: &mut Stand, now: f64, old: bool) -> Vec<Came> {
   let (on, model) = site.kits_on(info, &stand.kits);
-  let gone: Vec<String> = stand.loaded.keys().filter(|name| !on.contains_key(*name)).cloned().collect();
+  let gone: Vec<String> = stand.loaded.keys().filter(|name| on.iter().all(|one| one.name != **name)).cloned().collect();
   let zone = zone(now);
   let mut all: Vec<Came> = (mem::replace(&mut stand.zone, zone) != zone).then(|| Came::new(json!(["set", format!("me.zone = {zone}")]))).into_iter().collect();
   all.extend(gone.iter().map(|name| Came::new(json!(["set", format!("load({})", json!(name))]))));
   stand.loaded.retain(|name, _| !gone.contains(name));
   // One that nobody gave a model of its own follows the setting.
   if !model.is_empty() && model != stand.chosen {
-    if !stand.model.is_empty() && stand.model == stand.chosen {
+    if stand.model == stand.chosen {
       all.push(Came::new(json!(["set", format!("me.model = {}", json!(model))])));
     }
-    stand.chosen = if stand.model.is_empty() && info.model != model { String::new() } else { model };
+    stand.chosen = model;
   }
-  for (name, load) in on {
-    let now = digest(load.as_bytes());
-    if stand.loaded.insert(name, now.clone()) != Some(now) {
-      all.push(Came::new(json!(["set", load])));
-    }
+  for one in on {
+    let [mut code, settings] = one.mark();
+    let line = match stand.loaded.get(&one.name) {
+      Some([has, given]) if *has == code || old && one.ours => {
+        has.clone_into(&mut code);
+        (*given != settings).then(|| one.given())
+      }
+      _ => Some(one.whole()),
+    };
+    all.extend(line.map(|line| Came::new(json!(["set", line]))));
+    stand.loaded.insert(one.name, [code, settings]);
   }
   all
 }
@@ -307,11 +316,16 @@ fn loads(site: &Site, info: &Info, stand: &mut Stand, now: f64) -> Vec<Came> {
 /// What a new memory hears first, with the newest engine and kits.
 fn beginning((site, info, now): (&Site, &Info, f64), log: &Log, stand: &mut Stand, state: &[Value]) -> Result<Vec<Came>> {
   let [kernel, engine] = site.texts()?;
-  let born = json!(["born", log.keep(&kernel)?, log.keep(&engine)?, site.interpreter.name(), info.chance()]);
+  let (kernel, engine) = (log.keep(&kernel)?, log.keep(&engine)?);
+  let born = |kits: &[String]| vec!["born".into(), kernel.as_str().into(), engine.as_str().into(), site.interpreter.name().into(), info.chance().into(), json!(kits)];
   stand.zone = zone(now);
-  let mut all = vec![Came::new(born), Came::new(json!(["set", format!("me.name, me.model, me.cwd, me.zone = {}, {}, {}, {}", json!(info.name), json!(info.model), json!(info.folder), stand.zone)]))];
   stand.loaded.clear();
-  all.extend(loads(site, info, stand, now));
+  let (mut kits, sets): (Vec<Came>, Vec<Came>) = loads(site, info, stand, now, false).into_iter().partition(|came| came.text(1).starts_with("load("));
+  let mut held = kits.iter().map(|kit| log.keep(kit.text(1))).collect::<Result<Vec<_>>>()?;
+  // The kits stand in the snapshot, which all that begin with the same ones share. One that fails there comes by itself, so its fault is told.
+  if fresh(site, log, &born(&held)).is_ok() { kits.clear() } else { held.clear() }
+  let mut all = vec![Came::new(Value::Array(born(&held))), Came::new(json!(["set", format!("me.name, me.model, me.cwd, me.zone = {}, {}, {}, {}", json!(info.name), json!(info.model), json!(info.folder), stand.zone)]))];
+  all.extend(sets.into_iter().chain(kits));
   all.push(Came::new(json!(["begin"].into_iter().map(Value::from).chain(state.iter().cloned()).collect::<Vec<_>>())));
   Ok(all)
 }
@@ -335,7 +349,7 @@ fn blame(came: &Came, stand: &Stand, why: &str, queue: &mut VecDeque<Came>) {
 fn open(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
   let On { site, info, .. } = on;
   let folder = site.folder(&info.id);
-  fs::create_dir_all(folder.join("tmp")).map_err(Fault::at(&folder))?;
+  [folder.join("tmp"), site.private(&info.project)].iter().try_for_each(|one| fs::create_dir_all(one).map_err(Fault::at(one)))?;
   site.index()?.opens(&info.id)?;
   let known = gives.stand.row;
   let loses = |gives: &mut Stepped, why: &str| {
@@ -422,6 +436,8 @@ pub(crate) fn lost(site: &Site, id: &str, known: i64, why: &str) -> Result<()> {
 /// Opens the log of a session, or lets it be born.
 fn opens(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
   let On { site, info, now, .. } = on;
+  // Before the settings are read, so one that changes meanwhile is heard at the next step.
+  let version = site.version();
   let log = Log::open(&site.folder(&info.id).join("log"))?;
   let stands = log.stands()?;
   if let Some(stand) = stands.as_deref().and_then(|stands| serde_json::from_str(stands).ok()) {
@@ -446,21 +462,27 @@ fn opens(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<
     }
     queue.push_front(Came::new(json!(["set", format!("me.name, me.model = {}, {}", json!(info.name), json!(if info.model.is_empty() { &stand.model } else { &info.model }))])));
     queue.push_back(Came::new(json!(["run", format!("# furb\nasks.clear()\nprint({})", json!(format!("You are {}, a copy of {} from here on, made by {of}. What ran there goes on there", info.name, stand.name)))])));
-    gives.stand = stand;
+    gives.stand = Stand { name: info.name.clone(), was: Vec::new(), ..stand };
     return Ok(body);
   }
+  // What a birth that failed left behind would begin it a second time, with nothing of what came between.
+  queue.retain(|came| came.key.is_some() || !matches!(came.kind(), "born" | "set" | "begin"));
   let first = beginning((site, info, now), &log, &mut gives.stand, &[])?;
   let sandbox = fresh(site, &log, &first.first().map_or_default(|born| born.said.clone()))?;
   first.into_iter().rev().for_each(|came| queue.push_front(came));
-  Ok(Body { sandbox, log, born: 1, spent: 0, opened: 0, now: 0.0, version: site.version() })
+  Ok(Body { sandbox, log, born: 1, spent: 0, opened: 0, now: 0.0, version })
 }
 
 /// A memory that has heard nothing, of the texts that a row `born` names.
 fn fresh(site: &Site, log: &Log, born: &[Value]) -> Result<Sandbox> {
   let text = |at: usize| born.get(at).and_then(Value::as_str).unwrap_or_default();
   let (kernel, engine) = (log.text(text(1))?, log.text(text(2))?);
-  let snapshot = site.cache.join(format!("{}.{}", digest(format!("{kernel}\0{engine}").as_bytes()), site.interpreter.name()));
-  site.interpreter.open(&Start { memory: None, snapshot: &snapshot, kernel: &kernel, engine: &engine, chance: born.get(4).and_then(Value::as_i64).unwrap_or(0) })
+  let kits = born.get(5).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(|kit| log.text(kit)).collect::<Result<Vec<_>>>()?;
+  let snapshot = site.cache.join(format!("{}.{}", digest(format!("{kernel}\0{engine}\0{}", kits.join("\0")).as_bytes()), site.interpreter.name()));
+  if !snapshot.exists() {
+    tidy::cache(&site.cache, site.interpreter.name())?;
+  }
+  site.interpreter.open(&Start { memory: None, snapshot: &snapshot, kernel: &kernel, engine: &engine, kits: &kits, chance: born.get(4).and_then(Value::as_i64).unwrap_or(0) })
 }
 
 /// The Python of a log at its last row: its saved memory, then each event since, played again.
@@ -478,7 +500,7 @@ fn opened(on: On<'_>, log: Log) -> Result<Body> {
   });
   let from = saved.as_ref().map_or(0, |(row, _)| *row);
   let mut body = Body { sandbox: match &saved {
-    Some((_, memory)) => site.interpreter.open(&Start { memory: Some(memory), snapshot: &heap, kernel: "", engine: "", chance: born.said.get(4).and_then(Value::as_i64).unwrap_or(0) })?,
+    Some((_, memory)) => site.interpreter.open(&Start { memory: Some(memory), snapshot: &heap, kernel: "", engine: "", kits: &[], chance: born.said.get(4).and_then(Value::as_i64).unwrap_or(0) })?,
     None => fresh(site, &log, &born.said)?,
   }, log, born: born.row, spent: 0, opened: 0, now: born.at, version: 0 };
   again(on, &mut body, events.into_iter().filter(|one| one.row > from).collect(), |_, _| {})?;
@@ -502,9 +524,12 @@ fn again(on: On<'_>, body: &mut Body, events: Vec<Entry>, mut heard: impl FnMut(
 }
 
 /// Lets a memory hear an event of its past once more. It has to say the same.
-fn plays(body: &mut Body, event: Entry) -> Result<(Step, Said)> {
+fn plays(body: &mut Body, mut event: Entry) -> Result<(Step, Said)> {
+  if event.kind() == "begin" {
+    event.said = body.log.whole(event.said)?;
+  }
   let (row, calls) = (event.row, body.log.calls(event.row)?);
-  let said = body.sandbox.step(event.at, row, &heard(&event.said)).map_err(|why| Fault(format!("row {row} of its past does not play: {why}")))?;
+  let said = body.sandbox.step(event.at, row, heard(&event.said)).map_err(|why| Fault(format!("row {row} of its past does not play: {why}")))?;
   if !said.calls.iter().map(|call| call.first().and_then(Value::as_str).unwrap_or_default()).eq(calls.iter().map(Entry::kind)) {
     return Err(Fault(format!("row {row} of its past plays otherwise than it was")));
   }

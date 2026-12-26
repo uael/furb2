@@ -17,7 +17,7 @@
 //!
 //! let folder = Path::new("jobs/build");
 //! let program = ["cargo", "build"].map(str::to_owned).to_vec();
-//! let spec = Spec { program, cwd: "/src/furb".into(), env: Vec::new(), timeout: Some(600.0), memory: Some(0.5), apart: false };
+//! let spec = Spec { program, cwd: "/src/furb".into(), env: Vec::new(), timeout: Some(600.0), memory: Some(0.5), apart: false, tells: Vec::new() };
 //! furb_machine::job::make(folder, &spec, &[])?;
 //!
 //! let end = furb_machine::job::run(folder, &Supervisor(env::current_exe()?)).await?;
@@ -54,9 +54,8 @@
 //! | `out` | What the command wrote to stdout, and to stderr too unless [`Spec::apart`] is set |
 //! | `err` | What it wrote to stderr when [`Spec::apart`] is set |
 //!
-//! They grow while the command runs, and [`Tail`] reads along. All other files belong to the supervisor, but for `held`: whoever stops the
-//! processes of the command for a while, as a guard of the memory, makes it before and removes it once they go on. The time of the command stands
-//! still meanwhile, and its other limits and a [`stop`] hold on.
+//! They grow while the command runs, and [`Tail`] reads along. All other files belong to the supervisor. While a job is paused by [`hold`]
+//! its time stands still, and its other limits and a [`stop`] hold on.
 
 use puns::{Pun, num::i32le};
 use serde::{Deserialize, Serialize};
@@ -85,6 +84,9 @@ pub struct Spec {
   pub memory: Option<f64>,
   /// Whether stderr goes to a file of its own, `err`, and not to `out`.
   pub apart: bool,
+  /// The words with which the program of [`Supervisor`] is started when something is ended that the command left running. What it was and why comes behind them.
+  #[serde(default)]
+  pub tells: Vec<String>,
 }
 
 /// The program that is started as a supervisor, with the words `keep <folder>`. It must answer them with a call of [`keep`].
@@ -166,8 +168,14 @@ pub fn runs(folder: &Path) -> bool { processes::Leader::stands(&folder.join("cla
 /// seconds in any case.
 pub fn stop(folder: &Path) -> io::Result<()> { folder::stop(folder) }
 
-/// Halts all processes of a job, or lets them go on. Its time stands still with them, and a [`stop`] ends it all the same. It takes up to half a second.
+/// Says that a job is paused, or that it goes on, and returns at once.
+///
+/// Its time stands still meanwhile, and a [`stop`] ends it all the same. It holds for one that has no folder yet too. [`settle`]
+/// brings it about for one that runs, and whoever takes the job away says first that it goes on.
 pub fn hold(folder: &Path, on: bool) -> io::Result<()> { folder::hold(folder, on) }
+
+/// Halts all processes of a job that is paused, or lets them go on. It takes up to half a second, and longer on a full machine.
+pub fn settle(folder: &Path) { folder::settle(folder); }
 
 /// Removes the folder of a job that is over. One of which a part still runs, as [`End::left`] says, stays as it is.
 pub fn clear(folder: &Path) -> io::Result<()> { folder::clear(folder) }
@@ -197,6 +205,8 @@ impl Tail {
   pub fn open(path: &Path) -> Option<Self> { Some(Self(fs::File::open(path).ok()?, 0)) }
   /// Sees how much stands in the file by now, for each [`Self::more`] until the next look.
   pub fn look(&mut self) { output::look(self) }
+  /// Where the last `most` bytes begin of what the last look saw.
+  pub fn last(&self, most: u64) -> u64 { self.1.saturating_sub(most) }
 
   /// Reads what came after the byte `from`, at most 64 KiB, and gives it with the place from which to read next. It gives nothing when
   /// the last look saw no more than that.

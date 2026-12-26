@@ -1,6 +1,6 @@
 //! What all sessions of a person share: his folders, the texts of furb, his kits, and the index of his sessions.
 
-use crate::{core::{Limits, Own, Watched}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
+use crate::{core::{Limits, Own, Watched, Wrong}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
 use furb_agent::Interpreter;
 use furb_log::Log;
 use furb_machine::{Fault, Result, files::{self, Places, digest, there}, job::{self, Supervisor}};
@@ -19,6 +19,8 @@ use trash::{TrashContext, macos::{DeleteMethod, TrashContextExtMacos as _}};
 const TRUST: &str = "trust";
 /// Who keeps in the notes by which mark the disk knows the folder of each project.
 const PLACE: &str = "place";
+/// Who keeps in the notes what each file of settings said when it was whole last.
+const WHOLE: &str = "whole";
 /// A session at whose opening the daemon ended more often than this in a row stands aside, until `furb repair`.
 pub(crate) const OPENS: u32 = 8;
 /// The end of the name of a folder that goes into the trash.
@@ -82,6 +84,8 @@ pub(crate) struct Site {
   /// What can be made again.
   pub(crate) cache: PathBuf,
   index: Mutex<Index>,
+  /// What each file of settings said when it was whole last.
+  whole: Mutex<BTreeMap<PathBuf, String>>,
   /// Grows whenever a setting or a text of a kit changed.
   version: AtomicU64,
   /// The time and the size of each file that somebody looked at for a change.
@@ -103,9 +107,10 @@ impl Site {
   pub(crate) fn new(home: Home, root: PathBuf, program: PathBuf, (interpreter, cache): (&Path, PathBuf)) -> Result<Self> {
     ["sessions", "projects"].iter().try_for_each(|name| fs::create_dir_all(home.0.join(name))).map_err(Fault::at(&home.0))?;
     let (index, fault) = Index::open(&home.0)?;
+    let whole = Mutex::new(index.notes(WHOLE)?.into_iter().filter_map(|(path, text)| Some((path.into(), text.as_str()?.to_owned()))).collect());
     let (index, faults) = (Mutex::new(index), Mutex::new((Vec::from_iter(fault), false)));
     let interpreter = Interpreter::new(interpreter, &cache)?;
-    Ok(Self { home, own: root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), asking: Mutex::default(), path: OnceLock::new(), scarce: AtomicU8::new(0), jobs: Mutex::default(), faults })
+    Ok(Self { home, own: root, program, interpreter, cache, index, whole, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), asking: Mutex::default(), path: OnceLock::new(), scarce: AtomicU8::new(0), jobs: Mutex::default(), faults })
   }
 
   /// The folder of a session: its log, its jobs, what is temporary.
@@ -226,33 +231,78 @@ impl Site {
     [self.home.0.join("furb.toml")].into_iter().chain(own.into_iter().filter(|_| !info.id.is_empty())).collect()
   }
 
+  /// What a file of settings says. One that is torn, as while somebody writes it, still says what it did when it was whole last, and a line in `wrong` tells so.
+  fn said(&self, path: &Path, wrong: &mut Vec<(PathBuf, usize, String)>) -> Option<String> {
+    let was = self.whole.lock().unwrap_or_else(PoisonError::into_inner).get(path).cloned();
+    let (line, why) = match there(fs::read_to_string(path)) {
+      Ok(None) => return None,
+      Ok(Some(text)) if was.as_ref() == Some(&text) => return was,
+      Ok(Some(text)) => {
+        let empty = || (text.trim().is_empty() && was.as_ref().is_some_and(|was| !was.trim().is_empty())).then(|| (1, "it is empty".to_owned()));
+        let Some(torn) = settings::torn(&text).or_else(empty) else {
+          self.holds(path, &text);
+          return Some(text);
+        };
+        torn
+      }
+      Err(why) => (1, why.to_string()),
+    };
+    wrong.push((path.to_owned(), line, format!("{why}. What the file said before goes on until it can be read")));
+    was
+  }
+
+  /// Keeps what a file of settings says while it is whole, also for a start of the daemon.
+  pub(crate) fn holds(&self, path: &Path, text: &str) {
+    self.whole.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), text.to_owned());
+    if let Err(why) = self.index().and_then(|index| index.note(WHOLE, &path.to_string_lossy(), &json!(text))) {
+      self.tells(format!("what {} says could not be kept: {why}", path.display()));
+    }
+  }
+
   /// What a project brings with it: its file of settings, and the text of each kit in it that this names.
-  fn brought(file: &Path) -> Option<String> {
-    let mut all = fs::read_to_string(file).ok()?;
-    for (folder, _) in named(&settings::joined(&[file.to_owned()])).into_values() {
+  fn brought(file: &Path, text: &str) -> String {
+    let mut all = text.to_owned();
+    for (folder, _) in named(&settings::joined([(file.to_owned(), text.to_owned())])).into_values() {
       let mut names: Vec<PathBuf> = fs::read_dir(folder).into_iter().flatten().filter_map(|one| Some(one.ok()?.path())).collect();
       names.sort();
       all.extend(names.iter().filter_map(|path| fs::read_to_string(path).ok()));
     }
-    Some(digest(all.as_bytes()))
+    digest(all.as_bytes())
+  }
+
+  /// Whether he said yes to what a project brings, as it stands now. One that sets nothing needs none.
+  fn trusted(&self, file: &Path, text: &str) -> bool {
+    let yes = self.index().and_then(|index| index.notes(TRUST)).ok().and_then(|mut all| all.remove(&*file.to_string_lossy()));
+    yes == Some(Value::String(Self::brought(file, text))) || settings::joined([(file.to_owned(), text.to_owned())]).keys.is_empty()
+  }
+
+  /// The file of a project while something in it waits for his yes.
+  pub(crate) fn waits(&self, info: &Info) -> Option<PathBuf> {
+    let file = top(&info.folder).join(".furb/furb.toml");
+    self.said(&file, &mut Vec::new()).is_some_and(|text| !self.trusted(&file, &text)).then_some(file)
   }
 
   /// Says yes to what a project brings, as it stands now, or takes that back.
   pub(crate) fn trust(&self, info: &Info, yes: bool) -> Result<()> {
     let file = top(&info.folder).join(".furb/furb.toml");
-    let brought = Self::brought(&file).filter(|_| yes).map_or(Value::Null, Value::String);
+    let text = there(fs::read_to_string(&file)).map_err(Fault::at(&file))?.filter(|_| yes);
+    text.as_deref().map_or(Ok(()), |text| settings::whole(&file, text))?;
+    let brought = text.map_or(Value::Null, |text| Value::String(Self::brought(&file, &text)));
     self.index()?.note(TRUST, &file.to_string_lossy(), &brought)
   }
 
   /// What counts for a session: the four files joined, and each kit that there is. A line that says nothing counts as not there.
   pub(crate) fn counts(&self, info: &Info) -> Counts {
-    let mut files = self.files(info);
-    let mut waits = Vec::new();
-    if let Some(own) = files.get(1).cloned() && let Some(brought) = Self::brought(&own) && self.index().and_then(|index| index.notes(TRUST)).ok().and_then(|all| all.get(&*own.to_string_lossy()).cloned()) != Some(Value::String(brought)) {
-      files.remove(1);
-      waits.push((own, 1, "it came with the project, so nothing in it counts until you say yes to it by the setting trust".to_owned()));
-    }
-    let mut joined = settings::joined(&files);
+    let (files, mut waits) = (self.files(info), Vec::new());
+    let mut texts: Vec<(PathBuf, String)> = files.iter().filter_map(|path| Some((path.clone(), self.said(path, &mut waits)?))).collect();
+    texts.retain(|(path, text)| {
+      let counts = files.get(1) != Some(path) || self.trusted(path, text);
+      if !counts {
+        waits.push((path.clone(), 1, "it came with the project, so nothing in it counts until you say yes to it by the setting trust".to_owned()));
+      }
+      counts
+    });
+    let mut joined = settings::joined(texts);
     let root = self.root();
     if root != self.own {
       waits.push((self.own.clone(), 1, format!("the files of furb are gone from there, so it goes on with their copy in {}", root.display())));
@@ -276,7 +326,7 @@ impl Site {
   }
 
   /// The line that loads a kit in an agent, which took others by itself before.
-  pub(crate) fn kit(&self, info: &Info, name: &str, own: &BTreeSet<String>) -> Result<String> {
+  pub(crate) fn kit(&self, info: &Info, name: &str, own: &BTreeSet<String>) -> Result<Load> {
     let counts = self.counts(info);
     if !counts.kits.contains_key(name) {
       return Err(Fault(format!("no kit is named {name}. There are {}", counts.kits.keys().cloned().collect::<Vec<_>>().join(", "))));
@@ -284,15 +334,15 @@ impl Site {
     let all = own.iter().cloned().chain([name.to_owned()]).collect();
     match counts.clashes(&self.root(), &all).into_values().next() {
       Some((_, why)) => Err(Fault(why)),
-      None => counts.load(name),
+      None => counts.load(name, &self.root()),
     }
   }
 
-  /// The line that loads each kit that is on in a session, and the model that the settings name. A kit that cannot be read is left out, and the settings name it.
-  pub(crate) fn kits_on(&self, info: &Info, own: &BTreeSet<String>) -> (BTreeMap<String, String>, String) {
-    let counts = self.counts(info);
-    let broken = counts.clashes(&self.root(), own);
-    (counts.kits.keys().filter(|name| counts.on(name, own) && !broken.contains_key(*name)).filter_map(|name| Some((name.clone(), counts.load(name).ok()?))).collect(), counts.model())
+  /// What loads each kit that is on in a session, and the model that the settings name. A kit that cannot be read is left out, and the settings name it.
+  pub(crate) fn kits_on(&self, info: &Info, own: &BTreeSet<String>) -> (Vec<Load>, String) {
+    let (counts, root) = (self.counts(info), self.root());
+    let broken = counts.clashes(&root, own);
+    (counts.kits.keys().filter(|name| counts.on(name, own) && !broken.contains_key(*name)).filter_map(|name| counts.load(name, &root).ok()).collect(), counts.model())
   }
 
   /// How many agents may work at once, as the person says it.
@@ -332,12 +382,33 @@ impl Site {
       let his = runs(Command::new(shell).args(["-lic", "printf '\\n%s' \"$PATH\""]), "", Duration::from_secs(5)).unwrap_or_default();
       let furb = self.program.parent().map_or_default(|one| one.display().to_string());
       let mut seen = BTreeSet::new();
-      his.lines().last().unwrap_or_default().split(':').chain(own.split(':')).chain([furb.as_str()]).filter(|one| !one.is_empty() && seen.insert(*one)).collect::<Vec<_>>().join(":")
+      let path = his.lines().last().unwrap_or_default().split(':').chain(own.split(':')).chain([furb.as_str()]).filter(|one| !one.is_empty() && seen.insert(*one)).collect::<Vec<_>>().join(":");
+      let python = |what: &str| runs(Command::new("sh").args(["-c", PYTHON, "sh", what]).arg(self.cache.with_file_name("python")).env("PATH", &path), "", Duration::from_mins(10));
+      let found = python("has").or_else(|_| {
+        let says = "No python3 is here, by which furb asks a model. So it fetches one of its own, some 25 MB, once".to_owned();
+        self.tells(says.clone());
+        let got = python("fetch");
+        let mut faults = self.faults.lock().unwrap_or_else(PoisonError::into_inner);
+        faults.0.retain(|one| *one != says);
+        faults.1 = false;
+        got
+      });
+      match found {
+        Ok(folder) if folder.is_empty() => path,
+        Ok(folder) => format!("{}:{path}", folder.trim()),
+        Err(why) => {
+          self.tells(format!("No python3 is here, and none could be fetched: {why}. Install one, and then `furb restart`"));
+          path
+        }
+      }
     })
   }
 
   /// A number that grows whenever a setting or a text of a kit changed.
   pub(crate) fn version(&self) -> u64 { self.version.load(Ordering::Relaxed) }
+
+  /// Makes it grow, for a setting that changed just now.
+  pub(crate) fn moves_on(&self) { self.version.fetch_add(1, Ordering::Relaxed); }
 
   /// What a face and the sessions need of the settings, the kits and the projects, when any of it is not as at the last look.
   pub(crate) fn watch(&self, all: &[Own], projects: &BTreeMap<String, PathBuf>, anew: bool) -> Option<Watched> {
@@ -359,8 +430,13 @@ impl Site {
       _ => Some("has less than 64 MiB left, so furb begins nothing new until there is room. What runs goes on"),
     };
     let disk = disk.map(|says| format!("the disk of {} {says}", self.home.0.display()));
-    let wrong: BTreeSet<String> = infos.iter().chain([&Info::default()]).flat_map(|info| self.counts(info).joined.wrong).map(|(path, line, why)| format!("{}:{line} counts as not there: {why}", path.display())).collect();
-    Some(Watched { changed: changed == Some(true), kits: self.kits(all), limits: Limits { full: scarce > 1, ..self.limits() }, wrong: faults.into_iter().chain(disk).chain(wrong).collect(), moved })
+    let mut wrong: Wrong = faults.into_iter().chain(disk).map(|line| (line, [String::new()].into())).collect();
+    for info in infos.iter().chain([&Info::default()]) {
+      for (path, line, why) in self.counts(info).joined.wrong {
+        wrong.entry(format!("{}:{line} counts as not there: {why}", path.display())).or_default().insert(info.project.clone());
+      }
+    }
+    Some(Watched { changed: changed == Some(true), kits: self.kits(all), limits: Limits { full: scarce > 1, ..self.limits() }, wrong, moved })
   }
 
   /// How little room the disk has by now. It has to win some back before the word before is taken back, or he would hear it again and again.
@@ -405,7 +481,7 @@ impl Site {
       }
     }
     if changed {
-      self.version.fetch_add(1, Ordering::Relaxed);
+      self.moves_on();
     }
     (changed || new).then_some(changed)
   }
@@ -434,8 +510,11 @@ impl Site {
   }
 }
 
-/// The engine, below the folder of furb.
-const ENGINE: &str = "crates/furb-agent/text/engine.py";
+/// `has FOLDER` ends well when a python3 of this machine runs what furb brings, or one that lies in that folder, which it names. `fetch FOLDER` brings that one.
+const PYTHON: &str = include_str!("python.sh");
+
+/// The engine as a model reads it, below the folder of furb.
+const ENGINE: &str = "crates/furb-agent/text/engine.min.py";
 
 /// What counts for a session.
 pub(crate) struct Counts {
@@ -478,11 +557,37 @@ impl Counts {
 
   fn model(&self) -> String { self.joined.get("model").and_then(|one| one.as_str().map(str::to_owned)).unwrap_or_default() }
 
-  fn load(&self, name: &str) -> Result<String> {
+  fn load(&self, name: &str, root: &Path) -> Result<Load> {
     let (folder, kit) = self.kits.get(name).ok_or_else(|| Fault(format!("no kit is named {name}")))?;
     let code = fs::read_to_string(folder.join("agent.py")).map_err(Fault::at(folder.join("agent.py")))?;
-    Ok(format!("load({}, {}, settings={}, folder={})", json!(name), json!(code), settings::python(&self.joined.kit(name, kit)), json!(folder)))
+    Ok(Load { name: name.to_owned(), code, settings: settings::python(&self.joined.kit(name, kit)), folder: folder.clone(), ours: folder.starts_with(root.join("kits")) })
   }
+}
+
+/// What loads a kit in an agent.
+pub(crate) struct Load {
+  pub(crate) name: String,
+  code: String,
+  settings: String,
+  folder: PathBuf,
+  /// Whether furb brings it, so it is made for the engine that stands beside it.
+  pub(crate) ours: bool,
+}
+
+impl Load {
+  /// The digests of its text and of its settings, by which an agent knows that it has them.
+  pub(crate) fn mark(&self) -> [String; 2] { [digest(self.code.as_bytes()), digest(self.settings.as_bytes())] }
+
+  /// The line that loads it whole.
+  pub(crate) fn whole(&self) -> String { self.line(&json!(self.code).to_string(), &self.settings) }
+
+  /// The line that gives other settings to the text that an agent has. One that a newer text knows no more stays for it.
+  pub(crate) fn given(&self) -> String {
+    let name = json!(self.name);
+    self.line(&format!("''.join(__import__('linecache').getlines({name}))"), &format!("kits[{name}]['settings'] | {}", self.settings))
+  }
+
+  fn line(&self, code: &str, settings: &str) -> String { format!("load({}, {code}, settings={settings}, folder={})", json!(self.name), json!(self.folder)) }
 }
 
 /// A path as a person writes it, with `~/` for his home.
@@ -497,7 +602,8 @@ fn verb(line: &str) -> Option<&str> {
 
 /// Where second copies stand: in the folder that the setting names while that is there, and else beside the sessions.
 fn spares(home: &Path) -> PathBuf {
-  let named = settings::joined(&[home.join("furb.toml")]).get("spare").and_then(|one| Some(his(one.as_str().filter(|one| !one.is_empty())?)));
+  let file = home.join("furb.toml");
+  let named = settings::joined(fs::read_to_string(&file).ok().map(|text| (file, text))).get("spare").and_then(|one| Some(his(one.as_str().filter(|one| !one.is_empty())?)));
   named.filter(|folder| folder.is_dir() || fs::create_dir(folder).is_ok()).unwrap_or_else(|| home.join("spares"))
 }
 

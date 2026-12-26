@@ -90,7 +90,7 @@ fn ended(entry: &Entry, call: Option<&Entry>, left: &mut u64, most: usize) -> Di
       Value::String(part(0).to_owned())
     }
     Some("write") => {
-      let (added, took) = differ(call.map_or("", |call| call.text(4)), part(1));
+      let (added, took) = call.map_or((0, 0), |call| differ(call.text(4), call.text(2)));
       (lines, gone) = (added, took);
       Value::String(part(0).to_owned())
     }

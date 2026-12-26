@@ -47,7 +47,7 @@ pub(crate) fn secret(kind: &str, fields: &Value) -> bool { kind == "secret" || f
 fn fits(kind: &str, value: &Value) -> bool {
   match kind {
     "text" | "model" => value.is_string(),
-    "number" | "seconds" => value.is_number(),
+    "number" | "seconds" => value.as_f64().is_some_and(|n| n >= 0.0),
     "yes or no" => value.is_boolean(),
     "table" => value.is_object(),
     "secret" => value.is_string() || value.is_object(),
@@ -55,6 +55,28 @@ fn fits(kind: &str, value: &Value) -> bool {
     _ if kind.contains(" or ") => value.as_str().is_some_and(|value| kind.split(" or ").any(|one| one == value)),
     _ => true,
   }
+}
+
+/// A value for the words of a refusal. What can hold a key is named by its form alone, and so is all that is long.
+fn shown(kind: &str, fields: &Value, value: &Value) -> String {
+  match value {
+    Value::String(text) if secret(kind, fields) || text.len() > 20 => "a text".to_owned(),
+    Value::Array(_) => "a list".to_owned(),
+    Value::Object(_) => "a table".to_owned(),
+    value => value.to_string(),
+  }
+}
+
+/// Why a value cannot work there, or nothing when it can.
+fn refuses(Setting { key, kind, fields, .. }: &Setting, new: &Value) -> Option<String> {
+  if !fits(kind, new) {
+    return Some(format!("{key} takes {kind}, and not {}", shown(kind, fields, new)));
+  }
+  new.as_array().into_iter().flatten().chain([new]).filter_map(Value::as_object).flatten().find_map(|(name, one)| {
+    let kind = fields.get(name)?.get("type")?.as_str()?;
+    let why = || if kind == "secret" { "says where a key stands, as { file = \"~/a.key\" }, and never the key itself".to_owned() } else { format!("takes {kind}, and not {}", shown(kind, &Value::Null, one)) };
+    (!one.is_null() && !if kind == "secret" { one.is_object() } else { fits(kind, one) }).then(|| format!("{name} in {key} {}", why()))
+  })
 }
 
 /// Why no setting has this key.
@@ -65,12 +87,13 @@ fn unknown(key: &str, known: &[Setting]) -> String {
   }
 }
 
-/// Changes one setting in a file, whose other lines stay as they are. Null takes its line away.
-pub(crate) fn set(path: &Path, setting: &Setting, new: &Value) -> Result<()> {
-  if !new.is_null() && !fits(&setting.kind, new) {
-    return Err(Fault(format!("{} takes {}, and not {new}", setting.key, setting.kind)));
+/// Changes one setting in a file, whose other lines stay as they are, and gives what it says then. Null takes its line away.
+pub(crate) fn set(path: &Path, setting: &Setting, new: &Value) -> Result<String> {
+  if let Some(why) = refuses(setting, new).filter(|_| !new.is_null()) {
+    return Err(Fault(why));
   }
   let text = there(fs::read_to_string(path)).map_err(Fault::at(path))?.unwrap_or_default();
+  whole(path, &text)?;
   let mut file: DocumentMut = text.parse().map_err(Fault::at(path))?;
   let mut table: &mut dyn TableLike = file.as_table_mut();
   let (tables, last) = setting.key.rsplit_once('.').unwrap_or(("", &setting.key));
@@ -83,7 +106,9 @@ pub(crate) fn set(path: &Path, setting: &Setting, new: &Value) -> Result<()> {
   if let Some(folder) = path.parent() {
     fs::create_dir_all(folder).map_err(Fault::at(folder))?;
   }
-  replace(path, file.to_string().as_bytes()).map_err(Fault::at(path))
+  let text = file.to_string();
+  replace(path, text.as_bytes()).map_err(Fault::at(path))?;
+  Ok(text)
 }
 
 /// A plain value as TOML writes it.
@@ -107,18 +132,22 @@ pub(crate) struct Joined {
   pub(crate) wrong: Vec<(PathBuf, usize, String)>,
 }
 
-/// Joins the files that stand there. One that is no TOML counts as not there, and says so.
-pub(crate) fn joined(files: &[PathBuf]) -> Joined {
+/// Joins the texts of files. One that is no TOML counts as not there.
+pub(crate) fn joined(files: impl IntoIterator<Item = (PathBuf, String)>) -> Joined {
   let mut all = Joined::default();
-  for path in files {
-    let Ok(text) = fs::read_to_string(path) else { continue };
-    match Document::parse(text.as_str()) {
-      Ok(file) => flat(file.as_table(), "", path, &text, &mut all),
-      Err(why) => all.wrong.push((path.clone(), why.span().map_or(1, |at| line(&text, at.start)), why.message().to_owned())),
+  for (path, text) in files {
+    if let Ok(file) = Document::parse(text.as_str()) {
+      flat(file.as_table(), "", &path, &text, &mut all);
     }
   }
   all
 }
+
+/// Refuses a text that is no TOML by the number of its line: the line itself can hold a key.
+pub(crate) fn whole(path: &Path, text: &str) -> Result<()> { torn(text).map_or(Ok(()), |(line, why)| Err(Fault(format!("{}:{line} cannot be read: {why}", path.display())))) }
+
+/// The line at which a text is no TOML, and why.
+pub(crate) fn torn(text: &str) -> Option<(usize, String)> { Document::parse(text).err().map(|why| (why.span().map_or(1, |at| line(text, at.start)), why.message().to_owned())) }
 
 fn line(text: &str, at: usize) -> usize { text.bytes().take(at).filter(|byte| *byte == b'\n').count() + 1 }
 
@@ -169,7 +198,7 @@ impl Joined {
       said.retain(|(value, path, line)| {
         let why = match whole {
           Some(one) if fits(&one.kind, value) => return true,
-          Some(one) => format!("{key} takes {}, and not {value}", one.kind),
+          Some(one) => format!("{key} takes {}, and not {}", one.kind, shown(&one.kind, &one.fields, value)),
           None if table.is_some() => return true,
           None => unknown(key, known),
         };

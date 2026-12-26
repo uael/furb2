@@ -17,6 +17,8 @@ const TOLD: [&str; 4] = ["told", "commands", "fault", "begin"];
 pub(crate) struct Stand {
   pub(crate) row: i64,
   pub(crate) at: f64,
+  /// When somebody spoke or something ended last. What its clock and its settings do counts for nobody.
+  pub(crate) last: f64,
   /// The last row that a reply has read.
   pub(crate) read: i64,
   pub(crate) name: String,
@@ -39,8 +41,8 @@ pub(crate) struct Stand {
   pub(crate) asked: BTreeMap<String, String>,
   /// The kits that it loaded by itself.
   pub(crate) kits: BTreeSet<String>,
-  /// Each kit that it has, with the digest of what loaded it.
-  pub(crate) loaded: BTreeMap<String, String>,
+  /// Each kit that it has, with the digests of its text and of its settings.
+  pub(crate) loaded: BTreeMap<String, [String; 2]>,
   /// The last reply, whose program can live on after its end.
   pub(crate) reply: String,
   /// The row of its last `commands`.
@@ -82,7 +84,12 @@ pub(crate) struct Open {
   pub(crate) began: bool,
   /// Whether it was paused before it began, as one for which somebody has to say yes. It begins with its `resume`.
   pub(crate) waits: bool,
+  /// Whether a person brought it by his own line: a program that he ran, and each call of that.
+  pub(crate) his: bool,
 }
+
+/// The beginning of a text with its line ends, at most so many characters.
+pub(crate) fn head(text: &str, most: usize) -> String { text.trim().chars().take(most).collect() }
 
 /// The first line of a text, at most so many characters.
 pub(crate) fn line(text: &str, most: usize) -> String { text.trim().lines().next().unwrap_or_default().chars().take(most).collect() }
@@ -105,11 +112,12 @@ impl Open {
       by: call.by.clone().unwrap_or_default(),
       line: call.line,
       since: call.at,
-      text: if whole { text.to_owned() } else { line(text, 200) },
+      text: if whole { text.to_owned() } else { head(text, 200) },
       to: to.to_owned(),
       form,
       began: false,
       waits: false,
+      his: false,
       limit: (call.kind() == "bash").then(|| call.said.get(3).and_then(Value::as_f64)).flatten(),
     }
   }
@@ -141,6 +149,9 @@ impl Stand {
     let was = self.does();
     let event = &step.event;
     self.at = event.at;
+    if matches!(event.kind(), "say" | "done" | "run") || self.last == 0.0 {
+      self.last = event.at;
+    }
     self.row = step.calls.last().unwrap_or(event).row;
     match event.kind() {
       "say" if event.text(1).starts_with('@') => {
@@ -195,7 +206,9 @@ impl Stand {
             (self.read, self.reply) = (event.row, call.name());
             self.words.clear();
           }
-          self.open.insert(call.row, Open::new(call));
+          let mut open = Open::new(call);
+          open.his = if kind == "run" { event.kind() == "run" && event.key.as_deref().is_some_and(|key| key.starts_with('@')) } else { row_of(&open.by).and_then(|row| self.open.get(&row)).is_some_and(|one| one.his) };
+          self.open.insert(call.row, open);
         }
       }
     }
@@ -276,7 +289,7 @@ impl Stand {
   /// Each call that is open, and each program whose text is whole and that still runs.
   pub(crate) fn runs(&self) -> Vec<Runs> {
     let quiet = Runs { name: String::new(), by: String::new(), since: 0.0, line: None, text: String::new(), to: String::new(), limit: None, usual: None, stuck: None };
-    let calls = self.open.iter().map(|(row, one)| Runs { name: format!("{}{row}", one.kind), by: one.by.clone(), since: one.since, line: one.line, text: line(&one.text, 200), to: one.to.clone(), limit: one.limit, usual: self.usual(&one.text), ..quiet.clone() });
+    let calls = self.open.iter().map(|(row, one)| Runs { name: format!("{}{row}", one.kind), by: one.by.clone(), since: one.since, line: one.line, text: head(&one.text, 200), to: one.to.clone(), limit: one.limit, usual: self.usual(&one.text), ..quiet.clone() });
     let programs = self.running.iter().filter(|(name, _)| row_of(name).is_some_and(|row| !self.open.contains_key(&row)));
     let mut all: Vec<Runs> = calls.chain(programs.map(|(name, since)| Runs { name: name.clone(), since: *since, ..quiet.clone() })).collect();
     all.sort_by(|one, other| one.since.total_cmp(&other.since));

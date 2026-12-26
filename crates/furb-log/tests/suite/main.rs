@@ -3,6 +3,7 @@
 #![expect(clippy::unwrap_used, clippy::indexing_slicing, reason = "a test ends at the first thing that is not so")]
 
 use furb_log::{Entry, Log, Step};
+use rusqlite::Connection;
 use serde_json::{Value, json};
 use std::{env, fs, path::PathBuf, process};
 
@@ -57,6 +58,28 @@ fn a_way_back_leaves_out_what_came_between_and_can_be_undone() {
 }
 
 #[test]
+fn what_crosses_into_two_memories_as_it_was_is_written_once() {
+  // 27 MB of names stood in the log six times after one compact, and the next word of the agent came after 8 s.
+  let folder = place("crossed");
+  let path = folder.join("log");
+  let mut log = Log::open(&path).unwrap();
+  let (large, other) = ("a".repeat(3_000_000), "b".repeat(2000));
+  let begin = [json!(["begin", "state", {"n": ["n = loaded(_)", large], "text": ["", other], "z": ["z = 1", ""]}, 7])];
+  let words = begin[0].as_array().unwrap().clone();
+  keeps(&mut log, &[step(1, &json!(["clock"]), &begin), step(3, &begin[0], &[]), step(4, &json!(["clock"]), &begin), step(6, &begin[0], &[])]);
+  let past = log.past(6).unwrap().1;
+  assert!(past.iter().all(|one| serde_json::to_string(&one.said).unwrap().len() < 1000), "a row names what is long");
+  assert_eq!(log.whole(past[1].said.clone()).unwrap(), words);
+  assert_eq!(log.whole(words.clone()).unwrap(), words, "a log of before has the texts in its rows");
+  let copy = folder.join("copy");
+  log.copy(&copy, 3).unwrap();
+  assert_eq!(Log::open(&copy).unwrap().whole(past[1].said.clone()).unwrap(), words);
+  drop(log);
+  assert!(fs::metadata(&path).unwrap().len() < 4_000_000, "it stands there once");
+  fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
 fn what_a_model_read_is_folded_from_its_requests() {
   let folder = place("sent");
   let mut log = Log::open(&folder.join("log")).unwrap();
@@ -84,5 +107,36 @@ fn a_word_is_found_as_it_was_said_whatever_signs_it_holds() {
   }
   assert_eq!(rows("MY_NAME"), [1], "in any case");
   assert_eq!((rows("myname"), rows("5% done_"), rows("my%e")), (vec![], vec![], vec![]), "no sign stands for another one");
+  fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn a_log_that_furb_does_not_know_is_refused_and_stays_as_it_is() {
+  let folder = place("version");
+  let path = folder.join("log");
+  keeps(&mut Log::open(&path).unwrap(), &[step(1, &json!(["born"]), &[])]);
+  let db = Connection::open(&path).unwrap();
+  db.execute_batch("pragma user_version = 101; pragma wal_checkpoint(truncate)").unwrap();
+  let was = fs::read(&path).unwrap();
+  assert!(Log::open(&path).unwrap_err().to_string().contains("it has the version 101"));
+  assert_eq!(fs::read(&path).unwrap(), was);
+  drop(db);
+  fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn a_log_in_which_nothing_stands_yet_is_an_empty_past() {
+  let folder = place("nothing");
+  let path = folder.join("log");
+  let looks = |when: &str| {
+    let log = Log::reads(&path).map_err(|why| format!("{when}: {why}")).unwrap();
+    assert_eq!(log.last().unwrap(), 0, "{when}");
+    assert_eq!(log.before(i64::MAX, 9, i64::MAX, |one| Some((one.row, 1))).unwrap(), (vec![], true), "{when}");
+  };
+  looks("before the first step");
+  fs::write(&path, "").unwrap();
+  looks("as SQLite made the file");
+  Connection::open(&path).unwrap().execute_batch("pragma journal_mode = wal; pragma application_id = 1;").unwrap();
+  looks("before its tables stand there");
   fs::remove_dir_all(folder).unwrap();
 }

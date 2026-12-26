@@ -1,67 +1,72 @@
 """kernel: the Python under furb, which no model reads.
 
-It makes a heap a pure function of its events: the time comes with the event, a call is named by the row that the log gives it, and an import gives the same text for ever. What needs no judgment stands here: types, where a statement ends, who sees which name, how a heap becomes the next one."""
-import _furb, ast, asyncio, base64, builtins, collections, contextvars, difflib, gc, importlib.machinery, importlib.util, inspect, io, itertools, json, linecache, pickle, re, sys, time, traceback, types, typing
+It makes a heap a pure function of its events: the time comes with them, and a call is named by its row."""
+import ast, asyncio, base64, builtins, collections, contextvars, difflib, gc, importlib, inspect, io, itertools, json, linecache, pickle, re, sys, time, traceback, types, typing
 
-out, verbs = [], {}
-names = {"__name__": "__main__", "__builtins__": verbs}  # the module in which the programs run
+out, verbs, turns = [], {}, itertools.count()
+main = sys.modules["__main__"] = types.ModuleType("__main__")
+names = vars(main)  # the module in which the programs run
+names["__builtins__"] = verbs
 
 def send(kind, *words):
-  """Say an effect. Its name is its kind and its row in the log. What is no plain value raises here, at the line that said it."""
+  """Say an effect, named by its kind and its row. What is no plain value raises here, at the line that said it."""
   if words and isinstance(words[-1], furb.Refused): words = *words[:-1], None, str(words[-1])
-  json.dumps(words)
-  out.append([kind, by := furb.program.get(), *words])
+  by, at = furb.program.get(), sys._getframe()
+  while at and at.f_code.co_filename != by: at = at.f_back
+  out.append(json.dumps([kind, f"{by}:{at.f_lineno}" if at else by, *words]))
   for f in furb.hooks["call"] if by else (): furb.start(f, kind, *words)
   return f"{kind}{loop.row + len(out)}"
 
 def source(name, code=None):
-  """The text of a program, a kit or furb, where a traceback and inspect.getsource look for it."""
+  """The text of a program, a kit or furb, where a traceback looks for it."""
   if code is not None: linecache.cache[name] = len(code), None, code.splitlines(True), name
   return "".join(linecache.getlines(name))
 
 def define(name, code, space): exec(compile(source(name, code), name, "exec"), space)
 
 class Pickler(pickle.Pickler):
-  """How the agent crosses into a new heap: a def goes by its source, and a call that is open stays open."""
+  """How a value crosses into a new heap: a call that is open stays open."""
   def reducer_override(self, x):
     if isinstance(x, types.ModuleType): return importlib.import_module, (x.__name__,)
     if isinstance(x, furb.Text): return type(x), (x.path, str(x), x.disk)
-    if isinstance(x, furb.Call): return again, (x.id, x.program, getattr(x.made, "__name__", ""), [x.result()] if x.done() else [])
-    if isinstance(x, types.FunctionType) and x.__module__ == "__main__" and names.get(x.__qualname__) is x: return bind, (x.__name__, inspect.getsource(x))
+    if isinstance(x, furb.Call): return again, (x.id, x.program, getattr(x.made, "__name__", ""), *([x.result()] if x.done() else []))
     return NotImplemented
 
-def again(id, by, made, got):
+def again(id, by, made, *got):
+  if id in furb.calls: return furb.calls[id]
   a = furb.Call(id, verbs.get(made))
   a.program = by
   if got: a.set_result(*got)
   return a
 
-def bind(name, code):
-  define(f"furb://__main__/{name}", code, names)
-  return names[name]
-
 def dump(x):
   Pickler(f := io.BytesIO()).dump(x)
   return base64.b64encode(f.getvalue()).decode()
 
-def pack():
-  """All of the agent, with the names that cannot cross."""
-  bound, lost = {}, []
-  for k, v in names.items():
-    if k[:2] == "__" or k == "_": continue
-    try: bound[k] = dump(v) and v
-    except BaseException: isinstance(v, furb.Call) or lost.append(k)
-  return dump([{k: vars(furb)[k] for k in ("me", "history", "seen", "asks", "news", "held", "calls")}, bound, lost])
+def loaded(data): return pickle.loads(base64.b64decode(data))
 
-def unpack(data):
-  state, bound, lost = pickle.loads(base64.b64decode(data)) if data else ({}, {}, [])
-  vars(furb).update(state)
-  names.update(bound)
+def pack():
+  """The past, and each name in its order, as code and data."""
+  rows = {}
+  for k, v in [*names.items(), *((f"me.{k}", v) for k, v in vars(furb.me).items())]:
+    if k[:2] == "__" or k == "_" or isinstance(v, furb.Call) and v.done() and k == v.id: continue
+    mine = getattr(v, "__module__", "") == "__main__" and getattr(v, "__qualname__", "") == k
+    try: rows[k] = (inspect.getsource(v), "") if mine else (f"{k} = loaded(_)", dump(v))
+    except BaseException: rows[k] = "raise", ""
+  return dump({k: vars(furb)[k] for k in ("history", "asks", "news", "held", "calls")}), rows
+
+def unpack(state, rows):
+  """Take it in, for the names that are lost."""
+  if state: vars(furb).update(loaded(state))
   share()
+  lost = []
+  for k, (code, names["_"]) in rows.items():
+    try: define(f"furb://__main__/{k}", code, names)
+    except Exception: lost.append(k)
   return lost
 
 def face(space, pad=""):
-  """A module or a class, by the heads of what has a docstring in it."""
+  """A module or a class, by the heads of what has a docstring."""
   text = f'{pad}"""{space["__doc__"]}"""\n' if space.get("__doc__") else ""
   for k, v in space.items():
     if k[0] != "_" and isinstance(v, (type, types.FunctionType)) and v.__doc__ and v.__module__ == (space.get("__module__") or space["__name__"]):
@@ -70,17 +75,20 @@ def face(space, pad=""):
   return text
 
 def share():
-  """Python looks here for each name that a program or a kit does not bind: the verbs of furb and of all kits."""
+  """Where Python looks for each name that a program or a kit does not bind."""
   verbs.clear()
-  verbs.update(vars(builtins))
-  for space in vars(furb), *furb.kits.values(): verbs.update({k: v for k, v in space.items() if k[0] != "_"})
-  send("commands", {name: {k: [str(inspect.signature(kit[k])), *about] for k, about in kit.get("COMMANDS", {}).items()} for name, kit in furb.kits.items()})
+  verbs.update(vars(builtins) | vars(furb) | {"call": own})
+  for kit in furb.kits.values():
+    kit["below"] = {**verbs}
+    verbs.update(kit)
+  furb.call = verbs["call"]
+  send("commands", {name: {k: [[*map(str, inspect.signature(kit[k]).parameters.values())], about] for k, about in kit.get("COMMANDS", {}).items()} for name, kit in furb.kits.items()})
 
 def typed(t): return t if isinstance(t, str) else re.sub(r"<class '(\w+)'>", r"\1", repr(t))
 
 def fits(v, t):
   """Whether a value is of an answer type. A refusal is of each."""
-  if isinstance(t, str): t = eval(t, {"typing": typing})
+  if isinstance(t, str): t = eval(t)
   o, a = typing.get_origin(t), typing.get_args(t)
   if isinstance(v, furb.Refused) or t is typing.Any: return True
   if isinstance(t, dict): return isinstance(v, dict) and v.keys() == t.keys() and all(fits(v[k], t[k]) for k in t)
@@ -90,7 +98,7 @@ def fits(v, t):
   return isinstance(v, t or types.NoneType)
 
 def written(a, text):
-  """Give a program what is whole of its text: all before the last line that begins a statement at the left edge, once that parses. "" is its end, and None says that it broke off."""
+  """Give a program its text up to the last line that begins a statement, once that parses. "" is its end, None that it broke off."""
   a.rest = "" if text is None else a.rest + text
   at = max((m.start() for m in re.finditer(r"(?m)^(?!(?:else|elif|except|finally)\b)(?:\w+\W|[\"'(\[{@*])", a.rest)), default=0) if text else len(a.rest)
   try: text and ast.parse(a.rest[:at])
@@ -99,27 +107,30 @@ def written(a, text):
   if not text: a.parts.put_nowait("")
   a.rest = a.rest[at:]
 
-class Library:
-  """The import of a module that the image does not hold: its text is pinned with the guest, so no log needs it."""
-  def find_spec(self, name, path=None, target=None):
-    if got := _furb.call(b"lib " + name.encode()):
-      spec = importlib.util.spec_from_loader(name, self, is_package=got[:1] == b"p")
-      spec.loader_state = got[1:].decode()
-      return spec
-  def create_module(self, spec): pass
-  def exec_module(self, module): define(module.__name__, module.__spec__.loader_state, vars(module))
+async def came(value): return await value if inspect.iscoroutine(value) else value
+
+def statements(text, id):
+  """Its statements. A bare coroutine is awaited, as that of a command."""
+  for node in ast.parse(text, id).body:
+    if isinstance(node, ast.Expr): node.value = ast.Await(ast.Call(ast.Name("came", ast.Load()), [node.value], []))
+    yield ast.fix_missing_locations(node)
 
 def turn(self):
-  """The hash of what can be awaited is its turn, and not its address, so a set of them has the same order in each life."""
-  if not hasattr(self, "turn"): loop.made += 1; self.turn = loop.made
+  """What can be awaited has its turn as its hash, so a set of them has one order."""
+  if not hasattr(self, "turn"): self.turn = next(turns)
   return self.turn
 
 class Future(asyncio.Future): __hash__ = turn
 class Task(asyncio.Task): __hash__ = turn
 asyncio.tasks._GatheringFuture.__hash__ = turn
 
+def paused(name):
+  """A pause of the agent holds each reply that nobody stopped."""
+  one = furb.running.get(name)
+  return name in furb.held or "" in furb.held and str(name)[:5] == "reply" and not (one and one.cancelling())
+
 class Loop(asyncio.BaseEventLoop):
-  now, row, made, waits = 0.0, 0, 0, ()
+  row, waits = 0, ()  # now comes with the first event
   def time(self): return self.now
   def select(self, timeout): return ()
   def _process_events(self, events): pass
@@ -129,43 +140,46 @@ class Loop(asyncio.BaseEventLoop):
     row = ["fault", furb.fault(context["exception"]) if "exception" in context else context["message"]]
     row in furb.history or furb.tell(*row)
   def drain(self):
-    """Run all that can run now. What is of a paused program waits."""
+    """Run all that can run now."""
     while True:
       ready = [*self.waits, *self._ready]
-      self.waits = [h for h in ready if (h._context.get(furb.program) or None) in furb.held]
+      self.waits = [h for h in ready if paused(h._context.get(furb.program) or None)]
       self._ready = collections.deque(h for h in ready if h not in self.waits)
       if not self._ready and not (self._scheduled and self._scheduled[0]._when <= self.now): return
       self._run_once()
 
 loop = Loop()
 loop._selector, loop._clock_resolution = loop, 0.001
+asyncio._set_running_loop(loop)
 
 def sleeps():
-  """Whether a timer of a program stands. That of a kit wakes no agent."""
+  """Whether a program has a timer. That of a kit wakes nobody."""
   return any(not h.cancelled() and h._context.get(furb.program) for h in loop._scheduled)
 
 def step(data):
+  """One event in, its effects out."""
   loop.now, loop.row, event = json.loads(data)
-  asyncio._set_running_loop(loop)
-  if event[0] == "set": exec(event[1], names)  # the host puts a kit, a name or a model in place
-  else: furb.receive(*event)
+  exec(event[1], names) if event[0] == "set" else furb.receive(*event)
   loop.drain(); furb.ask_model(); loop.drain()
-  asyncio._set_running_loop(None)
-  text = json.dumps({"calls": out, "running": [*furb.running], "me": {k: vars(furb.me)[k] for k in ("name", "model", "cwd")}, "asks": [*furb.asks], "held": sorted(furb.held), "news": sorted(furb.news), "clock": loop._scheduled[0]._when if loop._scheduled else None})
+  text = f'{{"calls": [{", ".join(out)}], ' + json.dumps({"clock": loop._scheduled[0]._when if loop._scheduled else None, "me": {k: vars(furb.me)[k] for k in ("name", "model", "cwd")}} | {k: sorted(vars(furb)[k]) for k in ("running", "asks", "held", "news")})[1:]
   out.clear()
   return text.encode()
 
-def begin(engine, *_):
-  global furb
+def begin(engine, kits=(), *_):
+  """Put furb into a heap, with its kits."""
+  global furb, own
   furb = sys.modules["furb"] = types.ModuleType("furb")
-  vars(furb).update({k: v for k, v in globals().items() if k[0] != "_"})
+  vars(furb).update(globals() | vars(furb))
   define("furb", engine, vars(furb))
-  furb.Call.__hash__ = turn
-  sys.displayhook = lambda value: value is None or furb.tell(furb.program.get(), value)
+  own = furb.call
+  sys.displayhook = lambda value: isinstance(value, (furb.Call, types.NoneType)) or furb.tell(furb.program.get(), value)
   share()
+  for code in kits: exec(code, names)  # me has no name, model and cwd yet, so a kit that reads one raises
+  assert len(out) < 2 * len(kits) + 2  # each says its face and the commands. A call would have no row
   out.clear()
 
 def seal():
-  sys.meta_path[:] = [m for m in sys.meta_path if m is not importlib.machinery.PathFinder] + [Library()]
-  sys.path_importer_cache.clear()
+  """What stands here never moves."""
+  sys.meta_path.append(sys.modules["start"].Early)  # of interpreter.c: a module that is lacking comes from the pinned library
+  ast.dump(ast.parse("0"))  # the first one costs more than all else of a start
   gc.collect(); gc.freeze()

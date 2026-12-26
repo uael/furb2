@@ -15,7 +15,7 @@ impl Agent {
   fn new(folder: &Path) -> Self {
     let built = env::var_os("FURB_INTERPRETER").map_or_else(|| env::home_dir().unwrap().join(".cache/furb/interpreter"), PathBuf::from);
     let interpreter = Interpreter::new(&built, &built.join("cache")).unwrap().with_fuel(20_000_000_000);
-    let start = Start { memory: None, snapshot: &folder.join("snapshot"), kernel: KERNEL, engine: ENGINE, chance: 7 };
+    let start = Start { memory: None, snapshot: &folder.join("snapshot"), kernel: KERNEL, engine: ENGINE, kits: &["load(\"web\", \"def page(url): return call('page', url)\")".to_owned()], chance: 7 };
     Self(interpreter.open(&start).unwrap(), 0)
   }
 
@@ -36,7 +36,7 @@ fn born(name: &str) -> (Agent, PathBuf) {
   let folder = env::temp_dir().join(format!("furb-agent-{name}-{}", process::id()));
   fs::create_dir_all(&folder).unwrap();
   let mut agent = Agent::new(&folder);
-  agent.step(&json!(["set", "me.name, me.model = 'main', 'scripted/echo'"])).unwrap();
+  agent.step(&json!(["set", "me.name, me.model, me.cwd = 'main', 'scripted/echo', '.'"])).unwrap();
   agent.step(&json!(["begin"])).or_else(|_| agent.step(&json!(["begin", ""]))).unwrap();
   (agent, folder)
 }
@@ -46,7 +46,7 @@ fn a_word_brings_a_reply_whose_program_runs_as_it_comes() {
   let (mut agent, folder) = born("word");
   let said = agent.step(&json!(["say", "@ada", "Hello"])).unwrap();
   let reply = agent.named(&said, "reply");
-  let said = agent.step(&json!(["wrote", reply, "import json, hashlib\na = bash('ls')\nx = 1\n"])).unwrap();
+  let said = agent.step(&json!(["wrote", reply, "import json, hashlib\na = bash('ls')\nsay('Hi')\nx = 1\n"])).unwrap();
   let bash = agent.named(&said, "bash");
   assert_eq!(said.running, [reply.as_str()]);
   agent.step(&json!(["wrote", reply, ""])).unwrap();

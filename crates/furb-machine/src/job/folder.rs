@@ -7,9 +7,11 @@
 //! | `claim` | A supervisor began: its id, then that of the command and its birth. A folder without this file never ran anything |
 //! | `alive` | Each process of the command holds its lock, unless it closed what it inherited. So one that is held says that a part of it runs |
 //! | `stop` | The job must end. It is empty |
-//! | `held` | Its time stands still, since somebody stopped its processes for a while. Empty it is a pause, and with words it belongs to the guard that wrote them |
 //! | `supervisor` | What a supervisor wrote to stderr |
 //! | `end` | An `End`: the job is over. A free `lock` with no `end` says that the supervisor was killed |
+//!
+//! Beside the folder a file with the name of the job and `.held` says that somebody paused it: its processes are halted, and its time stands still. It can
+//! stand there before the folder does.
 
 use crate::{files::there, held, job::{End, Peak, Supervisor, Spec, output::output, processes::{Kin, Leader, gb}}};
 use compio::runtime::spawn_blocking;
@@ -87,16 +89,16 @@ pub(crate) fn stop(folder: &Path) -> io::Result<()> {
 }
 
 pub(crate) fn hold(folder: &Path, on: bool) -> io::Result<()> {
-  if !stands(folder) || folder.join("end").exists() {
-    return Ok(());
-  }
-  if on {
-    open(folder, "held")?.set_len(0)?;
-  }
+  let mark = folder.with_added_extension("held");
+  if on { fs::create_dir_all(folder.parent().unwrap_or(folder)).and_then(|()| File::create(mark)).map(drop) } else { there(fs::remove_file(mark)).map(drop) }
+}
+
+pub(crate) fn halts(folder: &Path) -> bool { folder.with_added_extension("held").exists() && !folder.join("stop").exists() }
+
+pub(crate) fn settle(folder: &Path) {
   if let Some(leader) = File::open(folder.join("claim")).ok().and_then(|claim| Leader::read(&claim, GROUP)).filter(|one| one.lives()) {
-    Kin::hold(leader, on);
+    Kin::settle(leader, || halts(folder));
   }
-  if on { Ok(()) } else { there(fs::remove_file(folder.join("held"))).map(drop) }
 }
 
 /// What another thread cleared meanwhile is gone, as asked.
@@ -177,7 +179,7 @@ mod tests {
     let own = env::temp_dir().join(format!("furb-makes-{}", process::id()));
     for n in 0..50 {
       let folder = own.join(format!("bash{n}"));
-      thread::scope(|all| (0..8).map(|_| all.spawn(|| make(&folder, &Spec { program: Vec::new(), cwd: own.clone(), env: Vec::new(), timeout: None, memory: None, apart: false }, &[]))).collect::<Vec<_>>().into_iter().for_each(|one| one.join().unwrap().unwrap()));
+      thread::scope(|all| (0..8).map(|_| all.spawn(|| make(&folder, &Spec { program: Vec::new(), cwd: own.clone(), env: Vec::new(), timeout: None, memory: None, apart: false, tells: Vec::new() }, &[]))).collect::<Vec<_>>().into_iter().for_each(|one| one.join().unwrap().unwrap()));
       assert!(folder.join("job.json").exists());
     }
     fs::remove_dir_all(own).unwrap();

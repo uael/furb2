@@ -117,10 +117,10 @@ impl Interpreter {
     Ok(Sandbox { fuel: self.fuel, store, made, memory, said: 0..0 })
   }
 
-  /// The memory of an agent that has lived nothing yet, from the two texts of a [`Start`]. The modules that a kernel imports take four fifths of that
+  /// The memory of an agent that has lived nothing yet, from the texts of a [`Start`]. The modules that a kernel imports take four fifths of that
   /// work and change with no text of furb or a kit, so a memory that holds them alone stands in the cache, for each boot after the first.
-  async fn boot(&self, kernel: &str, engine: &str) -> Result<Sandbox> {
-    let texts = serde_json::to_string(&(kernel, engine, [(); 0])).map_err(interpreter)?;
+  async fn boot(&self, kernel: &str, engine: &str, kits: &[String]) -> Result<Sandbox> {
+    let texts = serde_json::to_string(&(kernel, engine, kits)).map_err(interpreter)?;
     let imports = kernel.lines().filter(|line| line.starts_with("import ") || line.starts_with("from ")).chain([IMPORTS]).collect::<Vec<_>>().join("\n");
     // With the version in its name furbs of two versions do not take the place from each other at each start.
     let name = format!("{}.{}.{}", digest(imports.as_bytes()), self.name, SNAPSHOT.version);
@@ -153,7 +153,7 @@ impl Interpreter {
     if let Some(memory) = from.memory {
       return self.mapped(memory, from.chance).await;
     }
-    self.stood(from.snapshot, from.chance, async || self.boot(from.kernel, from.engine).await).await
+    self.stood(from.snapshot, from.chance, async || self.boot(from.kernel, from.engine, from.kits).await).await
   }
 
   /// A sandbox from the snapshot of a file, which `make` fills when none stands there whole.

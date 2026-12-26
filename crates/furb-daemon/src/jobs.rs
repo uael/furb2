@@ -3,11 +3,11 @@
 use crate::{core::Happened, site::{Info, Site}, work::Came};
 use compio::{runtime::Runtime, time::sleep};
 use furb_log::{Entry, Log, Result};
-use furb_machine::{Fault, files::{self, Basis, digest, there}, job::{self, End, How, Output, Spec, Supervisor, Tail}};
-use furb_protocol::Stuck;
+use furb_machine::{Fault, files::{self, there}, job::{self, End, How, Output, Spec, Supervisor, Tail}};
+use furb_protocol::{Stuck, Told};
 use futures_util::{FutureExt as _, pin_mut, select};
 use serde_json::{Value, json};
-use std::{fs, io, mem, path::{Path, PathBuf}, sync::{Arc, PoisonError, mpsc::Sender}, thread, time::Duration};
+use std::{collections::BTreeSet, fs, io, mem, path::{Path, PathBuf}, sync::{Arc, PoisonError, mpsc::Sender}, thread, time::Duration};
 
 /// One call at work.
 pub(crate) struct Job {
@@ -22,6 +22,20 @@ pub(crate) struct Job {
 /// So often a program that asks a model begins again when it is gone with no word.
 const TRIES: usize = 3;
 
+/// So many bytes of what a running command wrote before a face looked does it get.
+const SHOWN: u64 = 16_000;
+
+/// What the running commands of a session wrote last, which no row holds.
+pub(crate) fn wrote(site: &Site, id: &str, runs: Vec<String>) -> Vec<Told> {
+  let last = |name: String| {
+    let mut tail = Tail::open(&place(site, id, &name).join("out"))?;
+    tail.look();
+    let from = tail.last(SHOWN);
+    Some(Told::Grows { session: id.to_owned(), name, thinks: false, from, text: tail.more(from)?.0 })
+  };
+  runs.into_iter().filter_map(last).collect()
+}
+
 pub(crate) fn place(site: &Site, id: &str, name: &str) -> PathBuf { site.folder(id).join("jobs").join(name) }
 
 /// Stops a job. One that has no folder yet gets an empty one, so its thread finds it stopped. With `anew` a reply begins again, with that model.
@@ -30,7 +44,7 @@ pub(crate) fn stop(site: &Site, id: &str, name: &str, anew: Option<&str>) -> io:
     return Ok(());
   }
   let (folder, _alone) = (place(site, id, name), site.jobs.lock().unwrap_or_else(PoisonError::into_inner));
-  job::make(&folder, &Spec { program: vec!["true".to_owned()], cwd: site.home.0.clone(), env: Vec::new(), timeout: None, memory: None, apart: false }, &[])?;
+  job::make(&folder, &Spec { program: vec!["true".to_owned()], cwd: site.home.0.clone(), env: Vec::new(), timeout: None, memory: None, apart: false, tells: Vec::new() }, &[])?;
   match anew {
     Some(model) => fs::write(folder.join(ANEW), model)?,
     None => drop(there(fs::remove_file(folder.join(ANEW)))?),
@@ -75,18 +89,19 @@ impl Job {
   fn bash(&self, call: &Entry) -> Result<Value> {
     let folder = place(&self.site, &self.info.id, &call.name());
     let program = shell(call.text(1));
-    let spec = Spec { program, cwd: self.site.places(&self.info).real(".", call.text(4)), env: self.site.env(&self.info), timeout: call.said.get(3).and_then(Value::as_f64), memory: self.site.memory(&self.info), apart: false };
+    let spec = Spec { program, cwd: self.site.places(&self.info).real(".", call.text(4)), env: self.site.env(&self.info), timeout: call.said.get(3).and_then(Value::as_f64), memory: self.site.memory(&self.info), apart: false, tells: vec!["say".to_owned(), self.info.id.clone()] };
     job::make(&folder, &spec, &[("stdin", call.text(2).as_bytes())]).map_err(Fault::at(&folder))?;
     let mut tail = None;
-    let mut from = 0;
+    let mut from = None;
     let end = self.watch(&folder, Duration::from_millis(200), || {
       let path = folder.join("out");
       tail = tail.take().or_else(|| Tail::open(&path));
       let Some(tail) = tail.as_mut() else { return true };
       tail.look();
-      while let Some((text, next)) = tail.more(from) {
-        self.tell(Happened::Grows { id: self.info.id.clone(), name: call.name(), thinks: false, from, text });
-        from = next;
+      let from = from.get_or_insert_with(|| tail.last(SHOWN));
+      while let Some((text, next)) = tail.more(*from) {
+        self.tell(Happened::Grows { id: self.info.id.clone(), name: call.name(), thinks: false, from: *from, text });
+        *from = next;
       }
       true
     })?;
@@ -120,22 +135,18 @@ impl Job {
       return Ok(json!([call.text(1), code]));
     }
     let got = files::read(&self.site.places(&self.info), call.text(1), call.text(2)).map_err(Fault)?;
-    Ok(json!([call.text(1), got.value]))
+    Ok(json!([call.text(1), got]))
   }
 
   fn write(&self, call: &Entry) -> Result<Value> {
     let (path, text, before) = (call.text(1), call.text(2), call.text(4));
     let real = self.site.places(&self.info).real(call.text(3), path);
     let mark = format!("{}.{}", self.info.id.get(..8).unwrap_or(&self.info.id), call.name());
-    let (old, new) = (digest(before.as_bytes()), digest(text.as_bytes()));
-    if !files::stands(&real, Some(&old), &new, &mark).unwrap_or(false) {
-      if let Some(folder) = real.parent() {
-        fs::create_dir_all(folder).map_err(Fault::at(folder))?;
-      }
-      let basis = if real.exists() { Basis::Made(old) } else { Basis::Seen(None) };
-      files::plan(real, path, text.to_owned(), &basis).and_then(|change| change.make(&mark, || false)).map_err(Fault)?;
-    }
-    Ok(json!([path, text]))
+    let notes = self.site.folder(&self.info.id).join("writes");
+    fs::create_dir_all(&notes).map_err(Fault::at(&notes))?;
+    let both = files::write(&real, path, before, text, &mark, &notes.join(call.name())).map_err(Fault)?;
+    // Behind a text in which somebody else wrote too stands the one that the agent knows.
+    Ok(both.map_or_else(|| json!([path, text]), |both| json!([path, both, null, text])))
   }
 
   /// Makes the folder in which a program of a kit asks a model, unless it stands.
@@ -147,7 +158,7 @@ impl Job {
     let born = log.born(call.row)?.ok_or_else(|| Fault("its log has no begin".to_owned()))?;
     let ask = json!({"agent": self.info.id, "model": model, "system": log.text(born.text(2))?, "history": log.sent(call.row)?, "settings": settings, "images": self.site.home.0.join("images")});
     let program = ["python3", "-B", &kit.join(program).display().to_string()].map(str::to_owned).to_vec();
-    let spec = Spec { program, cwd: folder.to_owned(), env: self.site.env(&self.info), timeout: None, memory: Some(0.5), apart: true };
+    let spec = Spec { program, cwd: folder.to_owned(), env: self.site.env(&self.info), timeout: None, memory: Some(0.5), apart: true, tells: Vec::new() };
     job::make(folder, &spec, &[("ask.json", &serde_json::to_vec(&ask)?)]).map_err(Fault::at(folder))
   }
 
@@ -193,7 +204,7 @@ impl Job {
       let stopped = end.is_some_and(|end| end.how == How::Stopped);
       if at > 0 || stopped && anew.is_none() || tries == TRIES {
         let told = fs::read_to_string(folder.join("err")).unwrap_or_default();
-        return Ok(Some((used, if stopped && anew.is_some() { "cut: its model was changed or turned off".into() } else if stopped { "it was stopped".into() } else { format!("cut: the program stopped. {}", told.trim()).trim().into() })));
+        return Ok(Some((used, if stopped && anew.is_some() { "cut: another model answers from here on".into() } else if stopped { "it was stopped".into() } else { format!("cut: the program stopped. {}", told.trim()).trim().into() })));
       }
       // Nothing came of it yet, so it begins again and nobody hears a word twice.
       tries += usize::from(anew.is_none());
@@ -208,11 +219,17 @@ impl Job {
     }
   }
 
-  /// Hears what the program of a reply writes, to the line `done` or to its end. Once its model is turned off nobody hears more of it.
+  /// Whether the kit whose program writes a reply was turned off meanwhile.
+  fn turned_off(&self, folder: &Path) -> bool {
+    let (counts, program) = (self.site.counts(&self.info), job::program(folder).ok().flatten().and_then(|words| words.last().cloned()));
+    program.is_some_and(|program| counts.kits.iter().any(|(name, (kit, _))| Path::new(&program).starts_with(kit) && !counts.on(name, &BTreeSet::new())))
+  }
+
+  /// Hears what the program of a reply writes, to the line `done` or to its end. Once its kit is turned off nobody hears more of it.
   fn writes(&self, name: &str, folder: &Path, model: &str, mut heard: usize) -> Result<(Writes, Option<End>)> {
     let (mut all, mut from, mut tail, mut rest, mut version, mut off) = (Writes::default(), 0, None, String::new(), self.site.version(), false);
     let end = self.watch(folder, Duration::from_millis(30), || {
-      if mem::replace(&mut version, self.site.version()) != version && self.site.provider(&self.info, model).is_err() {
+      if mem::replace(&mut version, self.site.version()) != version && self.turned_off(folder) {
         off = stop(&self.site, &self.info.id, name, Some(model)).is_ok();
       }
       if off {
@@ -330,5 +347,6 @@ mod tests {
     for goes_on in ["cd /nowhere || cd /usr; echo on", "if cd /nowhere; then echo no; fi; echo on", "false; echo on", "cd /usr; echo on"] {
       assert_eq!(says(goes_on), (Some(0), "on\n".to_owned()), "{goes_on}");
     }
+    assert_eq!(says("(echo on; exit 3) | cat"), (Some(3), "on\n".to_owned()), "a pipe whose first part fails");
   }
 }

@@ -10,6 +10,8 @@ const CALLS: usize = 64;
 /// All but the last of them share so many bytes.
 const LAST: usize = 4;
 const BYTES: u64 = 256 << 20;
+/// So many memories from which an agent begins stay, one for each choice of kits with their settings: 20 MB each, and one that is lacking is made in a second.
+const STARTS: usize = 16;
 const DAY: Duration = Duration::from_hours(24);
 /// What nobody used for so long goes, a day after its agent heard of it.
 const UNUSED: Duration = Duration::from_hours(7 * 24);
@@ -41,11 +43,14 @@ pub(crate) fn session(site: &Site, info: &Info, stand: &Stand, over: bool) -> Re
     for (n, (_, job)) in jobs.iter().enumerate() {
       bytes += weighs(job).0;
       if over || n >= CALLS || n >= LAST && bytes > BYTES {
-        job::clear(job).map_err(Fault::at(job))?;
+        job::hold(job, false).and_then(|()| job::clear(job)).map_err(Fault::at(job))?;
       }
     }
   }
-  if over { ["tmp", "heap", "going"].iter().try_for_each(|name| goes(&own.join(name))).map(|()| Vec::new()) } else { unused(&own, SystemTime::now()) }
+  // What a write noted is of no use once its agent heard of it.
+  let heard = |note: &PathBuf| note.file_name().and_then(|name| row_of(name.to_str()?)).is_some_and(|row| row <= stand.row && !stand.open.contains_key(&row));
+  inside(&own.join("writes")).iter().filter(|note| heard(note)).try_for_each(|note| goes(note))?;
+  if over { ["tmp", "heap", "going", "writes"].iter().try_for_each(|name| goes(&own.join(name))).map(|()| Vec::new()) } else { unused(&own, SystemTime::now()) }
 }
 
 /// Takes away what nobody used in the folder for what is temporary, once its agent knew it for a day, and gives the names that he has to hear now.
@@ -71,13 +76,25 @@ fn unused(own: &Path, now: SystemTime) -> Result<Vec<String>> {
   Ok(new)
 }
 
-/// Takes away what can be made again and nobody used for two weeks.
-pub(crate) fn cache(folder: &Path) -> Result<()> { inside(folder).iter().filter(|path| path.is_file() && weighs(path).1.elapsed().is_ok_and(|since| since > 2 * UNUSED)).try_for_each(|path| goes(path)) }
+/// Takes away what can be made again and nobody used for two weeks, and of the memories of a start all but the newest.
+pub(crate) fn cache(folder: &Path, interpreter: &str) -> Result<()> {
+  let mut all: Vec<(SystemTime, PathBuf)> = inside(folder).into_iter().filter(|path| path.is_file()).map(|path| (weighs(&path).1, path)).collect();
+  all.sort_by(|one, other| other.cmp(one));
+  let mut starts = 0;
+  for (last, path) in all {
+    let start = path.extension().is_some_and(|name| name == interpreter);
+    starts += usize::from(start);
+    if start && starts > STARTS || last.elapsed().is_ok_and(|since| since > 2 * UNUSED) {
+      goes(&path)?;
+    }
+  }
+  Ok(())
+}
 
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "a test ends at the first thing that is not so")]
 mod tests {
-  use super::{DAY, UNUSED, unused};
+  use super::{DAY, STARTS, UNUSED, cache, unused};
   use std::{env, fs, process, time::SystemTime};
 
   #[test]
@@ -95,6 +112,20 @@ mod tests {
     assert!(own.join("tmp/old/a").exists());
     assert_eq!(unused(&own, later + DAY).unwrap(), [""; 0]);
     assert!(!own.join("tmp/old").exists() && own.join("tmp/new").exists());
+    fs::remove_dir_all(own).unwrap();
+  }
+
+  #[test]
+  fn of_the_memories_of_a_start_the_newest_stay() {
+    let own = env::temp_dir().join(format!("furb-starts-{}", process::id()));
+    fs::create_dir_all(&own).unwrap();
+    for name in (0..STARTS + 2).map(|n| format!("{n}.python")).chain(["words.json".to_owned()]) {
+      fs::write(own.join(name), "a").unwrap();
+    }
+    fs::File::options().write(true).open(own.join("0.python")).unwrap().set_modified(SystemTime::now() + DAY).unwrap();
+    cache(&own, "python").unwrap();
+    assert_eq!(super::inside(&own).len(), STARTS + 1);
+    assert!(own.join("0.python").exists() && own.join("words.json").exists());
     fs::remove_dir_all(own).unwrap();
   }
 }

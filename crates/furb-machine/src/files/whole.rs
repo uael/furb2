@@ -31,44 +31,45 @@ pub(crate) fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
 pub(crate) enum Put {
   /// The new text stands in its place.
   Stands,
-  /// It was stopped, and nothing changed.
-  Stopped,
+  /// The text that it replaces still stands there.
+  Before,
   /// Another text than the expected one stands there, and stays.
   Other,
   /// The same, but a text of someone else lost its place meanwhile, and stands here now.
   Aside(PathBuf),
 }
 
-/// One write: its place, its two names beside it, and the digests of what it replaces and of what it brings.
+/// One write: its place, its two names beside it, the digests of what it replaces and of what it brings, and the note that says after a kill how far it
+/// came: both digests from before the two texts change places, and nothing once the new one stands.
 pub(crate) struct Write<'a> {
   path: PathBuf,
   part: PathBuf,
   new: PathBuf,
+  note: &'a Path,
   before: Option<&'a str>,
   after: &'a str,
 }
 
 impl<'a> Write<'a> {
-  pub(crate) fn new(path: &Path, before: Option<&'a str>, after: &'a str, mark: &str) -> Self {
+  pub(crate) fn new(path: &Path, before: Option<&'a str>, after: &'a str, mark: &str, note: &'a Path) -> Self {
     let path = followed(path);
-    Write { part: beside(&path, mark, "part"), new: beside(&path, mark, "new"), path, before, after }
+    Write { part: beside(&path, mark, "part"), new: beside(&path, mark, "new"), path, note, before, after }
   }
 
   /// Puts the text in its place, unless something else stands there than what it replaces.
-  pub(crate) fn put(&self, text: &str, stopped: impl FnOnce() -> bool) -> io::Result<Put> {
+  pub(crate) fn put(&self, text: &str) -> io::Result<Put> {
     self.path.parent().map_or(Ok(()), fs::create_dir_all)?;
     let turn = turn(&self.path)?;
     if self.before == Some(self.after) {
       let same = held(&self.path)?.as_deref() == self.before;
-      return Ok(if stopped() { Put::Stopped } else if same { Put::Stands } else { Put::Other });
+      return Ok(if same { Put::Stands } else { Put::Other });
     }
     lay(&self.path, &self.part, text.as_bytes())?;
-    let put = if stopped() {
-      Ok(Put::Stopped)
-    } else if self.before.is_some() {
+    let put = if let Some(before) = self.before {
+      lays(self.note, format!("{before} {}", self.after).as_bytes())?;
       self.exchanged()
     } else {
-      moved(&self.part, &self.path).map(|free| if free { Put::Stands } else { Put::Other })
+      moved(&self.part, &self.path).map(|free| if free { self.stands() } else { Put::Other })
     };
     cleared(&self.part)?;
     turn.sync_all()?;
@@ -82,9 +83,9 @@ impl<'a> Write<'a> {
       return Err(io::ErrorKind::AlreadyExists.into());
     }
     let put = match swapped(&self.new, &self.path) {
-      Ok(()) if holds(&self.new, self.before) => Ok(Put::Stands),
+      Ok(()) if holds(&self.new, self.before) => Ok(self.stands()),
       Ok(()) => return self.back(),
-      Err(why) if lacks(why) && holds(&self.path, self.before) => fs::rename(&self.new, &self.path).map(|()| Put::Stands),
+      Err(why) if lacks(why) && holds(&self.path, self.before) => fs::rename(&self.new, &self.path).map(|()| self.stands()),
       Err(why) if lacks(why) || why == Errno::NOENT => Ok(Put::Other),
       Err(why) => Err(why.into()),
     };
@@ -102,21 +103,36 @@ impl<'a> Write<'a> {
     if holds(&self.new, Some(self.after)) { cleared(&self.new).map(|()| Put::Other) } else { aside(&self.new, &self.path).map(Put::Aside) }
   }
 
-  /// Brings a write to its end that a kill cut off, and tells what stands there now.
-  pub(crate) fn ended(&self) -> io::Result<Put> {
-    if [&self.part, &self.new].iter().any(|at| fs::symlink_metadata(at).is_ok()) {
-      let turn = turn(&self.path)?;
-      cleared(&self.part)?;
-      match held(&self.new) {
-        Ok(None) => {}
-        Ok(Some(was)) if was == self.after || Some(&*was) == self.before => cleared(&self.new)?,
-        _ if holds(&self.path, Some(self.after)) => return self.back(),
-        _ => return aside(&self.new, &self.path).map(Put::Aside),
-      }
-      turn.sync_all()?;
+  /// Notes that the text stands, before what it replaced goes. With no room for the note a kill right here has it written once more, which changes nothing
+  /// while nobody else wrote at its lines.
+  fn stands(&self) -> Put {
+    drop(lays(self.note, b""));
+    Put::Stands
+  }
+
+  /// Brings to its end what a kill cut off of this same write, and says whether its text had come to its place. Others may have written there since, so
+  /// what stands there now says nothing about it.
+  pub(crate) fn ended(path: &Path, mark: &str, note: &Path) -> io::Result<Put> {
+    let said = there(fs::read_to_string(note))?;
+    let (before, after) = said.as_deref().and_then(|said| said.split_once(' ')).unzip();
+    let write = Write::new(path, before, after.unwrap_or_default(), mark, note);
+    let stood = said.as_deref() == Some("");
+    let put = if stood { Put::Stands } else { Put::Before };
+    if [&write.part, &write.new].iter().all(|at| fs::symlink_metadata(at).is_err()) {
+      return Ok(put);
     }
-    let now = held(&self.path)?;
-    Ok(if now.as_deref() == Some(self.after) { Put::Stands } else if now.as_deref() == self.before { Put::Stopped } else { Put::Other })
+    let turn = turn(&write.path)?;
+    cleared(&write.part)?;
+    let put = match held(&write.new)?.as_deref() {
+      None => put,
+      Some(was) if stood || Some(was) == after => put,
+      was if was == before => write.stands(),
+      _ if holds(&write.path, after) => return write.back(),
+      _ => return aside(&write.new, &write.path).map(Put::Aside),
+    };
+    cleared(&write.new)?;
+    turn.sync_all()?;
+    Ok(put)
   }
 }
 

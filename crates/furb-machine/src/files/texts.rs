@@ -1,14 +1,11 @@
 //! The texts that go into an agent and come out of it.
 
-use crate::files::{Outcome, Basis, Change, Got, Places, Wanted, digest, place::{named, names}, whole::{Put, Write, there}};
-use serde_json::json;
-use std::{fs, io::Read as _, path::{Path, PathBuf}};
+use crate::files::{Outcome, Places, digest, place::names, whole::{Put, Write, there}};
+use similar::{Algorithm, DiffTag, capture_diff_slices};
+use std::{fs, io::{self, Read as _}, iter, ops::Range, path::Path};
 
 /// A file larger than this enters no agent.
 const MOST: u64 = 4 << 20;
-
-/// The most that one look gives in all. The daemon holds it, and then once more as the JSON for its agent.
-const ALL: usize = 64 << 20;
 
 /// The text of a file, or nothing when no file stands there.
 fn text(real: &Path) -> Outcome<Option<String>> {
@@ -33,80 +30,174 @@ fn of(path: &str) -> impl Fn(String) -> String {
   move |why| format!("{path}: {why}")
 }
 
-pub(crate) fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> {
+pub(crate) fn read(places: &Places, path: &str, cwd: &str) -> Outcome<String> {
   let real = places.real(cwd, path);
   if real.is_dir() {
     let list: Vec<String> = names(&real).map_err(|why| of(path)(why.to_string()))?.into_iter().map(|name| if real.join(&name).is_dir() { name + "/" } else { name }).collect();
-    return Ok(Got { value: json!(list.join("\n")), seen: Vec::new() });
+    return Ok(list.join("\n"));
   }
   let text = text(&real).map_err(of(path))?.ok_or_else(|| format!("{path}: no file stands there"))?;
-  let seen = vec![(real.display().to_string(), digest(text.as_bytes()))];
-  Ok(Got { value: json!(text), seen })
+  Ok(plain(text))
 }
 
-pub(crate) fn find(places: &Places, wanted: &Wanted) -> Outcome<Got> {
-  let Wanted { patterns, known, most, cwd } = wanted;
-  let (mut value, mut seen, mut size) = (Vec::new(), Vec::new(), 0);
-  for path in patterns.iter().flat_map(|pattern| named(places, cwd, pattern)) {
-    let real = places.real(cwd, &path);
-    let Ok(Some(text)) = text(&real) else { continue };
-    let now = digest(text.as_bytes());
-    let whole = *most == 0 || text.chars().nth(*most).is_none();
-    let part = if whole { text } else { text.chars().take(*most).collect() };
-    if known.get(&path).is_some_and(|had| *had == now || !whole && *had == digest(part.as_bytes())) {
-      continue;
-    }
-    size += part.len();
-    if size > ALL {
-      let (count, most) = (value.len() + 1, ALL >> 20);
-      return Err(format!("the first {count} of these files hold over {most} MiB together, up to {path}. Ask for fewer at once, or for the beginning of each by most"));
-    }
-    // A look at a part gives no right to replace the whole.
-    if whole {
-      seen.push((real.display().to_string(), now));
-    }
-    value.push(json!([path, part]));
+/// Whether each line ends as Windows writes it. One where only some do is given as it stands.
+fn windows(text: &str) -> bool { text.contains('\n') && text.matches('\n').count() == text.matches("\r\n").count() }
+
+pub(crate) fn write(real: &Path, path: &str, before: &str, new: &str, mark: &str, note: &Path) -> Outcome<Option<String>> {
+  let io = |why: io::Error| of(path)(why.to_string());
+  let text = |at: &Path| text(at).map_err(of(path));
+  let changed = |at: &Path| format!("{path} changed while it was written: read it again. {}", lost(at));
+  match Write::ended(real, mark, note).map_err(io)? {
+    Put::Stands => return Ok(text(real)?.map(plain).filter(|now| now != new)),
+    Put::Aside(at) => return Err(changed(&at)),
+    Put::Before | Put::Other => {}
   }
-  Ok(Got { value: json!(value), seen })
+  // Something else than furb can write here at any moment too, such as a command.
+  for _ in 0..99 {
+    let was = text(real)?;
+    let windows = was.as_deref().is_some_and(windows);
+    let [before, new] = [before, new].map(|text| if windows { text.replace("\r\n", "\n") } else { text.to_owned() });
+    // A text whose file is gone makes it anew.
+    let both = was.clone().map(plain).map_or_else(|| Ok(new.clone()), |now| merged(&before, &new, &now)).map_err(|lines| format!("{path} was changed meanwhile at lines that yours changes too, so nothing is written: read it again. They are now\n{lines}"))?;
+    if fs::metadata(real).is_ok_and(|found| found.permissions().readonly()) {
+      return Err(format!("{path} is read-only: chmod u+w it first, if you may"));
+    }
+    let lies = if windows { both.replace('\n', "\r\n") } else { both.clone() };
+    match Write::new(real, was.map(|was| digest(was.as_bytes())).as_deref(), &digest(lies.as_bytes()), mark, note).put(&lies).map_err(io)? {
+      Put::Stands => return Ok((both != new).then_some(both)),
+      Put::Aside(at) => return Err(changed(&at)),
+      Put::Before | Put::Other => {}
+    }
+  }
+  Err(format!("{path} is written again and again by somebody else, so nothing is written: read it again"))
 }
 
-pub(crate) fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Outcome<Change> {
-  let before = text(&real).map_err(of(path))?.map(|text| digest(text.as_bytes()));
-  let after = digest(new.as_bytes());
-  match (&before, basis) {
-    // A text that is no change of another one makes its file, whether one stood there before or not.
-    (None, Basis::Made(old)) if *old != after => return Err(format!("{path} is gone, and yours was made from the text that stood there: write({path:?}, str(text)) makes it anew")),
-    (Some(_), Basis::Seen(None)) => return Err(format!("{path} stands already, and you never read it: read it first")),
-    (Some(now), Basis::Made(old) | Basis::Seen(Some(old))) if old != now => return Err(format!("{path} holds another text than the one that yours was made from: read it again")),
-    _ => {}
+/// One text with both changes of `before`, or the lines of `now` at which they meet, as an agent reads lines. A line that comes in right beside a
+/// changed one meets it, since nobody knows which goes first.
+fn merged(before: &str, new: &str, now: &str) -> Result<String, String> {
+  if before == now {
+    return Ok(new.to_owned());
   }
-  if fs::metadata(&real).is_ok_and(|found| found.permissions().readonly()) {
-    return Err(format!("{path} is read-only: chmod u+w it first, if you may"));
+  let [old, mine, theirs] = [before, new, now].map(|text| text.split_inclusive('\n').collect::<Vec<_>>());
+  let mut steps = Vec::new();
+  for (to, other) in [(&mine, false), (&theirs, true)] {
+    for step in capture_diff_slices(Algorithm::Patience, &old, to) {
+      let (tag, goes, comes) = step.as_tag_tuple();
+      match tag {
+        DiffTag::Equal => {}
+        // As many lines as before are changed one by one, so each of them can stand beside one of the other text.
+        _ if goes.len() == comes.len() => steps.extend(goes.zip(comes).map(|(n, m)| (n..n + 1, m..m + 1, other))),
+        _ => steps.push((goes, comes, other)),
+      }
+    }
   }
-  Ok(Change { path: real, before, after, text: new })
+  let lines = |comes: &Range<usize>, other: bool| if other { &theirs } else { &mine }.get(comes.clone()).unwrap_or_default();
+  steps.sort_by_key(|(goes, ..)| (goes.start, goes.end));
+  steps.dedup_by(|b, a| a.0 == b.0 && lines(&a.1, a.2) == lines(&b.1, b.2));
+  let meet = |a: &Range<usize>, b: &Range<usize>| b.start < a.end || b.start == a.end && (a.is_empty() || b.is_empty());
+  let mut refused: Vec<_> = steps.iter().zip(steps.iter().skip(1)).filter(|(a, b)| a.2 != b.2 && meet(&a.0, &b.0)).map(|(a, b)| if a.2 { &a.1 } else { &b.1 }).collect();
+  refused.dedup();
+  if !refused.is_empty() {
+    return Err(refused.into_iter().flat_map(|at| iter::once(format!("@{}\n", at.start + 1)).chain(lines(at, true).iter().take(20).map(ToString::to_string))).collect());
+  }
+  let (mut both, mut at) = (String::new(), 0);
+  for (goes, comes, other) in steps {
+    both.extend(old.get(at..goes.start).unwrap_or_default().iter().chain(lines(&comes, other)).copied());
+    at = goes.end;
+  }
+  both.extend(old.get(at..).unwrap_or_default().iter().copied());
+  Ok(both)
 }
 
-pub(crate) fn make(change: Change, mark: &str, stopped: impl FnOnce() -> bool) -> Outcome<Got> {
-  let Change { path: real, before, after, text } = change;
-  let path = real.display();
-  // Something else than furb can write here too, such as a command.
-  match Write::new(&real, before.as_deref(), &after, mark).put(&text, stopped).map_err(|why| format!("{path}: {why}"))? {
-    // Who takes the write back later deletes a file only when nothing stood there.
-    Put::Stands => Ok(Got { value: json!({"before": before}), seen: vec![(path.to_string(), after)] }),
-    Put::Stopped => Err(format!("{path}: it was stopped before it changed anything")),
-    Put::Other => Err(format!("{path} changed while it was written: read it again")),
-    Put::Aside(at) => Err(format!("{path} changed while it was written: read it again. {}", lost(&at))),
-  }
-}
+/// A text as an agent reads it.
+fn plain(text: String) -> String { if windows(&text) { text.replace("\r\n", "\n") } else { text } }
 
 fn lost(at: &Path) -> String { format!("A text of someone else lost its place there meanwhile, and stands in {} now", at.display()) }
 
-pub(crate) fn stands(path: &Path, before: Option<&str>, after: &str, mark: &str) -> Outcome<bool> {
-  let cut = |more: &str| format!("{}: furb was killed while it wrote this file, and another text stands there now: read it again{more}", path.display());
-  match Write::new(path, before, after, mark).ended().map_err(|why| format!("{}: {why}", path.display()))? {
-    Put::Stands => Ok(true),
-    Put::Stopped => Ok(false),
-    Put::Other => Err(cut("")),
-    Put::Aside(at) => Err(cut(&format!(". {}", lost(&at)))),
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "a test ends at the first thing that is not so")]
+mod tests {
+  use super::{Outcome, digest};
+  use std::{env, fs, os::unix::fs::{PermissionsExt as _, symlink}, path::{Path, PathBuf}, process, thread};
+
+  /// Where a write notes how far it came.
+  fn note(mark: &str) -> PathBuf {
+    let notes = env::temp_dir().join(format!("furb-notes-{}", process::id()));
+    fs::create_dir_all(&notes).unwrap();
+    notes.join(mark)
+  }
+
+  fn write(real: &Path, path: &str, before: &str, new: &str, mark: &str) -> Outcome<Option<String>> { super::write(real, path, before, new, mark, &note(mark)) }
+
+  /// What it notes before the two texts change places.
+  fn begun(was: &str, both: &str) -> String { format!("{} {}", digest(was.as_bytes()), digest(both.as_bytes())) }
+
+  #[test]
+  fn a_write_holds_whole_or_leaves_the_text_of_another() {
+    let own = env::temp_dir().join(format!("furb-writes-{}", process::id()));
+    fs::create_dir_all(&own).unwrap();
+    let (file, link) = (own.join("a.txt"), own.join("link"));
+    let names = || fs::read_dir(&own).unwrap().count();
+    symlink("a.txt", &link).unwrap();
+    write(&link, "link", "", "one\n", "a.write1").unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o750)).unwrap();
+    write(&link, "link", "one\n", "two\n", "a.write2").unwrap();
+    // The same call after a kill finds it done.
+    write(&link, "link", "one\n", "two\n", "a.write2").unwrap();
+    assert_eq!((fs::read_to_string(&file).unwrap().as_str(), fs::metadata(&file).unwrap().permissions().mode() & 0o777, link.is_symlink()), ("two\n", 0o750, true));
+    assert!(write(&file, "a.txt", "one\n", "three\n", "a.write3").unwrap_err().contains("read it again"));
+    // A kill between the exchange and the look at what stood there: the text of someone else goes back.
+    fs::rename(&file, own.join(".a.txt.a.write4.new")).unwrap();
+    fs::write(&file, "four\n").unwrap();
+    fs::write(note("a.write4"), begun("one\n", "four\n")).unwrap();
+    assert!(write(&file, "a.txt", "one\n", "four\n", "a.write4").is_err());
+    assert_eq!((fs::read_to_string(&file).unwrap().as_str(), names()), ("two\n", 2));
+    fs::write(&file, "one\r\ntwo\r\n").unwrap();
+    write(&file, "a.txt", "one\ntwo\n", "one\nthree\n", "a.write5").unwrap();
+    assert_eq!((fs::read_to_string(&file).unwrap().as_str(), names()), ("one\r\nthree\r\n", 2));
+    fs::remove_dir_all(own).unwrap();
+  }
+
+  #[test]
+  fn what_two_write_at_other_lines_holds_and_the_same_lines_are_refused() {
+    let own = env::temp_dir().join(format!("furb-both-{}", process::id()));
+    fs::create_dir_all(&own).unwrap();
+    let (file, left) = (own.join("a.txt"), own.join(".a.txt.kill.new"));
+    let is = || fs::read_to_string(&file).unwrap();
+    let old = (0..40).map(|n| format!("line {n}\n")).collect::<Vec<_>>().concat();
+    fs::write(&file, &old).unwrap();
+    // Each writes from what its last write gave, and none reads again.
+    thread::scope(|all| {
+      for name in ["line 3", "line 4", "line 30"] {
+        let (file, mut known) = (&file, old.clone());
+        all.spawn(move || {
+          for n in 0..30 {
+            let new = known.replace(&if n == 0 { format!("{name}\n") } else { format!("{name}: {}\n", n - 1) }, &format!("{name}: {n}\n"));
+            known = write(file, "a.txt", &known, &new, &format!("{name}.write{n}")).unwrap().unwrap_or(new);
+          }
+        });
+      }
+    });
+    assert_eq!(is(), old.replace("line 3\nline 4\n", "line 3: 29\nline 4: 29\n").replace("line 30\n", "line 30: 29\n"));
+    for (theirs, new, why) in [("a\nB\nc\n", "a\nbb\nc\n", "@2\nB\n"), ("a\nc\n", "a\nbb\nc\n", "@2\n"), ("a\nb\nx\nc\n", "a\nb\ny\nc\n", "@3\nx\n")] {
+      fs::write(&file, theirs).unwrap();
+      assert!(write(&file, "a.txt", "a\nb\nc\n", new, "no").unwrap_err().ends_with(why));
+      assert_eq!(is(), theirs);
+    }
+    // A kill before the two texts change places, behind that, once the note says so, and once all is done. Another may have written there since, also at
+    // the same line, before this write is heard of again.
+    let (was, both, more) = ("a\r\nb\r\nC\r\n", "A\r\nb\r\nC\r\n", "A\r\nb\r\nC\r\nd\r\n");
+    for (said, stands, beside, then) in [
+      (None, was, None, both), (Some(true), was, Some(both), both), (Some(true), both, Some(was), both), (Some(false), both, Some(was), both), (Some(false), both, None, both),
+      (Some(true), more, Some(was), more), (Some(false), more, None, more), (Some(false), "z\r\nb\r\nC\r\n", None, "z\r\nb\r\nC\r\n"),
+    ] {
+      drop(fs::remove_file(note("kill")));
+      fs::write(&file, stands).unwrap();
+      beside.map_or(Ok(()), |text| fs::write(&left, text)).unwrap();
+      said.map_or(Ok(()), |begins| fs::write(note("kill"), if begins { begun(was, both) } else { String::new() })).unwrap();
+      assert_eq!(write(&file, "a.txt", "a\nb\nc\n", "A\nb\nc\n", "kill").unwrap().unwrap(), then.replace("\r\n", "\n"));
+      assert_eq!((is().as_str(), fs::read_dir(&own).unwrap().count()), (then, 1));
+    }
+    fs::remove_dir_all(own).unwrap();
   }
 }
