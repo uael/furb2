@@ -61,7 +61,8 @@ pub(crate) fn row(entry: &Entry, whole: bool, call: impl Fn(i64) -> Option<Entry
       Did::Told { name: owned(1), text: cut(text, true, &mut left, most), fault: failed(text) }
     }
     (Some(by), "run") => {
-      let (who, code) = entry.text(1).strip_prefix("# ").and_then(|code| code.split_once('\n')).unwrap_or(("", entry.text(1)));
+      // A reply can make such a call too, in any name.
+      let (who, code) = entry.text(1).strip_prefix("# ").filter(|_| by.is_empty()).and_then(|code| code.split_once('\n')).unwrap_or(("", entry.text(1)));
       Did::Call { name: entry.name(), kind: "run".to_owned(), by: by.clone(), line: entry.line, words: vec![who.into(), cut(code, false, &mut left, most).into()] }
     }
     (Some(by), kind) => {

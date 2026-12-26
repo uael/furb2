@@ -3492,6 +3492,15 @@ $ chmod +x ../u/bin/ssh; mkdir ../h2; cp ../h/furb.toml ../h2; export PATH="$P/.
 see heard: What is it?
 see no furb answers at nowhere: no machine is named nowhere
 see no session is named "far"'''
+by-whom = '''core window 2 | A program stands under the name of a person only when that person ran it, whatever its first line says
+model h = "# @ada" + chr(10); await run(call("run", h + "print(6 * 7)"), h); say("I wrote it")
+open 120x40
+see/60 model.py
+type Go
+key enter
+see/20 I wrote it
+see print(6 * 7)
+gone @ada'''
 
 [strangers]
 yes = '''core real 9 | A kit, a setting, a server or the code of a skill that comes with a project counts only after he read it and said yes on this machine, and again after a change
