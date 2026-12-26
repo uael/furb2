@@ -237,7 +237,9 @@ impl Term {
     set(&self.was)?;
     let done = Command::new("/bin/sh").args(["-c", program, "furb"]).args(words).status();
     // An interrupt was for that program, and all else is for this one.
-    for signal in self.signals.pending().filter(|signal| *signal != SIGINT).collect::<Vec<_>>() {
+    let mut others: Vec<_> = self.signals.pending().collect();
+    others.retain(|signal| *signal != SIGINT);
+    for signal in others {
       raise(signal).map_err(Fault::at("the signals"))?;
     }
     set(&raw)?;

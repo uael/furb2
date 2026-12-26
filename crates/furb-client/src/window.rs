@@ -9,6 +9,7 @@ use bumpalo::Bump;
 use draw::Painter;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_machine::now;
+use furb_protocol::at;
 use hand::Hand;
 use link::Link;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
@@ -184,8 +185,10 @@ impl Window<'_> {
   fn begin(&mut self) -> Result<()> {
     self.face.does(Act::Asks)?;
     let id = format!("{:x}{:x}.{}", process::id(), now().to_bits() >> 12, self.cuts);
-    let room = self.room;
-    self.next.add(&("open", json!({"id": id, "session": self.session, "folder": env::current_dir()?, "width": room.wide / room.column, "height": room.high, "cell": room.cell, "cuts": self.cuts})))
+    let (room, at) = (self.room, at());
+    // The folder in which he stands is one of this machine.
+    let folder = if at.is_some() { PathBuf::new() } else { env::current_dir()? };
+    self.next.add(&("open", json!({"id": id, "session": self.session, "at": at, "folder": folder, "width": room.wide / room.column, "height": room.high, "cell": room.cell, "cuts": self.cuts})))
   }
 
   fn live(&mut self) -> Result<()> {
@@ -319,7 +322,7 @@ impl Window<'_> {
       "theme" => self.painter.dress(Tree::of(one, arena)?),
       "act" => self.face.does(serde_json::from_str(one)?)?,
       "open" => self.opens(text()?)?,
-      "becomes" => self.lends(Act::Becomes(serde_json::from_str(one)?))?,
+      "becomes" => self.becomes(serde_json::from_str(one)?)?,
       "editor" => self.edits(text()?)?,
       "start" => self.link.starts(text()?, &serde_json::from_str::<Vec<String>>(more)?)?,
       "give" => self.link.says(text()?, more)?,
@@ -332,7 +335,11 @@ impl Window<'_> {
 
   /// Opens what a person pressed: an address, or a file of this machine.
   fn opens(&mut self, what: &str) -> Result<()> {
-    if !(what.starts_with("https://") || what.starts_with("http://") || Path::new(what).exists()) {
+    let web = what.starts_with("https://") || what.starts_with("http://");
+    if let Some(at) = at().filter(|_| !web) {
+      return self.next.add(&("note", format!("{what} stands on {at}, and only what is on this machine opens here")));
+    }
+    if !web && !Path::new(what).exists() {
       return self.next.add(&("note", format!("there is no {what}")));
     }
     let by = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
@@ -340,6 +347,14 @@ impl Window<'_> {
     // Somebody has to take its end, however long it lives.
     thread::spawn(move || child.wait());
     Ok(())
+  }
+
+  /// Gives the face to a program, of which `furb` is this very one.
+  fn becomes(&mut self, mut words: Vec<String>) -> Result<()> {
+    if let Some(first) = words.first_mut().filter(|first| *first == "furb") {
+      *first = self.here.place.program.to_string_lossy().into_owned();
+    }
+    self.lends(Act::Becomes(words))
   }
 
   /// Another program has the face until it ends. All of the page is drawn anew then.
