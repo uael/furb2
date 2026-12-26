@@ -199,7 +199,9 @@ fn breaks<'a>(arena: &'a Bump, cells: &[Cell], (first, rest): (usize, usize), (k
       continue;
     }
     if used + wide > room {
-      let cut = if space > start { space } else { at };
+      // A word longer than its row, such as a path, goes on behind a sign near the end of that row.
+      let sign = (at - (at - start) / 3..at).rfind(|at| cells.get(*at).is_some_and(|cell| matches!(char::from_u32(cell.glyph), Some('/' | '-' | '_'))));
+      let cut = if space > start { space } else { sign.map_or(at, |sign| sign + 1) };
       found.push(start..cut);
       (start, used, room) = (cut, span(cells.get(cut..at).unwrap_or_default()), rest);
     }
@@ -1245,6 +1247,13 @@ mod tests {
     let ten = json!(["t", {}, [["1\n2\n3\n4\n5\n6\n7\n8\n9\n10", ""]]]);
     let (_, rows) = drawn(&json!(["c", {}, [["f", {}, [["a", ["t", {}, [["said", ""]]]]]], ten, ["e", {"most": 3}, "me", 2]]]), 20, 8);
     assert_eq!(rows, ["said", "", "", "1", "2", "3", "… 7 more rows", "me"]);
+  }
+
+  #[test]
+  fn a_path_longer_than_its_row_goes_on_behind_a_sign_near_the_end_of_it() {
+    let rows = |text: &str| drawn(&json!(["t", {}, [[text, ""]]]), 22, 2).1;
+    assert_eq!(rows("crates/furb-tui/src/term.rs"), ["crates/furb-tui/src/", "term.rs"]);
+    assert_eq!(rows("a/bcdefghijklmnopqrstuvwxyz"), ["a/bcdefghijklmnopqrstu", "vwxyz"]);
   }
 
   /// In a cut line of code or output 3 hidden signs and 3,000 looked alike.
