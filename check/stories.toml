@@ -2215,6 +2215,11 @@ see/90 heard: Is it done?
 holds grep 3 a.py
 wait 2
 holds test -z "$(furb log main --faults)"'''
+tried = '''dx real 7 | Who writes a kit tries it within seconds in the furb that he installed, with no clone of furb
+file hello/kit.toml title = "Hello"\nabout = "It greets"\n
+file hello/agent.py """hello: it greets."""\ndef greet(who):\n  return "Good day, " + who\n
+$ python3 -B $R/check/kit.py hello 'print(greet("Ada"))'
+see Good day, Ada'''
 part = '''tui window 9 | A part of the window shows half a second after its text ends, and the draft and the caret stay
 file ../h/kits/tried/kit.toml title = "Tried"\nabout = "A part of the window"\ndefault = true\n
 file ../h/kits/tried/window.py @draws("top")\ndef top(below): return column(below(), text("the first word"))
