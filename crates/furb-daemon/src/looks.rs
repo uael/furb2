@@ -58,6 +58,8 @@ pub(crate) fn look(site: &Site, line: &Line, of: &Of) -> Told {
 fn asked(site: &Site, of: &Of, line: &Line) -> Result<Value> {
   let Of { info, cwd, row: top, .. } = of;
   let find = |log: &Log, call: i64| log.entry(call).ok().flatten();
+  // A file is named from the folder of the session, wherever its agent stands, and a folder for /cd from where it stands.
+  let from = if matches!(line.what, What::Paths { folders: false, .. }) { &info.folder } else { cwd };
   match &line.what {
     What::Past { before, most, until } => {
       let (rows, first) = view::page(&log(site, info)?, *before, *most, until.unwrap_or(i64::MAX))?;
@@ -93,8 +95,8 @@ fn asked(site: &Site, of: &Of, line: &Line) -> Result<Value> {
       Ok(json!(all))
     }
     What::Set { name, value, place } => set(site, info, name, value, *place),
-    What::Paths { word, .. } | What::Bytes { path: word, .. } if of.guest && !within(site, info, &site.places(info).real(&cwd.to_string_lossy(), word)) => Err(Fault(format!("{word} lies outside of the project"))),
-    What::Paths { word, folders } => Ok(json!(paths(&site.places(info), cwd, word, *folders))),
+    What::Paths { word, .. } | What::Bytes { path: word, .. } if of.guest && !within(site, info, &site.places(info).real(&from.to_string_lossy(), word)) => Err(Fault(format!("{word} lies outside of the project"))),
+    What::Paths { word, folders } => Ok(json!(paths(&site.places(info), from, word, *folders))),
     What::Bytes { path, known } => {
       let file = site.places(info).real(&cwd.to_string_lossy(), path);
       let bytes = fs::metadata(&file).map_err(Fault::at(&file))?.len();
