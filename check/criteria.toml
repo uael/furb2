@@ -1,0 +1,110 @@
+# What must hold in the end, with its bound. Only the owner moves one, a bound too. * marks a number that nobody has weighed yet.
+# A line names what holds it here, as in laws.toml, and "" is what nothing holds yet: check/wall.py counts both.
+
+[survive-kill]
+"A kill at any moment loses nothing and does nothing twice" = "story: never-lost.kill"
+"1,000* kills at random moments, with a program that waits, commands and a reply in flight: 0 faults" = ""
+
+[survive-build]
+"A session goes on in the newest build with all that runs" = "story: never-lost.newest"
+"3* different builds in turn while work runs: no program, command or reply is cut" = ""
+
+[open-fast]
+"A session as large as the largest of the furb before opens in 15 s at most" = "story: never-lost.opens"
+"In a home with 1 GB of logs it takes 500 MB* of memory at most" = ""
+
+[no-lost-word]
+"What a person sent is there once" = "story: never-lost.once"
+"What he says again on a new link counts once and has its answer" = "story: never-lost.answered"
+"1,000* messages while the link is cut and furb is killed: each stands once, and shows as received within 1 s*" = ""
+
+[never-silent]
+"Each request that waits names what it waits for, since when, and who can act" = "story: gets-going.names"
+"So does a program that only sleeps, and each kind of request while furb is killed" = ""
+
+[runs-alone]
+"Work goes on for a night with nobody there" = "story: while-away.night"
+"8 hours* with several agents, limits, a lost network, hung replies and kills: every item ends or names who must act" = ""
+
+[no-drift]
+"The same events give the same session" = "story: never-lost.same"
+"Every session that furb made of itself plays again with 0 different calls" = ""
+
+[small-text]
+"A model reads the whole engine, 6,000 tokens at most, and 1,000 at most of each other kit" = "bounds: check/bounds.py"
+"All text files without the kits outside have 1,000,000 tokens at most" = "bounds: check/bounds.py"
+
+[cached]
+"What was read is not paid again" = "story: newest-models.cache"
+"95%* of the input of real work with Claude comes from the cache, as check/tokens.py counts it, and the first request of a copy reads its source from there" = ""
+
+[cheaper]
+"10* real tasks with hidden tests, one model: at least as many solved as with Claude Code and Pi, for fewer tokens" = ""
+
+[self-aware]
+"A model answers 18* of 20* questions on what wakes it, what survives and how to change it, with no other text" = "story: gets-better.aware"
+"2%* of its replies at most are refused for a wrong use" = ""
+
+[extend-window]
+"A person changes his own window from inside furb, with no build and no restart" = "story: makes-it-his.part"
+"The change shows 0.5 s* after the end of its text" = ""
+
+[like-pi]
+"A kit can do with the window what an extension of Pi can" = "story: makes-it-his.pi"
+"Each door of the UI interface of Pi has an example that works here" = ""
+
+[core-alone]
+"furb works without its built-in kits" = "story: makes-it-his.none"
+"One real task passes with no kit, and no file of the core names one" = ""
+
+[same-power]
+"What a person can do an agent can do, and the other way round" = "story: strong-hands.same"
+"Each action gives the same events as a function and as a command: 0 actions with one door alone" = ""
+
+[no-privilege]
+"Each built-in kit is replaced by a copy from another folder, and all criteria still hold" = ""
+
+[many-people]
+"Several people work in one session from the start" = "story: together.two"
+"The two people sit at two machines: each author is right, a lost right acts at once, and talk between people wakes no model" = ""
+
+[builds-itself]
+"Each commit is made in a session of this furb" = ""
+
+[improves-itself]
+"A fault of a session becomes a repair that runs in the open session, with no person" = "story: gets-better.repair"
+"It becomes a story that fails first, and the loop cannot edit its judge" = ""
+
+[lands-fast]
+"From the last word of a change to its commit: 10 s* for a kit and 60 s for Rust" = ""
+
+[one-check]
+"One command says whether a change is right, in 30 s at most, and says the same in 40* runs at rest and under load" = ""
+
+[small-code]
+"25,000 lines of Rust and Python at most, without tests, documentation of Rust and the kits outside" = "bounds: check/bounds.py"
+
+[no-old-fault]
+"Each mistake of the furb before is a law" = "laws: check/laws.toml"
+"Each law there names what holds it" = ""
+
+[good-parts]
+"Each good part of the furb before is here, or the owner accepted its loss" = ""
+
+[config-easy]
+"A person changes a setting without reading a guide" = "story: sets-it.each"
+"A wrong value names its file, its line and what fits" = "story: sets-it.wrong"
+"Each key acts within 1 s* with no restart: by saying it, in the window, by a command and in the file" = ""
+
+[takes-over]
+"Each thing that the owner did in a week with the furb before has a check here" = "uses: check/uses.toml"
+"He works a day here with no need of the old one" = ""
+
+[better-everywhere]
+"One table measures both furbs on each aspect, and this one wins or equals on each" = ""
+
+[amazes]
+"From the install to the first useful work in 2 minutes* with no guide" = "owner: he judges, and people whom he picks"
+
+[looks-right]
+"Each new widget is good to use, on images of a real session" = "owner: he judges"
