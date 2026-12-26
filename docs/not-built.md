@@ -91,7 +91,7 @@ The way in was a program in Go on `tsnet`, and an app drew the window. A page in
 - The newest stream of a window ends the one before it. An inside that crashed is followed by another, and two that end within 5 s end it with their reason.
 - The control server with which Tailscale tests itself plays all of it with no login. It leaves unproven the real sign-in, a relay between two nets, and launchd and systemd.
 
-## shelf: how the work and furb get better
+## lessons: how the work and furb get better
 
 | Decision | Weight, and the strongest other |
 |---|---|

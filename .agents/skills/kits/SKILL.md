@@ -90,7 +90,7 @@ What is outside goes through a call, so the daemon does it, a stop reaches it, a
 
 - A raise in `made` reaches the one who awaits, so check the value there.
 - `running["first NAME"] = asyncio.current_task()` holds each reply. It is only for what the model must have read before it goes on, and a `finally` takes it away.
-- What a person sends can name a thing that is still being made, as a picture that gets small: name it at his key, and let a hook on `say` hold the reply until it is there, with an end of its own, as `_comes` in the kit `sight`. Never hold his message or his `enter`.
+- What a person sends can name a thing that is still being made, as a picture that gets small: name it at his key, and let a hook on `say` hold the reply until it is there, with an end of its own, as `_comes` in the kit `images`. Never hold his message or his `enter`.
 - A `made` in a loop binds each name that the loop changes, as `def made(got, path=path)`, since it runs later.
 - What a verb starts and nobody awaits is told at its end and wakes the model. What a hook starts and nobody awaits is told too, under a name that says nothing, and wakes nobody. So await each call where you know what its end means, as `_again` does.
 - `bash()` raises for each code but 0, and takes exit 1 with no output for a search that found nothing. Where the code decides, take `ok=None` and read `out.code`: `test -f a.txt` once proved a file that was not there.

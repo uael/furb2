@@ -80,7 +80,7 @@ An image costs its width times its height in pixels, divided by 784, in tokens: 
 Name the flows that the open changes can alter, and play and film these alone, one for several changes.
 
 **When to look.**
-- With the kit `sight` on, `await view_image(path)` puts an image before you, and `crop="800x600+0+200"` a part of it. `read()` gives none.
+- With the kit `images` on, `await view_image(path)` puts an image before you, and `crop="800x600+0+200"` a part of it. `read()` gives none.
 - After a repair look at the part again, at full size, and at the whole once more at the end.
 - A detail that somebody shows on a picture of his own: crop his picture there first and name what stands at each point, from left to right, then the same place on yours. A cause taken from the source and a proof by a search in it closed a dark gap twice while it still stood on his screen.
 - Before you say "ready", you saw the whole view and each detail that the change touched, at full size or more. Stop when no doubt on quality is left, or when only a person can settle it.
