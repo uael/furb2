@@ -2927,6 +2927,12 @@ key esc
 see my draft'''
 
 [goes-back]
+knows-before = '''engine model 9 | After /clear he can still ask for what he said before, and the first answer has it
+say For the garden door I choose blue, and for the shed green. Only say that you noted it, and write no file.
+wait 15
+run clear()
+say Which color did I choose for the garden door?
+holds/90 furb log main --last 4 | grep -i "blue"'''
 anew = '''engine real 3 | /clear begins anew in the same agent, and what was before can come back
 open
 send Hello
