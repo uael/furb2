@@ -22,7 +22,7 @@ def git(*words): return subprocess.run(["git", "-C", ROOT, *words], capture_outp
 @contextlib.contextmanager
 def copy(words=(), without=()):
   """A copy in a short folder, since the path of a socket has 103 bytes: that of the last commit with the open files at these paths, or all that is open."""
-  at = pathlib.Path(tempfile.mkdtemp(prefix="ft", dir="/tmp")).resolve()
+  at = pathlib.Path(tempfile.mkdtemp(prefix=f"ft{os.getpid()}-", dir="/tmp")).resolve()
   (to := at / "furb").mkdir()
   try:
     if words: subprocess.run(["tar", "x", "-C", to], input=git("archive", "HEAD"), check=True)

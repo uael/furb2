@@ -188,7 +188,21 @@ def after(at):
     heir[0].stdin.flush()
   return at
 
+def fresh(kind="fp"):
+  """A folder that bears the number of its maker, so the next play finds what a dead one left, when the KILL took its heir along."""
+  return after(pathlib.Path(tempfile.mkdtemp(prefix=f"{kind}{os.getpid()}-", dir="/tmp")))
+
+def orphans():
+  """The folders of plays, looks, walls and trials whose maker is gone."""
+  def lives(pid):
+    try: return os.kill(pid, 0) is None
+    except OSError as fault: return isinstance(fault, PermissionError)
+  return [str(at) for at in pathlib.Path("/tmp").glob("f[ptw]*-*") if (maker := re.match(r"f[ptw](\d+)-", at.name)) and not lives(int(maker[1]))]
+
 def inherits():
+  if left := orphans():
+    sweeps(*left)
+    for at in left: clears(at)
   those = [line.strip() for line in sys.stdin]
   for _ in range(40):
     if not sweeps(*those): break
@@ -198,7 +212,7 @@ def inherits():
 class World:
   """A person, his home and one project, with nothing of who runs this."""
   def __init__(self, way="", kits=()):
-    self.at = after(pathlib.Path(tempfile.mkdtemp(prefix="fp", dir="/tmp")))
+    self.at = fresh()
     self.home, self.folder, self.model = self.at / "h", self.at / "p", self.at / "m"
     for one in (self.home, self.folder, self.model, self.at / "u"): one.mkdir()
     self.cache = self.at / "u/.cache/furb"
