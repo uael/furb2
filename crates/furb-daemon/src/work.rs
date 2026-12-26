@@ -369,7 +369,9 @@ fn blame(came: &Came, stand: &Stand, why: &str, queue: &mut VecDeque<Came>) {
     end.said = vec!["done".into(), end.text(1).into(), Value::Null, format!("{what}: {why}").into()];
     return;
   }
-  queue.push_front(Came::keyed("blamed".to_owned(), json!(["say", "furb", format!("{what}: {why}")])));
+  // A start begins the past anew, so what is said before it would be gone.
+  let at = queue.iter().position(|next| next.kind() == "begin").map_or(0, |at| at + 1);
+  queue.insert(at, Came::keyed("blamed".to_owned(), json!(["say", "furb", format!("{what}: {why}")])));
   if let Some(name) = stops {
     queue.push_front(Came::keyed("blamed".to_owned(), json!(["run", format!("stop({})", json!(name)), "furb", ""])));
   }
